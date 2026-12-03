@@ -87,7 +87,7 @@ theorem calling (typed : Typing.WellTyped p root notes) (known : b.callee ∈ im
   have passed := entered valid parent active.source.supplied
   have name := valid.1
   have resolve : Worker.resolve u.definitions b.site.symbol = some b.callee.worker := name ▸ b.callee.resolved
-  simp only [Program.enter,resolve,passed,b.callee.entry.2.2.2.2.1]
+  simp only [Program.enter, Program.enterWith, resolve,passed,b.callee.entry.2.2.2.2.1]
   exact .next ⟨known,b.callee.entry.2.2.2.2.2,ready_call typed valid site active.source parent,
     Cells.start (aligned valid parent active.source.supplied),.entry⟩ (.call b stack active site valid)
 

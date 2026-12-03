@@ -103,7 +103,7 @@ run_cmd
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Hosted.verify graph l name)
   let texts := checked.unit.definitions
   let init := checked.checked.chain.image.root.worker.storage [7]
-  let first := Vive.C.Scalar.Program.start texts (l.toModule.symbol name) init
+  let first := Vive.C.Scalar.Shared.start (Vive.C.Scalar.Worker.resolve texts) (l.toModule.symbol name) init
   for sample in [true,false] do
     for choose in [true,false] do
       let provider : Service (List (String × Words)) := fun sym args seen =>
@@ -112,7 +112,7 @@ run_cmd
           else if choose then ⟨true,#[none,some 17,none,none,some 42]⟩
           else ⟨false,#[none,none,none,some 23,some 42]⟩
         (reply,seen ++ [(sym,args)])
-      let (.returned true out,log) := run texts provider 50 (first,[]) | throwError "missing external call result"
+      let (.returned true out,log) := Vive.C.Scalar.Shared.External.run texts provider 50 (first,[]) | throwError "missing external call result"
       let kept := if sample then 13 else 91
       unless log == [("vf_sample",#[some 7,some 7,none]),("vf_choose",#[some 7,none,some kept,none,none,none])] do
         throwError "incorrect host request history"
@@ -132,7 +132,7 @@ run_cmd
     for accept in [true,false] do
       let service : Service (List (String × Words)) := fun sym args trace =>
         (⟨accept,#[none,none,none,some 17]⟩,(sym,args) :: trace)
-      let (.returned ok out,trace) := runExport c.product service [5] 0 caller 50 []
+      let (.returned ok out,trace) := Exports.Hosted.run c service [5] 0 caller 50 []
         | throwError "missing public provider return"
       let (status,result) := if name == "foreign_inputs" then (true, if accept then 22 else 5)
                              else (accept, if accept then 17 else 999)
@@ -183,3 +183,87 @@ run_cmd
   let edited := {raw with unit := {raw.unit with definitions := wrong}}
   if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
+
+private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
+  locals lap:word i:word index:word scaled:word base:word high:word mask:word sample:word
+  xor base seed 131072
+  set result 1
+  set i 0
+  set index seed
+loop:
+  lt i limit else done
+  shr high base 17
+  xor mask high seed
+  shl scaled index 3
+  xor sample mask scaled
+  xor result result sample
+  mul result result 29
+  add index index 5
+  add i i 1
+  jump loop
+done:
+  set lap 0
+outer:
+  lt lap 3 else finish
+  set i 0
+inner:
+  lt i limit else next
+  xor result result i
+  mul result result 29
+  add i i 1
+  jump inner
+next:
+  add lap lap 1
+  jump outer
+finish:
+  return ok
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("motion.vive",hoist)]}
+  let t ← IO.ofExcept (Surface.certify files "mix")
+  let req : Exports.Request := {symbol := "vive_mix"}
+  let c ← IO.ofExcept (Exports.Motion.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  let seed := UInt64.ofNat (2^64-4)
+  let mask := ((seed ^^^ 131072) >>> 17) ^^^ seed
+  for fast in [true,false] do
+    let macros := fun key => fast && key == "__OPTIMIZE__"
+    for n in [0,1,8] do
+      let first := (List.range n).foldl (fun total i => (total ^^^ mask ^^^ ((seed + i.toUInt64*5) * 8)) * 29) 1
+      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+      let expected := fold (fold (fold first))
+      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 500
+        | throwError "missing motion result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
+  let raw ← IO.ofExcept (req.emit t.input "mix")
+  for (before,after_) in [("goto L4_motion_init;","goto L4_motion_lap_5;"),("+= UINT64_C(40);","+= UINT64_C(39);")] do
+    let definitions := raw.unit.definitions.map (·.replace before after_)
+    let edited := {raw with unit := {raw.unit with definitions}}
+    if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
+        (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated an incorrect motion recurrence"
+
+private def retained := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
+proc retain in x:word result?:word ok = result err =
+  locals mode:word
+  set mode 11
+  call pulse mode else refused
+  add result x mode
+  return ok
+refused:
+  return err
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("retain.vive",retained)]}
+  let t ← IO.ofExcept (Surface.certify files "retain")
+  let req : Exports.Request := {symbol := "vive_retain", options := {trusted := ["retain.vive"]}}
+  let c ← IO.ofExcept (Exports.Hosted.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  for accept in [true,false] do
+    let host : Vive.C.Scalar.Foreign.Service Bool := fun sym xs _ =>
+      (⟨accept,#[]⟩,sym == "vv_pulse" && xs == #[some 11])
+    let (.returned flag out,true) := Exports.Hosted.run c host [18446744073709551615] 0 caller 20 false
+      | throwError "wrong by-value argument"
+    unless flag == accept && (out 0).bind (·.contents) == some (if accept then 10 else 99) do
+      throwError "lost a retained word"

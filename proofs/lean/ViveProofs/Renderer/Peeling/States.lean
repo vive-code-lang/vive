@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Peeling.Unit
+import ViveProofs.Renderer.Profiles.Unit
 import Vive.C.Scalar.Header.WordHelper
 import ViveProofs.Renderer.Peeling.Required
 import ViveProofs.Renderer.Control.Program
@@ -23,28 +24,7 @@ theorem cells (p : Pair h c) : c.storage xs = h.storage xs := by
 theorem helpers (p : Pair h c) (linked : WordHelper.Linked defs c.helpers) : WordHelper.Linked defs h.helpers :=
   List.all_eq_true.mpr fun _ hit => List.all_eq_true.mp linked _ (p.helpers hit)
 
-theorem resolver (link : Units hs cs) (sym : String) :
-    Workers (Worker.resolve hs sym) (Worker.resolve cs sym) := by
-  change Workers (Worker.resolveWith Parser.parseWorker hs sym) (Worker.resolveWith Parser.parseWorker cs sym)
-  induction link with
-  | empty => exact .absent
-  | @more hot cold _ _ pair _ _ ih =>
-    rw [Worker.resolveWith_cons,Worker.resolveWith_cons]
-    generalize Parser.parseWorker hot = a at *
-    generalize Parser.parseWorker cold = b at *
-    cases pair with
-    | absent => exact ih
-    | @present h c p =>
-      by_cases named : c.name = sym
-      · simpa [Option.filter,p.named,named] using Workers.present p
-      · simpa [Option.filter,p.named,named,beq_eq_false_iff_ne] using ih
-
-theorem foreign (link : Units hs cs) (sym : String) :
-    Foreign.resolve hs sym = Foreign.resolve cs sym := by
-  unfold Foreign.resolve
-  induction link with
-  | empty => rfl
-  | more _ eq _ ih => simp only [List.findSome?_cons,eq,ih]
+export Profiles (resolver foreign)
 
 inductive Parents : List Program.Saved → List Program.Saved → Prop where
   | empty : Parents [] []

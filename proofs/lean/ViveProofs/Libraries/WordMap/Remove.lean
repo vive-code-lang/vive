@@ -6,6 +6,7 @@ import Vive.Core.Reference.Library.WordMap.Remove.Read
     same public effect. Their transport certificates distinguish the
     query passed by value from a loan of a fresh query snapshot. -/
 namespace ViveProofs.Libraries.WordMap
+variable {s : Supplied.Snapshot}
 open Vive.Core Reference Library.WordMap
 
 def removeContract (q : Remove.Operation) : Contract where

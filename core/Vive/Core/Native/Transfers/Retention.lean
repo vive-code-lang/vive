@@ -37,6 +37,11 @@ structure Retention (p : Checked) (seeds : List Formal) where
   claims : List Formal
   checked : reachableFromRoots seeds (children p) = .ok claims
 
+def Retention.inspect (p : Checked) (needed : List Formal) : Result (Retention p needed) :=
+  match h : reachableFromRoots needed (children p) with
+  | .ok claims => .ok ⟨claims,h⟩
+  | .error why => .error why
+
 theorem Retention.seed (c : Retention p seeds) (h : item ∈ seeds) : item ∈ c.claims :=
   ((reachableFromRoots_exact c.checked).2.1 item).mpr (.root h)
 
@@ -53,7 +58,7 @@ theorem Retention.accepted (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     exact ⟨fun h => by simpa [h] using ifLeaf,local_,covered⟩
   · contradiction
 
-private theorem Retention.called (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
+theorem Retention.called (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     (found : p.findProc? n = some q) {pc : Nat}
     (site : q.code[pc]? = some (.step (.call name ts args ws) yes no))
     (pos : (i,j) ∈ args.zipIdx) (whole : ∀ w ∈ ws, w.position ≠ j) : (name,j) ∈ c.claims := by
@@ -79,7 +84,7 @@ theorem Retention.staged {staged : Slots} (c : Retention p seeds) (found : p.fin
   rw [Provider.commit_at slot]
   cases ok <;> simp [live.1.1,live.1.2,live.2]
 
-private theorem primitive (safe : preserves i (.step op y z) = true)
+theorem primitive (safe : preserves i (.step op y z) = true)
     (ran : runOp policy slots m op = .ok out) : out.slots[i]? = slots[i]? := by
   unfold preserves at safe
   split at safe
@@ -93,12 +98,13 @@ private theorem primitive (safe : preserves i (.step op y z) = true)
   · rename_i impossible
     exact (impossible _ _ _ rfl).elim
 
-private theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
-    (room : actual.size ≤ returned.size) (held : ∀ j : Nat, (i,j) ∈ xs.zipIdx →
+theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
+    (cover : i ∈ xs → actual.size ≤ returned.size ∧ ∀ j : Nat, (i,j) ∈ xs.zipIdx →
       (∀ w ∈ ws, w.position ≠ j) → returned[j]! = actual[j]!) :
     (restoreArgs (moveArgs s xs) xs (restoreParents parents returned))[i]? = s[i]? := by
   by_cases h : i ∈ xs
-  · by_cases inside : i < s.size
+  · obtain ⟨room,held⟩ := cover h
+    by_cases inside : i < s.size
     · obtain ⟨j,pos⟩ := List.mem_iff_getElem?.mp h
       rw [getElem?_pos s i inside,←getElem!_pos s i inside]
       apply ByteInputs.call_restore (by rwa [moveArgs_size]) ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr pos,rfl⟩
@@ -113,9 +119,19 @@ private theorem input_eq {actual returned : Slots} (inside : i < actual.size) (e
     returned[i]! = actual[i]! := by
   rw [CallInventory.value_eq_join,eq,entrySlots,Array.getElem?_append_left inside,←CallInventory.value_eq_join]
 
+/-- Only a native call receiving the retained formal needs a contract
+for its reply. All other native sites leave that caller slot alone. -/
+def Retention.Covers (c : Retention p seeds) (supplied : Provider.Supply) :=
+  ∀ {n i q} {pc : Nat} {name types args windows yes no callee leaf},
+    (n,i) ∈ c.claims → p.findProc? n = some q →
+    q.code[pc]? = some (.step (.call name types args windows) yes no) → i ∈ args →
+    p.findProc? name = some callee → callee.decl.nativeLeaf = some leaf →
+    ∀ {actual ok returned}, supplied callee.decl actual ok returned → c.supply callee.decl actual ok returned
+
 /-- Retention is derived by induction on the real call history. A
     forwarding cycle needs no termination hypothesis. -/
-theorem Retention.kept (c : Retention p seeds) (history : Provider.History p policy c.supply q start pc values) :
+theorem Retention.keptWith (c : Retention p seeds) (cover : c.Covers supplied)
+    (history : Provider.History p policy supplied q start pc values) :
     ∀ {n i}, (n,i) ∈ c.claims → p.findProc? n = some q → values[i]? = start[i]? := by
   induction history with
   | entry => intros; rfl
@@ -132,21 +148,29 @@ theorem Retention.kept (c : Retention p seeds) (history : Provider.History p pol
     exact (primitive checked raw).trans (ih claim found)
   | call _ site prepared hit before _ ih sub =>
     intro n i claim found
-    refine (caller prepared (by rw [before.frame_size]; simp [entrySlots]) ?_).trans (ih claim found)
+    refine (caller prepared (fun _ => ⟨by rw [before.frame_size]; simp [entrySlots],?_⟩)).trans (ih claim found)
     intro j pos plain
     have needed := c.called claim found site pos plain
     have kept := sub needed (by rwa [Checked.findProc?_eq])
     have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pos)).1
     exact input_eq (by rw [prepare_size prepared]; exact inside) kept
-  | native _ site prepared hit _ given ih =>
+  | native _ site prepared hit leaf given ih =>
     intro n i claim found
-    refine (caller prepared given.1 ?_).trans (ih claim found)
+    refine (caller prepared ?_).trans (ih claim found)
+    intro used
+    have reply := cover claim found site used (by rwa [Checked.findProc?_eq]) leaf given
+    refine ⟨reply.1,?_⟩
     intro j pos plain
-    apply given.2
+    apply reply.2
     have name := List.find?_some hit
     simp only [beq_iff_eq] at name
     rw [name]
     exact c.called claim found site pos plain
+
+theorem Retention.kept (c : Retention p seeds) (history : Provider.History p policy c.supply q start pc values) :
+    ∀ {n i}, (n,i) ∈ c.claims → p.findProc? n = some q → values[i]? = start[i]? := by
+  intro n i claim found
+  exact c.keptWith (by unfold Covers; intros; assumption) history claim found
 
 theorem Retention.returned {returned : Slots} (c : Retention p seeds) (found : p.findProc? name = some q)
     (needed : ∀ j ∈ positions, j < args.size ∧ (name,j) ∈ c.claims)

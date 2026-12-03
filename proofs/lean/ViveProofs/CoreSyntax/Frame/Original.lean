@@ -1,0 +1,82 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Frame.Mention
+import ViveProofs.CoreSyntax.File.Position
+import ViveProofs.CoreSyntax.File.Owner
+
+/-! Authored intervals of frame declarations in physical Core text.
+    Each member, grant and state has a lexical witness in a specific
+    original row, including its physical ordinal and UTF-8 interval. -/
+namespace ViveProofs.CoreSyntax.Schemas
+open Vive.FrameSyntax (Frame)
+open Vive.Source (Declaration Line)
+open Vive.Source.Rows (Row all)
+
+def Original (text : String) (file : Option String) (f : Frame) :=
+  ∃ rows stop d, File.Document text rows stop ∧ File.FrameSite file rows d ∧ Declared (file.getD "") d f
+
+theorem Declared.block (h : Declared path d f) : File.FrameBlock d := by
+  obtain ⟨spec,shape,_⟩ := h
+  exact ⟨_,_,shape⟩
+
+theorem declared_file (format : File.direct text) (cache : File.Original prep)
+    (parse : Vive.Source.parseCore text file imports prep = .ok m) (member : d ∈ m.declarations.toList)
+    (decl : Declared (m.file.getD "") d f) : Original text file f := by
+  obtain ⟨rows,stop,doc,region⟩ := File.frame_site format cache parse member decl.block
+  rw [File.parseCore_path format cache parse] at decl
+  exact ⟨_,_,d,doc,region,decl⟩
+
+theorem from_source (format : File.standalone text) (parse : Vive.Source.parse text file = .ok m)
+    (done : Vive.Frontend.Layouts.frames [m] = .ok fs) (mem : f ∈ fs) : Original text file f := by
+  obtain ⟨mod_,module_,d,member,decl⟩ := (frames_iff.mp done).origin mem
+  cases List.mem_singleton.mp module_
+  rw [File.parse_standalone format] at parse
+  exact declared_file (Bool.and_eq_true_iff.mp format).2 .none parse member decl
+
+def Located (text : String) (rule : List String → Prop) :=
+  ∃ r : Row, (all text)[r.number-1]? = some r ∧ File.Authored text r ∧
+    ∃ ws, Unicode.Sentence r.slice.toString.toList ws ∧ rule ws
+
+private theorem located {rule : List String → Prop} (doc : File.Document text rows stop) (row : File.At text file rows line)
+    (check : rule line.words) : Located text rule := by
+  obtain ⟨r,at_,src,rfl⟩ := row
+  refine ⟨r,?_,src,File.written r,(Unicode.tokens_iff _).mp rfl,check⟩
+  rw [←doc.all] at at_
+  simpa [File.lineAt,File.located] using at_
+
+private theorem in_body (doc : File.Document text rows stop) (site : File.FrameSite file rows d)
+    (write : Mentions d.body.toList rule) : Located text rule := by
+  obtain ⟨line,mem,mention⟩ := write
+  obtain ⟨_,_,_,_,at_⟩ := site.positions doc
+  exact located doc (at_ _ mem).1 mention
+
+theorem Original.exposure (src : Original text file f) (visible : n ∈ f.exposed) : Located text (Exposes n) := by
+  obtain ⟨_,_,_,doc,site,decl⟩ := src
+  exact in_body doc site (decl.exposes.mp visible)
+
+theorem Original.state (src : Original text file f) (request : (s,ns) ∈ f.states) : Located text (StatesAs s ns) := by
+  obtain ⟨_,_,_,doc,site,decl⟩ := src
+  exact in_body doc site (decl.named.mp request)
+
+def Heading (n : String) (fs ws : List String) := ws = "frame"::n::fs ∨ ws = "policy"::"frame"::n::fs
+
+theorem heading (frame : (d : Declaration).words = "frame"::n::fs) (shared : !d.isPrivate) :
+    Heading n fs d.header.words := by
+  unfold Declaration.isPrivate at shared
+  unfold Declaration.words at frame
+  unfold Heading
+  generalize d.header.words = words at *
+  split at frame <;> simp_all
+
+theorem Original.header (src : Original text file f) :
+    ∃ spec, Located text (Heading f.name spec) ∧ Layouts.Matches Spells spec f.fields := by
+  obtain ⟨rows,stop,d,doc,site,spec,form,public_,body⟩ := src
+  exact ⟨spec,located doc (site.positions doc).1 (heading form public_),body.header.2.2⟩
+
+theorem Original.member {i : Nat} (src : Original text file f) (hit : f.fields[i]? = some x) :
+    ∃ specs token, Located text (Heading f.name specs) ∧ specs[i]? = some token ∧ Spells token x := by
+  obtain ⟨specs,row,ordered⟩ := src.header
+  obtain ⟨w,at_,spell⟩ := ordered.index hit
+  exact ⟨specs,w,row,at_,spell⟩
+
+end ViveProofs.CoreSyntax.Schemas
+

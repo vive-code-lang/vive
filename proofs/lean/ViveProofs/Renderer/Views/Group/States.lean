@@ -1,0 +1,82 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Worker.Writes
+import ViveProofs.Renderer.Views.Group.Reach
+import ViveProofs.Renderer.Views.Group.Dispatch
+import ViveProofs.Renderer.Views.Group.Labels
+import ViveProofs.Renderer.Views.Group.Preflight
+import ViveProofs.Renderer.Views.Group.Entering
+import ViveProofs.Renderer.Views.Group.Leaving
+import ViveProofs.Renderer.Views.Group.Scalars
+
+/-! Each suspension retains the pure caller slots and their C
+    objects. Their backing remains live across worker edits.
+    The active and suspended invocations share one current heap
+    and a single upper bound on writable coordinates. -/
+namespace ViveProofs.Renderer.Views.Group
+open Vive Vive.Core Reference Native ViewC.Group
+open C.Views.Call (Site)
+open Interleaving (Addresses Confined)
+variable {p : Checked} {unit : C.TranslationUnit} {root sym : String} {policy : RunPolicy}
+section
+variable {notes : Core.Typing.Notes} {f g : Member p unit.definitions}
+variable {site : Site} {xs : List Nat} {ws : List CallWindow} {y n pc : Nat}
+
+abbrev Invocation (_b : Bridge f g site xs ws y n) (pc : Nat) :=
+  f.proc.code[pc]? = some (.step (.call g.key.1 [] xs ws) y n)
+
+def parked (_b : Bridge f g site xs ws y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
+  ⟨⟨f.proc,pc,moveArgs s xs⟩,xs,parents,y,n⟩
+
+def saved (b : Bridge f g site xs ws y n) (c : C.Views.Slots) : C.Views.Program.Saved :=
+  ⟨f.worker,c,b.routes,site⟩
+
+def input (b : Bridge f g site xs ws y n) (s : Slots) := entrySlots g.proc (Transfers.enter s b.plan)
+
+end
+
+structure Current (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
+    (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) : Prop where
+  member : f ∈ im.all
+  gates : Allowed f.gates start
+  live : labeled f pc
+  typed : Typed.Active p root notes policy f.proc start pc s
+  history : Reference.History p policy f.proc start pc s
+  normalized : C.Views.Normalized f.worker.vars c
+  storage : Storage f.worker.vars.length m s c
+  permits : Within (footprint f.worker.vars c) scope
+
+inductive Stack (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
+    Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
+  | root (form : Interface im.top f) : Stack im notes policy scope m f start [] []
+  | push {f g : Member p unit.definitions} {site : Site} (b : Bridge f g site xs ws y n) (where_ : Invocation b pc)
+      (before : Current im notes policy scope m f start pc s c)
+      (opened : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
+      (older : Stack im notes policy scope m f start ks ls) (form : Interface g current) :
+      Stack im notes policy scope m current (input b s) (parked b pc s parents :: ks) (saved b c :: ls)
+
+inductive Related (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
+    (initial : Memory) : Machine.Next → C.Views.Program.Next → Prop where
+  | next (cur : Current im notes policy scope m f start pc s c)
+      (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
+      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨C.label pc,c,m.regions⟩ ls)
+  | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit ok) s)
+      (st : Storage im.definition.worker.vars.length m s c) (edits : Confined scope initial m) :
+      Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
+
+variable {im : Image p root sym unit} {m next : Memory} {scope : Addresses}
+
+theorem Current.after (cur : Current im notes policy scope m f start pc s c) (edit : Confined scope m next) :
+    Current im notes policy scope next f start pc s c :=
+  ⟨cur.member,cur.gates,cur.live,cur.typed,cur.history,cur.normalized,cur.storage.after edit,cur.permits⟩
+
+theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
+    Stack im notes policy scope next f start ks ls := by
+  induction stack with
+  | root form => exact .root form
+  | push b site before prep _ form ih => exact .push b site (before.after edit) prep ih form
+
+theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.layout q w) (st : Storage w.params.length m s c) :
+    Storage w.vars.length m (entrySlots q s) (c ++ Array.replicate w.locals.length none) := by
+  simpa [C.Scalar.Worker.vars] using st.enter shape.2.2.2.1
+
+end ViveProofs.Renderer.Views.Group

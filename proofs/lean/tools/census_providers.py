@@ -84,7 +84,11 @@ def imports(previous, source):
             job = row['input']
             provider = job.get('provider')
             for label, physical in row.get('supplied', {}).get('client', {}).items():
-                if job['kind'] in ('vendored', 'forwarding'):
+                if job['kind'] == 'staged':
+                    path = job['copies'].get(label)
+                    if path is None:
+                        continue
+                elif job['kind'] in ('vendored', 'forwarding'):
                     base = f"$CENSUS/{job['kind']}/{provider}/{job['path']}/"
                     name = physical.removeprefix(base)
                     path = job['copies'].get(name, str(Path(job['path']).parent / name))

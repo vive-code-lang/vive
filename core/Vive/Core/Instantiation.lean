@@ -48,7 +48,8 @@ def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstan
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
   ProcInstance.reachableFromRoots roots p.methodCallees
 
-def finiteNativeInstantiations (p : Checked) : Result Unit := do
+/-- Parameter constraints from direct and late-bound call sites, in diagnostic order. -/
+def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) := do
   let receivers := p.methods.filter fun (_, row) => !row.receivers.isEmpty || !row.families.isEmpty
   let mut edges := []
   for caller in p.procs do
@@ -69,6 +70,9 @@ def finiteNativeInstantiations (p : Checked) : Result Unit := do
               if let some fixed := source.receiverBindings? policy then
                 let impl ← p.procedure target
                 edges := TypeGrowth.add edges caller.decl.name target impl.decl.params (types.tail.map (·.subst fixed))
-  TypeGrowth.check edges
+  return edges
+
+def finiteNativeInstantiations (p : Checked) : Result Unit := do
+  TypeGrowth.check (← p.nativeEdges)
 
 end Vive.Core

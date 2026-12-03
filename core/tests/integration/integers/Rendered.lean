@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.C.Scalar.Shared.Program
+import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Rendered.Groups
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
@@ -133,7 +135,7 @@ private def pairedCase : IO Unit := do
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name .paired)
   let symbol := l.toModule.symbol name
   let store := checked.chain.image.root.worker.storage
-  let run := fun x => Program.invoke checked.unit.definitions symbol 20 (store [x,2,17])
+  let run := fun x => Shared.call checked.unit.definitions symbol 20 (store [x,2,17])
   let .returned true out := run (2^63-1) | throw (IO.userError "expected the product to fit")
   unless (out 2).bind Cell.contents == some (2^64-2) do throw (IO.userError "incorrect low product")
   let .returned false old := run (2^63) | throw (IO.userError "expected the product to overflow")
@@ -141,6 +143,38 @@ private def pairedCase : IO Unit := do
   let wrong := checked.unit.definitions.map (·.replace "= product.hi;" "= product.lo;")
   if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong} .paired).isOk then
     throw (IO.userError "validated an altered product field")
+
+private def specializedCase : IO Unit := do
+  let compile := fun (flag : Nat) => do
+    let text := "places: word\nfn spend(mode, edit n)\n  guard mode == 0\n  while 0 < n\n    n -%= 1\n" ++
+      "fn outer(edit n)\n  spend(" ++ toString flag ++ ", edit n)?\n"
+    let raw ← Vive.Compiler.fromSource text
+    let (g,_) ← raw.prepareRoots "outer"
+    let l ← Lowering.prepare g "outer" "" false
+    let verified ← Vive.Compiler.Rendered.Groups.verify g l "outer"
+    return (g,l,verified.unit,verified.chain.image.root.worker)
+  let run := fun (l : Lowering) (u : Vive.C.TranslationUnit) (w : Worker) =>
+    Program.invoke u.definitions (l.toModule.symbol "outer") 30 (w.storage [4])
+  let (_,l₀,u₀,w₀) ← IO.ofExcept (compile 0)
+  let (g,l,u,w) ← IO.ofExcept (compile 1)
+  let .returned true a := run l₀ u₀ w₀ | throw (IO.userError "expected zero mode to run the loop")
+  let .returned false b := run l u w | throw (IO.userError "expected mode one to refuse")
+  unless (a 0).bind Cell.contents == some 0 && (b 0).bind Cell.contents == some 4 do
+    throw (IO.userError "wrong loop effect after specializing the helper")
+  let audit := Vive.Compiler.Optimization.WordDecisions.certify
+  let .ok (n,_) := audit l "outer" | throw (IO.userError "unproved specialized branch")
+  let stale := l.workerFrames.map fun f =>
+    match l₀.workerFrames.find? (·.proc.decl.name == f.proc.decl.name) with
+    | none => f
+    | some old => {f with wordDecisions := old.wordDecisions}
+  if n == 0 || (audit {l with workerFrames := stale} "outer").isOk then
+    throw (IO.userError "accepted word decisions from a different caller")
+  let sym := l.toModule.symbol "spend"
+  let selected := fun d => (Parser.parseWorker d).any (·.name == sym)
+  let some stale := u₀.definitions.find? selected | throw (IO.userError "missing helper")
+  let wrong := {u with definitions := u.definitions.map fun d => if selected d then stale else d}
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph "outer" (l.toModule.symbol "outer") wrong).isOk then
+    throw (IO.userError "accepted a helper specialized for a different caller")
 
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
@@ -151,7 +185,7 @@ private def groupCase : IO Unit := do
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name)
   let w := checked.chain.image.root.worker
   let symbol := l.toModule.symbol name
-  let run := fun den => Program.invoke checked.unit.definitions symbol 100 (w.storage [24,den,111,222])
+  let run := fun den => Shared.call checked.unit.definitions symbol 100 (w.storage [24,den,111,222])
   let .returned true out := run 18 | throw (IO.userError "expected fraction to return")
   unless (out 2).bind Cell.contents == some 4 && (out 3).bind Cell.contents == some 3 do
     throw (IO.userError "incorrect fraction after GCD call")
@@ -166,10 +200,13 @@ private def groupCase : IO Unit := do
   let (g,_) ← IO.ofExcept (source.prepareRoots "recursive")
   let l ← IO.ofExcept (Lowering.prepare g "recursive" "" false)
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "recursive")
-  let run := fun fuel => Program.invoke checked.unit.definitions (l.toModule.symbol "recursive") fuel
+  let run := fun fuel => Shared.call checked.unit.definitions (l.toModule.symbol "recursive") fuel
     (checked.chain.image.root.worker.storage [9])
-  let .running _ _ stack := run 20 | throw (IO.userError "expected a pending recursive call")
-  unless stack.length > 1 do throw (IO.userError "missing nested continuations")
+  let .running _ frame cur stack := run 20 | throw (IO.userError "expected a pending recursive call")
+  unless stack.length > 1 && frame.slot 0 == 0 && stack.all (fun s => s.frame.slot 0 == 0) do
+    throw (IO.userError "lost the original address in a recursive borrow")
+  unless ((cur.store 0).bind Cell.contents).any (· < 9) do
+    throw (IO.userError "nested decrement is missing from the caller's cell")
   let .returned true out := run 100 | throw (IO.userError "expected recursive return")
   unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
 
@@ -270,6 +307,7 @@ def main : IO Unit := do
   sumCase
   countCase
   groupCase
+  specializedCase
   selectionCase
   literalCase
   productCase
@@ -287,7 +325,8 @@ def main : IO Unit := do
   let mut workers := 0
   for q in graph.procs do
     let l ← IO.ofExcept (Lowering.prepare graph q.decl.name "" false)
-    if ["update","unsigned","quotient","remainder","shift","magnitude","negative","same_on_overflow"].contains q.decl.name then
+    if ["update","wrapping","signed_less","flags_differ","unsigned","quotient","remainder","shift","magnitude",
+      "negative","same_on_overflow"].contains q.decl.name then
       let v ← IO.ofExcept (ScalarC.verify graph l q.decl.name)
       workers := workers + 1
       if q.decl.name == "update" then
@@ -297,6 +336,18 @@ def main : IO Unit := do
         let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
         if (ScalarC.Workers.certify v.image.proc parsed).isOk then
           throw (IO.userError "validated a worker with an incorrect refusal exit")
+      if q.decl.name == "signed_less" then
+        worker v.image (-32768) 32767 (some 1)
+        worker v.image 32767 (-32768) (some 0)
+      if q.decl.name == "flags_differ" then
+        worker v.image 1 1 (some 0)
+        worker v.image 0 1 (some 1)
+      if q.decl.name == "wrapping" then
+        worker v.image 65535 65535 (some 1)
+        let wrong := v.image.definition.text.replace "(uint64_t)" ""
+        let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing narrow multiply")
+        if (ScalarC.Workers.certify v.image.proc parsed).isOk then
+          throw (IO.userError "validated a wrapping multiply with signed integer promotions")
       if q.decl.name == "same_on_overflow" then worker v.image 125 3 (some 125)
     for frame in l.workerFrames do
       let e := l.emitter frame

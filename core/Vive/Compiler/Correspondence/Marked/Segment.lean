@@ -45,7 +45,7 @@ inductive Segment (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle �
         (restoreArgs (moveArgs s xs) xs (restoreParents parents out.slots)) out.mem host
         (trace ++ [⟨.procedure name, actual, out.ok, out.slots⟩])
 
-private theorem Segment.follow (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
+theorem Segment.follow (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
     (tail : Observes p policy oracle q pc s m h rest point mem host) :
     Observes p policy oracle q 0 (entrySlots q args) m₀ h₀ (trace ++ rest) point mem host := by
   induction seen generalizing rest with

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Views
+import Vive.Compiler.Correspondence.Marked.Host
+import Vive.Compiler.Correspondence.Marked.Division
 import Vive.Compiler.Correspondence.Marked.Stored
 
 namespace Vive.Compiler.Correspondence.Marked
@@ -9,6 +10,8 @@ open Core Reference
 comparisons have their own rules because they can consume source actions. -/
 def transfer (regs : Registers) : Op → Option (Bool × Registers)
   | .clear dst | .drop dst => some (true, regs.set! dst .vacant)
+  | .host (.field dst src _ _ position) => some (true, regs.set! dst (.field (.deref regs[src]!) position))
+  | .scalar dst (.wordOfBool src) | .scalar dst (.copy src) => some (true, regs.set! dst regs[src]!)
   | .scalar dst (.project src path) => some (true, regs.set! dst (.place regs[src]! path))
   | .borrow dst src path => some (true, regs.set! dst (.reference (.place regs[src]! path)))
   | .len dst src => some (true, regs.set! dst (.length regs[src]!))
@@ -50,8 +53,26 @@ private theorem opened (match_ : Agrees env regs slots)
 theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op = some (ok, next))
     (ran : runOp policy slots m op = .ok out) : out.ok = ok ∧ Agrees env next out.slots := by
   cases op <;> try contradiction
+  case host op =>
+    cases op <;> try contradiction
+    cases step
+    exact agree.hostField ran
   case scalar dst op =>
     cases op <;> try contradiction
+    case wordOfBool src =>
+      cases step
+      obtain ⟨_,raw,done⟩ := Result.bind_ok ran
+      obtain ⟨_,read,converted⟩ := Result.bind_ok raw
+      cases converted
+      cases done
+      exact ⟨rfl,agree.put (agree.read read) dst⟩
+    case copy src =>
+      cases step
+      obtain ⟨_,raw,done⟩ := Result.bind_ok ran
+      obtain ⟨v,read,val⟩ := Result.bind_ok raw
+      cases val
+      cases done
+      exact ⟨rfl,agree.put (agree.live read) dst⟩
     case project src path =>
       cases step
       obtain ⟨_,raw,done⟩ := Result.bind_ok ran
@@ -123,7 +144,11 @@ may create a view. Its refusal retains the original slots. -/
 def inspect (regs : Registers) : Op → Option (Test × Registers)
   | .caseOf src tag fields false =>
     if regs[src]! matches .alternative .. then none else regs.matchCase src tag fields
+  | .divmod q r a b => some (Test.nonzero (regs.read b),regs.divmod q r a b)
   | .cmp fn a b => some (⟨fn,regs.read a,regs.read b⟩,regs)
+  | .host (.get dst src index) =>
+    let item := Atom.element regs[src]! (regs.read index)
+    some (Test.present item,regs.set! dst item)
   | .openWindow ⟨dst,src,start,count,none⟩ =>
     let child := regs.child src start count
     some (Test.present child,regs.set! dst child)
@@ -138,10 +163,17 @@ theorem Agrees.inspects (agree : Agrees env regs slots) (check : inspect regs op
     simp only [inspect] at check
     split at check <;> try contradiction
     exact agree.matchCase check ran
+  case divmod =>
+    cases check
+    exact agree.divmod ran
   case cmp =>
     cases check
     obtain ⟨v,eq⟩ := agree.cmp ran
     exact ⟨v,by simpa [eq] using agree⟩
+  case host op =>
+    cases op <;> try contradiction
+    cases check
+    exact agree.hostGet ran
   case openWindow w =>
     obtain ⟨_,_,_,_,series⟩ := w
     cases series

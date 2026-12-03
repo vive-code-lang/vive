@@ -19,9 +19,16 @@ inductive Plan (p : Checked) (names : List String) where
   | partitioned (ok : inventory p (fun _ => bounded)) (jobs : gates p true)
       (grants : Hosted.permissions p names) (slices : Hosted.Partitions p names)
 
-def Plan.input {p : Checked} (q : CheckedProc) (args : Slots) (m : Memory) : Plan p names → Prop
-  | .partitioned .. => Hosted.ExclusiveArgs p.records q args ∧ Occupied m
+def Plan.input {p : Checked} (q : CheckedProc) (args : Slots) (_ : Memory) : Plan p names → Prop
+  | .partitioned .. => Hosted.ExclusiveArgs p.records q args
   | _ => True
+
+def Plan.unrestricted (q : CheckedProc) : Plan p names → Bool
+  | .partitioned .. => isolatedInput q
+  | _ => true
+
+theorem Plan.any_memory (ok : Plan.unrestricted q plan) : Plan.input q args mem plan := by
+  cases plan <;> first | trivial | exact isolatedArgs ok
 
 def plan? (scope : Hosted.Certificate src p name) : Result (Plan p scope.frame.names) := do
   if reads : inventory p (fun _ => readOnly) then return .shared reads
@@ -59,7 +66,7 @@ theorem Certificate.connection (c : Certificate source p name) (argsOk : c.input
   cases plan with
   | shared check => exact reading check typed progress
   | independent data jobs => exact paired data jobs typed progress
-  | partitioned data jobs grants split => exact partitioned data jobs grants split typed other.1 other.2 progress
+  | partitioned data jobs grants split => exact partitioned data jobs grants split typed other progress
 
 /-- Every tick list of sufficient length realizes the same terminal
     result and the same memory. All shorter prefixes are still live. -/

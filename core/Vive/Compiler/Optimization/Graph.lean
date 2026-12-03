@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Dispatch
 import Vive.Compiler.Optimization.Convergence
+import Vive.Compiler.Optimization.Intervals
 import Vive.Compiler.Optimization.Fusion
 import Vive.Compiler.Optimization.LoanFlow
 import Vive.Compiler.Optimization.Retention
@@ -21,23 +22,30 @@ open Analysis.Reachable
 
 structure Information where
   tags : Option (Thunk (Option (Array (Option Tags.Table))))
+  intervals : Thunk (Option (Array (Option Intervals.Row)))
   rows : Thunk Composition.Rows
   copies : Thunk (Option (Array (Option Frame.Homes.Facts)))
   loans : Thunk (Option (Array (Option Loans.Facts)))
   cells : Thunk (Option (Array (Option Cells.Facts)))
+
+def Information.track (a : CheckedProc) (kept : Thunk CallFrame.Plan) (seed : Homes.Facts) (rows : Thunk Composition.Rows)
+    (tags : Option (Thunk (Option (Array (Option Tags.Table))))) : Information :=
+  let cells := Cells.table kept a
+  let loans := Loans.table kept a
+  { tags
+    intervals := Thunk.mk fun _ => Intervals.infer kept a seed
+    rows
+    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
+    loans
+    cells }
 
 /-- Share the analyses across all sites of a procedure. Force one only
 when a proposed rewrite needs its result. -/
 @[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
     (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p)
     (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) (mode : Assumptions := .frame) : Information :=
-  let cells := Cells.table kept a
-  let loans := Loans.table kept a
-  { tags := if mode = .unrestricted then some (Tags.table p a kept) else none
-    rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
-    loans
-    cells }
+  let rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
+  Information.track a kept seed rows (if mode = .unrestricted then some (Tags.table p a kept) else none)
 
 def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
   records
@@ -47,6 +55,7 @@ def Information.site (f : Information) (records : List Record) (proc : Proc) (pc
   copies := Thunk.mk fun _ => Flow.row f.copies.get pc
   loans := Thunk.mk fun _ => Flow.row f.loans.get pc
   cells := Thunk.mk fun _ => Flow.row f.cells.get pc
+  intervals := Thunk.mk fun _ => Flow.row f.intervals.get pc
 
 def shapes (source : Scope) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
   (information source.program p a (kept := preserved p source.mode) (seed := seed) (mode := source.mode)).site p.records a.decl pc

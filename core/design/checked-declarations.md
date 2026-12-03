@@ -198,8 +198,10 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
 | `valueResults` | For every successful return in the selected Reference graph, do the words encode a value of the declared result type, with a valid tag, in-range active fields and zero padding? Checks the helper contracts and inductive loop assertions used along the return paths. When `renderedValue` proves correspondence, the public C stores deliver the same encoding. [Result reader](../Vive/Compiler/ValueABI/Results.lean), [C delivery](../../proofs/lean/ViveProofs/ABI/Tuple/Canonical.lean) |
+| `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean), [captured files](../../proofs/lean/ViveProofs/Renderer/Views/Document.lean) |
 | `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
-| `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
+| `renderedHost` | Does the complete default C export for immutable host records, typed slices or text agree with `runHostObserved`? Checks the public record declarations, range and alias guards, worker bodies, omitted bounds checks and ordered result stores. A direct comparison preserves the instruction budget. An optimized comparison preserves finite replies. The caller supplies initialized storage matching the nested `HostInput` values and a checked runtime header. `ViveProofs.ABI.Mapped.Host.certifyFiles` accepts an application mapping for `--c-host`. [Reader](../Vive/Compiler/Rendered/Host.lean), [host input and reply proof](../../proofs/lean/ViveProofs/ABI/Mapped/Host.lean), [optimizer link](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Optimization.lean), [linked header](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean) |
+| [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
 | `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
@@ -279,7 +281,7 @@ different tick to the next action.
 
 | Query field | What to inspect |
 | --- | --- |
-| `librarySemantics` | The exact result of a recognized library operation and the maximum number of serial Reference instructions. For [sorted search](../../surface/spec/SPEC.md#s-library-044), use `./dev coverage surface/std/search.vive bounds --core-library core/std/search.vive`. The [library proofs](../../proofs/lean/ViveProofs/Libraries.lean) connect each result to the supplied source and the selected Reference runner. |
+| `librarySemantics` | The exact result of a recognized library operation and the maximum number of serial Reference instructions. For [sorted search](../../surface/spec/SPEC.md#s-library-044), use `./dev coverage surface/std/search.vive bounds --core-library core/std/search.vive`. The [functional contracts](../../proofs/lean/ViveProofs/Libraries.lean) connect each result to the supplied source and the selected Reference runner. [Standard.certify](../../proofs/lean/ViveProofs/Libraries/Standard.lean) checks all 118 public functions in 11 authored Surface modules through clients, including the two scoped iterator observations. |
 | `referenceFrame` | Live and suspended slots, nested storage, exact loan roots, and release records through calls and faults. |
 | `scheduledOwnership`, `hostedExecution` | Ownership and storage in all workers and their parked callers after any successful finite sequence of scheduler steps. A hosted run includes resources held outside the task tree. |
 | `byteAuthority` | Backing of original storage and confinement of writes to the mutable entry ranges, including typed views. A serial proof can also cover explicit faults. |
@@ -400,6 +402,14 @@ alias handling, both exits and symbolic cleanup. `nativeBounds` reports
 by origin, including those that retain a check. `scheduledBounds`
 checks the transformed graph at live workers, even when the right worker
 runs first. Open the named result for any additional `providerFacts`.
+
+`nativeWordDecisions` counts the comparisons that an ordinary instruction
+plan would replace with fixed branches. For each such comparison reached
+from the selected root in the optimized graph, a successful Reference step
+has the same target as the emitted jump. The proof follows caller inputs
+and loop backedges. A conditional result lists the provider inputs that
+must retain their values. Try `./dev coverage core/std/adler32.vive adler32_update`.
+[Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
 
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and

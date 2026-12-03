@@ -7,8 +7,7 @@ import ViveProofs.Parser.Syntax
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Parser (parseEffects)
-open scoped Vive.Surface.Pass.Recursion
+open Vive.Surface.Parser (effectName effectSet parseEffects)
 open Grammar (Rule Rules Supplies)
 open Grammar.Rule (literal ref)
 local infixr:60 " ⋅ " => Rule.seq
@@ -31,39 +30,38 @@ inductive Effects (s : Cursor) : Option (Array Token) → Cursor → Prop
       (next : (token (advance (advance (advance (advance s))))).text ≠ "!") :
       Effects s (some #[token (advance (advance s))]) (advance (advance (advance (advance s))))
 
-private theorem loop_reads (f : Unit → α → Vive.Surface.Parse (ForInStep α)) :
-    Reads (forIn Lean.Loop.mk init f) s a t ↔ Steps (fun b s x t => Reads (f () b) s x t) init s a t :=
-  forIn_iff f
+inductive EffectSet (s : Cursor) : Array Token → Cursor → Prop
+  | empty (open_ : (token s).text = "{") (close : (token (advance s)).text = "}") :
+      EffectSet s #[] (advance (advance s))
+  | grant (open_ : (token s).text = "{") (name : (token (advance s)).text = "spawn")
+      (close : (token (advance (advance s))).text = "}") :
+      EffectSet s #[token (advance s)] (advance (advance (advance s)))
+
+theorem effect_name_iff : Reads effectName s val t ↔ (token s).text = "spawn" ∧ token s = val ∧ advance s = t := by
+  simp [effectName,reads_ite,and_assoc,exists_and_left,exists_eq_left']
+
+theorem effect_set_iff : Reads effectSet s val t ↔ EffectSet s val t := by
+  simp [effectSet,effect_name_iff,and_assoc,exists_and_left,exists_eq_left']
+  constructor
+  · rintro ⟨open_,(⟨_,name,cl,rfl,rfl⟩ | ⟨cl,rfl,rfl⟩)⟩
+    · exact .grant open_ name cl
+    · exact .empty open_ cl
+  · intro h
+    cases h <;> simp_all
 
 theorem effects_iff : Reads parseEffects s val t ↔ Effects s val t := by
-  simp only [parseEffects, reads_bind, reads_ite, reads_pure, reads_peek, reads_error, reads_take, reads_expect,
-    exists_eq_left', exists_and_left, and_assoc, loop_reads]
-  simp [and_assoc, exists_and_left, exists_eq_left']
+  simp [parseEffects,reads_ite,effect_set_iff,and_assoc,exists_and_left,exists_eq_left']
   constructor
-  · rintro (⟨no,rfl,rfl⟩ | ⟨head,start,h⟩)
+  · rintro (⟨no,rfl,rfl⟩ | ⟨open_,_,_,set_,next,rfl,rfl⟩)
     · exact .absent no
-    rcases h with ⟨_,effects,u,steps,next,rfl,rfl⟩ | ⟨stop,next,rfl,rfl⟩
-    · cases steps with
-      | done end_ =>
-        simp at end_
-        obtain ⟨grant,stop,rfl,rfl⟩ := end_
-        exact .spawn head start grant stop next
-      | more first rest =>
-        simp at first
-        obtain ⟨grant,_,_,rfl,_⟩ := first
-        -- A second effect must name spawn and be distinct from the first one.
-        cases rest with
-        | done second | more second _ =>
-          simp [grant] at second
-          exact (second.2.1 second.1.symm).elim
-    · exact .empty head start stop next
+    cases set_ with
+    | empty start close => exact .empty open_ start close next
+    | grant start name close => exact .spawn open_ start name close next
   · intro h
     cases h with
-    | absent head => exact .inl ⟨head,rfl,rfl⟩
-    | empty head start stop next => exact .inr ⟨head,start,.inr ⟨stop,next,rfl,rfl⟩⟩
-    | spawn head start grant stop next =>
-      refine .inr ⟨head,start,.inl ⟨by simp [grant],_,_,?_,next,rfl,rfl⟩⟩
-      exact .done (by simp [grant,stop])
+    | absent no => exact .inl ⟨no,rfl,rfl⟩
+    | empty head start close next => exact .inr ⟨head,_,_,.empty start close,next,rfl,rfl⟩
+    | spawn head start grant close next => exact .inr ⟨head,_,_,.grant start grant close,next,rfl,rfl⟩
 
 theorem Effects.span (h : Effects s value t) : Span s t := by
   cases h with

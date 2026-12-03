@@ -4,35 +4,52 @@ import Vive.Core.Native.MappedC.Bodies.Context
 /-! Compare logical field ordinals, values and tests with their mapped
 C selectors and expressions. Each rule states its input requirements. -/
 namespace Vive.Core.Native.MappedC.Bodies
-open Vive.C.Mapped.Body (Expr Test Element)
+open Vive.C.Mapped.Body (Vars Expr Test Element)
+open ScalarC.Workers (Formula)
 
-inductive Computes (s : Schema) (r : Row) : Op → Nat → Logical → Expr → Prop where
-  | set (arg : hasWord r x) : Computes s r (.set d x) d .word (.value x)
-  | copy (arg : (i,t) ∈ r) : Computes s r (.scalar d (.copy i)) d t (.value (.reg i))
-  | flag (arg : (i,.flag) ∈ r) : Computes s r (.scalar d (.wordOfBool i)) d .word (.fromFlag i)
-  | add (a : hasWord r x) (b : hasWord r y) : Computes s r (.bin .add d x y) d .word (.add x y)
-  | length (arg : (i,t) ∈ r) (extent : hasLength t) : Computes s r (.len d i) d .word (.length i)
+/-- A logical word operand loads the declared uint64_t object that
+resolves to its slot in the parsed C function. -/
+def destination (vs : Vars) (i : Nat) : Option Vive.C.Scalar.Variable := do
+  let v ← vs.slot? i
+  if v.ty = .word ∧ vs.id? v.place = some i then return ⟨.u64,v.name,v.pointer⟩
+  else none
+
+def home (vs : Vars) (i : Nat) := (destination vs i).map Vive.C.Scalar.Variable.place
+
+def homes (vs : Vars) : ScalarC.Homes := ⟨home vs,fun _ => false⟩
+
+inductive Computes (vs : Vars) (s : Schema) (r : Row) : Op → Nat → Logical → Expr → Prop where
+  | set (arg : hasWord r x) : Computes vs s r (.set d x) d .word (.value x)
+  | copy (arg : (i,t) ∈ r) : Computes vs s r (.scalar d (.copy i)) d t (.value (.reg i))
+  | flag (arg : (i,.flag) ∈ r) : Computes vs s r (.scalar d (.wordOfBool i)) d .word (.fromFlag i)
+  | literal : Computes vs s r (.scalar d (.boolSet b)) d .flag (.literal b)
+  | different (a : (x,.flag) ∈ r) (b : (y,.flag) ∈ r) :
+      Computes vs s r (.scalar d (.boolXor x y)) d .flag (.different x y)
+  | numeric (f : Formula) (reads : ∀ x ∈ f.args, hasWord r x) (target : f.targetAt (homes vs) = some e) :
+      Computes vs s r (f.source d) d .word (.numeric e)
+  | length (arg : (i,t) ∈ r) (extent : hasLength t) : Computes vs s r (.len d i) d .word (.length i)
   | field (arg : (i,.host (.record name)) ∈ r) (mapping : s.field name j = some f) :
-      Computes s r (.host (.field d i name f.name j)) d f.ty (.field i f.select)
+      Computes vs s r (.host (.field d i name f.name j)) d f.ty (.field i f.select)
 
-structure Assignment (s : Schema) (r : Row) (op : Op) where
+structure Assignment (vs : Vars) (s : Schema) (r : Row) (op : Op) where
   dst : Nat
   sort : Logical
   rhs : Expr
-  computes : Computes s r op dst sort rhs
+  computes : Computes vs s r op dst sort rhs
 
-private def typed (r : Row) (i : Nat) : Option {t // (i,t) ∈ r} := do
+def typed (r : Row) (i : Nat) : Option {t // (i,t) ∈ r} := do
   let t ← r.lookup i
   if h : (i,t) ∈ r then some ⟨t,h⟩ else none
 
-def assignment? (s : Schema) (r : Row) : (op : Op) → Option (Assignment s r op)
+def assignment? (vs : Vars) (s : Schema) (r : Row) : (op : Op) → Option (Assignment vs s r op)
   | .set d x => if h : hasWord r x then some ⟨d,_,_,.set h⟩ else none
   | .scalar d (.copy i) => do
     let ⟨t,h⟩ ← typed r i
     return ⟨d,t,_,.copy h⟩
   | .scalar d (.wordOfBool i) => if h : (i,.flag) ∈ r then some ⟨d,_,_,.flag h⟩ else none
-  | .bin .add d a b =>
-    if h : hasWord r a ∧ hasWord r b then some ⟨d,_,_,.add h.1 h.2⟩ else none
+  | .scalar d (.boolSet _) => some ⟨d,_,_,.literal⟩
+  | .scalar d (.boolXor x y) =>
+    if h : (x,.flag) ∈ r ∧ (y,.flag) ∈ r then some ⟨d,_,_,.different h.1 h.2⟩ else none
   | .len d i => do
     let ⟨t,h⟩ ← typed r i
     if l : hasLength t then some ⟨d,_,_,.length h l⟩ else none
@@ -43,14 +60,23 @@ def assignment? (s : Schema) (r : Row) : (op : Op) → Option (Assignment s r op
         some ⟨d,f.ty,.field i f.select,h.2 ▸ .field h.1 mapping⟩
       else none
     | none => none
-  | _ => none
+  | op => do
+    let ⟨dst,f,original⟩ ← ScalarC.Workers.writes op
+    if reads : ∀ x ∈ f.args, hasWord r x then
+      match target : f.targetAt (homes vs) with
+      | some e => return ⟨dst,.word,.numeric e,original ▸ .numeric f reads target⟩
+      | none => none
+    else none
 
 inductive Decides (r : Row) : Op → Test → Prop where
   | cmp (a : hasWord r x) (b : hasWord r y) : Decides r (.cmp op x y) (.cmp op x y)
+  | flagEq (a : (x,.flag) ∈ r) (b : (y,.flag) ∈ r) : Decides r (.boolEq x y) (.flagEq x y)
   | text (a : (x,.host .text) ∈ r) (b : (y,.host .text) ∈ r) : Decides r (.host (.textEq x y)) (.equal x y)
 
 def condition? (r : Row) : (op : Op) → Option {test // Decides r op test}
   | .cmp _ a b => if h : hasWord r a ∧ hasWord r b then some ⟨_,.cmp h.1 h.2⟩ else none
+  | .boolEq a b =>
+    if h : (a,.flag) ∈ r ∧ (b,.flag) ∈ r then some ⟨_,.flagEq h.1 h.2⟩ else none
   | .host (.textEq a b) =>
     if h : (a,.host .text) ∈ r ∧ (b,.host .text) ∈ r then some ⟨_,.text h.1 h.2⟩ else none
   | _ => none

@@ -28,7 +28,7 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
   match st with
   | .ret site (some e) => returns c site (← eval c e)
   | .usingOwner pol name e => use c pol name e
-  | .bind n _ e => bindName n (← eval c e)
+  | .bind n _ e | .capture n e => bindName n (← eval c e)
   | .unpack _ ns e => unpackRecord c ns (← eval c e)
   | .assign n e => assign n.text (← eval c e)
   | .transfer tok => loopTransfer tok.text
@@ -51,7 +51,7 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)
   | .patternBind t ns e failure =>
-    unless ← pattern c t ns (← eval c e) do inScope <| block c failure.toList
+    unless ← refutable c t ns (← eval c e) do inScope <| block c failure.toList
   | .branch expr y n =>
     if ← condition c expr then inScope <| block c y.toList
     else inScope <| block c n.toList
@@ -87,14 +87,15 @@ structure Procedure where
   ports : Ports
   script : Script
 
-def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded) : Result Procedure := do
+def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded)
+    (interpret : Ports → Nat → Script → Protocol := Script.protocol) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
   let frame ← interface c
   let body := do
     entry c frame
     block c stmts.toList
-  return ⟨frame.ports, body.run {records,counts} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records,counts,interpret} (fun _ _ => .unsupported "body without return")⟩
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure

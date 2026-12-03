@@ -209,6 +209,12 @@ private theorem grants_worker (distinct : (qs.map (·.decl.name)).Nodup) (mem : 
 def all (p : Checked) (faults : Std.HashSet String) :=
   if protocols p then grants p faults p.procs else {}
 
+theorem supplied (on : protocols p) (names : (p.procs.map (·.decl.name)).Nodup) (member : q ∈ p.procs)
+    (ok : ∃ held, Protocols p q held faulty) : Protocols p q ((all p faulty).getD q.decl.name {}) faulty := by
+  have found := grants_worker (p:=p) (faults:=faulty) names member
+  simp only [all,on,if_true,Std.HashMap.getD_eq_getD_getElem?,found,Option.getD_some]
+  exact infer_iff.mpr ok
+
 theorem replace (typed : WellTyped p root notes) :
     WellTyped p root {notes with grants := all p notes.faulty} := by
   refine ⟨typed.entry,typed.procedures,typed.records,typed.fields,typed.preservation,

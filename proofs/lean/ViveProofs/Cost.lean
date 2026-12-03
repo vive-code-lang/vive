@@ -4,4 +4,8 @@ import ViveProofs.Cost.Contexts
 import ViveProofs.Cost.Vacancy
 import ViveProofs.Cost.Replay
 import ViveProofs.Cost.Issuance
-import ViveProofs.Cost.Cache.Inputs
+import ViveProofs.Cost.Cache.Typed
+import ViveProofs.Cost.Generics.Arguments
+import ViveProofs.Cost.Grants
+import ViveProofs.Cost.Specialization
+import ViveProofs.Cost.Levels

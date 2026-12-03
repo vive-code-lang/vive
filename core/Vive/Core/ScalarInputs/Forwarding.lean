@@ -48,8 +48,21 @@ def permits (formals : List Formal) (i : Nat) : Instr → Bool
   | .step op .. => primitiveKeeps i op
   | _ => true
 
-def validates (p : Checked) (formals : List Formal) (key : Formal) : Bool :=
-  (p.findProc? key.1).any fun proc =>
+/-- Build graph-wide facts at most once, and only if forwarding needs them. -/
+structure Forwarding (p : Checked) where
+  find? : String → Option CheckedProc
+  bound : Thunk Nat := Thunk.mk fun _ => p.procs.foldl (fun n proc => n + proc.decl.args.length) 0
+  linked : Thunk Bool := Thunk.mk fun _ => p.procs.any (fun q => q.decl.nativeLeaf matches some (.linked _))
+
+abbrev Forwarding.direct (p : Checked) : Forwarding p := { find? := p.findProc? }
+
+def Forwarding.indexed (p : Checked)
+    (procs := Thunk.mk fun _ => p.proceduresByName) : Forwarding p :=
+  { find? := fun n => procs.get[n]? }
+
+def validates (p : Checked) (formals : List Formal) (key : Formal)
+    (ctx := Forwarding.direct p) : Bool :=
+  (ctx.find? key.1).any fun proc =>
     eligible proc key.2 && proc.code.all (permits formals key.2)
 
 /-- Explicit targets of a generic procedure that also has a default body. -/
@@ -61,28 +74,29 @@ def specializations (p : Checked) (name : String) : List (List Ty × String) :=
 /-- Only visit parameters reached by forwarding this actual. Every queued
     parameter is distinct. The program's formal count bounds the search
     even for mutually recursive procedures. -/
-private def collect (p : Checked) : Nat → List Formal → List Formal → List Formal
+private def collect (p : Checked) (ctx : Forwarding p) : Nat → List Formal → List Formal → List Formal
   | 0, _, seen | _ + 1, [], seen => seen
   | fuel + 1, key :: todo, seen =>
     let seen := key :: seen
     let enqueue := fun (todo : List Formal) (child : Formal) =>
       if seen.contains child || todo.contains child then todo else child :: todo
     let todo := (specializations p key.1).foldl (fun rest entry => enqueue rest (entry.2,key.2)) todo
-    let pending := (p.findProc? key.1).elim todo fun proc =>
+    let pending := (ctx.find? key.1).elim todo fun proc =>
       proc.code.foldl (init := todo) fun todo instr => match instr with
         | .step (.call name _ args _) .. =>
           args.zipIdx.foldl (init := todo) fun todo (a,j) =>
             if a == key.2 then enqueue todo (name,j) else todo
         | _ => todo
-    collect p fuel pending seen
+    collect p ctx fuel pending seen
 
-def forwardingPlan (p : Checked) (key : Formal) :=
-  collect p (p.procs.foldl (fun n proc => n + proc.decl.args.length) 0) [key] []
+def forwardingPlan (p : Checked) (key : Formal) (ctx := Forwarding.direct p) :=
+  collect p ctx ctx.bound.get [key] []
 
-def preserves (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
+def preserves (p : Checked) (callee : CheckedProc) (i : Nat)
+    (ctx := Forwarding.direct p) : Bool :=
   ((specializations p callee.decl.name).isEmpty && readOnly callee i) || Id.run do
     let key := (callee.decl.name,i)
-    let formals := forwardingPlan p key
-    return formals.contains key && formals.all (validates p formals)
+    let formals := forwardingPlan p key ctx
+    return formals.contains key && formals.all (fun pair => validates p formals pair ctx)
 
 end Vive.Core.ScalarInputs

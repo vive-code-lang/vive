@@ -57,6 +57,7 @@ def main():
             freezes[relative] = frozen
     report = dict(status='running', route='literal-position-runtime-v1', phase=args.phase,
         source_revision=revision, core_tools_built_from=build, freezes=freezes,
+        fault_diagnostic=faults.FAULT_DIAGNOSTIC,
         commands=[], artifacts=[], observations=[], core_admissions=0,
         source_reference_observations=0, source_native_observations=0,
         manual_reference_observations=0, manual_native_observations=0, observer_checks=0,

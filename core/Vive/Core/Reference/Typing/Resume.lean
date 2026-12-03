@@ -10,7 +10,7 @@ variable {resources : Resources}
 
 variable {i j : Nat} {slot : Slot} {d : Proc} {xs : List Nat}
 
-private theorem borrowed (sig : Signature (env p d plan)) (formal : d.args[j]? = some slot)
+theorem borrowed_formal (sig : Signature (env p d plan)) (formal : d.args[j]? = some slot)
     (kind : slot.ty.isBorrowed) :
     (slot.live = true ↔ slot.origins = none) ∧ (slot.live → d.liveOnExit ok slot) := by
   obtain ⟨_, _, _, _, _, _, _, slots⟩ := sig
@@ -44,7 +44,7 @@ private theorem parents (sig : Signature (env p d plan)) (app : Application g d 
   rw [pos]
   intro j window a hit
   obtain ⟨live, byte⟩ := window_formal app (List.mem_reverse.mp window) hit
-  exact ⟨(borrowed sig hit (byte_borrowed byte)).2 live, byte⟩
+  exact ⟨(borrowed_formal sig hit (byte_borrowed byte)).2 live, byte⟩
 
 private theorem capture_none : capture g d xs i slot ok = none ↔
     d.liveOnExit ok slot ∧ slot.origins = none ∧ slot.ty.isBorrowed := by
@@ -62,12 +62,12 @@ private theorem retained_iff (sig : Signature (env p d plan)) (app : Application
   rw [capture_none, retained, (actual_layout (rs := p.records) app actual formal).2]
   constructor
   · rintro ⟨_, none_, kind⟩
-    have yes := (borrowed (ok := ok) sig formal kind).1.mpr none_
+    have yes := (borrowed_formal (ok := ok) sig formal kind).1.mpr none_
     rw [yes] at live
     exact ⟨kind, live⟩
   · rintro ⟨kind, active⟩
     have present := (state.presence live).symm.trans (state.presence active)
-    obtain ⟨none_, yes⟩ := borrowed (ok := ok) sig formal kind
+    obtain ⟨none_, yes⟩ := borrowed_formal (ok := ok) sig formal kind
     exact ⟨yes present, none_.mp present, kind⟩
 
 private theorem captured (h : capture g d xs i slot ok = some next) (v : Payload rs ty (d.liveOnExit ok slot) x) :

@@ -3,6 +3,9 @@ import ViveProofs.Arithmetic.Floating.Worker
 import ViveProofs.Arithmetic.Floating.Typed
 import ViveProofs.Arithmetic.Floating.Signed
 import ViveProofs.Arithmetic.Floating.Unsigned
+import ViveProofs.Arithmetic.Floating.Decimal.Columns
+import ViveProofs.Arithmetic.Floating.Selection
+import ViveProofs.Arithmetic.Floating.Options
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -17,6 +20,19 @@ magnitude, including the subnormal grid, carry and overflow to infinity.
 `binary_iff`, `fma_iff` and `convert_iff` give the reference bits for the
 exact signed arithmetic on all inputs. Each has a matching `agrees`
 theorem that allows any quiet NaN when the exact result is invalid.
+
+`Calculates` describes evaluation of a nested floating formula on
+ordered operands. Every arithmetic node rounds its own result.
+`formula_iff` gives the reference value. With `Root.permitted`,
+`Calculates.options` gives the full set of final encodings. An
+invalid arithmetic result admits every quiet NaN, while transported
+patterns and all other results have their reference bits.
+
+`Decimal.ofDecimal_iff` specifies rounding from an original decimal
+spelling, including digit separators, a fractional part and a signed
+exponent. `Decimal.lexed` and `Decimal.mixed` apply to the lexer’s
+floating tokens. `Decimal.floating_table` recovers the correctly
+rounded bit pattern at each issued code attribute row.
 
 `decode_pack_small_nat` proves exact representation of integers with
 up to 24 magnitude bits in binary32 and 53 in binary64.

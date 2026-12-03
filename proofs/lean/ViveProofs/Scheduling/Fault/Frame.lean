@@ -34,7 +34,7 @@ structure Raised (p : Checked) (worker : Activation) (memory : Memory) (msg : St
 
 theorem Raised.message (raised : Raised p a mem msg) :
     let loc := (a.frame.proc.decl.body[a.frame.pc]?.map (·.location)).getD a.frame.proc.decl.location
-    msg = s!"{loc}: fault in procedure '{a.frame.proc.decl.name}'" := by
+    msg = s!"{loc}: fault in procedure '{a.frame.proc.decl.sourceName}'" := by
   obtain ⟨_,h⟩ := raised.unwind
   have at_ := h {}
   simp only [Machine.advance,raised.site,pure,Except.pure,Except.ok.injEq,Machine.Next.stop.injEq,Machine.Stop.fault.injEq] at at_

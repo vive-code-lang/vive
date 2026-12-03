@@ -15,7 +15,7 @@ def emitted : Provider.Observer σ Exchange
 
 def Target.native : Target → Prop
   | .external _ => True
-  | .procedure _ => False
+  | .procedure _ | .primitive _ => False
 
 def Script.native : Script → Prop
   | .done .. => True
@@ -28,6 +28,7 @@ private theorem Script.next_native {yes no : Script} (h : yes.native ∧ no.nati
 theorem Invoked.forgetLog (h : Invoked p (recording oracle events) e before port args result m next) :
     Invoked p oracle e before.1 port args result m next.1 := by
   cases port with
+  | primitive => obtain ⟨_,ran,tag,eq,rfl⟩ := h; exact ⟨_,ran,tag,eq,rfl⟩
   | procedure => obtain ⟨_,name,run⟩ := h; exact ⟨_,name,run.forgetLog⟩
   | external => obtain ⟨_,issued,tag,eq⟩ := h; exact ⟨_,issued.1,tag,eq⟩
 
@@ -58,6 +59,7 @@ private theorem Invoked.emitted {port : Target} (ext : port.native)
     next.2 = before.2 ++ [⟨port,e.slots args,b,slots⟩] := by
   cases port
   · contradiction
+  · contradiction
   obtain ⟨out,used,tag,_⟩ := ran
   cases tag
   exact used.2
@@ -67,6 +69,7 @@ private theorem Invoked.withLog {port : Target} (ext : port.native)
     Invoked p (recording oracle Dialogue.emitted) e (host,xs) port args (.returned b slots) m
       (next,xs ++ [⟨port,e.slots args,b,slots⟩]) := by
   cases port
+  · contradiction
   · contradiction
   obtain ⟨out,used,tag,last⟩ := ran
   cases tag
@@ -112,7 +115,7 @@ theorem Implements.logged_iff {script : Script} (cert : Implements p q inputs sc
 def Reported (oracle : Oracle σ) (m : Memory) (host : σ) (x : Exchange) (next : Memory) (after : σ) : Prop :=
   match x.name with
   | .external symbol => oracle (.external symbol) x.inputs m host ⟨x.ok,x.outputs,next⟩ after
-  | .procedure _ => False
+  | .procedure _ | .primitive _ => False
 
 def RepliesFrom (oracle : Oracle σ) (m : Memory) (host : σ) : List Exchange → Memory → σ → Prop
   | [],mem,k => mem = m ∧ k = host
@@ -126,6 +129,7 @@ private theorem Invoked.reported {port : Target} (ext : port.native)
     (ran : Invoked p oracle e host port args (.returned b slots) m next) :
     Reported oracle e.mem host ⟨port,e.slots args,b,slots⟩ m next := by
   cases port
+  · contradiction
   · contradiction
   obtain ⟨out,used,tag,rfl⟩ := ran
   cases tag

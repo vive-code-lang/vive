@@ -46,9 +46,13 @@ theorem syntaxError (t : Token) (msg : String) : Shortens (Vive.Surface.syntaxEr
 
 end Shortens
 
+theorem After.repeatedEnd (step : Unit → β → Parse (ForInStep β)) (x) (each : ∀ a, After base (step () a))
+    (short : ∀ a, Shortens (step () a)) (term : EndMarker base.tokens) :
+    After base (forIn Lean.Loop.mk x step) := After.loop _ x each short term
+
 theorem After.repeated (step : Unit → β → Parse (ForInStep β)) (x) (each : ∀ a, After base (step () a))
     (short : ∀ a, Shortens (step () a)) (term : Terminal base.tokens) :
-    After base (forIn Lean.Loop.mk x step) := After.loop _ x each short term
+    After base (forIn Lean.Loop.mk x step) := After.repeatedEnd _ x each short term.last
 
 scoped macro "resolve" extra:term,* : tactic =>
   `(tactic| preserves After.expect, After.identifier, After.close, After.number, After.repeated,
@@ -60,9 +64,14 @@ scoped macro "resolve" extra:term,* : tactic =>
     forward.statement, Bool.false_eq_true, Bool.not_false, Bool.not_true, String.reduceEq, ne_eq, not_false_eq_true,
     $[$extra:term],*)
 
+theorem After.referenceFields (term : EndMarker base.tokens) (n : String) : After base (Vive.Surface.referenceFields n) := by
+  unfold Vive.Surface.referenceFields
+  resolve After.repeatedEnd
+
 theorem After.reference (term : Terminal base.tokens) : After base Vive.Surface.reference := by
+  have tail := After.referenceFields (base:=base) term.last
   unfold Vive.Surface.reference
-  resolve
+  resolve tail
 
 theorem After.payloads (term : Terminal base.tokens) : After base Vive.Surface.Parser.patternPayloads := by
   unfold Vive.Surface.Parser.patternPayloads

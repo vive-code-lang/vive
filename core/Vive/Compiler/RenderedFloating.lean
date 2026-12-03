@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered
-import Vive.Core.Native.FloatingC.Flow
+import Vive.Core.Native.FloatingC.Group.Budget
 
 /-!
 # Relating a typed optimized numeric worker to its rendered definition
@@ -42,5 +42,26 @@ def inspect (p : Checked) (l : Native.Lowering) (root : String) : Result (Chain 
       if unique : t.image.worker.singleResult then return ⟨u, rendered, t, params, unique⟩
       else throw "optimized floating worker can choose among distinct quiet NaNs"
     else throw "optimized floating worker has different input types or occupancy"
+
+namespace Group
+
+open Native.FloatingC.Group (Image)
+
+structure Issued (p : Checked) (l : Native.Lowering) (root : String) where
+  unit : C.TranslationUnit
+  rendered : l.render = .ok unit
+  image : Image p root (l.toModule.symbol root) unit
+
+def inspect (p : Checked) (l : Native.Lowering) (root : String) : Result (Issued p l root) :=
+  match h : l.render with
+  | .error why => .error why
+  | .ok u => do return ⟨u, h, ← Native.FloatingC.Group.inspect p root (l.toModule.symbol root) u⟩
+
+def hasSlots (q : CheckedProc) := q.decl.slots.any (fun slot => slot.ty matches .fp _)
+
+def usesFloating (p : Checked) (q : CheckedProc) :=
+  hasSlots q || (p.procs.any hasSlots && (p.reachable q.decl.name).toOption.any (fun g => g.procs.any hasSlots))
+
+end Group
 
 end Vive.Compiler.RenderedFloating

@@ -25,13 +25,13 @@ inductive SupportedBy (f : Frame) (roots : List Nat) : Nat → Prop
   | derived (slot : f[i]? = some s) (live : occupied s) (parents : s.parents ≠ [])
       (all : ∀ j ∈ s.parents, SupportedBy f roots j) : SupportedBy f roots i
 
-theorem supported_of_covered (h : CoveredBy f roots i) : SupportedBy f roots i := by
+theorem supported_of_covered (h : CoveredBy via f roots i) : SupportedBy f roots i := by
   induction h with
   | named mem => exact .named mem
-  | projection slot _ ih =>
+  | projection _ slot _ ih =>
     exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots])
       (by simpa [SlotState.parents, LoanOrigin.roots] using ih)
-  | choices slot _ ih => exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots]) ih
+  | choices _ slot _ ih => exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots]) ih
 
 theorem slot_of_fits (fit : Fits g a b) (h : b[i]? = some target) :
     ∃ s, a[i]? = some s ∧ Weakens (g.slot i) s target := by
@@ -244,7 +244,7 @@ private theorem position_of_fits (fit : Fits g a b) (h : Position g b w j i src)
     Position g a w j i src := by
   obtain ⟨own, h₁, r, h₂, parent, h₃, check⟩ := h
   refine ⟨own, h₁, r, h₂, parent, h₃, ?_⟩
-  by_cases plain : r.anchorField.isNone
+  by_cases plain : directParent r
   · simpa [plain] using check
   simp only [if_neg plain] at check ⊢
   obtain ⟨ix, hr, slot⟩ := check
@@ -342,12 +342,7 @@ private theorem can_pack_mutable (fit : Fits g a b) (h : ScopedRecords.canPackMu
 def PathObligations (g : Env) (f : Frame) : Op → Prop
   | .call name _ args _ => Found (g.callee name) fun q =>
       ∀ p ∈ args.zip q.args, PathFormal g f q args p.1 p.2
-  | .pack w ids => PathProduct g f w ids true ∧
-      ((g.ty w).scopeRoot? g.records == some .mutbytes →
-        (partitioned g (.pack w ids) ∧ (f[w]? matches some (.partitioned ..))) ∨
-          ∀ src ∈ (g.roots w).toList,
-            ScopedRecords.canPackMutable ((result g f (.pack w ids) true).setIfInBounds w .vacant) g.slot w src.first)
-  | .inject w _ ids => PathProduct g f w ids true
+  | op@(.pack w ids) | op@(.inject w _ ids) => PathProduct g f w ids true ∧ MutableAccess g f op w
   | op => Obligations g f op
 
 private theorem ticket_fixed (typed : Ticket g i view) : (g.ty i).isLoan = false := by
@@ -391,12 +386,11 @@ theorem path_obligations_of_fits (fit : Fits g a b) (typed : HasOperands g op)
   | take | stake | compactNext | compactNextBack => exact holds_of_fits fit h
   | hash => exact available_of_fits fit h
   | equal | compareKeys => exact ⟨available_of_fits fit h.1, available_of_fits fit h.2⟩
-  | pack =>
+  | pack | inject =>
     refine ⟨path_product_of_fits fit (by simp) h.1, fun mutableView => ?_⟩
     rcases h.2 mutableView with ⟨allowed, part⟩ | valid
     · exact .inl ⟨allowed, partitioned_of_fits fit part⟩
     · exact .inr fun src hit => can_pack_mutable (fit_set (fit_result fit) _ _) (valid src hit)
-  | inject => exact path_product_of_fits fit (by simp) h
   | unpack => exact unpack_of_fits fit (unpack_fixed typed.1) h
   | caseOf _ _ _ borrow =>
     cases borrow

@@ -45,6 +45,15 @@ namespace Constants
 
 abbrev Fold := Pass Constants
 
+/-- Negative operands use signed transport. A symbolic pair of
+    nonnegative operands below the sign bit gives the same bitwise
+    result on either carrier. Larger ones require unsigned transport. -/
+def binaryValue (path : String) (types : TypeEnv) (binder operand : Option Ty)
+    (op : Token) (l r : Int) : Except String Int :=
+  let signed := (operand.bind types.domain).any (·.lower < 0) ||
+    (binder.isSome && binder == operand && (l < 0 || r < 0))
+  evaluate path op l r signed
+
 def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold (Option Int) := do
   let c ← get
   let some old := c.exprs[e.site.key]? | return value
@@ -91,13 +100,8 @@ mutual
       let c ← get
       let x ← foldExpr a; let y ← foldExpr b
       if let (some l,some r) := (x,y) then
-        -- For bitwise operations, negative operands require signed transport.
-        -- Nonnegative operands below the sign bit give the same result on
-        -- either carrier. Larger ones require unsigned transport.
         let ty := c.exprs[a.site.key]?.map (·.type)
-        let signed := (ty.bind c.types.domain).any (·.lower < 0) ||
-          (c.binder?.isSome && c.binder? == ty && (l < 0 || r < 0))
-        let n ← liftM <| evaluate c.path op l r signed
+        let n ← liftM <| binaryValue c.path c.types c.binder? ty op l r
         return ← finish e (some n) true
       return none
     | .call _ args =>

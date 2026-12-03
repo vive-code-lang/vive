@@ -16,15 +16,20 @@ def Invocation.Selects (inv : Invocation) (ctx : Selection.Context) (symbol : St
 variable {start : Slots} {s : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : CheckedProc}
   {b : Body s ctx graph q}
 
+abbrev InvocationPlan.Executes (site : InvocationPlan) (src : Frame.Source) (program : Frame.Order.Program)
+    (q : CheckedProc) (inv : Invocation) (n : String) (ts : List Ty) (args : List Nat) (ws : List CallWindow)
+    (policy : RunPolicy) (start slots : Slots) (events : List Frame.Order.Event) :=
+  site.Targets src program inv ∧ inv.Selects program.context n ∧ ts = [] ∧ inv.args = args ∧
+    inv.windows.map (windowRead slots) = ws.map (windowRead slots) ∧
+    prepareCall slots args inv.windows = prepareCall slots args ws ∧
+    site.Timeline program q inv policy start slots events
+
 theorem Body.Properties.invocation (checked : b.Properties) (plan : readProgram s q.decl.origin = .ok p)
     (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots events)
     (call : q.code[pc]? = some (.step (.call n ts args ws) yes no)) :
     ∃ i, Reached (Frame.Expansion.source b) q i pc ∧ Projected (Frame.Expansion.source b) q policy start i slots events ∧
       ∀ site ∈ p.calls.toList, ∀ inv, site.call b.script = .ok inv → inv.pc = i →
-        site.Targets s (Frame.Expansion.source b) inv ∧ inv.Selects ctx n ∧ ts = [] ∧ inv.args = args ∧
-          inv.windows.map (windowRead slots) = ws.map (windowRead slots) ∧
-          prepareCall slots args inv.windows = prepareCall slots args ws ∧
-          site.Timeline (Frame.Expansion.source b) q inv policy start slots events := by
+        site.Executes s (Frame.Expansion.source b) q inv n ts args ws policy start slots events := by
   obtain ⟨i,at_,pred⟩ := b.ordered.project size visit
   obtain ⟨us,_,_,site_,coords,ready⟩ := b.call_site size visit at_ call
   refine ⟨i,at_,pred,?_⟩
@@ -38,15 +43,56 @@ theorem Body.Properties.invocation (checked : b.Properties) (plan : readProgram 
   exact ⟨valid.target found,⟨inst,choice,picked,nm ▸ label⟩,ty.symm,xs,windows ▸ coords,windows ▸ ready,valid.timeline found size pred⟩
 
 namespace InvocationPlan
+def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : String) (fields : Option (List String)) (pc : Nat) :=
+  ∃ arg read_, plan.arguments.inputs[i]? = some arg ∧ arg.read? = some read_ ∧ read_.origin = (place,fields) ∧
+    Capture.lookup script read_.first = .ok pc
+
+def Entered (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+    (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots)
+    (seen : Nat → Frame.Order.Visit) (i : Nat) (place : String) (fields : Option (List String)) : Prop :=
+  ∃ f pos slot pc src mode, plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
+    input context place fields = .ok (src,mode) ∧
+    plan.SampleAt context.script i place fields pc ∧ Projected context q policy start pc (seen pc).slots (seen pc).events ∧
+    (seen pc).events <+: events ∧ mode.Initialized (seen pc).slots src ∧
+    ∀ v, mode.load (seen pc).slots src = .ok v ↔
+      entered[pos]? = some (some v)
+
+def Issued (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+    (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots) : Prop :=
+  ∃ seen, plan.InOrder context.script seen ∧
+    ∀ (i : Nat) e place fields, plan.arguments.expanded[i]? = some e → plan.arguments.scope.observation e = some (place,fields) →
+      plan.Entered context q inv policy start events entered seen i place fields
+
 def Received (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots) : Prop :=
   ∃ seen, plan.InOrder context.script seen ∧
     ∀ (i : Nat) e place, plan.arguments.expanded[i]? = some e → plan.arguments.scope.word? e = some place →
-      ∃ f pos slot pc src, plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
-        Capture.operand context.script place = .ok src ∧ Projected context q policy start pc (seen pc).slots (seen pc).events ∧
-        (seen pc).events <+: events ∧
-        ∀ v, Frame.Lifetime.content (seen pc).slots src = .ok v →
-          entered[pos]? = some (some v)
+      plan.Entered context q inv policy start events entered seen i place none
+
+theorem Issued.plain {plan : InvocationPlan} (h : plan.Issued context q inv policy start events entered) :
+    plan.Received context q inv policy start events entered := by
+  obtain ⟨seen,order,all⟩ := h
+  exact ⟨seen,order,fun i e place expr src => all i e place none expr (by simp [PlaceScope.observation,src])⟩
+
+/-- The same ordered visits supply ordinary words and the references
+    issued from their owners during argument evaluation. -/
+theorem Timeline.issued {plan : InvocationPlan} {inv : Invocation}
+    (timeline : plan.Timeline context q inv policy start out events)
+    (ready : prepareCall out inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) :
+    plan.Issued context q inv policy start events (entrySlots callee actual) := by
+  obtain ⟨seen,order,slots⟩ := timeline
+  refine ⟨seen,order,?_⟩
+  intro i e place fields wrote name
+  obtain ⟨x,f,pos,slot,loc,field,key,formal,reads⟩ := slots i e wrote
+  obtain ⟨r,read,eq,role⟩ := Arguments.observed wrote loc name
+  obtain ⟨src,mode,origin,marker,past,pref,init,value,plain⟩ := reads r read
+  rw [eq,role] at origin
+  rw [key] at formal
+  refine ⟨f,pos,slot,position context.script r,src,mode,field,formal,origin,⟨x,r,loc,read,by simp [InputRead.origin,eq,role],marker⟩,past,pref,init,?_⟩
+  obtain ⟨_,_,_,_,arg⟩ := formal
+  intro v
+  rw [←value]
+  exact Frame.prepared_value_iff arg plain ready
 
 /-- A plain word name in the expanded source argument list has a
     lexical read. On successful preflight that value is the callee's
@@ -54,22 +100,54 @@ def Received (plan : InvocationPlan) (context : Frame.Order.Program) (q : Checke
 theorem Timeline.supplied {plan : InvocationPlan} {inv : Invocation}
     (timeline : plan.Timeline context q inv policy start out events)
     (ready : prepareCall out inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) :
-    plan.Received context q inv policy start events (entrySlots callee actual) := by
-  obtain ⟨seen,order,slots⟩ := timeline
+    plan.Received context q inv policy start events (entrySlots callee actual) := (timeline.issued ready callee).plain
+
+/-- An explicitly borrowed field follows its original name path in
+    the linked record layout. The issued reference contains the
+    value reached along that path when its operand is evaluated. -/
+theorem Issued.fields {plan : InvocationPlan}
+    (h : plan.Issued context q inv policy start events entered) :
+    ∃ seen, plan.InOrder context.script seen ∧
+      ∀ (i : Nat) e place fields, plan.arguments.expanded[i]? = some e → plan.arguments.scope.loan? e = some (place,fields) →
+        ∃ owner f pos slot pc, Capture.operand context.script place = .ok (.reg owner) ∧
+          plan.SampleAt context.script i place (some fields) pc ∧
+          plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
+          Projected context q policy start pc (seen pc).slots (seen pc).events ∧ (seen pc).events <+: events ∧
+          (∃ v, FieldLoan.Follows context (seen pc).slots owner fields v) ∧
+          ∀ v, FieldLoan.Follows context (seen pc).slots owner fields v ↔ entered[pos]? = some (some (.reference v)) := by
+  obtain ⟨seen,order,all⟩ := h
   refine ⟨seen,order,?_⟩
-  intro i e place wrote name
-  obtain ⟨x,f,pos,slot,loc,field,key,formal,reads⟩ := slots i e wrote
-  obtain ⟨r,read,eq⟩ := Arguments.word wrote loc name
-  obtain ⟨src,origin,past,pref,value,plain⟩ := reads r read
-  rw [eq] at origin
-  rw [key] at formal
-  refine ⟨f,pos,slot,position context.script r,src,field,formal,origin,past,pref,?_⟩
-  obtain ⟨_,_,_,_,arg⟩ := formal
-  intro v got
-  exact Frame.prepared_value arg plain (value.trans got) ready
+  intro i e place fields arg loan
+  obtain ⟨f,pos,slot,pc,src,mode,field,actual,same,marker,trace,pref,init,value⟩ :=
+    all i e place (some fields) arg (PlaceScope.reference loan)
+  obtain ⟨owner,base,path,orig,layout,rfl,rfl⟩ := input.loan same
+  have iff_ v : FieldLoan.Follows context (seen pc).slots owner fields v ↔
+      (Frame.Lifetime.Mode.borrow path).load (seen pc).slots (.reg base) = .ok (.reference v) := by
+    rw [FieldLoan.Follows.read layout,Frame.Lifetime.Mode.load]
+    cases readPlace (seen pc).slots base path <;> simp [Functor.map,Except.map]
+  obtain ⟨x,exists_⟩ := init path rfl
+  exact ⟨owner,f,pos,slot,pc,orig,marker,field,actual,trace,pref,⟨x,(iff_ x).mpr exists_⟩,fun v => (iff_ v).trans (value _)⟩
+
+theorem Issued.reference {plan : InvocationPlan}
+    (h : plan.Issued context q inv policy start events entered) :
+    ∃ seen, plan.InOrder context.script seen ∧
+      ∀ (i : Nat) e place owner, plan.arguments.expanded[i]? = some e → plan.arguments.scope.shared? e = some place →
+        Capture.operand context.script place = .ok (.reg owner) →
+        ∃ f pos slot pc, plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
+          Projected context q policy start pc (seen pc).slots (seen pc).events ∧ (seen pc).events <+: events ∧
+          ∀ v, liveAt (seen pc).slots owner = .ok v → entered[pos]? = some (some (.reference v)) := by
+  obtain ⟨seen,order,all⟩ := h.fields
+  refine ⟨seen,order,?_⟩
+  intro i e place owner arg loan root
+  obtain ⟨other,f,pos,slot,pc,key,_,field,actual,trace,pref,_,value⟩ := all i e place [] arg (PlaceScope.shared_iff.mp loan)
+  cases Except.ok.inj (key.symm.trans root)
+  refine ⟨f,pos,slot,pc,field,actual,trace,pref,fun v eq => (value v).mp ?_⟩
+  refine .whole ⟨_,?_,.root⟩
+  simp [readRoot,eq]
 
 /-- A completed local invocation has a concrete worker history that
-    begins with the lexical scalar arguments, for either exit. -/
+    begins with the lexical scalar arguments and issued references,
+    for either exit. -/
 theorem Timeline.worker {plan : InvocationPlan} {inv : Invocation}
     (timeline : plan.Timeline context q inv policy start out events)
     (preflight : prepareCall out inv.args inv.windows = prepareCall out inv.args windows)
@@ -78,9 +156,72 @@ theorem Timeline.worker {plan : InvocationPlan} {inv : Invocation}
     ∃ actual parents supply pc returned, prepareCall out inv.args windows = .ok (some (actual,parents)) ∧
       Provider.History context.graph policy supply callee (entrySlots callee actual) pc returned ∧
       callee.code[pc]? = some (.ret ok) ∧ slots = restoreParents parents returned ∧
-      plan.Received context q inv policy start events (entrySlots callee actual) := by
+      plan.Issued context q inv policy start events (entrySlots callee actual) := by
   obtain ⟨a,b,s,j,ys,prep,ran,ret,eq⟩ := reply.worker target ordinary
-  exact ⟨a,b,s,j,ys,prep,ran,ret,eq,timeline.supplied (preflight.trans prep) callee⟩
+  exact ⟨a,b,s,j,ys,prep,ran,ret,eq,timeline.issued (preflight.trans prep) callee⟩
+
+/-- Each explicit edit or move of a place passes the contents
+    present when invocation starts, after evaluating the argument list.
+    The last corresponding exit slot fills that same caller place. -/
+def Exchanged (plan : InvocationPlan) (p : Frame.Order.Program) (inv : Invocation) (current entered returned caller : Slots) :=
+  ∀ (k : Nat) expr place, plan.arguments.expanded[k]? = some expr → Address.direct plan.arguments.scope expr = some place →
+    ∃ f pos slot, plan.arguments.formals[k]? = some f ∧ Address.At inv p plan.signature current.size place f.name pos slot ∧
+      entered[pos]? = current[slot]? ∧ Address.Restored inv returned caller slot
+
+/-- For edit and move the entire declared path reaches an opened slot.
+    It supplies the corresponding argument at invocation and then
+    contains the value of the last reply position targeting that path. -/
+theorem Exchanged.fields {plan : InvocationPlan} {inv : Invocation} {k : Nat}
+    (reply : plan.Exchanged p inv current entered returned caller)
+    (arg : plan.arguments.expanded[k]? = some expr)
+    (path_ : Address.direct plan.arguments.scope expr = some (base,keys)) :
+    ∃ f pos owner route leaf last, plan.arguments.formals[k]? = some f ∧
+      inv.Argument plan.signature f.name pos leaf ∧ Capture.operand p.script base = .ok (.reg owner) ∧
+      FieldLoan.Opened p owner keys route leaf ∧ Address.Last inv.args leaf last ∧
+      (∀ v, FieldLoan.Follows p current owner keys v ↔ entered[pos]? = some (some v)) ∧
+      (∀ v, FieldLoan.Follows p caller owner keys v ↔ returned[last]! = some v) := by
+  obtain ⟨f,pos,leaf,formal,⟨actual,⟨owner,stored⟩,_⟩,input,last,used,value⟩ := reply _ _ _ arg path_
+  obtain ⟨route,ok⟩ := FieldLoan.Opened.of_locate stored.2
+  refine ⟨f,pos,owner,route,leaf,last,formal,actual,stored.1,ok,used,?_,?_⟩
+  · intro v
+    rw [input]
+    exact stored.follows
+  · intro v
+    have read := stored.follows (value := v) (state := caller)
+    simpa only [value,Option.some.injEq] using read
+
+theorem Valid.exchange {plan : InvocationPlan} {inv : Invocation}
+    (valid : plan.Valid src program q) (call : plan.call program.script = .ok inv)
+    (width : current.size = q.decl.slots.length)
+    (prep : prepareCall current inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) (returned : Slots) :
+    plan.Exchanged program inv current (entrySlots callee actual) returned
+      (restoreArgs (moveArgs current inv.args) inv.args returned) := by
+  have marked := valid.address call
+  rw [←width] at marked
+  intro k e place arg origin
+  obtain ⟨x,f,has,field,key⟩ := plan.arguments.atOperand arg
+  obtain ⟨x',pos,slot,at_,_,held⟩ := marked.place arg origin
+  cases Option.some.inj (at_.symm.trans has)
+  rw [key] at held
+  exact ⟨f,pos,slot,field,held,held.exchange callee prep⟩
+
+/-- One concrete worker history supplies the ordinary scalar snapshots
+    and the invocation-time values of explicitly marked places. Its
+    exit returns to precisely those places in the caller. -/
+theorem Valid.worker {plan : InvocationPlan} {inv : Invocation}
+    (valid : plan.Valid src program q) (call : plan.call program.script = .ok inv)
+    (ran : plan.Executes src program q inv n ts args ws policy start current events)
+    (width : current.size = q.decl.slots.length)
+    (reply : Frame.Order.Reply program.graph policy (Frame.Order.invocation current n ts args ws) ok slots)
+    (target : program.graph.findProc? n = some callee) (ordinary : callee.decl.nativeLeaf = none) :
+    ∃ actual parents supply pc returned, prepareCall current args ws = .ok (some (actual,parents)) ∧
+      Provider.History program.graph policy supply callee (entrySlots callee actual) pc returned ∧
+      callee.code[pc]? = some (.ret ok) ∧ slots = restoreParents parents returned ∧
+      plan.Issued program q inv policy start events (entrySlots callee actual) ∧
+      plan.Exchanged program inv current (entrySlots callee actual) slots (restoreArgs (moveArgs current args) args slots) := by
+  obtain ⟨_,_,_,rfl,_,same,timeline⟩ := ran
+  obtain ⟨a,parents,s,j,ys,prep,run,ret,rfl,inputs⟩ := timeline.worker same reply target ordinary
+  exact ⟨a,parents,s,j,ys,prep,run,ret,rfl,inputs,valid.exchange call width (same.trans prep) callee (restoreParents parents ys)⟩
 
 end InvocationPlan
 

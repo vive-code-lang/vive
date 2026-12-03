@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Peeling.Source
+import ViveProofs.Renderer.Profiles.Safety
 
 /-! Each prefix of the selected physical C graph avoids undefined
     operations. A relational host may select either promised exit. -/
@@ -11,35 +12,8 @@ open Vive.Compiler.Rendered.Peeling (Closed Open)
 open Native.ScalarC.Hosted (Supplies catalog)
 variable {service : Vive.C.Scalar.Foreign.Host σ} {hot cold : Vive.C.TranslationUnit}
 
-abbrev PhysicalPrefix (u : Vive.C.TranslationUnit) (service : Vive.C.Scalar.Foreign.Host σ) :=
-  Hosted.PrefixWith u service (Worker.physical u.definitions)
-
-private theorem physical_prefix (h : PhysicalPrefix u service first st last final) :
-    Hosted.Prefix u service (Control.logical first) st (Control.logical last) final := by
-  induction h with
-  | empty => exact .empty
-  | step one _ more => exact .step (by rw [Control.effect]; exact Control.forward one) more
-
-private theorem simulated (u : Units hot.definitions cold.definitions) (walk : Hosted.Prefix hot service first st last final)
-    (typed : Typed first) (rel : Related first next) :
-    ∃ dest, Hosted.Prefix cold service next st dest final ∧ Related last dest := by
-  induction walk generalizing next with
-  | empty => exact ⟨next,.empty,rel⟩
-  | step one _ ih =>
-    have good := supplied (ready typed) one
-    cases rel with
-    | active p held stack =>
-      have act := paired u p stack typed.1 held
-      generalize hc : Vive.C.Scalar.Foreign.effect cold.definitions _ _ _ = val at act
-      cases act with
-      | once direct =>
-        obtain ⟨_,run_,after_⟩ := forward direct one
-        obtain ⟨out,more,link⟩ := ih good after_
-        exact ⟨out,.step (hc.symm ▸ run_) more,link⟩
-      | twice both =>
-        obtain ⟨_,run_,after_⟩ := forward both one
-        obtain ⟨out,more,link⟩ := ih good after_
-        exact ⟨out,.step (.pure hc) (.step run_ more),link⟩
+export Profiles (PhysicalPrefix)
+open Profiles (physical_prefix)
 
 theorem closed_defined (c : Closed p l root) (init : Groups.Initial c.proof store args)
     (sized : Declared c.proof.image.root.worker store) (macros : Macros) :
@@ -65,7 +39,7 @@ theorem hosted_defined (c : Open p l root) (init : Hosted.Initial c.proof store 
   split at chosen
   · cases chosen
     have entry := Groups.root_resolved c.proof.chain.image
-    obtain ⟨_,steps,ends⟩ := simulated c.paired walk (allocated c.paired entry sized) (initial c.paired _ _)
+    obtain ⟨_,steps,_,ends⟩ := Profiles.advance (system c.paired) walk ⟨allocated c.paired entry sized,initial c.paired _ _⟩
     cases ends
     exact Hosted.defined c.proof init host steps rfl
   · cases chosen

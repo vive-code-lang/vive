@@ -15,8 +15,14 @@ class WordFaultSymbols(unittest.TestCase):
         case = dict(inputs=[3], ok=False, words=[], fault={'procedure': 'interrupt', 'line': 2})
         observed = controls.reference_answer(case, '$PROVIDER', SITES)
         self.assertEqual(observed, dict(inputs=[3], ok=False, words=[],
-            fault="$PROVIDER:2: fault in procedure '__vive_proc_2'"))
+            fault="$PROVIDER:2: fault in procedure 'interrupt'"))
         self.assertEqual(case['fault'], {'procedure': 'interrupt', 'line': 2})
+
+    def test_worker_spelling_is_selected_by_recorded_format(self):
+        case = dict(inputs=[3], ok=False, words=[], fault={'procedure': 'interrupt', 'line': 2})
+        diagnostic = controls.recorded_diagnostic({'fault_diagnostic': 'fault in procedure'})
+        observed = controls.reference_answer(case, '$PROVIDER', SITES, diagnostic)
+        self.assertEqual(observed['fault'], "$PROVIDER:2: fault in procedure '__vive_proc_2'")
 
     def test_missing_wrong_or_duplicated_source_anchor_is_rejected(self):
         for defect in ('missing', 'wrong-line', 'wrong-source', 'duplicate'):

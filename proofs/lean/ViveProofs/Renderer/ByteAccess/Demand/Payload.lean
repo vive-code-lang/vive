@@ -25,7 +25,7 @@ theorem value_lane (v : ByteView) (m : Memory) (at_ : Nat) (l : ByteLayout) (ins
   rw [octet,←shift l inside]
   exact CopyBytes.lane_roundtrip v m at_ _ l (in_lane l inside)
 
-private theorem past (v : ByteView) (m : Memory) (at_ : Nat) (l : ByteLayout) (hi : k < 8) (out : l.bytes ≤ k) :
+theorem value_past (v : ByteView) (m : Memory) (at_ : Nat) (l : ByteLayout) (hi : k < 8) (out : l.bytes ≤ k) :
     octet (v.wordAt m at_ l) k = 0 := by
   apply high _ hi
   have max : l.maxValue.toNat+1 = 256^l.bytes := by cases l <;> decide
@@ -63,7 +63,7 @@ theorem Window.octet (h : Window l mask f low) (v : ByteView) (m : Memory) (at_ 
     rw [show low+(i-low) = i by omega] at pos
     simp [ByteIO.fetch,Nat.add_assoc,pos]
   · rw [if_neg (by omega)]
-    exact past _ _ _ _ (by omega) (by omega)
+    exact value_past _ _ _ _ (by omega) (by omega)
 
 theorem Window.equal (h : Window l mask f low) (v : ByteView) (m : Memory) (at_ : Nat) :
     payload v m at_ f &&& mask = v.wordAt m at_ l &&& mask := by
@@ -74,7 +74,7 @@ theorem Window.equal (h : Window l mask f low) (v : ByteView) (m : Memory) (at_ 
   · by_cases observe : Demand.octet mask i = 0
     · simp [observe]
     · rw [if_pos (h.covers inside observe)]
-  · simp [past v m at_ l hi (Nat.le_of_not_gt inside)]
+  · simp [value_past v m at_ l hi (Nat.le_of_not_gt inside)]
 
 theorem window_equal (picked : BitDemand.window? l mask = some f) (v : ByteView) (m : Memory) (at_ : Nat) :
     payload v m at_ f &&& mask = v.wordAt m at_ l &&& mask := by

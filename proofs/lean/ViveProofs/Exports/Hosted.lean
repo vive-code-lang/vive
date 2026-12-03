@@ -74,7 +74,7 @@ theorem selected_iff (host : Supplies (catalog p) (responses service)) (bound : 
       AnswerWith (serviceOracle p service) start final p root policy
         (Exports.arguments c.call.inputs xs) m c.call.inputs.length ok bits :=
   (target_iff c host bound good dstReady).trans
-    (answers_with_iff c.toArtifact bound (Renderer.Hosted.supplies c.covered host)).symm
+    (answers_with_iff c.toArtifact bound (Renderer.Hosted.supplies_values c.covered host)).symm
 
 abbrev Certified (s : Surface.Selected input src registry root) (req : Request) :=
   Artifact s.graph root (req.emit input root)
@@ -103,6 +103,6 @@ theorem source_physical_iff (host : Supplies (catalog s.graph) (responses servic
       hostResult dst ok out = bits) ↔
       AnswerWith (serviceOracle s.graph service) start final s.whole.meaning root policy
         (Exports.arguments proof.call.inputs xs) m proof.call.inputs.length ok bits := by
-  simpa only [Returns,run,Renderer.Control.export_iff] using source_iff proof host bound good dstReady
+  simpa only [Returns,isolated,Renderer.Control.export_iff] using source_iff proof host bound good dstReady
 
 end ViveProofs.Exports.Hosted

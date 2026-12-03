@@ -212,6 +212,18 @@ namespace Join
 def choose (slots : Array Slot) (i : Nat) (a b : SlotState) : Result SlotState :=
   if a != b then joinDifferent slots i a b else .ok a
 
+/-- A merged slot can retain only parents already held on an incoming edge. -/
+theorem choose_retains (hit : choose slots i a b = .ok v) (hi : parent < slots.size)
+    (held : v.retains parent) : a.retains parent ∨ b.retains parent := by
+  unfold choose at hit
+  split at hit
+  · cases source_of_join hit with
+    | shared left _ => subst a; exact .inl held
+    | union _ got => exact (SlotState.joinReads_retains got hi).mp held
+    | forget _ => contradiction
+  cases Except.ok.inj hit
+  exact .inl held
+
 private theorem forget_possible (h : forgettable s) : s.canForget := by
   unfold forgettable at h
   unfold Slot.canForget

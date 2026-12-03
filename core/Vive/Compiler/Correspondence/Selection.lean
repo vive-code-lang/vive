@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Link
 import Vive.Compiler.Package.Admission
 import Vive.Core.KeyLower
+import Vive.Core.SSA.Physical
 
 /-! Interpret calls from the admitted definitions and policy rows. The
     comparison never takes a body or an implementation choice from the
@@ -142,13 +143,7 @@ def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
     to optimize them again. The certifier checks the resulting frame too. -/
 def physical (d : Proc) (code : Array Instr) (cleanup : Cleanup)
     (occupancy : Array Occupancy) : CheckedProc :=
-  let place := fun (_ : IR.Role) (i : Nat) => SSA.Binding.place ⟨i⟩
-  let word := fun a : Arg => match a with | .reg i => SSA.Word.load ⟨i⟩ | .lit n => SSA.Word.literal n
-  let mapped := fun ins : Instr => match ins with
-    | .step op yes no => IR.Instruction.step (op.mapOperands place word) yes no
-    | .jump dst => .jump dst | .ret ok => .ret ok | .fault => .fault
-  let sites := code.map fun i => ({instruction := mapped i} : SSA.Site)
-  {decl := d, graph := SSA.Graph.ofSites sites #[] #[] #[] {}, cleanup, occupancy}
+  {decl := d, graph := SSA.physical code, cleanup, occupancy}
 
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol

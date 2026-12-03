@@ -36,7 +36,7 @@ theorem applicable_shape (h : Shape g op) : Applicable g op := by
   obtain ⟨d,at_,app⟩ := h
   simpa [at_] using app.2.1
 
-private theorem found_mem {d : Proc} (lookup : Check.findProc raw name = .ok d) : d ∈ raw.procs := by
+theorem found_mem {d : Proc} (lookup : Check.findProc raw name = .ok d) : d ∈ raw.procs := by
   unfold Check.findProc at lookup
   cases hit : findDecl? raw.procs Proc.name name <;> rw [hit] at lookup <;> try contradiction
   cases Except.ok.inj lookup

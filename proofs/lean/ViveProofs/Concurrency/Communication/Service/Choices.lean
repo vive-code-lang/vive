@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Communication.Service.Needs
 import ViveProofs.Concurrency.Decisions.Visits
-import ViveProofs.Concurrency.Communication.Order
+import ViveProofs.Concurrency.Communication.Priority
 
 /-! Enumerate the productive worker transitions for each option
     represented by the current path. Every tick that advances a
@@ -40,10 +40,10 @@ def final? (x : Input α) : Stock → Option α
   | _ => none
 
 def MatchesValue (x : Input α) (val : α) (s : Stock) (cfg : RunOptions) :=
-  ∀ {n t r}, Chain (Edge (x.source cfg)) s n t → final? x t = some r → r = val
+  Safe (x.source cfg) → ∀ {n t r}, Chain (Edge (x.source cfg)) s n t → final? x t = some r → r = val
 
 theorem finished (ok : final? x s = some val) : MatchesValue x val s cfg := by
-  intro n t r path done
+  intro safe n t r path done
   cases path with
   | stop => exact Option.some.inj (done.symm.trans ok)
   | next step tail =>
@@ -56,11 +56,11 @@ def Rest (x : Input α) (val : α) (k : Choice) (c : RunOptions) :=
 
 theorem rest (start : final? x s = none) (next : ∀ k ∈ choices x.graph s, Rest x val k cfg) :
     MatchesValue x val s cfg := by
-  intro n t r path done
+  intro safe n t r path done
   cases path with
   | stop => cases done.symm.trans start
   | next step tail =>
     obtain ⟨k,mem,go⟩ := covered step
-    exact next k mem go tail done
+    exact next k mem go safe tail done
 
 end ViveProofs.Concurrency.Communication.Service

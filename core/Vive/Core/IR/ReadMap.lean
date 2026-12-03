@@ -17,6 +17,13 @@ theorem Operation.mapOperands_comp (op : Operation S A)
   case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
   all_goals simp [Id.run, Operation.mapOperands, Operation.traverse, List.mapM_id, Function.comp_def]
 
+theorem Operation.mapOperands_identity (op : Operation S A) : op.mapOperands (fun _ => id) id = op := by
+  cases op <;> try rfl
+  case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
+  case scalar d expr => cases expr <;> rfl
+  case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
+  all_goals simp [Id.run,Operation.mapOperands,Operation.traverse,List.mapM_id]
+
 structure ReadMap where
   slot : Nat → Nat
   word : Nat → Nat

@@ -93,6 +93,12 @@ def main(work):
         (src.replace("n:word", "edit n:word"), "write back"),
         (src.replace("weight:Value", "weight:ref<Value>@self"), "remain live"),
         (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),
+        ("record Decoder vtable weight\n"
+         "record Pair count:word decoder:Decoder\n"
+         "proc next in pair:Pair ok pair err pair\n"
+         "  add pair.count pair.count 1\n"
+         "  return ok\n"
+         "end\n", "borrowed interface receiver"),
     ]:
         bad.write_text(text)
         reject([BIN / "vive", "check", bad], reason)

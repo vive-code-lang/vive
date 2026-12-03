@@ -111,45 +111,60 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
       loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, some resident)
 
+/-- Adapter discovery checks instructions in declaration order. All failures
+    belong to the source operation requesting the adapter. -/
+@[inline] def discover (ps : List Proc) (initial : α) (request : Proc → α → Line → Result α) : Result α := do
+  let mut state := initial
+  for d in ps do
+    let visit := request d
+    for line in d.body do
+      state ← Check.atSource line.location (visit state line)
+  return state
+
+abbrev Editors := EditTargets × List (Proc × Option ResidentCall)
+
+def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
+    (d : Proc) (seen : Editors) (line : Line) : Result Editors := do
+  let "edit.call" :: target :: parent :: _ := line.words | return seen
+  let (sourceName, _) ← nameArg target
+  let callee ← scope.resolve d.origin sourceName
+  let kind := editOwner records d parent
+  let (ids,workers) := seen
+  if ids.contains (callee.name,kind) then return seen
+  let name := stem ++ "edit_" ++ toString ids.size
+  let worker ← editWorker n sourceName name callee kind
+  return (ids.insert (callee.name,kind) name,worker :: workers)
+
 /-- Build one adapter per selected resident edit and owner representation. -/
 def editTargets (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
-    (procs : List Proc) : Result (EditTargets × List (Proc × Option ResidentCall)) := do
-  let mut ids : EditTargets := {}
-  let mut workers := []
-  for d in procs do
-    for line in d.body do
-      if let "edit.call" :: target :: parent :: _ := line.words then
-        let (sourceName, _) ← nameArg target
-        let callee ← scope.resolve d.origin sourceName
-        let kind := editOwner records d parent
-        unless ids.contains (callee.name,kind) do
-          let name := stem ++ "edit_" ++ toString ids.size
-          let worker ← (editWorker n sourceName name callee kind).mapError fun e => s!"{line.location}: {e}"
-          ids := ids.insert (callee.name,kind) name
-          workers := worker :: workers
-  return (ids,workers)
+    (procs : List Proc) : Result Editors :=
+  discover procs ({},[]) (editRequest records scope n stem)
 
 /-- The pair adapters requested for each lowered worker. -/
 structure PairTargets where
   nestedSplits : List String := []
   ranges : List String := []
 
-private def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets := do
-  let mut targets : PairTargets := {}
-  for d in procs do
-    let cs := children d
-    for line in d.body do
-      if let command :: target :: parent :: _ := line.words then
-        let nested := command == "split.call" && cs.any (·.name == parent)
-        if nested || command == "ranges.call" then
-          let (name,_) ← nameArg target
-          let callee ← scope.resolve d.origin name
-          if nested then
-            if !targets.nestedSplits.contains callee.name then
-              targets := {targets with nestedSplits := callee.name :: targets.nestedSplits}
-          else if !targets.ranges.contains callee.name then
-            targets := {targets with ranges := callee.name :: targets.ranges}
-  return targets
+def pairRequest (scope : ProcedureScope) (d : Proc) (cs : List Slot)
+    (targets : PairTargets) (line : Line) : Result PairTargets := do
+  let command :: target :: parent :: _ := line.words | return targets
+  let nested := command == "split.call" && cs.any (·.name == parent)
+  unless nested || command == "ranges.call" do return targets
+  let (name,_) ← nameArg target
+  let callee ← scope.resolve d.origin name
+  if nested then
+    if targets.nestedSplits.contains callee.name then return targets
+    return {targets with nestedSplits := callee.name :: targets.nestedSplits}
+  if targets.ranges.contains callee.name then return targets
+  return {targets with ranges := callee.name :: targets.ranges}
+
+def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets :=
+  discover procs {} fun d => pairRequest scope d (children d)
+
+def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List String) := do
+  let generic ← scope.resolve b.origin b.method "procedure"
+  if (children generic).isEmpty then return []
+  return [generic.name, (← scope.resolve b.origin b.target).name]
 
 -- Endpoints belong to the current parent. Only a successful bounds and separation
 -- check can call the worker with the two new child windows, in the caller's order.
@@ -206,40 +221,41 @@ def Group.targets (sources : List Proc) (groups : List Group) :=
 def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (pairs : PairTargets) (bound : List String) (d : Proc) :
     Result Group := do
+  let header := fun reason : String => s!"{d.location}: {reason}"
   let cs := children d
   let ordinary := d.args.drop cs.length
   if ordinary.any (fun s => (element? s.ty).isSome) || d.locals.any (fun s => (element? s.ty).isSome) then
-    throw "exclusive children must be leading borrowed parameters"
+    throw (header "exclusive children must be leading borrowed parameters")
   for c in cs do
     unless c.live && d.yes.contains c.name && d.no.contains c.name && c.origins.isNone do
-      throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
+      throw (header s!"exclusive child '{c.name}' must stay in its parameter on both exits")
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine records scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return ⟨{d with body := ← rewrite []}, []⟩
-  if d.nativeLeaf.isSome then throw "an exclusive child requires a checked callee"
-  let some t := element? cs.head!.ty | throw "expected an exclusive child"
-  let spans : List Child ← match cs with
+  if d.nativeLeaf.isSome then throw (header "an exclusive child requires a checked callee")
+  let some t := element? cs.head!.ty | throw (header "expected an exclusive child")
+  let spans : List Child ← (match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]
     | [left,right] => do
-      unless element? right.ty == some t do throw "the children of one split must have the same element type"
+      unless element? right.ty == some t do throw (header "the children of one split must have the same element type")
       pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
-    | _ => throw "a scoped callee takes one child or one pair of children"
+    | _ => throw (header "a scoped callee takes one child or one pair of children"))
   let root := slot n.root (.buf t)
   let head := root :: spans.flatMap fun c => [slot c.first .word, slot c.count .word]
   let outputs := fun (formals : List Slot) (xs : List String) =>
     formals.map (·.name) ++ xs.filter (fun name => !cs.any (·.name == name))
-  let linked ← scope.resolve d.origin d.name
-  let some name := ids.lookup linked.name | throw "missing scoped callee"
+  let linked ← Check.atSource d.location (scope.resolve d.origin d.name)
+  let some name := ids.lookup linked.name | throw (header "missing scoped callee")
   let worker := {d with
     name := name, isPrivate := true, args := head++ordinary
     requiredReadOnly := d.requiredReadOnlyFor (head++ordinary)
     yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
-  let worker ← if d.isMethod || bound.contains linked.name then
-    ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
-    else pure worker
+  let worker ← (if d.isMethod || bound.contains linked.name then
+    Check.atSource d.location (ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count]))
+    else pure worker)
   let body := (ValueInputs.bodyScope worker).slots
   let windows ← spans.mapM fun c => do
-    let some first := body.findIdx? (·.name == c.first) | throw "missing child start"
-    let some count := body.findIdx? (·.name == c.count) | throw "missing child count"
+    let some first := body.findIdx? (·.name == c.first) | throw (header "missing child start")
+    let some count := body.findIdx? (·.name == c.count) | throw (header "missing child count")
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
   if cs.length == 1 then return ⟨worker, []⟩
@@ -329,12 +345,9 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
     (locals.procs.filter fun d => !d.isPrivate && (children d).length == 2).map (·.name)
   let pairs := {nestedSplits := publicPairs ++ pairs.nestedSplits, ranges := publicPairs ++ pairs.ranges : PairTargets}
   let (edits, editWorkers) ← editTargets p.records scope n stem p.procs
-  let bound ← p.bindings.flatMapM fun b => do
-    let generic ← scope.resolve b.origin b.method "procedure"
-    if (children generic).isEmpty then return []
-    return [generic.name, (← scope.resolve b.origin b.target).name]
+  let bound ← p.bindings.flatMapM fun b => Check.atSource b.location (boundTargets scope b)
   let emit := lowerProc p.records scope ids edits n pairs bound
-  let groups ← p.procs.mapM fun d => (emit d).mapError fun e => s!"{d.location}: {e}"
+  let groups ← p.procs.mapM emit
   let workers := (p.procs.zip groups).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group.members
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"

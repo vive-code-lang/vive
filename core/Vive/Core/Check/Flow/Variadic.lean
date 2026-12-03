@@ -81,9 +81,10 @@ theorem grouped_duties (roots : Typing.Plain.Unbound g) (one : grouped op) : Obl
   case' h_5 _ _ _ borrow => cases borrow
   all_goals simp only [Obligations]
   all_goals try exact product roots
-  refine ⟨product roots,fun _ => .inr ?_⟩
-  rw [roots]
-  simp
+  all_goals
+    refine ⟨product roots,fun _ => .inr ?_⟩
+    rw [roots]
+    simp
 
 def standard (op : Op) := simple op || grouped op || (op matches .endLoans ..)
 
@@ -97,7 +98,7 @@ theorem standard_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) 
   · have restore : Typing.restoresOctets op = false := by
       unfold grouped at group_
       split at group_ <;> first | contradiction | rfl
-    exact checked_reads h (grouped_queries group_ flat h) (grouped_duties roots group_) restore roots reuse width ty types guards apart
+    exact checked_reads h (grouped_queries group_ flat h) (grouped_duties roots group_) restore (.empty roots) reuse width ty types guards apart
   split at end_ <;> first | contradiction | exact end_reads h apart
 
 end Vive.Core.Check.Flow.AccessFacts

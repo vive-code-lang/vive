@@ -10,11 +10,21 @@ structure InputLaw (rs : List Record) (d : Proc) (s : Slot) : Prop where
   retained : s.ty.isBorrowed → s.origins = none → d.liveOnExit true s ∧ d.liveOnExit false s
   names : ∀ n ∈ s.roots, n ∈ d.args.map (·.name)
   product : s.ty.scopedRoots? rs = none → s.productRoots? = none
+  position : (s.ty.scopedRoots? rs).isSome → s.exactRoot?.isSome ∨ s.productRoots?.isSome
   bare : s.ty.scopedRoots? rs = none → s.origins.isSome → s.ty.isBorrowed
 
 def Described (rs : List Record) (d : Proc) := ∀ s ∈ d.args, InputLaw rs d s
 
 theorem Described.retained (h : Described rs d) : Retained d := fun s mem => (h s mem).retained
+
+theorem RootsMatch.position (match_ : RootsMatch g s) (anchored : (s.ty.scopedRoots? g.records).isSome) :
+    s.exactRoot?.isSome ∨ s.productRoots?.isSome := by
+  unfold RootsMatch at match_
+  cases eq : s.ty.scopedRoots? g.records with
+  | none => simp [eq] at anchored
+  | some t =>
+    simp only [eq] at match_
+    cases t <;> obtain ⟨_,hit,_⟩ := match_ <;> simp [hit]
 
 theorem Signature.described (h : Signature (env p d plan)) : Described p.records d := by
   intro s mem
@@ -38,6 +48,7 @@ theorem Signature.described (h : Signature (env p d plan)) : Described p.records
     cases o : s.origins
     · simp [Slot.productRoots?,o]
     exact Option.isNone_iff_eq_none.mp (match_ (by simp [o])).2.2.1
+  · exact match_.position
   intro plain named
   unfold RootsMatch at match_
   simp only [env,plain] at match_
@@ -45,3 +56,4 @@ theorem Signature.described (h : Signature (env p d plan)) : Described p.records
   cases t : s.ty <;> rw [t] at loan <;> first | rfl | contradiction
 
 end Vive.Core.Typing
+

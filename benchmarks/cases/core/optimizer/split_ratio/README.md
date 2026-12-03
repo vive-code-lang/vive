@@ -8,7 +8,9 @@ order. The second stream starts one byte beyond the first. The short row
 fits below a 16-lane group and the long row ends with one scalar element.
 
 The [harness](workload.cpp) generates finite numerators and nonzero divisors
-from the seed. Before timing, it checks every output byte and the gap. It also
+from the seed. The seed also fixes each row's placement within 128 bytes
+so every provider sees the same cache-line offsets and spacing.
+Before timing, it checks every output byte and the gap. It also
 checks that a missing final byte refuses after the last quotient is stored.
 [Integration cases](../../../../../core/tests/integration/typed_lanes/check.py)
 also cover overlapping streams. The C++ and Rust controls use ordinary host

@@ -30,6 +30,8 @@ inductive Term where
   | read (span : Span)
   | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
+  | fromInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)
+  | truncInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)
   | truncWord (p : IEEE.Precision) (arg : Value)
   | extent (view : Nat)
   | binary (op : Bin) (left right : Value)
@@ -79,6 +81,10 @@ def Stores.add? (stores : Array Stores) (s : Span) (v : Value) : Option (Array S
     none
   else return stores.push (Stores.single s v)
 
+inductive FloatMode where
+  | ordinary | ambient | predicated
+  deriving Inhabited, BEq, Repr
+
 structure Body where
   terms : Array Term := #[]
   tests : Array Test := #[]
@@ -87,8 +93,10 @@ structure Body where
   windows : Array Span := #[]
   stores : Array Stores := #[]
   readsAfterStore : Bool := false
-  ambient : Bool := false
+  floatMode : FloatMode := .ordinary
   deriving Repr
+
+def Body.ambient (body : Body) := body.floatMode != .ordinary
 
 instance : Inhabited Body := ⟨{}⟩
 
@@ -137,6 +145,8 @@ def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
   | .read s => s.layout.maxValue.toNat
   | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
+  | .fromInt32 .binary32 .. | .truncInt32 _ false _ => 0xffffffff
+  | .fromInt32 .binary64 .. | .truncInt32 _ true _ => StoredWord.wordMax
   | .extent _ | .truncWord .. => StoredWord.wordMax
   | .zeros .. => 64
   | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
@@ -178,17 +188,19 @@ def Test.constant? (test : Test) : Option Bool := do
   let .literal y := test.right | none
   return test.cmp.eval x y == test.takeTrue
 
+def Term.checkedConversion (t : Term) : Bool :=
+  t matches .truncWord .. | .fromInt32 .. | .truncInt32 ..
+
 /-- Floating arithmetic is observable even when its returned bits are dead. -/
 def Term.changesFPStatus : Term → Bool
   | .scalar op => op.arithmetic
-  | .truncWord .. => true
-  | _ => false
+  | term => term.checkedConversion
 
 def Term.operands : Term → List Value
   | .read _ | .extent _ => []
   | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
-  | .magnitude x | .zeros _ x | .truncWord _ x => [x]
+  | .magnitude x | .zeros _ x | .truncWord _ x | .fromInt32 _ _ x | .truncInt32 _ _ x => [x]
   | .select test a b => [test.left,test.right,a,b]
   | .scalar op =>
     let collect := fun (v : Value) => (modify (v :: ·) : StateM (List Value) Unit)

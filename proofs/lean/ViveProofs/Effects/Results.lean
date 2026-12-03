@@ -32,8 +32,11 @@ theorem component (a : Path m n k) (b : Path m k n) : Required m n ↔ Required 
     a forwarded public name keeps its bound after physical privatization. -/
 theorem bounded (accepted : (check m exports).isOk) (member : f ∈ m.functions)
     (bound : Bounded exports f) : Required m f.decl.name.text ↔ Declared f :=
-  ⟨fun req => check_iff.mp accepted f member req bound,
+  ⟨fun req => (check_iff.mp accepted f member req).1 bound,
    fun dec => .direct (.inr ⟨f,member,rfl,.inr dec⟩)⟩
+
+theorem implementation (accepted : (check m exports).isOk) (member : f ∈ m.functions) (limit : Limited f) : ¬BodyRequires m f :=
+  fun need => (check_iff.mp accepted f member (need.required member)).2 limit need
 
 theorem exported (accepted : (check m exports).isOk) (member : f ∈ m.functions)
     (publicName : f.decl.name.text ∈ exports) : Required m f.decl.name.text ↔ Declared f :=

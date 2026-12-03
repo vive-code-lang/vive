@@ -109,6 +109,71 @@ theorem same_call (left : Aligned a x.code) (right : Aligned b y.code)
   rw [name] at src
   exact src
 
+private theorem suffix (items : List Instr) (acc : Calls) :
+    ∃ s, items.foldl (includeCall c) acc = s ++ acc := by
+  induction items generalizing acc with
+  | nil => exact ⟨[],rfl⟩
+  | cons i rest ih =>
+    rw [List.foldl_cons]
+    obtain ⟨s,e⟩ := ih (includeCall c acc i)
+    rw [e]
+    unfold includeCall
+    split <;> try exact ⟨s,rfl⟩
+    rename_i n _
+    split
+    · exact ⟨s,rfl⟩
+    · exact ⟨s ++ [entry c n],by simp⟩
+
+private theorem previous (items : List Instr) (h : items.foldl (includeCall a) x = items.foldl (includeCall b) y)
+    (len : x.length = y.length) : x = y := by
+  obtain ⟨s,e⟩ := suffix (c := a) items x
+  obtain ⟨t,r⟩ := suffix (c := b) items y
+  rw [e,r] at h
+  have same := congrArg List.length h
+  simp only [List.length_append,len] at same
+  exact List.append_inj_right h (Nat.add_right_cancel same)
+
+private theorem recover (items : List Instr) (acc : Calls)
+    (before : ∀ e ∈ acc, e.1.name ≠ n) (unique_ : ∀ m, (entry a m).1.name = n → m = n)
+    (h : items.foldl (includeCall a) acc = items.foldl (includeCall b) acc)
+    (mem : i ∈ items) (target : Reads.target i = some n) : entry a n = entry b n := by
+  induction items generalizing acc with
+  | nil => contradiction
+  | cons v vs ih =>
+    rw [List.foldl_cons,List.foldl_cons] at h
+    by_cases current : Reads.target v = some n
+    · have absent : acc.any (·.1.name == n) = false := by simpa [List.any_eq_false] using before
+      simp only [includeCall,current,absent,Bool.false_eq_true,↓reduceIte] at h
+      exact List.cons.inj (previous _ h rfl) |>.1
+    have member : i ∈ vs := (List.mem_cons.mp mem).resolve_left fun same => current (same ▸ target)
+    let next := includeCall a acc v
+    have no : ∀ e ∈ next, e.1.name ≠ n := by
+      unfold next includeCall
+      split <;> try exact before
+      rename_i m hit
+      split <;> try exact before
+      intro e member_
+      rcases List.mem_cons.mp member_ with rfl | rest
+      · intro same
+        exact current ((unique_ m same) ▸ hit)
+      · exact before _ rest
+    have eq : next = includeCall b acc v := by
+      refine previous vs h ?_
+      unfold next includeCall
+      split <;> try rfl
+      split <;> rfl
+    rw [←eq] at h
+    exact ih next no h member
+
+/-- Even an unresolved call can be recognized by its first occurrence.
+    The index returns an empty name on a missing declaration, so it
+    cannot conceal the first request for a distinct, nonempty name. -/
+theorem requested (id_ : ∀ m, (entry a m).1.name = n → m = n)
+    (code : x.code = y.code) (same : (key a x).calls = (key b y).calls)
+    (mem : ins ∈ x.code) (hit : Reads.target ins = some n) : entry a n = entry b n := by
+  rw [calls_listed,calls_listed,←code] at same
+  exact recover _ [] (by simp) id_ same (Array.mem_toList_iff.mpr mem) hit
+
 def Planned (b : Body) := b.needs = [] ∨ b.needs = CallFrame.demands b.code
 
 theorem planned (callees flags b) : Planned (Body.elaborate callees flags b) := by

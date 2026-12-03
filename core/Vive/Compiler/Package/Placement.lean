@@ -220,6 +220,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   workers.checkHosts exports mask
   let g := workers.graph
   let byName := workers.byName
+  let ctx := ScalarInputs.Forwarding.indexed g
   let input := InputPlan.analyze g
   let effects := EffectPlan.build g input {
     lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
@@ -238,7 +239,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let abi := fun n =>
     let flags := env.getD n 0
     let retained := input.getD n []
-    (⟨n, retained, scalarPermissions g byName[n]! retained, faulty.contains n,
+    (⟨n, retained, scalarPermissions g byName[n]! retained ctx, faulty.contains n,
       convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
   let facts := BoundaryCache.build g fun n =>

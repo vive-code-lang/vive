@@ -3,7 +3,12 @@ import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
 import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
+import ViveProofs.Parser.Layout.Calls.Holes
+import ViveProofs.Parser.Family.Block.Read
+import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
+import ViveProofs.Parser.Layout.Locations
+import ViveProofs.Parser.Layout.Emission.Update
 
 /-!
 # Production Surface parsing
@@ -59,9 +64,22 @@ order and locates each inserted delimiter at an original site.
 interpolated names. Their spellings consist of exact contiguous
 token intervals on the same physical row. `Template.row_iff` then
 derives each substitution and column shift under the row bindings.
+`Layout.Static.expand_iff` derives the complete recursive expansion
+of static directives. Its maximal indented intervals, adjusted
+columns and one lexical block per selected row determine the
+emitted tokens. `Layout.Input.outcomes` proves that preprocessing
+physical and inline inputs yields a finite expansion or a located
+diagnostic for the same path. `Layout.Prepared.sites` gives each token reaching
+layout its original line and ordinal and bounds its translated column.
 After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family
-resolution, line emission and final closure. `Layout.Printed.opens_iff`
+resolution, line emission and final closure. `Layout.Emission.emit_iff`
+specifies the selected line form, exact spelling and final delimiter.
+`Layout.Conditional.boundary_iff` locates the first outer delimiter
+through nested conditional values. `Body.physical_sites` traces every
+braced token to a token in the input scalar scan. `Body.inline_sites`
+does the same for the original expression in an inline header.
+`Layout.Printed.opens_iff`
 and `.shift` connect pending blocks with the EBNF offside rule.
 `Layout.lower_iff` supplies these tokens to the production frame
 lowerer with the selected header and exit names.
@@ -76,6 +94,23 @@ elaborating that parent with the same tokens and enclosing signature.
 Package lookup selects the first image publishing the name.
 `file_origin` and `package_origin` specialize this result to logical
 bodies.
+`Family.Directive.requested_iff` relates template preprocessing to the
+visible directive that triggers it. `CoreSyntax.Comments.intervals`
+locates every masked block at a maximal lexical comment in the file,
+in source order. `Comments.scalar` determines the exact character
+visible to template substitution at every position. `widths_agree`
+preserves every physical row number and width in Unicode scalars.
+`Family.header_iff` specifies the cursor after a static family
+selection and the exact bound names and rows. A literal table
+retains its cells in source order, including maximal dotted
+symbols and qualified code members. A named code table supplies
+one row per member from the selected scope. `Family.Header.width`
+guarantees every row has one cell per distinct bound name.
+`Family.Block.read_iff` specifies the bounded header scan, complete
+consumption of its tokens, and the maximal following template body.
+`Family.Body.result_iff` also identifies the first row with insufficient
+indentation or the location of an empty template. `Body.authored`
+locates every member at a physical row of the original source.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

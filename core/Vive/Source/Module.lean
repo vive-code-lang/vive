@@ -9,10 +9,9 @@ namespace Vive.Source
 
 open Bodies (logicalHead)
 
-private def familyHead (s : Substring) :=
-  Surface.Frame.hasCodeLookup s ||
-  ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
-    (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
+/-- A candidate physical row that requests declaration or fragment expansion. -/
+def familyHead (s : Substring) :=
+  Surface.Frame.hasCodeLookup s || Surface.Frame.FamilyDirective.any s
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
@@ -317,7 +316,7 @@ private abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
 private def Files.availableFamilies (files : Files) : Except String FamilyMap := do
   let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
   for (file,src) in files.texts do
-    if Rows.any src (fun line => ["family ","fragment "].any fun k => (line.dropPrefix? k.toSubstring).isSome) then
+    if Rows.any src Surface.Frame.FamilyDirective.defines then
       available := available.insert file (← Surface.Frame.declarationFamilies file src)
   return available
 

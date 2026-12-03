@@ -1,8 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Optimization.Banks
+import Vive.Compiler.Optimization.Scheduled
+import Vive.Compiler.Coverage.Selected
 import Vive.Compiler.Coverage.Rendered
+import Vive.Compiler.Coverage.RenderedObjects
 import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
@@ -140,29 +145,45 @@ private def byValue (graph : Checked) (result : Value) : Value :=
       some (object [("procedure",encode q.decl.name),("retainedInputs",encode positions)])
   withField result "providerFacts" (encode facts)
 
+private def describeSchedule (p q : Checked) (lemmas : List String) (ticks inputs : String) : Value :=
+  let v := proved lemmas
+    ["The two executable schedulers agree on the complete returned slots, memory, capabilities, protocols, bank identities, next epochs, saved words and receipts across all completed runs",
+     ticks,
+     "The selected source uses the scheduler. If the prepared caller selects the serial machine, its returned slots and memory agree with the scheduled result",
+     "For entries accepted by both host-callable checks, the actual callable interpreters have the same completed results"]
+    [inputs, "Both scheduled executions use identical grants, run options, policy and initial memory"]
+  let model := if Optimization.Banks.scheduled q then "scheduler" else "serial"
+  let permit := (Capabilities.checkCallable p).isOk && (Capabilities.checkCallable q).isOk
+  let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
+  withField v "callableComparison" (encode permit)
+
 private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
   match Optimization.Banks.select p q root with
-  | none => unsupported p error.procedure error.pc error.reason
-  | some _ =>
-    let v := proved
-      ["Vive.Compiler.Optimization.Banks.Certificate.run","Vive.Compiler.Optimization.Banks.Certificate.budgets",
-       "Vive.Compiler.Optimization.Banks.Selected.chosen","Vive.Compiler.Optimization.Banks.Selected.callable"]
-      ["The two executable schedulers agree on the complete returned slots, memory, capabilities, protocols, bank identities, next epochs, saved words and receipts across all completed runs",
-       "The optional completed result at a prepared budget of n ticks matches that at an original budget in [n,2n]. Values are read from slots, bank metadata from rows",
-       "The selected source uses the scheduler. If the prepared caller selects the serial machine, its returned slots and memory agree with the scheduled result",
-       "For entries accepted by both host-callable checks, the actual callable interpreters have the same completed results"]
-      ["Arguments of the declared arity. Both scheduled executions use identical grants, run options, policy and initial memory"]
-    let model := if Optimization.Banks.scheduled q then "scheduler" else "serial"
-    let permit := (Capabilities.checkCallable p).isOk && (Capabilities.checkCallable q).isOk
-    let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
-    withField v "callableComparison" (encode permit)
+  | some c =>
+    let exact := c.methods.fixed
+    let theory := if exact then ["Vive.Compiler.Optimization.Banks.Certificate.clock",
+      "Vive.Compiler.Optimization.Banks.Certificate.interleaving"] else []
+    let ticks := if exact then "Every finite sequence of scheduler ticks produces the same optional completed result on both graphs, including the default execution budget" else
+      "The optional completed result at a prepared budget of n ticks matches that at an original budget in [n,2n]"
+    describeSchedule p q
+      (["Vive.Compiler.Optimization.Banks.Certificate.run","Vive.Compiler.Optimization.Banks.Certificate.budgets",
+       "Vive.Compiler.Optimization.Banks.Selected.chosen","Vive.Compiler.Optimization.Banks.Selected.callable"] ++ theory)
+      ticks "Arguments of the declared arity"
+  | none =>
+    match Optimization.Scheduled.select p q root with
+    | some _ =>
+      describeSchedule p q
+        ["Vive.Compiler.Optimization.Scheduled.Certificate.run","Vive.Compiler.Optimization.Scheduled.Certificate.clock",
+         "Vive.Compiler.Optimization.Scheduled.Certificate.callable"]
+        "The original and prepared schedulers produce the same optional completed result at every fuel budget"
+        "Arguments satisfy the declared entry frame"
+    | none => unsupported p error.procedure error.pc error.reason
 
 private def serial := fun (v : Value) => withField v "semantics" (encode "serial")
 
-private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (checks : EntryChecks p root) : Value :=
-  let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
-  match Optimization.inspectLowering p l root frames with
-  | .error e => scheduledGraph p l.graph root e
+private def optimizedGraph (p q : Checked) (root : String) (cert : Optimization.Selected.Ordinary p q root) : Value :=
+  match cert with
+  | .error e => scheduledGraph p q root e
   | .ok ⟨_,.exact _⟩ => serial <| proved ["Vive.Compiler.Optimization.Exact.run"]
       ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
        "The return status, returned slots, final memory and provider state agree, including memory after a fault"]
@@ -182,6 +203,25 @@ private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (
         ++ inputs)
     serial (if retention then byValue p result else result)
 
+private def comparisons (p q : Checked) (picks : List Optimization.Worker) (root : String)
+    (checks : EntryChecks p root) (links : List (String × Value)) (reason : Option String := none) : Value × Value :=
+  let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
+  let old := Optimization.inspectGraph p q root frames picks
+  let stage := fun value => match reason with
+    | none => withField value "stage" (encode "lowering")
+    | some why =>
+      let report := withField value "stage" (encode "optimizer")
+      let report := withField report "stageTheorem" (encode "Vive.Compiler.Optimization.graph_before_layout")
+      withField report "loweringError" (encode why)
+  (stage (optimizedGraph p q root old),stage (selectedExecution p q root old links picks))
+
+private def beforeLayout (p : Checked) (root : String) (checks : EntryChecks p root) (links : List (String × Value)) (why : String) : Value × Value :=
+  match Optimization.beforeLayout p root with
+  | .error message =>
+    let failure := unsupported p root none message
+    (failure,failure)
+  | .ok result => comparisons p result.graph (Optimization.selectedChoices result) root checks links (some why)
+
 private def cancellation (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   if !Native.Mask.required graph then [] else
   let report := match units.external.get with
@@ -197,19 +237,52 @@ private def cancellation (graph : Checked) (root : String) (units : Products) : 
        "The worker, callbacks and cleanup preserve the mask and use ordinary control transfers"]
   [("nativeCancellation",report)]
 
+private def wordDecisions (l : Native.Lowering) (root : String) : Option Value :=
+  match Optimization.WordDecisions.certify l root with
+  | .error site => some <| unsupported l.graph site.name site.pc "unproved fixed word comparison"
+  | .ok (0,_) => none
+  | .ok (n,mode) =>
+    let retained := mode matches .byValue
+    let providers := if retained then ["Provider replies satisfy their declared output frame and preserve the listed inputs"] else []
+    let result := (if retained then conditional else proved)
+      ["ViveProofs.Renderer.Words.Decisions.step","ViveProofs.Renderer.Words.Decisions.target",
+       "ViveProofs.Renderer.Words.Decisions.parses"]
+      ["At every fixed word comparison in an ordinary worker, a successful Reference step takes the planned edge, preserving its slots, stack and memory",
+       "The ordinary instruction emitter and the C parser select the same label"]
+      (["Execution begins at the selected root in the graph prepared for native lowering"] ++ providers)
+    let report := counted result [("decisions",encode n)]
+    some (if retained then byValue l.graph report else report)
+
 def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
     (catalog : Correspondence.Catalog) (units := products graph graph root) (named : Correspondence.Selection.Names := [])
-    (packet := Correspondence.Lexical.packetCheck catalog graph named root) : List (String × Value) :=
+    (packet := Correspondence.Lexical.packetCheck catalog graph named root)
+    (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
+    (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
     cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
-      [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
+      let pair := beforeLayout graph root checks links why
+      [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
       let report := Native.Bounds.inspect l
-      [("optimizedGraph",optimizedGraph graph l root checks),
+      let pair := comparisons graph l.graph (Optimization.choices l) root checks links
+      [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
         ("renderedWorker",renderedWorker graph l root)] ++
+        (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
+
+theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph : Checked) (name : String)
+    (checks : EntryChecks graph name) (concrete : Bool) (units : Products) (named : Correspondence.Selection.Names)
+    (packet := Correspondence.Lexical.packetCheck catalog graph named name)
+    (links : List (String × Value) := []) :
+    (nativeReports graph name concrete checks catalog units named packet links).lookup "sourceProgram" = none := by
+  simp only [nativeReports]
+  split
+  · rfl
+  · repeat' apply missing_append
+    all_goals try simp only [valueReports,cancellation,Id.run]
+    all_goals repeat' first | rfl | apply missing_map; decide | split | apply missing_append
 
 end Vive.Compiler.Coverage
