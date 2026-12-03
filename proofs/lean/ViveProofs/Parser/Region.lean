@@ -52,6 +52,9 @@ theorem id (f : Framed p) : Lifts p p lo hi := fun h => .known (f h) h
 theorem everywhere (f : Framed p) (imp : ∀ {s x t}, p s x t → q s x t) : Lifts p q lo hi :=
   fun h => .known (f h) (imp h)
 
+theorem later (f : Lifts p q lo hi) : Lifts p q (advance lo) hi := fun v =>
+  ⟨(f v).span, fun before after => (f v).useAt (Span.advance.trans before) after⟩
+
 theorem steps {p q : α → ReadRule (ForInStep α)} (f : ∀ a, Lifts (p a) (q a) lo hi) :
     Lifts (Steps p first) (Steps q first) lo hi := by
   intro s x t h

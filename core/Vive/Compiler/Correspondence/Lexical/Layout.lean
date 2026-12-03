@@ -1,11 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Segment
+import Vive.Compiler.Correspondence.Lexical.Target
 
 /-! Physical representations of lexical bindings at a statement boundary.
     Shadowed variables retain their original homes until the inner scope
     ends. Each reachable value belongs to its own declared domain. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.IR Core.Reference
+
+def verifyAll {P : α → Prop} (check : (x : α) → Result (PLift (P x))) :
+    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
+  | [] => .ok ⟨by simp⟩
+  | x::xs => do
+    let p ← check x
+    let q ← verifyAll check xs
+    return ⟨List.forall_mem_cons.mpr ⟨p.down,q.down⟩⟩
 
 structure Home where
   arg : Arg
@@ -39,13 +47,24 @@ inductive Located (slots : Slots) : Layout → Scope → Prop where
   | cons (home : atHome slots w h.arg) (valid : h.domain.contains w)
       (tail : Located slots l vars) : Located slots ((n,h)::l) ((n,w)::vars)
 
-def Layout.terms (l : Layout) : Scope Term := l.mapValues (fun h => Term.ofArg h.arg)
+private def Home.term (h : Home) (b : Bank) := (b.arg h.arg).getD (Term.ofArg h.arg)
 
-theorem Located.terms (loc : Located slots l vars) : (Layout.terms l).eval (.ofSlots slots) = vars := by
+def Layout.terms (l : Layout) (b : Bank) : Scope Term := l.mapValues (·.term b)
+
+private theorem Home.term_ok {h : Home} {b : Bank} (home : atHome slots w h.arg)
+    (valid : b.holds (.ofSlots slots) slots) : (h.term b).eval (.ofSlots slots) = w := by
+  cases arg : b.arg h.arg with
+  | none => simp [term,arg,of_home home]
+  | some t =>
+    have eq := (of_home (Bank.home valid arg)).symm.trans (of_home home)
+    simp [term,arg,eq]
+
+theorem Located.terms {b : Bank} (loc : Located slots l vars) (valid : b.holds (.ofSlots slots) slots) :
+    (Layout.terms l b).eval (.ofSlots slots) = vars := by
   induction loc with
   | nil => rfl
   | cons home _ _ ih =>
-    simp only [Layout.terms,Scope.eval,Scope.mapValues,List.map_cons,of_home home]
+    simp only [Layout.terms,Scope.eval,Scope.mapValues,List.map_cons,Home.term_ok home valid]
     exact congrArg (List.cons _) ih
 
 def Layout.state (result : Nat) : Layout → State

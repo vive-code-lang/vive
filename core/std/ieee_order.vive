@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+family BinaryOrder(fp, sign, mask, infinity, nan)
+  # Reflect negatives about zero. Both zeros have key sign. NaNs sort
+  # above every number on the left and below every number on the right.
+  private fn {fp}_ordered_key raw unordered -> key
+    bits = raw & mask
+    magnitude = bits & (sign -% 1)
+    positive = bits ^ sign
+    negative = (0 -% bits) & mask
+    select.lt normal bits sign positive negative
+    select.lt key infinity magnitude unordered normal
+
+  fn {fp}_bits_eq left right -> yes
+    a = left & mask
+    b = right & mask
+    magnitude = a & (sign -% 1)
+    both = (a | b) & (sign -% 1)
+    select.lt ordered infinity magnitude 0 1
+    select.eq zeros both 0 1 0
+    select.eq yes a b ordered zeros
+
+  fn {fp}_bits_lt left right -> yes
+    a = {fp}_ordered_key(left, mask)?
+    b = {fp}_ordered_key(right, 0)?
+    select.lt yes a b 1 0
+
+  fn {fp}_bits_le left right -> yes
+    a = {fp}_ordered_key(left, mask)?
+    b = {fp}_ordered_key(right, 0)?
+    select.lt yes b a 0 1
+
+  # Flipping all bits of a negative encoding orders -0 just below +0.
+  private fn {fp}_number_key bits unordered -> key
+    magnitude = bits & (sign -% 1)
+    select.lt flip bits sign sign mask
+    ordered = bits ^ flip
+    select.lt key infinity magnitude unordered ordered
+
+  fn {fp}_bits_min_number left right -> bits
+    a = left & mask
+    b = right & mask
+    x = {fp}_number_key(a, mask)?
+    y = {fp}_number_key(b, mask)?
+    select.eq other y mask nan b
+    select.lt bits x y a other
+
+  fn {fp}_bits_max_number left right -> bits
+    a = left & mask
+    b = right & mask
+    x = {fp}_number_key(a, 0)?
+    y = {fp}_number_key(b, 0)?
+    select.eq other y 0 nan b
+    select.lt bits y x a other
+
+instantiate BinaryOrder(f32, 0x80000000, 0xffffffff, 0x7f800000, 0x7fc00000)
+instantiate BinaryOrder(f64, 0x8000000000000000, 0xffffffffffffffff, 0x7ff0000000000000, 0x7ff8000000000000)

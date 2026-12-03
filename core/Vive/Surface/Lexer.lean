@@ -22,6 +22,10 @@ def Site.token (s : Site) (text : String) : Token := {s with text}
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
 
+def Token.isDecimal (t : Token) :=
+  t.text.front.isDigit && !t.text.startsWith "0x" &&
+    (t.text.contains '.' || t.text.contains 'e' || t.text.contains 'E')
+
 def failAt (path : String) (site : Site) (code message : String) : Except String α :=
   .error s!"{path}:{site.line}:{site.column}: {code}: {message}"
 
@@ -84,6 +88,17 @@ def numberEnd (s : String) (hex : Bool) (i : Offset pos) : Offset pos :=
 termination_by s.utf8ByteSize - i.val
 decreasing_by all_goals simp only [Offset.add]; omega
 
+private def decimalEnd (s : String) (i : Offset pos) : Offset pos := Id.run do
+  let mut stop := i
+  if byteAt s i.val == ascii '.' && digit (byteAt s (i.val+1)) then
+    stop := numberEnd s false (i.add 2)
+  let mark := byteAt s stop.val
+  if mark == ascii 'e' || mark == ascii 'E' then
+    let sign := byteAt s (stop.val+1)
+    let first := stop.add (if sign == ascii '-' || sign == ascii '+' then 2 else 1)
+    if digit (byteAt s first.val) then return numberEnd s false (first.add 1)
+  return stop
+
 def lineEnd (s : String) (i : Offset pos) (col : Nat) : Offset pos × Nat :=
   if h : i.val < s.utf8ByteSize then
     if s.getUtf8Byte i.val h == ascii '\n' then (i,col)
@@ -133,6 +148,7 @@ decreasing_by have := i.next_gt s; omega
   else if digit b then
     let hex := b == ascii '0' && byteAt s next.val == ascii 'x' && hexDigit (byteAt s (next.val+1))
     let stop := numberEnd s hex (if hex then next.add 1 else next)
+    let stop := if physical && !hex then decimalEnd s stop else stop
     (stop,s.extract ⟨pos⟩ ⟨stop.val⟩)
   else if physical && (b == ascii '$' || b == ascii '~') then
     (next,s.extract ⟨pos⟩ ⟨next.val⟩)

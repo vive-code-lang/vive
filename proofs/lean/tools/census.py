@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 from benchmarks.build import lake_for
+from benchmarks.inputs import PINS
 
 
 def build(compiler, work, source, needs_pack):
@@ -49,6 +50,13 @@ root = "Census"
     shutil.copyfile(lib / 'lean-toolchain', work / 'lean-toolchain')
     for src in HERE.glob('Census*.lean'):
         shutil.copyfile(src, work / src.name)
+    module = Path('ViveProofs/Specification/Modules.lean')
+    support = work / 'CensusBatch.lean'
+    if (lib / module).is_file():
+        support.write_text('import ViveProofs.Specification.Modules\n')
+    else:
+        # Build the shared per-file reader on compilers preceding the module API.
+        shutil.copyfile(HERE.parent / module.with_name('FileReader.lean'), support)
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     subprocess.run([lake, 'build', 'census'], cwd=work, check=True, stdout=sys.stderr)
@@ -58,6 +66,8 @@ root = "Census"
 def query(source, prepared, exe, job):
     directory = prepared if job['kind'] == 'fixture' else source
     request = {'path': job['path'], 'provider': job.get('provider')}
+    if job['kind'] == 'host':
+        request['grants'] = job['grants'].replace('$ORIGIN', str(source / job['path']))
     if job['kind'] == 'vendored':
         request['path'] = str(inputs.vendor(source, source.parent / 'vendored', job))
     if job['kind'] in ('package', 'fixture'):
@@ -98,10 +108,13 @@ def run(args, work):
     if args.repeat:
         meta, cohort = repeat(args.repeat, prepared)
         revision, built = meta['sourceRevision'], meta['fixtureCompiler']
+        projects = meta.get('applications', {})
     else:
         revision = inputs.git(compiler, 'rev-parse', args.source_revision or 'HEAD')
         built = current
+        projects = args.application
     inputs.extract(compiler, revision, source)
+    applications = inputs.applications(source, projects)
     if not args.repeat:
         cohort = inputs.contexts(source)
     cohort = [job for job in cohort if selected(job['path']) and
@@ -134,7 +147,7 @@ def run(args, work):
                 shutil.copyfileobj(f, output)
             path.unlink()
 
-    meta = dict(sourceRevision=revision, compilerRevision=current, fixtureCompiler=built,
+    meta = dict(sourceRevision=revision, applications=applications, compilerRevision=current, fixtureCompiler=built,
                 harnessRevision=inputs.git(ROOT, 'rev-parse', 'HEAD'),
                 trackedCompilerChanges=inputs.git(compiler, 'diff', '--name-only', 'HEAD', '--', 'core', 'proofs/lean').splitlines(),
                 toolchain=version, machine=platform.machine())
@@ -158,11 +171,13 @@ def main():
     p = commands.add_parser('run', help='produce a tar.xz with inputs and per-entry reader results')
     p.add_argument('report', type=Path)
     p.add_argument('--compiler', type=Path, default=ROOT, help='checkout to build the readers from')
+    p.add_argument('--application', choices=PINS, action='append',
+                   help="include this application's benchmark pin when creating a corpus")
     choice = p.add_mutually_exclusive_group()
     choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
-    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored'], action='append',
+    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host'], action='append',
                    help='limit the survey to this input context, including fixture variants for packages')
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)

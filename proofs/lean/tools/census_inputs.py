@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 
 def git(dir, *args):
@@ -18,6 +19,21 @@ def extract(repo, rev, dest):
     subprocess.run(["git", "-C", repo, "archive", "-o", archive, rev], check=True)
     subprocess.run(["tar", "-C", dest, "-xf", archive], check=True)
     archive.unlink()
+
+
+def applications(source, selected):
+    """Use the input tree's own benchmark resolver and application pins."""
+    if not selected:
+        return {}
+    script = """
+import json, sys
+from benchmarks.inputs import install, provenance
+
+for project in sys.argv[1:]:
+    install(project)
+print(json.dumps(provenance(sys.argv[1:])))
+"""
+    return json.loads(subprocess.check_output([sys.executable, '-c', script, *selected], cwd=source))
 
 
 def providers(root, sources, *, expanded=False):
@@ -34,12 +50,27 @@ def providers(root, sources, *, expanded=False):
     def resolve(metadata, name):
         if isinstance(name, dict):
             name = name.get('path')
+        if expanded and isinstance(name, str):
+            name = name.removeprefix('$VIVE_ROOT/')
         if not isinstance(name, str) or not name.endswith('.vive') or name.startswith(('/', '$')):
             return None
         for relative in (Path(), metadata.parent):
             candidate = os.path.normpath(relative / name)
             if candidate in sources:
                 return candidate
+
+    def pair(metadata, client, key, provider, provider_key):
+        if Path(client).is_relative_to(folder) and client != provider:
+            evidence = dict(metadata=str(metadata), clientKey=key, providerKey=provider_key)
+            pairs.setdefault((client, provider), evidence)
+
+    def invocation(metadata, argv, key):
+        index = argv.index('--core-library') + 1
+        if index < len(argv) and (provider := resolve(metadata, argv[index])):
+            args = [(name, i) for i, arg in enumerate(argv) if i != index and (name := resolve(metadata, arg))]
+            if len(args) == 1:
+                client, i = args[0]
+                pair(metadata, client, (*key, i), provider, (*key, index))
 
     def visit(metadata, obj, key=(), provider=None, provider_key=None):
         if isinstance(obj, dict):
@@ -50,18 +81,20 @@ def providers(root, sources, *, expanded=False):
                 if field not in fields and field != 'providers':
                     visit(metadata, value, (*key, field), provider, provider_key)
         elif isinstance(obj, list):
+            if expanded and '--core-library' in obj:
+                invocation(metadata, obj, key)
             for i, value in enumerate(obj):
                 visit(metadata, value, (*key, i), provider, provider_key)
         elif provider and (client := resolve(metadata, obj)):
-            if Path(client).is_relative_to(folder) and client != provider:
-                evidence = dict(metadata=str(metadata), clientKey=key, providerKey=provider_key)
-                pairs.setdefault((client, provider), evidence)
+            pair(metadata, client, key, provider, provider_key)
 
-    metadata = sorted((root / folder).rglob('*.json'))
-    if expanded:
-        metadata.append(root / 'docs/spec/compatibility.json')
-    for file in metadata:
-        visit(file.relative_to(root), json.loads(file.read_text()))
+    directories = (folder, 'docs/spec', 'docs/research') if expanded else (folder,)
+    markers = [f'"{name}"'.encode() for name in (*fields, '--core-library')]
+    for directory in directories:
+        for file in sorted((root / directory).rglob('*.json')):
+            data = file.read_bytes()
+            if b'.vive"' in data and any(marker in data for marker in markers):
+                visit(file.relative_to(root), json.loads(data))
     return pairs
 
 
@@ -106,6 +139,20 @@ def vendor(root, staging, job):
     return project / client.name
 
 
+# The shrink type uses the geometry required by its Rust fixture. The file
+# descriptors below deliberately model an opaque handle with a destructor.
+def layouts(sources):
+    shrink = 'core/bench/buffer-shrink/host.vive'
+    if shrink in sources:
+        yield dict(kind='host', path=shrink, authority='fixture',
+                   grants='HostValue $ORIGIN shrink_provider::Value 64 64 vive_drop_shrink_value')
+    for name in ('frame-occupancy', 'return-slots'):
+        path = f'core/bench/resource/fault-stack/{name}.vive'
+        if path in sources:
+            yield dict(kind='host', path=path, authority='symbolic',
+                       grants='File $ORIGIN fixture::File 8 8 vive_drop_file')
+
+
 def contexts(root):
     sources = {str(p.relative_to(root)) for p in root.rglob('*.vive') if p.is_file()}
     manifests = sorted(str(p.relative_to(root)) for p in root.rglob('vive.toml'))
@@ -118,6 +165,7 @@ def contexts(root):
         evidence = original.get(pair) or extended[pair]
         jobs.append(dict(kind=kind, path=pair[0], provider=pair[1], evidence=evidence))
     jobs.extend(vendored_clients(root, sources))
+    jobs.extend(layouts(sources))
     return jobs
 
 

@@ -28,7 +28,7 @@ def Permitted (q : Problem) (d : NumericDomain) (ds : List Demand) : Prop :=
 theorem Same.permitted (h : Same q z) : Permitted z d ds ↔ Permitted q d ds := by
   simp [Permitted, h.needs, h.env, h.binder]
 
-private theorem uses_iff {m : Meaning} (sat : ∃ σ, m σ) :
+theorem uses_iff {m : Meaning} (sat : ∃ σ, m σ) :
     Uses q m cs d ↔ ∃ ds, Permitted q d ds ∧ ∀ σ, m σ → demands σ cs = ds := by
   obtain ⟨σ, hσ⟩ := sat
   constructor
@@ -101,14 +101,14 @@ private theorem read_type (valid : Valid q.store) (closed : q.defaults = #[])
 
 /-- A source typing for the indicated inputs exists. Its result and the
     types at every required operation agree in all such typings. -/
-def IsPrincipal (inputs : γ → Prop) (spec : Rule γ Ty) (ty : Ty) (ds : List Demand) : Prop :=
+def IsPrincipal (inputs : γ → Prop) (spec : Rule γ β) (ty : β) (ds : List Demand) : Prop :=
   (∃ g, inputs g ∧ spec g ty ds) ∧ ∀ g t us, inputs g → spec g t us → t = ty ∧ us = ds
 
 def Alternatives (q : Problem) (ctx : Assignment → γ) : γ → Prop :=
   fun g => ∃ σ, Model q.store σ ∧ ctx σ = g
 
-theorem Generated.principal_iff (e : Generated variableRead q ctx spec i z cs) :
-    (∀ σ, Model z.store σ → σ i = t ∧ demands σ cs = ds) ↔
+theorem Generated.principal_iff {dec : Reading α β} (e : Generated dec q ctx spec i z cs) :
+    (∀ σ, Model z.store σ → dec.value i σ = t ∧ demands σ cs = ds) ↔
       IsPrincipal (Alternatives q ctx) spec t ds := by
   constructor
   · intro unique

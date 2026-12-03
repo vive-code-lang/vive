@@ -21,7 +21,12 @@
 #define VV_IEEE_STRICT_END _Pragma("STDC FENV_ACCESS DEFAULT") _Pragma("STDC FP_CONTRACT DEFAULT")
 #endif
 VV_IEEE_STRICT_BEGIN
-_Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
+#ifdef __cplusplus
+#define VV_IEEE_ASSERT static_assert
+#else
+#define VV_IEEE_ASSERT _Static_assert
+#endif
+VV_IEEE_ASSERT(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
                FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 && FLT_MAX_EXP == 128 &&
                DBL_MAX_EXP == 1024 && (FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 16), "Vive binary32/64 target");
 
@@ -102,6 +107,7 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #endif
 
 #include "ieee_half.h"
+#undef VV_IEEE_ASSERT
 #include "ieee_control.h"
 #include "ieee_lanes.h"
 VV_IEEE_STRICT_END

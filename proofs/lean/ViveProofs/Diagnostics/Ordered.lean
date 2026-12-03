@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Pass
+import Vive.Core.Result
 
 /-! VC-018, VC-019. Parallel checking preserves the first diagnostic
     in declaration order, even across worker boundaries. -/
@@ -61,6 +62,16 @@ theorem orderedMap_eq (xs : Array α) (f : α → Except String β) : orderedMap
 inductive FirstError (f : α → Except String β) : List α → Nat → String → Prop
   | here (error : f a = .error e) : FirstError f (a :: xs) 0 e
   | next (accepted : f a = .ok b) (tail : FirstError f xs n e) : FirstError f (a :: xs) (n+1) e
+
+theorem FirstError.from_prefix (before : List α) (prior : before.mapM f = .ok results) (bad : f x = .error msg) :
+    FirstError f (before ++ x :: after) before.length msg := by
+  induction before generalizing results with
+  | nil => exact .here bad
+  | cons a xs ih =>
+    rw [List.mapM_cons] at prior
+    obtain ⟨_,one,rest⟩ := Vive.Core.Result.bind_ok prior
+    obtain ⟨_,ok,_⟩ := Vive.Core.Result.bind_ok rest
+    exact .next one (ih ok)
 
 theorem FirstError.item (failure : FirstError f xs n e) :
     ∃ a, xs[n]? = some a ∧ f a = .error e := by

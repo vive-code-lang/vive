@@ -6,7 +6,7 @@ directions. Source prefixes establish the live-word facts required at
 erased reads, including inside recursive calls. -/
 
 namespace Vive.Compiler.Optimization
-open Core Reference Reference.Machine FrameOccupancy
+open Core Reference Reference.Machine FrameOccupancy Correspondence.Frame
 variable {source : Program} {p q : Checked} {name : String} {a b : CheckedProc}
   {args : Slots} {policy : RunPolicy} {oracle : Provider.Oracle σ} {mem : Memory} {host : σ}
 
@@ -17,8 +17,8 @@ structure Evidence (source : Program) (p q : Checked) (root : String) where
 theorem Projection.entry (cert : Projection source p q name)
     (left : p.findProc? name = some a) (right : q.findProc? name = some b)
     (arity : args.size = a.decl.args.length) :
-    Active source p cert.names a.decl.args.length (frame a args) [] (frame b args) [] := by
-  obtain ⟨_,_,l,r,⟨body⟩⟩ := cert.lookup name cert.rootMem
+    Active source p cert.entries a.decl.args.length (frame a args) [] (frame b args) [] := by
+  obtain ⟨_,_,l,r,⟨body⟩⟩ := cert.lookup (Worker.ordinary name) cert.rootMem
   cases Option.some.inj (left.symm.trans l)
   cases Option.some.inj (right.symm.trans r)
   have local_ : a.decl.nativeLeaf = none := by
@@ -43,32 +43,64 @@ private theorem Evidence.arity
     have got := cert.frames.prepare (child := proc) left inputs active site (by simp [findProc,found]) prep
     simp [entrySlots,Proc.slots,got.arity]
 
+omit supply in
+/-- Follow the actual stack of parked callers. Each specialized
+frame received its constants at the recorded call site. -/
+private theorem Evidence.parameters
+    (saved : Provider.SavedPath p policy (Composition.Supply p.records) a (entrySlots a args) proc start ks)
+    (pair : Saved source p cert.workers.entries n count seed ks ls) : Homes.Holds seed start := by
+  induction saved generalizing count seed ls with
+  | root => cases pair; simp [Homes.Holds]
+  | push prior path site prepared _ _ ih =>
+    cases pair with
+    | cons body _ _ _ _ pass rest =>
+      have held := WordFlow.knowledge (plan := preserved p) Flow.validated path (cert.arity left inputs prior) (ih rest)
+      exact pass site held prepared
+
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
-    Holds p.records (shapes source p f.proc f.pc) f.slots := by
+    Ready source p cert.workers.entries n f ks ls := by
+  intro seed paired
   obtain ⟨rows,found,_,held⟩ := Composition.suppliedCurrent cert.frames left inputs (prior.current supply)
+  obtain ⟨_,saved,path⟩ := prior.current supply
+  have count := cert.arity left inputs saved
   constructor
   · simpa only [shapes,information,Information.site,Thunk.get,found,Except.toOption,Option.getD_some] using held
-  · obtain ⟨_,saved,path⟩ := prior.current supply
-    exact WordFlow.knowledge (plan := preserved p) WordFlow.validated path (cert.arity left inputs saved)
-      (seed := []) (by simp [Correspondence.Frame.Homes.Holds])
+  · exact WordFlow.knowledge (plan := preserved p) Flow.validated path count (cert.parameters left inputs saved paired)
+  · exact Loans.knowledge (plan := preserved p) Flow.validated path count
+  · exact Cells.knowledge (plan := preserved p) Flow.validated path count
+
+private theorem Evidence.transferWaiting (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
+    (segment : Segment p policy f ks m h hs ahead) (pair : Active source p cert.workers.entries n h hs g ls)
+    (ran : Provider.Execution p policy oracle f ks m t out final u) :
+    ∃ other, Provider.Execution q policy oracle g ls ahead t other final u ∧ observed n out = observed n other := by
+  induction ran generalizing h hs ahead g ls with
+  | stop last =>
+    cases segment with
+    | cons first _ => cases (deterministic first last).1
+    | nil =>
+      obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) last
+      cases rel with | done same => exact ⟨_,.stop step,same⟩
+  | next first _ ih =>
+    cases segment with
+    | cons lead path =>
+      obtain ⟨eq,rfl⟩ := deterministic lead first
+      cases eq
+      exact ih (prior.next first) path pair
+    | nil =>
+      obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) first
+      cases rel with
+      | later path pair =>
+        obtain ⟨_,ran,eq⟩ := ih (prior.next first) path pair
+        exact ⟨_,.next step ran,eq⟩
 
 theorem Evidence.transfer (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
-    (pair : Active source p cert.workers.names n f ks g ls)
+    (pair : Active source p cert.workers.entries n f ks g ls)
     (ran : Provider.Execution p policy oracle f ks m t out final u) :
-    ∃ other, Provider.Execution q policy oracle g ls m t other final u ∧ observed n out = observed n other := by
-  induction ran generalizing g ls with
-  | stop last =>
-    obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) last
-    cases rel with | done same => exact ⟨_,.stop step,same⟩
-  | next first _ ih =>
-    obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) first
-    cases rel with
-    | next pair =>
-      obtain ⟨_,ran,eq⟩ := ih (prior.next first) pair
-      exact ⟨_,.next step ran,eq⟩
+    ∃ other, Provider.Execution q policy oracle g ls m t other final u ∧ observed n out = observed n other :=
+  cert.transferWaiting left inputs supply prior .nil pair ran
 
 theorem Evidence.reflect (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
-    (pair : Active source p cert.workers.names n f ks g ls)
+    (pair : Active source p cert.workers.entries n f ks g ls)
     (ran : Provider.Execution q policy oracle g ls m t out final u) :
     ∃ other, Provider.Execution p policy oracle f ks m t other final u ∧ observed n other = observed n out := by
   induction ran generalizing f ks with
@@ -78,9 +110,9 @@ theorem Evidence.reflect (prior : Provider.Prefix p policy oracle a args mem hos
   | next first _ ih =>
     obtain ⟨_,step,rel⟩ := backward cert.workers.lookup pair (cert.holds left inputs supply prior) first
     cases rel with
-    | next pair =>
-      obtain ⟨_,ran,eq⟩ := ih (prior.next step) pair
-      exact ⟨_,.next step ran,eq⟩
+    | later path pair =>
+      obtain ⟨_,ran,eq⟩ := ih (path.follow (prior.next step)) pair
+      exact ⟨_,.next step (path.prepend ran),eq⟩
 
 /-- The optimized graph has the same visible ordinary returns, refusals
 and unwound faults as the linked input, under a single provider relation.

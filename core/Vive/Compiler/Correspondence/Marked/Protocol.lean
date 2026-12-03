@@ -34,18 +34,22 @@ theorem Agrees.fits (h : Agrees env regs slots) (valid : binds regs bs) : Fits e
 inductive Protocol where
   | free
   | unsupported (reason : String)
+  | again (values : List Binding)
   | returns (ok : Bool) (outputs : List Binding)
   | call (target : String) (inputs : List Binding) (next : Bool → Protocol)
   | test (guard : Test) (next : Bool → Protocol)
 
-inductive Accepts (env : Tape) (ok : Bool) (out : Slots) : Protocol → List Exchange → Prop where
-  | free : Accepts env ok out .free trace
-  | returns (written : Fits env outputs out) : Accepts env ok out (.returns ok outputs) []
+inductive Allows (env : Tape) : Observation → Protocol → List Exchange → Prop where
+  | free : Allows env point .free trace
+  | returns (written : Fits env outputs out) : Allows env (.returned ok out) (.returns ok outputs) []
+  | request (arguments : Fits env inputs args) : Allows env (.request name args) (.call name inputs next) []
   | call (target : reply.name = name) (arguments : Fits env inputs reply.args)
-      (rest : Accepts env ok out (next reply.ok) tail) :
-      Accepts env ok out (.call name inputs next) (reply :: tail)
-  | test {guard : Test} (value : guard.value env = some answer) (rest : Accepts env ok out (next answer) trace) :
-      Accepts env ok out (.test guard next) trace
+      (rest : Allows env point (next reply.ok) tail) :
+      Allows env point (.call name inputs next) (reply :: tail)
+  | test {guard : Test} (value : guard.value env = some answer) (rest : Allows env point (next answer) trace) :
+      Allows env point (.test guard next) trace
+
+abbrev Accepts (env : Tape) (ok : Bool) (out : Slots) := Allows env (.returned ok out)
 
 /-- Reduce just those source conditions decided by the path already taken
 or by literal comparisons. -/
@@ -55,10 +59,10 @@ def Protocol.reduce (facts : Facts) : Protocol → Protocol
     | none => .test t k
   | other => other
 
-theorem Accepts.ofReduce (valid : Holds env facts) (h : Accepts env ok out (plan.reduce facts) trace) :
-    Accepts env ok out plan trace := by
+theorem Allows.ofReduce (valid : Holds env facts) (h : Allows env point (plan.reduce facts) trace) :
+    Allows env point plan trace := by
   induction plan with
-  | free | unsupported | returns | call => exact h
+  | free | unsupported | again | returns | call => exact h
   | test t k ih =>
     cases known : t.known facts with
     | none => simpa [Protocol.reduce, known] using h

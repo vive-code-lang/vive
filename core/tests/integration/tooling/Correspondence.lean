@@ -155,7 +155,7 @@ pub fn run(edit n:word) -> answer:word {
   let changed ← IO.ofExcept (broken.interpret ctx graph)
   -- Both streams now read the changed place, so ordinary instruction
   -- agreement alone would approve the erroneous lowering.
-  let replay : Frame.Order.Program := ⟨broken,ctx,graph,← IO.ofExcept (broken.schedule ctx)⟩
+  let replay : Frame.Order.Program := ⟨broken,ctx,graph,← IO.ofExcept (broken.schedule ctx graph)⟩
   discard <| IO.ofExcept (Frame.Order.certify replay changed)
   if (Frame.certifyCommands ctx graph changed (.ok broken)).isOk then
     throw <| IO.userError "allowed a comparison to read the changed word"

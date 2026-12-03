@@ -23,11 +23,11 @@ private def test (e : Expr) (fail : String) (direct : Bool) : Read Unit := do
   if let .binary t a b := arg then
     if let some cmp := Surface.comparison? t.text then
       let (left, right) ← pair a b
-      let (op, x, y) := cmp.operands left right
+      let (op, x, y) ← operands t.toSite cmp left right
       let yes ← label
       predicate t.text left right (.condition (.result yes fail)) negated
       match op, cmp.reversed != negated with
-      | "eq", true => effect t.toSite op [x, y] (.branch fail yes)
+      | "eq", true | "str-eq", true => effect t.toSite op [x, y] (.branch fail yes)
       | "lt", true => effect t.toSite "le" [y, x] (.branch yes fail)
       | "le", true => effect t.toSite "lt" [y, x] (.branch yes fail)
       | _, _ => effect t.toSite op [x, y] (.branch yes fail)
@@ -43,7 +43,8 @@ def guardList (conditions : List Expr) (edge : Suffix) : Read Unit := do
     | .edge (.otherwise no) => pure (none, no)
     | .edge (.branch yes no) => pure (some yes, no)
     | _ => throw "expected guard continuations"
-  let direct := !(edge matches .edge .propagate) || (← get).scope.handler.isSome
+  let r := (← get).scope.rescue
+  let direct := !(edge matches .edge .propagate) || (r.target.isSome && r.records.isEmpty)
   for e in conditions.dropLast do test e no direct
   let some last := conditions.getLast? | throw "missing guard predicate"
   match yes with

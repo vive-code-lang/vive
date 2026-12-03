@@ -39,6 +39,9 @@ class HostSpecGrammar(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.grammar.accepts(f'module names; domain {name} = 0..9;')
 
+    def test_escaped_backtick_stays_inside_one_symbol(self):
+        self.grammar.accepts(r'frame module symbols; proc `a\`b`() ok() err() {}')
+
     def test_escapes_follow_the_operand_context(self):
         text = 'module names; import "{}";'
         physical = 'fn run(x:word) -> out:word\n  return consume("{}")\n'

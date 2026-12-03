@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Transitions
+import Vive.Compiler.Correspondence.Lexical.Counting
 
 /-! Check the positions suggested by the compiler for a lexical block.
     Each segment establishes the precondition of the next statement.
@@ -11,6 +11,7 @@ structure Hints where
   pc : Surface.Site → Result Nat
   home : Surface.Token → Result Arg
   parameter : String → Result Arg
+  count : Surface.Token → Result Count.Places := fun _ => .error "missing range"
 
 def Hints.position (h : Hints) (s : Surface.Site) (layout : Layout) : Result Position := do
   return ⟨← h.pc s,layout⟩
@@ -31,11 +32,11 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
     return ⟨.of pos,r.down⟩
   | .transfer site again => do
     let pos ← hints.position site layout
-    let r ← atSite site (check w knowledge pos [edges.again,edges.leave] _ edges.resolve (transfer again edges))
+    let r ← atSite site (checkPure w knowledge pos [edges.again,edges.leave] _ edges.resolve (transfer again edges))
     return ⟨.of pos,r.down⟩
   | .declare n d e body => do
     let home : Home := ⟨← hints.home n, d⟩
-    let nested ← derive w knowledge hints ((n.text,home) :: layout) edges.nested body
+    let nested ← derive w knowledge hints ((.named n.text,home) :: layout) edges.nested body
     let pos ← hints.position n.toSite layout
     let out := {edges with next := nested.start}
     let r ← atSite n.toSite (check w knowledge pos [out.next] (enter true n.text d e) out.resolve (assign true n.text d e out))
@@ -61,9 +62,27 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
     let b ← derive w knowledge hints layout out body
     let c ← atSite s (check w knowledge pos [b.start,tail.start] (choice cond) (out.choose b.start tail.start) (branching cond out b.start tail.start) 1)
     return ⟨.of pos, c.down.iterate b.sound tail.sound⟩
+  | .count binder d bound body rest => do
+    let n := binder.text
+    let loc := binder.toSite
+    let tail ← derive w knowledge hints layout edges rest
+    let places ← hints.count binder
+    let pos ← hints.position loc layout
+    let test := Position.mk places.test (places.layout n d false layout)
+    let inner := places.layout n d true layout
+    let head := Destination.of test
+    let stop := Count.stop tail.start
+    let route := Edges.mk head stop head
+    let ⟨step,next⟩ ← atSite loc (Count.latch w knowledge n inner route places.advance)
+    let work ← derive w knowledge hints inner (Edges.mk step stop step) body
+    let out := {edges with next := head}
+    let init ← atSite loc (check w knowledge pos [head] (Count.setup n bound) out.resolve (Count.entered n bound out))
+    let cond ← atSite loc (check w knowledge test [work.start,stop] (choice Count.condition)
+      (route.choose work.start stop) (branching Count.condition route work.start stop) 1)
+    return ⟨.of pos, init.down.count cond.down work.sound next tail.sound⟩
 
 def rawLayout (params : Nat) : Layout :=
-  (List.range params).map fun i => ("",Home.mk (.reg i) .word)
+  (List.range params).map fun i => (.named "",Home.mk (.reg i) .word)
 
 def origin (params : Nat) : Position := ⟨0,rawLayout params⟩
 
@@ -75,13 +94,17 @@ structure Valid (p : Procedure) (w : Worker) : Prop where
   arity : w.proc.decl.args.length = w.output+1
   sound : Implements w (Destination.of (origin w.output)).accept (invocation p) ({} : Edges).resolve
 
-def validate (hints : Hints) (p : Procedure) (q : CheckedProc) : Result (PLift (Valid p ⟨q,p.params.length⟩)) := do
+def Procedure.worker (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) : Worker :=
+  ⟨q,p.params.length,p.result,imports⟩
+
+def validate (hints : Hints) (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) :
+    Result (PLift (Valid p (p.worker q imports))) := do
   if arity : q.decl.args.length = p.params.length+1 then
-    let w := Worker.mk q p.params.length
-    let layout ← p.params.mapM fun (n,d) => do return (n,Home.mk (← hints.parameter n) d)
+    let w := p.worker q imports
+    let layout ← p.params.mapM fun (n,d) => do return (Binding.named n,Home.mk (← hints.parameter n) d)
     let knowledge := Knowledge.infer q
     let b ← derive w knowledge hints layout {} p.body
-    let r ← check w knowledge (origin w.output) [b.start] (fun vars => arguments p (vars.map Prod.snd))
+    let r ← checkPure w knowledge (origin w.output) [b.start] (fun vars => arguments p (vars.map Prod.snd))
       (Edges.resolve {next := b.start}) (entry p b.start)
     return ⟨⟨rfl,arity,r.down.after b.sound⟩⟩
   throw "requires scalar parameters and one result"

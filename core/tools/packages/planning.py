@@ -66,7 +66,7 @@ def refresh(old, changed, compile_plan, previous_fact):
     while pending:
         requested = None if complete else sorted({roots[old["units"][n]["root"]] for n in pending})
         selection = dict(roots=requested, boundaries=boundaries, selected=sorted(pending),
-                         freshBanks=old["freshBanks"])
+                         bankRoots=old["bankRoots"])
         try:
             result = compile_plan(selection)
         except ValueError:
@@ -109,7 +109,7 @@ def update(store, project, compile_plan, changed, stats):
     if results is None:
         result = compile_plan(None)
         plan = dict(nodes=dict(result["nodes"]), specialized=result["specialized"],
-                    freshBanks=result["freshBanks"], reads=result["reads"], units={},
+                    bankRoots=result["bankRoots"], reads=result["reads"], units={},
                     order=[r["symbol"] for r in result["units"]])
         results = [result]
     for result in results:

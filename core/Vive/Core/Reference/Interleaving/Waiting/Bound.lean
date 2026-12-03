@@ -67,19 +67,20 @@ theorem deadlocked_iff (start : Nat) :
     unfold blocked
     rw [selected_period]
 
-private theorem first (ready : Ready plan id w.protocols d q t) (go : blocked cfg w.protocols t (start+n) = false) :
-    ∃ k ≤ n, Schedule.run p cfg policy t w (List.range' start k) = .ok (t,w) ∧
-      blocked cfg w.protocols t (start+k) = false := by
+theorem first (turn : Nat → Nat) (ready : Ready plan id w.protocols d q t)
+    (go : blocked cfg w.protocols t (turn (start+n)) = false) :
+    ∃ k ≤ n, Schedule.run p cfg policy t w ((List.range' start k).map turn) = .ok (t,w) ∧
+      blocked cfg w.protocols t (turn (start+k)) = false := by
   induction n generalizing start with
   | zero => exact ⟨0,by omega,rfl,go⟩
   | succ n ih =>
-    cases wait : blocked cfg w.protocols t start with
+    cases wait : blocked cfg w.protocols t (turn start) with
     | false => exact ⟨0,by omega,rfl,wait⟩
     | true =>
       rw [show start+(n+1) = start+1+n by omega] at go
       obtain ⟨k,small,steps,now⟩ := ih go
       refine ⟨k+1,by omega,?_,?_⟩
-      · rw [List.range'_succ,Schedule.run,blocked_step ready wait]
+      · rw [List.range'_succ,List.map_cons,Schedule.run,blocked_step ready wait]
         exact steps
       · rwa [show start+(k+1) = start+1+k by omega]
 
@@ -99,8 +100,8 @@ theorem enabled_within (ready : Ready plan id w.protocols d q t)
       · exact (h ⟨i,small,eq⟩).elim
       · rfl)
   obtain ⟨i,short,command⟩ := skip
-  obtain ⟨k,limited,earlier,go⟩ := first (policy := policy) ready command
+  obtain ⟨k,limited,earlier,go⟩ := first (policy := policy) (fun i => i) ready command
   obtain ⟨u,v,ran,_⟩ := runs.next (start+k)
-  exact ⟨k,by omega,earlier,go,u,v,ran⟩
+  exact ⟨k,by omega,by simpa using earlier,go,u,v,ran⟩
 
 end Vive.Core.Reference.Interleaving.Waiting

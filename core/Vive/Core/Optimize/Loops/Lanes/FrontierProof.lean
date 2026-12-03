@@ -167,42 +167,69 @@ private theorem binary32_shape (t : Term) (h : t.binary32 = true) :
   · exact ⟨_,_,_,rfl⟩
   · contradiction
 
+/-- The exponent and quiet bit alone give a lower bound on every masked
+    quiet NaN, so the selection forwards the original word unchanged. -/
+theorem quiet_mask_identity (word m t : UInt64)
+    (quiet : 0x7fc00000 &&& word = 0x7fc00000) (keeps : t ≤ 0x7fc00000 &&& m)
+    (source : terms[j]? = some word)
+    (left : terms[x]? = (Term.binary .band (.term j) (.literal m)).eval? input terms) :
+    (Term.select ⟨.lt,.term x,.literal t,true⟩ yes (.term j)).eval? input terms = some word := by
+  have lower : 0x7fc00000 &&& m ≤ word &&& m := by
+    rw [← quiet, UInt64.and_assoc]
+    exact UInt64.and_le_right
+  have test : ¬word &&& m < t := Nat.not_lt.mpr (Nat.le_trans keeps lower)
+  simp [Term.eval?, Value.eval?, Test.eval?, IR.Cmp.eval, IR.Bin.eval, left, source, test]
+
 /-- The packed renderer's eligibility test covers all status-changing terms,
     including those with no observable result. -/
-theorem Body.independentBinary_sound (body : Body) {i : Nat} {term : Term}
-    (accepted : body.independentBinary = true)
+theorem Body.directBinary_sound (body : Body) {i : Nat} {term : Term}
+    (accepted : body.directBinary = true)
     (atNode : body.terms[i]? = some term) (effect : term.changesFPStatus = true) :
     (∃ op a b, term = .scalar (.binary .binary32 op a b)) ∧
-    (∀ j, .term j ∈ term.operands → StatusFree body j) := by
-  suffices sound : ∀ free, Body.independentBinary.go body free = true → free.size ≤ i →
+    (∀ j, .term j ∈ term.operands → StatusFree body j ∨
+      (j < i ∧ BinaryInput body j)) := by
+  suffices sound : ∀ free, Body.directBinary.go body free = true → free.size ≤ i →
       (∀ j, free[j]? = some true → StatusFree body j) → _ by
     exact sound #[] accepted (by simp) (by simp)
   intro free
-  induction free using Body.independentBinary.go.induct body with
+  induction free using Body.directBinary.go.induct body with
   | case2 free done =>
     have := (Array.getElem?_eq_some_iff.mp atNode).1
     omega
   | case1 free h t inputs ih =>
     intro ok next before
-    rw [Body.independentBinary.go, dif_pos h] at ok
+    rw [Body.directBinary.go, dif_pos h] at ok
     change ((!t.changesFPStatus || (t.binary32 && inputs)) &&
-      Body.independentBinary.go body (free.push (!t.changesFPStatus && inputs))) = true at ok
+      Body.directBinary.go body (free.push (!t.changesFPStatus && inputs))) = true at ok
     rw [Bool.and_eq_true] at ok
-    have parents (clean : inputs = true) (j) (mem : .term j ∈ t.operands) : StatusFree body j :=
-      before j (beq_iff_eq.mp (List.all_eq_true.mp clean (Value.term j) mem))
+    have parents (clean : inputs = true) (j) (mem : .term j ∈ t.operands) :
+        StatusFree body j ∨ (t.binary32 = true ∧ j < free.size ∧
+          BinaryInput body j) := by
+      have hit := List.all_eq_true.mp clean (Value.term j) mem
+      simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hit
+      rcases hit with known | ⟨⟨binary,earlier⟩,op⟩
+      · exact .inl (before j known)
+      exact .inr ⟨binary,earlier,((body.binaryInput? j).get op).down⟩
     have here : body.terms[free.size]? = some t := Array.getElem?_eq_getElem h
     by_cases eq : i = free.size
     · rw [eq, here, Option.some.injEq] at atNode
       subst term
       simp [effect] at ok
-      exact ⟨binary32_shape t ok.1.1, parents ok.1.2⟩
+      refine ⟨binary32_shape t ok.1.1, fun j mem => ?_⟩
+      rcases parents ok.1.2 j mem with free | ⟨_,earlier,op⟩
+      · exact .inl free
+      · exact .inr ⟨by omega,op⟩
     apply ih ok.2 (by simp only [Array.size_push]; omega)
     intro j kept
     rw [Array.getElem?_push] at kept
     split at kept
     · subst j
       simp at kept
-      exact .node here kept.1 (parents kept.2)
+      refine .node here kept.1 (fun k mem => ?_)
+      rcases parents kept.2 k mem with free | ⟨binary,_⟩
+      · exact free
+      · obtain ⟨op,x,y,shape⟩ := binary32_shape t binary
+        simp [shape,Term.changesFPStatus,ScalarOp.arithmetic] at kept
     · exact before j kept
 
 end Vive.Core.Loops.Lanes

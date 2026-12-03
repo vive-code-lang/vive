@@ -22,12 +22,7 @@ theorem Ready.run {w : World}
   obtain ⟨ready,trace,_⟩ := initial.path valid (Path.stock ran)
   exact ⟨ready,trace⟩
 
-/-- Initialize precisely the task and world passed to the executable loop.
-    The root declaration determines the fresh protocol grants. -/
-def boot (q : CheckedProc) (args : Slots) (grants : Grants) (memory : Memory) (id : Nat) : Task × World :=
-  let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
-    (System.initial args.size).toArray q.decl.locals.length
-  (.active {frame := Machine.frame q args,held := grants.initial id,banks},start)
+export Scheduler (boot)
 
 theorem start (plan : Plan p) (q : CheckedProc) (member : q ∈ p.procs)
     (grants : Grants) (entry : q.decl.capabilities.entry.model = grants.entry)

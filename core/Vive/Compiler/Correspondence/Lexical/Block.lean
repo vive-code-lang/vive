@@ -17,6 +17,7 @@ inductive Block where
   | assign (name : Token) (domain : Domain) (expr : Scalar) (rest : Block)
   | branch (site : Site) (cond : Scalar) (yes no rest : Block)
   | loop (site : Site) (cond : Scalar) (body rest : Block)
+  | count (name : Token) (domain : Domain) (bound : Scalar) (body rest : Block)
   | transfer (site : Site) (again : Bool)
   | ret (site : Site) (expr : Option Scalar)
   deriving Inhabited
@@ -27,7 +28,7 @@ inductive Signal (α := UInt64) where
   | answer (word : Option α)
 
 abbrev Flow (α := UInt64) := Scope α ⊕ Signal α
-abbrev Action := Region Empty Scope Flow
+abbrev Action := Region Event Scope Flow
 abbrev Choice (α := UInt64) := (Scope α ⊕ Scope α) ⊕ Signal α
 
 def Flow.pop : Flow → Flow
@@ -41,32 +42,78 @@ def Flow.recur : Flow → Scope ⊕ Flow
   | .inr (.leave vars) => .inr (.inl vars)
   | .inr (.answer v) => .inr (.inr (.answer v))
 
-def enter (fresh : Bool) (name : String) (d : Domain) (e : Scalar) (vars : Scope) : Flow :=
-  match (e.restrict d).eval vars with
+def save (fresh : Bool) (name : String) (vars : Scope α) : Option α → Flow α
   | none => .inr (.answer none)
-  | some w => .inl (if fresh then (name,w) :: vars else vars.assign name w)
+  | some w => .inl (if fresh then (.named name,w) :: vars else vars.assign (.named name) w)
 
-def choice (cond : Scalar) (vars : Scope) : Choice :=
-  match cond.eval vars with
+def enter (fresh : Bool) (name : String) (d : Domain) (e : Scalar) (vars : Scope) : Computation Flow :=
+  ((e.restrict d).eval vars).bind fun v => .done (save fresh name vars v)
+
+def decideBranch (vars : Scope) : Option UInt64 → Choice
   | none => .inr (.answer none)
   | some b => .inl (if b = 1 then .inl vars else .inr vars)
+
+def choice (cond : Scalar) (vars : Scope) : Computation Choice :=
+  (cond.eval vars).bind fun v => .done (decideBranch vars v)
+
+def returnValue (e : Option Scalar) (vars : Scope) : Computation Flow :=
+  (e.elim (.done none) (Scalar.eval vars)).bind fun v => .done (.inr (.answer v))
 
 def after (a b : Action) : Action := a.seq (.cases b (.pure Sum.inr))
 
 def select (cond : Scalar) (yes no : Action) : Action :=
-  Region.seq (.pure (choice cond)) (.cases (.cases yes no) (.pure Sum.inr))
+  Region.seq (Computation.action (choice cond)) (.cases (.cases yes no) (.pure Sum.inr))
 
 def iteration (cond : Scalar) (body : Action) :=
   (select cond body (.pure (fun s => .inr (.leave s)))).seq (.pure Flow.recur)
 
+namespace Count
+
+/-- Evaluate the upper endpoint once. Nested loops shadow the enclosing
+    cursor and limit, which are inaccessible through authored names. -/
+def captured (name : String) (zero : α) (vars : Scope α) : Option α → Flow α
+  | none => .inr (.answer none)
+  | some bound => .inl ((.named name,zero)::(.cursor,zero)::(.limit,bound)::vars)
+
+def setup (name : String) (bound : Scalar) (vars : Scope) : Computation Flow :=
+  (bound.eval vars).bind fun value => .done (captured name 0 vars value)
+
+def condition := Scalar.compare .less (.var .cursor) (.var .limit)
+
+def increment := Scalar.binary "+" (.var .cursor) (.lit 1)
+
+def move (name : String) (vars : Scope α) : Option α → Flow α
+  | none => .inr (.answer none)
+  | some i => .inl ((vars.assign (.named name) i).assign .cursor i)
+
+def advance (name : String) (vars : Scope) : Computation Flow :=
+  (increment.eval vars).bind fun value => .done (move name vars value)
+
+def finish : Flow → Flow
+  | .inr (.again vars) => .inl vars
+  | x => x
+
+def pass (name : String) (body : Action) := after (body.seq (.pure finish)) (Computation.action (advance name))
+
+def exitScope (vars : Scope) := vars.drop 3
+
+/-- Compare the cursor with the saved bound before entering the body.
+    Fallthrough and continue advance it. Break skips the advance. -/
+def run (name : String) (bound : Scalar) (body rest : Action) :=
+  after (Computation.action (setup name bound))
+    (after (.Repeat (iteration condition (pass name body))) (Region.seq (.pure exitScope) rest))
+
+end Count
+
 def Block.run : Block → Action
   | .done => .pure Sum.inl
-  | .declare n d e b => after (.pure (enter true n.text d e)) (b.run.seq (.pure Flow.pop))
-  | .assign n d e b => after (.pure (enter false n.text d e)) b.run
+  | .declare n d e b => after (Computation.action (enter true n.text d e)) (b.run.seq (.pure Flow.pop))
+  | .assign n d e b => after (Computation.action (enter false n.text d e)) b.run
   | .branch _ e y n b => after (select e y.run n.run) b.run
   | .loop _ e body b => after (.Repeat (iteration e body.run)) b.run
+  | .count n _ bound body b => Count.run n.text bound body.run b.run
   | .transfer _ again => .pure fun s => .inr (if again then .again s else .leave s)
-  | .ret _ v => .pure fun s => .inr (.answer (v.bind (Scalar.eval s)))
+  | .ret _ v => Computation.action (returnValue v)
 
 private def binding (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (name : Token) : Result Domain := do
   let some ty := fn.bindings[name.toSite.key]? | throw s!"no declared type for '{name.text}'"
@@ -75,7 +122,7 @@ private def binding (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (na
 /-- Read the original list in source order. A nested block starts with
     its enclosing declarations and can shadow a name with a fresh one. -/
 def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns : Domain)
-    (locals : Scope Domain) (xs : List Surface.Stmt) : Result Block := do
+    (locals : Named Domain) (xs : List Surface.Stmt) : Result Block := do
   match xs with
   | [] => return .done
   | [.ret s none] => return .ret s none
@@ -101,6 +148,11 @@ def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns
     let value ← Scalar.read types fn cond
     let body ← read types fn returns locals a.toList
     return .loop cond.site value body (← read types fn returns locals tail)
+  | .count name endpoint a :: tail =>
+    let d ← scalarDomain types fn endpoint.site
+    let value ← Scalar.read types fn endpoint
+    let body ← read types fn returns ((name.text,⟨0,d.hi⟩)::locals) a.toList
+    return .count name d value body (← read types fn returns locals tail)
   | s :: _ => throw s!"unsupported lexical statement at {s.site.line}:{s.site.column}"
 termination_by sizeOf xs
 decreasing_by
@@ -110,7 +162,7 @@ decreasing_by
   all_goals simp at * <;> omega
 
 structure Procedure where
-  params : Scope Domain
+  params : Named Domain
   result : Domain
   body : Block
 
@@ -122,9 +174,9 @@ def Procedure.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) : Re
   let result ← Domain.read types fn.result
   return ⟨params,result, ← Block.read types fn result params seq.toList⟩
 
-def parameters : Scope Domain → List UInt64 → Option Scope
+def parameters : Named Domain → List UInt64 → Option Scope
   | [], [] => some []
-  | (n,d)::ps, w::args => if d.contains w then ((n,w) :: ·) <$> parameters ps args else none
+  | (n,d)::ps, w::args => if d.contains w then ((.named n,w) :: ·) <$> parameters ps args else none
   | _, _ => none
 
 def arguments (p : Procedure) (args : List UInt64) : Flow :=
@@ -132,11 +184,15 @@ def arguments (p : Procedure) (args : List UInt64) : Flow :=
   | none => .inr (.answer none)
   | some vars => .inl vars
 
-def Procedure.run (p : Procedure) : Region Empty (List UInt64) Flow :=
+def Procedure.run (p : Procedure) : Region Event (List UInt64) Flow :=
   Region.seq (.pure (arguments p)) (.cases p.body.run (.pure Sum.inr))
 
-/-- A procedure returns its value when all required checks pass, or
-    refuses. A nonterminating loop has no completed outcome. -/
+/-- One activation with its ordered call requests and responses. A loop
+    can contribute an arbitrary finite number of requests. -/
+def Procedure.yields (p : Procedure) (args : List UInt64) (trace : List Event) (result : Option UInt64) :=
+  p.run args trace (.inr (.answer result))
+
+/-- A completed execution requiring no external answers. -/
 def Procedure.returns (p : Procedure) (args : List UInt64) (result : Option UInt64) :=
   p.run args [] (.inr (.answer result))
 

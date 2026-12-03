@@ -9,16 +9,24 @@ import Vive.Core.Reference.Interleaving.Authority.Check
 
 open Vive.Core Vive.Core.Reference
 
-private def stranded : Result Unit := do
-  let loaded ← Vive.Compiler.fromSource (include_str "../design/protocol-obligations/fifo-progress/stranded-join.vive")
+private def serviceStart (text : String) : Result (Checked × Scheduler.Task × Scheduler.World) := do
+  let loaded ← Vive.Compiler.fromSource text
   let (graph,_) ← loaded.prepareRoots "main"
   let (caller,grants) ← Vive.Compiler.Service.entry graph
   let (task,world) := Interleaving.Authority.boot caller (Array.replicate caller.decl.args.length none) grants {} 17
-  let .ok _ := Interleaving.Authority.certify graph | throw "stranded example lacks a grant plan"
+  let .ok _ := Interleaving.Authority.certify graph | throw "service lacks a grant plan"
+  return (graph,task,world)
+
+private def stranded : Result Unit := do
+  let (graph,task,world) ← serviceStart (include_str "../design/protocol-obligations/fifo-progress/stranded-join.vive")
   for (turns,policy) in [(9,({} : RunPolicy)),(7,{denyAttempt := some 0})] do
     if (Interleaving.Waiting.exhibit graph {} policy task world (List.range (turns-1))).isOk then
       throw "the last sibling still has a return instruction"
     let _ ← Interleaving.Waiting.exhibit graph {} policy task world (List.range turns)
+  let (stream,task,world) ← serviceStart (include_str "../bench/native/channel-stream.vive")
+  let (launched,shared) ← Interleaving.Schedule.run stream {} {} task world (List.range 3)
+  unless Interleaving.Waiting.blocked {} shared.protocols launched 1 && !Interleaving.Waiting.stalled {} shared.protocols launched do
+    throw "the receiver should wait while the sender remains runnable"
 
 private def results := include_str "../std/tests/sync/results.vive"
 

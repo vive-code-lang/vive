@@ -61,3 +61,91 @@ run_cmd
   for root in ["keep", "replace"] do
     discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog root)
 
+  let path := "../../surface/tests/resources/count-compound-scopes/named-candidate.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "run_replace")
+
+  -- This historical rejection now admits an iteration-local owner.
+  -- Its acquisition and release repeat for each index in the argument.
+  let path := "../../surface/tests/resources/count-four/scopes/negative/marked-acquisition-inside-count.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let c ← IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "probe")
+  let source := c.toSelection.source
+  let .function fn := source.fn.decl.value | throwError "missing function"
+  let .statements stmts := fn.body | throwError "missing statements"
+  let .count i endpoint body := stmts[1]! | throwError "missing counted loop"
+  let stmts := stmts.set! 1 (.count i (.literal endpoint.site 0) body)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  if (Marked.Body.certify {source with fn := {source.fn with decl}} c.proc).isOk then
+    throwError "a zero-trip loop authorized the original iteration-local acquisitions"
+
+  -- A helper acquires and settles an inner duty while its caller's
+  -- duty remains live on the suspended stack.
+  let path := base ++ "negative/acquiring-helper-with-live-caller.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers client.program catalog "probe")
+  unless (Marked.Graph.scan catalog ws.named ws.graph).workers.length == 2 do throwError "missing inner scope"
+
+  -- The unmarked public root delegates to a private marked worker.
+  -- Its graph must reject a different policy in the private body.
+  let base := "../../surface/tests/context/scoped-recovery/"
+  let client ← Coverage.loadFile (base ++ "candidate-main.vive") (some (base ++ "core-controls/provider.vive"))
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers client.program catalog "run")
+  let [w] := (Marked.Graph.scan catalog ws.named ws.graph).workers | throwError "missing nested scope"
+  let some i := Selection.instanceOf ws.named w.name | throwError "missing private instance"
+  let .ok (some (.value source)) := catalog i.name | throwError "missing nested definition"
+  let .function fn := source.fn.decl.value | throwError "missing nested function"
+  let .statements stmts := fn.body | throwError "missing nested statements"
+  let .usingOwner p n e := stmts[0]! | throwError "missing nested mark"
+  let stmts := stmts.set! 0 (.usingOwner {p with text := "replace"} n e)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  let nested := Authored.value {source with fn := {source.fn with decl}}
+  let wrong := {catalog with bodies := catalog.bodies.insert i.name (Thunk.pure (.ok (some nested)))}
+  if (ViveProofs.Ownership.certifyWorkers client.program wrong "run").isOk then
+    throwError "unmarked caller accepted a changed private policy"
+
+  -- The spec's composition example acquires five owners, opens a byte
+  -- window, lends its first owner and edits the second through a helper.
+  let base := "../../surface/tests/modules/composition/"
+  let file ← Coverage.loadFile (base ++ "entry.vive") (some (base ++ "provider.vive"))
+  let .client catalog := file.evidence | throwError "missing provider catalog"
+  let c ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "compute")
+  let source := c.toSelection.source
+  unless Marked.count source == 5 do throwError "missing outer bindings"
+  let some sig := source.types.signatures["boxes.add"]? | throwError "missing imported helper"
+  let sig := {sig with modes := sig.modes.set! 2 .view}
+  let types := {source.types with signatures := source.types.signatures.insert "boxes.add" sig}
+  if (Marked.Body.certify {source with types} c.proc (some c.graph)).isOk then
+    throwError "accepted a retained view in place of the edited owner"
+
+  -- The helper accepts the full unsigned word as its count. Its temp
+  -- belongs to one iteration and the captured endpoint stays fixed.
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "compute")
+  let workers := (Marked.Graph.scan catalog ws.named ws.graph).workers
+  let some helper := workers.find? (·.method == some "counted") | throwError "missing recurrent helper proof"
+  let some proc := ws.graph.findProc? helper.name | throwError "missing helper"
+  let .ok (some (.value src)) := Whole.read catalog ws.named helper.name | throwError "missing stored definition"
+  let source := Marked.selectProviders ws.named src
+  let loop ← IO.ofExcept (Marked.Counted.certify source ws.graph proc)
+  let loc := loop.location
+  let wrong := {loc with positions := {loc.positions with index := loc.positions.endpoint}}
+  if (Marked.Counted.certifyAt source ws.graph proc wrong).isOk then
+    throwError "accepted the captured endpoint as the current index"
+
+  -- Sample has different arm orders in the provider and its client.
+  let records := ws.graph.records.map fun record => {record with cases := record.cases.reverse}
+  if (Marked.Counted.certify source {ws.graph with records} proc).isOk then
+    throwError "accepted reversed provider case identities"
+
+  let .function fn := source.fn.decl.value | throwError "missing imported function"
+  let .statements stmts := fn.body | throwError "missing imported statements"
+  let .count name bound body := stmts[1]! | throwError "missing loop"
+  let stmts := stmts.set! 1 (.count name bound body.pop)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  if (Marked.Counted.certify {source with fn := {source.fn with decl}} ws.graph proc).isOk then
+    throwError "accepted an iteration without the consuming close"
+

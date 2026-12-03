@@ -36,7 +36,7 @@ private def choice (arms : List Layout) : Layout where
   width := 1 + (arms.map (·.width)).foldl max 0
   inspect := fun site lanes => do
     let tag :: rest := lanes | missing "missing alternative tag"
-    checked site ⟨0, (arms.length-1).toUInt64⟩ tag
+    checked site (.natural 0 (arms.length-1).toUInt64) tag
     let arm ← dispatch tag 0 arms
     arm.inspect site (rest.take arm.width)
     for v in rest.drop arm.width do
@@ -73,7 +73,7 @@ private def tagged (n tag : Nat) (payload : List Atom) :=
 def lanes (types : TypeEnv) (ty : Ty) : Datum → Action (List Atom)
   | .atom a => pure [a]
   | .packed _ values => pure values
-  | .owner _ => missing "requires copyable fields"
+  | .owner _ | .grant _ | .window .. => missing "requires copyable fields"
   | .result ok v => do
     let .result good bad := ty | missing "Result value in another layout"
     let fields ← lanes types (if ok then good else bad) v

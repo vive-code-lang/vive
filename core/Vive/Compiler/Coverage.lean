@@ -7,6 +7,7 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
+import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Coverage.Libraries
 import Vive.Compiler.Coverage.Protocols
 
@@ -149,7 +150,7 @@ def waits (p : Checked) (name : String) : Result Value := do
   return interaction graph name
 
 private def compact : Value → Value
-  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
+  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "comparison" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
 
 /-- Count source instances and the bodies retained after specialization. -/
@@ -195,10 +196,12 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else if concrete then do
         pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
+    let units := products p graph name
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
-      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units ++
+      (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
       (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
@@ -218,7 +221,17 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
   entries p roots evidence
 
+def ownedByFile (path : String) (q : CheckedProc) : Bool :=
+  q.decl.origin == path
+
+def ownedByPackage (identity : String) (q : CheckedProc) : Bool :=
+  (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
+
+/-- The local runtime bodies in declaration order, including private helpers. -/
+def inventoryEntries (p : Checked) (owned : CheckedProc → Bool) : List CheckedProc :=
+  p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty
+
 def inventory (p : Checked) (owned : CheckedProc → Bool) (evidence : Evidence) :=
-  entries p (p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty) evidence true
+  entries p (inventoryEntries p owned) evidence true
 
 end Vive.Compiler.Coverage

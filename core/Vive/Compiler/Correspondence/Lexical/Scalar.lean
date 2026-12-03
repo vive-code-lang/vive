@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Computation
 import Vive.Compiler.Correspondence.Word
 import Vive.Core.IR.Comparison
 import Vive.Surface.Types
@@ -11,16 +12,33 @@ namespace Vive.Compiler.Correspondence.Lexical
 open Core (Result)
 open Core.IR (WordRelation)
 
-abbrev Scope (α := UInt64) := List (String × α)
+/-- A counted loop saves its cursor and limit across lexical body runs.
+    Ordinary names resolve only to named bindings. -/
+inductive Binding where
+  | named (name : String)
+  | cursor
+  | limit
+  deriving Repr, DecidableEq, Inhabited
 
-def Scope.assign (name : String) (value : α) : Scope α → Scope α
+instance : Coe String Binding := ⟨.named⟩
+
+instance : ToString Binding where
+  toString
+    | .named name => name
+    | .cursor => "loop cursor"
+    | .limit => "loop limit"
+
+abbrev Scope (α := UInt64) := List (Binding × α)
+abbrev Named (α : Type) := List (String × α)
+
+def Scope.assign (name : Binding) (value : α) : Scope α → Scope α
   | [] => []
   | (n,v) :: xs => if name = n then (n,value) :: xs else (n,v) :: assign name value xs
 
 def Scope.mapValues (f : α → β) (xs : Scope α) : Scope β :=
   xs.map (fun (name,x) => (name,f x))
 
-theorem Scope.lookup_map (f : α → β) (xs : Scope α) (name : String) :
+theorem Scope.lookup_map (f : α → β) (xs : Scope α) (name : Binding) :
     (xs.mapValues f).lookup name = (xs.lookup name).map f := by
   induction xs with
   | nil => rfl
@@ -29,7 +47,7 @@ theorem Scope.lookup_map (f : α → β) (xs : Scope α) (name : String) :
     simp only [mapValues,List.map_cons,List.lookup]
     cases (name == k) <;> first | rfl | exact ih
 
-theorem Scope.assign_map (f : α → β) (xs : Scope α) (name : String) (value : α) :
+theorem Scope.assign_map (f : α → β) (xs : Scope α) (name : Binding) (value : α) :
     (xs.assign name value).mapValues f = (xs.mapValues f).assign name (f value) := by
   induction xs with
   | nil => rfl
@@ -76,30 +94,35 @@ def boolWord (x : Bool) : UInt64 := if x then 1 else 0
 
 inductive Scalar where
   | lit (w : UInt64)
-  | var (name : String)
+  | var (name : Binding)
   | restrict (range : Domain) (arg : Scalar)
   | binary (token : String) (a b : Scalar)
   | compare (op : WordRelation) (a b : Scalar)
   | choose (test yes no : Scalar)
+  | invoke (name : String) (args : List Scalar)
   deriving Inhabited
 
-def Scalar.eval (vars : Scope) : Scalar → Option UInt64
-  | .lit w => some w
-  | .var name => vars.lookup name
-  | .restrict range a => do
-    let x ← eval vars a
-    if range.contains x then some x else none
-  | .binary op a b => do
-    let x ← eval vars a
-    let y ← eval vars b
-    Word.applyWord op false x y
-  | .compare r a b => do
-    let x ← eval vars a
-    let y ← eval vars b
-    return boolWord (r.holds x.toNat y.toNat)
-  | .choose test yes no => do
-    let x ← eval vars test
+mutual
+
+def Scalar.eval (vars : Scope) : Scalar → Computation (Option UInt64)
+  | .lit w => .done (some w)
+  | .var name => .done (vars.lookup name)
+  | .restrict range a => (eval vars a).thenSome fun x =>
+    .done (if range.contains x then some x else none)
+  | .binary op a b => (eval vars a).thenSome fun x =>
+    (eval vars b).thenSome fun y => .done (Word.applyWord op false x y)
+  | .compare r a b => (eval vars a).thenSome fun x =>
+    (eval vars b).thenSome fun y => .done (some (boolWord (r.holds x.toNat y.toNat)))
+  | .choose test yes no => (eval vars test).thenSome fun x =>
     if x = 1 then eval vars yes else eval vars no
+  | .invoke name args => (Scalar.operands vars args).thenSome fun xs => .ask name xs .done
+
+def Scalar.operands (vars : Scope) : List Scalar → Computation (Option (List UInt64))
+  | [] => .done (some [])
+  | x::xs => (Scalar.eval vars x).thenSome fun w =>
+    (Scalar.operands vars xs).thenSome fun ws => .done (some (w::ws))
+
+end
 
 def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
   let some info := fn.exprs[s.key]? | throw s!"missing type at {s.line}:{s.column}"
@@ -114,7 +137,7 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     if n < 2^64 then return .lit n.toUInt64
     throw "literal exceeds the unsigned carrier"
   | .boolean _ b => return .lit (boolWord b)
-  | .name token => return .var token.text
+  | .name token => return .var (.named token.text)
   | .unary op arg =>
     let arg ← read types fn arg
     if op.text == "!" then return .choose arg (.lit 0) (.lit 1)
@@ -128,12 +151,17 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     if op.text == "||" then return .choose lhs (.lit 1) rhs
     if let some r := relation op.text then return .compare r lhs rhs
     return .restrict (← scalarDomain types fn op.toSite) (.binary op.text lhs rhs)
+  | .propagate _ arg => read types fn arg
   | .call op args =>
-    let some (.convert ty) := (fn.exprs[op.toSite.key]?).bind (·.call)
-      | throw s!"'{op.text}' requires a callee interpretation"
-    if arity : args.size = 1 then
-      return .restrict (← Domain.read types ty) (← read types fn args[0])
-    throw "conversion requires one operand"
+    match (fn.exprs[op.toSite.key]?).bind (·.call) with
+    | some (.convert ty) =>
+      if arity : args.size = 1 then
+        return .restrict (← Domain.read types ty) (← read types fn args[0])
+      throw "conversion requires one operand"
+    | some (.procedure n) =>
+      let operands ← args.mapM (read types fn)
+      return .invoke n operands.toList
+    | _ => throw s!"unsupported scalar call '{op.text}'"
   | _ => throw s!"unsupported lexical expression at {e.site.line}:{e.site.column}"
 termination_by sizeOf e
 

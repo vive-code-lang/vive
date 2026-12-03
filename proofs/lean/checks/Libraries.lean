@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Libraries
+import ViveProofs.Specification
 
 /-! Read the maintained source, select the actual provider and check
     the declaration and functional certificate of each public query. -/
@@ -20,6 +21,7 @@ run_cmd
   let overlay := Std.HashMap.ofList [("std/search.vive", ← IO.FS.readFile "../../surface/std/search.vive")]
   let window ← Supplied.Snapshot.load "../../surface/tests/stdlib/search/client.vive"
     "../../core/std/search.vive" overlay
+  discard <| IO.ofExcept (Specification.certifyClient window "window")
   let cert ← IO.ofExcept (Libraries.Search.certifyWindow window "window" .bounds)
   IO.println s!"search_client.window: at most {cert.worker.steps} Reference instructions"
   if (Libraries.Search.certifyWindow window "window" .bounds [.parent,.last,.first,.key]).isOk then

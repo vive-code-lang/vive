@@ -96,7 +96,8 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   return ({b with slots := b.slots.push slot, before := b.before.push op},temp)
 
 def relevant (d : Proc) (line : Line) : Bool := match line.words with
-  | "read.place" :: _ | "borrow.place" :: _ | "end loans" :: _ => false
+  | "read.place" :: dst :: _ | "borrow.place" :: dst :: _ => (unboundPath? d dst).isSome
+  | "end loans" :: _ => false
   | _ :: args => args.any fun a => (unboundPath? d a).any fun (root,_) =>
       FieldProjection.recordReceiver d root
   | [] => false
@@ -109,6 +110,12 @@ def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : R
         let read := if op == "ref.local" then "borrow.place" else "read.place"
         return (b,{line with content := [read,dst,root] ++ fields})
   let cmd :: args := line.words | return (b,line)
+  -- The source already names its root and fields separately. Open only
+  -- the destination, whose dotted name becomes the new field slot.
+  if cmd == "read.place" || cmd == "borrow.place" then
+    let some (root,fields) := unboundPath? d args.head! | return (b,line)
+    let (state,_) ← b.place records d (← b.index root) fields
+    return (state,line)
   let (b,names) ← args.zipIdx.foldlM (init := (b,[])) fun (state,names) (tok,pos) => do
     let snapshot := (cmd == "set" || cmd == "dup") && pos == 1
     let (state,n) ← actual records d line state tok none snapshot

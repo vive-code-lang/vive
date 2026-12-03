@@ -15,13 +15,13 @@ variable {id : Nat} {p : Checked} {plan : Plan p}
 
 def Preserves (plan : Plan p) (id : Nat) (cfg : RunOptions)
     (store : σ → Store) (next : Activation → σ → Result (Task × σ)) : Prop :=
-  ∀ {a d q w t v}, Ready plan id (store w) d q (.active a) → (model id).world (store w) →
-    next a w = .ok (t,v) → Move plan id d q (action cfg a) (store w) t (store v)
+  ∀ {a d q w t v cursor}, Ready plan id (store w) d q (.active a) cursor → (model id).world (store w) →
+    next a w = .ok (t,v) → Move plan id d q (action cfg a) (store w) t (store v) cursor
 
 theorem Ready.visit {store : σ → Store} (localStep : Preserves plan id cfg store next)
-    (ready : Ready plan id (store w) d q t) (valid : (model id).world (store w))
+    (ready : Ready plan id (store w) d q t cursor) (valid : (model id).world (store w))
     (ran : Scheduler.visit next tick w t = .ok (task,v)) :
-    Move plan id d q (selected cfg tick t) (store w) task (store v) := by
+    Move plan id d q (selected cfg tick t) (store w) task (store v) cursor := by
   induction ready generalizing tick task v with
   | active stack point => exact localStep (.active stack point) valid ran
   | done held => cases ran; exact Steady.move ⟨.done held,rfl⟩ valid
@@ -51,17 +51,17 @@ theorem Ready.visit {store : σ → Store} (localStep : Preserves plan id cfg st
       all_goals cases done_
       all_goals first
        | have sub := il one
-         obtain ⟨act,tol⟩ := (laws id).left family sub.change
+         obtain ⟨act,tol⟩ := sub.transition.left family
          obtain ⟨outer,change⟩ := stack.acted act
          exact ⟨.joining member outer family join sub.ready (right.stable tol), sub.world,change,sub.seen⟩
        | have sub := ir one
-         obtain ⟨act,tol⟩ := (laws id).right family sub.change
+         obtain ⟨act,tol⟩ := sub.transition.right family
          obtain ⟨outer,change⟩ := stack.acted act
          exact ⟨.joining member outer family join (left.stable tol) sub.ready, sub.world,change,sub.seen⟩
 
-theorem Ready.step {w : World} (ready : Ready plan id w.protocols d q t) (valid : (model id).world w.protocols)
+theorem Ready.step {w : World} (ready : Ready plan id w.protocols d q t cursor) (valid : (model id).world w.protocols)
     (ran : Scheduler.step p cfg policy tick w t = .ok (task,v)) :
-    Move plan id d q (selected cfg tick t) w.protocols task v.protocols :=
+    Move plan id d q (selected cfg tick t) w.protocols task v.protocols cursor :=
   ready.visit (store := World.protocols) (fun current good act => current.active_step good act) valid ran
 
 end Vive.Core.Reference.Interleaving.Authority

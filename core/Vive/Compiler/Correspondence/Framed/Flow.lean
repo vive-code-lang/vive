@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Cases
+import Vive.Compiler.Correspondence.Framed.Owners
 import Vive.Compiler.Correspondence.Framed.Statements
 import Vive.Compiler.Correspondence.Framed.Loops
 
@@ -12,6 +14,9 @@ inductive Flow where
   | atom (words : Phrase)
   | label (token : Part)
   | scope (body : List Flow)
+  | dispatch (site : Site) (subject : Phrase) (arms : List Flow)
+  | arm (pattern : Phrase) (body : List Flow)
+  | openRecord (site : Site) (header : Phrase) (body : List Flow)
   | choose (site : Site) (test : Phrase) (yes no : List Flow)
   | loop (site : Site) (test : Phrase) (body : List Flow)
   | each (site : Site) (header : Phrase) (body : List Flow)
@@ -50,6 +55,11 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
+    | "match", subject => after.insert (.dispatch site subject body)
+    | "case", pattern =>
+      unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
+      after.insert (.arm pattern.dropLast body)
+    | "with", header => after.insert (.openRecord site header body)
     | "for", header => after.insert (.each site header body)
     | "repeat", [] =>
       let .atom (k :: test) :: rest ← after.complete | throw "missing repeat condition"
@@ -60,7 +70,9 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
     | "on", [word] =>
       unless word.val.text == "fail" do throw "expected a refusal handler"
       after.insert (.handler site body)
-    | kind, _ => throw s!"line {site.line}: unsupported '{kind}' block"
+    | kind, _ =>
+      if head.getLast?.any (·.val.text == "=>") then return ← after.insert (.arm head.dropLast body)
+      throw s!"line {site.line}: unsupported '{kind}' block"
 
 private def statement (words : Phrase) : Flow :=
   match words with
@@ -113,7 +125,7 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
     body
 
 private def install (handler : String) : Read Unit :=
-  modify fun s => {s with scope := {s.scope with handler := some handler}}
+  modify fun s => {s with scope := s.scope.install handler}
 
 private def handler (site : Site) (body : Read Unit) : Read Unit := do
   let rescue ← label
@@ -132,6 +144,20 @@ def interpret : List Flow → Read Unit
     | .atom words => atom words
     | .label token => mark token.val.toSite (Surface.Frame.symbolText token.val)
     | .scope body => nested (interpret body)
+    | .dispatch site subject body =>
+      let mut arms := #[]
+      for h : arm in body do
+        match arm with
+        | .arm pattern commands =>
+          have lt : sizeOf commands < sizeOf body := by
+            have h := List.sizeOf_lt_of_mem h
+            simp at h
+            omega
+          arms := arms.push (Arm.mk pattern (interpret commands))
+        | _ => throw "expected a case arm"
+      dispatch site subject arms.toList
+    | .arm .. => throw "case outside a match"
+    | .openRecord site header body => openRecord site header (interpret body)
     | .choose site test yes no =>
       alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))
     | .loop site test body => repeating site test (interpret body)
@@ -146,8 +172,32 @@ def readFlow (source : Frame.Source) : Core.Result (List Flow) := do
   let some rows := block source.body.tokens | throw "expected a retained framed block"
   shape rows
 
+def Statement.assigned : Statement → List String
+  | .assign n false _ => [n.text]
+  | .chain ns _ | .tuple ns _ => ns.map (·.text)
+  | .fields _ _ items => items.filterMap fun (_, field) =>
+    match field with | .read n => some n.text | .write _ => none
+  | .operation op _ => op.operands.take (Surface.Frame.wordResults op.target)
+  | _ => []
+
+/-- An implicit output mentioned in an assignment belongs to the
+    procedure. A fresh result confined to one arm stays in that arm. -/
+def assignments (ctx : SyntaxContext) : List Flow → List String
+  | [] => []
+  | head :: rest =>
+    let assigned := match head with
+      | .atom p => ((Statement.parse ctx p).toOption.map Statement.assigned).getD []
+      | .choose _ _ yes no => assignments ctx yes ++ assignments ctx no
+      | .scope body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
+      | .repeatBody _ _ body | .each _ _ body | .loop _ _ body | .retry _ body
+      | .handler _ body => assignments ctx body
+      | _ => []
+    assigned ++ assignments ctx rest
+
 def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.Result Program := do
   let (ctx, state) := initial source origin
+  let parser := SyntaxContext.mk origin source.body.logical.isSome state.implicitPlaces
+  let ctx := {ctx with shared := Thunk.mk fun _ => Std.HashSet.ofList (assignments parser flow)}
   let site := source.body.tokens[0]!.toSite
   let (_, out) ← ((interpret flow *> endBody site).run ctx).run state
   return out.program

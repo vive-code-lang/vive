@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Storage
+import Vive.Compiler.Correspondence.Framed.Copies
+import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -16,9 +19,18 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | _, _ => effect site target (out :: args)
   return out
 
-private def application (token : Token) (args : List Input) (dst : Option String) : Read String := do
+private def application (token : Token) (args : List Input) (expected dst : Option String) : Read String := do
+  if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let target := resolveTarget ctx token.text
+  if (← fixed target) && !ctx.calls.contains target then
+    let [arg] := args | throw "expected one integer conversion input"
+    let direct := (← fixedDestination? dst) == some target
+    let out ← result (if direct then dst else none) target
+    if arg.term matches .literal .. | .unary _ (.literal ..) then discard <| arg.eval (some out)
+    else effect token.toSite "int.cast" [out, ← arg.word] .propagate
+    if direct then return out
+    return ← put token.toSite dst out
   if ["word", "Word"].contains target then
     let [arg] := args | throw "expected one word conversion input"
     if ← fixed (← typeFor arg.term) then
@@ -29,7 +41,7 @@ private def application (token : Token) (args : List Input) (dst : Option String
     if dst.isSome then return d else return ← boolWord token.toSite d
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
-  let some callee ← callee? token | throw s!"unknown value constructor '{token.text}'"
+  let some callee ← callee? token | construct token.toSite target args expected dst
   match ← callee.bind args (dst.map (fun n => [.place n])) with
   | [out] => return out
   | [] => return ""
@@ -43,15 +55,21 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       conditional t.toSite test yes.toInput no.toInput dst
-  else scalar e (application t inputs)
+  else {scalar e (application t inputs none) with produce? := some (fun expected => application t inputs expected none)}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp lhs.toInput rhs.toInput
   else scalar e fun dst => do
-    let (x, y) ← lhs.toInput.pair rhs.toInput
-    arithmetic t x y dst
+    if (← dst.mapM typeOf).join == some "bool" && t.text == "^" then
+      let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
+      let b ← rhs.eval none
+      consumes [a]
+      effect t.toSite "bool-xor" [dst.get!, a.saved, b]
+      return dst.get!
+    let (x, y) ← lhs.toInput.pair rhs.toInput dst
+    calculate t x y dst
 
 private def unary (e : Expr) (t : Token) (x : Term) : Term :=
   if t.text == "!" then negation e x
@@ -59,7 +77,10 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
     match t.text with
     | "&" => borrow t.toSite x.term dst
     | "move" => move t.toSite x.term dst
-    | "-" => arithmetic t "0" (← x.toInput.word) dst
+    | "-" =>
+      if let some number := negative? e then
+        if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
+      minus t (← x.toInput.word) dst
     | other => throw s!"unsupported unary operator '{other}'"
 
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
@@ -76,15 +97,17 @@ private def readPacked (site : Site) (path : String) (args : List Input) (index 
     term. Arithmetic and calls capture inputs in their written order. -/
 def term (e : Expr) : Term :=
   match e with
-  | .propagate _ arg => scalar e (term arg).eval
+  | .propagate _ arg =>
+    let x := term arg
+    {scalar e x.eval with produce? := x.produce?}
   | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b
-  | .field .. => scalar e (projection e)
+  | .field base _ => scalar e (readPlace e (term base).toInput none)
   | .index (.call t args) site i =>
     let given := args.map fun a => (term a).toInput
     scalar e (readPacked site t.text given.toList (term i).toInput)
-  | .index base site i => scalar e (load site base (term i).toInput.word)
+  | .index base _ i => scalar e (readPlace e (term base).toInput (some (term i).toInput))
   | .unary t arg => unary e t (term arg)
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList

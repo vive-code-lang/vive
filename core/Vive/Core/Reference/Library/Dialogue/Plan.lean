@@ -1,0 +1,99 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Dialogue.Script
+
+/-! A symbolic dialogue is an exact description of executions under
+    supplied replies. Transparent local calls push a saved frame. An
+    observed callback binds its reply in every older frame. -/
+namespace Vive.Core.Reference.Library.Dialogue
+
+open Machine (Stop advance)
+open Adapter (Template)
+open Provider (Execution)
+
+structure Saved where
+  proc : CheckedProc
+  pc : Nat
+  cells : Cells
+  args : List Nat
+  yes : Nat
+  no : Nat
+
+def Saved.prior (k : Saved) := {k with cells := shifted k.cells}
+def Saved.next (k : Saved) (ok : Bool) := if ok then k.yes else k.no
+def Saved.receive (k : Saved) (out : Cells) := k.cells.restore k.args out
+
+abbrev site (q : CheckedProc) (pc : Nat) (s : Cells) := Adapter.site world q pc s
+
+def Saved.actual (e : Env) (k : Saved) : Machine.Continuation :=
+  Provider.save (site k.proc k.pc k.cells e) k.args [] k.yes k.no
+
+abbrev Env.stack (e : Env) (ks : List Saved) := ks.map (Saved.actual e)
+
+theorem Env.older (e : Env) : (e.bind out m).stack (ks.map Saved.prior) = e.stack ks := by
+  have kept (k : Saved) : k.prior.actual (e.bind out m) = k.actual e := by
+    unfold Saved.actual Saved.prior site Adapter.site
+    change Provider.save ⟨_,_,(e.bind out m).slots (Dialogue.shifted k.cells)⟩ _ _ _ _ = _
+    rw [Env.shifted]
+  simp only [stack,List.map_map,Function.comp_def,kept]
+
+/-- The interpreter and the script admit exactly the same complete
+    outcomes from this concrete frame and its saved continuations. -/
+structure Plan (p : Checked) (q : CheckedProc) (pc : Nat) (s : Cells) (ks : List Saved) where
+  script : Script
+  sound : ∀ {σ : Type} {oracle : Provider.Oracle σ} {e : Env} {host stop mem final},
+    Supplied p oracle script e host →
+    (Execution p e.policy oracle (site q pc s e) (e.stack ks) e.mem host stop mem final ↔
+      Runs p oracle script e host stop mem final)
+
+variable {q : CheckedProc} {s : Cells}
+
+namespace Plan
+
+def done (loc : q.code[pc]? = some (.ret ok)) : Plan p q pc s [] where
+  script := .done ok s
+  sound := by
+    intro _ _ e _ _ _ _ _
+    have run : advance p e.policy (site q pc s e) (e.stack []) e.mem = .ok (.stop (.returned ok (e.slots s)) e.mem) := by
+      simp [advance,site,Adapter.site,loc,Env.stack,pure,Except.pure]
+    rw [Execution.after run,Runs.done]; rfl
+
+def before {target : CheckedProc} (rest : Plan p target j t tail)
+    (run : ∀ (e : Env), advance p e.policy (site q pc s e) (e.stack stack) e.mem =
+      .ok (.next (site target j t e) (e.stack tail) e.mem)) : Plan p q pc s stack where
+  script := rest.script
+  sound := fun h => (Execution.after (run _)).trans (rest.sound h)
+
+def jump (loc : q.code[pc]? = some (.jump j)) (rest : Plan p q j s stack) : Plan p q pc s stack :=
+  rest.before fun e => by simp [advance,site,Adapter.site,loc,pure,Except.pure]
+
+def step (loc : q.code[pc]? = some (.step op y n)) (effect : Adapter.Effect world op s 0)
+    (rest : Plan p q (if effect.ok then y else n) effect.out stack) : Plan p q pc s stack :=
+  rest.before fun e => Library.advance_step loc (effect.sound e)
+
+def resume (loc : q.code[pc]? = some (.ret ok))
+    (rest : Plan p k.proc (k.next ok) (k.receive s) stack) : Plan p q pc s (k::stack) :=
+  rest.before fun e => by
+    have rep : e.slots (k.receive s) = restoreArgs (moveArgs (e.slots k.cells) k.args) k.args (e.slots s) :=
+      (world e).restore_slots k.cells s k.args (fun _ _ => rfl)
+    simp [advance,site,Adapter.site,loc,Env.stack,Saved.actual,Saved.next,Provider.save,restoreParents,pure,Except.pure]
+    exact rep.symm
+
+end Plan
+
+theorem prepared (e : Env) (s : Cells) (args : List Nat) :
+    prepareCall (e.slots s) args [] = .ok (some (e.slots (s.gather args),[])) := by
+  rw [prepare_empty]
+  exact congrArg (fun slots => Except.ok (some (slots,[]))) ((world e).args s args).symm
+
+def Plan.enter (loc : q.code[pc]? = some (.step (.call name types args []) y n))
+    (found : Machine.findProc p name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
+    (vacant : VacantLocals callee count)
+    (rest : Plan p callee 0 ((s.gather args).enter count) (⟨q,pc,s,args,y,n⟩::stack)) :
+    Plan p q pc s stack :=
+  rest.before fun e => by
+    have pre := prepared e s args
+    have slots := (world e).enter (s.gather args) vacant
+    simp [advance,site,Adapter.site,loc,Env.stack,Saved.actual,Provider.save,pre,found,ordinary,
+      Machine.frame,slots,bind,Except.bind,pure,Except.pure]
+
+end Vive.Core.Reference.Library.Dialogue

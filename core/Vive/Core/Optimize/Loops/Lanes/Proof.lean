@@ -62,7 +62,17 @@ private def scalarBits : ScalarOp UInt64 UInt64 → Option UInt64
   | .binary p op x y => some (op.apply p (raw p x) (raw p y)).toNat.toUInt64
   | .fma p x y z => some (IEEE.fma p (raw p x) (raw p y) (raw p z)).toNat.toUInt64
 
+def gatherAddress? (input : Inputs) (terms : Array UInt64) (slot : Nat)
+    (layout : ByteLayout) (index : Value) : Option (ByteView × UInt64) := do
+  let view ← (readByteView input.slots slot).toOption
+  let offset ← index.eval? input terms
+  guard (offset.toNat + layout.bytes ≤ view.length)
+  return (view, offset)
+
 def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
+  | .gather slot layout index => do
+    let (view, offset) ← gatherAddress? input terms slot layout index
+    return view.wordAt input.mem offset.toNat layout
   | .read span => do
     let (view, index) ← span.address? input
     return view.wordAt input.mem index.toNat span.layout
@@ -359,6 +369,57 @@ theorem Combine.group_fold (op : Combine) (words : List UInt64) (initial : UInt6
   change words.foldl combine initial = combine initial (words.foldl combine 0)
   conv => lhs; rw [← zero]
   exact List.foldl_assoc
+
+/-- The word cap of a flag and distinct positions below the shift modulus
+    suffice to establish the pairwise premise of disjoint_pack. -/
+theorem flag_shifts_disjoint (a b i j : UInt64) (ha : a.toNat ≤ 1) (hb : b.toNat ≤ 1)
+    (hi : i.toNat < 64) (hj : j.toNat < 64) (ne : i ≠ j) :
+    (a <<< i) &&& (b <<< j) = 0 := by
+  have cases01 (x : UInt64) (h : x.toNat ≤ 1) : x = 0 ∨ x = 1 := by
+    simp only [← UInt64.toNat_inj]
+    change x.toNat = 0 ∨ x.toNat = 1
+    omega
+  rcases cases01 a ha with rfl | rfl <;> rcases cases01 b hb with rfl | rfl <;> try simp
+  apply UInt64.toBitVec_inj.mp
+  ext k hk
+  simp [UInt64.toBitVec_shiftLeft,BitVec.getElem_shiftLeft']
+  have : i.toNat ≠ j.toNat := fun h => ne (UInt64.toNat_inj.mp h)
+  omega
+
+private theorem Combine.disjoint (op : Combine) (a b : UInt64) (h : a &&& b = 0) :
+    op.binary.eval a b = a ||| b := by
+  have h' : a.toBitVec &&& b.toBitVec = 0 := congrArg UInt64.toBitVec h
+  apply UInt64.toBitVec_inj.mp
+  cases op with
+  | add => exact BitVec.add_eq_or_of_and_eq_zero _ _ h'
+  | xor =>
+    change a.toBitVec ^^^ b.toBitVec = a.toBitVec ||| b.toBitVec
+    ext i hi
+    have dis := congrArg (fun (v : BitVec 64) => v[i]) h'
+    simp only [BitVec.getElem_and, BitVec.getElem_xor,BitVec.getElem_or] at *
+    cases hx : a.toBitVec[i] <;> cases hy : b.toBitVec[i] <;> simp_all
+
+/-- Pack disjoint contributions even when the incoming word overlaps them. -/
+theorem Combine.disjoint_pack (op : Combine) (words : List UInt64) (initial : UInt64)
+    (hd : words.Pairwise fun a b => a &&& b = 0) :
+    words.foldl op.binary.eval initial = op.binary.eval initial (words.foldl (· ||| ·) 0) := by
+  have fold (xs : List UInt64) (hp : xs.Pairwise fun a b => a &&& b = 0) (acc : UInt64)
+      (ha : ∀ a ∈ xs, acc &&& a = 0) : xs.foldl op.binary.eval acc = xs.foldl (· ||| ·) acc := by
+    induction xs generalizing acc with
+    | nil => rfl
+    | cons x xs ih =>
+      rcases List.pairwise_cons.mp hp with ⟨hx,ht⟩
+      simp only [List.foldl_cons, op.disjoint acc x (ha x (by simp))]
+      apply ih ht
+      intro y hy
+      have distrib : (acc ||| x) &&& y = (acc &&& y) ||| (x &&& y) := by
+        apply UInt64.toBitVec_inj.mp
+        ext i hi
+        simp only [UInt64.toBitVec_and,UInt64.toBitVec_or,BitVec.getElem_and,BitVec.getElem_or]
+        cases y.toBitVec[i] <;> simp
+      rw [distrib, hx y hy, ha y (by simp [hy])]
+      rfl
+  rw [op.group_fold, fold words hd 0 (by simp)]
 
 /-- The number of contributions, rather than the caller's initial accumulator,
     controls the width of an additive batch. -/

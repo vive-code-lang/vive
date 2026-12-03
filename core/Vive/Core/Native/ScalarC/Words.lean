@@ -34,21 +34,25 @@ def selection (cmp : Cmp) (x y t f : Arg) (l r yes no : Expr) : Expr :=
 
 inductive Formula where
   | word (arg : Arg)
+  | zeros (side : BitEnd) (x : Arg)
   | binary (f : Bin) (a b : Arg)
   | select (f : Cmp) (x y t n : Arg)
 
 def Formula.source (dst : Nat) : Formula → Op
   | .word x => .set dst x
+  | .zeros side x => .countZeros side dst x
   | .binary f a b => .bin f dst a b
   | .select cmp x y t n => .select cmp dst x y t n
 
 def Formula.args : Formula → List Arg
-  | .word x => [x]
+  | .word x | .zeros _ x => [x]
   | .binary _ a b => [a,b]
   | .select _ x y t n => [x,y,t,n]
 
 def Formula.target (w : Worker) : Formula → Option Expr
   | .word x => (layout w).arg x
+  | .zeros side (.lit n) => some (.literal .u64 (side.count n).toNat)
+  | .zeros side (.reg i) => ((layout w).arg (.reg i)).map (.wordCount (.full side))
   | .binary f a b => do wordBinary f (← (layout w).arg a) (← (layout w).arg b)
   | .select cmp x y t n => do
     return selection cmp x y t n (← (layout w).arg x) (← (layout w).arg y) (← (layout w).arg t) (← (layout w).arg n)
@@ -82,6 +86,7 @@ private def checkAssign (w : Worker) (pcs : List Nat) (dst : Nat) (form : Formul
 def checkWord (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (WordRule w pcs i b)) :=
   match i with
   | .step (.set dst x) yes no => checkAssign w pcs dst (.word x) b yes no
+  | .step (.countZeros side dst x) yes no => checkAssign w pcs dst (.zeros side x) b yes no
   | .step (.bin f dst x y) yes no => checkAssign w pcs dst (.binary f x y) b yes no
   | .step (.select f dst x y t n) yes no => checkAssign w pcs dst (.select f x y t n) b yes no
   | .step (.cmp f x y) yes no =>

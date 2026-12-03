@@ -51,10 +51,11 @@ abbrev Frames (p : Checked) (root : String) :=
   Except Failure (Composition.Certificate (Inspect.declarations p) p root true)
 
 def validate (p q : Checked) (root : String)
-    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root) :
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root)
+    (choices : List Worker := []) :
     Except Failure (Certificate p q root) := do
   if let .ok aligned := align p q root then return .exact aligned
-  let workers ← checkProjection (Inspect.declarations p) p q root
+  let workers ← checkProjection (Inspect.declarations p) p q root choices
   return .projected ⟨workers,← frames.get⟩
 
 /-- Alignment requires the same foreign replies. A projection can also
@@ -113,7 +114,9 @@ theorem Certificate.outcomes (cert : Certificate p q root) (req : cert.requires 
   cases cert with
   | exact aligned => exact aligned.outcomes
   | projected checked =>
-    obtain ⟨a,b,l,r,⟨body⟩⟩ := checked.workers.lookup root checked.workers.rootMem
+    obtain ⟨a,b,l,r,⟨body⟩⟩ := checked.workers.lookup (.ordinary root) checked.workers.rootMem
+    change p.findProc? root = some a at l
+    change q.findProc? root = some b at r
     rw [ofOutcome l,ofOutcome r,←body.layout.1]
     exact checked.run l (req.1 a l) req.2 r
 

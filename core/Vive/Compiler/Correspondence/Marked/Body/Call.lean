@@ -24,20 +24,49 @@ private def arguments (types : Surface.TypeEnv) (sig : Surface.FunctionType) (ar
   let mut inputs := []
   for (((_, ty), arg), i) in (sig.params.toList.zip args).zipIdx do
     let mode := sig.modes[i]?.getD .value
-    let fields ← if arg matches .owner _ then pure [arg] else (·.map Datum.atom) <$> lanes types ty arg
+    let fields ← match arg with
+      | .owner .. | .grant .. | .window .. => pure [arg]
+      | _ => (·.map Datum.atom) <$> lanes types ty arg
     inputs := inputs ++ fields.map (mode, ·)
   let positions := mapping.getD (List.range inputs.length)
   unless positions.length == inputs.length do missing "call argument layout differs"
   (positions.zip inputs).mapM fun (pos, mode, value) => prepare pos mode value
+
+/-- A provider stores its variant in the declared order of its Core
+cases. Transfer each active scalar into the matching Surface case by
+name, in that declaration's own order. -/
+private def storedValue (c : Expression.Source) (site : Surface.Site) (ty : Ty)
+    (st : Surface.Provider.StoredVariant) (i : Nat) : Action Datum := do
+  let .named carrier _ := st.ty | missing "requires a nominal stored variant"
+  let some decl := (← current).records.find? (·.name == carrier) | missing s!"missing carrier '{carrier}'"
+  let value := Atom.reply i st.slot
+  for ((label, fields), ordinal) in (c.types.alternatives ty).zipIdx do
+    let some position := decl.cases.findIdx? (·.1 == label) | missing s!"missing stored case '{label}'"
+    if ← test (Test.tag value position) then
+      let mut args := []
+      for (field, n) in fields.zipIdx do
+        let v := Atom.field value (1+n)
+        checked site (← readResult (domain c.types field)) v
+        args := .atom v :: args
+      return ← variant c.types ty ordinal args.reverse
+  missing "the stored variant has no matching tag"
+
+private def byReference (positions : Array Nat) (arg : Operand) :=
+  if positions.contains arg.actual.slot then
+    {arg with actual := {arg.actual with value := .reference arg.actual.value}}
+  else arg
 
 /-- A split provider selects the active payload by its physical exit.
 A marked binding installs its duty after this operation succeeds. -/
 private def splitCall (c : Expression.Source) (site : Surface.Site) (name : String) (args : List Datum) :
     Action Datum := do
   let (target, p, sig) ← readResult (provider c name)
-  let .result good bad := sig.result | missing "requires a Result provider"
   let operands ← arguments c.types sig args (some p.inputs.toList)
-  let (i, ok) ← ask target operands
+  let (i, ok) ← ask target (operands.map (byReference p.wordViews))
+  if let some stored := p.stored then
+    unless ok do leave site .callTrap .trap
+    return ← storedValue c site sig.result stored i
+  let .result good bad := sig.result | missing "requires a Result provider"
   let payload ← projected c site (if ok then good else bad) (p.edge ok) i
   return .result ok payload
 

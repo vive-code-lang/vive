@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
+import Vive.Surface.Pass.Recursion
 import Vive.Surface.Elaboration.Constants
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Elaboration.PrivateInputs
@@ -75,7 +76,7 @@ def formals (w : Work) : Solve Signature := do
     atSite w.decl.name.toSite "S_DUPLICATE" s!"{w.decl.name.text} also names an alternative of {result}; rename the helper"
   return ⟨params,← fresh (some result)⟩
 
-private def signatures (work : Array Work) : Solve Unit := do
+def registerSignatures (work : Array Work) : Solve Unit := do
   let env := (← get).env
   for w in work do
     modify fun q => {q with path := w.path}
@@ -88,6 +89,30 @@ private def signatures (work : Array Work) : Solve Unit := do
         args := args.push ((Site.atPosition 1 1).token key,← fresh (some ty),f.modes[i]?.getD .value)
       let result ← fresh (some f.result)
       modify fun q => {q with signatures := q.signatures.insert n ⟨args,result⟩}
+
+/-- Collect the effects and constraints appropriate to this source form. -/
+def Work.checkBody (w : Work) : Solve Unit := do
+  match w.function.body with
+  | .statements body =>
+    unless ← statements body true do atSite w.decl.name.toSite "S_RETURN" "function can finish without returning a value"
+  | .framed _ lines =>
+    for ln in lines do
+      for n in Source.Targets.names ln.words do
+        modify fun q => {q with calls := q.calls.insert n}
+  | .forwarding t _ =>
+    unless (← get).signatures.contains t.text do atSite t.toSite "S_FORWARD" s!"unknown forwarding target {t.text}"
+    modify fun q => {q with calls := q.calls.insert t.text}
+  | _ => pure ()
+
+/-- Start a fresh set of per-function observations while retaining the shared solver. -/
+def Work.generate (w : Work) (f : Signature) (result : Ty) : Solve Inferred := do
+  modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
+                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,
+                          functionName := w.decl.name.text}
+  for (name,v,_) in f.params do bind name v false true
+  w.checkBody
+  let q ← get
+  return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
 
 def infer (w : Work) : Solve Inferred := do
   modify fun q => {q with path := w.path}
@@ -107,33 +132,20 @@ def infer (w : Work) : Solve Inferred := do
       let ty ← known name.toSite v "unresolved private parameter contract; add an annotation"
       unless (← get).env.isScalar ty do
         atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
-  modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
-                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,
-                          functionName := w.decl.name.text}
-  for (name,v,_) in f.params do bind name v false true
-  match w.function.body with
-  | .statements body =>
-    unless ← statements body true do atSite w.decl.name.toSite "S_RETURN" "function can finish without returning a value"
-  | .framed _ lines =>
-    for ln in lines do
-      for n in Source.Targets.names ln.words do
-        modify fun q => {q with calls := q.calls.insert n}
-  | .forwarding t _ =>
-    unless (← get).signatures.contains t.text do atSite t.toSite "S_FORWARD" s!"unknown forwarding target {t.text}"
-    modify fun q => {q with calls := q.calls.insert t.text}
-  | _ => pure ()
-  let q ← get
-  return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
+  w.generate f result
+
+/-- Resolve each inference variable in the recorded site map. -/
+def Inferred.resolveSites (row : Inferred) : Solve (SiteMap ExprInfo) :=
+  row.exprs.foldM (fun exprs site (v,target) => do
+    let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
+    return exprs.insert site ⟨ty,none,target⟩) {}
 
 def finish (row : Inferred) : Solve CheckedFunction := do
   let w := row.work
   modify fun q => {q with path := w.path}
   let q ← get
   let sig := q.signatures.get! w.decl.name.text
-  let mut exprs := {}
-  for (site,(v,target)) in row.exprs do
-    let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
-    exprs := exprs.insert site ⟨ty,none,target⟩
+  let exprs ← row.resolveSites
   let mut bindings := {}
   for (site,v) in row.bindings do
     let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
@@ -150,21 +162,22 @@ def finish (row : Inferred) : Solve CheckedFunction := do
 /-- A group of fully declared functions shares signatures, but its local inference
     variables and constraints belong to the body that introduces them. -/
 structure BodyChecker where
-  private problem : Problem
+  problem : Problem
 
 def prepare (work : Array Work) (env : TypeEnv) (externalNames : Std.HashSet String)
     (templates : Std.HashMap String NumericTemplate := {}) : Except String BodyChecker := do
   let tags := env.sums.fold (fun s _ rows => rows.foldl (fun s row => s.insert row.1) s)
     (Std.HashSet.ofList ["Ok","Err"])
-  return ⟨(← Pass.finish (signatures work) {env,tags,externalNames,templates}).2⟩
+  return ⟨(← Pass.finish (registerSignatures work) {env,tags,externalNames,templates}).2⟩
 
-def workList (sources : Array (String × ParsedModule)) := Id.run do
-  let mut work := #[]
-  for (path,m) in sources do
-    for d in m.declarations do
-      if let .function f := d.value then
-        if f.typeParameters.isEmpty then work := work.push (⟨path,d,f,m.statementHeads⟩ : Work)
-  return work
+def Work.collect (source : String × ParsedModule) (rows : Array Work) (d : Decl) : Array Work :=
+  match d.value with
+  | .function fn =>
+    if fn.typeParameters.isEmpty then rows.push ⟨source.1,d,fn,source.2.statementHeads⟩ else rows
+  | _ => rows
+
+def workList (sources : Array (String × ParsedModule)) : Array Work :=
+  sources.foldl (fun rows source => source.2.declarations.foldl (Work.collect source) rows) #[]
 
 /-- A frame has already supplied the type of every parameter, including those
     of forward callees. Only locals can introduce new unknowns in its body. -/
@@ -206,67 +219,96 @@ def checkScheme (path : String) (source : ParsedModule) (d : Decl) : Except Stri
     failAt path d.name.toSite "S_TYPE" s!"no numeric domain satisfies the requirements of {d.name.text}"
   return q.needs
 
-def assemble (env : TypeEnv) (functions : Array CheckedFunction) : CheckedModule := Id.run do
-  let mut types := env
-  for f in functions do
-    let .function fn := f.decl.value | continue
+def installSignature (types : TypeEnv) (f : CheckedFunction) : TypeEnv :=
+  match f.decl.value with
+  | .function fn =>
     let signature := {params := f.params,result := f.result,modes := fn.params.map (·.mode),
                       effects := (fn.effects.getD #[]).map (·.text) : FunctionType}
-    types := {types with signatures := types.signatures.insert f.decl.name.text signature}
-  return {types := types,functions := functions}
+    {types with signatures := types.signatures.insert f.decl.name.text signature}
+  | _ => types
+
+def assemble (env : TypeEnv) (functions : Array CheckedFunction) : CheckedModule :=
+  {types := functions.foldl installSignature env,functions}
+
+/-- Requests are visited in order. Inferring a new instance can append
+    requests to the same queue. Every occurrence records its final target. -/
+structure Instances where
+  rows : Array Inferred := #[]
+  names : Std.HashMap (String × Ty) String := {}
+  origins : Std.HashMap String TemplateOrigin := {}
+  instantiated : Std.HashSet String := {}
+  target : Std.HashMap String (SiteMap String) := {}
+  cursor : Nat := 0
+  deriving Inhabited
+
+def Instances.record (plan : Instances) (request : TemplateCall) (name : String) : Instances :=
+  let origin := plan.origins.get! name
+  let requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩
+  let target := plan.target.alter request.functionName fun found => some ((found.getD {}).insert request.site.key name)
+  {plan with cursor := plan.cursor+1,origins := plan.origins.insert name {origin with requests},target}
+
+def Instances.resolve (sources : Array (String × ParsedModule)) (templates : Std.HashMap String NumericTemplate)
+    (plan : Instances) (request : TemplateCall) : Solve Instances := do
+  modify fun q => {q with path := request.path}
+  let argument ← Calls.instanceArgument request
+  let template := templates.get! request.template.text
+  let key := (request.template.text,argument)
+  if let some name := plan.names[key]? then return plan.record request name
+  let name := key.1 ++ "$instance" ++ toString plan.names.size
+  let decl ← liftM <| Templates.instantiate template argument name
+  let .function fn := decl.value | unreachable!
+  let heads := sources.findSome? fun (path,m) => if path == template.path then some m.statementHeads else none
+  let w : Work := ⟨template.path,decl,fn,heads.getD {}⟩
+  let signature ← formals w
+  modify fun q => {q with signatures := q.signatures.insert name signature}
+  let row ← infer w
+  solveConstraints
+  let origin := {source := template.decl,binder := template.binder.text,argument : TemplateOrigin}
+  let plan := {plan with rows := plan.rows.push row,names := plan.names.insert key name,
+                         instantiated := plan.instantiated.insert key.1,origins := plan.origins.insert name origin}
+  return plan.record request name
+
+def Instances.step (sources : Array (String × ParsedModule)) (templates : Std.HashMap String NumericTemplate)
+    (plan : Instances) : Solve (ForInStep Instances) := do
+  let calls := (← get).templateCalls
+  if h : plan.cursor < calls.size then
+    return .yield (← plan.resolve sources templates calls[plan.cursor])
+  return .done plan
+
+/-- Replace template calls at the same sites used by type inference. -/
+def Inferred.specialize (row : Inferred) (templates : Std.HashMap String NumericTemplate)
+    (replacements : SiteMap String) : Inferred :=
+  let exprs := row.exprs.fold (fun acc site info =>
+    acc.insert site (info.1,match replacements[site]? with | some name => some (.procedure name) | none => info.2)) {}
+  let calls := row.calls.filter (!templates.contains ·)
+  let calls := replacements.fold (fun cs _ name => if cs.contains name then cs else cs.push name) calls
+  {row with exprs,calls}
+
+def Instances.emit (plan : Instances) (templates : Std.HashMap String NumericTemplate) (row : Inferred) :
+    Solve CheckedFunction := do
+  let replacements := plan.target.getD row.work.decl.name.text {}
+  let f ← finish (row.specialize templates replacements)
+  return {f with templateOrigin := plan.origins[f.decl.name.text]?}
+
+def solveGroup (sources : Array (String × ParsedModule)) (work : Array Work)
+    (templates : Std.HashMap String NumericTemplate) (publicNames : Std.HashSet String) :
+    Solve (Array CheckedFunction × Std.HashSet String) := do
+  privateInputs (work.map (·.decl))
+  let rows ← work.mapM infer
+  solveConstraints
+  let plan ← Pass.Recursion.loop (Instances.step sources templates) {rows}
+  for (name,template) in templates do
+    unless plan.instantiated.contains name || publicNames.contains name do
+      liftM <| failAt template.path template.binder.toSite "S_INFERENCE" "unused numeric template has no checked closed instance"
+  let functions ← plan.rows.mapM (plan.emit templates)
+  return (functions,Std.HashSet.ofList plan.origins.keys)
 
 def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (externalNames : Std.HashSet String := {})
     (publicNames : Std.HashSet String := {}) : Except String CheckedModule := do
   let templates ← Templates.collect sources env publicNames
   let work := workList sources
   let checker ← prepare work env externalNames templates
-  let run := do
-    privateInputs (work.map (·.decl))
-    let mut rows ← work.mapM infer
-    solveConstraints
-    let mut instances : Std.HashMap (String × Ty) String := {}
-    let mut origins : Std.HashMap String TemplateOrigin := {}
-    let mut instantiated : Std.HashSet String := {}
-    let mut target : Std.HashMap String (SiteMap String) := {}
-    let mut cursor := 0
-    while cursor < (← get).templateCalls.size do
-      let request := (← get).templateCalls[cursor]!
-      cursor := cursor+1
-      modify fun q => {q with path := request.path}
-      let argument ← Calls.instanceArgument request
-      let template := templates.get! request.template.text
-      let key := (request.template.text,argument)
-      let name ← if let some name := instances[key]? then pure name else do
-        let name := key.1 ++ "$instance" ++ toString instances.size
-        let decl ← liftM <| Templates.instantiate template argument name
-        let .function fn := decl.value | unreachable!
-        let heads := sources.findSome? fun (path,m) => if path == template.path then some m.statementHeads else none
-        let w : Work := ⟨template.path,decl,fn,heads.getD {}⟩
-        let signature ← formals w
-        modify fun q => {q with signatures := q.signatures.insert name signature}
-        rows := rows.push (← infer w)
-        solveConstraints
-        instances := instances.insert key name
-        instantiated := instantiated.insert key.1
-        origins := origins.insert name {source := template.decl,binder := template.binder.text,argument}
-        pure name
-      let origin := origins.get! name
-      origins := origins.insert name {origin with requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩}
-      target := target.alter request.functionName fun found => some ((found.getD {}).insert request.site.key name)
-    for (name,template) in templates do
-      unless instantiated.contains name || publicNames.contains name do
-        liftM <| failAt template.path template.binder.toSite "S_INFERENCE" "unused numeric template has no checked closed instance"
-    let mut functions := #[]
-    for row in rows do
-      let replacements := target.getD row.work.decl.name.text {}
-      let exprs := row.exprs.fold (fun acc site info =>
-        acc.insert site (info.1,match replacements[site]? with | some name => some (.procedure name) | none => info.2)) {}
-      let calls := row.calls.filter (!templates.contains ·)
-      let calls := replacements.fold (fun cs _ name => if cs.contains name then cs else cs.push name) calls
-      let f ← finish {row with exprs,calls}
-      functions := functions.push {f with templateOrigin := origins[f.decl.name.text]?}
-    return (functions,Std.HashSet.ofList origins.keys)
-  let ((functions,instances),_) ← Pass.finish run checker.problem
+  let ((functions,instances),_) ← Pass.finish (solveGroup sources work templates publicNames) checker.problem
   let checked := assemble env functions
   Templates.checkPure checked.types checked.functions instances
   Templates.checkPublicPure checked.types checked.functions templates publicNames

@@ -39,9 +39,11 @@ private def namespacePrefix (path : String) (line : Nat) (s : Substring) : Excep
   | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
 
 private def familyHead (s : Substring) :=
+  Surface.Frame.hasCodeLookup s ||
   ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
     (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
 private def needsFrameImports (s : String) (includeValues := false) : Bool := hasHeader s fun row =>
+  (row.dropPrefix? "codes ".toSubstring).isSome ||
   logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
@@ -54,11 +56,13 @@ structure FrameInterface where
   calls : Surface.Frame.Callables := {}
   shapes : Surface.Frame.RecordShapes := {}
   tables : Surface.Frame.Tables := {}
+  codes : Surface.Frame.Codes := {}
   families : Surface.Frame.DeclarationFamilies := {}
   deriving Inhabited
 
 private def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
   {calls := env.calls,
+   codes := env.codes.includeDirect provider.codes,
    shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
    families := provider.families.fold (fun m n f => m.insert n f) env.families}
@@ -72,7 +76,9 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut calls := {}
   let mut shapes := {}
   let mut tables := {}
+  let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
+    codes ← codes.add d
     calls := (calls.withAlias d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
@@ -85,7 +91,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       continue
     shapes := Surface.Frame.RecordShapes.add shapes d.words
     if let ["table",n,_] := d.words then tables := tables.insert n none
-  return {calls,shapes,tables}
+  return {calls,shapes,tables,codes}
 
 private def readFrameModule (path source : String) (file : Option String) :
     Except String (String × Surface.Frame.Pending) := do
@@ -127,6 +133,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let mut headers := {}
   let mut interfaces := {}
   let mut privateTables := {}
+  let mut codes : Surface.Frame.Codes := {}
   let mut shapes := {}
   let mut tables := {}
   let mut calls : Surface.Frame.Callables := {}
@@ -144,6 +151,23 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
     if (slice.dropPrefix? "import proc ".toSubstring).isSome then
       let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
       calls := {calls with bindings := calls.bindings.insert name}
+      continue
+    if (slice.dropPrefix? "codes ".toSubstring).isSome then
+      let first := line
+      let header : Line := ⟨line,lineTokens slice,file,1⟩
+      let mut body := #[]
+      repeat
+        if source.atEnd pos then header.problem "expected end after code names"
+        let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
+        let row : Substring := ⟨source,pos,stop⟩
+        pos := ⟨stop.byteIdx+1⟩
+        line := line+1
+        let words := lineTokens row
+        if !row.front.isWhitespace && words == ["end"] then break
+        if !words.isEmpty then body := body.push (⟨line,.text words,file,1⟩ : Line)
+      let d : Declaration := {header,body}
+      codes ← codes.add d
+      interfaces := interfaces.insert first (line,pos,#[d])
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
@@ -227,7 +251,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
       let d := types.declaration {header,procedure := some proc}
       let (name, callable) ← Surface.Frame.Callable.ofProcedure header d.procedure.get!
       calls := calls.declare name callable exportedOnly
-  return {headers,interfaces,scope := {calls,shapes,tables},privateTables}
+  return {headers,interfaces,scope := {calls,shapes,tables,codes},privateTables}
 
 /-- Offset zero begins the first row. Each endpoint counts elements of the
     declared width, including every decoded byte of a u8 string. -/
@@ -359,7 +383,7 @@ def coreBodies (source : String) (file : Option String) (imports : FrameInterfac
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let group ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic tables qualifier
+      let group ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic tables qualifier interface.codes
       result := {result with declarations := result.declarations ++ group}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
@@ -503,7 +527,7 @@ def isSurface (text : String) := Id.run do
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && hasHeader text fun row =>
     logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    ["layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
+    ["codes ","layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
      "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
      "frame ","method ","private method ","places:","import proc "].any
       (fun k => (row.dropPrefix? k.toSubstring).isSome))
@@ -660,6 +684,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
+  let mut codeGroups : Std.HashMap String (String × Surface.Frame.CodeGroup) := {}
   for (file,src) in files.texts do
     let families := files.importedFamilies available file
     let mut provider : FrameInterface := {}
@@ -673,17 +698,27 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
+    for (name,values) in provider.codes.direct do codeGroups := codeGroups.insert name (file,values)
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   publicCalls := publicCalls.bindAliases
   let mut imported := {}
   for file in callers do
     let deps := files.dependencies.getD file []
-    let reachable := if seed.own.isEmpty then some (Thunk.mk fun _ => reachableFiles files.dependencies file) else none
+    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
+    let reachable := if seed.own.isEmpty then some paths else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let mut env : FrameInterface := {calls}
     for dep in deps do
       env := env.importFields (headers.getD dep {})
+    -- The linked graph admits only one origin per family. Force reachability
+    -- only if a body actually requests a code outside its direct imports.
+    if !codeGroups.isEmpty && !deps.isEmpty then
+      let indirect := fun name => do
+        let (origin,values) ← codeGroups[name]?
+        guard (paths.get.contains origin)
+        return values
+      env := {env with codes := {env.codes with indirect := some indirect}}
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 

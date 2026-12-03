@@ -34,7 +34,7 @@ private def freshResults (callee : Callable) (args : List String) : Read Unit :=
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
       let ty := Surface.Frame.callPlaceType spelling (fun n => names.argument ((named.lookup n).getD n))
-      discard <| ensure key ty
+      discard <| inferOutput key ty
 
 def policyName (p : Policy) (args : List String) : Core.Result String := do
   match p with
@@ -62,14 +62,17 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
   if op == "unpack" && source.body.logical.isSome then
     for (n, (_, field)) in expanded.zip fields do
-      if Identifier.valid n && (← typeOf n).isNone then discard <| ensure n field
+      if Identifier.valid n && (← typeOf n).isNone then discard <| inferOutput n field
   return root :: expanded
 
-/-- A name in a procedure-operand position denotes a target. All
-    ordinary operands denote lexical places, in their authored order. -/
+/-- A name in a procedure-operand position denotes a target. Declared
+    field, tag and layout selectors retain their written spelling. -/
 def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :=
   let callees := Source.Targets.indices (op :: args)
-  args.zipIdx.map fun (n, i) => if callees.contains (i+1) then resolveTarget ctx n else env.argument n
+  args.zipIdx.map fun (n, i) =>
+    if callees.contains (i+1) then resolveTarget ctx n
+    else if Source.selector op (i+1) then n
+    else env.argument n
 
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let c ← read

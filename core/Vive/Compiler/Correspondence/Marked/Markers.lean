@@ -1,0 +1,34 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Marked.Reader
+
+/-! Marked bindings within the lexical statement scopes of one invocation. -/
+namespace Vive.Compiler.Correspondence.Marked
+
+private def marks (st : Surface.Stmt) : Nat :=
+  match st with
+  | .usingOwner .. => 1
+  | .branch _ y n =>
+    y.attach.foldl (fun t st => t + marks st.val) 0 +
+    n.attach.foldl (fun t st => t + marks st.val) 0
+  | .loop _ body | .count _ _ body | .patternBind _ _ _ body | .taskScope _ body =>
+    body.attach.foldl (fun t st => t + marks st.val) 0
+  | .matchValue _ _ arms =>
+    arms.attach.foldl (fun t arm => arm.val.2.2.attach.foldl (fun n st => n + marks st.val) t) 0
+  | _ => 0
+termination_by sizeOf st
+decreasing_by
+  all_goals simp_wf
+  all_goals have next := Array.sizeOf_lt_of_mem st.property
+  all_goals try omega
+  obtain ⟨⟨x,y,b⟩,mem⟩ := arm
+  have bound := Array.sizeOf_lt_of_mem mem
+  simp at bound next ⊢
+  omega
+
+def count (c : Expression.Source) : Nat := Id.run do
+  if c.adapter?.isSome then return 0
+  let .function f := c.fn.decl.value | return 0
+  let .statements body := f.body | return 0
+  return body.foldl (fun total st => total + marks st) 0
+
+end Vive.Compiler.Correspondence.Marked
