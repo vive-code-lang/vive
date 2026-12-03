@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Syntax
+import Vive.C.Service.Banks
 import Vive.Runtime.Observation
 
 /-!
@@ -50,7 +51,7 @@ structure Local where
 structure World where
   cells : Array (Option Datum) := #[]
   rows : Array Row := #[]
-  nextBank : UInt64 := (2^63 : Nat).toUInt64
+  nextBank : UInt64 := Vive.C.Service.Banks.first
   released : Array Tag := #[]
   heap : Array (Option Buffer) := #[]
   libraries : Libraries := {}
