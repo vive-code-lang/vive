@@ -6,6 +6,7 @@ import Vive.Core.Reference.Library.WordDeque.Window
     nominal parent. Acquisition and step declarations retain the
     register mapping inside the imported library. -/
 namespace ViveProofs.Libraries.WordDeque
+variable {s : Supplied.Snapshot}
 open Vive.Core Reference Library.WordDeque
 
 def role := collection.qualified "Iter"

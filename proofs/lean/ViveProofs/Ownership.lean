@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Graph
 import ViveProofs.Ownership.Operations
+import ViveProofs.Ownership.Lexical
 
 /-!
 # Source ownership and settlement, S-OWNER-001 through S-OWNER-016
@@ -8,7 +9,9 @@ import ViveProofs.Ownership.Operations
 The ordinary reader covers the opaque owners, helper modes and view-tied
 terminals of S-OWNER-001 through S-OWNER-007. For private whole-operation
 forwarding and continuation roles in S-OWNER-008 through S-OWNER-011,
-see `ViveProofs.Ownership.Operations`.
+see `ViveProofs.Ownership.Operations`. `ViveProofs.Ownership.Lexical`
+interprets source helpers recursively and traces memory through the
+complete invocation.
 
 The ordinary `certifyBody` reader follows each live nominal resource
 through acquisition, borrow, edit, taking calls, return and modeled
@@ -25,6 +28,12 @@ active tags. `Marked.Unwind.finalized` gives their ordered values on
 a return. `Marked.Body.Issues.unwindRequest` identifies the next
 terminal after the observed cleanup replies with only the tags
 encountered so far.
+
+A captured host record projects its fields in declaration order.
+`Marked.Atom.element_value` gives the indexed item or refusal on a
+valid captured slice. The index expression can transfer an owner
+while the slice remains live. An earlier refused projection still
+carries the whole owner stack into cleanup.
 
 For successive top-level matches, `Marked.Series.pieces_exact`
 recovers the full source body by concatenating its checked pieces.

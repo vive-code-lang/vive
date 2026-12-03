@@ -475,9 +475,25 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
-Lean returns its admission evidence separately. The driver caches it
-without parsing it and uses the reported procedure and type names to
-track dependencies. A warm build with unchanged inputs skips admission.
+An editor compares the normalized inputs in memory. The build cache stores
+the same inputs as text and compares their full encoding on the next edit.
+The driver tracks dependencies by procedure and type name. A warm build
+with unchanged inputs skips admission.
+
+Checked bodies record which slots are occupied at each instruction. When
+a mask needs more than 64 bits, the writer stores just the words that
+changed since the preceding instruction. [The decoder restores every
+mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
+full masks remain readable. To share a checked body with an older
+compiler that cannot read `xor64`, pack it with that compiler. Native
+objects, headers and the calling convention are unaffected.
+
+For a replan, the driver streams the selected checked bodies from the
+cache. Lean returns a linkage index and an ordered file of native
+recipes. The driver compares and caches each recipe in the form the
+renderer reads. Only the renderer needs the instructions inside it.
+The [staging report](../../python/README.md#stage-sources-for-a-c-or-c-build)
+separates checking, planning and rendering from native compilation.
 
 Run `./vive package loops PROJECT --entry MODULE.MEMBER` to inspect one export.
 `package loops` plans the library with the same exports, profile and worker

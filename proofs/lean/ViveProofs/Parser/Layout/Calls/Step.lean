@@ -13,7 +13,7 @@ def Table (ts : Array Token) (i : Nat) :=
     ((ts[i+2]?.map Token.text) = some "(" ∨ (ts[i+4]?.map Token.text) = some "[")
 
 theorem literal_iff : literal ts i = true ↔ Table ts i := by
-  unfold literal Table
+  unfold literal literalPrefix Table
   cases ts[i+2]? <;> cases ts[i+4]? <;> simp [and_assoc]
 
 inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop where

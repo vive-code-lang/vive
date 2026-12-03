@@ -86,15 +86,15 @@ theorem Local.shift (h : Local f g) (before : Ledger tags m (plus f exterior))
   have quiet := after.backed pool (by simp [plus,owned,outside])
   exact quiet.part (.add (fun _ => Nat.le_refl _) le)
 
-theorem Shift.narrow (h : Shift f g room) (smaller : Below part room) : Shift f g part :=
+theorem Shift.narrow {f g room part : Counts} (h : Shift f g room) (smaller : Below part room) : Shift f g part :=
   fun _ hit => h _ (hit.trans smaller)
 
-theorem Shift.extend (h : Shift f g (plus fixed room)) : Shift (plus f fixed) (plus g fixed) room := by
+theorem Shift.extend {f g fixed room : Counts} (h : Shift f g (plus fixed room)) : Shift (plus f fixed) (plus g fixed) room := by
   intro part le
   rw [plus_assoc,plus_assoc]
   exact h _ (.add (fun _ => Nat.le_refl _) le)
 
-theorem Shift.backed (h : Shift f g room) (valid : Backed f) : Backed g :=
+theorem Shift.backed {f g room : Counts} (h : Shift f g room) (valid : Backed f) : Backed g :=
   h nothing (fun _ => Nat.zero_le _) valid
 
 theorem Ledger.exterior (h : Ledger tags m (plus (plus active parked) outer)) (known : Backed outer)

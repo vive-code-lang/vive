@@ -29,20 +29,20 @@ structure Budget {p q} (c : Covered p q) where
   turns : State → Nat
   decreases : Decreases p c.states turns
 
-private def estimate (p : Checked) (order : List State) : State → Nat :=
-  let table := order.foldl (fun (table : Std.HashMap State Nat) s =>
+private def estimate (p : Checked) (order : List State) : Std.HashMap State Nat :=
+  order.foldl (fun (table : Std.HashMap State Nat) s =>
     let next := moves p s.2 s.1
     let cost := if next.isEmpty then 0 else
       2^s.1.depth + next.foldl (fun n u => max n (table.getD u 0)) 0
     table.insert s cost) {}
-  fun s => table.getD s 0
 
 /-- Compute the longest cost to a terminal node in reverse topological
     order. Each accepted cost table includes the decreasing-edge proof. -/
 def Covered.budget? (c : Covered p q) : Option (Budget c) := do
   let edges := c.states.flatMap fun s => (moves p s.2 s.1).map fun t => (t,s)
   let rank ← Effects.Progress.rank? edges
-  let cost := estimate p (c.states.mergeSort fun s t => rank.val s ≤ rank.val t)
+  let table := estimate p (c.states.mergeSort fun s t => rank.val s ≤ rank.val t)
+  let cost := fun s => table.getD s 0
   if h : Decreases p c.states cost then return ⟨cost,h⟩
   none
 

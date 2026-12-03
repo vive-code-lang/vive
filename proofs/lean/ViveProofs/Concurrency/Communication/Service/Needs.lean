@@ -85,7 +85,7 @@ private theorem blocked {op : Operation} (site : a.frame.proc.code[a.frame.pc]? 
   cases read : readArg a.frame.slots (.reg ‹Nat›) <;>
     simp only [resolve,read,bind,Except.bind,pure,Except.pure,Except.toOption,Option.map] <;> rfl
 
-private theorem active (h : restrict (question a w.memory) c = restrict (question a w.memory) d) :
+theorem active (h : restrict (question a w.memory) c = restrict (question a w.memory) d) :
     Scheduler.active p c (policy c) a w = Scheduler.active p d (policy d) a w := by
   generalize pc : a.frame.proc.code[a.frame.pc]! = ins
   simp only [question,pc] at h

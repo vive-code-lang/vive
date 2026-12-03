@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow
 import Vive.Core.Check.Names
+import ViveProofs.Cost.Cache.Formals
 
 /-! Inputs read by the body worklist. The transfer scope can observe
     records and the formal slots, windows and exits of direct callees.
@@ -19,10 +20,19 @@ def target : Instr → Option String
   | .step op .. => name op
   | _ => none
 
-def frame (d : Proc) : Proc :=
+def raw (d : Proc) : Proc :=
   {(default : Proc) with
     name := d.name, args := d.args, locals := d.locals,
     yes := d.yes,no := d.no,childWindows := d.childWindows}
+
+def frame (d : Proc) := if named d then raw (Admission.header d) else raw d
+
+theorem raw_key (h : raw x = raw y) : frame x = frame y := by
+  have idempotent (d) : frame (raw d) = frame d := rfl
+  rw [←idempotent x,←idempotent y,h]
+
+theorem header_key (h : Admission.header x = Admission.header y) (left : named x) (right : named y) :
+    frame x = frame y := by simp [frame,left,right,h]
 
 def LookupEq (p q : Program) (call : Option String) :=
   ∀ n, call = some n → (findProc p n).map frame = (findProc q n).map frame
@@ -36,8 +46,16 @@ structure Similar (s t : TransferScope) : Prop where
 private theorem before {x : Result α} {f g : α → Result β} (same : ∀ x, f x = g x) :
     (x >>= f) = (x >>= g) := by rw [funext same]
 
+private theorem finish {a b : Result α} {f : α → Result β} (eq : a = b) : (a >>= f) = (b >>= f) := by rw [eq]
+
 private theorem lookup {x y : Result Proc} {f g : Proc → Result α} (eq : x.map frame = y.map frame)
-    (same : ∀ a, f a = g a) (trim : ∀ a, g a = g (frame a)) : (x >>= f) = (y >>= g) := by
+    (same : ∀ a, f a = g a) (full : ∀ a, g a = g (raw a)) (clean : ∀ a, named a → g (Admission.header a) = g a) :
+    (x >>= f) = (y >>= g) := by
+  have trim (d) : g d = g (frame d) := by
+    unfold frame
+    split
+    · exact (clean d (by assumption)).symm.trans (full _)
+    · exact full d
   cases x <;> cases y
   · cases Except.error.inj eq; rfl
   · contradiction
@@ -61,6 +79,17 @@ theorem transfer_eq (h : Similar a b) (calls : LookupEq a.program b.program (nam
     apply lookup (calls n rfl)
     · intro; rfl
     · intro; rfl
+    · intro v valid
+      simp only [args_eq,List.zip_map_right,List.forIn_map]
+      apply finish
+      apply each
+      intro ⟨i,arg⟩ mem z
+      have called := (List.of_mem_zip mem).2
+      have ori (v : Slot) : (formal v).origins = v.origins := rfl
+      have head_ : (v.args.map formal).head?.any (·.name == (formal arg).name) = v.args.head?.any (·.name == arg.name) := leading
+      cases h : arg.origins
+      · simp only [Prod.map,id_eq,ori,h,mutable_eq,live_eq,head_,windows_eq] <;> rfl
+      · simp only [Prod.map,id_eq,ori,h,mutable_eq,live_eq,loan_eq valid called h] <;> rfl
 
 structure Compatible (p q : Program) (code : Array Instr) : Prop where
   records : p.records = q.records
@@ -68,7 +97,7 @@ structure Compatible (p q : Program) (code : Array Instr) : Prop where
   replacement : (q.procs.map Proc.name).Nodup
   call : ∀ ins ∈ code, LookupEq p q (target ins)
 
-private theorem indexed {p : Program} (unique : (p.procs.map Proc.name).Nodup) (n : String) :
+theorem indexed {p : Program} (unique : (p.procs.map Proc.name).Nodup) (n : String) :
     (Std.HashMap.ofList (p.procs.map fun d => (d.name,d))).get! n =
       (findDecl? p.procs Proc.name n).getD default := by
   rw [Std.HashMap.get!_eq_getElem!,Std.HashMap.getElem!_eq_get!_getElem?,indexed_findDecl? unique]
@@ -84,6 +113,23 @@ private theorem callee {p q : Program} (a : (p.procs.map Proc.name).Nodup) (b : 
   unfold findProc at hit
   cases x : findDecl? p.procs Proc.name n <;> cases y : findDecl? q.procs Proc.name n <;> simp_all [Except.map]
 
+private theorem normalized (v : Proc) : (frame v).args.map formal = v.args.map formal := by
+  unfold frame
+  split <;> try rfl
+  simp only [raw,args_eq,List.map_map]
+  rfl
+
+private theorem frame_yes (v : Proc) : (frame v).yes = v.yes := by unfold frame; split <;> rfl
+private theorem frame_no (v : Proc) : (frame v).no = v.no := by unfold frame; split <;> rfl
+
+private theorem zipped {xs ys : List Slot} {args : List Nat} (eq : xs.map formal = ys.map formal)
+    {f : Slot × Nat → α → Id (ForInStep α)} (stable : ∀ x z, f (Prod.map formal id x) z = f x z) :
+    forIn (xs.zip args) init f = forIn (ys.zip args) init f := by
+  have f_eq : (fun x z => f (Prod.map formal id x) z) = f := funext fun x => funext (stable x)
+  have same (xs : List Slot) : forIn ((xs.map formal).zip args) init f = forIn (xs.zip args) init f := by
+    rw [List.zip_map_left,List.forIn_map,f_eq]
+  rw [←same xs,←same ys,eq]
+
 theorem uses (h : Compatible p q code) (mem : ins ∈ code) :
     Check.LoanLiveness.uses (index p) d slots ins = Check.LoanLiveness.uses (index q) d slots ins := by
   have call := h.call _ mem
@@ -92,11 +138,21 @@ theorem uses (h : Compatible p q code) (mem : ins ∈ code) :
     cases op <;> try rfl
     case call key ts args windows =>
       have same := callee h.source h.replacement (call key rfl)
-      have args_ := congrArg Proc.args same
+      let x := (index p).get! key
+      let z := (index q).get! key
+      have args_ : x.args.map formal = z.args.map formal := by rw [←normalized x,←normalized z,same]
+      have found (name : String) : x.args.findIdx? (·.name == name) = z.args.findIdx? (·.name == name) := by
+        have e := congrArg (List.findIdx? (fun s : Slot => s.name == name)) args_
+        rw [List.findIdx?_map,List.findIdx?_map] at e
+        exact e
+      unfold x z at found args_
       have yes_ := congrArg Proc.yes same
       have no_ := congrArg Proc.no same
-      simp only [frame] at args_ yes_ no_
-      simp only [Check.LoanLiveness.uses,Proc.liveOnExit,args_,yes_,no_]
+      simp only [frame_yes,frame_no] at yes_ no_
+      simp only [Check.LoanLiveness.uses,Proc.liveOnExit,yes_,no_,found,Id.run,bind_pure]
+      apply zipped args_
+      intro ⟨arg,i⟩ z
+      rfl
 
 theorem effects (h : Compatible p q code) :
     Check.LoanLiveness.bindingEffects p d code i = Check.LoanLiveness.bindingEffects q d code i := by

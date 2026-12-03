@@ -37,7 +37,7 @@ private theorem prefixBound {w : CallWindow} (skip : w.needsBounds xs ws = false
   refine ⟨v,0,i,eq ▸ view,by simp [readArg,start,pure,Except.pure],sibling.1.2 ▸ read,?_,by simp⟩
   omega
 
-private theorem Layout.allFit (shape : Layout xs ws plan) (guards : Guards s plan)
+theorem Layout.allFit (shape : Layout xs ws plan) (guards : Guards s plan)
     (unique : (ws.map (·.position)).Nodup) (ready : ∀ w ∈ ws, WindowInputs s xs w) :
     ∀ w ∈ ws, fits s xs[w.position]! w := by
   have checked : ∀ b ∈ ws, b.needsBounds xs ws → fits s xs[b.position]! b := by

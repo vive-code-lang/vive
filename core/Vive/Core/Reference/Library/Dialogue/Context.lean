@@ -17,6 +17,7 @@ inductive Scalar where
   | lit (value : UInt64)
   | sub (lhs rhs : Scalar)
   | shr (lhs rhs : Scalar)
+  | select (f : IR.Cmp) (lhs rhs yes no : Scalar)
   | admitted
   deriving DecidableEq, Repr
 
@@ -26,6 +27,7 @@ def Scalar.shift : Scalar → Scalar
   | .slot (n,i) => .slot (n+1,i)
   | .sub x y => .sub x.shift y.shift
   | .shr x y => .shr x.shift y.shift
+  | .select f u v a b => .select f u.shift v.shift a.shift b.shift
   | x => x
 
 def Scalar.of : Number Scalar → Scalar
@@ -54,6 +56,7 @@ def Scalar.eval (e : Env) : Scalar → UInt64
   | .lit x => x
   | .sub x y => IR.Bin.sub.eval (x.eval e) (y.eval e)
   | .shr x y => IR.Bin.shr.eval (x.eval e) (y.eval e)
+  | .select f u v a b => if f.eval (u.eval e) (v.eval e) then a.eval e else b.eval e
   | .admitted => if e.policy.admitParallel then 1 else 0
 
 private theorem Scalar.prior (x : Scalar) : x.shift.eval (e.bind slots m) = x.eval e := by

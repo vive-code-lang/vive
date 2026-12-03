@@ -39,6 +39,8 @@ def fields (value : Expr) : Tokens → Option (Expr × Tokens)
   | rest => some (value,rest)
 
 def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
+  | .name "UINT32_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
+    fields (.literal .u32 n) rest
   | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
     fields (.literal .u64 n) rest
   | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
@@ -57,6 +59,7 @@ def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
     fields value rest
   | .number n :: rest =>
     fields (.literal (if n < 2^31 then .int else .i64) n) rest
+  | .unsignedInt n :: rest => fields (.literal (if n < 2^32 then .u32 else .u64) n) rest
   | .unsigned n :: rest => fields (.literal .u64 n) rest
   | _ => none
 

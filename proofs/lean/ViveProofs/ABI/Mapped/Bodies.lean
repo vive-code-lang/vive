@@ -80,6 +80,31 @@ theorem refusal (sized : e.loans.Sized heap) (bad : ¬e.loans.Admitted heap) (fu
 def source (e : Export input name req) (policy : RunPolicy) (xs : List Value) (mem : Memory) (fuel : Nat) :=
   exec e.graph policy fuel (frame e.proc (arguments xs e.image.count)) [] mem
 
+include runtime in
+/-- The body certificate may use a graph selected by a particular
+caller. It always checks the definitions of this exact issued unit. -/
+theorem invoke (native : Entry (inventory graph e.binding e.product.unit.definitions) name e.wrapper)
+    (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
+    (size : args.size = native.group.root.proc.decl.args.length)
+    (slots : Holds ⟨graph.records,e.binding⟩ space mem (inputs native.group.root.proc) (e.wrapper.cells heap)
+      (entrySlots native.group.root.proc args))
+    (objects : ¬e.byValue → Tuple.Writable (e.wrapper.destinations heap) caller e.image.count) (fuel : Nat) :
+    ∃ result, run e.product e.image.args header clang hints heap space caller fuel = some result ∧
+      Tuple.Behavior e.byValue (e.wrapper.destinations heap) caller e.wrapper.arity e.image.count mem
+        (exec graph policy fuel (frame native.group.root.proc args) [] mem) result := by
+  have same := agreement (policy := policy) native.group size slots fuel
+  have yes := (e.allows runtime hints sized).mpr ok
+  change Vive.C.Mapped.evaluate e.wrapper.footprints _ heap _ = some true at yes
+  have k : e.wrapper.count = e.image.count := e.image.output
+  have mode : e.wrapper.byValue = e.byValue := e.image.style
+  have apart : ¬e.byValue → Tuple.Distinct (e.wrapper.destinations heap) e.image.count :=
+    fun ptr => separate e.image ptr ok
+  rw [← mode,← k] at objects apart
+  have receipt := observed native same objects apart
+  rw [mode,k] at receipt
+  refine ⟨_,?_,receipt⟩
+  simp [run,e.parsed runtime hints,Wrapper.runBody,yes]
+
 include runtime c in
 /-- Whole-wrapper correspondence. An admitted call can continue,
 refuse with unmodified caller cells, or succeed with its initialized
@@ -93,18 +118,9 @@ theorem behavior (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
   have chosen := selected e c
   rw [← chosen] at repr_
   obtain ⟨size,slots⟩ := entry c.form repr_
-  have same := agreement (policy := policy) c.group size slots fuel
-  have yes := (e.allows runtime hints sized).mpr ok
-  change Vive.C.Mapped.evaluate e.wrapper.footprints _ heap _ = some true at yes
   have k : e.wrapper.count = e.image.count := e.image.output
-  have mode : e.wrapper.byValue = e.byValue := e.image.style
-  have apart : ¬e.byValue → Tuple.Distinct (e.wrapper.destinations heap) e.image.count :=
-    fun ptr => separate e.image ptr ok
-  rw [← mode,← k] at objects apart
-  have receipt := observed c same objects apart
-  rw [mode,k,chosen] at receipt
-  refine ⟨_,?_,receipt⟩
-  simp [run,e.parsed runtime hints,Wrapper.runBody,yes]
+  have result := invoke (policy := policy) e runtime hints c sized ok size slots objects fuel
+  rwa [chosen,k] at result
 
 include runtime c in
 /-- Exact public replies at the same instruction budget, including

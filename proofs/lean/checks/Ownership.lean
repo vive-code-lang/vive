@@ -349,3 +349,37 @@ run_cmd do
   if (Marked.Series.certify source skip (some proof.graph)).isOk then
     throwError "accepted a skipped acquisition and settlement"
 
+  -- A captured slice spans a call which consumes the box to
+  -- calculate the next index. The earlier subscript can fail first.
+  let dir := "../../surface/tests/modules/composition/"
+  let host ← Coverage.loadFile (dir ++ "capture.vive") (some (dir ++ "host-provider.vive"))
+  let .client cat := host.evidence | throwError "missing host source"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers host.program cat "run" .owners)
+  let captured ← IO.ofExcept (ViveProofs.Ownership.certifyBody host.program cat "select")
+  let mut count := 0
+  for (instr,pc) in captured.proc.code.zipIdx do
+    let .step (.host (.get dst src _)) y n := instr | continue
+    count := count+1
+    let wrong := captured.proc.withCode (captured.proc.code.set! pc (.step (.host (.get dst src (.lit 7))) y n))
+    if (Marked.Body.certify captured.source wrong (some captured.graph)).isOk then
+      throwError "accepted a different host subscript across a consuming call"
+  unless count == 2 do throwError "missing nested host projections"
+
+  -- A refutable binding names the second constructor of choices.Read.
+  let guardSource := "../../surface/tests/pattern-scope-composition/sources/modules/entry.vive"
+  let guardProvider := "../../surface/tests/resources/count-iteration/preserved/provider.vive"
+  let files ← Coverage.loadFile guardSource (some guardProvider)
+  let .client catalog := files.evidence | throwError "missing guard catalog"
+  let some target := files.program.procs.find? (·.decl.sourceName == "guard") | throwError "missing guard worker"
+  let check ← IO.ofExcept (ViveProofs.Ownership.certifyBody files.program catalog target.decl.name)
+  let cases_ := check.source.types.alternatives (.named "choices.Read")
+  unless cases_.map (·.1) == #["No","Yes"] do throwError "unexpected constructor order"
+  let mut found := false
+  for (instr,pc) in check.proc.code.zipIdx do
+    let .step (.cmp .eq test (.lit 1)) y n := instr | continue
+    found := true
+    let wrong := check.proc.withCode (check.proc.code.set! pc (.step (.cmp .eq test (.lit 0)) y n))
+    if (Marked.Body.certify check.source wrong (some check.graph)).isOk then
+      throwError "accepted No in the successful Yes binding"
+  unless found do throwError "missing Yes tag comparison"
+

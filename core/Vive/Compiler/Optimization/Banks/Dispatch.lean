@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Banks.Serial
-import Vive.Compiler.Optimization.Banks.Step
+import Vive.Compiler.Optimization.Banks.Schedule
 
 /-! Relate the scheduled source to the interpreter selected after
 optimization. If eliminating the last bank instruction selects the
@@ -15,20 +15,22 @@ abbrev scheduled (p : Checked) := p.procs.any Capabilities.usesSchedule
 
 structure Selected (p q : Checked) (root : String) extends Certificate p q root where
   original : scheduled p
-  model : scheduled q = false → serial after
+  model : scheduled q = false → serial q methods after
 
 def select (p q : Checked) (root : String) : Option (Selected p q root) := do
   if h : scheduled p then
     let checked ← inspect p q root
-    if target : scheduled q = false → serial checked.after then return ⟨checked,h,target⟩
+    if target : scheduled q = false → serial q checked.methods checked.after then return ⟨checked,h,target⟩
   none
 
-private theorem same_data (pair : Related a b before after) : observe data before = observe data after := by
-  cases pair <;> rfl
+private theorem same_data (pair : Whole methods policy i j before after) : observe data before = observe data after := by
+  cases pair.2 with
+  | error => rfl
+  | tree h => cases h <;> rfl
 
 private theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
     Completes p c.before args grants cfg policy mem data out ↔ Completes q c.after args grants cfg policy mem data out :=
-  completion (tracks c.accepted) (start c.accepted arity) same_data
+  completion (tracks c.linked) (c.initial arity) same_data
 
 private theorem present {x : Core.Result α} : x.toOption = some v ↔ x = .ok v := by
   cases x <;> simp [Except.toOption]
@@ -50,14 +52,14 @@ theorem Selected.chosen (c : Selected p q root) (arity : args.size = c.before.de
   · rfl
   · rename_i h
     have allowed := c.model (Bool.eq_false_iff.mpr h)
-    simp only [completion_iff,same_serial c.accepted allowed,present]
+    simp only [completion_iff,same_serial c.toCertificate allowed,present]
 
-private def grantsFor (proc : CheckedProc) := Runtime.Service.Grants.ofEntry proc.decl.capabilities.entry.model
+def grantsFor (proc : CheckedProc) := Runtime.Service.Grants.ofEntry proc.decl.capabilities.entry.model
 
-private theorem grants_eq (checked : Body a b) : grantsFor a = grantsFor b := by
+private theorem grants_eq (checked : Body a b scope) : grantsFor a = grantsFor b := by
   simp only [grantsFor,checked.layout.2.2.2.1]
 
-private theorem callable_scheduled (use : scheduled p) (permit : Capabilities.checkCallable p = .ok ()) :
+theorem callable_scheduled (use : scheduled p) (permit : Capabilities.checkCallable p = .ok ()) :
     (Scheduler.callable p a args policy fuel mem).toOption =
       (Scheduler.execute p a args (grantsFor a) {} policy fuel mem).toOption.map data := by
   simp only [Scheduler.callable,show p.procs.any Capabilities.usesSchedule = true from use,permit,

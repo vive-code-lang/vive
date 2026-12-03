@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Group.States
+import Vive.Core.Native.BoundsProof
+
+/-! An omitted octet guard is justified at every visit, including
+    in a recursive helper. The suspended frames supply a path from
+    the selected export to this invocation with its actual windows. -/
+namespace ViveProofs.Renderer.Views.Group
+open Vive Vive.Core Reference Native ViewC.Group Optimizer
+variable {p : Checked} {unit : C.TranslationUnit} {im : Image p root sym unit}
+variable {f : Member p unit.definitions} {pc : Nat} {policy : RunPolicy}
+variable (cur : Current im notes policy scope m f start pc s c)
+variable (stack : Stack im notes policy scope m f start ks ls)
+
+include stack in
+theorem arrival : ∃ initial, Provider.Arrival p policy grant im.proc initial f.proc start := by
+  induction stack with
+  | root => exact ⟨_,.root⟩
+  | push b site before prep _ ih =>
+    obtain ⟨initial,arrived⟩ := ih
+    exact ⟨initial,.called arrived (.lift before.history) .current site prep (source _)⟩
+
+include cur in
+private theorem shape : f.proc.decl.slots.length ≤ start.size := by
+  rw [← cur.history.frame_size,cur.storage.width]
+  have args := congrArg List.length f.layout.2.1
+  have locals := congrArg List.length f.layout.2.2.1
+  simp only [List.length_map] at args locals
+  simp [Proc.slots,C.Scalar.Worker.vars,args,locals]
+
+private theorem byteStorage (h : readByteView s slot = .ok view) : Elision.Storage s slot .bytes view.length := by
+  obtain ⟨v,live,ok⟩ := Result.bind_ok h
+  cases v <;> try contradiction
+  cases Except.ok.inj ok
+  exact .bytes live
+
+private theorem incoming (ctx : Extents p root) (path : History p policy f.proc start pc s)
+    (used : ((ctx.incoming.rows.getD f.proc.decl.name []).lookup slot) = some n)
+    (view_ : readByteView s slot = .ok view) (frames : Stack im notes policy scope m f start ks ls) :
+    n ≤ view.length := by
+  have found : p.procs.find? (·.decl.name == root) = some im.proc := by simpa using im.found
+  have name : im.proc.decl.name = root := by simpa using List.find?_some found
+  let grant := fun (_ : Proc) (_ : Slots) (_ : Bool) (_ : Slots) => False
+  have kept := InputPlan.retained_at ctx.held (supplied := grant) (fun _ _ _ _ h => h.elim)
+  obtain ⟨_,saved⟩ := arrival (grant := grant) frames
+  obtain ⟨claims,valid⟩ := ctx.incoming.checked
+  rw [valid,ctx.root.trans name.symm] at used
+  rw [← Loops.Incoming.bytes_length view_]
+  exact Loops.Incoming.valid_provider kept (by rwa [name]) saved (.lift path) used
+
+private theorem someFact {opt : Option α} (h : opt.any test_) : ∃ x, opt = some x ∧ test_ x := by
+  cases opt <;> simp_all
+
+variable (plan : AccessPlan p root f.proc)
+
+include cur stack in
+theorem positioned (hit : plan.position pc op) : Positioned s op := by
+  intro i idx width v x addr seen read
+  simp only [AccessPlan.position,addr,Option.any_some,Bool.or_eq_true,Bool.and_eq_true] at hit
+  have memory_ := byteStorage seen
+  rcases hit with (incoming_ | ⟨same,local_⟩) | gap
+  · obtain ⟨low,used,cap⟩ := someFact incoming_
+    obtain ⟨top,bound_,ok⟩ := someFact cap
+    have large := incoming plan.context.get cur.history used seen stack
+    have small := plan.stored.get.upper_on_visit cur.history.toRaw bound_ read
+    exact Nat.le_trans (Nat.add_le_add_right small width) (Nat.le_trans (of_decide_eq_true ok) large)
+  · simp only [Elision.sameAddress,addr,Option.any_some,decide_eq_true_eq] at same
+    obtain ⟨proof,fit⟩ := plan.localSites.get.checked _ _ local_ same
+    exact proof.access (Elision.Frames.valid (Native.Bounds.retained_inputs plan.context.get.held))
+      cur.history (shape cur) fit read memory_.extent
+  · have length := memory_.length
+    cases idx with
+    | lit k =>
+      cases read
+      simpa [GapPlan.values,GapPlan.extent,length,Except.toOption] using
+        plan.gaps.get.gap_on_visit cur.history.toRaw (show plan.gaps.get.proveGap pc (.extent i) .zero (x.toNat + width) = true from gap)
+    | reg j =>
+      simpa [GapPlan.values,Range.seen read,GapPlan.extent,length,Except.toOption] using
+        plan.gaps.get.gap_on_visit cur.history.toRaw (show plan.gaps.get.proveGap pc (.extent i) (.word j) width = true from gap)
+
+include cur in
+theorem narrow (hit : plan.fits pc op) : Narrow s op := by
+  unfold Narrow
+  split
+  · intro v read
+    obtain ⟨_,seen,ok⟩ := someFact hit
+    exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (plan.stored.get.upper_on_visit cur.history.toRaw seen read) (of_decide_eq_true ok))
+  · trivial
+
+include cur stack in
+theorem guarded (h : permitted plan pc f.worker.vars op y n cond_ t) (ran : runOp policy s m op = .ok effect) :
+    Follows (.byte cond_ t) f.worker.vars m c y n effect :=
+  testedByte cur.storage h.1 h.2.1 h.2.2.1 (fun omitted => positioned cur stack plan (h.2.2.2.1 omitted))
+    (fun omitted => narrow cur plan (h.2.2.2.2 omitted)) ran
+
+end ViveProofs.Renderer.Views.Group

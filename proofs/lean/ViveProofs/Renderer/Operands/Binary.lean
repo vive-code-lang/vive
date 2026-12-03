@@ -15,7 +15,7 @@ private theorem higher (ok : Stop p ts) (above : p ≤ q) : Stop q ts := by
   | nil => rfl
   | cons t ts =>
     cases t with
-    | name | number | unsigned => rfl
+    | name | number | unsignedInt | unsigned => rfl
     | symbol op =>
       cases query : (op == "?") <;> cases got : infix? op <;> simp [Stop,query,got] at ok ⊢ <;> omega
 

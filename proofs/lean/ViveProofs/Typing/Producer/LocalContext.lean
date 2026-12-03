@@ -1,0 +1,122 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Typing.Producer.Context
+import ViveProofs.Typing.Producer.Canonical
+
+/-! The caller's instruction rules depend only on the local slot
+    layout and the formal declaration named at that call. -/
+namespace ViveProofs.Typing.Producer
+open Vive.Core Vive.Core.Typing
+open KeyLower (unhide)
+
+private theorem focused_shape (g : Env) (op : Op) : Shape (focus g op) op = Shape g op := by
+  unfold Shape
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> simp [Found]
+  rfl
+
+private theorem focused_operands (g : Env) (op : Op) : HasOperands (focus g op) op = HasOperands g op := by
+  unfold HasOperands
+  rw [focused_shape]
+  rfl
+
+private theorem focused_obligations (g : Env) (op : Op) : Obligations (focus g op) f op = Obligations g f op := by
+  unfold Obligations
+  split <;> try rfl
+  rename_i n ts args ws
+  simp only [focus,name?,Option.bind]
+  cases g.callee n <;> simp [Found]
+  rfl
+
+private theorem focused_reads (g : Env) (op : Op) :
+    Reads (focus g op) (retire (focus g op) f op) op = Reads g (retire g f op) op := by
+  unfold Reads
+  rw [focused_obligations]
+  rfl
+
+private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .choice := by
+  simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
+
+private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op = InspectedOp g op := by
+  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ↔
+      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
+    rw [focused_operands]; rfl
+  simp only [InspectedOp,same]
+  rfl
+
+theorem Context.instruction (c : Context g h code) {pc : Nat} (fetch : code[pc]? = some ins) (ok : Local g pt ins) :
+    Local h pt ins := by
+  cases ok
+  case fault => exact .fault
+  case jump => exact .jump
+  case ret post =>
+    apply Local.ret
+    change Returns (Producer.focus h .choice) _ _
+    rw [←empty_focus c]
+    exact post
+  case step operands_ read =>
+    rw [←focused_operands,c.focus fetch,focused_operands] at operands_
+    rw [←focused_reads,c.focus fetch,focused_reads] at read
+    exact .step operands_ read
+
+private theorem public_exits (q : CheckedProc) : ExitNames (unhide q).decl = ExitNames q.decl := by
+  unfold ExitNames ValueInputs.bodyScope unhide
+  dsimp
+  split <;> rfl
+
+theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
+    Residence.every prop g code = Residence.every prop h code := by
+  have choices : Residence.destinations g code = Residence.destinations h code := by
+    funext pc
+    unfold Residence.destinations
+    split <;> try rfl
+    rename_i hit
+    simp only [c.policy hit,c.effects hit]
+  funext pc i
+  simp only [Residence.every,Residence.seed,c.slots,c.entry,Residence.edges,choices]
+
+private theorem Context.unlocked (c : Context g h code) :
+    Residence.unlocked g code = Residence.unlocked h code := by
+  funext pc i
+  simp only [Residence.unlocked,Residence.clear,Env.ty,Env.slot,c.slots,c.reaching]
+
+private theorem Context.predicates (c : Context g h code) :
+    Residence.predicates g code = Residence.predicates h code := by
+  simp only [Residence.predicates,Residence.live,c.reaching,c.unlocked]
+
+private theorem Context.tracking (c : Context g h code) : Tracking g code = Tracking h code := by
+  simp only [Tracking,WindowIndex,c.slots,c.predicates]
+
+private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide b) : Homes g a = Homes h b := by
+  have frame := congrArg CheckedProc.code same
+  have graph := congrArg CheckedProc.graph same
+  change a.code = b.code at frame
+  change a.graph = b.graph at graph
+  simp only [Homes,Placed,←frame,←graph,c.predicates]
+
+theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
+    (same : unhide a = unhide b) (ok : Inspectable p a plan) : Inspectable q b plan := by
+  obtain ⟨form,exits,window,places,orig,ops⟩ := ok
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  rw [←public_exits,same,public_exits] at exits
+  rw [c.homes same] at orig
+  refine ⟨c.formed same form,exits,?_,?_,orig,?_⟩
+  · rwa [c.tracking,code] at window
+  · simpa only [NoPlaces,c.slots] using places
+  intro pc op y n hit
+  rw [←code] at hit
+  rw [←focused_test,←c.focus hit,focused_test]
+  exact ops _ _ _ _ hit
+
+theorem Context.locallyTyped (c : Context g h a.code) (same : unhide a = unhide b)
+    (ok : LocallyTyped g a) : LocallyTyped h b := by
+  obtain ⟨t,rows,sites⟩ := ok
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  refine ⟨t,c.report same rows,fun pc pt ins hit fetch => ?_⟩
+  have raw := code ▸ fetch
+  exact c.instruction raw (sites _ _ _ hit raw)
+
+end ViveProofs.Typing.Producer

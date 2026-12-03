@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Specialization.Host
+import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
+import ViveProofs.Diagnostics.FlowIssues.Position
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.KeySources.Origin
+import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
@@ -40,6 +42,24 @@ that every resolver rejection begins at a position of its input signature.
 `SourceRows.fromFiles` carries the first such rejection through the
 file loader, with preceding declarations successfully inspected.
 
+`FlowIssues.fromFiles` identifies the first rejected local declaration
+once binding succeeds and body preparation fails. A resolver rejection
+has its original signature location. For an invalid initial loan,
+`Invalid.missing` identifies the first missing root in the first
+rejected live slot. An instruction failure identifies the complete
+history of successful visits, the last worklist frontier, its exact
+cause, the originating header or body row in the selected signature
+and the rendered message. `First.unique` proves that history, site,
+cause and message are unique. `flow_iff` and `states_iff` characterize
+the errors for both production flow reports on in-range graphs.
+`FlowIssues.fromFiles_site` traces the exact diagnostic prefix
+through linked binding to the frontend input. `Signatures.inventory`
+assigns each bound declaration to a retained source or a generated
+adapter with a single originating location. Shared exchange and swap
+intrinsics have their respective synthetic locations. An invalid loan
+can also identify an explicit slot location. `Signatures.checked_site`
+applies the same provenance to every instruction of a checked graph.
+
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the
 failure from resolving the arms and continuations. On success,
@@ -55,6 +75,21 @@ diagnostic from that original row and the issuing worker's symbol.
 `Specialization.words` gives the exact error seen by `runWords`.
 `Specialization.reachable` identifies the original reachable fault
 and its new label position for each reified fault in a generic clone.
+
+`Specialization.authored` uses the same premises to recover the input
+snapshot, ordinal, path, text and original module declaration before
+layout resolution and typing. Its selected command after an optional
+label is exactly `fault`. The snapshot comes from the submitted files
+or the structural-key library. `Captured.instruction` proves that
+lexical target renaming preserves labels, opcodes and fault words.
+For a direct standalone Core file, `Authored.literal` identifies
+the numbered Unicode source line strictly between its declaration
+header and closing `end`, with the exact text of the host diagnostic
+at that path and line. This physical-line theorem permits lexical
+renaming and assumes the selected file uses its text parser with
+empty frame inputs. `Specialization.physical` gives the analogous
+result for an entire snapshot of standalone Core files, with a
+separate case for a fault issued by the bundled library.
 
 `hostSite` starts directly with a fault in a successful `runHostObserved`
 report. It identifies the actual specialized graph, initialized arguments,
@@ -145,6 +180,18 @@ complete block for each choice of target features. Invalid coordinates
 use the generated-source marker. `Debug.Unit.prepared` specializes this
 result to stepping and valid source rows. `Debug.Rendering.locateText`
 also tracks the marker on every physical line of a literal expansion.
+
+`Linking.execution_iff` refines `Link.outcome` for an ordinary
+link certificate and arbitrary provider. The linked graph returns
+the same ordinary result, or reports the message obtained by looking
+up the relocated source fault's worker and PC. `Linking.stock`
+pairs the actual stock executions at equal fuel, including errors,
+returns, and the source and target activations of a fault. Under a
+move certificate, `Linking.reports` transports every fault through
+both specializations in either direction. `Linking.Route.instance_`
+identifies its renamed typed instance. The caller chains correspond
+under the same renaming, with identical active slots, provider state,
+and memory before and after unwinding.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves

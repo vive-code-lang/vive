@@ -15,17 +15,20 @@ def joinDifferent (slots : Array Slot) (i : Nat) (old incoming : SlotState) : Re
   return .maybeScalar
 
 /-- `none` means that the incoming state leaves the previous join unchanged. -/
-def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option Live) := do
-  let mut result := old
-  let mut changed := false
-  for i in [:slots.size] do
-    let previous := old[i]!
-    let next := incoming[i]!
-    if previous != next then
-      let joined ← joinDifferent slots i previous next
-      if previous != joined then
-        result := result.set! i joined
-        changed := true
-  return if changed then some result else none
+def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option Live) :=
+  scan 0 false old slots.size
+where
+  -- Equal slots need neither a new state nor a monadic loop result.
+  scan (i : Nat) (changed : Bool) (result : Live) : Nat → Result (Option Live)
+    | 0 => .ok (if changed then some result else none)
+    | remaining + 1 => do
+      let previous := old[i]!
+      let next := incoming[i]!
+      if previous != next then
+        let joined ← joinDifferent slots i previous next
+        if previous != joined then
+          scan (i+1) true (result.set! i joined) remaining
+        else scan (i+1) changed result remaining
+      else scan (i+1) changed result remaining
 
 end Vive.Core.Check

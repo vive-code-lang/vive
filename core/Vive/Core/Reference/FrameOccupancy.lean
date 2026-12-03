@@ -117,7 +117,7 @@ private theorem entry_present {slot : Slot} (ran : Check.entrySlot d slot = .ok 
     simp [Check.entrySlot, source, root, bind, Except.bind, pure, Except.pure] at ran
   all_goals try (subst state; rfl)
   rename_i named
-  cases found : declaredLoan d named <;> simp [found] at ran
+  cases found : declaredLoan d named <;> simp [found,Except.mapError] at ran
   subst state
   rfl
 

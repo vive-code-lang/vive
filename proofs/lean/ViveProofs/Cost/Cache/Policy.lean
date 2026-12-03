@@ -20,7 +20,7 @@ def choices (d : Proc) (code : Array Instr) (quiet : Std.HashSet String) (plan :
   code.mapIdx (atSite (decision d code quiet plan))
 
 private theorem join (d : Proc) (code quiet plan pc) :
-    decision d code quiet plan pc .joinStart = !d.body[pc]?.any (·.totalFork) := by
+    decision d code quiet plan pc .joinStart = d.mayRefuse (fun _ => false) pc .joinStart := by
   let may := d.mayRefuse quiet.contains
   change VacantSuffix.possible (VacantSuffix.analyze code plan may) pc .joinStart = _
   cases VacantSuffix.analyze code plan may with

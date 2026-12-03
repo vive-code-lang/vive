@@ -67,12 +67,17 @@ def materialize (site : Site) (test : Decision) (dst : Option String) : Read Str
   alternatives site test (assignBool site (some out) true) (assignBool site (some out) false)
   return out
 
-def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
+private def observe (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) :
+    Read (Option Condition.Words) := do
   for x in [lhs, rhs] do
-    unless x.toNat?.isSome || (← typeOf x) == some "word" do return
+    unless x.toNat?.isSome || (← typeOf x) == some "word" do return none
   let s ← get
   let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
   set {s with program := {s.program with predicates := s.program.predicates.push p}}
+  return some ⟨operator,lhs,rhs,⟨s.scope.names,s.types⟩⟩
+
+def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
+  discard <| observe operator lhs rhs route negate
 
 structure Test where
   site : Site
@@ -84,12 +89,16 @@ structure Test where
 def Test.nonzero (input : Input) : Read Test :=
   return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.word, "0"⟩
 
-def Test.route (test : Test) (ctx : Route) : Read Unit := do
+abbrev Probe := (String × Bool) × Option Condition.Words
+
+def Test.route (test : Test) (ctx : Route) : Read Probe := do
   let (yes, no) := successors ctx
   let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
-  predicate test.written test.lhs test.rhs (.condition ctx)
+  let at_ ← checkpoint test.site
+  let words ← observe test.written test.lhs test.rhs (.condition ctx)
   let (first, second) := if test.cmp.reversed then (no, yes) else (yes, no)
   effect test.site op [x, y] (.branch first second)
+  return ((at_,test.cmp.reversed),words)
 
 def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String := do
   let out ← result dst
@@ -105,46 +114,82 @@ def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String
   effect test.site ("select." ++ op) [out, x, y, toString pass, toString fail]
   return out
 
+abbrev Inspect := Route → Read (List (Condition.Atom String))
+
+def inspectOperand (e : Expr) (action : Route → Read (Option Probe)) : Inspect := fun ctx => do
+  let s ← get
+  let scope : PlaceScope := ⟨s.scope.names,s.types⟩
+  let first ← checkpoint e.site
+  let at_ ← action ctx
+  let last ← checkpoint e.site
+  let words := (at_.bind Prod.snd).map fun w => {w with scope}
+  return [⟨first,last,at_.map Prod.fst,words⟩]
+
+theorem inspectOperand_scope
+    (read_ : ((inspectOperand e action route).run ctx).run state = .ok (row,final_)) :
+    ∃ atom, row = [atom] ∧ ∀ w, atom.words? = some w → w.scope = ⟨state.scope.names,state.types⟩ := by
+  obtain ⟨⟨_,_⟩,_,rest⟩ := Core.Result.bind_ok read_
+  obtain ⟨⟨value,_⟩,_,rest⟩ := Core.Result.bind_ok rest
+  obtain ⟨⟨_,_⟩,_,eq⟩ := Core.Result.bind_ok rest
+  cases eq
+  refine ⟨_,rfl,?_⟩
+  intro w found
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp found
+  rfl
+
+private def inspectTest (e : Expr) (test : Read Test) : Inspect :=
+  inspectOperand e fun ctx => do return some (← (← test).route ctx)
+
+def inspectCondition (e : Expr) (inspect : Inspect) : Decision := fun ctx => do
+  let atoms ← inspect ctx
+  let (yes,no) := successors ctx
+  modify fun s => {s with program := {s.program with conditions := s.program.conditions.push ⟨e,atoms,yes,no⟩}}
+
 /-- Three observations of one source expression. The literal arms of an
     if-expression can be selected by its predicate in a single action. -/
 structure Term extends Input where
   test : Read Test
-  branch : Decision
+  inspect : Inspect
   coordinates : Array Input := #[]
   element? : Option Input := none
+
+def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
   let input := Input.mk e eval none
   let test := Test.nonzero input
-  {toInput := input, test, branch := fun ctx => do (← test).route ctx}
+  {toInput := input, test, inspect := inspectTest e test}
+
+private def planned (e : Expr) (inspect : Inspect) : Term :=
+  {scalar e (materialize e.site (inspectCondition e inspect)) with inspect}
 
 def decision (e : Expr) (branch : Decision) : Term :=
-  {scalar e (materialize e.site branch) with branch}
+  planned e (inspectOperand e fun ctx => do branch ctx; return none)
 
 def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : Term :=
   let test : Read Test := do
     let (x, y) ← a.pair b
     return ⟨token.toSite, token.text, cmp, x, y⟩
-  let branch := fun ctx => do (← test).route ctx
+  let inspect := inspectTest e test
   let eval := fun dst => do
-    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
+    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
     (← test).select dst 1 0
-  {toInput := ⟨e, eval, none⟩, test, branch}
+  {toInput := ⟨e, eval, none⟩, test, inspect}
 
 def negation (e : Expr) (arg : Term) : Term :=
-  let branch := fun ctx => arg.branch (.negate ctx)
+  let inspect := fun ctx => arg.inspect (.negate ctx)
   let eval := fun dst => do
-    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
+    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
     let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.word) "0"
     zero.select dst 1 0
-  {scalar e eval with branch}
+  {scalar e eval with inspect}
 
 def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
-  decision e fun ctx => do
+  planned e fun ctx => do
     let next ← label
-    a.branch (if both then .both next ctx else .either next ctx)
+    let left ← a.inspect (if both then .both next ctx else .either next ctx)
     mark e.site next
-    b.branch ctx
+    return left ++ (← b.inspect ctx)
 
 def conditional (site : Site) (test : Term) (yes no : Input) (dst : Option String) : Read String := do
   let out ← result dst

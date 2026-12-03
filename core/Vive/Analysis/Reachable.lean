@@ -301,4 +301,46 @@ theorem admits_iff_finite_solution :
     obtain ⟨found,scanned⟩ := finite_scan allowed closed allowed roots [] (fun _ h => .inr h) seeds
     exact ⟨found,result_of_scan scanned⟩
 
+omit [Hashable α] in
+theorem Scan.transport {next : α → Except String (List α)} (run : Scan callees pending seen found)
+    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : Scan next pending seen found := by
+  induction run with
+  | finish => exact .finish
+  | skip known _ ih => exact .skip known (ih same)
+  | visit fresh hit rest ih =>
+    exact .visit fresh (same _ (rest.covered _ (.inl List.mem_cons_self)) _ hit) (ih same)
+
+theorem reachableFromRoots_transport (ran : reachableFromRoots roots callees = .ok found)
+    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : reachableFromRoots roots next = .ok found :=
+  result_of_scan ((reachableFromRoots_scan ran).transport same)
+
+private theorem Scan.replay {other : α → β} (run : Scan (getCalls ∘ inspect) pending seen found)
+    (same : ∀ x ∈ found, other x = inspect x)
+    (prior : (Collected.mk idx acc).Matches inspect add start seen.reverse) :
+    walk other getCalls add pending idx acc = walk inspect getCalls add pending idx acc := by
+  induction run generalizing idx acc with
+  | finish => rw [walk,walk]
+  | skip known _ ih =>
+    conv => lhs; rw [walk,if_pos (by simpa [prior.1] using known)]
+    conv => rhs; rw [walk,if_pos (by simpa [prior.1] using known)]
+    exact ih same prior
+  | @visit a _ _ _ _ fresh expanded rest ih =>
+    have absent : ¬idx.contains a := by simpa [prior.1] using fresh
+    have visited := same a (rest.covered _ (.inl List.mem_cons_self))
+    dsimp only [Function.comp_apply] at expanded
+    conv => lhs; rw [walk,if_neg absent]
+    conv => rhs; rw [walk,if_neg absent]
+    simp only [visited,expanded]
+    exact ih same (extend prior a)
+
+/-- Once a traversal succeeds, the rows at its recorded names determine
+    the complete state, including the table and the discovery order. -/
+theorem foldFromRoots_replay {other : α → β} (ran : foldFromRoots roots inspect getCalls add start = .ok out)
+    (same : ∀ x ∈ out.members, other x = inspect x) : foldFromRoots roots other getCalls add start = .ok out := by
+  obtain ⟨order,scan,h,_⟩ := fold_scan ran
+  have reached : ∀ x ∈ order, other x = inspect x := fun x m => same x (by simpa [Std.HashSet.mem_iff_contains,h] using m)
+  unfold foldFromRoots
+  rw [scan.replay (start := start) reached empty]
+  exact ran
+
 end Vive.Analysis.Reachable

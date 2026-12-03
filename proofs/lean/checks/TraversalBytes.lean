@@ -23,6 +23,10 @@ run_cmd
   discard <| IO.ofExcept (visitor program "visit" .serial)
   discard <| IO.ofExcept (walk program "walk")
   discard <| IO.ofExcept (run program)
+  for byValue in [false,true] do
+    let req : Vive.Compiler.Rendered.Request := {
+      symbol := "vive_walk", options := {valueRoots := if byValue then ["vive_walk"] else []}}
+    discard <| IO.ofExcept (Traversal.Bytes.Rendered.certify req client "run")
 
   -- On a representable byte the two visitors report the same Err(19).
   -- Only the original performs the store before that return.

@@ -16,15 +16,20 @@ def Invocation.Selects (inv : Invocation) (ctx : Selection.Context) (symbol : St
 variable {start : Slots} {s : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : CheckedProc}
   {b : Body s ctx graph q}
 
+abbrev InvocationPlan.Executes (site : InvocationPlan) (src : Frame.Source) (program : Frame.Order.Program)
+    (q : CheckedProc) (inv : Invocation) (n : String) (ts : List Ty) (args : List Nat) (ws : List CallWindow)
+    (policy : RunPolicy) (start slots : Slots) (events : List Frame.Order.Event) :=
+  site.Targets src program inv ∧ inv.Selects program.context n ∧ ts = [] ∧ inv.args = args ∧
+    inv.windows.map (windowRead slots) = ws.map (windowRead slots) ∧
+    prepareCall slots args inv.windows = prepareCall slots args ws ∧
+    site.Timeline program q inv policy start slots events
+
 theorem Body.Properties.invocation (checked : b.Properties) (plan : readProgram s q.decl.origin = .ok p)
     (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots events)
     (call : q.code[pc]? = some (.step (.call n ts args ws) yes no)) :
     ∃ i, Reached (Frame.Expansion.source b) q i pc ∧ Projected (Frame.Expansion.source b) q policy start i slots events ∧
       ∀ site ∈ p.calls.toList, ∀ inv, site.call b.script = .ok inv → inv.pc = i →
-        site.Targets s (Frame.Expansion.source b) inv ∧ inv.Selects ctx n ∧ ts = [] ∧ inv.args = args ∧
-          inv.windows.map (windowRead slots) = ws.map (windowRead slots) ∧
-          prepareCall slots args inv.windows = prepareCall slots args ws ∧
-          site.Timeline (Frame.Expansion.source b) q inv policy start slots events := by
+        site.Executes s (Frame.Expansion.source b) q inv n ts args ws policy start slots events := by
   obtain ⟨i,at_,pred⟩ := b.ordered.project size visit
   obtain ⟨us,_,_,site_,coords,ready⟩ := b.call_site size visit at_ call
   refine ⟨i,at_,pred,?_⟩

@@ -414,6 +414,17 @@ actual JSON object's red-black tree rotations and field insertions.
 [Public API](../../proofs/lean/ViveProofs/Effects/Api/Report.lean) ·
 [Object lookup](../../proofs/lean/ViveProofs/Json/Object.lean)
 
+For a restored graph admitted by the ordinary frontend,
+`Api.public_selected` derives selection of every public concrete root
+procedure for a bulk query or a query for its authored name.
+`Link.restored_root` identifies that name’s checked key, and
+`Link.restored_separate` proves a numeric scheme cannot hide the
+procedure. On a successful driver query, `Api.authored_field` gives
+the original bound at the nested field `functions[name].effects`.
+`Api.public_field` also handles a forwarding declaration, tracing the
+field to a terminal bound in the original graph.
+[Source-to-API proof](../../proofs/lean/ViveProofs/Effects/Api/Frontend.lean)
+
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing
 site and group, with the scope body transformed by the exact module
@@ -443,9 +454,47 @@ identifies the original declaration at the end of the chain whose effect
 tokens reach the alias. This includes the distinction between omission
 and `!{}`. The function still calls its immediate target.
 
+The logical package resolver carries a token array in each member
+signature. `Package.member_name_iff` proves that its physical keys
+identify the full package, module and procedure names, including
+Unicode spellings. `Package.resolve_iff` characterizes lookup through
+a finite chain of visible imports, removing supplied parameters in
+order and requalifying the exposed types. Its memoization preserves
+the selected member, and `Package.cycle` excludes a cyclic chain.
+`Package.close_exports_iff` requires a derivation for each requested
+alias. `Package.exported_effects` follows the exported member to the
+public terminal whose effect tokens it inherits. These theorems take
+a coherent name table containing the input modules under their origins.
+`Package.prepared_scope` constructs those facts when registering
+modules with distinct origins in an existing coherent scope.
+[Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
+[Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
+
+The logical package header stores an ordered effect array for each
+public member. `Transport.public_roundtrip` proves that a successful
+import of this header recovers the member’s visibility, physical symbol,
+and exact effect names under its original key. `Transport.original`
+identifies the source of each unhidden imported member.
+`Transport.query` follows the package’s own header in the logical
+module map through a successful signature query. Its compact report
+contains the array for a nonempty bound and omits the field for an
+empty one. `Transport.query_alias` traces the compact field to the
+public terminal of a listed forwarding declaration.
+[Header transfer](../../proofs/lean/ViveProofs/Effects/Package/Transport.lean) ·
+[Compact query](../../proofs/lean/ViveProofs/Effects/Package/Query.lean)
+
 The [annotation reader](../../proofs/lean/ViveProofs/Parser/Declarations/Effects.lean)
 accepts omission, `!{}` and `!{spawn}`, retaining the source location of
-the grant. [`statements_records`](../../proofs/lean/ViveProofs/Effects/Generation/Statements.lean)
+the grant. `EffectDiagnostics.outcome` covers every input cursor, and
+`diagnostic_iff` gives the precise offending token, code, detail and
+final cursor of a rejected annotation. Unknown, duplicate and repeated
+effects raise `S_EFFECT`. Missing delimiters and punctuation in a
+name position raise `S_SYNTAX`. `body_required` locates an annotation
+on a provider binding or bodyless source signature at its opening
+exclamation mark.
+[Located effect diagnostics](../../proofs/lean/ViveProofs/Parser/Declarations/EffectDiagnostics.lean)
+
+[`statements_records`](../../proofs/lean/ViveProofs/Effects/Generation/Statements.lean)
 accounts for task scopes in both arms of a branch, all outcome arms, loop
 bodies and pattern failures. [`infer_finish`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
 connects one generated body to its initial effect and call list. The effect
