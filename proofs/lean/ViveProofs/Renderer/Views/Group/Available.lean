@@ -5,7 +5,7 @@ import ViveProofs.Renderer.Views.Group.States
     when the checked source retains it on every path to the guard. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
-variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 
 theorem viewRetained (cur : Current im notes policy scope m f start pc s cs loc) (reads : Available f v) :
     ∃ i d, C.Views.view? f.worker.vars v = some i ∧ C.Views.readView cs i = some d ∧ Range.extent start i = d.len.toNat := by
@@ -13,7 +13,7 @@ theorem viewRetained (cur : Current im notes policy scope m f start pc s cs loc)
   | @input i bound given kept =>
     obtain ⟨args,input,eq⟩ := cur.received
     obtain ⟨d,source⟩ := viewInput input given
-    have same := kept.kept (Provider.History.lift cur.history) (kept.seed (.head [])) f.found
+    have same := kept.kept (cur.history.preserves kept) (kept.seed (.head [])) f.found
     have valid : i < args.size := (Array.getElem?_eq_some_iff.mp (Workers.live_cell source)).1
     have steady := same
     rw [eq,entrySlots,Array.getElem?_append_left valid] at same
@@ -40,7 +40,7 @@ theorem firstBound (cur : Current im notes policy scope m f start pc s cs loc) (
     (read : readArg s (.reg j) = .ok n) : Range.word start j ≤ n.toNat := by
   cases limit with
   | retained h =>
-    have eq := h.kept (Provider.History.lift cur.history) (h.seed (.head [])) f.found
+    have eq := h.kept (cur.history.preserves h) (h.seed (.head [])) f.found
     rw [←Range.word_eq eq,Range.seen read]
     exact Nat.le_refl _
   | vacant h =>
