@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declarations
+import Vive.Core.Check.Names
 import Vive.Core.Typing.Operands
 
 /-! Facts established before elaboration of any local body. -/
@@ -52,6 +53,22 @@ theorem local_decl (hit : checkLocal p concrete d = .ok ()) :
     refine ⟨atSource_ok decl,fun s h => ?_⟩
     have slot := forM_ok work h
     exact atSource_ok slot
+
+theorem declaration_slots_distinct (checked : checkDeclarations p locals mode = .ok rs) (local_ : d ∈ locals.getD p.procs) :
+    (d.slots.map (·.name)).Nodup := by
+  have h := (local_decl (declaration_local checked local_)).1
+  unfold checkDecl at h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨_,names,_⟩ := bind_ok h
+  exact (unique_iff _).mp names
+
+theorem declaration_args_distinct (checked : checkDeclarations p locals mode = .ok rs) (local_ : d ∈ locals.getD p.procs) :
+    (d.args.map (·.name)).Nodup := by
+  have names := declaration_slots_distinct checked local_
+  rw [Proc.slots,List.map_append] at names
+  exact (List.pairwise_append.mp names).1
 
 theorem method_parameter (done : checkDecl p d concrete = .ok ()) (leaf : d.nativeLeaf = none)
     (method : d.isMethod) : d.params.isEmpty = false := by

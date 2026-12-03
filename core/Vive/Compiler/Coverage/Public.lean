@@ -19,24 +19,27 @@ def products (input graph : Checked) (root : String) : Products := {
   lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
   external := Thunk.mk fun _ => ({symbol := "vive_entry"} : Rendered.Request).emit input root }
 
-private def publicReport (checked : Rendered.Artifact p name action) (method : Option Variant) : Value :=
-  let guarantee := if checked.path.isDirect && method.isNone then
+private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=
+  let paired := mode matches .paired
+  let guarantee := if !paired && checked.path.isDirect && method.isNone then
       "On valid inputs the C function and the selected Reference graph agree at every worker block budget"
     else
       "On valid inputs the C function and selected Reference graph have the same terminating statuses and result bits"
   let thms := match method with
     | some v => v.wrapperClaims
-    | none => ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
+    | none => if paired then ["ViveProofs.Exports.preflight_correct","ViveProofs.Exports.behavior_within","ViveProofs.Exports.Artifact.within_iff"] else
+      ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
+  let cost := if paired then ["Each reached C worker block implements one or two typed Core instructions. On valid inputs a worker budget of n agrees with a typed graph budget between n and 2n"] else []
   let b := proved thms
-    ["The public function and all reached scalar workers parse from the same emitted C unit",
+    (["The public function and all reached scalar workers parse from the same emitted C unit",
      "Input guards admit exactly the declared domains and refuse before invoking the worker",
      guarantee,
-     "A successful call writes the result through the output pointer. Refusal preserves the caller store"]
+     "A successful call writes the result through the output pointer. Refusal preserves the caller store"] ++ cost)
     ["C integer parameters after conversion, and a valid writable pointer of the declared result type",
      "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
      "Synchronous scalar calls, separate pointer objects, no pointer escape and sufficient call-stack space",
      "The C toolchain implements the modeled operations, headers, macros and function attributes"]
-  let comparison := if method.isSome then "target profiles" else if checked.path.isDirect then "direct" else "optimized"
+  let comparison := if paired then "paired" else if method.isSome then "target profiles" else if checked.path.isDirect then "direct" else "optimized"
   let report := withField b "comparison" (encode comparison)
   counted report [("blocks", encode checked.call.image.certificate.blockCount),
     ("workers", encode checked.call.image.certificate.workerCount),
@@ -59,9 +62,13 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   if code.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
     if let .ok cold := Rendered.readArtifact graph d.name (Rendered.Target.output false code) plan.graph types plan.choices then
       if let some method := Variant.find? (fun strategy => (Rendered.Profiles.second strategy cold).isOk) then
-        return publicReport cold (some method)
+        return publicReport .single cold (some method)
   match Rendered.readArtifact graph d.name code plan.graph types plan.choices with
-  | .error why => return unsupported graph d.name none why
-  | .ok checked => return publicReport checked none
+  | .ok checked => return publicReport .single checked none
+  | .error why =>
+    if graph.procs.any Native.ScalarC.Product.hasPair then
+      if let .ok paired := Rendered.readArtifact graph d.name code plan.graph types plan.choices .paired then
+        return publicReport .paired paired none
+    return unsupported graph d.name none why
 
 end Vive.Compiler.Coverage

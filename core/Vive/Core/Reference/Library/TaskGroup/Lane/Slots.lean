@@ -22,15 +22,17 @@ theorem checkProfile (h : Prefix (tokenArgs id) slots) : (check.on ok).holds (to
   subst i
   exact h.read 0 (by change 0 < 1; decide)
 
-theorem claimProfile (h : Prefix r.outputs slots) : (claim.on r.ok).holds r.args slots := by
-  unfold Claim.Request.outputs at h
-  cases state : r.ok <;> simp only [state,Bool.false_eq_true,if_false,if_true] at h
+theorem claimReply (h : Prefix (if ok then r.obtained else r.args) slots) : (claim.on ok).holds r.args slots := by
+  cases ok
   all_goals
     intro i hi
     change i < 4 at hi
     rw [h.read i hi]
     rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 by omega) with rfl|rfl|rfl|rfl
   all_goals first | rfl | exact ⟨_,rfl⟩
+
+theorem claimProfile (h : Prefix r.outputs slots) : (claim.on r.ok).holds r.args slots :=
+  claimReply h
 
 theorem workProfile (h : Prefix (worked ok x) slots) : (work.on ok).holds args slots := by
   cases ok <;> intro i hi

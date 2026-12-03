@@ -6,8 +6,7 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Layouts.Inference.Target
-import ViveProofs.CoreSyntax.Layouts.Inference.Host
+import ViveProofs.CoreSyntax.Frame.Origin
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -86,12 +85,32 @@ combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
 
+`Schemas.parse_iff` recognizes precisely a named field with an optional
+vacant, word or owner kind. `Schemas.frames_iff` characterizes the
+ordered collection of named layouts from physical declarations, with
+unique frame names and exact source clauses. `Collection.origin` and
+`Collection.declared` relate each schema and its defining file in both
+directions. `Proper.exposure` restricts exposed fields to word storage,
+and `Ready.separate` identifies a differing live member between any
+two distinct explicit states. `Schemas.inferred_iff` connects physical
+parameter inference to layout resolution for frame-free module sets.
+
 `Layouts.Index.signatures_grounded` finds the declared slot or first
 non-vacant typed exit for every signature seed used by physical type
 inference. `Index.selected_iff` identifies the precise declaration
 chosen at each call, giving same-file names priority over exports.
 `Index.host_iff` and `Index.member_origin` identify hosts and qualified
-fields by their declaration tokens. `Layouts.Inference.close_spec` gives finite derivations for the physical
+fields by their declaration tokens. `Layouts.Rules.Deduces` defines
+inference directly over source signatures and instructions, including
+host/owner operations, slice reads, moves, positional/explicit calls
+and fork partitions. `Rules.parameter` identifies a finite source
+derivation for every changed formal at its exact position. Under
+consistent source constraints `Rules.inferred_iff` and `resolved_iff`
+characterize all solutions to a bare parameter without typed exits.
+The latter applies when the file set needs no frame expansion.
+`Rules.hole_stays_bare` excludes a default type in any ungrounded
+component, including recursive call cycles.
+`Layouts.Inference.close_spec` gives finite derivations for the physical
 type solver, preservation of initial facts and saturation of reachable
 keys. For a coherent constraint graph, `close_iff` and
 `order_independent` establish exact lookup and queue-order independence.
@@ -170,4 +189,14 @@ types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the
 malformed-hex and overflow diagnostics and the register operand case.
+`Physical.Bytes.source_iff` starts from the actual declaration text.
+`ByteDeclaration.by_byte` and `.by_name` give unique fields and
+`Fits.within` bounds every occupied byte. `Ebnf.ByteRules.notation_iff`
+characterizes the byte declaration’s grammar terminals, and
+`Ebnf.Reference.readByteFields` recovers them from an accepted layout.
+The five terminals of each field concatenate to its original word.
+`Physical.Bytes.collection` connects the published byte-layout list to
+all matching original headers in module and declaration order. The
+layouts have distinct names. `member_iff` recovers a declaration in
+either direction across inference and layout expansion.
 -/

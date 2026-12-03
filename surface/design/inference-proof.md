@@ -181,6 +181,30 @@ intrinsic Bool, replaces the binder throughout the declaration.
 retain exactly these dependent and fixed positions, including when
 the binder itself is called `Bool`. [Header](../../proofs/lean/ViveProofs/Inference/Package/Header.lean) · [Rigid body](../../proofs/lean/ViveProofs/Inference/Package/Rigid.lean) · [Checked positions](../../proofs/lean/ViveProofs/Inference/Package/Admission.lean)
 
+`Package.Archive.present` identifies every required row of
+`Interface.api` by its name, declaring origin and source string.
+The compiler sorts the distinct names lexicographically. For the
+same origin and name-to-source map, `Archive.stable` proves the
+required field is identical regardless of map insertion order.
+A scheme-free interface omits the field. `Archive.changed` proves
+that changing any retained definition changes the logical input
+even with the same signature. `Archive.readback` connects the
+string emitted by the producer directly to the parser derivation
+on a successful consumer reload. These theorems concern the
+logical JSON value before storage or cache lookup. [Ordered
+rows](../../proofs/lean/ViveProofs/Inference/Package/Archive/Rows.lean) · [Logical field](../../proofs/lean/ViveProofs/Inference/Package/Archive/Fields.lean) · [Readback](../../proofs/lean/ViveProofs/Inference/Package/Archive/Inputs.lean)
+
+For a parsed implementation file, `Archive.lookup` characterizes
+the entire scheme table after collection. Each entry either came
+from a previous file or from a checked public declaration in this
+one. The added keys are distinct and fresh. `Archive.issue` locates
+the exact source window of every selected declaration. Its
+`Issued.readback` theorem follows this window into a successful
+consumer parse. `Issued.differs` shows that editing the text
+between `pub` and the closing brace changes the logical API when
+both versions export the same module and procedure name. [Declaration
+collection](../../proofs/lean/ViveProofs/Inference/Package/Archive/Collection.lean) · [Source to consumer](../../proofs/lean/ViveProofs/Inference/Package/Archive/Producer.lean)
+
 When the compiler loads a logical interface, `Package.archive_entry`
 identifies the declaration, canonical module origin, parser derivation
 and checked payload of every supplied scheme row. `Package.archive_scheme`
@@ -188,6 +212,31 @@ gives the same certificate for every result of a name lookup. These
 hold before the consumer requests any workers. The rigid contract
 includes successful ordinary body inference and the numeric requirements
 it returned. [Payload decision](../../proofs/lean/ViveProofs/Inference/Package/Payload.lean) · [Required rows](../../proofs/lean/ViveProofs/Inference/Package/Load.lean)
+
+`Package.Workers.load_iff` describes consumption of the scheme
+tables throughout a package's module scope. Each definition
+contributes its canonical public name. Each external definition
+also contributes one linked source unit in table traversal order.
+`Workers.transmitted` follows a published declaration from its
+original source window into that singleton unit. `Workers.linked_iff`
+characterizes the successful link exactly by the scoped body rewrite.
+The declaration receives its defining package key. Its binder and
+all of its parameter and result tokens are preserved, including
+fixed intrinsic Bool positions. [Linked
+header](../../proofs/lean/ViveProofs/Inference/Package/Workers/Headers.lean) · [Definition transport](../../proofs/lean/ViveProofs/Inference/Package/Workers/Linked.lean)
+
+`Templates.checkUnits_instances` retains the entire instance
+report, including exact nominal types and request locations, after
+effects and ownership checking. `Workers.request` identifies the
+physical symbol assigned to a public request from that report.
+`Workers.arguments_iff` says that within a consumer two symbols
+coincide exactly when both requests select the same declaration
+and nominal domain. `Workers.consumer_apart` distinguishes a
+public instance from workers in every other consumer package.
+`Workers.apart_member` separates these symbols from every ordinary
+member. The physical name contains a length-prefixed, escaped
+consumer identity followed by the encoded worker. [Imported
+units](../../proofs/lean/ViveProofs/Inference/Package/Workers/Sources.lean) · [Pipeline](../../proofs/lean/ViveProofs/Inference/Templates/Pipeline.lean) · [Physical names](../../proofs/lean/ViveProofs/Inference/Package/Workers/Names.lean) · [Requested worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Required.lean)
 
 `Package.Intervals.check_iff_domain` proves that after the isolated
 header, lexical and rigid body checks, the final admission condition
@@ -453,6 +502,20 @@ rules out cyclic aliases. [`Forward.linked`](../../proofs/lean/ViveProofs/Effect
 identifies the original declaration at the end of the chain whose effect
 tokens reach the alias. This includes the distinction between omission
 and `!{}`. The function still calls its immediate target.
+
+A package can publish `pub leaf(x:N)->N !{spawn};` and supply the
+body in another file. Both `implements leaf(x) { return x; }` and
+`leaf(x:N)->N { return x; }` carry that grant to every caller. The
+ordinary body can spell `!{}` to promise that it contains no task
+scope and calls no function requiring spawn. Its callers still need
+the published grant. A separate implementation that declares spawn
+requires a shared signature authorizing it. `Implementation.shared_iff`
+characterizes this pairing. `linked_implementation` and
+`linked_implements` give both promises on the checked row when the
+linked unit enters the pipeline. `Honors.callers` covers every finite
+call path, including paths through a recursive component.
+[Linked bounds](../../proofs/lean/ViveProofs/Effects/Package/Implementation/Link.lean) ·
+[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
 
 For each successfully collected package unit, `Collection.collected`
 identifies every new procedure header and forwarding request in source

@@ -30,13 +30,7 @@ private theorem resume (model : Model vars tbl slots) (site : q.code[pc]? = some
     (compute : action? tbl op = some a) :
     Machine.exec p policy (fuel+1) ⟨q, pc, slots⟩ stack m =
       Machine.exec p policy fuel (if pass vars a then ⟨q, y, commit vars slots a⟩ else ⟨q, n, slots⟩) stack m := by
-  have ran := model.effect (policy := policy) (m := m) compute
-  have advance : Machine.advance p policy ⟨q, pc, slots⟩ stack m =
-      .ok (.next (if pass vars a then ⟨q, y, commit vars slots a⟩ else ⟨q, n, slots⟩) stack m) := by
-    cases op <;> try contradiction
-    all_goals
-      cases h : pass vars a <;> simp [Machine.advance, site, ran, effect, h, pure, Except.pure, bind, Except.bind]
-  rw [Machine.exec, advance]
+  rw [Machine.exec, advance_action site compute (model.effect compute)]
   rfl
 
 /-- A successful return publishes the computed value in the chosen

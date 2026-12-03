@@ -76,7 +76,7 @@ theorem Writing.eq (h : Writing s m v i slots item out) (fit : i < v.length) (le
   rw [←(encode_iff legal payload (room live fit)).mpr update]
   rfl
 
-private theorem rewritten_region (has : v.region < m.regions.size) :
+theorem rewritten_region (has : v.region < m.regions.size) :
     (rewritten s m v i item).regions[v.region]! = writeObject s m.regions[v.region]! (address s v i) item := by
   simp [rewritten, Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, has]
 
@@ -91,6 +91,37 @@ private theorem write_step (h : Focus r m v i root) (view : readByteView slots i
   simp only [Writing, ok, ↓reduceIte]
   exact ⟨_, pattern_write kind form (room h.window ok), rfl⟩
 
+theorem rewritten_extent (has : k < m.regions.size) :
+    (rewritten s m q j item).regions[k]!.size = m.regions[k]!.size := by
+  by_cases eq : k = q.region
+  · subst k
+    rw [rewritten_region has,Backing.object_extent]
+  · simp [rewritten,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Ne.symm eq]
+
+theorem rewritten_valid (h : valid m v) : valid (rewritten s m q j item) v := by
+  refine ⟨by simpa [rewritten,Array.set!_eq_setIfInBounds] using h.1,?_,h.2.2⟩
+  rw [rewritten_extent h.1]
+  exact h.2.1
+
+/-- Updating the bytes of one selected element is equivalent to
+    replacing its logical member and rewriting the enclosing value. -/
+theorem Focus.replaced (h : Focus r m v i root) (hit : j < pr.count) (form : Representable s item) :
+    ∃ next, replace root (route.indices j) item = some next ∧
+      rewritten s m (projection pr v i) j item = rewritten pr.parent m v i next ∧
+      Focus r (rewritten pr.parent m v i next) v i next := by
+  have fits := room h.region h.value.1
+  obtain ⟨next, change_, same, read⟩ := (r.element hit).replaced h.layout fits h.value.2 form
+  have update : rewritten s m (projection pr v i) j item = rewritten pr.parent m v i next := by
+    unfold rewritten
+    rw [r.address, same]
+    rfl
+  have valid := rewritten_valid (s := pr.parent) (q := v) (j := i) (item := next) h.region
+  refine ⟨next,change_,update,h.layout,valid,h.value.1,?_⟩
+  apply representation h.layout (room valid h.value.1)
+  change readObject pr.parent (rewritten pr.parent m v i next).regions[v.region]! _ = some next
+  rw [rewritten_region (v := v) h.region.1, same]
+  exact read
+
 /-- A physical store into a projected element has exactly the same
     effect as replacing its logical member and writing the complete
     parent. The projected descriptor remains usable after the edit. -/
@@ -100,20 +131,8 @@ theorem Focus.write (h : Focus r m v i root) (view : readByteView slots input = 
     ∃ next, replace root (route.indices index.toNat) item = some next ∧
       runOp policy slots m (.object (.write input arg src s)) = .ok ⟨true,slots,rewritten pr.parent m v i next⟩ ∧
       Focus r (rewritten pr.parent m v i next) v i next := by
-  have fits := room h.region h.value.1
-  obtain ⟨next, change_, same, read⟩ := (r.element hit).replaced h.layout fits h.value.2 form
-  have update : rewritten s m (projection pr v i) index.toNat item = rewritten pr.parent m v i next := by
-    unfold rewritten
-    rw [r.address, same]
-    rfl
-  have wrote := write_step (policy := policy) h view idx hit value form.raw
-  rw [update] at wrote
-  have valid := (Backing.extents wrote (by simp) (by simp)).backed h.region
-  refine ⟨next, change_, wrote, h.layout, valid, h.value.1, ?_⟩
-  apply representation h.layout (room valid h.value.1)
-  change readObject pr.parent (rewritten pr.parent m v i next).regions[v.region]! _ = some next
-  rw [rewritten_region (v := v) h.region.1, same]
-  exact read
+  obtain ⟨next,repl,update,focus⟩ := h.replaced hit form
+  exact ⟨next,repl,update ▸ write_step h view idx hit value form.raw,focus⟩
 
 /-- Reading through the same descriptor after a member store
     returns the stored value. -/

@@ -1,27 +1,29 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.FrameSyntax
-import Vive.Frontend.Layouts.Catalog
+import Vive.Frontend.Layouts.Constraints
 import Vive.Source.Module
-import Vive.Source.Call
 
 namespace Vive.Frontend.Layouts
 
 open Source (Formal Signature)
 
-/-- Resolve named layouts in their defining file. Hidden fields receive an
-    internal binding that an instruction in another file cannot spell. -/
+def schema (origin : String) (prior : List FrameSyntax.Frame) (d : Source.Declaration) :
+    Except String (List FrameSyntax.Frame) := do
+  match d.words with
+  | ["frame"] => d.header.problem "a frame needs a name and at least one field"
+  | "frame" :: name :: fields =>
+    if prior.any (fun f => f.name == name) then d.header.problem s!"duplicate frame '{name}'"
+    if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
+    let f ← (FrameSyntax.declare origin name fields).mapError fun e => s!"{d.header.location}: {e}"
+    let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
+    f.checkLayouts
+    return f :: prior
+  | _ => return prior
+
+/-- Resolve named layouts in their defining files, in declaration order. -/
 def frames (modules : List Source.Module) : Except String (List FrameSyntax.Frame) := do
-  let mut frames := []
-  for m in modules do
-    for d in m.declarations do
-      if let "frame" :: name :: fields := d.words then
-        if frames.any (fun f : FrameSyntax.Frame => f.name == name) then d.header.problem s!"duplicate frame '{name}'"
-        if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
-        let f ← (FrameSyntax.declare (m.file.getD "") name fields).mapError fun e => s!"{d.header.location}: {e}"
-        let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
-        f.checkLayouts
-        frames := f :: frames
-  return frames.reverse
+  let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
+  return all.reverse
 
 private def nameOf (field : FrameCalls.Slot) (visible : String) :=
   if visible.isEmpty then s!"(private field {field.name})" else field.name
@@ -89,76 +91,9 @@ def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × Stri
   let words ← bindWords frames names words
   return {line with content := (label.map (· ++ ":")).toList ++ words}
 
-structure Constraints where
-  initial : Facts
-  graph : Graph
-
 def needsType (p : Source.Procedure) := p.frame.entry.any fun
   | .slot f => f.type.isNone && (p.frame.resultType f.name).isNone
   | _ => false
-
-/-- Collect annotation and body evidence and the edges along
-    which types can be propagated in a physical module set. -/
-def constraints (modules : List Source.Module) : Constraints := Id.run do
-  let cat := catalog modules
-  let mut facts := cat.signatures
-  let mut adjacent : Links := {}
-  let mut elements : Links := {}
-  for m in modules do
-    let file := m.file.getD ""
-    for d in m.declarations do
-      let some p := d.procedure | continue
-      let site := siteOf file p.name
-      let formals := p.frame.formals.map (·.name)
-      for line in d.body do
-        let words := (Source.statement line.words).2
-        let args := words.takeWhile fun w => w != "else" && w != "->" && w != "?"
-        let hostTypes := match args with
-          | ["field",dst,src,path] =>
-            (cat.hostFields[path]?.map (dst, ·)).toList ++ ((path.splitOn ".").head?.map (src, ·)).toList
-          | ["str-eq",a,b] => [(a,"str"),(b,"str")]
-          | ["bool-eq",a,b] => [(a,"bool"),(b,"bool")]
-          | ["bool-xor",d,a,b] => [(d,"bool"),(a,"bool"),(b,"bool")]
-          | ["bool-set",d,_] => [(d,"bool")]
-          | ["bool-word",_,s] => [(s,"bool")]
-          | _ => []
-        for (name,ty) in hostTypes do
-          if formals.contains name && !facts.contains (site,name) then facts := facts.insert (site,name) ty
-        if let ["get",dst,src,_] := args then
-          elements := elements.alter (site,src) fun ds => some ((site,dst) :: ds.getD [])
-        let owners := match args with
-          | op :: slot :: _ => match op with
-            | "alloc" | "grow" | "release" | "store" | "views" | "owner.new" | "owner.grow"
-            | "owner.from" | "owner.store" => [slot]
-            | "load" | "owner.load" | "owner.len" => (args[2]?).toList
-            | "copy" => slot :: (args[3]?).toList
-            | _ => []
-          | _ => []
-        for name in owners do
-          if formals.contains name && !facts.contains (site,name) then facts := facts.insert (site,name) "owner"
-        let mut equal := []
-        let calls := match args with
-          | "call" :: name :: xs | "tail" :: name :: xs => [(name,Source.Call.parse xs)]
-          | "fork" :: left :: right :: "with" :: xs =>
-            let first := Source.Call.parse ("with" :: xs)
-            [(left,first),(right,⟨some (formals.filter (!(first.operands.getD []).contains ·)),[]⟩)]
-          | _ => []
-        for (raw,call) in calls do
-          let some callee := cat.target? file raw | continue
-          let inputs := cat.declarations[callee]!.frame.formals
-          let xs := call.operands.getD (formals.take inputs.length)
-          for (x,f) in xs.zip inputs do
-            if formals.contains x then equal := ((site,x),(callee,f.name)) :: equal
-        if let ["move",x,y] := args then
-          if formals.contains x && formals.contains y then equal := ((site,x),(site,y)) :: equal
-        for (x,y) in equal do
-          adjacent := adjacent.alter x (fun v => some (y :: v.getD []))
-          adjacent := adjacent.alter y (fun v => some (x :: v.getD []))
-  return ⟨facts,{elements,adjacent,hostNames := cat.hostNames}⟩
-
-def collectFacts (modules : List Source.Module) : Facts :=
-  let c := constraints modules
-  c.graph.close c.initial
 
 def annotateField (facts : Facts) (site : Site) : Source.Field → Source.Field
   | .slot f => .slot {f with type := f.type.orElse (fun _ => facts[(site,f.name)]?)}

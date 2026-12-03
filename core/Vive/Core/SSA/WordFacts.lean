@@ -22,13 +22,13 @@ structure Known where
   high : UInt64 := 0xffffffffffffffff
   zeros : Mask := 0
   ones : Mask := 0
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
 def literal (n : UInt64) : Known := ⟨n,n,~~~n,n⟩
 def interval (low high : UInt64) : Known := ⟨low,high,~~~(through high),0⟩
-private def bitwise (zeros ones : Mask) : Known := ⟨ones,~~~zeros,zeros,ones⟩
+def bitwise (zeros ones : Mask) : Known := ⟨ones,~~~zeros,zeros,ones⟩
 
-private def Known.join (a b : Known) : Known :=
+def Known.join (a b : Known) : Known :=
   ⟨min a.low b.low,max a.high b.high,a.zeros &&& b.zeros,a.ones &&& b.ones⟩
 
 def binKnown (op : Bin) (a b : Known) : Known :=
@@ -44,6 +44,20 @@ def binKnown (op : Bin) (a b : Known) : Known :=
   | .shl => if b.high < 64 && a.high ≤ all >>> b.high then interval (a.low <<< b.low) (a.high <<< b.high) else {}
   | .shr => if b.high < 64 then interval (a.low >>> b.high) (a.high >>> b.low) else {}
   | _ => {}
+
+def divKnown (quot : Bool) (a b : Known) : Known :=
+  if b.high == 0 then {} else
+  if quot then interval (a.low / b.high) (a.high / max b.low 1)
+  else interval 0 (min a.high (b.high - 1))
+
+def Known.refine (base : Known) (relation : IR.WordRelation) (n : UInt64) : Known := Id.run do
+  let low := max base.low.toNat (relation.lowerBound n.toNat)
+  let high := min base.high.toNat (relation.upperBound n.toNat)
+  if high < low then return base
+  if low == high then return literal low.toUInt64
+  return {base with
+    low := low.toUInt64, high := high.toUInt64
+    zeros := base.zeros ||| ~~~(through high.toUInt64)}
 
 def compare? (c : Cmp) (a b : Known) : Option Bool :=
   c.onIntervals a.low a.high b.low b.high
@@ -66,13 +80,7 @@ def onEdge (p : CheckedProc) (edge : Edge) (value : Value) (base : Known) : Know
     | .use x,.literal k => if x == value then some (relation,k) else none
     | .literal k,.use x => if x == value then some (relation.flip,k) else none
     | _,_ => none) | return base
-  let low := max base.low.toNat (relation.lowerBound n.toNat)
-  let high := min base.high.toNat (relation.upperBound n.toNat)
-  if high < low then return base
-  if low == high then return literal low.toUInt64
-  return {base with
-    low := low.toUInt64, high := high.toUInt64
-    zeros := base.zeros ||| ~~~(through high.toUInt64)}
+  return base.refine relation n
 
 /-- A comparison entering a straight-line block also constrains any
     forwarded value on the way out. A definition in that block is a fresh
@@ -116,10 +124,7 @@ private partial def known (c : Context) (v : SSA.Value) : StateM Cache Known := 
       | .divmod q _ x y =>
         let a ← read x
         let b ← read y
-        -- A successful division has a nonzero divisor.
-        if b.high == 0 then return {}
-        if dst == q.home then return interval (a.low / b.high) (a.high / max b.low 1)
-        return interval 0 (min a.high (b.high - 1))
+        return divKnown (dst == q.home) a b
       | .bin f _ x y => return binKnown f (← read x) (← read y)
       | .select f _ a b x y =>
         match compare? f (← read a) (← read b) with

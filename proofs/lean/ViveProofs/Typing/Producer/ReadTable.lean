@@ -39,10 +39,13 @@ private theorem test_eq (g : Env) (code : Array Instr) (prop : SlotState → Boo
 structure Table where
   defined : Nat → Nat → Bool
   free : Nat → Nat → Bool
+  available : Nat → Nat → Bool
 
-def predicates (g : Env) (code : Array Instr) : Table := ⟨live g code,unlocked g code⟩
+def predicates (g : Env) (code : Array Instr) : Table := ⟨live g code,unlocked g code,unclaimed g code⟩
 
 private def exclusive (g : Env) := (List.range g.slots.size).filter fun i => (g.ty i).isExclusiveView
+
+private def borrowers (g : Env) := (List.range g.slots.size).filter fun i => !(g.slot i).canForget
 
 private def unborrowed (n : Nat) (views : List Nat) (loans : Memo Sites) (pc root : Nat) :=
   root < n && views.all (accepts n (loans.get root) pc)
@@ -53,7 +56,7 @@ def prepare (g : Env) (code : Array Instr) : Table :=
   let plan := cache code.size (destinations g code)
   let presence := paths n init plan (· == .live)
   let loans := cache n fun root => paths n init plan (fun s => !s.retains root)
-  ⟨accepts n presence,unborrowed n (exclusive g) loans⟩
+  ⟨accepts n presence,unborrowed n (exclusive g) loans,unborrowed n (borrowers g) loans⟩
 
 private theorem filtered (xs : List Nat) (a b : Nat → Bool) :
     (xs.filter a).all b = xs.all fun x => !a x || b x := by
@@ -63,7 +66,7 @@ private theorem filtered (xs : List Nat) (a b : Nat → Bool) :
 
 theorem prepare_eq (g : Env) (code : Array Instr) : prepare g code = predicates g code := by
   simp only [prepare,predicates,test_eq,live,Table.mk.injEq,true_and]
-  funext pc root
-  simp only [unborrowed,exclusive,cached,test_eq,filtered,unlocked,clear]
+  constructor <;> funext pc root
+  all_goals simp only [unborrowed,exclusive,borrowers,cached,test_eq,filtered,unlocked,unclaimed,clear,Bool.not_not]
 
 end ViveProofs.Typing.Producer.Residence

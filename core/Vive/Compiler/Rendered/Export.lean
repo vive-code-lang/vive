@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Native
 import Vive.Compiler.Options
-import Vive.Compiler.Rendered
+import Vive.Compiler.Rendered.Groups
 import Vive.Core.Native.ScalarC.Export
 
 /-! Match the public declaration to its worker in the actual exported
@@ -111,16 +111,16 @@ def readArtifactWith (source : Checked) (root : String) (output : Result C.Expor
 
 def readArtifact (source : Checked) (root : String) (output : Result C.Export)
     (optimized : Thunk (Result Checked)) (types := Typing.certify source root)
-    (choices : Thunk (List Optimization.Worker) := Thunk.pure []) :
-    Result (Artifact source root output) :=
-  readArtifactWith source root output optimized (inspectBodies · root) Bodies.signature types choices
+    (choices : Thunk (List Optimization.Worker) := Thunk.pure []) (mode := Groups.Mode.single) :
+    Result (Artifact source root output mode.family) :=
+  readArtifactWith source root output optimized (mode.read · root) Bodies.signature types choices
 
-abbrev ExportCall (input source : Checked) (root : String) (req : Request) :=
-  Artifact source root (req.emit input root)
+abbrev ExportCall (input source : Checked) (root : String) (req : Request) (mode := Groups.Mode.single) :=
+  Artifact source root (req.emit input root) mode.family
 
 def readExport (input source : Checked) (root : String) (req : Request)
-    (types := Typing.certify source root) : Result (ExportCall input source root req) :=
+    (types := Typing.certify source root) (mode := Groups.Mode.single) : Result (ExportCall input source root req mode) :=
   let plan := req.candidate source root
-  readArtifact source root (req.emit input root) plan.graph types plan.choices
+  readArtifact source root (req.emit input root) plan.graph types plan.choices mode
 
 end Vive.Compiler.Rendered

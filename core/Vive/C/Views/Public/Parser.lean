@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Public.Signature
-import Vive.C.Views.Public.Guards
+import Vive.C.Views.Public.Grouped
 
 /-! Parse a complete public byte-view wrapper, binding the actual pointer
     and size to their descriptor, the descriptor to its worker position
@@ -17,6 +16,7 @@ structure Wrapper where
   outputs : List String
   resultType : Option String
   tests : List Test
+  grouped : Option Grouped
   status : Scalar.StatusTest
   deriving Repr, DecidableEq
 
@@ -49,7 +49,7 @@ private def distinct (sig : Signature) (target : String) (descriptors tmp cached
 def parse (text : String) : Option Wrapper := do
   let (sig,ts) ← declaration text
   let decline := Scalar.Parser.Tuple.decline sig.result
-  let (cached,tests,ts) := Guards.parse (extent sig) decline ts
+  let (grouped,cached,tests,ts) := tests sig decline ts
   let (inputs,descriptors,ts) ← locals sig.inputs ts
   let (call,ts) ← Scalar.Parser.Tuple.caller ts
   let out := call.staged
@@ -60,7 +60,7 @@ def parse (text : String) : Option Wrapper := do
   guard (call.supplied inputs)
   guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out (← decline ts))
   let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
-  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,call.status⟩
+  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status⟩
 
 end Parser
 end Public

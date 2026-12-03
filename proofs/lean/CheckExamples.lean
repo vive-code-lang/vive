@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Package.Recipes
 import ViveProofs.Examples
 import ViveProofs.Expressions
 import ViveProofs.Grammar
@@ -98,3 +99,22 @@ run_cmd
   let changed := {original with methods := [("score",{row with hasDefault := false})]}
   for copies in [[original,changed],[changed,original]] do
     if (link copies).isOk then throwError "conflicting defaults linked for score"
+
+-- A source method may share its spelling with a native object name.
+open Vive.Compiler.Package in
+run_cmd
+  let file := "lib.vive"
+  let dir := "../../core/tests/integration/packages/wire"
+  let path := (← IO.FS.realPath (dir ++ "/" ++ file)).toString
+  let load (text : String) := admitSources {identity := "sample", directory := dir, sources := [file]} [] []
+    (some (.ofList [(path,text)]))
+  let code := "proc leaf in out?:word ok out err -\n  set out 7\n  return ok\nend\n" ++
+    "proc root in out?:word ok out err -\n  call leaf out ?\n  return ok\nend\n"
+  let g ← IO.ofExcept (link [(← load code).product.image])
+  let leaf ← IO.ofExcept (g.procedure "leaf")
+  let symbol := workerSymbol g.records leaf ⟨"leaf",[]⟩
+  let p ← load (code ++ s!"method {symbol}<T> in out?:word ok out err -\n")
+  let req : LinkRequest := {
+    packages := []
+    exports := [{name := "root", symbol := "entry"},{name := "leaf", symbol := "helper", host := false}] }
+  discard <| IO.ofExcept (req.compile [p.product.image])

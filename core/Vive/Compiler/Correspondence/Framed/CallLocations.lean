@@ -1,0 +1,71 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Commands
+import Vive.Compiler.Correspondence.Framed.CallSyntax
+
+/-! Match the markers of the source reading to typed lexical
+    positions, including the lifetime of an issued reference. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Core
+
+namespace Capture
+def lookup (s : Frame.Script) (key : String) : Result Nat :=
+  (s.frame.labels.lookup key).elim (.error s!"missing result marker '{key}'") .ok
+
+def operand (s : Frame.Script) (n : String) : Result Arg := do
+  let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)
+  if n.toNat?.isSome then return ← scope.word n
+  return .reg (← scope.index n)
+
+end Capture
+
+structure Invocation where
+  pc : Nat
+  name : String
+  types : List Ty
+  args : List Nat
+  windows : List CallWindow
+  edge : Check.Continuation
+
+def Invocation.form (i : Invocation) : Frame.Statement :=
+  .effect (.call i.name i.types i.args i.windows) i.edge
+
+private def here (s : Frame.Script) (i : Nat) : Option Invocation :=
+  match s.forms[i]? with
+  | some (.effect (.call n ts args ws) edge) => some ⟨i,n,ts,args,ws,edge⟩
+  | _ => none
+
+def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) : Result Invocation := do
+  let lo ← Capture.lookup s plan.first
+  let hi ← Capture.lookup s plan.last
+  let some at_ := (List.range' lo (hi-lo)).findSome? (here s) | throw "missing logical call"
+  return at_
+
+def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do
+  let mut loans := []
+  for site in calls do
+    for arg in site.arguments.inputs do
+      let some read := arg.read? | continue
+      unless read.shared do continue
+      let .reg src ← Capture.operand s read.place | throw "missing loan source"
+      let .reg dst ← Capture.operand s arg.actual | throw "missing loan destination"
+      let first ← Capture.lookup s read.first
+      let last := (← site.call s).pc
+      loans := ⟨src,dst,first,last⟩ :: loans
+  return loans
+
+theorem InvocationPlan.form {plan : InvocationPlan} {s : Frame.Script} (h : plan.call s = .ok i) :
+    s.forms[i.pc]? = some i.form := by
+  unfold call at h
+  obtain ⟨_,_,tail⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok tail
+  split at h
+  · rename_i hit
+    cases h
+    obtain ⟨_,_,found⟩ := List.exists_of_findSome?_eq_some hit
+    unfold here at found
+    split at found
+    · cases found; assumption
+    · contradiction
+  · contradiction
+
+end Vive.Compiler.Correspondence.Framed
