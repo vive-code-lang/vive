@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Packed.Admission
 import ViveProofs.Arithmetic.Word.Execution
 
 /-!
