@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Batch
-import ViveProofs.Renderer.Motion.Facts
+import ViveProofs.Renderer.Motion.Advance
 
 /-! Ordered execution of the private declarations. Each expression
     is defined when reached. Only its own cell changes, and every
@@ -10,13 +10,6 @@ open Vive.C.Scalar Vive.C.Scalar.Motion
 open Words (number)
 variable {a : Address} {s : Store} {n d : Need} {m : Memo} {view : Scoped.View}
 
-private theorem allocate (ok : Space keys a s) (v : UInt64) :
-    Space keys a (put s i (cell v)) := by
-  intro p h
-  by_cases eq : i = a p
-  · exact ⟨some v.toNat,by simp [put,eq,cell]⟩
-  · simpa only [Reserved,put,if_neg eq] using ok p h
-
 private theorem fill (m : Memo) (keeps : Same a s t (sources m.expr ++ n.cells))
     (set_ : t (a m.key) = some (cell v)) (ev : m.expr.eval (get a s) = some (number v))
     (full : Full a s (sources m.expr)) (before : Facts n a s) : Facts (n.add m) a t := by
@@ -24,12 +17,6 @@ private theorem fill (m : Memo) (keeps : Same a s t (sources m.expr ++ n.cells))
   have prev := moved recorded before
   have fresh : Stored a t m := ⟨stable_inputs deps full,v,set_,(expression deps).trans ev⟩
   exact ⟨prev.inputs,List.forall_mem_cons.mpr ⟨fresh,prev.saved⟩⟩
-
-private theorem wrote (hit : s (a p) = some ⟨.u64,old,true⟩) (v : UInt64) :
-    (State.enter [] s).write a (.outer p) v.toNat = some (State.enter [] (put s (a p) (cell v))) := by
-  simp [State.write,State.lookup,State.enter,hit,guard,bind,Option.bind,Workers.word_cast,cell]
-
-def Hidden (v : Scoped.View) (keys : List Place) := ∀ p ∈ keys, v.visible (v.inner p) = false
 
 theorem capture (hidden : Hidden view keys) (can : CanAdd keys view.inner n m)
     (ready : Ready keys n view.inner s) :
@@ -49,14 +36,22 @@ theorem capture (hidden : Hidden view keys) (can : CanAdd keys view.inner n m)
   rw [wrote allocated]
   rfl
 
+theorem update (step : Update keys view.inner n act d) (hidden : Hidden view keys)
+    (ready : Ready keys n view.inner s) :
+    ∃ t, view.cut t = view.cut s ∧ Ready keys d view.inner t ∧
+      ∀ k, act.exec view.inner k (State.enter [] s) = k (State.enter [] t) := by
+  cases step with
+  | capture m h => exact capture hidden h ready
+  | advance f delta h => exact advanced hidden h ready delta
+
 theorem sequence (batch : Batch keys view.inner d n xs) (hidden : Hidden view keys)
     (ready : Ready keys n view.inner s) :
     ∃ t, view.cut t = view.cut s ∧ Ready keys d view.inner t ∧
       ∀ k, executeWith .specified view.inner xs k (State.enter [] s) = k (State.enter [] t) := by
   induction batch generalizing s with
   | done all => exact ⟨s,rfl,⟨ready.1,enough all ready.2⟩,fun _ => rfl⟩
-  | more m ok _ ih =>
-    obtain ⟨t,same,after_,effect⟩ := capture hidden ok ready
+  | more ok _ ih =>
+    obtain ⟨t,same,after_,effect⟩ := update ok hidden ready
     obtain ⟨u,eq,given,ran⟩ := ih after_
     exact ⟨u,eq.trans same,given,fun k => (effect _).trans (ran k)⟩
 

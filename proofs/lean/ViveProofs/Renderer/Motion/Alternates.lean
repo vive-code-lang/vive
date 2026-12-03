@@ -47,7 +47,17 @@ theorem alternative (f : Formula x) (full : Full a s (sources x)) : value (alter
       obtain ⟨_,hl⟩ := total (ops := .specified) left (parts full).1
       obtain ⟨_,hr⟩ := total (ops := .specified) right (parts full).2
       exact narrow h.2 hl hr
-    · rfl
+    · split
+      · rename_i eq
+        cases eq.1
+        cases eq.2
+        obtain ⟨v,hl⟩ := total (ops := .specified) left (parts full).1
+        have zero : (Expr.literal .u64 0).eval (get a s) = some (number 0) := rfl
+        simp only [value,Expr.eval,hl,zero]
+        change some _ = (Vive.C.Scalar.binary .add (number v) (number 0)).map _
+        rw [Words.add,UInt64.add_zero]
+        rfl
+      · rfl
   | choose cmp left right yes no =>
     obtain ⟨t,u,v⟩ := arms full
     obtain ⟨_,hl⟩ := total (ops := .specified) left (parts t).1

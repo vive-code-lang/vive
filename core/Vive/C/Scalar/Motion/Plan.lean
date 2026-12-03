@@ -32,9 +32,11 @@ def Need.block (n : Need) (dest : Block) : Block → Block
   | .transfer f => .transfer (n.body (wanted dest) f)
   | other => other
 
+abbrev Established (w : Worker) (b : Block) (n : Need) (m : Memo) := Copied w b n m ∨ Renews w.address b n m
+
 abbrev Retains (p : Plan) (w : Worker) (n d : Need) (raw : Block) :=
   (∀ key ∈ p.keys, Peeling.Stable w.address (w.address key) raw) ∧
-  (∀ m ∈ d.saved, (m ∈ n.saved ∧ ∀ x ∈ m.cells, Peeling.Stable w.address (w.address x) raw) ∨ Copied w raw n m) ∧
+  (∀ m ∈ d.saved, (m ∈ n.saved ∧ ∀ x ∈ m.cells, Peeling.Stable w.address (w.address x) raw) ∨ Established w raw n m) ∧
   (∀ x ∈ d.inputs, Produced w raw x ∨ x ∈ n.inputs ∧ Peeling.Stable w.address (w.address x) raw)
 
 abbrev Plan.keeps (p : Plan) (w : Worker) (pc : String) (raw : Block) :=

@@ -73,11 +73,11 @@ def decimal (chars : List Char) : Option Nat :=
   | 'u' :: rest | 'U' :: rest => done (.unsignedInt n) rest
   | rest => done (.number n) rest
 
-def pairTokens := ["++","<<",">>","<=",">=","==","!=","&&","||","->"]
+def pairTokens := ["++","+=","<<",">>","<=",">=","==","!=","&&","||","->"]
 
 -- Reject longer punctuators and transformations that could otherwise
 -- be interpreted as two independently accepted tokens.
-def outside := ["--","+=","-=","*=","/=","%=","^=","|=","&=",
+def outside := ["--","-=","*=","/=","%=","^=","|=","&=",
   "<:",":>","<%","%>","%:","/*","//","??",".."]
 
 def singles := "{}[](),.?:;~!+-*/%<>=^|&".toList
