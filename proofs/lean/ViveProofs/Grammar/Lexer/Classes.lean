@@ -3,16 +3,16 @@ import ViveProofs.Grammar.Lexical
 import ViveProofs.Grammar.Lexer.Locations
 
 /-! Classification of complete lexical tokens. Compound words can
-    assemble several such tokens, as for a decimal exponent or a name
+    assemble several such tokens, as for a name
     containing a hyphen. Quoted forms require the mixed lexer. -/
 namespace ViveProofs.Grammar.Lexer
 
-theorem Lexeme.not_float {text : String} (h : Lexeme mode text.toList) : ¬Lexical.Floating text := by
-  intro fl
+theorem Lexeme.float_mode {text : String} (h : Lexeme mode text.toList) (fl : Lexical.Floating text) : mode = true := by
   obtain ⟨_,_,eq,d⟩ := fl.initial
-  apply fl.not_numeral
-  rw [eq] at h ⊢
-  exact h.as_numeral d
+  rw [eq] at h
+  cases h.as_number d with
+  | integer n => exact (fl.not_numeral (eq.symm ▸ n)).elim
+  | float enabled _ => exact enabled
 
 theorem Lexeme.quoted_mode {text : String} (h : Lexeme mode text.toList)
     (q : Lexical.stringLiteral text ∨ ByteLiterals.byteString text) : mode = true := by
@@ -26,7 +26,7 @@ theorem Lexeme.quoted_mode {text : String} (h : Lexeme mode text.toList)
   rw [eq] at h
   exact h.mode_of_quote (by decide)
 
-private theorem simple (h : Lexical.Name text) : Lexical.Name text true := by
+theorem name_hyphen (h : Lexical.Name text) : Lexical.Name text true := by
   rcases text with ⟨_ | ⟨c,cs⟩⟩
   · contradiction
   · refine ⟨h.1,fun x m => ?_⟩
@@ -52,16 +52,16 @@ theorem Lexeme.physical {text : String} (h : Lexeme mode text.toList) :
         exact h.as_name name.1
     · rw [eq] at h
       exact .inr ⟨h.mode_of_quote (by decide),cs,eq,body⟩
-  · exact fun x => x.imp simple And.right
+  · exact fun x => x.imp name_hyphen And.right
 
 /-- Complete tokens emitted by either scanner obey these profile
     restrictions before physical operand assembly. -/
 theorem LocatedStream.classes (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
-    ¬Lexical.vocabulary.token "FLOAT" t ∧
+    (Lexical.vocabulary.token "FLOAT" t → mode = true) ∧
     ((Lexical.vocabulary.token "STRING" t ∨ Lexical.vocabulary.token "BYTE-STRING" t) → mode = true) ∧
     (Lexical.vocabulary.token "CORE-NAME" t ↔ SingleName mode t.text) := by
   have h := (s.tokens.2 _ m).2.form
   rw [Lexical.float_iff,Lexical.core_name_iff]
-  exact ⟨h.not_float,h.quoted_mode,h.physical⟩
+  exact ⟨h.float_mode,h.quoted_mode,h.physical⟩
 
 end ViveProofs.Grammar.Lexer

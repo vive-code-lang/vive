@@ -16,32 +16,36 @@ def Invocation (p : Checked) (caller : CheckedProc) (name : String) (ids : List 
 
 instance (p caller name ids) : Decidable (Invocation p caller name ids) := by unfold Invocation; infer_instance
 
-def accepts (p : Checked) (q : CheckedProc) : Op → Bool
+abbrev Classifier := CheckedProc → Op → Bool
+def defaultRule : Classifier := fun q => direct q.decl q.decl.slots.length
+
+def accepts (p : Checked) (q : CheckedProc) (op : Op) (rule : Classifier := defaultRule) : Bool :=
+  match op with
   | .joinStart => true
   | .call name _ ids _ => decide (Invocation p q name ids)
-  | op => direct q.decl q.decl.slots.length op
+  | op => rule q op
 
-def allows (p : Checked) (q : CheckedProc) (ins : Instr) :=
+def allows (p : Checked) (q : CheckedProc) (ins : Instr) (rule : Classifier := defaultRule) :=
   bounds q.code.size ins && match ins with
-    | .step op .. => accepts p q op
+    | .step op .. => accepts p q op rule
     | _ => true
 
-def Body (p : Checked) (q : CheckedProc) : Prop :=
-  q.code.size > 0 ∧ ∀ pc : Fin q.code.size, allows p q q.code[pc.val] = true
+def Body (p : Checked) (q : CheckedProc) (rule : Classifier := defaultRule) : Prop :=
+  (q.code.size > 0 ∨ q.decl.nativeLeaf.isSome) ∧ ∀ pc : Fin q.code.size, allows p q q.code[pc.val] rule = true
 
-instance (p q) : Decidable (Body p q) := by unfold Body; infer_instance
+instance (p q rule) : Decidable (Body p q rule) := by unfold Body; infer_instance
 
 /-- The finite program only transfers direct word-array owners through
     calls, joins, moves and the accepted bank operations. -/
-def Covered (p : Checked) := ∀ q ∈ p.procs, Body p q
-instance (p) : Decidable (Covered p) := by unfold Covered; infer_instance
+def Covered (p : Checked) (rule : Classifier := defaultRule) := ∀ q ∈ p.procs, Body p q rule
+instance (p rule) : Decidable (Covered p rule) := by unfold Covered; infer_instance
 
-variable {i : Nat} {args : Slots} {p : Checked} {q : CheckedProc} {a b : Activation}
+variable {rule : Classifier} {i : Nat} {args : Slots} {p : Checked} {q : CheckedProc} {a b : Activation}
 
-theorem Covered.found (h : Covered p) (selected : p.findProc? name = some q) : Body p q :=
+theorem Covered.found (h : Covered p rule) (selected : p.findProc? name = some q) : Body p q rule :=
   h q (List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ selected))
 
-theorem Body.at (h : Body p q) (site : q.code[i]? = some ins) : allows p q ins := by
+theorem Body.at (h : Body p q rule) (site : q.code[i]? = some ins) : allows p q ins rule := by
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp site
   exact h.2 ⟨i,inside⟩
 
@@ -56,11 +60,11 @@ def Edges (q : CheckedProc) (y n : Nat) := y < q.code.size ∧ n < q.code.size
 theorem Edges.within (h : Edges q y n) (tag : Bool) : (if tag then y else n) < q.code.size := by
   cases tag <;> first | exact h.2 | exact h.1
 
-theorem Body.edges (h : Body p q) (site : q.code[i]? = some (.step op y n)) :
-    Edges q y n ∧ accepts p q op := by
+theorem Body.edges (h : Body p q rule) (site : q.code[i]? = some (.step op y n)) :
+    Edges q y n ∧ accepts p q op rule := by
   simpa only [allows,bounds,Edges,Bool.and_eq_true,decide_eq_true_eq] using h.at site
 
-theorem Body.calls (h : Body p q) (site : q.code[i]? = some (.step (.call name ts ids ws) y n)) :
+theorem Body.calls (h : Body p q rule) (site : q.code[i]? = some (.step (.call name ts ids ws) y n)) :
     Invocation p q name ids := of_decide_eq_true (h.edges site).2
 
 structure Workers (p : Checked) (q : CheckedProc) (site : Parallel.Site) : Prop where
@@ -68,7 +72,7 @@ structure Workers (p : Checked) (q : CheckedProc) (site : Parallel.Site) : Prop 
   right : Invocation p q site.right.name site.right.slots
   exit : ∀ l r, site.continuation l r < q.code.size
 
-theorem Body.workers (h : Body p q) (taken : Parallel.site q pc = .ok site) : Workers p q site := by
+theorem Body.workers (h : Body p q rule) (taken : Parallel.site q pc = .ok site) : Workers p q site := by
   obtain ⟨_,_,⟨_,l⟩,⟨_,y,n⟩⟩ := ParallelReturn.site_calls _ _ _ taken
   refine ⟨h.calls l,h.calls y,?_⟩
   intro lt rt
@@ -76,45 +80,47 @@ theorem Body.workers (h : Body p q) (taken : Parallel.site q pc = .ok site) : Wo
   · exact (h.edges n).1.within rt
   · exact (h.edges y).1.within rt
 
-inductive Callers (p : Checked) (prefixSize : Nat) : Nat → List Continuation → List Saved → Prop
-  | root (room : prefixSize ≤ need) : Callers p prefixSize need [] []
-  | saved {k : Continuation} {s : Saved} (proc : Body p k.caller.proc)
+inductive Callers (p : Checked) (rule : Classifier) (prefixSize : Nat) : Nat → List Continuation → List Saved → Prop
+  | root (room : prefixSize ≤ need) : Callers p rule prefixSize need [] []
+  | saved {k : Continuation} {s : Saved} (proc : Body p k.caller.proc rule)
       (size : s.banks.size = k.caller.proc.decl.slots.length)
       (edge : Edges k.caller.proc k.yes k.no) (unique : k.args.Nodup) (match_ : s.actuals = k.args)
-      (enough : k.args.length ≤ need) (rest : Callers p prefixSize s.banks.size ks ss) :
-      Callers p prefixSize need (k::ks) (s::ss)
+      (enough : k.args.length ≤ need) (rest : Callers p rule prefixSize s.banks.size ks ss) :
+      Callers p rule prefixSize need (k::ks) (s::ss)
 
-structure Active (p : Checked) (prefixSize : Nat) (a : Activation) : Prop where
-  code : Body p a.frame.proc
+structure Active (p : Checked) (prefixSize : Nat) (a : Activation) (rule : Classifier := defaultRule) : Prop where
+  code : Body p a.frame.proc rule
   size : a.banks.size = a.frame.proc.decl.slots.length
-  pc : a.frame.pc < a.frame.proc.code.size
-  stack : Callers p prefixSize a.banks.size a.stack a.saved
+  pc : a.frame.proc.code.size > 0 → a.frame.pc < a.frame.proc.code.size
+  stack : Callers p rule prefixSize a.banks.size a.stack a.saved
 
-inductive Admitted (p : Checked) : Nat → Task → Prop
-  | live (body : Active p need v) : Admitted p need (.active v)
-  | returned {banks : Array System.Row} (room : need ≤ banks.size) : Admitted p need (.returned (.returned ok slots) held banks)
-  | fault : Admitted p need (.returned (.fault msg) held banks)
-  | fork {site : Parallel.Site} (body : Active p need v) (resume : ∀ l r, site.continuation l r < v.frame.proc.code.size)
-      (left : Admitted p site.left.slots.length l) (right : Admitted p site.right.slots.length r) :
-      Admitted p need (.joining v site cut l r)
+inductive Tree (p : Checked) (rule : Classifier) : Nat → Task → Prop
+  | live (body : Active p need v rule) : Tree p rule need (.active v)
+  | returned {banks : Array System.Row} (room : need ≤ banks.size) : Tree p rule need (.returned (.returned ok slots) held banks)
+  | fault : Tree p rule need (.returned (.fault msg) held banks)
+  | fork {site : Parallel.Site} (body : Active p need v rule) (resume : ∀ l r, site.continuation l r < v.frame.proc.code.size)
+      (left : Tree p rule site.left.slots.length l) (right : Tree p rule site.right.slots.length r) :
+      Tree p rule need (.joining v site cut l r)
 
-theorem Active.here (h : Active p need a) (proc : b.frame.proc = a.frame.proc) (pc : b.frame.pc < a.frame.proc.code.size)
+abbrev Admitted (p : Checked) (need : Nat) (t : Task) (rule : Classifier := defaultRule) := Tree p rule need t
+
+theorem Active.here (h : Active p need a rule) (proc : b.frame.proc = a.frame.proc) (pc : b.frame.pc < a.frame.proc.code.size)
     (size : b.banks.size = a.banks.size) (stack : b.stack = a.stack) (saved : b.saved = a.saved) :
-    Active p need b :=
-  ⟨by rw [proc]; exact h.code,by rw [proc,size]; exact h.size,by rwa [proc],by rw [size,stack,saved]; exact h.stack⟩
+    Active p need b rule :=
+  ⟨by rw [proc]; exact h.code,by rw [proc,size]; exact h.size,fun _ => by rwa [proc],by rw [size,stack,saved]; exact h.stack⟩
 
-theorem Active.raw (h : Active p need a) (edge : Edges a.frame.proc y n) (ran : Advances a w y n t z) :
-    Admitted p need t ∧ Transition (.active a) w t z := by
+theorem Active.raw (h : Active p need a rule) (edge : Edges a.frame.proc y n) (ran : Advances a w y n t z) :
+    Admitted p need t rule ∧ Transition (.active a) w t z := by
   refine ⟨?_,ran.transition⟩
   cases ran with
   | wait => exact .live h
   | next next proc stack saved size _ _ =>
     exact .live (h.here proc (next.elim (fun eq => eq.symm ▸ edge.1) (fun eq => eq.symm ▸ edge.2)) size stack saved)
 
-theorem Covered.start (h : Covered p) (selected : p.findProc? name = some q) (arity : args.size = q.decl.args.length) :
-    Admitted p args.size (.active (BankLifetime.start base q args grants)) := by
+theorem Covered.start (h : Covered p rule) (selected : p.findProc? name = some q) (arity : args.size = q.decl.args.length) :
+    Admitted p args.size (.active (BankLifetime.start base q args grants)) rule := by
   have proc := h.found selected
-  refine .live ⟨proc,?_,proc.1,.root ?_⟩
+  refine .live ⟨proc,?_,fun h => h,.root ?_⟩
   · simp [width,arity,Proc.slots,start,Machine.frame,Scheduler.privateBanks,System.initial]
   · simp [Scheduler.privateBanks,System.initial]
 

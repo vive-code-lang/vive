@@ -141,7 +141,7 @@ theorem parseBody_iff : parseBody path text line collect = .ok (body,calls) ↔
   | error e => simp [input,bind,Except.bind]
   | ok ts =>
     let s := beginBody path ts collect
-    have h : Ordinary s := ⟨rfl,lex_ranked input⟩
+    have h : Ordinary s := Ordinary.ofLex input rfl
     have ending (b t) := body_ended (body := b) (end_ := t) h
     change ∀ b t, Pass.finish run s = .ok (b,t) ↔ _ at ending
     simp only [input, Except.ok.injEq, and_assoc, exists_and_left, exists_eq_left']

@@ -16,7 +16,7 @@ structure Places where
   advance : Option Nat
 
 private def indexDomain (endpoint : Domain) (inside : Bool) : Domain :=
-  ⟨0, if inside then (endpoint.hi.toNat-1).toUInt64 else max 1 endpoint.hi⟩
+  ⟨0, if inside then (endpoint.hi.toNat-1).toUInt64 else max 1 endpoint.hi, false⟩
 
 def Places.layout (p : Places) (name : String) (d : Domain) (inside : Bool) (outer : Layout) : Layout :=
   let i := Home.mk p.index (indexDomain d inside)

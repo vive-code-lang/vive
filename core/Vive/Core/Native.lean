@@ -165,10 +165,10 @@ def prepareExports (p : Checked) (trusted : List String) (shareTables := false) 
     (cBinding : Option HostView.C.Binding := none) (withInterface := false) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
-  let program := if shareTables then p.prepareRoots else p.reachableNamed
+  let program : RootReader := if shareTables then p.rootReader else ⟨p.reachableNamed⟩
   let originals := if withInterface then p.proceduresByName else {}
   return fun proc symbol placement => do
-    let (graph,named) ← program proc
+    let (graph,named) ← program.select proc
     let describe := if withInterface then Native.workerProvenance originals named graph else fun _ => []
     renderSpecialized graph proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding cBinding describe
 

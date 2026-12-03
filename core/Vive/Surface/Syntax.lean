@@ -241,28 +241,36 @@ open Lean.Order in
   repeat' first | assumption | apply monotone_const | monotonicity
   exact fun a b h => hf a b h _ _ _
 
-/-- Angle brackets introduce call type arguments only when the balanced
-    closing bracket is followed by an argument list. Otherwise < is comparison. -/
+/-- Count each closing angle against an outstanding opener. A token
+    spelling a right shift can close two nested argument lists. -/
+def Parser.angleDepth (word : String) (depth : Nat) : Option Nat :=
+  match word with
+  | "<" => some (depth+1)
+  | ">" => match depth with | d+1 => some d | _ => none
+  | ">>" => match depth with | d+2 => some d | _ => none
+  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-"].contains word then some depth else none
+
+/-- Look ahead through balanced arguments. A call begins exactly at
+    the first parenthesis following the last closing angle. -/
+def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) : Option Nat :=
+  if h : pos < tokens.size then
+    match Parser.angleDepth tokens[pos].text depth with
+    | none => none
+    | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
+    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1)
+  else none
+termination_by tokens.size - pos
+
+/-- Form a specialized callee from the consumed tokens, at the root
+    name's source location. Failed lookahead leaves the comparison
+    operator for the expression reader. -/
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   if !c.logicalFrame || (← peek).text != "<" then return root
-  let mut pos := c.pos
-  let mut nesting := 0
-  let mut parts := #[root.text]
-  while pos < c.tokens.size do
-    let x := c.tokens[pos]!.text
-    if x == "<" then nesting := nesting+1
-    else if x == ">" then nesting := nesting-1
-    else if x == ">>" then nesting := nesting-2
-    else if !(Identifier.valid x || x.front.isDigit || [",",".","-"].contains x) then return root
-    parts := parts.push x
-    pos := pos+1
-    if nesting == 0 then
-      if c.tokens[pos]?.any (·.text == "(") then
-        set {c with pos}
-        return {root with text := String.join parts.toList}
-      return root
-  return root
+  let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
+  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  set {c with pos}
+  return {root with text := root.text ++ String.join words}
 
 @[inline] def Parser.recordCall (name : Token) : Parse Unit := do
   if let some calls := (← get).collectedCalls then

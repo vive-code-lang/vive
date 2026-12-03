@@ -51,4 +51,21 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
   have present := Exports.rendered_wrapper l rendered (List.mem_cons_self ..)
   exact ⟨rfl,present⟩
 
+/-- Select an actual generated definition. Header dispatch can
+refer to a different private worker in its own translation unit. -/
+def location (p : Vive.Compiler.Package.NativeProduct) (header : Bool) :=
+  if header then p.inline?.map (fun h => (h.unit,h.wrapper))
+  else p.host?.map (fun w => (p.unit,w))
+
+theorem at_location (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product)
+    (found : location product header = some (unit,adapter)) : adapter.code ∈ unit.definitions := by
+  unfold location at found
+  split at found
+  · obtain ⟨h,here,loc⟩ := Option.map_eq_some'.mp found
+    cases loc
+    exact (embedded_included r host emitted here).2
+  · obtain ⟨_,here,loc⟩ := Option.map_eq_some'.mp found
+    cases loc
+    exact wrapper_included r host emitted here
+
 end ViveProofs.ABI.Packages

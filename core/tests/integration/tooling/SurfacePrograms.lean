@@ -11,6 +11,18 @@ pub echo(x:R)->R { return x; }" (some "client.vive") with
   | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
   | .ok _ => false
 
+-- The parenthesized right operand of a shift follows a single
+-- comparison opener. Both operators belong to the expression.
+#guard (Source.parse "fn less(x:word, y:word, z:word) -> r:bool
+  return x < y >> (z)
+" (some "shift.vive")).isOk
+
+#guard (Source.parse "fn id<T>(x:T) -> r:T
+  return x
+fn run(x:ref<word>) -> r:ref<word>
+  return id<ref<word>>(x)
+" (some "nested.vive")).isOk
+
 private def unit (source : String) : IO (Source.Files × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
   let files ← Source.load file [(file.toString,source)]
@@ -284,6 +296,11 @@ fn literal dst:mutbytes, pos -> result
   let sync ← Source.load "std/tests/sync/results.vive"
   let workers ← IO.ofExcept (Compiler.fromFiles sync)
   framedEdits (fileCatalog sync workers) workers [("outcomes", "*%", "+%"), ("read_pair", "first", "second")]
+  for (file, edits_) in [("closure", [("sum", "+%", "-%"), ("_closure_3_sum_0", "+%", "-%")]),
+                          ("implement", [("_closure_4_mask_0", "^", "|")])] do
+    let input ← Source.load (System.FilePath.mk ("tests/integration/callable/" ++ file ++ ".vive"))
+    let app ← IO.ofExcept (Compiler.fromFiles input)
+    framedEdits (fileCatalog input app) app edits_
   let (owners,r) ← unit "private record Cell value:word
 places: word
 fn change edit left right:Cell val amount

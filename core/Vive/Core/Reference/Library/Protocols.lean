@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Construction
+import Vive.Core.Reference.Library.SharedEdit
 import Vive.Core.Reference.Library.ReadJobs.Provider
 
 /-! Select the source-defined protocol of a monomorphized library
@@ -9,19 +10,23 @@ namespace Vive.Core.Reference.Library.Protocols
 
 inductive Instance (p : Checked) (proc : CheckedProc)
   | worker (role : ReadJobs.Client) (bound : role.bound p proc)
+  | shared (callbacks : SharedEdit.Bindings) (checked : SharedEdit.checked p proc callbacks)
   | construction (callbacks : Construction.Bindings) (checked : Construction.checked p proc callbacks)
 
 def Instance.inputs : Instance p proc → Dialogue.Cells
   | .worker role _ => role.inputs
+  | .shared .. => SharedEdit.inputs
   | .construction .. => Construction.inputs
 
 def Instance.script : Instance p proc → Dialogue.Script
   | .worker role _ => role.script
+  | .shared callbacks _ => callbacks.script
   | .construction callbacks _ => callbacks.script
 
 theorem Instance.behavior (i : Instance p proc) : Dialogue.Implements p proc i.inputs i.script := by
   cases i with
   | worker role bound => exact ReadJobs.Client.implements (Bool.and_eq_true_iff.mp bound).1
+  | shared callbacks verified => exact SharedEdit.implements verified
   | construction callbacks verified => exact Construction.implements verified
 
 private def usesWorker (p : Checked) := p.procs.any fun q =>
@@ -34,6 +39,10 @@ def assess (p : Checked) (q : CheckedProc) : Option (Result (Instance p q)) :=
     some <| match Construction.bindings? p q with
       | some ⟨b,h⟩ => .ok (.construction b h)
       | none => .error "the selected calls or results do not implement publish_or_discard"
+  else if q.decl.sourceName = "shared_with" then
+    some <| match SharedEdit.bindings? p q with
+      | some ⟨b,h⟩ => .ok (.shared b h)
+      | none => .error "the selected calls or restored values differ from the shared edit protocol"
   else if let some client := ReadJobs.Client.named q.decl.sourceName then
     if usesWorker p then
       some <| if ok : client.verified p q then

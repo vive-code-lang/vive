@@ -6,12 +6,12 @@ namespace Linked
 open Scheduler (Activation)
 open Table (Flow)
 open Interleaving (hit)
-variable {a : Activation}
+variable {a : Activation} {rule : Classifier}
 
-theorem Active.call (all : Covered p) (h : Active p need a)
+theorem Active.call (all : Covered p rule) (h : Active p need a rule)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts ids ws) y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
-    Admitted p need t ∧ Transition (.active a) w t z := by
+    Admitted p need t rule ∧ Transition (.active a) w t z := by
   simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
   obtain ⟨_,enter,ran⟩ := Result.bind_ok ran
   obtain ⟨result,prepared,next⟩ := Result.bind_ok enter
@@ -36,8 +36,8 @@ theorem Active.call (all : Covered p) (h : Active p need a)
     have arity := invoke.arity found
     have allowed : Passable a.banks.size ids := by rw [h.size]; exact invoke.1
     constructor
-    · apply Admitted.live
-      refine ⟨code,?_,code.1,.saved h.code h.size edge allowed.1 rfl ?_ h.stack⟩
+    · apply Tree.live
+      refine ⟨code,?_,fun h => h,.saved h.code h.size edge allowed.1 rfl ?_ h.stack⟩
       · simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size,arity,Proc.slots]
       · simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size]
     · have part := supplied (w := w) (hidden := []) (saved := moveArgs a.frame.slots ids) child allowed

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Replay
+import Vive.Compiler.Correspondence.Lexical.Signed
 
 /-! Evaluate the lexical tree with symbolic inputs. A successful derivation
     determines the value or refusal for every concrete input that takes
@@ -17,10 +18,10 @@ def selectValue (f : Facts) (p : Test) (yes no : Term) :
   | some ⟨false,h⟩ => ⟨no,fun v hv => by simp [h v hv]⟩
   | none => ⟨.choose p yes no,fun _ _ => Term.eval_choose ..⟩
 
-private def compare (f : Facts) (r : WordRelation) (x y : Term) :
-    Symbolic f fun v => some (boolWord (r.holds (x.eval v).toNat (y.eval v).toNat)) :=
-  let val := selectValue f ⟨r,x,y⟩ (.lit 1) (.lit 0)
-  ⟨some val.val, fun v hv => by simp [val.property v hv,Test.holds,Term.eval,boolWord]⟩
+private def compare (f : Facts) (signed : Bool) (r : WordRelation) (x y : Term) :
+    Symbolic f fun v => some (comparison signed r (x.eval v) (y.eval v)) :=
+  let val := selectValue f (.ofRelation signed r x y) (.lit 1) (.lit 0)
+  ⟨some val.val, fun v hv => by simp [val.property v hv,Term.eval,Test.compares]⟩
 
 def truth? (f : Facts) (t : Term) : Option (Decision f fun v => t.eval v = 1) := do
   let d ← f.decide? ⟨.equal,t,.lit 1⟩
@@ -77,16 +78,16 @@ def Scalar.symbolic (f : Facts) (vars : Scope Term) (rs : Replies) :
   | .restrict d arg =>
     Shown.thenSome? (k := fun _ w => .done (if d.contains w then some w else none)) (arg.symbolic f vars rs)
       fun t _ => (restrict? f d t).map Shown.word
-  | .binary op a b =>
-    Shown.thenSome? (k := fun v x => (b.eval (vars.eval v)).thenSome fun y => .done (Word.applyWord op false x y))
+  | .binary op a b signed =>
+    Shown.thenSome? (k := fun v x => (b.eval (vars.eval v)).thenSome fun y => .done (operation signed op x y))
       (a.symbolic f vars rs) fun x rest =>
-      Shown.thenSome? (k := fun v y => .done (Word.applyWord op false (x.eval v) y)) (b.symbolic f vars rest)
-        fun y _ => (operator? f op x y).map Shown.word
-  | .compare r a b =>
-    Shown.thenSome? (k := fun v x => (b.eval (vars.eval v)).thenSome fun y => .done (some (boolWord (r.holds x.toNat y.toNat))))
+      Shown.thenSome? (k := fun v y => .done (operation signed op (x.eval v) y)) (b.symbolic f vars rest)
+        fun y _ => (operation? f signed op x y).map Shown.word
+  | .compare r a b signed =>
+    Shown.thenSome? (k := fun v x => (b.eval (vars.eval v)).thenSome fun y => .done (some (comparison signed r x y)))
       (a.symbolic f vars rs) fun x rest =>
-      Shown.thenSome? (k := fun v y => .done (some (boolWord (r.holds (x.eval v).toNat y.toNat)))) (b.symbolic f vars rest)
-        fun y _ => some (.word (Lexical.compare f r x y))
+      Shown.thenSome? (k := fun v y => .done (some (comparison signed r (x.eval v) y))) (b.symbolic f vars rest)
+        fun y _ => some (.word (Lexical.compare f signed r x y))
   | .choose test a b =>
     Shown.thenSome? (k := fun v x => if x = 1 then a.eval (vars.eval v) else b.eval (vars.eval v))
       (test.symbolic f vars rs) fun t rest => choose? f t (fun _ => a.symbolic f vars rest) (fun _ => b.symbolic f vars rest)

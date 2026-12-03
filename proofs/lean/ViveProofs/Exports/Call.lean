@@ -59,7 +59,7 @@ theorem Behavior.returned (h : Behavior ty i dst caller m ref native) (ran : ref
 variable (img : PublicImage p name unit)
 
 theorem rejects (bound : Carriers img.inputs xs) (bad : valid img.inputs xs = false) :
-    runExport img.text img.image.definition.text xs dst caller fuel = .returned false caller := by
+    runExport img.text img.image.definition.text xs dst caller fuel unit.unit.definitions = .returned false caller := by
   simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, if_pos img.called,
     preflight_correct img bound, bad]
 
@@ -94,19 +94,33 @@ private theorem finish (canWrite : Writable img.adapter.result dst caller)
       simp only [Adapter.finish, publish]
       exact ⟨slots,ran,w⟩
 
-/-- The two complete C definitions in this export run with the public
+/-- The C definitions in this export run with the public
     caller values and the worker's own automatic storage. -/
 theorem behavior (typed : Typing.WellTyped p name notes)
     (bound : Carriers img.inputs xs) (good : valid img.inputs xs)
     (canWrite : Writable img.adapter.result dst caller) (fuel : Nat) :
     Behavior img.adapter.result img.inputs.length dst caller m
       (exec p policy fuel (frame img.image.proc (arguments img.inputs xs)) [] m)
-      (runExport img.text img.image.definition.text xs dst caller fuel) := by
-  obtain ⟨agree,present⟩ := validated_result (m := m) (policy := policy) img.image typed
-    (indexed img.image).distinct (initialized img bound) (entered img bound) fuel
+      (runExport img.text img.image.definition.text xs dst caller fuel unit.unit.definitions) := by
+  obtain ⟨agree,present⟩ := Renderer.Groups.unit_result (m := m) (policy := policy) img.image typed
+    (initialized img bound) (entered img bound) fuel
   simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, if_pos img.called,
     preflight_correct img bound, good]
-  simp only [runWorker, img.image.definition.parsed] at agree
   exact finish img canWrite agree present
+
+/-- An executable can append its entry function after the export.
+    The additional text preserves every resolved call in the unit. -/
+theorem extension (typed : Typing.WellTyped p name notes) (bound : Carriers img.inputs xs) :
+    runExport img.text img.image.definition.text xs dst caller fuel (unit.unit.definitions ++ more) =
+      runExport img.text img.image.definition.text xs dst caller fuel unit.unit.definitions := by
+  let w := img.image.definition.worker
+  have defined : Program.inUnit unit.unit.definitions w fuel (w.storage xs) ≠ .undefined := by
+    intro bad
+    have ok := (Renderer.Groups.unit_result (m := {}) (policy := {}) img.image typed
+      (initialized img bound) (entered img bound) fuel).1
+    rw [bad] at ok
+    exact ok
+  simp only [runExport,img.parsed,img.image.definition.parsed,Adapter.invoke]
+  rw [Renderer.Groups.inUnit_append (more := more) defined]
 
 end ViveProofs.Exports

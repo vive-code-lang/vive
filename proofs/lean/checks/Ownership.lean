@@ -149,3 +149,32 @@ run_cmd
   if (Marked.Counted.certify {source with fn := {source.fn with decl}} ws.graph proc).isOk then
     throwError "accepted an iteration without the consuming close"
 
+  -- The vendored Deque client holds two nested iterator loans while
+  -- acquiring scratch through a helper. On Err the worker releases
+  -- inner, outer and the shared parent adapter before finalizing scratch.
+  let file ← IO.FS.withTempDir fun tmp => do
+    IO.FS.createDir (tmp / "std")
+    IO.FS.writeFile (tmp / "std/deque.vive") (← IO.FS.readFile "../../surface/std/deque.vive")
+    IO.FS.writeFile (tmp / "client.vive") (← IO.FS.readFile (base ++ "deque_helpers.vive"))
+    Coverage.loadFile (tmp / "client.vive") (some "../../core/std/deque_into_iter.vive")
+  let .client catalog := file.evidence | throwError "missing vendored catalog"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run")
+  let worker ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "inspect")
+  let source := worker.toSelection.source
+  let proc := worker.proc
+  let test := fun (code : Array Instr) => (Marked.Body.certify source (proc.withCode code) (some worker.graph)).isOk
+  unless test proc.code do throwError "unchanged frame failed validation"
+  let mut tested := false
+  for (instr,i) in proc.code.zipIdx do
+    let .step (.drop inner) j a := instr | continue
+    let some (.step (.drop outer) k b) := proc.code[j]? | continue
+    let some (.step (.drop parent) l c) := proc.code[k]? | continue
+    let some (.step call y n) := proc.code[l]? | continue
+    unless call matches .call .. do continue
+    let wrong := (proc.code.set! i (.step (.drop outer) j a)).set! j (.step (.drop inner) k b)
+    if test wrong then throwError "accepted outer-before-inner loan release"
+    let wrong := (proc.code.set! k (.step call l c)).set! l (.step (.drop parent) y n)
+    if test wrong then throwError "accepted owner finalization before parent adapter release"
+    tested := true
+  unless tested do throwError "expected the nested release sequence on failure"
+

@@ -24,6 +24,7 @@ import ViveProofs.Optimization
 import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
+import ViveProofs.Parser.Application.Syntax
 import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Parser.Operands

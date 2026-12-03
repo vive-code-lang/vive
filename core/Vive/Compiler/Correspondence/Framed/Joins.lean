@@ -17,6 +17,7 @@ theorem emitBranch_join (args : List String) (yes no : String) :
 
 def snapshotInput (site : Site) (mode : CallMode) (actual : String)
     (expected : Option String := none) : Read String := do
+  request actual mode
   unless mode matches .read | .value do return actual
   let some ty := (← get).types[actual]? <|> expected | return actual
   let some scalar := (← read).source.environment.shapes.scalar? ty | return actual
@@ -31,7 +32,9 @@ private def worker (site : Site) (op : Operation) : Read (List String) := do
   let fs := sig.frame.formals
   unless fs.length == args.places.length do return target :: args.places
   let slots ← (fs.zip args.places).mapM fun (f, p) => snapshotInput site (sig.mode f) p f.type
-  return target :: slots
+  let some closure := (← read).localCalls[target]? | return target :: slots
+  let hidden ← closure.actuals.mapM fun (p, m) => snapshotInput site m p
+  return closure.target :: slots ++ hidden
 
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do
   let left ← worker site lhs

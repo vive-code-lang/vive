@@ -108,13 +108,18 @@ structure Scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (res
   output : entry.result = result
   worker : proof entry.graph entry.proc
 
-def scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+def scalarFrom (t : Supplied.Translation s root) (args : List Kind) (result : Kind)
     {proof : Checked → CheckedProc → Type} (certify : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
     Result (Scalar s root args result proof) := do
-  let e ← entry s root
+  let e ← Entry.ofSelection t
   if types : e.arguments = args ∧ e.result = result then
     let some w := certify e.graph e.proc | throw s!"'{root}' does not implement the requested operation"
     return ⟨e,types.1,types.2,w⟩
   else throw s!"'{root}' has a different declaration from the requested operation"
+
+def scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+    {proof : Checked → CheckedProc → Type} (certify : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
+    Result (Scalar s root args result proof) := do
+  scalarFrom (← Supplied.certify s root) args result certify
 
 end ViveProofs.Libraries

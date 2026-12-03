@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Rendered.Adapter
 import Vive.Compiler.ValueABI.Preflight
-import Vive.Compiler.Rendered
+import Vive.Compiler.Rendered.Export
 import Vive.C.Export
 
 /-!
@@ -69,25 +69,32 @@ def lowered (sig : Signature env fn) (graph : Checked) (root : String) (value : 
 
 variable {sig : Signature env fn}
 
-structure Link (code : Lowered sig graph root value action) (source : Checked) where
+/-- Retain the selected original procedure and the checked path to
+the graph used to verify the worker. -/
+structure Origin (source target : Checked) (root : String) (n k : Nat) where
   proc : CheckedProc
   selected : source.findProc? root = some proc
-  physical : WordFrame proc.decl sig.inputs.width sig.output.width
-  optimized : Optimization.Certificate source code.target.graph root
+  physical : WordFrame proc.decl n k
+  path : Compiler.Rendered.Path source root target
 
-def link (code : Lowered sig graph root value action) (source : Checked) :
-    Except Optimization.Failure (Link code source) := do
+def Body.origin (b : Body a n k graph root unit) : Origin graph graph root n k :=
+  ⟨b.image.proc,b.image.selected,b.frame,.direct⟩
+
+def compare (source target : Checked) (root : String) (n k : Nat) :
+    Except Optimization.Failure (Origin source target root n k) := do
   match selected : source.findProc? root with
   | none => throw ⟨root,none,"missing source worker"⟩
   | some original =>
-    if h : WordFrame original.decl sig.inputs.width sig.output.width then
-      let optimized ← Optimization.validate source code.target.graph root
-      return ⟨original,selected,h,optimized⟩
+    if h : WordFrame original.decl n k then
+      return ⟨original,selected,h,.optimized (← Optimization.validate source target root)⟩
     throw ⟨root,none,"original frame differs from the declared words"⟩
 
-def Link.chain {code : Lowered sig graph root value action} (proof : Link code source) :
-    Compiler.Rendered.Chain source graph root code.call.public_.adapter.target code.call.product.unit :=
-  ⟨proof.proc,proof.selected,code.target,proof.optimized,code.call.body.image⟩
+abbrev Link (code : Lowered sig graph root value action) (source : Checked) :=
+  Origin source code.target.graph root sig.inputs.width sig.output.width
+
+def link (code : Lowered sig graph root value action) (source : Checked) :
+    Except Optimization.Failure (Link code source) :=
+  compare source code.target.graph root sig.inputs.width sig.output.width
 
 /-- The report distinguishes the direct, optimized and intermediate
 proofs. The intermediate witness carries the missing source link. -/

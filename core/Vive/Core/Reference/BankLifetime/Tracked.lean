@@ -9,31 +9,31 @@ open Scheduler (Activation Task World boot)
 open Table (Flow)
 open Interleaving.Schedule (run)
 
-variable {p : Checked} {args : Slots} {t u : Task}
+variable {rule : Classifier} {p : Checked} {args : Slots} {t u : Task}
 
 /-- Ownership supplied directly by the caller starts at generation zero
     in the scheduler's empty argument bank. Track its origin separately
     from generations minted by an allocation instruction. -/
-structure Tracked (p : Checked) (args : Slots) (task : Task) (world : World) : Prop where
-  plan : Covered p
-  control : Admitted p args.size task
+structure Tracked (p : Checked) (args : Slots) (task : Task) (world : World) (rule : Classifier := defaultRule) : Prop where
+  plan : Covered p rule
+  control : Admitted p args.size task rule
   space : args.size ≤ 2^63
   lineage : Flow (suppliedBanks args) (2^63) (positions task) world.nextBank
 
-theorem Tracked.named (live : Tracked p args t w) : (positions t).NamedBelow w.nextBank :=
+theorem Tracked.named (live : Tracked p args t w rule) : (positions t).NamedBelow w.nextBank :=
   live.lineage.named (supplied_names live.space)
 
-theorem Tracked.then (live : Tracked p args t w) (ok : Admitted p args.size u) (part : Transition t w u z) :
-    Tracked p args u z := ⟨live.plan,ok,live.space,live.lineage.trans part⟩
+theorem Tracked.then (live : Tracked p args t w rule) (ok : Admitted p args.size u rule) (part : Transition t w u z) :
+    Tracked p args u z rule := ⟨live.plan,ok,live.space,live.lineage.trans part⟩
 
 theorem Tracked.schedule (live : Tracked p args t w) (ran : run p cfg policy t w ticks = .ok (u,z)) :
     Tracked p args u z ∧ Transition t w u z := by
   obtain ⟨ok,part⟩ := live.control.schedule live.plan ran
   exact ⟨live.then ok part,part⟩
 
-theorem Covered.host (plan : Covered p) (found : p.findProc? name = some q)
+theorem Covered.host (plan : Covered p rule) (found : p.findProc? name = some q)
     (arity : args.size = q.decl.args.length) (space : args.size ≤ 2^63) :
-    Tracked p args (boot q args grants mem 17).1 (boot q args grants mem 17).2 :=
+    Tracked p args (boot q args grants mem 17).1 (boot q args grants mem 17).2 rule :=
   ⟨plan,plan.start found arity,space,supplied_start⟩
 
 /-- The boundary where a supplied owner's default epoch can coincide
@@ -45,7 +45,7 @@ def ImportedZero (args : Slots) (first last : Table) (key : References.View) (to
 def Continuous (mid : Table) (key : References.View) (realm token other : Nat) (xs ys : Array UInt64) :=
   ∃ ms, mid.Holds key realm token ms ∧ other = token ∧ xs.size ≤ ms.size ∧ ms.size ≤ ys.size
 
-theorem Tracked.interval (live : Tracked p args t w)
+theorem Tracked.interval (live : Tracked p args t w rule)
     (first : (positions t).Holds key realm token xs)
     (pre : Transition t w mid v) (post : Transition mid v u z)
     (last : (positions u).Holds key realm other ys) :

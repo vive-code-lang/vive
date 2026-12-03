@@ -276,12 +276,11 @@ def taskRoots (m : CheckedModule) : Except String (Array TaskCall) := do
     for name in fn.calls do todo := todo.push (name,site,fn.path,firstEdit.isSome)
   return todo
 
-/-- Check the closed call graph of the parent and every dispatched worker.
-    A provider cannot establish purity by omitting an effect annotation. -/
-def validate (m : CheckedModule) : Except String Unit := do
-  unless m.functions.any (·.effects.contains "spawn") do return
+/-- Start the worker closure in the order and modes selected by scope admission. -/
+def checkWorkers (m : CheckedModule) (roots : Array TaskCall) : Except String Unit := do
+  if roots.isEmpty then return
   let index := m.functions.foldl (fun (map : Std.HashMap String CheckedFunction) f => map.insert f.decl.name.text f) {}
-  let mut todo ← taskRoots m
+  let mut todo := roots
   let mut seen : Std.HashSet (String × Bool) := {}
   let mut i := 0
   while h : i < todo.size do
@@ -303,5 +302,10 @@ def validate (m : CheckedModule) : Except String Unit := do
       failAt fn.path fn.decl.name.toSite "S_UNSUPPORTED" "a mutable task helper requires at most one edit Bytes root"
     pureBlock m.types fn body (if mutable then .editable else .readonly)
     for callee in fn.calls do todo := todo.push (callee,fn.decl.name.toSite,fn.path,mutable)
+
+/-- Check the closed call graph of the parent and every dispatched worker.
+    A provider cannot establish purity by omitting an effect annotation. -/
+def validate (m : CheckedModule) : Except String Unit := do
+  checkWorkers m (← taskRoots m)
 
 end Vive.Surface.Concurrency

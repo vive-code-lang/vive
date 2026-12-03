@@ -21,9 +21,7 @@ private theorem raw_from {slots : Slots} {args : List UInt64}
     rw [List.length_cons,List.range'_succ,List.map_cons]
     apply Located.cons
     · exact known 0 _ rfl
-    · simp [Domain.contains,Domain.word,UInt64.le_iff_toNat_le]
-      have := x.toNat_lt
-      omega
+    · exact Domain.contains_word x
     · apply ih
       intro i w h
       have := known (i+1) w h
