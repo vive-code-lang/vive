@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Renderer.Floating.Flow.Optimized
+import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Expressions.Reader
 
 open ViveProofs.Expressions
@@ -55,3 +55,9 @@ run_cmd
   let target := trunc.issued.steps.image
   unless decide target.Forward do throwError "expected a termination certificate for f64_trunc_u64"
   IO.println s!"Certified f64_trunc_u64 through optimization and {target.body.pcs.length} C blocks."
+
+open Vive.Compiler.Correspondence.Conversion in
+run_cmd
+  let files ← Vive.Source.load "../../core/std/int_float.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certify files "i64_to_f64" (signed .binary64))
+  IO.println "Certified signed nearest-even rounding from every i64_to_f64 input to the emitted result."
