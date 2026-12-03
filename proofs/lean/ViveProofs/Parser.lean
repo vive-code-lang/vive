@@ -2,6 +2,7 @@
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
 import ViveProofs.Parser.Layout.Retained.Physical
+import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Stack
 
 /-!
@@ -54,6 +55,10 @@ bodies. The physical case starts from the mixed scalar scan.
 `Layout.Calls.place_iff` derives the exact normalization of whitespace
 call operands. `Calls.preservation` keeps every original token in
 order and locates each inserted delimiter at an original site.
+`Layout.Template.template_iff` specifies how a static family rejoins
+interpolated names. Their spellings consist of exact contiguous
+token intervals on the same physical row. `Template.row_iff` then
+derives each substitution and column shift under the row bindings.
 After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family
 resolution, line emission and final closure. `Layout.Printed.opens_iff`

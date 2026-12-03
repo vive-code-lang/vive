@@ -370,11 +370,9 @@ partial def expandStatic (codes : Codes) (path : String) (tokens : Array Token) 
       continue
     let template := rowTemplate (tokens.extract first stop)
     for row in family.rows do
-      let bindings := Std.HashMap.ofList (family.names.toList.zip row.toList)
       -- A synthetic block scopes each copy, including single-line template bodies.
       result := result.push ({head with column := head.column-removed}.toSite.token "{")
-      let rowTokens := template.map fun t =>
-        {t with text := bindName bindings t.text, column := t.column-shift-removed}
+      let rowTokens := bindRow family.names row (shift+removed) template
       let body ← expandStatic codes path (rowTokens.push tokens.back!)
       result := result ++ body.pop
       result := result.push ({head with column := head.column-removed}.toSite.token "}")
