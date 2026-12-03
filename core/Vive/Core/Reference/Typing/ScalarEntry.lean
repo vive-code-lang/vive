@@ -49,7 +49,7 @@ theorem Internal.calls (h : Internal p) : LocalCalls p root n :=
 
 /-- The physical slot row at an observed PC is obtained directly from
     the declarative typing, including when a callee allocates a pool. -/
-theorem prefix_scalars (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_scalars (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (supplied : Supplies p m oracle) (entry_ : ScalarEntry q.decl)
     (lookup : p.findProc? root = some q) (args : Inputs p.records q.decl values)
