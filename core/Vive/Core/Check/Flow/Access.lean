@@ -47,7 +47,8 @@ private theorem ticket {u : Unit} {s : Live} {i : Nat} (h : ScopedRecords.checkS
   · contradiction
   exact congrArg some eq
 
-theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
+theorem duties_of_move (one : simple op)
+    (move_ : ∀ a b, op = .move a b → Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op)) :
     Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op) := by
   cases op
   case' bank v | destination v => cases v
@@ -55,16 +56,21 @@ theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
   all_goals try contradiction
   all_goals dsimp only [Obligations]
   all_goals try (unfold Ensures; exact fun _ _ => trivial)
-  case move src dst =>
-    unfold Ensures
-    intro _ _ origin mem
-    simp [roots dst] at mem
+  case move src dst => exact move_ _ _ rfl
   all_goals simp only [transfer,bind_assoc,ensures_bind,ensures_pure]
   all_goals intros
   all_goals repeat' first
     | exact ticket (by assumption)
     | exact (unheld (by assumption)).available
     | apply And.intro
+
+theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
+    Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op) := by
+  apply duties_of_move one
+  rintro a b rfl
+  unfold Ensures
+  intro _ _ origin mem
+  simp [roots b] at mem
 
 def guard (ty : Nat → Ty) : Op → Option Nat
   | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if ty dst == .mutbytes then some src else none

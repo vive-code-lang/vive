@@ -375,6 +375,18 @@ fn inspect(input:ref<word>, ignored:word) -> out
 fn coupled edit b:Box -> out
   return inspect(&b.left.x,bump(edit b.y)?)?"
   framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z")]
+  -- A missing final reassembly can leave the ordinary action
+  -- schedule intact while losing the edited field in the output.
+  let (g,names) ← IO.ofExcept (holders.prepareRoots "coupled")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone holders) holders g names "coupled")
+  let q ← IO.ofExcept (g.procedure "coupled")
+  let .ok (some (.framed s)) := fileCatalog borrowed holders "coupled" | throw (IO.userError "missing coupled")
+  let code : Array Instr := q.code.map fun ins => match ins with
+    | .step (.pack ..) y _ => .jump y
+    | _ => ins
+  let skipped := {q with graph := SSA.build q.decl code (SSA.signatures (g.procs.map (·.decl)))}
+  discard <| IO.ofExcept (Frame.certifyCommands v.context g skipped (Framed.script s holders "coupled" q.decl.origin))
+  if (Framed.Body.certify s v.context g skipped).isOk then throw (IO.userError "lost the restored field in the returned box")
   let (loops,q) ← unit "places: word
 fn count val first last -> n
   n = 0
