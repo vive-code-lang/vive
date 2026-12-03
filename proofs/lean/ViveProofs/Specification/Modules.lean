@@ -231,4 +231,17 @@ theorem ModuleCertificate.programVerdict (c : ModuleCertificate files configure)
   rw [(c.get _ mem).translation.replay]
   rfl
 
+/-- Every local body of the captured provider-backed client carries the
+    proved sourceProgram claim in the public inventory. -/
+theorem ClientModuleCertificate.programVerdict (c : ClientModuleCertificate snapshot)
+    (done : Coverage.inventory c.input.program (Coverage.ownedByFile c.input.root)
+      c.input.evidence = .ok output)
+    (at_ : (Coverage.inventoryEntries c.input.program (Coverage.ownedByFile c.input.root))[i]? = some q) :
+    Coverage.programVerdict? output i = some (.string "proved") := by
+  have mem : q.decl.name ∈ c.roots := List.mem_map_of_mem (f := fun q : CheckedProc => q.decl.name)
+    (List.mem_of_getElem? at_)
+  apply (captureProgram_iff snapshot c.admitted done at_).mpr
+  rw [(c.get _ mem).translation.replay]
+  rfl
+
 end ViveProofs.Specification

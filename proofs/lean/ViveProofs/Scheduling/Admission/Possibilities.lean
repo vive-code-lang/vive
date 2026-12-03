@@ -20,12 +20,18 @@ theorem Launches.pattern (log : Launches keys items) : Pattern keys (Admission.d
     · exact .inr ⟨k,List.mem_cons_of_mem _ mem,e⟩
 
 namespace Catalog
-variable (c : Catalog src compiled root target)
+variable (c : Catalog src compiled root target) {id : Option String}
+
+theorem pattern (h : id ∈ c.choices) : Pattern c.keys (c.caseKeys id) := by
+  rcases List.mem_cons.mp h with rfl | h
+  · exact .inl rfl
+  obtain ⟨name,member,rfl⟩ := List.mem_map.mp h
+  exact .inr ⟨_,c.covered.mem_iff.mpr (List.mem_map.mpr ⟨name,member,rfl⟩),rfl⟩
 
 theorem pick (p : Pattern c.keys missed) : ∃ id ∈ c.choices, c.caseKeys id = missed := by
   rcases p with rfl | ⟨k,mem,rfl⟩
   · exact ⟨none,List.mem_cons_self,rfl⟩
-  obtain ⟨name,seen,rfl⟩ := List.mem_map.mp (c.covered k mem)
+  obtain ⟨name,seen,rfl⟩ := List.mem_map.mp (c.covered.mem_iff.mp mem)
   exact ⟨some name,List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,seen,rfl⟩),rfl⟩
 
 /-- Possible return packets with their complete final memories,
