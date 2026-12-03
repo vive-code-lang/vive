@@ -509,6 +509,8 @@ fn bump edit pos -> old ! old
 fn plus left right -> out
   return left +% right
 fn caller val n -> out
+  if n == 0 || bump(edit n)? == 4
+    return n
   return plus(n,bump(edit n)?)?"
   let (g, names) ← IO.ofExcept (p.prepareRoots "caller")
   let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "caller")
@@ -516,6 +518,11 @@ fn caller val n -> out
   let q ← IO.ofExcept (g.procedure "caller")
   let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
   let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+  let some guard_ := plan.conditions[0]? | throw (IO.userError "missing condition")
+  let .binary t left right := guard_.term | throw (IO.userError "missing disjunction")
+  let wrong := Framed.Condition.Site.mk (.binary {t with text := "&&"} left right) guard_.atoms guard_.yes guard_.no
+  if (wrong.check (Frame.Expansion.source b)).isOk then
+    throw (IO.userError "accepted the wrong branch for the editing operand")
   let some site := plan.calls.find? (·.target.text == "plus") | throw (IO.userError "missing plus")
   let inv ← IO.ofExcept (site.call b.script)
   let some x := site.arguments.inputs.head? | throw (IO.userError "missing first argument")
