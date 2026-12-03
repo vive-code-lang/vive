@@ -8,6 +8,7 @@ import Vive.Core.Reference.Library.WordVector.Insert.Reader
 import Vive.Core.Reference.Library.WordVector.Erase.Reader
 import Vive.Core.Reference.Library.WordVector.Transfer.Reader
 import Vive.Core.Reference.Library.WordVector.Resize.Reader
+import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -141,10 +142,19 @@ private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
   let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per word of requested length change"
   return operation "VC-007" "vector.resize" (withField spec "referenceInstructionBound" (encode cost))
 
+private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
+  let d ← WordVector.Dedup.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordVector.Dedup.contents"]
+    ["Collapses each run of adjacent equal words into one word, preserving order and the original capacity",
+     "Always returns Ok(0) with a valid owner and the exact initial allocator state"] vectorAssumptions
+  let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per original word"
+  return operation "VC-007" "vector.dedup" (withField spec "referenceInstructionBound" (encode cost))
+
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf .word)) => vectorRead p proc
-  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity p proc <|> vectorInsert p proc <|> vectorErase p proc <|> vectorTransfer p proc <|> vectorResize p proc
+  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity p proc <|> vectorInsert p proc <|> vectorErase p proc <|> vectorTransfer p proc <|> vectorResize p proc <|> vectorDedup p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 
