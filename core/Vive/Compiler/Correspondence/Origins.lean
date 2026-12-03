@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Recipes
+import Vive.Compiler.Correspondence.Alignment
 
 namespace Vive.Compiler.Correspondence.Selection
 open Core
@@ -80,11 +81,35 @@ def Context.frame (c : Context) (i : ProcInstance) (n : String) (raw : Package.B
 
 def Context.expansion (c : Context) := action c.keys c.source c.linked c.named
 
+/-- A dead call can target a worker absent from the concrete instance
+    graph. The placeholder preserves PC numbering and is never visited. -/
+def materialize (raw : Array Instr) (pc : Nat) : Option Action → Result Action
+  | some a => .ok a
+  | none =>
+    if (raw[pc]? matches some (.step (.call ..) ..)) && Alignment.unreachable raw pc then
+      .ok ⟨[],.fault⟩
+    else .error s!"unresolved source action {pc}"
+
+theorem materialize_omitted (h : materialize raw pc none = .ok placeholder) :
+    (raw[pc]? matches some (.step (.call ..) ..)) ∧ ¬ Alignment.Live raw pc := by
+  by_cases both : ((raw[pc]? matches some (.step (.call ..) ..)) && Alignment.unreachable raw pc) = true
+  · obtain ⟨call,dead⟩ := Bool.and_eq_true_iff.mp both
+    exact ⟨call,Alignment.unreachable_sound dead⟩
+  · simp only [materialize,both,↓reduceIte,reduceCtorEq] at h
+
+/-- Check reachability again in the assembled graph, independently of
+    the placement of prelude instructions. -/
 def Implements (code : Array Instr) (pc : Nat) : Option Action → Prop
   | some a => Sequence code pc a.last a.pre
-  | none => False
+  | none => Alignment.unreachable code pc = true
 
 instance : Decidable (Implements code pc a) := by cases a <;> unfold Implements <;> infer_instance
+
+theorem Implements.visited (h : Implements code pc a) (live : Alignment.Live code pc) :
+    ∃ op, a = some op ∧ Sequence code pc op.last op.pre := by
+  cases a with
+  | some op => exact ⟨op,rfl,h⟩
+  | none => exact False.elim (Alignment.unreachable_sound h live)
 
 abbrev Faithful (c : Context) (i : ProcInstance) (raw : Package.Body) (q : CheckedProc) :=
   raw.decl.name = i.name ∧ raw.decl.params.length = i.types.length ∧
@@ -112,7 +137,7 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
       match callback : c.callback i raw.decl with
       | none => throw s!"{i.name}: callback selection differs"
       | some cb =>
-        let acts := raw.code.mapIdx fun pc ins => (c.expansion i raw pc ins).getD ⟨[],.fault⟩
+        let acts ← raw.code.mapIdxM fun pc ins => materialize raw.code pc (c.expansion i raw pc ins)
         let q := physical (c.frame i name raw cb) (assemble acts)
           (.explicit raw.unwind) (raw.occupied.map Occupancy.narrow)
         if valid : Faithful c i raw q then
@@ -125,13 +150,12 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
     return ⟨q,.inr (by rw [equal]; exact ⟨selected,recipe⟩)⟩
   | _,_ => throw s!"{name}: no unique origin for this worker"
 
-theorem Original.instruction (o : Original c i raw q) (hit : raw.code[pc]? = some ins) :
+theorem Original.instruction (o : Original c i raw q) (hit : raw.code[pc]? = some ins)
+    (live : Alignment.Live q.code pc) :
     ∃ a, c.expansion i raw pc ins = some a ∧ Sequence q.code pc a.last a.pre := by
   obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
   have proof := o.faithful.2.2.2 pc (List.mem_range.mpr bound)
   rw [getElem!_pos raw.code pc bound,eq] at proof
-  cases h : c.expansion i raw pc ins with
-  | none => simp [h,Implements] at proof
-  | some a => exact ⟨a,rfl,by simpa [h,Implements] using proof⟩
+  exact proof.visited live
 
 end Vive.Compiler.Correspondence.Selection

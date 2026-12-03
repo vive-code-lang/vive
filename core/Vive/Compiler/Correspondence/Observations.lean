@@ -96,6 +96,16 @@ inductive History (graph : Checked) (dec : Proc) (read : Nat → Option Instr) (
 abbrev Actual (g : Checked) (q : CheckedProc) := History g q.decl (q.code[·]?) (fun _ _ => false)
 abbrev Authored (s : Program) (decl : Proc) := History s.graph decl s.read (allowed s.script)
 
+/-- Each observed source command is in the selection proof, including
+    on refusal and after any intervening local transfer. -/
+theorem Authored.live (h : Authored s dec policy start i slots events) :
+    Alignment.Live s.schedule.code i := by
+  induction h with
+  | start => exact .entry
+  | jump _ hit ih => exact ih.jump hit
+  | act _ hit _ ih => exact ih.branch hit (by split <;> simp)
+  | localTransfer _ _ _ ih => exact ih
+
 theorem Actual.visit (ran : Actual g q policy start pc slots events) :
     Analysis.Visit (RawStep q policy) start pc slots := by
   induction ran with

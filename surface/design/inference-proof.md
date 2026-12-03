@@ -138,6 +138,13 @@ It checks the expansion of both brace and framed bodies against the
 selected Core instructions. A retained body that fails this check cannot
 fall back to the checked instructions.
 
+Specialization may omit a worker called only from unreachable code.
+For example, moving an owned record directly to the result can leave
+an unused finalizer. The reader checks that the call is unreachable
+from entry in both the original and assembled commands, following
+each jump and both outcomes. A missing worker on any reachable
+edge fails the proof.
+
 At each reachable branch the proof relates the chosen paths. It checks
 the saved values of earlier operands and the guards of recorded word
 operations. Copies may occupy different registers at the two sites only

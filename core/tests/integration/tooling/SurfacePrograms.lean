@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence
+import Vive.Compiler.Coverage.File
 
 open Vive Core Compiler.Correspondence
 
@@ -174,6 +174,24 @@ private def packages : IO Unit := do
     let cert ← IO.ofExcept (Whole.certify (packageCatalog [a] p units) v)
     unless cert.members.all (·.authored.isSome) do throw (IO.userError "lost a closed source instance")
 
+/-- Direct transfer leaves the generated vector finalizer unreachable.
+    Give the skipped block a failure edge without adding the missing worker. -/
+private def skippedCleanup : IO Unit := do
+  let input ← Compiler.Coverage.loadFile "../surface/tests/records/owned-wrappers/factories/source.vive"
+    (some "std/owned_vector.vive")
+  let entry := "forward"
+  let (g,names) ← IO.ofExcept (input.program.prepareRoots entry)
+  let source := Selection.standalone input.program
+  let v ← IO.ofExcept (Selection.validate source input.program g names entry)
+  let .client catalog := input.evidence | throw (IO.userError "missing client syntax")
+  discard <| IO.ofExcept (Whole.certify catalog v)
+  let some raw := source.read entry | throw (IO.userError "missing forwarding body")
+  let some (.jump next) := (raw.code[0]? : Option Instr) | throw (IO.userError "missing cleanup block")
+  let changed := {raw with code := raw.code.set! 0 (.step .choice next 1)}
+  let context := {v.context with source := {source with
+    definition := fun n => if n == entry then some changed else source.definition n}}
+  if (context.worker entry).isOk then throw (IO.userError "lost a reachable finalizer")
+
 def main : IO Unit := do
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
@@ -184,4 +202,5 @@ def main : IO Unit := do
   specialized
   packages
   forwarding
+  skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

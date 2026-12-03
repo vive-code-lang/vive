@@ -353,31 +353,30 @@ structure Schedule (s : Script) (c : Selection.Context) where
 
 def Script.schedule (s : Script) (c : Selection.Context) : Result (Schedule s c) := do
   let action := s.action c
-  let ops ← (Array.range s.forms.size).mapM fun i =>
-    (action i).elim (throw s!"unresolved source action {i}") pure
+  let ops ← (Array.range s.forms.size).mapM fun i => do
+    if let some a := action i then return a
+    Selection.materialize s.raw.code i none
   let code := Selection.assemble ops
   if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i)) ∧
       ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_ then
     return ⟨code,same.1,same.2⟩
   else throw "selected calls, prelude or exits differ from authored commands"
 
-theorem Schedule.action (l : Schedule s c) (bound : i < s.forms.size) :
+theorem Schedule.action (l : Schedule s c) (bound : i < s.forms.size) (live : Alignment.Live l.code i) :
     ∃ ins a, s.fetch i = some ins ∧ c.expansion ⟨s.frame.name,[]⟩ s.raw i ins = some a ∧
       Selection.Sequence l.code i a.last a.pre := by
   have selected := l.selected i (List.mem_range.mpr bound)
-  cases h : s.action c i with
-  | none => simp [h,Selection.Implements] at selected
-  | some a =>
-    obtain ⟨ins,site,args⟩ := Option.bind_eq_some.mp h
-    exact ⟨ins,a,site,args,by simpa [h,Selection.Implements] using selected⟩
+  obtain ⟨a,chosen,steps⟩ := selected.visited live
+  obtain ⟨ins,site,args⟩ := Option.bind_eq_some.mp chosen
+  exact ⟨ins,a,site,args,steps⟩
 
 theorem Schedule.call {i : Nat} (l : Schedule s c)
-    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge)) :
+    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge)) (live : Alignment.Live l.code i) :
     ∃ inst symbol yes no, s.next i true edge = some yes ∧ s.next i false edge = some no ∧
       Selection.choose c.source.bindings (.ofCall n ts []) = some inst ∧
       c.linked.selectMethod (.ofCall n ts []) = .ok inst ∧ Selection.instanceOf c.named symbol = some inst ∧
       l.code[i]? = some (.step (.call symbol [] args ws) yes no) := by
-  obtain ⟨_,_,fetch,expand,executed⟩ := l.action (Array.getElem?_eq_some_iff.mp site).1
+  obtain ⟨_,_,fetch,expand,executed⟩ := l.action (Array.getElem?_eq_some_iff.mp site).1 live
   obtain ⟨form,found,fetch⟩ := Option.bind_eq_some.mp fetch
   cases Option.some.inj (site.symm.trans found)
   obtain ⟨yes,left,more⟩ := Option.bind_eq_some.mp fetch
@@ -410,7 +409,7 @@ def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Re
   let d := c.frame inst d.name raw none
   unless d.locals.all (fun slot => decide (Selection.Stored c.pool slot)) do throw "missing source byte literal"
   let ops ← code.zipIdx.mapM fun (ins,pc) =>
-    (c.expansion inst raw pc ins).elim (throw "unknown concrete worker") pure
+    Selection.materialize code pc (c.expansion inst raw pc ins)
   return CheckedProc.ofCode d (Selection.assemble ops) (calls := SSA.signatures (graph.procs.map (·.decl)))
 
 end Vive.Compiler.Correspondence.Frame

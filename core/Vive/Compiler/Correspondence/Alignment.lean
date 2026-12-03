@@ -116,6 +116,59 @@ structure Site (p q : Checked) (names : List String) (a b : CheckedProc) (i j : 
   local_ : a.decl.nativeLeaf = none
   reached : Point p q a b i j
 
+/-- Reachability includes both step edges, even when the selected
+    implementation cannot refuse. -/
+private def targets (code : Array Instr) (pc : Nat) : Result (List Nat) :=
+  .ok ((code[pc]?.getD .fault).mapEdges () (fun _ _ => ()) |>.map Prod.fst)
+
+abbrev Live (code : Array Instr) := Reach [0] (targets code)
+
+theorem Live.entry : Live code 0 := .root (by simp)
+
+theorem Live.jump (h : Live code i) (hit : code[i]? = some (.jump j)) : Live code j :=
+  .step h (show targets code i = .ok [j] by simp [targets,hit]) (by simp)
+
+theorem Live.branch (h : Live code i) (hit : code[i]? = some (.step op y n))
+    (next : j = y ∨ j = n) : Live code j :=
+  .step h (show targets code i = .ok [y,n] by simp [targets,hit]) (by simpa using next)
+
+/-- Needed only for a command whose worker has no selected instance. -/
+def unreachable (code : Array Instr) (pc : Nat) : Bool :=
+  (reachableFromRoots [0] (targets code)).toOption.any fun reached => !reached.contains pc
+
+theorem unreachable_sound (h : unreachable code i = true) : ¬ Live code i := by
+  unfold unreachable at h
+  cases found : reachableFromRoots [0] (targets code) <;> simp [found,Except.toOption] at h
+  intro visit
+  exact h (((reachableFromRoots_exact found).2.1 _).mpr visit)
+
+private theorem left_visit (h : Reach [(0,0)] (edges p q a b) pair) : Live a.code pair.1 := by
+  induction h with
+  | root mem =>
+    cases List.mem_singleton.mp mem
+    exact .entry
+  | @step current cs child before hit member ih =>
+    unfold edges at hit
+    dsimp only at hit
+    split at hit
+    · rename_i k at_
+      cases hit
+      cases List.mem_singleton.mp member
+      exact ih.jump at_
+    · rename_i op y n at_
+      split at hit <;> try contradiction
+      split at hit <;> try contradiction
+      cases hit
+      apply ih.branch at_
+      unfold branches at member
+      split at member <;> simp at member
+      · cases member; exact .inl rfl
+      · rcases member with rfl|rfl <;> simp
+    · split at hit <;> cases hit; contradiction
+    · contradiction
+
+theorem Site.live (s : Site p q names a b i j) : Live a.code i := left_visit s.reached
+
 theorem Body.enter (pair : Body p q names a b) (local_ : a.decl.nativeLeaf = none) :
     Site p q names a b 0 0 := ⟨pair,local_,.root (by simp)⟩
 

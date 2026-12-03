@@ -154,7 +154,7 @@ theorem wordCopy (o : Original cert.context i raw a)
     ∃ l r, b.code[Alignment.head b j]? = some (.step (.set d (.reg s)) l r) ∧
       Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
       runOp policy slots m (.set d (.reg s)) = runOp policy slots m (.scalar d (.copy s)) := by
-  obtain ⟨act,picked,sequence⟩ := o.instruction hit
+  obtain ⟨act,picked,sequence⟩ := o.instruction hit site.live
   simp [Context.expansion,context,action,plan,instruction,formal,actual] at picked
   subst act
   obtain ⟨l,r,h,yes,_⟩ := site.step sequence
@@ -172,7 +172,7 @@ theorem view (o : Original cert.context i raw a)
       b.code[Alignment.head b j]? = some (.step (.object (.view d s x n shape.layout)) l r) ∧
       Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
       Alignment.Site cert.meaning graph cert.forward.names a b z r := by
-  obtain ⟨act,picked,sequence⟩ := o.instruction hit
+  obtain ⟨act,picked,sequence⟩ := o.instruction hit site.live
   simp only [Context.expansion,context,action,plan,instruction] at picked
   cases layout : ObjectShape.ofType src.records (elem.subst (raw.decl.params.zip i.types)) <;>
     simp [specializedObject,formal,changed,layout,Except.toOption] at picked
@@ -191,7 +191,7 @@ theorem call (o : Original cert.context i raw a)
       Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
       (Alignment.refusal cert.meaning graph (.call symbol [] args ws) →
         Alignment.Site cert.meaning graph cert.forward.names a b z r) := by
-  obtain ⟨act,picked,sequence⟩ := o.instruction hit
+  obtain ⟨act,picked,sequence⟩ := o.instruction hit site.live
   cases selection : target src linked named (.ofCall n ts (raw.decl.params.zip i.types)) <;>
     simp [Context.expansion,context,action,plan,instruction,selection] at picked
   rename_i symbol
@@ -270,7 +270,7 @@ theorem key (o : Original cert.context i raw a)
       Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
       (Alignment.refusal cert.meaning graph (.call symbol [] args []) →
         Alignment.Site cert.meaning graph cert.forward.names a b z r) := by
-  obtain ⟨_,picked,seq⟩ := o.instruction hit
+  obtain ⟨_,picked,seq⟩ := o.instruction hit site.live
   simp only [Context.expansion,context,action,request] at picked
   obtain ⟨typed,present,rfl⟩ := Recipe.invoked picked
   obtain ⟨w,library⟩ := Option.isSome_iff_exists.mp present

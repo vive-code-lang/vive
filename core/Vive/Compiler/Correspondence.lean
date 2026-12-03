@@ -158,6 +158,7 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
 
 private def selected (packageInput : Bool) : Value :=
   proved (["Selection.Validation.entry","Selection.Validation.call",
+        "Selection.materialize_omitted","Selection.Implements.visited","Alignment.Site.live","Frame.Order.Authored.live",
         "Selection.Validation.callback","Selection.Validation.key","Selection.Validation.derived",
         "Selection.Validation.view","Selection.Validation.wordCopy",
         "Selection.Validation.traversal","Selection.Validation.observedKey","Traversal.field_order","Traversal.Matches.execution",
