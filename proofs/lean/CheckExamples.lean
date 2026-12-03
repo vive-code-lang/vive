@@ -9,24 +9,37 @@ import ViveProofs.Grammar
     about every snapshot for which a reader returns a certificate. -/
 open ViveProofs
 
+private def grammarCases : IO (Array System.FilePath) := do
+  let root : System.FilePath := "../.."
+  let mut files := #[]
+  for f in ← System.FilePath.readDir (root / "surface/spec/examples") do
+    if f.path.extension == some "vive" then files := files.push f.path
+  let manifest ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile (root / "docs/spec/compatibility.json")))
+  for fixture in ← IO.ofExcept (manifest.getObjValAs? (Array Lean.Json) "fixtures") do
+    if (fixture.getObjValAs? Bool "grammar").toOption == some true then
+      files := files.push (root / (← IO.ofExcept (fixture.getObjValAs? String "path")))
+  return files
+
 run_cmd
   let ebnf ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
-  let rules ← IO.ofExcept (Grammar.read ebnf)
-  let mut checked := 0
-  for exampleFile in ← System.FilePath.readDir "../../surface/spec/examples" do
-    if exampleFile.path.extension == some "vive" then
-      let text ← IO.FS.readFile exampleFile.path
-      discard <| IO.ofExcept (Grammar.recognize rules "program" exampleFile.path.toString text)
-      checked := checked + 1
-  IO.println s!"Checked Surface syntax for {checked} examples using {rules.length} EBNF productions."
+  let rules := (← IO.ofExcept (Grammar.readEdition ebnf)).rules
+  let cases ← grammarCases
+  for path in cases do
+    discard <| IO.ofExcept (Grammar.recognize rules "program" path.toString (← IO.FS.readFile path))
+  IO.println s!"Checked Surface syntax for {cases.size} sources using {rules.length} EBNF productions."
 
   let files ← Vive.Source.load "../../surface/spec/examples/checked-division.vive"
   let division ← IO.ofExcept (Examples.Division.certify files)
   discard <| IO.ofExcept (Expressions.fromExpression division.quotient.cert.translation)
   discard <| IO.ofExcept (Expressions.fromExpression division.remainder.cert.translation)
-  discard <| IO.ofExcept (Specification.certify files "quotient")
+  discard <| IO.ofExcept (Grammar.certifyFile ebnf files "quotient")
   let [(_, text)] := files.texts | throwError "expected a standalone division module"
   discard <| IO.ofExcept (Grammar.certifyBrace ebnf text "remainder")
+
+  -- The framed closure and the indented callback use their defining files.
+  for (path, entry) in [("callable/closure.vive", "sum"), ("foreign_callback/typed.vive", "weighted")] do
+    let sources ← Vive.Source.load ("../../core/tests/integration/" ++ path)
+    discard <| IO.ofExcept (Grammar.certifyFile ebnf sources entry)
 
   let guards ← Vive.Source.load "../../surface/tests/programs/scalars.vive"
   discard <| IO.ofExcept (Expressions.Boolean.certifyFile guards "boolean")

@@ -1,95 +1,89 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Keywords
+import ViveProofs.Grammar.Modules
 import ViveProofs.Grammar.Read
-import ViveProofs.Grammar.Search
 import ViveProofs.Specification
 
 /-!
 # Surface S0 syntax
 
 The EBNF and the program are separate inputs. A sentence has a derivation
-under the named production for the entire token stream of the source, up
-to the lexer’s end marker. The chart search supplies a tree to an independent
-checker. The same source text can then enter the usual compiler proof.
-
-The grammar describes token order. The frontend supplies precedence,
-name resolution and the interpretation of the resulting syntax. Layout
-tokens for indented forms require a separate vocabulary and tokenizer.
+under the named production for the entire token stream of the source. The
+same source text can then enter the usual compiler proof. The frontend
+supplies precedence, name resolution and interpretation of the syntax.
 -/
 
 namespace ViveProofs.Grammar
-open Vive.Surface (Token ParsedModule lex parseModule)
 
-/-- For a successful value lexer the production parser consumes its exact
-    token array. This also covers token arrays on which parsing fails. -/
-theorem parser_uses_tokens (path : String) :
-    ∃ parse : Array Token → Except String ParsedModule, ∀ text ts,
-    lex path text 1 = .ok ts → parseModule path text = parse ts := by
-  refine ⟨?_, ?_⟩
-  rotate_left
-  intro text ts h
-  unfold parseModule
-  change ((match lex path text 1 with | .ok t => pure t | .error e => _) >>= _) = _
-  rw [h]
-  simp only [pure_bind]
-  exact rfl
-
-/-- The production lexer supplies every token up to its final marker. -/
-def Sentence (g : Rules) (rule path text : String) : Prop :=
-  ∃ ts : Array Token, lex path text 1 = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
-    Derives g Lexical.vocabulary (.ref rule) ts.toList.dropLast
-
-/-- The relation includes exactly the token streams with a finite tree that
-    the checker consumes in full. -/
-theorem sentence_iff (h : lex path text 1 = .ok ts) (eof : ts.back?.map (·.text) = some "<eof>") :
-    Sentence g rule path text ↔
-      ∃ tree, check g Lexical.vocabulary (.ref rule) ts.toList.dropLast tree := by
-  constructor
-  · rintro ⟨_, same, _, d⟩
-    cases Except.ok.inj (same.symm.trans h)
-    exact derives_iff.mp d
-  · intro valid
-    exact ⟨ts, h, eof, derives_iff.mpr valid⟩
-
-def recognize (g : Rules) (rule path text : String) : Except String (PLift (Sentence g rule path text)) := do
-  match h : lex path text 1 with
-  | .error reason => throw reason
-  | .ok ts =>
-    if eof : ts.back?.map (·.text) = some "<eof>" then
-      let v := Lexical.vocabulary
-      let some tree := search g v (.ref rule) ts.toList.dropLast
-        | throw s!"{path}: no EBNF derivation found for '{rule}'"
-      if valid : check g v (.ref rule) ts.toList.dropLast tree then
-        return ⟨⟨ts, h, eof, check_sound valid⟩⟩
-      throw s!"{path}: invalid EBNF derivation for '{rule}'"
-    throw s!"{path}: missing final token"
-
-/-- Syntax and the compiler’s proof refer to the same source string. -/
-structure Certificate (ebnf text root : String) where
+structure Edition (ebnf : String) where
   rules : Rules
   grammar : read ebnf = .ok rules
   keywords : DeclaredKeywords rules
-  sentence : Sentence rules "program" "<source>" text
+
+def readEdition (ebnf : String) : Except String (Edition ebnf) := do
+  match h : read ebnf with
+  | .error reason => throw reason
+  | .ok g =>
+    if declared : DeclaredKeywords g then return ⟨g, h, declared⟩
+    throw "the EBNF 'reserved-word' production differs from the Surface lexical rules"
+
+/-- Syntax and the compiler’s proof refer to the same source string. -/
+structure Certificate (ebnf text root : String) extends Edition ebnf where
+  sentence : Sentence rules "program" "<source>" text .value
   program : Specification.Verified
     (fun t : Surface.BraceTranslation text root => Specification.Certificate t.selected)
 
 def certifyBrace (ebnf text root : String) : Except String (Certificate ebnf text root) := do
-  match readGrammar : read ebnf with
-  | .error reason => throw reason
-  | .ok g =>
-    if declared : DeclaredKeywords g then
-      let parsed ← recognize g "program" "<source>" text
-      return ⟨g, readGrammar, declared, parsed.down, ← Specification.certifyBrace text root⟩
-    throw "the EBNF 'reserved-word' production differs from the Surface lexical rules"
+  let edition ← readEdition ebnf
+  let parsed ← recognize edition.rules "program" "<source>" text .value
+  return ⟨edition, parsed.down, ← Specification.certifyBrace text root⟩
 
 /-- The same source has a derivation in a closed grammar, is accepted by
     the actual compiler, and has a typed retained body. Use the program’s
     execution certificate for its behavioral properties. -/
 theorem Certificate.admitted (c : Certificate ebnf text root) :
-    Closed c.rules ∧ Sentence c.rules "program" "<source>" text ∧
+    Closed c.rules ∧ Sentence c.rules "program" "<source>" text .value ∧
     Vive.Compiler.fromSource text = .ok c.program.translation.input ∧
     Vive.Surface.Annotation.WellTyped c.program.translation.body.types
       c.program.translation.body.templates c.program.translation.body.fn :=
   ⟨(read_sound c.grammar).1, c.sentence, c.program.translation.loaded, c.program.translation.entry.1⟩
+
+/-- The source at the original declaration's location has a grammar
+    derivation. The entry's compilation includes the captured imports. -/
+structure FileCertificate (ebnf : String) (files : Vive.Source.Files) (root : String)
+    extends Edition ebnf where
+  program : Specification.Verified
+    (fun t : Surface.Translation files root => Specification.Certificate t.selected)
+  entry : Vive.Core.CheckedProc
+  found : program.translation.input.findProc? root = some entry
+  text : String
+  captured : files.sourceTexts.lookup entry.decl.origin = some text
+  sentence : Sentence rules "program" entry.decl.origin text
+
+def certifyFile (ebnf : String) (files : Vive.Source.Files) (root : String) :
+    Except String (FileCertificate ebnf files root) := do
+  let edition ← readEdition ebnf
+  let p ← Specification.certify files root
+  match found : p.translation.input.findProc? root with
+  | none => throw s!"no original declaration for '{root}'"
+  | some q =>
+    match captured : files.sourceTexts.lookup q.decl.origin with
+    | none => throw s!"missing source at '{q.decl.origin}'"
+    | some text =>
+      let parsed ← recognize edition.rules "program" q.decl.origin text
+      return ⟨edition, p, q, found, text, captured, parsed.down⟩
+
+open Vive.Compiler.Correspondence in
+/-- The selected implementation at the root originates in the declaration
+    whose file supplied the grammar witness. -/
+theorem FileCertificate.origin (c : FileCertificate ebnf files root) :
+    let t := c.program.translation.selected
+    ∃ m ∈ t.whole.members, t.whole.meaning.findProc? root = some m.proc ∧
+      t.graph.findProc? root = some m.actual ∧
+      Selection.Original t.selection.context ⟨root, []⟩ (Vive.Compiler.Package.Body.pack c.entry) m.chosen := by
+  let t := c.program.translation
+  obtain ⟨_, q, _, found, _⟩ := t.selected.entry
+  obtain ⟨original, m, input, member, source, same, origin⟩ := t.definition found t.selected.selection.instance_
+  cases Option.some.inj (input.symm.trans c.found)
+  exact ⟨m, member, source, same.symm ▸ found, origin⟩
 
 end ViveProofs.Grammar

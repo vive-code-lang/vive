@@ -270,7 +270,7 @@
     "source": "proofs/lean/",
     "guide": "proofs/lean/README.md",
     "entry": "ViveProofs.Specification",
-    "syntax": "ViveProofs.Grammar reads the maintained Surface EBNF. Its certificate ties a token derivation and a typed entry to the same brace source.",
+    "syntax": "ViveProofs.Grammar reads the maintained Surface EBNF. Its file certificate ties a token derivation and a typed entry to the declaring source in value, mixed and indented forms.",
     "status": "Proof-producing readers for captured files, standalone brace text and linked package units",
     "guarantees": "Validated expansions and their selected graphs preserve finite observations, blocking, divergence and serial total correctness. Execution certificates account for ownership on return and fault. Separate theorems cover worker isolation, channel progress, protocol histories and checked native integer plans.",
     "commands": ["make proof", "./dev check formal"],
