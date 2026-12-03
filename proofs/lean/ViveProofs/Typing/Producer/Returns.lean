@@ -52,7 +52,7 @@ private theorem Issued.returned (made : Issued q c t) (names : Names q.decl)
     (raw : c.scope.decl.args[i]? = some arg) (live : c.scope.decl.liveOnExit ok arg) :
     let g := env p q.decl plan
     ∀ want ∈ (g.roots i).toList, f[i]? = some (.loan want) ∨
-      ((g.ty i).isWindow ∧ CoveredBy f want.roots i ∧
+      ((g.ty i).isWindow ∧ CoveredBy (fun i => (g.ty i).isLoan) f want.roots i ∧
         ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone) := by
   intro g want src
   have at_ : c.scope.slot i = arg := (scope_slot made.recorded.trace.configured i).trans (formal_slot raw)
@@ -70,6 +70,10 @@ private theorem Issued.returned (made : Issued q c t) (names : Names q.decl)
     · left; simpa [inside,getElem!_pos f i inside] using exact_
     right
     have shape : g.ty i = arg.ty := (made.ty i).trans (congrArg (fun x : Slot => x.ty) at_)
+    have descriptors : (fun i => (Check.slotAt c.scope.decl i).ty.isLoan) = (fun i => (g.ty i).isLoan) := by
+      funext i
+      rw [made.atSlot,←made.ty (p:=p) (plan:=plan)]
+    rw [descriptors] at covered
     refine ⟨shape ▸ window,covered,?_⟩
     intro j parent exclusive
     have lock : (Check.slotAt c.scope.decl j).ty.isExclusiveView := by
