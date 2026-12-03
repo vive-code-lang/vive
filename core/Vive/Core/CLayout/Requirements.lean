@@ -8,7 +8,7 @@ namespace Vive.Core.Native.Layout
 def Represented (rs : List Record) : Ty → Prop
   | .var _ => False
   | .named n args => ∃ r, rs.find? (·.name == n) = some r ∧
-      if r.isHostOwned then r.hostBinding.isSome else ∀ f ∈ r.fieldsAt args, f.ty.embedsHostOwned rs = false
+      if r.isHostOwned then r.hostBinding.isSome = true else ∀ f ∈ r.fieldsAt args, f.ty.embedsHostOwned rs = false
   | _ => True
 
 /-- Fields, virtual method slots and container elements determine the
