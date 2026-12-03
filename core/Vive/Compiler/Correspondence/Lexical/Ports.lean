@@ -34,6 +34,17 @@ def Borrow.size : Borrow → Nat
   | .words xs => xs.size
   | .bytes b => b.length
 
+def Borrow.slice : Borrow → Nat → Nat → Option Borrow
+  | .words xs,start,size => (Span.project xs start size).map .words
+  | .bytes b,start,size => (b.window start size).map .bytes
+
+def Borrow.between (b : Borrow) (lo hi : UInt64) :=
+  if lo.toNat ≤ hi.toNat then b.slice lo.toNat (hi.toNat-lo.toNat) else none
+
+theorem Borrow.between_iff {b : Borrow} :
+    b.between lo hi = some v ↔ lo.toNat ≤ hi.toNat ∧ b.slice lo.toNat (hi.toNat-lo.toNat) = some v := by
+  unfold between; split <;> simp_all; omega
+
 abbrev Roots := String → Option Borrow
 
 def Roots.empty : Roots := fun _ => none
@@ -75,6 +86,10 @@ def Access.apply (op : Access) (v : Borrow) (m : Memory) (args : Packet) : Effec
   | .element,.bytes b,[i] => (Packet.atom (readPacked b m i .u8),m)
   | .packed format,.bytes b,[i] => (Packet.atom (readPacked b m i format),m)
   | .store,.bytes b,[i,w] => writeByte b m i w
+  | .within next,view,lo::hi::rest =>
+    match view.between lo hi with
+    | some b => next.apply b m rest
+    | none => (none,m)
   | _,_,_ => (none,m)
 
 theorem writeByte.refusal : (writeByte v m i w).1 = none ↔ v.length ≤ i.toNat ∨ 256 ≤ w.toNat := by

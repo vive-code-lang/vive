@@ -38,7 +38,7 @@ private theorem atCall (ok : Faithful oracle live reports)
     (observed_ : observe ⟨port,e.slots args,tag,slots⟩ = some op) :
     Change reports (live host) op (live next) := by
   cases port with
-  | procedure name =>
+  | primitive _ | procedure _ =>
     obtain ⟨_,_,none_⟩ := Option.bind_eq_some.mp observed_
     cases none_
   | external name =>

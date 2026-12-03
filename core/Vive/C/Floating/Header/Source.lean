@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Expressions
+import Vive.C.Floating.Control.Model
 
 /-!
 # Selecting the active definitions from the IEEE runtime header
@@ -30,14 +31,15 @@ structure Profile where
   noErrno : Bool := false
   fastMath : Bool := false
   finiteOnly : Option Bool := none
+  target : Control.Target := .other
   deriving Repr
 
-private abbrev Defines := List (String × String)
+abbrev Defines := List (String × String)
 
 private def Profile.predefined (p : Profile) : Defines :=
   let flags := [("__clang__", p.clang), ("__GNUC__", p.gnu), ("__has_builtin", p.builtinQuery),
     ("__NO_MATH_ERRNO__", p.noErrno), ("__FAST_MATH__", p.fastMath)]
-  let present := (flags.filter Prod.snd).map (fun (name, _) => (name, "1"))
+  let present := p.target.defines ++ (flags.filter Prod.snd).map (fun (name, _) => (name, "1"))
   match p.finiteOnly with
   | none => present
   | some val => ("__FINITE_MATH_ONLY__", if val then "1" else "0") :: present
@@ -74,6 +76,9 @@ private def conditions (p : Profile) (defs : Defines) : Tokens → Option Tokens
   | .name "__has_builtin" :: .symbol "(" :: .name key :: .symbol ")" :: ts => do
     guard p.builtinQuery
     return bit (p.builtin key) :: (← conditions p defs ts)
+  | .name key :: .symbol ">=" :: .number limit :: ts => do
+    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    return bit (decide (limit ≤ n)) :: (← conditions p defs ts)
   | .name key :: ts => do
     let n ← ((defs.lookup key).getD "0").trim.toNat?
     return bit (n != 0) :: (← conditions p defs ts)
@@ -98,12 +103,14 @@ structure Source where
   macros : List (String × String)
   lines : List String
   names : List String
+  includes : List (String × Defines) := []
 
 private structure Scan where
   defs : Defines
   names : List String := []
   linesRev : List String := []
   branches : List Branch := []
+  includes : List (String × Defines) := []
 
 private def Scan.active (s : Scan) := (s.branches.head?.map Branch.active).getD true
 
@@ -152,14 +159,17 @@ private def Scan.step (p : Profile) (s : Scan) (text : String) : Option Scan := 
       let (key, expansion) := identifier arg
       return { s with defs := (key, expansion) :: s.defs, names := key :: s.names }
     | "undef" => return { s with defs := s.defs.filter (·.1 != arg) }
-    | "include" => return s
+    | "include" => return {s with includes := (arg, s.defs) :: s.includes}
     | _ => none
 
-def select (p : Profile) (header : String) : Option Source := do
+/-- Process a header with the definitions active at its inclusion site. -/
+def selectFrom (p : Profile) (defines : Defines) (header : String) : Option Source := do
   let unspliced := (header.replace "\r\n" "\n").replace "\\\n" ""
   let lines := (String.mk (← strip unspliced.toList .code [])).splitOn "\n"
-  let s ← lines.foldlM (Scan.step p) { defs := p.predefined }
+  let s ← lines.foldlM (Scan.step p) { defs := defines, names := defines.map Prod.fst }
   guard s.branches.isEmpty
-  return ⟨s.defs, s.linesRev.reverse, s.names⟩
+  return ⟨s.defs, s.linesRev.reverse, s.names, s.includes.reverse⟩
+
+def select (p : Profile) (header : String) : Option Source := selectFrom p p.predefined header
 
 end Vive.C.Floating.Header

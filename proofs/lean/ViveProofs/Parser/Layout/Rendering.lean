@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Indent
 import ViveProofs.Parser.Layout.Resolution
+import ViveProofs.Parser.Layout.Conditional.Arms
 
 /-! A physical row is selected by its maximal line extent. Its
     optional code expansion preserves the column used for the

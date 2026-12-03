@@ -133,6 +133,19 @@ proc invalid in ticket:Ticket ok - err ticket
   fault
 end
 ''', 'has no implicit disposer')
+        rejected(root,'owned_projection','''private record Payload item:owner
+private record Position anchored word data:Payload
+proc invalid in base:ref<word> result?:ref<owner>@base ok = result err =
+  locals temp:Position@base data:Payload item:owner part:ref<Payload>
+  owner.from item 77 ?
+  pack data item
+  pack temp data
+  ref.local part temp.data
+  ref.local result part.item
+  drop temp
+  return ok
+end
+''', 'must derive from')
         rejected(root,'origin',base + '''
 proc invalid in one:ref<Point> two:ref<Point> choice?:Found@one ok = choice err =
   locals other:ref<word>

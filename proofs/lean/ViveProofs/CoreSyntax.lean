@@ -2,8 +2,10 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
-import ViveProofs.CoreSyntax.File.Complete
-import ViveProofs.CoreSyntax.Resolved.Header
+import ViveProofs.CoreSyntax.File.Names.Position
+import ViveProofs.CoreSyntax.Preamble.Format
+import ViveProofs.CoreSyntax.Linked.Physical
+import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -13,6 +15,17 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`Preamble.skip_spec` gives the first visible scalar suffix after maximal
+comment and whitespace spans. `Preamble.name_iff` recognizes the
+optional `frame` keyword, the `module` keyword, a qualified spelling
+and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
+describe source dispatch, including the complete mixed scan and its
+declaration heads. `Grammar.Lexer.placeDeclaration_iff` characterizes
+these heads, including physical record markers and type evidence
+before the first closing brace. `hasPlaceHead_iff` locates one at
+a top-level declaration boundary. `Preamble.physical_parse` selects the two-pass Core
+reader from that lexical grammar.
 
 `Import.list_iff` and `Import.member_iff` derive the full dependency
 list or one import from its authored physical row, with path syntax,
@@ -36,7 +49,13 @@ exact line tokens to the declaration, header and body reader. `File.Document.ind
 recovers every source row number and interval. `File.procedure_site`
 locates each ordinary procedure’s contiguous header, body and closing
 `end`. `File.Site.positions` identifies its header and all instructions
-at their original line numbers. `File.Interval.labels_iff` relates
+at their original line numbers. `File.procedure_named` gives the authored
+site and exact nominal substitution for physical Core in any imported
+scope. `File.Original.prepared` applies to a cache prepared from that
+text. `File.NamedSite.original` traces every instruction at its body
+index, preserving its file, line, column, label and opcode. `File.NamedSite.fault`
+recovers the complete authored tokens of a literal fault.
+`File.Interval.labels_iff` relates
 the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
@@ -63,6 +82,41 @@ the declaration group returned by frame elaboration. `File.coreBodies_iff`
 combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
+
+`Layouts.Inference.close_spec` gives finite derivations for the physical
+type solver, preservation of initial facts and saturation of reachable
+keys. For a coherent constraint graph, `close_iff` and
+`order_independent` establish exact lookup and queue-order independence.
+`Inference.publishes` connects the graph to every changed physical
+parameter, preserving its role and existing annotations. The graph
+supplied by `Layouts.constraints` is the starting point of this theorem.
+
+`Layouts.resolve` preserves module and declaration order, lexical
+identities, labels, and the exact source coordinates of every body
+row through layout expansion and inferred parameter types.
+`Linked.declarations_physical` obtains a typed worker for each ordinary
+declaration in the initial module set. `Worker.pc_iff`, `unique` and
+`site` recover its unique original row and location from each emitted
+PC. `Linked.declarations_fault` recovers an explicit source fault
+for every such instruction in the resulting program. Given standalone
+physical Core text, `Linked.standalone_fault` recovers its one-based
+position, lexical token sentence, optional label and literal command.
+
+`Linked.parseLinked_iff` describes the linked declaration stage after
+layout resolution. `Linked.inventory` preserves the order of the raw
+procedure roots selected from each source module. `Plan.members` and
+`Plan.each` trace each published worker to its declaration and include
+every selected instance. `Plan.physical` yields a typed worker for
+every ordinary procedure. `Typed.lexical`, `signature` and `labels`
+recover its file, location, lexical name and slot names, the resolved
+type parameters, arguments and exits, and the authored labels and
+their in-bounds positions. `Typed.pc_iff` assigns every emitted PC to a
+unique input row and its exact interval in the expanding body. `AtPC.origin`
+recovers the authored file and line. `Typed.fault` recovers the explicit
+fault command after its optional label. `Linked.parseLinked_fault`
+recovers the containing module, declaration, typed worker and original
+row for any linked fault, including when the program also contains
+maps, tables, methods and providers.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its

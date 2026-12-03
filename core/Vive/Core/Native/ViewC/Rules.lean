@@ -4,8 +4,8 @@ import Vive.Core.IR.Program
 import Vive.C.Statement
 
 /-! Compare logical positions to the actual operand places in parsed
-    C expressions. A byte access currently requires its complete u8
-    condition. Calibrated guard elision can extend this rule. -/
+    C expressions. A byte access matches the tests present in its
+    condition; omitted tests require separate checked evidence. -/
 namespace Vive.Core.Native.ViewC
 open C.Scalar (Expr Place)
 open C.Views (Vars word? view?)
@@ -34,20 +34,33 @@ def binary (vars : Vars) (f : Option C.Scalar.Binary) (a b : Arg) : Expr → Pro
   | _ => False
 instance : Decidable (binary vars op a b e) := by unfold binary; split <;> infer_instance
 
-def byte (vars : Vars) (guard : Option Expr) (t : C.Views.Transfer) : Op → Prop
+def readTest (bounds : Bool) (room : Expr) : Option Expr :=
+  if bounds then some room else none
+
+def writeTest (bounds size : Bool) (room value : Expr) : Option Expr :=
+  let fits := Expr.binary .le value (.literal .int 255)
+  match bounds,size with
+  | true,true => some (.andAlso room fits)
+  | true,false => some room
+  | false,true => some fits
+  | false,false => none
+
+def byteWith (bounds size : Bool) (vars : Vars) (guard : Option Expr) (t : C.Views.Transfer) : Op → Prop
   | .byteLoad dst src index .u8 => match t.action with
     | .load p => word? vars p = some dst ∧ view? vars t.view = some src ∧ reads vars index t.index ∧
-        guard = some t.toOperands.room
+        guard = readTest bounds t.toOperands.room
     | _ => False
   | .byteStore dst index val .u8 => match t.action with
     | .store x => view? vars t.view true = some dst ∧ reads vars index t.index ∧ reads vars val x ∧
-        guard = some (.andAlso t.toOperands.room (.binary .le x (.literal .int 255)))
+        guard = writeTest bounds size t.toOperands.room x
     | _ => False
   | _ => False
 
-instance : Decidable (byte vars test t op) := by
-  unfold byte
+instance : Decidable (byteWith bounds size vars test t op) := by
+  unfold byteWith
   split <;> first | infer_instance | (cases t.action <;> dsimp only <;> infer_instance)
+
+abbrev byte := byteWith true true
 
 def assignments (vars : Vars) (dst : Place) (e : Expr) : Op → Prop
   | .set i a => word? vars dst = some i ∧ reads vars a e

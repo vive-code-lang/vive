@@ -27,7 +27,7 @@ theorem follows (h : Storage vars.length m s c) (rule : ViewC.operation vars y n
 private theorem plain (rule : ViewC.operation vars y n op b) :
     ∀ name sig args wins, op ≠ .call name sig args wins := by
   rintro name sig args wins rfl
-  cases b <;> simp [ViewC.operation,ViewC.assignments,ViewC.byte] at rule
+  cases b <;> simp [ViewC.operation,ViewC.assignments,ViewC.byte,ViewC.byteWith] at rule
 
 private theorem primitive (site : q.code[pc]? = some (.step op y n))
     (ordinary : ∀ name sig args wins, op ≠ .call name sig args wins) :
@@ -44,7 +44,7 @@ theorem corresponding (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
         C.Views.step w ⟨C.label pc,c,m.regions⟩ = .returned ok c m.regions
     | .next f stack after => f.proc = q ∧ stack = [] ∧
         ∃ d, C.Views.step w ⟨C.label pc,c,m.regions⟩ = .running ⟨C.label f.pc,d,after.regions⟩ ∧
-          Storage w.vars.length after f.slots d ∧ PossiblyWritten m after
+          Storage w.vars.length after f.slots d ∧ Effects w.vars c d m after
     | .stop (.fault _) _ => False := by
   cases site : q.code[pc]? with
   | none => simp [Machine.advance,site] at ran

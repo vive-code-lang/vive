@@ -1,0 +1,99 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Typing.Producer.Instructions
+import ViveProofs.Typing.Refinement
+
+/-! In a caller without named origins, the more precise path
+    judgments already discharge the ordinary instruction rules.
+    The principal contexts from independent inference therefore
+    inherit all local checks of the principal producer assignment. -/
+namespace ViveProofs.Typing
+open Vive.Core Vive.Core.Typing
+
+theorem PathReturns.complete (no : Plain.Unbound g) (h : PathReturns g f ok) : Returns g f ok := by
+  unfold PathReturns at h
+  unfold Returns
+  unfold Plain.Unbound at no
+  simpa [no] using h
+
+theorem PathFormal.complete (no : Plain.Unbound g) (h : PathFormal g f q args i s) : Formal g f q args i s := by
+  unfold PathFormal at h
+  unfold Formal
+  simpa [From,PathFrom,no i] using h
+
+theorem PathObligations.complete (no : Plain.Unbound g) (h : PathObligations g f op) : Obligations g f op := by
+  unfold PathObligations at h
+  split at h
+  · obtain ⟨q,found,all⟩ := h
+    exact ⟨q,found,fun p mem => (all p mem).complete no⟩
+  · refine ⟨?_,h.2⟩
+    unfold Product
+    rw [no]
+    simp
+  · simp only [Obligations]
+    unfold Product
+    rw [no]
+    simp
+  · exact h
+
+theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads g f op := by
+  refine ⟨h.words,?_,h.separate,h.obligations.complete no⟩
+  intro pair mem
+  refine ⟨h.access pair mem,fun write src held => ⟨?_,?_⟩⟩
+  · unfold From
+    rw [no]
+    simp
+  intro exclusive
+  exact h.exclusive _ _ fun _ reads => ((reads.2.1 pair mem).2 write src held).2 exclusive
+
+theorem PathLocal.complete (no : Plain.Unbound g) (h : PathLocal g s ins) : Local g s ins := by
+  cases h with
+  | jump => exact .jump
+  | fault => exact .fault
+  | ret post => exact .ret (post.complete no)
+  | step types reads => exact .step types (reads.complete no)
+
+namespace Producer
+
+def Recognized (g : Env) (q : CheckedProc) :=
+  ∃ t, Flow.Inferred g q.code t ∧ Reports g q (Flow.lookup t) ∧ LocalAt g q (Flow.lookup t)
+
+theorem LocallyTyped.recognized (no : Plain.Unbound g) (typed : LocallyTyped g q) : Recognized g q := by
+  obtain ⟨a,best,sites⟩ := typed
+  obtain ⟨t,inferred,report⟩ := best.inferred
+  refine ⟨t,inferred,report,?_⟩
+  intro pc s ins hit fetch
+  obtain ⟨v,here,fit⟩ := report.principal.2 _ best.principal.1 pc (Array.getElem?_eq_some_iff.mp fetch).1 _ hit
+  exact (path_local_of_weaker fit (sites pc v ins here fetch)).complete no
+
+theorem Published.recognized (src : Published p) (mem : q ∈ p.procs) (impl : body q)
+    (plain : Unrooted q.decl) (syntax_ : Inspectable p q plan) : Recognized (env p q.decl plan) q :=
+  (src.instructions mem impl syntax_).recognized plain.locals
+
+def Bodies (p : Checked) (plan : CallFrame.Plan) :=
+  ∀ q ∈ p.procs, body q → Recognized (env p q.decl plan) q
+
+theorem Bodies.contexts (all : Bodies p plan) : ∃ frames, Contexts p plan p.procs frames := by
+  have setup : ∀ qs : List CheckedProc, qs ⊆ p.procs → ∃ frames, Contexts p plan qs frames := by
+    intro qs
+    induction qs with
+    | nil => exact fun _ => ⟨_,.nil⟩
+    | cons q qs ih =>
+      intro more
+      obtain ⟨m,rest⟩ := ih (fun _ mem => more (List.mem_cons_of_mem _ mem))
+      by_cases impl : body q
+      · obtain ⟨_,hit,_⟩ := all _ (more List.mem_cons_self) impl
+        exact ⟨_,.worker impl hit rest⟩
+      exact ⟨_,.external (Bool.eq_false_iff.mpr impl) rest⟩
+  exact setup p.procs (by simp)
+
+theorem Bodies.installed (all : Bodies p plan) (h : Contexts p plan p.procs m)
+    (distinct : (p.procs.map (·.decl.name)).Nodup) (mem : q ∈ p.procs) (impl : body q) :
+    ∃ t, m[q.decl.name]? = some t ∧ Reports (env p q.decl plan) q (Flow.lookup t) ∧
+      LocalAt (env p q.decl plan) q (Flow.lookup t) := by
+  obtain ⟨t,got,ok⟩ := h.procedure distinct mem impl
+  obtain ⟨other,run,info⟩ := all _ mem impl
+  cases Vive.Analysis.Propagation.Saturates.unique ok run
+  exact ⟨_,got,info⟩
+
+end Producer
+end ViveProofs.Typing

@@ -6,7 +6,7 @@ open Interleaving
 open Hosted (run)
 open FrameOccupancy.Composition (Inputs)
 open OctetLifetime (stock store)
-variable {p : Checked} {q : CheckedProc} {args : Slots}
+variable [Measure] {p : Checked} {q : CheckedProc} {args : Slots}
 
 private theorem Running.schedule (plan : Plan p) (state : Running p outside post base t w.memory)
     (now : Hosted.Forest src p names policy q args t) (control : Hosted.Control p names)
@@ -40,7 +40,7 @@ private theorem Running.prefixes {c : Hosted.Unwind src p name}
   | step live ev _ ih => exact ih (state.event plan ev (live.visits c.control))
 
 private theorem Running.initial (plan : Plan p) (found : p.findProc? name = some q)
-    (size : args.size = q.decl.args.length) (backing : Backing p args m) (packed : (store m).Packed) :
+    (size : args.size = q.decl.args.length) (backing : Backing p args m (stride p q)) (packed : (store m).Packed) :
     Running p (stock m) (Summary p q args) (stock m) (Execution.start q args banks) m :=
   .activated (.initial plan found size backing packed)
 
@@ -48,7 +48,7 @@ def Snapshot (p : Checked) (q : CheckedProc) (args : Slots) (initial : Memory) (
   Seen p task ∧ Running p (stock initial) (Summary p q args) (stock initial) task now
 
 theorem Plan.ordinary (plan : Plan p) (cert : Hosted.Certificate src p name)
-    (shape : Inputs p.records cert.proc.decl args) (backing : Backing p args w.memory) (packed : (store w.memory).Packed)
+    (shape : Inputs p.records cert.proc.decl args) (backing : Backing p args w.memory (stride p cert.proc)) (packed : (store w.memory).Packed)
     (host : Hosted.Respondent p cert.frame.names driver)
     (ran : run driver p cfg policy (Execution.start cert.proc args banks) (w,s) ticks admit = .ok (t,v,next)) :
     Snapshot p cert.proc args w.memory t v.memory := by
@@ -57,15 +57,18 @@ theorem Plan.ordinary (plan : Plan p) (cert : Hosted.Certificate src p name)
   exact (Running.initial plan cert.resolved shape.arity backing packed).schedule plan (.active input ⟨_,.root,.entry⟩) cert.control host ran
 
 theorem Plan.unwind (plan : Plan p) (cert : Hosted.Unwind src p name)
-    (shape : Inputs p.records cert.proc.decl args) (backing : Backing p args w.memory) (packed : (store w.memory).Packed)
+    (shape : Inputs p.records cert.proc.decl args) (backing : Backing p args w.memory (stride p cert.proc)) (packed : (store w.memory).Packed)
     (host : Hosted.Respondent p cert.frame.names driver)
     (ran : run driver p cfg policy (Execution.start cert.proc args banks) (w,s) ticks admit = .ok (t,v,next)) :
     Snapshot p cert.proc args w.memory t v.memory :=
   (Running.initial plan cert.resolved shape.arity backing packed).prefixes plan (cert.prefixes shape host ran)
 
-theorem Snapshot.reads (state : Snapshot p q args m task n) (site : Hosted.focus path task = some a) : Reads a.frame n := by
+theorem Snapshot.spans (state : Snapshot p q args m task n) (site : Hosted.focus path task = some a) : Spans p a.frame n := by
   obtain ⟨_,_,_,frame⟩ := state.2.focus (other := OctetLifetime.Counts.empty) site
-  exact frame.reads (state.1 _ _ site)
+  exact frame.spans (state.1 _ _ site)
+
+theorem Snapshot.reads (state : Snapshot p q args m task n) (site : Hosted.focus path task = some a) : Reads a.frame n :=
+  (state.spans site).reads
 
 theorem Snapshot.prepared {j : Nat} (state : Snapshot p q args m task n) (selected : Hosted.focus path task = some a)
     (ins : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts ids ws) y f))
@@ -73,6 +76,13 @@ theorem Snapshot.prepared {j : Nat} (state : Snapshot p q args m task n) (select
     valid n v := by
   obtain ⟨_,_,_,frame⟩ := state.2.focus (other := OctetLifetime.Counts.empty) selected
   exact frame.call (state.1 _ _ selected) ins call read
+
+theorem Snapshot.transferred {j : Nat} (state : Snapshot p q args m task n) (selected : Hosted.focus path task = some a)
+    (ins : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts ids ws) y f))
+    (child : Machine.findProc p name = .ok callee) (call : prepareCall a.frame.slots ids ws = .ok (some (actual,parents))) (read : Present actual[j]! v) :
+    valid n (span p callee j v) := by
+  obtain ⟨_,_,_,frame⟩ := state.2.focus (other := OctetLifetime.Counts.empty) selected
+  exact frame.transferred (state.1 _ _ selected) ins child call read
 
 theorem Snapshot.restored (initial : (store m).Packed)
     (state : Snapshot p q args m (.returned (.returned tag slots) held rows) n) :

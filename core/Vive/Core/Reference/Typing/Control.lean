@@ -28,15 +28,12 @@ structure Visited (p : Checked) (root : String) (notes : Notes) (q : CheckedProc
   reached : Reached p root notes q pc
   path : Provider.LocalPath p q pc
 
-/-- A call without a native implementation resolves to a body after
-    specialization. A total fork in sequential execution either takes
-    the launch edge or has the same destination on both edges. -/
-structure Dispatch (p : Checked) (root : String) (notes : Notes) (policy : RunPolicy) : Prop where
+/-- A call without a native implementation resolves to an executable
+    body after specialization. -/
+structure Dispatch (p : Checked) (root : String) (notes : Notes) : Prop where
   methods : ∀ {q pc name ts ids ws y n callee}, Visited p root notes q pc →
     q.code[pc]? = some (.step (.call name ts ids ws) y n) → p.findProc? name = some callee →
     callee.decl.nativeLeaf.isSome = false → body callee
-  forks : ∀ {q pc y n}, Reached p root notes q pc → q.code[pc]? = some (.step .joinStart y n) →
-    q.decl.body[pc]?.any (·.totalFork) → policy.admitParallel ∨ y = n
 
 /-- The provider supplies the declared exit of a linked leaf with a
     refusal-free signature. No provider payload assumption enters control flow. -/
@@ -82,46 +79,34 @@ private theorem move (typed : WellTyped p root n) (atPC : Position p root n poli
   · rw [empty]; trivial
   · rw [same]; exact holds
 
-private theorem primitive_outcome (ran : runOp policy slots mem op = .ok out)
-    (fork : op = .joinStart → (q : CheckedProc).decl.body[pc]?.any (·.totalFork) → policy.admitParallel ∨ y = z) :
-    out.ok ∨ q.decl.mayRefuse quiet pc op ∨ (op = .joinStart ∧ y = z) := by
-  rcases runOp_outcome ran with h | h
-  · exact .inl h
+private theorem primitive_outcome (ran : runOp policy slots mem op = .ok out) :
+    out.ok ∨ (d : Proc).mayRefuse quiet pc op := by
   unfold Proc.mayRefuse
   split
-  · cases total : q.decl.body[pc]?.any (·.totalFork)
-    · exact .inr (.inl rfl)
-    · rcases fork rfl total with go | same
-      · cases ran
-        exact .inl go
-      · exact .inr (.inr ⟨rfl, same⟩)
   · cases ran
-  · exact .inr (.inl h)
+  · exact runOp_outcome ran
 
-theorem primitive_next (bound : Dispatch p root n policy)
-    (atPC : Position p root n policy q input pc s) (fetch : q.code[pc]? = some (.step op y z))
+theorem primitive_next
+    (atPC : Position p root n policy q input pc s) (_fetch : q.code[pc]? = some (.step op y z))
     (ran : runOp policy s m op = .ok out) :
     let g := env p q.decl n.plan
     let c := context n q pc
     Next g pc c (.step op y z) (if out.ok then y else z) (advance g c op out.ok) := by
-  have safe := primitive_outcome (quiet := (env p q.decl n.plan).withoutErr) ran
-    (fun eq => bound.forks atPC.reached (eq ▸ fetch))
+  have safe := primitive_outcome (d := q.decl) (pc := pc) (quiet := (env p q.decl n.plan).withoutErr) ran
   cases ok : out.ok
-  · rcases safe with pass | allowed | ⟨rfl, rfl⟩
-    · rw [ok] at pass; contradiction
-    · obtain ⟨_, transferred, _⟩ := VacantSuffix.run_effect (plan := n.plan) atPC.vacancy ran
-      have possible : (VacantSuffix.effect (context n q pc).vacancy false op n.plan).isSome := by
-        rw [← ok, transferred]; rfl
-      rw [VacantSuffix.effect_possible] at possible
-      exact .refusal (Bool.and_eq_true_iff.mpr ⟨allowed, possible⟩)
-    · exact .success
+  · have allowed := safe.resolve_left (by simp [ok])
+    obtain ⟨_, transferred, _⟩ := VacantSuffix.run_effect (plan := n.plan) atPC.vacancy ran
+    have possible : (VacantSuffix.effect (context n q pc).vacancy false op n.plan).isSome := by
+      rw [← ok, transferred]; rfl
+    rw [VacantSuffix.effect_possible] at possible
+    exact .refusal (Bool.and_eq_true_iff.mpr ⟨allowed, possible⟩)
   · exact .success
 
-private theorem primitive (typed : WellTyped p root n) (bound : Dispatch p root n policy)
+private theorem primitive (typed : WellTyped p root n)
     (atPC : Position p root n policy q input pc s) (fetch : q.code[pc]? = some (.step op y z))
     (ran : runOp policy s m op = .ok out) :
     Position p root n policy q input (if out.ok then y else z) out.slots := by
-  apply move typed atPC (.op fetch ran) fetch (primitive_next bound atPC fetch ran) (.op atPC.path fetch ran)
+  apply move typed atPC (.op fetch ran) fetch (primitive_next atPC fetch ran) (.op atPC.path fetch ran)
   obtain ⟨_, transferred, holds⟩ := VacantSuffix.run_effect (plan := n.plan) atPC.vacancy ran
   change VacantSuffix.Holds (VacantSuffix.effect _ _ _ n.plan).join _
   rw [transferred]; exact holds
@@ -178,10 +163,10 @@ theorem leaf_promised (typed : WellTyped p root n) (mem : q ∈ p.procs) (leaf :
   rw [empty] at fixed
   exact reply (Bool.and_eq_true_iff.mp fixed).2
 
-theorem simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n policy) :
+theorem simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n) :
     Provider.Simulation p policy PromisedExit (Position p root n policy) where
   jump h fetch := move typed h (.jump fetch) fetch .jump (.jump h.path fetch) h.vacancy
-  op h fetch ran := primitive typed dispatch h fetch ran
+  op h fetch ran := primitive typed h fetch ran
   preflight h fetch _ := move typed h (.call fetch false (fun _ _ => rfl)) fetch (.preflight (by simp))
     (.preflight h.path fetch) h.vacancy
   call h fetch prep found ordinary := by
@@ -200,26 +185,26 @@ theorem simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n po
     belongs to the typing's least interprocedural reachability closure.
     The vacancy asserted at this PC holds of the current sparse table.
     No shape or ownership condition on the initial slots is needed. -/
-theorem prefix_position (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_position (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit)
     (run : Provider.Prefix p policy oracle q args m host f stack mem state) :
     ∃ input, Position p root n policy f.proc input f.pc f.slots :=
   (simulation typed dispatch).prefix_ promised (Position.enter typed (.enter lookup)) run
 
 /-- Return instructions are reached in the root activation itself. -/
-theorem return_position (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem return_position (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit)
     (run : Provider.Execution p policy oracle (Machine.frame q args) [] m host (.returned ok slots) mem state) :
     ∃ pc, Position p root n policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok) :=
   (simulation typed dispatch).returned promised (Position.enter typed (.enter lookup)) run
 
-theorem reachable_position (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem reachable_position (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q) (run : Reachable p policy q args m proc pc slots) :
     ∃ input, Position p root n policy proc input pc slots := by
   obtain ⟨_, _, observed⟩ := Provider.Prefix.of_reachable (oracle := Provider.closed) (host := ()) run
   exact prefix_position typed dispatch lookup (Provider.closed_supplies _ _) observed
 
-theorem exec_position (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem exec_position (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q)
     (run : Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (.returned ok slots, mem)) :
     ∃ pc, Position p root n policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok) :=

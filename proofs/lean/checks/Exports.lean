@@ -183,3 +183,65 @@ run_cmd
   let edited := {raw with unit := {raw.unit with definitions := wrong}}
   if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
+
+private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
+  locals i:word base:word high:word mask:word sample:word
+  xor base seed 131072
+  set result 1
+  set i 0
+loop:
+  lt i limit else done
+  shr high base 17
+  xor mask high seed
+  xor sample mask i
+  xor result result sample
+  mul result result 29
+  add i i 1
+  jump loop
+done: return ok
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("motion.vive",hoist)]}
+  let t ← IO.ofExcept (Surface.certify files "mix")
+  let req : Exports.Request := {symbol := "vive_mix"}
+  let c ← IO.ofExcept (Exports.Motion.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  let seed := (UInt64.ofNat (2^63 + 1))
+  for fast in [true,false] do
+    let macros := fun key => fast && key == "__OPTIMIZE__"
+    for n in [0,1,8] do
+      let expected := (List.range n).foldl (fun total i => (total ^^^ ((seed ^^^ 131072) >>> 17) ^^^ seed ^^^ i.toUInt64) * 29) 1
+      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 128
+        | throwError "missing motion result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
+  let raw ← IO.ofExcept (req.emit t.input "mix")
+  let skip := raw.unit.definitions.map (·.replace "goto L3_motion_init;" "goto L3_motion_lap_4;")
+  let edited := {raw with unit := {raw.unit with definitions := skip}}
+  if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted a load before its declaration"
+
+private def retained := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
+proc retain in x:word result?:word ok = result err =
+  locals mode:word
+  set mode 11
+  call pulse mode else refused
+  add result x mode
+  return ok
+refused:
+  return err
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("retain.vive",retained)]}
+  let t ← IO.ofExcept (Surface.certify files "retain")
+  let req : Exports.Request := {symbol := "vive_retain", options := {trusted := ["retain.vive"]}}
+  let c ← IO.ofExcept (Exports.Hosted.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  for accept in [true,false] do
+    let host : Vive.C.Scalar.Foreign.Service Bool := fun sym xs _ =>
+      (⟨accept,#[]⟩,sym == "vv_pulse" && xs == #[some 11])
+    let (.returned flag out,true) := Exports.Hosted.run c host [18446744073709551615] 0 caller 20 false
+      | throwError "wrong by-value argument"
+    unless flag == accept && (out 0).bind (·.contents) == some (if accept then 10 else 99) do
+      throwError "lost a retained word"

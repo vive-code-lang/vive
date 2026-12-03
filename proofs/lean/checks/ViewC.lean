@@ -23,8 +23,27 @@ run_cmd
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
   let source ← IO.ofExcept client.compile
-  discard <| IO.ofExcept (certify (request true) source.program "run")
-  let e ← IO.ofExcept (certify (request false) source.program "run")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) source.program "run")
+  let e ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source.program "run")
+
+  -- The range reaches the last byte when the endpoint equals the
+  -- parent length. A different comparison rejects that valid call.
+  let defs := e.product.unit.definitions.map (·.replace " > " " >= ")
+  let altered := {e.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect e.graph "run" e.header.wrapper.target altered).isOk then throwError "accepted different window check"
+
+  let windows ← Vive.Compiler.load "../../core/bench/byte-inputs/aliases.vive"
+  for name in ["walk","aliases","window_at"] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) windows name)
+
+  -- The two checked windows in window_at justify reading their
+  -- first bytes unconditionally. An invocation on whole views can
+  -- supply an empty argument to the same helper body.
+  let whole ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) windows "aliases")
+  let defs := whole.product.unit.definitions.map (·.replace "if (!(UINT64_C(0) < a0.len)) goto L9; " "")
+  let altered := {whole.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect whole.graph "aliases" whole.header.wrapper.target altered).isOk then
+    throwError "accepted unchecked access through a possibly empty view"
 
   -- A valid-looking check names the first pointer twice, leaving a
   -- potential alias between the second result and the input bytes.
@@ -33,10 +52,25 @@ run_cmd
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
 
-  let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
-  for name in ["byte_length","load_byte","store_byte","write_then_refuse"] do
+  -- The index and right-hand side of ordered both edit the input.
+  -- window passes a mutable child starting inside that allocation.
+  let files ← Vive.Source.load (dir ++ "byte-stores/source.vive")
+  for name in ["snapshot","index_guard","ordered","window"] do
     for mode in [false,true] do
-      discard <| IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request mode) raw name
+      discard <| IO.ofExcept (Document.certifyFiles files name (request mode))
+
+  -- The provider changes a byte before returning failure. The
+  -- client recovers with an authored error packet.
+  let service ← ViveProofs.Supplied.Snapshot.load (dir ++ "mutable-bytes/candidate.vive") (dir ++ "mutable-bytes/provider.vive")
+  discard <| IO.ofExcept (Document.certifyClient service "refuse" (request false))
+
+  let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
+  let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
+    ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
+  for (name,op) in ops do
+    for mode in [false,true] do
+      let a ← IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request mode) raw name
+      unless (Access.service? a op).isSome do throwError "unproved provider effect for {name}"
 
   -- This worker edits a byte before refusing. Changing the selected
   -- address or publishing the error code as success changes its effect.

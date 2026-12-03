@@ -19,19 +19,21 @@ private theorem named {entry : String} {p : Checked} (hit : p.instancesFrom ((en
   rw [←order] at there
   contradiction
 
+def AvailableScope (p : Checked) (names : List (ProcInstance × String)) (b : CheckedProc) :=
+  names.isEmpty = false → LinkedAt p Ordinary b
+
+instance : Decidable (AvailableScope p names b) := by unfold AvailableScope; infer_instance
+
 /-- The syntactic requirements for a worker. Reused bodies require
     only formation. On a pruned recheck the caller and its direct
     targets use their ordinary declaration scopes. -/
 def Worker (p : Checked) (names : List (ProcInstance × String)) (b : CheckedProc) :=
-  FormedBody p b ∧ (names.isEmpty = false → LinkedAt p Ordinary b)
+  FormedBody p b ∧ AvailableScope p names b
 
 instance : Decidable (Worker p names b) := by unfold Worker; infer_instance
 
-/-- Successful native specialization of an admitted program yields
-    the principal frames and exact masks for each formed worker. -/
-theorem specialized_inferred (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
-    (mem : b ∈ graph.procs) (impl : body b) (form : Worker graph names b) :
-    Inferred (env graph b.decl plan) b := by
+theorem specialized_source (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
+    (mem : b ∈ graph.procs) (impl : body b) (scope : AvailableScope graph names b) : WorkerSource graph b := by
   have inventory := Packages.Instances.native sel
   cases roots with
   | nil => cases sel; contradiction
@@ -42,12 +44,18 @@ theorem specialized_inferred (src : Published p) (sel : p.specializeRoots roots 
     cases maybe
     case some g =>
       cases done
-      exact reused_inferred src used inventory.workers mem impl form.1
+      exact reused_source src used inventory.workers mem impl
     have needed := named hit done
-    have ready := form.2 (List.isEmpty_eq_false_iff.mpr needed)
+    have ready := scope (List.isEmpty_eq_false_iff.mpr needed)
     rcases KeyLower.lowerInstances_build done with ⟨bad,_⟩ | ⟨_,_,_,_,accepted,pruned⟩
     · contradiction
-    exact pruned_inferred accepted pruned mem impl ready form.1
+    exact pruned_source accepted pruned mem impl ready
+
+/-- Successful native specialization of an admitted program yields
+    the principal frames and exact masks for each formed worker. -/
+theorem specialized_inferred (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
+    (mem : b ∈ graph.procs) (impl : body b) (form : Worker graph names b) :
+    Inferred (env graph b.decl plan) b := (specialized_source src sel mem impl form.2).inferred form.1
 
 theorem prepared_inferred (src : Published p) (sel : p.prepareRoots root = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) (form : Worker graph names b) :

@@ -17,20 +17,23 @@ theorem reverseElementBounds {i count width len : Nat} (inside : i < count)
     _ ≤ count * width := Nat.mul_le_mul_right width h
     _ ≤ len := fits
 
-private def loadElement (layout : ByteLayout) (view : String) : List (List String) :=
+/-- Read one scalar using the byte order of its source layout. -/
+def MapSpec.loadElement (layout : ByteLayout) (view : String) : List (List String) :=
   ["set", "sample", "0"] :: (List.range layout.bytes).flatMap fun i =>
     [["bytes.load", "byte", view, "read", "else", "refused"],
      ["shl", "byte", "byte", toString (layout.shiftAt i)],
      ["xor", "sample", "sample", "byte"], ["add", "read", "read", "1"]]
 
-private def storeElement (layout : ByteLayout) (view : String) : List (List String) :=
+/-- Emit one checked scalar store in the output layout. -/
+def MapSpec.storeElement (layout : ByteLayout) (view : String) : List (List String) :=
   let fits := if layout.bytes == 8 then [] else
     [["le", "sample", toString (2 ^ (8 * layout.bytes) - 1 : Nat), "else", "refused"]]
   fits ++ (List.range layout.bytes).flatMap fun i =>
     [["shr", "byte", "sample", toString (layout.shiftAt i)], ["and", "byte", "byte", "255"],
      ["bytes.store", view, "written", "byte", "else", "refused"], ["add", "written", "written", "1"]]
 
-private def MapSpec.procedure (spec : MapSpec) (name origin location : String)
+/-- The signature and optional canonical loop for a byte map. -/
+def MapSpec.procedure (spec : MapSpec) (name origin location : String)
     (isPrivate emitBody : Bool) : Proc := Id.run do
   let slot := fun (name : String) (ty : Ty) (live : Bool) =>
     ({ name, ty, live, location := some location } : Slot)
@@ -72,7 +75,7 @@ private def MapSpec.procedure (spec : MapSpec) (name origin location : String)
     ([["bytes.read", "sample", src, "read", spec.input.spelling, "else", "refused"]] ++ advance,
      [["bytes.write", dst, written, spec.output.spelling, "sample", "else", "refused"],
       ["add", written, written, outputBytes]])
-  else (loadElement spec.input src, storeElement spec.output dst)
+  else (MapSpec.loadElement spec.input src, MapSpec.storeElement spec.output dst)
   let blocks := [
     ("", [["bytes.len", "length", src], ["divmod", "count", "residue", "length", inputBytes, "else", "refused"],
       ["eq", "residue", "0", "else", "refused"]] ++

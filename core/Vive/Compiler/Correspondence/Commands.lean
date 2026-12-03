@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Origins
 namespace Vive.Compiler.Correspondence.Frame
 open Core
 
-private def invocation (s : Source) (target : String) : Result (String × List Ty) := do
+def Source.invocation (s : Source) (target : String) : Result (String × List Ty) := do
   let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
   let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
   let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
@@ -53,10 +53,10 @@ private def appendResolved (d : Proc) (line : Core.Line) (target : String × Lis
 
 private def appendCall (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
   let target :: args := words | throw "missing framed target"
-  appendResolved d line (← invocation s target) args
+  appendResolved d line (← s.invocation target) args
 
 private def arm (s : Source) (input : Checked) (origin target : String) : Result (String × List Ty) := do
-  let (n,ts) ← invocation s target
+  let (n,ts) ← s.invocation target
   let leaf ← input.procedure n
   if leaf.decl.nativeLeaf.isNone then return (n,ts)
   return ((← providerArm input origin leaf).val,ts)
@@ -103,7 +103,7 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
     return {d with labels := (yes,d.body.size) :: (no,d.body.size+1) :: d.labels,
                    body := d.body ++ #[{raw with content := ["return","ok"]},{raw with content := ["return","err"]}]}
   | "split.call" :: target :: args | "ranges.call" :: target :: args | "edit.call" :: target :: args =>
-    let (name,types) ← invocation s target
+    let (name,types) ← s.invocation target
     let line := {raw with content := .text (words.head! :: name :: args),resolvedCall := some types}
     return {d with body := d.body.push line}
   | "call" :: args => appendCall s d raw args
@@ -222,22 +222,15 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
       | throw "expected primitive"
     return .effect op (← Check.Continuation.parse suffix)
 
-def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
-    (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
-    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {})
-    (reads : Array Surface.Frame.ScalarRead := #[]) (predicates : Array Surface.Frame.Predicate := #[])
-    (counts : Array Surface.Frame.CountLoop := #[]) : Result Script := do
-  let read := fun source => commands source input name origin locals lines
-    {calculations := uses,reads,predicates} matchGuards
-  let d ← match s.slice? with
-    | none => read s
-    | some p => do
-      let body ← p.original?.mapM fun _ => read {s with inst := [],slice? := none}
-      p.expand s.inst name body
-  let procs := input.procs.map (·.decl)
-  let p : Program := {records := input.records,procs}
+/-- Interpret the labelled body of a provider using the declared procedures,
+    records and methods visible at its binding site. -/
+def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
+    (uses : Array Surface.Frame.Calculation := #[]) (reads : Array Surface.Frame.ScalarRead := #[])
+    (predicates : Array Surface.Frame.Predicate := #[]) (counts : Array Surface.Frame.CountLoop := #[])
+    (literals : Std.HashMap String Vive.Source.Declaration := {}) : Result Script := do
+  let procs := p.procs
   let scope : ProcedureScope := {procs,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
-  let prepared ← Check.Elaboration.prepare p scope input.methods d {}
+  let prepared ← Check.Elaboration.prepare p scope methods d {}
   let d := prepared.decl
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
   let forms ← d.body.zipIdx.mapM fun (line,pc) => statement p operands line (prepared.callAt pc)
@@ -270,8 +263,23 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList,
-          literals := s.literals}
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList,literals}
+
+def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
+    (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
+    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {})
+    (reads : Array Surface.Frame.ScalarRead := #[]) (predicates : Array Surface.Frame.Predicate := #[])
+    (counts : Array Surface.Frame.CountLoop := #[]) : Result Script := do
+  let read := fun source => commands source input name origin locals lines
+    {calculations := uses,reads,predicates} matchGuards
+  let d ← match s.slice? with
+    | none => read s
+    | some p => do
+      let body ← p.original?.mapM fun _ => read {s with inst := [],slice? := none}
+      p.expand s.inst name body
+  let procs := input.procs.map (·.decl)
+  let p : Program := {records := input.records,procs}
+  scriptOf p input.methods d origin uses reads predicates counts s.literals
 
 /-- Elaborate tokens in the defining lexical environment. No checked body,
     PC, slot index or instruction is an input to the source reader. -/
@@ -308,7 +316,7 @@ def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source
 def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) : Result (Array Surface.Frame.CountLoop) :=
   counts.mapM fun loop => do
     let some (offsets,payload) := loop.tables | return loop
-    let tables := ((← invocation s offsets).1,(← invocation s payload).1)
+    let tables := ((← s.invocation offsets).1,(← s.invocation payload).1)
     return {loop with tables := some tables}
 
 def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do

@@ -198,13 +198,14 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
 | `valueResults` | For every successful return in the selected Reference graph, do the words encode a value of the declared result type, with a valid tag, in-range active fields and zero padding? Checks the helper contracts and inductive loop assertions used along the return paths. When `renderedValue` proves correspondence, the public C stores deliver the same encoding. [Result reader](../Vive/Compiler/ValueABI/Results.lean), [C delivery](../../proofs/lean/ViveProofs/ABI/Tuple/Canonical.lean) |
+| `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean), [captured files](../../proofs/lean/ViveProofs/Renderer/Views/Document.lean) |
 | `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
 | `renderedHost` | Does the complete default C export for immutable host records, typed slices or text agree with `runHostObserved`? Checks the public record declarations, range and alias guards, worker bodies, omitted bounds checks and ordered result stores. A direct comparison preserves the instruction budget. An optimized comparison preserves finite replies. The caller supplies initialized storage matching the nested `HostInput` values and a checked runtime header. `ViveProofs.ABI.Mapped.Host.certifyFiles` accepts an application mapping for `--c-host`. [Reader](../Vive/Compiler/Rendered/Host.lean), [host input and reply proof](../../proofs/lean/ViveProofs/ABI/Mapped/Host.lean), [optimizer link](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Optimization.lean), [linked header](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean) |
-| `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
+| [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
 | `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
-| `sourceTaskResults` | Does every [ordinary scheduler completion](../Vive/Compiler/Correspondence/Tasks/History.lean) account for the lexical calls and their actual outcomes, including nested launch denial? |
+| `sourceTaskResults` | Does every ordinary [scheduler completion](../Vive/Compiler/Correspondence/Tasks/History/Runs.lean) account for the lexical calls and their actual outcomes, including nested launch denial? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -235,10 +236,12 @@ window has its requested length, and each byte of the original view belongs
 to one worker. Launch preserves memory. The inputs are an editable byte
 view of length below 2⁶⁴ and one word per remaining parameter.
 
-`sourceTaskResults` checks every dispatcher against the source workers'
-output layouts. Every ordinary completion has an account of the launches,
+`sourceTaskResults` checks [direct scopes](../Vive/Compiler/Correspondence/Tasks/Ordinary.lean)
+and [editable partitions](../Vive/Compiler/Correspondence/Tasks/History.lean)
+against each worker's source arguments and output layout. Every ordinary completion has an account of the launches,
 joins and denials in its actual schedule. Each issued worker starts with
-its specified byte range and scalar captures. Its subtrace records both
+its specified captures, including repeated reads of one byte descriptor or
+exclusive partitions of an editable view. Its subtrace records both
 ends of every visit, including changes to the world. This holds for the
 built-in scheduled executor and for a host choosing admission at each gate.
 
@@ -246,7 +249,7 @@ When all jobs succeed, the parent resumes with their returned fields,
 including error constructors carried as values. A worker refusal takes
 priority over a nested launch denial. Otherwise, denial identifies the
 first unstarted job after a successful prefix, and the parent publishes
-`Err(0)` in its declared result layout. The scope restores the original
+`Err(0)` in its declared result layout. An editable partition restores the original
 byte descriptor on each of these paths. With valid bounds and launch
 permission disabled from the first gate, the parent can return `Err(0)`
 with the entire initial memory.

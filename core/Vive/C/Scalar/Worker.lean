@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker.Labels
+import Vive.C.Scalar.Worker.Statements
 
 /-!
 # Scalar C workers
@@ -13,14 +14,6 @@ executes a complete C block, including any nested automatic storage.
 namespace Vive.C.Scalar
 
 namespace Parser
-
-private def block : Tokens → Option (Block × Tokens)
-  | .name "return" :: .name "true" :: .symbol ";" :: rest => some (.ret true,rest)
-  | .name "return" :: .name "false" :: .symbol ";" :: rest => some (.ret false,rest)
-  | rest => do
-    if let some (site,tail) := invocation rest then return (.call site,tail)
-    let (f,tail) ← fragment rest
-    return (.transfer f,tail)
 
 private def blocks (readBlock : Tokens → Option (B × Tokens)) : Nat → Tokens → Option (List (String × B))
   | _,[.symbol "}"] => some []
@@ -38,8 +31,6 @@ structure Declarations (V : Type) where
   name : V → String
 
 private def scalarDecls : Declarations Variable := ⟨boolSignature .restricted,localDecls,Variable.name⟩
-
-abbrev Contents (B V : Type) := List V × List (String × B)
 
 private def definition? (decls : Declarations V) (contents : List V → Tokens → Option (Contents B V))
     (ts : Tokens) : Option (Worker B V) := do
@@ -75,38 +66,9 @@ def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String
     Option (Worker B) :=
   parseWorkerAs scalarDecls readBlock text expand
 
-private def loopHeader? : Tokens → Option Tokens
-  | .name "for" :: .symbol "(" :: .symbol ";" :: .symbol ";" :: .symbol ")" :: .symbol "{" :: ts => some ts
-  | _ => none
-
-private def statement (loops : List String) : Tokens → Option (Block × Tokens)
-  | .name "continue" :: .symbol ";" :: rest => do
-    return (.transfer ⟨[],[],← loops.head?⟩,rest)
-  | ts => block ts
-
-/-- A label on an infinite loop denotes its first statement, and
-    `continue` names the innermost loop. Every parsed statement ends
-    with an explicit transfer. An unlabelled statement after a
-    transfer therefore has no incoming control edge. -/
-private def flow : Nat → List String → Tokens → Option (List (String × Block))
-  | _,[],[.symbol "}"] => some []
-  | k+1,_ :: outer,.symbol "}" :: rest => flow k outer rest
-  | k+1,loops,.name label :: .symbol ":" :: after => do
-    guard (Lexer.identifier label)
-    let start := match after with
-      | .symbol ";" :: tail => loopHeader? tail
-      | _ => loopHeader? after
-    let loops := if start.isSome then label :: loops else loops
-    let (b,ts) ← statement loops (start.getD after)
-    return (label,b) :: (← flow k loops ts)
-  | k+1,loops,ts => do
-    let (_,ts) ← statement loops ts
-    flow k loops ts
-  | 0,_,_ => none
-
 /-- Read the physical C labels and transfers, including infinite loops. -/
 def parsePhysical (text : String) : Option Worker :=
-  readFunction scalarDecls (fun _ ts => (flow ts.length [] ts).map ([],·)) text
+  readFunction scalarDecls physicalBody text
 
 /-- Project the physical graph to labels used by the source certificate.
     If projection fails, `Control.choose` selects the original graph. -/

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Slices
+import Vive.Compiler.Correspondence.Lexical.PartOrder
+import Vive.Compiler.Correspondence.Lexical.Cut
 
 /-! Moving a word or descriptor transfers its symbolic contents.
     Dropping one of these non-owning values clears its place without
@@ -25,7 +26,8 @@ private def carriage (s : State) (i : Nat) :
       · exact ⟨_,held_live loc,rfl,fun m => by simp [release]⟩
       · obtain ⟨v,known,kind,seen⟩ := loc
         exact ⟨_,held_live seen,⟨v,known,kind,rfl⟩,fun m => by cases v <;> simp [Borrow.encode,release]⟩
-      · obtain ⟨p,v,known,sel,seen⟩ := loc
+      all_goals
+        obtain ⟨p,v,known,sel,seen⟩ := loc
         exact ⟨_,held_live seen,⟨p,v,known,sel,rfl⟩,fun m => by simp [release]⟩⟩
   throw "expected a live, non-owning place"
 
@@ -54,8 +56,24 @@ def drop (at_ : q.code[pc]? = some (.step (.drop src) yes no)) : Result (Move q 
     exact ⟨_,⟨hv.facts,base,by simpa using hv.size,hv.measured⟩,fun _ _ _ => by
       simp [Node.here,Site.target,Machine.advance,at_,runOp,seen,rel,bind,Except.bind,pure,Except.pure]⟩)
 
+def openBytes (at_ : q.code[pc]? = some (.step (.openWindow ⟨dst,src,a,b,none⟩) yes no)) :
+    Result (Move q pc s) := do
+  let inside ← room q dst
+  let ⟨cell,select⟩ ← Subregion.narrow s src ⟨0,a,b⟩
+  let t := {s with bank := s.bank.put dst cell}
+  return .one (.here yes t) (fun {v} {slots} hv => by
+    obtain ⟨p,child,seen,⟨lo,size,start,sz,open_⟩,atSlot⟩ := select hv
+    change readArg slots a = _ at start
+    change readArg slots b = _ at sz
+    have base := Bank.updated hv.bank (hv.size.symm ▸ inside.down) atSlot
+    exact ⟨_,⟨hv.facts,base,by simpa using hv.size,hv.measured⟩,fun _ _ _ => by
+      simp [Node.here,Site.target,Machine.advance,at_,runOp,seen,readWindowStart,start,sz,open_,
+        bind,Except.bind,pure,Except.pure]⟩)
+
 def through (q : CheckedProc) (pc : Nat) (s : State) (bounds : Terms) : Result (Move q pc s) :=
   match h : q.code[pc]? with
+  | some (.step (.cmp .le ..) ..) => if s.sizes.isEmpty then compare h else Subregion.compare h
+  | some (.step (.openWindow ⟨_,_,_,_,none⟩) ..) => openBytes h
   | some (.step (.openSpan ..) ..) => openSpan bounds h
   | some (.step (.move ..) ..) => transfer h
   | some (.step (.drop ..) ..) => drop h

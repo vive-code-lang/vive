@@ -14,30 +14,8 @@ def ready (w : Nat) (q : CheckedProc) (args : List Nat) :=
     q.decl.slots.length = args.length + q.decl.locals.length
 instance : Decidable (ready w q args) := by unfold ready; infer_instance
 
-def actuals (slots : Slots) (args : List Nat) := (args.map (fun i => slots[i]!)).toArray
-
-theorem prepare : prepareCall slots args [] = .ok (some (actuals slots args,[])) := rfl
-
-def enter (q : CheckedProc) (s : State) (args : List Nat) : State :=
-  {s with bank := ⟨(args.map (s.bank ·)).toArray ++ Array.replicate q.decl.locals.length .vacant⟩}
-
-private theorem peek (h : i < (slots : Slots).size) : some slots[i]! = slots[i]? := by
+theorem peek (h : i < (slots : Slots).size) : some slots[i]! = slots[i]? := by
   simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,h]
-
-theorem entered (ok : ready width q args) (h : State.Valid s v slots width) :
-    (enter q s args).Valid v (entrySlots q (actuals slots args)) q.decl.slots.length := by
-  rw [entry_vacant_locals ok.2.1]
-  refine ⟨h.facts,?_,by simp [actuals,ok.2.2],h.measured⟩
-  intro i
-  simp only [enter,Bank.cell,actuals]
-  by_cases hit : i < args.length
-  · rw [Array.getElem?_append_left (by simp [hit]),Array.getElem?_append_left (by simp [hit])]
-    have inside : args[i] < slots.size := h.size.symm ▸ ok.1 _ (List.getElem_mem hit)
-    simp only [List.getElem?_toArray,List.getElem?_map,List.getElem?_eq_getElem hit]
-    change (s.bank args[i]).holds v (some slots[args[i]]!)
-    rw [peek inside]; exact h.bank args[i]
-  · rw [Array.getElem?_append_right (by simp; omega),Array.getElem?_append_right (by simp; omega)]
-    by_cases local_ : i - args.length < q.decl.locals.length <;> simp [local_,Cell.holds]
 
 private theorem fold (ls : List α) (where_ : α → Nat) (what : α → Option Value) (meaning : α → Cell)
     (h : Bank.holds b v slots)

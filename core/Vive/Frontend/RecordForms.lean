@@ -62,12 +62,9 @@ private theorem collected {xs : List RecordSource} {step : RecordSource → Head
       List.forall_mem_append.mpr ⟨initial, List.forall_mem_cons.mpr ⟨good, by simp⟩⟩
     simpa using all
 
-theorem linked_issued (ran : parseLinked modules = .ok decls) :
-    ∀ r ∈ decls.program.records, RecordSource.Issued r := by
-  unfold parseLinked at ran
-  obtain ⟨_, _, ran⟩ := Vive.Core.Result.bind_ok ran
-  obtain ⟨_, _, ran⟩ := Vive.Core.Result.bind_ok ran
-  obtain ⟨files, _, ran⟩ := Vive.Core.Result.bind_ok ran
+theorem vocabulary_issued (ran : vocabulary files = .ok scope) :
+    ∀ r ∈ scope.records, RecordSource.Issued r := by
+  unfold vocabulary at ran
   obtain ⟨aliases, _, ran⟩ := Vive.Core.Result.bind_ok ran
   obtain ⟨raw, source, ran⟩ := Vive.Core.Result.bind_ok ran
   have good := fileHeaders (fun _ _ one => recordHeaders one) source
@@ -88,6 +85,15 @@ theorem linked_issued (ran : parseLinked modules = .ok decls) :
     obtain ⟨path, line, source⟩ := header
     exact ⟨next, item, ⟨path, line, r, _, source, okAt produced⟩, rfl⟩
   · cases built
+
+theorem linked_issued (ran : parseLinked modules = .ok decls) :
+    ∀ r ∈ decls.program.records, RecordSource.Issued r := by
+  unfold parseLinked at ran
+  obtain ⟨files, _, ran⟩ := Vive.Core.Result.bind_ok ran
+  obtain ⟨scope, parsed, ran⟩ := Vive.Core.Result.bind_ok ran
+  repeat' obtain ⟨_, _, ran⟩ := Vive.Core.Result.bind_ok ran
+  cases ran
+  exact vocabulary_issued parsed
 
 theorem declarations_issued (done : declarations modules = .ok decls) :
     ∀ r ∈ decls.program.records, RecordSource.Issued r := by

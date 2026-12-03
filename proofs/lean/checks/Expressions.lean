@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Expressions.Document
-import ViveProofs.Expressions.Views
+import ViveProofs.Expressions.Clients
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -85,3 +85,48 @@ run_cmd
   let args : Borrowed.Actuals := [.view (.words #[256,23].toSubarray),.word 1,.word 2]
   let some (_,some [23],_) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "small" args {}
     | throwError "incorrect projection into the imported callee"
+
+  -- Two authored entry points in this module use the same span frame.
+  let shared ← Vive.Source.load "../../surface/tests/libraries/word-spans/values/source.vive"
+  discard <| IO.ofExcept (Views.certifyFiles shared "parent_reuse")
+
+  -- Denying a launch skips the workers, including a child whose
+  -- input would have trapped. With admission all four values join.
+  let tasks ← Vive.Source.load "../../surface/tests/concurrency/scopes/source.vive"
+  let group ← IO.ofExcept (Views.certifyFiles tasks "run")
+  let model := Borrowed.Program.ofModule group.front.checked
+  let xs := fun n => ([n,2,3,4].map Borrowed.Actual.word)
+  let denied := model.serial {admitParallel := false}
+  unless ((denied.evaluate 8 "run" (xs 10) {}).map (·.2.1)) == some (some [1,0]) do
+    throwError "incorrect launch error"
+  unless ((model.evaluate 8 "run" (xs 1) {}).map (·.2.1)) == some (some [0,4321]) do
+    throwError "incorrect observation after joining the four workers"
+
+  -- The middle partition is empty. The later worker writes only
+  -- its own suffix of the borrowed subregion.
+  let parts ← Vive.Source.load "../../surface/tests/concurrency/scopes/partition.vive"
+  let group ← IO.ofExcept (Views.certifyFiles parts "run")
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 1,.word 1]
+  let some (_,some [0,101],final) := (Borrowed.Program.ofModule group.front.checked).evaluate 8 "run" xs mem
+    | throwError "incorrect empty middle partition"
+  unless final.regions[0]!.data == #[99,1,3,71] do throwError "incorrect partition offset"
+
+  -- A supplied worker can write the borrowed cell and still publish
+  -- an ordinary error. Both effects survive the caller's return.
+  let lib := "../../surface/tests/libraries/mutable-bytes/"
+  let snap ← ViveProofs.Supplied.Snapshot.load (lib ++ "candidate.vive") (lib ++ "provider.vive")
+  let entry ← IO.ofExcept (Clients.certify snap "refuse")
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 1,.word 47]
+  let some (_,some [1,19],final) := entry.front.meaning.evaluate 4 "refuse" xs mem
+    | throwError "incorrect refusal from supplied worker"
+  unless final.regions[0]!.data == #[99,8,47,71] do throwError "incorrect write before refusal"
+
+  -- The checksum lends one byte per outer iteration and runs an
+  -- eight-step inner loop for each accepted provider result.
+  let packet := "../../surface/tests/libraries/borrowed-bytes/modules/packet/"
+  let snap ← ViveProofs.Supplied.Snapshot.load (packet ++ "crc32_bytes.vive") (packet ++ "provider.vive")
+  let entry ← IO.ofExcept (Clients.certify snap "window")
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,0,11⟩),.word 1,.word 10]
+  let mem : Vive.Core.Reference.Memory := {regions := #["$123456789$".toUTF8]}
+  unless ((entry.front.meaning.evaluate 256 "window" xs mem).map (·.2.1)) == some (some [1,0xcbf43926]) do
+    throwError "incorrect CRC-32 of the selected window"

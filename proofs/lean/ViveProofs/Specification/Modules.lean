@@ -167,7 +167,7 @@ private def clientReader (s : Supplied.Snapshot) : Inventory.Prepare (clientRequ
     funext n
     change _ = certifyClient s n
     unfold certifyClient Supplied.certify
-    rw [Supplied.prepare_eq loaded]
+    rw [Supplied.prepare_eq (s := s) loaded]
     unfold select
     cases Supplied.fromInput s input loaded <;> rfl⟩
 
@@ -217,5 +217,18 @@ theorem ClientModuleCertificate.distinct (c : ClientModuleCertificate s) : c.roo
 theorem ClientModuleCertificate.lookup (c : ClientModuleCertificate s) (mem : q ∈ c.input.program.procs) :
     c.input.program.findProc? q.decl.name = some q :=
   findDecl?_named c.input_unique mem
+
+/-- Every row of this module's actual coverage inventory has a proved
+    sourceProgram verdict, including rows for private helpers. -/
+theorem ModuleCertificate.programVerdict (c : ModuleCertificate files configure)
+    (done : Coverage.inventory c.input (Coverage.ownedByFile files.texts.head!.1)
+      (.standalone (some files)) = .ok output)
+    (at_ : (Coverage.inventoryEntries c.input (Coverage.ownedByFile files.texts.head!.1))[i]? = some q) :
+    Coverage.programVerdict? output i = some (.string "proved") := by
+  have mem : q.decl.name ∈ c.roots := List.mem_map_of_mem (f := fun q : CheckedProc => q.decl.name)
+    (List.mem_of_getElem? at_)
+  apply (fileProgram_iff c.admitted done at_).mpr
+  rw [(c.get _ mem).translation.replay]
+  rfl
 
 end ViveProofs.Specification

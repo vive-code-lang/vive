@@ -64,6 +64,13 @@ theorem prefix_ (sim : Simulation p policy supply holds) (given : Supplies p ora
   obtain ⟨_, _, _, active⟩ := (sim.rules given).prefix_ (start := ()) True.intro entered run
   exact active
 
+theorem atRoot (sim : Simulation p policy supply holds) (given : Supplies p oracle supply)
+    (entered : holds root (entrySlots root args) 0 (entrySlots root args))
+    (run : Prefix p policy oracle root args m host f [] mem state) :
+    f.proc = root ∧ holds root (entrySlots root args) f.pc f.slots := by
+  obtain ⟨_, _, _, active⟩ := (sim.rules given).atRoot (start := ()) True.intro entered run
+  exact active
+
 theorem returned (sim : Simulation p policy supply holds) (given : Supplies p oracle supply)
     (entered : holds root (entrySlots root args) 0 (entrySlots root args))
     (run : Execution p policy oracle (Machine.frame root args) [] m host (.returned ok result) mem state) :

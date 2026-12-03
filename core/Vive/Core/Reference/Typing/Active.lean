@@ -62,7 +62,7 @@ theorem Active.outputs (h : Active p root n policy q start pc s) (typed : WellTy
 private theorem find_callee {p : Checked} (lookup : p.procs.find? (·.decl.name == name) = some target) :
     p.findProc? name = some target := by rwa [Checked.findProc?_eq]
 
-private theorem application (typed : WellTyped p root n) (reach : Reached p root n q pc)
+theorem call_operands (typed : WellTyped p root n) (reach : Reached p root n q pc)
     (fetch : q.code[pc]? = some (.step (.call name [] xs ws) y z))
     (lookup : p.procs.find? (·.decl.name == name) = some target) :
     let g := env p q.decl n.plan
@@ -83,26 +83,26 @@ private theorem restore {ok : Bool} (typed : WellTyped p root n) (h : Active p r
     (out : Parameters p.records target.decl (target.decl.liveOnExit ok) slots) :
     Realizes (env p q.decl n.plan) (context n q (if ok then y else z)).frame
       (restoreArgs (moveArgs s xs) xs (restoreParents parents slots)) := by
-  obtain ⟨callee, app, read⟩ := application typed h.position.reached fetch lookup
+  obtain ⟨callee, app, read⟩ := call_operands typed h.position.reached fetch lookup
   have sig := (typed.atProc _ (List.mem_of_find?_eq_some lookup)).1.1
   have after := h.physical.resume sig app callee read prep out
   exact after.weaken (flows typed h.position.reached fetch (call_next (find_callee lookup) promise)).1
 
 theorem Active.jump (h : Active p root n policy q input pc s) (typed : WellTyped p root n)
-    (dispatch : Dispatch p root n policy) (fetch : q.code[pc]? = some (.jump dst)) :
+    (dispatch : Dispatch p root n) (fetch : q.code[pc]? = some (.jump dst)) :
     Active p root n policy q input dst s :=
   ⟨(simulation typed dispatch).jump h.position fetch, h.physical.weaken (flows typed h.position.reached fetch .jump).1⟩
 
 theorem Active.op {op : Op} (h : Active p root n policy q input pc s) (typed : WellTyped p root n)
-    (dispatch : Dispatch p root n policy) (fetch : q.code[pc]? = some (.step op y z))
+    (dispatch : Dispatch p root n) (fetch : q.code[pc]? = some (.step op y z))
     (ran : runOp policy s m op = .ok out)
     (after : Realizes (env p q.decl n.plan) (advance (env p q.decl n.plan) (context n q pc) op out.ok).frame out.slots) :
     Active p root n policy q input (if out.ok then y else z) out.slots := by
-  have next := primitive_next dispatch h.position fetch ran
+  have next := primitive_next h.position fetch ran
   exact ⟨(simulation typed dispatch).op h.position fetch ran, after.weaken (flows typed h.position.reached fetch next).1⟩
 
 theorem Active.preflight (h : Active p root n policy q input pc s) (typed : WellTyped p root n)
-    (dispatch : Dispatch p root n policy) (fetch : q.code[pc]? = some (.step (.call name ts xs (w :: ws)) y z))
+    (dispatch : Dispatch p root n) (fetch : q.code[pc]? = some (.step (.call name ts xs (w :: ws)) y z))
     (no : prepareCall s xs (w :: ws) = .ok none) : Active p root n policy q input z s :=
   ⟨(simulation typed dispatch).preflight h.position fetch no,
     h.physical.weaken (flows typed h.position.reached fetch (.preflight (by simp))).1⟩
@@ -114,11 +114,11 @@ theorem Active.arguments (h : Active p root n policy q input pc s) (typed : Well
     (lookup : p.procs.find? (·.decl.name == name) = some target) :
     Inputs p.records target.decl values := by
   cases concrete h.position.toVisited fetch
-  obtain ⟨callee, app, reads⟩ := application typed h.position.reached fetch lookup
+  obtain ⟨callee, app, reads⟩ := call_operands typed h.position.reached fetch lookup
   exact h.physical.arguments app callee reads prep
 
 theorem Active.call (h : Active p root n policy q input pc s) (typed : WellTyped p root n)
-    (dispatch : Dispatch p root n policy) (concrete : Instantiated p root n)
+    (dispatch : Dispatch p root n) (concrete : Instantiated p root n)
     (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y z))
     (prep : prepareCall s xs ws = .ok (some (values, parents)))
     (lookup : p.procs.find? (·.decl.name == name) = some target)
@@ -137,7 +137,7 @@ theorem Active.call (h : Active p root n policy q input pc s) (typed : WellTyped
     restore typed (h.extend ext) fetch prep lookup (returns_promised impl ret) (done.outputs typed ret)⟩
 
 theorem Active.foreign {result : Slots} (h : Active p root n policy q input pc s) (typed : WellTyped p root n)
-    (dispatch : Dispatch p root n policy) (concrete : Instantiated p root n)
+    (dispatch : Dispatch p root n) (concrete : Instantiated p root n)
     (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y z))
     (prep : prepareCall s xs ws = .ok (some (values, parents)))
     (lookup : p.procs.find? (·.decl.name == name) = some target)
@@ -153,7 +153,7 @@ theorem Active.foreign {result : Slots} (h : Active p root n policy q input pc s
 
 end
 
-theorem physical_simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem physical_simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (preserves : Preservation p root n) :
     Provider.Simulation p policy (Reply p.records) (Active p root n policy) where
   jump h fetch := h.jump typed dispatch fetch
@@ -168,7 +168,7 @@ theorem physical_simulation (typed : WellTyped p root n) (dispatch : Dispatch p 
     obtain ⟨promise, slots⟩ := reply (h.arguments typed concrete fetch prep lookup)
     exact h.foreign typed dispatch concrete fetch prep lookup leaf promise slots
 
-theorem prefix_active (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_active (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (preserves : Preservation p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
     (supplied : Provider.Supplies p oracle (Reply p.records))
@@ -176,7 +176,7 @@ theorem prefix_active (typed : WellTyped p root n) (dispatch : Dispatch p root n
     ∃ input, Active p root n policy f.proc input f.pc f.slots :=
   (physical_simulation typed dispatch concrete preserves).prefix_ supplied (.enter typed (.enter lookup) inputs) run
 
-theorem return_active (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem return_active (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (preserves : Preservation p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
     (supplied : Provider.Supplies p oracle (Reply p.records))

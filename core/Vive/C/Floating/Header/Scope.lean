@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Floating.Header.Source
+import Vive.C.Scalar.Function
 import Vive.C.TranslationUnit
 
 /-!
@@ -44,7 +45,7 @@ def Profile.controls (profile : Profile) : Pragmas :=
   else ⟨strict, ["STDC FENV_ACCESS DEFAULT", "STDC FP_CONTRACT DEFAULT"]⟩
 
 inductive Boundary where
-  | header | enter | body | leave | unknown
+  | include_ | header | enter | body | leave | unknown
   deriving Repr, DecidableEq
 
 private def boundary? (line : String) : Option Boundary :=
@@ -54,14 +55,28 @@ private def boundary? (line : String) : Option Boundary :=
   | "VV_IEEE_STRICT_END" => some .leave
   | text =>
     let affected := ["_Pragma", "VV_IEEE_STRICT_", "VV_IEEE_NATIVE_", "VV_IEEE_CONTRACT_"]
-    if text.startsWith "#" || affected.any (fun s => (text.splitOn s).length > 1) then some .unknown else none
+    if (text.startsWith "#include <" && text.endsWith ">") || (text.startsWith "#include \"" && text.endsWith "\"") then some .include_
+    else if text.startsWith "#" || affected.any (fun s => (text.splitOn s).length > 1) then some .unknown else none
+
+/-- Conditional inlining and target-clone annotation blocks have
+    no IEEE scope directives. Their conditions and attribute text
+    are checked by the same grammar as the function parser. -/
+private def events : List String → List Boundary
+  | [] => []
+  | condition :: annotation :: "#endif" :: rest =>
+    if (Scalar.Lexer.attribute? condition annotation).isSome then events rest
+    else (boundary? condition).toList ++ events (annotation :: "#endif" :: rest)
+  | line :: rest => (boundary? line).toList ++ events rest
 
 def boundaries (unit : TranslationUnit) (definition : String) : List Boundary :=
   (unit.declarations ++ unit.definitions).flatMap fun piece =>
-    let markers := (piece.splitOn "\n").filterMap boundary?
+    let markers := events (piece.splitOn "\n")
     if piece = definition then .body :: markers else markers
 
+/-- External includes precede the IEEE header. Its include guard permits
+    repeated inclusion before opening the strict scope. -/
 abbrev Scoped (unit : TranslationUnit) (definition : String) :=
-  boundaries unit definition = [.header, .enter, .body, .leave]
+  let marks := (boundaries unit definition).dropWhile (· == .include_)
+  marks.head? = some .header ∧ marks.dropWhile (· == .header) = [.enter, .body, .leave]
 
 end Vive.C.Floating.Header

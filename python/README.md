@@ -163,6 +163,15 @@ Staging collects the generated C, headers, required runtime files,
 [Ship that directory to another machine](#ship-the-staged-directory) or
 [regenerate it during development](#rebuild-on-edits-with-ninja).
 
+To measure staging, add `--timings stage.json` to `python -m vive.stage`
+or `vive_generate`. The report gives wall time, CPU time across the driver
+and its children, and the number of C units. For packages it also reports
+how many procedures were checked and how many units were planned and
+rendered. The three phase times are wall times. The remaining wall time
+includes cache access and writing the staged files. C and C++ compilation
+and linking happen later. Compare a cold run, an unchanged run and a run
+after a source edit to see what work the cache avoids.
+
 Save this client as `main.cc` beside `packet/`. It calls the same export
 as the Python client.
 
@@ -214,7 +223,8 @@ Keep the compiler flags compatible with the oldest CPU you support.
 The C compiler emits a resolver that selects a variant on the host.
 A separately compiled package worker owns its variants, so callers keep
 the same ABI. An optimized build inlines eligible root bodies into those
-variants. Shared callees may still run separately.
+variants. A loop helper that stays out of line in the same C file can
+use the requested targets too, even if several call sites share it.
 
 Leave `VIVE_TARGET_CLONES` undefined for a single build. Defining
 `VIVE_DISABLE_ASM` also disables cloning. Other targets and linkers may

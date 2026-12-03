@@ -48,7 +48,7 @@ private partial def freshPrefix (words : List String) (n := 0) : String :=
 -- Park a buffer in a compaction cursor while the checked callee edits its
 -- resident. Keeping the item refills exactly the slot that was taken. The
 -- next unread position and the retained prefix coincide again on either exit.
-private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
+def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
   unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
@@ -111,7 +111,8 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind :
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
       loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, some resident)
 
-private def editTargets (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
+/-- Build one adapter per selected resident edit and owner representation. -/
+def editTargets (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
     (procs : List Proc) : Result (EditTargets × List (Proc × Option ResidentCall)) := do
   let mut ids : EditTargets := {}
   let mut workers := []
@@ -128,7 +129,8 @@ private def editTargets (records : List Record) (scope : ProcedureScope) (n : Na
           workers := worker :: workers
   return (ids,workers)
 
-private structure PairTargets where
+/-- The pair adapters requested for each lowered worker. -/
+structure PairTargets where
   nestedSplits : List String := []
   ranges : List String := []
 
@@ -200,7 +202,8 @@ def Group.members (g : Group) := g.worker :: g.wrappers
 def Group.targets (sources : List Proc) (groups : List Group) :=
   Std.HashMap.ofList (sources.zipWith (fun d g => (d.name, (g.worker.origin, g.worker.name))) groups)
 
-private def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
+/-- Lower one source procedure and assemble its required pair adapters. -/
+def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (pairs : PairTargets) (bound : List String) (d : Proc) :
     Result Group := do
   let cs := children d
@@ -214,12 +217,12 @@ private def lowerProc (records : List Record) (scope : ProcedureScope) (ids : Li
   if cs.isEmpty then return ⟨{d with body := ← rewrite []}, []⟩
   if d.nativeLeaf.isSome then throw "an exclusive child requires a checked callee"
   let some t := element? cs.head!.ty | throw "expected an exclusive child"
-  let spans : List Child ← match cs with
+  let spans : List Child ← (match cs with
     | [child] => pure [⟨child.name,n.first,n.count,t⟩]
     | [left,right] => do
       unless element? right.ty == some t do throw "the children of one split must have the same element type"
       pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
-    | _ => throw "a scoped callee takes one child or one pair of children"
+    | _ => throw "a scoped callee takes one child or one pair of children")
   let root := slot n.root (.buf t)
   let head := root :: spans.flatMap fun c => [slot c.first .word, slot c.count .word]
   let outputs := fun (formals : List Slot) (xs : List String) =>
@@ -230,9 +233,9 @@ private def lowerProc (records : List Record) (scope : ProcedureScope) (ids : Li
     name := name, isPrivate := true, args := head++ordinary
     requiredReadOnly := d.requiredReadOnlyFor (head++ordinary)
     yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
-  let worker ← if d.isMethod || bound.contains linked.name then
+  let worker ← (if d.isMethod || bound.contains linked.name then
     ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
-    else pure worker
+    else pure worker)
   let body := (ValueInputs.bodyScope worker).slots
   let windows ← spans.mapM fun c => do
     let some first := body.findIdx? (·.name == c.first) | throw "missing child start"

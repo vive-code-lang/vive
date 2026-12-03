@@ -84,3 +84,15 @@ def main (args : List String) : IO Unit := do
     let source ← IO.ofExcept (Vive.Compiler.fromSource many)
     let decisions ← IO.ofExcept (bounds source "many")
     unless decisions == List.replicate reads.length true ++ [false] do throw (IO.userError "lost a view bound")
+
+  -- Several slices track the same endpoint. A new site must keep its
+  -- strongest answer, even when requested with a smaller width.
+  let formals := String.intercalate " " (names.map (· ++ ":word"))
+  let source ← IO.ofExcept (Vive.Compiler.fromSource
+    s!"proc cuts in x:word {formals} ok = err =\nle 4 x ?\nle 8 x ?\nreturn ok\nend")
+  let some p := source.findProc? "cuts" | throw (IO.userError "cuts")
+  let gaps := GapPlan.analyze p ((Array.range names.length).map fun i => ⟨0,.word 0,.word (i+1),1⟩)
+  let cuts := gaps.atSites #[⟨0,.word 0,.zero,4⟩,⟨2,.word 0,.zero,2⟩]
+  unless !cuts.proveGap 0 (.word 0) .zero 4 && cuts.proveGap 1 (.word 0) .zero 4 &&
+      cuts.proveGap 2 (.word 0) .zero 8 && !cuts.proveGap 2 (.word 0) .zero 9 do
+    throw (IO.userError "inconsistent batched bounds")

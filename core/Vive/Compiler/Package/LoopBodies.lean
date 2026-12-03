@@ -125,4 +125,10 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     hot := hot ++ (deps p).toArray
   return state.localNames
 
+/-- The loop import heuristic observes boundaries through membership. -/
+theorem loopBodies_congr {a b : Std.HashSet String} (same : ∀ n, a.contains n = b.contains n) :
+    loopBodies graph deps price a member = loopBodies graph deps price b member := by
+  unfold loopBodies Copies.include?
+  simp only [same]
+
 end Vive.Compiler.Package

@@ -44,6 +44,15 @@ private theorem minimum {s : Std.HashSet α} (seeds : Contains s roots) (h : Fol
   | root here => exact seeds _ here
   | step _ called member ih => cases Except.ok.inj called; exact h _ ih _ member
 
+private theorem covered {xs : List α} (done : close xs next = .ok ps) : Contains ps xs := by
+  unfold close at done
+  cases ran : reachableFromRoots xs (fun v => .ok (next v)) <;> rw [ran] at done
+  · contradiction
+  cases done
+  intro v hv
+  have hit := ((reachableFromRoots_exact ran).2.1 v).mpr (.root hv)
+  simpa [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList] using hit
+
 def roots (p : Checked) (n : Notes) (start : Env → List α)
     (site : Env → Notes → CheckedProc → Nat → Instr → List α) :=
   p.procs.flatMap fun q =>
@@ -84,11 +93,11 @@ theorem included {α : Type} {start : Env → List α} {site : Env → Notes →
   exact (every q member).2 pc ins impl (on q member pc (Array.getElem?_eq_some_iff.mp hit).1 active)
     hit x (localSub _ _ _ _ hx)
 
-private def guarded (g : Env) : List Input :=
+def guarded (g : Env) : List Input :=
   g.caller.requiredReadOnly.flatMap fun i =>
     if g.caller.args[i]?.any (·.ty.isScalar) then [(g.caller.name,i)] else []
 
-private theorem guarded_iff : Contains s (guarded g) ↔
+theorem guarded_iff : Contains s (guarded g) ↔
     ∀ i ∈ g.caller.requiredReadOnly, ∀ a, g.caller.args[i]? = some a → a.ty.isScalar → (g.caller.name,i) ∈ s := by
   simp only [Contains,guarded,List.forall_mem_flatMap]
   apply forall_congr'; intro i
@@ -160,12 +169,49 @@ private theorem components (valid : Closed rs ps) (uses : Contains ps xs) :
   obtain ⟨_,found,_⟩ := valid _ (Std.HashSet.mem_toList.mpr (sub _ mem))
   exact ⟨_,found,(children_iff found).mp (closed v mem)⟩
 
+/-- Under the nominal growth law a finite, closed assignment of
+    structural permissions can justify these syntactic demands. -/
+def Authorizes (rs : List Record) (uses : List Permit) :=
+  Nominals.Admitted rs ∧ ∃ ps, Closed rs ps ∧ ∀ u ∈ uses, u ∈ ps
+
+def permits (rs : List Record) (uses : List Permit) : Bool :=
+  Nominals.admits rs && (close uses (children rs)).toOption.any (fun ps => decide (Closed rs ps))
+
+theorem permits_iff : permits rs xs ↔ Authorizes rs xs := by
+  simp only [permits,Bool.and_eq_true,Nominals.admits_iff,Authorizes]
+  constructor
+  · rintro ⟨growth,yes⟩
+    cases done : close xs (children rs) with
+    | error => rw [done] at yes; contradiction
+    | ok ps => exact ⟨growth,ps,by simpa [done,Except.toOption] using yes,covered done⟩
+  · rintro ⟨growth,ps,closed,uses⟩
+    obtain ⟨_,done,_,all,_⟩ := components closed uses
+    exact ⟨growth,by simp [done,Except.toOption,all]⟩
+
+instance : Decidable (Authorizes rs xs) := decidable_of_iff _ permits_iff
+
+theorem Authorizes.leaves (growth : Nominals.Admitted rs)
+    (allowed : ∀ use ∈ xs, use.1.children rs use.2 = some []) : Authorizes rs xs := by
+  have known (v : Permit) : v ∈ Std.HashSet.ofList xs ↔ v ∈ xs := by
+    simp [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+  refine ⟨growth,_,?_,fun v mem => (known v).mpr mem⟩
+  intro v hv
+  exact ⟨[],allowed _ ((known _).mp (Std.HashSet.mem_toList.mp hv)),by simp⟩
+
 theorem indexed (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name := by
   rw [Checked.findProc?_eq,Checked.proceduresByName]
   induction p.procs with
   | nil => simp
   | cons q rest ih =>
     by_cases h : q.decl.name = name <;> simp [Std.HashMap.getElem?_insert,h,ih]
+
+/-- Sharing the lookup and search bound preserves every forwarding query. -/
+theorem forwarding_indexed (p : Checked) :
+    ScalarInputs.Forwarding.indexed p = ScalarInputs.Forwarding.direct p := by
+  unfold ScalarInputs.Forwarding.indexed ScalarInputs.Forwarding.direct
+  congr 1
+  funext name
+  exact indexed p name
 
 private def forwarded (procs : Std.HashMap String CheckedProc) (active : String → Nat → Bool) (key : Input) :=
   procs[key.1]?.toList.flatMap fun q => q.code.toList.zipIdx.flatMap fun site =>
@@ -192,6 +238,27 @@ private theorem shared (valid : Retains p active src) (uses : Contains src xs) :
   obtain ⟨q,hit,a,actual,localOK,more⟩ := valid _ (Std.HashSet.mem_toList.mpr (sub _ mem))
   exact ⟨q,hit,a,actual,localOK,fun site hs on =>
     ⟨(more site hs on).1,(forwarded_iff hit).mp (closed v mem) site hs on⟩⟩
+
+/-- The required input aliases admit a closed read-only forwarding
+    relation over the supplied active sites. -/
+def Shares (p : Checked) (active : String → Nat → Bool) (requires_ : List Input) :=
+  ∃ inputs, Retains p active inputs ∧ ∀ i ∈ requires_, i ∈ inputs
+
+def shares (p : Checked) (active : String → Nat → Bool) (requires_ : List Input) :=
+  (close requires_ (forwarded p.proceduresByName active)).toOption.any (fun inputs => decide (Retains p active inputs))
+
+theorem shares_iff : shares p active xs ↔ Shares p active xs := by
+  unfold shares
+  constructor
+  · intro yes
+    cases done : close xs (forwarded p.proceduresByName active) with
+    | error => rw [done] at yes; contradiction
+    | ok sh => exact ⟨sh,by simpa [done,Except.toOption] using yes,covered done⟩
+  rintro ⟨_,ok,all⟩
+  obtain ⟨_,done,_,kept,_⟩ := shared ok all
+  simp [done,Except.toOption,kept]
+
+instance : Decidable (Shares p active xs) := decidable_of_iff _ shares_iff
 
 def collect (p : Checked) (n : Notes) : Except Failure Notes := do
   let permissions ← close (roots p n declaredUses needs) (children p.records)

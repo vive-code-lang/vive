@@ -9,17 +9,10 @@ namespace ViveProofs.Renderer.Peeling
 open Vive.C.Scalar Vive.C.Scalar.Peeling
 variable {p : Plan} {a : Address} {s : Store} {ops : Helpers} {f g : Fragment}
 
-private theorem advance (changed : moved p.label (.transfer f) = moved id (.transfer g)) :
-    g.exec a s ops = (f.exec a s ops).map (coord p).exit := by
-  have eq : (coord p).body f = (Control.Layout.mapped id).body g := Block.transfer.inj changed
-  have physical := Control.body (addr := a) (helpers := ops) (coord p) f s
-  rw [eq,Control.body] at physical
-  cases hit : g.exec a s ops <;> rw [hit] at physical <;> exact physical
-
 private theorem transfers (eq : moved p.label (.transfer f) = moved id (.transfer g))
     (holds : ∀ e, f.exec a s ops = some e → Required p a e.label e.store) :
     Flow p a (f.exec a s ops) (g.exec a s ops) := by
-  rw [advance eq]
+  rw [Control.translated (Block.transfer.inj eq)]
   cases got : f.exec a s ops with
   | none => exact .missing
   | some e => exact .next (holds _ got)

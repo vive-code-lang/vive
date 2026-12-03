@@ -272,6 +272,20 @@ procedures. `vive_sum` uses the caller’s rounding mode for the addition.
 wrapper requires the checked floating-point environment at entry. The
 grant authorizes the ambient addition in both procedures.
 
+Run `vive package interface PROJECT` to see which public procedures require
+default floating-point controls. The `requires_default_fp` list includes
+requirements inherited through calls. In this example it contains
+`double_sum`. The report uses the checked package interface before native
+specialization, so a generic procedure’s requirements can depend on its
+eventual bindings. This command does not compile C.
+
+To find the cause, run `vive package inspect PROJECT --entry double_sum`.
+The `default_fp_path` array follows a shortest call chain in the selected
+graph. It gives the source location at each call and ends at the first
+strict operation in that procedure or the compiled dependency that requires
+it. Here the path reaches `fp.add` in `twice`. An empty path means the
+selected graph has no such requirement.
+
 Build the library and run its [C caller](../tests/integration/packages/ambient/client.c).
 
 <!-- vive:run -->
@@ -376,13 +390,15 @@ own arithmetic too.
 
 ### Keep private state between C or C++ calls
 
-Use a leading `edit state:slots<T>` input for an unbanked procedure.
+Use a leading `edit state:slots<T>` input. The handle owns the store
+across calls. Any auxiliary banks the worker needs belong to one call.
 The store must stay live on both ordinary exits. Its residents must
 support disposal and contain no call-scoped loans.
 
 For a single resident, include `slot_state` in the standard modules.
-The [queue example](../tests/integration/packages/queue/) uses a private
-constructor and editor for a record owning a deque.
+The [queue example](../tests/integration/packages/queue/) keeps a deque
+of heap owners. Resetting the handle releases any items left in the
+queue. Use `Deque<word>` to store scalar values directly.
 
 ```vive
 fn queue(edit state:slots<Queue>, push value:word) -> out:word
@@ -459,9 +475,25 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
-Lean returns its admission evidence separately. The driver caches it
-without parsing it and uses the reported procedure and type names to
-track dependencies. A warm build with unchanged inputs skips admission.
+An editor compares the normalized inputs in memory. The build cache stores
+the same inputs as text and compares their full encoding on the next edit.
+The driver tracks dependencies by procedure and type name. A warm build
+with unchanged inputs skips admission.
+
+Checked bodies record which slots are occupied at each instruction. When
+a mask needs more than 64 bits, the writer stores just the words that
+changed since the preceding instruction. [The decoder restores every
+mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
+full masks remain readable. To share a checked body with an older
+compiler that cannot read `xor64`, pack it with that compiler. Native
+objects, headers and the calling convention are unaffected.
+
+For a replan, the driver streams the selected checked bodies from the
+cache. Lean returns a linkage index and an ordered file of native
+recipes. The driver compares and caches each recipe in the form the
+renderer reads. Only the renderer needs the instructions inside it.
+The [staging report](../../python/README.md#stage-sources-for-a-c-or-c-build)
+separates checking, planning and rendering from native compilation.
 
 Run `./vive package loops PROJECT --entry MODULE.MEMBER` to inspect one export.
 `package loops` plans the library with the same exports, profile and worker

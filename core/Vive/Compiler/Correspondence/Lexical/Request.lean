@@ -16,11 +16,18 @@ inductive Access where
   | element
   | packed (layout : Core.ByteLayout)
   | store
+  | within (op : Access)
   deriving Repr, DecidableEq, Inhabited
+
+def Access.editing : Access → Bool
+  | .store => true
+  | .within op => op.editing
+  | _ => false
 
 inductive Request where
   | procedure (name : String) (loans : List Loan)
   | access (name : String) (kind : Access)
+  | launch (group observation : String)
   deriving Repr, DecidableEq, Inhabited
 
 instance : Coe String Request := ⟨fun n => .procedure n []⟩
@@ -28,10 +35,12 @@ instance : Coe String Request := ⟨fun n => .procedure n []⟩
 def Request.name : Request → String
   | .procedure key _ => key
   | .access key _ => key
+  | .launch _ name => name
 
 instance : ToString Request where
   toString
     | .procedure key _ => key
+    | .launch group name => s!"spawn {group}.{name}"
     | .access key kind => s!"{key}.{repr kind}"
 
 /-- The closed word interpretation supplies ordinary call replies. -/

@@ -53,7 +53,7 @@ def bound? (src : Program) (p : Checked) (name : String) (q : CheckedProc) (reso
       exact budget.complete plan local_⟩
   none
 
-private theorem prepare (taken : Compiler.Service.entry p = .ok (q,g)) : g = Runnable.grants q ∧
+theorem entry_inputs (taken : Compiler.Service.entry p = .ok (q,g)) : g = Runnable.grants q ∧
     FrameOccupancy.Composition.Inputs p.records q.decl (Array.replicate q.decl.args.length none) := by
   unfold Compiler.Service.entry at taken
   obtain ⟨proc,_,rest⟩ := Result.bind_ok taken
@@ -87,7 +87,7 @@ theorem Completion.service (done : Completion p.declineAssembly q bound)
     (enough : bound ≤ 100000) (cfg : RunOptions) : ∃ report, Compiler.Service.run p cfg = .ok report := by
   obtain ⟨⟨_,g⟩,ready⟩ := Runnable.result entry
   cases Option.some.inj (main.symm.trans (Authority.entry_spec ready).root)
-  obtain ⟨rfl,typed⟩ := prepare ready
+  obtain ⟨rfl,typed⟩ := entry_inputs ready
   let policy : RunPolicy := {maxElements := if cfg.allocation then ({} : RunPolicy).maxElements else 0}
   let mem : Memory := {regions := p.declineAssembly.byteData.map ByteArray.mk}
   obtain ⟨out,run,tag,slots,ok,_⟩ := done.stock cfg policy _ mem 100000 typed enough

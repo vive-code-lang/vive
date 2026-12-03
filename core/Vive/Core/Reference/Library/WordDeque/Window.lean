@@ -91,4 +91,10 @@ theorem Ring.Valid.plus {v : Ring} (h : v.Valid) (lt : i+d < v.cap) :
   unfold pos Cycle.after
   split <;> split <;> split <;> omega
 
+theorem Ring.Valid.minus {v : Ring} (h : v.Valid) (nonzero : 0 < i) (lt : i < v.cap) :
+    Cycle.after v.cap (v.pos i) (v.cap-1) = v.pos (i-1) := by
+  have head := h.inside (by omega)
+  unfold pos Cycle.after
+  split <;> split <;> split <;> omega
+
 end Vive.Core.Reference.Library.WordDeque

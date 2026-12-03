@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
-import Vive.Compiler.Correspondence.Framed.Places
+import Vive.Compiler.Correspondence.Framed.CallSyntax
+import Vive.Compiler.Correspondence.Framed.Conditions
+import Vive.Compiler.Correspondence.Framed.Membership.Syntax
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 
@@ -32,6 +34,9 @@ structure Program where
   scopePath : List Nat := []
   ranges : Array RangeSite := #[]
   exits : Array ReturnSite := #[]
+  calls : Array InvocationPlan := #[]
+  conditions : Array Condition.Site := #[]
+  members : Array Collection.Site := #[]
   locals : Array (String × String) := #[]
   commands : Array (Site × Command) := #[]
   calculations : Array Surface.Frame.Calculation := #[]
@@ -197,6 +202,13 @@ def append (site : Site) (command : Command) : Read Unit :=
 
 def mark (s : Site) (l : String) := append s (.label l)
 def goto (s : Site) (l : String) := append s (.goto l)
+
+/-- Reuse a position when consecutive operands emit no actions. -/
+def checkpoint (site : Site) : Read String := do
+  if let some (_, .label name) := (← get).program.commands.back? then return name
+  let tag ← label
+  mark site tag
+  return tag
 
 def Rescue.key (r : Rescue) := (r.target, r.records.map Surface.Frame.OpenRecord.pack)
 

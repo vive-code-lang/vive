@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Tasks.History
+import Vive.Compiler.Correspondence.Tasks.Ordinary
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.ProofReport
 
@@ -42,6 +43,21 @@ private def results :=
     ["Resolved Surface declaration, lexical origins and result ABI layouts as in sourceTaskWindows",
      "Declared frame width, one editable byte view of length below 2^64 and a word per other input"]
 
+private def ordinaryResults :=
+  ProofReport.proved ["Vive.Compiler.Correspondence.Tasks.Ordinary.runs",
+    "Vive.Compiler.Correspondence.Tasks.History.Runs.scheduled",
+    "Vive.Compiler.Correspondence.Tasks.History.Runs.hosted_run",
+    "Vive.Compiler.Correspondence.Tasks.History.Runs.executed",
+    "Vive.Compiler.Correspondence.Tasks.History.Protocol.Receipt.values",
+    "Vive.Compiler.Correspondence.Tasks.History.Protocol.Receipt.refused",
+    "Vive.Compiler.Correspondence.Tasks.History.Protocol.Receipt.declined"]
+    ["Every ordinary completion of the selected scheduler has an account of its actual lexical workers, including hosted runs with per-visit admission",
+     "A failed declared input check refuses. Each issued worker receives its authored captures, including repeated reads of the same byte descriptor, and has an ordered subtrace at its own address",
+     "On success the parent continues with the returned fields in each worker's declared layout, including error constructors returned as values",
+     "A worker refusal takes precedence over a nested denial. Otherwise the first denied launch follows a successful prefix and the parent publishes its canonical Err(0)"]
+    ["Resolved Surface task scope, lexical origins, unsigned domains and ABI layouts",
+     "Declared frame width and a word or read-only byte descriptor per input"]
+
 def claims (c : Expression.Source) (graph : Checked) (q : CheckedProc) : List (String × JsonOutput.Value) :=
   if mutableScope c then
     let unsupported := ProofReport.unsupportedAt q.decl.name (some q.decl) none
@@ -51,6 +67,12 @@ def claims (c : Expression.Source) (graph : Checked) (q : CheckedProc) : List (S
         | .ok _ => results
         | .error why => unsupported why)
     [("sourceTaskWindows",initial),("sourceTaskResults",final_)]
+  else if c.adapter?.isNone && c.fn.effects.contains "spawn" &&
+      ((checkedStatements c.fn).getD #[]).any (fun stmt => !(scopes stmt).isEmpty) then
+    let claim := match Ordinary.certify c graph q.decl.name with
+      | .ok _ => ordinaryResults
+      | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
+    [("sourceTaskResults",claim)]
   else []
 
 end Vive.Compiler.Correspondence.Tasks

@@ -54,16 +54,7 @@ private theorem initial (w : Worker) (plain : w.ports = []) (count : args.length
     rw [Nat.zero_add,read _ (by omega)]
     rw [callArgs,List.getElem?_toArray,List.getElem?_append_left (by simp; omega),List.getElem?_map,h]
     rfl
-  have holes : vacant slots (w.vacancies 0) := by
-    intro i hi
-    obtain ⟨⟨lo,up⟩,locals⟩ := Worker.bounds hi
-    have base : (callArgs args w.result.width).size = w.output+w.result.width := by simp [callArgs,count]
-    have inside : i-(callArgs args w.result.width).size < w.proc.decl.locals.length := by
-      simp only [Proc.slots,List.length_append] at up
-      omega
-    rw [show slots = _ from entry_vacant_locals locals (callArgs args w.result.width),
-      Array.getElem?_append_right (by omega)]
-    simp [inside]
+  have holes : vacant slots (w.vacancies 0) := Worker.holes (by simp [callArgs,count])
   rw [Destination.of_accept]
   exact ⟨⟨.here 0,slots,by rw [plain]; exact Ports.no_ports,⟨rfl,size,fresh,holes,valid⟩,rfl⟩,Reached.initial size⟩
 

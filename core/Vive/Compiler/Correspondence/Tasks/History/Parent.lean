@@ -9,13 +9,13 @@ open Core Reference
 open Prefix (Setup Test Route Knows Exit atPC Provided)
 open Interleaving.Execution (start)
 
-theorem Part.preflight {call : Exit} (r : Route q call pc row tests) (known : Knows v row slots)
+theorem Part.preflight (r : Prefix.Walk q goal dest ins pc row tests) (known : Knows v row slots)
     (h : Part p path log (.active (atPC q pc slots banks)) finish) :
     if tests.all (Test.holds v) then
-      ∃ s, Knows v call.row s ∧ Part p path log (.active (atPC q call.pc s banks)) finish
+      ∃ s, Knows v dest s ∧ Part p path log (.active (atPC q goal s banks)) finish
     else finish.ok = false := by
   induction r generalizing slots with
-  | call site => exact ⟨slots,known,h⟩
+  | arrived site => exact ⟨slots,known,h⟩
   | @set pc row op dst term y tests no site write _ ih =>
     have next := h.compute write.compute site (fun _ _ => write.step known)
     exact ih (known.put dst (.value term)) next

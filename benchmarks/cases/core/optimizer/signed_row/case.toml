@@ -1,0 +1,25 @@
+source = "benchmarks/cases/core/optimizer/signed_row/row.vive"
+procedure = "row_signed"
+trusted_modules = ["core/std/ambient_f32.vive"]
+description = "Convert a little-endian signed 32-bit row to binary32."
+evidence = "benchmarks/cases/core/optimizer/signed_row/README.md"
+cpp_standard = "c++20"
+
+[files]
+"rows.hpp" = "benchmarks/cases/core/optimizer/opt_support/rows.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-i32-f32-short"
+shape = "7"
+unit = "row"
+units_per_call = 1
+probe_calls = 1024
+
+[[cases]]
+name = "opt-i32-f32-long"
+shape = "1025"
+unit = "row"
+units_per_call = 1
+probe_calls = 64

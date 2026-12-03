@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.WordDeque.Rotate.Reader
 namespace ViveProofs.Libraries.WordDeque
 open Vive.Core Reference Library.WordDeque
 
-def rotateContract (q : Rotate.Operation) : Contract where
+def rotateContract (_ : Rotate.Operation) : Contract where
   parameters := [(.edit,collection.resource),(.value,named "Count")]
   result := .result (named "Done") (named "Refused")
 

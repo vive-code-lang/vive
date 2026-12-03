@@ -79,6 +79,8 @@ run(n:N)->Result[N,N] ! /* annotation trivia */ { spawn }
     def test_malformed_annotation_delimiters_keep_syntax_diagnostics(self):
         self.refused('run(n:N)->N !spawn ', 'S_SYNTAX', 'spawn')
         self.refused('run(n:N)->N !{spawn spawn} ', 'S_SYNTAX', 'spawn')
+        self.refused('run(n:N)->N !{,spawn} ', 'S_SYNTAX', ',')
+        self.refused('run(n:N)->N !{spawn,} ', 'S_SYNTAX', '}')
 
 
 if __name__ == '__main__':

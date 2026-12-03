@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Steps
+import Vive.Core.Optimize.IndexedAccess
 
 /-! An actual parsed C branch selects the same byte address and
     continuation as its selected primitive. Distinct descriptors can
@@ -16,17 +17,46 @@ private theorem room (bound : Encodes d v) (loaded : C.Views.getView vars c t.vi
   simpa only [Transfer.Operands.room,UInt64.lt_iff_toNat_lt,bound.length] using
     (asWord idx).lt (asWord (sizeField loaded))
 
-private theorem refused {cond : Option C.Scalar.Expr} (h : Storage vars.length m s c) (failure : t.failure = some (C.label no))
+def Positioned (s : Slots) (op : Op) :=
+  ∀ {i idx width v x}, Optimizer.Access.ofOp op = some ⟨.bytes,i,idx,width⟩ →
+    readByteView s i = .ok v → readArg s idx = .ok x → x.toNat + width ≤ v.length
+
+def Narrow (s : Slots) : Op → Prop
+  | .byteStore _ _ arg layout => ∀ {v}, readArg s arg = .ok v → v ≤ layout.maxValue
+  | _ => True
+
+variable {get : C.Scalar.Lookup} {b size : Bool}
+
+private theorem testedRead {ok : Prop} [Decidable ok] (test : Renderer.Test get e (decide ok)) (omit_ : b = false → ok) :
+    C.Views.enabled get (ViewC.readTest b e) = some (decide ok) := by
+  cases b
+  · simp [C.Views.enabled,ViewC.readTest,omit_ rfl]
+  · exact condition test
+
+private theorem testedWrite {ok : Prop} [Decidable ok] {y : UInt64}
+    (room_ : Renderer.Test get e (decide ok)) (value_ : Workers.WordVal get val y)
+    (omitRoom : b = false → ok) (omitSize : size = false → y ≤ 255) :
+    C.Views.enabled get (ViewC.writeTest b size e val) = some (decide (ok ∧ y ≤ 255)) := by
+  have width := (asWord value_).bound
+  cases b <;> cases size
+  · simp [C.Views.enabled,ViewC.writeTest,omitRoom rfl,omitSize rfl]
+  · simpa [C.Views.enabled,ViewC.writeTest,omitRoom rfl,ByteAccess.Parsing.small] using condition width
+  · simpa [C.Views.enabled,ViewC.writeTest,omitSize rfl] using condition room_
+  · simpa [C.Views.enabled,ViewC.writeTest,ByteAccess.Parsing.small] using condition (eval_and room_ width)
+
+private theorem refused {cond : Option C.Scalar.Expr} (h : Storage vars.length m s c) (failure : cond.isSome → t.failure = some (C.label no))
     (fail : C.Views.enabled (C.Views.lookup vars c) cond = some false) :
     Follows (.byte cond t) vars m c yes no ⟨false,s,m⟩ := by
-  refine ⟨_,?_,h,Interleaving.Confined.refl⟩
-  simp [Block.eval,C.Views.access,fail,failure]
+  have present : cond.isSome := by cases cond <;> simp [C.Views.enabled] at *
+  refine ⟨_,?_,h,.refl⟩
+  simp [Block.eval,C.Views.access,fail,failure present]
 
-theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test t op)
-    (success : t.success = C.label yes) (failure : t.failure = some (C.label no))
+theorem testedByte (h : Storage vars.length m s c) (source : ViewC.byteWith bounds size vars test t op)
+    (success : t.success = C.label yes) (failure : test.isSome → t.failure = some (C.label no))
+    (positioned : bounds = false → Positioned s op) (fits : size = false → Narrow s op)
     (ran : runOp policy s m op = .ok effect) :
     Follows (.byte test t) vars m c yes no effect := by
-  unfold ViewC.byte at source
+  unfold ViewC.byteWith at source
   split at source
   · rename_i dst src index
     split at source <;> try contradiction
@@ -38,15 +68,16 @@ theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test
     let p : Probe := ⟨policy,m,v,x,0⟩
     have res := (p.load (dst := dst) readV readX).symm.trans ran
     have expr := h.arg readX idx
-    have check := condition (room enc found expr)
+    have reach : bounds = false → x.toNat < v.length := fun h => positioned h (width := 1) rfl readV readX
+    have check := testedRead (room enc found expr) reach
     cases res
     by_cases hit : x.toNat < v.length
     · simp only [p,Probe.readable,hit,decide_true,↓reduceIte]
-      refine ⟨_,?_,h.updated (word_bound target) .word,Interleaving.Confined.refl⟩
-      simp [Block.eval,C.Views.access,C.Views.enabled,check,hit,integer expr,action,found,enc.read (backed.live hit) hit,
+      refine ⟨_,?_,h.updated (word_bound target) .word,.assign _ _⟩
+      simp [Block.eval,C.Views.access,check,hit,integer expr,action,found,enc.read (backed.live hit) hit,
         h.target target,success,Probe.prior]
     · simp only [p,Probe.readable,hit,decide_false,Bool.false_eq_true,↓reduceIte]
-      exact refused h failure (by simp [C.Views.enabled,check,hit])
+      exact refused h failure (by simp [check,hit])
   · rename_i dst index val
     split at source <;> try contradiction
     rename_i value action
@@ -59,20 +90,26 @@ theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test
     have res := (p.store readV readX readY).symm.trans ran
     have expr := h.arg readX idx
     have rhs := h.arg readY w
-    have check : C.Views.test (C.Views.lookup vars c) (.andAlso t.toOperands.room (.binary .le value (.literal .int 255))) =
-        some p.storable := by
-      simpa [p,Probe.storable,ByteAccess.Parsing.small] using
-        condition (eval_and (room enc found expr) (asWord rhs).bound)
+    have reach : bounds = false → x.toNat < v.length := fun h => positioned h (width := 1) rfl readV readX
+    have narrow : size = false → y ≤ 255 := fun h => fits h readY
+    have check : C.Views.enabled (C.Views.lookup vars c) (ViewC.writeTest bounds size t.toOperands.room value) =
+        some p.storable := testedWrite (room enc found expr) rhs reach narrow
     cases res
     by_cases hit : p.storable
     · have ok : x.toNat < v.length := (of_decide_eq_true hit).1
       have edit := (p.edited (backed.live ok) hit).confined
       simp only [hit,↓reduceIte]
-      refine ⟨_,?_,h.after edit,edit.weaken (fun _ _ _ => True.intro)⟩
-      simp [Block.eval,C.Views.access,C.Views.enabled,check,hit,integer expr,integer rhs,action,editable,
+      refine ⟨_,?_,h.after edit,.write (confined ptr editable enc edit)⟩
+      simp [Block.eval,C.Views.access,check,hit,integer expr,integer rhs,action,editable,
         enc.store (backed.live ok) ok,success,Probe.after,p]
     · simp only [Bool.eq_false_iff.mpr hit,Bool.false_eq_true,↓reduceIte]
-      exact refused h failure (by simp [C.Views.enabled,check,hit])
+      exact refused h failure (by simp [check,hit])
   · contradiction
+
+theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test t op)
+    (success : t.success = C.label yes) (failure : t.failure = some (C.label no))
+    (ran : runOp policy s m op = .ok effect) :
+    Follows (.byte test t) vars m c yes no effect :=
+  testedByte h source success (fun _ => failure) (by simp) (by simp) ran
 
 end ViveProofs.Renderer.Views

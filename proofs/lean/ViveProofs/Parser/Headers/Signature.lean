@@ -1,0 +1,62 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Headers.Substitution
+import ViveProofs.Parser.Headers.Defaults
+
+/-! A reusable named signature carries the checked portion after
+    the name and before the sentinel. It introduces no expression. -/
+namespace ViveProofs.Parser.Headers
+open Vive.Surface (Token Cursor validName lexFrame)
+open Vive.Surface.Frame (PlaceTypes)
+open Vive.Surface.Frame.Logical (signature signaturePlaces)
+open Declarations (except_bind_ok)
+
+def label (ts : Array Token) := ts[1]?.getD ts.back!
+def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
+
+def template (ts : Array Token) :=
+  #[(label ts).toSite.token "fn",label ts] ++ parametersOf ts ++ #[ts.back!]
+
+def containsBody (ts : Array Token) := (parametersOf ts).any (·.text == "=")
+
+def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : String × Array Token) :=
+  validName (label ts).text ∧ ¬ containsBody ts ∧ ∃ norm : Array Token, Direct.Normal (template ts) norm.toList ∧
+    ∃ h t, Procedure none defaults {path,tokens := norm} h t ∧ ((label ts).text,parametersOf norm) = out
+
+def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (out : String × Array Token) :=
+  ∃ ts, Scanned path line text ts ∧ Template path defaults ts out
+
+private theorem checked (m : Except String α) (answer : β) :
+    (do discard m; return answer) = .ok out ↔ ∃ a, m = .ok a ∧ answer = out := by
+  cases m with
+  | ok a =>
+    constructor
+    · intro h; exact ⟨a,rfl,Except.ok.inj h⟩
+    · rintro ⟨_,_,rfl⟩; rfl
+  | error e =>
+    constructor
+    · intro h; cases h
+    · rintro ⟨_,no,_⟩; cases no
+
+theorem reusable_iff : signature path line text defaults = .ok out ↔ Reusable path line text defaults out := by
+  simp only [signature,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Reusable,Scanned]
+  refine exists_congr fun ts => and_congr_right fun _ => ?_
+  unfold Template
+  simp only [←Direct.normalize_iff,exists_eq_left']
+  unfold containsBody template label parametersOf
+  by_cases valid : validName (ts[1]?.getD ts.back!).text
+  · by_cases body : (ts.extract 2 (ts.size-1)).any (·.text == "=")
+    · simp only [valid,body,↓reduceIte,true_and,not_true,false_and]
+      simp [Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
+    · simp only [valid,body,Bool.false_eq_true,↓reduceIte,true_and,not_false_eq_true,pure_bind]
+      rw [checked]
+      simp only [Prod.exists,finish_iff,parseHeader_iff]
+  · simp [valid,Vive.Surface.failAt,bind,Except.bind]
+
+theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 := by
+  obtain ⟨v,_,_,_,_,_,_,rfl⟩ := h
+  exact v
+
+theorem Reusable.unique (a : Reusable path line text defaults x) (b : Reusable path line text defaults y) : x = y :=
+  Except.ok.inj ((reusable_iff.mpr a).symm.trans (reusable_iff.mpr b))
+
+end ViveProofs.Parser.Headers

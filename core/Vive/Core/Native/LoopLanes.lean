@@ -31,19 +31,34 @@ def maskReduction? (plan : Plan p) : Option (Nat × Value) := do
   guard (cursor == plan.counter && plan.wordCap flag ≤ 1)
   return (width.toNat, flag)
 
-private def groupSize (plan : Plan p) (effects : AmbientEffects) : String :=
-  if effects.staged then "VV_IEEE_GROUP" else toString (plan.compactionWidth?.getD plan.groupWidth)
+/-- The driver and each group's commit must agree on its width and when
+    stores become visible. -/
+structure Grouping where
+  width : String
+  direct : Bool
+  validating : Bool
+  effects : AmbientEffects
+
+def grouping (plan : Plan p) : Grouping :=
+  let effects := plan.ambientEffects
+  let compact := plan.compactionWidth?
+  let total := plan.fittedMap || plan.fittedReduction
+  { effects, width := if effects.staged then "VV_IEEE_GROUP" else toString (compact.getD plan.groupWidth)
+    direct := total && compact.isNone && !effects.staged
+    validating := !total && !plan.body.tests.isEmpty }
 
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
-def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
+def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × Value) := none)
-    (place : Nat → String := e.place) (effects : AmbientEffects := {}) : Array String := Id.run do
+    (place : Nat → String := e.place) (schedule : Grouping := grouping plan) : Option (Array String) := Id.run do
+  -- Keep the original branches unless the target preserves explicit
+  -- selection of neutral operands before performing arithmetic.
+  if plan.body.floatMode == .predicated then return none
   let arg := e.arg
   let mut lines := #[]
-  let compact := plan.compactionWidth?
+  let ⟨groupWidth,fitted,validating,effects⟩ := schedule
   let casts := effects.mayRefuse
-  let groupWidth := groupSize plan effects
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
@@ -53,12 +68,12 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     narrow := fun width x => s!"(uint{width}_t)({x})",
     read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
       else readValue layout s!"({place view}.data + {i})",
+    fromInt32 := fun p signed x =>
+      scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
     truncWord := fun p x =>
       s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({x} < {PackedLanes.truncLimit p} ? {x} : 0)",
     scalar := scalarExpression id id,
     extent, term := SignedLanes.word narrow }
-  let total := plan.fittedMap || plan.fittedReduction
-  let fitted := total && compact.isNone && !casts
   let period? := plan.samplePeriod?
   -- Keep one lap's fields adjacent. The commit loop visits them in
   -- source order, so native compilers can combine neighboring stores.
@@ -69,7 +84,6 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     width := width + field.1.layout.bytes
   if !fitted && !fields.isEmpty then
     lines := lines.push s!"      uint8_t lane_bytes[{groupWidth}][{width}];"
-  let validating := !total && !plan.body.tests.isEmpty
   if casts then lines := lines.push "      const vv_ieee_status status = vv_ieee_status_read();"
   -- Keep staged floating predicates at least as wide as packed operands.
   -- Narrower temporaries can force a smaller vector or a scalar loop.
@@ -93,6 +107,11 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let bounds := plan.wordBounds.get
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
+    if let .fromInt32 _ signed x := node then
+      if plan.checkConversion node then
+        let value := exprs.value plan x
+        let offset := if signed then signed32Offset value else value
+        lines := lines.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
     if let .truncWord p x := node then
       lines := lines.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
     let read? := match node with
@@ -105,7 +124,8 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
         lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
           (readElement layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
         continue
-    lines := lines.push (SignedLanes.bind narrow exprs plan cap bounds i node choices[i]! minBits)
+    let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! minBits | return none
+    lines := lines.push line
   for (term,i) in effects.observe.toList.zipIdx do
     lines := lines.push s!"        observed.bits[{i}][lane] = lv{term};"
   if validating then
@@ -129,8 +149,9 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   lines := lines ++ #["      }"]
   unless effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.
-    let size := s!"[{effects.observe.size}][{groupWidth}]"
-    lines := #["      struct { uint64_t bits" ++ size ++ "; } observed;"] ++ lines
+    let bits := effects.observe.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits
+    let field := s!"uint{bits}_t bits[{effects.observe.size}][{groupWidth}]"
+    lines := #["      struct { " ++ field ++ "; } observed;"] ++ lines
     lines := lines.push "      VV_IEEE_OBSERVE(observed);"
   if casts then lines := lines.push "      if (!lane_ok) { vv_ieee_status_restore(status); break; }"
   else if validating then lines := lines.push "      if (!lane_ok) break;"
@@ -149,20 +170,18 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines ++ #[s!"      uint{bits}_t part{r.slot};",
         s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
     lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
-  return lines
+  return some lines
 
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) : String := Id.run do
   let place := e.place
   let arg := e.arg
-  let compact := plan.compactionWidth?
-  let effects := plan.body.ambientEffects
-  let groupWidth := groupSize plan effects
   let idx := arg (.reg plan.counter)
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
-  let mut lines : Array String := #["{", s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
+  let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
+  let mut lines : Array String := #[s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
   for span in plan.spans do
     lines := lines.push (span.cClipPrefix arg (extent span.view))
   if let some transfer := plan.transfer then
@@ -171,25 +190,32 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     lines := lines ++ #["  if (lane_count > 1) {", "    const uint64_t skip = lane_count - 1;",
       s!"    vv_copy_ordered({address transfer.destination}, {address transfer.source}, (size_t)(skip * {width}), {width}, false);"]
     for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
-    return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
-  let total := plan.fittedMap || plan.fittedReduction
-  let fitted := total && compact.isNone && !effects.staged
+    return block (lines.push "  }")
+  let schedule := grouping plan
+  let ⟨groupWidth,fitted,_,effects⟩ := schedule
+  let mask := maskReduction? plan
+  let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
+      r.lapLimit? plan (partialBits plan r true)).min? else none
+  let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
+  let body? := group? e plan writes count mask (schedule := schedule)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
   -- must instead resume at the original header after an exceptional group.
   let mut fallback := false
   if plan.hasFloat then
-    let replay := fun () => if effects.mayRefuse then #["        break;"] else group e plan writes "VV_IEEE_LANES" (effects := effects)
+    let replay := fun () => if effects.mayRefuse then #["        break;"] else
+      (group? e plan writes "VV_IEEE_LANES" (schedule := schedule)).getD #["        break;"]
     if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans replay then
+      -- Some casts require an explicit vector operation. On other
+      -- targets fall through to the original checked loop.
+      if body?.isNone then
+        return block (#["#if " ++ target] ++ lines ++ #[packed, "#endif"])
       fallback := !fitted
       lines := lines ++ #["#if " ++ target, packed, if fallback then "#else" else "#endif"]
+  let some body := body? | return "{}"
   let period? := plan.samplePeriod?
   if let some period := period? then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
-  let mask := maskReduction? plan
-  let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
-      r.lapLimit? plan (partialBits plan r true)).min? else none
-  let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
   if let some cap := limit then
     lines := lines ++ #["  while (lane_count) {",
       s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
@@ -204,19 +230,19 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let guards := String.intercalate " && " ([active] ++ controls ++ separate)
     lines := lines.push (s!"  if ({guards})" ++ " {")
   else
-    -- Only checked casts delay stores. Otherwise the ordered loop publishes
-    -- each lap directly and stages just the potentially discarded results.
-    let separate := if effects.staged && !effects.mayRefuse then [] else plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
+    -- Stage the group's stores alongside its floating results. This
+    -- avoids an inner alias check between loads and direct stores.
+    let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
     let controls := if effects.staged then ["vv_ieee_ambient_lanes()"] else []
     let guard := String.intercalate " && " ([s!"lane_count >= {groupWidth}"] ++ controls ++ separate)
     lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
-  lines := lines ++ group e plan writes count mask (effects := effects)
+  lines := lines ++ body
   for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted do lines := lines ++ #[s!"      lane_count -= {groupWidth};", "    }"]
   lines := lines.push "  }"
   if fallback then lines := lines.push "#endif"
-  return String.intercalate "\n" (lines.push "}").toList
+  return block lines
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/

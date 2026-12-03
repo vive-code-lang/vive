@@ -157,12 +157,19 @@ theorem Needed.widen (more : left ⊆ right) (path : Needed p left i) : Needed p
   | root member => exact .root (more member)
   | call _ e ih => exact .call ih e
 
-/-- Restricting an admitted package to fewer roots always succeeds. -/
-theorem subset (more : small ⊆ roots) (full : p.instancesFrom roots = .ok xs) :
+/-- Any reached instance can itself serve as a root. Reordering roots or
+    repeating one still selects only instances in the original closure. -/
+theorem reselect (full : p.instancesFrom roots = .ok xs) (selected : small ⊆ xs) :
     ∃ ys, p.instancesFrom small = .ok ys ∧ ys ⊆ xs := by
   have c := covers full
-  obtain ⟨ys,ok⟩ := admits.mpr ⟨xs,fun i hi => c.roots i (more hi),c.resolved,c.closed⟩
-  exact ⟨ys,ok,fun {_} hi => c.needed (Needed.widen more (((instances_exact ok).2 _).mp hi))⟩
+  have sub : Covers p small xs := ⟨fun _ hi => selected hi,c.resolved,c.closed⟩
+  obtain ⟨ys,ok⟩ := admits.mpr ⟨xs,sub⟩
+  exact ⟨ys,ok,fun {_} hi => sub.needed (((instances_exact ok).2 _).mp hi)⟩
+
+/-- Restricting an admitted package to fewer roots always succeeds. -/
+theorem subset (more : small ⊆ roots) (full : p.instancesFrom roots = .ok xs) :
+    ∃ ys, p.instancesFrom small = .ok ys ∧ ys ⊆ xs :=
+  reselect full (fun {_} hi => (covers full).roots _ (more hi))
 
 theorem needed_append : Needed p (left ++ right) i ↔ Needed p left i ∨ Needed p right i := by
   constructor
@@ -202,17 +209,6 @@ private theorem map_agree {f g : α → Result β} {as : List α} {bs : List β}
     have tail := ih more (fun a b got used => same a b got (List.mem_cons_of_mem _ used))
     simp [head,tail,bind,Except.bind,pure,Except.pure]
 
-private theorem replay {f g : ProcInstance → Result (List ProcInstance)} {all : List ProcInstance}
-    (h : Scan f todo seen xs) (mem : todo ⊆ all)
-    (edges : ∀ x ∈ all, ∀ ys, f x = .ok ys → g x = .ok ys ∧ ys ⊆ all) : Scan g todo seen xs := by
-  induction h with
-  | finish => exact .finish
-  | skip found _ ih => exact .skip found (ih (fun {_} m => mem (List.mem_cons_of_mem _ m)))
-  | visit fresh next _ ih =>
-    obtain ⟨found,children⟩ := edges _ (mem List.mem_cons_self) _ next
-    exact .visit fresh found (ih fun {_} m =>
-      (List.mem_append.mp m).elim (fun k => children k) (fun k => mem (List.mem_cons_of_mem _ k)))
-
 /-- A pruned graph can use the same selection if it keeps each needed
     worker's calls and the resolutions of all needed instances. -/
 theorem transport {p q : Checked} (ran : p.instancesFrom roots = .ok xs)
@@ -222,11 +218,9 @@ theorem transport {p q : Checked} (ran : p.instancesFrom roots = .ok xs)
     q.instancesFrom roots = .ok xs := by
   have c := covers ran
   rw [instances_eq] at ran ⊢
-  apply result_of_scan
-  apply replay (all := xs) (reachableFromRoots_scan ran) (fun {_} h => c.roots _ h)
+  apply reachableFromRoots_transport ran
   intro i mem ys hit
   have sub : ys ⊆ xs := fun {_} h => c.closed i mem _ ((targets_iff hit).mp h)
-  refine ⟨?_,sub⟩
   obtain ⟨a,b,left,right,eq⟩ := sites i mem
   have alike : requests p i = requests q i := by simp only [requests,left,right,bind,Except.bind,eq]
   obtain ⟨_,found,more⟩ := Result.bind_ok hit

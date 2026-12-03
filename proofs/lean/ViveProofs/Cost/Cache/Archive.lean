@@ -114,11 +114,20 @@ private theorem SameJob.change (eq : SameJob a b) (c : Complete a.bound a.env pr
 
 def Carries (r q : Request) := ∀ job, q.prepare = .ok job → ∃ old, r.prepare = .ok old ∧ SameJob old job
 
+def Eligible (r : Request) (prev : Archive) := ∀ j, r.prepare = .ok j → Authentic j.batch j.bound.locals (.ofList prev)
+
+private theorem recorded (valid : Eligible r prev) (keep : Keeps f) (done : r.produce prev f = .ok product)
+    (ready : r.prepare = .ok j) : Complete j.bound j.env product.cache := by
+  obtain ⟨job,output,source_,run,save⟩ := written done
+  cases Except.ok.inj (source_.symm.trans ready)
+  exact Cache.complete (valid _ ready) keep run save
+
 /-- The effective batch stays fixed. A successful run may replace the
     cache and entries may be retained in any order, including repeats. -/
 inductive History : Request → Archive → Prop where
   | transport (before : History r prev) (same : Carries r q) : History q prev
   | empty : History r []
+  | certified (valid : Eligible r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
   | publish (before : History r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
   | retain (before : History r prev) (sub : ∀ pair ∈ kept, pair ∈ prev) : History r kept
 
@@ -129,13 +138,13 @@ theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Comp
     exact eq.change (ih init)
   | empty => simp [Complete]
   | retain _ sub ih => exact (ih ready).subset sub
-  | publish _ keep done ih =>
-    obtain ⟨job,output,source_,run,save⟩ := written done
-    cases Except.ok.inj (source_.symm.trans ready)
-    exact Cache.complete ((ih ready).authentic (unique ready)) keep run save
+  | certified val keep ok => exact recorded val keep ok ready
+  | publish _ keep done ih => exact recorded (fun _ h => (ih h).authentic (unique h)) keep done ready
 
 theorem History.authentic (h : History r prev) (ready : r.prepare = .ok j) :
     Authentic j.batch j.bound.locals (.ofList prev) := (h.complete ready).authentic (unique ready)
+
+theorem History.eligible (h : History r prev) : Eligible r prev := fun _ ok => h.authentic ok
 
 theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) :
     (j.check prev f).map observed = (j.check [] f).map observed := by
