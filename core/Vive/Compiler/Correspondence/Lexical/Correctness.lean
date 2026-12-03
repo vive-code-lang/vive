@@ -26,7 +26,7 @@ private theorem raw_from {slots : Slots} {args : List UInt64}
       have := known (i+1) w h
       simpa only [Nat.add_assoc,Nat.add_comm 1 i] using this
 
-private theorem initial (w : Worker) (plain : w.ports = []) (count : args.length = w.output) (arity : w.proc.decl.args.length = w.output + w.result.width) :
+private theorem initial (w : Worker) (plain : w.ports = []) (vector : w.encoding = .packet) (count : args.length = w.output) (arity : w.proc.decl.args.length = w.output + w.result.width) :
     ((Destination.of (origin w.output)).accept (rawVars args)).rep w graph policy Roots.empty (m,host)
       (.next (start w.proc args w.result.width) [] m,host) := by
   let slots := entrySlots w.proc (callArgs args w.result.width)
@@ -38,7 +38,7 @@ private theorem initial (w : Worker) (plain : w.ports = []) (count : args.length
   have fresh : vacant slots w.outputs := by
     intro i mem
     have fit : w.output ≤ i ∧ i < w.output+w.result.width := by
-      simp [Worker.outputs] at mem
+      simp [Worker.outputs,Worker.width,vector,Encoding.width] at mem
       omega
     rw [read _ (by omega),callArgs,List.getElem?_toArray,List.getElem?_append_right (by simp; omega)]
     simp [show i-args.length < w.result.width by omega]
@@ -51,7 +51,7 @@ private theorem initial (w : Worker) (plain : w.ports = []) (count : args.length
     rw [Nat.zero_add,read _ (by omega)]
     rw [callArgs,List.getElem?_toArray,List.getElem?_append_left (by simp; omega),List.getElem?_map,h]
     rfl
-  have holes : vacant slots (w.vacancies 0) := Worker.holes (by simp [callArgs,count])
+  have holes : vacant slots (w.vacancies 0) := Worker.holes (by simp [callArgs,count,Worker.width,vector,Encoding.width])
   rw [Destination.of_accept]
   exact ⟨⟨.here 0,slots,by rw [plain]; exact Ports.no_ports,⟨rfl,size,fresh,holes,valid⟩,rfl⟩,Reached.initial size⟩
 
@@ -61,8 +61,8 @@ private theorem raw_invocation (args : List UInt64) :
   simp only [invocation,after,Procedure.run,Region.seq,Region.pure,eq]
 
 private theorem finalized {w : Worker} (h : (({} : Edges).resolve result).presence w roots world x) :
-    ∃ y slots, result = .inr (.answer y) ∧ published w.output w.result y slots ∧ w.ports.hold roots slots ∧
-      x = (.stop (.returned y.isSome slots) world.1,world.2) := by
+    ∃ y slots, result = .inr (.answer y) ∧ w.encoding.present w.output w.result y slots ∧ w.ports.hold roots slots ∧
+      x = (.stop (.returned (w.encoding.flag y) slots) world.1,world.2) := by
   obtain ⟨loc,slots,held,out,rfl⟩ := h
   rcases result with vars | (l|r|v)
   · cases out
@@ -76,7 +76,7 @@ theorem Implements.produce (body : Implements w at_ (invocation proc) ({} : Edge
     (ready : (at_ (rawVars args)).rep w graph policy roots before (.next frame [] before.1,before.2))
     (run : proc.yields args trace value) (received : Region.Trace meaning before trace after_) :
     ∃ slots, Activated graph policy oracle calls frame before.1 before.2
-      (.returned value.isSome slots) after_.1 after_.2 ∧ published w.output w.result value slots ∧ w.ports.hold roots slots := by
+      (.returned (w.encoding.flag value) slots) after_.1 after_.2 ∧ w.encoding.present w.output w.result value slots ∧ w.ports.hold roots slots := by
   have impl := body _ graph policy oracle calls meaning roots agreement
   have src := (raw_invocation args).mpr run
   obtain ⟨_,_,path,out,_⟩ := impl.forward (a := (rawVars args,before)) (b := (.inr (.answer value),after_))
@@ -90,7 +90,7 @@ theorem Implements.observe (body : Implements w at_ (invocation proc) ({} : Edge
     (ready : (at_ (rawVars args)).rep w graph policy roots (m,host) (.next frame [] m,host))
     (run : Activated graph policy oracle calls frame m host stop final last) :
     ∃ value slots trace, proc.yields args trace value ∧ Region.Trace meaning (m,host) trace (final,last) ∧
-      published w.output w.result value slots ∧ w.ports.hold roots slots ∧ stop = .returned value.isSome slots := by
+      w.encoding.present w.output w.result value slots ∧ w.ports.hold roots slots ∧ stop = .returned (w.encoding.flag value) slots := by
   have impl := body _ graph policy oracle calls meaning roots agreement
   obtain ⟨_,path⟩ := run
   obtain ⟨⟨b,m',h'⟩,_,_,_,_,_,⟨_,trace,src,calls⟩,out,_,rest,_⟩ :=
@@ -106,7 +106,8 @@ theorem Valid.produce (ok : Valid proc w) (count : args.length = w.output)
     (run : proc.yields args trace value) (received : Region.Trace meaning before trace after_) :
     ∃ slots, Activated graph policy oracle calls (start w.proc args w.result.width) before.1 before.2
       (.returned value.isSome slots) after_.1 after_.2 ∧ published w.output w.result value slots := by
-  obtain ⟨slots,ran,out,_⟩ := ok.sound.produce agreement (initial w ok.plain count ok.arity) run received
+  obtain ⟨slots,ran,out,_⟩ := ok.sound.produce agreement (initial w ok.plain ok.vector count ok.arity) run received
+  rw [ok.vector] at ran out
   exact ⟨slots,ran,out⟩
 
 theorem Valid.observe (ok : Valid proc w) (count : args.length = w.output)
@@ -114,12 +115,13 @@ theorem Valid.observe (ok : Valid proc w) (count : args.length = w.output)
     (run : Activated graph policy oracle calls (start w.proc args w.result.width) m host stop final last) :
     ∃ value slots trace, proc.yields args trace value ∧ Region.Trace meaning (m,host) trace (final,last) ∧
       published w.output w.result value slots ∧ stop = .returned value.isSome slots := by
-  obtain ⟨v,slots,trace,src,calls,out,_,eq⟩ := ok.sound.observe agreement (initial w ok.plain count ok.arity) run
+  obtain ⟨v,slots,trace,src,calls,out,_,eq⟩ := ok.sound.observe agreement (initial w ok.plain ok.vector count ok.arity) run
+  rw [ok.vector] at out eq
   exact ⟨v,slots,trace,src,calls,out,eq⟩
 
 private def silent : Responses σ := fun _ _ _ => False
 
-theorem Valid.forward (ok : Valid proc ⟨q,i,d,isolated,[]⟩) (one : d.width = 1) (count : args.length = i)
+theorem Valid.forward (ok : Valid proc ⟨q,i,d,isolated,[],.packet⟩) (one : d.width = 1) (count : args.length = i)
     (returns : proc.returns args value) :
     ∃ slots, Provider.Execution graph policy oracle (start q args) [] m host
       (.returned value.isSome slots) m host ∧ slots[i]? = some (value.map Value.word) := by
@@ -130,7 +132,7 @@ theorem Valid.forward (ok : Valid proc ⟨q,i,d,isolated,[]⟩) (one : d.width =
   rw [one,Packet.atom_isSome] at run
   exact ⟨slots,Activated.actual (fun r => r) run,((published_atom one).mp out).1⟩
 
-theorem Valid.backward (ok : Valid proc ⟨q,i,d,isolated,[]⟩) (one : d.width = 1) (count : args.length = i)
+theorem Valid.backward (ok : Valid proc ⟨q,i,d,isolated,[],.packet⟩) (one : d.width = 1) (count : args.length = i)
     (returns : Provider.Execution graph policy oracle (start q args) [] m host stop final last) :
     ∃ v slots, proc.returns args v ∧ slots[i]? = some (v.map Value.word) ∧
       stop = .returned v.isSome slots ∧ final = m ∧ last = host := by
@@ -144,7 +146,7 @@ theorem Valid.backward (ok : Valid proc ⟨q,i,d,isolated,[]⟩) (one : d.width 
   | nil => exact ⟨a,slots,src,emitted_atom.mp value,answer,rfl,rfl⟩
   | cons impossible _ => cases impossible
 
-theorem Valid.exec_iff (ok : Valid proc ⟨q,i,d,isolated,[]⟩) (one : d.width = 1) (count : args.length = i) :
+theorem Valid.exec_iff (ok : Valid proc ⟨q,i,d,isolated,[],.packet⟩) (one : d.width = 1) (count : args.length = i) :
     proc.returns args value ↔ ∃ fuel slots,
       Machine.exec graph policy fuel (start q args) [] m = .ok (.returned value.isSome slots,m) ∧
       slots[i]? = some (value.map Value.word) := by

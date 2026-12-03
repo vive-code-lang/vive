@@ -97,7 +97,7 @@ structure Certificate (c : Expression.Source) (q : CheckedProc) where
   declaration : Procedure
   source : Procedure.read c.types c.fn = .ok declaration
   one : declaration.result.width = 1
-  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated,[]⟩
+  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated,[],.packet⟩
 
 def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
   if c.adapter?.isSome then throw "generated adapter requires its own interpretation"

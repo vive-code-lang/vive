@@ -89,4 +89,14 @@ theorem native_masks (src : Vive.Compiler.fromFiles files configure = .ok p)
   apply AllInferred.masks
   exact fun b mem impl => specialized_inferred (files_published src) sel mem impl (form b mem impl)
 
+theorem specialized_frames (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
+    (mem : b ∈ graph.procs) (impl : body b) (form : Worker graph names b) :
+    SelectedFrames (env graph b.decl plan) b := (specialized_source src sel mem impl form.2).frames form.1
+
+theorem files_prepared_frames (src : Vive.Compiler.fromFiles files configure = .ok p)
+    (sel : p.prepareRoots root = .ok (graph,names)) (mem : b ∈ graph.procs) (impl : body b)
+    (form : Worker graph names b) : SelectedFrames (env graph b.decl plan) b := by
+  rw [Surface.RootSelection.cached_eq] at sel
+  exact specialized_frames (files_published src) ((Surface.RootSelection.singleton_iff p root).mpr sel) mem impl form
+
 end ViveProofs.Typing.Producer
