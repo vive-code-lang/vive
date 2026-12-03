@@ -134,6 +134,9 @@ give the full output frame and ordered memory effects. Arithmetic in the
 tree uses the indicated word operators. `window(data, start, count)`
 uses positions relative to the supplied descriptor. `present` checks
 occupancy, `inside` checks a subrange, and a null slot is vacant.
+An edit such as `takeSlot` or `replace` produces a success flag,
+a revised storage value (`.table`) and the displaced value (`.item`).
+Nested expressions retain the exact state from each preceding edit.
 
 `Closed.issued` recovers the certificate underlying a positive report.
 The certificate rechecks the tree on both the named graph and the

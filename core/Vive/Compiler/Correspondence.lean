@@ -294,6 +294,9 @@ private def framed {v : Selection.Validation src linked graph named root}
   let status := match Framed.certify cert with
     | .ok _ =>
       proved ["Framed.retained_iff","Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
+        "Framed.Certificate.observations_iff","Framed.Certificate.shared_effects","Frame.Order.execution_iff",
+        "Frame.Order.Serial.current_iff","Frame.Order.Valid.effect_prefix","Frame.Order.Effects.invocation",
+        "Frame.Order.Phases.Samples.observed","Frame.Order.ObservedAction.physical","Framed.Body.Properties.called",
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
         "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
         "Framed.Certificate.properties","Framed.Body.Properties.singleton","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
@@ -327,6 +330,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
+         "For every ordinary return, both whole programs have the same per-caller observations with identical memory and provider state between consecutive effects. Each completed call uses its actual prepared inputs in a worker execution or a reply from the given provider. The paired instruction and effect histories of active and suspended workers characterize exactly the serial machine prefixes",
          "From a recorded condition’s start, a returning caller evaluates the demanded operands of its written Boolean tree in order until the branch is decided or interrupted",
          "Each demanded word test answers its written unsigned relation. A plain left word or literal retains its value at its lexical read before the right operand runs",
          "A returning caller visiting a recorded word-list, literal byte-set or interval membership test with evaluated inputs passes the continuation selected by membership in the original set",
