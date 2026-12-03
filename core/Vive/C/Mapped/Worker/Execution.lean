@@ -98,9 +98,13 @@ inductive State where
 def Invocation.passed (call : Invocation) (s : Cells) : Cells := fun i =>
   (call.args[i]?).bind fun a => s a.slot
 
-def Invocation.form (call : Invocation) (f : Function) :=
-  call.args.map Actual.pointer = f.params.map Variable.pointer ∧
+def Invocation.params (call : Invocation) (vs : Vars) :=
+  call.args.map Actual.pointer = vs.map Variable.pointer ∧
     ((call.args.filter Actual.pointer).map Actual.slot).Nodup
+
+instance : Decidable (Invocation.params call vs) := by unfold Invocation.params; infer_instance
+
+def Invocation.form (call : Invocation) (f : Function) := call.params f.params
 
 def Invocation.ready (call : Invocation) (s : Cells) :=
   ∀ arg ∈ call.args, arg.pointer = true ∨ (s arg.slot).isSome
