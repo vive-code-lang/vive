@@ -68,7 +68,7 @@ theorem reused_source (published : Published p) (ran : sourceGraph? p all = .ok 
   exact ⟨by rw [hit]; rfl,by simp [noMethod]⟩
 
 theorem reused_inferred (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
-    (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b) :
+    (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b plan) :
     Inferred (env graph b.decl plan) b := (reused_source published ran workers mem impl).inferred form
 
 end ViveProofs.Typing.Producer

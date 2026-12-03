@@ -111,7 +111,7 @@ private theorem Status.preflight (initial : path prop g code i pc b) (at_ : code
   simp only [may_,if_true] at choices
   exact .step initial choices (List.mem_append_right _ List.mem_cons_self)
 
-private theorem Status.next (valid : LinkedBody q) (inherited : InheritsParents prop) (width : pt.frame.size = (env p q.decl plan).slots.size) (bound : i < pt.frame.size)
+private theorem Status.next (valid : LinkedBody q support) (inherited : InheritsParents prop) (width : pt.frame.size = (env p q.decl plan).slots.size) (bound : i < pt.frame.size)
     (state : Status prop (env p q.decl plan) q.code i pc pt.frame) (fetch : q.code[pc]? = some ins)
     (next : Next (env p q.decl plan) pc pt ins k out) :
     Status prop (env p q.decl plan) q.code i k out.frame := by

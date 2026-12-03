@@ -2,9 +2,9 @@
 import ViveProofs.Typing.Producer.Authority
 
 /-! From ordinary compilation to the declarative program judgment.
-    The fragment condition inspects only declarations, instruction
-    shapes, operand placement and structural permissions. The frames,
-    ownership obligations and both masks follow from compilation. -/
+    The fragment inspects declarations, operand placement and the
+    structural permissions required at each instruction, including its
+    unwind set. The source checker supplies exact frames and masks. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
