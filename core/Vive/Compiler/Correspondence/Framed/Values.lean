@@ -71,6 +71,17 @@ def value (e : Expr) (dst : Option String := none) : Read String := do
         return d
     put site dst (if b then "1" else "0")
   | .field .. => projection e dst
+  | .index (.call t args) site i =>
+    let mut given := #[]
+    for arg in args do given := given.push (Input.mk arg (fun d => value arg d))
+    let [order] := given.toList | throw "expected one packed order"
+    let out ← result dst
+    let endian ← hold order.term (← boolWord order.term.site (← order.eval none)) (mayWrite i)
+    let index ← boolWord i.site (← value i none)
+    consumes [endian]
+    packed site t.text endian.saved fun base fmt =>
+      effect site "bytes.read" [out, base, index, fmt] .propagate
+    return out
   | .index base site i => load site base (value i none >>= boolWord i.site) dst
   | .unary token arg =>
     match token.text with

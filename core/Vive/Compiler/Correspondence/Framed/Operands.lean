@@ -119,6 +119,25 @@ def carrier (root : String) : Read String := do
   | some "bytes" | some "mutbytes" => return "bytes"
   | _ => throw s!"unsupported carrier at '{root}'"
 
+/-- A zero selector chooses little-endian byte order. Each arm issues
+    one read or write, using operands captured before the split. -/
+def packed (site : Site) (receiver selector : String)
+    (access : String → String → Read Unit) : Read Unit := do
+  let [base, width] := receiver.splitOn "." | throw "expected a view and packed width"
+  let root ← name base
+  let le := width ++ "le"
+  let be := width ++ "be"
+  if let some n := selector.toNat? then
+    return ← access root (if n == 0 then le else be)
+  let big ← label
+  let end_ ← label
+  effect site "eq" [selector, "0"] (.otherwise big)
+  access root le
+  goto site end_
+  mark site big
+  access root be
+  mark site end_
+
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
   let (root, fields) ← address base
   let dst ← result target

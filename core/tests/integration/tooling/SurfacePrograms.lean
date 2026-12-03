@@ -219,8 +219,13 @@ fn count val first last -> n
   for i in first..last
     if i == 9
       break
-    n +%= i"
-  framedEdits (fileCatalog loops q) q [("count", "break", "continue"), ("count", "last", "first")]
+    n +%= i
+fn swap bytes:mutbytes, big i j -> result
+  x = bytes.u16(big)[i]?
+  bytes.u16(big)[j] = x
+  return x"
+  framedEdits (fileCatalog loops q) q
+    [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j")]
 
 private def callSyntax := "places: word
 
