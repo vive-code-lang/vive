@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Report
 import ViveProofs.Diagnostics.Editor.Reply
-import ViveProofs.Diagnostics.Editor.Snapshot.Route
+import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -57,6 +57,17 @@ index, a checked Surface program and physical Core admission.
 an edit. Its target uses the replacement and other open physical
 inputs use their current buffers when captured. Path selection uses
 the actual results of filesystem canonicalization.
+
+`Editor.Lexical.loaded` covers the Surface filesystem traversal.
+It reconstructs a finite sequence of actual reader steps and the
+resolve, read and parse actions behind every unit. Physical paths and
+module names are unique, and each recorded logical label has a unit.
+`Loaded.first` identifies the explicit entry text. `Loaded.preferred`
+and `.buffer` describe supplied imports, whose lookup checks the
+virtual label, full logical path and canonical path in that order.
+An imported open buffer supplies the parser text, with no disk copy
+in the freshness table. `Lexical.document` and `.edit` connect these
+results to the graph used in successful lexical editor validation.
 
 `Editor.bodyEdit_iff` characterizes a successful versioned proposal.
 The compiler parses the replacement fragment, refreshes the project
