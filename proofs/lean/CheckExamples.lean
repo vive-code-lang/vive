@@ -56,6 +56,10 @@ run_cmd
   let keys ← Vive.Source.load "../../core/bench/derived-keys/keys.vive"
   discard <| IO.ofExcept (Specification.certify keys "word_alias")
 
+  -- Editing a sparse bucket replays the generated callback on the resident.
+  let sparse ← Vive.Source.load "../../core/tests/integration/objects/storage.vive"
+  discard <| IO.ofExcept (Specification.certify sparse "edit_entry")
+
   -- The split view writes two disjoint ranges and rejoins before release.
   let split ← Vive.Source.load "../../core/examples/split-view.vive"
   discard <| IO.ofExcept (Specification.certify split "main")

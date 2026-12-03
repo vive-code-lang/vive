@@ -37,17 +37,6 @@ open Grammar (Rule Rules)
 open Grammar.Lexical (vocabulary)
 open Vive.Surface (Cursor Token)
 
-theorem Segment.extract (ts : Array Token) (lo hi : Nat) (order : lo ≤ hi) (bound : hi ≤ ts.size) :
-    Segment ts lo ((ts.toList.drop lo).take (hi-lo)) hi := by
-  by_cases same : lo = hi
-  · subst hi
-    simpa using (Segment.nil (i := lo) (ts := ts))
-  have here : lo < ts.size := by omega
-  rw [List.drop_eq_getElem_cons (show lo < ts.toList.length by simpa),show hi-lo = (hi-(lo+1))+1 by omega]
-  have next := extract ts (lo+1) hi (by omega) bound
-  simpa [here] using Segment.next next
-termination_by hi-lo
-
 def AngleSyntax (g : Rules) (r : Rule) (s t : Cursor) :=
   t.tokens = s.tokens ∧ ∃ xs, Segment s.tokens s.pos xs t.pos ∧ Grammar.Angles.Derives g vocabulary r xs
 
