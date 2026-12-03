@@ -1,0 +1,60 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration
+import ViveProofs.Effects.Generation.Solver
+
+namespace ViveProofs.Effects.Generation
+
+open Vive.Surface Vive.Surface.Elaboration
+open ViveProofs.Parser (Reads reads_bind)
+
+@[effect_steps] theorem formals_records (w) : Records False (formals w) := by
+  unfold formals
+  preserves_scopes
+
+@[effect_steps] theorem privateInputs_records (ds) : Records False (privateInputs ds) := by
+  unfold privateInputs PrivateInputs.install
+  preserves_scopes
+
+@[effect_steps] theorem instanceArgument_records (r) : Records False (Calls.instanceArgument r) := by
+  unfold Calls.instanceArgument
+  preserves_scopes
+
+theorem registered (work : Array Work) : Records False (registerSignatures work) := by
+  unfold registerSignatures
+  simp only [Std.HashMap.forIn_eq_forIn_toList]
+  preserves_scopes
+
+theorem prepared (ok : prepare work env ext ts = .ok checker) :
+    checker.problem.templates = ts := by
+  unfold prepare at ok
+  obtain ⟨⟨_,q⟩,run,eq⟩ := Vive.Core.Result.bind_ok ok
+  cases Except.ok.inj eq
+  exact ((registered work).success (ViveProofs.Parser.finish_iff.mp run)).queue.templates
+
+private theorem checkConstraint_records (p c) : Records False (checkConstraint p c) := by
+  constructor
+  intro q x z h
+  unfold Reads checkConstraint at h
+  dsimp only at h
+  repeat' first
+    | (cases h <;> exact Change.fixed rfl rfl)
+    | split at h
+
+private theorem checkUses_records (uses) : Records False (checkUses uses) := by
+  apply Relates.array_fold
+  rintro _ ⟨_,_⟩
+  exact checkConstraint_records ..
+
+@[effect_steps] theorem solve_records : Records False solveConstraints := by
+  constructor
+  intro q x z ok
+  unfold Reads solveConstraints at ok
+  cases solved : Defaults.solve q.store q.defaults with
+  | error e => rw [solved] at ok; cases ok
+  | ok store =>
+    rw [solved] at ok
+    have check := (checkUses_records q.constraints).success ok
+    have start : Change q {q with store} False := .fixed rfl rfl
+    simpa using start.then check
+
+end ViveProofs.Effects.Generation
