@@ -13,9 +13,9 @@ open Core.Reference.Scheduler (Task World)
 open Runtime.Service (Grants)
 variable {id : Nat} {p : Core.Checked}
 
-def graph (files : Source.Files) : Core.Result Core.Checked := do
+def graph (files : Source.Files) (root : String := "main") : Core.Result Core.Checked := do
   let input ← Compiler.fromFiles files
-  return (← input.reachable "main").declineAssembly
+  return (← input.reachable root).declineAssembly
 
 structure Service (files : Source.Files) where
   program : Core.Checked

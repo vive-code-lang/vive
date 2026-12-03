@@ -62,7 +62,7 @@ theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s)
       rw [getElem!_pos cells (lo+n.toNat) inside]
       exact items _ (Array.getElem_mem inside)
 
-private theorem byte_view (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+theorem typed_view_layout (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
 theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) :
@@ -87,7 +87,7 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     dsimp only at done
     split at done <;> try (cases done; contradiction)
     split at done <;> cases done <;> try contradiction
-    exact st.write (writeState_occupied _ _ _) (by rw [byte_view shape.1]; constructor)
+    exact st.write (writeState_occupied _ _ _) (by rw [typed_view_layout shape.1]; constructor)
   case read =>
     obtain ⟨_, _, next⟩ := Result.bind_ok ran
     obtain ⟨_, _, done⟩ := Result.bind_ok next

@@ -281,6 +281,9 @@ fn literal dst:mutbytes, pos -> result
   let storage ← IO.ofExcept (Compiler.fromFiles cells)
   framedEdits (fileCatalog cells storage) storage [("sample", "index", "0")]
 
+  let sync ← Source.load "std/tests/sync/results.vive"
+  let workers ← IO.ofExcept (Compiler.fromFiles sync)
+  framedEdits (fileCatalog sync workers) workers [("outcomes", "*%", "+%"), ("read_pair", "first", "second")]
   let (owners,r) ← unit "private record Cell value:word
 places: word
 fn change edit left right:Cell val amount

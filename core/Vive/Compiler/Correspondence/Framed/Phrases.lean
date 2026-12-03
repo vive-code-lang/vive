@@ -39,6 +39,10 @@ structure Output where
   target : Option String
   value : Value
 
+inductive JoinExit where
+  | group (exit : Suffix)
+  | distinct (labels : List String)
+
 inductive Field where
   | read (destination : Token)
   | write (value : Expr)
@@ -53,6 +57,8 @@ inductive Statement where
   | exit (success : Bool) (items : List Output)
   | returnValues (success : Bool) (values : List Expr)
   | operation (op : Operation) (suffix : Suffix)
+  | join (left right : Operation) (exit : JoinExit)
+  | invoke (call : Expr)
   | cleanup (op : String) (places : List String)
   | goto (label : String)
   | guard (conditions : List Expr) (suffix : Suffix)
@@ -162,6 +168,19 @@ private def operation : Parse Operation := do
   let target ← Frame.parseWord ["("]
   return ⟨policy, target, ← Frame.parseArguments⟩
 
+private def parallelCall : Parse Statement := do
+  expect "parallel"
+  let left ← operation
+  expect "|"
+  let right ← operation
+  let edge ← if ← accept "->" then do
+      let labels := (← commaList named).map Token.text
+      match labels with
+      | [yes, no] => pure (JoinExit.group (.edge (.branch yes no)))
+      | _ => pure (.distinct labels)
+    else do pure (.group (← suffix))
+  return .join left right edge
+
 private def values (ok : Bool) : Parse Statement := do
   if (← peek).text == "<eof>" then return .returnValues ok []
   return .returnValues ok (← commaList expression)
@@ -217,9 +236,21 @@ private def statement (logical : Bool) : Parse Statement := do
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
   if logical && next == "<eof>" then return ← values true
+  if first == "parallel" && next != "(" then return ← parallelCall
   return .operation (← operation) (← suffix)
 
-def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement :=
-  words.read ctx (statement ctx.logical)
+def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement := do
+  match words.read ctx (statement ctx.logical) with
+  | .ok stmt => return stmt
+  | .error reason =>
+    -- A comparison within expression arguments has the same opening
+    -- token as type arguments in an explicit place operation.
+    if ctx.logical then
+      if let .ok e := words.read ctx expression then
+        match e with
+        | .binary .. => return .returnValues true [e]
+        | .call .. | .propagate _ (.call ..) => return .invoke e
+        | _ => pure ()
+    throw reason
 
 end Vive.Compiler.Correspondence.Framed
