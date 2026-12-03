@@ -75,7 +75,7 @@ private theorem openFrame (parents : Parents hs cs) (p : Pair h c)
     (receipt : Receipt p.plan site h.address store) (kids : Pair lh lc)
     (call₁ : Worker.resolve xs site.symbol = some lh) (call₂ : Worker.resolve ys site.symbol = some lc) :
     Related (Program.enter xs site h store hs) (Program.enter ys ((coord p.plan).call site) c store cs) := by
-  simp only [Program.enter,Control.symbol,call₁,call₂,address p,cells kids,← kids.params,Control.entering]
+  simp only [Program.enter, Program.enterWith, Control.symbol,call₁,call₂,address p,cells kids,← kids.params,Control.entering]
   cases site.enter lh.params (lh.storage []) h.address store with
   | none => exact .undefined
   | some child => exact frames kids (.waiting p receipt parents) child

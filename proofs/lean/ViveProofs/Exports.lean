@@ -19,7 +19,8 @@ import ViveProofs.Exports.Target
     `Exports.Conversion.bfloat_widen` and `bfloat_narrow` give the exact
     caller store of public bfloat16 conversions on every input word.
     `Exports.Floating.linked_reference` gives source equivalence for
-    a mixed scalar export linked to the reference IEEE primitives.
+    a mixed scalar export and its nested call group linked to the
+    reference IEEE primitives.
     `Exports.Floating.linked_forward` gives its bounded return and
     permitted source values under an admitted numerical host.
     `Exports.Floating.runtime_iff` and `runtime_forward` instantiate

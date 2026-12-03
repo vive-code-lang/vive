@@ -23,12 +23,12 @@ open Vive.C.Scalar (CType Store Status put)
 open Vive.C.Floating (Worker Platform carrier)
 open FrameOccupancy.Composition (Shaped layout Inputs)
 open Renderer.Floating (representation initial fits_carrier)
-open Renderer.Floating.Flow (Here observe Paired)
+open Renderer.Floating.Group (AtRoot observe Paired)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {c : Public p root product} {caller : Store} {xs : List Datum} {dst : Nat}
 open Renderer.Floating (Requires canonical)
-open Renderer.Floating.Flow (issued_required issued_reference issued_bits issued_unique)
+open Renderer.Floating.Group (issued_required issued_reference issued_bits issued_unique)
 
 def Executed (p : Checked) (q : CheckedProc) (policy : RunPolicy) (mem : Memory) (fuel arity : Nat)
     (xs : List Datum) (v : Option Datum) :=
@@ -41,7 +41,7 @@ def Permitted (p : Checked) (q : CheckedProc) (policy : RunPolicy) (mem : Memory
     Staged arity out v.isSome v
 
 theorem required (admit : Admitted c ctrl) (ready : Ready c dst caller) (valid : Arguments c xs)
-    (target : Requires c.image.worker host) (fuel : Nat) :
+    (target : Renderer.Floating.Group.Requires c.image host) (fuel : Nat) :
     Behavior c policy mem Prediction.permitted xs dst caller fuel (run c ctrl host xs dst caller fuel) :=
   behavior admit ready (issued_required c.image (supplied c.signature valid) target fuel)
 
@@ -55,7 +55,7 @@ theorem raw (admit : Admitted c ctrl) (ready : Ready c dst caller) (valid : Argu
   behavior admit ready (issued_bits c.image pure_ (supplied c.signature valid) fuel)
 
 theorem allowed (admit : Admitted c ctrl) (ready : Ready c dst caller) (valid : Arguments c xs)
-    (target : Requires c.image.worker host) (ran : run c ctrl host xs dst caller fuel = .returned ok store) :
+    (target : Renderer.Floating.Group.Requires c.image host) (ran : run c ctrl host xs dst caller fuel = .returned ok store) :
     ∃ val, ok = val.isSome ∧ store = publish caller dst val ∧ Permitted p c.image.proc policy mem c.arity xs val := by
   have match_ := required (policy := policy) (mem := mem) admit ready valid target fuel
   rw [ran] at match_
@@ -88,7 +88,7 @@ theorem exact_iff (admit : Admitted c ctrl) (ready : Ready c dst caller)
     exact of_exec admit ready pair exec
 
 theorem terminates (admit : Admitted c ctrl) (ready : Ready c dst caller) (valid : Arguments c xs)
-    (target : Requires c.image.worker host) (forward : c.image.Forward) (enough : c.image.proc.code.size ≤ fuel) :
+    (target : Renderer.Floating.Group.Requires c.image host) (forward : c.image.Forward) (enough : c.image.budget ≤ fuel) :
     ∃ val, run c ctrl host xs dst caller fuel = reports caller dst val ∧ Permitted p c.image.proc policy mem c.arity xs val := by
   have pair := issued_required (policy := policy) (m := mem) c.image (supplied c.signature valid) target fuel
   obtain ⟨ok, work, ran⟩ := pair.terminates forward enough

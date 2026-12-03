@@ -6,26 +6,30 @@ import Vive.C.Scalar.Definitions
     A step is one labeled block, including a call or a return. -/
 namespace Vive.C.Scalar.Program
 
-structure Saved where
-  caller : Worker
+structure Saved (B : Type := Block) where
+  caller : Worker B
   store : Store
   site : Invocation
 
-inductive State where
-  | running (frame : Worker) (current : Exit) (stack : List Saved)
+inductive State (B : Type := Block) where
+  | running (frame : Worker B) (current : Exit) (stack : List (Saved B))
   | returned (flag : Bool) (store : Store)
   | undefined
 
-def enter (texts : List String) (site : Invocation) (w : Worker) (store : Store) (stack : List Saved)
-    (resolve : Worker.Resolver := Worker.resolve texts) : State :=
-  match resolve site.symbol with
+abbrev enterWith (callee : Option (Worker B)) (site : Invocation) (w : Worker B) (store : Store)
+    (stack : List (Saved B)) : State B :=
+  match callee with
   | none => .undefined
   | some callee =>
     match site.enter callee.params (callee.storage []) w.address store with
     | none => .undefined
     | some localStore => .running callee ⟨callee.entry,localStore⟩ (⟨w,store,site⟩ :: stack)
 
-def finish (flag : Bool) (store : Store) : List Saved → State
+def enter (texts : List String) (site : Invocation) (w : Worker) (store : Store) (stack : List Saved)
+    (resolve : Worker.Resolver := Worker.resolve texts) : State :=
+  enterWith (resolve site.symbol) site w store stack
+
+def finish (flag : Bool) (store : Store) : List (Saved B) → State B
   | [] => .returned flag store
   | caller :: rest =>
     let out := caller.site.restore caller.caller.address caller.store store
@@ -59,7 +63,7 @@ def invoke (texts : List String) (symbol : String) (fuel : Nat) (store : Store) 
 
 /-- Status observed by a public caller. A continuing state exposes
     the active label and its objects, including inside a nested call. -/
-def State.view : State → Status
+def State.view : State B → Status
   | .running _ current _ => .running current
   | .returned ok store => .returned ok store
   | .undefined => .undefined
