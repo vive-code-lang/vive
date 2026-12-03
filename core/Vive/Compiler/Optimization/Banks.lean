@@ -18,12 +18,12 @@ theorem Certificate.budgets (c : Certificate p q name) (arity : args.size = c.be
     (fuel : Nat) : ∃ n, fuel ≤ n ∧ n ≤ 2*fuel ∧
       (Scheduler.execute p c.before args grants cfg policy n mem).toOption.map result =
       (Scheduler.execute q c.after args grants cfg policy fuel mem).toOption.map result :=
-  Banks.budgets (tracks c.accepted) (start c.accepted arity) Related.result fuel
+  Banks.budgets (tracks c.linked) (c.initial arity) Whole.result fuel
 
 /-- Equality of the sets of completed results under the same grants,
 choices, policy and initial memory in the executable scheduler. -/
 theorem Certificate.run (c : Certificate p q name) (arity : args.size = c.before.decl.args.length) :
     Completes p c.before args grants cfg policy mem result out ↔ Completes q c.after args grants cfg policy mem result out :=
-  completion (tracks c.accepted) (start c.accepted arity) Related.result
+  completion (tracks c.linked) (c.initial arity) Whole.result
 
 end Vive.Compiler.Optimization.Banks

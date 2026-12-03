@@ -11,10 +11,22 @@ namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 variable {a b : CheckedProc} {s t : Slots} {left right : Rows} {pc : Nat}
 
-def atFrame (q : CheckedProc) (pc : Nat) (s : Slots) (held : Standard.Local) (rows : Rows) : Activation :=
-  {frame := ⟨q,pc,s⟩,held,banks := rows}
+/-- The stored continuations surrounding one activation. Local
+instructions leave both stacks in place. -/
+structure Context where
+  proc : CheckedProc
+  stack : List Machine.Continuation := []
+  saved : List Scheduler.Saved := []
 
-abbrev state (q : CheckedProc) (pc : Nat) (s : Slots) (held : Standard.Local) (rows : Rows) (w : World) : Process :=
+def Context.root (q : CheckedProc) : Context := {proc := q}
+instance : Coe CheckedProc Context := ⟨Context.root⟩
+
+@[simp] theorem Context.proc_root (q : CheckedProc) : (Context.root q).proc = q := rfl
+
+def atFrame (q : Context) (pc : Nat) (s : Slots) (held : Standard.Local) (rows : Rows) : Activation :=
+  {frame := ⟨q.proc,pc,s⟩,held,banks := rows,stack := q.stack,saved := q.saved}
+
+abbrev state (q : Context) (pc : Nat) (s : Slots) (held : Standard.Local) (rows : Rows) (w : World) : Process :=
   some (.active (atFrame q pc s held rows),w)
 
 def result (out : Scheduler.Outcome) :=
@@ -68,14 +80,14 @@ theorem keep (next : Visits b dst full) (width : t.size = s.size)
 
 end Match
 
-inductive Related (policy : RunPolicy) (a b : CheckedProc) : Process → Process → Prop where
+inductive Related (policy : RunPolicy) (a b : Context) : Process → Process → Prop where
   | error : Related policy a b none none
-  | next {pc : Nat} {s : Slots} (live : Match policy a b pc full s l r) : Related policy a b (state a pc s h l w) (state b pc s h r w)
+  | next {pc : Nat} {s : Slots} (live : Match policy a.proc b.proc pc full s l r) : Related policy a b (state a pc s h l w) (state b pc s h r w)
   | done (banks : keys l = keys r) : Related policy a b (some (.returned out h l,w)) (some (.returned out h r,w))
 
-abbrev Relation (policy : RunPolicy) (a b : CheckedProc) : Rel := fun _ _ => Related policy a b
+abbrev Relation (policy : RunPolicy) (a b : Context) : Rel := fun _ _ => Related policy a b
 
-theorem Related.result (rel : Related policy a b before after) : observe result before = observe result after := by
+theorem Related.result {a b : Context} (rel : Related policy a b before after) : observe result before = observe result after := by
   cases rel with
   | error | next => rfl
   | done eq => exact congrArg some (receipts eq)
@@ -87,7 +99,7 @@ private theorem fresh {args : Slots} (q : CheckedProc) :
   rcases List.mem_append.mp (List.mem_of_getElem? at_) with h|h <;>
     obtain ⟨_,_,rfl⟩ := List.mem_map.mp h <;> rfl
 
-theorem start (ok : Body a b) (arity : args.size = a.decl.args.length) :
+theorem start (ok : Body a b scope) (arity : args.size = a.decl.args.length) :
     Related policy a b (some (boot a args grants memory id_)) (some (boot b args grants memory id_)) := by
   have count : a.decl.locals.length = b.decl.locals.length := by
     simpa using congrArg Array.size ok.layout.2.2.2.2

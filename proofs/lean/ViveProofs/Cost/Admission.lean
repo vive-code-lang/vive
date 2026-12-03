@@ -207,7 +207,7 @@ variable {p d code quiet plan summary materialize}
 
 /-- Every queued frame has an instruction and a full-width input.
     This includes the input on which the visit reports an error. -/
-theorem pending (graph : ControlFlow.Graph code) (ok : d.slots.toArray.mapM (Check.entrySlot d) = .ok entry)
+theorem pending_inputs (graph : ControlFlow.Graph code) (ok : d.slots.toArray.mapM (Check.entrySlot d) = .ok entry)
     (path : let c := setup p d code d.slots.toArray quiet plan materialize
       Run (visit c summary) [initial c entry] (empty code.size) history result) :
     ∀ f ∈ history, ∀ x ∈ f.input :: f.rest, x.1 < code.size ∧ x.2.live.size = d.slots.length := by
@@ -226,7 +226,7 @@ theorem visited (graph : ControlFlow.Graph code) (ok : d.slots.toArray.mapM (Che
     (path : let c := setup p d code d.slots.toArray quiet plan materialize
       Run (visit c summary) [initial c entry] (empty code.size) history result) :
     ∀ f ∈ history, f.input.1 < code.size :=
-  fun f here => (pending graph ok path f here _ List.mem_cons_self).1
+  fun f here => (pending_inputs graph ok path f here _ List.mem_cons_self).1
 
 end
 

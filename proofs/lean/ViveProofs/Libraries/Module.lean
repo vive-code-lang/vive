@@ -11,13 +11,14 @@ open Vive.Core (Result)
 structure Interface (Q : Type) (o : Supplied.Origin := .provider) where
   name : String
   forwarding : Bool
+  range : Int × Int := Forwarding.fullWord
   operations : List Q
   covers : ∀ q, q ∈ operations
   root : Q → String
   Claim : Supplied.Snapshot o → Q → Type
   select : {s : Supplied.Snapshot o} → (q : Q) → Supplied.Translation s (root q) → Result (Claim s q)
 
-def Interface.subject (spec : Interface Q o) (f : Forwarding s) := if spec.forwarding then f.client else s
+def Interface.subject (spec : Interface Q o) (f : Forwarding s) := if spec.forwarding then f.client spec.range else s
 
 structure Complete (s : Supplied.Snapshot o) (spec : Interface Q o) where
   forwarding : Forwarding s

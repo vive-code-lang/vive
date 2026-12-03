@@ -7,26 +7,26 @@ bank stack returns to its prior state even when other words are saved. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 open Interleaving (hit)
-variable {p q : Checked} {a b : CheckedProc} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
+variable {p q : Checked} {a b : Context} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
 variable {pc i j y n k d : Nat} {held : Standard.Local} {ls rs : Rows} {flag : Bool} {x : Arg}
 variable {full : Mask}
 abbrev Move (p q : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (i j : Nat)
-    (a b : CheckedProc) (pc : Nat) (s : Slots) (held : Standard.Local) (ls rs : Rows) (w : World) :=
+    (a b : Context) (pc : Nat) (s : Slots) (held : Standard.Local) (ls rs : Rows) (w : World) :=
   Leads p cfg policy (Relation policy a b) i (j+1) (state a pc s held ls w) (tick q cfg policy j (state b pc s held rs w))
 
-theorem empty_restore (h : Match policy a b pc full s ls rs) (vacant : k ∉ full)
-    (before : a.code[pc]? = some (.step (.bank (.restore d k)) y n)) (after : b.code[pc]? = some (.jump n))
-    (dst : d < a.decl.slots.length) (key_ : k < a.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
+theorem empty_restore (h : Match policy a.proc b.proc pc full s ls rs) (vacant : k ∉ full)
+    (before : a.proc.code[pc]? = some (.step (.bank (.restore d k)) y n)) (after : b.proc.code[pc]? = some (.jump n))
+    (dst : d < a.proc.decl.slots.length) (key_ : k < a.proc.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
   obtain ⟨_,found⟩ := h.index key_
   left
   rw [pop_tick before found (h.bank dst),h.fresh _ _ vacant found,jump_tick after]
   exact .next (h.keep (h.seen.next after (.head _)) rfl (.jump after) pop_keys rfl)
 
-theorem adjacent (h : Match policy a b pc full s ls rs)
-    (before : a.code[pc]? = some (.step (.bank (.save k x)) y n))
-    (follows_ : a.code[y]? = some (.step (.bank (.restore d k)) dst bad))
-    (after : b.code[pc]? = some (.step (.set d target) dst no)) (same : readArg s x = readArg s target)
-    (valid : d < a.decl.slots.length) (key_ : k < a.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
+theorem adjacent (h : Match policy a.proc b.proc pc full s ls rs)
+    (before : a.proc.code[pc]? = some (.step (.bank (.save k x)) y n))
+    (follows_ : a.proc.code[y]? = some (.step (.bank (.restore d k)) dst bad))
+    (after : b.proc.code[pc]? = some (.step (.set d target) dst no)) (same : readArg s x = readArg s target)
+    (valid : d < a.proc.decl.slots.length) (key_ : k < a.proc.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
   obtain ⟨id,found⟩ := h.index key_
   right
   rw [save_tick before (h.bank key_) h.banks,set_tick after,same]
@@ -41,10 +41,10 @@ theorem adjacent (h : Match policy a b pc full s ls rs)
       simp [runOp,read,write,pure,Except.pure,bind,Except.bind]
     exact .next (h.keep (h.seen.next after (.head _)) (by simp [write]) (.op after effect) pair_keys rfl)
 
-theorem save_both (h : Match policy a b pc full s ls rs)
-    (before : a.code[pc]? = some (.step (.bank (.save k x)) y n))
-    (after : b.code[pc]? = some (.step (.bank (.save k target)) y bad)) (same : readArg s x = readArg s target)
-    (valid : k < a.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
+theorem save_both (h : Match policy a.proc b.proc pc full s ls rs)
+    (before : a.proc.code[pc]? = some (.step (.bank (.save k x)) y n))
+    (after : b.proc.code[pc]? = some (.step (.bank (.save k target)) y bad)) (same : readArg s x = readArg s target)
+    (valid : k < a.proc.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
   left
   rw [save_tick before (h.bank valid) h.banks,save_tick after (h.other valid) h.size,←same]
   cases (readArg s x).toOption with
@@ -55,10 +55,10 @@ theorem save_both (h : Match policy a b pc full s ls rs)
     · rw [saved_keys,saved_keys,h.same]
     · rw [saved_keys]; exact h.fresh.push
 
-theorem restore_both (h : Match policy a b pc full s ls rs)
-    (before : a.code[pc]? = some (.step (.bank (.restore d k)) y n))
-    (after : b.code[pc]? = some (.step (.bank (.restore d k)) y n))
-    (dst : d < a.decl.slots.length) (key_ : k < a.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
+theorem restore_both (h : Match policy a.proc b.proc pc full s ls rs)
+    (before : a.proc.code[pc]? = some (.step (.bank (.restore d k)) y n))
+    (after : b.proc.code[pc]? = some (.step (.bank (.restore d k)) y n))
+    (dst : d < a.proc.decl.slots.length) (key_ : k < a.proc.decl.slots.length) : Move p q cfg policy i j a b pc s held ls rs w := by
   obtain ⟨id,found⟩ := h.index key_
   have other : (keys rs)[k]? = some id := h.same ▸ found
   left

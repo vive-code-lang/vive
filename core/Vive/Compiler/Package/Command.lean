@@ -96,6 +96,23 @@ private def publishAdmission (output : String) (result : Product)
     let data := toJson report
     return if incremental then data.setObjVal! "cachedBodies" (toJson cached) else data
 
+/-- Only linkage and cache decisions cross into the build driver. Keep
+    each recipe encoded until Core consumes it, even on a partial replan. -/
+private def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
+  let units ← IO.FS.withFile (output ++ ".recipes") .write fun h => do
+    let mut units := #[]
+    for r in plan.units do
+      h.putStrLn (toJson r).compress
+      let mut calls : Std.HashSet String := {}
+      for body in r.bodies do
+        if let some (.linked w) := body.decl.nativeLeaf then calls := calls.insert w.symbol
+      units := units.push <| Json.mkObj [
+        ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
+        ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("state",toJson r.stateType),
+        ("calls",toJson calls.toList.mergeSort)]
+    return units
+  return (toJson {plan with units := []}).setObjVal! "units" (.arr units)
+
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
     | "admit" => do
@@ -176,7 +193,7 @@ private def run (mode input output : String) : IO PUnit := do
       let r : LinkRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let result ← IO.ofExcept (r.compile units)
-      pure (toJson result)
+      publishPlan output result
     | "loops" => do
       let paths : List String ← read input
       let profiles ← paths.mapM fun path => do

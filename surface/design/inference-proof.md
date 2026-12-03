@@ -168,6 +168,37 @@ These theorems start from successful checking of the resolved units.
 The source model below describes the equations before ordinary body
 checking for its specified grammar. [Module theorem](../../proofs/lean/ViveProofs/Inference/Templates/Program.lean) · [Worker and origin queries](../../proofs/lean/ViveProofs/Inference/Templates/Origins.lean)
 
+### Required numeric definitions in packages
+
+For a required package row, `Package.header_iff` specifies one public
+function with one numeric binder, a statement body, empty imports,
+no exits and no effect annotation. The value inputs and result may
+name the binder or intrinsic Bool. `Package.Contract.work_iff` describes
+lexical validation and substitution in this isolated source. The
+reference list must be empty. A rigid nominal type, distinct from
+intrinsic Bool, replaces the binder throughout the declaration.
+`Package.Accepted.types` proves that the checked parameters and result
+retain exactly these dependent and fixed positions, including when
+the binder itself is called `Bool`. [Header](../../proofs/lean/ViveProofs/Inference/Package/Header.lean) · [Rigid body](../../proofs/lean/ViveProofs/Inference/Package/Rigid.lean) · [Checked positions](../../proofs/lean/ViveProofs/Inference/Package/Admission.lean)
+
+When the compiler loads a logical interface, `Package.archive_entry`
+identifies the declaration, canonical module origin, parser derivation
+and checked payload of every supplied scheme row. `Package.archive_scheme`
+gives the same certificate for every result of a name lookup. These
+hold before the consumer requests any workers. The rigid contract
+includes successful ordinary body inference and the numeric requirements
+it returned. [Payload decision](../../proofs/lean/ViveProofs/Inference/Package/Payload.lean) · [Required rows](../../proofs/lean/ViveProofs/Inference/Package/Load.lean)
+
+The declaration text is the authored Unicode slice from its first token
+to the end of its last token, enclosed in a module declaration.
+`Text.Document.Indexed.offset_iff` proves that lookup by line and
+column inverts advancing the lexer through the preceding characters.
+`Indexed.byteOffset` gives the UTF-8 width of that prefix, and
+`Indexed.extract` identifies the original characters between two
+offsets. `Package.Required.authored` applies the resulting text
+criterion to the declaration coordinates returned by parsing. [Lexer
+coordinates](../../proofs/lean/ViveProofs/Text/Document/Site.lean) · [UTF-8 indexing](../../proofs/lean/ViveProofs/Text/Document/Slice.lean) · [Scheme text](../../proofs/lean/ViveProofs/Inference/Package/Text.lean)
+
 ### Private signatures by source position
 
 For a resolved group of helpers, assign a nominal type to each parameter

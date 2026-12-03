@@ -5,6 +5,7 @@ evidence = "benchmarks/cases/core/optimizer/split_ratio/README.md"
 cpp_standard = "c++20"
 
 [files]
+"rows.hpp" = "benchmarks/cases/core/optimizer/opt_support/rows.hpp"
 "view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
 "view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
 
