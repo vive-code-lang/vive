@@ -56,6 +56,14 @@ Only the first resolution of a class can enqueue subscribers. A temporary
 created during a scan has no subscribers of its own. The lexicographic
 measure uses both counts and is erased during compilation.
 
+A known field supplies its declared type to the right side of a field
+replacement. When a whole variable is replaced before its type is
+known, discovery records the two slots. After resolving independent
+caller and body contexts, it considers the pending equalities together.
+For allocated pairs with a common solution, Lean proves that this step
+adds exactly their forced scalar types. An aggregate input needs an
+independent entry contract. [Replacement theorem](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Finish.lean)
+
 An outcome's tag has priority when the call has that outcome as its
 context. Otherwise the name can denote a record, a conversion, a numeric
 scheme or a procedure. Consider this pair of declarations.
@@ -81,19 +89,31 @@ the written and imported contracts and satisfy the lexical equations of
 every body. Calls to a helper share its contract. Each template call
 chooses its own binder. The grammar covers literals, names, operators,
 ordinary calls, record construction, conversions, numeric templates,
-typed bindings, aliases, branches, loops and returns. A call head must
+typed bindings, aliases, branches, loops and returns. A fallible launch
+introduces the worker result type and await reads it. A call head must
 be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
 
-Given successful header preparation and one such assignment,
-`prepared_inputs` proves that an eligible hole has type `T` after
-private discovery exactly when every assignment gives it `T`. The
-compiler establishes the allocation bounds and creates a distinct
-cell for each hole. For two successful preparations of the same
-distinct declarations, `prepared_order` proves equal answers at
+`prepare_iff` states the conditions on parameter names, origins, modes
+and return annotations that make the production header pass succeed.
+Given legal headers and one compatible assignment, `infer_positions`
+proves that an eligible hole has type `T` after private discovery exactly
+when every assignment gives it `T`. The compiler establishes the bounds
+and creates a distinct cell for each hole. For the same distinct
+declarations in different orders, `infer_order` proves equal answers at
 every source position, including positions whose cells get different
 numbers. This includes recursive and unused helpers. [Preparation and
-discovery](../../proofs/lean/ViveProofs/Inference/Headers/Principal.lean) ·
+discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
 [Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
+
+For a successfully checked module, `checkProgram_output` follows
+these declared and inferred positions through body checking, solving,
+numeric specialization and finalization. Each authored monomorphic
+declaration outside the reserved instance namespace has a checked
+function at its source path with all the specified types. The return
+type supplied to the body checker agrees with the emitted result for
+every supported statement form. Conversion hints can determine
+additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Persistence/Published.lean) ·
+[Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
 
 Installation admits copyable scalars, records and outcomes. A resource
 hole requires an eligible private `view` position and a prepared

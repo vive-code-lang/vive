@@ -37,22 +37,28 @@ theorem Scans.all_stable (h : Scans lang n ds req) (extent : n ≤ m)
 
 private def enter (ctx : Data) (work : PrivateInputs.Agenda) (n : Nat) (rest : List Nat)
     (next : work.todo = n :: rest) : Snapshot work :=
-  ⟨{ctx with locals := {}}, ⟨{work with current := n, todo := rest, scheduled := work.scheduled.set! n false},
+  ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n}, ⟨{work with current := n, todo := rest, scheduled := work.scheduled.set! n false},
     .inr ⟨rfl, by simp [next]⟩⟩⟩
 
 private theorem Scans.advance (spec : Scans lang n ds req) (ctx : Data) (same : language ctx = lang)
-    (width : n ≤ width ctx) (bound : bounded ctx) (todo : work.todo = i :: rest) :
+    (width : n ≤ width ctx) (bound : bounded ctx) (clean : ctx.deferred = {}) (todo : work.todo = i :: rest) :
     Establishes (enter ctx work i rest todo) (PrivateInputs.advance ds ctx work i rest todo) (here ds req i) := by
   let q := enter ctx work i rest todo
-  change Establishes q (visit ds i q).2 _
-  by_cases b : i < ds.size
-  · exact (spec.body q same width bound rfl i b).congr (by simp [here, b])
-  · have skipped : (visit ds i q).2 = q := by
-      unfold visit
-      rw [getElem!_neg ds i b]
-      rfl
-    rw [skipped]
-    exact (Establishes.trivial bound).congr (by simp [here, b])
+  let z := (visit ds i q).2
+  have step : Establishes q z (here ds req i) := by
+    by_cases b : i < ds.size
+    · exact (spec.body q same width bound rfl i b).congr (by simp [here, b])
+    · have skipped : z = q := by
+        unfold z visit
+        rw [getElem!_neg ds i b]
+        rfl
+      rw [skipped]
+      exact (Establishes.trivial bound).congr (by simp [here, b])
+  have old : z.deferred = ctx.deferred.erase i := step.grows.replacements
+  change Establishes q (finishScan z) _
+  have skip : finishScan z = z := by simp [finishScan, old, clean]
+  rw [skip]
+  exact step
 
 private structure Processed (decls : Array Decl) (req : Requirements) (ctx : Data)
     (todo : List Nat) (forest : Forest) : Prop where
@@ -75,7 +81,7 @@ private theorem run_cons (h : work.todo = i :: rest) :
     rfl
 
 private theorem processed (spec : Scans lang n ds req) (ctx : Data) (work : PrivateInputs.Agenda)
-    (same : language ctx = lang) (extent : n ≤ width ctx) (bound : bounded ctx)
+    (same : language ctx = lang) (extent : n ≤ width ctx) (bound : bounded ctx) (clean : ctx.deferred = {})
     (possible : ∃ σ, fits ctx σ ∧ All ds req σ) : Processed ds req ctx work.todo (run ds ctx work) := by
   induction ctx, work using run.induct ds with
   | case1 ctx work empty =>
@@ -83,7 +89,7 @@ private theorem processed (spec : Scans lang n ds req) (ctx : Data) (work : Priv
     exact ⟨bound, Nat.le_refl _, fun σ sat => ⟨sat, by simp⟩,
       fun σ sat _ => ⟨σ, sat, AgreesOn.refl _ _⟩⟩
   | case2 ctx work i rest todo z ih =>
-    have turn := spec.advance ctx same extent bound todo
+    have turn := spec.advance ctx same extent bound clean todo
     have size : width ctx ≤ width z := turn.grows.size
     have extend (σ) (sat : fits ctx σ) (all : All ds req σ) :
         ∃ τ, fits z τ ∧ All ds req τ ∧ AgreesOn (width ctx) σ τ := by
@@ -91,7 +97,9 @@ private theorem processed (spec : Scans lang n ds req) (ctx : Data) (work : Priv
       exact ⟨τ, model, spec.all_stable extent agree all, agree⟩
     obtain ⟨σ, sat, all⟩ := possible
     obtain ⟨τ, model, every, _⟩ := extend σ sat all
-    have next := ih (turn.grows.language.trans same) (Nat.le_trans extent size) turn.grows.bounded ⟨τ, model, every⟩
+    have old : z.deferred = ctx.deferred.erase i := turn.grows.replacements
+    have next := ih (turn.grows.language.trans same) (Nat.le_trans extent size) turn.grows.bounded
+      (by simp [old, clean]) ⟨τ, model, every⟩
     rw [run_cons todo]
     change Processed ds req ctx work.todo (run ds z.toData z.pending.queue)
     rw [todo]
@@ -122,7 +130,7 @@ structure Exact (q : Problem) (ds : Array Decl) (req : Requirements) (forest : F
 theorem discover_exact (spec : Scans (language (context q)) q.store.size ds req)
     (bound : Bounded q.store.forest.nodes) (compatible : ∃ σ, Solution q ds req σ) :
     Exact q ds req (discover q ds) := by
-  have h := processed spec (context q) (initial q.store.forest ds.size) rfl (Nat.le_refl _) bound compatible
+  have h := processed spec (context q) (initial q.store.forest ds.size) rfl (Nat.le_refl _) bound rfl compatible
   refine ⟨h.bounded, h.size, ?_, fun σ sol => h.complete σ sol.1 sol.2⟩
   intro σ sat
   obtain ⟨base, all⟩ := h.sound _ sat

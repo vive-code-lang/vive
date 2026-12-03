@@ -523,4 +523,65 @@ theorem learn_correct (f : Forest) (i j : Var) (b : Bounded f.nodes)
       fun a => y.preserves.bounded (x.preserves.bounded a),
       fun σ => (y.preserves.models σ).trans (x.preserves.models σ)⟩,rfl⟩
 
+/-- Linking an untyped root keeps every old class equation. A link
+    outside the allocated prefix has no effect on the nodes. -/
+private theorem link_retains {f : Forest} (src : Fixed f.nodes i) (dst : Fixed f.nodes j)
+    (unknown : (cell f.nodes i).type = none) (sat : Fits (f.link i j dst).nodes σ) : Fits f.nodes σ := by
+  by_cases b : i < f.nodes.size
+  · exact ((redirect_fits f.covered src dst b unknown σ).mp sat).1
+  simpa [Forest.link, redirect, Array.set!_eq_setIfInBounds, Array.setIfInBounds, b] using sat
+
+private theorem join_retains {f : Forest} (a : Fixed f.nodes i) (b : Fixed f.nodes j)
+    (left : (cell f.nodes i).type = none) (right : (cell f.nodes j).type = none)
+    (sat : Fits (f.join i j a b).1.nodes σ) : Fits f.nodes σ := by
+  unfold Forest.join at sat
+  dsimp only at sat
+  split at sat
+  · have same := raise_preserves f i
+    have old : Fixed (f.raise i).nodes j := (raise_paths f i (.root b)).fixed
+    exact (same.models _).mp (link_retains old (raised a) ((raise_types ..).trans right) sat)
+  split at sat
+  · exact link_retains b a right sat
+  · exact link_retains a b left sat
+
+private theorem union_retains {f g : Forest} {a : Fixed f.nodes i} {b : Fixed f.nodes j}
+    (h : f.union i j a b = .ok g) (sat : Fits g.nodes σ) : Fits f.nodes σ := by
+  unfold Forest.union at h
+  split at h
+  · cases h; exact sat
+  dsimp only at h
+  cases l : (cell f.nodes i).type <;> cases r : (cell f.nodes j).type <;> simp only [l, r] at h
+  · cases h; exact join_retains a b l r sat
+  · cases h; exact link_retains a b l sat
+  · cases h; exact link_retains b a r sat
+  · split at h <;> cases h; exact sat
+
+private theorem assign_retains {f g : Forest} (a : Fixed f.nodes i) (h : f.assign i t = .ok g)
+    (sat : Fits g.nodes σ) : Fits f.nodes σ := by
+  unfold Forest.assign at h
+  cases l : (cell f.nodes i).type <;> simp only [l] at h
+  · cases h
+    by_cases b : i < f.nodes.size
+    · exact ((exact_fits f (f.setType i t) i (some t) (set_paths f i t) a l (fun j => set_types f i j t b)).mp sat).1
+    · simpa [Forest.setType, Array.set!_eq_setIfInBounds, Array.setIfInBounds, b] using sat
+  · split at h <;> cases h; exact sat
+
+/-- Every model after solving an equation also satisfies the earlier
+    forest. This direction holds independently of allocation bounds. -/
+theorem Forest.solve_retains {f g : Forest} (h : f.solve e = .ok g) (sat : Fits g.nodes σ) : Fits f.nodes σ := by
+  cases e with
+  | equal i j =>
+    let x := f.find i
+    let y := x.forest.find j
+    exact (x.preserves.models _).mp ((y.preserves.models _).mp (union_retains h sat))
+  | exact i _ =>
+    let x := f.find i
+    exact (x.preserves.models _).mp (assign_retains x.fixed h sat)
+
+theorem Store.solve_retains {s t : Store} (h : s.solve e = .ok t) (sat : Fits t.forest.nodes σ) :
+    Fits s.forest.nodes σ := by
+  unfold Store.solve at h
+  cases eq : s.forest.solve e <;> rw [eq] at h <;> cases h
+  exact Forest.solve_retains eq sat
+
 end Vive.Surface.Elaboration.Unification
