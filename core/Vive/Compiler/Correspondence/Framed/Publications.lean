@@ -27,6 +27,18 @@ private def verify (s : Frame.Order.Program) (q : CheckedProc) :
     let rest ← verify s q xs
     return ⟨List.forall_mem_cons.mpr ⟨site.down,rest.down⟩⟩
 
+/-- A top-level result list belongs to its original logical header.
+    A lifted function declares its own results before captures are added. -/
+def FrameOrigin.outputs (from_ : FrameOrigin) (s : Frame.Source) (ok : Bool) : Option (List String) :=
+  match from_ with
+  | .authored => s.body.logical.map (exitNames · ok)
+  | .lifted header .. => header.logical.map (fun h => if ok then h.success else h.failure)
+  | _ => none
+
+abbrev Program.Declared (p : Program) (s : Frame.Source) :=
+  ∀ r ∈ p.exits.toList.filterMap ReturnSite.tuple?,
+    p.origin.outputs s r.spec.1 = some (r.result.values.map ReturnedPlace.destination)
+
 namespace Body
 variable {src : Frame.Source} {ctx : Selection.Context} {g : Checked} {q : CheckedProc}
 
@@ -85,6 +97,12 @@ theorem Publications.execution {b : Body src ctx g q} (h : b.Publications)
 structure Properties (b : Body src ctx g q) : Prop where
   ranges : b.Traversals
   publications : b.Publications
+  names : ∀ p, readProgram src q.decl.origin = .ok p → p.Declared src
+
+theorem Properties.names_at {b : Body src ctx g q} (proof : b.Properties) (plan : readProgram src q.decl.origin = .ok p)
+    (exit_ : site ∈ p.exits.toList) (tuple : site.tuple? = some row) :
+    p.origin.outputs src row.spec.1 = some (row.result.values.map ReturnedPlace.destination) :=
+  proof.names p plan _ (List.mem_filterMap.mpr ⟨site,exit_,tuple⟩)
 
 def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc) :
     Result {b : Body src ctx g q // b.Properties} := do
@@ -95,7 +113,12 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let body : Body src ctx g q := by unfold Body; rw [script_eq read]; exact b
     let ranges ← Iteration.checkBody body
     let exits ← verify (Frame.Expansion.source body) q plan.exits.toList
-    return ⟨body,Body.traversals (s := src) body ranges.property,plan,read,exits.down⟩
+    if well : plan.Declared src then
+      return ⟨body,Body.traversals (s := src) body ranges.property,⟨plan,read,exits.down⟩,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact well⟩
+    else throw "tuple destinations differ from the declared results"
 
 end Body
 end Vive.Compiler.Correspondence.Framed
