@@ -9,13 +9,16 @@ open Typing
 
 variable {g : Env} {i : Nat}
 
-private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)
-    (given : Input g i) (orig : f[i]? = some .live) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out)
-    (hit : (.take,i) ∈ (operands op).1 ∨ (.update,i) ∈ (operands op).1 ∧ mutates op .update) : False := by
+def Captures (op : Op) (i : Nat) : Prop := match op with
+  | .drop src => i = src
+  | .pack _ fields | .inject _ _ fields => i ∈ fields
+  | _ => False
+
+theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)
+    (loan : (g.ty i).isLoan) (types : HasOperands g op) (ran : runOp policy s m op = .ok out)
+    (hit : (.take,i) ∈ (operands op).1 ∨ (.update,i) ∈ (operands op).1 ∧ mutates op .update) : Captures op i := by
   have bounds := types.2.1
   have shape := types.1
-  have loan := given.kind
   cases op <;> try contradiction
   case' scalar _ expr => cases expr
   case' caseOf _ _ _ b => cases b
@@ -29,24 +32,11 @@ private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nomina
     operand_facts at bounds
     simp only [Shape,Destination] at shape
     try subst i
-  case pack =>
-    exact unconsumed sig nom bounds.2 (.inl shape.2) reads.2.2.2.1 loan orig hit
-  case inject =>
-    exact unconsumed sig nom bounds.2 (.inr ⟨_,shape.2⟩) reads.2.2.2 loan orig hit
-  case drop =>
-    rcases shape (loan_borrowed loan) with late | scoped_
-    · have early := given.formal; omega
-    · simp [given.bare] at scoped_
+  case pack | inject => exact hit
+  case drop => rfl
   case move => rw [loan_borrowed loan] at shape; simp at shape
-  case unpack =>
-    have notLoan {ts : List Ty} {t : Ty} (p : g.fields t = some ts) : t.isLoan = false := by cases t <;> first | contradiction | rfl
-    rw [notLoan shape.2] at loan
-    contradiction
-  case caseOf.false =>
-    have notLoan {ts : List Ty} {t : Ty} {tag} (p : g.payload t tag true false = some ts) : t.isLoan = false := by
-      cases t <;> first | contradiction | rfl
-    rw [notLoan shape.2] at loan
-    contradiction
+  case unpack => rw [fields_own shape.2] at loan; contradiction
+  case caseOf.false => rw [payload_owns shape.2] at loan; contradiction
   case compactClose =>
     obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp shape.2
     rw [←eq] at loan
@@ -83,6 +73,25 @@ private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nomina
       rename_i child
       rw [no_loan child] at loan
       contradiction
+
+private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)
+    (given : Input g i) (orig : f[i]? = some .live) (types : HasOperands g op) (reads : Reads g f op)
+    (ran : runOp policy s m op = .ok out)
+    (hit : (.take,i) ∈ (operands op).1 ∨ (.update,i) ∈ (operands op).1 ∧ mutates op .update) : False := by
+  have loan := given.kind
+  have used := captures sig nom loan types ran hit
+  have bounds := types.2.1
+  have shape := types.1
+  cases op <;> try contradiction
+  all_goals operand_facts at bounds; simp only [Captures] at used; try subst i
+  case pack =>
+    exact unconsumed sig nom bounds.2 (.inl shape.2) reads.2.2.2.1 loan orig used
+  case inject =>
+    exact unconsumed sig nom bounds.2 (.inr ⟨_,shape.2⟩) reads.2.2.2 loan orig used
+  case drop =>
+    rcases shape (loan_borrowed loan) with late | scoped_
+    · have early := given.formal; omega
+    · simp [given.bare] at scoped_
 
 theorem Input.avoids (given : Input g i) (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)
     (orig : f[i]? = some .live) (types : HasOperands g op) (reads : Reads g f op)

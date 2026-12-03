@@ -10,6 +10,12 @@ variable {g : Env} {t : Ty}
 
 theorem no_loan (h : Formed lookup ps b t) : t.isLoan = false := by cases h <;> rfl
 
+theorem fields_own (p : g.fields t = some ts) : t.isLoan = false := by
+  cases t <;> first | contradiction | rfl
+
+theorem payload_owns (p : g.payload t tag opening false = some ts) : t.isLoan = false := by
+  cases t <;> first | contradiction | rfl
+
 theorem declared (sig : Signature g) (bound : i < g.slots.size) :
     SlotType g.records g.caller.params (g.ty i) ∧ RootsMatch g (g.slot i) := by
   obtain ⟨shape,roots,_⟩ := sig.2.2.2.2.2.2.2 _ (slot_member g bound)

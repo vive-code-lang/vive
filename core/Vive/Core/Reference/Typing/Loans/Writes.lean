@@ -86,7 +86,7 @@ theorem context_kept (i : Nat) (free : Avoids i op) (ran : runOp policy s m op =
   obtain ⟨⟨role,j⟩,mem,source⟩ := List.mem_filterMap.mp hit
   cases role <;> cases source <;> exact free _ mem rfl
 
-theorem retire_kept {g : Env} (none_ : (g.slot i).origins = none) : (retire g f op)[i]? = f[i]? := by
+theorem unretired (outside : i ∉ returnedWindows g) : (retire g f op)[i]? = f[i]? := by
   have all_ (xs : List Nat) (free : i ∉ xs) (base : Frame) :
       (xs.foldl (fun a j => a.setIfInBounds j (promote f (endingSlots op) j)) base)[i]? = base[i]? := by
     induction xs generalizing base with
@@ -99,6 +99,9 @@ theorem retire_kept {g : Env} (none_ : (g.slot i).origins = none) : (retire g f 
   dsimp only
   split
   · rfl
-  · exact all_ _ (by simp [returnedWindows,none_]) f
+  · exact all_ _ outside f
+
+theorem retire_kept {g : Env} (none_ : (g.slot i).origins = none) : (retire g f op)[i]? = f[i]? :=
+  unretired (by simp [returnedWindows,none_])
 
 end Vive.Core.Reference.Typed.Loans
