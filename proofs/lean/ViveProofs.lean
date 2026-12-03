@@ -18,6 +18,7 @@ import ViveProofs.Framed
 import ViveProofs.Grammar
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
+import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.Inference
 import ViveProofs.Libraries

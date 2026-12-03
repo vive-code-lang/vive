@@ -72,11 +72,17 @@ private theorem finish (plan : Plan p) (cert : Certificate src p name hosted) (f
     obtain ⟨current,after⟩ := one plan cert found typed host path state step
     exact ih current after
 
+theorem Plan.outcome (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m) (packed : (store m).Packed) (host : Replies p oracle)
+    (ran : Provider.Execution p policy oracle (Machine.frame q args) [] m before stop n final) :
+    Outcome (Summary p q args) (stock m) n stop :=
+  finish plan cert found typed host ⟨_,.root,.entry⟩ (.initial plan found typed.arity init packed) ran
+
 theorem Plan.provider (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
     (typed : Inputs p.records q.decl args) (init : Backing p args m) (packed : (store m).Packed) (host : Replies p oracle)
     (ran : Provider.Execution p policy oracle (Machine.frame q args) [] m before (.returned ok slots) n final) :
     Summary p q args slots ∧ Restored m n := by
-  obtain ⟨desc,inv⟩ := finish plan cert found typed host ⟨_,.root,.entry⟩ (.initial plan found typed.arity init packed) ran
+  obtain ⟨desc,inv⟩ := plan.outcome cert found typed init packed host ran
   exact ⟨desc,inv.finished packed⟩
 
 theorem Plan.serial (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
