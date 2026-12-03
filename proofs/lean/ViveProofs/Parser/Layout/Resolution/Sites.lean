@@ -1,0 +1,51 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Resolution
+import ViveProofs.Parser.Layout.Sites
+
+/-! Code references become decimal values and wildcard memberships
+    become sets or ranges. Their tokens use the site of the family
+    name in the input. -/
+namespace ViveProofs.Parser.Layout
+open Vive.Surface
+
+private theorem group (g : Frame.CodeGroup) (located : p site) : Sites p (g.membership site).toList := by
+  unfold Frame.CodeGroup.membership
+  simp only [Id.run,pure]
+  split
+  · simp [located]
+  · simp [Sites,located]
+    rintro t (⟨_,_,rfl⟩ | rfl) <;> exact located
+
+private theorem supplied (located : p t.toSite) (piece : Codes.fragment codes path pre t family member = .ok xs) :
+    Sites p xs := by
+  unfold Codes.fragment at piece
+  split at piece
+  · contradiction
+  · split at piece
+    · split at piece
+      · cases piece; exact group _ located
+      · contradiction
+    · split at piece
+      · contradiction
+      · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
+
+private theorem rewritten (h : Codes.Rewrite codes path before ts output) (pre : Sites p before)
+    (src : Sites p ts) (ok : output = .ok xs) : Sites p xs := by
+  induction h with
+  | done => cases ok; exact pre
+  | invalid => contradiction
+  | plain _ _ ih =>
+    obtain ⟨head,tail⟩ := Sites.cons.mp src
+    exact ih (by simp [pre,head]) tail ok
+  | named _ piece _ ih =>
+    obtain ⟨head,tail⟩ := Sites.cons.mp src
+    refine ih (Sites.append.mpr ⟨pre,supplied head piece⟩) ?_ ok
+    intro t mem
+    exact tail t (List.mem_of_mem_drop mem)
+
+theorem Resolved.sites (h : Resolved codes path hit ts line) (src : Sites p ts.toList) : Sites p line.toList := by
+  cases hit
+  · cases h; exact src
+  · exact rewritten h Sites.nil src rfl
+
+end ViveProofs.Parser.Layout
