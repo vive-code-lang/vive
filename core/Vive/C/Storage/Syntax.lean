@@ -22,7 +22,7 @@ mutual
     | size (ty : Ty)
     | bump (value : Term) (increment after : Bool)
     | invoke (name : String) (args : Arguments)
-    | initializer (name : String) (parts : Arguments)
+    | initializer (name : String) (names : List (Option String)) (parts : Arguments)
     deriving DecidableEq, Repr
 
   inductive Arguments where
@@ -34,18 +34,24 @@ end
 inductive Action where
   | discard (expr : Term)
   | assign (dst src : Term)
+  | modify (op : Binary) (dst src : Term)
   | branch (test : Term) (next : String)
+  deriving DecidableEq, Repr
+
+inductive Destination where
+  | label (target : String)
+  | result (code : Int)
   deriving DecidableEq, Repr
 
 structure Block where
   actions : List Action
-  next : String
+  next : Destination
   deriving DecidableEq, Repr
 
 mutual
   def Term.calls (p : String → Bool) : Term → Bool
     | .invoke name args => p name || args.calls p
-    | .initializer _ args => args.calls p
+    | .initializer _ _ args => args.calls p
     | .logical _ x y | .binary _ x y | .index x y => x.calls p || y.calls p
     | .unary _ x | .deref x | .address x | .field x _ | .cast _ x | .bump x .. => x.calls p
     | .literal _ | .name _ | .null | .size _ => false
@@ -56,7 +62,7 @@ mutual
 end
 
 def Block.calls (p : String → Bool) (b : Block) := b.actions.any fun
-  | .assign x y => x.calls p || y.calls p
+  | .assign x y | .modify _ x y => x.calls p || y.calls p
   | .discard x | .branch x _ => x.calls p
 
 end Vive.C.Storage
