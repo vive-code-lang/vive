@@ -46,28 +46,55 @@ def Rule (a b : CheckedProc) (pc : Nat) (full : Mask) (before after : Instr) : P
   | .step (.bank (.save k x)) y _ => k < a.decl.slots.length ∧ (Pair a (aliases b pc) k x y after ∨ Kept (aliases b pc) k x y after)
   | .step (.bank (.restore d k)) _ n =>
     d < a.decl.slots.length ∧ k < a.decl.slots.length ∧ ((k ∉ full ∧ after = .jump n) ∨ before = after)
+  | .step (.protocol p) .. => Op.canTakeFailure (.protocol p) = true ∧ before = after
   | .step (.cmp f x y) ok no => before = after ∨ (chooseLiteral (aliases b pc) f x y ok no).map IR.Instruction.jump = some after
   | .step op .. => scalar op = true ∧ before = after
   | _ => False
 
 instance : Decidable (Rule a b pc full i j) := by unfold Rule; split <;> infer_instance
 
-def accepts (a b : CheckedProc) (pc : Nat) (full : Mask) :=
+/-- Permitted worker labels and formal arities. A worker with a
+waiting caller has to return each transferred stack empty. -/
+abbrev Methods := List (String × Nat)
+
+structure Scope where
+  methods : Methods
+  inner : Bool
+
+def Post (scope : Scope) (full : Mask) (i : Instr) :=
+  scope.inner = true → (i matches .ret _) = true → full = []
+
+instance : Decidable (Post scope full i) := by unfold Post; infer_instance
+
+def Invocation (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) (i j : Instr) : Prop :=
+  match i with
+  | .step (.call n _ xs []) .. =>
+    i = j ∧ (n,xs.length) ∈ scope.methods ∧ (∀ k ∈ xs, k ∉ full) ∧
+    (Scheduling.metadata a pc).grantCut = (Scheduling.metadata b pc).grantCut ∧
+    (Scheduling.metadata a pc).tailCall = (Scheduling.metadata b pc).tailCall
+  | _ => False
+
+instance : Decidable (Invocation scope a b pc full i j) := by unfold Invocation; split <;> infer_instance
+
+abbrev Point (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) (i j : Instr) :=
+  (Rule a b pc full i j ∧ Post scope full i) ∨ Invocation scope a b pc full i j
+
+def accepts (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) :=
   match a.code[pc]?,b.code[pc]? with
-  | some i,some j => decide (Rule a b pc full i j)
+  | some i,some j => decide (Point scope a b pc full i j)
   | _,_ => false
 
-theorem accepted (ok : accepts a b pc full) :
-    ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule a b pc full i j := by
+theorem accepted (ok : accepts scope a b pc full) :
+    ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Point scope a b pc full i j := by
   unfold accepts at ok
   split at ok
   · rename_i i j x y
     exact ⟨i,j,x,y,of_decide_eq_true ok⟩
   · contradiction
 
-structure Body (a b : CheckedProc) : Prop where
+structure Body (a b : CheckedProc) (scope : Scope) : Prop where
   layout : Link.SameFrame a.decl b.decl
-  all : ∀ pc full, Visits b pc full → accepts a b pc full = true
+  all : ∀ pc full, Visits b pc full → accepts scope a b pc full = true
 
 private theorem Rule.narrow (ok : Rule a b pc full i j) (h : Covers full held) : Rule a b pc held i j := by
   cases i <;> try exact ok
@@ -79,16 +106,29 @@ private theorem Rule.narrow (ok : Rule a b pc full i j) (h : Covers full held) :
       · exact ⟨dst,k,.inl ⟨fun known => empty.1 (h _ known),empty.2⟩⟩
       · exact ⟨dst,k,.inr same⟩
 
-private theorem narrower (ok : accepts a b pc full) (h : Covers full held) : accepts a b pc held := by
+private theorem Point.narrow (ok : Point scope a b pc full i j) (h : Covers full held) : Point scope a b pc held i j := by
+  rcases ok with ⟨step,post⟩|call
+  · left
+    refine ⟨step.narrow h,fun inner ret => ?_⟩
+    rw [post inner ret] at h
+    cases held with
+    | nil => rfl
+    | cons i t => exact (List.not_mem_nil (h i (.head _))).elim
+  · right
+    unfold Invocation at call ⊢
+    split at call <;> try contradiction
+    exact ⟨call.1,call.2.1,fun k hit mem => call.2.2.1 k hit (h _ mem),call.2.2.2⟩
+
+private theorem narrower (ok : accepts scope a b pc full) (h : Covers full held) : accepts scope a b pc held := by
   obtain ⟨_,_,l,r,rule⟩ := accepted ok
   simp only [accepts,l,r,decide_eq_true_eq]
   exact rule.narrow h
 
-def checkBody (a b : CheckedProc) : Option (PLift (Body a b)) :=
+def checkBody (a b : CheckedProc) (scope : Scope) : Option (PLift (Body a b scope)) :=
   if layout : Link.SameFrame a.decl b.decl then
     match found : solve b with
     | some table =>
-      if points : ∀ i : Fin table.size, table[i.val].all (accepts a b i.val) then
+      if points : ∀ i : Fin table.size, table[i.val].all (accepts scope a b i.val) then
         some ⟨layout,by
           intro pc held seen
           obtain ⟨full,hit,h⟩ := seen.facts found
@@ -98,16 +138,45 @@ def checkBody (a b : CheckedProc) : Option (PLift (Body a b)) :=
     | none => none
   else none
 
+structure Callee (p q : Checked) (methods : Methods) (method : String × Nat) where
+  before : CheckedProc
+  after : CheckedProc
+  source : p.findProc? method.1 = some before
+  target : q.findProc? method.1 = some after
+  ordinary : before.decl.nativeLeaf = none ∧ after.decl.nativeLeaf = none
+  arity : before.decl.args.length = method.2
+  accepted : Body before after ⟨methods,true⟩
+
+private def checkCallee (p q : Checked) (methods : Methods) (method : String × Nat) :
+    Option (Callee p q methods method) :=
+  match left : p.findProc? method.1, right : q.findProc? method.1 with
+  | some a,some b =>
+    if h : (a.decl.nativeLeaf = none ∧ b.decl.nativeLeaf = none) ∧ a.decl.args.length = method.2 then
+      (checkBody a b ⟨methods,true⟩).map fun body => ⟨a,b,left,right,h.1,h.2,body.down⟩
+    else none
+  | _,_ => none
+
+def Linked (p q : Checked) (methods : Methods) := ∀ m ∈ methods, Nonempty (Callee p q methods m)
+
 structure Certificate (p q : Checked) (name : String) where
   before : CheckedProc
   after : CheckedProc
   source : p.findProc? name = some before
   target : q.findProc? name = some after
-  accepted : Body before after
+  methods : Methods
+  accepted : Body before after ⟨methods,false⟩
+  linked : Linked p q methods
+
+private def checkGraph (p q : Checked) (name : String) (methods : Methods) : Option (Certificate p q name) :=
+  match left : p.findProc? name, right : q.findProc? name with
+  | some a,some b => do
+    let body ← checkBody a b ⟨methods,false⟩
+    if h : ∀ m ∈ methods, (checkCallee p q methods m).isSome then
+      return ⟨a,b,left,right,methods,body.down,fun m hm => ⟨(checkCallee p q methods m).get (h m hm)⟩⟩
+    none
+  | _,_ => none
 
 def inspect (p q : Checked) (name : String) : Option (Certificate p q name) :=
-  match left : p.findProc? name, right : q.findProc? name with
-  | some a,some b => (checkBody a b).map fun body => ⟨a,b,left,right,body.down⟩
-  | _,_ => none
+  checkGraph p q name [] <|> checkGraph p q name (q.procs.map fun f => (f.decl.name,f.decl.args.length))
 
 end Vive.Compiler.Optimization.Banks
