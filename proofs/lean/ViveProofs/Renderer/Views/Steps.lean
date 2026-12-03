@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Operands
+import ViveProofs.Renderer.Views.Effects
 
 /-! Relate a Reference effect to the continuation, local values, and
     shared allocation contents of a parsed C statement. -/
@@ -13,12 +13,12 @@ def PossiblyWritten (m after : Memory) := Interleaving.Confined (fun _ _ => True
 def Follows (b : Block) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no : Nat) (effect : Effect) :=
   ∃ out, b.eval vars c m.regions =
     some (.running ⟨C.label (if effect.ok then yes else no),out,effect.mem.regions⟩) ∧
-    Storage vars.length effect.mem effect.slots out ∧ PossiblyWritten m effect.mem
+    Storage vars.length effect.mem effect.slots out ∧ Effects vars c out m effect.mem
 
 private theorem assigned (h : Storage vars.length m s c) (dst : C.Views.word? vars target = some i)
     (value : Workers.WordVal (C.Views.lookup vars c) expr x) :
     Follows (.assign target expr (C.label yes)) vars m c yes no ⟨true,s.set! i (some (.word x)),m⟩ := by
-  refine ⟨_,?_,h.updated (word_bound dst) .word,.refl⟩
+  refine ⟨_,?_,h.updated (word_bound dst) .word,.assign _ _⟩
   simp [Block.eval,integer value,h.target dst x]
 
 theorem assignments (h : Storage vars.length m s c) (source : ViewC.assignments vars target expr op)

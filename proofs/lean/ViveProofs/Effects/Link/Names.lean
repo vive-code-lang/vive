@@ -45,7 +45,7 @@ private theorem segment {as bs : List Char} (xs ys : List Char) (a : '.' ∉ xs)
       obtain ⟨rfl,same⟩ := ih ys (fun h => a (.tail _ h)) (fun h => b (.tail _ h)) next
       exact ⟨rfl,same⟩
 
-private theorem separated {x y a b : String} (ha : '.' ∉ a.toList) (hb : '.' ∉ b.toList)
+theorem dotted_inj {x y a b : String} (ha : '.' ∉ a.toList) (hb : '.' ∉ b.toList)
     (eq : x ++ "." ++ a = y ++ "." ++ b) : x = y ∧ a = b := by
   have both := congrArg (fun s : String => s.toList.reverse) eq
   have rev : a.toList.reverse ++ '.'::x.toList.reverse = b.toList.reverse ++ '.'::y.toList.reverse := by
@@ -78,6 +78,6 @@ theorem unique {root owner : String} (p : Plain owner) (s : Simple name)
   · exact ⟨h.trans k.symm,eq⟩
   · exact (no (eq.symm ▸ dotted _ _)).elim
   · exact (s.2 (eq ▸ dotted _ _)).elim
-  · exact separated no s.2 eq
+  · exact dotted_inj no s.2 eq
 
 end ViveProofs.Effects.Symbols

@@ -129,8 +129,9 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   lines := lines ++ #["      }"]
   unless effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.
-    let size := s!"[{effects.observe.size}][{groupWidth}]"
-    lines := #["      struct { uint64_t bits" ++ size ++ "; } observed;"] ++ lines
+    let bits := effects.observe.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits
+    let field := s!"uint{bits}_t bits[{effects.observe.size}][{groupWidth}]"
+    lines := #["      struct { " ++ field ++ "; } observed;"] ++ lines
     lines := lines.push "      VV_IEEE_OBSERVE(observed);"
   if casts then lines := lines.push "      if (!lane_ok) { vv_ieee_status_restore(status); break; }"
   else if validating then lines := lines.push "      if (!lane_ok) break;"

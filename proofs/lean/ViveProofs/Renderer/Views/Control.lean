@@ -44,7 +44,7 @@ theorem corresponding (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
         C.Views.step w ⟨C.label pc,c,m.regions⟩ = .returned ok c m.regions
     | .next f stack after => f.proc = q ∧ stack = [] ∧
         ∃ d, C.Views.step w ⟨C.label pc,c,m.regions⟩ = .running ⟨C.label f.pc,d,after.regions⟩ ∧
-          Storage w.vars.length after f.slots d ∧ PossiblyWritten m after
+          Storage w.vars.length after f.slots d ∧ Effects w.vars c d m after
     | .stop (.fault _) _ => False := by
   cases site : q.code[pc]? with
   | none => simp [Machine.advance,site] at ran
