@@ -49,6 +49,13 @@ run_cmd
   unless !planners.isEmpty && planners.all (fun q => (Stable.IndexPlan.inspect graph q).isSome) do
     throwError "expected stable index merge workers for SortResident"
   IO.println s!"Stable index planning: {planners.length} resident workers"
+  let runs := graph.procs.filter (·.decl.sourceName == "stable_run_end")
+  unless !runs.isEmpty && runs.all (fun q => (Stable.RunEnd.inspect graph q).isSome) do
+    throwError "expected natural run scans for SortResident"
+  let indices := graph.procs.filter (·.decl.sourceName == "stable_run_indices")
+  unless !indices.isEmpty && indices.all (fun q => (Vive.Core.Reference.Library.body? q Stable.RunIndices.code 6).isSome) do
+    throwError "expected natural run index initialization for SortResident"
+  IO.println s!"Stable natural runs: {runs.length} scans, {indices.length} initializers"
   let scope ← Vive.Compiler.load "../../core/bench/slice-bound-sort/host.vive"
   host scope "words_select_child" true
   host scope "words_sort_child" false

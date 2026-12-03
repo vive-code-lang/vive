@@ -2,6 +2,8 @@
 import ViveProofs.Libraries.Resident.Directional
 import ViveProofs.Libraries.Resident.Stable.Apply.Contract
 import ViveProofs.Libraries.Resident.Stable.IndexPlan.Worker
+import ViveProofs.Libraries.Resident.Stable.RunEnd.Worker
+import ViveProofs.Libraries.Resident.Stable.RunIndices.Worker
 
 /-! # Sorting and selecting a rank in a mutable slice
 
@@ -55,5 +57,10 @@ position. It preserves the residents, policy, scratch allocation
 identities and memory on both outcomes. The comparator must give
 the exact three-way code, or a permitted refusal. `Stable.natural`
 discharges that premise for the declared structural order.
+
+`Stable.RunEnd.worker` finds a maximal nondecreasing or strictly
+decreasing natural run. A tie ends a descending run. The positions
+written by `Stable.RunIndices.worker` enumerate the original run
+forward or backward, and `Filling.full` gives their stable order.
 
 These results start at the selected worker's serial Reference frame. -/
