@@ -75,6 +75,8 @@ structure Textual (files : Vive.Source.Files) (path text : String) : Prop extend
   format : File.standalone text
   cache : files.frameImports[path]? = none ∨ File.Original files.preparedFrames[path]?
 
+def Textual.all (files : Vive.Source.Files) := ∀ path text, (path,text) ∈ files.texts → Textual files path text
+
 theorem Plain.textual (p : Plain files path text) : Textual files path text := ⟨p.toReads,p.format,.inl p.unprepared⟩
 
 theorem Command.linked (c : Command files path text i line) (input : Textual files path text) :
