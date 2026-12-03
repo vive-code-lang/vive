@@ -12,7 +12,7 @@ import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Archive.Producer
 import ViveProofs.Inference.Package.Workers.Linked
-import ViveProofs.Inference.Package.Workers.Required
+import ViveProofs.Inference.Package.Workers.Generated
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -159,7 +159,9 @@ import ViveProofs.Inference.Templates.Termination
     that its physical naming function distinguishes exactly the
     declaration and nominal argument keys within a consumer.
     `Workers.consumer_apart` separates public instances across
-    consumer packages.
+    consumer packages. `Workers.Requests.lowered` locates the
+    primary declaration with this symbol in the emitted unit
+    of every request after body lowering and helper sharing.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.
