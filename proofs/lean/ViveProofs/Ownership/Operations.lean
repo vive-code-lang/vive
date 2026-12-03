@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Operation.Reader
+import Vive.Compiler.Correspondence.Operation.Identity
 
 /-!
 # Private operation continuations, S-OWNER-008 through S-OWNER-011
@@ -22,6 +22,15 @@ values at all public positions follow the completed path. With literal
 forwarding, `Operation.forwarded` identifies exactly one call and its
 identical outcome. `Operation.publish_complete` identifies every live
 role of a named return, including its implicit root.
+
+For a client with a live root, `Operation.Certificate.identity`
+traces the original physical value through every provider request,
+each reply, and both public exits. The additional `retains` check
+validates each provider implementation's retention of its named
+formal throughout recursive forwarding. At each reached native call
+the retained formal is absent from the operands. The
+`operationRoles` report lists this theorem and `originalRoot` when
+this check succeeds.
 
 The inputs are the retained parsed declaration, physical role frame
 and provider signatures. The checks compare each signature with the
@@ -59,5 +68,14 @@ theorem Certificate.execution (cert : Certificate input catalog root) (arity : a
       Operation.Follows ⟨entrySlots cert.worker args,calls⟩ cert.stored.meaning.plan calls (.returned ok out) ∧
         ∀ e ∈ calls, e.indexed :=
   cert.stored.meaning.execution arity seen
+
+def Certificate.rootPosition (cert : Certificate input catalog root) :=
+  Operation.rootPosition cert.stored.origin.frame
+
+theorem Certificate.originalRoot (cert : Certificate input catalog root) (kept : cert.stored.meaning.retains)
+    (arity : args.size = cert.worker.decl.args.length) (live : args[cert.rootPosition]! = some v)
+    (seen : Provider.Execution cert.graph policy oracle (Machine.frame cert.worker args) [] m h (.returned b out) n k) :
+    out[cert.rootPosition]! = some v :=
+  cert.stored.meaning.originalRoot kept arity live seen
 
 end ViveProofs.Ownership.Operations

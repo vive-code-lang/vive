@@ -5,26 +5,27 @@ import ViveProofs.Libraries.Forwarding
     parsed declaration inventory and proves its specific operation. The
     client keeps every captured source document and the supplied provider. -/
 namespace ViveProofs.Libraries
+variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 open Vive.Core (Result)
 
-structure Interface (Q : Type) where
+structure Interface (Q : Type) (o : Supplied.Origin := .provider) where
   name : String
   forwarding : Bool
   operations : List Q
   covers : ∀ q, q ∈ operations
   root : Q → String
-  Claim : Supplied.Snapshot → Q → Type
-  select : {s : Supplied.Snapshot} → (q : Q) → Supplied.Translation s (root q) → Result (Claim s q)
+  Claim : Supplied.Snapshot o → Q → Type
+  select : {s : Supplied.Snapshot o} → (q : Q) → Supplied.Translation s (root q) → Result (Claim s q)
 
-def Interface.subject (spec : Interface Q) (f : Forwarding s) := if spec.forwarding then f.client else s
+def Interface.subject (spec : Interface Q o) (f : Forwarding s) := if spec.forwarding then f.client else s
 
-structure Complete (s : Supplied.Snapshot) (spec : Interface Q) where
+structure Complete (s : Supplied.Snapshot o) (spec : Interface Q o) where
   forwarding : Forwarding s
   named : forwarding.moduleName = spec.name
   public_ : forwarding.names.Perm (spec.operations.map spec.root)
   checked : (q : Q) → spec.Claim (spec.subject forwarding) q
 
-theorem Complete.exact {Q : Type} {spec : Interface Q} (c : Complete s spec) (name : String) :
+theorem Complete.exact {Q : Type} {spec : Interface Q o} (c : Complete s spec) (name : String) :
     (∃ d ∈ c.forwarding.unit.parsed.declarations.toList,
       d.isPublic = true ∧ d.name.text = name ∧ ∃ fn, d.value = .function fn) ↔
       ∃ q, spec.root q = name := by
@@ -41,7 +42,7 @@ private def collect {Q : Type} [DecidableEq Q] {P : Q → Type} (check : (q : Q)
     let more ← collect check ks
     return fun q h => if e : k = q then e ▸ c else more q ((List.mem_cons.mp h).resolve_left (Ne.symm e))
 
-def Interface.certify [DecidableEq Q] (spec : Interface Q) (s : Supplied.Snapshot) : Result (Complete s spec) := do
+def Interface.certify [DecidableEq Q] (spec : Interface Q o) (s : Supplied.Snapshot o) : Result (Complete s spec) := do
   let f ← Forwarding.parse s
   if named : f.moduleName = spec.name then
     let names := spec.operations.map spec.root
