@@ -1,0 +1,74 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport
+import Vive.Core.Reference.Library.Protocols
+
+/-! Check source-library protocols in the selected graph. Each
+    instance names the body and the bindings to which its claim applies. -/
+namespace Vive.Compiler.Coverage
+
+open Core ProofReport
+open Reference.Library.Protocols (Instance)
+open Reference.Library.ReadJobs (Client)
+open Reference.Library.Dialogue (Script)
+open JsonOutput (Value encode object)
+
+private structure Details where
+  targets : List String
+  theorems : List String
+  claims : List String
+  assumptions : List String
+
+private def workerClaim : Client → String
+  | .readStart => "A successful start packs the handle returned by vw_start. Refusal leaves its destination vacant"
+  | .readCancel => "An acknowledged cancellation transfers the same handle to the cancelling phase. Refusal restores it to the reading phase"
+  | .readJoin => "Join consumes its handle on either reply. Success publishes the response's kind and value"
+  | .cancelAndJoin => "Both cancellation replies lead to one join of the original handle, which can still supply a read"
+  | .readJobs => "The two-job client joins each started handle in start order, including when the second start or first join refuses. Success publishes both corresponding pairs"
+
+private def targets (p : Checked) : Script → List String
+  | .done .. => []
+  | .call name _ _ y n =>
+    let label := match name with
+      | .external symbol => symbol
+      | .procedure n => ((p.findProc? n).map (·.decl.sourceName)).getD n
+    (label :: targets p y ++ targets p n).eraseDups
+
+private def details (p : Checked) (instance_ : Instance p q) : Details :=
+  let called := targets p instance_.script
+  match instance_ with
+  | .construction .. =>
+    ⟨called,["Vive.Core.Reference.Library.Construction.publish_or_discard"],
+      ["The wrapper invokes the selected publisher once. It forwards its result on success. On refusal it calls the disposer once with the actual returned draft, then returns refusal"],
+      ["A live draft and a vacant result. The publisher returns one result on success or a live draft on refusal. The disposer consumes its draft on either ordinary exit. Both selected bindings are fault-free on these invocations"]⟩
+  | .worker role _ =>
+    let supplied := ["The logical native ABI commit stages a word in each declared live worker output"]
+    let issued := ["Vive.Core.Reference.Library.ReadJobs.Client.recorded",
+                   "Vive.Core.Reference.Library.Dialogue.Implements.external"]
+    if role = .readJobs then
+      ⟨called,issued ++ ["Vive.Core.Reference.Library.ReadJobs.read_jobs",
+                         "Vive.Core.Reference.Library.ReadJobs.read_jobs_return"],
+       [workerClaim role, "Given the worker lifecycle contract, both exits restore the host's outstanding reads and every issued handle is joined once"],
+       supplied ++ ["For the host inventory and result claims, start issues a fresh handle, cancellation retains that reservation, and join retires it on either reply with data for the corresponding job"]⟩
+    else ⟨called,issued,[workerClaim role],supplied⟩
+
+private def body (row : CheckedProc × Result Details) : Value :=
+  let (q,r) := row
+  let fields := [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),("location",encode q.decl.location)]
+  match r with
+  | .ok info => object (fields ++ [("status",encode "conditional"),("targets",encode info.targets)])
+  | .error reason => object (fields ++ [("status",encode "unsupported"),("reason",encode reason)])
+
+def libraryProtocolReports (p : Checked) : List (String × Value) :=
+  let rows := p.procs.filterMap fun q =>
+    (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))
+  if rows.isEmpty then [] else
+  let certs := rows.filterMap (·.2.toOption)
+  let all (field : Details → List String) := (certs.flatMap field).eraseDups
+  let summary := match rows.find? (fun row => !row.2.isOk) with
+    | some (q,.error reason) => unsupported p q.decl.name none reason
+    | _ => conditional (all (·.theorems)) (all (·.claims))
+        (["Complete provider-backed Reference executions of the listed bodies with their declared inputs"] ++ all (·.assumptions))
+  let counts := [("applicable",encode rows.length),("certified",encode certs.length)]
+  [("libraryProtocols",withField (counted summary counts) "instances" (.array (rows.map body)))]
+
+end Vive.Compiler.Coverage

@@ -94,4 +94,13 @@ theorem Trace.ordinary (trace : Trace p oracle script e host xs out mem final) :
   | done => exact ⟨_,_,rfl⟩
   | call _ _ _ ih => exact ih
 
+theorem Trace.exchange (t : Trace p oracle (.call name args r yes no) e host xs stop mem final) :
+    ∃ ok slots m k tail,
+      xs = ⟨name,e.slots args,ok,slots⟩ :: tail ∧ (r.on ok).holds (e.slots args) slots ∧
+        Trace p oracle (if ok then yes else no) (e.bind slots m) k tail stop mem final := by
+  cases t with | call _ valid rest => exact ⟨_,_,_,_,_,rfl,valid,rest⟩
+
+theorem Trace.finished (t : Trace p oracle (.done ok values) e host xs stop mem final) :
+    xs = [] ∧ stop = .returned ok (e.slots values) := by cases t; exact ⟨rfl,rfl⟩
+
 end Vive.Core.Reference.Library.Dialogue
