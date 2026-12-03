@@ -59,11 +59,12 @@ theorem read_head (r : head n scope ts = some (x,rest)) : Vive.C.Scalar.Parser.r
   rw [Vive.C.Scalar.Parser.read,r]
   rfl
 
-private theorem simple (valid : Valid name_) (free : scope.tables.lookup name_ = none) :
+private theorem simple (valid : Valid name_) (free : scope.tables.lookup name_ = none)
+    (scalar : scope.product ≠ some name_) :
     primary scope (.name name_ :: ts) = fields (.load (Vive.C.Scalar.Parser.lookup scope name_)) ts := by
   have bad := (identifier_iff.mp valid.ok).2.1
   rw [primary]
-  · simp [valid.ok,guard,free]
+  · simp [valid.ok,guard,free,scalar]
   all_goals intros; subst name_; exact bad (by decide)
 
 private theorem bare (after : Standalone ts) :
@@ -72,13 +73,14 @@ private theorem bare (after : Standalone ts) :
   have idx : ∀ rest, ts ≠ .symbol "[" :: rest := fun _ eq => after.2 (by rw [eq]; rfl)
   rw [head] <;> simp [par,idx]
 
-theorem scoped_name (valid : Valid name_) (after : Standalone ts) (free : scope.tables.lookup name_ = none) :
+theorem scoped_name (valid : Valid name_) (after : Standalone ts) (free : scope.tables.lookup name_ = none)
+    (scalar : scope.product ≠ some name_) :
     head (n+1) scope (.name name_ :: ts) = fields (.load (Vive.C.Scalar.Parser.lookup scope name_)) ts :=
-  (bare after).trans (simple valid free)
+  (bare after).trans (simple valid free scalar)
 
 theorem name_head (valid : Valid name_) (after : Standalone ts) :
     head (n+1) {} (.name name_ :: ts) = fields (.load (.outer (.name name_))) ts :=
-  scoped_name (scope := {}) valid after rfl
+  scoped_name (scope := {}) valid after rfl (by simp)
 
 theorem member (valid : Valid name_) :
     fields (.load (.outer p)) (.symbol "." :: .name name_ :: rest) =
