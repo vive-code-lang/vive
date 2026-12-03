@@ -35,6 +35,8 @@ structure Pair (hot cold : Worker) (offer : Providers := unavailable) where
 
 private theorem emptyExpand (e : Expr) : Need.expand {} want e = e := by
   unfold Need.expand
+  split
+  · rfl
   split <;> rfl
 
 private theorem emptyBody (f : Fragment) : Need.body {} want f = f := by
@@ -58,9 +60,8 @@ def plain (w : Worker) (offer : Providers := unavailable) : Pair w w offer :=
       cases b <;> simp [Align,Plan.current,Ordered.restoreTest,emptyBlock,Scoped.identity,Plan.keeps,Retains,Plan.carries,Ordered.Carries,Ordered.Keeps]
     absent := fun _ h => h }
 
-def validate (hot cold : Worker) (offer : Providers := unavailable) : Except String (Pair hot cold offer) := do
-  if e : hot = cold then return e ▸ plain hot offer
-  let p := propose hot cold offer
+private def inspectPlan (p : Plan) (hot cold : Worker) (offer : Providers)
+    (supplied : p.offer = offer) (place : p.label = coordinate hot cold) : Except String (Pair hot cold offer) := do
   if h : hot.name = cold.name ∧ Scoped.Extends hot cold ∧ hot.helpers ⊆ cold.helpers ∧
       p.label hot.entry = cold.entry ∧ Initial p hot cold ∧ p.time hot.entry = none ∧ cold.fetch "" = none then
     let ⟨named,vars,helpers,entry,start,first,unknown⟩ := h
@@ -68,8 +69,15 @@ def validate (hot cold : Worker) (offer : Providers := unavailable) : Except Str
       (fun pc src dst => checkPoint p hot cold pc dst src)
     have absent : ∀ pc, hot.fetch pc = none → cold.fetch (p.label pc) = none := by
       intro l hit
-      simpa only [p,propose,coordinate,hit] using unknown
-    return ⟨p,rfl,named,vars,helpers,entry,start,first,present.down,absent⟩
+      simpa only [place,coordinate,hit] using unknown
+    return ⟨p,supplied,named,vars,helpers,entry,start,first,present.down,absent⟩
   throw s!"{hot.name}: incompatible motion frame or unproved initial operand"
+
+def validate (hot cold : Worker) (offer : Providers := unavailable) : Except String (Pair hot cold offer) := do
+  if e : hot = cold then return e ▸ plain hot offer
+  let p := propose hot cold offer
+  match inspectPlan p hot cold offer rfl rfl with
+  | .ok ok => return ok
+  | .error _ => inspectPlan (p.enrich hot) hot cold offer rfl rfl
 
 end Vive.C.Scalar.Motion

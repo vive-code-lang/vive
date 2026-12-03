@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Schedule
+import Vive.C.Scalar.Motion.Bindings
 import Vive.C.Scalar.Motion.Alternates
 import Vive.C.Scalar.Peeling.Plan
 import Vive.C.Scalar.Scope.Frames
@@ -10,7 +11,7 @@ import Vive.C.Scalar.Scope.Frames
 namespace Vive.C.Scalar.Motion
 
 def Need.expand (n : Need) (want : Option Expr) (e : Expr) : Expr :=
-  match e with
+  if want = some e then e else match e with
   | .load (.outer key) =>
     match n.previous key fun _ => true with
     | some m => n.projection want m
@@ -25,11 +26,12 @@ def Need.block (n : Need) (dest : Block) : Block → Block
   | .transfer f => .transfer (n.body (wanted dest) f)
   | other => other
 
-abbrev Established (w : Worker) (b : Block) (n : Need) (m : Memo) := Copied w b n m ∨ Renews w.address b n m
+abbrev Established (w : Worker) (b : Block) (n : Need) (m : Memo) :=
+  Copied w b n m ∨ Renews w.address b n m ∨ recorded? w n b = some m
 
 abbrev Retains (p : Plan) (w : Worker) (n d : Need) (raw : Block) (label : String) :=
   (∀ key ∈ p.keys, Peeling.Stable w.address (w.address key) raw) ∧
-  (∀ m ∈ d.saved, (m ∈ n.saved ∧ ∀ x ∈ m.cells, Peeling.Stable w.address (w.address x) raw) ∨ Established w raw n m) ∧
+  (∀ m ∈ d.saved, (m ∈ n.saved ∧ (Unwritten w raw m ∨ (restored? n raw).isSome)) ∨ Established w raw n m) ∧
   (∀ x ∈ d.inputs, defines p.offer w raw label x ∨ x ∈ n.inputs ∧ Peeling.Stable w.address (w.address x) raw)
 
 abbrev Plan.keeps (p : Plan) (w : Worker) (pc : String) (raw : Block) :=
