@@ -51,6 +51,17 @@ def pin : List Placement → List Atom → Option (List Binding)
 def Saved (env : Tape) (xs : List Atom) (map : List Placement) (slots : Slots) :=
   ∃ values, pin map xs = some values ∧ Fits env values slots
 
+theorem Saved.tail (valid : Saved env (x :: xs) (p :: ps) slots) : Saved env xs ps slots := by
+  obtain ⟨bs,pinned,fit⟩ := valid
+  cases p with
+  | home i =>
+    simp only [pin,Option.map_eq_some'] at pinned
+    obtain ⟨rest,hit,rfl⟩ := pinned
+    exact ⟨_,hit,fun _ h => fit _ (List.mem_cons_of_mem _ h)⟩
+  | constant w =>
+    simp only [pin] at pinned
+    split at pinned <;> first | exact ⟨_,pinned,fit⟩ | contradiction
+
 /-- Every lexical value at the end of one phase is exactly its value
 at the start of the next. The equation includes all instances of
 a value that carries through multiple lexical bindings. -/

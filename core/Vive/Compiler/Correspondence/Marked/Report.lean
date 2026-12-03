@@ -67,10 +67,13 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
      "Vive.Compiler.Correspondence.Marked.Body.Procedure.visits",
      "Vive.Compiler.Correspondence.Marked.Body.State.ownersPreserved",
      "Vive.Compiler.Correspondence.Marked.Body.handoff_preserves",
+     "Vive.Compiler.Correspondence.Marked.Body.count_preserves",
+     "Vive.Compiler.Correspondence.Marked.Body.Issues.copiedWord",
      "Vive.Compiler.Correspondence.Marked.Saved.recovered"])
     ["Direct calls arise from the resolved source in lexical order, with the expected arguments. Their replies determine the branch and the value of each edited owner",
      "Taking arguments are distinct and jointly transfer the innermost group of live duties. Each explicit owner has the nominal type required by its formal",
      "A propagation or explicit error starts cleanup with the owners remaining after operand evaluation and transfer",
+     "An iterator that lends its item as a word reference releases that exact reference after taking its scalar value",
      "Active resident loans and their locally opened parent adapters are released from the innermost outward before the first owner terminal",
      "A modeled trap finalizes each live duty in reverse acquisition order. A taking argument leaves the pending stack before either reply",
      "At a recurrent while condition, each completed round transfers the current lexical bindings and owner values to the next visit. The last round explains the reached request or return",

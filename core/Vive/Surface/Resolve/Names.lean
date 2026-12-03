@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
-import Vive.Core.IR.Lanes
+import Vive.Surface.Lanes
 import Vive.Surface.ModuleGraph
 import Vive.Source.Visibility
 import Vive.Surface.Resolve.Rewrite
@@ -116,7 +116,7 @@ def functionName (names : Names) (s : Scope) (t : Token) : Except String Token :
   return {t with text := names.canonical owner.unit.parsed.name.text n false}
 
 private def callName (names : Names) (s : Scope) (t : Token) : Except String Token := do
-  if (Core.IR.LaneOp.parse? t.text).isSome && !s.imports.contains "lane" then return t
+  if let some lane := Lanes.resolve? t (s.imports.contains "lane") then return lane
   let (owner,n,d) ← member names s t
   let tag := names.tags.contains t.text
   if let some decl := d then

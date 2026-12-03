@@ -31,8 +31,13 @@ private def corruptReturns (p : Inputs.Prepared env fn graph req) : IO Unit := d
 
 private def direct : IO Unit := do
   let p ← Vive.Surface.Program.load (dir ++ "/source.vive")
+  let files ← Vive.Source.load (dir ++ "/source.vive")
   for name in entries do
     for byValue in [false,true] do
+      if name == "result_echo" || name == "combine" then
+        let symbol := "vive_" ++ name
+        let req : Vive.Compiler.Rendered.Request := {symbol,options := {valueRoots := if byValue then [symbol] else []}}
+        discard <| IO.ofExcept (Document.certifyFiles files name req)
       let source ← IO.ofExcept (Routes.origin p {name,byValue})
       for mode in [Vive.Surface.CallPlan.Mode.inline, .shared] do
         let route ← IO.ofExcept (Routes.certify source mode)

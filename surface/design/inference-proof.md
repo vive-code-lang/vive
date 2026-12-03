@@ -92,8 +92,14 @@ ordinary calls, record construction, conversions, numeric templates,
 packed lane operations, typed bindings, aliases, branches, loops and returns. A fallible launch
 introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
 the discovery equations give every operand the same type as the result.
-The ordinary checker validates the width and wrapping domain. A call head must
-be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
+A public scheme can use this intrinsic even before its first request.
+The compiler checks the arity and literal width at preflight and the
+wrapping domain at specialization. An import under the alias `lane`
+selects its members. Importing the same module under `other` allows
+both `other.add` and `lane.add` in one body. The intrinsic’s resolved
+key differs from every lexical declaration key, and lowering retrieves
+its authored operation. The source-position theorem requires each call
+head to be unambiguous under every expected type. [Lane recognition](../../proofs/lean/ViveProofs/Inference/Templates/Packed.lean) · [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
 
 `prepare_iff` states the conditions on parameter names, origins, modes
 and return annotations that make the production header pass succeed.
