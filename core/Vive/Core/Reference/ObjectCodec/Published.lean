@@ -23,17 +23,35 @@ structure Published (p : Checked) (f : Machine.Frame) (m : Memory) (dst src : Na
 
 /-- An observed success yields the initialized projected window and
     an interpretation of every element as a field of the parent. -/
-theorem Current.published (here : Current p f m)
+theorem Current.published (here : Current p f m) (typed : ((types p f.proc).ty dst).isTypedView)
     (site : f.proc.code[f.pc]? = some (.step (.object (.project dst src idx pr)) y n))
     (ran : runOp policy f.slots m (.object (.project dst src idx pr)) = .ok out) (success : out.ok) :
     Nonempty (Published p f m dst src idx pr out) := by
   obtain ⟨v, i, read, at_, selected⟩ := here.observedProject site ran
   rcases selected with ⟨x, represented, rfl⟩ | ⟨_, rfl⟩
   · obtain ⟨layout, spec⟩ := here.declared site
-    obtain ⟨d⟩ := declaration spec
+    obtain ⟨d⟩ := declaration typed spec
     have width : dst < f.slots.size := by rw [here.backed.width]; simpa [types, Typing.env] using d.place
     refine ⟨⟨d, v, i, x, read, at_, ⟨layout, here.parentRegion site read, represented⟩, rfl, ?_⟩⟩
     simp [readByteView, liveAt, Array.set!_eq_setIfInBounds, width, pure, Except.pure, bind, Except.bind]
+  · contradiction
+
+/-- A byte window covers the entire plain member at its declared offset.
+    As for a typed projection, the complete parent must have decoded. -/
+theorem Current.publishedBytes (here : Current p f m) (bytes : ((types p f.proc).ty dst).isByteView)
+    (site : f.proc.code[f.pc]? = some (.step (.object (.project dst src idx pr)) y n))
+    (ran : runOp policy f.slots m (.object (.project dst src idx pr)) = .ok out) (success : out.ok) :
+    ∃ (d : ByteDeclaration (types p f.proc) dst src pr) (v : ByteView) (i : UInt64) (x : Value),
+      readByteView f.slots src = .ok v ∧ readArg f.slots idx = .ok i ∧
+      ValueAt pr.parent m v i.toNat x ∧ out.mem = m ∧
+      readByteView out.slots dst = .ok ⟨v.region,address pr.parent v i.toNat + pr.offset,d.member.layout.size⟩ := by
+  obtain ⟨v,i,read,at_,selected⟩ := here.observedProject site ran
+  rcases selected with ⟨x,represented,rfl⟩ | ⟨_,rfl⟩
+  · obtain ⟨d⟩ := byteDeclaration bytes (here.declared site).2
+    have width : dst < f.slots.size := by rw [here.backed.width]; simpa [types, Typing.env] using d.place
+    refine ⟨d,v,i,x,read,at_,represented,rfl,?_⟩
+    simp [readByteView, liveAt, Array.set!_eq_setIfInBounds, width, pure, Except.pure, bind, Except.bind,
+      projection,d.resolution.count]
   · contradiction
 
 theorem Published.memory (made : Published p f m dst src idx pr out) : out.mem = m := congrArg Effect.mem made.result

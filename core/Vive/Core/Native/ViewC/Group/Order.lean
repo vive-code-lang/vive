@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Bounded
+import Vive.Core.Native.ViewC.Group.Capacity
 import Vive.C.Views.Counted.Shape
 import Vive.Core.Native.ViewC.Rules
 
@@ -24,8 +25,10 @@ inductive Choice (f : Member p texts) : Instr → C.Views.Block → C.Views.Edge
   | loop (h : C.Views.Counted.Loop.shape t f.worker i j) : Choice f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.counted t) t.gate.edges
   | tile (s : C.Views.Tiling.Strip) (shape : s.shape f.worker.vars) (body : s.loop.shape f.worker i j)
       (view : Accessible f s.limits) : Choice f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.tiled s) s.loop.gate.edges
-
   | bounded (h : BoundedCheck f d i j) : Choice f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.bounded d) d.edges
+
+  | capacity (count : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count)
+      (valid : CapacityCheck f c j) : Choice f (.step (.cmp op a (.reg j)) y n) (.capacity c) c.trip.edges
 
 def choice? (f : Member p texts) (ins : Instr) (b : C.Views.Block) : Option {t // Choice f ins b t} :=
   match ins,b with
@@ -39,6 +42,11 @@ def choice? (f : Member p texts) (ins : Instr) (b : C.Views.Block) : Option {t /
   | .step (.cmp .lt (.reg i) (.reg j)) ..,.bounded d => do
     let ok ← boundedCheck? f d i j
     return ⟨_,.bounded ok⟩
+  | .step (.cmp op a (.reg j)) y n,.capacity c => do
+    if h : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count then
+      let ok ← capacityCheck? f c j
+      return ⟨_,.capacity h ok⟩
+    none
   | _,_ => none
 
 theorem Choice.edges (h : Choice f ins b t) : b.targets = [t.yes,t.no] := by cases h <;> rfl

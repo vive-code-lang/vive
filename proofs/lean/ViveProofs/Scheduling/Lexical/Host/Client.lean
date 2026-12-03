@@ -20,7 +20,7 @@ structure Supplied where
 instance : Origin Supplied where
   program c := (Borrowed.Program.catalog c.catalog).supply c.contracts
   parent c name := Origin.parent c.catalog name
-  check src graph names key target denials nominal layout :=
+  check src graph names key target denials nominal layout _ :=
     let p := Borrowed.Program.catalog src.catalog
     let reader := Borrowed.Verifier.supply p (Borrowed.catalogVerifier src.catalog) src.contracts
     Borrowed.verify reader graph (physical names) key target denials false nominal layout

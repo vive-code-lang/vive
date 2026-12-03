@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Reuse
+import Vive.Core.KeyLower.Workers
 import ViveProofs.Packages.Retention
 import ViveProofs.Packages.Naming
 import ViveProofs.Surface.RootSelection
@@ -110,22 +111,12 @@ theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others 
     (unique : all.Nodup) (available : ∀ n ∈ others, concrete n ∈ all) :
     named.map Prod.fst = all ∧ (named.map Prod.snd).Nodup ∧
       workerName named entry = entry ∧ Workers graph (translated named (entry::others)) := by
-  have facts : Result.Ensures (fun pair => pair.2.map Prod.fst = all ∧ (pair.2.map Prod.snd).Nodup ∧
-      workerName pair.2 entry = entry ∧ Workers pair.1 (translated pair.2 (entry::others))) (KeyLower.lowerInstances p entry all false others) := by
-    unfold KeyLower.lowerInstances
-    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, pure_bind, Result.ensures_bind]
-    intro rs _ image made
-    obtain ⟨names,first⟩ := original_instances made
-    have numbered := Naming.numbered made unique
-    have keep (g : Checked) (f : Checked) (ok : image.prune g entry others = .ok f) :=
-      pruned image first (by rw [names]; exact available) ok
-    repeat' first
-      | intro _
-      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,pure_bind]
-      | exact ⟨names,numbered,first,keep _ _ (by assumption)⟩
-      | split
-  unfold Result.Ensures at facts
-  exact facts _ h
+  rcases lowerInstances_prune h with ⟨bad,_⟩ | ⟨_,img,_,_,made,_,eq,done⟩
+  · contradiction
+  change named = img.named at eq
+  subst named
+  obtain ⟨names,first⟩ := original_instances made
+  exact ⟨names,Naming.numbered made unique,first,pruned img first (by rw [names]; exact available) done⟩
 
 /-- With an entry, generation would name at least the root instance.
     An empty symbol table therefore identifies the reused source graph. -/

@@ -47,9 +47,9 @@ def describe (reg : Registry) (e : Emitter) (op : Op) : Option (Description reg 
       else none
 
 theorem Description.parent (h : Description reg e (.project dst src idx pr))
-    (spec : Declaration (types e) dst src pr) : Physical reg (e.layout.ctype spec.outer) pr.parent := by
+    (input : (types e).ty src = .view perm outer) : Physical reg (e.layout.ctype outer) pr.parent := by
   have sel := h.selected
-  simp only [neededType,spec.input,viewElem,Option.some.injEq] at sel
+  simp only [neededType,input,viewElem,Option.some.injEq] at sel
   have shape : h.shape = pr.parent := h.form
   simpa only [←sel,shape] using h.represented
 
@@ -58,7 +58,7 @@ theorem Description.parent (h : Description reg e (.project dst src idx pr))
 theorem Description.projected (h : Description reg e (.project dst src idx pr))
     (spec : Declaration (types e) dst src pr) (hit : j < pr.count) :
     ∃ name, path reg (e.layout.ctype spec.outer) (spec.route.indices j) = some (name,pr.offset+j*pr.layout.size) ∧
-      Physical reg name spec.element := (h.parent spec).selected spec.resolution j hit
+      Physical reg name spec.element := (h.parent spec.input).selected spec.resolution j hit
 
 structure Need where
   slot : Nat

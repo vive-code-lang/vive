@@ -261,12 +261,19 @@ def jsonPairs (j : Json) : Result (List (String × Json)) := do
   let tree ← j.getObj?
   return tree.fold (fun xs k v => (k,v) :: xs) []
 
-def readNames (j : Json) (key : String) : Result (Std.HashMap String String) := do
-  let xs ← jsonPairs (← j.getObjVal? key)
-  return Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?))
+def readTable (j : Json) (key : String) (decode : String → Json → Result α)
+    (optional := false) : Result (Std.HashMap String α) :=
+  match j.getObjVal? key with
+  | .error e => if optional then .ok {} else .error e
+  | .ok value => do
+    let rows ← jsonPairs value
+    rows.foldlM (fun table (n,v) => do return table.insert n (← decode n v)) {}
 
-def optionalNames (j : Json) (key : String) : Result (Std.HashMap String String) :=
-  if (j.getObjVal? key).isOk then readNames j key else pure {}
+def readNames (j : Json) (key : String) (optional := false) :=
+  readTable j key (fun _ v => v.getStr?) optional
+
+def readDecl (exports : Std.HashSet String) (n : String) (v : Json) : Result Decl := do
+  return {name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom v}
 
 def nameObject (names : Std.HashMap String String) :=
   Json.mkObj (names.toList.map fun (k,v) => (k,toJson v))
@@ -277,16 +284,11 @@ def baseFromApi (j : Json) : Result Interface := do
   let exports := Std.HashSet.ofList (← j.getObjValAs? (List String) "public_types")
   let core ← readNames j "core"
   let imports ← readNames j "imports"
-  let typeBindings ← optionalNames j "typeBindings"
-  let carriers ← optionalNames j "carriers"
-  let nominals ← optionalNames j "nominals"
-  let mut residents := {}
-  if let .ok rs := j.getObjVal? "residents" then
-    for (n,entry) in (← jsonPairs rs) do
-      residents := residents.insert n (← fromJson? (α := String × Nat) entry)
-  let mut types : Std.HashMap String Decl := {}
-  for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
-    types := types.insert n {name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t}
+  let typeBindings ← readNames j "typeBindings" true
+  let carriers ← readNames j "carriers" true
+  let nominals ← readNames j "nominals" true
+  let residents ← readTable j "residents" (fun _ v => fromJson? (α := String × Nat) v) true
+  let types ← readTable j "types" (readDecl exports)
   return {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,typeBindings,carriers,nominals,residents,types}
 
 def Interface.readMember (m : Interface) (row : Json) : Result Interface := do
@@ -431,6 +433,22 @@ def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface �
   if let some d := m.types[name]? then return (m,d)
   throw s!"{m.path}: unknown or private shared type {name}"
 
+/-- The declaring module may provide a nominal with a view type's
+    ordinary spelling. An exact origin selects the original context. -/
+def Interface.builtin (m : Interface) (label : String) :=
+  label == "Bool" || (["Word","Bytes","Words"].contains label && !m.types.contains label)
+
+def Scope.builtin? (s : Scope) (m : Interface) (name : String) : Option (Interface × String) := do
+  if m.builtin name then return (m,name)
+  unless name.contains '/' do none
+  let (origin,label) ← qualified name
+  let owner ← s.modules[origin]?
+  if owner.builtin label then return (owner,label)
+  none
+
+def builtinSpelling (here owner : Interface) (name : String) :=
+  if here.builtin name then name else owner.origin ++ "." ++ name
+
 /-- Keep the familiar package-qualified spelling when it selects the
     intended owner here. A collision uses its full registry origin. -/
 def reexportQualifier (s : Scope) (here owner : Interface) : String :=
@@ -438,7 +456,8 @@ def reexportQualifier (s : Scope) (here owner : Interface) : String :=
   else owner.origin
 
 def reexportName (scope : Scope) (source from_ : Interface) (n : Token) : Result Token := do
-  if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
+  if let some (owner,label) := scope.builtin? from_ n.text then
+    return {n with text := builtinSpelling source owner label}
   let (owner,d) ← scope.type from_ n.text
   if owner.origin == source.origin then return {n with text := d.name.text}
   return {n with text := reexportQualifier scope source owner ++ "." ++ d.name.text}

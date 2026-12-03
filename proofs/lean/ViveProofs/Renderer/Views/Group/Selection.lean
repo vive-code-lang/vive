@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Bounded
+import ViveProofs.Renderer.Views.Group.Capacity
 import ViveProofs.Renderer.Views.Tiling.Entry
 
 /-! First instruction at a scoped dispatch. Both ordinary and
@@ -51,6 +52,13 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
       (Tile.opening match_ shape (cur.storage.word a) (cur.storage.word b) fun item mem => lengthAvailable cur (view item mem))
     exact ⟨l,edge,rfl,ok⟩
+  | capacity ready spec =>
+    obtain ⟨n,count⟩ := estimateRead typed (dispatch im) cur.typed site cur.storage ready
+    obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
+    obtain ⟨_,_,rest⟩ := Result.bind_ok raw
+    obtain ⟨_,b,_⟩ := Result.bind_ok rest
+    obtain ⟨l,pick,edge,extra⟩ := capacity cur spec b count
+    exact ⟨l,edge,extra,by simp only [pick]; exact .same⟩
   | bounded spec =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,pick,edge,extra⟩ := bounded cur spec a b

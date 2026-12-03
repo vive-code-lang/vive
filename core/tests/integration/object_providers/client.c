@@ -1,6 +1,7 @@
 #include <assert.h>
 #include "vive_twice.providers.h"
 #include "vive_twice.abi.h"
+#include "vive_advance.abi.h"
 
 static uintptr_t previous;
 static unsigned calls;
@@ -22,7 +23,18 @@ bool scan_window(const vv_obj_Window *p, const int16_t *data, size_t n, uint8_t 
     return true;
 }
 
+bool adjust_window(vv_obj_Window *p, uint64_t *tick, uint64_t accept, uint64_t *sample) {
+    ++p->field_bias;
+    *tick += 2;
+    *sample = 5;
+    return accept != 0;
+}
+
 int main(void) {
+    vv_obj_Window window = {0};
+    uint64_t out = 42;
+    assert(!vive_advance(&window, 0, &out) && window.field_bias == 1 && out == 42);
+    assert(vive_advance(&window, 1, &out) && window.field_bias == 2 && out == 11);
     int16_t data[] = {1, -8};
     int32_t sum = 71;
     assert(vive_twice(-3, data, 2, 1, &sum) && sum == 26 && calls == 2);

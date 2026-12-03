@@ -3,6 +3,7 @@ import Lean
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -17,16 +18,39 @@ private def bodyWords (path : String) : IO (List (List String)) := return body (
 
 run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
+  let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
+  let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let sha := "../../core/std/native/sha256.vive"
+  let original ← IO.FS.readFile sha
+  discard <| IO.ofExcept (pair.read sha original)
+  let expanded ← IO.ofExcept (pair.prepare sha original)
+  if expanded.out.isNone then throwError "expected expansion of the round constants"
+  let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
+  if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
-  let lines ← bodyWords "../../core/examples/split-view.vive"
+  let split ← source "../../core/examples/split-view.vive"
+  let lines := body split
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
-  let service ← source "../../core/examples/service.vive"
-  for name in ["reader","writer"] do
-    let some d := service.declarations.find? (fun d => d.procedure.map (·.name) == some name)
-      | throwError "missing protocol worker {name}"
-    discard <| IO.ofExcept (reference.readProcedure d)
+  let servicePath := "../../core/examples/service.vive"
+  let service ← source servicePath
+  discard <| IO.ofExcept (reference.readOriginal (← IO.FS.readFile servicePath))
+  let verbs := CoreSyntax.SystemOp.families.flatMap CoreSyntax.SystemOp.Family.verbs
+  let mut procedures := 0
+  let mut system := 0
+  for m in [split,service] do
+    for d in m.declarations do
+      if d.procedure.isSome then
+        discard <| IO.ofExcept (reference.readProcedure d)
+        procedures := procedures + 1
+    let ds ← IO.ofExcept (Vive.Frontend.declarations [m])
+    for p in ds.program.procs do
+      for line in p.body do
+        let args := line.words.takeWhile CoreSyntax.Decode.operand
+        if verbs.contains (args.headD "") then
+          discard <| IO.ofExcept (reference.readSystem ds.program p args)
+          system := system + 1
   for input in ← IO.ofExcept (Vive.Frontend.parseInputs [service]) do
     for proc in input.procs do
       if let some frame := proc.frame then discard <| IO.ofExcept (reference.readGrants input.imports frame)
@@ -62,8 +86,8 @@ run_cmd
           discard <| IO.ofExcept (reference.readProvider d.header)
           providers := providers + 1
   if providers == 0 then throwError "missing provider headers"
-  let imported ← Vive.Source.load "../../core/tests/integration/place_values/policy.vive"
-  discard <| IO.ofExcept (reference.readSnapshot imported)
+  for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do
+    discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load path))
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
   discard <| IO.ofExcept (reference.readOriginal text)
@@ -73,4 +97,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, two complete service workers, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

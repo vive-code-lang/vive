@@ -17,6 +17,15 @@ theorem ofParts {ts : List (List String)} (h : Accepts g t ts.flatten) : Written
   | nil => exact .nil
   | cons t ts ih => exact .cons (.inl rfl) ih
 
+theorem ofTokens (h : Accepts g term ws) : Written g term ws := by
+  let parts := ws.map (fun w => [w])
+  have flat (xs : List String) : (xs.map (fun w => [w])).flatten = xs := by
+    induction xs with
+    | nil => rfl
+    | cons w xs ih => simp [ih]
+  have normalized : Accepts g term parts.flatten := by simpa [parts,flat] using h
+  simpa [parts,List.map_map,Function.comp_def] using ofParts normalized
+
 theorem ref (link : g.lookup key = some term) (h : Written g term ws) : Written g (.ref key) ws := by
   obtain ⟨ts,b,d⟩ := h
   exact ⟨ts,b,.ref link d⟩

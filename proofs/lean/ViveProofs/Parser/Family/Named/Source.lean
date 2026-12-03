@@ -14,9 +14,9 @@ namespace Declared
 def Document (syntax_ : Reading α) (path row : String) (lineNum : Nat) (x : α) :=
   ∃ ts, Scanned path row lineNum ts ∧ Whole syntax_ path ts x
 
-private theorem readLine_iff {p : Parse α} {spec : Reading α}
+theorem readLine_iff {p : Parse α} {spec : Reading α}
     (read : ∀ {s x t}, Reads p s x t ↔ spec s x t)
-    (end_ : ∀ {s x t}, spec s x t → Span s t ∧ Closing ")" t) :
+    (end_ : ∀ {s x t}, spec s x t → Span s t ∧ Closing delimiter t) (plain : delimiter ≠ "<eof>") :
     readLine p path row lineNum = .ok v ↔ Document spec path row lineNum v := by
   unfold readLine
   constructor
@@ -25,7 +25,7 @@ private theorem readLine_iff {p : Parse α} {spec : Reading α}
     | error => simp [got,bind,Except.bind] at valid
     | ok ts =>
       have scanned := scanned_iff.mp got
-      refine ⟨ts,scanned,(whole_iff read end_ (by decide) scanned.terminal).mp ?_⟩
+      refine ⟨ts,scanned,(whole_iff read end_ plain scanned.terminal).mp ?_⟩
       cases call : Pass.finish (p <* expect "<eof>") {path,tokens:=ts} with
       | error => simp [got,call,bind,Except.bind] at valid
       | ok pair =>
@@ -34,14 +34,14 @@ private theorem readLine_iff {p : Parse α} {spec : Reading α}
         subst v
         exact ⟨t,rfl⟩
   · rintro ⟨ts,scan,whole⟩
-    obtain ⟨_,run⟩ := (whole_iff read end_ (by decide) scan.terminal).mpr whole
+    obtain ⟨_,run⟩ := (whole_iff read end_ plain scan.terminal).mpr whole
     simp [scanned_iff.mpr scan,run,bind,Except.bind,pure,Except.pure]
 
 theorem header_iff : readLine (header stmts) path row lineNum = .ok pair ↔ Document (Signature stmts) path row lineNum pair :=
-  readLine_iff signature_iff Signature.closes
+  readLine_iff signature_iff Signature.closes (by decide)
 
 theorem application_iff : application path row lineNum fs stmts = .ok out ↔ Document (UseSpec fs stmts) path row lineNum out :=
-  readLine_iff call_iff UseSpec.closes
+  readLine_iff call_iff UseSpec.closes (by decide)
 
 theorem Document.distinct (h : Document (Signature statements) path row lineNum pair) : pair.2.toList.Nodup := by
   obtain ⟨_,_,_,sig,_⟩ := h

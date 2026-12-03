@@ -17,12 +17,14 @@ def put (s : Cells) (i : Nat) (b : Buffer) := Body.put s i (.owner b)
 
 def Operation.execute (api : Helpers) (alloc : Allocator) (l : Ledger) (s : Cells) :
     Operation → Option (Point × Ledger)
-  | .allocate kind dst words yes no => do
+  | .allocate mode dst words yes no => do
     let n ← Body.word s words
-    let (issued,l) ← api.new alloc l kind n
+    let (issued,l) ← api.new alloc l mode.flavor n
     match issued with
     | none => return (⟨no,s⟩,l)
-    | some b => return (⟨yes,put s dst b⟩,l)
+    | some b =>
+      guard (mode.valid n.toNat)
+      return (⟨yes,put s dst (mode.apply b)⟩,l)
   | .store src index x yes no => do
     let b ← buffer s src
     let idx := (← Body.word s index).toNat

@@ -17,6 +17,11 @@ inductive Trace (fs : List Frame) (ns : MemberNames) : Slot → Formal → Prop 
   | member (use_ : Chosen fs w u) (pos : u.frame.fields[i]? = some x) :
     Trace fs ns (slotAt u.frame i x) (formal ns u x i)
 
+theorem Trace.key (schemas : Collection ms fs) (t : Trace fs ns s f) : Header.Name s.name := by
+  cases t with
+  | plain n _ => exact n
+  | member c loc => exact (c.original schemas).1.ready.toProper.fields _ (List.mem_of_getElem? loc)
+
 private def formals (vs : List Field) := vs.filterMap fun
   | .slot f => some f
   | _ => none
@@ -87,4 +92,3 @@ theorem mirrored {xs : List Field} (schemas : Collection ms fs) (valid : ∀ f �
   exact combined schemas valid lex parts
 
 end ViveProofs.CoreSyntax.Schemas.Groups
-

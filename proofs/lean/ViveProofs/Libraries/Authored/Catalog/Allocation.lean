@@ -17,7 +17,7 @@ def create (c : Reference.Library.Collection.Contract) (p : Reference.Library.Co
     (h : ∀ x, c.spec x = (p x).spec x) (model result failure : String) (input := "The requested capacity as a word") :=
   Windows.mathematical c ("Construction."++model) input result failure
     "Successful creation returns every acquisition in the specified owner. Refusal preserves the inputs and rolls back the granted prefix in reverse order"
-    (fun x => (p x).spec x) h
+    id (fun x => (p x).spec x) h
 private def bad := "Refuses unrepresentable capacity or an allocation denial"
 def vector (heap : Bool) := create (Construction.vector heap) (Construction.dense · heap) Construction.vector_exact "dense"
   "Creates an empty collection at exactly the requested capacity" "Refuses an allocation denial"

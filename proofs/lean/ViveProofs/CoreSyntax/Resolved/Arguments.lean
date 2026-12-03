@@ -72,6 +72,16 @@ theorem arguments_iff : (fs : List Formal).mapM (argument resolve params loc s (
     · intro h
       cases h with | cons arg rest => exact ⟨_, arg, _, rest, rfl⟩
 
+theorem Arguments.target (h : Arguments resolve params loc s fs args) (m : f ∈ fs) :
+    ∃ a ∈ args, Argument resolve params loc s f a := by
+  induction h with
+  | nil => contradiction
+  | cons first _ ih =>
+    rcases List.mem_cons.mp m with rfl | hit
+    · exact ⟨_,List.mem_cons_self,first⟩
+    · obtain ⟨a,mem,read⟩ := ih hit
+      exact ⟨a,List.mem_cons_of_mem _ mem,read⟩
+
 theorem Arguments.names (h : Arguments resolve params loc s fs args) :
     args.map (·.name) = fs.map (·.name) := by
   induction h with

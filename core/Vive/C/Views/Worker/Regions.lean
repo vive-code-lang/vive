@@ -46,6 +46,7 @@ def claims (b : Bounded) (vars : Vars) := (propose b.cond_).elim [] (·.claims v
 end Bounded
 
 def offered (vars : Vars) (dst : String) : Block → Claims
+  | .capacity c => if dst == c.trip.yes then c.claims vars else []
   | .bounded b => if dst == b.edges.yes then b.claims vars else []
   | _ => []
 
@@ -55,6 +56,7 @@ structure Regions (w : Worker) where
   flow : ∀ row ∈ w.blocks, ∀ dest ∈ row.2.targets, needs dest ⊆ needs row.1 ++ offered w.vars dest row.2
 
 private def key (label : String) := match label.splitOn "_" with
+  | [base,"ordered",_,_] => base ++ "_entry"
   | [_,"bounded",id] => "L" ++ id
   | _ => ""
 
@@ -64,6 +66,7 @@ private def empty (w : Worker) : Regions w := ⟨fun _ => [],rfl,by simp⟩
     suggestion can only reduce the set of usable claims. -/
 def Regions.inspect (w : Worker) : Regions w := Id.run do
   let rows := w.blocks.filterMap fun (l,b) => match b with
+    | .capacity c => some (l,c.claims w.vars)
     | .bounded g => some (l,g.claims w.vars)
     | _ => none
   if rows.isEmpty then return empty w

@@ -7,13 +7,16 @@ import Vive.Core.Typing
 namespace Vive.Compiler.ProofReport
 open Core JsonOutput
 
-private def claim (status : String) (theorems claims assumptions : List String) :=
+private def emitClaim (detail : Value) (status : String) (theorems claims assumptions : List String) :=
   object [("status",encode status),("theorems",encode theorems),("claims",encode claims),
-          ("assumptions",encode assumptions),("firstUnsupported",.null)]
+          ("assumptions",encode assumptions),("firstUnsupported",detail)]
+
+private def claim := emitClaim .null
 
 def proved := claim "proved"
 def conditional := claim "conditional"
 def refuted := claim "refuted"
+def refutedAt (detail : Value) := emitClaim detail "refuted"
 
 def withField (result : Value) (name : String) (extra : Value) : Value :=
   match result with
@@ -23,11 +26,14 @@ def withField (result : Value) (name : String) (extra : Value) : Value :=
 def counted (result : Value) (counts : List (String × Value)) :=
   withField result "counts" (object counts)
 
-def unsupportedAt (name : String) (d : Option Proc) (pc : Option Nat) (reason : String) : Value :=
+def failureAt (name : String) (d : Option Proc) (pc : Option Nat) (reason : String) : Value :=
   let line := pc.bind fun i => d.bind fun p => p.body[i]?
-  let failure := object [("procedure",encode name),("sourceName",encode (d.map (·.sourceName))),
+  object [("procedure",encode name),("sourceName",encode (d.map (·.sourceName))),
     ("location",encode (line.map (·.location) <|> d.map (·.location))),("pc",encode pc),
     ("instruction",encode (line.map (·.words))),("reason",encode reason)]
+
+def unsupportedAt (name : String) (d : Option Proc) (pc : Option Nat) (reason : String) : Value :=
+  let failure := failureAt name d pc reason
   object [("status",encode "unsupported"),("theorems",.array []),("claims",.array []),
     ("firstUnsupported",failure)]
 
