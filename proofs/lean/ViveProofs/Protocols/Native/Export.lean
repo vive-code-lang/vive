@@ -31,7 +31,7 @@ theorem copied_issued
   · simp [throw,bind,Except.bind] at built
 
 theorem host_issued
-    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks = .ok w) :
+    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks site = .ok w) :
     Enclosed (m.symbol q.decl.name) w.code := by
   unfold HostABI.exportWrapper at built
   repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built

@@ -480,6 +480,11 @@ This option supports flat views, C objects and persistent stores.
 Copied owners, nested host views and arrays of byte descriptors use the
 ordinary API. Measure both forms when addresses change frequently.
 
+Lean proves [why shrinking ranges preserves separation](../Vive/Core/ByteRanges/AddressWord.lean)
+and [where both entries enclose the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)
+when the worker requires a cancellation scope. Executing the generated
+C and C++ still depends on the native toolchain and the caller's storage lifetimes.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be
