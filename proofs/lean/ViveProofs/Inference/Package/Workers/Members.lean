@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Materialize
-import ViveProofs.Effects.Package.Names
+import ViveProofs.Effects.Package.Preparation.Targets
 import Vive.Core.Result
 
 /-! Shared physical layouts use canonical member keys. Their
@@ -42,11 +42,8 @@ theorem member_defined (h : memberABI env m f = .ok a) : Defined m f a := by
 def Reserved (k : String) := '$' ∈ k.toList
 
 theorem apart {k : String} (h : Reserved k) (pkg mod name : String) : memberName pkg mod name ≠ k := by
-  have no (s : String) : '$' ∉ Effects.Package.component s := fun mem =>
-    (by decide : '$' ∉ "0123456789abcdef".toList) (Effects.Package.encoded_digit mem)
   rintro rfl
-  rw [Reserved,Effects.Package.member_parts] at h
-  simp [no] at h
+  exact Effects.Package.Preparation.member_dollar_free pkg mod name h
 
 def Registered (scope : Scope) (m : Interface) := ∃ key : String, scope.modules[key]? = some m
 
