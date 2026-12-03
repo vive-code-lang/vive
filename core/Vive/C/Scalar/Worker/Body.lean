@@ -25,7 +25,7 @@ structure Worker (B : Type := Block) (V : Type := Variable) where
   locals : List V
   entry : String
   blocks : List (String × B)
-  shifts : List SignedShift.Key := []
+  helpers : List WordHelper.Key := []
   deriving DecidableEq, Repr
 
 def Worker.vars (w : Worker B V) := w.params ++ w.locals

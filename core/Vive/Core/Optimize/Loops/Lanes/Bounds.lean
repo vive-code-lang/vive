@@ -78,7 +78,7 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
       simp [Term.eval?,h] at observed
       subst w
       exact UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat span.layout)
-  | extent => exact extent_bound w
+  | extent | truncWord => exact extent_bound w
   | scalar op => exact Term.scalar_bound op observed
   | zeros side x =>
     cases hx : x.eval? input values with

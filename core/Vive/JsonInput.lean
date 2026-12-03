@@ -20,6 +20,13 @@ private def surrogatePair? (start : String.Iterator) : Option (String.Iterator �
   guard (0xdc00 ≤ low && low < 0xe000)
   return (stop, Char.ofNat (0x10000 + 0x400 * (high - 0xd800) + (low - 0xdc00)))
 
+/-- An ASCII backslash is never a UTF-8 continuation byte. -/
+private def nextSlash (s : String) (i : Nat) : String.Pos :=
+  if h : i < s.utf8ByteSize then
+    if s.getUtf8Byte i h == '\\'.toNat.toUInt8 then ⟨i⟩ else nextSlash s (i+1)
+  else s.endPos
+termination_by s.utf8ByteSize - i
+
 /-- Lean 4.19 decodes each Unicode escape independently. Join valid surrogate
     pairs before parsing. Skipping escaped backslashes preserves literal text. -/
 def parse (input : String) : Except String Json := Id.run do
@@ -27,7 +34,7 @@ def parse (input : String) : Except String Json := Id.run do
   let mut copied : String.Pos := 0
   let mut output := ""
   while true do
-    let slash := cursor.find (· == '\\')
+    let slash : String.Iterator := ⟨input,nextSlash input cursor.i.byteIdx⟩
     unless slash.hasNext do break
     if let some (stop, scalar) := surrogatePair? slash then
       output := (output ++ input.extract copied slash.i).push scalar

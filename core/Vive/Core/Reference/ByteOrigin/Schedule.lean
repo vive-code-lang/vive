@@ -79,4 +79,12 @@ theorem Snapshot.restored (initial : (store m).Packed)
     Summary p q args slots ∧ OctetLifetime.Restored m n :=
   ⟨state.2.done.1,state.2.done.2.finished initial⟩
 
+theorem Snapshot.outcome (state : Snapshot p q args m (.returned stop held rows) n) :
+    OctetLifetime.Outcome (Summary p q args) (stock m) n stop := by
+  cases stop with
+  | returned => exact state.2.done
+  | fault =>
+    obtain ⟨_, _, inv⟩ := state.2
+    exact ⟨_, inv⟩
+
 end Vive.Core.Reference.ByteOrigin

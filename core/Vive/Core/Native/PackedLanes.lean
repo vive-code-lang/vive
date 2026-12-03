@@ -4,7 +4,7 @@ import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
 import Vive.Core.Native.SignedLanes
 import Vive.C.Word
-import Vive.IEEE
+import Vive.IEEE.Truncation
 import Vive.Core.CByteIO
 
 namespace Vive.Core.Native.PackedLanes
@@ -65,7 +65,9 @@ private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value V
   let f := fun p v => s!"(({floatType p})({inWidth plan arg (bitWidth p) v}))"
   match op with
   | .ofWord .binary64 a => do
-    let repr ← SignedLanes.binary64Input? (plan.wordCap a)
+    let some repr := SignedLanes.binary64Input? (plan.wordCap a) | do
+      guard plan.body.ambient
+      return bits .binary64 (convert (inWidth plan arg .word a) (floatType .binary64))
     let v := inWidth plan arg repr a
     let value := match repr with
       | .signed32 => s!"((vv_ieee_lane_i32){v})"
@@ -120,7 +122,7 @@ private def byteOrder (s : Span) (name : String) : Array String :=
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .read _ | .gather .. | .zeros .. => none
+  | .read _ | .gather .. | .zeros .. | .truncWord .. => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
@@ -145,6 +147,9 @@ private def nonfinite (width : WordRep) (n : String) :=
 /-- Packed hardware math can differ from scalar libm at NaNs and domain or
     range boundaries. Inspect raw bits, preserving signalling-NaN behavior. -/
 private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : ScalarOp Value Value → List String
+  | .ofWord .binary64 a =>
+    if (SignedLanes.binary64Input? (plan.wordCap a)).isSome then [] else
+      [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT64_C({2 * IEEE.Precision.binary64.unit})), vv_ieee_lane_u32);"]
   | .ofWord .binary32 a =>
     if representation plan a == .unsigned32 then [] else
       [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT32_MAX), vv_ieee_lane_u32);"]
@@ -166,7 +171,12 @@ private def maySetErrno : ScalarOp Value Value → Bool
   | .ofWord .. | .neg .. | .convert .. | .binary .. => false
   | _ => true
 
-/-- The fitted prefix has no refusing laps. Restore speculative effects before
+/-- Positive encodings below 2^63 can be converted by either signed or
+    unsigned truncation. Other encodings return to the original checked leaf. -/
+def truncLimit (p : IEEE.Precision) : String :=
+  s!"UINT{p.width}_C({p.integerLimit 63})"
+
+/-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
     (replay : Unit → Array String) : Option (String × Array String) := do
@@ -185,6 +195,14 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     unless used[i]! do continue
     let n := s!"lv{i}"
     let width := representation plan (.term i)
+    if let .truncWord p a := node then
+      let x := inWidth plan arg (bitWidth p) a
+      let valid := s!"({x} < {truncLimit p})"
+      let safe := s!"(({floatType p})({valid} ? {x} : ({ctype (bitWidth p)})0))"
+      body := body.push s!"      replay |= {convert ("!" ++ valid) "vv_ieee_lane_u32"};"
+      body := body.push s!"      const vv_ieee_lane_words {n} = (vv_ieee_lane_words){convert safe "vv_ieee_lane_i64"};"
+      mayReplay := true
+      continue
     if let .zeros side x := node then
       let narrow := plan.wordCap x < UInt32.size
       let value := inWidth plan arg (if narrow then .unsigned32 else .word) x
@@ -241,18 +259,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
 def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
     (admittedByteLoans : Bool) (replay : Unit → Array String) : Option (String × String) := do
   let (target,body) ← group? plan writes place arg replay
-  let start := arg (.reg plan.counter)
-  let limit := arg plan.limit
-  let mut lines := #[s!"if ({start} < {limit} && {limit} - {start} >= VV_IEEE_LANES) " ++ "{",
-    s!"  uint64_t lane_count = {limit} - {start};"]
-  for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
-  let controls := if plan.body.ambientBinary then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
+  let controls := if plan.body.ambient then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
   let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", controls] ++ guards)
-  lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {"]
+  let mut lines := #[s!"  if ({test})" ++ " {", "    do {"]
   lines := lines ++ body
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
   return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
-    "    } while (lane_count >= VV_IEEE_LANES);", "  }", "}"]).toList))
+    "    } while (lane_count >= VV_IEEE_LANES);", "  }"]).toList))
 
 end Vive.Core.Native.PackedLanes

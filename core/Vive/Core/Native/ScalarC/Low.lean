@@ -29,7 +29,7 @@ def reduced (w : Worker) : Formula → Option Expr
   | .word (.lit n) => some (.literal .u64 n.toUInt32.toNat)
   | .binary op x y => do
     guard (LowWord.modular op)
-    Workers.wordBinary op (Workers.small (← (layout w).arg x)) (Workers.small (← (layout w).arg y))
+    return Workers.wordBinary op (Workers.small (← (layout w).arg x)) (Workers.small (← (layout w).arg y))
   | _ => none
 
 inductive Expression (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (dst : Nat) (f : Formula) (e : Expr) : Prop where

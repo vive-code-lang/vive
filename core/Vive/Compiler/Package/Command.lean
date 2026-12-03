@@ -50,14 +50,17 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   for r in u.records do names := names.erase r.name
   return names.toList
 
-private def emit (input output : String) : IO PUnit := do
+private def emit (input output : String) : IO (Option (String × Nat)) := do
   let request ← JsonInput.readFile input
-  let product ← IO.ofExcept <| match request with
-    | .arr _ => fromJson? request >>= renderState
-    | _ => (fromJson? request >>= render).map NativeProduct.files
+  let (product, boundary) ← IO.ofExcept <| match request with
+    | .arr _ => (fromJson? request >>= renderState).map fun files => (files,none)
+    | _ => (fromJson? request >>= render).map fun p =>
+      let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
+      (p.files,split)
   IO.FS.writeFile output product.code
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
+  return boundary
 
 private structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
@@ -182,13 +185,12 @@ private def run (mode input output : String) : IO PUnit := do
         let workers := l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)
         pure (recipe.symbol,JsonOutput.encode (LoopReport.packageProfiles workers))
       return ← IO.FS.writeFile output (JsonOutput.object profiles).compress
-    | "emit" => return ← emit input output
+    | "emit" => return ← discard (emit input output)
     | "emit-many" => do
       let paths : List (String × String) ← read input
       let jobs ← paths.mapM fun (src,dst) => IO.asTask (emit src dst)
-      for result in jobs.map Task.get do
-        IO.ofExcept result
-      return
+      let sizes ← (jobs.map Task.get).mapM IO.ofExcept
+      return ← IO.FS.writeFile output (toJson (sizes.filterMap id)).compress
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
   IO.FS.writeFile output data.compress
   return

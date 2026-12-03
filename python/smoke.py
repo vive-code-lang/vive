@@ -21,7 +21,7 @@ def exercise(work):
     # The C++ caller embeds the same export that ctypes uses by address.
     # Editing its Surface callee must rebuild the caller in the same Ninja run.
     with (package / "vive.toml").open("a") as manifest:
-        manifest.write('\n[native]\ninline = ["vive_packet_accept"]\n')
+        manifest.write('\n[native]\nsplit_headers = true\ninline = ["vive_packet_accept"]\n')
     product = work / "packet.so"
 
     def build():
@@ -81,8 +81,15 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
         return {p.name: p.stat().st_mtime_ns for p in (bundle / "packet").glob("*.c")}
 
     initial = timestamps()
+    (bundle / "linked.cc").write_text("""#include "package-decls.h"
+bool linked(uint8_t *input, uint64_t *result) {
+    return vive_packet_accept(input, 4, 0, result);
+}
+""")
     (bundle / "main.cc").write_text("""#include "vive_index.abi.h"
+#include "inline/client.h"
 #include "package.h"
+bool linked(uint8_t *, uint64_t *);
 #include "vive_convert.abi.h"
 #include "vive_edit.abi.h"
 extern "C" void binary_rows(void);
@@ -90,6 +97,7 @@ int main(int argc, char**) {
     binary_rows();
     uint64_t result;
     uint8_t input[4] = {};
+    if (!linked(input, &result) || result != unsigned(argc - 1)) return 1;
     if (!vive_packet_accept(input, 4, 0, &result) || result != unsigned(argc - 1)) return 1;
     uint8_t row[4 * 33] = {0, 128, 129, 63}, out[2 * 33];
     if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != 130 || out[1] != 63) return 2;
@@ -100,7 +108,9 @@ int main(int argc, char**) {
 """)
     (bundle / "CMakeLists.txt").write_text("""cmake_minimum_required(VERSION 3.19)
 project(consumer LANGUAGES C CXX)
-add_executable(consumer main.cc binary_rows.c)
+add_executable(consumer main.cc linked.cc binary_rows.c)
+target_precompile_headers(consumer PRIVATE
+  "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/packet/package-decls.h>")
 target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
 target_compile_options(consumer PRIVATE -fno-fast-math -ffp-contract=off)
 if(VIVE_MODULE)
@@ -142,9 +152,12 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     configure(build, "-G", "Ninja", f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")
     run(build)
     assert timestamps() == initial
+    linked = next(build.rglob("linked.cc.o"))
+    original = linked.stat().st_mtime_ns
     policy = package / "policy.vive"
     policy.write_text(policy.read_text().replace("value != 0", "value == 0"))
     run(build, "edited")
+    assert linked.stat().st_mtime_ns == original
     updated = timestamps()
     assert updated.keys() == initial.keys()
     changed, = (k for k in initial if updated[k] != initial[k])

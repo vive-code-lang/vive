@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.SignedShift
+import Vive.C.Scalar.WordHelper
 import Vive.C.Scalar.WordProduct
 
 /-!
@@ -79,6 +79,33 @@ private def unary? : String → Option Unary
   | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
   | _ => none
 
+def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : String) (ts : Tokens) :
+    Option (Expr × Tokens) := do
+  if let some fn := Counter.builtin? id then
+    guard scope.intrinsics
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return (.builtinCount fn arg,rest)
+  if let some fn := Counter.parse? id then
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return (.wordCount fn arg,rest)
+  if id == "vv_word_product" then
+    let (x,.symbol "," :: ts) ← expr ts | none
+    let (y,.symbol ")" :: .symbol "." :: .name field :: rest) ← expr ts | none
+    return (← WordProduct.field? field (WordProduct.full x y),rest)
+  if let some fn := WordHelper.Kind.parse? id then
+    let (x,.symbol "," :: ts) ← expr ts | none
+    let (y,.symbol ")" :: rest) ← expr ts | none
+    return (fn.call x y,rest)
+  if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)
+  let builtin := scope.intrinsics && (id == "__builtin_elementwise_min" || id == "__builtin_elementwise_max")
+  unless id == "vv_word_min" || id == "vv_word_max" || builtin do return ← primary scope (.name id :: .symbol "(" :: ts)
+  let (x,.symbol "," :: ts) ← expr ts | none
+  let (y,.symbol ")" :: rest) ← expr ts | none
+  if builtin then return (.elementwise (id == "__builtin_elementwise_max") x y,rest)
+  return (.wordExtreme (id == "vv_word_max") x y,rest)
+
 mutual
   def head : Nat → Scope → Tokens → Option (Expr × Tokens)
     | 0,_,_ => none
@@ -89,31 +116,8 @@ mutual
       let (yes,.symbol "," :: ts) ← read k scope 1 ts | none
       let (no,.symbol ")" :: rest) ← read k scope 1 ts | none
       return (.wordSelect test yes no,rest)
-    | k+1,scope,.name id :: .symbol "(" :: ts => do
-      if let some fn := Counter.builtin? id then
-        guard scope.intrinsics
-        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return (.builtinCount fn arg,rest)
-      if let some fn := Counter.parse? id then
-        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return (.wordCount fn arg,rest)
-      if id == "vv_word_product" then
-        let (x,.symbol "," :: ts) ← read k scope 1 ts | none
-        let (y,.symbol ")" :: .symbol "." :: .name field :: rest) ← read k scope 1 ts | none
-        return (← WordProduct.field? field (WordProduct.full x y),rest)
-      if let some width := SignedShift.width? id then
-        let (x,.symbol "," :: ts) ← read k scope 1 ts | none
-        let (y,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return (SignedShift.call width x y,rest)
-      if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
-        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)
-      let builtin := scope.intrinsics && (id == "__builtin_elementwise_min" || id == "__builtin_elementwise_max")
-      unless id == "vv_word_min" || id == "vv_word_max" || builtin do return ← primary scope (.name id :: .symbol "(" :: ts)
-      let (x,.symbol "," :: ts) ← read k scope 1 ts | none
-      let (y,.symbol ")" :: rest) ← read k scope 1 ts | none
-      if builtin then return (.elementwise (id == "__builtin_elementwise_max") x y,rest)
-      return (.wordExtreme (id == "vv_word_max") x y,rest)
+    | k+1,scope,.name id :: .symbol "(" :: ts =>
+      readCall (read k scope 1) scope id ts
     | k+1,scope,.name id :: .symbol "[" :: ts => do
       let table ← scope.tables.lookup id
       let (index,.symbol "]" :: rest) ← read k scope 1 ts | none

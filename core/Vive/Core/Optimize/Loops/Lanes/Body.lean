@@ -130,7 +130,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         pc := other
       else return ← none
     | .step (.call name _ actuals windows) next _ =>
-      lap ← Helpers.expand effects name lap actuals windows (ambientBinary := true)
+      lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
       pc := next
     | .step op next _ =>
       lap ← lap.primitive ty op
@@ -190,7 +190,7 @@ def Plan.signed32 (plan : Plan p) (value : Value) : Bool :=
   (value.range plan.ranges.get.facts).signed32
 
 def Plan.hasFloat (plan : Plan p) : Bool :=
-  plan.body.terms.any fun term => match term with | .scalar _ => true | _ => false
+  plan.body.terms.any fun t => t matches .scalar _ | .truncWord ..
 
 def Plan.spans (plan : Plan p) : List Span :=
   plan.body.requiredSpans.eraseDups
@@ -287,15 +287,45 @@ def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run d
       if let some b := backing.at? plan.header s.view then origins := origins.insert s.view b
   return {plan with origins}
 
+private def markTerm (used : Array Bool) : Value → Array Bool
+  | .term i => used.set! i true
+  | _ => used
+
+structure AmbientEffects where
+  mayRefuse : Bool := false
+  observe : Array Nat := #[]
+
+def AmbientEffects.staged (effects : AmbientEffects) : Bool :=
+  effects.mayRefuse || !effects.observe.isEmpty
+
+/-- A final store or an input to another status-changing operation is
+    consumed each lap. A word expression may discard bits or select the
+    other arm. A final register writeback observes only the last lap. -/
+def Body.ambientEffects (body : Body) : AmbientEffects := Id.run do
+  unless body.ambient do return {}
+  let mut effects : AmbientEffects := {}
+  let mut used := Array.replicate body.terms.size false
+  let mut written : Std.HashSet Nat := {}
+  for (span,value) in body.fields.toList.reverse do
+    -- A later store to this view might overwrite the result.
+    unless written.contains span.view do used := markTerm used value
+    written := written.insert span.view
+  for n in [:body.terms.size] do
+    let i := body.terms.size - 1 - n
+    let node := body.terms[i]!
+    if node.changesFPStatus then
+      if node matches .truncWord .. then effects := {effects with mayRefuse := true}
+      unless used[i]! do effects := {effects with observe := effects.observe.push i}
+      used := node.operands.foldl markTerm used
+  return effects
+
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.
 Reads with dead values still contribute their required range to the preflight. -/
 def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool := Id.run do
-  let mark := fun (used : Array Bool) v => match v with
-    | Value.term i => used.set! i true | _ => used
   let tests := if includeTests then plan.body.tests.toList else []
   let roots := tests.flatMap (fun t => [t.left,t.right]) ++
     plan.body.fields.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
-  let mut used := roots.foldl mark (Array.replicate plan.body.terms.size false)
+  let mut used := roots.foldl markTerm (Array.replicate plan.body.terms.size false)
   -- Floating arithmetic can set the admitted FP environment even when no
   -- register observes its result bits.
   for i in [:used.size] do
@@ -303,7 +333,7 @@ def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool := Id.run
   for n in [:used.size] do
     let i := used.size - 1 - n
     if used[i]! then
-      used := plan.body.terms[i]!.operands.foldl mark used
+      used := plan.body.terms[i]!.operands.foldl markTerm used
   return used
 
 end Vive.Core.Loops.Lanes

@@ -190,6 +190,19 @@ private def countCase : IO Unit := do
   if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
     throw (IO.userError "validated an incorrect portable shift")
 
+-- Averaging within each byte rounds up in both helper bodies.
+private def packedCase : IO Unit := do
+  let text := "places: word\nfn run a b -> value\n  value = lane.avg_up(a,b,8)\n"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource text)
+  let l ← IO.ofExcept (Lowering.prepare graph "run" "packed_" false)
+  let unit ← IO.ofExcept l.render
+  let inspect := ScalarC.inspectBody l.graph "run" (l.toModule.symbol "run")
+  worker (← IO.ofExcept (inspect unit)) 0xff03 0xfe02 (some 0xff03)
+  for (before,after) in [("packed_lane","other_lane"),("z = (x | y)","z = (x & y)"),("b >> (i * 8)","b >> 8")] do
+    let declarations := unit.declarations.map (·.replace before after)
+    if (inspect {unit with declarations}).isOk then
+      throw (IO.userError s!"validated a lane average after changing {before} to {after}")
+
 private def signExtendCase : IO Unit := do
   let name := "word_sign_extend"
   let source ← Vive.Compiler.load "std/signed_arithmetic.vive"
@@ -252,6 +265,7 @@ private def loopCase : IO Unit := do
 def main : IO Unit := do
   loopCase
   signExtendCase
+  packedCase
   popcountCase
   sumCase
   countCase
