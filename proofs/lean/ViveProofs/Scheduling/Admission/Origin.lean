@@ -27,7 +27,7 @@ instance : Origin Frontend where
   parent f name := match f.checked.functions.find? (·.decl.name.text == name) with
     | some fn => .ok fn
     | none => .error s!"missing scope parent '{name}'"
-  check := @Borrowed.certifyFrontend
+  check f graph names key target denials := Borrowed.certifyFrontend f graph names key target denials
 
 instance : Origin Declarations where
   program := Borrowed.Program.catalog
