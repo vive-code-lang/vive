@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Logical.Parameters
+import Vive.Surface.Frame.Logical.Schema
 
 namespace Vive.Surface.Frame.Logical
 
@@ -101,66 +101,18 @@ def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header :=
     let frame ← liftM <| Source.Signature.parse words
     let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
     return ⟨{header,procedure := some ⟨n,frame,cold⟩},[],[],[],#[]⟩
-  let declared ← parameters [")"] .inputs defaults
-  Surface.expect ")"
-  let inputs := declared.filter (·.mode != "out")
-  let explicit := declared.filter (·.mode == "out")
-  let byName := Std.HashMap.ofList (declared.map fun p => (p.name,p))
-  let types := { defaults with named := declared.foldl (fun env p => env.insert p.name p.ty) defaults.named }
-  let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] .results types else pure []
-  let mut failure := #[]
-  let mut errorOutputs := #[]
-  if ← Surface.accept "!" then
-    repeat
-      let field ← symbol
-      failure := failure.push field
-      if ← Surface.accept ":" then
-        errorOutputs := errorOutputs.push ⟨field,← parseWord [",","=","<eof>"],""⟩
-      else if !byName.contains field && !outputs.any (·.name == field) then
-        if let some ty := defaults.lookup field then errorOutputs := errorOutputs.push ⟨field,ty,""⟩
-      discard <| Surface.accept ","
-      if ["=","<eof>"].contains (← Surface.peek).text then break
-  let returned := inputs.filter (·.mode == "take")
-  for result in outputs do
-    if let some input := byName[result.name]? then
-      unless ["out","take"].contains input.mode && result.ty == input.ty do
-        Surface.syntaxError site s!"success result '{result.name}' must match a result place or a taken input"
-  let rest := (outputs ++ errorOutputs.toList).filter fun p => !byName.contains p.name
-  for p in errorOutputs do
-    if byName[p.name]?.any (·.ty != p.ty) then
-      Surface.syntaxError site s!"conflicting failure type for '{p.name}'"
-  unless Vive.allDistinct ((declared ++ rest).map (·.name)) do Surface.syntaxError site "duplicate parameter or output"
-  unless Vive.allDistinct (outputs.map (·.name)) do Surface.syntaxError site "duplicate success output"
-  unless Vive.allDistinct failure.toList do Surface.syntaxError site "duplicate failure place"
-  let retained := inputs.filter (·.mode != "take") |>.map (·.name)
-  let allowed := (returned ++ explicit ++ rest).map (·.name)
-  for f in failure do
-    unless allowed.contains f do Surface.syntaxError site s!"unknown or already retained failure place '{f}'"
-  let formals := declared.flatMap fun p =>
-    (if p.mode == "val" then ["val"] else []) ++
-    [p.name ++ (if p.mode == "out" then "?:" else ":") ++ p.ty]
-  let args := formals ++ rest.map (fun p => p.name ++ "?:" ++ p.ty)
-  let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
-  let exit := fun (xs : List String) =>
-    if retained.length == inputs.length then "=" :: xs else clause (retained ++ xs)
-  let words := ["in"] ++ clause args ++ ["ok"] ++ exit (outputs.map (·.name)) ++
-    ["err"] ++ exit failure.toList
-  let frame ← liftM <| Source.Signature.parse words
-  let ordinary := (inputs.filter (·.mode.isEmpty)).map (·.name)
-  let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
-    if ordinary.contains f.name then some i else none
-  let logical : Source.LogicalCall := {
-    edits := (inputs.filter (·.mode == "edit")).map (·.name)
-    consumed := returned.map (·.name)
-    success := outputs.map (·.name), failure := failure.toList }
-  let frame := {frame with requiredReadOnly, logical := some logical}
+  let ports ← readPorts defaults
+  let schema := ports.schema defaults
+  schema.validate site
+  let words := schema.words
+  let frame := schema.enrich (← liftM <| Source.Signature.parse words)
   let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
   let tail ← if ← Surface.accept "=" then do
     let c ← get
     pure (c.tokens.extract c.pos (c.tokens.size-1))
     else do Surface.expect "<eof>"; pure #[]
-  return {declaration := {header, procedure := some ⟨n,frame,cold⟩}, inputs,outputs,
-          failure := failure.toList, expression := tail}
+  return {declaration := {header, procedure := some ⟨n,frame,cold⟩}, inputs := schema.inputs,
+          outputs := schema.outputs, failure := schema.failure, expression := tail}
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let ts ← lexFrame path text line
