@@ -118,8 +118,9 @@ theorem accepted (ok : check p = .ok g) : Records g.records ∧ ∀ q ∈ g.proc
   obtain ⟨i,at_i⟩ := List.mem_iff_getElem?.mp slot
   exact (all (s,i) (List.mem_zipIdx_iff_getElem?.mpr at_i)).1
 
-theorem Valid.append (h : Valid rs origin xs) (plain : Free ys) : Valid rs origin (xs ++ ys.map cell) :=
-  (Appends.plain xs (ys.map cell) (List.forall_mem_map.mpr plain)).keeps h
+theorem Valid.append (h : Valid rs origin xs) (plain : Free ys) : Valid rs origin (xs ++ ys.map cell) := by
+  have expansion : Appends rs origin xs (xs ++ ys.map cell) := Appends.plain xs _ (List.forall_mem_map.mpr plain)
+  exact expansion.keeps h
 
 theorem Ready.extended (h : Ready rs d) (more : Extended d q) : Ready rs q := by
   obtain ⟨xs,extra,free⟩ := more.locals
