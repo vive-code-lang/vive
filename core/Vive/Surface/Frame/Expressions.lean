@@ -1299,7 +1299,11 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       let body ← freshLabel
       let advance ← freshLabel
       let stop ← freshLabel
-      emit s ["set",i,if indexed then lower else "0"]
+      let first := if indexed then lower else "0"
+      if (← get).observed.isSome then
+        modify fun st => {st with observed := st.observed.map fun o =>
+          {o with counts := o.counts.push ⟨index,first,upper,i,test,body,advance,stop⟩}}
+      emit s ["set",i,first]
       mark s test; emit s ["lt",i,upper,"->",body,stop]
       mark s body
       if indexed then emit s ["set",visible,i]

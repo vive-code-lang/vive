@@ -22,5 +22,6 @@ import ViveProofs.Renderer
 import ViveProofs.Scheduling
 import ViveProofs.Specification
 import ViveProofs.Surface
+import ViveProofs.Traversal
 import ViveProofs.Turing
 import ViveProofs.Typing
