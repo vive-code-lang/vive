@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
+import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
@@ -48,7 +49,13 @@ exact line tokens to the declaration, header and body reader. `File.Document.ind
 recovers every source row number and interval. `File.procedure_site`
 locates each ordinary procedure’s contiguous header, body and closing
 `end`. `File.Site.positions` identifies its header and all instructions
-at their original line numbers. `File.Interval.labels_iff` relates
+at their original line numbers. `File.procedure_named` gives the authored
+site and exact nominal substitution for physical Core in any imported
+scope. `File.Original.prepared` applies to a cache prepared from that
+text. `File.NamedSite.original` traces every instruction at its body
+index, preserving its file, line, column, label and opcode. `File.NamedSite.fault`
+recovers the complete authored tokens of a literal fault.
+`File.Interval.labels_iff` relates
 the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
