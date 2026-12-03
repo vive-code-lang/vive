@@ -68,7 +68,7 @@ private def returned (site : Site) (ok : Bool) (es : List Expr) : Read (Returned
   let some exits := (← read).source.body.logical | throw "expected logical return"
   let out := exitNames exits ok
   let s ← get
-  let scope : ExitScope := ⟨s.scope.names,s.types⟩
+  let scope : ExitScope := ⟨s.scope.names,s.types,(← read).source.environment.shapes⟩
   let values ← publish site scope es out
   if h : values.map ReturnedPlace.destination = out ∧ es.length = values.length ∧ scope.Agrees es values then
     let last ← label

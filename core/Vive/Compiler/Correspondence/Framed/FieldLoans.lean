@@ -270,18 +270,29 @@ inductive Opened (p : Frame.Order.Program) : Nat → List String → List Node �
       (home : ((slots p)[sub]?).bind (·.placeHome) = some (start,i))
       (rest : Opened p sub ks route leaf) : Opened p start (name::ks) (⟨i,sub⟩::route) leaf
 
-theorem Opened.of_locate (full : locate p slot fields = .ok (leaf,{})) :
-    ∃ route, Opened p slot fields route leaf := by
+def trail (p : Frame.Order.Program) (start : Nat) : List String → List Node
+  | [] => []
+  | k::ks =>
+    match child? p start k with
+    | none => []
+    | some sub =>
+      let ordinal := (((slots p)[sub]?.bind (·.placeHome)).map Prod.snd).getD 0
+      ⟨ordinal,sub⟩ :: trail p sub ks
+
+theorem Opened.traced (full : locate p slot fields = .ok (leaf,{})) :
+    Opened p slot fields (trail p slot fields) leaf := by
   induction fields generalizing slot with
-  | nil => cases full; exact ⟨[],.root⟩
+  | nil => cases full; exact .root
   | cons k ks ih =>
     cases picked : child? p slot k with
     | some sub =>
       rw [locate,picked] at full
       obtain ⟨i,s,get,base,member⟩ := child_spec picked
-      obtain ⟨path_,rest⟩ := ih full
       have key : typeOf p sub = s.ty := by simp [typeOf,slots,get]
-      exact ⟨_,.field (key.symm ▸ member) (by simp [slots,get,base]) rest⟩
+      have home : ((slots p)[sub]?).bind (·.placeHome) = some (slot,i) := by simp [slots,get,base]
+      rw [trail,picked]
+      simp only [home,Option.map_some,Option.getD_some]
+      exact .field (key.symm ▸ member) home (ih full)
     | none =>
       rw [locate,picked] at full
       obtain ⟨path_,hit,eq⟩ := Result.bind_ok full
@@ -290,6 +301,9 @@ theorem Opened.of_locate (full : locate p slot fields = .ok (leaf,{})) :
       cases same
       have bad := (Layout.of_resolve found).2
       cases bad
+
+theorem Opened.of_locate (full : locate p slot fields = .ok (leaf,{})) :
+    ∃ route, Opened p slot fields route leaf := ⟨_,Opened.traced full⟩
 
 theorem Opened.layout (h : Opened p slot fields route leaf) :
     Layout p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin

@@ -55,12 +55,12 @@ private theorem packed (x : Group k) (y : k.adds) : (installed k).value (model k
   change Value.record [(t.row.put (Supply.index t) x.val.key).storage,(Supply.changed t x.val.key k.issued).owner,
     .word (mask t.cap),.word ((env k x).scalar (length k)),.word ((env k x).scalar (vacancy k))]=_
   rw [top x y,free x y,Table.owner,placing,Supply.target (sound x),Supply.cap,Supply.bytes]
-private theorem newOwner (x : Group k) : (next k).value (model k x)=(result k x.val).t.owner := by
+theorem newOwner (x : Group k) : (next k).value (model k x)=(result k x.val).t.owner := by
   unfold next result; dsimp only
   split
   · exact packed x (by assumption)
   · rfl
-private theorem memory (x : Group k) : (env k x).memory (mem k)=(result k x.val).mem := by
+theorem memory (x : Group k) : (env k x).memory (mem k)=(result k x.val).mem := by
   unfold mem result; dsimp only
   split <;> rfl
 

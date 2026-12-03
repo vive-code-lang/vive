@@ -128,7 +128,12 @@ end
         assert run['native']['mutableBytes'] == written
 
 
-def joined_word_guards(source):
+def word_guards(tmp):
+    source = tmp/'same.vive'
+    source.write_text('proc same in x:word ok = err =\n  locals y:word\n  add y x 0\n  le x y ?\n  return ok\nend\n')
+    guard, = json.loads(opt('inspect', source, 'same', '--through', 'guards', '--json'))['solver']['guards']
+    assert guard['decision'] is True
+    source = CORE/'tests/integration/checked_optimizer/accesses.vive'
     report = json.loads(opt('inspect', source, 'guarded_byte', '--through', 'guards',
                             '--at', ' 17', '--json'))['solver']
     entry, joined = report['guards']
@@ -313,7 +318,7 @@ def main():
         opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
         reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
         assert any(x['proved'] for x in reduced['accesses'])
-        joined_word_guards(CORE/'tests/integration/checked_optimizer/accesses.vive')
+        word_guards(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)

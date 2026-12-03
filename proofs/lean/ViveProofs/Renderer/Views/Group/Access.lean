@@ -7,7 +7,7 @@ import Vive.Core.Native.BoundsProof
     the selected export to this invocation with its actual windows. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group Optimizer
-variable {p : Checked} {unit : C.TranslationUnit} {im : Image p root sym unit}
+variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
 variable {f : Member p unit.definitions} {pc : Nat} {policy : RunPolicy}
 variable (cur : Current im notes policy scope m f start pc s c)
 variable (stack : Stack im notes policy scope m f start ks ls)

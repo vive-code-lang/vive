@@ -34,7 +34,7 @@ def input (b : Bridge f g site xs ws y n) (s : Slots) := entrySlots g.proc (Tran
 
 end
 
-structure Current (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
+structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) : Prop where
   member : f ∈ im.all
   gates : Allowed f.gates start
@@ -45,7 +45,7 @@ structure Current (im : Image p root sym unit) (notes : Core.Typing.Notes) (poli
   storage : Storage f.worker.vars.length m s c
   permits : Within (footprint f.worker.vars c) scope
 
-inductive Stack (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
+inductive Stack (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
     Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
   | root (form : Interface im.top f) : Stack im notes policy scope m f start [] []
   | push {f g : Member p unit.definitions} {site : Site} (b : Bridge f g site xs ws y n) (where_ : Invocation b pc)
@@ -54,7 +54,7 @@ inductive Stack (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy
       (older : Stack im notes policy scope m f start ks ls) (form : Interface g current) :
       Stack im notes policy scope m current (input b s) (parked b pc s parents :: ks) (saved b c :: ls)
 
-inductive Related (im : Image p root sym unit) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
+inductive Related (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (initial : Memory) : Machine.Next → C.Views.Program.Next → Prop where
   | next (cur : Current im notes policy scope m f start pc s c)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
@@ -63,7 +63,7 @@ inductive Related (im : Image p root sym unit) (notes : Core.Typing.Notes) (poli
       (st : Storage im.definition.worker.vars.length m s c) (edits : Confined scope initial m) :
       Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
 
-variable {im : Image p root sym unit} {m next : Memory} {scope : Addresses}
+variable {cfg : Fields p root} {im : Image p root sym unit cfg} {m next : Memory} {scope : Addresses}
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c :=

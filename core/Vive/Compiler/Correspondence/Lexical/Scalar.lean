@@ -85,7 +85,18 @@ def comparison (signed : Bool) (r : WordRelation) (x y : UInt64) :=
   if signed then boolWord (SignedWord.holds r (SignedWord.integer x) (SignedWord.integer y))
   else boolWord (r.holds x.toNat y.toNat)
 
+inductive WordForm where
+  | select (op : Core.IR.Cmp)
+  | count (end_ : BitEnd)
+  deriving Repr,DecidableEq,Inhabited
+
+def WordForm.eval : WordForm → Packet → Option Packet
+  | .select op,[a,b,x,y] => some [if op.eval a b then x else y]
+  | .count end_,[x] => some [end_.count x]
+  | _,_ => none
+
 inductive Scalar where
+  | form (op : WordForm) (args : List Scalar)
   | lit (w : UInt64)
   | var (name : Binding)
   | restrict (range : Shape) (arg : Scalar)
@@ -119,6 +130,7 @@ def Scalar.value (vars : Scope) : Scalar → Computation (Option Packet)
     (value vars b).asWord.thenSome fun y => .done (some [comparison signed r x y])
   | .choose test yes no => (value vars test).asWord.thenSome fun x =>
     if x = 1 then value vars yes else value vars no
+  | .form op args => (Scalar.operands vars args).thenSome fun values => .done (op.eval values)
   | .wordOp op a b => (value vars a).asWord.thenSome fun x =>
     (value vars b).asWord.thenSome fun y => .done (some [op.eval x y])
   | .isolated args body => (value vars args).thenSome fun ws => value [(.actuals,ws)] body

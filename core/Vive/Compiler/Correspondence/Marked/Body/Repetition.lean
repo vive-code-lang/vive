@@ -85,7 +85,7 @@ def loopWhile (ports : Ports) (site : Surface.Site) (written : Std.HashSet Strin
       match s.carry s with
       | .error why => .unsupported why
       | .ok xs =>
-        .stop (.enter site ⟨xs,s.moving written⟩ (fun ps => (resumeWhile check body s k ps).protocol ports 0))⟩
+        .stop (.enter site ⟨xs,s.moving written⟩ (fun ps => s.interpret ports 0 (resumeWhile check body s k ps)))⟩
 
 /-- The counted backedge preserves the endpoint and every owner while
 advancing the implicit source index by exactly one in natural numbers. -/
@@ -131,7 +131,7 @@ def loopCount (ports : Ports) (name : Surface.Token) (bound : Atom) (written : S
       | .ok values =>
         let xs := [Atom.literal 0,bound] ++ values
         let inputs := SavedInputs.mk xs ([true,false] ++ s.moving written)
-        let round := fun ps => (resumeCount name body s k ps).protocol ports 0
+        let round := fun ps => s.interpret ports 0 (resumeCount name body s k ps)
         .stop (.enter name.toSite inputs round)⟩
 
 end Vive.Compiler.Correspondence.Marked.Body

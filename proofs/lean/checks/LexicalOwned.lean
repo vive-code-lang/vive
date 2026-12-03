@@ -52,6 +52,10 @@ run_cmd do
     unless tested do throwError "missing original literal"
 
   -- The converse reconstructs each request from public operands.
+  let heap := "../../core/bench/algorithms/heap.vive"
+  let countResource := "../../surface/authoring/count-resource/control.vive"
+  let quiet := "resources/stack-four/controls/count-single-owner.vive"
+  let counted := "collections/counted/candidate.vive"
   let vector := "inference/private-resource-view-results/candidate/application.vive"
   let vectorLib := "../../core/std/vector_transfer.vive"
   let scopedDir := "context/scoped-recovery/"
@@ -59,6 +63,15 @@ run_cmd do
   for (path,lib,name) in [
       ("host-fields/captures/text-slice.vive",host,"run"),
       ("numeric/shifts/host.vive",host,"run"),
+      ("resources/count-iteration/acquirers/refusals/inner-for-endpoint-in-while/source.vive",countResource,"run"),
+      ("algorithms/one-head-history/source.vive",heap,"run"),
+      ("resources/count-iteration/additional/owning-zero-exit/candidate.vive",countResource,"early"),
+      ("iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive",heap,"run"),
+      ("libraries/variant-results/owners.vive",dir ++ "libraries/variant-results/provider.vive","receive"),
+      ("resources/count-iteration/additional/nested/candidate.vive",countResource,"scan_nested"),
+      (quiet,dir ++ "resources/stack-four/library.vive","probe"),
+      (counted,"../../core/std/owned_vector.vive","run"),
+      ("host-ordering/captured/candidate.vive",ordering,"run"),
       (vector,vectorLib,"is_empty"),
       (vector,vectorLib,"same_pop"),
       ("pattern-scope-composition/normal-tools/after.vive",provider,"via_read"),
@@ -66,8 +79,25 @@ run_cmd do
       ("resources/finalizer-owned-results/copyable-nonzero-payload.vive",outcomes,"run")] do
     let files ← Coverage.loadFile (dir ++ path) (some lib)
     let .client cat := files.evidence | throwError "missing lexical catalogue"
+    let some worker := files.program.procs.find? (fun q => q.decl.origin == files.root && q.decl.sourceName == name)
+      | throwError "missing lexical worker {name}"
+    let name := worker.decl.name
     let local_ ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat name)
     let verified ← IO.ofExcept local_.equivalence
+    if path == counted || path == quiet then
+      let worker := verified.worker
+      let mut changed := false
+      for (instr,pc) in worker.code.zipIdx do
+        let .step (.bin .add dst src (.lit 1)) y n := instr | continue
+        let altered := worker.withCode (worker.code.set! pc (.step (.bin .add dst src (.lit 0)) y n))
+        let g := {local_.graph with procs := local_.graph.procs.map fun q => if q.decl.name == name then altered else q}
+        if path == quiet && (Lexical.Owned.Exact.progress g altered).isOk then
+          throwError "accepted a silent loop with a stationary index"
+        if (Lexical.Owned.Exact.verify verified.source g).isOk then
+          throwError "accepted unchanged index at counted backedge"
+        changed := true
+        break
+      unless changed do throwError "missing count increment"
     if path == vector then
       unless (verified.source.contracts name).grants == [0] do throwError "missing public grant in vector reply"
     if path == scopedDir ++ "candidate-main.vive" then

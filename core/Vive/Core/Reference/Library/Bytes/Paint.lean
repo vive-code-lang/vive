@@ -8,9 +8,6 @@ import Vive.Core.Reference.Library.Bytes.Model
 namespace Vive.Core.Reference.Library.Bytes
 
 open Interleaving (valid Confined)
-def Backed (m : Memory) (v : ByteView) := v.length=0 ∨ valid m v
-theorem Backed.nonempty (h : Backed m v) (inside : i<v.length) : valid m v :=
-  h.resolve_left (fun e => by rw [e] at inside; contradiction)
 
 private theorem revert_ (h : Confined w m n) : Confined w n m :=
   ⟨by rw [h.frame],h.count.symm,fun i => (h.extent i).symm,fun i j out => (h.outside i j out).symm⟩

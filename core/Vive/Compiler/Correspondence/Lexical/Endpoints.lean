@@ -67,10 +67,19 @@ def Endpoint.eval (v : Inputs) : Endpoint Terms → Endpoint
   unfold accept
   cases d.position <;> simp [Endpoint.eval, Scope.eval, Scope.mapValues]
 
+def Position.fresh (p : Position) (w : Worker) :=
+  if w.proc.code[p.pc]? matches some .fault then [] else
+  w.outputs.filter fun i => !p.layout.any (·.2.places.contains (.reg i))
+
+theorem Position.vacant {w : Worker} (ok : Lexical.vacant s w.outputs) (p : Position) : Lexical.vacant s (p.fresh w) := by
+  unfold fresh; split
+  · intro i h; cases h
+  · exact fun i h => ok i (List.mem_filter.mp h).1
+
 def Endpoint.holds (w : Worker) (here : Site) (slots : Slots) : Endpoint → Prop
   | .impossible => False
   | .active pos vars => here = .here pos.pc ∧ slots.size = w.proc.decl.slots.length ∧
-    vacant slots w.outputs ∧ vacant slots (w.vacancies pos.pc) ∧ Located slots pos.layout vars
+    vacant slots (pos.fresh w) ∧ vacant slots (w.vacancies pos.pc) ∧ Located slots pos.layout vars
   | .answer value => here = .stop (w.encoding.flag value) ∧ w.encoding.present w.output w.result value slots
 
 private theorem read_outputs (h : represents slots ((List.range' i width).map IR.Arg.reg) ws) :
@@ -129,7 +138,7 @@ def Endpoint.check (w : Worker) (n : Node) (at_ : Endpoint Terms) :
   | .impossible => throw "unreachable continuation"
   | .active pos vars =>
     if hit : n.site = .here pos.pc then
-      let vac ← checkVacant n.state w.outputs
+      let vac ← checkVacant n.state (pos.fresh w)
       let holes ← checkVacant n.state (w.vacancies pos.pc)
       let valid ← n.state.locate pos.layout vars
       return ⟨fun hv => ⟨hit,hv.size,vac.down hv,holes.down hv,valid.down hv⟩⟩

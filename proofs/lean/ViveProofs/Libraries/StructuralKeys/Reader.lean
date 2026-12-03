@@ -50,6 +50,7 @@ def worker [DecidableEq Instr] (kind : Kind) (p : Checked) (q : CheckedProc) (k 
     return ⟨Owned.hashed t child.down body.down⟩
 
 structure Witness (rs : List Record) (p : Checked) (q : CheckedProc) (kind : Kind) (ty : Ty) where
+  ordinary : q.decl.nativeLeaf = none
   plan : Plan
   declared : Declared rs (useOf kind) ty plan
   meaning : Meaning kind p q plan
@@ -63,7 +64,8 @@ def inspect [DecidableEq Instr] (rs : List Record) (p : Checked) (q : CheckedPro
     | throw s!"{ty.spelling}: no declared {kind.name} traversal"
   let some valid := worker kind p q plan
     | throw s!"{q.decl.name}: unsupported {kind.name} implementation for {ty.spelling}"
-  return ⟨plan.val,plan.property,valid.down⟩
+  if local_ : q.decl.nativeLeaf.isNone then return ⟨Option.isNone_iff_eq_none.mp local_,plan.val,plan.property,valid.down⟩
+  throw s!"{q.decl.name}: expected an ordinary worker"
 
 theorem Witness.agrees (a : Witness rs p left op ty) (b : Witness rs g right kind ty) : a.plan = b.plan :=
   a.declared.unique b.declared

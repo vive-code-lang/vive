@@ -47,7 +47,8 @@ private theorem ticket {u : Unit} {s : Live} {i : Nat} (h : ScopedRecords.checkS
   · contradiction
   exact congrArg some eq
 
-theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
+theorem duties_of_move (one : simple op)
+    (move_ : ∀ a b, op = .move a b → Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op)) :
     Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op) := by
   cases op
   case' bank v | destination v => cases v
@@ -55,16 +56,21 @@ theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
   all_goals try contradiction
   all_goals dsimp only [Obligations]
   all_goals try (unfold Ensures; exact fun _ _ => trivial)
-  case move src dst =>
-    unfold Ensures
-    intro _ _ origin mem
-    simp [roots dst] at mem
+  case move src dst => exact move_ _ _ rfl
   all_goals simp only [transfer,bind_assoc,ensures_bind,ensures_pure]
   all_goals intros
   all_goals repeat' first
     | exact ticket (by assumption)
     | exact (unheld (by assumption)).available
     | apply And.intro
+
+theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
+    Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op) := by
+  apply duties_of_move one
+  rintro a b rfl
+  unfold Ensures
+  intro _ _ origin mem
+  simp [roots b] at mem
 
 def guard (ty : Nat → Ty) : Op → Option Nat
   | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if ty dst == .mutbytes then some src else none
@@ -92,24 +98,32 @@ theorem guard_free (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scop
     intros
     exact unheld (by assumption)
 
+def Sources (g : Env) (s : Live) (op : Op) :=
+  ∀ ref ∈ (Typing.operands op).1, (ref.1 matches .write) →
+    ∀ src ∈ (Typing.writeRoots g op ref.2).toList, From g s ref.2 src
+
+theorem Sources.empty (roots : Typing.Plain.Unbound g) : Sources g s op := by
+  intro ref _ _ src _
+  simp [From,roots ref.2]
+
+theorem Sources.call : Sources g s (.call n ts args ws) := by
+  simp [Sources,Typing.writeRoots,Typing.loanSource]
+
 theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
-    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (roots : Sources g s op) (reuse : Reuse c g) (width : s.size = g.slots.size)
     (source : ∀ i, guard g.ty op = some i → Free s i) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
   obtain ⟨words,queries⟩ := queried.operands
   refine ⟨fun i mem => (holds_iff (width ▸ (types.2.2 i mem).1)).mpr (words i mem),?_,apart,duty⟩
   intro ref mem
   refine ⟨(queries _ mem).access restore reuse width (types.2.1 _ mem),fun writing src get => ?_⟩
-  refine ⟨?_,?_⟩
-  · unfold From
-    rw [roots]
-    simp
+  refine ⟨roots ref mem writing src get,?_⟩
   intro exclusive
   exact (source _ (results ref mem writing exclusive src get)).available
 
 theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
     (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
-    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (roots : Sources g s op) (reuse : Reuse c g) (width : s.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
   refine queried.reads duty restore roots reuse width ?_ types results apart
@@ -125,6 +139,6 @@ theorem reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) (one : si
   have checked := primitive (c:=c) (pc:=pc) (s:=s) one
   have required := duties (c:=c) (pc:=pc) (s:=s) one roots
   unfold Ensures at checked required
-  exact checked_reads h (checked _ h) (required _ h) (ordinary one) roots reuse width ty types guards apart
+  exact checked_reads h (checked _ h) (required _ h) (ordinary one) (.empty roots) reuse width ty types guards apart
 
 end Vive.Core.Check.Flow.AccessFacts

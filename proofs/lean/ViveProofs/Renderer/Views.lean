@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Services.UTF8
+import ViveProofs.Renderer.Views.Services.RoundTrip
 
 /-! # Byte views in emitted C
 
@@ -15,7 +16,10 @@ import ViveProofs.Renderer.Views.Services.UTF8
     `inspect` follows the actual calls through a closed group of
     mixed word and byte workers. It supports scalar arithmetic,
     branches, length reads, guarded or proven in-bounds fields in all
-    11 byte layouts, whole operands and scoped windows. The call parser interprets
+    11 byte layouts, whole operands and scoped windows.
+    [Demand validation](../Optimization/BitDemand.lean) checks each shortened
+    read against the bits observed across both local and call exits.
+    The call parser interprets
     `VV_LITERAL` and `vv_arg_address` as a C compound literal and
     its address. [ABI.linked_source_iff](Views/ABI/Linked.lean)
     obtains those macro definitions and the native word conversions
@@ -26,13 +30,22 @@ import ViveProofs.Renderer.Views.Services.UTF8
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
     Each completed worker returns the exact shared
-    heap and every live slot. An empty view can carry a null pointer.
+    heap and public slots. An empty view can carry a null pointer.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original
     graph and the parsed C worker. The optimizer can change its
     instruction count. Inputs relate the logical frame to the actual
     scalar values and array-backed byte descriptors.
+
+    [Target profiles](Views/ABI/Profile.lean) take the original
+    export and recover decisions of nested speed directives from
+    the actual macro environment. The byte-order alternatives and
+    function attributes retain their original control groups.
+    `Document.Call.configured_iff` relates the selected definition
+    to the same lexical source. Pass `profile := some false` for
+    size optimization or disabled optimization, and `some true`
+    for speed optimization.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
@@ -49,4 +62,9 @@ import ViveProofs.Renderer.Views.Services.UTF8
     mutable-byte library for arbitrary admitted inputs.
     [UTF-8 validation](Views/Services/UTF8.lean) returns the length
     of the longest complete Unicode scalar prefix and identifies the
-    first malformed or truncated encoding in the original C view. -/
+    first malformed or truncated encoding in the original C view.
+    [Field codecs](Views/Services/RoundTrip.lean) prove both
+    round trips through consecutive public function calls on the
+    resulting host heap, even across different publication modes.
+    The maintained replay instantiates both round trips on std.be
+    and the write contract of std.le with size or no optimization. -/

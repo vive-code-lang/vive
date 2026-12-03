@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
 
 /-!
-# Lexical derivations for owners and host views
+# Lexical derivations for owners, host views and framed calls
 
 `Lexical.Owned.program` reads the retained value definitions under
 their selected names. `program_authored` identifies each original
@@ -11,7 +11,12 @@ cleanup over the supplied inputs, vacant extra cells and ordered
 replies. `Effects` interprets every authored helper recursively and
 applies each release to the current memory. Calls across the source
 boundary use the actual selected worker or native provider. This
-includes an explicit Core provider and any generated adapter.
+includes an explicit Core provider and any generated adapter. In
+`typed_modules/places.vive`, the lexical body of `run` invokes the
+framed `project` worker. In `typed_modules/reader.vive`, `read`
+evaluates the imported `round_trip` call through its selected
+adapter before the subtraction and the `Digit` check. In both cases
+the supplied transition includes the physical helper’s memory effects.
 
 The `sourceLexical` report gives the direction `referenceToSource`
 when a completed serial Reference invocation has this derivation.
@@ -48,10 +53,27 @@ nominal view or edit grant in its original position. The lexical
 state retains the current grant at the binding site through an
 ordinary return or cleanup, as checked by `Exact.granted_value`.
 
+A loop captures its lexical bindings in order. `Exact.Seeks` carries
+them across any finite sequence of backedges and consumes earlier
+replies in order. `Exact.canonical_handoff` identifies the current
+operand of every binding in the next visit. `Exact.captured` and
+`Exact.visits` justify the physical placements the checker proposes
+for those values. Each round includes the current grants at its exits.
+`Marked.WordReturn.CheckedAt.bounded` proves a result ceiling from
+literal assignments on every edge into a successful return. A nested
+count can use that ceiling when an acquiring helper supplies its
+endpoint after settling its own resources.
+
 `Certificate.equivalence` checks the stronger protocol for the whole
-family. A rank decreases on the intervening silent transitions.
+family. `Exact.progress` checks accessibility of the intervening
+silent transitions. At a loop head, `Exact.Progress.Counter.decreases`
+uses the strict upper-bound test and an exact increment at the
+backedge. The increment advances the index in natural numbers. A
+static rank decreases on every remaining silent edge. Settling an
+outer loop may discharge a continuation of its inner loop.
 `Exact.exhaustive_passes` discharges the self-edge at a final variant
-test when every other tag was excluded on arrival. The active tag
+test when every other tag was excluded along the chain of failed
+tests leading to this location. The active tag
 belongs to the declared alternatives by physical slot typing.
 `Exact.Member.locate` finds the physical request or return matching
 the next source action. `Exact.Certificate.emits_iff` equates

@@ -14,6 +14,9 @@ private def proved (both : Bool) : Value :=
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.exhaustive_passes",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.granted_value",
      "Vive.Compiler.Correspondence.Marked.compareTextRun",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.canonical_handoff",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.visits",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Progress.Counter.decreases",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Member.locate"] else []
   let result := if both then
     "A finite lexical result or refusal exists exactly when the selected Reference worker returns the same outcome, every declared result lane, current nominal view and edit grants, final memory and provider state"
@@ -38,11 +41,11 @@ private def hostInputs (p : Checked) :=
 
 def fallback (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (types : ProofReport.TypeProof graph q.decl.name) (original : String) : Value :=
-  if hostInputs graph || Marked.hasOwners catalog named graph then
-    match certifyProgram catalog graph named q.decl.name types with
-    | .ok cert => proved (Exact.upgrade cert).isOk
-    | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
-  else ProofReport.unsupportedAt q.decl.name (some q.decl) none original
+  match certifyProgram catalog graph named q.decl.name types with
+  | .ok cert => proved (Exact.upgrade cert).isOk
+  | .error why =>
+    let reason := if hostInputs graph || Marked.hasOwners catalog named graph then why else original
+    ProofReport.unsupportedAt q.decl.name (some q.decl) none reason
 
 end Vive.Compiler.Correspondence.Lexical.Owned
 

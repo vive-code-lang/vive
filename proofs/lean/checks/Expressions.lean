@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
+import ViveProofs.Expressions.Components
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -143,3 +144,13 @@ run_cmd
   let some (_,none,_,tags) := p.evaluate 16 "run_effect" [.word 0,.word 1] ({},[])
     | throwError "unexpected value after host reply"
   unless tags == [10,20] do throwError "incorrect host invocation order"
+
+  -- Equal-length operands differ after two packed words. The supplied
+  -- comparison borrows both prefixes and reaches the later byte.
+  let snap ← ViveProofs.Supplied.Snapshot.load "../../surface/std/bytes.vive" "../../core/std/byte_order.vive"
+  let proof ← IO.ofExcept (Components.certify snap "compare")
+  let model := Components.meaning proof.front
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,1,24⟩),.view (.bytes ⟨1,0,24⟩)]
+  let mem : Vive.Core.Reference.Memory := {regions := #["$abcdefghijklmnopqrstuvwx".toUTF8,"abcdefghijklmnopqrStuvwx".toUTF8]}
+  unless ((model.evaluate 90 "compare" xs mem).map (·.2.1)) == some (some [2]) do
+    throwError "incorrect lexical ordering over borrowed prefixes"

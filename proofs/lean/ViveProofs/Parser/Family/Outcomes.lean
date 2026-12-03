@@ -36,7 +36,7 @@ private theorem name : Ends (do return (← identifier).text) := by
   intro base _
   resolve Total.After.expect
 
-private theorem parameters (tuple) : Ends (Frame.Family.parameters tuple) := by
+theorem parameters_end (tuple) : Ends (Frame.Family.parameters tuple) := by
   intro base term
   let more := if tuple then accept "," else pure false
   have mark : Ends more := by intro base _; unfold more; resolve Total.After.expect
@@ -59,7 +59,7 @@ private theorem value : Ends Frame.Family.value := by
   intro t
   cases Vive.Core.ByteLiterals.decode t.text <;> resolve Total.After.referenceFields, label
 
-private theorem cells (n : Nat) (out : Array String) : Ends (Frame.Family.cells n out) := by
+theorem cells_end (n : Nat) (out : Array String) : Ends (Frame.Family.cells n out) := by
   intro base term
   have one := value term
   induction n generalizing out with
@@ -68,7 +68,7 @@ private theorem cells (n : Nat) (out : Array String) : Ends (Frame.Family.cells 
 
 private theorem row (tuple) (arity) : Ends (Frame.Family.row tuple arity) := by
   intro base term
-  have items := cells arity #[] term
+  have items := cells_end arity #[] term
   unfold Frame.Family.row
   resolve Total.After.expect
 
@@ -110,7 +110,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
 
 theorem ends (scope) : Ends (Frame.familyHeader scope) := by
   intro base term
-  have params (tuple) := parameters tuple term
+  have params (tuple) := parameters_end tuple term
   have items (tuple) (n) := table scope tuple n term
   unfold Frame.familyHeader
   resolve params, items

@@ -15,13 +15,6 @@ private theorem slot (cells : Slots) (i : Nat) : cells[i]! = cells[i]?.join := b
 theorem Aligned.get (h : Aligned d s t) (i : Nat) : CellBits (d i) s[i]! t[i]! := by
   simpa only [slot] using h.cell i
 
-theorem indexed {xs : List α} {a : α} {j : Nat} : (a,j) ∈ xs.zipIdx ↔ xs[j]? = some a := by
-  rw [List.mem_iff_getElem?]
-  simp [List.getElem?_zipIdx,Option.map_eq_some]
-  constructor
-  · rintro ⟨_,_,eq,rfl,rfl⟩; exact eq
-  · exact fun h => ⟨j,a,h,rfl,rfl⟩
-
 private theorem passed (xs : List (Nat × Nat))
     (h : Aligned (xs.foldl (fun r (i,j) => update r i (entry j)) d) s t) :
     Aligned d s t ∧ ∀ i j, (i,j) ∈ xs → CellBits (entry j) s[i]! t[i]! := by
@@ -43,7 +36,7 @@ theorem Aligned.gather (h : Aligned (passing args entry d) s t) :
   simp only [List.getElem?_toArray,List.getElem?_map]
   cases lookup : args[j]? with
   | none => exact .none
-  | some i => exact (passed _ h).2 _ _ (indexed.mpr lookup)
+  | some i => exact (passed _ h).2 _ _ (List.mem_zipIdx_iff_getElem?.mpr lookup)
 
 theorem Aligned.park (h : Aligned (parked args d) s t) : Aligned d (moveArgs s args) (moveArgs t args) := by
   induction args generalizing s t with
@@ -63,7 +56,7 @@ private theorem restore (xs : List (Nat × Nat)) (h : Aligned d s t)
 theorem Aligned.returned (saved : Aligned d s t) (reply : Aligned (returning args d) u v) :
     Aligned d (restoreArgs s args u) (restoreArgs t args v) := by
   refine restore _ saved (fun i j mem => ?_)
-  have here := indexed.mp mem
+  have here := List.mem_zipIdx_iff_getElem?.mp mem
   simpa [returning,here,slot] using reply.cell j
 
 theorem Aligned.parents (views : List (Nat × ByteView)) (h : Aligned d s t) :

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Outputs
-import Vive.Compiler.Correspondence.Framed.Addresses
+import Vive.Compiler.Correspondence.Framed.Protection
 
 /-! The named scalar inputs at one logical call can all be traced
     back to their original places in one sequence of lexical visits. -/
@@ -31,7 +31,7 @@ def position (s : Frame.Script) (r : InputRead) := (Capture.lookup s r.first).to
 
 private theorem position_eq (got : Invocation.resolve s i arg r actual = .ok (c,mode)) :
     position s.script r = c.time false := by
-  have h := (Invocation.resolve_source got).2.2.1
+  have h := (Invocation.resolve_source got).2.1
   simp [position,Capture.time,h,Except.toOption]
 
 abbrev Ordered (plan : InvocationPlan) (s : Frame.Script) :=
@@ -83,7 +83,7 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
   exact ⟨name,spelled,target,callee,ts,origin,bound,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p q.decl.slots.length ∧ plan.Ordered p.script ∧
+  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Complete plan i p q ∧ plan.Ordered p.script ∧
     ∀ x ∈ plan.arguments.inputs, Invocation.Holds p q i plan.signature x
 
 theorem Valid.target {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
@@ -98,11 +98,14 @@ theorem Valid.outputs {plan : InvocationPlan} (v : plan.Valid src p q) (call : p
   cases Except.ok.inj (hit.symm.trans call)
   exact out
 
-theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
-    Address.Valid plan inv p q.decl.slots.length := by
+theorem Valid.protection {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
+    Address.Complete plan inv p q := by
   obtain ⟨i,hit,_,_,addr,_⟩ := v
   cases Except.ok.inj (hit.symm.trans call)
   exact addr
+
+theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
+    Address.Valid plan inv p q.decl.slots.length := (v.protection call).1
 
 def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
     Result (PLift (plan.Valid src p q)) := do
@@ -113,8 +116,8 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progra
       if h : plan.Ordered p.script then
         let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
         let outputs ← CallOutputs.check plan p q i
-        if addr : Address.Valid plan i p q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
-        else throw "changed an edited or moved place in the invocation"
+        let addr ← Address.check plan i p q
+        return ⟨i,got,named,outputs.down,addr.down,h,claims.down⟩
       else throw "the scalar reads differ from the source order"
     else
       discard <| plan.resolved src p i
@@ -130,7 +133,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
     ∀ (k : Nat) e, plan.arguments.expanded[k]? = some e →
       ∃ x f pos slot, plan.arguments.inputs[k]? = some x ∧ plan.arguments.formals[k]? = some f ∧
         x.formal = f.name ∧ i.Argument plan.signature x.formal pos slot ∧ ∀ r, x.read? = some r →
-          ∃ src mode, input p r.place r.fields? = .ok (src,mode) ∧
+          ∃ src mode, Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
             Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
               (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧ liveAt out slot = mode.load (seen at_).slots src ∧
@@ -161,7 +164,7 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     refine ⟨x,f,j,slot,actual,formal,name,arg,?_⟩
     intro r obs
     obtain ⟨c,mode,got,cv,plain⟩ := holds r obs
-    obtain ⟨key,_,marker,dest⟩ := Invocation.resolve_source got
+    obtain ⟨key,marker,dest⟩ := Invocation.resolve_source got
     refine ⟨c.value,mode,key,?_⟩
     rw [position_eq got,←dest]
     obtain ⟨past,pre,same⟩ := cv.observed h false
