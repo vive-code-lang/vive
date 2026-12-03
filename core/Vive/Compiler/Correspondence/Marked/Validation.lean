@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Ops
 import Vive.Compiler.Correspondence.Marked.Replies
-import Vive.Compiler.Correspondence.Marked.Protocol
+import Vive.Compiler.Correspondence.Marked.Phase
 
 /-! Check the protocol against the executable instructions of a selected
 procedure. Only the protocol and values identified by concrete call
@@ -11,27 +11,27 @@ comparison or has both successors checked. -/
 namespace Vive.Compiler.Correspondence.Marked
 open Core Reference
 
-variable {scope : Scope}
+variable {scope : Scope} {turn : Option Header}
 
-private def Valid (scope : Scope) (q : CheckedProc) (pc index : Nat) (regs : Registers)
+private def Valid (turn : Option Header) (scope : Scope) (q : CheckedProc) (pc index : Nat) (regs : Registers)
     (facts : Facts) (plan : Protocol) : Prop :=
   ∀ {env slots p policy σ} {oracle : Provider.Oracle σ} {m h trace point n k},
     scope.Includes p → env.calls.drop index = trace → Agrees env regs slots → Holds env facts →
-    Observes p policy oracle q pc slots m h trace point n k → Allows env point plan trace
+    Observes p policy oracle q pc slots m h trace point n k → Passes turn p policy oracle q env point n k plan trace
 
-private theorem Valid.reduce (tail : Valid scope q pc i regs facts (plan.reduce facts)) :
-    Valid scope q pc i regs facts plan := by
+private theorem Valid.reduce (tail : Valid turn scope q pc i regs facts (plan.reduce facts)) :
+    Valid turn scope q pc i regs facts plan := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   exact (tail admitted tape agree known run).ofReduce known
 
 private theorem Valid.returns (site : q.code[pc]? = some (.ret ok)) (written : binds regs outputs) :
-    Valid scope q pc i regs facts (.returns ok outputs) := by
+    Valid turn scope q pc i regs facts (.returns ok outputs) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted _ agree _ run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.ret.injEq]
-  exact .returns (agree.fits written)
+  exact .inl (.returns (agree.fits written))
 
-private theorem Valid.jump (site : q.code[pc]? = some (.jump next)) (rest : Valid scope q next i regs facts plan) :
-    Valid scope q pc i regs facts plan := by
+private theorem Valid.jump (site : q.code[pc]? = some (.jump next)) (rest : Valid turn scope q next i regs facts plan) :
+    Valid turn scope q pc i regs facts plan := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.jump.injEq]
   rename_i _ tail
@@ -39,8 +39,8 @@ private theorem Valid.jump (site : q.code[pc]? = some (.jump next)) (rest : Vali
 
 private theorem Valid.transfer (site : q.code[pc]? = some (.step op yes no))
     (step : Marked.transfer regs op = some (bit, next))
-    (rest : Valid scope q (if bit then yes else no) i next facts plan) :
-    Valid scope q pc i regs facts plan := by
+    (rest : Valid turn scope q (if bit then yes else no) i next facts plan) :
+    Valid turn scope q pc i regs facts plan := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
   case op hit raw tail =>
@@ -52,8 +52,8 @@ private theorem Valid.transfer (site : q.code[pc]? = some (.step op yes no))
 private theorem Valid.branch (site : q.code[pc]? = some (.step op yes no))
     (check : inspect regs op = some (t, updated))
     (next : ∀ bit, (∀ v, t.known facts = some v → bit = v) →
-      Valid scope q (if bit then yes else no) i (if bit then updated else regs) ((t, bit) :: facts) plan) :
-    Valid scope q pc i regs facts plan := by
+      Valid turn scope q (if bit then yes else no) i (if bit then updated else regs) ((t, bit) :: facts) plan) :
+    Valid turn scope q pc i regs facts plan := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
   case op fetch raw tail =>
@@ -61,6 +61,32 @@ private theorem Valid.branch (site : q.code[pc]? = some (.step op yes no))
     exact next _ (fun _ h => Option.some.inj (value.symm.trans (Test.known_sound known h)))
       admitted tape slots (known.add value) tail
   all_goals rw [← site.1] at check; contradiction
+
+/-- A failed final pattern has an unchanged frame and a self-edge.
+Its repeated inspections never reach another request or a return. -/
+private theorem noObservation
+    (body : Observes p policy oracle q pc s m h trace point n k)
+    (site : q.code[pc]? = some (.step op yes pc))
+    (check : inspect regs op = some (t, after))
+    (agree : Agrees env regs s) (negative : Test.value t env = some false) : False := by
+  induction body with
+  | op at_ ran tail ih =>
+    obtain ⟨rfl,rfl,rfl⟩ := IR.Instruction.step.inj (Option.some.inj (at_.symm.trans site))
+    obtain ⟨value, slots⟩ := agree.inspects check ran
+    have bit := Option.some.inj (value.symm.trans negative)
+    simp only [bit, Bool.false_eq_true, if_false] at slots ih
+    exact ih site slots
+  | ret | jump => simp_all
+  | request | denied | call | native =>
+    simp_all only [Option.some.injEq, IR.Instruction.step.injEq] <;> first
+      | contradiction
+      | rw [← site.1] at check; contradiction
+
+private theorem Valid.selfEdge
+    (site : q.code[pc]? = some (.step op yes pc)) (check : inspect regs op = some (t, after))
+    : Valid turn scope q pc i regs ((t,false)::facts) plan := by
+  intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ agree known run
+  exact (noObservation run site check agree (List.forall_mem_cons.mp known).1).elim
 
 private theorem tape_next {t : Tape} (cursor : t.calls.drop i = x :: xs) :
     t.calls[i]? = some x ∧ t.calls.drop (i + 1) = xs := by
@@ -72,8 +98,8 @@ private theorem tape_next {t : Tape} (cursor : t.calls.drop i = x :: xs) :
 
 private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types args []) yes no))
     (actuals : binds (Registers.actuals regs args) inputs)
-    (rest : ∀ bit, scope.possible name bit → Valid scope q (if bit then yes else no) (i+1) (regs.resume args i) facts (next bit)) :
-    Valid scope q pc i regs facts (.call name inputs next) := by
+    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i) facts (next bit)) :
+    Valid turn scope q pc i regs facts (.call name inputs next) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
   case op fetch ran tail => simp [runOp, throw] at ran
@@ -81,7 +107,7 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
   case request fetch pre =>
     simp only [prepare_empty, Except.ok.injEq, Option.some.injEq, Prod.mk.injEq] at pre
     obtain ⟨rfl, rfl⟩ := pre
-    exact .request ((agree.actuals args).fits actuals)
+    exact .inl (.request ((agree.actuals args).fits actuals))
   all_goals
     rename_i pre _ tail
     obtain ⟨reply, suffix⟩ := tape_next tape
@@ -91,27 +117,44 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
       (rest _ (by first | apply Scope.localReply admitted <;> assumption | apply Scope.nativeReply admitted <;> assumption)
         admitted suffix (agree.resume reply args) known tail)
 
-private theorem Valid.free : Valid scope q pc i regs facts .free := by
+private theorem Valid.free : Valid turn scope q pc i regs facts .free := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted _ _ _ _
-  exact .free
+  exact .inl .free
 
 private def isFree : Protocol → Bool
   | .free => true
   | _ => false
 
-private theorem Valid.unconstrained (unused : isFree plan) : Valid scope q pc i regs facts plan := by
+private theorem Valid.unconstrained (unused : isFree plan) : Valid turn scope q pc i regs facts plan := by
   cases plan <;> first | exact Valid.free | contradiction
 
-private def derive (scope : Scope) (q : CheckedProc) (fuel pc index : Nat) (regs : Registers)
-    (facts : Facts) (plan : Protocol) : Result (PLift (Valid scope q pc index regs facts plan)) := do
+private def checkpoint (turn : Option Header) (scope : Scope) (q : CheckedProc) (pc index : Nat)
+    (regs : Registers) (facts : Facts) (plan : Protocol) : Option (Result (PLift (Valid turn scope q pc index regs facts plan))) :=
+  match turn, plan with
+  | some head, .again values =>
+    if at_ : head.pc = pc then
+      if ready : head.prepared regs values facts q.decl.slots.length then
+        some (.ok ⟨by
+          intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ agree known run
+          rw [← at_] at run
+          exact .inr ⟨head,rfl,head.ready ready known agree run⟩⟩)
+      else some (.error s!"PC {pc}: loop-carried bindings differ")
+    else none
+  | _, _ => none
+
+private def derive (turn : Option Header) (scope : Scope) (q : CheckedProc) (fuel pc index : Nat) (regs : Registers)
+    (facts : Facts) (plan : Protocol) : Result (PLift (Valid turn scope q pc index regs facts plan)) := do
   let goal := plan.reduce facts
   if let .unsupported reason := goal then throw reason
   if end_ : isFree goal then
     return ⟨Valid.reduce (Valid.unconstrained end_)⟩
+  if let some next := checkpoint turn scope q pc index regs facts goal then
+    let valid ← next
+    return ⟨Valid.reduce valid.down⟩
   match fuel with
   | 0 => throw s!"PC {pc}: possible cycle during marked cleanup"
   | depth+1 =>
-    let checked ← (show Result (PLift (Valid scope q pc index regs facts goal)) from match site : q.code[pc]? with
+    let checked ← (show Result (PLift (Valid turn scope q pc index regs facts goal)) from match site : q.code[pc]? with
       | some (.ret ok) =>
         match goal with
         | .returns answer expected =>
@@ -122,7 +165,7 @@ private def derive (scope : Scope) (q : CheckedProc) (fuel pc index : Nat) (regs
           else throw s!"PC {pc}: expected {if answer then "a normal return" else "a trap"}"
         | _ => throw s!"PC {pc}: return before completing the marked protocol"
       | some (.jump dst) => do
-        let valid ← derive scope q depth dst index regs facts goal
+        let valid ← derive turn scope q depth dst index regs facts goal
         pure ⟨Valid.jump site valid.down⟩
       | some (.step (.call name _ args []) yes no) =>
         match goal with
@@ -131,9 +174,9 @@ private def derive (scope : Scope) (q : CheckedProc) (fuel pc index : Nat) (regs
             if owned : binds (regs.actuals args) inputs then
               let regs := regs.resume args index
               let branch (bit : Bool) : Result (PLift (scope.possible name bit →
-                  Valid scope q (if bit then yes else no) (index+1) regs facts (next bit))) := do
+                  Valid turn scope q (if bit then yes else no) (index+1) regs facts (next bit))) := do
                 if possible : scope.possible name bit then
-                  let branch ← derive scope q depth (if bit then yes else no) (index+1) regs facts (next bit)
+                  let branch ← derive turn scope q depth (if bit then yes else no) (index+1) regs facts (next bit)
                   pure ⟨fun _ => branch.down⟩
                 else pure ⟨fun permits => (possible permits).elim⟩
               let y ← branch true
@@ -151,21 +194,28 @@ private def derive (scope : Scope) (q : CheckedProc) (fuel pc index : Nat) (regs
       | some (.step op yes no) =>
         match checked : inspect regs op with
         | some (t,updated) =>
+          let failed (_ : Unit) : Result (PLift (Valid turn scope q no index regs ((t,false)::facts) goal)) :=
+            if fixed : no = pc then
+              pure ⟨by subst no; exact Valid.selfEdge site checked⟩
+            else derive turn scope q depth no index regs ((t,false)::facts) goal
           match hit : t.known facts with
           | none => do
-            let y ← derive scope q depth yes index updated ((t, true) :: facts) goal
-            let n ← derive scope q depth no index regs ((t, false) :: facts) goal
+            let y ← derive turn scope q depth yes index updated ((t, true) :: facts) goal
+            let n ← failed ()
             pure ⟨Valid.branch site checked (fun bit _ => by
               cases bit
               · exact n.down
               · exact y.down)⟩
-          | some b => do
-            let tail ← derive scope q depth (if b then yes else no) index (if b then updated else regs) ((t, b) :: facts) goal
-            pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact tail.down)⟩
+          | some false => do
+            let n ← failed ()
+            pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact n.down)⟩
+          | some true => do
+            let y ← derive turn scope q depth yes index updated ((t,true)::facts) goal
+            pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact y.down)⟩
         | none =>
           match move : transfer regs op with
           | some (bit, after) => do
-            let tail ← derive scope q depth (if bit then yes else no) index after facts goal
+            let tail ← derive turn scope q depth (if bit then yes else no) index after facts goal
             pure ⟨Valid.transfer site move tail.down⟩
           | none => throw s!"PC {pc}: unsupported marked operation {repr op}"
       | _ => throw s!"PC {pc}: missing instruction or Core fault")
@@ -188,18 +238,34 @@ theorem Validation.accepts (valid : Validation q plan) (count : args.size = q.de
     Accepts ⟨entrySlots q args, trace⟩ ok out plan trace :=
   valid.allows count ran
 
-/-- Validate the supplied protocol against the selected frame. The reader
-walks at most the number of instructions along an acyclic path. -/
-def validate (q : CheckedProc) (plan : Protocol) (scope : Scope := none) : Result (PLift (Validation q plan scope)) := do
-  let valid ← derive scope q q.code.size 0 0 (Registers.start q.decl.slots.length) [] plan
+/-- A single phase begins at a specified program point. The vacant
+slots are proved at entry and on each pass through a loop head. -/
+structure PhaseCheck (scope : Scope) (q : CheckedProc) (pc : Nat) (empty : List Nat)
+    (turn : Option Header) (plan : Protocol) : Prop where
+  passes : ∀ {slots p policy σ} {oracle : Provider.Oracle σ} {m h trace point n k},
+    scope.Includes p → slots.size = q.decl.slots.length → EmptyAt slots empty →
+    Observes p policy oracle q pc slots m h trace point n k →
+    Passes turn p policy oracle q ⟨slots,trace⟩ point n k plan trace
+
+def checkPhase (scope : Scope) (q : CheckedProc) (pc : Nat) (empty : List Nat) (turn : Option Header)
+    (plan : Protocol) : Result (PLift (PhaseCheck scope q pc empty turn plan)) := do
+  let valid ← derive turn scope q q.code.size pc 0 (Registers.begin q.decl.slots.length empty) [] plan
   return ⟨⟨by
-    intro args _ _ _ _ _ _ trace _ _ _ admitted count ran
-    let env : Tape := ⟨entrySlots q args, trace⟩
-    have width : env.initial.size = q.decl.slots.length := by
-      simp [env, entrySlots, Proc.slots, count]
+    intro slots _ _ _ _ _ _ trace _ _ _ admitted width vacant ran
+    let env : Tape := ⟨slots,trace⟩
     apply valid.down (env := env) admitted rfl _ (by simp [Holds]) ran
     rw [← width]
-    exact Agrees.start env⟩⟩
+    exact Agrees.begin env vacant⟩⟩
+
+/-- Validate a single protocol against the selected frame. -/
+def validate (q : CheckedProc) (plan : Protocol) (scope : Scope := none) : Result (PLift (Validation q plan scope)) := do
+  let valid ← checkPhase scope q 0 (vacancies q) none plan
+  return ⟨⟨by
+    intro args _ _ _ _ _ _ _ _ _ _ admitted count ran
+    have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,count]
+    rcases valid.down.passes admitted width (vacancies_enter q count) ran with done | ⟨_,no,_⟩
+    · exact done
+    · contradiction⟩⟩
 
 /-- A completed invocation follows the requested call and return protocol
 with exactly the arguments and replies of its history. -/
