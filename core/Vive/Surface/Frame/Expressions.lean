@@ -121,9 +121,30 @@ private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile
     return dest.get!
   assignSlot s dest (if v then "1" else "0")
 
+private def publishResult (site : Site) (dst src : String) : Compile Unit := do
+  if dst == src then return
+  let ty ← placeType src
+  if ty == some "word" || (ty == some "bool" && (← placeType dst) == some "word") then
+    discard <| assignSlot site (some dst) src
+    emit site ["clear",src]
+  else emit site ["move",src,dst]
+
+private def scalarType (ty : String) : Compile Bool := do
+  return ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty)
+
+/-- An expression can overwrite its scalar temporary on the next iteration.
+    A call requires its result slot vacant, so take the result out of it. -/
+private def expressionResult (site : Site) (src : String) (dest : Option String := none) : Compile String := do
+  let some ty ← placeType src | return src
+  unless ← scalarType ty do return src
+  let dst ← match dest with | some dst => pure dst | none => freshSlot ty
+  publishResult site dst src
+  return dst
+
 /-- Each operator calls a concrete private leaf in the current file.
     A fresh output permits either operand to be the assignment destination. -/
-private def ambientBinary (site : Site) (ty op x y output : String) : Compile String := do
+private def ambientBinary (site : Site) (ty op x y output : String)
+    (dest : Option String := none) : Compile String := do
   unless ty == "f32" || ty == "f64" do
     problem (site.token op) "ambient operators require concrete f32 or f64 operands"
   let worker ← internWorker "ambient" (ty ++ "_" ++ op) fun name st => do
@@ -131,7 +152,7 @@ private def ambientBinary (site : Site) (ty op x y output : String) : Compile St
     return {header := ⟨site.line,.text header,st.file,site.column⟩}
   let result ← freshSlot output
   emit site ["call",worker.stem,x,y,result,"?"]
-  return result
+  expressionResult site result dest
 
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
@@ -176,7 +197,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String := n
         | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
         | _ => problem t "expected a floating arithmetic operator"
       if (← get).ambientArithmetic then
-        return ← assignSlot s dest (← ambientBinary s ty operation x y ty)
+        return ← ambientBinary s ty operation x y ty dest
       return ← floatResult s ty dest ("fp." ++ operation) [x,y]
   let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
@@ -610,14 +631,6 @@ private def inferResultStorage (c : Callable) (args : Std.HashMap String String)
       if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
   liftM ((← get).calls.inferStorage c evidence)
 
-private def publishResult (site : Site) (dst src : String) : Compile Unit := do
-  if dst == src then return
-  let ty ← placeType src
-  if ty == some "word" || (ty == some "bool" && (← placeType dst) == some "word") then
-    discard <| assignSlot site (some dst) src
-    emit site ["clear",src]
-  else emit site ["move",src,dst]
-
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
 private def construct? (evalField : Expr → Option String → Compile String)
@@ -666,7 +679,7 @@ private def namesScalar : Expr → Bool
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
   unless later && namesScalar e do return src
   let some ty ← placeType src | return src
-  unless ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty) do return src
+  unless ← scalarType ty do return src
   let dst ← freshSlot ty
   emit e.site [if ty == "word" then "set" else "dup",dst,src]
   return dst
@@ -1054,13 +1067,8 @@ mutual
     if dests.isSome then
       for (src,dst) in published.zip destinations do publishResult t.toSite dst src
       return destinations
-    -- A vacant call slot must be vacant again on the next iteration. Word
-    -- temporaries used by enclosing expressions can instead be overwritten.
     if let #[result] := published then
-      if (← placeType result) == some "word" then
-        let tmp ← freshWord
-        publishResult t.toSite tmp result
-        return #[tmp]
+      return #[← expressionResult t.toSite result]
     return published
 
   private partial def branch (e : Expr) (yes no : String)

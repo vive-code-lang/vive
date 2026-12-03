@@ -38,7 +38,10 @@ uint64_t native_reference(unsigned which, uint64_t a, uint64_t b) {
    function even when the translation unit uses -frounding-math. */
 uint64_t strict_reference(unsigned which, uint64_t a, uint64_t b) {
     double x=value(a), y=value(b);
-    if (which==2 || which==8) return bits(x>=0.0 ? x+y : x/y);
+    if (which==2 || which==8) {
+        if (which==8) x=x>=0.0 ? x+y : x/y;
+        return bits(x>=0.0 ? x+y : x/y);
+    }
     if (which==3) return bits(sqrt(x<0.0 ? 1.0 : x)+y);
     if (which==7) return bits((double)(int32_t)a + (double)(uint32_t)b);
     return bits(hypot(x,y));
