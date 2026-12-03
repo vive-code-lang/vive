@@ -109,14 +109,14 @@ private partial def nameEnd (s : String) (i : Nat) : Nat :=
   let c := byteAt s i
   if letter c || digit c then nameEnd s (i+1) else i
 
-private def numericDigit (c : Char) (hex : Bool) :=
-  c.isDigit || (hex && (('a' ≤ c && c ≤ 'f') || ('A' ≤ c && c ≤ 'F')))
+@[inline] private def numericDigit (c : UInt8) (hex : Bool) :=
+  if hex then hexDigit c else digit c
 
 private partial def numberEnd (s : String) (hex : Bool) (i : Nat) : Nat :=
   if h : i < s.utf8ByteSize then
     let c := s.getUtf8Byte i h
-    if digit c || (hex && hexDigit c) then numberEnd s hex (i+1)
-    else if c == ascii '_' && numericDigit (s.get ⟨i+1⟩) hex then numberEnd s hex (i+2)
+    if numericDigit c hex then numberEnd s hex (i+1)
+    else if c == ascii '_' && numericDigit (byteAt s (i+1)) hex then numberEnd s hex (i+2)
     else i
   else i
 
@@ -160,7 +160,7 @@ private partial def scanTokens (source path : String) (physical : Bool)
         let stop := nameEnd source next
         (stop,source.extract ⟨pos⟩ ⟨stop⟩)
       else if digit b then
-        let hex := b == ascii '0' && byteAt source next == ascii 'x' && numericDigit (source.get ⟨next+1⟩) true
+        let hex := b == ascii '0' && byteAt source next == ascii 'x' && hexDigit (byteAt source (next+1))
         let stop := numberEnd source hex (if hex then next+1 else next)
         (stop,source.extract ⟨pos⟩ ⟨stop⟩)
       else
