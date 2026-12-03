@@ -68,6 +68,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
   let sources ← LocalUnits.load inputs imported.env dependencies required.units
   let checked ← CheckedSources.read inputs.scope sources.sources imported provider required.names
   let env := checked.env
+  sources.prototypes.forM (Prototype.check inputs.scope env)
   let mut infos := sources.infos
   let mut claims := sources.claims
   let physical ← PhysicalMembers.load imported.env.signatures env inputs.scope

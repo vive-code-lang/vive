@@ -99,6 +99,26 @@ class PackageSignatures(unittest.TestCase):
             relay.write_text(body + ' pub caller(x:Bool)->Bool { return pick(x); }')
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
 
+    def test_shared_prototype_checks_the_body_without_rebinding_its_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'api.vive').write_text('module lib; pub domain N = 0..7; pub domain Other = 0..7; '
+                                          'pub leaf(first:N,last:N)->N;')
+            (pkg / 'impl.vive').write_text('module lib; implements leaf(last,first) { return last; }')
+            proto = pkg / 'proto.vive'
+            for files in (['impl.vive', 'proto.vive'], ['proto.vive', 'impl.vive']):
+                with self.subTest(files=files):
+                    (pkg / 'vive.toml').write_text(
+                        '[package]\nname="prototypes"\nversion="1"\n'
+                        f'[[module]]\nname="lib"\ninterface="api.vive"\nsurface={json.dumps(files)}\n')
+                    proto.write_text('module lib; leaf(first:N,last:N)->N;')
+                    run = self.invoke(folder, 'run', pkg, '--entry', 'lib.leaf', '--inputs', '3', '5')
+                    self.assertEqual(run['result'], 3)
+                    proto.write_text('module lib; leaf(first:N,last:Other)->N;')
+                    self.assertIn('S_SIGNATURE', self.invoke(folder, 'check', pkg, expected=1))
+
     def test_shared_grant_survives_a_separately_typed_implementation(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

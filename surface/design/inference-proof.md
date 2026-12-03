@@ -679,6 +679,18 @@ companions and archived numeric schemes.
 [Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
 [Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
 
+A body file can repeat a shared signature as a prototype. Its labels
+interpret its own contract. For a header `leaf(first:N,last:N)->N;`
+and body `implements leaf(last,first) { return last; }`, the first
+argument supplies the value returned by the body in either file order.
+`Prototypes.partition` identifies the exact declaration and prototype
+sequences in a file. `input_prototypes` proves that every acquired
+prototype matches the final positional types, modes, result and stated
+parent origins. The checked function table at each concrete source
+implementation’s physical key is free of bodyless prototypes after
+forwarding, inference, specialization and effect publication.
+[Prototype reconciliation](../../proofs/lean/ViveProofs/Effects/Package/Prototypes.lean)
+
 A paired implementation must supply its header's ordered nominal
 parameter types, access modes and result. Two distinct domains
 with the same bounds have different nominal types. An explicit

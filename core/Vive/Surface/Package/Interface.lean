@@ -137,6 +137,11 @@ def Interface.collectImport (path : String) (m : Interface) (i : ImportDecl) : R
   return {m with imports := m.imports.insert i.alias.text i.path.text}
 
 /-- Numeric declarations in the same unit share a lazily indexed document. -/
+def declaredMember (path : String) (d : Decl) (f : FunctionDecl) : Result Member := do
+  let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
+  if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
+  return ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+
 def Interface.collectDeclaration (source : ParsedModule) (path : String) (body : Bool) (sourceText : String)
     (state : Interface × Option Authoring.Document) (d : Decl) : Result (Interface × Option Authoring.Document) := do
   let (m,document) := state
@@ -162,9 +167,7 @@ def Interface.collectDeclaration (source : ParsedModule) (path : String) (body :
       if m.members.contains d.name.text || m.forwards.contains d.name.text then
         failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
       return ({m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text},document)
-    let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
-    if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
-    let m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+    let m ← m.insertMember (← declaredMember path d f)
     return (m,document)
   | _ =>
     if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
