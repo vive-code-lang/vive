@@ -78,6 +78,24 @@ private def scalar (g : Checked) : IO Unit := do
   let reads : BitDemand.Plan := {windows := .ofList [(pc,.full .u64le)]}
   check ((reads.read pc .u8).layout == .u8) "reused the footprint of a wider field"
 
+/-- Two independent guards meet at the constant endpoint. Reducing the
+    length promise by one byte no longer covers the last possible read. -/
+private def separatedBounds : IO Unit := do
+  let source := "proc run in v:bytes i:word out?:word ok = out err =
+  locals n:word
+  bytes.len n v
+  le 27 n ?
+  lt i 24 ?
+  bytes.read out v i u32le ?
+  return ok
+end"
+  for (text,fits) in [(source,true),(source.replace "le 27" "le 26",false)] do
+    let g ← IO.ofExcept (Vive.Compiler.fromSource text)
+    let p ← IO.ofExcept (g.procedure "run")
+    let some pc := p.code.findIdx? (· matches .step (.byteLoad ..) ..) | throw (IO.userError "missing read")
+    let sites := Elision.selectSites p .opaque {} {} #[pc]
+    check (sites.pcs.contains pc == fits) "separate length and index guards lost their full-width endpoint"
+
 /-- Every assignment reads the old value twice. The saved index must
     survive a later overwrite, even after many substitutions. -/
 private def sharedOperands (p : CheckedProc) : IO Unit := do
@@ -196,6 +214,7 @@ def main : IO Unit := do
   provider
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)
   scalar g
+  separatedBounds
   sharedOperands (← IO.ofExcept (g.procedure "take"))
   guarded g
   let pr ← IO.ofExcept (run g "sample")

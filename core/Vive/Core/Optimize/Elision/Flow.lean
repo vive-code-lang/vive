@@ -56,7 +56,13 @@ def Rule.factors (r : Rule) (g : Form) (hints : List Nat) : List Nat :=
   let cancel := basis.terms.filterMap fun (x,k) =>
     let n := (g.coeff x / k).toNat
     if n == 0 then none else some n
-  (cancel ++ hints).eraseDups
+  -- To show y ≥ c from x ≥ d with d ≥ c, ask for
+  -- y - x ≥ c - d. The two lower bounds need not share a variable.
+  let transfer := match g.terms,r.before.terms with
+    | [(_,a)],[(_,b)] => r.after.terms.isEmpty && a == b && a > 0 &&
+        g.offset < 0 && r.before.offset ≤ g.offset
+    | _,_ => false
+  (cancel ++ (if transfer then 1 :: hints else hints)).eraseDups
 
 structure Edge where
   writes : Option (List Nat)
