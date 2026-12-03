@@ -20,9 +20,10 @@ theorem Here.performed (site : f.code[pc]? = some ins) (h : Here f pc)
 
 theorem ordinary (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (site₁ : a.proc.code[pc]? = some ins) (site₂ : b.proc.code[pc]? = some out)
-    (ord₁ : plain ins) (ord₂ : plain out) (local_ : Local (positions p a.proc b.proc pc) (positions p a.proc b.proc) (readings p a.proc pc) ins out) :
+    (ord₁ : plain ins) (ord₂ : plain out) (local_ : Local (positions p a.proc b.proc pc) (positions p a.proc b.proc) (validated p names a.proc pc) ins out)
+    (facts : Holds (validated p names a.proc pc) s) :
     Moves p q names cfg policy i a b pc s t held ls rs w := by
-  have pair := local_.step (mem := w.memory) (policy := policy) live.past.holds live.agree
+  have pair := local_.step (mem := w.memory) (policy := policy) facts live.agree
   unfold Moves
   rw [ordinary_tick site₁ ord₁,ordinary_tick site₂ ord₂]
   generalize l : perform ins policy s w.memory = x at pair ⊢

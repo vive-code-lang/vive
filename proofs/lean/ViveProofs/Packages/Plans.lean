@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Products
+import ViveProofs.Packages.BankWrites.Conflicts
 
 /-! VC-012/013/017. Connect the package driver's actual link plan to
     the concrete instances, per-object dependency closures, public host
@@ -110,6 +111,16 @@ theorem grants (member : (n,b) ∈ out.facts) (defined : l.workers.byName[n]!.de
       (abi.parallel ↔ Environment.Requires l.workers.graph n 2) ∧ abi.banks = l.convention.banked n := by
   rw [←(h.fact.mp member).2]
   exact h.layout.linked defined
+
+/-- An emitted boundary grants exclusive access exactly at the
+    banked byte-view positions that can forward to a conflict. -/
+theorem bank_writes (member : (n,b) ∈ out.facts) (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
+    ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧
+      ∀ i, i ∈ abi.byteBankWrites ↔ BankWrites.Required l.workers.graph l.workers.byName l.convention.banked n i := by
+  obtain ⟨_,_,get⟩ := h.layout.facts
+  obtain ⟨abi,auth,shape⟩ := (get n).defined defined
+  obtain ⟨_,ran,positions⟩ := auth.writes
+  exact ⟨abi,(h.fact.mp member).2 ▸ shape,fun i => positions.symm ▸ BankWrites.required_iff ran⟩
 
 theorem banks : n ∈ out.bankRoots ↔ BankRoots.Required out.nodes
     (BankRoots.sources l.workers objects) (hostOnly closed exports archive) selection n := by

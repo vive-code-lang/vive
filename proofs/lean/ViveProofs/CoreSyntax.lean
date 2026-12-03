@@ -9,6 +9,7 @@ import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.PublicFields
 import ViveProofs.CoreSyntax.Linked.CapturedFields
 import ViveProofs.CoreSyntax.Frame.Cut
+import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -93,6 +94,10 @@ reader, and every resolved percent reference satisfies the reference
 production. `Ebnf.Reference.readFrames` certifies every named frame
 in a standalone physical file with the linked grammar and its schema.
 
+`File.frame_site` records the exact authored interval, header and
+clause rows of a physical frame read with nominal imports.
+`Schemas.Original.member`, `exposure` and `state` locate each field,
+exposure and state declaration in the original UTF-8 source.
 `Schemas.parse_iff` recognizes precisely a named field with an optional
 vacant, word or owner kind. `Schemas.frames_iff` characterizes the
 ordered collection of named layouts from physical declarations, with

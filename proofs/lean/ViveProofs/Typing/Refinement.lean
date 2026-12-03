@@ -244,7 +244,7 @@ private theorem position_of_fits (fit : Fits g a b) (h : Position g b w j i src)
     Position g a w j i src := by
   obtain ⟨own, h₁, r, h₂, parent, h₃, check⟩ := h
   refine ⟨own, h₁, r, h₂, parent, h₃, ?_⟩
-  by_cases plain : r.anchorField.isNone
+  by_cases plain : directParent r
   · simpa [plain] using check
   simp only [if_neg plain] at check ⊢
   obtain ⟨ix, hr, slot⟩ := check
@@ -342,11 +342,7 @@ private theorem can_pack_mutable (fit : Fits g a b) (h : ScopedRecords.canPackMu
 def PathObligations (g : Env) (f : Frame) : Op → Prop
   | .call name _ args _ => Found (g.callee name) fun q =>
       ∀ p ∈ args.zip q.args, PathFormal g f q args p.1 p.2
-  | op@(.pack w ids) | op@(.inject w _ ids) => PathProduct g f w ids true ∧
-      ((g.ty w).scopeRoot? g.records == some .mutbytes →
-        (partitioned g op ∧ (f[w]? matches some (.partitioned ..))) ∨
-          ∀ src ∈ (g.roots w).toList,
-            ScopedRecords.canPackMutable ((result g f op true).setIfInBounds w .vacant) g.slot w src.first)
+  | op@(.pack w ids) | op@(.inject w _ ids) => PathProduct g f w ids true ∧ MutableAccess g f op w
   | op => Obligations g f op
 
 private theorem ticket_fixed (typed : Ticket g i view) : (g.ty i).isLoan = false := by

@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Renderer.Floating.Group.Worker
-import ViveProofs.Renderer.Floating.Ambient.File
+import ViveProofs.Renderer.Floating.Ambient.Profile
 
 /-!
 # VC-007 · IEEE instructions in emitted C
@@ -12,6 +12,12 @@ instructions in a selected source program. `Ambient.run_iff` includes
 the ordered numerical request and the final environment state. The
 unsigned checks implement the exact signed and unsigned integer cast
 domains. Rejection preserves the output object and the environment.
+
+`Ambient.profiled_iff` applies the four-mode mathematical provider
+profile to the parsed C call. It specifies the exact arithmetic
+before rounding, allowed NaN encodings, the result-pointer write,
+and the five sticky exception flags. `Ambient.masked` establishes
+progress in a fully masked environment with gradual subnormals.
 
 `Group.issued_required` follows the private workers reached by
 ordinary calls, including their argument routing and result writes.

@@ -113,6 +113,18 @@ private def created : Details :=
      "Provider refusal recovers the original item. Success transfers the buffer to a fresh key, returning a root and share with that identity",
      "The entire Reference memory effect is one allocation attempt and, on successful creation, one retained element"],sharedSupply⟩
 
+private def taskPair (p : Checked) (q : CheckedProc) : Result Details := do
+  let some c := Reference.Library.TaskPair.pair? p q
+    | throw "the pair needs checked token clone and release wrappers, disjoint worker calls, and matching success/error layouts in both attempts"
+  let ns := "Vive.Core.Reference.Library.TaskPair."
+  let targets := [c.share.proc,c.release.proc,c.left.proc,c.right.proc,c.left.run_.method.proc,c.right.run_.method.proc]
+  return ⟨targets.map (·.decl.sourceName),
+    (["Pair.executed","Pair.journal","Attempt.responded"] : List String).map (ns ++ ·),
+    ["A refused fork restores both jobs and releases the cloned token",
+     "A completed fork calls each selected task with its own job and the shared token, then publishes each callback’s exact tagged result. A failing task signals the token it returns",
+     "The parent releases the token returned by the right task and returns the left task’s token. The journal records the selected interleaving of both attempts"],
+    ["The native atomic wrappers publish their declared ABI replies. Each completed callback consumes its job and returns a cancellation handle with its selected success or error value"]⟩
+
 private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
   let some l := Reference.Library.TaskGroup.Group.link? (Inspect.declarations p) p q
     | throw "the group needs the checked allocation, dispatch and recovery paths, matching cell types and an isolated ordinary task with a certified exit layout and no destination operations"
@@ -156,6 +168,7 @@ private def body (row : CheckedProc × Result Details) : Value :=
 def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
+    else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
     else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
     else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
     else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))

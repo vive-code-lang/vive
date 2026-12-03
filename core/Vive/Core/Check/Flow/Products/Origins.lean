@@ -70,7 +70,7 @@ theorem Matched.payloads (h : Matched c g) (ok : checkPayloads c s root fields k
   refine ⟨⟨_,rfl⟩,fun borrow => CoveredBy.accepts_sound ?_⟩
   simpa [borrow] using notBad
 
-theorem Matched.nested (h : Matched c g)
+theorem Matched.nested (h : Matched c g) (layout : g.fields (g.ty dst) = some ts)
     (built : nestedPositions c.program c.decl s dst root fields = .ok bindings)
     (member : (i,ix) ∈ fields.zipIdx) (loan : (g.ty i).isLoan = false) (named : (g.roots i).isSome) :
     ∃ child, (i,child) ∈ bindings ∧ g.roots i = some (.exact child none) ∧
@@ -94,13 +94,17 @@ theorem Matched.nested (h : Matched c g)
   rename_i name declared
   obtain ⟨child,lookup,validated⟩ := bind_ok out
   have own := h.exact declared lookup
+  have shape : g.ty dst = .named n args := by rw [←h.typeAt,ty]
+  have same := h.toProducts.lookup read
+  have ordinary : r.cases.isEmpty := by
+    simp [Env.fields,shape,same,Option.bind_eq_some,guard] at layout
+    simp [layout.1.1]
   have position : (if r.anchorField.isNone then child = root
     else Typing.Found (r.rootProjection? g.records) fun j => s[child]? = some (.borrowed root j.1)) →
       Typing.Position g s dst ix i (.exact root none) := by
     intro valid
-    refine ⟨child,by rw [own]; rfl,r,?_,root,rfl,valid⟩
-    rw [←h.typeAt,ty]
-    exact h.toProducts.lookup read
+    refine ⟨child,by rw [own]; rfl,r,by rw [shape]; exact same,root,rfl,?_⟩
+    simpa [Typing.directParent,ordinary] using valid
   split at validated
   · rename_i plain
     obtain ⟨_,approved,done⟩ := bind_ok validated

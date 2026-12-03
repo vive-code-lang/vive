@@ -233,7 +233,7 @@ private abbrev Visit (turn : Option Header) (scope : Scope) (q : CheckedProc) (f
   (pc index : Nat) → (regs : Registers) → (facts : Facts) → (goal : Protocol) → Check turn scope q pc index regs facts goal fresh
 
 /-- Validate exactly the successor obligations that remain possible. -/
-private def branches (possible : Bool → Bool) {P : Bool → Prop} (check : ∀ b, Result (PLift (P b))) :
+def branches (possible : Bool → Bool) {P : Bool → Prop} (check : ∀ b, Result (PLift (P b))) :
     Result (PLift (∀ b, possible b → P b)) := do
   let visit (b : Bool) : Result (PLift (possible b → P b)) := do
     if hit : possible b then
@@ -270,7 +270,7 @@ private def checkRelease (visit : Visit turn scope q) (index : Nat) (regs : Regi
     else .error s!"PC {pc}: retiring a different nominal value"
   | _ => .error s!"PC {pc}: unexpected release at slot {slot}"
 
-private theorem permitted {hint : Option Bool} {bit : Bool} (found : ∀ v, hint = some v → bit = v) :
+theorem permitted {hint : Option Bool} {bit : Bool} (found : ∀ v, hint = some v → bit = v) :
     (hint.getD bit == bit) = true := by
   cases hint with
   | none => simp

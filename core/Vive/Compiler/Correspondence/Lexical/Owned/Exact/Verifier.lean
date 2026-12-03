@@ -19,10 +19,10 @@ private def member (p : Program) (g : Checked) (name : String) (q : CheckedProc)
       match authored : p.plan name with
       | none => .error "missing the lexical source protocol"
       | some body => do
-        let distance ← rank g q
+        let finish ← progress g q
         let roles := completeRoles p.contracts (p.contracts name) [] body
         let ok ← Marked.validate q roles (some g)
-        return ⟨sel,local_,body,authored,ok.down,exec,distance⟩
+        return ⟨sel,local_,body,authored,ok.down,exec,finish.down⟩
     else .error "unsupported operation in a lexical continuation"
   else .error "missing local implementation"
 

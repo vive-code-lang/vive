@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Block
 import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
 import Vive.Surface.Frame.Substitution
-import Vive.Source.Comments
 import ViveCodeLookup
 
 namespace Vive.Surface.Frame
@@ -77,51 +76,13 @@ private def modeLine : Source.WordArithmetic → String
   | .checked => "arithmetic checked"
   | .wrapping => "arithmetic wrapping"
 
-private def bodyEnd (lines : Array String) (first : Nat) : Nat := Id.run do
-  let mut stop := first
-  while stop < lines.size && (lines[stop]!.trim.isEmpty || lines[stop]!.front.isWhitespace) do stop := stop+1
-  return stop
-
-private def bodyIndent (path : String) (first : Nat) (body : Array String) : Except String Nat := do
-  let some initial := body.find? (!·.trim.isEmpty) | failAt path (Site.atPosition first 1) "S_SYNTAX" "empty declaration family"
-  let indent := initial.length - initial.trimLeft.length
-  for j in [:body.size] do
-    let line := body[j]!
-    if !line.trim.isEmpty && line.length-line.trimLeft.length < indent then
-      failAt path (Site.atPosition (first+j) 1) "S_SYNTAX" "inconsistent family indentation"
-  return indent
-
-private structure StaticBlock where
-  family : Family
-  first : Nat
-  stop : Nat
-  indent : Nat
-
-private def staticBlock (path : String) (lines : Array String) (start : Nat) :
-    Except String StaticBlock := do
-  let mut i := start
-  let line := lines[i]!
-  let lineNumber := i+1
-  let mut tokens ← lexFrame path line lineNumber
-  if tokens[tokens.size-2]?.any (·.text == "[") then
-    i := i+1
-    while i < lines.size && !lines[i]!.trimLeft.startsWith "]" do i := i+1
-    if i == lines.size then failAt path (Site.atPosition lineNumber 1) "S_SYNTAX" "unterminated family rows"
-    let header := String.intercalate "\n" (lines.extract (lineNumber-1) (i+1)).toList
-    tokens ← lexFrame path header lineNumber
-  let (f,_) ← Pass.finish (familyHeader none <* Surface.expect "<eof>") {path,tokens}
-  let first := i+1
-  let stop := bodyEnd lines first
-  let indent ← bodyIndent path (first+1) (lines.extract first stop)
-  return ⟨f,first,stop,indent⟩
-
 /-- Only the last generated arithmetic directive affects subsequent definitions.
     A template can substitute the directive name as well as its argument. -/
-private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String) :
+private def StaticBlock.arithmetic? (block : StaticBlock) :
     Option Source.WordArithmetic := Id.run do
   let mut candidates := []
-  for j in [block.first:block.stop] do
-    let row := lines[j]!.drop block.indent
+  for line in block.body.rows do
+    let row := line.drop block.body.indent
     let head := row.takeWhile (!·.isWhitespace)
     if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
       candidates := row :: candidates
@@ -143,9 +104,9 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
       continue
     let header := lines[i]!
     if FamilyDirective.selection header.toSubstring then
-      let block ← staticBlock path lines i
-      arithmetic := (block.arithmetic? lines).getD arithmetic
-      i := block.stop
+      let block ← StaticBlock.read path lines i
+      arithmetic := block.arithmetic?.getD arithmetic
+      i := block.body.stop
       continue
     arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
     i := i+1
@@ -160,9 +121,7 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
       return (n,args)
     let ((n,args),_) ← Pass.finish read {path,tokens := ← lexFrame path header i}
     if families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
-    let stop := bodyEnd lines i
-    let body := lines.extract i stop
-    let indent ← bodyIndent path (i+1) body
+    let ⟨_,stop,indent,body⟩ ← FamilyBody.read path lines i
     for j in [:body.size] do
       let line := body[j]!.drop indent
       if ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
@@ -276,7 +235,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       i := i+1
     else if defines line then
       expanded := true
-      i := bodyEnd lines (i+1)
+      i := FamilyBody.limit lines (i+1)
     else if FamilyDirective.starts line.toSubstring "instantiate" then
       let (_,family,bindings) ← application path line (i+1) families
       let mut mode := family.arithmetic
@@ -295,13 +254,13 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       rows := rows.push ⟨line,{number := i+1}⟩
       i := i+1
     else
-      let ⟨f,first,stop,indent⟩ ← staticBlock path lines i
+      let ⟨f,first,stop,indent,body⟩ ← StaticBlock.read path lines i
       expanded := true
       i := stop
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
-        for j in [first:i] do
-          let row ← expandLine path {number := j+1} lines[j]! indent bindings
+        for j in [:body.size] do
+          let row ← expandLine path {number := first+j+1} body[j]! indent bindings
           arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
           rows := rows.push row
   let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring

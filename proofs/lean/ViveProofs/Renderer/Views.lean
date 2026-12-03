@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Services.UTF8
+import ViveProofs.Renderer.Views.Services.RoundTrip
 
 /-! # Byte views in emitted C
 
@@ -49,4 +50,8 @@ import ViveProofs.Renderer.Views.Services.UTF8
     mutable-byte library for arbitrary admitted inputs.
     [UTF-8 validation](Views/Services/UTF8.lean) returns the length
     of the longest complete Unicode scalar prefix and identifies the
-    first malformed or truncated encoding in the original C view. -/
+    first malformed or truncated encoding in the original C view.
+    [Field codecs](Views/Services/RoundTrip.lean) prove both
+    round trips through consecutive public function calls on the
+    resulting host heap, even across different publication modes.
+    The maintained replay instantiates these results on std.be. -/

@@ -67,6 +67,18 @@ those whose scheduling flag was already set. `Watching.initial_ready`
 establishes the queue and root invariants at startup.
 [Union events](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Events.lean) · [Subscription paths](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Tracking.lean) · [Initial queue](../../proofs/lean/ViveProofs/Inference/Discovery/Watching/Initial.lean)
 
+The type of a field read or a propagated Result is constrained by
+its surrounding expression even when its receiver is unresolved.
+`Discovery.project_reads` derives the two constraints from the
+receiver component and the use. `Discovery.deferred_context`
+proves that the projection of an unresolved local has exactly the
+type information forced by the surrounding slot. This lets a typed
+local binding or arithmetic return resolve a later call and thereby
+supply the receiver's missing type. `project_pending` also records
+the subscription needed for the following scan. [Projection
+transfer](../../proofs/lean/ViveProofs/Inference/Discovery/Projection.lean) · [Regression
+cases](../../core/tests/unit/SurfaceInference.lean)
+
 A known field supplies its declared type to the right side of a field
 replacement. When a whole variable is replaced before its type is
 known, discovery records the two slots. After resolving independent

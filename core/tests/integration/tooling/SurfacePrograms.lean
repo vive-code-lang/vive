@@ -344,10 +344,12 @@ instantiate\tF(probe,7)"
   */
   (probe,7)
 ]
+# selected row
   fn n() -> out:word
     /* ignored
 import missing.vive
     */
+// value from the table
     out = v"
   for source in [family,table,call,named,selected] do
     let (members,program) ← unit source
