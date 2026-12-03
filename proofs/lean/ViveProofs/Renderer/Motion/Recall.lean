@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Plan
-import ViveProofs.Renderer.Motion.Facts
+import ViveProofs.Renderer.Motion.Aliases
 
 /-! An occurrence of a cached load may stand for its recorded
     expression. That substitution preserves the whole assignment. -/
@@ -15,10 +15,7 @@ theorem recalled (facts : Facts n a s) (e : Expr) :
   next key =>
     split
     next m found =>
-      obtain ⟨_,at_,rhs⟩ := facts.saved m (List.mem_of_find?_eq_some found)
-      have eq : m.key = key := by simpa using List.find?_some found
-      rw [←eq]
-      exact rhs.trans (load at_).symm
+      exact (substitute facts _).trans (previous facts found)
     next => rfl
   next => rfl
 

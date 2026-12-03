@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Batch
-import Vive.C.Scalar.Motion.Produced
+import Vive.C.Scalar.Motion.Aliases
 import Vive.C.Scalar.Peeling.Plan
 import Vive.C.Scalar.Scope.Frames
 
@@ -19,8 +19,8 @@ abbrev Plan.layout (p : Plan) := Control.Layout.mapped p.label
 def Need.expand (n : Need) (e : Expr) : Expr :=
   match e with
   | .load (.outer key) =>
-    match n.saved.find? (·.key == key) with
-    | some m => m.expr
+    match n.previous key fun _ => true with
+    | some m => n.substitute m.expr
     | none => e
   | _ => e
 
@@ -33,8 +33,8 @@ def Need.block (n : Need) : Block → Block
   | other => other
 
 abbrev Retains (p : Plan) (w : Worker) (n d : Need) (raw : Block) :=
-  d.saved ⊆ n.saved ∧
-  (∀ dep ∈ p.keys ++ d.saved.flatMap Memo.cells, Peeling.Stable w.address (w.address dep) raw) ∧
+  (∀ key ∈ p.keys, Peeling.Stable w.address (w.address key) raw) ∧
+  (∀ m ∈ d.saved, (m ∈ n.saved ∧ ∀ x ∈ m.cells, Peeling.Stable w.address (w.address x) raw) ∨ Copied w raw n m) ∧
   (∀ x ∈ d.inputs, Produced w raw x ∨ x ∈ n.inputs ∧ Peeling.Stable w.address (w.address x) raw)
 
 abbrev Plan.keeps (p : Plan) (w : Worker) (pc : String) (raw : Block) :=

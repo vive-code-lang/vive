@@ -37,7 +37,8 @@ def propose (h c : Worker) : Plan :=
   let keys := all.map Memo.key
   let seeds := regions.map fun (stem,ms) =>
     (stem ++ "_motion_init", ((ms.flatMap (sources ·.expr)).filter (!keys.contains ·)).eraseDups)
-  let inputs := requirements h seeds
-  ⟨keys,fun pc => ⟨inputs.getD pc [],saved regions pc⟩,coordinate h c⟩
+  let inputs := requirements h assigned seeds
+  let copies := copyRequests h all
+  ⟨keys,fun pc => ⟨inputs.getD pc [],saved regions pc ++ copies.getD pc []⟩,coordinate h c⟩
 
 end Vive.C.Scalar.Motion

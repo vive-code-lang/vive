@@ -14,10 +14,12 @@ def assigned : Block → Option Place
 abbrev Produced (w : Worker) (b : Block) (x : Place) :=
   assigned b = some x ∧ (w.vars[w.address x]?).map Variable.ty = some .u64
 
-private abbrev Requests := Std.HashMap String (List Place)
+abbrev Requests (α : Type) := Std.HashMap String (List α)
 
-def requirements (w : Worker) (seeds : List (String × List Place)) : Requests := Id.run do
-  let mut needed : Requests := {}
+def requirements [BEq α] (w : Worker) (establish : Block → Option α) (seeds : List (String × List α)) :
+    Requests α := Id.run do
+  let mut needed : Requests α := {}
+  if seeds.isEmpty then return needed
   for (pc,args) in seeds do needed := needed.insert pc args
   let sequence := w.blocks.reverse
   for _ in sequence do
@@ -25,7 +27,7 @@ def requirements (w : Worker) (seeds : List (String × List Place)) : Requests :
     for (pc,b) in sequence do
       let before := needed.getD pc []
       let mut args := before
-      let written := assigned b
+      let written := establish b
       for next in Peeling.edges b do
         for x in needed.getD next [] do
           if written != some x && !args.contains x then args := x :: args
