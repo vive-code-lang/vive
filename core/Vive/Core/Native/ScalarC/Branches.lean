@@ -20,17 +20,21 @@ def intervals (plan : StoredWord.Plan q) (site : Nat) (x y : Arg) : Bool :=
 def fitsSum (plan : StoredWord.Plan q) (site : Nat) (x y : Arg) : Bool :=
   intervals plan site x y || GapPlan.Comparison.safe q site x y
 
-def addend (plan : StoredWord.Plan q) (site : Nat) (left right : Arg) : Instr → Bool
+abbrev Fits := Nat → Arg → Arg → Bool
+
+def addend (fits : Fits) (site : Nat) (left right : Arg) : Instr → Bool
   | .step (.bin .add dst x y) .. =>
-    right == .reg dst && (left == x || left == y) && fitsSum plan site x y
+    right == .reg dst && (left == x || left == y) && fits site x y
   | _ => false
 
 /-- The addition could occupy different instruction sites on different
     incoming edges. At each one the same comparison relates an addend
     to the stored sum. -/
-def afterAdd (plan : StoredWord.Plan q) (pc : Nat) (left right : Arg) : Bool :=
+def followsAdd (q : CheckedProc) (fits : Fits) (pc : Nat) (left right : Arg) : Bool :=
   pc != 0 && q.code.toList.zipIdx.all fun (ins,site) =>
-    !reaches pc ins || addend plan site left right ins
+    !reaches pc ins || addend fits site left right ins
+
+def afterAdd (plan : StoredWord.Plan q) := followsAdd q (fitsSum plan)
 
 def decision (plan : StoredWord.Plan q) (pc : Nat) (cmp : Cmp) (x y : Arg) : Option Bool :=
   plan.comparison? pc cmp x y <|>
