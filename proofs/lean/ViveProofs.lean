@@ -1,13 +1,15 @@
-import ViveProofs.Domains
-import ViveProofs.Turing
-import ViveProofs.Concurrency
-import ViveProofs.Typing
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic
 import ViveProofs.Compiler
+import ViveProofs.Concurrency
+import ViveProofs.Domains
+import ViveProofs.Examples
 import ViveProofs.Execution
-import ViveProofs.Surface
+import ViveProofs.Expressions
+import ViveProofs.Grammar
 import ViveProofs.Packages
 import ViveProofs.Protocols
 import ViveProofs.Specification
-import ViveProofs.Expressions
-import ViveProofs.Examples
+import ViveProofs.Surface
+import ViveProofs.Turing
+import ViveProofs.Typing

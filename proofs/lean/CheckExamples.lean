@@ -2,7 +2,7 @@
 import Lean
 import ViveProofs.Examples
 import ViveProofs.Expressions
-import ViveProofs.Specification
+import ViveProofs.Grammar
 
 /-! Read maintained examples anew on each audit. The readers produce
     certificates for these snapshots. The kernel checks the theorems
@@ -10,13 +10,23 @@ import ViveProofs.Specification
 open ViveProofs
 
 run_cmd
+  let ebnf ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
+  let rules ← IO.ofExcept (Grammar.read ebnf)
+  let mut checked := 0
+  for exampleFile in ← System.FilePath.readDir "../../surface/spec/examples" do
+    if exampleFile.path.extension == some "vive" then
+      let text ← IO.FS.readFile exampleFile.path
+      discard <| IO.ofExcept (Grammar.recognize rules "program" exampleFile.path.toString text)
+      checked := checked + 1
+  IO.println s!"Checked Surface syntax for {checked} examples using {rules.length} EBNF productions."
+
   let files ← Vive.Source.load "../../surface/spec/examples/checked-division.vive"
   let division ← IO.ofExcept (Examples.Division.certify files)
   discard <| IO.ofExcept (Expressions.fromExpression division.quotient.cert.translation)
   discard <| IO.ofExcept (Expressions.fromExpression division.remainder.cert.translation)
   discard <| IO.ofExcept (Specification.certify files "quotient")
   let [(_, text)] := files.texts | throwError "expected a standalone division module"
-  discard <| IO.ofExcept (Specification.certifyBrace text "remainder")
+  discard <| IO.ofExcept (Grammar.certifyBrace ebnf text "remainder")
 
   let guards ← Vive.Source.load "../../surface/tests/programs/scalars.vive"
   discard <| IO.ofExcept (Expressions.Boolean.certifyFile guards "boolean")
