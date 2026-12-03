@@ -7,55 +7,55 @@
 
 <p align="center"><strong>A programming language for AI agents.</strong><br>Your ideas didn't ask you to learn another programming language.</p>
 
-Vive pairs compact source with explicit contracts and compiler checks. You direct what gets built; agents work with the source.
+In Vive, a procedure declares which data it borrows, which data it changes and what the caller gets back on success or refusal. A coding agent can ask the compiler for that contract while editing a call. Vive is experimental.
 
 <p align="center">
-  <a href="surface/README.md">Get started</a> &nbsp; / &nbsp;
+  <a href="docs/first-program.md">First program</a> &nbsp; / &nbsp;
+  <a href="docs/README.md">Documentation</a> &nbsp; / &nbsp;
   <a href="surface/spec/SPEC.md">Surface spec</a> &nbsp; / &nbsp;
-  <a href="core/spec/SPEC.md">Core spec</a> &nbsp; / &nbsp;
-  <a href="surface/PLAN.md">Roadmap</a>
+  <a href="core/spec/SPEC.md">Core spec</a>
 </p>
 
 <p align="center"><img src="assets/brand/readme/humans-sign.svg" alt="A playful sign: Humans, step away from the code. Big ideas welcome. No semicolon experience required." width="480"><br><sub>Our mascots don't read the code either. They're here for the jive.</sub></p>
 
-## Let your agent cook.
+## Run a program
 
-*We'll bring the zest.*
-
-Install Python 3.11+ for the build driver and the [pinned Lean toolchain](core/README.md#try-it), then check a Surface program.
+Install Python 3.11 or newer, the [pinned Lean toolchain](core/README.md#try-it) and a C compiler. Build the tools from the checkout.
 
 ```sh
 git clone https://github.com/vive-code-lang/vive.git
 cd vive
 ./dev build
-./surface/vive check surface/spec/examples/sum.vive
-./surface/vive api surface/spec/examples/sum.vive --entry sum_to
 ```
 
-The example sums the integers from 1 to its input. To run it or build a native executable, follow the [Surface quick start](surface/README.md).
+The [example](surface/spec/examples/sum.vive) adds the integers from 1 through its input. Call it with 10.
 
-## Built so far
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[10]'
+```
 
-- **Surface** supports numeric domains, fixed-width arithmetic, generic records and variants, interfaces, closures and borrowed results.
-- **Core** checks ownership and procedure contracts, runs a reference interpreter and optimizes one checked representation. Clang compiles the generated C. Rust callers can use generated bindings.
-- **Projects** can mix Surface and Core and build executables, libraries and tests. Try the [four-package key-value server](examples/durable-kv/README.md) for sockets, concurrent workers and crash recovery.
+```json
+{"value":55,"status":"ok"}
+```
 
-Vive is experimental. See the [target and compatibility guide](docs/spec/CPU.md) for supported configurations and current limits.
+In the [first program tutorial](docs/first-program.md), you’ll replace the loop with a formula and find the first input that makes an intermediate value exceed its declared range.
 
-## For the curious
+## Build with Vive
 
-Use the [documentation map](docs/README.md) to find library guides, compiler internals and the research archive. Contributors can start with [AGENTS.md](AGENTS.md).
+- Write functions and procedures in [Surface](surface/README.md). [Core](core/README.md) checks ownership and calls, runs a reference interpreter, and generates C for native builds.
+- Build an executable or library from [packages](core/design/packages.md). The [key-value server](examples/durable-kv/README.md) combines sockets, concurrent workers and crash recovery.
+- Use the [Python wheel](python/README.md) to compile a library or generate C for an existing build. Check the [target guide](docs/spec/CPU.md) for supported configurations.
 
 <details>
-<summary>Open the local atlas</summary>
+<summary>Read the documentation locally</summary>
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+make setup
 ./vive docs
 ```
 
-Then open [localhost:8787](http://localhost:8787).
+Open [localhost:8787](http://localhost:8787). The manual includes the language references and the research atlas.
 
 </details>
 

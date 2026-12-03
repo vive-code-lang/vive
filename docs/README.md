@@ -1,24 +1,42 @@
 # Vive documentation
 
-Start with the [Surface quick start](../surface/README.md) to check, run or build a program. Surface lowers its supported source profiles to [Core](../core/README.md). Core checks each procedure and can interpret it or compile it to native code. The root numeric frontend is a separate research control.
+[Write your first program](first-program.md). Run a Surface function, replace its loop with a formula and see how the range of an intermediate value affects the result. If you already have a program, [choose the command for your source file or package](../surface/BUILDING.md#choose-the-entry-point).
 
-## Working with Vive
+## Write a program
 
-| I want to… | Go to |
+[Surface](../surface/README.md) is the language you use to express a calculation or a procedure. It lowers supported programs to [Core](../core/README.md), which checks calls and ownership and can interpret the program or generate native code.
+
+- Look up a construct in the [Surface specification](../surface/spec/SPEC.md). For the rules that govern a lowered procedure, use the [Core specification](../core/spec/SPEC.md).
+- Find a reusable operation in the [Surface library](../surface/std/README.md) or the [Core library](../core/std/README.md).
+- [Inspect a call](../core/design/checked-declarations.md#inspect-a-call) to see which inputs a procedure needs and what it returns on each outcome. [Edit its body](../surface/EDITING.md) or [set up the language server](../editors/vive/README.md).
+- Browse the [runnable examples](../examples/README.md). The [key-value server](../examples/durable-kv/README.md) includes a client and exercises recovery after a restart.
+
+## Build and integrate
+
+| Goal | Guide |
 | --- | --- |
-| Understand a language rule | [Surface specification](../surface/spec/SPEC.md) for source rules and implemented profiles; [Core specification](../core/spec/SPEC.md) for admission, execution and model boundaries. |
-| Build a program or call it from a host | [Surface executables and exports](../surface/BUILDING.md) for source programs; [Core native workers](../core/tools/native.md) for C and Rust consumers of Core. |
-| Run a complete application | [Durable key-value server](../examples/durable-kv/README.md) for source and a client, [package guide](../core/design/packages.md) for builds and tests. |
-| Inspect native behavior | [Debugging and profiling](../core/design/debugging.md), [target support and release checks](spec/CPU.md). |
-| Find code or choose a test | [Repository architecture and test map](repository-architecture.md). |
-| Resume development | [Surface checkpoint](../surface/STATE.md) and [plan](../surface/PLAN.md), or [Core plan](../core/PLAN.md). |
-| Work across the compiler boundary | [Surface–Core interface](../surface/CORE_INTERFACE.md) and [Core design](../core/DESIGN.md). |
-| Use a library or port | [Surface library](../surface/std/README.md), [Core library](../core/std/README.md), [DefraDB](../ports/defradb/README.md), or [FFmpeg](../ports/ffmpeg/README.md). |
-| Measure performance | [Benchmark suite](../benchmarks/README.md). |
-| Investigate a proposal or past result | [Research index](research/README.md), [Surface research](../surface/RESEARCH.md), [benchmark history](../benchmarks/README.md#historical-performance-evidence), or the [original feasibility atlas](vive/index.md). |
-| Contribute or maintain documentation | [Contributor instructions](../AGENTS.md), [contributor workflow](agent-coordination.md), [spec maintenance](spec/README.md), and [artifact publishing and restoration](artifacts/README.md). |
-| Set up tools or artwork | [Language server and editor grammar](../editors/vive/README.md) or [interface design and visual identity](design/DESIGN.md). Run `./vive docs` for the local atlas. |
+| Build a standalone executable or export a function with runtime inputs | [Surface build and export](../surface/BUILDING.md) |
+| Link several modules, declare dependencies and test a project | [Packages](../core/design/packages.md) |
+| Compile a library from Python or stage sources for a C or C++ build | [Python wheel](../python/README.md) |
+| Call a Core procedure from C or Rust | [Native workers and bindings](../core/tools/native.md) |
+| Investigate a native failure or slow operation | [Debugging and profiling](../core/design/debugging.md), [benchmark suite](../benchmarks/README.md) |
+| Check compatibility or adapt an existing application | [CPU targets](spec/CPU.md), [application ports](../ports/README.md) |
+
+## Develop the compiler
+
+Use the [repository map](repository-architecture.md) to find the implementation and the smallest test that exercises a change. For work that crosses the frontend boundary, read the [Surface–Core interface](../surface/CORE_INTERFACE.md) and [Core design](../core/DESIGN.md). To understand a formal guarantee, start with [proof coverage for a procedure](../core/design/checked-declarations.md#check-proof-coverage) or the [independent Lean models](../proofs/lean/README.md).
+
+- Find planned work in the [Surface plan](../surface/PLAN.md) and [Core plan](../core/PLAN.md). The [Surface checkpoint](../surface/STATE.md) has the context for resuming that work.
+- Follow the [contributor instructions](../AGENTS.md) and [coordination workflow](agent-coordination.md) when sharing a change. For artwork and UI, use the [design guide](design/DESIGN.md).
 
 ## Which document to update
 
-Change the guide that owns the command or API. Put an unfinished design in its layer plan or the [research index](research/README.md). For dated measurements and frozen inputs, follow the [evidence storage guide](artifacts/README.md).
+The [documentation standard](documentation.md) maps a change to the guide its readers use and explains how to test the published example. For a language rule, follow [paired specification maintenance](spec/README.md). For a recorded run, follow [artifact publishing and restoration](artifacts/README.md).
+
+## Research and historical results
+
+Use the [research index](research/README.md) for proposals and their evidence, the [Surface research guide](../surface/RESEARCH.md) for authoring studies, and the [benchmark history](../benchmarks/HISTORY.md) for past measurements. The [feasibility atlas](vive/index.md) records Vive’s original design. The [numeric control](numeric-control.md) explains how to run the independent arithmetic compiler used in that research.
+
+## Read offline
+
+From the repository root, run `make setup` once to install the documentation dependencies. Run `./vive docs` and open [localhost:8787](http://localhost:8787). To build the static reader in `site/`, use `./vive docs --build-only`.
