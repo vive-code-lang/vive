@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
 import Vive.Core.ByteLiterals
-import Vive.Surface.Frame.Origins
+import Vive.Surface.Frame.Substitution
 
 namespace Vive.Surface.Frame
 
@@ -48,44 +48,6 @@ def familyHeader : Parse Family := do
       if ← Surface.accept "]" then break
       Surface.expect ","
   return ⟨names,rows⟩
-
-/-- Substitute only complete authored identifiers and explicit {name}
-    interpolations. Quoted bytes, comments and assembly text retain their bytes. -/
-private partial def instantiate (origin : RowOrigin) (authored : String) (indent : Nat)
-    (bindings : Std.HashMap String String) (indentation := "") : ExpandedRow := Id.run do
-  let row := authored.drop indent
-  let mut out := (ExpandedRow.mk "" origin).replace (authored.length - row.length) indentation
-  if row.trimLeft.startsWith "|" then return {out with text := out.text ++ row}
-  let mut i : String.Pos := 0
-  while !row.atEnd i do
-    let start := i
-    let c := row.get i
-    i := row.next i
-    if c == '#' || (c == '/' && row.get i == '/') then
-      return {out with text := out.text ++ row.extract start row.endPos}
-    if c == '"' || c == '`' then
-      while !row.atEnd i do
-        let ch := row.get i
-        i := row.next i
-        if ch == c then break
-        if ch == '\\' && !row.atEnd i then i := row.next i
-      out := {out with text := out.text ++ row.extract start i}
-    else if c.isAlpha || c == '_' then
-      while !row.atEnd i && ((row.get i).isAlphanum || row.get i == '_') do i := row.next i
-      let name := row.extract start i
-      out := match bindings[name]? with
-        | some value => out.replace name.length value
-        | none => {out with text := out.text ++ name}
-    else if c == '{' then
-      let first := i
-      while !row.atEnd i && ((row.get i).isAlphanum || row.get i == '_') do i := row.next i
-      let name := row.extract first i
-      if row.get i == '}' && bindings.contains name then
-        out := out.replace (name.length + 2) bindings[name]!
-        i := row.next i
-      else out := {out with text := out.text ++ row.extract start i}
-    else out := {out with text := out.text.push c}
-  return out
 
 structure DeclarationFamily where
   parameters : Array String
@@ -158,9 +120,9 @@ private def application (path line : String) (number : Nat) (families : Declarat
     return (name.text,family,bindings)
   return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1
 
-private def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
+def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Std.HashMap String String) (indentation := "") : ExpandedRow :=
-  instantiate {number := family.firstLine+j, file := some family.file}
+  Substitution.instantiate {number := family.firstLine+j, file := some family.file}
     family.body[j]! family.indent bindings indentation
 
 /-- Emit each row together with the template and columns it came from. -/
@@ -207,7 +169,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
         for j in [first:i] do
-          rows := rows.push (instantiate {number := j+1} lines[j]! indent bindings)
+          rows := rows.push (Substitution.instantiate {number := j+1} lines[j]! indent bindings)
   let invokes := fun (row : ExpandedRow) => row.text.front.isWhitespace && row.text.trimLeft.startsWith "expand "
   if rows.any invokes then
     let mut output := #[]

@@ -3,6 +3,7 @@ import ViveProofs.Diagnostics.Host
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Dispatch
 import ViveProofs.Diagnostics.Expansion
+import ViveProofs.Diagnostics.Substitution
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -16,6 +17,9 @@ module reads or batches of framed bodies, `modules_error_iff` and
 failing expanded module to its template file, row and column.
 `Address.read_render` proves exact recovery of the coordinates and
 reason from all three parser formats given the file being read.
+`Substitution.situated` identifies the original span behind any
+character produced by the template scanner. `Substitution.binding`
+recovers the exact parameter or interpolation that supplied its value.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the
