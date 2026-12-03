@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Retained.Capture
+import ViveProofs.Parser.Layout.Retained.Choose
 import ViveProofs.Compiler.Catalog
 
 /-! A successful read with logical exits selects a retained logical
@@ -10,26 +10,32 @@ open Vive.Compiler.Correspondence
 open Vive.Core (Result)
 open Vive.Core.Result (bind_ok)
 
-def next : ForInStep α → α
-  | .done x | .yield x => x
-
-theorem each {xs : List α} {f : α → β → Result (ForInStep β)} (run : forIn xs start f = .ok stop)
-    (P : β → Prop) (initial : P start)
-    (keep : ∀ x ∈ xs, ∀ s, P s → ∀ step, f x s = .ok step → P (next step)) : P stop := by
-  induction xs generalizing start with
-  | nil => cases run; exact initial
-  | cons x xs ih =>
-    rw [List.forIn_cons] at run
-    obtain ⟨step,hit,run⟩ := bind_ok run
-    have mid := keep x (by simp) start initial step hit
-    cases step with
-    | done v => cases run; exact mid
-    | yield v => exact ih run mid (fun y h => keep y (List.mem_cons_of_mem _ h))
-
 def Logical (s : Frame.Source) := s.body.logical.isSome = true
 
-theorem direct (ok : directSource schemas env file proc snapshot resolve = .ok (some (.framed s)))
-    (logical : Logical s) : Captured snapshot file proc env.codes resolve s := by
+/-- An embedded frame was retained by the Core source loader. Its
+    enclosing lexical declaration is the one associated with its
+    exact scanned tokens in the block inventory. -/
+def Embedded (text file proc : String) (s : Frame.Source) :=
+  ∃ env unit blocks, Vive.Source.embeddedBodies text file env = .ok (unit,blocks) ∧
+    ∃ d ts shapes, (d,ts,shapes) ∈ blocks.frames.toList ∧
+      ∃ owner sig, Vive.Core.declaredProc d.procedure.get!.name = .ok sig ∧
+        owner.declaration = d ∧ owner.body = ⟨ts,none⟩ ∧ owner.enclosing = none ∧
+        Related file proc sig.name owner (bare s)
+
+theorem Embedded.physical (source : Embedded text file proc s) : s.body.logical = none := by
+  obtain ⟨_,_,_,_,_,_,_,_,parent,_,_,_,body,_,related⟩ := source
+  have same : s.body = parent.body := related.body
+  rw [same,body]
+
+theorem Embedded.source (source : Embedded text file proc s) :
+    ∃ env unit blocks d shapes, Vive.Source.embeddedBodies text file env = .ok (unit,blocks) ∧
+      (d,s.body.tokens,shapes) ∈ blocks.frames.toList ∧ (s.enclosing.map Prod.fst).getD s.declaration = d := by
+  obtain ⟨env,unit,blocks,r,d,ts,shapes,mem,owner,_,_,same,body,root,related⟩ := source
+  have tokens : s.body = owner.body := related.body
+  exact ⟨env,unit,blocks,d,shapes,r,by rw [tokens,body]; exact mem,(related.parent root).trans same⟩
+
+theorem direct_origin (ok : directSource schemas env file target snap resolve = .ok (some (.framed s))) :
+    Captured snap file target.name env.codes resolve s ∨ Embedded snap.text file target.name s := by
   unfold directSource at ok
   obtain ⟨item,hit,ok⟩ := bind_ok ok
   cases item with
@@ -37,33 +43,25 @@ theorem direct (ok : directSource schemas env file proc snapshot resolve = .ok (
     cases ok
     obtain ⟨_,eq,origin⟩ := lookup hit
     cases eq
-    exact origin
+    exact .inl origin
   | none =>
     dsimp only at ok
     obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
     · obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨⟨unit,blocks⟩,_,ok⟩ := bind_ok ok
+      obtain ⟨⟨unit,blocks⟩,retained,ok⟩ := bind_ok ok
       dsimp only at ok
-      obtain ⟨r,frames,ok⟩ := bind_ok ok
-      have no : r.fst ≠ some (some (.framed s)) := by
-        rw [←Array.forIn_toList] at frames
-        refine each frames (fun r => r.fst ≠ some (some (.framed s))) (by simp) ?_
-        rintro ⟨d,ts,shapes⟩ _ prev _ step got
-        dsimp only at got
-        obtain ⟨sig,_,got⟩ := bind_ok got
-        split at got
-        · obtain ⟨parent,b,got⟩ := bind_ok got
-          cases got
-          intro same
-          cases same
-          have eq := (bound b).body
-          unfold Logical at logical
-          rw [eq] at logical
-          cases logical
-        · cases got
-          exact fun x => Option.noConfusion x
+      obtain ⟨found,selected,ok⟩ := bind_ok ok
       split at ok
+      · cases ok
+        obtain ⟨name,raw,parent,⟨item,mem,hit⟩,made,rel⟩ := choose_origin selected
+        rcases item with ⟨d,ts,shapes⟩
+        obtain ⟨sig,decl,hit⟩ := bind_ok hit
+        cases hit
+        have k := bound made
+        refine .inr ⟨_,unit,blocks,retained,d,ts,shapes,mem,parent,sig,decl,k.decl,k.body,k.enclosing,?_⟩
+        rw [bare_self (rel.clean k.slice)]
+        exact rel
       · obtain ⟨_,_,ok⟩ := bind_ok ok
         split at ok
         · cases ok
@@ -72,17 +70,30 @@ theorem direct (ok : directSource schemas env file proc snapshot resolve = .ok (
           split at ok
           · simp [pure,Except.pure] at ok
           · cases ok
-      · rename_i value picked
-        cases ok
-        exact False.elim (no picked)
     · cases ok
+
+theorem direct (ok : directSource schemas env file target snap resolve = .ok (some (.framed s)))
+    (logical : Logical s) : Captured snap file target.name env.codes resolve s := by
+  rcases direct_origin ok with source | embedded
+  · exact source
+  · simp [Logical,embedded.physical] at logical
 
 def Requested (key : String) (s : Frame.Source) (proc : String) :=
   proc = key ∨ ∃ b d, s.slice? = some b ∧ b.original? = some d ∧ d.name = proc
 
-theorem projection {fetch : String → (String → Option String) → Result (Option Authored)}
-    (ok : withProjection names index q fetch = .ok (some (.framed s))) (logical : Logical s) :
-    ∃ proc resolve worker, Requested q.decl.name s proc ∧ Logical worker ∧ bare worker = bare s ∧
+/-- The slice lowering can produce a worker with no lexical original.
+    Its catalog entry contains the projection and an empty body. -/
+def Synthetic (s : Frame.Source) :=
+  ∃ b : Slices.Projection, b.original? = none ∧
+    s = {signature := default,body := ⟨#[],none⟩,slice? := some b,params := b.worker.params}
+
+theorem Synthetic.physical (h : Synthetic s) : s.body.logical = none := by
+  obtain ⟨_,_,rfl⟩ := h
+  rfl
+
+theorem projection_origin {fetch : Vive.Core.Proc → (String → Option String) → Result (Option Authored)}
+    (ok : withProjection names index q fetch = .ok (some (.framed s))) :
+    Synthetic s ∨ ∃ proc resolve worker, Requested q.decl.name s proc.name ∧ bare worker = bare s ∧
       fetch proc resolve = .ok (some (.framed worker)) := by
   unfold withProjection at ok
   split at ok
@@ -93,11 +104,16 @@ theorem projection {fetch : String → (String → Option String) → Result (Op
       split at ok
       · rename_i worker
         cases ok
-        exact ⟨_,_,worker,.inr ⟨b,original,rfl,backed,rfl⟩,logical,rfl,hit⟩
+        exact .inr ⟨_,_,worker,.inr ⟨b,original,rfl,backed,rfl⟩,rfl,hit⟩
       · cases ok
       · cases ok
-    · cases ok
-      cases logical
-  · exact ⟨_,_,s,.inl rfl,logical,rfl,ok⟩
+    · rename_i absent
+      cases ok
+      have empty : b.original? = none := by
+        cases eq : b.original? with
+        | none => rfl
+        | some p => exact (absent p eq).elim
+      exact .inl ⟨b,empty,rfl⟩
+  · exact .inr ⟨_,_,s,.inl rfl,rfl,ok⟩
 
 end ViveProofs.Parser.Layout.Retained

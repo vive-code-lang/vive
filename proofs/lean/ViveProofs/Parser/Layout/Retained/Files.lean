@@ -39,12 +39,34 @@ theorem Registered.atWorker (h : Registered unit file proc worker) (same : bare 
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
   .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {}) (files.frameImports.getD file {}).tables
 
-def FileBody (files : Vive.Source.Files) (file proc : String) (s : Frame.Source) :=
-  (∃ text, files.texts.lookup file = some text ∧ FromText (snapshot files file text) file proc s) ∨
+abbrev SnapshotReader := FramedText → String → String → Frame.Source → Prop
+
+def Payload (snap : FramedText) (file proc : String) (s : Frame.Source) :=
+  FromText snap file proc s ∨ Embedded snap.text file proc s
+
+theorem Payload.logical (claim : Payload snap file proc s) (logical : Logical s) : FromText snap file proc s := by
+  rcases claim with yes | physical
+  · exact yes
+  · simp [Logical,physical.physical] at logical
+
+theorem payload (h : directSource schemas env file target snap resolve = .ok (some (.framed worker)))
+    (same : bare worker = bare s) : Payload snap file target.name s := by
+  rcases direct_origin h with h | h
+  · exact .inl (h.atWorker same)
+  · right
+    unfold Embedded at h ⊢
+    rw [same] at h
+    exact h
+
+def FileEntry (read : SnapshotReader) (files : Vive.Source.Files) (file proc : String) (s : Frame.Source) :=
+  (∃ text, files.texts.lookup file = some text ∧ read (snapshot files file text) file proc s) ∨
     (∃ unit, files.frames[file]? = some unit ∧ Registered unit file proc s)
 
-theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) (logical : Logical s) :
-    ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s := by
+abbrev FileBody := FileEntry FromText
+abbrev FileFrame := FileEntry Payload
+
+theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
+    ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileFrame files q.decl.origin proc s) := by
   unfold fileCatalog at ok
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
   dsimp only at cell
@@ -56,8 +78,9 @@ theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some (.framed s)
   · cases cell
   obtain ⟨_,_,cell⟩ := bind_ok cell
   obtain ⟨slices,_,cell⟩ := bind_ok cell
-  obtain ⟨proc,resolve,worker,name,isLogical,same,body⟩ := projection cell logical
-  refine ⟨q,member,rfl,proc,name,?_⟩
+  rcases projection_origin cell with synthetic | ⟨proc,resolve,worker,name,same,body⟩
+  · exact ⟨q,member,rfl,.inl synthetic⟩
+  refine ⟨q,member,rfl,.inr ⟨proc.name,name,?_⟩⟩
   split at body
   · obtain ⟨_,_,body⟩ := bind_ok body
     split at body <;> cases body
@@ -82,7 +105,17 @@ theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some (.framed s)
     split at body
     · cases body
     obtain ⟨_,_,body⟩ := bind_ok body
-    exact .inl ⟨text,retained,(direct body isLogical).atWorker same⟩
+    exact .inl ⟨text,retained,payload body same⟩
   · cases body
+
+theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) (logical : Logical s) :
+    ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s := by
+  obtain ⟨q,mem,key,origin⟩ := file_frame ok
+  rcases origin with generated | ⟨proc,asked,entry⟩
+  · simp [Logical,generated.physical] at logical
+  refine ⟨q,mem,key,proc,asked,?_⟩
+  rcases entry with ⟨text,read,source⟩ | pending
+  · exact .inl ⟨text,read,source.logical logical⟩
+  · exact .inr pending
 
 end ViveProofs.Parser.Layout.Retained
