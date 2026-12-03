@@ -60,13 +60,9 @@ theorem Plan.released (needs : Needs plan.worker.method p plan.worker.root args 
     (accounted : plan.transfers count bond driver cfg policy allow args mem host ticks) : count after = 0 :=
   (Plan.account needs start ran accounted).zero
 
-private theorem runnable (c : External.Plan p name src) : Nonempty (Runnable.Certificate src p c.root c.names) := by
-  obtain ⟨_,_,_,_,family⟩ := c
-  cases family <;> exact ⟨by assumption⟩
-
 theorem Plan.nonblocking (ran : plan.worker.history bond driver cfg policy allow args mem host ticks u w after) (i : Nat) :
     Waiting.blocked cfg w.protocols u i = false := by
-  obtain ⟨run⟩ := runnable plan.worker
+  obtain ⟨run⟩ := plan.worker.runnable
   obtain ⟨valid,_⟩ := Authority.after_hosted run.authority run.member run.fresh mem args 17 ran.run
   exact Bool.eq_false_iff.mpr (Waiting.never plan.locks.waits valid)
 

@@ -107,16 +107,17 @@ theorem published_words (h : Ready (Leaf.words a types first) args cells) (sup :
 
 theorem word_session (h : Ready (Leaf.words a types first) args cells) :
     Session (Leaf.words a types first) env args cells m st := by
+  have linked := env.includes _ _ a.registered
   have read := captured a.shape (captured_words a h)
   constructor
   · rintro out next ⟨ps,r,found,given,rfl⟩
-    cases Option.some.inj (a.registered.symm.trans found)
-    obtain ⟨end_,issued⟩ := published_words (m := m) a h (env.supplied _ _ _ _ _ _ a.registered given)
+    cases Option.some.inj (linked.symm.trans found)
+    obtain ⟨end_,issued⟩ := published_words (m := m) a h (env.supplied _ _ _ _ _ _ linked given)
     exact ⟨_,⟨_,r,read,given,rfl,end_⟩,issued⟩
   · rintro ok ret next ⟨xs,r,pass,given,rfl,written⟩
     cases Option.some.inj (read.symm.trans pass)
-    obtain ⟨end_,issued⟩ := published_words (m := m) a h (env.supplied _ _ _ _ _ _ a.registered given)
+    obtain ⟨end_,issued⟩ := published_words (m := m) a h (env.supplied _ _ _ _ _ _ linked given)
     cases Option.some.inj (end_.symm.trans written)
-    exact ⟨_,⟨_,r,a.registered,given,rfl⟩,rfl,issued⟩
+    exact ⟨_,⟨_,r,linked,given,rfl⟩,rfl,issued⟩
 
 end ViveProofs.Renderer.Floating.Hosted

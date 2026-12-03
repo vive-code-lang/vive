@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Blocking.Service
+import Vive.Core.Reference.Interleaving.WorkerService.Contracts
 
 /-! # Service assumptions for unannotated provider calls
 
@@ -22,12 +23,7 @@ open Progress (Resources)
 open Fairness (Picks)
 open Routing (subtree)
 
-def listed (names : List String) (d : Proc) := d.providerEffect.isNone && names.contains d.sourceName
-
-def immediate (d : Proc) : Effects.Provider := ⟨d.sourceName,none,.immediate,none⟩
-
-def supplement (names : List String) : Contracts where
-  effect d := if listed names d then some (immediate d) else d.providerEffect
+export Vive.Core.Reference.Interleaving.WorkerService (listed immediate supplement)
 
 theorem supplement.declared (h : d.providerEffect = some c) : supplement names d = some c := by
   simp [supplement,listed,h]

@@ -19,10 +19,7 @@ open Reference.Scheduler (Task Activation World)
 namespace Delegation
 open Effects.Control (Contracts Handles Thread)
 open Reference.Interleaving
-def agreeing (origins : List (String × Control.Name)) :=
-  origins.filter fun (label,entry) => entry != .opaque && origins.all (fun (other,n) => label != other || n == entry)
-
-def carrying (base : Contracts) (entries : List (String × Control.Name)) := {base with batches := some entries}
+export Vive.Core.Reference.Interleaving.WorkerService (agreeing carrying)
 
 structure Certificate (p : Checked) (name : String) (base : Contracts := Proc.providerEffect) where
   names : List (String × Control.Name)

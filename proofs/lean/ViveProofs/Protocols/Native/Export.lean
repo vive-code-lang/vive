@@ -11,7 +11,7 @@ open Vive.Core.Native
 
 theorem child_issued {e : Emitter} (built : e.joinTrampoline s = .ok code) :
     ∃ intro_ args, code = intro_ ++ Mask.render (Mask.child
-      (trampoline e.frames.channel (call (e.toModule.symbol s.right.name) args))) ++ "\n}" := by
+      (trampoline e.frames.channel (e.forkCall s true "frame->pair" args))) ++ "\n}" := by
   unfold Emitter.joinTrampoline at built
   obtain ⟨_,_,built⟩ := Result.bind_ok built
   cases built

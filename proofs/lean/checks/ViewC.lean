@@ -46,13 +46,20 @@ run_cmd
   let le ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/le.vive"
   for op in Reference.Library.Endian.Operation.all do
     for mode in [false,true] do
-      discard <| IO.ofExcept (Services.Endian.certify le op.name (request mode) .little op (some false))
+      for speed in [false,true] do
+        discard <| IO.ofExcept (Services.Endian.certify le op.name (request mode) .little op (some speed))
   let fast ← IO.ofExcept (Services.Endian.certify le "read" (request true) .little .read (some true))
   -- A different stride corrupts the second and subsequent bytes.
   let shifted := fast.code.product.unit.definitions.map (·.replace "+= UINT64_C(8);" "+= UINT64_C(7);")
   let changed := {fast.code.product.unit with definitions := shifted}
   if (Native.ViewC.Group.readGroup fast.code.graph "read" fast.code.header.wrapper.target changed).isOk then
     throwError "accepted the wrong stride for a cached bit position"
+  let writer ← IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some true))
+  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= aff_column_start;")
+  let bad := {writer.code.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup writer.code.graph "write" writer.code.header.wrapper.target bad).isOk then
+    throwError "accepted a tile that writes each byte at the first column"
+
   for wide in [false,true] do
     unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
   let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
@@ -65,6 +72,25 @@ run_cmd
   let changed := {hot.code.product.unit with definitions := hot.code.product.unit.definitions.map mutate}
   if (Native.ViewC.Group.readGroup hot.code.graph "window" hot.code.header.wrapper.target changed).isOk then
     throwError "accepted a copied loop that refuses every long key"
+
+  -- The fallback backedge repeats the checked body. Entering
+  -- the bounded copy here would bypass the two extent checks.
+  let swap ← Vive.Compiler.load "../../core/bench/byte-windows/split-at.vive"
+  let exchange ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) swap "swap_after" (profile := some true))
+  let edges := exchange.image.all.findSome? fun f => f.worker.blocks.findSome? fun (_,op) =>
+    match op with | .bounded b => some b.edges | _ => none
+  let some e := edges | throwError "missing exchange dispatch"
+  let jump := fun dst => "goto " ++ dst ++ ";"
+  let defs := exchange.product.unit.definitions.map (·.replace (jump e.no) (jump e.yes))
+  let bypass := {exchange.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup exchange.graph "swap_after" exchange.header.wrapper.target bypass).isOk then
+    throwError "accepted an unguarded entry to a bounded copy"
+
+  -- The capacity guard permits the fast body when its view is
+  -- large enough. The source can still refuse after several edits
+  -- when the next counter exceeds its declared domain.
+  let prefix_ ← Vive.Source.load "../../surface/tests/control-flow/direct-conditions/source.vive"
+  discard <| IO.ofExcept (Document.certifyFiles prefix_ "partial" (request true) (profile := some true))
 
   -- Four calls share a helper whose shifted 32-bit locals are
   -- justified by the field widths supplied by every caller.

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Exports.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
@@ -99,3 +100,22 @@ run_cmd do
   let a := t.issued.image
   unless a.primitives.isEmpty && decide a.Forward do throwError "unexpected control flow or ordinary arithmetic in observe"
   IO.println s!"Certified load, a grouped ambient expression and save in one caller, within {a.budget} transitions."
+
+run_cmd do
+  let service : Vive.Source.Files := { texts := [("mixed.vive",serviceProgram)] }
+  let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
+  let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
+  for (files,root) in [(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
+    let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
+    let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
+    let t := public_.artifact.call
+    IO.println s!"Certified public {root}, input arity {t.arity}, worker count {t.image.members.length}."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/policy.vive"
+  let worker ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files "policy")
+  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_policy", options.trusted := files.texts.map Prod.fst }
+  let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.optimizedFile files "policy" req)
+  let image := public_.proof.artifact.call.image
+  unless image.primitives.isEmpty && worker.issued.artifact.image.primitives.isEmpty do throwError "unexpected ordinary IEEE operation"
+  IO.println s!"Certified the original policy source through optimized C worker and public entry ({image.root.pcs.length} root sites)."

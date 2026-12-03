@@ -2,6 +2,7 @@
 import Vive.C.Views.Worker.Program
 import Vive.C.Views.Worker.Control
 import Vive.C.Views.Worker.Loans
+import Vive.C.Views.Worker.Regions
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Typing.Rules
@@ -16,7 +17,7 @@ open C.Views.Call (Site Route)
 open C.Views.Program (Index)
 abbrev Key := String × String
 
-abbrev Gates := List (Nat × Nat)
+abbrev Gates := C.Views.Claims
 
 abbrev layout (q : CheckedProc) (w : Worker) := C.Views.Control.name w.entry = C.label 0 ∧ frameLayout q w
 
@@ -27,6 +28,7 @@ structure Member (p : Checked) (texts : List String) where
   found : p.findProc? key.1 = some proc
   definition : C.Views.Program.Definition texts key.2
   layout : Group.layout proc definition.worker
+  areas : C.Views.Regions definition.worker
   body : Typing.body proc
   callback : proc.decl.callback.isNone
   linked : C.Views.linked definition.worker
@@ -34,6 +36,8 @@ structure Member (p : Checked) (texts : List String) where
   loans : ∀ row ∈ definition.worker.blocks, C.Views.Loans.anchored definition.worker row.2
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
+
+def Member.under (f : Member p texts) (loc : String) := f.gates ++ f.areas.needs loc
 
 theorem Member.anchors {f : Member p texts} (found : f.worker.fetch l = some b) : C.Views.Loans.anchored f.worker b := by
   obtain ⟨as,bs,list,_⟩ := List.lookup_eq_some_iff.mp found
@@ -46,7 +50,7 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
   | some q,some d =>
     if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
         (∀ v ∈ d.worker.params, v.word32 = false) ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
-      .ok ⟨key,gates,q,h,d,good.1,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
+      .ok ⟨key,gates,q,h,d,good.1,C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"

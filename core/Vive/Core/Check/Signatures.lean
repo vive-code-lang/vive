@@ -71,6 +71,11 @@ theorem nominals_iff (done : prepareBindings p recheck imports memo excluded = .
   rw [← same]
   exact Check.declaration_nominal_iff declared
 
+theorem nominal_types (done : prepareBindings p recheck imports memo excluded = .ok unit) :
+    ∀ r ∈ unit.checked.records, Typing.Nominal unit.checked.records r := by
+  obtain ⟨_,_,_,_,declared⟩ := prepared_records done
+  exact (Check.declaration_nominal_iff declared).mpr (Check.variant_shapes declared)
+
 end Admission
 
 theorem check_method_parameter (done : check p = .ok checked) (member : q ∈ checked.procs)
@@ -106,6 +111,16 @@ theorem KeyLower.ConcreteImage.recheck_nominals_iff {image : KeyLower.ConcreteIm
     (∀ r ∈ checked.records, Typing.Nominal checked.records r) ↔ ∀ r ∈ image.program.records, Check.CaseShape r := by
   obtain ⟨_,prepared,rfl⟩ := image.recheck_prepared done
   exact Admission.nominals_iff prepared
+
+theorem check_nominal_types (done : check p = .ok checked) :
+    ∀ r ∈ checked.records, Typing.Nominal checked.records r := by
+  obtain ⟨_,ready,rfl⟩ := check_prepared done
+  exact Admission.nominal_types ready
+
+theorem KeyLower.ConcreteImage.recheck_nominal_types {image : KeyLower.ConcreteImage}
+    (done : image.recheck = .ok checked) : ∀ r ∈ checked.records, Typing.Nominal checked.records r := by
+  obtain ⟨_,ready,rfl⟩ := image.recheck_prepared done
+  exact Admission.nominal_types ready
 
 theorem check_argument (done : check p = .ok checked) (member : q ∈ checked.procs) (arg : a ∈ q.decl.args) :
     Typing.SlotType checked.records q.decl.params a.ty := by

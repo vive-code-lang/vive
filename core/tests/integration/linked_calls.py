@@ -58,6 +58,26 @@ def main():
         assert json.loads(run(vive, "run", scalar)) == {"status": "ok", "result": 27}
         service(scalar, [([], "ok", [27])], observe=True)
         service(FIXTURES / "banks.vive", [([], "ok", [33, 31])])
+        service(CORE / "spec/examples/storage-scalar-slice-append.vive", [([], "ok", [1742])], observe=True)
+        first = 1 << 63
+        service(CORE / "spec/examples/empty-hash-capacity.vive",
+                [(["--deny", str(first + 15), "0"], "err", [None])], observe=True)
+        nested = FIXTURES / "private-banks.vive"
+        service(nested, [([], "ok", [13, 13, 13])], observe=True)
+        # A refused conditional launch calls stamp directly from fallback.
+        # A total fork reserves both arms before executing its serial fallback.
+        total = work / "total.vive"
+        total.write_text(nested.read_text().replace(
+            "parallel nested a b | stamp c -> done done done done fallback\nfallback:\n  call stamp c -> done done",
+            "fork nested stamp with a b -> done done"))
+        refuse = work / "refuse.h"
+        refuse.write_text("#include <pthread.h>\n#define pthread_create(...) 1\n")
+        for source, expected in [(nested, [0, 1, first]), (total, [first + 2, first + 3, first + 1])]:
+            program = work / "private.c"
+            program.write_text(run(native, "--observe", source))
+            run(cc, *flags, "-DVIVE_OBSERVE=1", "-include", refuse, program, runtime, "-o", work / "private")
+            rows = json.loads(run(work / "private"))["rows"]
+            assert [r["bank"] for r in rows] == expected, rows
         tails = FIXTURES / "tail-banks.vive"
         service(tails, [([], "ok", [None, None, 73])])
         # A compatible mutual tail transfer preserves the saved bank at any depth.

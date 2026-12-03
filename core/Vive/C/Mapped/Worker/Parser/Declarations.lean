@@ -17,6 +17,7 @@ def typeName (types : Products) : Tokens → Option (CType × Tokens)
   | .name "uint64_t" :: rest => some (.word,rest)
   | .name "bool" :: rest => some (.flag,rest)
   | .name "vv_bytes" :: rest => some (.text,rest)
+  | .name "vv_owner" :: rest => some (.owner,rest)
   | .name "vv_slice" :: rest => some (.sequence,rest)
   | .name "const" :: rest => do
     let (ty,.symbol "*" :: rest) ← recordType rest | none

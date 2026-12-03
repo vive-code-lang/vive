@@ -32,7 +32,7 @@ private def member (p : Program) (g : Checked) (name : String) (q : CheckedProc)
   else .error "missing local implementation"
 
 private def CheckedName (p : Program) (g : Checked) (name : String) :=
-  ∀ q, g.findProc? name = some q → Compatible (p.contracts name) q.decl ∧
+  ∀ q, g.findProc? name = some q → (used p g name → Compatible (p.contracts name) q.decl) ∧
     ((p.definition name).isSome → Nonempty (Member p g name q))
 
 private def cover (p : Program) (g : Checked) (name : String) (q : CheckedProc) (selected : g.findProc? name = some q) :
@@ -46,12 +46,12 @@ private def check (p : Program) (g : Checked) (name : String) : Result (PLift (C
   match selected : g.findProc? name with
   | none => .error "missing selected worker"
   | some q =>
-    if shape : Compatible (p.contracts name) q.decl then do
+    if shape : Compatible (p.contracts name) q.decl ∨ ¬used p g name then do
       let local_ ← cover p g name q selected
       return ⟨by
         intro t lookup
         cases Option.some.inj (lookup.symm.trans selected)
-        exact ⟨shape,local_.down⟩⟩
+        exact ⟨fun h => shape.resolve_right (fun no => no h),local_.down⟩⟩
     else .error "public worker roles differ from the source"
 
 private def family (p : Program) (g : Checked) : (qs : List CheckedProc) → Result (PLift (∀ q ∈ qs, CheckedName p g q.decl.name))

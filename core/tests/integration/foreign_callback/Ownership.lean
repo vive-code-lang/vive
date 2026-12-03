@@ -5,6 +5,7 @@ import Vive.Examples.DurableKV.Journal
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
+import Vive.Core.Reference.Library.VisitLines
 import Vive.Editor.Project
 import Vive.Compiler.Load
 import Vive.Compiler.Inspect
@@ -221,11 +222,11 @@ private def exchange (p : Checked) : IO Unit := do
 private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat := fun driver inputs m turns => do
   let some (name,_) := driver.callback | throw "missing callback"
   let handler ← Machine.findProc p name
+  if driver.foreignSymbol == some "visit_lines" then
+    let (answer,mem,calls) ← Library.VisitLines.play p driver handler policy 200 inputs m []
+    let .returned ok slots := answer | throw "callback fault"
+    return (⟨ok,slots,mem⟩,turns+calls.length)
   let tails : List Slots ← match driver.foreignSymbol with
-    | some "visit_lines" => do
-      let data ← readByteView inputs 1
-      if data.length == 0 then pure [] else
-        pure <| [(0,1),(2,2),(5,3)].map fun (i,n) => #[some (.byteView ⟨data.region,i,n⟩),none]
     | some "vv_update" => pure [#[some (.word 2)], #[some (.word 5)]]
     | some "call_weigh" =>
       pure [#[some (.reference (.record [.word 7,.word 65534])),some (.slice #[.word 3,.word 1] 0 2),none]]
@@ -250,7 +251,7 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat :
   return (⟨success,commit driver current staged success,mem⟩,count)
 
 private def callbacks : IO Unit := do
-  let data := "a\nbb\nccc".toUTF8
+  let data := "a\nbb\nccc\n\nz\n".toUTF8
   let m : Memory := {regions := #[data]}
   for (file,name) in [("lines","score"),("typed","weighted")] do
     let prog ← Compiler.load ("tests/integration/foreign_callback/" ++ file ++ ".vive")
@@ -266,6 +267,7 @@ private def callbacks : IO Unit := do
     let samples : List (Slots × Nat × Option UInt64) :=
       if file == "lines" then [
         (#[some (.byteView ⟨0,0,8⟩),some (.word 3),none],3,some 17),
+        (#[some (.byteView ⟨0,8,4⟩),some (.word 1),none],3,some 6),
         (#[some (.byteView ⟨0,0,8⟩),some (.word 2),none],3,none),
         (#[some (.byteView ⟨0,0,0⟩),some (.word 0),none],0,some 0)]
       else [(#[some (.word 21),none],1,some 42)]
