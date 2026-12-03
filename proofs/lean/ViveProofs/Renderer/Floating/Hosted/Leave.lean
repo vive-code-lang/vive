@@ -25,55 +25,51 @@ open Ambient
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {r : Request} {site : Site f r}
 variable {pc : Nat} {s : Slots} {store : Store} {out : Effect}
-variable {xs : List UInt64} {m : Memory}
+variable {ret : Store} {m : Memory}
 
-abbrev Given (site : Site f r) (s : Slots) (store : Store) (xs : List UInt64) :=
-  Leaves.Ready site.leaf.handler (actuals s r.args) (transferred site store) xs
-abbrev Returned (site : Site f r) (m : Memory) (store : Store) (xs : List UInt64) (out : Effect) :=
-  Leaves.Reply site.leaf.handler m xs (transferred site store) out
+abbrev Returned (site : Site f r) (s : Slots) (m : Memory) (out : Effect) (ret : Store) :=
+  Published site.leaf (actuals s r.args) m out ret
 
-def delivered (site : Site f r) (store : Store) (out : Effect) :=
-  r.site.restore f.worker.address store (Leaves.resumed site.leaf.handler (transferred site store) out)
+def delivered (_site : Site f r) (store ret : Store) :=
+  r.site.restore f.worker.address store ret
 
-theorem size (valid : site.Valid) (ready : Given site s store xs) (reply : Returned site m store xs out) :
-    r.args.length = out.slots.size :=
-  valid.1.2.1.trans ((Leaves.count site.leaf).trans
-    ((Leaves.length site.leaf).trans (Leaves.returned_size ready reply).symm))
+theorem size (valid : site.Valid) (reply : Returned site s m out ret) :
+    r.args.length = out.slots.size := valid.1.2.1.trans reply.size.symm
 
-theorem by_value (valid : site.Valid) (ready : Given site s store xs) (reply : Returned site m store xs out) :
-    Wiring.Preserved site.wiring s out.slots := by
-  intro j param seen mode
+theorem by_value (valid : site.Valid) (reply : Returned site s m out ret) :
+    Wiring.Supplied site.wiring s out.slots := by
+  intro j param seen mode v ready
   obtain ⟨_,_,⟨path⟩⟩ := Native.FloatingC.Wiring.Layout.route_at valid.1 (List.getElem?_eq_some_iff.mp seen).1
   cases Option.some.inj (path.into.symm.trans seen)
-  exact Leaves.preserved site.leaf path.decl (path.valid.2.2.1 mode).1 ready reply
+  have live := (reply.typed j _ path.decl).1
+  rw [CallInventory.value_eq_join,ready] at live
+  exact (reply.preserved _ _ path.decl (path.valid.2.2.1 mode).1 live.symm).symm.trans ready
 
 theorem leave (valid : site.Valid) (fetch : f.request pc = some r) (here : Here f pc s store)
-    (ready : Given site s store xs) (reply : Returned site m store xs out) :
-    Here f (resume r out.ok) (restored s r.args out.slots) (delivered site store out) := by
-  have re := enter valid fetch here
-  have cells := Leaves.carries ready re.aligned reply
-  have result : Wiring.Cells site.wiring.params out.slots (Leaves.resumed site.leaf.handler (transferred site store) out) :=
-    fun _ _ pos => Leaves.aligned_params site.leaf cells pos
-  have restored := Wiring.restore valid.1 (physical site here) result (Nat.le_of_eq (size valid ready reply))
-    (by_value valid ready reply)
+    (reply : Returned site s m out ret) :
+    Here f (resume r out.ok) (restored s r.args out.slots) (delivered site store ret) := by
+  have restored := Wiring.restore_supplied valid.1 (physical site here) reply.carries (Nat.le_of_eq (size valid reply))
+    (by_value valid reply)
   exact ⟨(valid.label out.ok).2, Group.resumed_at site.leaf.selected fetch here (by simp [valid.2.1])
-    (Leaves.typed site.leaf ready reply), Group.objects restored.cells restored.size⟩
+    reply.typed, Group.objects restored.cells restored.size⟩
 
-theorem retain (valid : site.Valid) (fetch : f.request pc = some r) (ready : Given site s store xs)
-    (reply : Returned site m store xs out) (kept : Group.Kept retention f old s) :
+theorem retain (valid : site.Valid) (fetch : f.request pc = some r) (reply : Returned site s m out ret) (kept : Group.Kept retention f old s) :
     Group.Kept retention f old (restored s r.args out.slots) := by
   intro i claim
   have role := (Native.FloatingC.Flow.request_spec fetch).1
   have h : (restored s r.args out.slots)[i]? = s[i]? := by
     apply Transfers.caller SlotTransfer.prepare
     intro _
-    refine ⟨by simpa using Nat.le_of_eq (size valid ready reply),?_⟩
+    refine ⟨by simpa using Nat.le_of_eq (size valid reply),?_⟩
     intro j pair whole
     have called := retention.called claim f.view.selected role pair whole
     have prior := (retention.accepted called site.leaf.selected).1 (by simp [site.leaf.declared])
     obtain ⟨_,active⟩ := Bool.and_eq_true_iff.mp prior
     cases pos : site.leaf.proc.decl.args[j]? <;> simp [pos] at active
-    rw [CallInventory.value_eq_join,Leaves.preserved site.leaf pos active.1.1 ready reply,← CallInventory.value_eq_join]
+    have keep : site.leaf.proc.decl.liveOnExit out.ok _ := match out.ok with
+      | true => active.1.2
+      | false => active.2
+    rw [CallInventory.value_eq_join,reply.preserved _ _ pos active.1.1 keep,← CallInventory.value_eq_join]
   exact h.trans (kept _ claim)
 
 end ViveProofs.Renderer.Floating.Hosted
