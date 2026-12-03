@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# Deliberately hide protocol classes to distinguish the embedded worker from
-# the installed external archive, which still contains normal name equality.
-places: word
-fn hide_protocol_class left right:bytes -> matched = 0

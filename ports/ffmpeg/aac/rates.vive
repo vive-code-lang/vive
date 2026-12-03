@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# MPEG-4 Audio's thirteen indexed sample rates. A reserved index fails.
-table aac_sample_rate u32
-  96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
-end

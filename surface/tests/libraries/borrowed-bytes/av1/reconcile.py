@@ -48,7 +48,7 @@ def main():
             data['prior'].append(dict(kind=kind,source=prior['source_revision'],core_tools=prior['core_tools_built_from']))
             commands={row['label']:row for row in prior['commands']}
             originals={row['subject']:row for row in prior['surface']}
-            provider=HERE.parents[1]/'multi-output/provider.vive' if kind=='word' else ROOT/'ports/ffmpeg/av1_obu/header.vive'
+            provider=HERE.parents[1]/'multi-output/provider.vive' if kind=='word' else HERE/'header.vive'
             # The ordinary-word regression deliberately regenerates Source after
             # byte hooks were added, then compares independent retained artifacts.
             interface=out/(kind+'-interface.json')

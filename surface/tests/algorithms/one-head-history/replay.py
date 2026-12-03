@@ -15,9 +15,21 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from native_exports import CORE, ROOT, pointer_export, run
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROOT / 'ports/defradb/dag_history'))
-from history import Byte, Word, View, OutWord, buffer, words
 from oracle import encode, inputs, observe, result_words
+
+
+Byte = c.c_uint8
+Word = c.c_uint64
+View = [c.POINTER(Byte), c.c_size_t]
+OutWord = c.POINTER(Word)
+
+
+def buffer(data):
+    return (Byte * len(data)).from_buffer_copy(data)
+
+
+def words(values):
+    return buffer(b''.join(value.to_bytes(8, 'little') for value in values))
 
 
 def histories():
@@ -115,7 +127,7 @@ def value_library(out, lake, cc):
 def replay(out, lake, cc):
     port = out / 'port'
     port.mkdir()
-    stock = pointer_export(ROOT / 'ports/defradb/dag_history/order.vive', 'causal_order',
+    stock = pointer_export(HERE / 'order.vive', 'causal_order',
                   'vive_causal_order', port, cc)
     clients, selected = {}, {}
     for mode in ('inline', 'shared'):

@@ -3,6 +3,14 @@ import Vive.Compiler.Coverage.File
 
 open Vive Core Compiler.Correspondence
 
+-- A standalone source retains the import alias but has no provider unit.
+#guard match Source.parse "module client;
+import missing as p;
+pub record R { x:p.T; }
+pub echo(x:R)->R { return x; }" (some "client.vive") with
+  | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
+  | .ok _ => false
+
 private def unit (source : String) : IO (Source.Files × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
   let files ← Source.load file [(file.toString,source)]
@@ -135,6 +143,39 @@ pub fn joined(edit left:mutbytes,edit right:mutbytes) {
   if try parallel zero(left) | zero(right) {} else { fail; }
 }"
 
+/-- Toggling total dispatch changes which workers start when admission
+    refuses a conditional launch. The serial instruction graph is intact. -/
+private def scheduling : IO Unit := do
+  let (files,p) ← unit providerJoin
+  let root := "joined"
+  let (g,named) ← IO.ofExcept (p.prepareRoots root)
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named root)
+  let cert ← IO.ofExcept (Whole.certify (fileCatalog files p) v)
+  discard <| IO.ofExcept (Scheduling.certify cert.meaning g root)
+  let q ← IO.ofExcept (g.procedure root)
+  let [pc] := Parallel.gates q | throw (IO.userError "expected one worker split")
+  let line := q.decl.body[pc]!
+  let altered := {q with decl := {q.decl with body := q.decl.body.set! pc {line with totalFork := !line.totalFork}}}
+  let changed := {g with procs := g.procs.map fun x => if x.decl.name == root then altered else x}
+  discard <| IO.ofExcept (Alignment.certify cert.meaning changed root)
+  if (Scheduling.certify cert.meaning changed root).isOk then
+    throw (IO.userError "accepted a changed worker launch policy")
+
+  -- A finite jump to the relocated entry preserves the worker actions.
+  -- A cycle in front of that entry prevents the worker from running.
+  let gate ← IO.ofExcept (Parallel.site q pc)
+  let q ← IO.ofExcept (g.procedure gate.left.name)
+  let moved := fun dst =>
+    let decl := {q.decl with body := q.decl.body.push q.decl.body[0]!}
+    let code := (q.code.set! 0 (.jump dst)).push q.code[0]!
+    let after := CheckedProc.ofCode decl code (calls := SSA.signatures (g.procs.map (·.decl)))
+    {g with procs := g.procs.map fun x => if x.decl.name == q.decl.name then after else x}
+  let delayed := moved q.code.size
+  discard <| IO.ofExcept (Scheduling.certify cert.meaning delayed root .actions)
+  if (Scheduling.certify cert.meaning delayed root).isOk then throw (IO.userError "missed an inserted tick")
+  if (Scheduling.certify cert.meaning (moved 0) root .actions).isOk then
+    throw (IO.userError "accepted a worker spinning before a foreign call")
+
 /-- The two frames agree on either exit, so reversing the adapter's
     branches would pass an occupancy check and change the caller's status. -/
 private def forwarding : IO Unit := do
@@ -192,7 +233,119 @@ private def skippedCleanup : IO Unit := do
     definition := fun n => if n == entry then some changed else source.definition n}}
   if (context.worker entry).isOk then throw (IO.userError "lost a reachable finalizer")
 
+/-- Compare the selected worker with a changed *authored* exit or guard.
+    The fixture still resolves to a framed command program in either case. -/
+private def framedEdits (catalog : Catalog) (p : Checked)
+    (changes : List (String × String × String)) : IO Unit := do
+  for (name, before, after) in changes do
+    let (g, names) ← IO.ofExcept (p.prepareRoots name)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
+    discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
+    let q ← IO.ofExcept (g.procedure name)
+    let .ok (some (.framed s)) := catalog name | throw (IO.userError s!"missing {name}")
+    let tokens := s.body.tokens.map fun t => if t.text == before then {t with text := after} else t
+    let wrong := {s with body := {s.body with tokens}}
+    let commands ← IO.ofExcept (Framed.script wrong p name q.decl.origin)
+    if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
+      throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
+
+private def framedSyntax : IO Unit := do
+  let files ← Source.load "tests/integration/source_forms/frame_places.vive"
+  let p ← IO.ofExcept (Compiler.fromFiles files)
+  framedEdits (fileCatalog files p) p
+    [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")]
+  let (loops,q) ← unit "places: word
+fn count val first last -> n
+  n = 0
+  for i in first..last
+    if i == 9
+      break
+    n +%= i
+fn swap bytes:mutbytes, big i j -> result
+  x = bytes.u16(big)[i]?
+  bytes.u16(big)[j] = x
+  return x
+fn includes val x -> result
+  guard x in 0..255
+  y = x in \"abcd\" || x in [3, 4]
+  return if y then 1 else 0"
+  framedEdits (fileCatalog loops q) q
+    [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
+      ("includes", "255", "254"), ("includes", "||", "&&")]
+
+  let (owners,r) ← unit "private record Cell value:word
+places: word
+fn change edit left right:Cell val amount
+  with edit left as a
+    on fail
+      a = 8
+      fail
+    with edit right as b
+      guard amount != 0
+      a = b
+      b = amount"
+  framedEdits (fileCatalog owners r) r [("change", "edit", "move"), ("change", "8", "9")]
+
+private def callSyntax := "places: word
+
+fn bump edit x -> previous
+  previous = x
+  x +%= 1
+
+fn read_pair edit x -> low high ! low
+  low = x
+  guard x < 4
+  high = bump(edit x)?
+
+fn result edit x -> low high ! low
+  low, high = read_pair(edit x)?
+
+fn observed edit x -> out
+  out = x +% bump(edit x)?
+
+fn tail edit x -> result
+  return bump(edit x)?"
+
+/-- The left operand must already be saved when the call edits x. The
+    tuple-returning call separately publishes its first result on refusal. -/
+private def framedCalls : IO Unit := do
+  let (files,p) ← unit callSyntax
+  let catalog := fileCatalog files p
+  for name in ["result","observed","tail"] do
+    let (g,names) ← IO.ofExcept (p.prepareRoots name)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
+    discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
+    if name == "observed" then
+      let e := callSyntax.replace "x +% bump(edit x)?" "bump(edit x)? +% x"
+      let (changed,_) ← unit e
+      let .ok (some (.framed s)) := fileCatalog changed p name | throw (IO.userError "missing edited call")
+      let q ← IO.ofExcept (g.procedure name)
+      let commands ← IO.ofExcept (Framed.script s p name q.decl.origin)
+      if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
+        throw (IO.userError "accepted reading the edited operand after the call")
+
+private def recordABI : IO Unit := do
+  let (files, graph) ← unit "module record_transport;
+pub domain Count = -9..-2;
+pub record Pair { value:Count; ready:Bool; }
+pub sum Reply { Empty, Have(Pair) }
+pub echo(value:Reply) -> Reply { return value; }"
+  let .ok (some (.value body)) := fileCatalog files graph "echo" | throw (IO.userError "missing echo")
+  let sig ← IO.ofExcept (Compiler.ValueABI.signature body.types body.fn)
+  let q ← IO.ofExcept (graph.procedure "echo")
+  discard <| IO.ofExcept ((Compiler.ValueABI.preflight sig q).mapError Compiler.ValueABI.Failure.explain)
+  -- Omit each tag, active field and padding test in the compiled worker.
+  -- The source contract stays fixed even when its physical width does.
+  for (instr, pc) in q.code.zipIdx do
+    if let .step (.cmp ..) yes _ := instr then
+      let broken := q.withCode (q.code.set! pc (.jump yes))
+      if (Compiler.ValueABI.preflight sig broken).isOk then
+        throw (IO.userError s!"accepted missing input check at pc {pc}")
+
 def main : IO Unit := do
+  framedCalls
+  framedSyntax
+  recordABI
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
   edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]
@@ -202,5 +355,6 @@ def main : IO Unit := do
   specialized
   packages
   forwarding
+  scheduling
   skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

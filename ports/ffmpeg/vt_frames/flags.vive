@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-places: word
-# Only an exclusively read-only FFmpeg map can request a read-only CV lock.
-fn vt_map_lock flags read_flag read_lock -> lock
-  if flags == read_flag return read_lock
-  return 0

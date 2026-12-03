@@ -6,9 +6,25 @@ import Vive.Surface.Declarations
 
 open Vive.Surface
 
+-- Adding whitespace after an incomplete hex token moves EOF by one column
+-- without changing the tokens before it.
+private def hexLookahead : Bool := Id.run do
+  for scan in [lex, lexMixed] do
+    for (source, tokens) in [("0x", [("0", 1), ("x", 2)]), ("0xa_", [("0xa", 1), ("_", 4)])] do
+      for text in [source, source ++ " "] do
+        let .ok ts := scan "hex.vive" text 1 | return false
+        if ts.toList.map (fun t => (t.text, t.column)) != tokens ++ [("<eof>", text.length + 1)] then
+          return false
+  return true
+
+#guard hexLookahead
+
 private def check (text : String) : Except String CheckedModule := do
   let m ← parseModule "inference.vive" text
   Elaboration.check "inference.vive" m
+
+-- An inferred input cannot carry an origin marker.
+#guard !(parseModule "origin.vive" "module m; f(x@) { return x; }").isOk
 
 private def domainPair := "module values;
 pub domain A = 0..15;
@@ -36,6 +52,22 @@ private def lateMerge : Bool := Id.run do
 /- One declared numeric domain still does not anchor a comparison. -/
 #guard !(check "module values; domain N=0..9; pub f()->Bool { return 1 < 2; }").isOk
 #guard (check "module values; domain N=0..9; pub f()->Bool { return N(1) < 2; }").isOk
+
+/-- A payload shadows the outer name before discovery knows its type.
+    Resolving the caller first or the helper first gives the same contract. -/
+private def shadowedPayload (input body : String) : Bool := Id.run do
+  let header := "module values; pub domain A=0..15; pub domain B=0..15; pub record Item { field:B; } "
+  let helper := "test(work,value:A,target) -> Bool { " ++ body ++ " } "
+  let caller := "pub run(work:" ++ input ++ ",value:A) -> Bool { return test(work,value,1); } "
+  for declarations in #[helper ++ caller, caller ++ helper] do
+    let .ok m := check (header ++ declarations) | return false
+    let some f := m.functions.find? (·.decl.name.text == "test") | return false
+    if f.params[2]!.2 != .named "B" then return false
+  return true
+
+#guard shadowedPayload "Result[B,B]"
+  "answer := match work { Ok(value) => value == target; Err(_) => false; }; return answer;"
+#guard shadowedPayload "Item" "if true { (value,) := work; return value == target; } return false;"
 
 private def contracts := "module values;
 pub domain A = 0..15;
@@ -132,3 +164,11 @@ private def subscriptions : Bool := Id.run do
     m.functions.all (fun f => (Annotation.certify m.types m.instances f).isOk)
 
 #guard subscriptions
+
+-- Only an untyped binding can introduce an outcome's failure block.
+private def bindingSyntax (stmt : String) :=
+  parseModule "binding.vive" ("module binding; pub f(x:D)->D { " ++ stmt ++ " return x; }")
+
+#guard !(bindingSyntax "y:D := x else;").isOk
+#guard !(bindingSyntax "y := x; y = x else;").isOk
+#guard (bindingSyntax "Done := probe(x) else { return x; }").isOk

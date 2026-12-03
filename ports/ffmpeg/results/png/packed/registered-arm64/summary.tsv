@@ -1,9 +1,0 @@
-content	width	height	layout	stock_ms	original_ms	candidate_ms	original_over_stock	original_over_stock_orderstat_3	original_over_stock_orderstat_10	candidate_over_stock	candidate_over_stock_orderstat_3	candidate_over_stock_orderstat_10	candidate_over_original	candidate_over_original_orderstat_3	candidate_over_original_orderstat_10
-noisy-reference	128	96	rows	0.1583	0.1924	0.159	1.2181	1.1963	1.274	1.0186	0.9872	1.0505	0.8299	0.815	0.8452
-noisy-reference	128	96	adam7	0.3002	0.3505	0.3052	1.1373	1.1112	1.2419	1.0153	0.9909	1.0389	0.8806	0.8408	0.9032
-noisy-reference	512	384	rows	1.9836	2.5265	1.9423	1.3085	1.2661	1.3433	1.0309	0.994	1.0752	0.7869	0.7493	0.8075
-noisy-reference	512	384	adam7	3.9336	4.5554	4.027	1.1552	1.13	1.1737	1.0164	0.9859	1.0299	0.8792	0.8643	0.8944
-repeating-rgba	128	96	rows	0.0444	0.0827	0.05	1.8796	1.8399	1.9589	1.1406	1.1159	1.2257	0.6113	0.5977	0.6232
-repeating-rgba	128	96	adam7	0.1503	0.1847	0.1514	1.2212	1.2075	1.2597	1.0064	0.9854	1.0613	0.8228	0.8057	0.8342
-repeating-rgba	512	384	rows	0.4018	1.0005	0.491	2.4826	2.4517	2.5294	1.2167	1.1927	1.2287	0.4892	0.4756	0.5021
-repeating-rgba	512	384	adam7	2.0584	2.6597	2.1207	1.2823	1.2701	1.3178	1.029	0.9974	1.0455	0.7997	0.7825	0.8106

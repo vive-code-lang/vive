@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-
-# NativeC evaluates this AVPixelFormat name when building FFmpeg's static registry.
-fn allrgb_pixel_format() -> name:word
-  # ASCII RGB24 in one word.
-  name = 0x5247423234
-
-fn allrgb_side() -> size:word = 4096

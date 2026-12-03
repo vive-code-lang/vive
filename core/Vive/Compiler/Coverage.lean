@@ -7,6 +7,9 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
+import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.Libraries
+import Vive.Compiler.Coverage.Protocols
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -150,6 +153,19 @@ private def compact : Value → Value
   | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
 
+/-- Count source instances and the bodies retained after specialization. -/
+private def instanceClosure (graph : Checked) (named : List (ProcInstance × String)) : Value :=
+  let result := proved
+    ["ViveProofs.Packages.Instances.query", "ViveProofs.Packages.Instances.native",
+     "ViveProofs.Packages.Instances.combined", "Vive.Core.CheckedProc.callSites_iff",
+     "ViveProofs.Packages.Instances.query_workers", "ViveProofs.Packages.Instances.Workers.members"]
+    ["The source instance inventory contains exactly the concrete root and all instances reachable through feasible calls and declared callbacks, once each",
+     "Each call substitutes its caller's type arguments before method selection. Joint native roots need the union of their source instances",
+     "The specialized worker list follows the call search from the selected roots in discovery order. A generated helper is present exactly when the search reaches it"]
+    ["Resolved declarations and a concrete root. Reachability uses feasible control-flow edges in each graph before native optimization"]
+  counted result [("sourceInstances", encode (if named.isEmpty then graph.procs.length else named.length)),
+    ("specializedWorkers", encode graph.procs.length)]
+
 /-- Share source loading and the specialization index across the selected
     roots. Compact inventories retain individual refusal sites. -/
 def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brief := false) : Result Value := do
@@ -182,8 +198,11 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      executionReports graph name checks ++ nativeReports graph name concrete ++
-      correspondence.claims graph named target checks ++
+      (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog ++
+      (renderedExport p graph target checks.types).toList.map ("renderedExport", ·) ++
+      (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
+      correspondence.claims graph named target checks ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
     if brief then

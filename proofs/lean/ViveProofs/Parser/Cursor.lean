@@ -1,0 +1,99 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax
+import ViveProofs.Parser.Pass
+
+/-! The parser consumes located tokens from one array. The next position
+    belongs to the returned cursor. Reading a name, a delimiter or an
+    integer has precise effects on that position. -/
+
+namespace ViveProofs.Parser
+open Vive.Surface
+open scoped Pass.Recursion
+
+def token (s : Cursor) (offset : Nat := 0) : Token :=
+  (s.tokens[s.pos + offset]?).getD s.tokens.back!
+
+def advance (s : Cursor) : Cursor :=
+  {s with pos := s.pos + 1}
+
+@[simp] theorem peekAt_eq (s : Cursor) : peekAt n s = .ok (token s n) s := rfl
+
+@[simp] theorem peek_eq (s : Cursor) : peek s = .ok (token s) s := by
+  change (if h : s.pos < s.tokens.size then (pure s.tokens[s.pos] : Parse Token) else pure s.tokens.back!) s = _
+  split
+  · simp_all [token]; rfl
+  · simp [token, Array.getElem?_eq_none (show s.tokens.size ≤ s.pos by omega)]; rfl
+
+@[simp] theorem take_eq (s : Cursor) : take s = .ok (token s) (advance s) := by
+  simp only [take, bind, EStateM.bind, peek_eq]
+  rfl
+
+@[simp] theorem reads_peekAt : Reads (peekAt n) s t u ↔ token s n = t ∧ s = u := by simp [Reads]
+@[simp] theorem reads_peek : Reads peek s t u ↔ token s = t ∧ s = u := by simp [Reads]
+@[simp] theorem reads_take : Reads take s t u ↔ token s = t ∧ advance s = u := by simp [Reads]
+@[simp] theorem reads_error : ¬ Reads (parseError t code msg) s (x : α) u := by intro h; cases h
+@[simp] theorem reads_syntaxError : ¬ Reads (syntaxError t msg) s (x : α) u := reads_error
+
+theorem accept_eq (s : Cursor) :
+    accept word s = if (token s).text = word then .ok true (advance s) else .ok false s := by
+  unfold accept
+  simp only [bind, EStateM.bind, peek_eq]
+  by_cases same : (token s).text = word <;> simp [same] <;> rfl
+
+@[simp] theorem reads_accept_yes : Reads (accept word) s true t ↔ (token s).text = word ∧ advance s = t := by
+  simp only [Reads, accept_eq]
+  split <;> simp_all
+
+@[simp] theorem reads_accept_no : Reads (accept word) s false t ↔ (token s).text ≠ word ∧ s = t := by
+  simp only [Reads, accept_eq]
+  split <;> simp_all
+
+theorem accept_bind (f : Bool → Parse α) :
+    Reads (accept word >>= f) s x t ↔
+      ((token s).text = word ∧ Reads (f true) (advance s) x t) ∨
+      ((token s).text ≠ word ∧ Reads (f false) s x t) := by
+  rw [reads_bind]
+  simp [and_assoc, exists_and_left, or_comm]
+
+@[simp] theorem reads_expect {u : Unit} : Reads (expect word) s u t ↔ (token s).text = word ∧ advance s = t := by
+  cases u
+  unfold expect
+  rw [reads_bind]
+  simp
+
+/-- Contextual place names and declared procedures can shadow keywords. -/
+def Named (s : Cursor) (n : String) : Prop := validName n ∨ s.hasPlace n
+
+@[simp] theorem reads_identifier : Reads identifier s n t ↔
+    token s = n ∧ Named s n.text ∧ advance s = t := by
+  unfold identifier
+  simp only [reads_bind, reads_take, reads_get, and_assoc, exists_and_left, exists_eq_left']
+  by_cases eq : token s = n <;> split <;> simp_all [Named, advance, Cursor.hasPlace]
+
+/-- The fields a read-only view of the input fixes. The mutable fields
+    collect positions, call names and statement heads. -/
+def context (s : Cursor) : Cursor :=
+  {s with pos := 0, collectedCalls := none, statementHeads := {}}
+
+structure Span (s t : Cursor) : Prop where
+  same : context t = context s
+  forward : s.pos ≤ t.pos
+
+namespace Span
+theorem refl : Span s s := ⟨rfl, Nat.le_refl _⟩
+theorem advance : Span s (advance s) := ⟨rfl, Nat.le_succ _⟩
+theorem trans (h : Span s t) (k : Span t u) : Span s u :=
+  ⟨k.same.trans h.same, Nat.le_trans h.forward k.forward⟩
+theorem path (h : Span s t) : t.path = s.path := by
+  have e := congrArg Cursor.path h.same
+  exact e
+theorem tokens (h : Span s t) : t.tokens = s.tokens := by
+  have e := congrArg Cursor.tokens h.same
+  exact e
+theorem logical (h : Span s t) : t.logicalFrame = s.logicalFrame := by
+  have e := congrArg Cursor.logicalFrame h.same
+  exact e
+theorem names (h : Span s t) : t.hasPlace n = s.hasPlace n := congrArg (·.hasPlace n) h.same
+end Span
+
+end ViveProofs.Parser

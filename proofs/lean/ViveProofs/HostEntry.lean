@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution
 import ViveProofs.HostEntry.Arguments
+import ViveProofs.HostEntry.Source
 
 /-!
 # The public reference runner (VC-003, VC-004, VC-013, VC-018)
@@ -230,5 +231,23 @@ theorem receipts (lowered : lowerKeys p name = .ok g)
   unfold Accounted
   rw [seen.released, seen.issued, seen.held]
   exact ⟨by simpa [Execution.newReleases, List.range_eq_range'] using released, held⟩
+
+
+/-- Host product layouts follow from parsing the supplied files and survive
+specialization. Receipt accounting applies to every input list and every
+report of the certified entry. -/
+theorem file_receipts (compiled : Vive.Compiler.fromFiles files = .ok p)
+    (lowered : lowerKeys p name = .ok g) (types : Typing.WellTyped g.declineAssembly name notes)
+    (checks : ProofReport.EntryChecks g.declineAssembly name) (covered : Covers checks)
+    (done : runHostObserved p name inputs fuel policy = .ok (report, regions)) :
+    Accounted report :=
+  receipts lowered types ((file_products compiled).lowered lowered) checks covered done
+
+theorem source_receipts (compiled : Vive.Compiler.fromSource text = .ok p)
+    (lowered : lowerKeys p name = .ok g) (types : Typing.WellTyped g.declineAssembly name notes)
+    (checks : ProofReport.EntryChecks g.declineAssembly name) (covered : Covers checks)
+    (done : runHostObserved p name inputs fuel policy = .ok (report, regions)) :
+    Accounted report :=
+  receipts lowered types ((source_products compiled).lowered lowered) checks covered done
 
 end ViveProofs.HostEntry

@@ -38,17 +38,21 @@ theorem Reserved.tickets {id : Nat} (state : Reserved p q task mem) (pool : mem.
   exact ⟨fun j outside => by simp [valid.stores,known,outside],
     valid.exact_ .invalid,valid.exact_ .owner,fun i => valid.exact_ (.ticket i)⟩
 
+theorem Certificate.closedExit (law : Certificate c) (returned : Outputs p.records c.root.decl args ok slots)
+    (precise : Ledger stage m (count c.root.decl slots)) : Closed m := by
+  have free := (law.localSlots ⟨⟨_,c.included,c.resolved⟩,c.local_⟩).exit returned
+  have all := precise.exact_ .owner
+  simp only [free.zero law.root,nothing] at all
+  cases stage
+  · exact precise.stores
+  · contradiction
+
 theorem Certificate.recovered (law : Certificate c) (done : Forest c policy c.root args (.returned stop held banks))
     (valid : Reserved p c.root (.returned stop held banks) m) :
     Closed m ∧ ∃ tag slots, stop = .returned tag slots ∧ Outputs p.records c.root.decl args tag slots := by
-  cases done with | done start returned _ =>
-    obtain ⟨stage,precise⟩ := valid
-    have free := (law.localSlots ⟨start.proc,by simpa using start.body⟩).exit returned.2
-    have all := precise.exact_ .owner
-    simp only [holdings,free.zero law.root,nothing] at all
-    cases stage
-    · exact ⟨precise.stores,_,_,rfl,returned.2⟩
-    · contradiction
+  cases done with | done _ returned _ =>
+    obtain ⟨_,precise⟩ := valid
+    exact ⟨law.closedExit returned.2 precise,_,_,rfl,returned.2⟩
 
 private theorem Certificate.path (law : Certificate c) (answers : Hosted.Respondent p c.names driver)
     (accounted : Hosted.Accounted driver p bond) (live_ : Forest c policy q args task)

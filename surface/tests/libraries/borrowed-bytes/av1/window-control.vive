@@ -1,4 +1,4 @@
-import ../../../../../ports/ffmpeg/av1_obu/header.vive
+import header.vive
 
 # Independent control for the proposed Surface half-open window contract.
 proc window in input:bytes first:word last:word tag?:word span?:word payload?:word kind?:word ok = tag span payload kind err =

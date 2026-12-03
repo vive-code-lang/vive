@@ -1,4 +1,4 @@
-import ../../../../ports/ffmpeg/mjpeg/idct.vive
+import ../../fixtures/media/idct.vive
 
 # The row and column outputs are independent. Each output needs its own
 # increasing-k Horner reduction, whose wrapping order is visible in all 64 bits.

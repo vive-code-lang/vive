@@ -8,6 +8,16 @@ abbrev Formal := ProcInstance × Nat
 private abbrev Uses := Result (Array (Result (List Formal)))
 abbrev Index := Std.HashMap String (CheckedProc × Thunk Uses)
 
+/-- A move can import a saved stack from either formal, even a vacant one.
+    Private locals start empty. A save, an observed allocation or a banked
+    callee already demands the frame in which local moves exchange banks. -/
+def needsBank (arity : Nat) (observe saves : Bool) : Op → Bool
+  | .bank (.save ..) | .bank (.restore ..) => true
+  | .bank .cleanup => saves
+  | .alloc .. | .fromWords .. | .reserve .. => observe || saves
+  | .move src dst => (observe || saves) && (src < arity || dst < arity)
+  | _ => false
+
 private def writes (arity : Nat) : Instr → List Nat
   | .step (.bank (.save i _)) .. | .step (.bank (.restore _ i)) .. => [i]
   | .step (.bank .cleanup) .. => List.range arity
