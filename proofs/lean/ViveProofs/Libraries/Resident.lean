@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Directional
+import ViveProofs.Libraries.Resident.Stable.Apply.Contract
 
 /-! # Sorting and selecting a rank in a mutable slice
 
@@ -36,4 +37,13 @@ a cleanup branch. A total call needs a total reply. `directional?`
 recognizes a configured comparison whose policy field selects the
 declared order or its reverse. `Directional.select` and `.sort`
 then discharge the comparator premise for every flag and typed key.
+
+`Stable.Apply.correct` covers the cycle walk shared by stable and
+cached-key slice sorting. Given a destination-to-source permutation,
+each resident ends at its prescribed destination, and the plan
+becomes the identity in the selected range. The bound of `4 + 19n`
+Reference instructions includes the nested exchange workers. If the
+plan orders keys with ties in source order, `Applied.stable` proves
+that the resulting slice has the same stable order.
+
 These results start at the selected worker's serial Reference frame. -/

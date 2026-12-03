@@ -41,6 +41,10 @@ run_cmd
   if natural.isEmpty || policy.length < 2 then
     throwError "expected natural and supplied-policy sort workers for SortResident"
   IO.println s!"Resident in-place sorting: {natural.length} natural and {policy.length} policy workers"
+  let applies := graph.procs.filter (·.decl.sourceName == "stable_apply")
+  unless !applies.isEmpty && applies.all (fun q => (Stable.Apply.inspect graph q).isSome) do
+    throwError "expected an applicable permutation worker for SortResident"
+  IO.println s!"Stable plan application: {applies.length} resident workers"
   let scope ← Vive.Compiler.load "../../core/bench/slice-bound-sort/host.vive"
   host scope "words_select_child" true
   host scope "words_sort_child" false
