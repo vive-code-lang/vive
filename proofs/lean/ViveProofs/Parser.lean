@@ -3,6 +3,7 @@ import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
 import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
+import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
