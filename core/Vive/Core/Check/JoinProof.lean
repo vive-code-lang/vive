@@ -89,7 +89,7 @@ private theorem walk_ok (h : Progress slots old incoming i z) (bound : i + count
     rw [show i + (n + 1) = i + 1 + n by omega]
     exact next
 
-private theorem selected {result : Option Live} (width : old.size = slots.size) (hit : joinLive slots old incoming = .ok result) :
+theorem joinLive_selected {result : Option Live} (width : old.size = slots.size) (hit : joinLive slots old incoming = .ok result) :
     (result.getD old).size = old.size ∧ (result.isSome ↔ result.getD old ≠ old) ∧
       ∀ i < slots.size, choose slots i old[i]! incoming[i]! = .ok (result.getD old)[i]! := by
   rw [walk_eq] at hit
@@ -139,7 +139,7 @@ private theorem weight_improves {a b : List SlotState} (length : a.length = b.le
     unit. The only premise on the previous input is its declared width. -/
 theorem joinLive_strict (width : old.size = slots.size) (hit : joinLive slots old incoming = .ok (some updated)) :
     updated.size = slots.size ∧ frameRank slots.size updated < frameRank slots.size old := by
-  obtain ⟨len, flag, prior⟩ := selected width hit
+  obtain ⟨len, flag, prior⟩ := joinLive_selected width hit
   simp only [Option.getD_some] at len flag prior
   refine ⟨len.trans width, ?_⟩
   have changed := flag.mp rfl
@@ -210,7 +210,7 @@ theorem joinLive_least (width : upper.size = slots.size)
     (((frames_iff a).mp left).2 i hi) (((frames_iff b).mp right).2 i hi)
   obtain ⟨out,done⟩ := joinLive_complete (slots := slots) (old := old) (incoming := incoming)
     (by intro i hi; obtain ⟨t,h,_⟩ := both i hi; exact ⟨t,h⟩)
-  obtain ⟨size,_,each⟩ := selected a done
+  obtain ⟨size,_,each⟩ := joinLive_selected a done
   have w := size.trans a
   have joined (i : Nat) (hi : i < slots.size) :
       let below := States.Below slots[i]! slots.size
@@ -234,7 +234,7 @@ theorem joinLive_principal (a : MergeableFrame slots old) (b : MergeableFrame sl
     let t := out.getD old
     let d := frames slots
     d.le old t ∧ d.le incoming t ∧ ∀ u, d.le old u → d.le incoming u → d.le t u := by
-  obtain ⟨size,_,each⟩ := selected a.1 hit
+  obtain ⟨size,_,each⟩ := joinLive_selected a.1 hit
   have bounds (i : Nat) (hi : i < slots.size) :
       let below := States.Below slots[i]! slots.size
       let x := (out.getD old)[i]!
@@ -259,7 +259,7 @@ theorem joinLive_stable (width : old.size = slots.size) (fits : (frames slots).l
   let d := frames slots
   obtain ⟨out,h,l,_,r⟩ := joinLive_least width (d.refl old) fits
   have eq := d.antisymm r l
-  have stable := (selected width h).2.1
+  have stable := (joinLive_selected width h).2.1
   cases out with
   | none => exact h
   | some t => exact (stable.mp rfl eq).elim
@@ -275,5 +275,18 @@ theorem joinLive_conflict (bad : joinLive slots old incoming = .error e) (width 
   obtain ⟨_,ok,_⟩ := joinLive_least width left right
   rw [bad] at ok
   contradiction
+
+theorem joinLive_changes (width : old.size = slots.size) (hit : joinLive slots old incoming = .ok (some updated)) :
+    updated.size = slots.size ∧ old ≠ updated ∧ ∀ i < slots.size, old[i]! ≠ updated[i]! →
+      joinDifferent slots i old[i]! incoming[i]! = .ok updated[i]! := by
+  obtain ⟨len,changed,each⟩ := joinLive_selected width hit
+  simp only [Option.getD_some] at len changed each
+  refine ⟨len.trans width,(changed.mp rfl).symm,?_⟩
+  intro i ix diff
+  have choice := each i ix
+  unfold choose at choice
+  split at choice
+  · exact choice
+  exact (diff (Except.ok.inj choice)).elim
 
 end Vive.Core.Check

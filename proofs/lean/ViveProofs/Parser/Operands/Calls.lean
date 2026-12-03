@@ -1,0 +1,84 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Operands.Groups
+import ViveProofs.Parser.Operands.Reader
+
+/-! Parenthesized words and physical call windows. -/
+namespace ViveProofs.Parser.Operands
+open Vive.Surface
+
+theorem Ended.step (h : Ended (input s)) (more : (token s).text ≠ "<eof>") :
+    Ended (input (advance s)) := by
+  rw [input_advance]
+  obtain ⟨last,seen,eof⟩ := h
+  cases eq : input s with
+  | nil => simp [eq] at seen
+  | cons x xs =>
+    rw [eq, List.mem_cons] at seen
+    rcases seen with rfl | mem
+    · rw [head eq] at more
+      contradiction
+    · exact ⟨last,mem,eof⟩
+
+theorem Word.ended (w : Word stops s x t) (h : Ended (input s)) : Ended (input t) := by
+  obtain ⟨xs,next,_,eq,valid,_,rfl⟩ := w
+  obtain ⟨last,seen,eof⟩ := h
+  rw [eq, List.mem_append] at seen
+  rw [input_forward, eq, List.drop_left]
+  exact ⟨last,seen.resolve_left (fun m => valid.2.1.no_eof last m eof),eof⟩
+
+/-- The plain operation grammar replaces each scalar argument read by
+    the compound-word rule, including inside nested groups. -/
+theorem arguments_iff (ended : Ended (input s)) :
+    Reads Frame.parseArguments s xs t ↔ Arguments id (Word [",",")"]) .list s xs t := by
+  rw [Frame.parseArguments, operands_iff]
+  constructor
+  · intro read
+    have move (a : Cursor) (x : String) (b : Cursor) (valid : Ended (input a))
+        (piece : Reads (Frame.parseWord [",",")"]) a x b) :
+        Word [",",")"] a x b ∧ Ended (input b) := by
+      have word := (word_iff valid).mp piece
+      exact ⟨word,word.ended valid⟩
+    exact (read.transfer (inv := fun a => Ended (input a)) ended (fun _ => Ended.step) move).1
+  · intro grammar
+    exact grammar.map (fun _ _ _ => Word.reads)
+
+theorem arguments_progress (h : Reads Frame.parseArguments s xs t) : Span s t ∧ s.pos < t.pos :=
+  ((operands_iff id _).mp h).progress (fun _ _ _ h => (progress h).1)
+
+/-- A call passes either the named place or a window whose offset and
+    count are two expressions inside brackets. -/
+inductive Call (name : Relation String) (expr : Relation Expr) : Relation Frame.CallOperand
+  | place (root : name s n u) (plain : (token u).text ≠ "[") : Call name expr s (.place n) u
+  | window (root : name s n u) (left : (token u).text = "[")
+      (offset : expr (advance u) i v) (comma : (token v).text = ",")
+      (count : expr (advance v) len w) (right : (token w).text = "]") :
+      Call name expr s (.window n i len) (advance w)
+
+abbrev CallRule := Call (Reads (Frame.parseWord ["[",",",")"])) (Reads expression)
+
+private theorem call :
+    ∃ arg, Frame.parseCallOperands = Frame.parseOperands Frame.CallOperand.place arg ∧
+      ∀ s x t, Reads arg s x t ↔ CallRule s x t := by
+  refine ⟨?_, ?_, ?_⟩
+  rotate_left 1
+  · exact rfl
+  · intro s x t
+    simp only [reads_bind, accept_bind, reads_expect, reads_pure]
+    simp [and_assoc, exists_and_left]
+    constructor
+    · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,i,v,offset,comma,len,w,count,right,rfl,rfl⟩)⟩
+      · exact .place name plain
+      · exact .window name left offset comma count right
+    · intro h
+      cases h with
+      | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
+      | window name left offset comma count right => exact ⟨_,_,name,.inr ⟨left,_,_,offset,comma,_,_,count,right,rfl,rfl⟩⟩
+
+/-- Exact call arguments, with each nested expression read by the
+    production expression parser. -/
+theorem calls_iff :
+    Reads Frame.parseCallOperands s xs t ↔ Arguments Frame.CallOperand.place CallRule .list s xs t := by
+  obtain ⟨arg,e,read⟩ := call
+  rw [e, operands_iff, Arguments.congr read]
+
+end ViveProofs.Parser.Operands

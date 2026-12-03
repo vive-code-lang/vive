@@ -42,3 +42,83 @@ run_cmd
     if (Marked.validate c.proc wrong.protocol).isOk then
       throwError "{root} accepted the wrong slot as the first acquired owner"
 
+  -- The same two owners are live while a helper produces a record. Its
+  -- field order determines the arithmetic and the primary error.
+  let path := "../../surface/tests/resources/compound-failure-scopes/record-control.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let cert ← IO.ofExcept <| ViveProofs.Ownership.certifyBody client.program catalog "run_replace"
+  let source := cert.toSelection.source
+  let some fields := source.types.records["Pair"]? | throwError "missing pair"
+  let types := {source.types with records := source.types.records.insert "Pair" fields.reverse}
+  if (Marked.Body.certify {source with types} cert.proc).isOk then
+    throwError "the body accepted a reversed record projection"
+
+  -- Explicit generic vector providers are specialized by the linker.
+  let path := "../../surface/tests/records/field-scopes/source.vive"
+  let client ← Coverage.loadFile path (some "../../core/std/owned_vector.vive")
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  for root in ["keep", "replace"] do
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog root)
+
+  let path := "../../surface/tests/resources/count-compound-scopes/named-candidate.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "run_replace")
+
+  -- This historical rejection now admits an iteration-local owner.
+  -- Its acquisition and release repeat for each index in the argument.
+  let path := "../../surface/tests/resources/count-four/scopes/negative/marked-acquisition-inside-count.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let c ← IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "probe")
+  let source := c.toSelection.source
+  let .function fn := source.fn.decl.value | throwError "missing function"
+  let .statements stmts := fn.body | throwError "missing statements"
+  let .count i endpoint body := stmts[1]! | throwError "missing counted loop"
+  let stmts := stmts.set! 1 (.count i (.literal endpoint.site 0) body)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  if (Marked.Body.certify {source with fn := {source.fn with decl}} c.proc).isOk then
+    throwError "a zero-trip loop authorized the original iteration-local acquisitions"
+
+  -- A helper acquires and settles an inner duty while its caller's
+  -- duty remains live on the suspended stack.
+  let path := base ++ "negative/acquiring-helper-with-live-caller.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers client.program catalog "probe")
+  unless (Marked.Graph.scan catalog ws.named ws.graph).workers.length == 2 do throwError "missing inner scope"
+
+  -- The unmarked public root delegates to a private marked worker.
+  -- Its graph must reject a different policy in the private body.
+  let base := "../../surface/tests/context/scoped-recovery/"
+  let client ← Coverage.loadFile (base ++ "candidate-main.vive") (some (base ++ "core-controls/provider.vive"))
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers client.program catalog "run")
+  let [w] := (Marked.Graph.scan catalog ws.named ws.graph).workers | throwError "missing nested scope"
+  let some i := Selection.instanceOf ws.named w.name | throwError "missing private instance"
+  let .ok (some (.value source)) := catalog i.name | throwError "missing nested definition"
+  let .function fn := source.fn.decl.value | throwError "missing nested function"
+  let .statements stmts := fn.body | throwError "missing nested statements"
+  let .usingOwner p n e := stmts[0]! | throwError "missing nested mark"
+  let stmts := stmts.set! 0 (.usingOwner {p with text := "replace"} n e)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  let nested := Authored.value {source with fn := {source.fn with decl}}
+  let wrong := {catalog with bodies := catalog.bodies.insert i.name (Thunk.pure (.ok (some nested)))}
+  if (ViveProofs.Ownership.certifyWorkers client.program wrong "run").isOk then
+    throwError "unmarked caller accepted a changed private policy"
+
+  -- The spec's composition example acquires five owners, opens a byte
+  -- window, lends its first owner and edits the second through a helper.
+  let base := "../../surface/tests/modules/composition/"
+  let file ← Coverage.loadFile (base ++ "entry.vive") (some (base ++ "provider.vive"))
+  let .client catalog := file.evidence | throwError "missing provider catalog"
+  let c ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "compute")
+  let source := c.toSelection.source
+  unless Marked.count source == 5 do throwError "missing outer bindings"
+  let some sig := source.types.signatures["boxes.add"]? | throwError "missing imported helper"
+  let sig := {sig with modes := sig.modes.set! 2 .view}
+  let types := {source.types with signatures := source.types.signatures.insert "boxes.add" sig}
+  if (Marked.Body.certify {source with types} c.proc (some c.graph)).isOk then
+    throwError "accepted a retained view in place of the edited owner"
+

@@ -18,6 +18,10 @@ Word = C.c_uint64
 def exercise(work):
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    # The C++ caller embeds the same export that ctypes uses by address.
+    # Editing its Surface callee must rebuild the caller in the same Ninja run.
+    with (package / "vive.toml").open("a") as manifest:
+        manifest.write('\n[native]\ninline = ["vive_packet_accept"]\n')
     product = work / "packet.so"
 
     def build():
@@ -63,7 +67,7 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
     stage("rows", rows, "convert=vive_convert")
     ieee = FIXTURES.parents[1] / "bench/ieee"
     stage("ieee", ieee / "binary_rows.vive",
-          *(f"row_{op}=vive_row_{op}" for op in ("add", "sub", "mul", "div")))
+          *(f"row_{op}=vive_row_{op}" for op in ("add", "sub", "mul", "div", "chain")))
     shutil.copyfile(ieee / "binary_rows.c", bundle / "binary_rows.c")
     report = json.loads(subprocess.check_output(
         [sys.executable, "-I", "-m", "vive", "loops", rows, "convert", "--json"]))

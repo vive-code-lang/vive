@@ -22,15 +22,19 @@ open Vive.Surface.Ownership (FailurePolicy)
 /-- Provider interfaces name their original declarations. Use the same
 selection table as the worker graph for the concrete call symbols. -/
 def selectProviders (named : Selection.Names) (c : Expression.Source) : Expression.Source :=
-  {c with resolve := fun n => do
-    let original ← c.resolve n
-    return (Selection.symbolOf named ⟨original, []⟩).getD original}
+  {c with resolve := fun n =>
+    match c.resolve n with
+    | some original => some ((Selection.symbolOf named ⟨original, []⟩).getD original)
+    | none => (named.find? fun (instance_, _) => instance_.spelling == n).map Prod.snd}
 
 def domain (types : Surface.TypeEnv) (ty : Surface.Ty) : Result Domain := do
-  if ty == .named "Bool" then return ⟨0, 1⟩
+  if ty == .named "Bool" then return .natural 0 1
   let some d := types.domain ty | throw s!"expected a scalar, found '{ty.spelling}'"
-  unless 0 ≤ d.lower && d.upper < 2^64 do throw s!"requires an unsigned domain, found '{ty.spelling}'"
-  return ⟨d.lower.toNat.toUInt64, d.upper.toNat.toUInt64⟩
+  if d.lower < 0 then
+    unless SignedWord.fits d.lower && SignedWord.fits d.upper do throw s!"'{ty.spelling}' exceeds a signed word"
+    return .integer d.lower d.upper
+  unless d.upper < 2^64 do throw s!"'{ty.spelling}' exceeds an unsigned word"
+  return .natural d.lower.toNat.toUInt64 d.upper.toNat.toUInt64
 
 def scalar (types : Surface.TypeEnv) (e : Surface.Provider.EdgePlan) (ty : Surface.Ty) : Result Scalar := do
   let payload ← if let some x := e.singleton then pure (Payload.singleton x.toUInt64)
@@ -66,6 +70,7 @@ def procedure (c : Expression.Source) (n : Surface.Token) : Result String := do
 
 def input (c : Expression.Source) : Surface.Expr → Result Atom
   | .literal _ n => pure (.literal n.toUInt64)
+  | .unary op (.literal _ n) => if op.text == "-" then pure (.literal (0 - n.toUInt64)) else throw "unsupported unary literal"
   | .boolean _ b => pure (.literal (if b then 1 else 0))
   | .name token => do
     let some i := c.fn.params.findIdx? (·.1 == token.text) | throw s!"'{token.text}' must name an input"

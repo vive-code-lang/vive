@@ -8,6 +8,8 @@ import Vive.Compiler.Correspondence.Iteration.Item
 namespace Vive.Compiler.Correspondence.Iteration
 
 inductive Mark where
+  | selected (row : Row) (key first limit : Nat)
+  | rejected (row : Row) (key : Nat)
   | begin (first limit : Nat)
   | visit (i : Nat)
   | received (i : Nat) (input : Input) (value : UInt64)
@@ -21,6 +23,8 @@ inductive Cursor where
   | inside (index limit : Nat)
 
 inductive Action : Cursor → Mark → Cursor → Prop where
+  | selected (correct : Row.bounds row key = some (lo,hi)) : Action old (.selected row key lo hi) old
+  | rejected (absent : Row.bounds row key = none) : Action old (.rejected row key) old
   | begin : Action old (.begin i n) (.test i n)
   | visit (before : i < n) : Action (.test i n) (.visit i) (.binding i n)
   | received (before : i < n) (correct : Input.at src i = some w) : Action (.binding i n) (.received i src w) (.inside i n)
@@ -94,15 +98,28 @@ private theorem segment (h : Chain s xs t) (visiting : Cursor.next moment s = so
         omega
       · simpa [Nat.add_comm,Nat.add_assoc,Nat.add_left_comm] using done
 
-/-- The value supplied to the binder is the element at the current
-    position in its source operand. -/
-theorem Chain.received (h : Chain s xs t) (member : .received i src w ∈ xs) : Input.at src i = some w := by
+def Mark.correct : Mark → Prop
+  | .received i src w => Input.at src i = some w
+  | .selected row key lo hi => row.bounds key = some (lo,hi)
+  | .rejected row key => row.bounds key = none
+  | _ => True
+
+theorem Chain.correct (h : Chain s xs t) (member : a ∈ xs) : Mark.correct a := by
   induction h with
   | nil => simp at member
   | cons one _ ih =>
     cases List.mem_cons.mp member with
-    | inl eq => cases eq; cases one; assumption
+    | inl eq => cases eq; cases one <;> first | assumption | trivial
     | inr tail => exact ih tail
+
+theorem Chain.received (h : Chain s xs t) (member : .received i src w ∈ xs) : Input.at src i = some w :=
+  h.correct member
+
+theorem Chain.selected (h : Chain s xs t) (member : .selected row key lo hi ∈ xs) :
+    Row.bounds row key = some (lo,hi) := h.correct member
+
+theorem Chain.rejected (h : Chain s xs t) (member : .rejected row key ∈ xs) :
+    Row.bounds row key = none := h.correct member
 
 private theorem following (h : Chain s (pre ++ .begin lo hi :: xs ++ post) t) :
     ∃ last, Chain (.test lo hi) xs last ∧ Chain last post t := by

@@ -106,9 +106,11 @@ theorem access_of_fits (fit : Fits g a b) (h : Access g b op role i) : Access g 
   | take => exact ⟨holds_of_fits fit h.1, h.2.imp_right (available_of_fits fit)⟩
   | clear => exact h.imp_right fun ⟨can, free⟩ => ⟨can, available_of_fits fit free⟩
   | write =>
-    rcases h with ⟨returning, held⟩ | ⟨free, next⟩
-    · exact .inl ⟨returning, holds_of_fits fit held⟩
-    refine .inr ⟨free.imp_right (available_of_fits fit), ?_⟩
+    simp only [Access] at h ⊢
+    by_cases returning : restoresOctets op <;> simp only [returning, Bool.false_eq_true, ↓reduceIte] at h ⊢
+    · exact holds_of_fits fit h
+    obtain ⟨free, next⟩ := h
+    refine ⟨free.imp_right (available_of_fits fit), ?_⟩
     rcases next with allowed | ⟨part, split⟩
     · exact .inl (allowed.imp_right (holds_of_fits fit))
     exact .inr ⟨part, partitioned_of_fits fit split⟩
@@ -450,4 +452,3 @@ theorem path_local_of_weaker (fit : Weaker g a b) (h : Local g b ins) : PathLoca
   | step types reads => exact .step types (path_reads_of_fits (fit.1.retired _) types reads)
 
 end ViveProofs.Typing
-

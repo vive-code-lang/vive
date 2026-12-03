@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Layout
+import Vive.Compiler.Correspondence.Lexical.Vacancies
 import Vive.Compiler.Correspondence.Lexical.Block
 
 /-! A continuation identifies the target instruction and the lexical
@@ -67,21 +67,11 @@ def Endpoint.eval (v : Inputs) : Endpoint Term → Endpoint
   unfold accept
   cases d.position <;> simp [Endpoint.eval, Scope.eval, Scope.mapValues]
 
-structure Worker where
-  proc : CheckedProc
-  output : Nat
-
 def Endpoint.holds (w : Worker) (here : Site) (slots : Slots) : Endpoint → Prop
   | .impossible => False
   | .active pos vars => here = .here pos.pc ∧ slots.size = w.proc.decl.slots.length ∧
-    slots[w.output]? = some none ∧ Located slots pos.layout vars
-  | .answer value => here = .stop value.isSome ∧ slots[w.output]? = some (value.map Value.word)
-
-private def vacancy (n : Node) (dst : Nat) :
-    Result (PLift (∀ {v slots width}, n.state.Valid v slots width → slots[dst]? = some none)) :=
-  match h : n.state.bank dst with
-  | .vacant => .ok ⟨fun hv => by have := hv.bank dst; simpa [h,Cell.holds] using this⟩
-  | _ => .error "result slot must be vacant"
+    slots[w.output]? = some none ∧ vacant slots (w.vacancies pos.pc) ∧ Located slots pos.layout vars
+  | .answer value => here = .stop value.isSome ∧ produced w.output w.result value slots
 
 def Endpoint.check (w : Worker) (n : Node) (at_ : Endpoint Term) :
     Result (PLift (∀ {v slots}, n.state.Valid v slots w.proc.decl.slots.length →
@@ -90,22 +80,25 @@ def Endpoint.check (w : Worker) (n : Node) (at_ : Endpoint Term) :
   | .impossible => throw "unreachable continuation"
   | .active pos vars =>
     if hit : n.site = .here pos.pc then
-      let vac ← vacancy n w.output
+      let vac ← vacancy n.state w.output
+      let holes ← checkVacant n.state (w.vacancies pos.pc)
       let valid ← n.state.locate pos.layout vars
-      return ⟨fun hv => ⟨hit,hv.size,vac.down hv,valid.down hv⟩⟩
+      return ⟨fun hv => ⟨hit,hv.size,vac.down hv,holes.down hv,valid.down hv⟩⟩
     throw s!"expected continuation {pos.pc}"
   | .answer none =>
     if hit : n.site = .stop false then
-      let vac ← vacancy n w.output
-      return ⟨fun hv => ⟨hit,vac.down hv⟩⟩
+      let vac ← vacancy n.state w.output
+      return ⟨fun hv => ⟨hit,vac.down hv,by simp⟩⟩
     throw "expected refusal"
   | .answer (some t) =>
     if hit : n.site = .stop true then
       let ⟨actual,read⟩ ← n.state.bank.operand (.reg w.output)
       let same ← n.state.same actual t
-      return ⟨fun {v} _ hv => ⟨hit,by
-        have := Bank.value hv.bank read
-        simpa only [same.down v hv.facts,Option.map_some] using this⟩⟩
+      let inside ← n.state.inside t w.result
+      return ⟨fun {v} _ hv => by
+        have live := Bank.value hv.bank read
+        exact ⟨hit,by simpa only [same.down v hv.facts,Option.map_some] using live,
+          by simpa using inside.down v hv.facts⟩⟩
     throw "expected successful publication"
 
 end Vive.Compiler.Correspondence.Lexical

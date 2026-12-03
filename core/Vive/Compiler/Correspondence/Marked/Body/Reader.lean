@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Body.Expression
 import Vive.Compiler.Correspondence.Marked.Body.Transfer
+import Vive.Compiler.Correspondence.Marked.Body.Loop
 
 /-! Interpret ownership-relevant source effects before lexical lowering.
 Branches select their own scopes. Both an explicit error and a propagated
@@ -31,8 +32,13 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
   | .usingOwner pol name e => use c pol name e
   | .bind n _ e => bindName n (← eval c e)
   | .assign n e => assign n.text (← eval c e)
+  | .transfer tok => loopTransfer tok.text
+  | .count name endpoint body => counted c name endpoint.site (← eval c endpoint) (block c body.toList)
+  | .assignField n name e =>
+    let value ← eval c e
+    assign n.text (← setField c.types name.text (← lookup n.text) value)
   | .patternBind t ns e failure =>
-    unless ← pattern t ns (← eval c e) do inScope <| block c failure.toList
+    unless ← pattern c.types t ns (← eval c e) do inScope <| block c failure.toList
   | .branch expr y n =>
     if ← truth (← eval c expr) then inScope <| block c y.toList
     else inScope <| block c n.toList
@@ -41,13 +47,13 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     inScope do
       let mut hit := false
       for arm in arms.toList.attach do
-        if ← pattern arm.val.1 arm.val.2.1 value then
+        if ← pattern c.types arm.val.1 arm.val.2.1 value then
           block c arm.val.2.2.toList
           hit := true
           break
       unless hit do missing "missing Result arm"
   | _ => missing s!"unsupported statement on line {st.site.line}"
-  block c tail
+  if (← current).motion == .ordinary then block c tail
 termination_by sizeOf stmts
 decreasing_by
   all_goals simp_wf
@@ -56,6 +62,7 @@ decreasing_by
     | have := listSize failure; omega
     | have := listSize y; omega
     | have := listSize n; omega
+    | have := listSize body; omega
     | obtain ⟨⟨x, y, body⟩, mem⟩ := arm
       have := listSize body
       have sm := Array.sizeOf_lt_of_mem (Array.mem_toList_iff.mp mem)
@@ -66,7 +73,8 @@ private def entry (c : Expression.Source) (params : Array Surface.ParamDecl) : A
   for (param, i) in params.zipIdx do
     let (_, ty) := c.fn.params[i]!
     let value := Atom.input i
-    checked param.name.toSite (← readResult (domain c.types ty)) value
+    unless ty == .view .bytes do
+      checked param.name.toSite (← readResult (domain c.types ty)) value
     bindName param.name (.atom value)
 
 structure Procedure where
@@ -85,31 +93,33 @@ def read (c : Expression.Source) : Result Procedure := do
     block c stmts.toList
   return ⟨⟨n, n+1⟩, body.run {} (fun _ _ => .unsupported "body without return")⟩
 
-structure Certificate (c : Expression.Source) (q : CheckedProc) where
+structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure
   parsed : read c = .ok body
-  checked : Validation q (body.script.protocol body.ports 0)
+  checked : Validation q (body.script.protocol body.ports 0) scope
 
 /-- Every covered path checks the caller's prefix and its exit. -/
-def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
+def certify (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : Result (Certificate c q scope) := do
   match h : read c with
   | .error why => throw why
   | .ok body =>
-    let valid ← validate q (body.script.protocol body.ports 0)
+    let valid ← validate q (body.script.protocol body.ports 0) scope
     return ⟨body, h, valid.down⟩
 
 open Reference
 
-theorem Certificate.responds (cert : Certificate c q) (count : args.size = q.decl.args.length)
-    (ran : History p policy_ oracle q 0 (entrySlots q args) m h trace ok out n k) :
+theorem Certificate.responds (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
+    (ran : History p policy_ oracle q 0 (entrySlots q args) m h trace ok out n k)
+    (included : scope.Includes p := by first | exact Or.inl rfl | exact Or.inr rfl) :
     Responds ⟨entrySlots q args, trace⟩ cert.body.script cert.body.ports ok out :=
-  Body.responds (cert.checked.accepts count ran)
+  Body.responds (cert.checked.allows count ran included)
 
-theorem Certificate.execution (cert : Certificate c q) (count : args.size = q.decl.args.length)
-    (ran : Provider.Execution p policy_ oracle (Machine.frame q args) [] m h (.returned ok out) n k) :
+theorem Certificate.execution (cert : Certificate c q scope) (count : args.size = q.decl.args.length)
+    (ran : Provider.Execution p policy_ oracle (Machine.frame q args) [] m h (.returned ok out) n k)
+    (included : scope.Includes p := by first | exact Or.inl rfl | exact Or.inr rfl) :
     ∃ trace, History p policy_ oracle q 0 (entrySlots q args) m h trace ok out n k ∧
       Responds ⟨entrySlots q args, trace⟩ cert.body.script cert.body.ports ok out := by
   obtain ⟨trace, seen⟩ := History.ofExecution ran
-  exact ⟨trace, seen, cert.responds count seen⟩
+  exact ⟨trace, seen, cert.responds count seen included⟩
 
 end Vive.Compiler.Correspondence.Marked.Body

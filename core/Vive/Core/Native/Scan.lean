@@ -29,7 +29,7 @@ def Kernel.stem (k : Kernel) (m : Module) : String := Id.run do
 
 def Kernel.symbol (k : Kernel) (m : Module) := k.stem m ++ "entry"
 
-private def subview (data length : String) := "(vv_bytes){" ++ data ++ "," ++ length ++ "}"
+private def subview (data length : String) := "VV_LITERAL(vv_bytes){" ++ data ++ "," ++ length ++ "}"
 
 private def test (e : Emitter) (t : BytePredicates.Test) : String :=
   let (a,b) := if t.byteOnLeft then ("byte",e.arg t.bound) else (e.arg t.bound,"byte")

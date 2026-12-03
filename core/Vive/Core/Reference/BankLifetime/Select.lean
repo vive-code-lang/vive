@@ -1,0 +1,71 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Call
+import Vive.Core.Reference.BankLifetime.Leave
+import Vive.Core.Reference.BankLifetime.Launch
+
+namespace Vive.Core.Reference.BankLifetime
+namespace Linked
+open Scheduler (Task Activation)
+open Table (Flow)
+variable {a : Activation}
+
+theorem Active.advance (all : Covered p) (ok : Active p need a) (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
+    Admitted p need t ∧ Transition (.active a) w t z := by
+  have site := getElem?_pos a.frame.proc.code a.frame.pc ok.pc
+  cases ins : a.frame.proc.code[a.frame.pc]'ok.pc <;> rw [ins] at site
+  case ret => exact ok.ret site ran
+  case jump => exact ok.jump site ran
+  case fault => exact ok.stop site ran
+  case step op y n =>
+    obtain ⟨edges,kind⟩ := ok.code.edges site
+    unfold accepts at kind
+    split at kind
+    · exact ok.launch all site ran
+    · exact ok.call all site ran
+    · have real : direct a.frame.proc.decl a.banks.size op := by rwa [ok.size]
+      exact ok.raw edges (step_direct real site ran)
+
+/-- Interface shared by the ordinary and host-aware scheduler traversals. -/
+def Handles (p : Checked) (limit : σ → Nat) (go : Activation → σ → Result (Task × σ)) :=
+  ∀ {need a z t w}, Active p need a → go a z = .ok (t,w) →
+    Admitted p need t ∧ Flow (positions (.active a)) (limit z) (positions t) (limit w)
+
+theorem Admitted.visit (before : Admitted p need t) (handles : Handles p limit go)
+    (ran : Scheduler.visit go tick w t = .ok (u,z)) :
+    Admitted p need u ∧ Flow (positions t) (limit w) (positions u) (limit z) := by
+  induction before generalizing tick u z with
+  | live current => exact handles current ran
+  | returned ok => cases ran; exact ⟨.returned ok,.same _ _⟩
+  | fault => cases ran; exact ⟨.fault,.same _ _⟩
+  | @fork _ v _ _ _ site parent resume l r il ir =>
+    rw [Scheduler.visit.eq_def] at ran
+    dsimp only at ran
+    split at ran
+    · cases ran; exact ⟨.fault,.vacate _ _⟩
+    · cases ran; exact ⟨.fault,.vacate _ _⟩
+    · rename_i _ xs _ _ _ ys _ _
+      obtain ⟨_,_,done⟩ := Result.bind_ok ran
+      cases done
+      cases l with
+      | returned left =>
+        cases r with
+        | returned right =>
+          refine ⟨.live (parent.here rfl (resume _ _) (by simp [Scheduler.restore_size]) rfl rfl),?_⟩
+          have flow := merged (s := v.frame.slots) (banks := v.banks) (tail := savedBanks v.stack v.saved)
+            (xs := xs) (ys := ys) (n := limit w) site.separate left right
+          simp only [←CallSlots.restore_eq] at flow
+          exact flow
+    · split at ran
+      all_goals try split at ran
+      all_goals
+        obtain ⟨⟨t,z⟩,did,done⟩ := Result.bind_ok ran
+        cases done
+        first
+        | obtain ⟨next,flow⟩ := il did
+          exact ⟨.fork parent resume next r,flow.left _⟩
+        | obtain ⟨next,flow⟩ := ir did
+          exact ⟨.fork parent resume l next,(flow.left _).right _⟩
+
+end Linked
+
+end Vive.Core.Reference.BankLifetime

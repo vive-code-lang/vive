@@ -3,33 +3,42 @@ import Vive.Core.Reference.Primitive
 
 namespace Vive.Core.Reference
 
-private theorem checked_of_none {op : IntOp} (none_ : op.eval x y = none) : op.fn.checked := by
-  cases op with
-  | mk fn src dst =>
-    cases fn <;> first | rfl | simp +decide [IntOp.eval, IntFn.checked] at none_
-
-private theorem scalar_refusal {op : ScalarInstr} (refused : scalarResult slots op = .ok none) :
-    (Op.scalar dst op).canTakeFailure := by
-  cases op
-  case integer f a b =>
-    obtain ⟨x,_,rest⟩ := Result.bind_ok refused
-    obtain ⟨y,_,rest⟩ := Result.bind_ok rest
-    cases result : f.eval x y with
-    | none => exact checked_of_none result
-    | some n => simp [result, pure, Except.pure] at rest
-  case octetOfWord => rfl
-  case fromBits prec a =>
-    cases prec
-    · rfl
-    · obtain ⟨x,_,rest⟩ := Result.bind_ok refused
-      have h : x.toNat < 2^64 := x.toBitVec.isLt
-      simp [show IEEE.Precision.binary64.width = 64 from rfl, h, pure, Except.pure] at rest
+theorem scalar_refused (ran : scalarResult slots op = .ok none) : ScalarInstr.canTakeFailure op := by
+  cases op <;> try rfl
+  case integer op _ _ =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    obtain ⟨fn,src,dst⟩ := op
+    cases fn <;> first | rfl | simp +decide [IntOp.eval,IntFn.checked,pure,Except.pure] at done
+  case fromBits p arg =>
+    obtain ⟨n,read,done⟩ := Result.bind_ok ran
+    split at done
+    · cases done
+    rename_i denied
+    cases p
+    · cases arg with
+      | reg _ => rfl
+      | lit v =>
+        cases read
+        change ¬n.toNat < 2^32 at denied
+        simp [ScalarInstr.canTakeFailure, denied]
+    · exact (denied n.toNat_lt).elim
+  case octetOfWord arg =>
+    cases arg <;> try rfl
+    obtain ⟨_,read,done⟩ := Result.bind_ok ran
+    cases read
+    try dsimp only at done
+    split at done
+    · cases done
+    · rename_i denied; simp [ScalarInstr.canTakeFailure,denied]
+  case wordOfOctet =>
+    obtain ⟨x,_,bad⟩ := Result.bind_ok ran
+    cases x <;> cases bad
+  case boolSet => cases ran
   all_goals
-    simp only [scalarResult] at refused
-    repeat' first
-      | solve | simp [pure, Except.pure, throw] at refused
-      | obtain ⟨_,_,refused⟩ := Result.bind_ok refused
-      | split at refused
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    repeat' obtain ⟨_,_,done⟩ := Result.bind_ok done
+    cases done
 
 private theorem success {op : Op} (allowed : ¬op.canTakeFailure) :
     Result.Ensures (fun out : Effect => out.ok) (runOp policy slots mem op) := by
@@ -38,7 +47,7 @@ private theorem success {op : Op} (allowed : ¬op.canTakeFailure) :
     simp only [runOp, Result.ensures_bind]
     intro result seen
     cases result with
-    | none => exact (allowed (scalar_refusal seen)).elim
+    | none => exact (allowed (scalar_refused seen)).elim
     | some _ => simp [Result.ensures_pure]
   case host op =>
     cases op <;> try contradiction

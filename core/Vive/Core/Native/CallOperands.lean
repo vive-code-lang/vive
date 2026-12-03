@@ -36,15 +36,16 @@ def arguments (typeAt : Nat → Result Ty) (values : List Nat) (formals : List S
 
 def Argument.render (e : Emitter) (joined : Bool) (a : Argument) : String × Option String :=
   let parent := e.place a.slot
-  let address := fun (value : Bool) => if value then "" else "&"
+  let temporary := fun (value : Bool) (expr : String) =>
+    if value then expr else "vv_arg_address(" ++ expr ++ ")"
   match a.passing with
   | .address => (if joined then "&(" ++ parent ++ ")" else "&" ++ parent,none)
   | .value => (parent,none)
-  | .scalarCopy => ("&(" ++ e.layout.ctype a.ty ++ "){ " ++ parent ++ " }",none)
-  | .readOnly value => (address value ++ "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }",none)
+  | .scalarCopy => (temporary false ("VV_LITERAL(" ++ e.layout.ctype a.ty ++ "){ " ++ parent ++ " }"),none)
+  | .readOnly value => (temporary value ("VV_LITERAL(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }"),none)
   | .window w value guard =>
     let (outside,child) := e.byteWindow a.ty parent w.start w.count
-    (address value ++ child,if guard then some outside else none)
+    (temporary value child,if guard then some outside else none)
 
 def renderArguments (e : Emitter) (plan : List Argument) : Array String × Array String :=
   plan.foldl (fun (actuals,guards) a =>

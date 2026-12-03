@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Declarations
+import Vive.Core.Typing.Operands
+
+/-! Facts established before elaboration of any local body. -/
+
+namespace Vive.Core.Check
+
+open Result
+
+theorem atSource_ok (hit : atSource loc run = .ok x) : run = .ok x := by
+  cases run <;> first | contradiction | exact hit
+
+theorem forM_ok {xs : List α} {validate : α → Result Unit}
+    (done : xs.forM validate = .ok ()) (hit : x ∈ xs) : validate x = .ok () := by
+  induction xs with
+  | nil => contradiction
+  | cons y ys ih =>
+    change forM (y :: ys) validate = _ at done
+    rw [List.forM_cons] at done
+    obtain ⟨_,first,rest⟩ := bind_ok done
+    rcases List.mem_cons.mp hit with rfl | member
+    · exact first
+    exact ih rest member
+
+theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) (hit : d ∈ locals.getD p.procs) :
+    checkLocal p concrete d = .ok () := by
+  unfold checkDeclarations at done
+  repeat' first
+    | obtain ⟨_,ok,done⟩ := bind_ok done
+    | split at done
+  all_goals exact forM_ok ok hit
+
+theorem local_decl (hit : checkLocal p concrete d = .ok ()) :
+    checkDecl p d concrete = .ok () ∧ ∀ s ∈ d.slots, checkSlotType p d.params s.ty = .ok () := by
+  unfold checkLocal at hit
+  split at hit <;> try simp only [pure_bind] at hit
+  case' h_1 => obtain ⟨_,_,hit⟩ := bind_ok hit
+  all_goals
+    obtain ⟨_,decl,work⟩ := bind_ok hit
+    refine ⟨atSource_ok decl,fun s h => ?_⟩
+    have slot := forM_ok work h
+    exact atSource_ok slot
+
+theorem method_parameter (done : checkDecl p d concrete = .ok ()) (leaf : d.nativeLeaf = none)
+    (method : d.isMethod) : d.params.isEmpty = false := by
+  unfold checkDecl at done
+  simp only [Proc.foreignSymbol,leaf,method,Bool.false_eq_true,if_true,if_false,pure_bind] at done
+  repeat' obtain ⟨_,_,done⟩ := bind_ok done
+  split at done <;> try contradiction
+  rename_i h
+  exact Bool.eq_false_iff.mpr (fun e => h (Bool.or_eq_true_iff.mpr (.inl e)))
+
+private theorem host_record (hit : (do
+    let r ← findRecord p n
+    unless r.isHostView do throw err : Result Unit) = .ok ()) :
+    Typing.Found (findDecl? p.records Record.name n) (·.isHostView = true) := by
+  obtain ⟨r,h,view⟩ := bind_ok hit
+  unfold findRecord at h
+  cases eq : findDecl? p.records Record.name n <;> rw [eq] at h <;> try contradiction
+  cases Except.ok.inj h
+  refine ⟨_,rfl,?_⟩
+  split at view <;> first | assumption | contradiction
+
+theorem host_type (hit : checkHostKind p kind = .ok ()) : Typing.SlotType p.records params (.host kind) := by
+  unfold checkHostKind at hit
+  split at hit <;> first | trivial | exact host_record hit
+
+theorem slot_type (hit : checkSlotType p params ty = .ok ()) : Typing.SlotType p.records params ty := by
+  cases ty <;> first
+    | trivial
+    | exact (validTy_iff p).mp hit
+    | exact host_type hit
+    | obtain ⟨_,valid,_⟩ := bind_ok hit; exact (validTy_iff p).mp valid
+
+theorem declaration_type (done : checkDeclarations p locals concrete = .ok rs)
+    (hit : d ∈ locals.getD p.procs) (slot : s ∈ d.slots) : Typing.SlotType p.records d.params s.ty :=
+  slot_type ((local_decl (declaration_local done hit)).2 _ slot)
+
+end Vive.Core.Check

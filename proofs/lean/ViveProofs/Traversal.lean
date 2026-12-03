@@ -13,7 +13,13 @@ import ViveProofs.Surface.Frontend
     visits, with natural subtraction saturating at zero. A framed loop
     takes a separate step to bind the item after each successful test.
     Inspect `positions .guard` for the entered positions, `positions .binder`
-    for deliveries and `Mark.received` for their operands and values. -/
+    for deliveries and `Mark.received` for their operands and values.
+    A `table.rows[key]` loop selects the literal payload between the
+    two offsets at `key` and `key + 1`. Apply `Valid.rowPrefix` or
+    `Valid.rowExact` to the marks returned with its range certificate.
+    `Valid.authoredRow` identifies this slice with the decoded line at
+    the same key in the lexical table declaration. `Chain.rejected`
+    identifies absence of an endpoint. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence
@@ -65,7 +71,7 @@ theorem returned (covered : Covered ctx graph q authored n) (sites : 0 < n)
       ∃ pc i events, Frame.Order.Actual graph q policy (entrySlots q args) pc slots events ∧
         p.script.forms[i]? = some (.halt ok) ∧
         ∀ loop ∈ p.script.counts, ∃ r marks, resolve p.script loop = .ok r ∧
-          Records r p q.decl policy (entrySlots q args) i slots events marks ∧ Enumerates marks := by
+          Valid r p (entrySlots q args).size ∧ Records r p q.decl policy (entrySlots q args) i slots events marks ∧ Enumerates marks := by
   obtain ⟨p,rfl,same,order,size,proofs⟩ := covered.schedule sites
   obtain ⟨pc,i,events,physical,source,exit_⟩ := order.returned arity run
   refine ⟨p,rfl,same,size,pc,i,events,physical,exit_,?_⟩
@@ -75,6 +81,6 @@ theorem returned (covered : Covered ctx graph q authored n) (sites : 0 < n)
   have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
   rw [←width] at proof
   obtain ⟨_,walk⟩ := proof.follows trace
-  exact ⟨r,marks,issued,trace,enumerates walk⟩
+  exact ⟨r,marks,issued,proof,trace,enumerates walk⟩
 
 end ViveProofs.Traversal

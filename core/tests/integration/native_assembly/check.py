@@ -12,6 +12,12 @@ ISSUER = CORE / ".lake/build/bin/nativeC"
 SOURCE = HERE / "main.vive"
 
 
+def run_main(exe, generated, *flags):
+    subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
+                    *flags, "-x", "c", "-", "-o", exe], input=generated, check=True)
+    return int(subprocess.check_output([exe]))
+
+
 def check():
     reference = subprocess.check_output([ISSUER, "reference", SOURCE, "main"])
     assert json.loads(reference) == {"status": "ok", "result": 99}
@@ -23,10 +29,17 @@ def check():
         generated = subprocess.check_output([ISSUER, SOURCE, "--trust-asm-module", SOURCE])
         for flags, answer in (([], 0x0807060504030201 if platform.machine().lower() in
                                {"arm64", "aarch64", "amd64", "x86_64"} else 99), (["-DVIVE_DISABLE_ASM"], 99)):
-            exe = tmp / "reverse"
-            subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
-                            *flags, "-x", "c", "-", "-o", exe], input=generated, check=True)
-            assert int(subprocess.check_output([exe])) == answer
+            assert run_main(tmp / "reverse", generated, *flags) == answer
+        lanes = HERE / "lanes.vive"
+        generated = subprocess.check_output([ISSUER, lanes, "--trust-asm-module", lanes])
+        exe = tmp / "lanes"
+        assert run_main(exe, generated) in (1, 8, 16)
+        assert run_main(exe, generated, "-DVIVE_DISABLE_ASM") == 1
+        if platform.machine().lower() in {"amd64", "x86_64"}:
+            # Each alternative only writes a constant, even on a baseline host.
+            for support, answer in (("1", 16), ('__builtin_strcmp(f,"avx512cd")', 8),
+                                    ('!__builtin_strcmp(f,"avx512cd")', 1)):
+                assert run_main(exe, generated, f"-D__builtin_cpu_supports(f)={support}") == answer
         conversion = CORE / "std/native/float_to_int.vive"
         subprocess.run([ISSUER, "export-many", HERE / "conversions.vive", tmp,
                         "convert", "vive_convert", "convert_pair", "vive_convert_pair",
@@ -38,6 +51,9 @@ def check():
                             HERE / "conversions.c", "-lm", "-o", exe], check=True)
             subprocess.run([exe], check=True)
         bad = tmp / "bad.vive"
+        bad.write_text(lanes.read_text().replace("LaneProbe(movq, 16)", 'LaneProbe("movq", 16)'))
+        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+        assert refused.returncode and b"needs an integer or identifier" in refused.stderr
         bad.write_text(SOURCE.read_text().replace("bswapq %[y]", "bswapq %[absent]"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"unknown assembly operand 'absent'" in refused.stderr

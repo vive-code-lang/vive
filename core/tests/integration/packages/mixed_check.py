@@ -229,6 +229,59 @@ fn score(x) -> out
         'status': 'ok', 'result': 34}
 
 
+def package_codes(tmp):
+    """A C enum and Vive dispatch share ordinals even without provider bodies."""
+    tags, app, cache = tmp/'tags', tmp/'dispatch', tmp/'dispatch-cache'
+    tags.mkdir()
+    app.mkdir()
+    (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
+    (tags/'codes.vive').write_text('namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
+                                  '  Other ITEM\n  Small Large Sqall\nend\n')
+    (tags/'getter.vive').write_text("""import codes.vive
+family Select(operation)
+  fn operation() -> result:word
+    let tag:u8
+    tag = Kind::Small
+    let Kind:Size
+    pack Kind tag
+    return Word(Kind.Large)
+""")
+    (tags/'lib.vive').write_text("""import getter.vive
+record Size Large:u8 derive copy forget
+instantiate Select(selected)
+""")
+    assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 2}
+    command('pack', tags, cache, '-o', tmp/'tags.vpkg')
+    (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
+        '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
+        'read_kind="vive_read"\n')
+    (app/'lib.vive').write_text("""family Choose(big)
+  fn size tag:word -> value:word
+    match tag
+      Kind::ITEM | Kind::Small => 4
+      big => 8
+      _ => fail
+instantiate Choose(Kind::Large)
+fn read_kind name:bytes -> tag:word = kind_decode(name)?
+""")
+    command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
+    (tmp/'use.c').write_text("""#include "tags.h"
+#define ENTRY(name, id) name = id,
+enum Kind { VIVE_CODES_KIND(ENTRY) };
+int main(void) {
+    uint64_t n;
+    #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
+    VIVE_CODES_KIND(CHECK)
+    n = 17;
+    if (vive_read((const uint8_t *)"S\\0all", 5, &n) || n != 17) return 1;
+    return !(vive_size(Large, &n) && n == 8 && vive_size(ITEM, &n) && n == 4);
+}
+""")
+    for cc in ('cc', 'c++'):
+        subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
+        subprocess.run([tmp/'use'], check=True)
+
+
 def framed_windows(tmp):
     """A window has its own extent. Its lifetime ends on either call exit."""
     source = tmp/'windows.vive'
@@ -309,6 +362,7 @@ def main():
         signed_view(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
+        package_codes(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
         p=tmp/'lib'

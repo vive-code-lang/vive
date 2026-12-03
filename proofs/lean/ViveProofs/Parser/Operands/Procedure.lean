@@ -1,0 +1,54 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Operands.Calls
+
+/-! Physical procedure names and their placement hints. -/
+namespace ViveProofs.Parser.Operands
+open Vive.Surface
+
+/-- A procedure may itself be named cold, with optional type arguments.
+    Its placement hint is the separate token after its name. -/
+inductive Header (word : Relation String) : Relation String
+  | ordinary (plain : (token s).text ≠ "cold") (read : word s name t) : Header word s name t
+  | cold (label : (token s).text = "cold") (plain : (token (advance s)).text ≠ "<") :
+      Header word s "cold" (advance s)
+  | generic (label : (token s).text = "cold") (args : (token (advance s)).text = "<")
+      (read : word (advance s) suffix t) : Header word s ("cold" ++ suffix) t
+
+def Placement (u : Cursor) (cold : Bool) (t : Cursor) :=
+  ((token u).text = "cold" ∧ cold = true ∧ advance u = t) ∨
+  ((token u).text ≠ "cold" ∧ cold = false ∧ u = t)
+
+private theorem placement (u : Cursor) :
+    Reads (accept "cold") u cold t ↔ Placement u cold t := by
+  cases cold <;> simp [Placement]
+
+private theorem hint (n : String) :
+    Reads (accept "cold" >>= fun flag => pure (n,flag)) s (name,cold) t ↔ n = name ∧ Placement s cold t := by
+  rw [reads_bind]
+  simp only [reads_pure, Prod.mk.injEq]
+  constructor
+  · rintro ⟨_,_,h,⟨rfl,rfl⟩,rfl⟩
+    exact ⟨rfl,(placement _).mp h⟩
+  · rintro ⟨rfl,h⟩
+    exact ⟨_,_,(placement _).mpr h,⟨rfl,rfl⟩,rfl⟩
+
+theorem procedure_name_iff (ended : Ended (input s)) :
+    Reads Frame.procedureName s (name,cold) t ↔
+      ∃ u, Header (Word ["cold","("]) s name u ∧ Placement u cold t := by
+  unfold Frame.procedureName
+  rw [accept_bind]
+  simp only [Bool.false_eq_true, if_false, if_true, pure_bind, reads_bind (Frame.parseWord _), reads_bind peek,
+    hint, reads_ite, reads_peek, beq_iff_eq, and_assoc, exists_and_left, exists_eq_left']
+  constructor
+  · rintro (⟨label,(⟨args,n,u,read,rfl,hint⟩ | ⟨plain,rfl,hint⟩)⟩ | ⟨plain,n,u,read,rfl,hint⟩)
+    · have later := ended.step (by rw [label]; decide)
+      exact ⟨u,.generic label args ((word_iff later).mp read),hint⟩
+    · exact ⟨_,.cold label plain,hint⟩
+    · exact ⟨u,.ordinary plain ((word_iff ended).mp read),hint⟩
+  · rintro ⟨u,h,place⟩
+    cases h with
+    | ordinary plain word => exact .inr ⟨plain,_,_,word.reads,rfl,place⟩
+    | cold label plain => exact .inl ⟨label,.inr ⟨plain,rfl,place⟩⟩
+    | generic label args word => exact .inl ⟨label,.inl ⟨args,_,_,word.reads,rfl,place⟩⟩
+
+end ViveProofs.Parser.Operands

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Infinite
 import ViveProofs.Divergence.Matching
 
 /-!
@@ -29,23 +30,18 @@ def Continues (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     configuration. For a nondeterministic provider this is may-divergence. -/
 def Diverges (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (start : Configuration σ) : Prop :=
-  ∃ run : Nat → Configuration σ, run 0 = start ∧ ∀ n, Continues p policy oracle (run n) (run (n+1))
+  Vive.Analysis.Infinite (Continues p policy oracle) start
 
 theorem Diverges.tail (d : Diverges p policy oracle s) :
-    ∃ t, Continues p policy oracle s t ∧ Diverges p policy oracle t := by
-  obtain ⟨run,rfl,next⟩ := d
-  exact ⟨run 1,next 0,fun n => run (n+1),rfl,fun n => next (n+1)⟩
+    ∃ t, Continues p policy oracle s t ∧ Diverges p policy oracle t :=
+  Vive.Analysis.Infinite.tail d
 
 /-- To exhibit a stream, maintain a set of configurations that can always
     take one concrete step back into that set. -/
 theorem Diverges.coinduct {live : Configuration σ → Prop} (initial : live s)
     (more : ∀ t, live t → ∃ u, Continues p policy oracle t u ∧ live u) :
-    Diverges p policy oracle s := by
-  let choose (t : {v // live v}) := more t.val t.property
-  let next (t : {v // live v}) : {v // live v} :=
-    ⟨Classical.choose (choose t), (Classical.choose_spec (choose t)).2⟩
-  let stream : Nat → {v // live v} := Nat.rec ⟨s,initial⟩ (fun _ t => next t)
-  exact ⟨fun n => (stream n).val, rfl, fun n => (Classical.choose_spec (choose (stream n))).1⟩
+    Diverges p policy oracle s :=
+  Vive.Analysis.Infinite.coinduct initial more
 
 private theorem skipInfinite (d : Diverges p policy oracle ⟨⟨a,i,s⟩,ks,m,h⟩) (n : Nat) :
     Diverges p policy oracle ⟨⟨a,skip a n i,s⟩,ks,m,h⟩ := by

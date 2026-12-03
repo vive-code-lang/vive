@@ -1,0 +1,187 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Frontend.Header
+import Vive.Source.Call
+import Vive.Source.Syntax
+import Vive.Core.ByteFields
+import Vive.Core.LiteralTable
+import Vive.Core.SourceScope
+import Vive.Core.Syntax.CallResults
+import Vive.Core.Syntax.Variants
+
+/-! Resolve physical procedure bodies. Bind a source label at the current
+    instruction position before expanding the statement on that line. -/
+namespace Vive.Frontend
+open Vive.Core
+open Vive.SourceSlots (identifier)
+open Header (Resolve slot)
+
+/-- Each worker keeps a distinct physical capture. An immutable incoming view
+    can supply several descriptors of the same bytes without transferring storage. -/
+def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
+    Proc × List String := Id.run do
+  let mut proc := p
+  let mut used := seen
+  let mut args := #[]
+  for a in actuals do
+    let source := if used.contains a then p.args.findIdx? (fun s => s.name == a && s.ty == .bytes) else none
+    if let some i := source then
+      let name := s!"shared input {i} of parallel {p.body.size} at {proc.locals.length}"
+      let capture : Slot := {name, ty := .bytes, live := true, byteSource := some (.input i), location := some ln.location}
+      proc := {proc with locals := proc.locals ++ [capture]}
+      args := args.push name
+    else args := args.push a
+    used := a :: used
+  return (proc,args.toList)
+
+namespace Body
+
+def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target : String) : Result Line := do
+  let (_, spellings) ← nameArg target
+  return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
+
+def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+  match ln.words with
+  | "call" :: target :: args =>
+    let before := args.takeWhile fun w => w != "->" && w != "else" && w != "?"
+    let binding := Vive.Source.Call.parse before
+    let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants} target
+    Syntax.appendCall p line target args
+  | "split.call" :: target :: _ | "ranges.call" :: target :: _ | "edit.call" :: target :: _ =>
+    return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
+  | _ => return { p with body := p.body.push ln }
+
+/-- The ordinary call checker sees all four pairs of worker exits and untouched dispatch refusal.
+    Internal labels contain a space and cannot be targeted by source. -/
+def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List String) : Result Proc := do
+  let (left, tail) ← Vive.Source.splitClause "|" words
+  let (right, exits) ← Vive.Source.splitClause "->" tail
+  let [both, leftOnly, rightOnly, neither, unstarted] := exits
+    | throw "parallel requires both, left-only, right-only, neither and unstarted labels"
+  let l :: largs := left | throw "parallel requires two named workers"
+  let r :: rargs := right | throw "parallel requires two named workers"
+  let (p,xs) := parallelInputs p [] largs ln
+  let (p,ys) := parallelInputs p largs rargs ln
+  let left := l :: xs
+  let right := r :: ys
+  let start := p.body.size
+  let hidden := fun (suffix : String) => s!"parallel {start} {suffix}"
+  let labels := [(hidden "left", start+1), (hidden "left yes", start+2), (hidden "left no", start+3)]
+  -- An unconditional fork has no unstarted edge. In the serial
+  -- Reference graph both gate results must therefore run the workers.
+  let fallback := if ln.totalFork then hidden "left" else unstarted
+  let calls := [["parallel dispatch", "->", hidden "left", fallback],
+    ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
+    ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
+  let lines ← calls.mapM fun ws => do
+    let line := { ln with content := ws }
+    if let "call" :: target :: _ := ws then resolveCall resolve p.params line target
+    else pure line
+  return {p with body := p.body ++ lines.toArray, labels := labels.reverse ++ p.labels}
+
+def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
+  match ln.words with
+  | "match" :: "call" :: target :: rest =>
+    return {p with body := p.body.push (← resolveCall resolve p.params {ln with content := "match call" :: target :: rest} target)}
+  | "match" :: value :: arms => Syntax.Variants.matchValue records p ln value arms
+  | "return" :: result :: arm :: fields =>
+    return {p with body := (p.body.push {ln with content := ["inject",result,arm] ++ fields}).push {ln with content := ["return","ok"]}}
+  | "call.isolated" :: name :: rest =>
+    appendInstruction resolve p {ln with content := "call" :: name :: rest, isolatedCall := true}
+  | "parallel" :: rest => appendParallel resolve p ln rest
+  | "fork" :: left :: right :: "with" :: rest => do
+    let (actuals, exits) ← Vive.Source.splitClause "->" rest
+    let [yes, no] := exits | throw "fork requires success and refusal labels"
+    let binding := Vive.Source.Call.parse ("with" :: actuals)
+    let leftSlots := binding.operands.getD []
+    let rightSlots := (p.args.map (·.name)).filter (!leftSlots.contains ·)
+    let line := {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants, totalFork := true}
+    appendParallel resolve p line ([left] ++ leftSlots ++ ["|",right] ++ rightSlots ++
+      ["->",yes,no,no,no,no])
+  | "tail" :: name :: args => do
+    let yes := s!"tail success {p.body.size}"
+    let no := s!"tail refusal {p.body.size}"
+    let q ← appendInstruction resolve p {ln with content := ["call", name] ++ args ++ ["->",yes,no], tailCall := true}
+    return {q with labels := (no,q.body.size+1) :: (yes,q.body.size) :: q.labels
+                   body := q.body ++ #[{ln with content := ["return","ok"]},{ln with content := ["return","err"]}]}
+  | "tabulate" :: config =>
+    if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
+    unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
+    let [storage, count] := config | throw "expected 'tabulate u8|u16|u32|u64 count'"
+    let width ← tableWidth storage
+    let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
+    return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
+  | "locals" :: _ => throw "locals must precede instructions and labels"
+  | first :: rest =>
+    if first.startsWith "call.permit[" then
+      let name :: args := rest | throw "restricted call requires a named target"
+      let before := args.takeWhile fun w => !["->","else","?"].contains w
+      let actuals := (Vive.Source.Call.parse before).operands.getD (p.args.map (·.name))
+      let limit ← Core.Effects.parseLimit first actuals
+      return ← appendInstruction resolve p {ln with content := "call" :: name :: args, effectLimit := some limit}
+    if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
+    return ← appendInstruction resolve p ln
+  | [] => return p
+
+def appendLine (resolve : Resolve) (records : List Record) (p : Proc)
+    (sourceLabels : Std.HashSet String) (ln : Line) : Result (Proc × Std.HashSet String) := do
+  if let .invoke c := ln.content then
+    let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports c.binding.grants} c.target
+    return ({p with body := p.body.push line},sourceLabels)
+  let (label, words) := Vive.Source.statement ln.words
+  let some raw := label | return (← appendStatement resolve records p ln,sourceLabels)
+  let label ← identifier raw
+  let (present,sourceLabels) := sourceLabels.containsThenInsert label
+  if present then throw s!"duplicate label '{label}' in {p.name}"
+  let p := {p with labels := (label,p.body.size) :: p.labels}
+  if words.isEmpty then return (p,sourceLabels)
+  return (← appendStatement resolve records p {ln with content := .text words},sourceLabels)
+
+private def listOrDash : List String → Result (List String)
+  | ["-"] => .ok []
+  | [] => .error "expected a list or '-'"
+  | ws => .ok ws
+
+structure Reader where
+  proc : Proc
+  names : Std.HashSet String
+  locals : Array Slot
+  sourceLabels : Std.HashSet String
+
+def start (p : Proc) : Reader :=
+  ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}⟩
+
+def declare (resolve : Resolve) (r : Reader) (loc : String) (words : List String) : Result Reader := do
+  let extra ← problemAt loc do
+    (← listOrDash words).mapM (slot resolve r.proc.params loc)
+  let mut names := r.names
+  let mut locals := r.locals
+  for s in extra do
+    if names.contains s.name then throw s!"{loc}: duplicate slot name"
+    names := names.insert s.name
+    locals := locals.push {s with live := false}
+  return {r with names, locals}
+
+def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
+    (r : Reader) (ln : Line) : Result Reader := do
+  let mut p := r.proc
+  if r.sourceLabels.isEmpty && p.body.isEmpty then
+    if let "locals" :: ws := ln.words then return ← declare resolve r ln.location ws
+    p := {p with locals := r.locals.toList}
+  let (next,labels) ← problemAt ln.location do
+    let line ← if fields.isEmpty then pure ln else
+      ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln
+    appendLine resolve records p r.sourceLabels line
+  return {r with proc := next, sourceLabels := labels}
+
+def finish (loc : String) (p : Proc) : Result Proc := do
+  if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
+  if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
+  return {p with labels := p.labels.reverse}
+
+def read (resolve : Resolve) (records : List Record) (fields : List ByteFields)
+    (loc : String) (p : Proc) (body : Array Line) : Result Proc := do
+  let r ← body.foldlM (step resolve records fields) (start p)
+  finish loc r.proc
+
+end Body
+end Vive.Frontend

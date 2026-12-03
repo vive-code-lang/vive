@@ -12,10 +12,9 @@ theorem scope_tail (ok : scope path group body = .ok spec) : ∃ i, spec.tail = 
   split at ok
   · cases ok
   obtain ⟨_, _, ok⟩ := Core.Result.bind_ok ok
-  split at ok <;> (try split at ok)
-  all_goals obtain ⟨_, _, ok⟩ := Core.Result.bind_ok ok
-  all_goals obtain ⟨_, _, ok⟩ := Core.Result.bind_ok ok
-  all_goals cases Except.ok.inj ok; exact ⟨_, rfl⟩
+  obtain ⟨_, _, ok⟩ := Core.Result.bind_ok ok
+  cases Except.ok.inj ok
+  exact ⟨_,rfl⟩
 
 private theorem drop_size [SizeOf α] (xs : List α) (n : Nat) : sizeOf (xs.drop n) ≤ sizeOf xs := by
   induction xs generalizing n with

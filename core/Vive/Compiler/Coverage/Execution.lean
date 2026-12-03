@@ -236,7 +236,7 @@ private def workerProgress (graph : Checked) (root : String) (checks : EntryChec
     | some (.ok (.ordinary c)), _ => certificate c.proc c.frame.names c.resolved "ordinary" localReport
     | some (.ok (.unwind c)), _ => certificate c.proc c.frame.names c.resolved "unwind" localReport
     | _, some (.ok a) => certificate a.arena.root a.arena.names a.arena.resolved
-        (if a.linear.isOk then "linear" else "destinations") a.report
+        (if a.linear.isOk then "linear" else if a.scoped.isOk then "scoped" else "destinations") a.report
     | _, _ => gap
 
 private def parallelExecution (graph : Checked) (root : String) (scheduled : Bool) (checks : EntryChecks graph root) : Value :=
