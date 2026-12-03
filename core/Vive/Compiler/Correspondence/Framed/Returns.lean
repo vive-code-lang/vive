@@ -47,12 +47,29 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
     else effect site "move" [x.saved, x.destination]
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
 
+private def destination (dst : String) (e : Expr) : Read String := do
+  if let .name token := e then
+    if (← name token.text) == dst then return dst
+  value e (some dst)
+
+private def single (scope : ExitScope) (dst : String) (e : Expr) : Read ReturnedPlace := do
+  let source := scope.origin e dst
+  let before ← source.mapM (fun _ => checkpoint e.site)
+  let result ← destination dst e
+  let after ← checkpoint e.site
+  return ⟨source.getD result,dst,dst,before.getD after,after⟩
+
+private def publish (site : Site) (scope : ExitScope) (es : List Expr) (out : List String) : Read (List ReturnedPlace) :=
+  match es,out with
+  | [e],[dst] => do pure [← single scope dst e]
+  | _,_ => do (← stage site out es).mapM (Held.publish site)
+
 private def returned (site : Site) (ok : Bool) (es : List Expr) : Read (Returned ok es) := do
   let some exits := (← read).source.body.logical | throw "expected logical return"
   let out := exitNames exits ok
   let s ← get
   let scope : ExitScope := ⟨s.scope.names,s.types⟩
-  let values ← (← stage site out es).mapM (Held.publish site)
+  let values ← publish site scope es out
   if h : values.map ReturnedPlace.destination = out ∧ es.length = values.length ∧ scope.Agrees es values then
     let last ← label
     finish site ok (some last)
@@ -66,9 +83,7 @@ def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Unit := do
   | [] => finish site ok
   | [e] =>
     if let [dst] := destinations then
-      if let .name token := e then
-        if (← name token.text) == dst then return ← finish site ok
-      discard <| value e (some dst)
+      discard <| destination dst e
     else if !(← applyCall? e (some (destinations.map Destination.place))) then
       throw "result arity on a logical exit"
     finish site ok
@@ -77,18 +92,19 @@ def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Unit := do
 private def recordExit (reading : ReturnSite) : Read Unit :=
   modify fun s => {s with program := {s.program with exits := s.program.exits.push reading}}
 
-/-- The recorded plan corresponds to the tuple in the original
+/-- The recorded plan corresponds to the operands in the original
     statement. Other explicit exits keep their parse classification. -/
 def handleReturn (ctx : SyntaxContext) (words : Phrase) (site : Site) (stmt : Statement)
     (parsed : Statement.parse ctx words = .ok stmt) : Read Bool := do
   unless writtenExit words do return false
-  match h : stmt.tuple? with
+  let declared := (← read).source.body.logical
+  match h : Statement.results? declared stmt with
   | none =>
-    recordExit ⟨words,ctx,none,by simp [parsed,Except.map,h]⟩
+    recordExit ⟨words,ctx,declared,none,by simp [parsed,Except.map,h]⟩
     return false
   | some (ok, es) =>
     let row ← returned site ok es
-    recordExit ⟨words,ctx,some ⟨(ok,es),row⟩,by simp [parsed,Except.map,h]⟩
+    recordExit ⟨words,ctx,declared,some ⟨(ok,es),row⟩,by simp [parsed,Except.map,h]⟩
     return true
 
 end Vive.Compiler.Correspondence.Framed
