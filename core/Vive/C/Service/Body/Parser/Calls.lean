@@ -20,7 +20,7 @@ private def vector : Nat → Parse (List Nat)
       return (x::xs,ts)
     | _ => none
 
-private def banks : Parse Banks
+def banks : Parse Banks
   | .name "banks" :: ts => some (.tail 0,ts)
   | .name "NULL" :: ts => some (.vector [],ts)
   | .symbol "(" :: .name "banks" :: .symbol "+" :: .number n :: .symbol ")" :: ts => some (.tail n,ts)
@@ -29,7 +29,7 @@ private def banks : Parse Banks
     return (.vector rows,ts)
   | _ => none
 
-private def actual (vs : Vars) : Parse Actual := fun ts => do
+def actual (vs : Vars) : Parse Actual := fun ts => do
   if let some (i,rest) := pointer vs ts then return (.reference i,rest)
   let (e,ts) ← expression ts
   return (.value e,ts)
@@ -38,7 +38,7 @@ private def arguments (vs : Vars) : Parse (List Actual)
   | .symbol ")" :: ts => some ([],ts)
   | ts => Scalar.Parser.parametersWith (actual vs) ts.length ts
 
-private def head (vs : Vars) : Parse Call
+def callHead (vs : Vars) : Parse Call
   | .name fn :: .symbol "(" :: tokens => do
     guard (fn.startsWith "vv_p_")
     let (rows,ts) ← match banks tokens with
@@ -66,7 +66,7 @@ private def savedCall (vs : Vars) (ts : Tokens) : Option (Last × Tokens) := do
     | _ => (false,ts)
   let .name ty :: .name id :: .symbol "=" :: ts := ts | none
   guard ((ty == "bool" && id == "ok") || (ty == "int" && id == "status"))
-  let (call,.symbol ";" :: ts) ← head vs ts | none
+  let (call,.symbol ";" :: ts) ← callHead vs ts | none
   let ts ← match restoreFIFO,ts with
     | true,.name "vive_channel_local" :: .symbol "=" :: .name "saved" :: .symbol ";" :: ts => some ts
     | false,ts => some ts
@@ -82,15 +82,18 @@ private def savedCall (vs : Vars) (ts : Tokens) : Option (Last × Tokens) := do
 
 def invocation (vs : Vars) : Parse Last
   | .name "if" :: .symbol "(" :: ts => do
-    let (site,.symbol ")" :: ts) ← head vs ts | none
+    let (site,.symbol ")" :: ts) ← callHead vs ts | none
     let (call,ts) ← sides site ts
     return (.invoke call,ts)
   | .name "return" :: ts => do
-    let (site,.symbol ";" :: ts) ← head vs ts | none
+    let (site,.symbol ";" :: ts) ← callHead vs ts | none
+    return (.invoke {site with tail := true},ts)
+  | .symbol "{" :: .name "return" :: ts => do
+    let (site,.symbol ";" :: .symbol "}" :: ts) ← callHead vs ts | none
     return (.invoke {site with tail := true},ts)
   | .symbol "{" :: ts => savedCall vs ts
   | ts => do
-    let (site,.symbol ";" :: ts) ← head vs ts | none
+    let (site,.symbol ";" :: ts) ← callHead vs ts | none
     let (dst,ts) ← jump ts
     return (.invoke {site with yes := dst,no := dst},ts)
 
