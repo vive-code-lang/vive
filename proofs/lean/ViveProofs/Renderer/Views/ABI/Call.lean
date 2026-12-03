@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.ABI.Caller
-import Vive.C.Views.Worker.Blocks
+import Vive.C.Views.Worker.Program
 import Vive.C.Views.Runtime.Expected
 import Vive.C.Export
 
@@ -43,10 +43,11 @@ def finish (w : Wrapper) (h : Caller) : Views.Status → Result
   | .running _ => .running
 
 def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap : Heap) : Views.Status :=
-  match Views.locate w.target texts with
-  | some d =>
-    if d.worker.params.map Variable.mode = w.modes then
-      Views.run d.worker fuel (initial d.worker (h.actuals w.outputs.length) heap)
+  let find := Views.Program.resolve texts
+  match find w.target with
+  | some worker =>
+    if worker.params.map Variable.mode = w.modes then
+      Views.Program.execute find fuel worker (initial worker (h.actuals w.outputs.length) heap) []
     else .undefined
   | none => .undefined
 

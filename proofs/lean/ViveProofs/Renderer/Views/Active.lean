@@ -11,11 +11,11 @@ open Vive Vive.Core Reference Native
 open C.Views (Vars Block Worker)
 variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
 
-private def atom : Op → Bool
+def atom : Op → Bool
   | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 
-private theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
+theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
   unfold ViewC.operation at rule
   split at rule <;> try rfl
   · have rule := rule.2
@@ -79,6 +79,16 @@ private theorem preserve (good : atom op) : Preserves g op := by
 
 variable {s : Reference.Slots} {m : Reference.Memory} {policy : RunPolicy}
 
+theorem activeStep (good : atom op) (typed : WellTyped p root notes) (control : Dispatch p root notes policy)
+    (here : Active p root notes policy q start pc s) (site : q.code[pc]? = some (.step op y n)) :
+    ∃ out, runOp policy s m op = .ok out ∧ Active p root notes policy q start (if out.ok then y else n) out.slots := by
+  have claim := here.position.reached
+  have sig := (typed.atProc _ (Vive.Core.Typing.reachable_typed typed claim).1).1.1
+  obtain ⟨types,reads⟩ := local_operands typed claim site
+  have st := here.physical.retire op
+  obtain ⟨out,ran⟩ := (st.forget.facts (args := #[])).runs (policy := policy) (mem := m) (ready good sig types reads)
+  exact ⟨out,ran,here.op typed control site ran (preserve good st types reads ran)⟩
+
 theorem progress (fit : ViewC.Fits q w) (typed : WellTyped p root notes) (control : Dispatch p root notes policy)
     (here : Active p root notes policy q start pc s) :
     ∃ next, Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next ∧ match next with
@@ -98,12 +108,7 @@ theorem progress (fit : ViewC.Fits q w) (typed : WellTyped p root notes) (contro
     refine ⟨.next ⟨q,dst,s⟩ [] m,?_,here.jump typed control site⟩
     simp [Machine.advance,site,pure,Except.pure]
   | step op y n =>
-    have good := atomAt fit site
-    have sig := (typed.atProc _ (Vive.Core.Typing.reachable_typed typed claim).1).1.1
-    obtain ⟨types,reads⟩ := local_operands typed claim site
-    have st := here.physical.retire op
-    obtain ⟨out,ran⟩ := (st.forget.facts (args := #[])).runs (policy := policy) (mem := m) (ready good sig types reads)
-    exact ⟨_,Reference.Library.advance_step site ran,
-      here.op typed control site ran (preserve good st types reads ran)⟩
+    obtain ⟨_,ran,next⟩ := activeStep (atomAt fit site) typed control here site
+    exact ⟨_,Reference.Library.advance_step site ran,next⟩
 
 end ViveProofs.Renderer.Views

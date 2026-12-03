@@ -1,0 +1,110 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Worker.Program
+import Vive.Core.Native.ViewC.Worker
+import Vive.Core.Native.Transfers.Retention
+import Vive.Core.Typing.Rules
+
+/-! A call connects the source procedure selected by its declared
+    name to the C worker selected by the actual call symbol. The
+    existing transfer layout supplies every whole operand, temporary,
+    window and guard. Compare these to the routes read from C. -/
+namespace Vive.Core.Native.ViewC.Group
+open C.Views (Vars Variable Worker)
+open C.Views.Call (Site Route)
+open C.Views.Program (Index)
+abbrev Key := String × String
+
+structure Member (p : Checked) (texts : List String) where
+  key : Key
+  proc : CheckedProc
+  found : p.findProc? key.1 = some proc
+  definition : C.Views.Definition texts key.2
+  resolved : C.Views.Program.resolve texts key.2 = some definition.worker
+  layout : ViewC.layout proc definition.worker
+  body : Typing.body proc
+  callback : proc.decl.callback.isNone
+
+abbrev Member.worker (f : Member p texts) := f.definition.worker
+
+def member (p : Checked) (t : Index texts) (key : Key) : Result (Member p texts) :=
+  match h : p.findProc? key.1,t.worker key.2 with
+  | some q,some ⟨d,seen⟩ =>
+    if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone then
+      .ok ⟨key,q,h,d,(C.Views.Program.resolved t _).symm.trans seen,good.1,good.2.1,good.2.2⟩
+    else .error s!"{key.1}: unsupported byte worker layout"
+  | none,_ => .error s!"{key.1}: missing worker"
+  | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
+
+def editable (vars : Vars) (i : Nat) := (vars[i]?).map (·.mode.kind) = some (.bytes true)
+instance : Decidable (editable vars i) := by unfold editable; infer_instance
+
+def window (vars : Vars) (source : Nat) : Option (CallWindow × Bool) → Option C.Views.Call.Window → Prop
+  | none,none => True
+  | some (w,_),some lit => C.Views.view? vars lit.parent = some source ∧
+      reads vars w.start lit.start ∧ reads vars w.count lit.count
+  | _,_ => False
+instance : Decidable (window vars i x y) := by unfold window; split <;> infer_instance
+
+def tests (a : Argument) (b : Route) :=
+  if a.window.any Prod.snd then b.window.elim [] C.Views.Call.Window.tests else []
+
+variable {p : Checked} {texts : List String} (caller callee : Member p texts)
+
+abbrev Binding (j : Nat) (a : Argument) (r : Route) :=
+  r.slot = a.slot ∧ r.writes = a.writes ∧ a.slot < caller.worker.vars.length ∧
+    (a.writes = false → (callee.proc.decl.args[j]?).any (·.live)) ∧
+    (editable callee.worker.params j → editable caller.worker.vars a.slot) ∧
+    (a.writes → editable caller.worker.vars a.slot → editable callee.worker.params j) ∧
+    window caller.worker.vars a.slot a.window r.window
+
+abbrev Connects (plan : List Argument) (routes : List Route) :=
+  plan.length = routes.length ∧ ∀ row ∈ (plan.zip routes).zipIdx,
+    Binding caller callee row.2 row.1.1 row.1.2
+
+private def sourceTypes (f : Member p texts) (i : Nat) : Result Ty :=
+  match f.proc.decl.slots[i]? with
+  | some s => .ok s.ty
+  | none => .error "missing source slot"
+
+private def values (f : Member p texts) :=
+  f.worker.params.zipIdx.filterMap fun (v,i) => if v.mode.pointer then none else some i
+
+def required (callee : Member p texts) (xs : List Nat) (plan : List Argument) :=
+  (Transfers.demands xs plan).map (callee.key.1,·)
+
+structure Bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) where
+  named : callee.key.2 = site.symbol
+  arity : xs.length = callee.proc.decl.args.length
+  plan : List Argument
+  layout : Transfers.Layout xs ws plan
+  retention : Transfers.Retention p (required callee xs plan)
+  routes : List Route
+  placed : site.routes caller.worker.vars callee.worker.params = some routes
+  binds : Connects caller callee plan routes
+  guards : site.tests = (plan.zip routes).flatMap fun (a,r) => tests a r
+  yes : site.yes = C.label y
+  no : site.no = C.label n
+  refused : site.refusal = C.label n
+
+private def require (test : Prop) [Decidable test] (message : String) : Result (PLift test) :=
+  if ok : test then .ok ⟨ok⟩ else .error message
+
+def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
+    Result (Bridge caller callee site xs ws y n) := do
+  let ⟨named⟩ ← require (callee.key.2 = site.symbol) "different C call target"
+  let ⟨arity⟩ ← require (xs.length = callee.proc.decl.args.length) "different formal count"
+  match made : arguments (sourceTypes caller) (values callee) callee.proc.decl.args xs ws with
+  | .error why => .error why
+  | .ok plan =>
+    match placed : site.routes caller.worker.vars callee.worker.params with
+    | none => throw "cannot resolve C arguments"
+    | some routes =>
+      let ⟨binds⟩ ← require (Connects caller callee plan routes) "different C arguments or passing modes"
+      let ⟨guards⟩ ← require (site.tests = (plan.zip routes).flatMap fun (a,r) => tests a r) "different C window bounds"
+      let ⟨flow⟩ ← require (site.yes = C.label y ∧ site.no = C.label n ∧ site.refusal = C.label n) "different C continuations"
+      match kept : Analysis.Reachable.reachableFromRoots (required callee xs plan) (Transfers.children p) with
+      | .error why => .error why
+      | .ok claims => return ⟨named,arity,plan,(Transfers.layout made arity).1,⟨claims,kept⟩,
+          routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2⟩
+
+end Vive.Core.Native.ViewC.Group

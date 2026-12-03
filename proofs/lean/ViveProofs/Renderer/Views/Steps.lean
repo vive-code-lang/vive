@@ -15,11 +15,11 @@ def Follows (b : Block) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no :
     some (.running ⟨C.label (if effect.ok then yes else no),out,effect.mem.regions⟩) ∧
     Storage vars.length effect.mem effect.slots out ∧ Effects vars c out m effect.mem
 
-private theorem assigned (h : Storage vars.length m s c) (dst : C.Views.word? vars target = some i)
-    (value : Workers.WordVal (C.Views.lookup vars c) expr x) :
+theorem assigned (h : Storage vars.length m s c) (dst : C.Views.word? vars target = some i)
+    (value : C.Views.value (C.Views.lookup vars c) expr = some x) :
     Follows (.assign target expr (C.label yes)) vars m c yes no ⟨true,s.set! i (some (.word x)),m⟩ := by
   refine ⟨_,?_,h.updated (word_bound dst) .word,.assign _ _⟩
-  simp [Block.eval,integer value,h.target dst x]
+  simp [Block.eval,value,h.target dst x]
 
 theorem assignments (h : Storage vars.length m s c) (source : ViewC.assignments vars target expr op)
     (ran : runOp policy s m op = .ok effect) :
@@ -28,14 +28,14 @@ theorem assignments (h : Storage vars.length m s c) (source : ViewC.assignments 
   split at source
   · obtain ⟨_,read,e⟩ := Result.bind_ok ran
     cases e
-    exact assigned h source.1 (h.arg read source.2)
+    exact assigned h source.1 (integer (h.arg read source.2))
   · obtain ⟨_,left,rest⟩ := Result.bind_ok ran
     obtain ⟨_,right,e⟩ := Result.bind_ok rest
     cases e
-    exact assigned h source.1 (h.binary source.2 left right)
+    exact assigned h source.1 (integer (h.binary source.2 left right))
   · obtain ⟨_,read,e⟩ := Result.bind_ok ran
     cases e
-    exact assigned h source.1 (h.extent read source.2)
+    exact assigned h source.1 (integer (h.extent read source.2))
   · contradiction
 
 theorem branch (h : Storage vars.length m s c) (source : ViewC.binary vars (some (ViewC.compare f)) a b expr)

@@ -7,13 +7,16 @@ import ViveProofs.Renderer.Views.Access
     and cached range guards. [Helper linkage](Views/Preflight.lean)
     identifies the exact mathematical address and overlap conditions.
 
-    `inspect` additionally follows the actual call to its mixed word
-    and byte worker. The supported body has scalar arithmetic, branches,
-    length reads and fully guarded u8 loads and stores. A typed image
-    matches every Reference fuel budget and returns its exact heap and
-    every live slot. The pointer model shares allocation objects across
-    views, so overlapping reads observe prior stores. An empty view can
-    carry a null pointer. [Worker proof](Views/Typed.lean)
+    `inspect` follows the actual calls through a closed group of
+    mixed word and byte workers. It supports scalar arithmetic,
+    branches, length reads, fully guarded u8 transfers, whole
+    operands and scoped windows. The call parser interprets
+    `VV_LITERAL` and `vv_arg_address` as a C compound literal and
+    its address. The typed [worker group](Views/Group/Execution.lean)
+    matches every Reference fuel budget. Recursion, omitted prefix
+    checks, empty windows and either return edge use the original
+    array objects. Each completed worker returns the exact shared
+    heap and every live slot. An empty view can carry a null pointer.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original
