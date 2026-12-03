@@ -20,7 +20,7 @@ private def summary (l : Native.Lowering) (external_ : Bool) : Value :=
      "The C reader recovers its execution context from the actual typedefs, active C layout assertions and worker variables. Each named field alias selects its declared ordinal and byte offset",
      "Evaluating that labeled statement gives the reference status, continuation, destination value and complete allocation table. Refusal publishes nothing",
      "Projection checks the enclosing value. A byte child spans the selected unrestricted member without padding. Reading a typed child selects the named field, and a representable write replaces it in the enclosing value. Sibling reads are preserved and disjoint stores commute",
-     "Member copies preserve padding. Empty windows retain the parent pointer. Array fill publishes the same repeated value"]
+     "Stores preserve destination padding. Empty windows retain the parent pointer. Array fill publishes the same repeated value"]
     ["At the selected block, initialized operands in the physical homes correspond to their Core slots and each view covers the declared extent in a live allocation",
      "LP64 little-endian native ABI with standard scalar sizes and alignment, active generated declarations, separate valid storage for memcpy and stable source values during fill",
      "Window opening uses representable addresses and a region base aligned to the element type. The absolute test characterizes other origins",

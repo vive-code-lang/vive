@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.357 / contract 370.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `53e04fa78b96d276979fd5c94e9db7490730ad55`.
+> **Paired edition 0.1-draft.358 / contract 371.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f9c4afbe2a128b23834fe0bfb3db399ec65e84e2`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -105,6 +105,8 @@ An explicit import alias resolves a qualified name before the enclosing module�
 In a forward with named arguments, the shared header gives each label its position. The implementation can rename its formals, including by swapping two names. The bound expression and its loan origin still occupy the corresponding header position. For `leaf(first:N,last:N)` implemented as `leaf(last,first) { return last; }`, a forward binding `first:3` returns 3 for any accepted second argument. [Forwarded labels](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean)
 
 A repeated shared prototype constrains the positional contract. Its parameter names belong to the prototype. The implementation binds its body with its own names regardless of declaration order. In a paired package the physical worker must agree with the resolved logical header on ordered nominal types, access modes, the result and explicit parent origins. Public labels must be unique. An omitted parent can be inferred. [Prototypes](../../proofs/lean/ViveProofs/Effects/Package/Prototypes.lean) · [Paired contract](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Paired.lean)
+
+Package publication keeps the defining origin of each reachable qualified type. A consumer resolves a signature using its producer’s bindings, including through forwarding and archive loading. A locally declared nominal with the same spelling and bounds remains a distinct type. When a local `Bytes` or `Words` declaration shadows a forwarded builtin view, its header can use the exact producer origin, such as `owner@1/a.Bytes`. [Published types](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Bindings.lean) · [Builtin views](../../proofs/lean/ViveProofs/Effects/Package/Types/Builtin.lean)
 
 The checker determines admissible values, modes and capabilities at the point of use. Each procedure’s inputs, grants, effects, cleanup and export eligibility depend on that procedure and its calls. A signed value keeps its interpretation beside a byte or word view, provider, host input or opaque resource. Each projected provider formal must match its selected Core declaration. The selected entry’s contract determines the available ABI. Native grants and target requirements include reachable callees.
 
@@ -606,8 +608,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                     | family-header, NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
                     | family-instance, NEWLINE
-                    | "static", "for", family-parameters, "in", family-rows,
-                      NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
+                    | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
 template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
@@ -635,6 +636,7 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
+static-header = "static", "for", family-parameters, "in", family-rows ;
 fragment-header = "fragment", template-head ;
 template-head = IDENT, "(", [ family-names ], ")" ;
 family-names = IDENT, { ",", IDENT } ;
@@ -2205,11 +2207,15 @@ The following contracts apply when a frontend or provider uses the named Core op
 | `buffer.shrink_to` | The caller must own the initialized buffer exclusively and end resident loans because the backing can move. | Every initialized element on either ordinary exit, with the old backing on refusal. Surface's private forwarding of an entire operation checks the supplied provider's roles and exits. [Buffer contraction](../../core/spec/SPEC.md#buffer-contraction) |
 | `split.call` | Supply the root, cut and ordinary operands in one call. The cut must fit the initialized extent. | The same owner on either ordinary exit. An invalid cut refuses before callback entry. Forwarding must preserve the two disjoint child roles. [Core spelling and exit rules](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Forwarded client](../../core/bench/typed-slice-loans/lexical/forward_pair.vive) |
 | `ranges.call` | Supply four endpoints relative to one parent. The callee receives two checked, disjoint half-open ranges in request order. | The original parent on either ordinary exit. This instruction belongs to the Core storage interface. [Admission and examples](../../core/spec/SPEC.md#validity-and-references) |
-| `edit.call` | The index is relative to a mutable child or typed `mutview<T>`, or absolute in `slots<T>`. A vacancy, malformed view element or out-of-range index refuses before the handler runs. | The owner regains the element left by the handler on either ordinary exit, and the caller recovers its state. [Resident edits](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Child bounds and refusal](../../core/spec/examples/storage-resident-edit.vive) |
+| `edit.call` | The index is relative to a mutable child or typed `mutview<T>`, or absolute in `slots<T>` or a fixed array. A vacancy, malformed view element or out-of-range index refuses before the handler runs. | The owner regains the element left by the handler on either ordinary exit, and the caller recovers its state. [Resident edits](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Child bounds and refusal](../../core/spec/examples/storage-resident-edit.vive) |
 
 In [owned_hash_map](../../core/std/owned_hash_map.vive), `invoke map_edit table key state args found ?` succeeds with `found = 0` on a miss without calling the handler. On a hit, the `map_edit_value<A,S,V>` binding receives the value, state and arguments in that order. Bind the policy in the module that defines the argument type `A`. Success returns `found = 1`. Refusal propagates without a result. On either handler exit, edits to the stored value, state and arguments remain visible. [Map example](../../core/tests/integration/objects/storage.vive)
 
 For a typed mutable view, `edit.call(update_sample, rows, i, visits, mode)` passes a checked row snapshot and the caller’s state. Success and ordinary refusal write its updated fields back and preserve padding. A fault skips the row writeback. [Example](../../core/tests/integration/object_views/README.md)
+
+`edit.call` can edit a resident of a fixed `array<T,N>` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
+
+`buffer.repeat dst count seed ?` initializes a vacant `buffer<T>` with `count` copies of a live, copyable `T`. Success sets both length and capacity to `count`. A zero count creates an empty buffer. Refusal leaves the destination vacant. Both exits preserve the count and seed, including floating-point bits. Named success and refusal edges are available.
 
 A split callback may open a shared read view of a child and pass it to a synchronous helper. The view borrows the backing buffer. End the view and its derived references before a conflicting write. A provider can swap two residents at indices relative to the same child. If either index is invalid, the swap refuses before moving either resident. Completed exchanges and swaps survive a later refusal. A callback may split one child again with a cut relative to that child's start. Both descendant loans stay inside the callback. [Nested split](../../core/spec/examples/storage-nested-split.vive)
 
@@ -2326,6 +2332,8 @@ On a public product, `repr C` fixes the C object layout in declaration order. Fi
 A generic parameter used in an object field, typed view or scoped callback argument must satisfy `cObject`. Substitution propagates the requirement through fields and calls. Unused parameters and opaque callback contexts impose no such requirement. The closed object resident must satisfy the public layout rules, which exclude private products, owners and borrowed descriptors.
 
 `view<T>` and `mutview<T>` borrow a region with the object layout of `T`. Opening a view checks the byte offset and element count. For a nonempty view it also checks the resulting address's alignment. A mutable view suspends access through the parent. Reading checks the index and validates restricted integers and booleans, including in nested fields. Writing preserves padding. Native access copies bytes through typed temporaries in native byte order. Reference models aligned bases and little-endian storage. [Object views and native callers](../../core/tests/integration/object_views/README.md)
+
+A live `mutview<T>` can lend a shared `view<T>` of the same element type to a call. A fresh destination requires the exact result type. `view.project` can also expose the selected field as `bytes` or `mutbytes` in native object order. The selected object, including nested arrays and records, must have zero padding and admit every bit pattern. The source element is checked in full, including restricted siblings. A mutable byte loan requires a mutable source and retains the original parent.
 
 #### Choosing a C allocator
 
@@ -4036,6 +4044,8 @@ The provider must honor layout, valid representations, writable extents, aliasin
 
 Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
 
+An explicitly edited live C object or scalar passed to a direct provider requires `noescape` and a writable pointer in the C signature. Both ordinary exits retain the input and its edits. The provider must return valid values and release its references by the end of the call. `mutbytes` uses the pointer and byte count.
+
 The C provider may call back zero or more times on the calling thread. It must respect exclusive access and end its use of the callback and context before returning. A fault disables further calls on that context and propagates through the driver. The callback contributes method choices, provider grants and worker effects to admission. Execution of the provider is native and trusted. Its callback lifetime is synchronous. [Callback clients](../../core/tests/integration/foreign_callback/README.md)
 
 ### Exporting callable entries
@@ -4098,9 +4108,11 @@ Use `entries:slice<bytes>` for a sequence of read-only byte regions. `block = en
 
 An inline export can reach a private assembly leaf under that exact origin grant. Selection uses the header caller’s architecture, feature flags and `VIVE_DISABLE_ASM`. A target-only private leaf with no parameters or results can probe an alternative before a portable fallback. [Header conditions](../../core/spec/SPEC.md#native-export-metadata)
 
+Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds its closure in the header.
+
 For an optimized C export, `[native] local` selects host workers that can import eligible callees across packages. For inline exports, `[native] split_headers` puts declarations and code macros in `package-decls.h` and groups inline bodies by declaring source. `package.h` includes the full set. [Core placement and header rules](../../core/spec/SPEC.md#native-export-metadata)
 
-A status export with a leading live `slots<T>` store can keep that store across C or C++ calls. Its disposable residents must contain no call-scoped loans. The handle owns the store after either ordinary exit. Each call starts with fresh auxiliary banks and releases them on return. A fault disposes of the live state and disables the handle until reset. [State handle and caller lifetime](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
+A status export can retain several live `slots<T>` stores across C or C++ calls. Pass each exclusive handle in its declared position. Stores can have different types. Their disposable residents must contain no call-scoped loans. Both ordinary exits preserve live stores. A fault disables all handles in the call until reset. [Handle lifecycle](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 

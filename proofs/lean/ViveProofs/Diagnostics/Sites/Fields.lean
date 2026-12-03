@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.PlaceOperands
+import Vive.Core.Check.OperandTypes.Planned
 import ViveProofs.Diagnostics.Sites.Projection
 
 /-! During field placement each source instruction contributes a
@@ -81,11 +81,24 @@ private theorem fresh (slots ins row ops arms) :
     rows (({} : Block).span slots ins row ops arms) = parts slots ins row ops (after ins arms) :=
   (span (b := {}) rfl slots ins row ops arms).2
 
+private theorem after_planned {ins : Instr} {edges : Bool → List Op}
+    (h : ∀ flag, Batch plan (edges flag)) : Batch plan (after ins edges) := by
+  unfold after
+  split
+  · split
+    · exact List.forall_mem_append.mpr ⟨h true,h false⟩
+    exact h true
+  simp [Batch]
+
 theorem partition (plan scope frame slots ins row) :
-    ∃ pre post, fragment plan scope frame slots ins row = parts slots ins row pre post := by
+    ∃ pre post, fragment plan scope frame slots ins row = parts slots ins row pre post ∧ Batch plan pre ∧ Batch plan post := by
   unfold fragment Block.emit
   rw [fresh]
-  exact ⟨_,_,rfl⟩
+  refine ⟨_,_,rfl,?_,?_⟩
+  · apply Batch.selected
+  apply after_planned
+  intro flag
+  apply Batch.selected
 
 theorem emit (h : Aligned b) (plan scope frame slots ins row) :
     Adds b (b.emit plan scope frame slots ins row) (fragment plan scope frame slots ins row) := by

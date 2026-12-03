@@ -3,6 +3,8 @@ import ViveProofs.Libraries.Authored.Report
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
+import ViveProofs.Libraries.Authored.LinkedOwned
+import ViveProofs.Libraries.Authored.LinkedRemoval
 
 /-!
 # Authored Core library contracts
@@ -126,6 +128,30 @@ obtains the entries with one further attempt. `Navigation.roundTrip`
 checks cursor creation, current-item loans, arbitrary direction
 changes and recovery of the owner. Moving past an end yields a
 persistent exhausted focus.
+
+`Linked.mutating` selects the mutable iterator family. In each
+successful step, the visitor owns a list with one vacant slot,
+and the caller receives that slot’s former occupant. The next
+call fills the same slot. `Mutating.prefixResult` allows arbitrary
+replacement values and early close, retaining the original
+unvisited segment. `Mutating.map` proves that a complete walk
+returns the pointwise replacement of the original logical list
+in its original order, for any mix of ends. `identity` recovers
+the exact initial arena when each item is returned unchanged.
+
+For consuming iteration, call `Linked.consuming` on the inventory
+of `core/std/list_into_iter.vive`. The model unlinks each yielded
+node and places its handle at the head of the free chain.
+`Consuming.stop` gives the exact sequence of survivors and their
+retained arena. `premature` composes an unsuccessful release
+with successful recovery. `complete` transfers every original
+item exactly once and releases the empty arrays, including the
+word-owner receipt. `Arena.remove` proves that reconnecting the
+two neighboring links preserves the list representation after
+deletion at any position. `Consuming.directory` gives the entire
+free chain for a managed arena. Its head segment contains the
+transferred handles in reverse order, followed by the original
+free chain.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

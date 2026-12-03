@@ -28,7 +28,7 @@ structure Written (text : String) (ctx : Context) (r : Row) (s : State) (i : Nat
   shapes : s.blocks.shapes = item.2.2
   tokens : Block text ctx.path r item.2.1
 
-private theorem current (hit : directive interfaces row decl = some (.surface d)) :
+private theorem current (hit : directive interfaces row decl flag = some (.surface d)) :
     decl = some d ∧ d.procedure.isSome = true ∧ d.body.isEmpty = true := by
   cases decl <;> simp only [directive,Id.run,pure_bind] at hit
   all_goals repeat' first | split at hit | cases hit
@@ -94,9 +94,8 @@ theorem step_origin (event : File.Event text ctx r s t skip) (keep : ctx.retain 
     exact emitting block src (current chose) keep at_
   · exact .inl (by rwa [(logical event).1] at at_)
   · exact .inl (by rwa [(declarations ctx _ event.1).1] at at_)
-  · obtain ⟨rfl,_⟩ := event; exact .inl at_
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl at_
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl at_
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl at_
+  all_goals first
+    | obtain ⟨rfl,_⟩ := event; exact .inl at_
+    | obtain ⟨_,_,rfl,_⟩ := event; exact .inl at_
 
 end ViveProofs.CoreSyntax.Embedded

@@ -41,7 +41,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror')
+                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -135,6 +135,10 @@ def main():
         n = word(9)
         assert fn(c.byref(data, 1), 31, 7, 3, c.byref(n)) and n.value == 3
         assert fn(None, 0, 0, 0, c.byref(n)) and n.value == 0
+        snapshot = byte_probe(dll, 'snapshot', short, word)
+        frame = struct.pack("<BBhhh", 7, 0xab, 6, -4, 12)
+        snapshot(frame, (0,), -4, frame[:4] + struct.pack("<h", 9) + frame[6:])
+        snapshot(frame, (1,), None, frame)
         mirror = byte_probe(dll, 'mirror', word, word)
         mirror(row * 2, (1,), 4, row + row[:4] + row[6:] * 2)
         mirror(row * 2, (2,), None, row * 2)

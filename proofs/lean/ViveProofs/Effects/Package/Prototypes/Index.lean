@@ -47,7 +47,7 @@ theorem authored_row (checked : Admits units ext pub m) (mem : f ∈ m.functions
   exact ⟨p,u,here,item⟩
 
 theorem original_key (sym : Claims.Symbol m file name k) : Inference.Persistence.Original k := by
-  rcases sym with rfl|rfl <;> exact original_of_name (Preparation.member_dollar_free _ _ _)
+  rcases sym with rfl|rfl <;> exact original_of_name (Preparation.physical_dollar_free _)
 
 def Protected (m : CheckedModule) (k : String) := ∀ row ∈ m.functions, row.decl.name.text = k → ¬ Bare row.decl
 

@@ -25,6 +25,12 @@ def Operation.execute (api : Helpers) (alloc : Allocator) (l : Ledger) (s : Cell
     | some b =>
       guard (mode.valid n.toNat)
       return (⟨yes,put s dst (mode.apply b)⟩,l)
+  | .fromWords dst items yes no => do
+    let data ← items.toArray.mapM (Body.word s)
+    let (issued,l) ← api.from_ alloc l items.length.toUInt64 data
+    match issued with
+    | none => return (⟨no,s⟩,l)
+    | some b => return (⟨yes,put s dst b⟩,l)
   | .store src index x yes no => do
     let b ← buffer s src
     let idx := (← Body.word s index).toNat

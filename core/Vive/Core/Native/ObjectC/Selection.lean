@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Compile
+import Vive.Core.Native.ObjectC.Loads
 import Vive.Core.Native.ScalarC.Emission
 import Vive.Core.Typing.Operands
 import Vive.Core.Native.ObjectC.Validation
@@ -53,10 +54,16 @@ def stage : ObjectShape → Option Storage
   | .scalar t => Storage.ofAtom (scalar t)
   | _ => none
 
-def copies (whole : Bool) (s : ObjectShape) :=
-  if whole then Copies.whole s.layout.size else (block s).moves
+inductive LoadMode where
+  | whole | fields | scalars
 
-def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (whole : Bool) : Option Command := do
+def copies (mode : LoadMode) (s : ObjectShape) : Copies :=
+  match mode with
+  | .whole => Copies.whole s.layout.size
+  | .fields => fieldLoads s
+  | .scalars => (block s).moves
+
+def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) : Option Command := do
   match op with
   | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
   | .view dst src off count l =>
@@ -66,20 +73,25 @@ def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (whole : Bool) : Op
     return .project (← h.place dst) g pr.parent.layout.size (block pr.parent).checks pr.offset pr.count yes
   | .read dst src idx s =>
     let g := Guard.mk ⟨← h.place src,← h.arg idx⟩ no
-    return .read (← h.place dst) g s.layout.size (copies whole s) (block s).checks yes
+    return .read (← h.place dst) g s.layout.size (copies mode s) (block s).checks yes
   | .write dst idx src s =>
     let g := Guard.mk ⟨← h.place dst,← h.arg idx⟩ no
     return .write (← h.place src) g s.layout.size (stage s) (block s).moves yes
 
+def matchCommand? (h : ScalarC.Homes) (op : Op) (yes no : String) (cmd : Command) :
+    Option {mode // expected h op yes no mode = some cmd} :=
+  [LoadMode.whole, .fields, .scalars].findSome? fun mode =>
+    if eq : expected h op yes no mode = some cmd then some ⟨mode,eq⟩ else none
+
 structure Certificate (e : Emitter) (op : Op) (yes no text : String) where
   ctx : Context
   command : Command
-  whole : Bool
+  mode : LoadMode
   typed : Typing.Object (types e) op
   format : Inspectable op
   profile : context e op = some ctx
   recovered : recover ctx text = some command
-  agrees : expected (ScalarC.homes e) op yes no whole = some command
+  agrees : expected (ScalarC.homes e) op yes no mode = some command
 
 def certify? (e : Emitter) (op : Op) (yes no text : String) : Option (Certificate e op yes no text) := do
   if typed : Typing.Object (types e) op then
@@ -90,11 +102,8 @@ def certify? (e : Emitter) (op : Op) (yes no text : String) : Option (Certificat
         match recovered : recover ctx text with
         | none => none
         | some cmd =>
-          let test (whole : Bool) : Option (Certificate e op yes no text) :=
-            if agreement : expected (ScalarC.homes e) op yes no whole = some cmd then
-              some ⟨ctx,cmd,whole,typed,format,profile,recovered,agreement⟩
-            else none
-          test true <|> test false
+          let ⟨mode,agreement⟩ ← matchCommand? (ScalarC.homes e) op yes no cmd
+          return ⟨ctx,cmd,mode,typed,format,profile,recovered,agreement⟩
     else none
   else none
 

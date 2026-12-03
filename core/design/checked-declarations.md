@@ -417,13 +417,17 @@ indices 0, 3, 4, and 5, then reads an index supplied by its caller.
 The allocation needs to clear just words 1 and 2. Try
 `./dev coverage core/tests/integration/initialization/owners.vive gap`.
 
-The [interval review](../Vive/Compiler/Optimization/OwnerDefaults/Reader.lean)
-follows each omitted offset until a store or disposal. It follows both
+The [producer proof](../Vive/Compiler/Optimization/OwnerDefaults/Producer/Walk.lean)
+shows that the compiler computes a finite set of safe instruction sites
+for each omitted word. The selected ranges contain exactly the distinct
+offsets required by its analysis. The independent
+[interval review](../Vive/Compiler/Optimization/OwnerDefaults/Producer/Review.lean)
+therefore terminates successfully for every selected allocation. It follows both
 branch outcomes, moves, loops and calls to ordinary helpers. For every
 word the allocator leaves unspecified, the proof permits arbitrary
 contents chosen at the moment of allocation. With the same grants,
-applying all the selected defaults in the lowered graph preserves the
-[Reference result](../Vive/Compiler/Optimization/OwnerDefaults/Certificate.lean)
+applying all the selected defaults in any successful native lowering preserves the
+[Reference result](../Vive/Compiler/Optimization/OwnerDefaults/Producer/Lowering.lean)
 at every budget. This includes fault cleanup and all final memory.
 Foreign providers receive the same arguments and state, and the sets
 of possible final results agree.

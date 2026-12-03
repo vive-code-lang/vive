@@ -55,7 +55,7 @@ abbrev Working (b : Builder) (st : Work) :=
   st.2.1.originalArity = b.originalArity ∧ st.2.1.calls = b.calls ∧ Suffix b.slots st.2.1.slots st.2.2.1
 
 theorem Working.preserves {m : Work} (w : Working a m) : Preserves a m.2.1 :=
-  ⟨⟨w.1,(w.2.2.temps.valid (rs := []) (origin := "")).pref⟩,w.2.1⟩
+  ⟨⟨w.1,(w.2.2.temps.valid (plan := {}) (rs := []) (origin := "")).pref⟩,w.2.1⟩
 
 theorem plain (size : j < n) : Positioned i (j,none) ∧ Available slots n (j,none) :=
   ⟨by simp [Positioned],size,by simp⟩

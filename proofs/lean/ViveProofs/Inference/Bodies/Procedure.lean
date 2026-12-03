@@ -103,7 +103,7 @@ theorem procedure_core (ctx : Context allowed q) (available : allowed t) (expect
     Defines variableRead q (world q) (typing (.call t args) q.path) (expressionCore (.call t args) expected q) := by
   obtain ⟨f,target,params⟩ := ctx.calls t available
   obtain ⟨z,step,preserve,run⟩ := dispatch (args := args) ctx.ready target expected
-  have found : z.signatures[t.text]? = some f := by rw [signatures step.same]; exact target.2.2
+  have found : z.signatures[t.text]? = some f := by rw [step.same.signatures]; exact target.2.2
   have done := invokes (ctx.after step) found (fun x hit => (params x hit).after step) recur
   rw [same_world step.same,step.same.path] at done
   rw [run]

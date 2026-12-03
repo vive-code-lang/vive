@@ -535,9 +535,9 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
 An editor compares the normalized inputs in memory. The build cache stores
-the same inputs as text and compares their full encoding on the next edit.
-The driver tracks dependencies by procedure and type name. A warm build
-with unchanged inputs skips admission.
+the same inputs as text. If an edit leaves their encoding unchanged, the
+driver keeps the existing copy in the database. It tracks dependencies
+by procedure and type name. An unchanged build skips admission.
 
 Checked bodies record which slots are occupied at each instruction. When
 a mask needs more than 64 bits, the writer stores just the words that
@@ -549,8 +549,11 @@ objects, headers and the calling convention are unaffected.
 
 For a replan, the driver streams the selected checked bodies from the
 cache. Lean returns a linkage index and an ordered file of native
-recipes. The driver compares and caches each recipe in the form the
-renderer reads. Only the renderer needs the instructions inside it.
+recipes. The driver stores each recipe once per plan. A rendered object
+records which revisions of those recipes it used. Two targets can share
+a render when the saved revisions are still available and the ordered
+recipes match. If a revision has changed, the driver renders again.
+It recompiles only if the generated C changes.
 The [staging report](../../python/README.md#stage-sources-for-a-c-or-c-build)
 separates checking, planning and rendering from native compilation.
 

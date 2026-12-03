@@ -107,7 +107,7 @@ def IsPrincipal (inputs : γ → Prop) (spec : Rule γ β) (ty : β) (ds : List 
 def Alternatives (q : Problem) (ctx : Assignment → γ) : γ → Prop :=
   fun g => ∃ σ, Model q.store σ ∧ ctx σ = g
 
-theorem Generated.principal_iff {dec : Reading α β} (e : Generated dec q ctx spec i z cs) :
+theorem Generated.principal_iff {dec : Reading α β} (e : Generated dec q ctx spec i z cs phase) :
     (∀ σ, Model z.store σ → dec.value i σ = t ∧ demands σ cs = ds) ↔
       IsPrincipal (Alternatives q ctx) spec t ds := by
   constructor
