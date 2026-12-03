@@ -156,10 +156,6 @@ theorem term_written (e : Expr) : (term e).term = e := by
     repeat' first | rfl | split
 
 
-def PlacePath.coordinates : PlacePath → List Expr
-  | .root .. => []
-  | .index p _ i _ => p.coordinates ++ [i]
-
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
 

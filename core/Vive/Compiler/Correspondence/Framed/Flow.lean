@@ -46,7 +46,9 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
       after.insert (.arm pattern.dropLast body)
-    | "with", header => after.insert (.openRecord site header body)
+    | "with", header =>
+      if header.map (·.val.text) == ["ambient"] then return ← after.insert (.ambient body)
+      after.insert (.openRecord site header body)
     | "for", header => after.insert (.each site header body)
     | "repeat", [] =>
       let .atom (k :: test) :: rest ← after.complete | throw "missing repeat condition"
@@ -140,7 +142,7 @@ def assignments (ctx : SyntaxContext) : List Flow → List String
     let assigned := match head with
       | .atom p => ((Statement.parse ctx p).toOption.map Statement.assigned).getD []
       | .choose _ _ yes no => assignments ctx yes ++ assignments ctx no
-      | .scope body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
+      | .scope body | .ambient body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
       | .repeatBody _ _ body | .each _ _ body | .loop _ _ body | .retry _ body
       | .handler _ body => assignments ctx body
       | _ => []
@@ -162,6 +164,9 @@ def interpret : List Flow → Read Unit
     | .atom words => atom words
     | .label token => mark token.val.toSite (Surface.Frame.symbolText token.val)
     | .scope body => nested (interpret body)
+    | .ambient body => nested do
+      modify fun st => {st with scope := {st.scope with ambient := true}}
+      interpret body
     | .dispatch site subject body =>
       let mut arms := #[]
       for h : arm in body do
@@ -235,5 +240,22 @@ theorem script_read {s : Frame.Source} {input : Core.Checked} {target origin : S
   obtain ⟨p, plan, done_⟩ := Core.Result.bind_ok run
   obtain ⟨flow, loaded, interpreted, complete⟩ := readProgram_lexical plan
   exact ⟨flow,p,loaded,interpreted,complete,done_⟩
+
+/-- A resident editor selected from this program has an original
+    assignment at its enclosing lexical path. Its address recovers
+    the written selectors and the right-hand expression is retained. -/
+theorem readProgram_resident (made : readProgram s origin = .ok p)
+    (generated : p.origin = .resident source rowTy valueTy) :
+    ∃ flow scope, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧
+      scopeAt flow p.scopePath = some scope ∧ source.header ∈ (sites scope).statements.toList ∧
+      Statement.parse source.parser source.header = .ok (.write source.target source.value) ∧
+      source.path.rebuild = requested source.target ∧
+      (term (requested source.target)).coordinates.toList.map Input.term = source.path.coordinates := by
+  obtain ⟨outer,body,prog,complete⟩ := readProgram_lexical made
+  obtain ⟨scope,loc,_⟩ := complete.atScope
+  have member := complete.2
+  simp only [HasOrigin,generated,loc,Option.map_some,Option.getD_some] at member
+  exact ⟨outer,scope,body,prog,loc,member,source.parsed,source.targetAt,path_coordinates source.located⟩
+
 
 end Vive.Compiler.Correspondence.Framed

@@ -268,6 +268,7 @@ private def framed {v : Selection.Validation src linked graph named root}
     | .ok _ =>
       proved ["Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
+        "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
         "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
         "Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",

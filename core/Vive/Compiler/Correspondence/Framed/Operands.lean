@@ -200,6 +200,21 @@ private def scalarType? (place : String) : Read (Option String) := do
   if ["word", "bool", "u8"].contains ty || (← fixed ty) || (← floating ty) then return some ty
   return none
 
+def publishValue (site : Site) (src dst : String) : Read Unit := do
+  if src = dst then return
+  let ty ← typeOf src
+  if ty == some "word" || (ty == some "bool" && (← typeOf dst) == some "word") then
+    discard <| put site (some dst) src
+    effect site "clear" [src]
+  else effect site "move" [src, dst]
+
+/-- Vacate a call result so a later invocation can fill the slot. -/
+def scalarResult (site : Site) (src : String) (dst : Option String := none) : Read String := do
+  let some ty ← scalarType? src | return src
+  let out ← result dst ty
+  publishValue site src out
+  return out
+
 /-- Keep evidence of the read even when the source needs no copy. The
     validator checks stability over the entire intervening expression. -/
 def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRead := do
