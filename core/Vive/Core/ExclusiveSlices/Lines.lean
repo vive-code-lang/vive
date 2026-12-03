@@ -54,8 +54,6 @@ def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
 
 def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
-  let get := fun name => (spans.find? (·.name == name)).elim
-    (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   match line.words with
   | "buffer.repeat" :: dst :: count :: seed :: tail =>
     return {line with content := ["call",n.root ++ "_repeat",dst,count,seed] ++ tail}
@@ -86,7 +84,12 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (Stri
     if let some c := spans.find? (·.name == name) then
       return {line with content := ["set",dst,c.count] ++ edge}
     return line
-  | command :: target :: args =>
+  | words => lowerCall words
+where
+  get (name : String) : Result Child := (spans.find? (·.name == name)).elim
+    (throw s!"expected an exclusive slice parameter, found '{name}'") pure
+  lowerCall (words : List String) : Result Line := do
+    let command :: target :: args := words | return line
     if command != "call" && command != "split.call" && command != "ranges.call" then return line
     let (name,_) ← nameArg target
     let callee ← scope.resolve d.origin name
@@ -114,6 +117,5 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (Stri
           n.root,parent.first,parent.count] ++ bounds ++ tail}
       return {line with content := ["call",calleeName target (internal++"_ranges"),root] ++ bounds ++ tail}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
-  | _ => return line
 
 end Vive.Core.ExclusiveSlices
