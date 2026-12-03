@@ -19,10 +19,10 @@ open Vive.C.Scalar
 open Vive.Compiler.Rendered.Groups (Mode)
 
 structure Body (a : TupleAdapter) (n k : Nat) (graph : Checked) (root : String) (u : C.TranslationUnit) (mode : Mode := .single)
-    (family : Native.ScalarC.BodyFamily := mode.family) where
+    (family : Native.ScalarC.BodyFamily := mode.family) (vacantOnRefusal := true) where
   image : Native.ScalarC.Image graph root a.target u (family graph root a.target u)
   called : a.Calls image.definition.worker
-  frame : WordFrame image.proc.decl n k
+  frame : WordFrame image.proc.decl n k vacantOnRefusal
   vacant : ∀ v ∈ image.proc.decl.locals, v.live = false ∧ v.byteSource.isNone
   typed : ∃ notes, Typing.WellTyped graph root notes
 

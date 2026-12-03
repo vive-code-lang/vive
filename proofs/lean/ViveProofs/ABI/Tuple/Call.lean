@@ -43,7 +43,7 @@ inductive Behavior (byValue : Bool) (dst : Destinations) (caller : Store) (n k :
       (copied : Delivered byValue dst (values n k slots) caller result) :
       Behavior byValue dst caller n k m source result
 
-theorem results_as (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode family)
+theorem results_as (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode family vacantOnRefusal)
     (out : SuppliedExit body.image.proc true slots)
     (live : Aligned body.image.definition.worker body.image.definition.worker.address work projected)
     (equal : ∀ i < body.image.proc.decl.args.length, projected[i]? = slots[i]?) :
@@ -66,7 +66,7 @@ theorem results_as (pub_ : Image text symbol byValue n k tests) (body : Body pub
     exact ⟨by rw [data,held],by simp [TupleAdapter.read,cell,guard,data,decoded x fit,Renderer.convert_id fit]⟩
   exact ⟨fun i h => (one i h).1,fun i h => (one i h).2⟩
 
-theorem publish_as (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode family)
+theorem publish_as (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode family vacantOnRefusal)
     (objects : Objects pub_.adapter dst caller) (ranges : DestinationsOK pub_.adapter dst)
     (out : SuppliedExit body.image.proc true slots)
     (live : Aligned body.image.definition.worker body.image.definition.worker.address work projected)

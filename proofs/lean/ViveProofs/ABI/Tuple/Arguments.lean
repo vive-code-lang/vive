@@ -20,7 +20,7 @@ theorem input_at (w : Vive.Compiler.ValueABI.Words) (i : Nat) (h : i < n) :
     (entryArgs n (n+k) w)[i]? = some (some (.word (w i))) := by
   simp [entryArgs, h,show i < n+k by omega]
 
-variable (s : Shape a symbol value n k tests) (body : Body a n k graph root unit mode family)
+variable (s : Shape a symbol value n k tests) (body : Body a n k graph root unit mode family vacantOnRefusal)
 
 include s body in
 theorem param_types :

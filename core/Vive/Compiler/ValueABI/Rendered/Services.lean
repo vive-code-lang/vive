@@ -23,14 +23,14 @@ structure Call (src tgt : Checked) (root : String) (n k : Nat) (style : Bool) (a
   last : product.unit.definitions.getLast? = some wrapper
   public_ : Image wrapper product.symbol style n k []
   certified : Certified src tgt root public_.adapter.target product.unit (some product.unit.declarations)
-  original : WordFrame certified.chain.original.decl n k
-  frame : WordFrame certified.chain.image.root.proc.decl n k
+  original : WordFrame certified.chain.original.decl n k false
+  frame : WordFrame certified.chain.image.root.proc.decl n k false
   vacant : ∀ v ∈ certified.chain.image.root.proc.decl.locals, v.live = false ∧ v.byteSource.isNone
   called : public_.adapter.Calls certified.chain.image.root.worker
 
 def Call.body (c : Call src tgt root n k style action) :
     Body c.public_.adapter n k c.certified.chain.target.graph root c.product.unit .single
-      (Compiler.Rendered.Hosted.Body (catalog src)) :=
+      (Compiler.Rendered.Hosted.Body (catalog src)) false :=
   let link := c.certified.chain
   let typed := link.target.checked.typed
   ⟨link.image.asImage ⟨_,link.image,typed,rfl,rfl⟩,c.called,c.frame,c.vacant,_,typed⟩
@@ -46,7 +46,7 @@ def read (src tgt : Checked) (root : String) (n k : Nat) (style : Bool) (action 
       let pub_ ← inspect text product.symbol style n k
       let link ← compose src tgt root pub_.adapter.target product.unit (some product.unit.declarations) choices
       let worker := link.chain.image.root
-      if h : WordFrame link.chain.original.decl n k ∧ WordFrame worker.proc.decl n k ∧
+      if h : WordFrame link.chain.original.decl n k false ∧ WordFrame worker.proc.decl n k false ∧
           (∀ v ∈ worker.proc.decl.locals, v.live = false ∧ v.byteSource.isNone) ∧ pub_.adapter.Calls worker.worker then
         return ⟨product,rfl,text,last,pub_,link,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
       throw s!"{root}: incompatible public tuple frame"
