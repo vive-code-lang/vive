@@ -15,9 +15,10 @@ def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
         let .whole root ← lap.views[view]?.join | none
         guard (ty view == .bytes)
         pure (.gather root layout (← lap.read index))
+    let late := !lap.body.stores.isEmpty
     let next := lap.term d source
-    return {next with body := {next.body with
-      readsAfterStore := next.body.readsAfterStore || next.body.store.isSome}}
+    if !late then return next
+    return {next with body := {next.body with readsAfterStore := true}}
   | .len d view => do
     match ← lap.views[view]?.join with
     | .whole root => return lap.term d (.extent root)
@@ -26,7 +27,7 @@ def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
     let s ← lap.span view layout index
     let v ← lap.read val
     let body := {lap.body with
-      store := some (← Stores.append? lap.body.store s v)
+      stores := ← Stores.add? lap.body.stores s v
       tests := lap.body.tests.push ⟨.le,v,.literal layout.maxValue,true⟩}
     return {lap with body}
   | .divmod q r dividend divisor => do

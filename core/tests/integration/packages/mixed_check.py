@@ -235,7 +235,8 @@ def package_codes(tmp):
     tags.mkdir()
     app.mkdir()
     (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
-    (tags/'codes.vive').write_text('namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
+    (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
+                                  'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
@@ -250,6 +251,7 @@ codes Sample c VIVE_CODES_SAMPLE
   Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126
   Far 1e999 -0.0
 end
+type Size = EntrySize
 family Select(operation)
   fn operation() -> result:word
     let tag:u8
@@ -259,7 +261,6 @@ family Select(operation)
     return Word(Kind.Large)
 """)
     (tags/'lib.vive').write_text("""import getter.vive
-record Size Large:u8 derive copy forget
 instantiate Select(selected)
 """)
     assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
