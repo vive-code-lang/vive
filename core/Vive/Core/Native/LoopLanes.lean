@@ -140,7 +140,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let separate := if plan.stridedMapCandidate then
       plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
       else []
-    let guards := String.intercalate " && " ("lane_count" :: separate)
+    let controls := if plan.body.ambientBinary then ["vv_ieee_ambient_lanes()"] else []
+    let guards := String.intercalate " && " (["lane_count"] ++ controls ++ separate)
     lines := lines.push (s!"  if ({guards})" ++ " {")
   else
     let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans

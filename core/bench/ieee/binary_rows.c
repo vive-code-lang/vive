@@ -20,7 +20,7 @@ static uint32_t result_class(const uint8_t *p) {
 void binary_rows(void) {
     row *ops[] = {vive_row_add, vive_row_sub, vive_row_mul, vive_row_div};
     const uint32_t edge[] = {0, 0x80000000, 1, 0x007fffff, 0x00800000, 0x33800000,
-        0x3f800001, 0x40400000, 0x7f7fffff, 0x7f800000, 0xff800000, 0x7f800123, 0xffc00456};
+        0x3f7fffff, 0x3f800001, 0x40400000, 0x7f7fffff, 0x7f800000, 0xff800000, 0x7f800123, 0xffc00456};
     enum { N = sizeof(edge)/sizeof(*edge), L = 33 };
     uint8_t x[L][4], y[L][4], single[L][4], packed[L+1][4];
     for (unsigned k = 0; k < sizeof(ops)/sizeof(*ops); ++k) {

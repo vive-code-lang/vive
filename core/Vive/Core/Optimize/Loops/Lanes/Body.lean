@@ -130,7 +130,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         pc := other
       else return ← none
     | .step (.call name _ actuals windows) next _ =>
-      lap ← Helpers.expand effects name lap actuals windows
+      lap ← Helpers.expand effects name lap actuals windows (ambientBinary := true)
       pc := next
     | .step op next _ =>
       lap ← lap.primitive ty op

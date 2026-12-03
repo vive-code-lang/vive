@@ -172,7 +172,8 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let mut lines := #["{", s!"  uint64_t lane_count = {start} < {limit} ? {limit} - {start} : 0;"]
   for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
-  let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", "vv_ieee_admitted()"] ++ guards)
+  let controls := if plan.body.ambientBinary then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
+  let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", controls] ++ guards)
   lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {"]
   if checks.isSome then
     lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;",

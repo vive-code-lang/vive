@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/ambient_f32.vive
+places: word
+
+static for operation in [add, sub, mul, div]
+  fn row_{operation}(a:bytes, b:bytes, edit out:mutbytes, val count:word)
+    let x y value:f32
+    for i in 0..count
+      offset = i <<% 2
+      lhs = a.u32le[offset]
+      rhs = b.u32le[offset]
+      fp.from_bits x lhs ?
+      fp.from_bits y rhs ?
+      fp.neg x x
+      value = ambient_f32_{operation}(x, y)?
+      out.u32le[offset] = value.bits

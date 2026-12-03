@@ -84,6 +84,7 @@ structure Body where
   windows : Array Span := #[]
   store : Option Stores := none
   readsAfterStore : Bool := false
+  ambientBinary : Bool := false
   deriving Repr
 
 instance : Inhabited Body := ⟨{}⟩
