@@ -16,10 +16,17 @@ The [adapter](adapter.h) hands these workers FFmpeg frame and format
 references and calls the public SWR API. Enabling `--enable-libvive-swr`
 also selects the checked [resampling engine](../../swresample/README.md).
 
+## Compare the registered filter
+
+From the repository root, [prepare the pinned archive and compiler](../../upstream/README.md#prepare-the-source-and-compiler). Keep `ARCHIVE` set in this shell. This pair isolates the filter callback and uses FFmpeg's native resampler in both builds.
+
 ```sh
+OUT=$(mktemp -d)
 export PYTHONPATH=ports/ffmpeg
-python3 -m avfilter.aresample.build stock --out /tmp/aresample --archive ffmpeg.tar.gz
-python3 -m avfilter.aresample.build vive --out /tmp/aresample --archive ffmpeg.tar.gz
-python3 -m avfilter.aresample.check /tmp/aresample/stock/ffmpeg /tmp/aresample/vive/ffmpeg
-python3 -m avfilter.aresample.check_api /tmp/aresample/stock/ffmpeg /tmp/aresample/vive/ffmpeg
+python3 -m avfilter.aresample.build stock --out "$OUT" --archive "$ARCHIVE"
+python3 -m avfilter.aresample.build vive --out "$OUT" --archive "$ARCHIVE"
+python3 -m avfilter.aresample.check "$OUT/stock/ffmpeg" "$OUT/vive/ffmpeg"
+python3 -m avfilter.aresample.check_api "$OUT/stock/ffmpeg" "$OUT/vive/ffmpeg"
 ```
+
+The first check compares PCM bytes, frame checksums and rejected graph configurations. The second links a [public API client](live.c) against each build and compares frame metadata, PCM, EOF and allocation outcomes. Each prints the number of matching observations. With `OUT` still set you can [convert one second of audio](../README.md#try-an-audio-graph).

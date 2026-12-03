@@ -2,6 +2,28 @@
 
 The checked providers cover FFmpeg 8.1.1’s 50 bitstream filter registrations. A filter receives an FFmpeg packet and may forward it, split it into shared slices, buffer it with other packets, or emit a new packet. Surface decides those transitions. The native adapters supply the packet and codec APIs each filter needs. The `null` registration forwards directly through the shared packet queue. [Queue implementation](packet_queue/queue.vive) · [Public queue tests](packet_queue/check.md)
 
+## Trim a packet through the registered filter
+
+From the Vive root, [prepare the pinned FFmpeg source and compiler](../upstream/README.md#prepare-the-source-and-compiler). With `ARCHIVE` set, build the focused pair. Send a single four-byte packet containing `ABC` followed by a zero byte.
+
+```sh
+base=$(mktemp -d)
+python3 ports/ffmpeg/bsf/build.py --out "$base" --mode stock --archive "$ARCHIVE"
+python3 ports/ffmpeg/bsf/build.py --out "$base" --mode vive --archive "$ARCHIVE"
+for mode in stock vive; do
+  printf 'ABC\0' | "$base/$mode/ffmpeg" -v error -f data -raw_packet_size 4 -i pipe:0 \
+    -map 0:d -c copy -bsf:d chomp -f data "$base/$mode.bin"
+done
+cmp "$base/stock.bin" "$base/vive.bin"
+od -An -tx1 "$base/vive.bin"
+```
+
+Expect `cmp` to exit 0 and `od` to print `41 42 43`, the bytes for `ABC`. The data demuxer sets the packet boundary. The `-c copy` path sends that packet through `chomp`, which shortens its visible length, and the muxer writes the remaining bytes. See the [ownership and refusal checks](acceptance/README.md) to test whether the callback preserves a reference to the original buffer.
+
+## Choose a bitstream filter
+
+The focused pair includes a subset of registrations. Run `"$base/vive/ffmpeg" -bsfs` to list them. For other registrations use the family-specific build in its guide or the [paired media build](../upstream/media.md#build-and-compare). To operate on decoded frames, use [libavfilter](../avfilter/README.md).
+
 | Work on | Filters | Implementation guides |
 |---|---|---|
 | Packet inspection, timestamps and headers | `null`, `chomp`, `dump_extra`, `noise`, `showinfo`, `setts`, `extract_extradata`, `remove_extra`, `filter_units`, `trace_headers` | [Packet noise and inspection](packet_tools/README.md), [timestamps](setts/README.md), [extradata](extradata/README.md), [coded bitstream units](cbs_units/README.md) |
@@ -19,19 +41,19 @@ Use `chomp` to remove trailing zero bytes from a packet. `dump_extra` prepends c
 
 `BsfInput` holds the received reference. Chomp publishes that buffer with its shorter length. Dump-extra either moves the original reference to the caller or allocates a destination. The destination’s type changes from `BsfOutput<BsfDataOnly>` to `BsfOutput<BsfPropsCopied>` only after FFmpeg successfully copies timestamps, side data and opaque references. Filling the packet consumes the destination on success. A failure returns it to the checked caller for release along with the input. Both destination phases use the same disposal procedure. FFmpeg supplies the actual packet operations and lends bounded spans to the existing checked byte procedures. The native callback keeps its addresses private and permits one receive per invocation. [Native adapter](packet_io.h)
 
-The public AVBSF test compares 612 packet shapes in each of three modes across pristine, production, diagnostic and sanitized builds. It checks EAGAIN, flush, EOF, nonzero data offsets, empty payloads, timestamps, duration, positions, side data and retained buffer identity. The registered command also matches stock output for files and pipes. The input MP4 contains distinct key and non-key packets. [Original byte-policy receipt](results.json) · [Fixture](check.py)
+The recorded public AVBSF test compared 612 packet shapes in each of three modes across pristine, production, diagnostic and sanitized builds. It checks EAGAIN, flush, EOF, nonzero data offsets, empty payloads, timestamps, duration, positions, side data and retained buffer identity. The registered command also matches stock output for files and pipes. The input MP4 contains distinct key and non-key packets. [Original byte-policy receipt](results.json) · [Fixture](check.py)
 
-Nine custody cases check exact FFmpeg status, output bytes, and reference counts. One sets the allocator limit to a single byte and refuses the destination. Another allows a small destination while denying the 4 KiB side-data copy. An external payload reference and an opaque reference survive each failure and their release callbacks each run once. Seven invalid programs are rejected, including use after forwarding, publication before copying properties, and losing the destination on a refused property copy. A source-only change forced a normal 17-byte prefixed packet to reuse the original 12-byte buffer through the same registered FFmpeg objects. [Custody replay](custody_check.py) · [Captured status, calls and object imports](custody-results.json)
+Nine custody cases check exact FFmpeg status, output bytes, and reference counts. One sets the allocator limit to a single byte and refuses the destination. Another allows a small destination while denying the 4 KiB side-data copy. An external payload reference and an opaque reference survive each failure and their release callbacks each run once. Compiler rejection cases include use after forwarding, publication before copying properties, and losing the destination on a refused property copy. A source-only change forced a normal 17-byte prefixed packet to reuse the original 12-byte buffer through the same registered FFmpeg objects. [Custody replay](custody_check.py) · [Captured status, calls and object imports](custody-results.json)
 
-From the repository root, use the pinned FFmpeg archive and an already-built Core. The recorded run used compiler and runtime `e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7`. The reference executable generates the MPEG-4/MP4 fixture.
+### Exercise the packet lifecycle
+
+The public API check uses the pair from the first example and relinks instrumented callback objects. The C compiler in the pair needs its AddressSanitizer and UndefinedBehaviorSanitizer runtimes. Set `REFERENCE_FFMPEG` to an FFmpeg 8.1.1 executable with MPEG-4 and MPEG-2 video encoders and MP4/MOV muxers to generate the fixtures. The [`builtin` profile](../upstream/media.md#build-and-compare) provides one at `$OUT/stock/ffmpeg`.
 
 ```sh
-python3 ports/ffmpeg/bsf/build.py --out "$base" --mode stock --core "$core"
-python3 ports/ffmpeg/bsf/build.py --out "$base" --mode vive --core "$core"
-python3 ports/ffmpeg/bsf/build.py --out "$base/hooks" --mode vive --test-hooks --core "$core"
-python3 ports/ffmpeg/bsf/custody_check.py --stock-build "$base/stock" --vive-build "$base/vive" \
-  --hooks-build "$base/hooks/vive" --core "$core" --revision "$core_revision" \
-  --reference "$stock_ffmpeg_with_mpeg4_encoder" --out custody-results.json
+python3 ports/ffmpeg/bsf/check.py --stock-build "$base/stock" --vive-build "$base/vive" \
+  --reference "$REFERENCE_FFMPEG" --report "$base/packet-results.json"
 ```
+
+On agreement, the JSON includes the matching API outputs, refusal results and output lengths for the file and pipe commands. The [historical custody replay](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/bsf/README.md#chomp-and-dump-extra) used compiler and runtime `e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7`. Its source-mutation probe expects the older branch syntax. [Linux x86-64 replay](results/linux-x86_64/README.md)
 
 The Vive implementations follow FFmpeg 8.1.1’s LGPL-2.1-or-later bitstream filters. The original chomp author is Alex Converse and dump_extradata is by Michael Niedermayer. The patch retains upstream notices. [FFmpeg chomp](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/chomp.c) · [FFmpeg dump_extradata](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/dump_extradata.c) · [Upstream licenses](../upstream/licenses/)

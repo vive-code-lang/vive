@@ -8,6 +8,39 @@ explains how to replay the comparisons and which CPU-specific routines still run
 The standalone converters below expose smaller image and geometry APIs directly
 to Vive callers.
 
+## Replay
+
+For a same-size pixel conversion, build the standalone worker and compare it to the stock FFmpeg command. Start at the Vive root with the [Core toolchain and FFmpeg build prerequisites](../upstream/README.md#prepare-the-source-and-compiler). The reference builder fetches the pinned FFmpeg archive into its cache and prints the path to the executable.
+
+```sh
+./dev build nativeC
+WORK=$(mktemp -d)
+python3 ports/ffmpeg/reference.py --cache "$WORK"
+python3 ports/ffmpeg/swscale/check.py --native-c core/.lake/build/bin/nativeC \
+  --stock "$WORK/build/ffmpeg" --report "$WORK/packed.json"
+```
+
+Expect the checker to report 255 of 255 matching frames under default CPU dispatch and 40 conversions matching the scalar outputs. The report records the first differing byte if a frame differs. For a direct AVFrame comparison with allocation guards, use the same stock **build directory** and a C compiler with AddressSanitizer and UndefinedBehaviorSanitizer runtimes.
+
+```sh
+python3 ports/ffmpeg/swscale/bench.py --native-c core/.lake/build/bin/nativeC \
+  --stock-build "$WORK/build" --verify-only --sanitize --report "$WORK/safety.json"
+```
+
+This checks 34 outputs and collects zero timed samples. The [geometry](geometry.md), [nearest-neighbor](nearest.md) and [planar](planar.md) checks exercise other standalone APIs.
+
+## Find the registered operation
+
+Use the [paired media build](../upstream/media.md#build-and-compare) for `sws_scale` and `sws_scale_frame`. The [registered check](registered/README.md) compares complete outputs against the independently linked stock library. Start at the stage that first differs.
+
+| Symptom | Where to look |
+| --- | --- |
+| The wrong path runs for a frame | [Formats and metadata](format/README.md), [format setup](format_setup/README.md), [context](context/README.md), [startup](startup/README.md), [conversion graph](graph/README.md), [Vulkan](graph_vulkan/README.md) |
+| A slice is misplaced or a row is missing | [Legacy slice API](legacy/README.md), [row scheduling](schedule/README.md), [row storage](slices/README.md), [row descriptors](row_descriptors/README.md), [cascaded stages](cascade/README.md) |
+| A scaled edge or chroma position differs | [Sampling grid](grid/README.md), [filter construction](filter_plan/README.md), [filter setup](filter_setup/README.md), [vectors](vectors/README.md), [fast bilinear](fast_bilinear/README.md), [grayscale filtering](gray-horizontal/README.md) |
+| Colors, alpha or packed bytes differ | [Layout](layout/README.md), [input](input/README.md), [output](output/README.md), [color matrix](color_matrix/README.md), [lookup tables](color_lut/README.md), [gamma](gamma/README.md), [alpha](alpha/README.md), [Bayer](bayer/README.md), [palette](palette/README.md), [palette and XYZ tables](pixel_tables/README.md), [half precision](half_tables/README.md) |
+| A direct conversion depends on CPU dispatch | [RGB dispatch](rgb_dispatch/README.md), [byte shuffles](rgb_shuffle/README.md), [chroma planes](rgb2rgb/planes/README.md), [BGR to YUV](rgb_yuv_callbacks/README.md), [YUV to RGB](yuv_rgb_callbacks/README.md), [ARM32](arm32/README.md) |
+
 ## Standalone packed pixel conversion
 
 The checked image converter supports 17 same-size conversions between RGBA and
@@ -60,86 +93,8 @@ binary was built normally. [Pixel results](parity.json) · [Sanitizer results](s
 
 ## Conversion time
 
-Each cell gives the median of 12 paired Vive/stock time ratios, followed by
-the interquartile range. Values below one mean Vive used less time. Both arms
-converted the same aligned, preallocated AVFrames on one thread and matched a
-separate stock CLI oracle before and after timing. The timed region includes
-the warm public conversion call; file I/O, compilation, allocation and CLI
-startup are outside it. The identity comparison uses actual preallocated
-destination storage in both arms. [Paired measurements](timing.tsv) · [Results](timing.json)
-
-| Direction | 257×129 | 640×360 | 1920×1080 |
-| --- | ---: | ---: | ---: |
-| monow → rgba | 1.02 [0.95, 1.24] | 1.11 [0.91, 1.45] | 1.11 [1.04, 1.24] |
-| monob → rgba | 0.96 [0.90, 1.02] | 0.98 [0.95, 1.07] | 1.21 [1.07, 1.31] |
-| gray → rgba | 4.59 [4.43, 4.90] | 6.00 [5.91, 6.09] | 4.93 [4.68, 5.74] |
-| gray16be → rgba | 1.42 [1.41, 1.47] | 1.70 [1.65, 1.72] | 1.62 [1.54, 1.75] |
-| rgb24 → rgba | 7.08 [6.72, 7.34] | 4.35 [4.30, 4.36] | 6.93 [5.18, 7.53] |
-| rgb48be → rgba | 1.60 [1.54, 1.66] | 1.58 [1.43, 1.66] | 1.69 [1.54, 1.81] |
-| rgba → rgba | 25.54 [24.55, 26.64] | 26.39 [24.21, 27.71] | 21.02 [20.55, 21.93] |
-| ya8 → rgba | 0.93 [0.91, 0.96] | 1.05 [0.99, 1.14] | 0.88 [0.88, 0.89] |
-| ya16be → rgba | 1.09 [1.07, 1.16] | 1.12 [1.08, 1.29] | 1.27 [1.23, 1.30] |
-| rgba → monow | 0.60 [0.58, 0.63] | 0.77 [0.72, 0.80] | 0.77 [0.72, 0.78] |
-| rgba → monob | 0.63 [0.57, 0.68] | 1.00 [0.97, 1.01] | 0.78 [0.74, 0.81] |
-| rgba → gray | 1.61 [1.51, 1.74] | 1.59 [1.55, 1.60] | 1.90 [1.83, 1.94] |
-| rgba → gray16be | 1.55 [1.53, 1.61] | 1.50 [1.48, 1.54] | 1.46 [1.39, 1.57] |
-| rgba → rgb24 | 3.56 [3.55, 3.59] | 4.36 [4.25, 4.40] | 3.78 [3.68, 4.06] |
-| rgba → rgb48be | 1.54 [1.52, 1.56] | 1.74 [1.52, 1.83] | 1.58 [1.56, 1.63] |
-| rgba → ya8 | 1.30 [1.23, 1.40] | 1.46 [1.27, 1.58] | 1.28 [1.27, 1.29] |
-| rgba → ya16be | 1.06 [1.03, 1.10] | 1.14 [0.98, 1.24] | 1.10 [1.06, 1.14] |
-
-All 51 conditions ran on one shared Apple M5 Max, 18 logical CPUs, macOS
-26.7.1 and Apple Clang 21 at `-O3`. The 1-minute host load moved from 10.36
-to 10.89. Six blocks ran stock first and six ran Vive first per condition.
-The raw TSV records each monotonic elapsed time and iteration count.
-At 1080p RGBA→RGBA took 1.410 ns/pixel in Vive and 0.066 ns/pixel in stock.
-Results apply to this CPU, build and in-process conversion boundary.
+The [packed conversion measurements](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/swscale/README.md#conversion-time) report 12 paired time ratios per direction and size on an Apple M5 Max. The timed calls use preallocated frames on one thread. The [geometry timing study](geometry-timing.md) measures the resizing API separately. [Raw packed timings](timing.tsv) · [Summary](timing.json)
 
 ## Earlier sources
 
-These two RGB columns were compared within each block of a separate
-three-arm run. Each cell is four-pixel-loop time divided by ordinary
-single-pixel-map time. All three arms produced the same active pixels.
-Absolute stock ratios in the earlier run can differ from the final cohort.
-[Paired RGB measurements](timing-rgb-block.tsv) · [Results](timing-rgb-block.json)
-
-| Direction | 257×129 | 640×360 | 1920×1080 |
-| --- | ---: | ---: | ---: |
-| rgb24 → rgba | 0.26 [0.25, 0.27] | 0.17 [0.17, 0.18] | 0.21 [0.20, 0.22] |
-| rgba → rgb24 | 0.25 [0.25, 0.28] | 0.22 [0.21, 0.22] | 0.30 [0.28, 0.31] |
-
-The first cohort compared a scalar loop that dispatched on format per pixel
-with stock. The second compared the original loop, the per-format map source,
-and stock within the same blocks. Both earlier cohorts used nine directions
-at the same three sizes. The source replay applies the small historical
-patches in order. In three-arm TSVs, `generic` identifies the comparison
-source and `vive` the candidate. [Initial pairs](timing-initial.tsv) ·
-[Initial results](timing-initial.json) · [Map comparison](timing-map.tsv) ·
-[Map results](timing-map.json) · [Restore map source](mapped-loop.patch) ·
-[Restore initial source](generic-loop.patch)
-
-## Replay
-
-The snapshots use FFmpeg 8.1.1 at
-`239f2c733de417201d7ad3b3b8b0d9b63285b2b1` and the Vive compiler at
-`fc5d5d5307b5efda65744ae73528238c06740a34`, after the removal of the
-library-specific native map emitter. Supply the corresponding installed
-paths through `check.py --native-c ... --stock ...` and
-`bench.py --native-c ... --stock-build ...`, or use the repository caches.
-
-```sh
-python3 ports/ffmpeg/swscale/check.py --report parity.json
-python3 ports/ffmpeg/swscale/bench.py --verify-only --sanitize --report safety.json
-python3 ports/ffmpeg/swscale/bench.py --all-directions --report timing.json --tsv timing.tsv
-python3 ports/ffmpeg/swscale/bench.py --rgb-blocks --report rgb.json --tsv rgb.tsv
-python3 ports/ffmpeg/swscale/bench.py --with-control --report maps.json --tsv maps.tsv
-python3 ports/ffmpeg/swscale/bench.py --initial-only --report initial.json --tsv initial.tsv
-```
-
-For a quick functional comparison of packed conversions, run:
-
-```sh
-python3 ports/ffmpeg/swscale/check.py --stock "$STOCK_FFMPEG" --report /tmp/swscale-packed.json
-```
-
-Here `$STOCK_FFMPEG` is the reference executable, not its build directory. The geometry and planar guides have separate checks because resizing and color-space conversion exercise different entry points.
+The [earlier cohorts and replay commands](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/swscale/README.md#earlier-sources) compare the per-pixel dispatch, per-format map and four-pixel RGB loop. Use the source and compiler pins in that record when reproducing it. [Packed map implementation](packed-ir/README.md)

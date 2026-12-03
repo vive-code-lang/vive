@@ -15,12 +15,13 @@ FFmpeg structures, looks up its luma and transfer tables, and passes checked
 results to the native operation-list and allocation APIs.
 
 The `swscale-format` package enables these entry points in the registered
-library. Compare a stock and a registered build of FFmpeg 8.1.1 with
+library. [Build the pair](../../upstream/media.md#build-and-compare) and keep
+`OUT` set to the build's output directory. From the Vive root run the comparison.
 
 ```sh
-PYTHONPATH=ports/ffmpeg python3 ports/ffmpeg/swscale/format/check.py \
-    --stock /path/to/stock/build --vive /path/to/registered/build \
-    --link /path/to/registered/libraries
+PYTHONPATH=ports/ffmpeg python3 -m swscale.format.check \
+    --stock "$OUT/stock" --vive "$OUT/vive" \
+    --link "$OUT/link"
 ```
 
 The clients compare public frame output, metadata, returned errors, source
