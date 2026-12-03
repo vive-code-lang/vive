@@ -16,19 +16,19 @@ structure Library where
   size : Nat
 
 def indirect : Answer := fun name body args ret => do
-  let sig ← FrameType.read body.frame
-  return args.bind (← sig.invoke name args (List.range body.frame.args.length) [] (← ret true) (← ret false))
+  return args.bind (← invoke body.frame name args (List.range body.frame.args.length) [] (← ret true) (← ret false))
 
 private def cached (names : List String) (read : String → Result α) : String → Result α :=
   let table := Std.HashMap.ofList (names.map fun n => (n,Thunk.mk fun _ => read n))
   fun n => (table[n]?).elim (.error s!"missing service '{n}'") Thunk.get
 
-def Library.supplied (f : Surface.Frontend) (env : Declarations) : Library :=
-  let keys := targets f
-  let calls := fun n => (findFunction f.checked n).elim [] fun fn => Verifier.targets fn (keys[·]?)
+def Library.supplied (f : Surface.Frontend) (env : Declarations) (direct : Direct := {}) : Library :=
+  let keys := (targets f).insertMany direct.toList
   let names := env.scope.procs.map (·.name)
   let scripts := cached names env.script
-  ⟨components f scripts indirect,calls,cached names (Scripts.provider scripts),names.length⟩
+  let calls := fun n => (findFunction f.checked n).elim [] fun fn =>
+    (Verifier.targets fn (keys[·]?)).filter fun k => (Scripts.native scripts k).isNone
+  ⟨components f scripts indirect direct,calls,cached names (Scripts.provider scripts),names.length⟩
 
 def Library.declared (catalog : Catalog) (input : Checked) : Library :=
   let keys := fun (owner : String) => match catalog.retained owner with
@@ -38,7 +38,8 @@ def Library.declared (catalog : Catalog) (input : Checked) : Library :=
   let names := input.procs.map (·.decl.name)
   let scripts := cached names (script catalog input env)
   let contract := fun n k ls => (component catalog scripts indirect n k ls).toOption
-  ⟨contract,keys,cached names (Scripts.provider scripts),names.length⟩
+  let calls := fun n => (keys n).filter fun k => (Scripts.native scripts k).isNone
+  ⟨contract,calls,cached names (Scripts.provider scripts),names.length⟩
 
 end Services
 namespace Borrowed
@@ -78,15 +79,15 @@ def Verifier.library (p : Program) (v : Lexical.Verifier p) (lib : Library) : Le
 private def symbols (lexical : String → String) (named : Selection.Names) (k : String) :=
   (serviceName? k).elim (lexical k) (physical named)
 
-def Program.components (f : Surface.Frontend) (env : Services.Declarations) :=
-  (Program.ofModule f.checked).includeLibrary (.supplied f env)
+def Program.components (f : Surface.Frontend) (env : Services.Declarations) (direct : Services.Direct := {}) :=
+  (Program.ofModule f.checked).includeLibrary (.supplied f env direct)
 
 def certifyComponents (f : Surface.Frontend) (env : Services.Declarations) (graph : Checked)
-    (named : Selection.Names) (root target : String) :
-    Result (Certificate (Program.components f env) graph root target) := do
+    (named : Selection.Names) (root target : String) (direct : Services.Direct := {}) (enabled := false) :
+    Result (Certificate (Program.components f env direct) graph root target [] enabled) := do
   let p := Program.ofModule f.checked
-  let (v,sym) ← frontendVerifier f named
-  verify (Verifier.library p v (.supplied f env)) graph (symbols sym named) root target
+  let (v,sym) ← frontendVerifier f named direct
+  verify (Verifier.library p v (.supplied f env direct)) graph (symbols sym named) root target [] enabled
 
 def Program.library (cat : Catalog) (input : Checked) := (Program.catalog cat).includeLibrary (.declared cat input)
 

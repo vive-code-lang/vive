@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Communication.States
-import Vive.Core.Reference.Interleaving.Agreement.Plan
+import Vive.Core.Reference.Interleaving.Agreement
 
 /-! # Order independence of communicating workers
 
@@ -27,19 +27,34 @@ abbrev Certificate := Vive.Core.Reference.Interleaving.Agreement.Strong.Certific
 abbrev certify (src : Program) (p : Checked) (name : String) : Result (Certificate src p name) :=
   Agreement.Strong.certify src p name
 
-theorem Certificate.connection (cert : Certificate src p name) (typed : Inputs p.records cert.scope.proc.decl args) :
-    Connection (Source.entry p cfg policy cert.scope.proc args m) := by
-  obtain ⟨⟨scope,run,closed,network⟩,squares⟩ := cert
-  obtain ⟨answers,accepts⟩ := Runnable.localProviders (driver := Hosted.closed) (names := scope.frame.names) closed
+structure Snapshot (plan : Plan src p name) (t : Task) (w : World) : Prop where
+  here : Waiting.Network.state t w ∈ plan.network.states
+  authority : Governed p w t
+  safe : Interference.Full.Safe t
+  active : ∀ {path a}, Hosted.focus path t = some a → Located p a
+
+theorem Plan.snapshot (c : Plan src p name) (typed : Inputs p.records c.scope.proc.decl args)
+    (prior : Interference.Full.Reached (Source.entry p cfg policy c.scope.proc args m) (t,w)) : Snapshot c t w := by
+  obtain ⟨scope,run,_,network⟩ := c
+  obtain ⟨_,seen⟩ := prior
   obtain ⟨held,world⟩ := Authority.start run.authority scope.proc run.member (Runnable.grants scope.proc) run.fresh args m 17
-  refine ⟨Runnable.ordinary scope run typed answers accepts,?_,?_⟩
-  · rintro _ _ ⟨_,seen⟩
-    exact ⟨_,_,_,_,(held.run world seen).1⟩
-  · rintro _ _ ⟨_,seen⟩
-    have here := network.path (t := (Runnable.boot scope.proc args m).1) (w := (Runnable.boot scope.proc args m).2) network.start held world (Authority.Path.stock seen)
-    have ready := (held.run world seen).1
-    have tree := Confluence.visits (scope := scope) typed seen
-    exact ⟨Interference.Full.safe (Routing.activeTree tree),independent (List.all_eq_true.mp squares _ here) (fun focus => located ready tree focus)⟩
+  have here := network.path (t := (Runnable.boot scope.proc args m).1) (w := (Runnable.boot scope.proc args m).2) network.start held world (Authority.Path.stock seen)
+  have ready := (held.run world seen).1
+  have tree := Confluence.visits (scope := scope) typed seen
+  exact ⟨here,⟨_,_,_,_,ready⟩,Interference.Full.safe (Routing.activeTree tree),fun focus => located ready tree focus⟩
+
+theorem Plan.connection (plan : Plan src p name) (typed : Inputs p.records plan.scope.proc.decl args)
+    (verify : ∀ {t w}, Interference.Full.Reached (Source.entry p cfg policy plan.scope.proc args m) (t,w) →
+      compatible p (Waiting.Network.state t w)) :
+    Connection (Source.entry p cfg policy plan.scope.proc args m) := by
+  refine ⟨Agreement.Strong.Plan.progress plan typed,fun h => (plan.snapshot typed h).authority,?_⟩
+  intro _ _ h
+  have snap := plan.snapshot typed h
+  exact ⟨snap.safe,independent (verify h) snap.active⟩
+
+theorem Certificate.connection (cert : Certificate src p name) (typed : Inputs p.records cert.scope.proc.decl args) :
+    Connection (Source.entry p cfg policy cert.scope.proc args m) :=
+  Plan.connection cert.toPlan typed (fun prior => List.all_eq_true.mp cert.squares _ (Plan.snapshot cert.toPlan typed prior).here)
 
 def Converges (e : Source) (limit : Nat) :=
   ∃ stop held banks w,

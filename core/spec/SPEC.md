@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.354 / contract 367.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `81102ea666cd2ebdd3ca43965374cbdb1d22ddf7`.
+> **Paired edition 0.1-draft.355 / contract 368.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `eb189069af63f3a047626a602c51eb406a6bc30f`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -115,7 +115,13 @@ edges = "?" | "else", NAME | "->", NAME, [ NAME ] ;
 permit = NAME, { ".", NAME }, "@", ( NAME | NAT ), { ".", NAME } ;
 cut = "-" | ( NAME | frame-ref | CUT-CAPABILITY ), { NAME | frame-ref | CUT-CAPABILITY } ;
 operand = NAME | NAT ;
-primitive = SYSTEM-OP | LIBRARY-OP | "views", NAME, view-program ;
+primitive = SYSTEM-OP | library-op | "views", NAME, view-program ;
+library-op = ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), NAME
+           | "publication.publish", NAT
+           | "channel.close-tx" | "channel.close-rx" | "channel.peer-closed"
+           | "publication.acquire" | "publication.read"
+           | "transaction.poll-cancel" | "transaction.submit" | "transaction.reconcile" | "transaction.abandon"
+           | "transaction.finish-applied" | "transaction.finish-unapplied" ;
 view-program = "skip" | "load", NAT | "store", NAT, NAT
              | "seq", "(", view-program, ")", "(", view-program, ")"
              | "fork", "(", access, NAT, NAT, view-program, ")",
@@ -992,14 +998,26 @@ storage-type = integer-type | "bool" | "f32" | "f64"
              | "word" | "owner" | "span" | "bytes" | "mutbytes"
              | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
              | "buffer<", storage-type, ">" | "slots<", storage-type, ">"
-             | "ref<", storage-type, ">" | "slice<", storage-type, ">" ;
+             | "ref<", storage-type, ">" | "slice<", storage-type, ">" | "slice.", storage-type ;
 typed-slot = NAME, [ "?" ], ":", storage-type, [ slot-origins ] ;
 slot-origins = "@", NAME, { "|", NAME } | "@", NAME, "&", NAME ;
-storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout,
-                 [ "anchored", storage-type, [ "via", NAME ]
-                 | "paired", NAME, NAME ], { typed-slot }, NL ;
-storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, { typed-slot }, NL ;
+storage-nominal = storage-record | storage-resource | storage-variant
+                | storage-host | storage-opaque | storage-vtable ;
+record-origin = "anchored", storage-type, [ "via", NAME ] | "paired", NAME, NAME ;
+field-markers = "read", [ "order" ] | "order", [ "read" ] ;
+record-field = [ field-markers ], typed-slot ;
+derived-use = "copy" | "forget" | "share" ;
+derived-uses = "derive", derived-use, { derived-use } ;
+storage-product = [ record-origin ], { record-field }, [ derived-uses ], NL ;
+storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout, storage-product ;
+storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, record-layout, storage-product ;
+storage-arm = NAME, { typed-slot } ;
+storage-arms = storage-arm, { "|", storage-arm } ;
+storage-variant = [ "private" | "sealed" ], "variant", GENERIC-NAME,
+                  [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;
+storage-host = "host", NAME, storage-product ;
 storage-opaque = "opaque", NAME, NL ;
+storage-vtable = [ "private" ], "record", NAME, "vtable", storage-arms, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
@@ -1029,7 +1047,7 @@ storage-map = [ "private" ], "map", NAME,
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Declaration parser](../Vive/Frontend.lean)
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
 
 A shared reference or typed-slice result slot can append `@origin` or `@left|right` to its type. The origin names and their lifetime obligations are checked under [VC-005](#vc-005).
 
@@ -2736,9 +2754,11 @@ The `optimizedGraph` report identifies the stage that supplied its target. At `s
 
 The `selectedExecution` comparison starts with the linked Core graph. It follows the engine chosen by `Scheduler.callable` in each graph. The choice uses `Capabilities.usesSchedule` across all retained workers. A serial worker runs `Machine.exec` with a closed provider. A scheduled worker runs `Scheduler.execute` with the grants of its declared entry. The comparison covers completed public argument slots, the return or refusal, and final memory, including fault cleanup. It abstracts instruction counts and fault text. `inputClaims` gives the status of the earlier link and source interpretation. `sourceEngine` and `targetEngine` identify the two interpreters, and `sourceCallable` and `targetCallable` give their capability gate results. Rejection includes the gate diagnostic. `callableComparison` identifies a verified comparison of two permitted calls with the default scheduler options. In particular, optimization can remove the last reference to a protocol, allowing a previously rejected callable entry. [Dispatcher and observer](../Vive/Compiler/Optimization/Selected/Model.lean) · [Graph selection](../Vive/Compiler/Optimization/Selected.lean) · [Actual callable entry](../Vive/Core/Reference/Scheduler.lean)
 
-`scheduleOptions` identifies the options for which the comparison holds. If the source uses the scheduler and the prepared graph executes serially, the reader can combine a comparison of both scheduled graphs with a proof of serial replay for the prepared worker. At certain entries this relies on the default allocation policy and a fresh bank epoch, in which case the report gives `default`. The `arbitrary` cases quantify over all common scheduler options. Each case supports the callable theorem at its actual default options, subject to the two capability checks. [Option scope](../Vive/Compiler/Optimization/Selected/Bridge.lean) · [Comparison of the engines](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Prepared replay](../../proofs/lean/ViveProofs/Concurrency/Bridge.lean)
+`scheduleOptions` identifies the options for which the comparison holds. If the source uses the scheduler and the prepared graph executes serially, the reader can combine a comparison of both scheduled graphs with a proof of serial replay for the prepared worker. At certain entries this relies on the default scheduler allocation settings and a fresh bank epoch, in which case the report gives `default`. The `arbitrary` cases quantify over all common scheduler options. Each case supports the callable theorem at its actual default options, subject to the two capability checks. [Option scope](../Vive/Compiler/Optimization/Selected/Bridge.lean) · [Comparison of the engines](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Prepared replay](../../proofs/lean/ViveProofs/Concurrency/Bridge.lean)
 
 When the optimizer replaces a helper call with its checked load or store, a completed prepared schedule can be expanded into a linked schedule. Each selector repeats once for an ordinary instruction or three times for entering the helper, performing the access and returning to the caller. Nested forks keep the same selected arm during the expansion. The comparison includes the public slots, held grants, bank identities and final scheduler world. When the inspected networks supply a completion budget and a unique terminal observation, the result applies to the stock execution order used by `Scheduler.callable`. [Schedule expansion](../Vive/Compiler/Optimization/Scheduled/Replay.lean) · [Access validation](../Vive/Compiler/Optimization/Scheduled/Replay/Access.lean) · [Stock comparison](../../proofs/lean/ViveProofs/Optimization/Selected.lean)
+
+The specification reader `ViveProofs.Optimization.Pipeline` starts with a `Surface.Selected` result, retaining the exact root selection, source catalog and interpreted worker bodies. It validates both links from the interpreted program to the selected Core graph and from that graph to the issued compiler product. `Pipeline.optimized` uses the default optimizer result, `Pipeline.lowered` uses the native lowering from the coverage query, and `Pipeline.prepared` uses a callable request with its actual optimizer configuration and ABI. The checked source argument shape supplies both links. `runWith` compares the independently selected engines at the two endpoints, and `callable` includes their capability checks. `Product.corresponds` identifies the procedure in the exact returned graph. [Pipeline](../../proofs/lean/ViveProofs/Optimization/Pipeline.lean) · [File and source selection](../../proofs/lean/ViveProofs/Surface/Frontend.lean)
 
 The `semantics` field identifies the interpreter in the certificate. After the serial comparisons, the reader can check a saved-word optimization under the executable scheduler. A removed empty restore takes its original refusal edge. An adjacent save and restore can become a single assignment. Run `./dev coverage core/bench/optimizer/scalars/call-loop.vive roundtrip` for a source whose prepared worker switches to the serial machine. For the two scheduled runs, every prepared budget of `n` ticks has a corresponding original budget between `n` and `2n`. The result includes the complete returned frame, memory, capabilities, protocol state, bank identities, next epochs, saved words and receipts. Scalar values are observed in the frame. The bank operations materialize their working copies from these slots. `preparedSemantics` names the selected interpreter for the prepared graph. For entries passing the callable grant checks, `Selected.callable` proves that both actual dispatches have the same completed frame and memory. [Scheduler comparison](../Vive/Compiler/Optimization/Banks.lean) · [Selected executions](../Vive/Compiler/Optimization/Banks/Dispatch.lean)
 
@@ -2910,6 +2930,8 @@ policy selects one schedule from those allowed by the formal model.
 
 <a id="vc-018"></a>
 ### VC-018 - Errors retain the source cause
+
+The editor resolves a located diagnostic against indexed and open files. It chooses the longest known file name followed by a valid source address, including names with colons, spaces or digits. An open file supplies the URI, text and version used for its diagnostic. [Diagnostic publication](../../proofs/lean/ViveProofs/Diagnostics/Editor/Report.lean)
 
 Native [debug information](../design/debugging.md) maps selected instructions to their authored file and line through specialization. `--debug` retains worker frames except for explicit tail transfers. `--debug-info` permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.
 
@@ -3095,10 +3117,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/81102ea666cd2ebdd3ca43965374cbdb1d22ddf7/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/eb189069af63f3a047626a602c51eb406a6bc30f/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 81102ea666cd2ebdd3ca43965374cbdb1d22ddf7:core/Vive/Core/Check.lean
+git show eb189069af63f3a047626a602c51eb406a6bc30f:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -205,11 +205,12 @@ theorem run_effects (ran : run graph root fresh policy options ctx = .ok result)
 
 /-- Only the transformed graph supplies the facts consumed by its workers.
     Context and schedule selection preserve each worker's access table. -/
-theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
+private theorem run_data (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
     w.toWorker ∈ CallBounds.plan result.graph ∧
     w.elisions.Issued result.graph root (InputPlan.analyze result.graph)
-      (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) := by
+      (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) ∧
+    w.caseDecisions = (if options.variants then Variants.decisions result.graph.records w.proc else #[]) := by
   obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
   cases done
   dsimp only at member
@@ -219,14 +220,32 @@ theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
     obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
     constructor
     · exact selected
-    · simpa only using plan_issued
+    · constructor
+      · simpa only using plan_issued
+      · rfl
   · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
     obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp fromWorker
     obtain ⟨_,fromBase,rfl⟩ := List.mem_map.mp fromPlan
     obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
     constructor
     · exact selected
-    · simpa only using plan_issued
+    · constructor
+      · simpa only using plan_issued
+      · rfl
+
+theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) :
+    w.toWorker ∈ CallBounds.plan result.graph ∧
+    w.elisions.Issued result.graph root (InputPlan.analyze result.graph)
+      (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) := by
+  obtain ⟨h,v,_⟩ := run_data ran member
+  exact ⟨h,v⟩
+
+/-- Every retained tag decision comes from the final graph and this worker's physical code. -/
+theorem run_variants (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) :
+    w.caseDecisions = if options.variants then Variants.decisions result.graph.records w.proc else #[] :=
+  (run_data ran member).2.2
 
 theorem run_issued (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :

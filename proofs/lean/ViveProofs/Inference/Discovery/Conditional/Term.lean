@@ -23,8 +23,8 @@ inductive Term (lang : Language) (vars : Variables) : Expr → Option Var → Op
   | project (op : Projection) (plain : Ordinary e) (source : Term lang vars e none (some v) rs) :
       Term lang vars (op.read e) (some w) none (rs ++ [component (op.select lang.calls.env) v w])
   | procedure (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.procedure f)) (count : args.size = f.params.size)
-      (children : ∀ a ∈ pairs args f, Term lang vars a.1 (some (actual a)) none (cs a)) :
-      Term lang vars (.call t args) expected (some f.result) ((pairs args f).flatMap cs ++ [connects f.result expected])
+      (children : ∀ a ∈ (pairs args f).zipIdx, Term lang vars a.1.1 (some (actual a.1)) none (cs a.2)) :
+      Term lang vars (.call t args) expected (some f.result) (clauses (pairs args f) cs ++ [connects f.result expected])
   | forget (child : Term lang vars e expected (some v) rs) : Term lang vars e expected none rs
 
 theorem project_term (op : Projection) (plain : Ordinary e) (h : Produces lang vars e none (some v) rs) :

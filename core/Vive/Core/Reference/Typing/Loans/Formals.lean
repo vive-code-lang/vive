@@ -16,24 +16,7 @@ theorem formal_slot (arg : d.args[i]? = some s) : (env p d plan).slots[i]? = som
 
 theorem loan_borrowed {t : Ty} (loan : t.isLoan) : t.isBorrowed := by cases t <;> first | rfl | contradiction
 
-private theorem no_forget {t : Ty} (loan : t.isLoan) : Duty.children rs .forget t = none := by
-  cases t <;> first | rfl | contradiction
-
-theorem protected_loan (typed : WellTyped p root n) (mem : q ∈ p.procs) :
-    let g := env p q.decl n.plan
-    i < g.slots.size → (g.ty i).isLoan → forgettable (g.slot i) = false := by
-  intro g bound loan
-  have absent : (g.slot i).derivedForget.isSome = false := by
-    cases found : (g.slot i).derivedForget.isSome <;> try rfl
-    have granted := forget_permission (typed.atProc _ mem).1 bound found
-    obtain ⟨_,children,_⟩ := typed.permissions _ (Std.HashSet.mem_toList.mpr granted)
-    change Duty.children p.records .forget (g.ty i) = some _ at children
-    rw [no_forget loan] at children
-    contradiction
-  unfold forgettable
-  rw [absent]
-  unfold Env.ty at loan
-  cases ty : (g.slot i).ty <;> rw [ty] at loan <;> first | contradiction | rfl
+export Typing (protected_loan)
 
 structure Input (g : Env) (i : Nat) : Prop where
   bound : i < g.slots.size

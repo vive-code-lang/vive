@@ -28,14 +28,18 @@ structure Verified (src : α) (input : Checked) (name : String) (nominal := fals
   check : Host.Certificate (.ok src) (.ok input) name name nominal signature.encoding
   fields : agrees signature check.lexical.entry.proc.decl
 
-def certify (src : α) (input : Checked) (name : String) (nominal := false) :
+def check (entry : Target input name) (src : α) (nominal := false) :
     Result (Verified src input name nominal) :=
   match ok : declared (Interface.declarations src) name with
   | .error why => .error why
   | .ok signature => do
-    let c ← Host.certify (.ok src) (.ok input) name name nominal signature.encoding
+    let c ← Host.check entry (.ok src) name nominal signature.encoding
     if matched : agrees signature c.lexical.entry.proc.decl then return ⟨signature,ok,c,matched⟩
     throw "the public result names or exits differ from the source interface"
+
+def certify (src : α) (input : Checked) (name : String) (nominal := false) :
+    Result (Verified src input name nominal) := do
+  check (← prepare input name) src nominal
 
 private theorem expose (s : Signature) (pool : Array (Array UInt8)) (v : Option Packet) (m : Memory) :
     report s v ((Relocation.prepend (pool.map ByteArray.mk)).mem m) pool.size = report s v m := by

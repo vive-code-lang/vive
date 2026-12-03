@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.File
 import ViveProofs.Scheduling.Admission
+import ViveProofs.Scheduling.Lexical.Host.Owned.Observed
 import ViveProofs.Scheduling.Lexical.Host.Client
 
 /-! Validate lexical task parents and public host calls against exactly the input program
@@ -41,37 +42,38 @@ private def observed (ns : String) (nominal : Bool) : Value :=
   object [("status",encode "proved"),("theorem",encode claim),
     ("assumptions",encode (domains nominal)),("unrestricted",encode (!nominal))]
 
-private def suppliedHost (cat : Catalog) (p : Checked) (target : String) : Value :=
-  let ns := "ViveProofs.Scheduling.Lexical.Host.Client"
-  match Lexical.Host.Client.certify cat p target with
-  | .ok _ => observed ns false
-  | .error _ =>
-    match Lexical.Host.Client.certify cat p target true with
-    | .ok _ => observed ns true
-    | .error why => unsupported why
+private abbrev Front := Option (Thunk (Result Vive.Surface.Frontend))
 
-private def retainedHost (cat : Catalog) (p : Checked) (target : String) : Value :=
-  let ns := "ViveProofs.Scheduling.Lexical.Host.Layout"
-  match Lexical.Host.Layout.certify cat p target with
-  | .ok _ => observed ns false
-  | .error _ =>
-    match Lexical.Host.Layout.certify cat p target true with
-    | .ok _ => observed ns true
-    | .error _ => suppliedHost cat p target
+private def layouts {α : Type} [Admission.Origin α] [Lexical.Host.Layout.Interface α]
+    (entry : Lexical.Host.Target input name) (src : α) (ns : String) : Result Value :=
+  match Lexical.Host.Layout.check entry src with
+  | .ok _ => .ok (observed ns false)
+  | .error _ => (Lexical.Host.Layout.check entry src true).map fun _ => observed ns true
 
-private def fileHost (src : Result Vive.Surface.Frontend) (cat : Catalog) (p : Checked) (name target : String) : Value :=
+private def host (src : Front) (cat : Catalog) (p : Checked) (name target : String) : Value := Id.run do
   let ns := "ViveProofs.Scheduling.Lexical.Host"
-  let check := fun nominal =>
-    (Lexical.Host.certify src (.ok p) name target nominal).toOption.any (·.standard)
-  if check false then observed ns false
-  else if check true then observed ns true
-  else retainedHost cat p target
+  match Lexical.Host.prepare p target with
+  | .error why =>
+    return object [("status",encode "unavailable"),("theorem",encode (ns ++ ".unavailable")),("firstUnsupported",encode why)]
+  | .ok entry =>
+    if let some front := src then
+      let check := fun nominal => (Lexical.Host.check entry front.get name nominal).toOption.any (·.standard)
+      if check false then return observed ns false
+      if check true then return observed ns true
+    if let .ok proof := layouts entry cat (ns ++ ".Layout") then return proof
+    match layouts entry (Lexical.Host.Client.linked cat p) (ns ++ ".Client") with
+    | .ok proof => return proof
+    | .error why =>
+      if (Lexical.Host.Owned.check entry cat).isOk then
+        return object [("status",encode "proved"),("theorem",encode (ns ++ ".Owned.observed_iff")),
+          ("assumptions",encode ([] : List String)),("unrestricted",encode true)]
+      return unsupported why
 
 private def field (key : String) (entries : Array (String × Value)) :=
   if entries.isEmpty then [] else [(key,object entries.toList)]
 
 private def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog)
-    (checkTask checkHost : String → String → Value) : List (String × Value) := Id.run do
+    (src : Front := none) : List (String × Value) := Id.run do
   let mut tasks := #[]
   let mut hosts := #[]
   for q in p.procs do
@@ -81,13 +83,13 @@ private def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog)
     if row.adapter?.isSome then continue
     let name := row.fn.decl.name.text
     if (checkedStatements row.fn).any (·.any (fun s => !(scopes s).isEmpty)) then
-      tasks := tasks.push (target,checkTask name target)
+      let result := match src with
+        | some root => task root.get p name target
+        | none => task (.ok cat) p target target
+      tasks := tasks.push (target,result)
     if !q.decl.isPrivate && q.decl.params.isEmpty then
-      hosts := hosts.push (target,checkHost name target)
+      hosts := hosts.push (target,host src cat p name target)
   return field "sourceTasks" tasks ++ field "sourceHost" hosts
-
-private def retained (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog) :=
-  rows p owned cat (fun _ target => task (.ok cat) p target target) (fun _ target => retainedHost cat p target)
 
 /-- Scope parents are identified by their authored body. The
     public host cohort consists of local, concrete public value
@@ -100,11 +102,11 @@ def sourceTasks (input : Coverage.FileInput) : List (String × Value) :=
   | .standalone (some files) =>
     let src := Thunk.mk fun _ => Vive.Compiler.Correspondence.Lexical.resolveFiles files
     let cat := fileCatalog files p
-    rows p owned cat (fun name target => task src.get p name target) (fun name target => fileHost src.get cat p name target)
+    rows p owned cat (some src)
   | .standalone none => []
-  | .client catalog => retained p owned catalog
+  | .client catalog => rows p owned catalog
   | .package units sources =>
     let here := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (input.root ++ "/")
-    retained p here (packageCatalog sources p units)
+    rows p here (packageCatalog sources p units)
 
 end Census

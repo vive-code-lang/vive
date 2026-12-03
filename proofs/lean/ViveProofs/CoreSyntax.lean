@@ -7,6 +7,7 @@ import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
+import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Protocol.Profile
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
@@ -16,7 +17,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.Ebnf.Reference
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -138,6 +139,21 @@ to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
+production to successful physical lowering in a scope of ordinary
+slot names. `LibraryRule.resolved` derives the maintained `instruction`
+production for accepted protocol operations and their continuations.
+`Protocol.lower_iff` gives the exact qualified spellings, operands
+and imports for all 16 standard channel, publication and transaction
+operations. `Protocol.resolve_iff` proves dispatch through the actual
+Core opcode reader, and `instruction_iff` includes the continuation
+and physical label targets.
+`Ebnf.Capability.reader_iff` identifies packed capability words
+with markers accepted by the standard reader. `Capability.resolved`
+provides all three boundary derivations for a linked worker.
+`Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
+sequence of individually packed names, frame references and
+capability cuts.
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.
@@ -236,9 +252,9 @@ and `Ebnf.control_included` give derivations of the shown instruction
 forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
 `Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
 alternatives to their concrete representations. `Ebnf.source_type` and
-`Ebnf.typed_slot` derive every accepted angle-bracket spelling with
-whitespace removed. `Ebnf.rendered_type` covers all canonicalized
-types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
+`Ebnf.typed_slot` derive every accepted spelling with whitespace
+removed, including dotted slice constructors at any depth.
+`Ebnf.rendered_type` covers all canonicalized types. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
 
 `Physical.Nominal.header_iff` covers record, resource, variant, host
@@ -259,6 +275,14 @@ recovers a decimal power of two from the originating clause.
 `Read.variant` gives the nonempty, distinct tag sequence and its
 payloads. `linked_host` identifies the presence of a borrowed host
 record directly from the original headers.
+`Ebnf.Nominal.Rules.conforms` links the physical declarations to the
+maintained `storage-nominal` production for every successfully linked
+and checked module set. `Conforms.header` derives every original
+nominal header. `Conforms.original` recovers the typed source and
+the EBNF derivation for every checked nominal. Each terminal group
+spells a physical word, with compacted internal type whitespace.
+`Ebnf.Reference.readNominals` returns the checked inventory with
+these proofs.
 
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the

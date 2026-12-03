@@ -16,14 +16,8 @@ structure Schema (g : Env) : Prop where
   anchors : ∀ r ∈ g.records, Typing.Anchors r
 
 theorem Schema.scoped (h : Schema g) (bound : i < g.slots.size)
-    (roots : (g.roots i).isSome) (notLoan : (g.ty i).isLoan = false) : ((g.ty i).scopedRoots? g.records).isSome := by
-  have valid := (h.signature.declared bound).2
-  cases eq : ((g.ty i).scopedRoots? g.records) <;> try rfl
-  unfold Env.ty at eq
-  simp only [Typing.RootsMatch,eq] at valid
-  have some_ : (g.slot i).origins.isSome := by
-    cases o : (g.slot i).origins <;> first | rfl | simp [Env.roots,Typing.origins,o] at roots
-  exact Bool.noConfusion (notLoan.symm.trans (valid some_).1)
+    (roots : (g.roots i).isSome) (notLoan : (g.ty i).isLoan = false) : ((g.ty i).scopedRoots? g.records).isSome :=
+  h.signature.scoped bound roots notLoan
 
 theorem named_slot (schema : Schema g) (bound : dst < g.slots.size)
     (ty : g.ty dst = .named n args) (read : g.record n = some r) :

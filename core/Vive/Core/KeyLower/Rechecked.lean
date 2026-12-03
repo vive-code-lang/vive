@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Headers
 import Vive.Core.Check.CallableOrder
-import Vive.Core.SourceScope.Visibility
+import Vive.Core.Check.ProviderOrigin
+import Vive.Core.Check.Visibility
 import Vive.Core.FloatFamilyProof
 
 /-! Parameters of a concretely reconstructed body through the ordinary
@@ -38,64 +39,14 @@ private theorem installed (f : Forward ds) (h : ProcedureScope.bind ds stable = 
   rw [ProcedureScope.installed_shape h member]
   exact f d member
 
-private theorem pushed (old : Forward (xs : Array Proc).toList) (d : Pending p) :
-    Forward (xs.push p).toList := by
-  rw [Array.push_toList]
-  exact List.forall_mem_append.mpr ⟨old, by simpa using d⟩
-
-private abbrev Names := Std.HashMap (String × String) String
-private def PendingWorkers (s : MProd (Array Line) (MProd Names (Array Proc))) := Forward s.2.2.toList
-private def Joined (s : MProd Names (MProd (Array Proc) (Array Proc))) := Forward s.2.1.toList ∧ Forward s.2.2.toList
-
 private theorem joined (input : Forward p.procs) (done : parallelProviders p [] = .ok q) : Forward q.procs := by
-  simp only [parallelProviders, pure_bind] at done
-  split at done <;> try {cases done; exact input}
-  split at done <;> try {cases done; exact input}
-  obtain ⟨scope, base, done⟩ := bind_ok done
-  obtain ⟨extended, empty, done⟩ := bind_ok done
-  have := Except.ok.inj (show Except.ok scope = .ok extended from empty)
-  subst extended
-  have concrete (origin n) (d) (found : (scope.resolve origin n).toOption = some d)
-      (native : d.nativeLeaf.isSome) : d.params = [] := by
-    cases hit : scope.resolve origin n <;> simp [hit, Except.toOption] at found
-    cases found
-    have ready := installed input base _ ((ProcedureScope.bind_lexical base).resolves hit)
-    exact ready.resolve_right (fun ⟨_, none_⟩ => by rw [none_] at native; contradiction)
-  obtain ⟨⟨names, old, extra⟩, loop, done⟩ := bind_ok done
-  cases done
-  rw [Array.toList_append]
-  unfold Forward
-  rw [List.forall_mem_append]
-  apply forIn_inv loop Joined (by simp [Joined, Forward])
-  intro d member state out inv step
-  have original := input d member
-  split at step
-  · cases step
-    exact ⟨pushed inv.1 original, inv.2⟩
-  obtain ⟨⟨_,_,batch⟩, body, step⟩ := bind_ok step
-  cases step
-  refine ⟨pushed inv.1 original, ?_⟩
-  rw [Std.Range.forIn_eq_forIn_range'] at body
-  apply forIn_inv body PendingWorkers inv.2
-  intro pc _ state out inv step
-  split at step <;> try {cases step; exact inv}
-  split at step <;> try {cases step; exact inv}
-  split at step <;> try {cases step; exact inv}
-  obtain ⟨⟨_,_,batch⟩, body, step⟩ := bind_ok step
-  cases step
-  apply forIn_inv body PendingWorkers inv
-  intro n _ state out inv step
-  split at step <;> try {cases step; exact inv}
-  split at step <;> try {cases step; exact inv}
-  rename_i callee found
-  split at step <;> try {cases step; exact inv}
-  rename_i native
-  have mono := concrete _ _ _ found native
-  split at step
-  · cases step; exact inv
-  obtain ⟨_,_,step⟩ := bind_ok step
-  cases step
-  exact pushed inv (.inl mono)
+  intro r mem
+  obtain ⟨d,hit,shape⟩ := parallel_origin done r mem
+  cases shape with
+  | body eq => rw [eq]; exact input d hit
+  | forward native ps _ _ =>
+    have mono := (input d hit).resolve_right (fun ⟨_, no⟩ => by rw [no] at native; contradiction)
+    exact .inl (ps.trans mono)
 
 private theorem unexpanded (done : ExclusiveSlices.lower p hs es name retain = .ok (q,ws,none,rs)) : q = p := by
   simp only [ExclusiveSlices.lower, pure_bind] at done
@@ -108,11 +59,10 @@ private theorem unexpanded (done : ExclusiveSlices.lower p hs es name retain = .
 private theorem bound_params (initial : Headers p)
     (done : Admission.bindBodies p true {} none = .ok bound) (simple : bound.authored = none) :
     ∀ d ∈ bound.source.procs, d.params = [] := by
-  unfold Admission.bindBodies at done
-  obtain ⟨sources, read, done⟩ := bind_ok done
-  have src : Forward sources := by
+  obtain ⟨trace⟩ := Admission.scope_trace done
+  have src : Forward trace.expanded := by
     intro q hit
-    obtain ⟨d, original, made⟩ := mapM_produced read hit
+    obtain ⟨d, original, made⟩ := mapM_produced trace.expand hit
     simp only [Admission.expandInput, ↓reduceIte] at made
     split at made
     · split at made
@@ -126,39 +76,23 @@ private theorem bound_params (initial : Headers p)
       cases made
       exact .inl ((value expanded).trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
         cases eq : d.byteMap <;> simp [eq] at *)))
-  obtain ⟨parallel, prov, done⟩ := bind_ok done
-  obtain ⟨⟨input,workers,authored,residents⟩, lower, done⟩ := bind_ok done
-  obtain ⟨base,start,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨locals,loop,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  cases authored
-  case some _ =>
-    obtain ⟨_,_,done⟩ := bind_ok done
-    cases done
-    contradiction
-  simp only [pure_bind] at done
-  cases done
-  cases unexpanded lower
-  have headers := installed (joined src prov) start
-  have complete : ∀ d ∈ locals, d.params = [] := by
-    apply forIn_inv loop (fun xs => ∀ d ∈ xs, d.params = []) (by simp)
-    intro d member state out prior step
-    split at step
-    · obtain ⟨bodies,accepted,step⟩ := bind_ok step
-      obtain ⟨_,x,y,_,rfl,left,right⟩ := FloatFamilies.materialized _ _ _ accepted
-      simp only [List.forIn_cons, List.forIn_nil, pure_bind] at step
-      cases step
-      exact List.forall_mem_cons.mpr ⟨right.noTypeArguments,
-        List.forall_mem_cons.mpr ⟨left.noTypeArguments,prior⟩⟩
-    · rename_i ordinary
-      have params := (headers d member).resolve_right (fun h => ordinary h.1)
-      repeat' first | obtain ⟨_,_,step⟩ := bind_ok step | split at step
-      all_goals cases step
-      all_goals exact List.forall_mem_cons.mpr ⟨params,prior⟩
-  simpa using complete
+  have lower := trace.split
+  rw [simple] at lower
+  have start := trace.bind
+  rw [unexpanded lower] at start
+  have headers := installed (joined src trace.providers) start
+  intro q member
+  obtain ⟨d,hit,origin⟩ := trace.owned member
+  cases origin with
+  | ordinary plain shape =>
+    rw [shape]
+    exact (headers d hit).resolve_right (fun h => plain h.1)
+  | family _ _ made selected =>
+    obtain ⟨_,x,y,_,rfl,left,right⟩ := FloatFamilies.materialized _ _ _ made
+    simp only [List.mem_cons,List.mem_nil_iff,or_false] at selected
+    rcases selected with rfl|rfl
+    · exact left.noTypeArguments
+    · exact right.noTypeArguments
 
 private theorem declared (rs : List Record) (d : Proc) : (Admission.declaredContract rs d).params = d.params := by
   unfold Admission.declaredContract

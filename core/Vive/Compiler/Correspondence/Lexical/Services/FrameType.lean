@@ -82,8 +82,18 @@ def FrameType.invoke (t : FrameType) (name : String) (v : Inputs) (args : List N
 def Scripts.signature (find : Scripts) (name : String) : Result FrameType := do
   FrameType.read (← find name).frame
 
+def Scripts.native (find : Scripts) (key : String) :=
+  (find key).toOption.bind (fun s => HostFrame.identify s.frame)
+
+def invoke (sig : Core.Proc) (name : String) (v : Inputs) (args : List Nat) (ws : List Core.CallWindow)
+    (yes no : Scalar) : Result Scalar := do
+  if let some f := HostFrame.identify sig then
+    unless ws.isEmpty do throw "expected native word arguments"
+    return (external f).invoke args yes no
+  (← FrameType.read sig).invoke name v args ws yes no
+
 def Scripts.call (find : Scripts) (v : Inputs) : Call := fun n args ws yes no => do
-  (← find.signature n).invoke n v args ws yes no
+  invoke (← find n).frame n v args ws yes no
 
 end Services
 

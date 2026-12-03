@@ -127,3 +127,11 @@ run_cmd
       ("std/tests/sync/store.vive","workers"), ("std/tests/sync/store.vive","run")] do
     let files ← Vive.Source.load ("../../core/" ++ file)
     discard <| IO.ofExcept (Locking.Cells.certifyFiles files name)
+
+  -- The mobile channel carries files. Its send and receive follow
+  -- the declared channel policy; opening and finishing a file
+  -- requires service from the opaque file provider.
+  let files ← Vive.Source.load "../../core/bench/concurrency/mobile-buffer/client.vive"
+  discard <| IO.ofExcept (Blocking.certifyFiles files "files" (Blocking.supplement ["open_raw","finish_raw"]))
+  if (Blocking.certifyFiles files "files" (Blocking.supplement ["open_raw"])).isOk then
+    throwError "file channel progress requires service at finish_raw"

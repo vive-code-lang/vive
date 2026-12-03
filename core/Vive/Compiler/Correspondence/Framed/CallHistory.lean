@@ -43,10 +43,6 @@ theorem Body.Properties.invocation (checked : b.Properties) (plan : readProgram 
   exact ⟨valid.target found,⟨inst,choice,picked,nm ▸ label⟩,ty.symm,xs,windows ▸ coords,windows ▸ ready,valid.timeline found size pred⟩
 
 namespace InvocationPlan
-def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : String) (fields : InputAccess) (pc : Nat) :=
-  ∃ arg read_, plan.arguments.inputs[i]? = some arg ∧ arg.read? = some read_ ∧ read_.origin = (place,fields) ∧
-    Capture.lookup script read_.first = .ok pc
-
 def Entered (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots)
     (seen : Nat → Frame.Order.Visit) (i : Nat) (place : String) (fields : InputAccess) : Prop :=
@@ -85,7 +81,7 @@ theorem Timeline.issued {plan : InvocationPlan} {inv : Invocation}
   intro i e place fields wrote name
   obtain ⟨x,f,pos,slot,loc,field,key,formal,reads⟩ := slots i e wrote
   obtain ⟨r,read,eq,role⟩ := Arguments.observed wrote loc name
-  obtain ⟨src,mode,origin,marker,past,pref,init,value,plain⟩ := reads r read
+  obtain ⟨src,mode,_,origin,marker,past,pref,init,value,plain⟩ := reads r read
   rw [eq,role] at origin
   rw [key] at formal
   refine ⟨f,pos,slot,position context.script r,src,mode,field,formal,origin,⟨x,r,loc,read,by simp [InputRead.origin,eq,role],marker⟩,past,pref,init,?_⟩

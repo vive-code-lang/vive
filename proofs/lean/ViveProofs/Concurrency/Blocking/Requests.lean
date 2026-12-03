@@ -18,7 +18,8 @@ open Reference.Interleaving
 open Effects.Control (Handles Execution)
 open Progress (Resources)
 
-variable {p : Checked} {cert : Control.Certificate p name} {a : Activation}
+variable {contracts : Effects.Control.Contracts}
+variable {p : Checked} {cert : Control.Certificate p name contracts} {a : Activation}
 
 def entered (call : Hosted.Request p a) : Live :=
   ⟨⟨call.callee,0,call.actual⟩,
@@ -42,24 +43,24 @@ theorem enter (h : Execution cert env w v) (pick : v.actors.lookup who = some (.
   exact go
 
 theorem promised (call : Hosted.Request p a) (h : Execution cert env w v) (cur : v.actors.lookup who = some (.run (entered call))) :
-    ∃ c, call.callee.decl.providerEffect = some c := by
+    ∃ c, contracts call.callee.decl = some c := by
   obtain ⟨t,pick,tracks⟩ := h.active cur
   have ok := Control.classified cert.closed h.history pick
   have n : t.active.name = call.callee.decl.name := tracks.current.name
-  cases c : call.callee.decl.providerEffect with
+  cases c : contracts call.callee.decl with
   | some => exact ⟨_,rfl⟩
   | none =>
     simp [Control.observe,n,callee call,native call,Control.provider,c,bind,Except.bind] at ok
 
 /-- An immediate invocation can run; a blocking invocation has an
     enabled modeled reply with the same observed label and handles. -/
-def Enabled (env : Handles) (resources : Resources) (who : Actor) (call : Hosted.Request p a) :=
-  ∃ c, call.callee.decl.providerEffect = some c ∧
+def Enabled (env : Handles) (resources : Resources) (who : Actor) (call : Hosted.Request p a) (contracts : Effects.Control.Contracts := Proc.providerEffect) :=
+  ∃ c, contracts call.callee.decl = some c ∧
     (c.wait = .immediate ∨ ∃ e result rest, Control.Request env (entered call) c e ∧
       Progress.event resources who e = .ok (result::rest))
 
-theorem unavailable (call : Hosted.Request p a) (code : Body p a) (contract : call.callee.decl.providerEffect = some c)
-    (off : ¬Enabled env v.resources who call) : Control.Blocked p env v who (entered call) c := by
+theorem unavailable (call : Hosted.Request p a) (code : Body p a) (contract : contracts call.callee.decl = some c)
+    (off : ¬Enabled env v.resources who call contracts) : Control.Blocked p env v who (entered call) c contracts := by
   refine ⟨callee call,native call,contract,.inr ⟨rfl,code.callback call⟩,
     fun imm => off ⟨_,contract,.inl imm⟩,?_⟩
   intro e rs ask reply

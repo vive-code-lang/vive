@@ -1,3 +1,4 @@
+import Vive.Core.CallEffects.Storage
 import Vive.Core.Instantiation.Callees
 import Vive.Core.TypeBindings
 
@@ -127,36 +128,15 @@ theorem dependents_least {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
     exact ⟨found,run,fun _ h => dependents_generated (edges := edges) (seeds := s :: ss)
       run (· ∈ allowed) (fun _ m => roots m) closed _ h⟩
 
-/-- Inspect the type spelling once. Nominal representation dependencies are
-    computed once per graph, even for recursive generic stores. Explicit type
-    arguments also matter when a callee installs one in hidden local storage. -/
-private partial def nativeType (test : String → Bool) : Ty → Bool
-  | .host .. => true
-  | .named n ts => test n || ts.any (nativeType test)
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
-    nativeType test t
-  | _ => false
-
-private partial def nominalEdges (caller : String) (edges : List (String × String)) : Ty → List (String × String)
-  | .named n ts => ts.foldl (nominalEdges caller) ((caller,n) :: edges)
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
-    nominalEdges caller edges t
-  | _ => edges
-
 /-- A storage provider supplies no concurrency guarantee for implicit
     allocation or disposal. Opaque host views also escape isolation. -/
-private def nativeTypes (records : List Record) : Result (Std.HashSet String) := do
-  let seeds := records.filterMap fun r =>
-    if r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty ||
-        r.fields.any (fun f => nativeType (fun _ => false) f.ty) then some r.name else none
-  if seeds.isEmpty then return {}
-  let mut edges := []
-  for r in records do
-    for f in r.fields do edges := nominalEdges r.name edges f.ty
-  return .ofList (← dependents edges seeds)
+def CallPolicy.Storage.resolve (records : List Record) : Result (Std.HashSet String) := do
+  let roots := seeds records
+  if roots.isEmpty then return {}
+  return .ofList (← dependents (edges records) roots)
 
 def CallRestrictions.external (effects : CallRestrictions) (types : List Ty) :=
-  types.any (nativeType effects.nativeTypes.contains)
+  types.any (CallPolicy.Storage.uses effects.nativeTypes.contains)
 
 /-- Stronger policies include every exclusion of the weaker ones. -/
 inductive CallPolicy where
@@ -174,9 +154,10 @@ def Instr.nonblockingEffect? : Instr → Option (String × Nat)
   | .step (.destination (.cancel view _)) .. => some ("slots.cancel", view)
   | _ => none
 
-def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
-    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
-  let d := q.decl
+abbrev CallPolicy.nativeInput (native : Std.HashSet String) (t : Ty) := CallPolicy.Storage.uses native.contains t
+
+def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet String)
+    (d : Proc) : Option PolicyViolation := Id.run do
   if let some (.linked w) := d.nativeLeaf then
     if w.mayFault then return some {reason := "imported worker can fault"}
     if policy != .noFault && !w.workerSafe then return some {reason := "imported worker lacks concurrent-call permission"}
@@ -185,20 +166,28 @@ def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     if policy == .isolated then return some {reason := "native provider"}
     if policy == .concurrent && !d.threadSafeForeign then return some {reason := "provider lacks threadsafe permission"}
   if policy == .isolated && d.capabilities.used then return some {reason := "protocol authority"}
-  if policy != .noFault && d.slots.any (fun s => nativeType native.contains s.ty) then
+  if policy != .noFault && d.slots.any (fun s => CallPolicy.nativeInput native s.ty) then
     return some {reason := "storage with an implicit native provider"}
-  let sites ← q.filterMapReachable fun ins pc => match ins with
-    | .step (.call _ ts ..) .. =>
-      if policy != .noFault && ts.any (nativeType native.contains) then some (PolicyViolation.mk "native type argument" (some pc)) else none
-    | .step (.destination _) .. =>
-      if policy == .isolated && ins.nonblockingEffect?.isSome then
-        some (PolicyViolation.mk "shared destination" (some pc))
-      else none
-    | .step (.protocol _) .. | .step .choice .. =>
-      if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
-    | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
-    | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
-  return sites.head?
+  return none
+
+def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Std.HashSet String)
+    (q : CheckedProc) (ins : Instr) (pc : Nat) : Option PolicyViolation :=
+  match ins with
+  | .step (.call _ ts ..) .. =>
+    if policy != .noFault && ts.any (CallPolicy.nativeInput native) then some (PolicyViolation.mk "native type argument" (some pc)) else none
+  | .step (.destination _) .. =>
+    if policy == .isolated && ins.nonblockingEffect?.isSome then
+      some (PolicyViolation.mk "shared destination" (some pc))
+    else none
+  | .step (.protocol _) .. | .step .choice .. =>
+    if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
+  | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
+  | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
+
+def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
+    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
+  if let some issue := policy.declarationIssue? native q.decl then return some issue
+  return (← q.filterMapReachable (policy.instructionIssue? native q)).head?
 
 private structure RestrictionGraph where
   nativeTypes : Std.HashSet String
@@ -219,7 +208,7 @@ def CallPolicy.collectBodies (policy : CallPolicy) (native : Std.HashSet String)
       (calls.map (fun c => (name,c.1)) ++ edges)
 
 def CallPolicy.native (policy : CallPolicy) (p : Checked) :=
-  if policy == .noFault then pure {} else nativeTypes p.records
+  if policy == .noFault then pure {} else CallPolicy.Storage.resolve p.records
 
 private def Checked.restrictionGraph (p : Checked) (policy : CallPolicy) : Result RestrictionGraph := do
   let native ← policy.native p
@@ -434,8 +423,8 @@ private theorem bind_total {xs : Result α} {f : α → Result β} (run : ∃ x,
   obtain ⟨x,rfl⟩ := run
   exact next x
 
-private theorem native_ok (rs : List Record) : ∃ ys, nativeTypes rs = .ok ys := by
-  unfold nativeTypes
+theorem CallPolicy.Storage.total (rs : List Record) : ∃ ys, resolve rs = .ok ys := by
+  unfold resolve
   dsimp only
   split
   · exact ⟨_,rfl⟩
@@ -450,7 +439,6 @@ private theorem violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
   · rw [flow] at sites; cases sites
   · unfold CheckedProc.violation?
     simp only [CheckedProc.filterMapReachable,flow,bind,Except.bind,pure,Except.pure]
-    simp only [←apply_ite (Except.ok (ε := String))]
     repeat' first | exact ⟨_,rfl⟩ | split
 
 private theorem bodies_ok (qs : List CheckedProc) :
@@ -478,7 +466,7 @@ private theorem graph_ok (p : Checked) :
     unfold CallPolicy.native
     split
     · exact ⟨_,rfl⟩
-    · exact native_ok _
+    · exact CallPolicy.Storage.total _
   obtain ⟨native,ok⟩ := ran
   unfold Checked.restrictionGraph
   rw [ok]

@@ -111,6 +111,33 @@ class PackageSignatures(unittest.TestCase):
             impl.write_text('module lib; leaf(x:N)->N !{spawn} { return x; }')
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
 
+    def test_alias_chain_inherits_the_nearest_shared_grant(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="shared"\nversion="1"\n'
+                '[[module]]\nname="client"\nsurface=["client.vive"]\n'
+                '[[module]]\nname="relay"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
+                '[[module]]\nname="lib"\nsurface=["lib.vive"]\n')
+            client, api, lib = pkg / 'client.vive', pkg / 'api.vive', pkg / 'lib.vive'
+            contract = 'module relay; pub leaf(x:Bool)->Bool'
+            target = 'module lib; pub id(x:Bool)->Bool'
+            alias = 'module client; import relay as r; pub pick = r.leaf();'
+            (pkg / 'impl.vive').write_text('module relay; import lib as q; leaf = q.id();')
+            api.write_text(contract + ' !{spawn};')
+            lib.write_text(target + ' { return x; }')
+            client.write_text(alias + ' pub caller(x:Bool)->Bool { return pick(x); }')
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
+            client.write_text(alias)
+            row = self.invoke(folder, 'signature', pkg, '--entry', 'client.pick')['signatures'][0]
+            self.assertEqual(row['effects'], ['spawn'])
+            api.write_text(contract + ';')
+            lib.write_text(target + ' !{spawn} { return x; }')
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
     def test_Source_reports_declared_and_private_inferred_requirements(self):
         cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']
         original = (PACKET / cases['file']).read_text()

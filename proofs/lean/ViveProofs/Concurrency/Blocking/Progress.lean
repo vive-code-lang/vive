@@ -23,12 +23,13 @@ open Routing (subtree)
 open Fairness (Picks)
 open External (Session History)
 
+variable {contracts : Effects.Control.Contracts}
 variable {σ : Type} {e : Session σ} {driver : Hosted.Driver σ} {rel : Relation σ} {host : σ}
 
 def Responsive (e : Session σ) (driver : Hosted.Driver σ) (env : Handles) (resources : Resources)
-    (i : Nat) (t : Task) (w : World) (host : σ) :=
+    (i : Nat) (t : Task) (w : World) (host : σ) (contracts : Effects.Control.Contracts := Proc.providerEffect) :=
   ∀ {who a} (req : Hosted.Request e.program a), Picks i (path who) t → subtree (path who) t = some (.active a) →
-    Enabled env resources who req → ∃ out after, (External.describe req w).reply driver host = .ok (some out,after) ∧
+    Enabled env resources who req contracts → ∃ out after, (External.describe req w).reply driver host = .ok (some out,after) ∧
       e.permits (External.describe req w) host (some out) after
 
 def Answers (e : Session σ) (driver : Hosted.Driver σ) (i : Nat) (t : Task) (w : World) (host : σ) :=
@@ -65,7 +66,7 @@ theorem internal (known : e.inspect i t w = .ok (u,v,none))
     intro _ _ _ seen _
     cases known.symm.trans seen
 
-theorem Opportunity.executed (yes : Opportunity e env res i t w) (ok : Responsive e driver env res i t w host)
+theorem Opportunity.executed (yes : Opportunity e env res i t w contracts) (ok : Responsive e driver env res i t w host contracts)
     (local_ : Waiting.blocked e.cfg w.protocols t i = false) : Executes e driver i t w host := by
   refine ⟨local_,?_⟩
   rcases yes with ⟨u,v,known⟩ | ⟨who,a,req,pick,here,asked,enabled⟩
@@ -73,13 +74,13 @@ theorem Opportunity.executed (yes : Opportunity e env res i t w) (ok : Responsiv
   · obtain ⟨out,after,got,allowed⟩ := ok req pick here enabled
     exact (delivered asked got allowed local_).2
 
-variable {p : Checked} {plan : Plan p name src} {env : Handles} {bond : σ → External.Credit}
+variable {p : Checked} {plan : Plan p name src contracts} {env : Handles} {bond : σ → External.Credit}
 
 theorem Plan.sweep (need : External.Needs plan.worker.method p plan.worker.root env.inputs mem (bond host))
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
     (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live) (choices : Sweeps allowed t) :
     ∃ res, rel after res ∧ (∀ i, Waiting.blocked cfg w.protocols t i = false) ∧ ∃ i, allowed i ∧
-      Opportunity (plan.worker.environment cfg policy allow bond) env res i t w := by
+      Opportunity (plan.worker.environment cfg policy allow bond) env res i t w contracts := by
   have m := Plan.simulates need begin ran model
   have code := known need ran
   have ready := (Fairness.initial need).after ran
@@ -91,7 +92,7 @@ theorem Plan.offers (need : External.Needs plan.worker.method p plan.worker.root
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
     (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live) (start : Nat) :
     ∃ res, rel after res ∧ ∃ i, window t start i ∧ Waiting.blocked cfg w.protocols t i = false ∧
-      Opportunity (plan.worker.environment cfg policy allow bond) env res i t w := by
+      Opportunity (plan.worker.environment cfg policy allow bond) env res i t w contracts := by
   have safe := (Fairness.initial need).tree ran live_
   obtain ⟨res,same,local_,i,in_,yes⟩ := Plan.sweep need begin ran model live_ (window_sweeps safe start)
   exact ⟨res,same,i,in_,local_ i,yes⟩
@@ -100,7 +101,7 @@ theorem Plan.no_deadlock (need : External.Needs plan.worker.method p plan.worker
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
     (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live) (start : Nat)
     (responds : ∀ i res, window t start i → rel after res →
-      Responsive (plan.worker.environment cfg policy allow bond) driver env res i t w after) :
+      Responsive (plan.worker.environment cfg policy allow bond) driver env res i t w after contracts) :
     ∃ i, window t start i ∧ Executes (plan.worker.environment cfg policy allow bond) driver i t w after := by
   obtain ⟨_,same,i,in_,local_,call⟩ := Plan.offers need begin ran model live_ start
   exact ⟨i,in_,call.executed (responds _ _ in_ same) local_⟩

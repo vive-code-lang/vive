@@ -378,8 +378,14 @@ fn coupled edit b:Box -> out
   return inspect(&b.left.x,bump(edit b.y)?)?
 fn first val x y -> out = x
 fn projected edit b:Box -> out
-  return first(b.left.x,bump(edit b.left.x)?)?"
-  framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z"),("projected","x","z")]
+  return first(b.left.x,bump(edit b.left.x)?)?
+fn together(wide:ref<Box>, part:ref<word>) -> out
+  ref.word(out,part)
+  return out +% wide.left.x
+fn share edit b:Box -> out
+  old = bump(edit b.left.x)?
+  return together(&b,&b.left.x)?"
+  framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z"),("projected","x","z"),("share","x","z")]
   -- A missing final reassembly can leave the ordinary action
   -- schedule intact while losing the edited field in the output.
   let (g,names) ← IO.ofExcept (holders.prepareRoots "coupled")

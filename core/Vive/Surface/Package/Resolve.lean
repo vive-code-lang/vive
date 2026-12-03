@@ -127,7 +127,7 @@ def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
   let body ← resolvedBody ctx f.typeParameters f.body
   return {f with params,result,body}
 
-private def resolveTypeDecl (ctx : Names) (d : Decl) : Result Decl := do
+def resolveTypeDecl (ctx : Names) (d : Decl) : Result Decl := do
   let values ← match d.value with
     | .domain lo hi => pure (.domain lo hi)
     | .record fs => do pure <| .record (← fs.mapM fun (n,t) => do return (n,← ctx.scope.resolveRef ctx.owner t))
@@ -179,6 +179,14 @@ def sharedBody (file : String) (shared : Member) (name : Token) (f : FunctionDec
     failAt file name.toSite "S_EFFECT" "implementation declares spawn outside its shared contract"
   return {f with effects := some shared.effects,implementationEffects := f.effects}
 
+def linkFunction (ctx : Names) (d : Decl) (f : FunctionDecl) : Result Decl := do
+  let m := ctx.owner
+  let n ← ctx.resolve d.name
+  let f := if (f.body matches .signature) && !m.members.contains d.name.text then
+    {f with body := .provider d.name #[]} else f
+  let declaredPublic := m.schemes.contains d.name.text || (m.members[d.name.text]?.map (·.public)).getD false
+  return {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f)}
+
 def linkDeclaration (ctx : Names) (d : Decl) : Result Decl := do
   let m := ctx.owner
   let file := ctx.file
@@ -197,11 +205,7 @@ def linkDeclaration (ctx : Names) (d : Decl) : Result Decl := do
         return {p with name := n, origin}
       pure {params, result := entry.result, effects := some entry.effects, exits := entry.exits, body := .statements b}
     | _ => return ← resolveTypeDecl ctx d
-  let n ← ctx.resolve d.name
-  let f := if (f.body matches .signature) && !m.members.contains d.name.text then
-    {f with body := .provider d.name #[]} else f
-  let declaredPublic := m.schemes.contains d.name.text || (m.members[d.name.text]?.map (·.public)).getD false
-  return {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f)}
+  linkFunction ctx d f
 
 def linkContext (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
     (frameCalls : Std.HashMap String String) : Names :=

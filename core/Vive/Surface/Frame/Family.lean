@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Arithmetic
-import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
@@ -16,38 +16,6 @@ def bindName (bindings : Std.HashMap String String) (name : String) : String :=
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
   let bindings := Substitution.environment names values
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
-
-/-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
-    operands, registers or comments as Vive identifiers. -/
-private def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
-    (bindings : Std.HashMap String String) (pad := "") : Except String ExpandedRow := do
-  let body := row.toSubstring.trimLeft
-  let some asm := body.dropPrefix? "|>".toSubstring
-    | return Substitution.instantiate origin row indent bindings pad
-  let spaces := row.extract 0 body.startPos
-  let start := (ExpandedRow.mk "" origin).replace indent pad
-  let mut out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
-  let mut i := asm.startPos
-  while !row.atEnd i do
-    let c := row.get i
-    i := row.next i
-    if c != '{' then
-      out := {out with text := out.text.push c}
-      continue
-    let first := i
-    i := row.nextWhile Template.nameChar i
-    let name := row.extract first i
-    if row.get i != '}' || !Identifier.valid name then
-      out := {out with text := out.text.push '{' ++ name}
-      continue
-    let site := Site.atPosition origin.number (row.extract 0 first).length
-    let some value := bindings[name]? |
-      failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
-    unless Identifier.valid value || value.front.isDigit do
-      failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
-    out := out.replace (name.length+2) value
-    i := row.next i
-  return out
 
 private def collectFamilies (path : String) (lines : Array String) (hidden : Std.HashSet Nat) :
     Except String DeclarationFamilies := do
@@ -85,16 +53,6 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
   let (lines,hidden) := Source.Comments.templateRows source
   collectFamilies path lines hidden
-
-def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
-    (bindings : Std.HashMap String String) (indentation := "") : ExpandedRow :=
-  Substitution.instantiate {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
-
-private def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
-    (bindings : Std.HashMap String String) (indentation := "") :=
-  expandLine family.file {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
 
 def hasCodeLookup (line : Substring) : Bool :=
   (line.dropPrefix? "codes ".toSubstring).isSome &&
@@ -188,13 +146,13 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       rows := rows.push ⟨line,{number := i+1}⟩
       i := i+1
     else
-      let ⟨f,first,stop,indent,body⟩ ← StaticBlock.read path lines i
+      let ⟨f,body⟩ ← StaticBlock.read path lines i
       expanded := true
-      i := stop
+      i := body.stop
       for values in f.rows do
         let bindings := Substitution.environment f.names values
-        for j in [:body.size] do
-          let row ← expandLine path {number := first+j+1} body[j]! indent bindings
+        for j in [:body.rows.size] do
+          let row ← body.expandRow path j bindings
           arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
           rows := rows.push row
   let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring

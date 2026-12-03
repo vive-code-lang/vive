@@ -48,6 +48,11 @@ run_cmd
   let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
   discard <| IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some false))
 
+  -- Four calls share a helper whose shifted 32-bit locals are
+  -- justified by the field widths supplied by every caller.
+  let base64 ← Vive.Compiler.load "../../core/std/base64.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) base64 "base64_encode_four")
+
   -- The range version tests stop <= length once. Each loop
   -- iteration loads start and then chases the byte it just read.
   let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"

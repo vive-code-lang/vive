@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.JoinProof
-import Vive.Core.Typing.Positions.Reachable
+import Vive.Core.Typing.Positions.Carrier
 
 /-! The compiler’s raw join preserves the declared source on any
     owned position carrying a loan. The first incoming row suffices. -/

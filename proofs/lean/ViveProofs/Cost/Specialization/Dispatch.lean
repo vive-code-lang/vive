@@ -128,8 +128,21 @@ private theorem exact_tuple {t : MethodTable} (hit : (bindingsFor t n).targets.l
   simp only [MethodTable.select,row,hit]
   rfl
 
+def exacts (p : Checked) : List ProcInstance :=
+  p.methods.flatMap fun (_,row) => row.targets.map fun (_,name) => ⟨name,[]⟩
+
+theorem literal_member {p : Checked} (hit : (bindingsFor p.methods n).targets.lookup ts = some name) :
+    (⟨name,[]⟩ : ProcInstance) ∈ exacts p := by
+  obtain ⟨row,m,k⟩ := stored_in (i := .tuple ts name) (lookup_mem hit)
+  exact List.mem_flatMap.mpr ⟨_,m,List.mem_map_of_mem k⟩
+
+theorem exacts_empty (hit : i ∈ exacts p) : i.types = [] := by
+  obtain ⟨_,_,h⟩ := List.mem_flatMap.mp hit
+  obtain ⟨_,_,rfl⟩ := List.mem_map.mp h
+  rfl
+
 private theorem unblocked {p : Checked} (keys : GroundKeys p.methods)
-    (selected : p.methods.select (ProcInstance.ofCall n ts env) = .ok dest) (more : dest.types ≠ []) :
+    (selected : p.methods.select (ProcInstance.ofCall n ts env) = .ok dest) (more : dest ∉ exacts p) :
     (bindingsFor p.methods n).targets.lookup ts = none := by
   cases hit : (bindingsFor p.methods n).targets.lookup ts with
   | none => rfl
@@ -141,10 +154,10 @@ private theorem unblocked {p : Checked} (keys : GroundKeys p.methods)
         _ = ts := by simp
     simp only [ProcInstance.ofCall,eq,exact_tuple hit] at selected
     cases Except.ok.inj selected
-    contradiction
+    exact (more (literal_member hit)).elim
 
 private theorem offers {p : Checked} (keys : GroundKeys p.methods)
-    (picked : p.methods.select (ProcInstance.ofCall key (s::ts) env) = .ok dest) (more : dest.types ≠ [])
+    (picked : p.methods.select (ProcInstance.ofCall key (s::ts) env) = .ok dest) (more : dest ∉ exacts p)
     (used : (bindingsFor p.methods key).receivers ≠ [] ∨ (bindingsFor p.methods key).families ≠ []) :
     alternatives p (key,s::ts) =
       (bindingsFor p.methods key).families.map (family s) ++ (bindingsFor p.methods key).receivers.filterMap (receiver s ts) := by
@@ -164,14 +177,14 @@ theorem family_projects {s : Ty} {impl : InterfaceImpl} (matches_ : s.subst env 
     simpa [family,arity] using Projection.projected parts_
 
 def Describes (p : Checked) (c : Call) (env : TypeBindings.Env) (dst : ProcInstance) :=
-  dst.types = [] ∨ ∃ option_ ∈ recipes p c, option_.1 = dst.name ∧ Projection env option_.2 dst.types
+  dst ∈ exacts p ∨ ∃ option_ ∈ recipes p c, option_.1 = dst.name ∧ Projection env option_.2 dst.types
 
 private theorem alternative {p : Checked} (keys : GroundKeys p.methods)
     (picked : p.methods.select (ProcInstance.ofCall n ts env) = .ok dst)
     (supplied : ts.map (·.subst env) = actual) (use_ : Stored (bindingsFor p.methods n) item)
-    (method : Selects item actual dst) (more : dst.types ≠ []) : Describes p (n,ts) env dst := by
+    (method : Selects item actual dst) (more : dst ∉ exacts p) : Describes p (n,ts) env dst := by
   cases method with
-  | tuple => contradiction
+  | tuple => exact .inl (literal_member use_)
   | @family key impl args arity =>
     obtain ⟨s,rest,rfl,match_,_⟩ := List.map_eq_cons_iff.mp supplied
     have m : (key,impl) ∈ (bindingsFor p.methods n).families := lookup_mem use_
@@ -200,7 +213,7 @@ private theorem alternative {p : Checked} (keys : GroundKeys p.methods)
     recipe of the native growth checker. Exact overrides take no arguments. -/
 theorem describes {p : Checked} (keys : GroundKeys p.methods) (picked : p.selectMethod (ProcInstance.ofCall n ts env) = .ok dst) :
     Describes p (n,ts) env dst := by
-  by_cases empty : dst.types = []
+  by_cases empty : dst ∈ exacts p
   · exact .inl empty
   have method := requested picked
   rcases chosen method with rfl | ⟨item,stored,sel⟩
