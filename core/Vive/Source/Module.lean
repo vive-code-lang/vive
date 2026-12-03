@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
 import Vive.Source.FileNames
+import Vive.Source.Reachable
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Procedure
@@ -619,17 +620,6 @@ private def Files.importedFamilies (files : Files) (available : FamilyMap) (file
   for dep in files.dependencies.getD file [] do
     if let some defs := available[dep]? then families := defs.fold (fun m n f => m.insert n f) families
   return families
-
-private def reachableFiles (deps : Std.HashMap String (List String)) (file : String) : Std.HashSet String := Id.run do
-  let mut seen := {}
-  let mut work := [file]
-  while !work.isEmpty do
-    let path := work.head!
-    work := work.tail!
-    if seen.contains path then continue
-    seen := seen.insert path
-    work := deps.getD path [] ++ work
-  return seen
 
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/
