@@ -10,17 +10,18 @@ private def width (bound : Nat) : String :=
 
 /-- A power-of-two number of buckets keeps space linear in the input.
     Only the exact comparison in CodeLookup decides membership. -/
-def tables (group : String) (names : Array String) : Array String × Nat × Nat := Id.run do
+def tables (group : String) (names : Array (String × Nat)) : Array String × Nat × Nat := Id.run do
   let count := if names.size < 2 then 1 else 2 ^ ((names.size-1).log2 + 1)
   let mut buckets : Array (Array (String × Nat)) := Array.replicate count #[]
   let mut longest := 0
-  for i in [:names.size] do
-    let name := names[i]!
+  let mut largest := 0
+  for (name,ordinal) in names do
     let chars := name.toUTF8
     let n := chars.size
     longest := max longest n
+    largest := max largest ordinal
     let key := (n * 257 + chars[0]!.toNat * 131 + chars[n/2]!.toNat * 17 + chars[n-1]!.toNat) % count
-    buckets := buckets.modify key (·.push (name,i))
+    buckets := buckets.modify key (·.push (name,ordinal))
   let mut words := #[]
   let mut offsets := #["0"]
   let mut tags := #[]
@@ -46,7 +47,7 @@ def tables (group : String) (names : Array String) : Array String × Nat × Nat 
   let wordWidth := width (2^(8 * min 8 longest) - 1)
   for (suffix,values,ty) in [
       ("names",words,wordWidth), ("offsets",offsets,width (8*words.size)),
-      ("tags",tags,width names.size), ("buckets",boundaries,width names.size)] do
+      ("tags",tags,width largest), ("buckets",boundaries,width names.size)] do
     rows := rows ++ #[s!"private table {group}_{suffix} {ty}",
       "  " ++ String.intercalate " " values.toList, "end"]
   return (rows,longest,count-1)

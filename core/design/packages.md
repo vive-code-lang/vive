@@ -134,7 +134,7 @@ List each consumer in its module's `core` sources. The file import brings in the
 
 ### Share integer codes with a C or C++ caller
 
-Declare the names in order in a Core source file. Ordinals start at zero and continue across lines. Append names to preserve existing values.
+Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
 
 ```text
 codes Color c VIVE_CODES_COLOR lookup read_color
@@ -149,6 +149,19 @@ fn is_blue(tag:word) -> yes:word
 ```
 
 In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
+
+For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
+
+```text
+codes Event c VIVE_CODES_EVENT
+  Start=0x20 Pause Resume
+  Stop=0xff
+end
+
+fn known tag:word -> yes:word = tag in Event::*
+```
+
+`known` accepts 32, 33, 34 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
 A static row can supply a whole name or part of one. For example, if the three procedures below take the same arguments, this loop expands into three direct calls guarded by their color codes.
 

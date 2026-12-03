@@ -166,8 +166,9 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
         if !row.front.isWhitespace && words == ["end"] then break
         if !words.isEmpty then body := body.push (⟨line,.text words,file,1⟩ : Line)
       let d : Declaration := {header,body}
-      codes ← codes.add d
-      interfaces := interfaces.insert first (line,pos,#[d])
+      let (scope,group) ← codes.declare d
+      codes := scope
+      interfaces := interfaces.insert first (line,pos,#[group.header d])
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line

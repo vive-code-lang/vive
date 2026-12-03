@@ -32,12 +32,17 @@ def code_macros(headers):
             words = declaration["header"]["words"]
             if words[:1] != ["codes"] or len(words) != 4:
                 continue
-            members = [name for row in declaration["body"] for name in row["words"]]
+            members = {}
+            for row in declaration["body"]:
+                for member in row["words"]:
+                    name, _, ordinal = member.partition("=")
+                    members[name] = int(ordinal) if ordinal else len(members)
             parameter = "ITEM"
             while parameter in members:
                 parameter += "_"
             lines = [f"#define {words[3]}({parameter})"]
-            lines.extend(f"  {parameter}({name}, {i})" for i, name in enumerate(members))
+            lines.extend(f"  {parameter}({name}, {n if n < 2**63 else hex(n)})"
+                         for name, n in members.items())
             yield (" \\\n".join(lines) + "\n").encode()
 
 
