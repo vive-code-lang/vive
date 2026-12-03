@@ -140,3 +140,17 @@ run_cmd
     throwError "dependency order changed the published grants"
   let previous := right.members.map fun (m : Member) => {m with abi := {m.abi with grants := m.abi.grants.reverse}}
   discard <| IO.ofExcept (link [left,{right with members := previous},a,b])
+
+-- The private callee of root has the same spelling as another public entry.
+open Vive.Compiler.Package in
+run_cmd
+  let leaf := "proc aux in out?:word ok out err -\n  set out 7\n  return ok\nend\n"
+  let root := "proc root in out?:word ok out err -\n  call aux out ?\n  return ok\nend\n"
+  let other ← sourceImage "other" (leaf.replace "7" "8")
+  let unit ← sourceImage "local" ("private " ++ leaf ++ root) [other]
+  let p ← IO.ofExcept (link [unit,other])
+  for roots in [["root"],["root","aux"]] do
+    let w ← IO.ofExcept (Workers.prepare p roots [] {})
+    let q := w.byName[w.root "root"]!
+    unless Vive.Source.Targets.ofInstruction q.decl.body[0]!.content == calls q do
+      throwError "the retained call operand differs from the resolved callee"

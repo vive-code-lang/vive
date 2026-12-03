@@ -250,6 +250,29 @@ template request into its primary declaration under the selected
 physical naming and visibility functions. [Helper sharing](../../proofs/lean/ViveProofs/Surface/Emission/Groups.lean) · [Primary
 procedure](../../proofs/lean/ViveProofs/Surface/Emission/Primary.lean) · [Source units](../../proofs/lean/ViveProofs/Surface/Emission/Pipeline.lean) · [Requested instance](../../proofs/lean/ViveProofs/Inference/Package/Workers/Generated.lean)
 
+`Package.Workers.materialize_workers` follows solved requests
+from a checked package pipeline through physical layout selection,
+body emission and file placement. Its input is the actual member
+ABI table and a frame-call target table whose keys exclude the
+reserved dollar marker. The proof derives that exclusion for
+member ABI keys, and that every generated worker is present
+after removing imported stubs and provider adapters. Each emitted
+procedure is private, has the selected symbol and frame, and
+contains the exact compiled instructions, source slots and location.
+`Placement.same` identifies shared keys directly from emitted
+procedure names. `WorkerFile.different` distinguishes a public
+worker from those in other consumer packages. [Selected
+frames](../../proofs/lean/ViveProofs/Inference/Package/Workers/Frames.lean) · [Materialized worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Emitted.lean)
+
+`Workers.routed_iff` selects the authored disk path whenever it
+is a parsed local input. Otherwise, it selects the first parsed
+file in manifest order. `Files.installed` identifies the exact
+ordered declarations in the compiled map at each local path,
+including appended provider wrappers and labels. `Workers.retained`
+identifies the complete checked function array in the source
+index returned for tooling. [Routing](../../proofs/lean/ViveProofs/Inference/Package/Workers/Local.lean) · [File
+contents](../../proofs/lean/ViveProofs/Inference/Package/Workers/Files.lean) · [Source index](../../proofs/lean/ViveProofs/Inference/Package/Workers/Placement.lean)
+
 `Package.Intervals.check_iff_domain` proves that after the isolated
 header, lexical and rigid body checks, the final admission condition
 is the existence of a legal signed or unsigned interval satisfying the
@@ -569,6 +592,22 @@ direct implementation, including the task-scope judgment on its original
 syntax. `Physical.unit_at` retains the exact input file and array
 position when every name in the unit is outside the request set.
 [Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
+
+A successful `Package.prepare` has the intermediate witnesses in
+`Preparation.stages`. Its source array starts with the loaded numeric
+definitions and adds one linked unit per parsed input file in order.
+`Run.active` recovers the exact physical forwarding pass and
+`Pipeline.checkUnits` call. `Run.implementation` and `Run.alias` give
+the checked effects for unshadowed linked members. `Run.targets`
+establishes that physical redirections use encoded file symbols.
+`Emission.prepared_field` identifies the resulting logical header at
+each module origin. Resident adjustments update parameter origins
+while preserving names, visibility and grants. If the input registry
+contains its listed modules under their origins, `prepared_query`
+traces a public grant through preparation to a successful matching
+compact signature query.
+[Preparation](../../proofs/lean/ViveProofs/Effects/Package/Preparation.lean) ·
+[Published header](../../proofs/lean/ViveProofs/Effects/Package/Emission.lean)
 
 The logical package header stores an ordered effect array for each
 public member. `Transport.public_roundtrip` proves that a successful

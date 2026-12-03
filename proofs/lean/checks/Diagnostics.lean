@@ -78,9 +78,11 @@ run_cmd
     throwError "incorrect prepared fault {reprStr report.fault}"
   let request : Vive.Compiler.Rendered.Request := {
     symbol := "vive_main", options := {optimizer := {debugInfo := some {stepping := true}}}}
-  let unit ← IO.ofExcept (request.emit g "main")
-  unless (unit.code.splitOn "\n").contains "#line 4 \"dep.vive\"" do
-    throwError "missing source position for the imported fault in the debug export"
+  let group ← IO.ofExcept (request.emit g "main")
+  let single ← IO.ofExcept (renderExport g "main" "vive_main" [] request.placement (options := request.options.optimizer))
+  for unit in [group,single] do
+    unless (unit.code.splitOn "\n").contains "#line 4 \"dep.vive\"" do
+      throwError "missing source position for the imported fault in the debug export"
 
 run_cmd
   let dispatch ← Vive.Source.load "../../core/examples/dispatch.vive"
@@ -132,6 +134,11 @@ run_cmd
   let expected := (Diagnostics.Site.mk fail "fork.vive:4" "fail").message
   unless report.fault == some expected do
     throwError "expected {expected} after join, got {reprStr report.fault}"
+  let request : Vive.Compiler.Rendered.Request := {
+    symbol := "vive_main", options := {optimizer := {debugInfo := some {stepping := true}}}}
+  let single ← IO.ofExcept (renderExport proof.input "main" "vive_main" [] request.placement (options := request.options.optimizer))
+  unless (single.code.splitOn "\n").contains "#line 12 \"fork.vive\"" do
+    throwError "missing debugger marker at the parallel launch"
 
 run_cmd
   -- Preparation of a later procedure may fail while an earlier
@@ -200,17 +207,15 @@ run_cmd
     throwError "incorrect linked fault diagnostics {original} {linked}"
 
 run_cmd
-  -- A programmatic slot can identify its own declaration. Use the
-  -- procedure header when the input supplies only that location.
+  -- The entry-state builder uses the slot location, falling back to the
+  -- procedure header for slots without their own source location.
   let text := "proc main in - ok - err -\n  return ok\nend"
-  let add (loc : Option String) (p : Program) : Result Program := pure {p with procs := p.procs.map fun d =>
-    let slot : Slot := {
-      name := "sample", ty := .bytes, live := true, location := loc,
-      byteSource := some (.literal ⟨#[1],0⟩), origins := some (.exact "absent" ())}
-    {d with locals := [slot]}}
-  let files : Vive.Source.Files := {texts := [("entry.vive",text)]}
+  let graph ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("entry.vive",text)]})
+  let d := (← IO.ofExcept (graph.procedure "main")).decl
   for (loc,expected) in [(some "bindings:3","bindings:3"),(none,"entry.vive:1")] do
-    let .error msg := Vive.Compiler.fromFiles files (add loc) | throwError "accepted an unknown initial loan"
+    let slot : Slot := {
+      name := "sample", ty := .bytes, live := true, location := loc, origins := some (.exact "absent" ())}
+    let .error msg := Check.entrySlot d slot | throwError "accepted an unknown initial loan"
     unless msg == s!"{expected}: unknown slot 'absent' (initial loan of 'sample' in procedure 'main')" do
       throwError "incorrect initial loan location {msg}"
 

@@ -52,15 +52,29 @@ run_cmd do
     unless tested do throwError "missing original literal"
 
   -- The converse reconstructs each request from public operands.
+  let scopedDir := "context/scoped-recovery/"
   let outcomes := dir ++ "resources/finalizer-owned-results/provider.vive"
   for (path,lib,name) in [
       ("numeric/shifts/host.vive",host,"run"),
       ("inference/private-resource-view-results/candidate/application.vive","../../core/std/vector_transfer.vive","is_empty"),
+      (scopedDir ++ "candidate-main.vive",dir ++ scopedDir ++ "core-controls/provider.vive","worker"),
       ("resources/finalizer-owned-results/copyable-nonzero-payload.vive",outcomes,"run")] do
     let files ← Coverage.loadFile (dir ++ path) (some lib)
     let .client cat := files.evidence | throwError "missing lexical catalogue"
     let local_ ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat name)
     let verified ← IO.ofExcept local_.equivalence
+    if path == scopedDir ++ "candidate-main.vive" then
+      let worker := verified.worker
+      let mut found := false
+      for (ins,pc) in worker.code.zipIdx do
+        let .step (.caseOf i 1 fields false) y n := ins | continue
+        if pc != n then continue
+        let again : Instr := .step (.caseOf i 0 fields false) y n
+        let wrong := worker.withCode (worker.code.set! pc again)
+        if (Lexical.Owned.Exact.rank local_.graph wrong).isOk then
+          throwError "accepted a repeated test of the already excluded tag"
+        found := true
+      unless found do throwError "missing exhaustive variant case"
     let wrong := {verified.source with contracts := fun n =>
       let before := verified.source.contracts n
       if n == name then {before with width := before.width + 1} else before}

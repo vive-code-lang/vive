@@ -81,9 +81,10 @@ theorem grouped_duties (roots : Typing.Plain.Unbound g) (one : grouped op) : Obl
   case' h_5 _ _ _ borrow => cases borrow
   all_goals simp only [Obligations]
   all_goals try exact product roots
-  refine ⟨product roots,fun _ => .inr ?_⟩
-  rw [roots]
-  simp
+  all_goals
+    refine ⟨product roots,fun _ => .inr ?_⟩
+    rw [roots]
+    simp
 
 def standard (op : Op) := simple op || grouped op || (op matches .endLoans ..)
 

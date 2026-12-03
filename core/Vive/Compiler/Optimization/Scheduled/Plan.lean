@@ -10,10 +10,7 @@ open Core Reference
 open Correspondence.Scheduling (metadata Header)
 abbrev Names := List (String × Nat)
 
-def plain : Instr → Bool
-  | .jump _ => true
-  | .step op .. => Banks.scalar op
-  | _ => false
+abbrev plain := Banks.ordinaryInstruction
 
 abbrev Covered (m : Hidden) (next : Positions) (y n : Nat) := m.covered (next y) ∧ m.covered (next n)
 abbrev Exposed (m : Hidden) (dst : Nat) (off : Arg) (src : Nat) (start count : Arg) :=

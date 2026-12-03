@@ -56,6 +56,41 @@ private theorem clean (simple : scalar op) : dirty env b.proc full (.step op y n
   unfold dirty
   cases op <;> first | contradiction | rfl
 
+private theorem passed (h : Match env policy a.proc b.proc pc full s ls rs)
+    (site : b.proc.code[pc]? = some to_) (ok : ordinaryInstruction to_)
+    (ran : perform to_ policy s mem = .ok out)
+    (left : keys rows = keys ls) (right : keys rows' = keys rs) :
+    Match env policy a.proc b.proc out.pc full out.slots rows rows' := by
+  cases to_ with
+  | ret _ | fault => contradiction
+  | jump y =>
+    cases ran
+    exact h.keep (h.seen.next site (.head _)) rfl (.jump site) left right
+  | step op y n =>
+    cases raw : runOp policy s mem op <;> simp [perform,raw] at ran <;> cases ran
+    have go := h.seen.next site (runOp_successor raw)
+    rw [clean ok] at go
+    exact h.keep go (run_size raw) (.op site raw) left right
+
+theorem replacement (h : Match env policy a.proc b.proc pc full s ls rs)
+    (before : a.proc.code[pc]? = some src) (after : b.proc.code[pc]? = some dst)
+    (simple : ordinaryInstruction src) (pass : revised (knowledge b.proc pc) src dst) :
+    Move env p q cfg policy i j a b pc s held ls rs w := by
+  obtain ⟨_,arity,visits⟩ := h.history
+  have facts : Optimization.Holds (knowledge b.proc pc) s := observations visits arity (by simp [Tags.Held,Flow.Holds])
+  obtain ⟨right,check⟩ := Bool.and_eq_true_iff.mp pass
+  have rule := ((checkPlaces [] (fun _ => []) (knowledge b.proc pc) src dst).get check).down
+  have both := rule.step (t := s) (mem := w.memory) (policy := policy) facts rfl
+  left
+  rw [ordinary_tick before simple,ordinary_tick after right]
+  generalize l : perform src policy s w.memory = x at both ⊢
+  generalize r : perform dst policy s w.memory = z at both ⊢
+  cases both with
+  | error => exact .error
+  | done slots =>
+    cases unmasked slots
+    exact .next (passed h after right r unchanged unchanged)
+
 theorem ordinary (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step op y n))
     (after : b.proc.code[pc]? = some (.step op y n)) (simple : scalar op) : Move env p q cfg policy i j a b pc s held ls rs w := by
   left
@@ -85,8 +120,11 @@ theorem action (before : a.proc.code[pc]? = some src) (after : b.proc.code[pc]? 
   · exact (nonreturn _ rfl).elim
   · subst dst; left; rw [jump_tick before,jump_tick after]; exact .next (h.keep (h.seen.next after (.head _)) rfl (.jump after) rfl rfl)
   · subst dst; exact choose h before after
-  · subst dst; exact allocate h before after
+  · subst dst; exact allocate h before after .alloc .alloc
+  · subst dst; exact allocate h before after .words .words
   · subst dst; exact exchange h before after
+  · obtain ⟨rfl,l,r⟩ := checked
+    exact allocate h before after (.reserve l) (.reserve r)
   · obtain ⟨rfl,layout⟩ := checked
     exact together h layout before after
   · obtain ⟨width,paired|same⟩ := checked
@@ -97,11 +135,13 @@ theorem action (before : a.proc.code[pc]? = some src) (after : b.proc.code[pc]? 
     · exact restore_both h before after valid idx
   · obtain ⟨edge,rfl⟩ := checked
     exact protocol h before after edge
-  · rcases checked with rfl|folded
+  · rcases checked with rfl|folded|other
     · exact ordinary h before after rfl
     · exact literal h before after folded
-  · obtain ⟨simple,rfl⟩ := checked
-    exact ordinary h before after simple
+    · exact replacement h before after rfl other
+  · obtain ⟨simple,rfl|other⟩ := checked
+    · exact ordinary h before after simple
+    · exact replacement h before after simple other
   · contradiction
 
 end Vive.Compiler.Optimization.Banks

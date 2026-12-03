@@ -19,7 +19,7 @@ private def member (p : Program) (g : Checked) (name : String) (q : CheckedProc)
       match authored : p.plan name with
       | none => .error "missing a direct source protocol"
       | some body => do
-        let distance ← rank q
+        let distance ← rank g q
         let roles := completeRoles p.contracts (p.contracts name) [] body
         let ok ← Marked.validate q roles (some g)
         return ⟨sel,local_,body,authored,ok.down,exec,distance⟩

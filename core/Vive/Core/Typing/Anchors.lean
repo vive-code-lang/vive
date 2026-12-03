@@ -30,6 +30,33 @@ theorem Anchors.direct (h : Anchors r) (empty : r.anchor = none) : r.anchorField
   have present := h.projection (by simp [f])
   simp [empty] at present
 
+theorem Anchors.single (flags : ∀ r ∈ rs, Anchors r) (hit : Ty.scopeRoot? t rs = some root) :
+    Ty.scopedRoots? t rs = some (.single root) := by
+  cases t <;> try contradiction
+  case destination => cases Option.some.inj hit; rfl
+  rename_i n args
+  obtain ⟨r,found,read⟩ := Option.bind_eq_some.mp hit
+  change findDecl? rs Record.name n = some r at found
+  have mem := List.mem_of_find?_eq_some (show rs.find? (·.name == n) = some r from by simpa [findDecl?] using found)
+  have owner : r.anchor.isSome := by
+    cases opt : r.anchor
+    · change (r.anchor.bind _) = some root at read
+      simp [opt] at read
+    exact rfl
+  have pair : r.pairedFields = none := by
+    cases opt : r.pairedFields
+    · rfl
+    have no := (flags r mem).paired (by simp [opt])
+    cases r.anchor <;> simp_all
+  have clear : r.pairRoots? rs args = none := by simp [Record.pairRoots?,Record.pairIndices?,pair]
+  unfold Ty.scopedRoots?
+  dsimp only
+  change (findDecl? rs Record.name n).bind _ = some (ScopedRoots.single root)
+  rw [found]; dsimp only [Option.bind]
+  rw [clear]
+  dsimp only
+  rw [read]; rfl
+
 theorem Formed.noLoan (ty : Formed lookup ps b t) : t.isLoan = false := by cases ty <;> rfl
 
 private theorem nominal_unscoped (hit : findDecl? rs Record.name n = some r) (no : r.isScoped = false) :

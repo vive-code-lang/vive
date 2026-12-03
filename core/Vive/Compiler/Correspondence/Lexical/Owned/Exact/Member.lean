@@ -47,7 +47,7 @@ structure Member (prog : Program) (g : Checked) (name : String) (q : CheckedProc
   authored : prog.plan name = some body
   valid : Marked.Validation q (completeRoles prog.contracts (prog.contracts name) [] body) (some g)
   executable : q.code.all (enabled g q)
-  distance : Rank q
+  distance : Rank g q
 
 theorem Member.instruction (mem : Member prog g name q) {pc : Nat} (fetch : q.code[pc]? = some instr) :
     Instruction g q instr := Exact.instruction (Array.all_eq_true'.mp mem.executable _ (Array.mem_of_getElem? fetch))

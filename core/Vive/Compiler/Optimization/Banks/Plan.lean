@@ -4,6 +4,7 @@ import Vive.Core.Reference.BankLifetime.Direct
 import Vive.Compiler.Correspondence.Scheduling.Plan
 import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Optimization.Banks.StackFlow
+import Vive.Compiler.Optimization.Observations
 
 /-! Follow the control-flow edges of the prepared graph. A mask records
 the bank positions that may have saved words. At a removed restore the original
@@ -17,6 +18,16 @@ def passive (op : Op) := BankLifetime.ordinary op || (BankLifetime.destinations 
 def scalar : Op → Bool
   | .drop _ => true
   | op => passive op
+
+def ordinaryInstruction : Instr → Bool
+  | .jump _ => true
+  | .step op .. => scalar op
+  | _ => false
+
+def knowledge (b : CheckedProc) := observedAt [] b []
+
+def revised (facts : Optimization.Point) (i j : Instr) :=
+  ordinaryInstruction j && (checkPlaces [] (fun _ => []) facts i j).isSome
 
 abbrev aliases := Frame.Homes.known
 
@@ -42,14 +53,15 @@ instance : Decidable (Pair a facts k x n out) := by unfold Pair; split <;> infer
 
 def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before after : Instr) : Prop :=
   match before with
-  | .ret _ | .jump _ | .step .choice .. | .step (.alloc ..) .. | .step (.move ..) .. => before = after
+  | .ret _ | .jump _ | .step .choice .. | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
+  | .step (.reserve d _) .. => before = after ∧ (a.decl.slots[d]!.ty == Ty.owner) ∧ (b.decl.slots[d]!.ty == Ty.owner)
   | .step (.bank .cleanup) .. => before = after ∧ Scheduling.bankLayout a.decl = Scheduling.bankLayout b.decl
   | .step (.bank (.save k x)) y _ => k < a.decl.slots.length ∧ ((env.fixed = false ∧ Pair a (aliases b pc) k x y after) ∨ Kept (aliases b pc) k x y after)
   | .step (.bank (.restore d k)) _ n =>
     d < a.decl.slots.length ∧ k < a.decl.slots.length ∧ ((k ∉ full ∧ after = .jump n) ∨ before = after)
-  | .step (.protocol p) .. => Op.canTakeFailure (.protocol p) = true ∧ before = after
-  | .step (.cmp f x y) ok no => before = after ∨ (chooseLiteral (aliases b pc) f x y ok no).map IR.Instruction.jump = some after
-  | .step op .. => scalar op = true ∧ before = after
+  | .step (.protocol p) y n => (Op.canTakeFailure (.protocol p) = true ∨ y = n) ∧ before = after
+  | .step (.cmp f x y) ok no => before = after ∨ (chooseLiteral (aliases b pc) f x y ok no).map IR.Instruction.jump = some after ∨ revised (knowledge b pc) before after
+  | .step op .. => scalar op = true ∧ (before = after ∨ revised (knowledge b pc) before after)
   | _ => False
 
 instance : Decidable (Rule env a b pc full i j) := by unfold Rule; split <;> infer_instance

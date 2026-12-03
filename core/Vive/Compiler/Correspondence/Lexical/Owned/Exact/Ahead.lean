@@ -67,7 +67,7 @@ theorem Member.ahead (member : Member prog g name q) (past : Running ctx q args 
 termination_by member.distance.level pc
 decreasing_by
   · exact member.distance.jump fetch
-  · exact member.distance.step fetch (silent_of plain abs) out.ok
+  · exact member.distance.step past fetch (silent_of plain abs) ran
 
 theorem Member.locate (member : Member prog g name q) (aligned : Aligned prog g) (past : Running ctx q args pc s m h prior)
     (signal : prog.next name args (prog.history prior) = some point) :

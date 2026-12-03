@@ -28,6 +28,12 @@ run_cmd
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
+  -- The captured validator scans Unicode scalars in eight-byte blocks.
+  let text ← ViveProofs.Supplied.Snapshot.load "../../surface/std/utf8.vive" "../../core/std/utf8.vive"
+  for op in Reference.Library.UTF8.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.UTF8.certify text op.name (request mode) op)
+
   -- A four-range cached preflight, two of them read-only.
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")

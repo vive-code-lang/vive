@@ -2,6 +2,7 @@
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Document
+import ViveProofs.Renderer.Views.Services.UTF8
 
 /-! # Byte views in emitted C
 
@@ -42,4 +43,7 @@ import ViveProofs.Renderer.Views.Document
     for every C budget.
     [Provider contracts](Views/Access.lean) identify the length,
     load, store and write-then-refuse effects of the supplied
-    mutable-byte library for arbitrary admitted inputs. -/
+    mutable-byte library for arbitrary admitted inputs.
+    [UTF-8 validation](Views/Services/UTF8.lean) returns the length
+    of the longest complete Unicode scalar prefix and identifies the
+    first malformed or truncated encoding in the original C view. -/
