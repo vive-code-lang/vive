@@ -22,6 +22,24 @@ theorem Issued.projection (made : Issued q c t) (keep : SSA.allows q.graph pc a 
 
 namespace Allocated
 
+def popped : Op → Option Nat
+  | .take _ i | .stake _ _ i | .compactNext _ i | .compactNextBack _ i => some i
+  | _ => none
+
+theorem popped_eq (r : ReadMap) (op : Op) : popped (r.operation op) = popped op := by
+  cases op <;> try rfl
+  case destination v | object v | host v | protocol v | bank v => cases v <;> rfl
+
+def mutable : Op → Option Nat
+  | .reverseRange i .. => some i
+  | op => popped op
+
+theorem mutable_eq (r : ReadMap) (op : Op) : mutable (r.operation op) = mutable op := by
+  cases op <;> try rfl
+  case destination v | object v | host v | protocol v | bank v => cases v <;> rfl
+
+def Unclaimed (f : Frame) (op : Op) := ∀ i, mutable op = some i → Free f i
+
 def Ready (f : Frame) (map_ : Nat → Nat) := ∀ i, map_ i = i ∨ Present f (map_ i) true
 
 theorem queries (h : Queries c f op) (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word) :
@@ -67,7 +85,7 @@ private theorem guard_ (op : Op) (r : ReadMap) :
   cases op <;> try rfl
   case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
 
-private theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (h : Queries c f op)
+theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (h : Queries c f op)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
     (duty : Obligations g f (r.operation op)) (plain : restoresOctets op = false)
     (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : f.size = g.slots.size)
@@ -135,7 +153,7 @@ theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.oper
   exact end_reads ok apart
 
 theorem call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q.decl)
-    (unit_ : q.decl.childWindows = []) (legal : Check.MergeableFrame (env p q.decl plan).slots f)
+    (legal : Check.MergeableFrame (env p q.decl plan).slots f)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
     (types : HasOperands (env p q.decl plan) (r.operation (.call n ts args ws)))
     (guards : Guarded (env p q.decl plan) (r.operation (.call n ts args ws)))
@@ -144,7 +162,7 @@ theorem call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q
     Reads (env p q.decl plan) f (r.operation (.call n ts args ws)) := by
   refine mapped ok (Check.Flow.AccessFacts.call ok) r s w ?_ rfl raw.locals (made.reuse legal) legal.1 made.ty types guards sep
   rw [Allocation.map_call] at types ⊢
-  exact links.call_duties made raw unit_ legal types ok
+  exact links.call_duties made raw legal types ok
 
 end Allocated
 end ViveProofs.Typing.Producer

@@ -25,7 +25,7 @@ def options (p : Checked) := none :: (owners p).map some
 def identify (keys : Denials) (rank : Rank) (owner : String) := keys[keys.length - rank owner 0]!
 
 abbrev covers (p : Checked) (keys : Denials) (rank : Rank) :=
-  ∀ key ∈ keys, key ∈ (owners p).map (identify keys rank)
+  keys.Perm ((owners p).map (identify keys rank))
 
 def skipped (keys : Denials) (rank : Rank) (id : Option String) := (id.map (identify keys rank)).toList
 

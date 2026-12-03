@@ -1,4 +1,5 @@
 import Vive.ControlFlow.Reachable
+import Vive.ControlFlow.Forest
 
 namespace Vive.ControlFlow
 
@@ -36,36 +37,6 @@ theorem Layout.target (l : Layout edges) (emitted : pc ∈ l.order.toList)
   have all := l.closed pc emitted
   simp only [validAt,atPC,Option.any_some,List.all_eq_true] at all
   simpa [Layout.position] using all dst (List.mem_cons_of_mem _ taken)
-
-/-- Depth-first trees in decreasing finish order. The explicit stack handles
-    cycles and long paths without consuming the host call stack. -/
-private def finishForest (edges : Array (List Nat)) (roots : List Nat) : Option (List (List Nat)) := do
-  let mut seen := Array.replicate edges.size false
-  let mut forest := []
-  for root in roots do
-    if ← seen[root]? then continue
-    let mut stack := [(root,false)]
-    let mut finished := []
-    while true do
-      let (pc,leaving) :: rest := stack | break
-      stack := rest
-      if leaving then finished := pc :: finished
-      else
-        let visited ← seen[pc]?
-        unless visited do
-          seen := seen.set! pc true
-          stack := edges[pc]!.foldl (fun rest dst => (dst,false) :: rest) ((pc,true) :: stack)
-    forest := finished :: forest
-  return forest
-
-/-- Kosaraju's algorithm, ordered so that the dependencies of each component
-    have already been visited. Includes vertices disconnected from entry. -/
-def components? (edges : Array (List Nat)) : Option (List (List Nat)) := do
-  let order ← finishForest edges (List.range edges.size)
-  let mut incoming := Array.replicate edges.size []
-  for h : pc in [:edges.size] do
-    for dst in edges[pc] do incoming := incoming.modify dst (pc :: ·)
-  finishForest incoming order.flatten
 
 /-- Reverse postorder puts all edges of an acyclic graph forward, independent
     of source label order. -/

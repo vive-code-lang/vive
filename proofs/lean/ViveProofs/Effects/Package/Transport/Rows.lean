@@ -18,18 +18,8 @@ theorem exported_iff : f ∈ exported m ↔ ∃ n ∈ m.order, m.members[n]? = s
     · rintro ⟨rfl,pub⟩; exact ⟨pub,rfl⟩
   simp [exported,one]
 
-private def Carries (k : String) (v j : Lean.Json) := Json.Object j ∧ field? j k = some v
-
-private theorem Carries.set (h : Carries k v j) (other : k ≠ name) : Carries k v (j.setObjVal! name x) := by
-  exact ⟨h.1.set _ _,by rw [Json.get_set h.1,if_neg other]; exact h.2⟩
-
-private theorem append_when (c : Prop) [Decidable c] (other : k ≠ name) (h : Carries k v j) :
-    Carries k v (if c then j else j.mergeObj (Lean.Json.mkObj [(name,x)])) := by
-  rw [Json.merge_field h.1]
-  split <;> first | exact h | exact h.set other
-
-private theorem set_when (c : Prop) [Decidable c] (other : k ≠ name) (h : Carries k v j) :
-    Carries k v (if c then j else j.setObjVal! name x) := by split <;> first | exact h | exact h.set other
+private abbrev Carries (k : String) (v j : Lean.Json) := Json.Carries k (some v) j
+open Json.Carries (append_when set_when)
 
 private theorem carries (m : Interface) : Carries "functions" (toJson (rows m)) m.api ∧
     Carries "module" (.str m.name) m.api ∧ Carries "package" (.str m.package) m.api := by

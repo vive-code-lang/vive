@@ -3,7 +3,7 @@ import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Document
-import ViveProofs.ABI.Mapped.Host.Optimization
+import ViveProofs.ABI.Mapped.Host.Runtime
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions
@@ -46,4 +46,5 @@ wrapper and `runHostObserved` agree on those inputs.
 the unit and its public header, including recursively reached
 records. `Host.verifyFiles` also tries a checked optimizer link,
 and `Host.answers_iff` compares finite replies with independent
-budgets. The coverage report uses `renderedHost`. -/
+budgets. `Host.linked_answers_iff` executes the selection, count
+and range helpers from one checked runtime header. The coverage report uses `renderedHost`. -/

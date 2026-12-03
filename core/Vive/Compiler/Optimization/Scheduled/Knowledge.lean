@@ -36,9 +36,11 @@ theorem Prior.width (h : Prior p policy q pc s) : s.size = q.decl.slots.length :
 
 theorem Prior.holds (h : Prior p policy q pc s) : Optimization.Holds (readings p q pc) s := by
   have size := h.width
-  obtain ⟨_,arity,init,path⟩ := h
+  obtain ⟨start,arity,init,path⟩ := h
+  have emptyWords : Correspondence.Frame.Homes.Holds [] start := by simp [Correspondence.Frame.Homes.Holds]
   exact ⟨⟨#[],Tags.matched (Tags.tracker.onVisitWith path arity init Tags.joined) size⟩,
-    WordFlow.onVisit path arity (by simp [Correspondence.Frame.Homes.Holds]), Loans.onVisit path arity,Cells.onVisit path arity⟩
+    WordFlow.onVisit path arity emptyWords, Loans.onVisit path arity, Cells.onVisit path arity,
+    Intervals.onVisit path arity emptyWords⟩
 
 theorem Prior.scheduled (h : Prior p policy q pc s) (site : q.code[pc]? = some (.step op y n))
     (ok : Provider.Observed q.decl op s exit t) : Prior p policy q (if exit then y else n) t :=

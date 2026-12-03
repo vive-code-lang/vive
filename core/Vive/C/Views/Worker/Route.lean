@@ -36,7 +36,7 @@ def Operand.route (vars : Vars) (m : Mode) : Operand → Option Route
 def Site.routes (s : Site) (vars params : Vars) : Option (List Route) := do
   guard (s.args.length = params.length)
   let bindings ← (s.args.zip params).mapM fun (arg,p) => arg.route vars p.mode
-  guard (bindings.filterMap Route.pointer).Nodup
+  guard ((bindings.filterMap Route.pointer).Nodup ∧ ∀ r ∈ bindings, r.writes → word32 vars r.slot = false)
   return bindings
 
 def Site.rejected (s : Site) (get : Scalar.Lookup) :=

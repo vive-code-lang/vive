@@ -17,7 +17,8 @@ from benchmarks.build import lake_for
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--report', type=Path, help='write the current audit inventory as JSON')
+    parser.add_argument('--report', type=Path, default=os.environ.get('VIVE_LEAN_REPORT') or None,
+                        help='write the current audit inventory as JSON (default path from VIVE_LEAN_REPORT)')
     parser.add_argument('--with-core', action='store_true',
                         help='include every Core module in the same kernel replay')
     args = parser.parse_args()

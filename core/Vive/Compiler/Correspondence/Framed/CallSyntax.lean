@@ -27,14 +27,36 @@ def argumentName : Expr → String
 structure InputRead where
   place : String
   first : String
+  shared : Bool := false
 
 structure NamedInput where
   formal : String
   actual : String
   read? : Option InputRead
 
-abbrev ReadsWords (scope : PlaceScope) (es : List Expr) (xs : List NamedInput) :=
-  ∀ pair ∈ es.zip xs, (scope.word? pair.1).all (fun k => pair.2.read?.map InputRead.place == some k) = true
+def InputRead.origin (r : InputRead) := (r.place,r.shared)
+
+def PlaceScope.shared? (scope : PlaceScope) : Expr → Option String
+  | .unary op (.name t) => do
+    guard (op.text == "&")
+    let [root] := (scope.names.place t.text).splitOn "." | none
+    return root
+  | _ => none
+
+def PlaceScope.observation (s : PlaceScope) (e : Expr) :=
+  (s.word? e).map (·,false) <|> (s.shared? e).map (·,true)
+
+theorem PlaceScope.reference {scope : PlaceScope} (h : scope.shared? e = some n) :
+    scope.observation e = some (n,true) := by
+  have plain : scope.word? e = none := by
+    unfold shared? at h
+    split at h
+    · rfl
+    · contradiction
+  simp [observation,plain,h]
+
+abbrev Observes (scope : PlaceScope) (es : List Expr) (xs : List NamedInput) :=
+  ∀ pair ∈ es.zip xs, (scope.observation pair.1).all (fun key => pair.2.read?.map InputRead.origin == some key) = true
 
 structure Arguments where
   supplied : List Expr
@@ -46,14 +68,23 @@ structure Arguments where
   names : inputs.map NamedInput.formal = formals.map Source.Formal.name
   count : expanded.length = inputs.length
   scope : PlaceScope
-  words : ReadsWords scope expanded inputs
+  observations : Observes scope expanded inputs
+
+theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
+    (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,shared)) :
+    ∃ r, x.read? = some r ∧ r.place = key ∧ r.shared = shared := by
+  have at_ : (xs.expanded.zip xs.inputs)[i]? = some (e,x) := List.getElem?_zip_eq_some.mpr ⟨eAt,argAt⟩
+  have ok := xs.observations _ (List.mem_of_getElem? at_)
+  obtain ⟨r,hit,name⟩ := Option.map_eq_some'.mp
+    (show x.read?.map InputRead.origin = some (key,shared) by simpa [known] using ok)
+  exact ⟨r,hit,Prod.mk.inj name⟩
 
 theorem Arguments.word {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.word? e = some n) :
     ∃ r, x.read? = some r ∧ r.place = n := by
-  have at_ : (xs.expanded.zip xs.inputs)[i]? = some (e,x) := List.getElem?_zip_eq_some.mpr ⟨eAt,argAt⟩
-  have ok := xs.words _ (List.mem_of_getElem? at_)
-  exact Option.map_eq_some'.mp (show x.read?.map InputRead.place = some n by simpa [known] using ok)
+  obtain ⟨r,hit,eq,_⟩ := Arguments.observed eAt argAt (key := n) (shared := false)
+    (by simp [PlaceScope.observation,known])
+  exact ⟨r,hit,eq⟩
 
 def Arguments.row (xs : Arguments) := xs.inputs.map fun v => (v.formal,v.actual)
 

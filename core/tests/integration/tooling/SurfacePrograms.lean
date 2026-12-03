@@ -332,7 +332,8 @@ fn probe() -> out:word
     if (Source.parse (family.replace "k in Kind" header)).isOk then
       throw (IO.userError s!"accepted invalid static family header 'for {header}'")
   let table := (family.replace "k in Kind" "k in [\n    7,\n  ]").replace "invoke copy 7" "invoke copy k"
-  for source in [family,table] do
+  let call := (family.replace "k in Kind" "(op,val_) in [(copy,7)]").replace "invoke copy 7" "invoke {op} {val_}"
+  for source in [family,table,call] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls

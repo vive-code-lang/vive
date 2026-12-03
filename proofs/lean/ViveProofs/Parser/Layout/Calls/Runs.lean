@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Calls
+import ViveProofs.Parser.Layout.Template.Parts
 
 /-! A maximal bounded run specifies all cursors used in call
     detection. The same judgment locates the next row, the end of
@@ -70,8 +71,12 @@ theorem Callee.start (c : Callee ts i limit h) : i ≤ h := by
     split <;> omega
   · rw [c]; split <;> omega
 
+def Symbol (ts : Array Token) (i : Nat) := Vive.Identifier.valid ts[i]!.text ∨ Template.Hole ts i
+
+theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Template.hole_iff]
+
 def Target (ts : Array Token) (i limit head : Nat) :=
-  head < limit ∧ Vive.Identifier.valid ts[head]!.text ∧
+  head < limit ∧ Symbol ts head ∧
     (head ≠ i ∨ ts[i]!.text ∉ reserved)
 
 def Initial (word : String) := suffix word = false ∧ word ∉ ["in","then"]
@@ -90,7 +95,7 @@ private theorem guarded {p : Prop} [Decidable p] {x : Option α} :
 private theorem attempt : first? ts i limit = some j ↔
     Target ts i limit (callee ts i limit) ∧
       through limit (selector ts) (callee ts i limit + 1) = j ∧ j < limit ∧ Initial ts[j]!.text := by
-  simp only [first?,guarded,Target,Initial,Bool.and_eq_true,Bool.or_eq_true,decide_eq_true_eq,Option.pure_def,
+  simp only [first?,guarded,Target,symbol_iff,Initial,Bool.and_eq_true,Bool.or_eq_true,decide_eq_true_eq,Option.pure_def,
     Option.some.injEq]
   simp
   constructor

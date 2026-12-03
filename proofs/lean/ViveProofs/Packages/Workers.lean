@@ -238,6 +238,14 @@ theorem localRoot (m : n ∈ roots) :
   obtain ⟨src,_,hit⟩ := h.resolve hq (eq.symm ▸ h.entry m)
   exact ⟨_,hit,eq,rfl⟩
 
+theorem concrete_name (ma : a ∈ assignments p g w.named prov) (inst : a.instance_ = concrete n) :
+    w.root n = a.symbol := by
+  have named := h.table.root ma (by rw [inst]; rfl) (fun _ mb eq => h.coherent ma mb eq)
+  rw [inst] at named
+  change w.index.concrete[n]? = some a.symbol at named
+  rw [Workers.root,Std.HashMap.getElem!_eq_get!_getElem?,named]
+  rfl
+
 /-- Each concrete export has a materialized or imported target, with the
     symbol derived from its defining source and no type parameters. -/
 theorem root (m : n ∈ roots) :
@@ -245,10 +253,7 @@ theorem root (m : n ∈ roots) :
       w.root n = workerSymbol p.records source (concrete n) ∧
       w.root n = w.index.change (workerName w.named n) ∧ w.byName[w.root n]? = some body := by
   obtain ⟨a,ma,local_,inst⟩ := h.localRoot m
-  have named := h.table.root ma (by rw [inst]; rfl) (fun _ mb eq => h.coherent ma mb eq)
-  rw [inst] at named
-  change w.index.concrete[n]? = some a.symbol at named
-  have bound : w.root n = a.symbol := by rw [Workers.root,Std.HashMap.getElem!_eq_get!_getElem?,named]; rfl
+  have bound := h.concrete_name ma inst
   obtain ⟨source,find,ident⟩ := (h.origin ma).identity
   rw [inst] at find ident
   obtain ⟨worker,found⟩ := Option.isSome_iff_exists.mp (h.present ma)

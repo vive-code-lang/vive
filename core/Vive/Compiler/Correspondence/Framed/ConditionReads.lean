@@ -63,7 +63,7 @@ private theorem Words.Preserved.read {c : Context} (trace : Inside c l a b)
     obtain ⟨v,at_,pos,pref,eq⟩ := trace.earlier (mark := r.lifetime.point) i valid live
     refine ⟨v,at_,pos.trans i,pref,?_⟩
     have prev : b.index ≠ r.start := by omega
-    simp only [Frame.Lifetime.point,Frame.ReadUse.lifetime,prev,↓reduceIte,Frame.Lifetime.content] at eq
+    simp only [Frame.Lifetime.point,Frame.ReadUse.lifetime,prev,↓reduceIte,Frame.Lifetime.Mode.loaded,Frame.Lifetime.content] at eq
     simp only [readArg,eq]
 
 def Words.Original (w : Words) (c : Context) (l : Leaf) (start at_ : Position) :=

@@ -78,7 +78,7 @@ def Names.resolve (ctx : Names) (t : Token) : Result Token := do
 private def Names.scopedName (ctx : Names) (parameters : Array Token) (t : Token) : Result Token :=
   if parameters.any (·.text == t.text) then pure t else ctx.resolve t
 
-private def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
+def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
     (mode := ParamMode.value) : Result TypeRef := do
   if parameters.isEmpty then return ← ctx.scope.resolveRef ctx.owner ref mode
   let named := fun t : Token => do
@@ -92,7 +92,7 @@ private def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : Type
   | .result ok err => return .result (← named ok) (← named err)
   | _ => ctx.scope.resolveRef ctx.owner ref mode
 
-private def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
+def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
   call := fun t => do
     if let some lane := Lanes.resolve? t (ctx.owner.imports.contains "lane") then return lane
     return {← ctx.scopedName parameters t with constructorName := some t.text}
@@ -108,21 +108,23 @@ private def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite
         failAt ctx.file n.toSite "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
 }
 
+def resolvedBody (ctx : Names) (parameters : Array Token) : FunctionBody → Result FunctionBody
+  | .framed p lines => do
+    let ls ← lines.mapM fun ln => do
+      let content ← Source.Targets.mapInstruction ln.content fun n => do
+        return (← ctx.resolve ((Site.atPosition ln.number ln.column).token n)).text
+      return {ln with content}
+    pure (.framed p ls)
+  | .statements b => do pure <| .statements (← b.mapM (ctx.rewrite parameters).stmt)
+  | .forwarding n args => do
+    let args ← args.mapM fun (t,e) => do return (t,← (ctx.rewrite parameters).expr e)
+    pure <| .forwarding (← ctx.resolve n) args
+  | other => pure other
+
 def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
   let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (ctx.scopedRef f.typeParameters · p.mode)}
   let result ← f.result.mapM (ctx.scopedRef f.typeParameters ·)
-  let body ← match f.body with
-    | .framed p lines => do
-      let ls ← lines.mapM fun ln => do
-        let content ← Source.Targets.mapInstruction ln.content fun n => do
-          return (← ctx.resolve ((Site.atPosition ln.number ln.column).token n)).text
-        return {ln with content}
-      pure (.framed p ls)
-    | .statements b => do pure <| .statements (← b.mapM (ctx.rewrite f.typeParameters).stmt)
-    | .forwarding n args => do
-      let args ← args.mapM fun (t,e) => do return (t,← (ctx.rewrite f.typeParameters).expr e)
-      pure <| .forwarding (← ctx.resolve n) args
-    | other => pure other
+  let body ← resolvedBody ctx f.typeParameters f.body
   return {f with params,result,body}
 
 private def resolveTypeDecl (ctx : Names) (d : Decl) : Result Decl := do
@@ -170,34 +172,48 @@ def unitNames (m : Interface) (file : String) (unit : ParsedModule) : Std.HashMa
         privateNames := privateNames.insert d.name.text (unitSymbol m file d.name.text)
   return privateNames
 
+/-- Calls use the shared grant even when the chosen implementation
+    needs less authority. Its explicit bound still applies to its body. -/
+def sharedBody (file : String) (shared : Member) (name : Token) (f : FunctionDecl) : Result FunctionDecl := do
+  if f.effects.any (·.any (·.text == "spawn")) && !shared.effects.any (·.text == "spawn") then
+    failAt file name.toSite "S_EFFECT" "implementation declares spawn outside its shared contract"
+  return {f with effects := some shared.effects,implementationEffects := f.effects}
+
+def linkDeclaration (ctx : Names) (d : Decl) : Result Decl := do
+  let m := ctx.owner
+  let file := ctx.file
+  let f ← match d.value with
+    | .function f => match m.members[d.name.text]? with
+      | some entry => if d.isPublic || m.privateFinalizers.contains d.name.text then pure f else sharedBody file entry d.name f
+      | none => pure f
+    | .implements ns b => do
+      let some entry := m.members[d.name.text]? | throw s!"{file}:{d.name.line}: no declaration for {d.name.text}"
+      if ns.size != entry.params.size then failAt file d.name.toSite "S_ARITY" s!"{d.name.text} expects {entry.params.size} parameters"
+      let names := Std.HashMap.ofList ((entry.params.map (·.name.text)).zip ns).toList
+      let params ← (ns.zip entry.params).mapM fun (n,p) => do
+        let origin ← p.origin.mapM fun t => do
+          let some parent := names[t.text]? | failAt m.path t.toSite "S_RESOURCE" s!"unknown parent '{t.text}' in shared signature"
+          return parent
+        return {p with name := n, origin}
+      pure {params, result := entry.result, effects := some entry.effects, exits := entry.exits, body := .statements b}
+    | _ => return ← resolveTypeDecl ctx d
+  let n ← ctx.resolve d.name
+  let f := if (f.body matches .signature) && !m.members.contains d.name.text then
+    {f with body := .provider d.name #[]} else f
+  let declaredPublic := m.schemes.contains d.name.text || (m.members[d.name.text]?.map (·.public)).getD false
+  return {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f)}
+
+def linkContext (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
+    (frameCalls : Std.HashMap String String) : Names :=
+  let privateNames := frameCalls.fold (fun names n id => names.insert n id) (unitNames m file unit)
+  ⟨scope,m,file,privateNames⟩
+
 /-- A shared signature can be implemented by a body with its own parameter names.
     Its type and both return frames continue to come from the interface. -/
 def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
     (frameCalls : Std.HashMap String String := {}) : Result ParsedModule := do
-  let privateNames := frameCalls.fold (fun names n id => names.insert n id) (unitNames m file unit)
-  let ctx : Names := ⟨scope,m,file,privateNames⟩
-  let mut decls := #[]
-  for d in unit.declarations do
-    let f ← match d.value with
-      | .function f => pure f
-      | .implements ns b => do
-        let some entry := m.members[d.name.text]? | throw s!"{file}:{d.name.line}: no declaration for {d.name.text}"
-        if ns.size != entry.params.size then failAt file d.name.toSite "S_ARITY" s!"{d.name.text} expects {entry.params.size} parameters"
-        let names := Std.HashMap.ofList ((entry.params.map (·.name.text)).zip ns).toList
-        let params ← (ns.zip entry.params).mapM fun (n,p) => do
-          let origin ← p.origin.mapM fun t => do
-            let some parent := names[t.text]? | failAt m.path t.toSite "S_RESOURCE" s!"unknown parent '{t.text}' in shared signature"
-            return parent
-          return {p with name := n, origin}
-        pure {params, result := entry.result, effects := some entry.effects, exits := entry.exits, body := .statements b}
-      | _ =>
-        decls := decls.push (← resolveTypeDecl ctx d)
-        continue
-    let n ← ctx.resolve d.name
-    let f := if (f.body matches .signature) && !m.members.contains d.name.text then
-      {f with body := .provider d.name #[]} else f
-    let declaredPublic := m.schemes.contains d.name.text || (m.members[d.name.text]?.map (·.public)).getD false
-    decls := decls.push {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f)}
+  let ctx := linkContext scope m file unit frameCalls
+  let decls ← unit.declarations.mapM (linkDeclaration ctx)
   return {unit with name := {unit.name with text := m.origin},declarations := decls}
 
 end Vive.Surface.Package

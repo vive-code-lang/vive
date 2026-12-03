@@ -59,7 +59,7 @@ theorem Authored.message (r : Authored files g name args fuel policy msg) :
     let src := r.source.original
     let loc := (Vive.Frontend.locatedLine (src.unit.file.getD "") src.line).location
     (Vive.Source.statement src.line.words).2 = ["fault"] ∧
-      msg = s!"{loc}: fault in procedure '{r.issued.host.frame.proc.decl.name}'" := by
+      msg = s!"{loc}: fault in procedure '{r.issued.source.declaration.sourceName}'" := by
   refine ⟨r.source.original.explicit_,?_⟩
   rw [←r.source.original.location]
   exact r.issued.message

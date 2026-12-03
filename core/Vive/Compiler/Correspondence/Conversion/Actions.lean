@@ -29,7 +29,9 @@ def assign (i : Nat) (value : Expression) : Action := { write := some (i, value)
 
 def limits (p : Precision) (x : Term) : Option Test :=
   match p with
-  | .binary32 => some (Test.ofCmp .le x (.lit 0xffffffff))
+  | .binary32 =>
+    let known := match x with | .lit n => decide (n.toNat < 2^32) | _ => false
+    if known then none else some (Test.ofCmp .le x (.lit 0xffffffff))
   | .binary64 => none
 
 def scalar? (tbl : Table) (d : Nat) : ScalarInstr → Option Action
@@ -153,10 +155,17 @@ structure Program (p : Checked) (q : CheckedProc) (out : Nat) (tree : Tree) wher
   fuel : Nat
   walk : Walk p.findProc? out fuel q 0 (initial q) [] tree
 
+/-- Recover a formula with the proposed branching structure. Leaves
+    come from the selected source and its ordinary callees. -/
+def readProgram (p : Checked) (q : CheckedProc) (out : Nat) (shape : Tree) :
+    Option (Σ tree, Program p q out tree) := do
+  let n ← budget p q
+  let actual ← readWith p.findProc? out n q 0 (initial q) [] (some shape)
+  return ⟨actual.val, n, actual.property⟩
+
 def recognizeProgram? (p : Checked) (q : CheckedProc) (out : Nat) (tree : Tree) :
     Option (Program p q out tree) := do
-  let n ← budget p q
-  let h ← recognize p.findProc? q out n tree
-  return ⟨n, h.down⟩
+  let ⟨actual, program⟩ ← readProgram p q out tree
+  if eq : actual = tree then return eq ▸ program else none
 
 end Vive.Compiler.Correspondence.Conversion
