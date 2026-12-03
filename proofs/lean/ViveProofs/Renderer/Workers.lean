@@ -114,6 +114,7 @@ def SuppliedExit (q : CheckedProc) (ok : Bool) (slots : Slots) :=
   ∀ (i : Nat) v, q.decl.args[i]? = some v → q.decl.liveOnExit ok v → Present slots i
 
 private theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (layout : ScalarC.Workers.Signature q w) (live : Aligned w addr store slots)
     (site : q.code[pc]? = some (.ret ok)) : SuppliedExit q ok slots := by
   cases ready.localRule typed site with
   | ret h =>
@@ -123,7 +124,11 @@ private theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (
       simpa only [environment, Typing.env, List.toList_toArray, Proc.slots, List.getElem?_append_left inside] using hit
     have returned := h (v,i) (List.mem_zipIdx_iff_getElem?.mpr where_)
     simp only [environment, Typing.env, inside, if_true, needed] at returned
-    exact ready.supplied i returned.1
+    have count := congrArg List.length layout.1
+    simp only [List.length_map] at count
+    have param : i < w.params.length := count ▸ inside
+    have var : ScalarC.Workers.binding w i = some w.params[i] := by simp [ScalarC.Workers.binding,param]
+    exact ready.supplied i returned.1 (live.bound var)
 
 def Publishes (q : CheckedProc) (ran : Result (Stop × Memory)) :=
   ∀ ok slots m, ran = .ok (.returned ok slots,m) → SuppliedExit q ok slots
@@ -147,14 +152,14 @@ private theorem agrees_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
       intro ok out after eq
       cases eq
       cases InstructionStep.observed first with
-      | ret hit => exact ready.suppliedExit typed hit
+      | ret hit => exact ready.suppliedExit typed cert.signature live hit
 
 def Initialized (q : CheckedProc) (slots : Slots) : Prop :=
   ∀ (i : Nat) v, q.decl.slots[i]? = some v → v.live → Present slots i
 
 private theorem initialized_entry (h : Initialized q slots) :
     Supplied (Typing.entry (environment graph q notes)) slots := by
-  intro i need
+  intro i need _
   obtain ⟨_,found,used⟩ := need
   simp only [Typing.entry,Array.getElem?_mapIdx,environment,Typing.env,List.getElem?_toArray] at found
   obtain ⟨v,slot,rfl⟩ := Option.map_eq_some'.mp found

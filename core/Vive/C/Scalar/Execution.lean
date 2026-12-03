@@ -109,6 +109,7 @@ def Expr.eval (get : Lookup) : Expr → Option Number
     return ⟨table.ty,← table.elements[i.toNat]?⟩
 
 inductive Action where
+  | initializeConst (localIndex : Nat) (expr : Expr)
   | assign (dst : Object) (expr : Expr)
   | branch (test : Expr) (label : String)
   | overflow (op : Builtin) (x y : Expr) (dst : Object) (label : String)
@@ -125,6 +126,10 @@ abbrev Continuation := State → Option Exit
 def Action.exec (addr : Address) (k : Continuation) (a : Action) (s : State) : Option Exit := do
   let get := s.lookup addr
   match a with
+  | .initializeConst i e =>
+    let old ← s.locals i
+    let n ← e.eval get
+    k { s with locals := put s.locals i ⟨old.ty,some (old.ty.convert n.val),false⟩ }
   | .assign dst e => k (← s.write addr dst (← e.eval get).val)
   | .branch test label =>
     if (← test.eval get).val != 0 then return ⟨label,s.store⟩
