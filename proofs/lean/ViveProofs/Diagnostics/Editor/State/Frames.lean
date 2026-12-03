@@ -2,27 +2,39 @@
 import ViveProofs.Diagnostics.Editor.State.Loops
 import Vive.Editor.Physical
 
-/-! Frame places, headers, types and bounds inhabit the original editor document. -/
+/-! Frame indexing retains the original document, checked uses and editable body ranges. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
 namespace State
 open Vive.Editor
 
-@[simp] theorem headers (idx : Index) : (idx.headers docs sigs).doc = idx.doc := by
+structure Anchors where
+  doc : Document
+  uses : Std.HashMap Lean.Lsp.Position Symbol
+  bodies : Std.HashMap String Lean.Lsp.Range
+
+def anchors (i : Index) : Anchors := ⟨i.doc,i.uses,i.bodies⟩
+
+theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List α}
+    (stay : ∀ a s, anchors (f a s).run.value = anchors s)
+    (root : anchors start = a) : anchors (forIn xs start f) = a :=
+  (fixed anchors stay xs start).trans root
+
+@[simp] theorem headers_anchors (idx : Index) : anchors (idx.headers docs sigs) = anchors idx := by
   unfold Index.headers; index_loops
-  apply kept
+  apply fixed anchors
   intro f i; simp only [Id.run]; split <;> rfl
 
-@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds).doc = idx.doc := by
+@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds) = anchors idx := by
   unfold Index.frameSlots; index_loops
-  apply retained
+  apply retaining_anchors
   · rintro ⟨name,pc⟩ i
     simp only [Id.run]
     split <;> rfl
-  · apply retained
+  · apply retaining_anchors
     · intro n i; simp only [Id.run]; split <;> rfl
-    · apply kept
+    · apply fixed anchors
       intro s i; simp only [Id.run]; split <;> rfl
 
 theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))} {xs : List α}
@@ -30,24 +42,36 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
     (forIn xs start f).run.1.doc = start.1.doc :=
   fixed (fun s => s.1.doc) stay xs start
 
-@[simp] theorem frames (idx : Index) : (idx.frames procs).doc = idx.doc := by
+@[simp] theorem frames_anchors (idx : Index) : anchors (idx.frames procs) = anchors idx := by
   unfold Index.frames; index_loops
-  apply keptFirst
+  apply fixed (fun x : MProd Index _ => anchors x.1)
   rintro ⟨p,s⟩ ⟨i,stop⟩
   simp only [Id.run]
-  split <;> first | rfl | exact slots ..
+  split <;> first | rfl | exact slots_anchors ..
 
-@[simp] theorem types (idx : Index) : (idx.frameTypes docs units rs origin).doc = idx.doc := by
+@[simp] theorem types_anchors (idx : Index) : anchors (idx.frameTypes docs units rs origin) = anchors idx := by
   unfold Index.frameTypes; index_loops
-  apply kept
+  apply fixed anchors
   intro unit i
-  apply kept
+  apply fixed anchors
   intro d j
   cases h : Vive.Source.recordModifiers d.header.words with
   | mk one rest =>
     obtain ⟨two,words⟩ := rest
     simp only [Id.run,h]
     repeat' first | rfl | split
+
+@[simp] theorem headers (idx : Index) : (idx.headers docs sigs).doc = idx.doc :=
+  congrArg Anchors.doc (headers_anchors idx)
+
+@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds).doc = idx.doc :=
+  congrArg Anchors.doc (slots_anchors idx)
+
+@[simp] theorem frames (idx : Index) : (idx.frames procs).doc = idx.doc :=
+  congrArg Anchors.doc (frames_anchors idx)
+
+@[simp] theorem types (idx : Index) : (idx.frameTypes docs units rs origin).doc = idx.doc :=
+  congrArg Anchors.doc (types_anchors idx)
 
 
 end State
