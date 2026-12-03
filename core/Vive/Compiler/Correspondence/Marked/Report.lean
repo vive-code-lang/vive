@@ -8,13 +8,14 @@ open JsonOutput (Value object encode)
 
 private def proven : Value := ProofReport.proved
   ["Vive.Compiler.Correspondence.Marked.history_iff",
+   "Vive.Compiler.Correspondence.Marked.Certificate.partialRequest",
    "Vive.Compiler.Correspondence.Marked.Certificate.partialOrder",
    "Vive.Compiler.Correspondence.Marked.Certificate.partialOutcome"]
   ["At the first refusal in the leading sequence of marked acquisitions, each earlier owner is passed to its designated finalizer exactly once, in reverse acquisition order",
    "The caller carries the primary error through each terminal. A refusing replace terminal supplies the next error, including zero",
    "An out-of-domain error or active terminal word causes the remaining finalizers to run on the trap continuation"]
   ["Resolved source declarations, provider interfaces and scalar ABI. Active payloads have word shape",
-   "A completed ordinary serial Reference invocation with the declared arity. The claim covers the first refusal in the certified acquisition prefix"]
+   "An ordinary serial Reference invocation with the declared arity. The claim covers requests and the return after the first refusal in the certified acquisition prefix"]
 
 private def prefixClaim (c : Expression.Source) (q : CheckedProc) (marked : Nat) : Value := Id.run do
   let (result, reached) := match certify c q with
@@ -29,6 +30,8 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) : Value :=
   | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
   | .ok _ => ProofReport.proved
     ["Vive.Compiler.Correspondence.Marked.Body.Certificate.execution",
+     "Vive.Compiler.Correspondence.Marked.Body.Certificate.issues",
+     "Vive.Compiler.Correspondence.Marked.Body.Issues.terminal",
      "Vive.Compiler.Correspondence.Marked.Body.Evaluates.unique",
      "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition",
      "Vive.Compiler.Correspondence.Marked.Body.fits_exact",
@@ -38,7 +41,7 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) : Value :=
      "Each remaining marked owner reaches its designated finalizer exactly once in reverse acquisition order. A refusing replace terminal supplies the next error",
      "Checked malformed payloads switch to trap cleanup. The public result matches the success value, carried error or trap of this source invocation"]
     ["Resolved source annotations, selected helper names and declared provider contracts, including parameter modes and active word shapes. Results from selected helpers use their declared layout",
-     "A completed ordinary serial Reference invocation with the declared arity. Helper bodies are observed through their actual calls and replies"]
+     "An ordinary serial Reference invocation with the declared arity. Requests are observed at call preparation and publication at the worker return"]
 
 def claims (c : Expression.Source) (q : CheckedProc) : List (String × Value) :=
   let marked := count c
@@ -63,12 +66,14 @@ def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : 
     | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
     | .ok _ => ProofReport.proved
       ["Vive.Compiler.Correspondence.Marked.Graph.Certificate.atReturn",
-       "Vive.Compiler.Correspondence.Marked.Graph.Certificate.everyReturn",
+       "Vive.Compiler.Correspondence.Marked.Graph.Certificate.atRequest",
+       "Vive.Compiler.Correspondence.Marked.Body.Issues.terminal",
        "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition"]
-      ["At each reached return of a marked worker, its calls follow the worker's own lexical evaluation and cleanup protocol with the actual arguments of that invocation",
+      ["At each prepared call in a marked worker, the target and arguments follow the lexical body or take the next owner to its terminal, before the callee replies",
+       "At each reached return of a marked worker, its calls follow the worker's own lexical evaluation and cleanup protocol with the actual arguments of that invocation",
        "Pending owners reach their finalizers in reverse acquisition order with the specified error precedence. The rule applies at any call depth, including while another marked caller is suspended"]
       ["Retained, resolved brace definitions and declared provider contracts with the selected helper layouts and active word shapes",
-       "Any finite ordinary serial Reference prefix from a selected root with the declared arity. The claim applies at a reached worker return"]
+       "Any finite ordinary serial Reference prefix from a selected root with the declared arity. The claim applies at a prepared call or reached worker return"]
   let .object fields := claim | return []
   let workers := result.workers.map fun w => object [("name",encode w.name),("markedBindings",encode w.bindings)]
   return [("markedWorkers",object (fields ++ [("workers",.array workers)]))]

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Expression
-import ViveProofs.Parser.Type
+import ViveProofs.Parser.StatementSyntax
 
 /-!
 # Production Surface parsing
@@ -10,9 +9,14 @@ that successful reads preserve the token array, source path and scope
 and move the cursor forward. `reference_iff` and `typeRef_iff` specify
 qualified names and types with their original source locations.
 
-`lexed_expression_iff` identifies the ordinary expression parser with
-an inductive syntax over located tokens. It determines primary forms,
-calls, match values, postfix selectors, comparison grouping, all binary
-levels in S-EXPR-001 and the exact ending cursor. The block inside a
-spawned task is parameterized by its production read.
+`value_iff`, `statement_iff` and `block_iff` equate the ordinary
+production readers with an inductive grammar over located tokens.
+It determines the AST, all binary levels in S-EXPR-001, collected
+calls, statement heads and the ending cursor. `parseBody_iff` includes
+lexing and the terminal marker at the standalone body entry point.
+
+`expression_syntax`, `statement_syntax` and `block_syntax` project the
+entire consumed segment onto its named production in any EBNF supplying
+`statementShapes`. Their premises require ordinary mode, the operator
+table guaranteed by the lexer, and plain names in the value scope.
 -/

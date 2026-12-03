@@ -88,3 +88,15 @@ run_cmd
   let expected := (Diagnostics.Site.mk fail "fork.vive:4").message
   unless report.fault == some expected do
     throwError "expected {expected} after join, got {reprStr report.fault}"
+
+run_cmd
+  -- Preparation of a later procedure may fail while an earlier
+  -- procedure is being resolved. The earlier body's first error wins.
+  for (operation,cause) in [("set missing 7","unknown slot 'missing'"),
+      ("call missing ?","unknown procedure 'missing'")] do
+    let text := String.intercalate "\n" [
+      "proc first in - ok - err -","  " ++ operation,"  set other 11","  return ok","end",
+      "proc later in - ok - err -","  call absent ?","  return ok","end"]
+    let .error msg := Vive.Compiler.fromFiles {texts := [("order.vive",text)]}
+      | throwError "accepted invalid procedure"
+    unless msg == s!"order.vive:2: {cause}" do throwError "incorrect first diagnostic {msg}"

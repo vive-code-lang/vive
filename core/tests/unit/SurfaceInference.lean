@@ -175,3 +175,7 @@ private def bindingSyntax (stmt : String) :=
 #guard !(bindingSyntax "y:D := x else;").isOk
 #guard !(bindingSyntax "y := x; y = x else;").isOk
 #guard (bindingSyntax "Done := probe(x) else { return x; }").isOk
+
+-- A braced match starts with a pattern in all three positions.
+#guard ["match x {}", "return match x {};", "y := match x {};"].all fun stmt =>
+  !(parseBody "match.vive" ("{ " ++ stmt ++ " }") 1).isOk

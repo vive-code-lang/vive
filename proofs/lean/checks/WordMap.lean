@@ -9,6 +9,8 @@ open ViveProofs Vive.Core.Reference.Library.WordMap
 run_cmd
   let source := "module maps;
 import std.hashmap as h;
+pub init(n:h.Count)->Result[h.Map,h.Refused] { return h.init(n); }
+pub clear(edit m:h.Map)->Result[h.Done,h.Refused] { return h.clear(m); }
 pub len(view m:h.Map)->Result[h.Count,h.Refused] { return h.len(m); }
 pub capacity(view m:h.Map)->Result[h.Count,h.Refused] { return h.capacity(m); }
 pub is_empty(view m:h.Map)->Result[Bool,h.Refused] { return h.is_empty(m); }
@@ -19,6 +21,10 @@ pub release(take m:h.Map)->Result[h.Done,h.Done] { return h.release(m); }"
     ("std/hashmap.vive", ← IO.FS.readFile "../../surface/std/hashmap.vive")]
   let files ← Supplied.Snapshot.load "maps.vive" "../../core/std/owned_hash_map.vive" overlay
   let select ← IO.ofExcept (Supplied.prepare files)
+  let init ← IO.ofExcept <| select "init" >>= Libraries.WordMap.inspectInit
+  IO.println s!"std.hashmap.init: at most {init.worker.steps} Reference instructions"
+  let clear ← IO.ofExcept <| select "clear" >>= Libraries.WordMap.inspectClear
+  IO.println s!"std.hashmap.clear: {clear.worker.cost.fixed} + {clear.worker.cost.rate} per resident"
   for q in Query.all do
     let cert ← IO.ofExcept <| select q.name >>= fun selected => Libraries.WordMap.inspect selected q
     IO.println s!"std.hashmap.{q.name}: {cert.worker.cost.fixed} + {cert.worker.cost.rate} per skipped bucket"

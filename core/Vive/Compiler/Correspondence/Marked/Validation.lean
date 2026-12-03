@@ -12,24 +12,24 @@ open Core Reference
 
 private def Valid (q : CheckedProc) (pc index : Nat) (regs : Registers)
     (facts : Facts) (plan : Protocol) : Prop :=
-  ∀ {env slots p policy σ} {oracle : Provider.Oracle σ} {m h trace ok out n k},
+  ∀ {env slots p policy σ} {oracle : Provider.Oracle σ} {m h trace point n k},
     env.calls.drop index = trace → Agrees env regs slots → Holds env facts →
-    History p policy oracle q pc slots m h trace ok out n k → Accepts env ok out plan trace
+    Observes p policy oracle q pc slots m h trace point n k → Allows env point plan trace
 
 private theorem Valid.reduce (tail : Valid q pc i regs facts (plan.reduce facts)) :
     Valid q pc i regs facts plan := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
+  intro _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
   exact (tail tape agree known run).ofReduce known
 
 private theorem Valid.returns (site : q.code[pc]? = some (.ret ok)) (written : binds regs outputs) :
     Valid q pc i regs facts (.returns ok outputs) := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ agree _ run
+  intro _ _ _ _ _ _ _ _ _ _ _ _ _ agree _ run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.ret.injEq]
   exact .returns (agree.fits written)
 
 private theorem Valid.jump (site : q.code[pc]? = some (.jump next)) (rest : Valid q next i regs facts plan) :
     Valid q pc i regs facts plan := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
+  intro _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.jump.injEq]
   rename_i _ tail
   exact rest tape agree known tail
@@ -38,7 +38,7 @@ private theorem Valid.transfer (site : q.code[pc]? = some (.step op yes no))
     (step : Marked.transfer regs op = some (bit, next))
     (rest : Valid q (if bit then yes else no) i next facts plan) :
     Valid q pc i regs facts plan := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
+  intro _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
   case op hit raw tail =>
     obtain ⟨same, transferred⟩ := agree.transfer step raw
@@ -51,7 +51,7 @@ private theorem Valid.cmp (site : q.code[pc]? = some (.step (.cmp fn a b) yes no
     (next : ∀ bit, (∀ v, t.known facts = some v → bit = v) →
       Valid q (if bit then yes else no) i regs ((t, bit) :: facts) plan) :
     Valid q pc i regs facts plan := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
+  intro _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
   case op fetch raw tail =>
     obtain ⟨value, slots⟩ := agree.cmp raw
@@ -71,10 +71,14 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
     (actuals : binds (Registers.actuals regs args) inputs)
     (rest : ∀ bit, Valid q (if bit then yes else no) (i+1) (regs.resume args i) facts (next bit)) :
     Valid q pc i regs facts (.call name inputs next) := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
+  intro _ _ _ _ _ _ _ _ _ _ _ _ tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
   case op fetch ran tail => simp [runOp, throw] at ran
   case denied fetch pre tail => simp [prepare_empty] at pre
+  case request fetch pre =>
+    simp only [prepare_empty, Except.ok.injEq, Option.some.injEq, Prod.mk.injEq] at pre
+    obtain ⟨rfl, rfl⟩ := pre
+    exact .request ((agree.actuals args).fits actuals)
   all_goals
     rename_i pre _ tail
     obtain ⟨reply, suffix⟩ := tape_next tape
@@ -84,7 +88,7 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
       (rest _ suffix (agree.resume reply args) known tail)
 
 private theorem Valid.free : Valid q pc i regs facts .free := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+  intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
   exact .free
 
 private def isFree : Protocol → Bool
@@ -157,17 +161,22 @@ private def derive (q : CheckedProc) (fuel pc index : Nat) (regs : Registers)
     return ⟨Valid.reduce checked.down⟩
 
 structure Validation (q : CheckedProc) (plan : Protocol) : Prop where
-  accepts : ∀ {args p policy σ} {oracle : Provider.Oracle σ} {m h trace ok out n k},
+  allows : ∀ {args p policy σ} {oracle : Provider.Oracle σ} {m h trace point n k},
     args.size = q.decl.args.length →
-    History p policy oracle q 0 (entrySlots q args) m h trace ok out n k →
-    Accepts ⟨entrySlots q args, trace⟩ ok out plan trace
+    Observes p policy oracle q 0 (entrySlots q args) m h trace point n k →
+    Allows ⟨entrySlots q args, trace⟩ point plan trace
+
+theorem Validation.accepts (valid : Validation q plan) (count : args.size = q.decl.args.length)
+    (ran : History p policy oracle q 0 (entrySlots q args) m h trace ok out n k) :
+    Accepts ⟨entrySlots q args, trace⟩ ok out plan trace :=
+  valid.allows count ran
 
 /-- Validate the supplied protocol against the selected frame. The reader
 walks at most the number of instructions along an acyclic path. -/
 def validate (q : CheckedProc) (plan : Protocol) : Result (PLift (Validation q plan)) := do
   let valid ← derive q q.code.size 0 0 (Registers.start q.decl.slots.length) [] plan
   return ⟨⟨by
-    intro args _ _ _ _ _ _ trace _ _ _ _ count ran
+    intro args _ _ _ _ _ _ trace _ _ _ count ran
     let env : Tape := ⟨entrySlots q args, trace⟩
     have width : env.initial.size = q.decl.slots.length := by
       simp [env, entrySlots, Proc.slots, count]

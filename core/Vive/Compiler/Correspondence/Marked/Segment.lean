@@ -46,8 +46,8 @@ inductive Segment (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle �
         (trace ++ [⟨name, actual, out.ok, out.slots⟩])
 
 private theorem Segment.follow (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
-    (tail : History p policy oracle q pc s m h rest ok r mem host) :
-    History p policy oracle q 0 (entrySlots q args) m₀ h₀ (trace ++ rest) ok r mem host := by
+    (tail : Observes p policy oracle q pc s m h rest point mem host) :
+    Observes p policy oracle q 0 (entrySlots q args) m₀ h₀ (trace ++ rest) point mem host := by
   induction seen generalizing rest with
   | start => exact tail
   | jump _ site ih => exact ih (.jump site tail)
@@ -63,6 +63,14 @@ theorem Segment.returned (seen : Segment p policy oracle q args m₀ h₀ pc s m
     (fetch : q.code[pc]? = some (.ret ok)) :
     History p policy oracle q 0 (entrySlots q args) m₀ h₀ trace ok s m h := by
   simpa using seen.follow (.ret fetch)
+
+/-- The exchange list at a prepared operation contains exactly the
+completed replies that precede this request. -/
+theorem Segment.request (seen : Segment p policy oracle q args m₀ h₀ pc s m h trace)
+    (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y n))
+    (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
+    Observes p policy oracle q 0 (entrySlots q args) m₀ h₀ trace (.request name actual) m h := by
+  simpa using seen.follow (.request fetch prepared)
 
 /-- The actual path into each suspended call, including its caller's
 partial exchanges and the live callee's exact prepared arguments. -/

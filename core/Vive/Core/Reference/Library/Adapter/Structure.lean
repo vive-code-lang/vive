@@ -70,6 +70,13 @@ def structured? (e : World I W V) (op : Op) (s : Structured W V) (m : Nat) :
         simp only [World.structured,runOp,Structured.live (e x) h,Payload.value,Fields.mapped,Structured.writes,
           Env.put,Env.value,bind,Except.bind,pure,Except.pure]⟩
     | _ => none
+  | .inject dst tag is => match h : is.mapM s.slot with
+    | none => none
+    | some ps =>
+      let v := Payload.tuple (.word (.lit tag.toUInt64) :: ps)
+      some ⟨true,(s.clear is).set! dst v.symbol,m,fun x => by
+        simp only [World.structured,runOp,s.collect (e x) is h,Env.put,Env.clear,Payload.render,v,
+          Payload.value_tuple,bind,Except.bind,pure,Except.pure]; rfl⟩
   | .pack dst is => match h : is.mapM s.slot with
     | none => none
     | some ps => some ⟨true,(s.clear is).set! dst (Payload.tuple ps).symbol,m,fun x => by
