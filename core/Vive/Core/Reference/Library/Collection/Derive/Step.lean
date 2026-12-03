@@ -15,6 +15,11 @@ def question? (f : Frame) : Op → Option Question
   | .openSlice _ i start size => do
     return .range (← locate? f i).source (← word? f start) (← word? f size)
   | .borrowCell _ i pos => do return .has (← locate? f i).source (← word? f pos)
+  | .load _ i a => do return .fits (← locate? f i).source (← word? f a) 1
+  | .byteLoad _ i a layout => do return .fits (← locate? f i).source (← word? f a) (Load.width layout)
+  | .openSpan _ i a z | .openWindow ⟨_,i,a,z,none⟩ => do
+    return .fits (← locate? f i).source (← word? f a) (← word? f z)
+  | .divmod _ _ _ d => do return .cmp .eq (← word? f d) 0
   | .releaseEmpty i => do return .empty (← locate? f i).source
   | _ => none
 private def action? (f : Frame) : Op → Option Action

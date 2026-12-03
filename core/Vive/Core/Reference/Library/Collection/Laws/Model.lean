@@ -28,9 +28,9 @@ theorem read (r : Input) (xs n t) :
 @[simp] theorem evaluateArg (r : Input) (n : String) : evaluate r (arg n) = r.scalar n := rfl
 @[simp] theorem evaluateLength (r : Input) (s : Source) : evaluate r (length s) = (s.len r).toUInt64 := rfl
 @[simp] theorem evaluateSub (r : Input) (a b : Scalar) : evaluate r (a-b)=evaluate r a-evaluate r b :=
-  Adapter.Formula.eval_sub ..
+  Adapter.Formula.evalWith_binary ..
 @[simp] theorem evaluateAdd (r : Input) (a b : Scalar) : evaluate r (a+b)=evaluate r a+evaluate r b :=
-  Adapter.Formula.eval_add ..
+  Adapter.Formula.evalWith_binary ..
 @[simp] theorem digit (r : Input) (n : Nat) : evaluate r (OfNat.ofNat n : Scalar) = n.toUInt64 := rfl
 @[simp] theorem atArg (r : Input) (n : String) : index r (arg n) = (r.scalar n).toNat := rfl
 @[simp] theorem atZero (r : Input) : index r 0=0 := rfl
@@ -45,11 +45,12 @@ theorem add (r : Input) (h : index r a+index r b < 2^64) : index r (a+b)=index r
   unfold index at *
   rw [evaluateAdd,UInt64.toNat_add,Nat.mod_eq_of_lt h]
 
-def dense (s : Source) := s.kind ≠ .sparse
+def dense (s : Source) : Prop := Store.dense s.kind
 def bounded (s : Source) (r : Input) := s.len r < 2^64
 theorem length (r : Input) (h : dense s) : (s.view r).size=s.len r := Store.length _ h
 theorem get (r : Input) (h : dense s) : s.get r i=(s.view r)[i]? := by
-  rcases s with ⟨_ | _ | _ | _,name⟩ <;> try contradiction
+  rcases s with ⟨f,name⟩
+  cases f <;> try contradiction
   all_goals rfl
 theorem isSome (r : Input) (h : dense s) : (s.get r i).isSome=decide (i < s.len r) := by
   rw [get r h,←length r h]

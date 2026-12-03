@@ -15,6 +15,9 @@ def asStore? : (k : Form) → (v : Value) → Option {d : Store k // Store.raw d
   | .slice,.slice data lo hi =>
     if h : lo ≤ hi ∧ hi ≤ data.size then some ⟨⟨data,lo,hi,h.1,h.2⟩,rfl⟩ else none
   | .compact,.compact n state => some ⟨(n,state),rfl⟩
+  | .owner,.owner id cells => some ⟨(id,cells),rfl⟩
+  | .span,.span w => some ⟨w,rfl⟩
+  | .bytes,.byteView s => some ⟨s,rfl⟩
   | _,_ => none
 
 abbrev Read (t : Term) (v : Value) := Evidence (fun r => value r t=v)
