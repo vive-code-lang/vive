@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Library.WordMap.Init.Model
 import Vive.Core.Reference.Library.WordMap.Buckets
 import Vive.Core.Reference.Library.Adapter.Structure
-import Vive.Core.Reference.Library.Adapter.Partition
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Check initialization through the selected capacity worker, allocation,
     record construction and public Result injection. The scalar reservation
@@ -113,23 +113,21 @@ private theorem mem_val (x : Sample s) : (env x).memory (final s) = x.val.final 
   rw [Request.final,Request.picked,x.property]
   cases s <;> rfl
 
-private def Correct (p : Checked) (proc : CheckedProc) (s : Status) (_ fuel : Nat) :=
-  ∀ r : Request, r.status = s → Returns p r.policy fuel (Machine.frame proc (args r)) r.memory true (output r) r.final
+def spec (r : Request) : Call := ⟨args r,r.memory,r.policy,0,true,output r,r.final⟩
 
-private def validate [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (s : Status) :
-    Option (Plan (Correct p proc s)) := do
-  let cert ← (reader p s).check proc begin_ (out s) true (final := final s)
-  return ⟨⟨cert.cost.fixed,0⟩,fun n _ le r h => by
-    let x : Sample s := ⟨r,h⟩
-    simp only [Cost.bound,Nat.zero_mul,Nat.add_zero] at le
-    have run := (cert.executes x).extend le
-    rw [out_val,mem_val] at run
-    exact run⟩
+def paths [DecidableEq Instr] (p : Checked) : Cases spec Status Mark (Payload Mark Unit) p where
+  all := Status.all
+  covers := Status.covers
+  classify := Request.status
+  world _ := env
+  pattern s := ⟨begin_,true,out s,final s⟩
+  meaning _ x := by simp only [Pattern.eval,out_val,mem_val]; rfl
+  reader := reader p
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) := do
   if h : signature proc then
-    let plan ← Plan.partition Status.all Status.covers (validate p proc)
-    return ⟨h,plan.cost.fixed,fun r => plan.proves 0 _ (Nat.le_refl _) r.status r rfl⟩
+    let c ← (paths p).certify? proc
+    return ⟨h,c.cost.fixed,c.executes⟩
   none
 
 end Init
