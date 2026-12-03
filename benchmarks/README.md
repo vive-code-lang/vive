@@ -38,7 +38,7 @@ The default suite includes procedures from the [FFmpeg](https://github.com/vive-
 ./benchmarks/bench check --area ffmpeg --area defradb --out "$bench_dir/applications"
 ```
 
-The first command uses Git to populate `ports/ffmpeg` and `ports/defradb` from their respective projects. Only the application source subtrees are checked out. Run it again after updating Vive to apply any new pins. If a change conflicts with a local edit, move the edited directory aside and retry. Application revisions and local edits to tracked sources are recorded in the `applications` field of the prepared manifest, verification and timing reports. The build and timing commands use local files, so a prepared directory can run offline on another host. The `core`, `stdlib` and `surface` native cases have their inputs in this checkout.
+The first command uses Git to populate `ports/ffmpeg` and `ports/defradb` from their respective projects. Only the application source subtrees are checked out. Run it again after updating Vive to apply any new pins. If a change conflicts with a local edit, move the edited directory aside and retry. The `applications` field in the prepared manifest and the verification and timing reports gives each source revision and whether its tracked files have local edits. The build and timing commands use local files, so a prepared directory can run offline on another host. The `core`, `stdlib` and `surface` native cases have their inputs in this checkout.
 
 ## Compare alternatives
 

@@ -9,8 +9,8 @@ from .toolchain_sources import issuer_lock
 
 
 PINS = {
-    "ffmpeg": "9b4b8b2c3b0601a29b1e2043c4751878245bf09c",
-    "defradb": "27424d85333182246ef00449997cf9dd968e3ed1",
+    "ffmpeg": "08850df572c7c2339299295cc10fba5395b85401",
+    "defradb": "2003d646972e561ca0f04167f3d849affe341455",
 }
 
 
