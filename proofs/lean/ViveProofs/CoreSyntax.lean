@@ -82,4 +82,10 @@ types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the
 malformed-hex and overflow diagnostics and the register operand case.
+`Physical.Bytes.source_iff` starts from the actual declaration text.
+`ByteDeclaration.by_byte` and `.by_name` give unique fields and
+`Fits.within` bounds every occupied byte. `Ebnf.ByteRules.notation_iff`
+characterizes the byte declaration’s grammar terminals, and
+`Ebnf.Reference.readByteFields` recovers them from an accepted layout.
+The five terminals of each field concatenate to its original word.
 -/
