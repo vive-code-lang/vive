@@ -71,11 +71,8 @@ private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (
     else none
   | .step (.object op) y n,.object cmd =>
     if shape : s.object op ∧ Inspectable op then
-      if have_ : expected s.homes op (C.label y) (C.label n) true = some cmd then
-        some ⟨.object shape.1 shape.2 have_⟩
-      else if have_ : expected s.homes op (C.label y) (C.label n) false = some cmd then
-        some ⟨.object shape.1 shape.2 have_⟩
-      else none
+      (matchCommand? s.homes op (C.label y) (C.label n) cmd).map fun hit =>
+        ⟨.object shape.1 shape.2 hit.property⟩
     else none
   | _,_ => none
 
