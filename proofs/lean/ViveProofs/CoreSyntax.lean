@@ -21,6 +21,7 @@ import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
+import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -377,6 +378,13 @@ macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
 `Header.assembly_iff` describes the signature indexed at the block header.
 `inventory` locates the corresponding worker in the frontend, where
 `Indexed.signature` recovers its expanded frame.
+
+`Ebnf.Reference.assembly_iff` proves that the physical reader succeeds
+exactly when the header and all target sections admit their Core grammar
+productions at the original row and clause boundaries.
+`Ebnf.Assembly.Source.original` derives `storage-assembly` for the same
+words, including each raw instruction and the final `end`.
+
 `Physical.Assembly.template_iff` characterizes named input and output
 references with an optional register modifier and a closing bracket.
 `checked` traces operand names and live slots from Core admission to
