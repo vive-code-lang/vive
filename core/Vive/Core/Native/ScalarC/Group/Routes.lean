@@ -18,9 +18,9 @@ open Vive.C.Scalar
 
 abbrev Key := String × String
 
-abbrev Entry (q : CheckedProc) (w : Worker) :=
+abbrev Entry (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
   Typing.body q ∧ Workers.Signature q w ∧ VacantLocals q q.decl.locals.length ∧
-    (∀ s ∈ q.decl.locals, s.live = false) ∧ w.entry = C.label 0 ∧ 0 ∈ Workers.positions q w
+    (∀ s ∈ q.decl.locals, s.live = false) ∧ w.entry = C.label 0 ∧ 0 ∈ pcs
 
 structure Member (p : Checked) (texts : List String) where
   key : Key
@@ -28,15 +28,16 @@ structure Member (p : Checked) (texts : List String) where
   source : p.findProc? key.1 = some proc
   definition : Definition texts key.2
   resolved : Worker.resolve texts key.2 = some definition.worker
-  entry : Entry proc definition.worker
+  pcs : List Nat
+  entry : Entry proc definition.worker pcs
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
-abbrev Member.pcs (f : Member p texts) := Workers.positions f.proc f.worker
 
 def member (p : Checked) (texts : List String) (key : Key) : Result (Member p texts) :=
   match src : p.findProc? key.1, dst : Worker.locate key.2 texts with
   | some q,some d =>
-    if h : Entry q d.worker then .ok ⟨key,q,src,d,by rw [Worker.resolve,dst]; rfl,h⟩
+    let pcs := Workers.positions q d.worker
+    if h : Entry q d.worker pcs then .ok ⟨key,q,src,d,by rw [Worker.resolve,dst]; rfl,pcs,h⟩
     else .error s!"{key.1}: unsupported scalar frame"
   | none,_ => .error s!"{key.1}: missing source worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
