@@ -3,13 +3,13 @@ import Vive.C.Scalar.Worker.Body
 
 /-! Objects referenced by scalar expressions and statements. The
     runtime choice of a conditional can require the types of both
-    operands. A compile-time query observes only the syntax. -/
+    operands. The read set includes operands in unevaluated contexts. -/
 namespace Vive.C.Scalar.Scoped
 
 def references : Expr → List Object
   | .load p => [p]
-  | .literal .. | .compileTime _ => []
-  | .index _ e | .cast _ e | .unary _ e | .unpredictable e | .builtinCount _ e | .wordCount _ e => references e
+  | .literal .. => []
+  | .compileTime e | .index _ e | .cast _ e | .unary _ e | .unpredictable e | .builtinCount _ e | .wordCount _ e => references e
   | .binary _ a b | .andAlso a b | .orElse a b | .elementwise _ a b | .wordExtreme _ a b | .wordLanes _ _ a b => references a ++ references b
   | .cond t a b | .wordSelect t a b => references t ++ references a ++ references b
 

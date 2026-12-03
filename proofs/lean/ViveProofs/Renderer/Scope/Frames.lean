@@ -10,12 +10,23 @@ open Vive.C.Scalar Vive.C.Scalar.Scoped
 variable {h c : Worker} {v : View} {site : Invocation}
 
 theorem parameter (i : Nat) (valid : i < c.params.length) : (frame h c).visible i := by
-  simp only [frame,Worker.vars,List.length_append,decide_eq_true_eq]
-  omega
+  have live : i < c.vars.length := by simp only [Worker.vars,List.length_append]; omega
+  unfold frame
+  split <;> simp_all
+
+theorem address (same : Extends h c) (v : Variable) (hit : v ∈ c.vars) :
+    h.address v.place = c.address v.place := by
+  obtain ⟨tail,eq⟩ := same.2
+  have member : v.place ∈ c.vars.map Variable.place := List.mem_map.mpr ⟨v,hit,rfl⟩
+  unfold Worker.address
+  simp [←eq,List.idxOf_append,member]
 
 theorem allocation (same : Extends h c) (xs : List Int) :
     (frame h c).cut (h.storage xs) = c.storage xs := by
   funext i
+  by_cases eq : h.vars = c.vars
+  · simp [frame,View.cut,clip,Worker.storage,eq]
+  simp only [frame,View.cut,clip,eq,↓reduceIte]
   obtain ⟨tail,eq⟩ := same.2
   by_cases live : i < c.vars.length
   · simp [frame,View.cut,clip,Worker.storage,live,←eq,List.getElem?_append_left live]
