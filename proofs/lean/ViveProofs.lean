@@ -9,3 +9,4 @@ import ViveProofs.Surface
 import ViveProofs.Packages
 import ViveProofs.Protocols
 import ViveProofs.Specification
+import ViveProofs.Expressions

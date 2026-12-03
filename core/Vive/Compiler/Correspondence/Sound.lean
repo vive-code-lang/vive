@@ -59,12 +59,31 @@ private theorem octet (v : ByteView) (m : Memory) (i : Nat) :
   simp [ByteView.wordAt, ByteLayout.bytes, ByteLayout.shiftAt, ByteLayout.bigEndian]
   rfl
 
-/-- Any ordinary run realizes the same argument values, guards, order of
-    reads, writes and calls, final result and final memory. -/
-theorem Derivation.sound (summary : Derivation q.code result pc t shape meaning)
+/-- The physical result at an ordinary exit. A refused primitive leaves
+    it vacant. A call can also restore slots from its own exit contract. -/
+structure Realization (p : Checked) (policy : RunPolicy) (result : Symbol)
+    (actions : List Action) (env : Env) (m : Memory) (ok : Bool) (slot : Option Value) (final : Memory) : Prop where
+  evaluation : Evaluation p policy result actions env m ok (if ok then slot else none) final
+  callFree : (∀ n args, .call n args ∉ actions) → Evaluation p policy result actions env m ok slot final
+
+protected theorem Realization.done (value : Symbol.get env result = some v) :
+    Realization p policy result [] env m true v m :=
+  ⟨.done value, fun _ => .done value⟩
+
+protected theorem Realization.refused (step : Performed p policy env m a false outputs after) :
+    Realization p policy result (a::rest) env m false none after :=
+  ⟨.refused step, fun _ => .refused step⟩
+
+protected theorem Realization.next (head : Performed p policy env m a true outputs after)
+    (tail : Realization p policy result rest (env.push outputs) after ok slot final) :
+    Realization p policy result (a::rest) env m ok slot final :=
+  ⟨.next head tail.evaluation, fun noCalls =>
+    .next head (tail.callFree fun n args in_ => noCalls n args (.tail a in_))⟩
+
+theorem Derivation.realizes (summary : Derivation q.code result pc t shape meaning)
     (clock : env.size = t) (inputs : Models env shape s)
     (h : Run p policy q pc s m ok slots final) :
-    Evaluation p policy meaning.result meaning.actions env m ok (if ok then slots[result]! else none) final := by
+    Realization p policy meaning.result meaning.actions env m ok slots[result]! final := by
   induction summary generalizing env s m with
   | done fetch =>
     obtain ⟨rfl,rfl,rfl⟩ := returned h fetch
@@ -88,7 +107,8 @@ theorem Derivation.sound (summary : Derivation q.code result pc t shape meaning)
     split at eq <;> cases eq
     · rename_i zero
       simp [bne,zero] at divided
-      obtain ⟨rfl,_,rfl⟩ := failed stop inputs tail
+      obtain ⟨rfl,empty,rfl⟩ := failed stop inputs tail
+      rw [empty]
       exact .refused divided
     · rename_i nonzero
       simp [bne,nonzero] at divided
@@ -150,7 +170,15 @@ theorem Derivation.sound (summary : Derivation q.code result pc t shape meaning)
     rw [clock] at resume
     cases answer
     · obtain ⟨rfl,_,rfl⟩ := returned tail stop
-      exact .refused invoked
+      exact ⟨.refused invoked,fun noCalls => (noCalls _ _ (.head _)).elim⟩
     · exact .next invoked (ih (by simp [clock]) resume tail)
+
+/-- Any ordinary run realizes the same argument values, guards, order of
+    reads, writes and calls, final result and final memory. -/
+theorem Derivation.sound (summary : Derivation q.code result pc t shape meaning)
+    (clock : env.size = t) (inputs : Models env shape s)
+    (h : Run p policy q pc s m ok slots final) :
+    Evaluation p policy meaning.result meaning.actions env m ok (if ok then slots[result]! else none) final :=
+  (summary.realizes clock inputs h).evaluation
 
 end Vive.Compiler.Correspondence

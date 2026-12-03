@@ -1,0 +1,18 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Expressions.Reader
+import ViveProofs.Expressions.Boolean
+
+/-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
+    statement body and the selected Core worker.
+
+    * `Expressions.WordProcedure.exec` interprets names, literals,
+      bindings, assignments, unary negation and 15 binary word operators.
+      Each operator resolves its own checked or wrapping behavior. Entry
+      guards check the declared unsigned parameter domains.
+    * `Expressions.Boolean.Certificate.history` gives the exact comparison
+      trace for a validated condition. `Expressions.Boolean.Certificate.exec`
+      relates its short-circuit result to execution of the selected worker.
+
+    The arithmetic result requires the compiler’s expression certificate.
+    The predicate result uses a structural check of the selected branches.
+    Both evaluate parsed and resolved Surface syntax directly. -/
