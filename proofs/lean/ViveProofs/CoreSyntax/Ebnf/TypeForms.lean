@@ -2,10 +2,9 @@
 import ViveProofs.CoreSyntax.Ebnf.Constructors
 import ViveProofs.Wire.Decimal
 
-/-! Every physical storage type accepted with angle-bracket syntax
-    has an EBNF derivation that spells the source with whitespace
-    removed. Every accepted type, including the dotted slice shorthand,
-    has a derivation spelling its canonical rendering. -/
+/-! Every physical storage type has EBNF derivations for the
+    compact source and the canonical rendering, including dotted
+    slice prefixes at any depth in the original spelling. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Grammar (Supplies)
 open Types (applied Form)
@@ -37,22 +36,26 @@ private theorem source_range (rules : Supplies g constructors) (num : Numbers g)
     exact interval_type rules num r.1 r.2.1 d.rep
 
 theorem source_type (rules : Supplies g constructors) (num : Numbers g) (input : Form source t) :
-    '.' ∉ source.toList → Packed g storageType (compact source) := by
-  apply input.induct (P := fun src _ => '.' ∉ src.toList → Packed g storageType (compact src))
-  · intro s elem size n t head count pos child clear
-    rw [head.spell clear]
+    Packed g storageType (compact source) := by
+  apply input.induct (P := fun src _ => Packed g storageType (compact src))
+  · intro s elem size n t head count pos child
+    rw [head.explicit (by decide)]
     simp only [List.map_cons,List.map_nil,two,Types.packed_nat count]
-    exact array_type rules (child (fun m => clear (head.fromSource (a := elem) (by simp) m))) count
-  · intro s args d head range clear
-    rw [head.spell clear]
+    exact array_type rules child count
+  · intro s args d head range
+    rw [head.explicit (by decide)]
     exact source_range rules num range
-  · intro s name args ts head kind children clear
-    rw [head.spell clear]
-    apply named_type rules (Types.Head.name head)
-    intro x mem
-    obtain ⟨y,m,rfl⟩ := List.mem_map.mp mem
-    obtain ⟨_,_,inc⟩ := children.left m
-    exact inc (fun h => clear (head.fromSource m h))
+  · intro s name args ts head kind children
+    rcases head.spelling with angle | ⟨_,x,_,single,dot⟩
+    · rw [angle]
+      apply named_type rules (Types.Head.name head)
+      intro dest mem
+      obtain ⟨y,m,rfl⟩ := List.mem_map.mp mem
+      obtain ⟨_,_,inc⟩ := children.left m
+      exact inc
+    · rw [dot]
+      obtain ⟨_,_,inc⟩ := children.left (x := x) (by simp [single])
+      exact dotted_type rules inc
 
 private theorem natural (n : Nat) : Text.Natural (toString n) n := by
   have d : Wire.Numeral n (toString n).toList := (Wire.decimal_iff (.ofNat n) _).mpr rfl

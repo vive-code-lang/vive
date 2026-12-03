@@ -67,7 +67,7 @@ private theorem selection {p : Checked} (xs : List ProcInstance) :
     | cons i xs ih => simp [List.mapM_cons,self,←ih,pure,Except.pure,bind,Except.bind]
   · rfl
 
-private theorem targets_iff (ran : targets p i = .ok cs) :
+theorem targets_iff (ran : targets p i = .ok cs) :
     j ∈ cs ↔ Edge p i j := by
   obtain ⟨_,req,selected⟩ := Result.bind_ok ran
   rw [selection] at selected
@@ -102,13 +102,33 @@ theorem Resolved.sites (h : Resolved p i) :
   obtain ⟨q,read,sites⟩ := Result.bind_ok got
   exact ⟨q,xs,procedure_iff.mp read,sites,fun _ => requests_iff got⟩
 
-private theorem instances_eq {p : Checked} :
+theorem instances_eq {p : Checked} :
     p.instancesFrom roots = reachableFromRoots roots (targets p) := by
   unfold Checked.instancesFrom
   apply congrArg (reachableFromRoots roots)
   funext i
   simp only [Typing.Contracts.indexed,targets,requests,Checked.procedure]
   cases p.findProc? i.name <;> rfl
+
+theorem same_targets {p : Checked} : targets p i = .ok cs ↔ p.methodCallees i = .ok cs := by
+  simp only [targets,requests,Checked.procedure,Checked.methodCallees,bind_assoc]
+  cases p.findProc? i.name
+  · rfl
+  rename_i q
+  dsimp only [Option.elim,bind,Except.bind]
+  cases q.calleesAt i.types
+  · rfl
+  rename_i cs
+  change p.selectCallees cs = .ok _ ↔ (p.selectCallees cs).mapError _ = .ok _
+  cases p.selectCallees cs <;> simp [Except.mapError]
+
+/-- The indexed reader and the diagnostic reader have the same successful
+    transfers, hence visit the same distinct instances in the same order. -/
+theorem indexed_iff {p : Checked} :
+    p.instancesFrom roots = .ok xs ↔ reachableFromRoots roots p.methodCallees = .ok xs := by
+  rw [instances_eq]
+  exact ⟨fun h => reachableFromRoots_transport h (fun _ _ _ => same_targets.mp),
+    fun h => reachableFromRoots_transport h (fun _ _ _ => same_targets.mpr)⟩
 
 variable {p : Checked} {roots : List ProcInstance}
 

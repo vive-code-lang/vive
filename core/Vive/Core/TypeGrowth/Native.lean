@@ -150,20 +150,8 @@ theorem collected {p : Checked} (ok : p.nativeEdges = .ok es) : Complete p es :=
         exact last.2 k m _ r
   exact ⟨t,rfl,hit.1,sites,source,hit.2⟩
 
-def sites (p : Checked) := p.procs.flatMap fun q => q.callSites.toOption.getD []
-def templates (p : Checked) := (sites p).flatMap Prod.snd
-
-theorem listed (at_ : q ∈ p.procs) (calls : CheckedProc.callSites q = .ok found) (m : c ∈ found) :
-    c ∈ sites p :=
-  List.mem_flatMap.mpr ⟨q,at_,by simpa [calls,Except.toOption] using m⟩
-
 theorem owner {p : Checked} (hit : p.findProc? name = some q) : q ∈ p.procs ∧ q.decl.name = name := by
   rw [Checked.findProc?_eq] at hit
   exact ⟨List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit⟩
-
-theorem children {p : Checked} (plain : p.methods = []) (read_ : p.findProc? x.name = some q)
-    (seen : CheckedProc.callSites q = .ok cs) :
-    p.methodCallees x = .ok (ProcInstance.atSites cs (q.decl.params.zip x.types)) := by
-  simp only [Checked.methodCallees,read_,CheckedProc.calleesAt,seen,Checked.selectCallees,plain,bind,Except.bind]; rfl
 
 end Vive.Core.TypeGrowth
