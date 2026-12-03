@@ -6,6 +6,7 @@ import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
 import ViveProofs.Concurrency.Blocking
+import ViveProofs.Concurrency.Locking
 import ViveProofs.Concurrency.External
 import ViveProofs.Concurrency.Fairness
 import ViveProofs.Concurrency.External.Visit
