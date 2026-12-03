@@ -200,6 +200,14 @@ result is canonical. Consequently `archive_implies_iff` proves
 compatibility with a new requirement exactly when every legal interval
 admitted by the archived requirement satisfies the new one. [Operation conditions](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Operations.lean) · [Admission and compatibility](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Summary.lean)
 
+`Packages.Contracts.Report.offer_iff` applies this criterion to an
+individual published scheme. `Report.check_domains` lifts it to the
+actual compatibility check against a previous report. All requested
+numeric schemes must be present under their qualified names, agree on
+the published frame and preserve every legal interval previously
+admitted. The same comparison enforces the ordinary member obligations.
+[Manifest replacement](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Promises.lean)
+
 The declaration text is the authored Unicode slice from its first token
 to the end of its last token, enclosed in a module declaration.
 `Text.Document.Indexed.offset_iff` proves that lookup by line and
