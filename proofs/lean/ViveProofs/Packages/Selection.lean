@@ -84,4 +84,18 @@ theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
     simp [bind,Except.bind,made,pure,Except.pure]
   · rw [if_neg special]
 
+/-- Both publication paths retain the source procedures. The selection
+    pass can also issue concrete instances for generic calls. -/
+theorem publication_cases (ran : publicationGraph p = .ok s) :
+    s = p ∨ ∃ inst visits origins,
+      AdmissionInstances.prepare p inst (p.procs.map (·.decl)) = .ok (s,visits,origins) := by
+  by_cases plain : p.methods.isEmpty && !p.records.any (·.allocator.isSome)
+  · simp only [publicationGraph,if_pos plain] at ran
+    exact Or.inl (Except.ok.inj ran).symm
+  simp only [publicationGraph,if_neg plain,pure_bind] at ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨⟨_,_,_⟩,prepared,done⟩ := Result.bind_ok ran
+  cases done
+  exact Or.inr ⟨_,_,_,prepared⟩
+
 end Vive.Compiler.Package
