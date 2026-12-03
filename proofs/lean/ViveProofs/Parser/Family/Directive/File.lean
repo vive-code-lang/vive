@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module
 import ViveProofs.Parser.Family.Directive.Head
-import ViveProofs.CoreSyntax.File.Index
+import ViveProofs.CoreSyntax.Comments.Rows
 
 /-! A concrete physical row witnesses the request for expansion.
     The outer prepass sees every LF-delimited row. Collection and

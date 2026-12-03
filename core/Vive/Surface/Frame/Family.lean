@@ -175,7 +175,8 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
 /-- A declaration family contributes code only when instantiated in a module.
     Its parameters occupy complete symbols or explicit name interpolations. -/
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
-  collectFamilies path (source.splitOn "\n").toArray (Source.Comments.hidden source)
+  let (lines,hidden) := Source.Comments.templateRows source
+  collectFamilies path lines hidden
 
 private def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) : Except String (String × DeclarationFamily × Std.HashMap String String) := do
   let read := do
@@ -254,8 +255,7 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
   let mut rows : Array ExpandedRow := #[]
-  let lines := (source.splitOn "\n").toArray
-  let hidden := Source.Comments.hidden source
+  let (lines,hidden) := Source.Comments.templateRows source
   let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
   let families ← if lines.any defines then do
     let own ← collectFamilies path lines hidden

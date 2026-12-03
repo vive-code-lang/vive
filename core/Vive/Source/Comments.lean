@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Braced
 import Vive.Source.HeaderKinds
+import Vive.Surface.Frame.Family.Directive
 
 /-! Prepasses inspecting declaration and import rows retain physical
     coordinates. A row beginning inside a multiline Surface comment
@@ -8,14 +9,19 @@ import Vive.Source.HeaderKinds
 namespace Vive.Source
 
 namespace Comments
+open Surface.Frame
+open Surface.Lexer (BlockRange LineInfo)
 
 inductive Region where
   | core
   | logical
   | braced (last : Nat)
+  | family (table : Bool)
 
 def enter (row : Rows.Row) : Region :=
-  if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
+  if FamilyDirective.selection row.slice then .family true
+  else if FamilyDirective.defines row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
+  else if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
   else if Braced.starts row.slice then
     match Braced.ending row "" true with
     | .ok (some (last,_)) => .braced last.number
@@ -26,24 +32,71 @@ def Region.inside (row : Rows.Row) : Region → Bool
   | .core => false
   | .braced last => row.number < last
   | .logical => !Rows.topLevel row.slice
+  | .family table => table || !Rows.topLevel row.slice
+
+structure Plan where
+  region : Region
+  scan : Bool
+  mask : Bool
+
+def plan (reg : Region) (r : Rows.Row) : Plan :=
+  let inside := reg.inside r
+  let next := if inside then reg else enter r
+  match next with
+  | .family _ => ⟨next,r.slice.trimLeft.front != '|',true⟩
+  | _ =>
+    let call := FamilyDirective.invokes r.slice
+    ⟨next,inside || call,call⟩
+
+def Region.table : Region → Bool
+  | .family t => t
+  | _ => false
+
+def Region.after (reg : Region) (info : LineInfo) :=
+  if reg.table && info.closesTable then .family false else reg
 
 structure State where
   region : Region := .core
   remaining : Nat := 0
   hidden : Std.HashSet Nat := {}
+  blocks : Array BlockRange := #[]
 
 def step (s : State) (r : Rows.Row) : State :=
   if s.remaining > 0 then
     {s with remaining := s.remaining-1, hidden := s.hidden.insert r.number}
-  else if s.region.inside r then
-    {s with remaining := Surface.Lexer.continued r.slice}
-  else {s with region := enter r}
+  else
+    let p := plan s.region r
+    if p.scan then
+      let info := Surface.Lexer.lineInfo r.slice p.region.table
+      let blocks := if p.mask then s.blocks ++ info.blocks else s.blocks
+      {s with region := p.region.after info, remaining := info.count, blocks}
+    else {s with region := p.region}
 
-/-- One-based line numbers that begin inside a multiline comment
-    within a logical or braced Surface body. -/
-def hidden (source : String) : Std.HashSet Nat :=
-  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then ((Rows.all source).foldl step {}).hidden
-  else {}
+def inspect (source : String) : State :=
+  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then (Rows.all source).foldl step {} else {}
+
+/-- One-based line numbers beginning inside a multiline Surface comment. -/
+def hidden (source : String) := (inspect source).hidden
+
+def blank (c : Char) := if c == '\n' then c else ' '
+
+def blanks (text : String) := text.foldl (fun acc c => acc.push (blank c)) ""
+
+def appendSpan (source : String) (acc : Nat × String) (span : BlockRange) :=
+  let raw := source.extract ⟨acc.1⟩ ⟨span.first⟩
+  let part := source.extract ⟨span.first⟩ ⟨span.stop⟩
+  (span.stop,acc.2 ++ raw ++ blanks part)
+
+/-- Remove block-comment content before textual template substitution,
+    preserving its line breaks and width in Unicode scalars. -/
+def State.templateText (s : State) (source : String) :=
+  if s.blocks.isEmpty then source else
+  let (i,text) := s.blocks.foldl (appendSpan source) (0,"")
+  text ++ source.extract ⟨i⟩ source.endPos
+
+def templateRows (source : String) :=
+  let input := inspect source
+  (((input.templateText source).splitOn "\n").toArray,input.hidden)
 
 end Comments
 end Vive.Source
