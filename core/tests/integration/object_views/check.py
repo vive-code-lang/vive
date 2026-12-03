@@ -16,7 +16,7 @@ SOURCE = HERE / 'access.vive'
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        pairs = [s for name in ('replace', 'increment', 'length', 'field_edit', 'update_batch') for s in (name, 'vive_' + name)]
+        pairs = [s for name in ('replace', 'increment', 'length', 'field_edit', 'update_batch', 'visit_sample') for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
         subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
@@ -40,6 +40,27 @@ def main():
             ref = json.loads(subprocess.check_output([VIVE, 'opt', 'inspect', SOURCE, 'replace',
                 '--emit', 'reference', '--', 'hex:'+data.hex(), str(offset), str(count), str(value)]))
             assert ref['result'] == (-2 if success else None) and ref['mutableBytes'] == [list(bytes(backing))]
+        fn = dll.vive_visit_sample
+        fn.argtypes, fn.restype = [ptr, size, word, word, c.POINTER(word)], c.c_bool
+        changed = bytes([1]) + row[1:]
+        bad = bytes([2]) + row[1:]
+        for data, index, mode, result, expected in [
+            (row, 0, 0, 1, changed), (row, 0, 1, 3, changed), (row, 0, 2, None, row),
+            (row, 1, 0, 2, row), (bad, 0, 0, 2, bad),
+        ]:
+            backing = word.from_buffer_copy(data)
+            out = word(99)
+            ok = fn(c.byref(backing), len(data), index, mode, c.byref(out))
+            assert ok == (result is not None) and out.value == (result if ok else 99)
+            assert bytes(backing) == expected
+            observed = subprocess.run([VIVE, 'opt', 'inspect', SOURCE, 'visit_sample',
+                '--emit', 'reference', '--', 'hex:'+data.hex(), str(index), str(mode)], capture_output=True)
+            if mode == 2:
+                assert observed.returncode == 1 and b'fault in procedure' in observed.stderr
+                continue
+            observed.check_returncode()
+            ref = json.loads(observed.stdout)
+            assert ref['result'] == result and ref['mutableBytes'] == [list(expected)]
         fn = dll.vive_field_edit
         fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(word)], c.c_bool
         entry = row + bytes(8)
