@@ -64,7 +64,7 @@ private theorem ordinary {q : CheckedProc} (loc : q.code[pc]? = some (.step op y
   · cases run
   · simp [run,bind,Except.bind,pure,Except.pure]
 
-theorem Query.issue (q : Query proc pc s root kind ts) (a : Agreement imp p policy oracle calls meaning (Valuation.roots v))
+theorem Query.issue (q : Query proc pc s root kind ts) (allow : Imports.access imp root kind) (a : Agreement imp p policy oracle calls meaning (Valuation.roots v))
     (seen : s.Valid v slots proc.decl.slots.length)
     (rest : ∀ {out x y}, receipt proc q.modes q.next v out x y →
       Follows (activation p policy oracle calls) meaning (k out) x y post (cost-1)) :
@@ -82,7 +82,7 @@ theorem Query.issue (q : Query proc pc s root kind ts) (a : Agreement imp p poli
     ⟨r,match_,works,frame,marked (seen.received q.room works) known rfl works,rfl⟩
   refine Follows.ask (P := receipt proc q.modes q.next v) (k := k) (fun h => h) ?_ ?_ rest
   · intro result x h
-    obtain ⟨eq,same⟩ := (a.access known).mp h
+    obtain ⟨eq,same⟩ := (a.access allow known).mp h
     change out = (result,x.1) at eq
     have val : out.1 = result := congrArg Prod.fst eq
     have final : state = x := Prod.ext (congrArg Prod.snd eq) same.symm
@@ -90,7 +90,7 @@ theorem Query.issue (q : Query proc pc s root kind ts) (a : Agreement imp p poli
     exact ⟨_,Local.direct (.ordinary actual) loc.zero,receive⟩
   · intro tr y h
     obtain ⟨rfl,rfl⟩ := Local.unique actual loc.zero h
-    exact ⟨rfl,out.1,state,(a.access known).mpr ⟨rfl,rfl⟩,receive⟩
+    exact ⟨rfl,out.1,state,(a.access allow known).mpr ⟨rfl,rfl⟩,receive⟩
 
 structure Interaction (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : Terms) where
   modes : List (Option Row)
@@ -141,8 +141,10 @@ def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : T
     let d ← Dispatch.read w pc s (.procedure name ports) ts
     return ⟨d.modes,d.next,d.issue⟩
   | .access root kind => do
-    let q ← Query.read w.proc pc s root kind ts
-    return ⟨q.modes,q.next,q.issue⟩
+    if auth : w.imports.access root kind then
+      let q ← Query.read w.proc pc s root kind ts
+      return ⟨q.modes,q.next,q.issue auth⟩
+    throw s!"missing view capability '{root}'"
 
 def Interaction.atPC (q : CheckedProc) (pc : Nat) :=
   match q.code[pc]? with

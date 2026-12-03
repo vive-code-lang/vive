@@ -33,6 +33,7 @@ structure Imports where
   routes : Routes.Table := Routes.empty
   region : Nat := 0
   tasks : Bool := false
+  access : String → Access → Bool := fun _ _ => false
 
 instance : CoeFun Imports (fun _ => Request → Option Profile) := ⟨Imports.lookup⟩
 
@@ -55,7 +56,7 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
     Invoked p oracle calls sig.symbol args a (.returned ok slots) z → sig.exits ok
   routes : Routes.Transparent imports.routes p policy oracle calls
   launch : imports.tasks → ∀ {g n v a b}, accepts ⟨.launch g n,[],v⟩ a b ↔ v = Task.answer policy.admitParallel ∧ b = a
-  access : ∀ {name op d args before after_ value}, roots name = some d →
+  access : ∀ {name op d args before after_ value}, imports.access name op → roots name = some d →
     (accepts ⟨.access name op,args,value⟩ before after_ ↔
       Access.apply op d before.1 args = (value,after_.1) ∧ after_.2 = before.2)
   runs : entails calls (actual p policy oracle)
