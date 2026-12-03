@@ -53,10 +53,10 @@ def familyHeader : Parse Family := do
       Surface.expect ","
   return ⟨names,rows⟩
 
-/-- Substitute only complete authored identifiers and explicit {name}
-    interpolations. Quoted bytes, comments and assembly text retain their bytes. -/
-private partial def instantiate (row : String) (bindings : Std.HashMap String String) : String := Id.run do
-  if row.trimLeft.startsWith "|" then return row
+private def nameChar (c : Char) := c.isAlphanum || c == '_'
+
+/-- Substitute complete identifiers and braced names outside quoted bytes and comments. -/
+private def instantiate (row : String) (bindings : Std.HashMap String String) : String := Id.run do
   let mut out := ""
   let mut i : String.Pos := 0
   while !row.atEnd i do
@@ -72,17 +72,47 @@ private partial def instantiate (row : String) (bindings : Std.HashMap String St
         if ch == '\\' && !row.atEnd i then i := row.next i
       out := out ++ row.extract start i
     else if c.isAlpha || c == '_' then
-      while !row.atEnd i && ((row.get i).isAlphanum || row.get i == '_') do i := row.next i
+      i := row.nextWhile nameChar i
       let name := row.extract start i
       out := out ++ bindings.getD name name
     else if c == '{' then
       let first := i
-      while !row.atEnd i && ((row.get i).isAlphanum || row.get i == '_') do i := row.next i
+      i := row.nextWhile nameChar i
       if row.get i == '}' && bindings.contains (row.extract first i) then
         out := out ++ bindings.get! (row.extract first i)
         i := row.next i
       else out := out ++ row.extract start i
     else out := out.push c
+  return out
+
+/-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
+    operands, registers or comments as Vive identifiers. -/
+private def expandLine (file : String) (line : Nat) (row : String)
+    (bindings : Std.HashMap String String) : Except String String := do
+  let body := row.toSubstring.trimLeft
+  if body.front != '|' then return instantiate row bindings
+  let some asm := body.dropPrefix? "|>".toSubstring | return row
+  let mut out := row.extract 0 body.startPos ++ "|"
+  let mut i := asm.startPos
+  while !row.atEnd i do
+    let c := row.get i
+    i := row.next i
+    if c != '{' then
+      out := out.push c
+      continue
+    let start := i
+    i := row.nextWhile nameChar i
+    let name := row.extract start i
+    if row.get i != '}' || !Identifier.valid name then
+      out := out.push '{' ++ name
+      continue
+    let site := Site.atPosition line start.byteIdx
+    let some value := bindings[name]? |
+      failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
+    unless Identifier.valid value || value.front.isDigit do
+      failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
+    out := out ++ value
+    i := row.next i
   return out
 
 structure DeclarationFamily where
@@ -283,7 +313,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
         rows := rows.push (modeLine mode)
         origins := origins.push (i+1)
       for j in [:family.body.size] do
-        let row := instantiate (family.body[j]!.drop family.indent) bindings
+        let row ← expandLine family.file (family.firstLine+j) (family.body[j]!.drop family.indent) bindings
         mode := (arithmeticMode? row.toSubstring).getD mode
         templates := templates.insert rows.size (family.file,family.firstLine+j)
         origins := origins.push (i+1)
@@ -303,7 +333,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
         for j in [first:i] do
-          let row := instantiate (lines[j]!.drop indent) bindings
+          let row ← expandLine path (j+1) (lines[j]!.drop indent) bindings
           arithmetic := (arithmeticMode? row.toSubstring).getD arithmetic
           rows := rows.push row
           origins := origins.push (j+1)
@@ -325,7 +355,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
             failAt site.1 (Site.atPosition site.2 1) "S_SYNTAX" s!"recursive statement fragment '{n}'"
           let indentation := text.take (text.length-text.trimLeft.length)
           for k in (Array.range fragment.body.size).reverse do
-            let part := instantiate (fragment.body[k]!.drop fragment.indent) bindings
+            let part ← expandLine fragment.file (fragment.firstLine+k) (fragment.body[k]!.drop fragment.indent) bindings
             stack := (indentation ++ part,(fragment.file,fragment.firstLine+k),n::active) :: stack
         else
           if !active.isEmpty || templates.contains j then templateSites := templateSites.insert output.size site
