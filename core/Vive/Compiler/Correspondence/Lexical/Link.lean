@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical
 import Vive.Compiler.Correspondence.Lexical.Closure
+import Vive.Compiler.Correspondence.Lexical.Execution
 import Vive.Compiler.Correspondence.Sources
 
 /-! Read a lexical program from retained source definitions. Discovering
@@ -133,6 +134,15 @@ theorem exec_iff (count : args.length = cert.entry.profile.arity) :
       Machine.exec graph policy fuel (start cert.entry.proc args) [] mem = .ok (.returned value.isSome slots,mem) ∧
       slots[args.length]? = some (value.map Value.word) := by
   rw [count]; exact cert.entry.exec_iff cert.closed count
+
+/-- The executable source interpreter produces an answer at some
+    sufficient budget exactly when the compiled worker returns it. -/
+theorem execute_iff (count : args.length = cert.entry.profile.arity) :
+    (∃ fuel trace, (Program.read catalog).execute fuel (some root) args = some (trace,value)) ↔ ∃ fuel slots,
+      Machine.exec graph policy fuel (start cert.entry.proc args) [] mem = .ok (.returned value.isSome slots,mem) ∧
+      slots[args.length]? = some (value.map Value.word) := by
+  rw [←Program.execute_iff]
+  exact cert.exec_iff count
 
 end ProgramCertificate
 
