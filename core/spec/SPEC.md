@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.343 / contract 355.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`.
+> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -329,7 +329,7 @@ A value Result's returned `Ok` and `Err` both use Core's ordinary success exit w
 
 In a Core procedure, a final standalone `?` on a fallible instruction continues at the next instruction on success and returns the procedure's declared `err` context on refusal. It is shorthand for a checked failure edge to `return err`, not a `Result` value operation. A reachable refusal must satisfy the ordinary return checks at that instruction: local owners must already be transferred or discharged, and every argument promised on `err` must remain live. No cleanup, disposal or error conversion is inserted. A fault still takes its normal fault path, and a successful last instruction still requires a successor. This spelling does not extend the ordinary System grammar.
 
-A direct call whose resolved local body is nonempty and contains no `return err` has only a success continuation for ordinary custody checking. An explicit fault still unwinds the caller, and a nonreturning callee need not reach either continuation. A call with byte windows must also check the state before entry because validating the windows can refuse. Foreign declarations, bodyless methods and bodies containing an ordinary refusal keep their declared refusal edges.
+A direct call to a fixed local implementation with a nonempty body and no `return err` has only a success continuation for ordinary custody checking. An explicit fault still unwinds the caller, and a nonreturning callee need not reach either continuation. A call with byte windows must also check the state before entry because validating the windows can refuse. Foreign declarations, bodyless methods and bodies containing an ordinary refusal keep their declared refusal edges.
 
 | System source form | Effect and outcome |
 | --- | --- |
@@ -384,7 +384,7 @@ An index or capacity supplied to a storage operation stays read-only unless that
 
 The parent view MUST remain live after construction moves the payloads. To lend the parent's entire byte range as a field, first open another window covering that range. Unpacking the record or matching the variant returns the original descriptors. The [KV wire format](../../examples/durable-kv/wire/wire.vive) uses a sealed UTF-8 key and a value slice. A caller cannot manufacture the key or refill storage while its loan is live.
 
-A private anchored value can also carry evidence. In the [KV journal](../../examples/durable-kv/journal/journal.vive) a receipt borrows the exact store through its file until acknowledgement consumes it. This prevents a skipped sync, an intervening revision, a substituted view or a second acknowledgement in the checked client. The issuing module, provider and filesystem remain responsible for what a successful sync means.
+A private anchored value can also carry evidence. In the [KV journal](../../examples/durable-kv/journal/journal.vive) a receipt borrows the exact store through its file until acknowledgement consumes it. This prevents a skipped sync, an intervening revision, a substituted view or a second acknowledgement in the checked client. The [journal proof](../../core/tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement) ties acknowledgement to successful writes and sync on the same file. Storage providers and the filesystem determine what persists.
 
 Core prints projected reads and borrows as `read.place` and `borrow.place`. A source-level transfer checks the selected subplace. It cannot edit a shared reference.
 
@@ -1082,7 +1082,7 @@ The heap stores residents in a dense buffer and ends read loans before swaps or 
 <a id="vc-008"></a>
 ### VC-008 - Scopes own child work
 
-**Joined work.** A binary launch has five continuations in order of both workers succeeding, left only, right only, neither and failure to start. Unstarted work retains both incoming frames. Each started worker can publish distinct owners on success and refusal. Grouping continuations requires valid custody on every incoming path. Workers may recurse. Writes before launch happen before a worker runs, and worker writes happen before the parent resumes after join.
+**Joined work.** Fallible `parallel` has five continuations in order of both workers succeeding, left only, right only, neither and failure to start. Unstarted work retains both incoming frames. A total `fork` has no ordinary unstarted outcome. The Reference interpreter runs both workers even when the launch policy would refuse a fallible request. Each started worker can publish distinct owners on success and refusal. Grouping continuations requires valid custody on every incoming path. Workers may recurse. Writes before launch happen before a worker runs, and worker writes happen before the parent resumes after join.
 
 A generic launch requires that its selected worker cannot fault or reach a foreign provider without a concurrent-call contract. A declaration query can expose `workerSafe` and the procedure's type arguments, or an opaque `selectedCall` for a private selection. Each concrete instance discharges the duty. An unrelated method implementation cannot disqualify a safe selection. Shared reference and slice elements require `sharedElement`. Core scalars include booleans, octets, words, fixed or refined integers, `f32` and `f64`. Captured places undergo the same checks as explicit worker arguments. A closure environment can move to a worker when each capture is mobile.
 
@@ -1247,7 +1247,9 @@ Self-contained numeric package bodies are checked with a rigid numeric binder at
 
 A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.
 
-Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` for per-entry [proofs and assumptions](../../core/design/checked-declarations.md#check-proof-coverage). The [explicit Core typing theorem](../../core/design/explicit-typing.md) concerns a given set of annotations. Source inference, provider behavior and native code have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with [typed holes](../../editors/vive/README.md#typed-holes). Executable builds require the completed program.
+An expression reads scalar operands in source order. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
+
+Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` for per-entry [proofs and assumptions](../../core/design/checked-declarations.md#check-proof-coverage). For a resolved graph and the selected input-preservation plan, the [Core typing decision](../../core/design/explicit-typing.md) succeeds exactly when the rules admit a derivation. The [Surface decision](../../surface/design/inference-proof.md) covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with [typed holes](../../editors/vive/README.md#typed-holes). Executable builds require the completed program.
 
 [Inspect a call](../design/checked-declarations.md#inspect-a-call) to see live places, loan origins, granted effects, and the admission decision for a proposed line. `./dev coverage` reports a separate result for each proof with its hypotheses or the first unsupported instruction. The ordinary Reference frame certificate covers occupancy and the origin of references across calls. The [deque read theorem](../bench/resource/README.md) also establishes the exact element selected by a passed lookup shape. Neither certificate establishes the behavior of optimized native code.
 
@@ -2848,7 +2850,7 @@ The [source lock](../../docs/spec/sources.lock.json) records paths reviewed at
 one Git revision. It does not establish behavioral conformance.
 
 <!-- sources:start -->
-The recorded review uses the [frozen Core tree at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`](https://github.com/vive-code-lang/vive/tree/35a9be3d5671ee07b42111627675a8bfa9b7d98b/core).
+The recorded review uses the [frozen Core tree at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`](https://github.com/vive-code-lang/vive/tree/08972e2eaf49be9054d8093d2b4daf579b6c0e42/core).
 Local links below open files from this checkout, which may have changed since that review.
 
 | Path in the review record |
@@ -4272,6 +4274,276 @@ Local links below open files from this checkout, which may have changed since th
 | [examples/durable-kv/wire/wire.vive](../../examples/durable-kv/wire/wire.vive) |
 | [surface/tests/component/test_durable_kv.py](../../surface/tests/component/test_durable_kv.py) |
 | [core/Vive/Compiler/ProofReport.lean](../Vive/Compiler/ProofReport.lean) |
+| [core/Vive/Compiler/Correspondence/Alignment.lean](../Vive/Compiler/Correspondence/Alignment.lean) |
+| [core/Vive/Compiler/Correspondence/ArithmeticSteps.lean](../Vive/Compiler/Correspondence/ArithmeticSteps.lean) |
+| [core/Vive/Compiler/Correspondence/Calculations.lean](../Vive/Compiler/Correspondence/Calculations.lean) |
+| [core/Vive/Compiler/Correspondence/Commands.lean](../Vive/Compiler/Correspondence/Commands.lean) |
+| [core/Vive/Compiler/Correspondence/Definitions.lean](../Vive/Compiler/Correspondence/Definitions.lean) |
+| [core/Vive/Compiler/Correspondence/Homes.lean](../Vive/Compiler/Correspondence/Homes.lean) |
+| [core/Vive/Compiler/Correspondence/Observations.lean](../Vive/Compiler/Correspondence/Observations.lean) |
+| [core/Vive/Compiler/Correspondence/Order.lean](../Vive/Compiler/Correspondence/Order.lean) |
+| [core/Vive/Compiler/Correspondence/Origins.lean](../Vive/Compiler/Correspondence/Origins.lean) |
+| [core/Vive/Compiler/Correspondence/Predicates.lean](../Vive/Compiler/Correspondence/Predicates.lean) |
+| [core/Vive/Compiler/Correspondence/ProviderEquality.lean](../Vive/Compiler/Correspondence/ProviderEquality.lean) |
+| [core/Vive/Compiler/Correspondence/ReadOrder.lean](../Vive/Compiler/Correspondence/ReadOrder.lean) |
+| [core/Vive/Compiler/Correspondence/Reads.lean](../Vive/Compiler/Correspondence/Reads.lean) |
+| [core/Vive/Compiler/Correspondence/Recipes.lean](../Vive/Compiler/Correspondence/Recipes.lean) |
+| [core/Vive/Compiler/Correspondence/Safety.lean](../Vive/Compiler/Correspondence/Safety.lean) |
+| [core/Vive/Compiler/Correspondence/Slices.lean](../Vive/Compiler/Correspondence/Slices.lean) |
+| [core/Vive/Compiler/Correspondence/Specialization.lean](../Vive/Compiler/Correspondence/Specialization.lean) |
+| [core/Vive/Compiler/Correspondence/Traversal.lean](../Vive/Compiler/Correspondence/Traversal.lean) |
+| [core/Vive/Compiler/Correspondence/Values.lean](../Vive/Compiler/Correspondence/Values.lean) |
+| [core/Vive/Compiler/Correspondence/Whole.lean](../Vive/Compiler/Correspondence/Whole.lean) |
+| [core/Vive/Compiler/Coverage/Execution.lean](../Vive/Compiler/Coverage/Execution.lean) |
+| [core/Vive/Compiler/Coverage/File.lean](../Vive/Compiler/Coverage/File.lean) |
+| [core/Vive/Compiler/Coverage/Native.lean](../Vive/Compiler/Coverage/Native.lean) |
+| [core/Vive/Compiler/LoopReport.lean](../Vive/Compiler/LoopReport.lean) |
+| [core/Vive/Core/CallBounds/Plan.lean](../Vive/Core/CallBounds/Plan.lean) |
+| [core/Vive/Core/Check/Refusals.lean](../Vive/Core/Check/Refusals.lean) |
+| [core/Vive/Core/CountedAccessBounds.lean](../Vive/Core/CountedAccessBounds.lean) |
+| [core/Vive/Core/Effects/Activation.lean](../Vive/Core/Effects/Activation.lean) |
+| [core/Vive/Core/Effects/Actors.lean](../Vive/Core/Effects/Actors.lean) |
+| [core/Vive/Core/Effects/Control.lean](../Vive/Core/Effects/Control.lean) |
+| [core/Vive/Core/Effects/Execution.lean](../Vive/Core/Effects/Execution.lean) |
+| [core/Vive/Core/Effects/Host.lean](../Vive/Core/Effects/Host.lean) |
+| [core/Vive/Core/Effects/Knowledge.lean](../Vive/Core/Effects/Knowledge.lean) |
+| [core/Vive/Core/Effects/Simulation.lean](../Vive/Core/Effects/Simulation.lean) |
+| [core/Vive/Core/Effects/Traces.lean](../Vive/Core/Effects/Traces.lean) |
+| [core/Vive/Core/FixedGroupBounds.lean](../Vive/Core/FixedGroupBounds.lean) |
+| [core/Vive/Core/FixedGroups/PreflightBounds.lean](../Vive/Core/FixedGroups/PreflightBounds.lean) |
+| [core/Vive/Core/Native/Bounds.lean](../Vive/Core/Native/Bounds.lean) |
+| [core/Vive/Core/Native/BoundsProof.lean](../Vive/Core/Native/BoundsProof.lean) |
+| [core/Vive/Core/Native/CallBoundsProof.lean](../Vive/Core/Native/CallBoundsProof.lean) |
+| [core/Vive/Core/Native/GuardedBounds.lean](../Vive/Core/Native/GuardedBounds.lean) |
+| [core/Vive/Core/Native/ScheduledBounds.lean](../Vive/Core/Native/ScheduledBounds.lean) |
+| [core/Vive/Core/Native/StorageBounds.lean](../Vive/Core/Native/StorageBounds.lean) |
+| [core/Vive/Core/Native/Transfers/Check.lean](../Vive/Core/Native/Transfers/Check.lean) |
+| [core/Vive/Core/Native/Transfers/Layout.lean](../Vive/Core/Native/Transfers/Layout.lean) |
+| [core/Vive/Core/Native/Transfers/Local.lean](../Vive/Core/Native/Transfers/Local.lean) |
+| [core/Vive/Core/Native/Transfers/Preflight.lean](../Vive/Core/Native/Transfers/Preflight.lean) |
+| [core/Vive/Core/Native/Transfers/Retention.lean](../Vive/Core/Native/Transfers/Retention.lean) |
+| [core/Vive/Core/Native/Transfers/Return.lean](../Vive/Core/Native/Transfers/Return.lean) |
+| [core/Vive/Core/Native/Transfers/Unwind.lean](../Vive/Core/Native/Transfers/Unwind.lean) |
+| [core/Vive/Core/Optimize/Elision/Flow.lean](../Vive/Core/Optimize/Elision/Flow.lean) |
+| [core/Vive/Core/Optimize/Elision/Form.lean](../Vive/Core/Optimize/Elision/Form.lean) |
+| [core/Vive/Core/Optimize/Elision/Frames.lean](../Vive/Core/Optimize/Elision/Frames.lean) |
+| [core/Vive/Core/Optimize/Elision/Guarded.lean](../Vive/Core/Optimize/Elision/Guarded.lean) |
+| [core/Vive/Core/Optimize/Elision/OrderedProof.lean](../Vive/Core/Optimize/Elision/OrderedProof.lean) |
+| [core/Vive/Core/Optimize/Elision/Provider.lean](../Vive/Core/Optimize/Elision/Provider.lean) |
+| [core/Vive/Core/Optimize/Elision/Reference.lean](../Vive/Core/Optimize/Elision/Reference.lean) |
+| [core/Vive/Core/Optimize/Elision/Retention.lean](../Vive/Core/Optimize/Elision/Retention.lean) |
+| [core/Vive/Core/Optimize/Elision/Rows.lean](../Vive/Core/Optimize/Elision/Rows.lean) |
+| [core/Vive/Core/Optimize/Elision/RowsProof.lean](../Vive/Core/Optimize/Elision/RowsProof.lean) |
+| [core/Vive/Core/Optimize/Elision/Rule.lean](../Vive/Core/Optimize/Elision/Rule.lean) |
+| [core/Vive/Core/Optimize/Elision/Shared.lean](../Vive/Core/Optimize/Elision/Shared.lean) |
+| [core/Vive/Core/Optimize/Elision/SpanGuard.lean](../Vive/Core/Optimize/Elision/SpanGuard.lean) |
+| [core/Vive/Core/Optimize/Elision/SpineProof.lean](../Vive/Core/Optimize/Elision/SpineProof.lean) |
+| [core/Vive/Core/Optimize/Elision/Stream.lean](../Vive/Core/Optimize/Elision/Stream.lean) |
+| [core/Vive/Core/Optimize/Elision/StreamProof.lean](../Vive/Core/Optimize/Elision/StreamProof.lean) |
+| [core/Vive/Core/Optimize/Elision/Walk.lean](../Vive/Core/Optimize/Elision/Walk.lean) |
+| [core/Vive/Core/Optimize/IndexedAccess.lean](../Vive/Core/Optimize/IndexedAccess.lean) |
+| [core/Vive/Core/Optimize/Loops/Affine/Domain.lean](../Vive/Core/Optimize/Loops/Affine/Domain.lean) |
+| [core/Vive/Core/Optimize/Loops/Affine/Envelope.lean](../Vive/Core/Optimize/Loops/Affine/Envelope.lean) |
+| [core/Vive/Core/Optimize/Loops/Affine/Expressions.lean](../Vive/Core/Optimize/Loops/Affine/Expressions.lean) |
+| [core/Vive/Core/Optimize/Loops/Affine/Point.lean](../Vive/Core/Optimize/Loops/Affine/Point.lean) |
+| [core/Vive/Core/Optimize/Loops/Affine/PointFrame.lean](../Vive/Core/Optimize/Loops/Affine/PointFrame.lean) |
+| [core/Vive/Core/Optimize/Loops/Affine/PointProof.lean](../Vive/Core/Optimize/Loops/Affine/PointProof.lean) |
+| [core/Vive/Core/Optimize/Loops/Affine/Transpose.lean](../Vive/Core/Optimize/Loops/Affine/Transpose.lean) |
+| [core/Vive/Core/Optimize/Loops/BulkProof.lean](../Vive/Core/Optimize/Loops/BulkProof.lean) |
+| [core/Vive/Core/Optimize/Loops/ElementSemantics.lean](../Vive/Core/Optimize/Loops/ElementSemantics.lean) |
+| [core/Vive/Core/Optimize/Loops/Implementation.lean](../Vive/Core/Optimize/Loops/Implementation.lean) |
+| [core/Vive/Core/Optimize/Loops/Incoming.lean](../Vive/Core/Optimize/Loops/Incoming.lean) |
+| [core/Vive/Core/Optimize/Loops/IncomingProof.lean](../Vive/Core/Optimize/Loops/IncomingProof.lean) |
+| [core/Vive/Core/Optimize/Loops/Iteration.lean](../Vive/Core/Optimize/Loops/Iteration.lean) |
+| [core/Vive/Core/Optimize/Loops/Lanes/Access.lean](../Vive/Core/Optimize/Loops/Lanes/Access.lean) |
+| [core/Vive/Core/Optimize/Loops/Lanes/AccessProof.lean](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) |
+| [core/Vive/Core/Optimize/Loops/Lanes/Address.lean](../Vive/Core/Optimize/Loops/Lanes/Address.lean) |
+| [core/Vive/Core/Optimize/Loops/Lanes/Body.lean](../Vive/Core/Optimize/Loops/Lanes/Body.lean) |
+| [core/Vive/Core/Optimize/Loops/Lanes/Expression.lean](../Vive/Core/Optimize/Loops/Lanes/Expression.lean) |
+| [core/Vive/Core/Optimize/Loops/Lanes/Helpers.lean](../Vive/Core/Optimize/Loops/Lanes/Helpers.lean) |
+| [core/Vive/Core/Optimize/Loops/Lanes/Primitive.lean](../Vive/Core/Optimize/Loops/Lanes/Primitive.lean) |
+| [core/Vive/Core/Optimize/Loops/Recipes.lean](../Vive/Core/Optimize/Loops/Recipes.lean) |
+| [core/Vive/Core/Optimize/Loops/Storage/Cursor.lean](../Vive/Core/Optimize/Loops/Storage/Cursor.lean) |
+| [core/Vive/Core/Optimize/Loops/Storage/CursorProof.lean](../Vive/Core/Optimize/Loops/Storage/CursorProof.lean) |
+| [core/Vive/Core/OwnerCapacity/Plan.lean](../Vive/Core/OwnerCapacity/Plan.lean) |
+| [core/Vive/Core/Preservation.lean](../Vive/Core/Preservation.lean) |
+| [core/Vive/Core/ReadWindowBounds.lean](../Vive/Core/ReadWindowBounds.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Allocation.lean](../Vive/Core/Reference/FrameOccupancy/Allocation.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Access.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Access.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Action.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Action.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Balance.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Balance.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Certificate.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Certificate.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Execution.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Execution.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Explore.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Explore.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Forest.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Forest.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Frame.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Frame.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Grants.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Grants.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Inventory.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Inventory.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Cells.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Cells.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Check.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Check.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Execution.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Execution.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Forest.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Forest.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Granted.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Granted.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Machine.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Machine.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Primitive.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Primitive.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Rights.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Rights.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Route.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Route.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Serial.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Serial.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Linear/Sites.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Linear/Sites.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Other.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Other.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Parallel.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Parallel.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Payload.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Payload.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Persistence.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Persistence.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Recovery.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Recovery.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Separation.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Separation.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Store.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Store.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Transition.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Transition.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Visits.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Visits.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Arena/Worker.lean](../Vive/Core/Reference/FrameOccupancy/Arena/Worker.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Backing.lean](../Vive/Core/Reference/FrameOccupancy/Backing.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Balance.lean](../Vive/Core/Reference/FrameOccupancy/Balance.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Compact.lean](../Vive/Core/Reference/FrameOccupancy/Compact.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Copies.lean](../Vive/Core/Reference/FrameOccupancy/Copies.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Dense.lean](../Vive/Core/Reference/FrameOccupancy/Dense.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Execution.lean](../Vive/Core/Reference/FrameOccupancy/Execution.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Facts.lean](../Vive/Core/Reference/FrameOccupancy/Facts.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Growth.lean](../Vive/Core/Reference/FrameOccupancy/Growth.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Guard.lean](../Vive/Core/Reference/FrameOccupancy/Guard.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Host.lean](../Vive/Core/Reference/FrameOccupancy/Host.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Inventory.lean](../Vive/Core/Reference/FrameOccupancy/Inventory.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Layout.lean](../Vive/Core/Reference/FrameOccupancy/Layout.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Lifetime.lean](../Vive/Core/Reference/FrameOccupancy/Lifetime.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Moving.lean](../Vive/Core/Reference/FrameOccupancy/Moving.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Objects.lean](../Vive/Core/Reference/FrameOccupancy/Objects.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Octets.lean](../Vive/Core/Reference/FrameOccupancy/Octets.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Operations.lean](../Vive/Core/Reference/FrameOccupancy/Operations.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Products.lean](../Vive/Core/Reference/FrameOccupancy/Products.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Projection.lean](../Vive/Core/Reference/FrameOccupancy/Projection.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Projections.lean](../Vive/Core/Reference/FrameOccupancy/Projections.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Scalar.lean](../Vive/Core/Reference/FrameOccupancy/Scalar.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Slices.lean](../Vive/Core/Reference/FrameOccupancy/Slices.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Sparse.lean](../Vive/Core/Reference/FrameOccupancy/Sparse.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Stack.lean](../Vive/Core/Reference/FrameOccupancy/Stack.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Storage.lean](../Vive/Core/Reference/FrameOccupancy/Storage.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/StorageBalance.lean](../Vive/Core/Reference/FrameOccupancy/StorageBalance.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Transfers.lean](../Vive/Core/Reference/FrameOccupancy/Transfers.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Variants.lean](../Vive/Core/Reference/FrameOccupancy/Variants.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Weights.lean](../Vive/Core/Reference/FrameOccupancy/Weights.lean) |
+| [core/Vive/Core/Reference/InstructionStep.lean](../Vive/Core/Reference/InstructionStep.lean) |
+| [core/Vive/Core/Reference/Interleaving/Activations.lean](../Vive/Core/Reference/Interleaving/Activations.lean) |
+| [core/Vive/Core/Reference/Interleaving/Backing.lean](../Vive/Core/Reference/Interleaving/Backing.lean) |
+| [core/Vive/Core/Reference/Interleaving/Balance.lean](../Vive/Core/Reference/Interleaving/Balance.lean) |
+| [core/Vive/Core/Reference/Interleaving/Bank.lean](../Vive/Core/Reference/Interleaving/Bank.lean) |
+| [core/Vive/Core/Reference/Interleaving/ByteSteps.lean](../Vive/Core/Reference/Interleaving/ByteSteps.lean) |
+| [core/Vive/Core/Reference/Interleaving/Closed.lean](../Vive/Core/Reference/Interleaving/Closed.lean) |
+| [core/Vive/Core/Reference/Interleaving/Context.lean](../Vive/Core/Reference/Interleaving/Context.lean) |
+| [core/Vive/Core/Reference/Interleaving/Delegation.lean](../Vive/Core/Reference/Interleaving/Delegation.lean) |
+| [core/Vive/Core/Reference/Interleaving/Execution.lean](../Vive/Core/Reference/Interleaving/Execution.lean) |
+| [core/Vive/Core/Reference/Interleaving/Guarded.lean](../Vive/Core/Reference/Interleaving/Guarded.lean) |
+| [core/Vive/Core/Reference/Interleaving/Holdings.lean](../Vive/Core/Reference/Interleaving/Holdings.lean) |
+| [core/Vive/Core/Reference/Interleaving/Host.lean](../Vive/Core/Reference/Interleaving/Host.lean) |
+| [core/Vive/Core/Reference/Interleaving/HostControl.lean](../Vive/Core/Reference/Interleaving/HostControl.lean) |
+| [core/Vive/Core/Reference/Interleaving/HostLoans.lean](../Vive/Core/Reference/Interleaving/HostLoans.lean) |
+| [core/Vive/Core/Reference/Interleaving/HostState.lean](../Vive/Core/Reference/Interleaving/HostState.lean) |
+| [core/Vive/Core/Reference/Interleaving/HostStep.lean](../Vive/Core/Reference/Interleaving/HostStep.lean) |
+| [core/Vive/Core/Reference/Interleaving/Hosted.lean](../Vive/Core/Reference/Interleaving/Hosted.lean) |
+| [core/Vive/Core/Reference/Interleaving/Lifetime.lean](../Vive/Core/Reference/Interleaving/Lifetime.lean) |
+| [core/Vive/Core/Reference/Interleaving/Objects.lean](../Vive/Core/Reference/Interleaving/Objects.lean) |
+| [core/Vive/Core/Reference/Interleaving/Partition.lean](../Vive/Core/Reference/Interleaving/Partition.lean) |
+| [core/Vive/Core/Reference/Interleaving/Partitions.lean](../Vive/Core/Reference/Interleaving/Partitions.lean) |
+| [core/Vive/Core/Reference/Interleaving/Progress.lean](../Vive/Core/Reference/Interleaving/Progress.lean) |
+| [core/Vive/Core/Reference/Interleaving/Projected.lean](../Vive/Core/Reference/Interleaving/Projected.lean) |
+| [core/Vive/Core/Reference/Interleaving/Protocol.lean](../Vive/Core/Reference/Interleaving/Protocol.lean) |
+| [core/Vive/Core/Reference/Interleaving/Receipts.lean](../Vive/Core/Reference/Interleaving/Receipts.lean) |
+| [core/Vive/Core/Reference/Interleaving/Rights.lean](../Vive/Core/Reference/Interleaving/Rights.lean) |
+| [core/Vive/Core/Reference/Interleaving/Separation.lean](../Vive/Core/Reference/Interleaving/Separation.lean) |
+| [core/Vive/Core/Reference/Interleaving/Serial.lean](../Vive/Core/Reference/Interleaving/Serial.lean) |
+| [core/Vive/Core/Reference/Interleaving/Siblings.lean](../Vive/Core/Reference/Interleaving/Siblings.lean) |
+| [core/Vive/Core/Reference/Interleaving/Tree.lean](../Vive/Core/Reference/Interleaving/Tree.lean) |
+| [core/Vive/Core/Reference/Interleaving/Unwind.lean](../Vive/Core/Reference/Interleaving/Unwind.lean) |
+| [core/Vive/Core/Reference/Interleaving/UnwindProof.lean](../Vive/Core/Reference/Interleaving/UnwindProof.lean) |
+| [core/Vive/Core/Reference/Interleaving/Values.lean](../Vive/Core/Reference/Interleaving/Values.lean) |
+| [core/Vive/Core/Reference/Provider.lean](../Vive/Core/Reference/Provider.lean) |
+| [core/Vive/Core/Reference/Provider/ABI.lean](../Vive/Core/Reference/Provider/ABI.lean) |
+| [core/Vive/Core/Reference/Provider/Admission.lean](../Vive/Core/Reference/Provider/Admission.lean) |
+| [core/Vive/Core/Reference/Provider/Assets.lean](../Vive/Core/Reference/Provider/Assets.lean) |
+| [core/Vive/Core/Reference/Provider/Boundary.lean](../Vive/Core/Reference/Provider/Boundary.lean) |
+| [core/Vive/Core/Reference/Provider/Call.lean](../Vive/Core/Reference/Provider/Call.lean) |
+| [core/Vive/Core/Reference/Provider/Callback.lean](../Vive/Core/Reference/Provider/Callback.lean) |
+| [core/Vive/Core/Reference/Provider/CallbackAssets.lean](../Vive/Core/Reference/Provider/CallbackAssets.lean) |
+| [core/Vive/Core/Reference/Provider/Environment.lean](../Vive/Core/Reference/Provider/Environment.lean) |
+| [core/Vive/Core/Reference/Provider/Execution.lean](../Vive/Core/Reference/Provider/Execution.lean) |
+| [core/Vive/Core/Reference/Provider/Frame.lean](../Vive/Core/Reference/Provider/Frame.lean) |
+| [core/Vive/Core/Reference/Provider/History.lean](../Vive/Core/Reference/Provider/History.lean) |
+| [core/Vive/Core/Reference/Provider/Memory.lean](../Vive/Core/Reference/Provider/Memory.lean) |
+| [core/Vive/Core/Reference/Provider/Observation.lean](../Vive/Core/Reference/Provider/Observation.lean) |
+| [core/Vive/Core/Reference/Provider/Ownership.lean](../Vive/Core/Reference/Provider/Ownership.lean) |
+| [core/Vive/Core/Reference/Provider/Prefix.lean](../Vive/Core/Reference/Provider/Prefix.lean) |
+| [core/Vive/Core/Reference/Provider/Replay.lean](../Vive/Core/Reference/Provider/Replay.lean) |
+| [core/Vive/Core/Reference/Provider/Requires.lean](../Vive/Core/Reference/Provider/Requires.lean) |
+| [core/Vive/Core/Reference/Provider/Requires/Guard.lean](../Vive/Core/Reference/Provider/Requires/Guard.lean) |
+| [core/Vive/Core/Reference/Provider/Requires/Rules.lean](../Vive/Core/Reference/Provider/Requires/Rules.lean) |
+| [core/Vive/Core/Reference/Provider/Requires/Scope.lean](../Vive/Core/Reference/Provider/Requires/Scope.lean) |
+| [core/Vive/Core/Reference/Provider/Requires/Trail.lean](../Vive/Core/Reference/Provider/Requires/Trail.lean) |
+| [core/Vive/Core/Reference/Provider/Scheduled.lean](../Vive/Core/Reference/Provider/Scheduled.lean) |
+| [core/Vive/Core/Reference/Provider/Shared.lean](../Vive/Core/Reference/Provider/Shared.lean) |
+| [core/Vive/Core/Reference/Provider/Shared/Accounting.lean](../Vive/Core/Reference/Provider/Shared/Accounting.lean) |
+| [core/Vive/Core/Reference/Provider/Shared/Amounts.lean](../Vive/Core/Reference/Provider/Shared/Amounts.lean) |
+| [core/Vive/Core/Reference/Provider/Shared/Cell.lean](../Vive/Core/Reference/Provider/Shared/Cell.lean) |
+| [core/Vive/Core/Reference/Provider/Shared/History.lean](../Vive/Core/Reference/Provider/Shared/History.lean) |
+| [core/Vive/Core/Reference/Provider/Shared/Model.lean](../Vive/Core/Reference/Provider/Shared/Model.lean) |
+| [core/Vive/Core/Reference/Provider/Shared/Port.lean](../Vive/Core/Reference/Provider/Shared/Port.lean) |
+| [core/Vive/Core/Reference/Provider/Shared/Schedule.lean](../Vive/Core/Reference/Provider/Shared/Schedule.lean) |
+| [core/Vive/Core/Reference/Provider/Transport.lean](../Vive/Core/Reference/Provider/Transport.lean) |
+| [core/Vive/Core/Reference/Provider/Worker.lean](../Vive/Core/Reference/Provider/Worker.lean) |
+| [core/Vive/Core/Typing/Authority.lean](../Vive/Core/Typing/Authority.lean) |
+| [core/Vive/Core/Typing/Contexts.lean](../Vive/Core/Typing/Contexts.lean) |
+| [core/Vive/Core/Typing/Contracts.lean](../Vive/Core/Typing/Contracts.lean) |
+| [core/Vive/Core/Typing/Faults.lean](../Vive/Core/Typing/Faults.lean) |
+| [core/Vive/Core/Typing/Growth.lean](../Vive/Core/Typing/Growth.lean) |
+| [core/Vive/Core/Typing/Inference.lean](../Vive/Core/Typing/Inference.lean) |
+| [core/Vive/Core/Typing/Join.lean](../Vive/Core/Typing/Join.lean) |
+| [core/Vive/Core/Typing/Masks.lean](../Vive/Core/Typing/Masks.lean) |
+| [core/Vive/Core/Typing/Masks/Graph.lean](../Vive/Core/Typing/Masks/Graph.lean) |
+| [core/Vive/Core/Typing/Monotone.lean](../Vive/Core/Typing/Monotone.lean) |
+| [core/Vive/Core/Typing/Nominals.lean](../Vive/Core/Typing/Nominals.lean) |
+| [core/Vive/Core/Typing/Principal.lean](../Vive/Core/Typing/Principal.lean) |
+| [core/Vive/Core/Typing/Propagation.lean](../Vive/Core/Typing/Propagation.lean) |
+| [core/Vive/Examples/DurableKV/Chunks.lean](../Vive/Examples/DurableKV/Chunks.lean) |
+| [core/Vive/Examples/DurableKV/Commit.lean](../Vive/Examples/DurableKV/Commit.lean) |
+| [core/Vive/Examples/DurableKV/Journal.lean](../Vive/Examples/DurableKV/Journal.lean) |
+| [core/Vive/Examples/DurableKV/Loop.lean](../Vive/Examples/DurableKV/Loop.lean) |
+| [core/Vive/Examples/DurableKV/Stream.lean](../Vive/Examples/DurableKV/Stream.lean) |
+| [core/Vive/Surface/Annotation.lean](../Vive/Surface/Annotation.lean) |
+| [core/Vive/Surface/Annotation/Calls.lean](../Vive/Surface/Annotation/Calls.lean) |
+| [core/Vive/Surface/Annotation/Decision.lean](../Vive/Surface/Annotation/Decision.lean) |
+| [core/Vive/Surface/Annotation/Expressions.lean](../Vive/Surface/Annotation/Expressions.lean) |
+| [core/Vive/Surface/Annotation/Statements.lean](../Vive/Surface/Annotation/Statements.lean) |
+| [core/Vive/Surface/Elaboration/Calls.lean](../Vive/Surface/Elaboration/Calls.lean) |
+| [core/Vive/Surface/Elaboration/DefaultsProof.lean](../Vive/Surface/Elaboration/DefaultsProof.lean) |
+| [core/Vive/Surface/Elaboration/Inference.lean](../Vive/Surface/Elaboration/Inference.lean) |
+| [core/Vive/Surface/Elaboration/Unification.lean](../Vive/Surface/Elaboration/Unification.lean) |
+| [core/Vive/Surface/Elaboration/UnificationProof.lean](../Vive/Surface/Elaboration/UnificationProof.lean) |
+| [core/Vive/Surface/Frame/Observations.lean](../Vive/Surface/Frame/Observations.lean) |
+| [core/Vive/Surface/Frame/Observe.lean](../Vive/Surface/Frame/Observe.lean) |
+| [core/Vive/Surface/Lowering/Observe.lean](../Vive/Surface/Lowering/Observe.lean) |
+| [core/examples/recursive-workers.vive](../examples/recursive-workers.vive) |
+| [core/std/tests/sync/Arena.lean](../std/tests/sync/Arena.lean) |
+| [core/tests/integration/foreign_callback/Ownership.lean](../tests/integration/foreign_callback/Ownership.lean) |
+| [core/tests/integration/loop_storage.lean](../tests/integration/loop_storage.lean) |
+| [core/tests/integration/place_values/policy.vive](../tests/integration/place_values/policy.vive) |
+| [core/tests/integration/tooling/Linking.lean](../tests/integration/tooling/Linking.lean) |
+| [core/tests/integration/tooling/NativeTransfers.lean](../tests/integration/tooling/NativeTransfers.lean) |
+| [core/tests/integration/tooling/SourceTyping.lean](../tests/integration/tooling/SourceTyping.lean) |
+| [core/tests/integration/tooling/SurfacePrograms.lean](../tests/integration/tooling/SurfacePrograms.lean) |
+| [core/tests/integration/tooling/programs.py](../tests/integration/tooling/programs.py) |
+| [core/tests/unit/LoopEntrySpan.lean](../tests/unit/LoopEntrySpan.lean) |
+| [core/tests/unit/LoopSelection.lean](../tests/unit/LoopSelection.lean) |
+| [core/tests/unit/LoopVersions.lean](../tests/unit/LoopVersions.lean) |
+| [core/tests/unit/ReferenceOwnership.lean](../tests/unit/ReferenceOwnership.lean) |
+| [core/tests/unit/SurfaceInference.lean](../tests/unit/SurfaceInference.lean) |
+| [core/tools/proof_inventory.py](../tools/proof_inventory.py) |
+| [dev](../../dev) |
 <!-- sources:end -->
 
 ## Qualification notes

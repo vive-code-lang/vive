@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.343 / contract 355.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`.
+> **Paired edition 0.1-draft.344 / contract 356.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`.
 <!-- edition:end -->
 
 Surface lets a caller describe which values a procedure reads, changes, takes and returns. The frontend resolves the declarations and lowers the body to Core. Core checks the resulting procedure graph before Reference or native execution.
@@ -2309,7 +2309,7 @@ An index or capacity supplied to a storage operation stays read-only unless that
 
 The parent view MUST remain live after construction moves the payloads. To lend the parent's entire byte range as a field, first open another window covering that range. Unpacking the record or matching the variant returns the original descriptors. The [KV wire format](../../examples/durable-kv/wire/wire.vive) uses a sealed UTF-8 key and a value slice. A caller cannot manufacture the key or refill storage while its loan is live.
 
-A private anchored value can also carry evidence. In the [KV journal](../../examples/durable-kv/journal/journal.vive) a receipt borrows the exact store through its file until acknowledgement consumes it. This prevents a skipped sync, an intervening revision, a substituted view or a second acknowledgement in the checked client. The issuing module, provider and filesystem remain responsible for what a successful sync means.
+A private anchored value can also carry evidence. In the [KV journal](../../examples/durable-kv/journal/journal.vive) a receipt borrows the exact store through its file until acknowledgement consumes it. This prevents a skipped sync, an intervening revision, a substituted view or a second acknowledgement in the checked client. The [journal proof](../../core/tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement) ties acknowledgement to successful writes and sync on the same file. Storage providers and the filesystem determine what persists.
 
 Extracting a helper can preserve a known vacancy even when the caller passes the sparse table itself. The checked body must leave it unchanged on the exit in question. One helper may borrow the table for inspection, pass it to a joined worker, and try a fallible insertion. If every refusal path keeps the original table, a caller with a known vacancy can still insert there after refusal. An edit that writes before refusing invalidates that inference, including in a warm package cache. Package admission uses bodies in the same unit. Optional optimization summaries from other units do not strengthen the typing contract. [Executable example](../../core/tests/integration/typed_modules/frame.vive)
 
@@ -2476,7 +2476,7 @@ and insertion growth. It does not observe every representable capacity.
 <a id="vc-008"></a>
 ### VC-008 - Scopes own child work
 
-**Joined work.** A binary launch has five continuations in order of both workers succeeding, left only, right only, neither and failure to start. Unstarted work retains both incoming frames. Each started worker can publish distinct owners on success and refusal. Grouping continuations requires valid custody on every incoming path. Workers may recurse. Writes before launch happen before a worker runs, and worker writes happen before the parent resumes after join.
+**Joined work.** Fallible `parallel` has five continuations in order of both workers succeeding, left only, right only, neither and failure to start. Unstarted work retains both incoming frames. A total `fork` has no ordinary unstarted outcome. The Reference interpreter runs both workers even when the launch policy would refuse a fallible request. Each started worker can publish distinct owners on success and refusal. Grouping continuations requires valid custody on every incoming path. Workers may recurse. Writes before launch happen before a worker runs, and worker writes happen before the parent resumes after join.
 
 A generic launch requires that its selected worker cannot fault or reach a foreign provider without a concurrent-call contract. A declaration query can expose `workerSafe` and the procedure's type arguments, or an opaque `selectedCall` for a private selection. Each concrete instance discharges the duty. An unrelated method implementation cannot disqualify a safe selection. Shared reference and slice elements require `sharedElement`. Core scalars include booleans, octets, words, fixed or refined integers, `f32` and `f64`. Captured places undergo the same checks as explicit worker arguments. A closure environment can move to a worker when each capture is mobile.
 
@@ -2649,7 +2649,9 @@ Self-contained numeric package bodies are checked with a rigid numeric binder at
 
 A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.
 
-Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` for per-entry [proofs and assumptions](../../core/design/checked-declarations.md#check-proof-coverage). The [explicit Core typing theorem](../../core/design/explicit-typing.md) concerns a given set of annotations. Source inference, provider behavior and native code have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with [typed holes](../../editors/vive/README.md#typed-holes). Executable builds require the completed program.
+An expression reads scalar operands in source order. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
+
+Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` for per-entry [proofs and assumptions](../../core/design/checked-declarations.md#check-proof-coverage). For a resolved graph and the selected input-preservation plan, the [Core typing decision](../../core/design/explicit-typing.md) succeeds exactly when the rules admit a derivation. The [Surface decision](../../surface/design/inference-proof.md) covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with [typed holes](../../editors/vive/README.md#typed-holes). Executable builds require the completed program.
 
 Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
 

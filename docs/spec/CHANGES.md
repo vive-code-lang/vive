@@ -1,5 +1,12 @@
 # Specification changes
 
+## Draft 344 / contract 356 — evaluation order and selected calls
+
+- VC-012 fixes which value an expression observes when a later operand edits or moves its source. In `n + tick(edit n)?` the left operand is the old `n`. To read the new value, call `tick` on a separate line first.
+- A replaceable generic default cannot erase the refusal path. If a branch now exposes an unhandled owner, transfer or release it on that exit. A direct provider used as a joined worker goes through the same call frame as other providers.
+- VC-008 distinguishes refused launches from total forks. A total fork in Reference execution always runs both workers. Native launch rules, public signatures and the ABI are unchanged.
+- [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) now follows resolved declarations, selected calls and worker state. The journal proof identifies the write and sync the acknowledgement depends on.
+
 ## Draft 343 / contract 355 — public guarantees and concurrency
 
 - VC-005 and VC-007 allow immutable byte fields in anchored aggregates and retain proven vacancies across helper calls. Keep the parent live when packing. Use a separate window to lend the whole byte range.
@@ -6290,3 +6297,5 @@ Interface review at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`: Reviewed typed w
 Interface review at `7afaa5d2fc54647f8ce5bafbfbbead75082e065b`: Reviewed per-exit frame facts, anchored byte fields, typed result destinations, resource and wait policies, package promises, editor holes and per-entry proof coverage for VC-003, VC-004, VC-007–009 and VC-012–013.
 
 Interface review at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`: Checked field partitions and private recursion after specialization. Reviewed the separate proof of authored return contracts for named modules and source-list packages.
+
+Interface review at `08972e2eaf49be9054d8093d2b4daf579b6c0e42`: Reviewed scalar operand order, generic refusal, joined workers and certificate scope in both language profiles.
