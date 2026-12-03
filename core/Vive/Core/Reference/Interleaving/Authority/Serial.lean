@@ -137,6 +137,8 @@ theorem advance {a : Activation} {w : World}
   | fault | jump =>
     simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
     cases ran
-    first | exact ⟨.fault,rfl⟩ | exact ⟨.active stack (point.jump site),rfl⟩
+    first
+    | exact ⟨.active stack (point.jump site),rfl⟩
+    | exact ⟨.fault (fun aware => stack.unwind aware valid (point.faulted site aware)),rfl⟩
 
 end Vive.Core.Reference.Interleaving.Authority

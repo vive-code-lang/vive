@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Authority.Model
+import Vive.Core.Reference.Interleaving.Authority.Empty
 import Vive.Core.Typing.Rules
 
 /-! Protocol representation at real Core program counters. A call saves
@@ -22,6 +22,24 @@ structure Plan (p : Checked) where
 
 def Plan.ofTyping (typed : Typing.WellTyped p name notes) (enabled : Typing.protocols p) : Plan p :=
   ⟨fun q => notes.grants.getD q.decl.name {}, notes.faulty, typed.grants enabled⟩
+
+/-- Static fault information needed when an explicit fault retires a
+    whole task: it propagates through ordinary calls, and a scheduled
+    worker never faults through a sibling's active grants. -/
+def FaultRule (faulty : Std.HashSet String) (q : CheckedProc) (pc : Nat) : Instr → Prop
+  | .fault => q.decl.name ∈ faulty
+  | .step (.call n ..) .. => n ∈ faulty → q.decl.name ∈ faulty
+  | .step .joinStart .. =>
+    ∀ s ∈ (Parallel.site q pc).toOption.toList, s.left.name ∉ faulty ∧ s.right.name ∉ faulty
+  | _ => True
+
+instance : Decidable (FaultRule faults q pc ins) := by unfold FaultRule; split <;> infer_instance
+
+def FaultAware (plan : Plan p) : Prop :=
+  ∀ q ∈ p.procs, let table := plan.atProc q
+    ∀ i ∈ List.range q.code.size, table[i]?.isSome → ∀ ins ∈ q.code[i]?.toList, FaultRule plan.faulty q i ins
+
+instance : Decidable (FaultAware plan) := by unfold FaultAware; infer_instance
 
 /-- An entry with no instructions may be a foreign or abstract declaration.
     Its declared grants are represented. Execution inside a nonempty body
@@ -63,14 +81,29 @@ theorem Point.returns (point : Point plan id g d q pc x) (site : q.code[pc]? = s
   obtain ⟨_,held,fits⟩ := point.read site
   exact held.widen fits
 
-def Resume (plan : Plan p) (caller callee : CheckedProc) (cut : Standard.Cut)
-    (retained : Ctx) (yes no : Nat) : Prop :=
-  ∀ ok, Found (Standard.rules.join cut (exits callee.decl ok) retained)
+theorem Point.fault_rule (point : Point plan id g d q pc x) (site : q.code[pc]? = some ins)
+    (aware : FaultAware plan) : FaultRule plan.faulty q pc ins := by
+  obtain ⟨member,_,_,ask⟩ := point
+  have bound := (Array.getElem?_eq_some_iff.mp site).1
+  obtain ⟨_,state⟩ := ask (by omega)
+  exact aware q member pc (List.mem_range.mpr bound) (by simp [state]) ins (by simp [site])
+
+theorem Point.faulted (point : Point plan id g d q pc x) (site : q.code[pc]? = some .fault)
+    (aware : FaultAware plan) : q.decl.name ∈ plan.faulty ∧ Held id d bare x g := by
+  obtain ⟨_,held,fits⟩ := point.read site
+  exact ⟨point.fault_rule site aware,held.widen fits⟩
+
+structure Resume (plan : Plan p) (caller callee : CheckedProc) (cut : Standard.Cut)
+    (retained : Ctx) (yes no : Nat) : Prop where
+  unwind : FaultAware plan → callee.decl.name ∈ plan.faulty →
+    caller.decl.name ∈ plan.faulty ∧ Standard.rules.fits retained bare
+  ordinary : ∀ ok, Found (Standard.rules.join cut (exits callee.decl ok) retained)
     (Arrives caller (plan.atProc caller) (if ok then yes else no))
 
-def Join (plan : Plan p) (caller left right : CheckedProc) (cut : Standard.Cut)
-    (site : Parallel.Site) : Prop :=
-  ∀ a b, Found (Standard.rules.join cut (exits left.decl a) (exits right.decl b))
+structure Join (plan : Plan p) (caller left right : CheckedProc) (cut : Standard.Cut)
+    (site : Parallel.Site) : Prop where
+  ordinary : FaultAware plan → left.decl.name ∉ plan.faulty ∧ right.decl.name ∉ plan.faulty
+  merged : ∀ a b, Found (Standard.rules.join cut (exits left.decl a) (exits right.decl b))
     (Arrives caller (plan.atProc caller) (site.continuation a b))
 
 inductive Stack (plan : Plan p) (id : Nat) (g : Store) (base : Territory) (root : CheckedProc) :
@@ -102,6 +135,16 @@ theorem Stack.stable {root : CheckedProc} (stack : Stack plan id g base root d q
     obtain ⟨child,tol⟩ := (laws id).descend family change
     exact ⟨.call member outer family (parked.stable tol) resume,child⟩
 
+theorem Stack.unwind {root : CheckedProc} (stack : Stack plan id g base root d q ks ss)
+    (aware : FaultAware plan) (valid : (model id).world g)
+    (failure : q.decl.name ∈ plan.faulty ∧ Held id d bare x g) :
+    root.decl.name ∈ plan.faulty ∧ Held id base bare x g := by
+  induction stack with
+  | root => exact failure
+  | call _ _ family parked resume ih =>
+    obtain ⟨parent,empty⟩ := resume.unwind aware failure.1
+    exact ih ⟨parent, failure.2.unwind (parked.widen empty) family valid⟩
+
 /-- Authority follows the active branches. At a join the parent's copy
     of the current grants is inactive until the children finish. The
     parent retains only the grants of its older call frames. -/
@@ -112,7 +155,8 @@ inductive Ready (plan : Plan p) (id : Nat) (g : Store) : Territory → CheckedPr
       Ready plan id g base root (.active a)
   | done (held : Held id d (exits root.decl ok) x g) :
       Ready plan id g d root (.returned (.returned ok slots) x banks)
-  | fault : Ready plan id g d root (.returned (.fault msg) x banks)
+  | fault (unwind : FaultAware plan → root.decl.name ∈ plan.faulty ∧ Held id d bare x g) :
+      Ready plan id g d root (.returned (.fault msg) x banks)
   | joining {a : Activation}
       (member : a.frame.proc ∈ p.procs)
       (stack : Stack plan id g base root d a.frame.proc a.stack a.saved)
@@ -129,7 +173,7 @@ theorem Ready.stable (h : Ready plan id g d q task) (ok : (model id).tolerates d
     obtain ⟨stack,change⟩ := stack.stable ok
     exact .active stack (point.stable change)
   | done held => exact .done (held.stable ok)
-  | fault => exact .fault
+  | fault unwind => exact .fault fun aware => ⟨(unwind aware).1,(unwind aware).2.stable ok⟩
   | joining member stack family join _ _ il ir =>
     obtain ⟨stack,change⟩ := stack.stable ok
     obtain ⟨l,r⟩ := (laws id).descend family change
@@ -138,6 +182,10 @@ theorem Ready.stable (h : Ready plan id g d q task) (ok : (model id).tolerates d
 theorem Ready.returned (h : Ready plan id g d q (.returned (.returned b slots) x banks)) :
     Held id d (exits q.decl b) x g := by
   cases h; assumption
+
+theorem Ready.faulted (h : Ready plan id g d q (.returned (.fault msg) x banks)) (aware : FaultAware plan) :
+    q.decl.name ∈ plan.faulty ∧ Held id d bare x g := by
+  cases h with | fault unwind => exact unwind aware
 
 theorem Ready.enter (member : q ∈ p.procs) (held : Held id d q.decl.capabilities.entry.model x g) :
     Ready plan id g d q (.active {frame := Machine.frame q args, held := x, banks}) :=
