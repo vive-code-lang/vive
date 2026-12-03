@@ -19,11 +19,11 @@ open C.Views (Descriptor Heap)
 open C.Views.Public (Wrapper)
 open ABI (Caller Reply)
 
-structure Service (a : Artifact req source root) (op : Operation) where
+structure Service (a : Artifact req source root origin) (op : Operation) where
   worker : op.Certificate source a.original
   count : a.header.wrapper.outputs.length = 1
 
-def service? (a : Artifact req source root) (op : Operation) : Option (Service a op) := do
+def service? (a : Artifact req source root origin) (op : Operation) : Option (Service a op) := do
   if count : a.header.wrapper.outputs.length = 1 then
     return ⟨← op.certify? source a.original,count⟩
   else none
@@ -42,7 +42,7 @@ def query (m : Memory) (d : Descriptor) (i v : UInt64) : Probe := ⟨{},m,ABI.vi
 def ReplyTo (w : Wrapper) (h : Caller) (m : Memory) (x : Answer) (reply : Reply) (heap : Heap) :=
   ABI.Answer w h m x.final (if x.success then some [x.value] else none) reply heap
 
-variable {a : Artifact req source root} {h : Caller} {m : Memory} {op : Operation} {d : Descriptor} {i v : UInt64}
+variable {a : Artifact req source root origin} {h : Caller} {m : Memory} {op : Operation} {d : Descriptor} {i v : UInt64}
 
 private theorem slots (got : h.inputs = arguments op d i v) :
     h.logical 1 = op.slots (query m d i v) none := by

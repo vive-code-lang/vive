@@ -92,10 +92,9 @@ theorem guard_free (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scop
     intros
     exact unheld (by assumption)
 
-theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
-    (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
+theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
     (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
-    (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
+    (source : ∀ i, guard g.ty op = some i → Free s i) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
   obtain ⟨words,queries⟩ := queried.operands
   refine ⟨fun i mem => (holds_iff (width ▸ (types.2.2 i mem).1)).mpr (words i mem),?_,apart,duty⟩
@@ -106,9 +105,18 @@ theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
     rw [roots]
     simp
   intro exclusive
-  have ok := guard_free (s:=s) (pc:=pc) c g ty (results ref mem writing exclusive src get)
+  exact (source _ (results ref mem writing exclusive src get)).available
+
+theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
+    (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
+    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
+    Reads g s op := by
+  refine queried.reads duty restore roots reuse width ?_ types results apart
+  intro src needed
+  have ok := guard_free (s:=s) (pc:=pc) c g ty needed
   unfold Ensures at ok
-  exact (ok _ h).available
+  exact ok _ h
 
 theorem reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) (one : simple op)
     (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.CallReads
+import ViveProofs.Typing.Producer.Homes
 
 /-! Source-backed local typing in the fragment with direct operand
-    checks and preserved read homes. The requirements here inspect
+    checks and live reaching definitions. The requirements inspect
     declarations, instructions and allocation metadata. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
@@ -21,6 +21,11 @@ private theorem modes (op_ : Readable d op) :
   simp only [Bool.and_eq_true,decide_eq_true_eq,List.isEmpty_iff] at call
   exact .inr ⟨_,_,_,_,rfl,call⟩
 
+private theorem readable_map (d : Proc) (r : ReadMap) (raw : Op) : Readable d (r.operation raw) = Readable d raw := by
+  simp only [Readable,Allocated.standard_eq]
+  cases raw <;> try rfl
+  all_goals rename_i v; cases v <;> rfl
+
 def InspectedOp (g : Env) (op : Op) := Readable g.caller op && decide (HasOperands g op ∧ Guarded g op)
 
 def Original (q : CheckedProc) := ∀ pc ∈ List.range q.code.size, SSA.original q.graph pc
@@ -28,10 +33,10 @@ def Original (q : CheckedProc) := ∀ pc ∈ List.range q.code.size, SSA.origina
 instance : Decidable (Original q) := by unfold Original; infer_instance
 
 /-- Formation of entry and written states, static operands, and the
-    source identity of each selected storage home. -/
+    reaching definitions of coalesced reads. -/
 def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  FormedBody p q plan ∧ ExitNames q.decl ∧ WindowIndex g ∧ NoPlaces g ∧ Original q ∧ Every q.code (InspectedOp g)
+  FormedBody p q plan ∧ ExitNames q.decl ∧ Tracking g q.code ∧ NoPlaces g ∧ Homes g q ∧ Every q.code (InspectedOp g)
 
 instance : Decidable (Inspectable p q plan) := by unfold Inspectable; infer_instance
 
@@ -62,23 +67,27 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   simp only [InspectedOp,Bool.and_eq_true,decide_eq_true_eq] at op_
   obtain ⟨one,types,guards⟩ := op_
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
-  obtain ⟨bound,_,legal⟩ := (formed.closed made links best).1 _ _ here
+  obtain ⟨_,_,legal⟩ := (formed.closed made links best).1 _ _ here
   have mode := modes one
   have roots : Unrooted q.decl := by
     rcases mode with simple_ | ⟨_,_,_,_,_,roots,_⟩
     · exact formed.1.unrooted simple_ fetch
     exact roots
-  have source := (made.original (homes pc (List.mem_range.mpr bound))).symm.trans fetch
+  obtain ⟨raw,r,source,map_⟩ := homes.projection formed places tracking made links best here fetch
   have checked := made.recorded.inspection here source
   rw [roots.promoted made] at checked
   obtain ⟨out,ran⟩ := checked.accepted
   rw [legal_holders made.recorded.trace.configured (made.form_iff.mp legal)] at ran
   refine .step types ?_
   rw [roots.retired]
-  have sep := made.separates tracking places legal.1 checked
-  rcases mode with simple_ | ⟨name,ts,args,windows,rfl,_,none_⟩
-  · exact Check.Flow.AccessFacts.standard_reads ran simple_ (made.unplaced places) roots.locals (made.reuse legal) legal.1 made.ty types guards sep
-  exact links.call_reads made roots none_ legal types guards sep ran
+  have sep := map_.separates checked
+  have ticket := map_.tickets
+  rw [←map_.selected] at types guards ticket sep one ⊢
+  rw [readable_map] at one
+  rcases modes one with simple_ | ⟨name,ts,args,windows,rfl,_,none_⟩
+  · exact Allocated.primitive_reads r simple_ ticket map_.slots map_.words (made.unplaced places) roots.locals
+      (made.reuse legal) legal.1 made.ty types guards sep ran
+  exact Allocated.call_reads links made roots none_ legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a
 

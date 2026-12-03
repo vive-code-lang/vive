@@ -60,6 +60,16 @@ private theorem input {proc : CheckedProc} (has : (i,t) ∈ inputs proc) :
   cases same
   exact ⟨slot,List.mem_zipIdx_iff_getElem?.mp rank,ok,ty⟩
 
+theorem transport {p q : CheckedProc} (size : args.size = p.decl.args.length)
+    (eq : inputs p = inputs q) (h : Holds schema space m (inputs p) cells (entrySlots p args)) :
+    Holds schema space m (inputs q) cells (entrySlots q args) := by
+  intro i t hit
+  rw [← eq] at hit
+  obtain ⟨_,pos,_⟩ := input hit
+  have room : i < args.size := by rw [size]; exact (List.getElem?_eq_some_iff.mp pos).1
+  have rep := h hit
+  simpa only [entrySlots,Array.getElem?_append_left room] using rep
+
 theorem Inputs.bound {g : Checked} {proc : CheckedProc} (h : Inputs ⟨g.records,b⟩ space cells 0 proc.decl.args xs) :
     ∃ args mem, Initial g proc.decl xs args mem ∧ args.size = proc.decl.args.length ∧
       Holds ⟨g.records,b⟩ space mem (inputs proc) cells (entrySlots proc args) := by

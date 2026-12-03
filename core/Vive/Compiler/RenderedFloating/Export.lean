@@ -35,7 +35,7 @@ structure Artifact (source : Checked) (root : String) (output : Result C.Export)
   call : Public target root product
   parameters : SameParameters original.decl call.image.proc.decl
 
-def Artifact.stable (a : Artifact source root output) := a.path.isDirect || a.call.image.worker.singleResult
+def Artifact.stable (a : Artifact source root output) := a.path.isDirect || a.call.image.singleResult
 
 def read (source : Checked) (root : String) (output : Result C.Export) (optimized : Thunk (Result Checked)) :
     Result (Artifact source root output) := do

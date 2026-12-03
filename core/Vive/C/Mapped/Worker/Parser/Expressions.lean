@@ -64,7 +64,14 @@ private def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr 
       if let some i := vars.id? p then return .length i
     let (src,fields) ← path vars obj
     return .field src (← direct ty fields)
-  | .binary .add x y => return .add (← operand vars x) (← operand vars y)
+  | .literal .int z =>
+    guard (ty == .flag && (z == 0 || z == 1))
+    return .literal (z != 0)
+  | .binary .ne x y =>
+    let .reg a ← operand vars x | none
+    let .reg b ← operand vars y | none
+    return .different a b
+  | .binary op x y => return .binary (← WordOp.parse op) (← operand vars x) (← operand vars y)
   | _ => none
 
 def expression (vars : Vars) (ty : CType) : Tokens → Option (Expr × Tokens)

@@ -142,6 +142,30 @@ private def pairedCase : IO Unit := do
   if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong} .paired).isOk then
     throw (IO.userError "validated an altered product field")
 
+private def specializedCase : IO Unit := do
+  let compile := fun (flag : Nat) => do
+    let text := "places: word\nfn spend(mode, edit n)\n  guard mode == 0\n  while 0 < n\n    n -%= 1\n" ++
+      "fn outer(edit n)\n  spend(" ++ toString flag ++ ", edit n)?\n"
+    let raw ← Vive.Compiler.fromSource text
+    let (g,_) ← raw.prepareRoots "outer"
+    let l ← Lowering.prepare g "outer" "" false
+    let verified ← Vive.Compiler.Rendered.Groups.verify g l "outer"
+    return (g,l,verified.unit,verified.chain.image.root.worker)
+  let run := fun (l : Lowering) (u : Vive.C.TranslationUnit) (w : Worker) =>
+    Program.invoke u.definitions (l.toModule.symbol "outer") 30 (w.storage [4])
+  let (_,l₀,u₀,w₀) ← IO.ofExcept (compile 0)
+  let (g,l,u,w) ← IO.ofExcept (compile 1)
+  let .returned true a := run l₀ u₀ w₀ | throw (IO.userError "expected zero mode to run the loop")
+  let .returned false b := run l u w | throw (IO.userError "expected mode one to refuse")
+  unless (a 0).bind Cell.contents == some 0 && (b 0).bind Cell.contents == some 4 do
+    throw (IO.userError "wrong loop effect after specializing the helper")
+  let sym := l.toModule.symbol "spend"
+  let selected := fun d => (Parser.parseWorker d).any (·.name == sym)
+  let some stale := u₀.definitions.find? selected | throw (IO.userError "missing helper")
+  let wrong := {u with definitions := u.definitions.map fun d => if selected d then stale else d}
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph "outer" (l.toModule.symbol "outer") wrong).isOk then
+    throw (IO.userError "accepted a helper specialized for a different caller")
+
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
   let name := "word_fraction"
@@ -270,6 +294,7 @@ def main : IO Unit := do
   sumCase
   countCase
   groupCase
+  specializedCase
   selectionCase
   literalCase
   productCase

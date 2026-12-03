@@ -1,17 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
+import ViveProofs.Renderer.Views.Document
 
 /-! # Byte views in emitted C
 
     `certify` reads the preflight of a public function, including direct
-    and cached range guards. [Helper linkage](Views/Preflight.lean)
+    and cached range guards. Adjacent result pointers in ascending
+    or descending order can be checked as one combined interval.
+    [Helper linkage](Views/Preflight.lean)
     identifies the exact mathematical address and overlap conditions.
 
     `inspect` follows the actual calls through a closed group of
     mixed word and byte workers. It supports scalar arithmetic,
-    branches, length reads, packed fields in all 11 byte layouts,
-    whole operands and scoped windows. The call parser interprets
+    branches, length reads, guarded or proven in-bounds fields in all
+    11 byte layouts, whole operands and scoped windows. The call parser interprets
     `VV_LITERAL` and `vv_arg_address` as a C compound literal and
     its address. [ABI.linked_source_iff](Views/ABI/Linked.lean)
     obtains those macro definitions and the native word conversions
@@ -32,6 +35,11 @@ import ViveProofs.Renderer.Views.ABI.Linked
     observations, accounting for publication into each word result
     object or into a returned structure. A refusal retains the
     worker's final byte heap and the caller's old word results.
+    [The source-file theorem](Views/Document.lean) connects this ABI
+    to the lexical interpreter, including the original operand order,
+    result packet and final bytes. `Document.Call.continues_iff`
+    relates an invocation with no finite result to continued execution
+    for every C budget.
     [Provider contracts](Views/Access.lean) identify the length,
     load, store and write-then-refuse effects of the supplied
     mutable-byte library for arbitrary admitted inputs. -/

@@ -32,6 +32,22 @@ run_cmd
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
 
+  -- Four adjacent result words can share one address check. A
+  -- shorter block would miss an overlap at the last result.
+  let bundle ← Vive.Compiler.load "../../core/bench/optimizer/result-ranges/publish.vive"
+  let grouped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) bundle "publish")
+  let text := grouped.header.text.replace "result_group, UINT64_C(32)" "result_group, UINT64_C(24)"
+  let product := {grouped.product with unit := {grouped.product.unit with definitions := [text]}}
+  if (Native.ViewC.inspect grouped.original "vive_bytes" false product).isOk then throwError "accepted incomplete result group"
+
+  -- Sign extension uses a width-specific C helper. The complete
+  -- worker proof requires its actual declaration in the same unit.
+  let math ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/words.vive"
+  let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
+  let missing := {signs.product.unit with declarations := []}
+  if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
+    throwError "accepted missing shift helper"
+
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
@@ -64,6 +80,18 @@ run_cmd
   let alias := test.replace "result1" "result0"
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
+
+  -- The index and right-hand side of ordered both edit the input.
+  -- window passes a mutable child starting inside that allocation.
+  let files ← Vive.Source.load (dir ++ "byte-stores/source.vive")
+  for name in ["snapshot","index_guard","ordered","window"] do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Document.certifyFiles files name (request mode))
+
+  -- The provider changes a byte before returning failure. The
+  -- client recovers with an authored error packet.
+  let service ← ViveProofs.Supplied.Snapshot.load (dir ++ "mutable-bytes/candidate.vive") (dir ++ "mutable-bytes/provider.vive")
+  discard <| IO.ofExcept (Document.certifyClient service "refuse" (request false))
 
   let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
   let ops : List (String × Reference.Library.Bytes.Access.Operation) := [

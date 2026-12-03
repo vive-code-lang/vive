@@ -25,7 +25,16 @@ private theorem packed {b : ByteView} (h : agree (view (.bytes b)) m n) (offset 
 
 theorem observes (op : Access) {d : Borrow} {args : Packet} (h : agree (view d) m n) :
     (op.apply d m args).1 = (op.apply d n args).1 := by
-  cases op <;> cases d <;> rcases args with _|⟨_,_|⟨_,_|⟨_,_⟩⟩⟩ <;> try rfl
+  induction op generalizing d args
+  case within op ih =>
+    rcases args with _|⟨lo,_|⟨hi,args⟩⟩ <;> try rfl
+    cases sel : d.between lo hi with
+    | none => simp [Access.apply,sel]
+    | some child =>
+      simp only [Access.apply,sel]
+      apply ih
+      exact fun r i loc => h r i (subview (Borrow.between_iff.mp sel).2 r i loc)
+  all_goals cases d <;> rcases args with _|⟨_,_|⟨_,_|⟨_,_⟩⟩⟩ <;> try rfl
   · simp only [Access.apply,packed h]
   · simp only [Access.apply,packed h]
   · simp only [Access.apply,writeByte]; split <;> rfl
@@ -34,25 +43,36 @@ def changes (op : Access) (d : Borrow) (args : Packet) : Edits :=
   match op,d,args with
   | .store,.bytes b,[i,w] =>
     if i.toNat < b.length ∧ w.toNat < 256 then [⟨b.region,b.start+i.toNat,w.toUInt8⟩] else []
+  | .within k,b,lo::hi::tail => (b.between lo hi).elim [] (fun v => changes k v tail)
   | _,_,_ => []
 
 theorem exact_edits (op : Access) (d : Borrow) (args : Packet) :
     replay (changes op d args) m = (op.apply d m args).2 := by
-  cases op <;> cases d <;> rcases args with _|⟨_,_|⟨_,_|⟨_,_⟩⟩⟩ <;> try rfl
+  induction op generalizing d args
+  case within op ih =>
+    rcases args with _|⟨lo,_|⟨hi,args⟩⟩ <;> try rfl
+    cases sel : d.between lo hi <;> simp only [changes,Access.apply,sel,Option.elim_some,Option.elim_none,ih]; rfl
+  all_goals cases d <;> rcases args with _|⟨_,_|⟨_,_|⟨_,_⟩⟩⟩ <;> try rfl
   simp only [Access.apply,changes,writeByte]; split <;> rfl
+
+theorem within_view {op : Access} {edit : Change} (h : edit ∈ changes op d args) : op.editing ∧ view d edit.region edit.position := by
+  induction op generalizing d args
+  case within op ih =>
+    rcases args with _|⟨lo,_|⟨hi,args⟩⟩ <;> try contradiction
+    cases sel : d.between lo hi <;> simp [changes,sel] at h
+    obtain ⟨right,bounds⟩ := ih h
+    exact ⟨right,subview (Borrow.between_iff.mp sel).2 _ _ bounds⟩
+  all_goals cases d <;> rcases args with _|⟨_,_|⟨_,_|⟨_,_⟩⟩⟩ <;> try contradiction
+  simp only [changes] at h
+  split at h <;> try contradiction
+  cases List.mem_singleton.mp h
+  exact ⟨rfl,rfl,by dsimp; omega,by dsimp; omega⟩
 
 theorem authorized {ps : Formals} {env : Roots} (right : ps.access name op) (root : env name = some d) :
     confined (visible true ps env) (changes op d args) := by
-  unfold changes
-  split
-  · split
-    · rename_i ok
-      change ps.permits name true = true at right
-      intro w hit
-      cases List.mem_singleton.mp hit
-      exact ⟨name,_,root,right,rfl,by dsimp; omega,by dsimp; omega⟩
-    · simp [confined]
-  · simp [confined]
+  intro w hit
+  obtain ⟨editable,bounds⟩ := within_view hit
+  exact ⟨name,d,root,by simpa [Formals.access,editable] using right,bounds⟩
 
 theorem readable {ps : Formals} {env : Roots} (right : ps.access name op) (root : env name = some d) :
     inside (view d) (visible false ps env) := by

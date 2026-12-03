@@ -99,4 +99,29 @@ theorem Snapshot.sources (compiled : s.compile = .ok input) (rules : Parser.Decl
 theorem Translation.sources (t : Translation s root) (rules : Parser.Declarations.ProgramRules g) :
     ClientSources s g t.input.root := s.sources t.compiled rules
 
+private theorem fromInput_retained (s : Snapshot o) (input : FileInput) (compiled : s.compile = .ok input)
+    (catalog : Catalog) (keep : o.retains input catalog) :
+    fromInput s input compiled = .ok (selectFrom s input compiled catalog keep) := by
+  cases input with
+  | mk program root evidence =>
+    cases o with
+    | provider =>
+      change evidence = .client catalog at keep
+      subst evidence
+      rfl
+    | surface =>
+      obtain ⟨files,found,cat⟩ := keep
+      change evidence = .standalone (some files) at found
+      subst evidence
+      subst catalog
+      rfl
+
+/-- Reproduce the entire translation from its retained catalog and selected
+    graph, for a surface-only capture or one with an explicit provider. -/
+theorem Translation.replay (t : Translation s root) : certify s root = .ok t := by
+  cases t with
+  | mk input compiled catalog evidence picked =>
+    rw [certify,prepare_eq compiled,fromInput_retained s input compiled catalog evidence]
+    simp only [selectFrom,bind,Except.bind,pure,Except.pure,picked.replay]
+
 end ViveProofs.Supplied

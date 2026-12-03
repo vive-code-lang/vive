@@ -55,7 +55,7 @@ def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap :
 
 def call (texts : List String) (w : Wrapper) (helpers : Helpers) (fuel : Nat) (h : Caller) (heap : Heap)
     (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Result :=
-  if passed h.addresses w.tests helpers then finish w h (invoke w texts fuel h heap host)
+  if allowed h.addresses w.grouped w.tests helpers then finish w h (invoke w texts fuel h heap host)
   else .returned (decline w) heap
 
 def run (product : Export) (clang : Bool) (header : String) (macros : Scalar.Helpers)

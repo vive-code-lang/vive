@@ -65,16 +65,45 @@ private theorem public_exits (q : CheckedProc) : ExitNames (unhide q).decl = Exi
   dsimp
   split <;> rfl
 
+theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
+    Residence.every prop g code = Residence.every prop h code := by
+  have choices : Residence.destinations g code = Residence.destinations h code := by
+    funext pc
+    unfold Residence.destinations
+    split <;> try rfl
+    rename_i hit
+    simp only [c.policy hit,c.effects hit]
+  funext pc i
+  simp only [Residence.every,Residence.seed,c.slots,c.entry,Residence.edges,choices]
+
+private theorem Context.unlocked (c : Context g h code) :
+    Residence.unlocked g code = Residence.unlocked h code := by
+  funext pc i
+  simp only [Residence.unlocked,Residence.clear,Env.ty,Env.slot,c.slots,c.reaching]
+
+private theorem Context.predicates (c : Context g h code) :
+    Residence.predicates g code = Residence.predicates h code := by
+  simp only [Residence.predicates,Residence.live,c.reaching,c.unlocked]
+
+private theorem Context.tracking (c : Context g h code) : Tracking g code = Tracking h code := by
+  simp only [Tracking,WindowIndex,c.slots,c.predicates]
+
+private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide b) : Homes g a = Homes h b := by
+  have frame := congrArg CheckedProc.code same
+  have graph := congrArg CheckedProc.graph same
+  change a.code = b.code at frame
+  change a.graph = b.graph at graph
+  simp only [Homes,Placed,←frame,←graph,c.predicates]
+
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (ok : Inspectable p a plan) : Inspectable q b plan := by
   obtain ⟨form,exits,window,places,orig,ops⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [←public_exits,same,public_exits] at exits
-  have original_ : Original (unhide a) := orig
-  rw [same] at original_
-  refine ⟨c.formed same form,exits,?_,?_,original_,?_⟩
-  · simpa only [WindowIndex,c.slots] using window
+  rw [c.homes same] at orig
+  refine ⟨c.formed same form,exits,?_,?_,orig,?_⟩
+  · rwa [c.tracking,code] at window
   · simpa only [NoPlaces,c.slots] using places
   intro pc op y n hit
   rw [←code] at hit

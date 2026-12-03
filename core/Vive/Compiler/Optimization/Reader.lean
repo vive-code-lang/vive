@@ -74,7 +74,7 @@ private def erased : Instr → Instr → Option Nat
 
 /-- Propose different positions after each write. Each call, return and
 ordinary instruction checks its own consequences in the proposed table. -/
-@[noinline] private def differences (a b : CheckedProc) (views : Sites) : Option (Array (Option Hidden)) := Id.run do
+@[noinline] def differences (a b : CheckedProc) (views : Sites) (update : Hidden → Op → Hidden := updated) : Option (Array (Option Hidden)) := Id.run do
   let omitted := b.code.mapIdx fun pc target => (a.code[pc]?).elim [] fun source =>
     match erased source target with
     | some d => [d]
@@ -84,7 +84,7 @@ ordinary instruction checks its own consequences in the proposed table. -/
   let table := Analysis.forward b.code.size [] join fun pc m =>
     let i := b.code[pc]!
     let after := match i with
-      | .step op .. => updated m op
+      | .step op .. => update m op
       | _ => omitted[pc]!.foldl (fun held d => held.insert d) m
     match i with
     | .step (.divmod q r ..) y n => [(y,Hidden.reveal (Hidden.reveal m q) r),(n,m)]

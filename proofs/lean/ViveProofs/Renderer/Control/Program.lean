@@ -23,7 +23,7 @@ def logical : Program.State → Program.State
 private theorem call (xs : List String) (w : Worker) (site : Invocation) (s : Store) :
     Program.enter xs ((mapping w).call site) (normalized w) s (parents.map saved) =
       logical (Program.enter xs site w s parents (Worker.physical xs)) := by
-  simp only [Program.enter,symbol,resolved]
+  simp only [Program.enter, Program.enterWith, symbol,resolved]
   cases Worker.physical xs site.symbol with
   | none => rfl
   | some callee =>

@@ -15,5 +15,6 @@ import ViveProofs.Parser.Declarations.Admission
 import ViveProofs.Parser.Declarations.Document
 import ViveProofs.Parser.Modules.Graph
 import ViveProofs.Parser.Headers
+import ViveProofs.Parser.Ambient
 
 /-! Syntax and result relations for the production declaration readers. -/

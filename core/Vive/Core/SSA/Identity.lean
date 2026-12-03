@@ -3,10 +3,10 @@ import Vive.Core.SSA.Build
 import Vive.Core.IR.Retract
 import Std.Data.TreeMap.Lemmas
 
-/-! A site can establish from its published bindings and value row
-    that lowering preserved the source operands. Slot bindings keep
-    their source index. A register use identifies that index when
-    its value is unique among the possible homes in its row. -/
+/-! Published bindings and value rows identify how SSA translated
+    source operands. An alternative home must satisfy the supplied
+    predicate whenever the binding or value row leaves its identity
+    ambiguous. The strict case recovers the original instruction. -/
 namespace Vive.Core.SSA
 
 private abbrev Row := Std.TreeMap Nat Value
@@ -31,58 +31,107 @@ private theorem unique (h : uniqueHome row ((valueIn fixed row j).getD .vacant) 
     have same := h.2 _ (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr at_)
     simpa using same
 
-private def slot (site : Site) (role : IR.Role) (b : Binding) : Option Nat :=
-  if site.lowerBinding role b == b.home then some b.home else none
+private def slot (site : Site) (allow : Nat → Bool) (role : IR.Role) (b : Binding) : Option Nat :=
+  let dst := site.lowerBinding role b
+  if dst == b.home || allow dst then some dst else none
 
-private def word (site : Site) (row : Row) (w : Word) : Option Arg :=
+private def word (site : Site) (row : Row) (allow : Nat → Bool) (w : Word) : Option Arg :=
   match w with
-  | .use v => if uniqueHome row v (site.homeOf v) then some (.reg (site.homeOf v)) else none
+  | .use v =>
+    let i := site.homeOf v
+    if uniqueHome row v i || allow i then some (.reg i) else none
   | _ => some (site.lowerWord w)
 
-private theorem original_word (h : word site row (bindWord fixed row live a) = some x) : x = a := by
-  cases a <;> cases live <;> try exact Option.some.inj h.symm
-  simp only [bindWord,if_true,word] at h
-  split at h <;> try contradiction
-  rename_i ok
-  rw [unique ok] at h
-  exact Option.some.inj h.symm
-
-private theorem original_slot (h : slot site r b = some j) : j = b.home := by
-  unfold slot at h
+private theorem actual_slot (h : slot site allow r b = some j) : j = site.lowerBinding r b := by
+  dsimp only [slot] at h
   split at h <;> first | exact Option.some.inj h.symm | contradiction
 
-private theorem actual_slot (h : slot site r b = some j) : j = site.lowerBinding r b := by
-  unfold slot at h
-  split at h <;> try contradiction
-  rename_i same
-  exact (Option.some.inj h.symm).trans (eq_of_beq same).symm
-
-private theorem actual_word (h : word site row a = some v) : v = site.lowerWord a := by
+private theorem actual_word (h : word site row allow a = some v) : v = site.lowerWord a := by
   cases a <;> try exact Option.some.inj h.symm
   simp only [word] at h
   split at h <;> first | exact Option.some.inj h.symm | contradiction
 
-def preserves (row : Row) (site : Site) : Bool :=
+def preservesWith (row : Row) (a b : Nat → Bool) (site : Site) : Bool :=
   match site.instruction with
-  | .step op .. => (op.traverse (slot site) (word site row)).isSome
+  | .step op .. => (op.traverse (slot site a) (word site row b)).isSome
   | _ => true
 
-def original (g : Graph) (pc : Nat) := g.sites[pc]?.all (preserves g.values[pc]!)
+def allows (g : Graph) (pc : Nat) (a b : Nat → Bool) := g.sites[pc]?.all (preservesWith g.values[pc]! a b)
+
+def preserves (row : Row) := preservesWith row (fun _ => false) (fun _ => false)
+def original (g : Graph) (pc : Nat) := allows g pc (fun _ => false) (fun _ => false)
+
+def Lands (permit : Nat → Bool) (f : Nat → Nat) := ∀ i, f i = i ∨ permit (f i)
+
+private def move (permit : Nat → Bool) (dst : Nat → Nat) (i : Nat) := if permit (dst i) then dst i else i
+
+private theorem landed (permit : Nat → Bool) (dst : Nat → Nat) : Lands permit (move permit dst) := by
+  intro i
+  unfold move
+  split <;> first | exact .inr (by assumption) | exact .inl rfl
+
+private theorem moved (h : dst i = i ∨ permit (dst i)) : dst i = move permit dst i := by
+  unfold move
+  split <;> first | rfl | exact h.resolve_right (by assumption)
+
+private def project (site : Site) (s : IR.Role → Nat → Binding) (fixed : Array Bool) (row : Row) (live : Bool)
+    (a b : Nat → Bool) : ReadMap :=
+  ⟨move a (fun i => site.lowerBinding .read (s .read i)),
+    move b (fun i => if live then site.homeOf ((valueIn fixed row i).getD .vacant) else i)⟩
+
+private theorem mapped_slot {s : IR.Role → Nat → Binding} (home : ∀ role i, (s role i).home = i)
+    (ok : slot site a role (s role i) = some j) : j = (project site s fixed row live a b).operand role i := by
+  rw [actual_slot ok]
+  cases role <;> try exact home _ _
+  apply moved (i:=i) (permit:=a) (dst:=fun k => site.lowerBinding .read (s .read k))
+  dsimp only [slot] at ok
+  split at ok <;> try contradiction
+  rename_i valid
+  simp only [Bool.or_eq_true,beq_iff_eq,home] at valid
+  exact valid
+
+private theorem mapped_word {s : IR.Role → Nat → Binding} (ok : word site row b (bindWord fixed row live x) = some w) :
+    w = (project site s fixed row live a b).argument x := by
+  rw [actual_word ok]
+  cases x with
+  | lit v => rfl
+  | reg i =>
+    cases live
+    · simp [bindWord,Site.lowerWord,project,ReadMap.argument,move]
+    simp only [bindWord,if_true,word] at ok
+    split at ok <;> try contradiction
+    rename_i valid
+    let dst := fun j => site.homeOf ((valueIn fixed row j).getD .vacant)
+    have ready : dst i = i ∨ b (dst i) := (Bool.or_eq_true_iff.mp valid).imp_left unique
+    exact congrArg (fun k => (.reg k : Arg)) (moved ready)
+
+/-- Recover the original instruction up to a mapping of value
+    reads to the expressly permitted homes. -/
+theorem Encodes.projection (enc : Encodes g code) (keep : allows g pc a b)
+    (hit : code[pc]? = some (.step op y n)) :
+    ∃ r : ReadMap, Lands a r.slot ∧ Lands b r.word ∧ g.frame[pc]? = some (.step (r.operation op) y n) := by
+  obtain ⟨site,s,live,at_,same,bound⟩ := enc pc op y n hit
+  simp only [allows,at_,Option.all_some,preservesWith,bound] at keep
+  obtain ⟨out,done⟩ := Option.isSome_iff_exists.mp keep
+  have current := Operation.traverse_eq_map _ (fun _ _ _ h => actual_slot h) (fun _ _ h => actual_word h) done
+  rw [Operation.traverse_map] at done
+  let r := project site s g.fixedInputs g.values[pc]! live a b
+  have prior : out = r.operation op := Operation.traverse_eq_map op (s':=r.operand) (w':=r.argument)
+    (fun _ _ _ h => mapped_slot same h) (fun _ _ h => mapped_word h) done
+  refine ⟨r,landed _ _,landed _ _,?_⟩
+  rw [g.frame_eq,Array.getElem?_map,at_]
+  simp only [Option.map,Site.lower,bound,←current,prior]
+
+theorem Lands.identity (h : Lands (fun _ => false) f) : f = id :=
+  funext fun i => (h i).resolve_right Bool.noConfusion
 
 /-- Check only the correspondence of operands to their original
     homes. This is independent of the stored liveness masks. -/
 theorem Encodes.step (enc : Encodes g code) (keep : original g pc)
     (hit : code[pc]? = some (.step op y n)) : g.frame[pc]? = some (.step op y n) := by
-  obtain ⟨site,s,live,at_,same,bound⟩ := enc pc op y n hit
-  simp only [original,at_,Option.all_some,preserves,bound] at keep
-  obtain ⟨out,done⟩ := Option.isSome_iff_exists.mp keep
-  have current := Operation.traverse_eq_map _ (fun _ _ _ h => actual_slot h) (fun _ _ h => actual_word h) done
-  rw [Operation.traverse_map] at done
-  have prior := Operation.traverse_eq_map op (s' := fun _ i => i) (w' := id)
-    (fun r i _ h => (original_slot h).trans (same r i))
-    (fun _ _ h => original_word h) done
-  rw [Operation.map_id] at prior
-  rw [g.frame_eq,Array.getElem?_map,at_]
-  simp only [Option.map,Site.lower,bound,←current,prior]
+  obtain ⟨r,slots,words,found⟩ := enc.projection keep hit
+  have a : r.operand = fun _ i => i := by funext role i; cases role <;> simp [ReadMap.operand,slots.identity]
+  have b : r.argument = id := by funext v; cases v <;> simp [ReadMap.argument,words.identity]
+  rwa [ReadMap.operation,a,b,Operation.map_id] at found
 
 end Vive.Core.SSA

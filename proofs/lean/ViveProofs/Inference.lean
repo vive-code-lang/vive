@@ -10,7 +10,8 @@ import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
-import ViveProofs.Inference.Package.Intervals.Promises
+import ViveProofs.Inference.Package.Intervals.Domain
+import ViveProofs.Inference.Package.Spans
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -131,12 +132,25 @@ import ViveProofs.Inference.Templates.Termination
     the independent fixed Bool positions. `Package.payload_iff`
     characterizes the production payload constructor.
 
+    `Package.parsed_payload` identifies the exact source window
+    from the first consumed public keyword to the last closing
+    brace of each parsed numeric definition. The compiler can
+    always extract this span. `Package.Required.window` gives
+    the same result for a recovered logical interface row.
+
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.
     `archive_implies_iff` characterizes the actual compatibility
     decision on recovered required definitions. The first stage of
     `Package.Intervals.trace` identifies exactly the domains permitted
     by the generated operations at their unique solved types.
+
+    `Package.Intervals.archive_domains` gives the exact set of
+    legal domains represented by any recovered requirement. The
+    typed body condition combines generated operations at their
+    unique types with carrier and range checks on literals and
+    computed constants. `Folding.constants_iff` characterizes
+    the whole compiler constant pass by this tree condition.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

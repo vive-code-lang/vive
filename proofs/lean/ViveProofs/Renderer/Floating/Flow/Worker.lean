@@ -31,7 +31,7 @@ open Arithmetic.Floating.Sequence (Choose)
 
 variable {c : Image p name symbol generated} {pc : Nat} {slots : Slots} {store : Store}
 
-abbrev Arguments (c : Image p name symbol generated) := FrameOccupancy.Composition.Inputs p.records c.proc.decl
+abbrev Arguments (c : Image p name symbol generated openCalls) := FrameOccupancy.Composition.Inputs p.records c.proc.decl
 
 abbrev observe (c : Image p name symbol generated) (host : Platform) (args : Slots) (fuel : Nat) :=
   Vive.C.Floating.runWorker c.definition.text host c.worker.address fuel (initial c.worker args)
@@ -40,7 +40,7 @@ abbrev Paired (c : Image p name symbol generated) (policy : RunPolicy) (m : Memo
     (choose : Choose) (args : Slots) (fuel : Nat) :=
   Agreement c policy choose m 0 (entrySlots c.proc args) fuel (observe c host args fuel)
 
-theorem enter (valid : Arguments c args) : Here c 0 (entrySlots c.proc args) (initial c.worker args) := by
+theorem enter {c : Image p name symbol generated openCalls} (valid : Arguments c args) : Here c 0 (entrySlots c.proc args) (initial c.worker args) := by
   have literals : Typed.Literals c.proc.decl := by unfold Typed.Literals; intros; trivial
   have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid literals
   exact ⟨c.body.starts, .of_active c.typed active, Objects.enter (indexed c.definition) c.body.signature valid⟩
@@ -86,7 +86,7 @@ theorem linked (c : Image p name symbol generated) (binding : FloatingC.Flow.Lin
     Paired c policy m (binding.header.library.link order platform) Prediction.permitted args fuel :=
   issued_required c valid (Header.required_link binding.header.valid order host) fuel
 
-theorem Here.outputs (h : Here c pc slots store) (ret : c.proc.code[pc]? = some (.ret ok)) :
+theorem Here.outputs {c : Image p name symbol generated openCalls} (h : Here c pc slots store) (ret : c.proc.code[pc]? = some (.ret ok)) :
     Typed.Parameters p.records c.proc.decl (c.proc.decl.liveOnExit ok) slots := by
   obtain ⟨visited, _, named, state⟩ := h.physical
   have rule := Typed.local_rule c.typed visited ret

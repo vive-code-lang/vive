@@ -58,6 +58,19 @@ theorem right_of (lt : Before j k) (ok : Later k xs) : Later j ((k,v) :: xs) :=
 theorem early_absent (lt : Earlier xs k) : (k,v) ∉ xs := fun m => (lt _ m).ne rfl
 theorem late_absent (lt : Later k xs) : (k,v) ∉ xs := fun m => (lt _ m).ne rfl
 
+theorem find_mem (t : Tree α) (hit : t.find compare k = some v) : (k,v) ∈ entries t := by
+  induction t with
+  | leaf => cases hit
+  | node c l key value r ia ib =>
+    rw [RBNode.find] at hit
+    cases eq : compare k key <;> simp only [eq] at hit
+    case lt => exact List.mem_append.mpr (.inl (ia hit))
+    case gt => exact List.mem_append.mpr (.inr (.tail _ (ib hit)))
+    case eq =>
+      cases Std.LawfulEqCmp.eq_of_compare eq
+      cases Option.some.inj hit
+      exact List.mem_append.mpr (.inr (.head _))
+
 theorem find_iff (t : Tree α) (ok : Valid t) : t.find compare k = some v ↔ (k,v) ∈ entries t := by
   induction t with
   | leaf => simp [RBNode.find,entries]

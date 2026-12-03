@@ -5,4 +5,5 @@ import ViveProofs.Cost.Vacancy
 import ViveProofs.Cost.Replay
 import ViveProofs.Cost.Issuance
 import ViveProofs.Cost.Cache.Typed
-import ViveProofs.Cost.Generics.Parameters
+import ViveProofs.Cost.Generics.Arguments
+import Vive.Core.Check.Capabilities.Traversal

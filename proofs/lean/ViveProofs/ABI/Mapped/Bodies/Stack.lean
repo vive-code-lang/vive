@@ -16,24 +16,33 @@ def continuation (src : Context) (pc : Nat) (s : Slots) (xs : List Nat) (y n : N
   ⟨⟨src.proc,pc,moveArgs s xs⟩,xs,[],y,n⟩
 
 inductive Stack (g : Group u top) (space : Space) (mem : Memory) (policy : RunPolicy) :
-    Context → List Continuation → List Body.Saved → Prop where
-  | nil : Stack g space mem policy g.root [] []
+    Context → Cells → List Continuation → List Body.Saved → Prop where
+  | nil : Stack g space mem policy g.root cells [] []
   | push (ok : Valid u g.keys src) (size : s.size = src.proc.decl.slots.length)
       (saved : Holds u.schema space mem (src.row pc) cells s)
       (join_ : binds src callee (src.row pc) xs call y n)
       (site : src.proc.code[pc]? = some (.step (.call target [] xs []) y n))
-      (path : Path src policy pc s) (rest : Stack g space mem policy src ks cs) :
-      Stack g space mem policy callee (continuation src pc s xs y n :: ks) (⟨src.worker,cells,call⟩ :: cs)
+      (read : src.worker.fetch (Vive.C.label pc) = some (.call call))
+      (path : Path src policy pc s) (pinned : Body.Same callee.worker (call.passed cells) active)
+      (rest : Stack g space mem policy src cells ks cs) :
+      Stack g space mem policy callee active (continuation src pc s xs y n :: ks) (⟨src.worker,cells,call⟩ :: cs)
 
 inductive Related (g : Group u top) (space : Space) (mem : Memory) (policy : RunPolicy) : Next → Body.State → Prop where
-  | running (ok : Valid u g.keys src) (site : pc < src.proc.code.size)
+  | running (ok : Valid u g.keys src) (site : src.active pc)
       (size : s.size = src.proc.decl.slots.length)
-      (path : Path src policy pc s) (paired : Holds u.schema space mem (src.row pc) cells s) (parents : Stack g space mem policy src ks cs) :
+      (path : Path src policy pc s) (paired : Holds u.schema space mem (src.row pc) cells s) (parents : Stack g space mem policy src cells ks cs) :
       Related g space mem policy (.next ⟨src.proc,pc,s⟩ ks mem) (.running src.worker ⟨Vive.C.label pc,cells⟩ cs)
   | returned (out : Holds u.schema space mem (results g.root.proc flag) cells s) :
       Related g space mem policy (.stop (.returned flag s) mem) (.returned flag cells)
 
 variable {w : Context} {s : Slots} {cells : Cells} {policy : RunPolicy}
+
+theorem Stack.update (parents : Stack g space mem policy w cells ks cs) (same : Body.Same w.worker cells after_) :
+    Stack g space mem policy w after_ ks cs := by
+  cases parents with
+  | nil => exact .nil
+  | push ok size saved join_ site read path pinned rest =>
+    exact .push ok size saved join_ site read path (pinned.trans same) rest
 
 theorem initial (g : Group u top) (size : args.size = g.root.proc.decl.args.length)
     (entry : Holds u.schema space mem (inputs g.root.proc) cells (entrySlots g.root.proc args)) :
@@ -42,13 +51,13 @@ theorem initial (g : Group u top) (size : args.size = g.root.proc.decl.args.leng
   simp only [Body.start,(Inventory.contains g.selected).2,start.start]
   exact .running start start.accepts.1 (entry_size size) (.enter (entry_size size)) (entry.restrict start.accepts.2) .nil
 
-private theorem done (parents : Stack g space mem policy w ks cs) (out : Holds u.schema space mem (results w.proc flag) cells s)
+private theorem done (parents : Stack g space mem policy w cells ks cs) (out : Holds u.schema space mem (results w.proc flag) cells s)
     (site : w.proc.code[pc]? = some (.ret flag)) :
     ∃ next, advance u.graph policy ⟨w.proc,pc,s⟩ ks mem = .ok next ∧
       Related g space mem policy next (Body.finish flag cells cs) := by
   cases parents with
   | nil => exact ⟨_,by simp [advance,site,pure,Except.pure],.returned out⟩
-  | @push src priorPC prior ss callee xs call y n target rest more valid size held link used path parents =>
+  | @push src priorPC prior ss callee xs call y n target active rest more valid size held link used worker path kept parents =>
     have route : restores src w (src.row priorPC) xs call flag (if flag then y else n) := by
       cases flag
       · exact link.2.2
@@ -58,16 +67,17 @@ private theorem done (parents : Stack g space mem policy w ks cs) (out : Holds u
     · simp [advance,site,continuation,restoreParents,after_,SlotTransfer.restored,pure,Except.pure]
     · simp only [Body.finish,route.1]
       exact .running valid route.2.1 ((restored_size _ _ _).trans size)
-        (path.next (.call used flag s)) (restored size route held out) parents
+        (path.next (.call used flag s)) (restored size route held kept out)
+        (parents.update (Body.untouched worker _ _))
 
 private theorem jumped {body : Body.Function} {b : Body.Block}
     (read : body.fetch label = some b) (ok : b.execute space cells = some pt) :
     Body.step space defs body ⟨label,cells⟩ stack = .running body pt stack := by
   cases b <;> first | contradiction | simp [Body.step,read,ok]
 
-theorem matched (valid : Valid u g.keys w) (pcOK : pc < w.proc.code.size)
+theorem matched (valid : Valid u g.keys w) (pcOK : w.active pc)
     (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s) (held : Holds u.schema space mem (w.row pc) cells s)
-    (parents : Stack g space mem policy w ks cs) :
+    (parents : Stack g space mem policy w cells ks cs) :
     ∃ next, advance u.graph policy ⟨w.proc,pc,s⟩ ks mem = .ok next ∧
       Related g space mem policy next (Body.step space u.unit w.worker ⟨Vive.C.label pc,cells⟩ cs) := by
   obtain ⟨i,b,site,read,pair_⟩ := valid.sites pc pcOK
@@ -78,7 +88,7 @@ theorem matched (valid : Valid u g.keys w) (pcOK : pc < w.proc.code.size)
   | ordinary rule =>
     obtain ⟨k,ss,cc,⟨taken,edge⟩,next,inside,len,same⟩ := transition (stack := ks) size held site path rule
     rw [jumped read next]
-    exact ⟨_,taken,.running valid inside len (path.next edge) same parents⟩
+    exact ⟨_,taken,.running valid inside len (path.next edge) same (parents.update (Body.unchanged read next))⟩
   | @invoke target child xs call y n key found link =>
     have dest := g.verified _ key child found
     obtain ⟨src,dst⟩ := Inventory.contains found
@@ -90,6 +100,6 @@ theorem matched (valid : Valid u g.keys w) (pcOK : pc < w.proc.code.size)
     · simp [advance,site,SlotTransfer.prepare,resolved,internal,childFrame,continuation,bind,Except.bind,pure,Except.pure]
     · simp only [Body.step,read,Body.enter,dst,link.1.1,ready,true_and,↓reduceIte,dest.start]
       exact .running dest dest.accepts.1 room (.enter room) (slots.restrict dest.accepts.2)
-        (.push valid size held link site path parents)
+        (.push valid size held link site read path (.refl _ _) parents)
 
 end ViveProofs.ABI.Mapped.Bodies

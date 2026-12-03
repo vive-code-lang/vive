@@ -63,13 +63,13 @@ private theorem same_formula (h : Agrees w a b) (site : w.fetch label = some (.t
       have eq := h p call (used w site need)
       simp [eq]
 
-private theorem same_step (h : Agrees w a b) : w.step a addr s = w.step b addr s := by
+theorem same_step (h : Agrees w a b) : w.step a addr s = w.step b addr s := by
   unfold Worker.step
   cases site : w.fetch s.label with
   | none => rfl
   | some block =>
     cases block with
-    | ret | control => rfl
+    | ret | control | call => rfl
     | transfer f =>
       have eq : f.exec a addr s.store = f.exec b addr s.store := by
         simp only [Fragment.exec, same_formula h site]

@@ -64,21 +64,29 @@ def InOrder (d : Proc) (n k : Nat) :=
 
 instance : Decidable (InOrder d n k) := by unfold InOrder; infer_instance
 
-structure Image (e : Artifact input name req output) where
+structure Head (e : Artifact input name req output) where
   host : HostEntry
   made : prepareHostEntry input name = .ok host
   ordinary : host.program.procs.any Capabilities.usesSchedule = false
-  worker : Entry (inventory host.program e.binding e.product.unit.definitions) name e.result.image.wrapper
   outputs : InOrder host.proc.decl e.result.image.wrapper.arity e.result.image.count
 
-def inspect (e : Artifact input name req output) : Result (Image e) :=
+def prepare (e : Artifact input name req output) : Result (Head e) :=
   match made : prepareHostEntry input name with
   | .error why => .error why
-  | .ok host => do
+  | .ok host =>
     if h : host.program.procs.any Capabilities.usesSchedule = false ∧
         InOrder host.proc.decl e.result.image.wrapper.arity e.result.image.count then
-      let worker ← attach (inventory host.program e.binding e.product.unit.definitions) name e.result.image.wrapper
-      return ⟨host,made,h.1,worker,h.2⟩
-    else throw "expected an ordinary host entry with ordered fresh word results"
+      .ok ⟨host,made,h.1,h.2⟩
+    else .error "expected an ordinary host entry with ordered fresh word results"
+
+structure Image (e : Artifact input name req output) extends Head e where
+  worker : Entry (inventory host.program e.binding e.product.unit.definitions) name e.result.image.wrapper
+
+def direct (h : Head e) : Result (Image e) := do
+  let worker ← attach (inventory h.host.program e.binding e.product.unit.definitions) _ e.result.image.wrapper
+  return ⟨h,worker⟩
+
+def inspect (e : Artifact input name req output) : Result (Image e) := do
+  direct (← prepare e)
 
 end Vive.Compiler.Rendered.Host

@@ -41,7 +41,7 @@ theorem host (checked : Vive.Core.check p = .ok g) (run : runHostObserved g name
 def FileSource (files : Vive.Source.Files) (p : Program) :=
   ∃ src ds, (src = files ∨ src = KeySources.files) ∧ Vive.Frontend.fromFiles src = .ok ds ∧ ds.program = p
 
-private theorem frontend (read : Vive.Compiler.fromFiles files = .ok g) :
+theorem frontend (read : Vive.Compiler.fromFiles files = .ok g) :
     ∃ ds, Vive.Frontend.fromFiles files = .ok ds ∧ Vive.Core.check ds.program = .ok g := by
   obtain ⟨modules,raw,read⟩ := Result.bind_ok read
   obtain ⟨decls,linked,read⟩ := Result.bind_ok read

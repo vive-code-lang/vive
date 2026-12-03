@@ -14,13 +14,14 @@ def allowed (words : List String) := vocabulary.contains (words.headD "")
     every directly generated call has concrete type arguments. -/
 structure Direct (symbol : String) (proc : Proc) : Prop where
   name : proc.name = symbol
+  header : proc.location = symbol
   params : proc.params = []
   atPC : ∀ (pc : Nat) l, proc.body[pc]? = some l → ∃ tokens, allowed tokens ∧ l = issue symbol pc tokens
 
 private def valid (bs : List Block) := (bs.flatMap Prod.snd).all allowed
 
 private theorem direct (ok : valid bs) : Direct n (Keys.fromBlocks n src args locals returns bs) := by
-  refine ⟨rfl,rfl,?_⟩
+  refine ⟨rfl,rfl,rfl,?_⟩
   intro i row hit
   obtain ⟨words,source,rfl⟩ := atPC hit
   exact ⟨words,List.all_eq_true.mp ok _ (List.mem_of_getElem? source),rfl⟩

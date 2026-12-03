@@ -37,13 +37,13 @@ abbrev Closed (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) 
   Selected fast l.render (Groups.Chain p l.graph root (l.toModule.symbol root))
 
 def group (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) (original := Emitted.read l) : Result (Closed fast p l root) :=
-  issued fast original (Groups.compose p l.graph root (l.toModule.symbol root))
+  issued fast original (fun u => Groups.compose p l.graph root (l.toModule.symbol root) u (choices := Optimization.choices l))
 
 abbrev Open (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) :=
   Selected fast l.render (fun u => Hosted.Certified p l.graph root (l.toModule.symbol root) u)
 
 def hosted (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) (original := Emitted.read l) : Result (Open fast p l root) :=
-  issued fast original (fun u => Hosted.compose p l.graph root (l.toModule.symbol root) u)
+  issued fast original (fun u => Hosted.compose p l.graph root (l.toModule.symbol root) u (choices := Optimization.choices l))
 
 def output (fast : Bool) (action : Result C.Export) : Result C.Export := do
   let product ← action
@@ -52,10 +52,12 @@ def output (fast : Bool) (action : Result C.Export) : Result C.Export := do
 
 def publicCall (fast : Bool) (input source : Checked) (root : String) (req : Request) :
     Result (Artifact source root (output fast (req.emit input root))) :=
-  readArtifact source root (output fast (req.emit input root)) (Thunk.mk fun _ => do return (← req.prepare source root).lowering.graph)
+  let plan := req.candidate source root
+  readArtifact source root (output fast (req.emit input root)) plan.graph (choices := plan.choices)
 
 def hostedCall (fast : Bool) (input source : Checked) (root : String) (req : Request) :
     Result (Hosted.Artifact source root (output fast (req.emit input root))) :=
-  Hosted.readArtifact source root (output fast (req.emit input root)) (Thunk.mk fun _ => do return (← req.prepare source root).lowering.graph)
+  let plan := req.candidate source root
+  Hosted.readArtifact source root (output fast (req.emit input root)) plan.graph (choices := plan.choices)
 
 end Vive.Compiler.Rendered.Target
