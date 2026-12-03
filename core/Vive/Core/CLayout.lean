@@ -120,7 +120,10 @@ def Layout.emit (l : Layout) (p : Checked) : Result String := do
   let walk := RecursiveDrop.emit l plans
   let drops ← dropTypes.mapM (emitDrop p l plans)
   let hostDeclarations := l.hosts.map fun (_, b) => "extern void " ++ b.dropSymbol ++ "(void *);"
-  return String.intercalate "\n" ((if l.hosts.isEmpty && l.aligned.isEmpty && l.allocators.isEmpty then [] else ["#include \"host_owned_storage.h\""]) ++
+  let storage := !l.allocators.isEmpty || l.types.any fun
+    | .cell t | .buf t | .slots t | .compact t => l.layoutAllocator t
+    | _ => false
+  return String.intercalate "\n" ((if storage then ["#include \"host_owned_storage.h\""] else []) ++
     (l.storageProviders.map fun (name,provider) => foreignPrototype name provider) ++ l.allocatorBindings ++
     l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans ++ declarations ++ prototypes ++ walk ++ drops)
 

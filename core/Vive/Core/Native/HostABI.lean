@@ -89,7 +89,7 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
       continue
     match s.ty with
     | .view _ elem | .slice elem =>
-      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % _Alignof({layout.ctype elem}))")
+      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))")
       footprints := footprints.push (s.ty.isExclusiveView, s!"{p}, {n} * sizeof *{p}")
     | .host (.record name) =>
       let root := x ++ ", sizeof *" ++ x

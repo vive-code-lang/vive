@@ -959,12 +959,21 @@ typed = "vive_typed"
 ambient_bits = "vive_ambient"
 accumulate = "vive_add"
 mix = "vive_mix"
+lookup = "vive_lookup"
 [native]
-inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix"]
+inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup"]
 """)
     src = app / "lib.vive"
     src.write_text("""places: word
 record Counter repr C value:word derive copy forget
+record Key repr C align 8 index:range<0,5> derive copy forget
+fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
+  let key:ref<Key>, item:Key, idx:range<0,5>, i:word
+  slice.get key keys 0 ?
+  idx = key.index
+  int.cast i idx ?
+  item = src[i]
+  view.write dst 0 item ?
 fn accumulate(edit dst:Counter, src:ref<Counter>)
   dst.value = dst.value +% src.value
 private fn first(src:bytes) -> x = src[0]?
@@ -995,6 +1004,16 @@ fn ambient_bits a b -> bits
 #include <fenv.h>
 int main(void) {
     uint64_t q = 42, r = 43;
+    vv_obj_Key key[2], rows[2], dst_key;
+    key[0].f0 = 1;
+    key[1].f0 = rows[0].f0 = 6;
+    rows[1].f0 = 5;
+    dst_key.f0 = 0;
+    // The slice validates all initialized elements. The raw view validates only reads.
+    if (vive_lookup(key, 2, rows, 2, &dst_key, 1) || dst_key.f0 != 0) return 12;
+    if (!vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 13;
+    key[0].f0 = 0;
+    if (vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 14;
     vv_obj_Counter a, b;
     a.f0 = 4;
     b.f0 = 3;

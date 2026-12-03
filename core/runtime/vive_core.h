@@ -460,7 +460,6 @@ static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
     }
 }
 
-#ifndef __cplusplus
 static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
                                 uint64_t start, uint64_t count) {
     if (start > len || count > len - start) return false;
@@ -483,6 +482,7 @@ static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *ri
         (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
 }
 
+#ifndef __cplusplus
 /* New owners have zeroed words. A successful empty owner needs no storage. */
 static inline bool vv_owner_allocate(vv_owner *out, uint64_t words, bool overwritten) {
     if (words > SIZE_MAX / sizeof(uint64_t)) return false;

@@ -297,7 +297,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       closure.mapM fun n => do
         let member := byName[n]!
         let localBody := member.decl.nativeLeaf.all (· matches .ambient _)
-        let plain := member.decl.slots.all fun s => s.ty.isByteView || plainValue s.ty.referent
+        let plain := member.decl.slots.all fun s => match s.ty with
+          | .slice t | .view _ t | .ref t => plainValue t
+          | ty => ty.isByteView || plainValue ty
         unless localBody && plain && !saves member && (env.getD n 0) &&& 12 == 0 do
           throw s!"{entry.symbol} requires stateless C value procedures for header inlining"
         pure (Body.pack member)
