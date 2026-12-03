@@ -71,34 +71,37 @@ instance (hints p name src dst) : Decidable (Routes hints p name src dst) := by
   unfold Routes
   infer_instance
 
-structure Invocation (p : Checked) (workers : List Worker) (mask : Mask) (facts : Point)
+structure Invocation (p : Checked) (workers : List Worker) (mask : Hidden) (positions : Positions) (facts : Point)
     (w : Worker) (src dst : Arm) (ts : List Ty) (args : List Nat) : Prop where
   member : w ∈ workers
-  visible : exposed mask (.call w.name ts args dst.ws)
+  visible : exposed mask.visible (.call w.name ts args dst.ws)
   bounds : windows facts src.ws dst.ws
   route : Routes (Optimizer.silentReturns p) p w.source src dst
   count : Arity p w.source args
   input : Installs facts args src.ws w.seed
+  next : ∀ ok, mask.covered (positions (dst.dest ok))
 
-theorem Invocation.actual (r : Invocation p workers m facts w src dst ts args) : ∀ i ∈ args, m i = true :=
+theorem Invocation.actual (r : Invocation p workers m positions facts w src dst ts args) : ∀ i ∈ args, m.visible i = true :=
   List.all_eq_true.mp (Bool.and_eq_true_iff.mp r.visible).1
 
-theorem Invocation.inputs (r : Invocation p workers m facts w src dst ts args) (held : Holds facts s) :
-    prepareCall (erase m s) args dst.ws = prepareCall s args src.ws := by
-  rw [show prepareCall (erase m s) args dst.ws = prepareCall s args dst.ws from call r.visible]
+theorem Invocation.inputs (r : Invocation p workers m positions facts w src dst ts args) (held : Holds facts s) (same : Agree m s t) :
+    prepareCall t args dst.ws = prepareCall s args src.ws := by
+  have pm (xs : Slots) : prepareCall (m.view xs) args dst.ws = prepareCall xs args dst.ws := call r.visible
+  rw [←pm t,←same,pm]
   rcases Bool.or_eq_true_iff.mp r.bounds with eq|agree
   · rw [of_decide_eq_true eq]
   · exact (prepare_congr _ _ (Homes.window_inputs held.words agree)).symm
 
 def invocation? (p : Checked) (hints : ExitHints) (read : hints = Optimizer.silentReturns p)
-    (workers : List Worker) (mask : Mask) (facts : Point) (w : Worker) (member : w ∈ workers) (src dst : Arm) (ts : List Ty) (args : List Nat) :
-    Option (PLift (Invocation p workers mask facts w src dst ts args)) := do
-  if ok : exposed mask (.call w.name ts args dst.ws) ∧ windows facts src.ws dst.ws ∧ Arity p w.source args then
+    (workers : List Worker) (mask : Hidden) (positions : Positions) (facts : Point) (w : Worker) (member : w ∈ workers) (src dst : Arm) (ts : List Ty) (args : List Nat) :
+    Option (PLift (Invocation p workers mask positions facts w src dst ts args)) := do
+  if ok : exposed mask.visible (.call w.name ts args dst.ws) ∧ windows facts src.ws dst.ws ∧ Arity p w.source args ∧
+      (∀ ok, mask.covered (positions (dst.dest ok))) then
     let entered ← w.check facts args src.ws
     if same : src.yes = dst.yes ∧ src.no = dst.no then
       have route : Routes (Optimizer.silentReturns p) p w.source src dst := fun _ _ => by simp only [Arm.dest,same.1,same.2]
-      return ⟨member,ok.1,ok.2.1,route,ok.2.2,entered.down⟩
-    if route : Routes hints p w.source src dst then return ⟨member,ok.1,ok.2.1,read ▸ route,ok.2.2,entered.down⟩
+      return ⟨member,ok.1,ok.2.1,route,ok.2.2.1,entered.down,ok.2.2.2⟩
+    if route : Routes hints p w.source src dst then return ⟨member,ok.1,ok.2.1,read ▸ route,ok.2.2.1,entered.down,ok.2.2.2⟩
   none
 
 end Vive.Compiler.Optimization

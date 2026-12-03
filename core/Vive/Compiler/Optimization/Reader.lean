@@ -22,8 +22,8 @@ private def checkEach {P : α → Prop} (xs : List α)
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
 
 private def checkRule (graph : Checked) (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
-    (exit : Bool → Bool) (workers : List Worker) (mask : Mask) (facts : Point) (i j : Instr) :
-    Option (PLift (Rule exit graph workers mask facts i j)) :=
+    (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (facts : Point) (i j : Instr) :
+    Option (PLift (Rule exit graph workers mask positions facts i j)) :=
   match i, j with
   | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
   | .fault, .fault => some ⟨.fault⟩
@@ -34,7 +34,7 @@ private def checkRule (graph : Checked) (hints : ExitHints) (read : hints = Opti
       if h : w.source = name ∧ other = ts ∧ actual = args then
         let src := Arm.mk ws y n
         let dst := Arm.mk windows yes no
-        let valid ← invocation? graph hints read workers mask facts w (List.mem_of_find?_eq_some found) src dst ts args
+        let valid ← invocation? graph hints read workers mask positions facts w (List.mem_of_find?_eq_some found) src dst ts args
         return ⟨by
           have selected := Rule.call (exit := exit) w src dst valid.down
           have named := List.find?_some found
@@ -45,28 +45,33 @@ private def checkRule (graph : Checked) (hints : ExitHints) (read : hints = Opti
   | .step (.call name [] args []) y n,j => do
     let summary ← InlineAccess.expand? graph name args facts.shape.get.size
     if ready : Composition.Ready facts.records facts.shape.get summary.action then
-      let step ← checkPlaces mask facts (.step summary.action y n) j
+      let step ← checkPlaces mask positions facts (.step summary.action y n) j
       return ⟨.inlined summary ready step.down⟩
     none
-  | i,j => (checkPlaces mask facts i j).map fun step => ⟨.local_ step.down⟩
+  | i,j => (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
 
-private def omitted (a b : CheckedProc) : List Nat := Id.run do
-  let mut slots := []
-  for h : pc in [:a.code.size] do
-    if b.code[pc]? matches some (.jump _) then
-      match a.code[pc] with
-      | .step (.set d _) .. | .step (.bin _ d ..) .. | .step (.select _ d ..) ..
-      | .step (.countZeros _ d _) .. | .step (.borrow d ..) .. | .step (.load d ..) ..
-      | .step (.scalar d (.project ..)) .. | .step (.scalar d (.copy _)) .. => slots := d :: slots
-      | _ => pure ()
-  return slots
+private def erased : Instr → Instr → Option Nat
+  | .step (.set d _) ..,.jump _ | .step (.bin _ d ..) ..,.jump _ | .step (.select _ d ..) ..,.jump _
+  | .step (.countZeros _ d _) ..,.jump _ | .step (.borrow d ..) ..,.jump _ | .step (.load d ..) ..,.jump _
+  | .step (.scalar d (.project ..)) ..,.jump _ | .step (.scalar d (.copy _)) ..,.jump _ => some d
+  | _,_ => none
 
-private def checkMask (a b : CheckedProc) : Option {m : Mask // Private m a} :=
-  let xs := omitted a b
-  let m := fun i => !xs.contains i
-  if h : ∀ i ∈ xs, a.decl.args.length ≤ i ∧ a.decl.locals[i-a.decl.args.length]?.all (·.byteSource.isNone) then
-    some ⟨m,fun i erased => h i (by simpa [m] using erased)⟩
-  else none
+/-- Propose different positions after each write. Each call, return and
+ordinary instruction checks its own consequences in the proposed table. -/
+@[noinline] private def differences (a b : CheckedProc) : Option (Array (Option Hidden)) := Id.run do
+  let omitted := b.code.mapIdx fun i ins => (a.code[i]?).bind (erased · ins)
+  if !omitted.any Option.isSome then return none
+  let join := fun (s t : Hidden) => s ++ t.filter (!s.contains ·)
+  let table := Analysis.forward b.code.size [] join fun pc m =>
+    let i := b.code[pc]!
+    let after := match omitted[pc]?.join,i with
+      | some d,_ => m.insert d
+      | none,.step op .. => updated m op
+      | _,_ => m
+    match i with
+    | .step (.load d ..) y n | .step (.byteLoad d ..) y n => [(y,Hidden.reveal m d),(n,m)]
+    | _ => i.successors.map (·,after)
+  return table
 
 private structure Shared where
   frames : Thunk CallFrame.Plan
@@ -83,25 +88,26 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Program)
   match left : p.findProc? w.source, right : q.findProc? w.name with
   | some a, some b =>
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
-      let some mask := checkMask a b | throw (issue "removed write outside a vacant private local")
+      let masks := differences a b
+      let positions := Flow.row masks
       if leaf : a.decl.nativeLeaf.isSome then
-        return ⟨a,b,left,right,⟨mask,mask.property,headers.1,headers.2,fun internal => by simp [internal] at leaf⟩⟩
+        return ⟨a,b,left,right,⟨positions,headers.1,headers.2,fun internal => by simp [internal] at leaf⟩⟩
       match found : reachableFromRoots [0] (edges cache.hints p a b) with
       | .error message => throw (issue message)
       | .ok pcs =>
         let info := information source p a cache.frames cache.kept w.seed
-        let all ← checkEach pcs (P := Valid source p workers w.seed mask a b) fun pc => do
+        let all ← checkEach pcs (P := Valid source p workers w.seed positions a b) fun pc => do
           let bad := Composition.Failure.mk w.source (some pc)
           match l : a.code[pc]?, r : b.code[pc]? with
           | some i, some j =>
             let facts := info.site p.records a.decl pc
             have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl
-            let some pair := checkRule p cache.hints exit (accepts cache.hints a) workers mask facts i j
+            let some pair := checkRule p cache.hints exit (publishes cache.hints a (positions pc)) workers (positions pc) positions facts i j
               | throw (bad "unproved operand, instruction or successor after optimization")
             have expected : facts = shapes source p a pc w.seed := by simp only [facts,info,calculated,shared,shapes]
             return ⟨i,j,l,r,by simpa only [exit,expected] using pair.down⟩
           | _,_ => throw (bad "missing instruction in linked or optimized worker")
-        return ⟨a,b,left,right,⟨mask,mask.property,headers.1,headers.2,fun _ pc h =>
+        return ⟨a,b,left,right,⟨positions,headers.1,headers.2,fun _ pc h =>
           all.down pc (((reachableFromRoots_exact found).2.1 pc).mpr (by rw [calculated]; exact h))⟩⟩
     throw (issue "frame or provider identity differs")
   | _,_ => throw (issue "missing linked or optimized worker")

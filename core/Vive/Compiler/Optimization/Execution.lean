@@ -15,15 +15,14 @@ structure Evidence (source : Program) (p q : Checked) (root : String) where
   frames : Composition.Certificate source p root true
 
 theorem Projection.entry (cert : Projection source p q name)
-    (left : p.findProc? name = some a) (right : q.findProc? name = some b)
-    (arity : args.size = a.decl.args.length) :
+    (left : p.findProc? name = some a) (right : q.findProc? name = some b) :
     Active source p cert.entries a.decl.args.length (frame a args) [] (frame b args) [] := by
   obtain ⟨_,_,l,r,⟨body⟩⟩ := cert.lookup (Worker.ordinary name) cert.rootMem
   cases Option.some.inj (left.symm.trans l)
   cases Option.some.inj (right.symm.trans r)
   have local_ : a.decl.nativeLeaf = none := by
     simpa only [left,Option.any_some,Option.isNone_iff_eq_none] using cert.local_
-  exact .enter body local_ .nil arity
+  exact .enter body local_ .nil
 
 variable (cert : Evidence source p q name) (left : p.findProc? name = some a)
   (inputs : Composition.Inputs p.records a.decl args)
@@ -122,7 +121,7 @@ theorem Evidence.run (right : q.findProc? name = some b) :
       observed a.decl.args.length r = v) ↔
     (∃ r, Provider.Execution q policy oracle (frame b args) [] mem host r final u ∧
       observed a.decl.args.length r = v) := by
-  have pair := cert.workers.entry left right inputs.arity
+  have pair := cert.workers.entry (args := args) left right
   constructor
   · rintro ⟨r,ran,answer⟩
     obtain ⟨_,other,same⟩ := cert.transfer left inputs supply .begin pair ran

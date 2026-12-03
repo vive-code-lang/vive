@@ -39,15 +39,16 @@ inductive Saved (source : Program) (p : Checked) (workers : List Worker) (n : Na
     Nat → Homes.Facts → (Bool → Bool) → List Continuation → List Continuation → Prop where
   | nil : Saved source p workers n n [] permitted [] []
   | cons (body : Body source p workers params a b)
-      (local_ : a.decl.nativeLeaf = none) (clean : Clean body.mask s)
-      (visible : ∀ i ∈ args, body.mask i = true)
+      (local_ : a.decl.nativeLeaf = none) (matches_ : Agree (body.positions pc) s t)
+      (visible : ∀ i ∈ args, (body.positions pc).visible i = true)
       (targets : ∀ ok : Bool, permitted ok = true →
-        (if ok then y else z) = (if ok then yes else no) ∧ Reached p a b (if ok then yes else no))
+        (if ok then y else z) = (if ok then yes else no) ∧ Reached p a b (if ok then yes else no) ∧
+          (body.positions pc).covered (body.positions (if ok then yes else no)))
       (pass : Passing a.code[pc]? (shapes source p a pc params) seed)
       (tail : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
       Saved source p workers n args.length seed permitted
         (⟨⟨a,pc,s⟩,args,parents,y,z⟩::ks)
-        (⟨⟨b,pc,erase body.mask s⟩,args,parents,yes,no⟩::ls)
+        (⟨⟨b,pc,t⟩,args,parents,yes,no⟩::ls)
 
 def Ready (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) :=
   ∀ seed, Saved source p workers n f.proc.decl.args.length seed (exits p f.proc) ks ls → Holds (shapes source p f.proc f.pc seed) f.slots
@@ -55,9 +56,9 @@ def Ready (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (f 
 inductive Active (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
     Frame → List Continuation → Frame → List Continuation → Prop where
   | pair (body : Body source p workers params a b) (local_ : a.decl.nativeLeaf = none)
-      (visited : Reached p a b pc) (clean : Clean body.mask s)
+      (visited : Reached p a b pc) (matches_ : Agree (body.positions pc) s t)
       (saved : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
-      Active source p workers n ⟨a,pc,s⟩ ks ⟨b,pc,erase body.mask s⟩ ls
+      Active source p workers n ⟨a,pc,s⟩ ks ⟨b,pc,t⟩ ls
 
 inductive Related (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (policy : RunPolicy) : Next → Next → Prop where
   | done (same : observed n answer = observed n other) :
@@ -74,16 +75,11 @@ inductive Steps (source : Program) (p : Checked) (workers : List Worker) (n : Na
   | ok (rel : Related source p workers n policy x y) : Steps source p workers n policy (.ok x) (.ok y)
 
 theorem Active.enter (body : Body source p workers params a b) (local_ : a.decl.nativeLeaf = none)
-    (saved : Saved source p workers n a.decl.args.length params (exits p a) ks ls)
-    (arity : args.size = a.decl.args.length) :
+    (saved : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
     Active source p workers n (frame a args) ks (frame b args) ls := by
-  have clean : Clean body.mask (entrySlots a args) := body.private_.entry arity
-  have pair := Active.pair body local_ .entry clean saved
-  unfold erase at pair
-  rw [body.private_.entry arity] at pair
   unfold frame
   rw [←Link.entrySlots_eq body.layout]
-  exact pair
+  exact .pair body local_ .entry rfl saved
 
 def unwind (mem : Memory) (k : Continuation) := k.caller.slots.foldr dispose mem
 
@@ -91,8 +87,8 @@ theorem Saved.unwind_eq (s : Saved source p workers n arity params permitted ks 
     ls.foldl unwind mem = ks.foldl unwind mem := by
   induction s generalizing mem with
   | nil => rfl
-  | cons _ _ clean _ _ _ _ ih =>
-    simp only [List.foldl_cons,unwind,clean.unwind]
+  | cons _ _ same _ _ _ _ ih =>
+    simp only [List.foldl_cons,unwind,←same.unwind]
     exact ih _
 
 def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : Next :=
@@ -106,11 +102,10 @@ theorem Saved.resume_eq (saved : Saved source p workers n arity params permitted
     Related source p workers n policy (resume ks ok s mem) (resume ls ok t mem) := by
   cases saved with
   | nil => exact .done (seen equal)
-  | cons body local_ clean visible targets _ tail =>
-    dsimp only [resume,erase]
-    rw [←restore visible (equal.parents size _)]
-    obtain ⟨same,visit⟩ := targets ok reached
+  | cons body local_ agree visible targets _ tail =>
+    dsimp only [resume]
+    obtain ⟨same,visit,wider⟩ := targets ok reached
     rw [same]
-    exact .next (.pair body local_ visit (clean.restore visible) tail)
+    exact .next (.pair body local_ visit ((agree.restore visible (equal.parents size _)).widen wider) tail)
 
 end Vive.Compiler.Optimization

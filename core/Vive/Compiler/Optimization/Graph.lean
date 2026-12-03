@@ -86,27 +86,29 @@ theorem Reached.performed (prior : Reached p a b pc) (site : b.code[pc]? = some 
         cases op <;> first | rfl | contradiction
       exact .step prior usual (runOp_successor raw)
 
-inductive Rule (exit : Bool → Bool) (graph : Checked) (workers : List Worker) (mask : Mask) (shape : Point) : Instr → Instr → Prop where
-  | local_ (step : Local mask shape i j) : Rule exit graph workers mask shape i j
+inductive Rule (exit : Bool → Bool) (graph : Checked) (workers : List Worker) (mask : Hidden) (positions : Positions) (shape : Point) : Instr → Instr → Prop where
+  | local_ (step : Local mask positions shape i j) : Rule exit graph workers mask positions shape i j
   | inlined (plan : InlineAccess.Expansion graph name args shape.shape.get.size)
       (reads : Composition.Ready shape.records shape.shape.get plan.action)
-      (step : Local mask shape (.step plan.action y n) j) :
-      Rule exit graph workers mask shape (.step (.call name [] args []) y n) j
-  | ret (ok) (accept : exit ok) : Rule exit graph workers mask shape (.ret ok) (.ret ok)
-  | fault : Rule exit graph workers mask shape .fault .fault
-  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers mask shape w src dst ts xs) :
-      Rule exit graph workers mask shape (src.ins w.source ts xs) (dst.ins w.name ts xs)
+      (step : Local mask positions shape (.step plan.action y n) j) :
+      Rule exit graph workers mask positions shape (.step (.call name [] args []) y n) j
+  | ret (ok) (accept : exit ok) : Rule exit graph workers mask positions shape (.ret ok) (.ret ok)
+  | fault : Rule exit graph workers mask positions shape .fault .fault
+  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers mask positions shape w src dst ts xs) :
+      Rule exit graph workers mask positions shape (src.ins w.source ts xs) (dst.ins w.name ts xs)
 
-abbrev Valid (source : Program) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (m : Mask)
+def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
+  accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)
+
+abbrev Valid (source : Program) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (positions : Positions)
     (a b : CheckedProc) (pc : Nat) :=
-  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule (accepts (Optimizer.silentReturns p) a) p workers m (shapes source p a pc seed) i j
+  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p workers (positions pc) positions (shapes source p a pc seed) i j
 
 structure Body (source : Program) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
-  mask : Mask
-  private_ : Private mask a
+  positions : Positions
   layout : Link.SameFrame a.decl b.decl
   leaf : a.decl.nativeLeaf = b.decl.nativeLeaf
-  sites : a.decl.nativeLeaf = none → ∀ pc, Reached p a b pc → Valid source p workers seed mask a b pc
+  sites : a.decl.nativeLeaf = none → ∀ pc, Reached p a b pc → Valid source p workers seed positions a b pc
 
 def Covered (source : Program) (p q : Checked) (workers : List Worker) (w : Worker) : Prop :=
   ∃ a b, p.findProc? w.source = some a ∧ q.findProc? w.name = some b ∧ Nonempty (Body source p workers w.seed a b)
