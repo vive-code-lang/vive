@@ -42,16 +42,25 @@ attribute [infer_steps] Relates.pure Relates.get Relates.lift Preserving.error
 @[infer_steps] theorem unify_keeps (s a b) : Preserving (unify s a b) := equate_keeps ..
 @[infer_steps] theorem specify_keeps (s v t) : Preserving (specify s v t) := equate_keeps ..
 
-theorem known_value (h : Reads (known site i msg) q t z) : (q.store.typeOf i).1 = some t := by
+theorem known_reads (site i msg q t z) : Reads (Elaboration.known site i msg) q t z ↔
+    (q.store.typeOf i).1 = some t ∧ {q with store := (q.store.typeOf i).2} = z := by
   let state := {q with store := (q.store.typeOf i).2}
   change (match (q.store.typeOf i).1 with
     | some ty => pure ty
-    | _ => atSite site "S_INFERENCE" msg : Solve Ty) state = .ok t z at h
-  cases e : (q.store.typeOf i).1 with
-  | none => rw [e] at h; cases h
-  | some v =>
-    rw [e] at h
-    exact congrArg some (EStateM.Result.ok.inj h).1
+    | _ => atSite site "S_INFERENCE" msg : Solve Ty) state = .ok t z ↔ _
+  cases (q.store.typeOf i).1 with
+  | none =>
+    constructor
+    · intro h
+      cases h
+    · intro h
+      cases h.1
+  | some x =>
+    change EStateM.Result.ok x state = .ok t z ↔ _
+    simp [state]
+
+theorem known_value (h : Reads (known site i msg) q t z) : (q.store.typeOf i).1 = some t :=
+  ((known_reads ..).mp h).1
 
 @[infer_steps] theorem incompatible_keeps (s a b) : Preserving (incompatible (α := α) s a b) :=
   Preserving.error ..

@@ -17,6 +17,7 @@ typedef uint8_t vv_ieee_lane_bytes __attribute__((ext_vector_type(VV_IEEE_LANES)
 typedef uint16_t vv_ieee_lane_u16 __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef uint32_t vv_ieee_lane_u32 __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef int32_t vv_ieee_lane_i32 __attribute__((ext_vector_type(VV_IEEE_LANES)));
+typedef int64_t vv_ieee_lane_i64 __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef uint64_t vv_ieee_lane_words __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef double vv_ieee_lane_doubles __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef float vv_ieee_lane_floats __attribute__((ext_vector_type(VV_IEEE_LANES)));

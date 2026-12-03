@@ -1,0 +1,119 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Queries
+import Vive.Compiler.Correspondence.Lexical.Dispatch
+
+/-! Calls and primitive accesses both consume one source request and
+    continue with the appropriate returned words and world. The
+    primitive correspondence fixes the post-store memory exactly. -/
+namespace Vive.Compiler.Correspondence.Lexical
+open Core Core.Reference
+open Region.Reference (World Local activation)
+
+def State.received (s : State) (dst : Option Nat) (r : Option Row) :=
+  let t := s.reply [] [] r
+  match dst,r with
+  | some i,some (_::_) => t.put i (.input 0)
+  | _,_ => t
+
+theorem State.Valid.received (h : State.Valid s v slots width) (room : ∀ i ∈ dst, i < width)
+    (mode : fitsReply r value) :
+    (s.received dst r).Valid (v.next value) (Access.save dst value slots) width := by
+  have t := h.receive mode
+  cases dst with
+  | none => exact t
+  | some i =>
+    rcases r with _|(_|⟨a,as⟩) <;> rcases value with _|(_|⟨x,xs⟩) <;> try exact t
+    all_goals try cases mode
+    simpa [State.received,Access.save,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend] using t.put (room i rfl) (.input 0)
+
+private def mark (s : State) (kind : Access) (name : String) (mode : Option Row) :=
+  if kind = .length ∧ mode.isSome then {s with sizes := (name,.input 0)::s.sizes} else s
+
+private theorem marked {v : Valuation} {kind : Access} (h : State.Valid s (v.next value) slots width)
+    (root : v.roots name = some d) (same : (kind.apply d m args).1 = value) (ok : fitsReply r value) :
+    (mark s kind name r).Valid (v.next value) slots width := by
+  unfold mark
+  split
+  · rename_i yes
+    obtain ⟨rfl,flag⟩ := yes
+    have val : value = some [d.size.toUInt64] := by
+      have ok_ := ok.flag.symm.trans flag
+      cases args with
+      | nil => exact same.symm
+      | cons _ _ => rw [←same] at ok_; cases ok_
+    refine ⟨h.facts,h.bank,h.size,List.forall_mem_cons.mpr ⟨⟨d,root,?_⟩,h.measured⟩⟩
+    simp [val,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend]
+  · exact h
+
+def Query.next (q : Query proc pc s root kind ts) (mode : Option Row) :=
+  Node.here (if mode.isSome then q.yes else q.no) (mark (s.received q.dst mode) kind root mode)
+
+def receipt (q : CheckedProc) (modes : List (Option Row)) (next : Option Row → Node)
+    (v : Valuation) (value : Option Packet) (x : World σ) (y : Region.Reference.State σ) :=
+  ∃ r ∈ modes, fitsReply r value ∧ ∃ slots,
+    (next r).state.Valid (v.next value) slots q.decl.slots.length ∧ y = (next r).site.pack q slots x
+
+private theorem ordinary {q : CheckedProc} (loc : q.code[pc]? = some (.step op y n))
+    (run : runOp policy slots m op = .ok out) :
+    Machine.advance p policy ⟨q,pc,slots⟩ [] m =
+      .ok (.next ⟨q,if out.ok then y else n,out.slots⟩ [] out.mem) := by
+  simp only [Machine.advance,loc]
+  split <;> first | contradiction | skip
+  all_goals rename_i eq; cases eq
+  · cases run
+  · simp [run,bind,Except.bind,pure,Except.pure]
+
+theorem Query.issue (q : Query proc pc s root kind ts) (a : Agreement imp p policy oracle calls meaning (Valuation.roots v))
+    (seen : s.Valid v slots proc.decl.slots.length)
+    (rest : ∀ {out x y}, receipt proc q.modes q.next v out x y →
+      Follows (activation p policy oracle calls) meaning (k out) x y post (cost-1)) :
+    Follows (activation p policy oracle calls) meaning (.ask (.access root kind) (ts.eval v) k)
+      world ((Site.here pc).pack proc slots world) post cost := by
+  obtain ⟨d,known,step⟩ := q.step seen
+  obtain ⟨run,r,match_,works⟩ := step policy world.1
+  let out := kind.apply d world.1 (ts.eval v)
+  let state := (out.2,world.2)
+  let frame := Access.save q.dst out.1 slots
+  let loc := (q.next r).site
+  have actual : Machine.advance p policy ⟨proc,pc,slots⟩ [] world.1 = .ok (loc.target proc frame out.2) := by
+    simpa only [loc,next,Node.here,Site.target,frame,Access.effect,works.flag] using ordinary (p := p) q.location run
+  have receive : receipt proc q.modes q.next v out.1 state (loc.pack proc frame state) :=
+    ⟨r,match_,works,frame,marked (seen.received q.room works) known rfl works,rfl⟩
+  refine Follows.ask (P := receipt proc q.modes q.next v) (k := k) (fun h => h) ?_ ?_ rest
+  · intro result x h
+    obtain ⟨eq,same⟩ := (a.access known).mp h
+    change out = (result,x.1) at eq
+    have val : out.1 = result := congrArg Prod.fst eq
+    have final : state = x := Prod.ext (congrArg Prod.snd eq) same.symm
+    rw [←val,←final]
+    exact ⟨_,Local.direct (.ordinary actual) loc.zero,receive⟩
+  · intro tr y h
+    obtain ⟨rfl,rfl⟩ := Local.unique actual loc.zero h
+    exact ⟨rfl,out.1,state,(a.access known).mpr ⟨rfl,rfl⟩,receive⟩
+
+structure Interaction (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : Terms) where
+  modes : List (Option Row)
+  next : Option Row → Node
+  issue : ∀ {σ α : Type} {oracle : Provider.Oracle σ} {k : Option Packet → Computation α}
+    {meaning p policy calls v slots world post cost},
+    Agreement w.imports p policy oracle calls meaning (Valuation.roots v) → s.Valid v slots w.proc.decl.slots.length →
+    (∀ {out x y}, receipt w.proc modes next v out x y → Follows (activation p policy oracle calls) meaning (k out) x y post (cost-1)) →
+    Follows (activation p policy oracle calls) meaning (.ask key (ts.eval v) k)
+      world ((Site.here pc).pack w.proc slots world) post cost
+
+def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : Terms) :
+    Result (Interaction w pc s key ts) :=
+  match key with
+  | .procedure name ports => do
+    let d ← Dispatch.read w pc s (.procedure name ports) ts
+    return ⟨d.profile.result.options,d.next,d.issue⟩
+  | .access root kind => do
+    let q ← Query.read w.proc pc s root kind ts
+    return ⟨q.modes,q.next,q.issue⟩
+
+def Interaction.atPC (q : CheckedProc) (pc : Nat) :=
+  match q.code[pc]? with
+  | some (.step op ..) => (op matches .call .. | .len .. | .load .. | .byteLoad .. | .byteStore ..)
+  | _ => false
+
+end Vive.Compiler.Correspondence.Lexical

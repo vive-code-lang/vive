@@ -176,7 +176,7 @@ def Placement.inlineBodies (layout : Placement) (entry : Export) : Result (List 
     pure (layout.dependencies workers.byName[n]!)
   closure.mapM (layout.headerBody entry.symbol root)
 
-def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
+def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
   let root := layout.workers.exportRoot entry
   let q := layout.workers.byName[root]!
   -- A sole host of a plain value leaf owns its definition. Sliced replans
@@ -196,6 +196,21 @@ def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : 
     residents := [], imports := [] : Recipe}
   let reads := if entry.headerInline then inlineBodies.map (·.decl.name) else if direct then [root] else []
   return (recipe,⟨reads,if direct then [] else [root],[]⟩)
+
+/-- Always respect the global boundary set when replanning a slice. -/
+def Placement.hostDefinition (l : Placement) (entry : Export) : Bool :=
+  let root := l.workers.exportRoot entry
+  !entry.headerInline && !l.boundaries.contains root && l.workers.byName[root]!.decl.nativeLeaf.isNone
+
+def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
+  unless layout.hostDefinition entry do return ← buildWrapper layout options entry
+  let root := layout.workers.exportRoot entry
+  let q := layout.workers.byName[root]!
+  let (worker,uses) ← buildWorker layout options root
+  return ({worker with
+    symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    entryRanges := entry.entryRanges, stateType := (Native.HostABI.stateSlot? q.decl).map (·.ty)
+    runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 
 structure Units where
   recipes : List Recipe := []

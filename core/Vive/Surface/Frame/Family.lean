@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
 import Vive.Surface.Frame.Substitution
+import Vive.Source.Comments
 import ViveCodeLookup
 
 namespace Vive.Surface.Frame
@@ -36,11 +37,19 @@ private def parameters (tuple : Bool) : Parse (Array String) := do
   unless Vive.allDistinct names.toList do Surface.syntaxError (← Surface.peek) "duplicate family parameter"
   return names
 
-def familyHeader : Parse Family := do
+def familyHeader (scope : Option Codes) : Parse Family := do
   Surface.expect "static"; Surface.expect "for"
   let tuple ← Surface.accept "("
   let names ← parameters tuple
-  Surface.expect "in"; Surface.expect "["
+  Surface.expect "in"
+  if let some codes := scope then
+    unless (← Surface.peek).text == "[" do
+      let group ← Surface.identifier
+      if tuple then Surface.syntaxError group "a code family binds one name"
+      let some rows := codes.group? group.text
+        | Surface.syntaxError group s!"unknown code family '{group.text}'"
+      return ⟨names,rows.members.map fun (name,_) => #[name]⟩
+  Surface.expect "["
   let mut rows := #[]
   unless ← Surface.accept "]" do
     repeat
@@ -177,7 +186,7 @@ private def staticBlock (path : String) (lines : Array String) (start : Nat) :
     if i == lines.size then failAt path (Site.atPosition lineNumber 1) "S_SYNTAX" "unterminated family rows"
     let header := String.intercalate "\n" (lines.extract (lineNumber-1) (i+1)).toList
     tokens ← lexFrame path header lineNumber
-  let (f,_) ← Pass.finish (familyHeader <* Surface.expect "<eof>") {path,tokens}
+  let (f,_) ← Pass.finish (familyHeader none <* Surface.expect "<eof>") {path,tokens}
   let first := i+1
   let stop := bodyEnd lines first
   let indent ← bodyIndent path (first+1) (lines.extract first stop)
@@ -200,14 +209,15 @@ private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String)
       if let some mode := arithmeticMode? (instantiate row bindings).toSubstring then return some mode
   return none
 
-/-- A declaration family contributes code only when instantiated in a module.
-    Its parameters occupy complete symbols or explicit name interpolations. -/
-def declarationFamilies (path source : String) : Except String DeclarationFamilies := do
-  let lines := (source.splitOn "\n").toArray
+private def collectFamilies (path : String) (lines : Array String) (hidden : Std.HashSet Nat) :
+    Except String DeclarationFamilies := do
   let mut families := {}
   let mut arithmetic := Source.WordArithmetic.checked
   let mut i := 0
   while i < lines.size do
+    if hidden.contains (i+1) then
+      i := i+1
+      continue
     let header := lines[i]!
     if header.startsWith "static for " then
       let block ← staticBlock path lines i
@@ -239,6 +249,11 @@ def declarationFamilies (path source : String) : Except String DeclarationFamili
     i := stop
   return families
 
+/-- A declaration family contributes code only when instantiated in a module.
+    Its parameters occupy complete symbols or explicit name interpolations. -/
+def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
+  collectFamilies path (source.splitOn "\n").toArray (Source.Comments.hidden source)
+
 private def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) : Except String (String × DeclarationFamily × Std.HashMap String String) := do
   let read := do
     Surface.expect (if statements then "expand" else "instantiate")
@@ -268,13 +283,34 @@ def hasCodeLookup (line : Substring) : Bool :=
   (line.dropPrefix? "codes ".toSubstring).isSome &&
     ((Source.lineTokens line).drop 2).contains "lookup"
 
+private def lookupKeys (d : Source.Declaration) (field : Option String) :
+    Except String (Array (Array UInt8 × Nat)) := do
+  let codes ← CodeGroup.read d.header (CodeColumns.vocabulary d).body
+  let some field := field | return codes.members.map fun (name,n) => (name.toUTF8.data,n)
+  let columns ← CodeColumns.columns d id
+  let name := d.header.words[1]! ++ "_" ++ field
+  let some index := columns.findIdx? (fun c => c.name == name && (c.encoding matches .bytes))
+    | d.header.problem s!"lookup requires a bytes column named '{field}'"
+  let mut seen : Std.HashSet (Array UInt8) := {}
+  let mut keys := #[]
+  for row in d.body.extract 1 d.body.size do
+    let some raw := row.words[index+1]? | row.problem s!"missing lookup key '{field}'"
+    let key ← (Core.ByteLiterals.decode raw).mapError (row.location ++ ": " ++ ·)
+    if key.isEmpty then row.problem s!"empty lookup key in '{field}'"
+    if seen.contains key then row.problem s!"duplicate lookup key in '{field}'"
+    seen := seen.insert key
+    keys := keys.push (key,codes.members[keys.size]!.2)
+  return keys
+
 /-- Instantiate the ordinary search family beside private tables. Keep the
     original code vocabulary independent of the generated procedure. -/
 private def codeLookup (path : String) (lines : Array String) (i : Nat) :
     Except String (Array String) := do
   let header := Source.tokens lines[i]!
-  let operation :: "lookup" :: rest := header.reverse
-    | failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "expected lookup NAME"
+  let (operation,field,rest) ← match header.reverse with
+    | col :: "by" :: op :: "lookup" :: rest => pure (op,some col,rest)
+    | op :: "lookup" :: rest => pure (op,none,rest)
+    | _ => failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "expected lookup NAME [by COLUMN]"
   unless Identifier.valid operation do
     failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "invalid lookup procedure name"
   let mut members : Array Source.Line := #[]
@@ -283,10 +319,9 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
     let words := Source.tokens row
     if !row.front.isWhitespace && words == ["end"] then break
     if !words.isEmpty then members := members.push ⟨j+1,.text words,some path,1⟩
-  let d := CodeColumns.vocabulary {header := ⟨i+1,.text header,some path,1⟩,body := members}
-  let codes ← CodeGroup.read d.header d.body
+  let keys ← lookupKeys {header := ⟨i+1,.text header,some path,1⟩,body := members} field
   let group := "_codes_" ++ header[1]!
-  let (tables,longest,mask) := CodeLookup.tables group codes.members
+  let (tables,longest,mask) := CodeLookup.tables group keys
   let families ← declarationFamilies "std/code_lookup.vive" CodeLookup.source
   let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
   let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
@@ -297,9 +332,10 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
   let mut rows : Array ExpandedRow := #[]
   let lines := (source.splitOn "\n").toArray
+  let hidden := Source.Comments.hidden source
   let defines := fun (s : String) => s.startsWith "family " || s.startsWith "fragment "
   let families ← if lines.any defines then do
-    let own ← declarationFamilies path source
+    let own ← collectFamilies path lines hidden
     pure (own.fold (fun env n f => env.insert n f) imports)
     else pure imports
   let mut arithmetic := Source.WordArithmetic.checked
@@ -307,7 +343,10 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
-    if hasCodeLookup line.toSubstring then
+    if hidden.contains (i+1) then
+      rows := rows.push ⟨line,{number := i+1}⟩
+      i := i+1
+    else if hasCodeLookup line.toSubstring then
       let generated ← codeLookup path lines i
       rows := rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)
       expanded := true
@@ -344,13 +383,21 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
           rows := rows.push row
   let invokes := fun (row : ExpandedRow) => row.text.front.isWhitespace && row.text.trimLeft.startsWith "expand "
   if rows.any invokes then
+    -- Family instantiation changes physical row numbers. Route fragment
+    -- calls against the emitted text while retaining each original site.
+    let hidden := if expanded then Source.Comments.hidden (Expansion.pack rows).source else hidden
     let mut output := #[]
-    for row in rows do
+    for h : j in [:rows.size] do
+      let row := rows[j]
+      if hidden.contains (j+1) then
+        output := output.push row
+        continue
       let mut stack := [(row,([] : List String))]
       while !stack.isEmpty do
         let (current,active) := stack.head!
         stack := stack.tail!
         if invokes current then
+          expanded := true
           let origin := current.origin
           let file := origin.file.getD path
           let text := current.text
@@ -364,7 +411,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
             let part ← fragment.expandRow k bindings indentation
             stack := (part,n::active) :: stack
         else output := output.push current
-    return some (Expansion.pack output)
+    rows := output
   return if expanded then some (Expansion.pack rows) else none
 
 end Vive.Surface.Frame

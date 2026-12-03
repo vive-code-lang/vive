@@ -22,6 +22,21 @@ class PackageNumericSchemes(unittest.TestCase):
         self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
         return result
 
+    def test_packed_lane_scheme_specializes_from_a_required_definition(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ('library', 'client_count'):
+                shutil.copytree(PACKET / name, root / name)
+            library, client = root / 'library', root / 'client_count'
+            (library / 'source.vive').write_text('module extrema; '
+                'pub twice[T](x:T)->T { return lane.add(x,x,8); }')
+            (client / 'source.vive').write_text('module client; import scheme_library.extrema as e; '
+                'pub domain Word=0..18446744073709551615; pub run(x:Word)->Word { return e.twice(x); }')
+            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
+            shutil.rmtree(library)
+            result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '255')
+            self.assertEqual(json.loads(result.stdout), {'status': 'ok', 'result': 254})
+
     def test_zero_demand_definition_survives_archive_without_optional_summaries(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

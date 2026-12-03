@@ -22,37 +22,89 @@ theorem reusable_keys (h : reusableBody p q) : Keyless q := by
   have checked := Array.any_eq_false.mp none_ pc bound
   cases key : keyOperand? q.code[pc] <;> simp [key] at *
 
-private def waiting {α} (s : MProd (Option (Option Checked)) α) := ∀ g, s.1 ≠ some (some g)
+private abbrev Buffer := MProd (Option (Option Checked)) (List CheckedProc)
+
+private def read (find : String → Result CheckedProc) (reuse : CheckedProc → Bool)
+    (i : ProcInstance) (s : Buffer) : Result (ForInStep Buffer) := do
+  if !i.types.isEmpty then return .done ⟨some none,s.snd⟩
+  let q ← find i.name
+  if reuse q then return .yield ⟨none,q::s.snd⟩
+  else return .done ⟨some none,s.snd⟩
+
+private theorem collected (all : List ProcInstance)
+    (h : forIn all ⟨none,rev⟩ (read find reuse) = .ok s) :
+    s.fst = some none ∨ s.fst = none ∧ (∀ i ∈ all, i.types = []) ∧ ∃ procs,
+      all.mapM (find ·.name) = .ok procs ∧ (∀ q ∈ procs, reuse q) ∧ s.snd.reverse = rev.reverse ++ procs := by
+  induction all generalizing rev with
+  | nil => cases h; exact .inr ⟨rfl,by simp,[],rfl,by simp,by simp⟩
+  | cons i is ih =>
+    rw [List.forIn_cons] at h
+    obtain ⟨_,action,done⟩ := bind_ok h
+    unfold read at action
+    split at action
+    · cases action; cases done; exact .inl rfl
+    rename_i concrete_
+    simp only [pure_bind] at action
+    obtain ⟨q,found,use_⟩ := bind_ok action
+    split at use_
+    · rename_i allowed
+      cases use_
+      rcases ih done with stop | ⟨go,types,qs,each,pass,order⟩
+      · exact .inl stop
+      refine .inr ⟨go,List.forall_mem_cons.mpr ⟨by simpa using concrete_,types⟩,
+        q::qs,?_,List.forall_mem_cons.mpr ⟨allowed,pass⟩,?_⟩
+      · simp only [List.mapM_cons,found,each,bind,Except.bind,pure,Except.pure]
+      simpa [List.append_assoc] using order
+    · cases use_; cases done; exact .inl rfl
+
+private abbrev Status := MProd (Option (Option Checked)) PUnit
+
+private def inspectReuse (q : CheckedProc) (_ : Status) : Result (ForInStep Status) := do
+  if ← q.allReachable then return .yield ⟨none,()⟩
+  else return .done ⟨some none,()⟩
+
+private theorem inspected (qs : List CheckedProc) (ran : forIn qs ⟨none,()⟩ inspectReuse = .ok s) :
+    s.fst = some none ∨ s.fst = none ∧ ∀ q ∈ qs, q.allReachable = .ok true := by
+  induction qs with
+  | nil => cases ran; simp
+  | cons q qs ih =>
+    rw [List.forIn_cons] at ran
+    obtain ⟨_,test,done⟩ := bind_ok ran
+    obtain ⟨b,found,step⟩ := bind_ok test
+    cases b <;> cases step
+    · cases done; exact .inl rfl
+    rcases ih done with stop | ⟨pass,others⟩
+    · exact .inl stop
+    exact .inr ⟨pass,List.forall_mem_cons.mpr ⟨found,others⟩⟩
+
+/-- Reuse selects source bodies in instance order, all with empty
+    type arguments and no unreachable instruction. -/
+theorem sourceGraphWith_results (made : sourceGraphWith p find reuse all = .ok (some g)) :
+    g = {p with procs := g.procs} ∧ all.mapM (find ·.name) = .ok g.procs ∧
+    (∀ i ∈ all, i.types = []) ∧ ∀ q ∈ g.procs, reuse q ∧ q.allReachable = .ok true := by
+  unfold sourceGraphWith at made
+  obtain ⟨a,selected,made⟩ := bind_ok made
+  rcases collected all selected with stop | ⟨go,types,qs,mapped,reuse_,order⟩
+  · simp only [stop] at made
+    cases made
+  change a.snd.reverse = qs at order
+  subst qs
+  simp only [go,pure_bind] at made
+  obtain ⟨b,scanned,made⟩ := bind_ok made
+  rcases inspected _ scanned with stop | ⟨pass,full⟩
+  · simp only [stop] at made
+    cases made
+  simp only [pass,pure_bind] at made
+  cases made
+  exact ⟨rfl,mapped,types,fun q hit => ⟨reuse_ _ hit,full _ hit⟩⟩
 
 theorem sourceGraphWith_workers {P : CheckedProc → Prop} (source : ∀ n q, find n = .ok q → reuse q → P q)
     (made : sourceGraphWith p find reuse all = .ok (some g)) :
     g.records = p.records ∧ g.byteData = p.byteData ∧ ∀ q ∈ g.procs, P q := by
-  unfold sourceGraphWith at made
-  obtain ⟨a, selected, made⟩ := bind_ok made
-  have first : waiting a ∧ ∀ q ∈ a.2, P q := by
-    refine forIn_inv selected (fun s => waiting s ∧ ∀ q ∈ s.2, P q) (by simp [waiting]) ?_
-    intro inst _ buf next valid h
-    dsimp only at h
-    split at h
-    · cases h
-      exact ⟨by simp [waiting], valid.2⟩
-    simp only [pure_bind] at h
-    obtain ⟨q, got, h⟩ := bind_ok h
-    split at h <;> cases h
-    · exact ⟨by simp [waiting], List.forall_mem_cons.mpr ⟨source _ _ got (by assumption), valid.2⟩⟩
-    · exact ⟨by simp [waiting], valid.2⟩
-  cases stop : a.1 <;> simp only [stop, pure_bind] at made
-  case some => cases made; exact (first.1 _ stop).elim
-  obtain ⟨b, scanned, made⟩ := bind_ok made
-  have last : waiting b := by
-    refine forIn_inv scanned waiting (by simp [waiting]) ?_
-    intro q _ buf next _ h
-    obtain ⟨_, _, h⟩ := bind_ok h
-    split at h <;> cases h <;> simp [waiting]
-  cases stop : b.1 <;> simp only [stop, pure_bind] at made
-  · cases made
-    exact ⟨rfl, rfl, fun q hit => first.2 q (List.mem_reverse.mp hit)⟩
-  · cases made; exact (last _ stop).elim
+  obtain ⟨same,mapped,_,ok⟩ := sourceGraphWith_results made
+  refine ⟨by rw [same],by rw [same],fun q h => ?_⟩
+  obtain ⟨_,_,ran⟩ := mapM_produced mapped h
+  exact source _ _ ran (ok _ h).1
 
 theorem sourceGraph_workers (made : sourceGraph? p all = .ok (some g)) :
     g.records = p.records ∧ g.byteData = p.byteData ∧ ∀ q ∈ g.procs, q ∈ p.procs ∧ reusableBody p q :=

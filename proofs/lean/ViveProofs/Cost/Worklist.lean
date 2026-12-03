@@ -35,6 +35,47 @@ theorem weight_append (f : α → Nat) (xs ys : List α) :
     weight f (xs ++ ys) = weight f xs + weight f ys := by
   induction xs <;> simp_all [Nat.add_assoc]
 
+/-- Charge an array once at each in-range position. -/
+def total (n : Nat) (f : Nat → Nat) := weight f (List.range n)
+
+theorem total_congr {f g : Nat → Nat} (eq : ∀ i < n, f i = g i) : total n f = total n g := by
+  unfold total weight
+  rw [List.map_congr_left (l := List.range n) (fun i hi => eq i (List.mem_range.mp hi))]
+
+private theorem total_next (f : Nat → Nat) (n : Nat) : total (n+1) f = total n f + f n := by
+  simp [total,List.range_succ,weight_append]
+
+theorem total_le {f g : Nat → Nat} (le : ∀ i < n, f i ≤ g i) : total n f ≤ total n g := by
+  induction n with
+  | zero => simp [total]
+  | succ n ih =>
+    rw [total_next,total_next]
+    exact Nat.add_le_add (ih (fun i hi => le i (by omega))) (le n (by omega))
+
+@[simp] theorem total_const (n cost : Nat) : total n (fun _ => cost) = n * cost := by
+  induction n with
+  | zero => simp [total]
+  | succ n ih => simp [total_next,ih,Nat.succ_mul]
+
+theorem total_scale (n k : Nat) (cost : Nat → Nat) : total n (fun i => k * cost i) = k * total n cost := by
+  induction n with
+  | zero => simp [total]
+  | succ n ih => simp [total_next,ih,Nat.mul_add]
+
+theorem total_cell {f g : Nat → Nat} (hi : i < n) (other : ∀ j < n, j ≠ i → f j = g j) :
+    total n f + g i = total n g + f i := by
+  induction n with
+  | zero => contradiction
+  | succ n ih =>
+    rw [total_next,total_next]
+    by_cases here : i = n
+    · subst i
+      rw [total_congr (n := n) (fun j hj => other j (by omega) (by omega))]
+      omega
+    have := other n (by omega) (Ne.symm here)
+    have := ih (by omega) (fun j hj => other j (by omega))
+    omega
+
 @[simp] private theorem weight_reverse (f : α → Nat) (xs : List α) :
     weight f xs.reverse = weight f xs := by
   induction xs <;> simp_all [weight_append,Nat.add_comm]

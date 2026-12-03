@@ -23,9 +23,13 @@ def BodyResult (env : TypeEnv) (f : CheckedFunction) :=
     row.work.decl = f.decl ∧ row.work.path = f.path ∧ f.decl.value = .function row.work.function ∧
     first.env = env ∧ Reads (row.work.generate sig f.result) first row last
 
-theorem emit_result (ok : Reads (Instances.emit plan ts row) q f z)
+def PublishedPolicy (env : TypeEnv) (f : CheckedFunction) :=
+  ∃ fn, f.decl.value = .function fn ∧ InputPolicy env f.decl fn f.params.size
+    (fun i t => f.params[i]?.map Prod.snd = some t) f.result
+
+theorem emit_body (ok : Reads (Instances.emit plan ts row) q f z)
     (built : Original row.work.decl.name.text → Built row q) (orig : Original f.decl.name.text) :
-    BodyResult q.env f := by
+    BodyResult q.env f ∧ PublishedPolicy q.env f := by
   unfold Instances.emit at ok
   obtain ⟨out, _, emit, ret⟩ := (reads_bind ..).mp ok
   have fields := finish_row emit
@@ -34,10 +38,30 @@ theorem emit_result (ok : Reads (Instances.emit plan ts row) q f z)
   cases ret
   change Original out.decl.name.text at orig
   obtain ⟨shape, start, last, t, env, known_, read⟩ := built (source ▸ orig)
-  have eq : out.result = t := result_stable emit known_
-  exact ⟨row, _, start, last, source.symm, path.symm, source.symm ▸ shape, env, eq.symm ▸ read⟩
+  have eq : out.result = t := result_stable emit known_.1
+  refine ⟨⟨row, _, start, last, source.symm, path.symm, source.symm ▸ shape, env, eq.symm ▸ read⟩, ?_⟩
+  change PublishedPolicy q.env out
+  refine ⟨row.work.function, source.symm ▸ shape, ?_⟩
+  have later := (finish_keeps _).success emit
+  have entry := known_.grow later.env later.store
+  have params := (finish_recorded emit).params
+  unfold header at params
+  rw [source, later.signatures] at params
+  change Parameters _ (signature q row.work).params.toList _ at params
+  have slots (i) (b : i < (signature q row.work).params.size) (ty) := congrArg (· = some ty) (params.slot i b)
+  have val := (policy_iff (input := fun i t => out.params[i]?.map Prod.snd = some t)
+    (fun i b ty => Iff.of_eq (slots i b ty))).mp entry
+  have allowed := val.2
+  simp only [facts, later.env, params.size] at allowed
+  rw [eq, source]
+  exact allowed
 
-def Produced (env : TypeEnv) (fs : List CheckedFunction) := ∀ f ∈ fs, Original f.decl.name.text → BodyResult env f
+theorem emit_result (ok : Reads (Instances.emit plan ts row) q f z)
+    (built : Original row.work.decl.name.text → Built row q) (orig : Original f.decl.name.text) :
+    BodyResult q.env f := (emit_body ok built orig).1
+
+def Produced (env : TypeEnv) (fs : List CheckedFunction) :=
+  ∀ f ∈ fs, Original f.decl.name.text → BodyResult env f ∧ PublishedPolicy env f
 
 def AllRecorded (q : Problem) (fs : List CheckedFunction) := ∀ f ∈ fs, Recorded q f
 
@@ -47,7 +71,7 @@ private theorem emit_results (read : Sequence (Instances.emit plan ts) rows q fs
   | nil => exact ⟨.refl _, by simp [AllRecorded], by simp [Produced]⟩
   | cons read _ ih =>
     have one := (emit_keeps ..).success read
-    have first := emit_result read (built _ (.head _))
+    have first := emit_body read (built _ (.head _))
     obtain ⟨rest, known_, valid⟩ := ih fun row mem source => (built _ (.tail _ mem) source).grow one.across source
     rw [one.env] at valid
     have values := (emit_recorded read).grow rest
@@ -110,6 +134,45 @@ theorem prepared_rows (ok : checkPrepared units env ext pub = .ok result) :
 theorem checkPrepared_result (ok : checkPrepared units env ext pub = .ok out)
     (mem : f ∈ out.functions) (orig : Original f.decl.name.text) : BodyResult env f := by
   obtain ⟨_, _, _, _, _, _, _, _, _, all⟩ := prepared_rows ok
-  exact all f (Array.mem_toList.mpr mem) orig
+  exact (all f (Array.mem_toList.mpr mem) orig).1
+
+/-- All emitted ordinary contracts satisfy the policies on private
+    view inputs and omitted results, independent of the body grammar
+    and the way discovery obtained their types. -/
+theorem checkPrepared_policy (ok : checkPrepared units env ext pub = .ok out)
+    (mem : f ∈ out.functions) (orig : Original f.decl.name.text) : PublishedPolicy env f := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, all⟩ := prepared_rows ok
+  exact (all f (Array.mem_toList.mpr mem) orig).2
+
+theorem PublishedPolicy.resource (h : PublishedPolicy env f) (shape : f.decl.value = .function fn)
+    (view : Discovery.ViewHeader f.decl fn) (i : Nat) (b : i < fn.params.size)
+    (omitted : fn.params[i].type = none) (mode : fn.params[i].mode = .view)
+    (actual : f.params[i]? = some (name, ty)) : Discovery.Retained env ty := by
+  obtain ⟨g, declared, views, _⟩ := h
+  cases DeclValue.function.inj (declared.symm.trans shape)
+  obtain ⟨value, hit, keep⟩ := views view i b (Array.getElem?_eq_some_iff.mp actual).1 omitted mode
+  rw [actual] at hit
+  have eq : ty = value := Option.some.inj hit
+  exact eq.symm ▸ keep
+
+theorem PublishedPolicy.scalars (h : PublishedPolicy env f) (shape : f.decl.value = .function fn)
+    (missing : InferredResult env f.decl fn) :
+    env.isScalar f.result = true ∧ ∀ p ∈ f.params, env.isScalar p.2 = true := by
+  obtain ⟨g, declared, _, input⟩ := h
+  cases DeclValue.function.inj (declared.symm.trans shape)
+  obtain ⟨result, params⟩ := input missing
+  refine ⟨result, ?_⟩
+  intro p mem
+  obtain ⟨i, b, rfl⟩ := Array.getElem_of_mem mem
+  obtain ⟨t, hit, ok⟩ := params i b
+  rw [Array.getElem?_eq_getElem b] at hit
+  have eq : f.params[i].2 = t := Option.some.inj hit
+  exact eq.symm ▸ ok
+
+theorem checkProgram_policy (ok : checkProgram units imports = .ok out) :
+    ∃ env, environment units imports = .ok env ∧
+      ∀ f ∈ out.functions, Original f.decl.name.text → PublishedPolicy env f := by
+  obtain ⟨env, initial, checked⟩ := bind_ok ok
+  exact ⟨env, initial, fun _ mem orig => checkPrepared_policy checked mem orig⟩
 
 end ViveProofs.Inference.Persistence

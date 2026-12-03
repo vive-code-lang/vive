@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Tasks.Cells
 import Vive.Compiler.Correspondence.Tasks.Partition.Tree
 
 namespace Vive.Compiler.Correspondence.Tasks.Prefix
@@ -38,9 +39,7 @@ def operand (s : Homes) : Arg → Option Term
   | .lit v => some (.literal v)
   | .reg i => match s[i]?.join with | some (.value x) => some x | _ => none
 
-structure Knows (v : Values) (homes : Homes) (slots : Slots) : Prop where
-  size : homes.size = slots.size
-  cell : ∀ (i : Nat) x, homes[i]?.join = some x → slots[i]? = some (some (x.get v))
+abbrev Knows (v : Values) := Tracks (fun x : Cell => some (x.get v))
 
 theorem Knows.read (h : Knows v homes slots) (arg : operand homes a = some x) :
     readArg slots a = .ok (x.get v) := by
@@ -56,15 +55,6 @@ theorem Knows.read (h : Knows v homes slots) (arg : operand homes a = some x) :
 theorem Knows.length {i : Nat} (h : Knows v homes slots) (hit : homes[i]?.join = some .bytes) :
     readLength slots i = .ok v.base.length := by
   simp [readLength,liveAt,h.cell i _ hit,Cell.get,bind,Except.bind,pure,Except.pure]
-
-theorem Knows.put (h : Knows v homes slots) (i : Nat) (x : Cell) :
-    Knows v (homes.set! i (some x)) (slots.set! i (some (x.get v))) := by
-  refine ⟨by simp [h.size],fun j y hit => ?_⟩
-  simp only [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,h.size] at hit ⊢
-  split at hit <;> rename_i change_
-  · simp [change_] at hit ⊢
-    split at hit <;> simp_all
-  · simp [change_,h.cell j y hit]
 
 def initial (q : CheckedProc) (inputs root : Nat) : Homes :=
   (Array.range (q.decl.args.length+q.decl.locals.length)).map fun i =>

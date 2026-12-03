@@ -71,46 +71,46 @@ theorem bias_cover (h : Covers i v) : Covers i.biased (v ^^^ sign) := by
       split <;> omega
     · exact any _
 
-private def tested (v : Nat) : Cmp → Bool → Interval
-  | .lt,true => {hi := v-1}
-  | .lt,false => {lo := v}
-  | .le,true => {hi := v}
-  | .le,false => {lo := v+1}
-  | .eq,true => exact v
-  | .eq,false => {lo := if v = 0 then 1 else 0}
+def tested (v : Interval) : Cmp → Bool → Interval
+  | .lt,true => {hi := v.hi-1}
+  | .lt,false => {lo := v.lo}
+  | .le,true => {hi := v.hi}
+  | .le,false => {lo := v.lo+1}
+  | .eq,true => v
+  | .eq,false => {lo := if v.hi = 0 then 1 else 0}
 
-private theorem tested_cover (h : Cmp.eval op x y = b) : Covers (tested y.toNat op b) x := by
+theorem tested_cover (known : Covers v y) (h : Cmp.eval op x y = b) : Covers (tested v op b) x := by
   have top := x.toNat_lt
   cases op <;> cases b <;>
-    simp [Cmp.eval,tested,Covers,exact,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,← UInt64.toNat_inj] at *
+    simp [Cmp.eval,tested,Covers,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,← UInt64.toNat_inj] at *
   all_goals first | omega | (split <;> omega)
 
-private def reversed (v : Nat) (op : Cmp) (yes : Bool) : Interval :=
+def reversed (v : Interval) (op : Cmp) (yes : Bool) : Interval :=
   match op with
   | .eq => tested v .eq yes
   | .lt => tested v .le !yes
   | .le => tested v .lt !yes
 
-private theorem reversed_cover (h : Cmp.eval op y x = b) : Covers (reversed y.toNat op b) x := by
-  cases op <;> apply tested_cover <;> cases b <;>
+theorem reversed_cover (known : Covers v y) (h : Cmp.eval op y x = b) : Covers (reversed v op b) x := by
+  cases op <;> apply tested_cover known <;> cases b <;>
     simp [Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,← UInt64.toNat_inj] at * <;> omega
 
 private def refine (target : Atom) (f : Fact) : Interval :=
   match f.test.a, f.test.b with
-  | a,.constant y => if a = target then tested y.toNat f.test.op f.taken else full
-  | .constant y,b => if b = target then reversed y.toNat f.test.op f.taken else full
+  | a,.constant y => if a = target then tested (exact y.toNat) f.test.op f.taken else full
+  | .constant y,b => if b = target then reversed (exact y.toNat) f.test.op f.taken else full
   | _,_ => full
 
 private theorem refine_cover (h : f.test.run w = f.taken) : Covers (refine t f) (t.get w) := by
   unfold refine
   split
   · split
-    · apply tested_cover
+    · apply tested_cover (known _)
       simp only [Test.run, *,Atom.get] at h
       exact h
     · exact any _
   · split
-    · apply reversed_cover
+    · apply reversed_cover (known _)
       simp only [Test.run, *,Atom.get] at h
       exact h
     · exact any _

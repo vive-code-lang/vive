@@ -44,6 +44,13 @@ theorem principal_of_resolved (resolved : Resolved p root plan) (member : q ∈ 
   rw [Masks.same_env] at best
   exact ⟨_,best⟩
 
+theorem signature_of_resolved (typed : Resolved p root plan) (mem : q ∈ p.procs) :
+    Signature (env p q.decl plan) := by
+  obtain ⟨labels,n,h⟩ := typed
+  have s := (h.typed.atProc (Masks.put labels q) (List.mem_map_of_mem mem)).1.1
+  rw [h.fixed,Masks.same_env] at s
+  exact s
+
 theorem local_of_resolved {pc : Nat} (resolved : Resolved p root plan) (member : q ∈ p.procs) (impl : body q)
     (principal : PrincipalAssignment (env p q.decl plan) q.code a)
     (atPC : a pc = some s) (ins : q.code[pc]? = some i) : ∃ t, Local (env p q.decl plan) t i := by

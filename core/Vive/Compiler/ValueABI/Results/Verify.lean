@@ -1,147 +1,59 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ValueABI.Results.Frontier
+import Vive.Compiler.ValueABI.Results.Induction
 import Vive.ControlFlow
 
-/-! At every supported return the physical slots contain a complete
-canonical encoding. The proof is partial correctness for the concrete
-worker, quantified over all actual incoming words and machine budgets. -/
+/-!
+# Checking all successful results
+
+At each loop header, start with candidate assertions from the
+declared shapes. Remove assertions that an incoming edge cannot
+establish and retry. The number of assertions decreases on each
+retry. A successful reader proves the retained assertions on every
+edge and the complete result at every successful return.
+-/
 namespace Vive.Compiler.ValueABI.Results
-open Vive.Core Reference Reference.Machine
-variable {q : CheckedProc} {entry : Plan} {s : Site entry}
+open Vive.Core
+variable {entry : Plan}
 
-def Complete (g : Checked) (q : CheckedProc) (shape : Shape) (base pc : Nat) (slots : Slots) :=
-  ∀ {pol m fuel final out}, exec g pol fuel ⟨q,pc,slots⟩ [] m = .ok (.returned true out,final) →
-    Encoded shape out base
+private def loops (edges : Array (List Nat)) (l : ControlFlow.Layout edges) : List Nat := Id.run do
+  let mut cuts : Std.HashSet Nat := {}
+  for pc in l.order do
+    for dst in edges[pc]! do
+      if l.position dst ≤ l.position pc then cuts := cuts.insert dst
+  return l.order.toList.filter cuts.contains
 
-abbrev Produces (g : Checked) (q : CheckedProc) (shape : Shape) (base : Nat) (s : Site entry) :=
-  Frontier.At (Complete g q shape base) s
+private def weight (hs : List Header) := (hs.map (·.invariant.count)).sum
 
-theorem follows (stage : Advances q s nexts) (done : ∀ t ∈ nexts, Produces g q shape base t) :
-    Produces g q shape base s := by
-  intro w slots known pol m fuel final out ran
-  cases fuel with
-  | zero => cases ran
-  | succ k =>
-    obtain ⟨t,hit,slots',z,holds,executes⟩ := stage _ _ known
-    rw [exec,executes] at ran
-    exact done t hit holds ran
+private def replace (hs : List Header) (pc : Nat) (trial : Invariant) :=
+  hs.map fun h => if h.pc == pc then {h with invariant := trial} else h
 
-theorem success (site : q.code[s.pc]? = some (.ret true)) (declared : shape.valid)
-    (ok : proves entry shape base s.bound.homes s.bound.facts) : Produces g q shape base s := by
-  intro w slots known pol m fuel final out ran
-  cases fuel with
-  | zero => cases ran
-  | succ k =>
-    simp only [exec,advance,site,pure_bind] at ran
-    cases ran
-    exact proves_sound shape declared ok known.env known.valid known.path
+private def solve (p : Problem entry) (s : Site entry) (hs : List Header) :
+    Verdict (PLift (Produces p.graph p.proc p.shape p.base s)) :=
+  match p.verify hs s with
+  | .ok result => .ok result
+  | .error (.failure why) => .error why
+  | .error (.refine pc trial) =>
+    let next := replace hs pc trial
+    if weight next < weight hs then solve p s next
+    else .error ⟨pc,"inconsistent incoming frame size at loop header"⟩
+termination_by weight hs
 
-theorem refusal (site : q.code[s.pc]? = some (.ret false)) : Produces g q shape base s := by
-  intro _ _ _ _ _ fuel _ _ ran
-  cases fuel <;> simp [exec,advance,site,pure,Except.pure,bind,Except.bind,throw,Except.error] at ran
+private def proposals (p : Problem entry) (inputs : Shape) (pcs : List Nat) : List Header :=
+  if pcs.isEmpty then [] else
+  let helpers := p.calls.toList.flatMap fun (_,v) => match v with
+    | .ok c => [c.layout.inputs,c.layout.output]
+    | .error _ => []
+  let candidate := Invariant.propose p.proc.decl.slots.length (p.shape::inputs::helpers)
+  pcs.map fun pc => ⟨pc,candidate⟩
 
-theorem fault (site : q.code[s.pc]? = some .fault) : Produces g q shape base s := by
-  intro _ _ _ _ _ fuel _ _ ran
-  cases fuel <;> simp [exec,advance,site,pure,Except.pure,bind,Except.bind,throw,Except.error] at ran
-
-private def read (s : Site entry) (x : Arg) : Verdict {v // operand s.bound.homes x = some v} :=
-  match operand s.bound.homes x with
-  | some a => .ok ⟨a,rfl⟩
-  | none => .error ⟨s.pc,"unknown input word"⟩
-
-def step (q : CheckedProc) (s : Site entry) (ins : Instr) (loc : q.code[s.pc]? = some ins) :
-    Verdict {next // Advances q s next} :=
-  match ins with
-  | .jump _ => .ok ⟨_,jump loc⟩
-  | .step (.clear _) .. => .ok ⟨_,clear loc⟩
-  | .step (.set _ x) .. => do
-    let ⟨_,known⟩ ← read s x
-    return ⟨_,assign loc known⟩
-  | .step (.bin _ _ x y) .. => do
-    let ⟨_,a⟩ ← read s x
-    let ⟨_,b⟩ ← read s y
-    return ⟨_,binary loc a b⟩
-  | .step (.select _ _ x y yes no) .. => do
-    let ⟨_,a⟩ ← read s x
-    let ⟨_,b⟩ ← read s y
-    let ⟨_,l⟩ ← read s yes
-    let ⟨_,r⟩ ← read s no
-    return ⟨_,choose loc a b l r⟩
-  | .step (.divmod _ _ x y) .. => do
-    let ⟨_,a⟩ ← read s x
-    let ⟨_,b⟩ ← read s y
-    return ⟨_,divmod loc a b⟩
-  | .step (.cmp _ x y) .. => do
-    let ⟨_,a⟩ ← read s x
-    let ⟨_,b⟩ ← read s y
-    return ⟨_,compare loc a b⟩
-  | _ => .error ⟨s.pc,"instruction outside the word result rules"⟩
-
-private def Route (P : Frontier.Claim) (s : Site entry) :=
-  {next : List (Site entry) // (∀ t ∈ next, Frontier.At P t) → Frontier.At P s}
-
-private def visit (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) (s : Site entry) :
-    Verdict (Route (Complete g q shape base) s) :=
-  match site : q.code[s.pc]? with
-  | none => .error ⟨s.pc,"missing instruction"⟩
-  | some (.ret true) =>
-    if h : proves entry shape base s.bound.homes s.bound.facts then .ok ⟨[],fun _ => success site declared h⟩
-    else .error ⟨s.pc,"cannot establish a canonical result at this return"⟩
-  | some (.ret false) => .ok ⟨[],fun _ => refusal site⟩
-  | some .fault => .ok ⟨[],fun _ => fault site⟩
-  | some instr => do
-    let ⟨next,moves⟩ ← step q s instr site
-    return ⟨next,follows moves⟩
-
-/-- Follow one predecessor as far as the next actual split or return.
-Distinct constructors stay distinct through copies in a shared exit
-block. The frontier joins them before another split can multiply paths. -/
-private def straight (visit : (s : Site entry) → Verdict (Route P s)) :
-    Nat → (s : Site entry) → Verdict (Route P s)
-  | 0,s => .error ⟨s.pc,"the result checker requires an invariant for this loop"⟩
-  | fuel+1,s => do
-    match ← visit s with
-    | ⟨[],done⟩ => return ⟨[],done⟩
-    | ⟨[next],move⟩ =>
-      let ⟨last,proof⟩ ← straight visit fuel next
-      return ⟨last,fun all => move (by intro t h; cases List.mem_singleton.mp h; exact proof all)⟩
-    | ⟨_::_::_,_⟩ => return ⟨[s],fun h => h s (.head _)⟩
-
-private def extend (route : (s : Site entry) → Verdict (Route P s)) (f : Frontier entry) :
-    (ss : List (Site entry)) → Verdict {g : Frontier entry //
-      Frontier.Pending P g → Frontier.Pending P f ∧ ∀ s ∈ ss, Frontier.At P s}
-  | [] => .ok ⟨f,fun h => ⟨h,by simp⟩⟩
-  | s::ss => do
-    let ⟨last,moved⟩ ← route s
-    let ⟨mid,restored⟩ ← Frontier.add f last
-    let ⟨next,more⟩ ← extend route mid ss
-    return ⟨next,fun all =>
-      let pair := more all
-      let prior := restored P pair.1
-      ⟨prior.1,List.forall_mem_cons.mpr ⟨moved prior.2,pair.2⟩⟩⟩
-
-private def sweep (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) :
-    List Nat → (f : Frontier entry) → Verdict (PLift (Frontier.Pending (Complete g q shape base) f))
-  | [],f => Frontier.exhausted _ f
-  | pc::pcs,f =>
-    match current : f[pc]?.join with
-    | none => sweep g q shape declared base pcs f
-    | some vars => do
-      let inspect := visit (entry := entry) g q shape declared base
-      let ⟨next,advance⟩ ← inspect ⟨pc,vars⟩
-      let ⟨todo,recover⟩ ← extend (straight inspect q.code.size) (f.set! pc none) next
-      let ok ← sweep g q shape declared base pcs todo
-      have back := recover ok.down
-      return ⟨Frontier.removed current (advance back.2) back.1⟩
-
-/-- Process each decision point once in reverse postorder, joining
-predecessors there. Unfinished backedges need a loop invariant. -/
-def check (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) (s : Site entry) :
+/-- Control-flow order and predicate candidates guide the search. The
+proof follows concrete calls and inductive headers for all budgets. -/
+def check (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) (s : Site entry)
+    (available : Contracts g := {}) (inputs : Shape := .empty) :
     Verdict (PLift (Produces g q shape base s)) := do
-  let some order := ControlFlow.reversePostorder? (q.code.map Instr.successors)
-    | throw ⟨s.pc,"missing worker control-flow layout"⟩
-  let ⟨f,first⟩ ← Frontier.push (Array.replicate q.code.size none) s
-  let ok ← sweep g q shape declared base order.order.toList f
-  return ⟨(first _ ok.down).2⟩
+  let edges := q.code.map Instr.successors
+  let some order := ControlFlow.reversePostorder? edges | throw ⟨s.pc,"missing worker control-flow layout"⟩
+  let p : Problem entry := ⟨g,available,q,shape,declared,base,order.order.toList⟩
+  solve p s (proposals p inputs (loops edges order))
 
 end Vive.Compiler.ValueABI.Results

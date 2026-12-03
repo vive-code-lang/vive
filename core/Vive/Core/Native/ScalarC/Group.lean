@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Program
+import Vive.C.Scalar.Header.SignedShift
 import Vive.Core.Native.ScalarC.Group.Routes
+import Vive.Core.Native.ScalarC.Low
 
 /-!
 # Translation validation of a closed group of scalar C functions
@@ -23,8 +25,9 @@ private def Member.children (f : Member p texts) : List Key :=
     guard (!((p.findProc? name).any (·.decl.nativeLeaf.isSome)))
     return (name,site.symbol)
 
-def gather (p : Checked) (texts : List String) (name symbol : String) : Result (List (Member p texts)) := do
-  let get := member p texts
+def gather (p : Checked) (texts : List String) (name symbol : String)
+    (index : Worker.Index texts := DefinitionIndex.prepare Parser.parseWorker texts) : Result (List (Member p texts)) := do
+  let get := fun key => member p texts key index
   let keys ← reachableFromRoots [(name,symbol)] (fun k => (get k).map Member.children)
   keys.mapM get
 
@@ -90,6 +93,24 @@ private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Not
     return ⟨i,block,a,b,.inl plain.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing worker block"
 
+abbrev Member.Projection (f : Member p texts) := {c : Low.Certificate f.proc f.worker // c.pcs = f.pcs}
+
+/-- A group exposes its exact root frame. For a nested leaf only the
+    formal positions pass back to the caller. An isolated projected
+    root has its own certificate in the individual worker reader. -/
+def Member.projected? (f : Member p texts) (root : Key) : Option f.Projection :=
+  if f.key == root || Workers.hasCalls f.proc || !f.worker.locals.any (·.ty == .u32) then none
+  else (Low.certifyAt f.proc f.worker f.pcs).toOption
+
+private def checkBody {e : Extra p texts} (read : Reader e) (root : Key) (notes : Typing.Notes)
+    (claims : List Transfers.Formal) (members : List (Member p texts)) (f : Member p texts) :
+    Result (PLift (f.projected? root = none → ∀ pc ∈ f.pcs, Point notes claims members f pc e)) :=
+  match f.projected? root with
+  | some _ => .ok ⟨fun no => by cases no⟩
+  | none => do
+    let blocks ← Workers.each (checkPoint read notes claims members f (Workers.bounds f.proc)) f.pcs
+    return ⟨fun _ => blocks.down⟩
+
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
     (extra : Extra p u.definitions := Closed) where
   members : List (Member p u.definitions)
@@ -97,18 +118,22 @@ structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (no
   first : root ∈ members
   requested : root.key = (name,symbol)
   retains : Transfers.Retention p (seeds members)
-  blocks : ∀ f ∈ members, ∀ pc ∈ f.pcs, Point notes retains.claims members f pc extra
+  blocks : ∀ f ∈ members, f.projected? (name,symbol) = none → ∀ pc ∈ f.pcs, Point notes retains.claims members f pc extra
+  shifts : ∀ f ∈ members, SignedShift.Linked u.declarations f.worker.shifts
 
 def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
-    {e : Extra p u.definitions} (read : Reader e) :
+    {e : Extra p u.definitions} (read : Reader e)
+    (index : Worker.Index u.definitions := DefinitionIndex.prepare Parser.parseWorker u.definitions) :
     Result (Image p name symbol u notes e) := do
-  let members ← gather p u.definitions name symbol
+  let members ← gather p u.definitions name symbol index
   match h : members.find? (·.key == (name,symbol)) with
   | none => throw s!"missing root worker '{name}'"
   | some root =>
     let r ← retention p (seeds members)
-    let blocks ← Workers.each (fun f => Workers.each (checkPoint read notes r.claims members f (Workers.bounds f.proc)) f.pcs) members
-    return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down⟩
+    let blocks ← Workers.each (checkBody read (name,symbol) notes r.claims members) members
+    if links : ∀ f ∈ members, SignedShift.Linked u.declarations f.worker.shifts then
+      return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down,links⟩
+    throw s!"'{name}' requires a matching signed shift definition"
 
 def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes) :
     Result (Image p name symbol u notes) :=

@@ -149,6 +149,88 @@ run_cmd
   if (Marked.Counted.certify {source with fn := {source.fn with decl}} ws.graph proc).isOk then
     throwError "accepted an iteration without the consuming close"
 
+  -- The imported product nests two owners under a variant. Its trap
+  -- after unpacking must settle the right-hand field first.
+  for name in ["throughPair","throughBatch","settleBatch","finishPair"] do
+    let some q := file.program.procs.find? (·.decl.sourceName == name) | throwError "missing aggregate worker"
+    let cert ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog q.decl.name)
+    if name != "settleBatch" then continue
+    let proc := cert.proc
+    let mut tested := false
+    for instr in proc.code do
+      let .step (.unpack _ [_,left,right]) j _ := instr | continue
+      let some (.step (.call n ts [actual] ws) y b) := proc.code[j]? | continue
+      if actual != right || left == right then continue
+      let wrong := proc.code.set! j (.step (.call n ts [left] ws) y b)
+      if (Marked.Body.certify cert.toSelection.source (proc.withCode wrong) (some cert.graph)).isOk then
+        throwError "accepted earlier owning field as the first trap finalizer argument"
+      tested := true
+    unless tested do throwError "missing reversed product cleanup"
+
+  for client in ["call-returns","result-propagation"] do
+    let path := "../../surface/tests/records/owned-wrappers/" ++ client ++ "/source.vive"
+    let wrapper ← Coverage.loadFile path (some "../../core/std/owned_vector.vive")
+    let .client catalog := wrapper.evidence | throwError "missing wrapper provider"
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody wrapper.program catalog "run")
+
+  let baseTicket := "../../surface/tests/resources/commit-ticket/"
+  let ticket ← Coverage.loadFile (baseTicket ++ "program.vive") (some (baseTicket ++ "provider.vive"))
+  let .client catalog := ticket.evidence | throwError "missing ticket provider"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody ticket.program catalog "run")
+
+  -- Search opens a resident in each visit, exits with the current
+  -- index, or releases it and transfers the incremented index.
+  let vector ← Coverage.loadFile "../../surface/std/vector.vive" (some "../../core/std/vector_transfer.vive")
+  let .client catalog := vector.evidence | throwError "missing vector provider"
+  let cert ← IO.ofExcept (ViveProofs.Ownership.certifyBody vector.program catalog "find")
+  let proc := cert.proc
+  let mut changed := false
+  for (instr,pc) in proc.code.zipIdx do
+    let .step (.set index (.reg _)) j no := instr | continue
+    let some (.jump dst) := proc.code[j]? | continue
+    if dst ≥ pc then continue
+    let wrong := proc.code.set! pc (.step (.set index (.reg index)) j no)
+    if (Marked.Body.certify cert.toSelection.source (proc.withCode wrong) (some cert.graph)).isOk then
+      throwError "accepted a stale lexical index at the search backedge"
+    changed := true
+  unless changed do throwError "missing search backedge"
+
+  -- Retain a marked owner across an arbitrary number of iterations
+  -- which contain no request or release. The endpoint spans all words.
+  let file ← IO.FS.withTempDir fun dir => do
+    let path := dir / "silent.vive"
+    IO.FS.writeFile path "module silent_owner;
+domain Count = 0..18446744073709551615;
+domain Code = 0..0;
+resource Numbers using release;
+acquire(cap:Count)->Result[Numbers,Code] = vector_init[word];
+release(take owner:Numbers)->Result[Code,Code] = vector_drop[word];
+pub run(limit:Count)->Result[Count,Code] {
+  using keep owner := acquire(0);
+  i:Count := 0;
+  while i < limit { i = i + 1; }
+  if i == 1 { return Err(0); }
+  done := release(owner);
+  return Ok(i);
+}"
+    Coverage.loadFile path (some "../../core/std/owned_vector.vive")
+  let .client catalog := file.evidence | throwError "missing silent loop provider"
+  let owner ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "run")
+  let mut testedLimit := false
+  for (instr,pc) in owner.proc.code.zipIdx do
+    let .step (.cmp .lt x y) a b := instr | continue
+    let widened := owner.proc.code.set! pc (.step (.cmp .le x y) a b)
+    if (Marked.Body.certify owner.toSelection.source (owner.proc.withCode widened) (some owner.graph)).isOk then
+      throwError "accepted a changed bound in a silent loop"
+    testedLimit := true
+  unless testedLimit do throwError "missing implicit comparison before silent iteration"
+
+  -- The two loops share an owner and carry its latest edited value.
+  for path in ["direct/candidate.surface.vive","counted/candidate.vive"] do
+    let direct ← Coverage.loadFile ("../../surface/tests/collections/" ++ path) (some "../../core/std/owned_vector.vive")
+    let .client catalog := direct.evidence | throwError "missing vector ownership catalog"
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody direct.program catalog "run")
+
   -- The vendored Deque client holds two nested iterator loans while
   -- acquiring scratch through a helper. On Err the worker releases
   -- inner, outer and the shared parent adapter before finalizing scratch.
@@ -159,6 +241,29 @@ run_cmd
     Coverage.loadFile (tmp / "client.vive") (some "../../core/std/deque_into_iter.vive")
   let .client catalog := file.evidence | throwError "missing vendored catalog"
   discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run")
+  -- The broader graph profile includes the private, unmarked step.
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run" .owners)
+  let .ok (some (.value step)) := catalog "step" | throwError "missing original helper"
+  let .function fn := step.fn.decl.value | throwError "missing step definition"
+  let decl := {step.fn.decl with value := .function {fn with body := .statements #[]}}
+  let broken := Authored.value {step with fn := {step.fn with decl}}
+  let wrong := {catalog with bodies := catalog.bodies.insert "step" (Thunk.pure (.ok (some broken)))}
+  if (ViveProofs.Ownership.certifyWorkers file.program wrong "run" .owners).isOk then
+    throwError "accepted changed unmarked private helper"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program wrong "run")
+
+  -- A successful iterator step copies a word from the provider's
+  -- element reference and retires the reference before publication.
+  let copy ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "step")
+  let mut testedCopy := false
+  for (instr,pc) in copy.proc.code.zipIdx do
+    let .step op next _ := instr | continue
+    if (Marked.releaseAt copy.proc op).isNone then continue
+    let code := copy.proc.code.set! pc (.jump next)
+    if (Marked.Body.certify copy.toSelection.source (copy.proc.withCode code) (some copy.graph)).isOk then
+      throwError "accepted publication with an active element reference"
+    testedCopy := true
+  unless testedCopy do throwError "missing element release"
   let worker ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "inspect")
   let source := worker.toSelection.source
   let proc := worker.proc

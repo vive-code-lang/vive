@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Flow
+import Vive.Compiler.Correspondence.Framed.Publications
 import Vive.Compiler.Correspondence.Whole
 
 /-! Replace every retained framed definition by its interpretation
@@ -11,28 +11,6 @@ open Core (Checked CheckedProc Result)
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names}
   {root : String} {catalog : Catalog} {v : Selection.Validation src linked graph named root}
 
-abbrev Body (s : Frame.Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) :=
-  Frame.Expansion (script s ctx.linked q.decl.name q.decl.origin) ctx graph q
-
-/-- The expected operations come from the entire retained token stream,
-    including each statement delimiter. Structured control and lexical
-    operands are interpreted before the Core operand resolver runs. -/
-theorem Body.source {s : Frame.Source} {ctx : Selection.Context} {q : CheckedProc}
-    (body : Body s ctx graph q) :
-    ∃ rows flow p, (∃ start : Mark "{", ∃ stop : Mark "}", ∃ eof : Mark "<eof>",
-      s.body.tokens.toList = start.val :: spell rows ++ [stop.val, eof.val]) ∧
-      shape rows = .ok flow ∧ meaning s q.decl.origin flow = .ok p ∧
-      p.script s ctx.linked q.decl.name q.decl.origin = .ok body.script := by
-  have h := body.parsed
-  unfold script at h
-  obtain ⟨flow, read, h⟩ := Result.bind_ok h
-  obtain ⟨p, plan, done⟩ := Result.bind_ok h
-  unfold readFlow at read
-  split at read
-  · rename_i rows scanned
-    exact ⟨rows, flow, p, block_tokens scanned, read, plan, done⟩
-  · contradiction
-
 /-- A synthesized slice wrapper without a source definition has the
     generated-worker proof. All other framed bodies require a reading. -/
 def retained : Option Authored → Option Frame.Source
@@ -41,8 +19,8 @@ def retained : Option Authored → Option Frame.Source
 
 inductive Reading (m : Whole.Member catalog v) : CheckedProc → Prop
   | original (h : retained m.authored = none) : Reading m m.proc
-  | authored (h : retained m.authored = some s) (body : Body s v.context graph m.actual) :
-      Reading m body.proc
+  | authored (h : retained m.authored = some s) (body : Body s v.context graph m.actual)
+      (checked : body.Properties) : Reading m body.proc
 
 structure Worker (catalog : Catalog) (v : Selection.Validation src linked graph named root) where
   original : Whole.Member catalog v
@@ -54,15 +32,13 @@ def worker (m : Whole.Member catalog v) : Result (Worker catalog v) := do
   | none => return ⟨m, m.proc, .original h⟩
   | some s =>
     let q := m.actual
-    let commands := script s linked q.decl.name q.decl.origin
-    let body ← (Frame.certifyCommands v.context graph q commands).mapError
-      (fun reason => s!"{q.decl.sourceName}: {reason}")
-    return ⟨m, body.proc, .authored h body⟩
+    let b ← (Body.certify s v.context graph q).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
+    return ⟨m, b.val.proc, .authored h b.val b.property⟩
 
 theorem Reading.name {m : Whole.Member catalog v} (r : Reading m q) : q.decl.name = m.proc.decl.name := by
   cases r with
   | original => rfl
-  | authored h body =>
+  | authored h body _ =>
     rw [body.name]
     have found := m.checked
     rw [Checked.findProc?_eq] at found
@@ -114,17 +90,29 @@ theorem member (cert : Certificate c) (hit : cert.meaning.findProc? n = some q) 
   have same := w.reading.name.symm.trans eq
   exact ⟨w.original, cert.all ▸ List.mem_map_of_mem mem, same, same ▸ w.original.checked, w.reading⟩
 
-theorem framed (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
+theorem properties (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
     (selected : (Whole.read catalog named n).map retained = .ok (some s)) :
-    ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s v.context graph actual, q = b.proc := by
+    ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s v.context graph actual, q = b.proc ∧ b.Properties := by
   obtain ⟨m, _, key, found, source⟩ := cert.member hit
   rw [←key, m.source] at selected
   have read := Except.ok.inj selected
   cases source with
   | original h => rw [h] at read; cases read
-  | authored h body =>
+  | authored h body proof =>
     cases Option.some.inj (h.symm.trans read)
-    exact ⟨m.actual, found, body, rfl⟩
+    exact ⟨m.actual, found, body, rfl, proof⟩
+
+theorem traversals (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
+    (selected : (Whole.read catalog named n).map retained = .ok (some s)) :
+    ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s v.context graph actual, q = b.proc ∧ Body.Traversals b := by
+  obtain ⟨a,ha,b,eq,checked⟩ := cert.properties hit selected
+  exact ⟨a,ha,b,eq,checked.ranges⟩
+
+theorem framed (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
+    (selected : (Whole.read catalog named n).map retained = .ok (some s)) :
+    ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s v.context graph actual, q = b.proc := by
+  obtain ⟨a, ha, b, eq, _⟩ := cert.traversals hit selected
+  exact ⟨a, ha, b, eq⟩
 
 /-- Every retained framed worker has a checked lexical interpretation.
     This also applies to recursive helpers and closed generic instances. -/
@@ -138,7 +126,7 @@ theorem replaces (cert : Certificate c) (member : m ∈ c.members) (source : ret
   rw [hp] at reading
   cases reading with
   | original none => rw [source] at none; cases none
-  | authored h t =>
+  | authored h t _ =>
     cases Option.some.inj (h.symm.trans source)
     exact ⟨t, in_⟩
 

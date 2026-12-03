@@ -53,6 +53,12 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
     let out := {edges with next := tail.start}
     let r ← atSite n.toSite (check w knowledge pos [out.next] (enter false n.text d e) out.resolve (assign false n.text d e out))
     return ⟨.of pos, r.down.after tail.sound⟩
+  | .effect s e rest => do
+    let tail ← derive w knowledge hints layout edges rest
+    let pos ← hints.position s layout
+    let out := {edges with next := tail.start}
+    let first ← atSite s (check w knowledge pos [out.next] (executeEffect e) out.resolve (discard e out))
+    return ⟨.of pos,first.down.after tail.sound⟩
   | .inspect s e arms bodies rest => do
     let tail ← derive w knowledge hints layout edges rest
     let out := {edges with next := tail.start}
@@ -97,8 +103,10 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
       (route.choose work.start stop) (branching Count.condition route work.start stop) 1)
     return ⟨.of pos, init.down.count cond.down work.sound next tail.sound⟩
 
-def rawLayout (params : Nat) : Layout :=
-  [(.named "", ⟨(List.range params).map Arg.reg,.row (List.replicate params .word)⟩)]
+def rawAt (slots : List Nat) : Layout :=
+  [(.named "", ⟨slots.map Arg.reg,.row (List.replicate slots.length .word)⟩)]
+
+def rawLayout (params : Nat) : Layout := rawAt (List.range params)
 
 def origin (params : Nat) : Position := ⟨0,rawLayout params⟩
 
@@ -120,6 +128,7 @@ theorem ABI.width (h : ABI q ins outs) : resultWidth q = outs := by
   simpa [resultWidth,List.filter_map,Function.comp_def] using eq
 
 structure Valid (p : Procedure) (w : Worker) : Prop where
+  plain : w.ports = []
   output : w.output = p.arity
   abi : ABI w.proc w.output w.result.width
   sound : Implements w (Destination.of (origin w.output)).accept (invocation p) ({} : Edges).resolve
@@ -127,18 +136,23 @@ structure Valid (p : Procedure) (w : Worker) : Prop where
 theorem Valid.arity (h : Valid p w) : w.proc.decl.args.length = w.output+w.result.width := h.abi.arity
 
 def Procedure.worker (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) : Worker :=
-  ⟨q,p.arity,p.result,imports⟩
+  ⟨q,p.arity,p.result,imports,[]⟩
+
+def deriveProcedure (hints : Hints) (w : Worker) (p : Procedure) (pos : Position) :
+    Result (PLift (Implements w (Destination.of pos).accept (invocation p) ({} : Edges).resolve)) := do
+  let layout ← p.params.mapM fun (n,d) => do return (Binding.named n,Home.mk (← hints.parameter n) d)
+  let knowledge := Knowledge.infer w.proc
+  let b ← derive w knowledge hints layout {} p.body
+  let r ← checkPure w knowledge pos [b.start] (fun vars => arguments p (vars.flatMap Prod.snd))
+    (Edges.resolve {next := b.start}) (entry p b.start)
+  return ⟨r.down.after b.sound⟩
 
 def validate (hints : Hints) (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) :
     Result (PLift (Valid p (p.worker q imports))) := do
   if arity : ABI q p.arity p.result.width then
     let w := p.worker q imports
-    let layout ← p.params.mapM fun (n,d) => do return (Binding.named n,Home.mk (← hints.parameter n) d)
-    let knowledge := Knowledge.infer q
-    let b ← derive w knowledge hints layout {} p.body
-    let r ← checkPure w knowledge (origin w.output) [b.start] (fun vars => arguments p (vars.flatMap Prod.snd))
-      (Edges.resolve {next := b.start}) (entry p b.start)
-    return ⟨⟨rfl,arity,r.down.after b.sound⟩⟩
+    let r ← deriveProcedure hints w p (origin w.output)
+    return ⟨⟨rfl,rfl,arity,r.down⟩⟩
   throw "argument places differ from the declared input and result widths"
 
 end Vive.Compiler.Correspondence.Lexical

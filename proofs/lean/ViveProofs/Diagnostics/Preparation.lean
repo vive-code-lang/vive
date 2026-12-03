@@ -11,14 +11,17 @@ open Vive.Core Check.Elaboration
 def display (site cause : String) :=
   if cause.startsWith (site ++ ":") then cause else s!"{site}: {cause}"
 
-theorem retains_site (site cause : String) : (display site cause).startsWith (site ++ ":") := by
-  unfold display
-  split
-  · assumption
+theorem prefixed (site cause : String) : s!"{site}: {cause}".startsWith (site ++ ":") := by
   apply (Text.startsWith_iff ..).mpr
   refine ⟨' ' :: cause.data,?_⟩
   change ((([] ++ site.data) ++ [':',' ']) ++ cause.data) ++ [] = (site.data ++ [':']) ++ ' ' :: cause.data
   simp
+
+theorem retains_site (site cause : String) : (display site cause).startsWith (site ++ ":") := by
+  unfold display
+  split
+  · assumption
+  · exact prefixed ..
 
 abbrev Names := Std.HashSet String
 abbrev State := Builder × Array Nat
@@ -69,7 +72,8 @@ def Failure (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : 
     (msg : String) :=
   needsPreparation d ∧
   ((∃ pc line state cause, At p scope methods d matches_ pc line state cause msg) ∨
-    ∃ b starts, prepareLines p scope methods d matches_ = .ok (b,starts) ∧ b.conflict? d = some msg)
+    ∃ b starts cause, prepareLines p scope methods d matches_ = .ok (b,starts) ∧
+      b.conflict? d = some cause ∧ msg = s!"{d.location}: {cause}")
 
 theorem error_iff : prepare p scope methods d matches_ = .error msg ↔ Failure p scope methods d matches_ msg := by
   simp only [Failure,←lines_error_iff,prepare]
@@ -79,7 +83,7 @@ theorem error_iff : prepare p scope methods d matches_ = .error msg ↔ Failure 
     | error e => simp [bind,Except.bind,pure,Except.pure]
     | ok state =>
       obtain ⟨b,starts⟩ := state
-      cases hit : b.conflict? d <;> simp [hit,bind,Except.bind,pure,Except.pure,throw]
+      cases hit : b.conflict? d <;> simp [hit,bind,Except.bind,pure,Except.pure,throw,eq_comm]
   · simp [needed,pure,Except.pure]
 
 end ViveProofs.Diagnostics.Preparation

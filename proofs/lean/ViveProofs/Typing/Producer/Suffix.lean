@@ -149,8 +149,8 @@ theorem Compatible.facts (h : Compatible src dst before after) (graph : Allocati
 def suppress (g : Env) (code : Array Instr) (pc : Nat) (op : Op) :=
   (VacantSuffix.analyze code g.plan (g.caller.mayRefuse g.withoutErr)).any (·.provesPut pc op)
 
-theorem Compatible.suppresses (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
-    (best : PrincipalAssignment dst after a) (hit : a pc = some s) (r : ReadMap)
+theorem Compatible.suppresses_fact (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
+    (best : Vacancies.PrincipalFacts dst after a) (hit : a pc = some f) (r : ReadMap)
     (target : after[pc]? = some (.step (r.operation op) y n)) :
     suppress src before pc op = suppress dst after pc (r.operation op) := by
   have bound := (Array.getElem?_eq_some_iff.mp target).1
@@ -158,26 +158,43 @@ theorem Compatible.suppresses (h : Compatible src dst before after) (graph : All
   by_cases seeded : after.any VacantSuffix.seeds
   · by_cases lit : literal (r.operation op)
     · have use_ : UsesFacts after := ⟨seeded,pc,_,_,_,target,lit⟩
-      have pr := h.facts graph use_ (Vacancies.principal_facts best)
-      have found : Vacancies.project a pc = some s.vacancy := by simp [Vacancies.project,hit]
-      rw [Vacancies.suppressed_fact pr (graph.size ▸ bound) found,Vacancies.suppressed_put best bound hit,put_eq]
+      have pr := h.facts graph use_ best
+      rw [Vacancies.suppressed_fact pr (graph.size ▸ bound) hit,Vacancies.suppressed_fact best bound hit,put_eq]
     have noPut (f) : put? f (r.operation op) = none := no_literal (Bool.eq_false_iff.mpr lit)
-    rw [Vacancies.suppressed_put best bound hit,noPut]
+    rw [Vacancies.suppressed_fact best bound hit,noPut]
     cases VacantSuffix.analyze before src.plan _ <;> simp [VacantSuffix.Certificate.provesPut,←put_eq r op,noPut]
   have no : ¬before.any VacantSuffix.seeds := by rwa [←graph.any_eq _ seed_eq]
   simp [VacantSuffix.analyze,seeded,no]
+
+theorem Compatible.suppresses (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
+    (best : PrincipalAssignment dst after a) (hit : a pc = some s) (r : ReadMap)
+    (target : after[pc]? = some (.step (r.operation op) y n)) :
+    suppress src before pc op = suppress dst after pc (r.operation op) :=
+  h.suppresses_fact graph (Vacancies.principal_facts best)
+    (show Vacancies.project a pc = some s.vacancy by simp [Vacancies.project,hit]) r target
+
+def feasible (g : Env) (pc : Nat) (f : Option VacantSuffix.Fact) (op : Op) :=
+  g.caller.mayRefuse g.withoutErr pc op && (put? f op).isNone
+
+theorem Compatible.feasible (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
+    (best : Vacancies.PrincipalFacts dst after a) (hit : a pc = some f) (r : ReadMap)
+    (source : before[pc]? = some (.step op y n)) (target : after[pc]? = some (.step (r.operation op) y n)) :
+    VacantSuffix.possible (VacantSuffix.analyze before src.plan (src.caller.mayRefuse src.withoutErr)) pc op =
+      Producer.feasible dst pc f (r.operation op) := by
+  have base := (h _ _ _ _ _ source target).1
+  have skip := h.suppresses_fact graph best hit r target
+  have bound := (Array.getElem?_eq_some_iff.mp target).1
+  change (_ && !(suppress src before pc op)) = _
+  rw [base,skip,suppress,Vacancies.suppressed_fact best bound hit]
+  unfold Producer.feasible
+  cases put? f (r.operation op) <;> rfl
 
 theorem Compatible.possible (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
     (best : PrincipalAssignment dst after a) (hit : a pc = some s) (r : ReadMap)
     (source : before[pc]? = some (.step op y n)) (target : after[pc]? = some (.step (r.operation op) y n)) :
     VacantSuffix.possible (VacantSuffix.analyze before src.plan (src.caller.mayRefuse src.withoutErr)) pc op =
       refuses dst pc s (r.operation op) := by
-  have base := (h _ _ _ _ _ source target).1
-  have skip := h.suppresses graph best hit r target
-  have bound := (Array.getElem?_eq_some_iff.mp target).1
-  rw [←Vacancies.production_refusal best bound hit]
-  change (_ && !(suppress src before pc op)) = (_ && !(suppress dst after pc (r.operation op)))
-  rw [base,skip]
+  exact h.feasible graph (Vacancies.principal_facts best) (show Vacancies.project a pc = some s.vacancy by simp [Vacancies.project,hit]) r source target
 
 theorem Issued.branch (sent : Issued q c t) (local_ : LocalPolicy q.code)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) (hit : a pc = some s) (r : ReadMap)

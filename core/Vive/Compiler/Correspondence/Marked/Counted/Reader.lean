@@ -46,9 +46,9 @@ def certifyAt (c : Expression.Source) (p : Checked) (q : CheckedProc) (loc : Loc
   | .error why => throw why
   | .ok plan =>
     let empty := emptyFields q
-    let init ← checkPhase (some p) q 0 (vacancies q) (some ⟨loc.pc,empty,plan.cursor,true⟩)
+    let init ← checkPhase (some p) q 0 (vacancies q) (some (.counted loc.pc empty plan.cursor true))
       (plan.initial.script.protocol plan.initial.ports 0)
-    let cycle ← checkPhase (some p) q loc.pc empty (some ⟨loc.pc,empty,plan.cursor,false⟩)
+    let cycle ← checkPhase (some p) q loc.pc empty (some (.counted loc.pc empty plan.cursor false))
       (plan.round.script.protocol plan.round.ports 0)
     return ⟨loc,empty,plan,parsed,⟨init.down,cycle.down⟩⟩
 
