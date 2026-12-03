@@ -33,7 +33,7 @@ theorem Legal.extends (h : Legal xs) (name : String) :
       · cases List.mem_singleton.mp right; exact valid
 
 /-- A key denotes precisely its zero-based position in the authored list. -/
-structure Indexed (values : Ordinals) (names : List String) : Prop where
+structure Indexed (values : CodeGroup) (names : List String) : Prop where
   legal : Legal names
   size : values.size = names.length
   ordinal : ∀ (k : String) (n : Nat), values[k]? = some n ↔ names[n]? = some k

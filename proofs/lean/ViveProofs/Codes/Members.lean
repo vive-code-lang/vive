@@ -17,7 +17,7 @@ private theorem adds (h : Indexed m xs) :
 
 /-- A reader appends a specified sequence to every valid initial dictionary.
     An invalid or repeated name is precisely an admission failure. -/
-structure Appends (names : Vocabulary) (read : Ordinals → Except String Ordinals) : Prop where
+structure Appends (names : Vocabulary) (read : CodeGroup → Except String CodeGroup) : Prop where
   sound : ∀ {initial xs out}, Indexed initial xs → read initial = .ok out → Indexed out (xs ++ names)
   complete : ∀ {initial xs}, Indexed initial xs → Legal (xs ++ names) → ∃ out, read initial = .ok out
 
@@ -29,7 +29,7 @@ private theorem add_member (family : String) (line : Vive.Source.Line) (name : S
   complete h next := ⟨_,(adds h).mpr ⟨next,rfl⟩⟩
 
 private theorem Appends.fold {xs : List α} (spelling : α → Vocabulary)
-    (step : Ordinals → α → Except String Ordinals)
+    (step : CodeGroup → α → Except String CodeGroup)
     (valid : ∀ a, Appends (spelling a) (step · a)) :
     Appends (xs.flatMap spelling) (xs.foldlM step) := by
   induction xs with

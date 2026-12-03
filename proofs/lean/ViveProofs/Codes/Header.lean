@@ -36,7 +36,7 @@ def Declared (name : String) (options : List String) (xs : List String) : Prop :
 
 theorem added {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: name :: opts)
     (ok : Codes.add prior d = .ok out) :
-    Declared name opts (names d.body) ∧ ∃ map, Indexed map (names d.body) ∧ out = prior.insert name map := by
+    Declared name opts (names d.body) ∧ ∃ map, Indexed map (names d.body) ∧ out = {prior with direct := prior.direct.insert name map} := by
   simp only [Codes.add,head] at ok
   obtain ⟨_,check,rest⟩ := bind_ok ok
   obtain ⟨values,all,last⟩ := bind_ok rest
@@ -62,22 +62,25 @@ theorem add_iff {d : Vive.Source.Declaration} (head : d.header.words = "codes" :
       shape.size,filled,bind,Except.bind]
     rfl
 
+def lookup (codes : Codes) (family member : String) :=
+  (codes.direct[family]? <|> codes.indirect.bind (· family)).bind (·[member]?)
+
 theorem ordinal {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: family :: opts)
     (ok : Codes.add prior d = .ok out) (k : String) (n : Nat) :
-    out[family]?.bind (fun m => m[k]?) = some n ↔ (names d.body)[n]? = some k := by
+    lookup out family k = some n ↔ (names d.body)[n]? = some k := by
   obtain ⟨_,v,indexed,rfl⟩ := added head ok
-  simpa using indexed.ordinal k n
+  simpa [lookup] using indexed.ordinal k n
 
 theorem compatibility {d d' : Vive.Source.Declaration}
     (head : d.header.words = "codes" :: family :: opts) (head' : d'.header.words = "codes" :: family :: opts')
     (old : Codes.add pre d = .ok a) (new : Codes.add pre' d' = .ok b)
     (longer : names d'.body = names d.body ++ more) {k : String}
-    (hit : a[family]?.bind (fun m => m[k]?) = some n) :
-    b[family]?.bind (fun m => m[k]?) = some n := by
+    (hit : lookup a family k = some n) :
+    lookup b family k = some n := by
   obtain ⟨_,x,first,rfl⟩ := added head old
   obtain ⟨_,y,next,rfl⟩ := added head' new
   rw [longer] at next
-  simp only [Std.HashMap.getElem?_insert_self, Option.bind_some] at hit ⊢
+  simp [lookup] at hit ⊢
   exact first.compatible next hit
 
 end ViveProofs.Codes
