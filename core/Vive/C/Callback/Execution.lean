@@ -71,18 +71,22 @@ def Trampoline.return_ (t : Trampoline) (flag : Bool) (result : Report) (old : S
 /-- Evaluate the callback’s guard before packing arguments or
     invoking a worker. The state represents the edited receiver and
     any memory it can reach. It survives every ordinary return. -/
+def Trampoline.enter (t : Trampoline) (worker : Machine α σ) (args : List (Raw α))
+    (previous : Slot) (ctx : σ) (flag : Bool) (k : Returned → σ → Option (Journal α σ)) : Option (Journal α σ) := do
+  if t.guardFault && flag then k ⟨flag,false,previous⟩ ctx
+  else
+    let inputs ← t.pack args
+    let (report,changed) ← worker t.target inputs ctx
+    let out ← t.return_ flag report previous
+    let tail ← k out changed
+    return tail.add ⟨inputs,ctx,report,changed⟩
+
 def Adapter.run (a : Adapter) (worker : Machine α σ) (result : Slot) :
     Script (Raw α) → σ → Bool → Option (Journal α σ)
   | .done ok stage,ctx,flag => do return ⟨[],ctx,←a.finish flag ok stage result⟩
-  | .call args previous k,ctx,flag => do
-    let cb := a.callback
-    if cb.guardFault && flag then a.run worker result (k false previous) ctx flag
-    else
-      let inputs ← cb.pack args
-      let (report,changed) ← worker cb.target inputs ctx
-      let out ← cb.return_ flag report previous
-      let tail ← a.run worker result (k out.tag out.slot) changed out.flag
-      return tail.add ⟨inputs,ctx,report,changed⟩
+  | .call args previous k,ctx,flag =>
+    a.callback.enter worker args previous ctx flag fun out next =>
+      a.run worker result (k out.tag out.slot) next out.flag
 
 abbrev Host (α : Type) := String → List (Raw α) → Option (Script (Raw α))
 
@@ -99,6 +103,6 @@ theorem Adapter.silenced (a : Adapter) (pre : a.callback.guardFault) (post : a.r
     (script : Script (Raw α)) : a.run machine_ result script ctx true = some ⟨[],ctx,⟨.fault,result⟩⟩ := by
   induction script with
   | done ok stage => simp [Adapter.run,Adapter.finish,post]
-  | call args old k ih => simp [Adapter.run,pre,ih]
+  | call args old k ih => simp [Adapter.run,Trampoline.enter,pre,ih]
 
 end Vive.C.Callback

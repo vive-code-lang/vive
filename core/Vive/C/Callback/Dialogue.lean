@@ -55,7 +55,7 @@ theorem Contract.run (h : Contract a exceptional from_ to_) (calls : Script (Dat
   | done ok stage => simp [Script.encode,Adapter.run,h.finish,dialogue]
   | call args prev k ih =>
     obtain ⟨fit,safe⟩ := safe
-    simp only [Script.encode,Adapter.run,Bool.and_false,Bool.false_eq_true,↓reduceIte,h.pack fit,dialogue]
+    simp only [Script.encode,Adapter.run,Trampoline.enter,Bool.and_false,Bool.false_eq_true,↓reduceIte,h.pack fit,dialogue]
     cases ev : m a.callback.target args state with
     | none => simp [ev]
     | some pair =>
@@ -88,6 +88,6 @@ theorem Image.first_fault (i : Image unit symbol wrapper handler) (m : Machine �
     i.adapter.run m result (.call (flat args) previous retry) state false =
       some ⟨[⟨args,state,r,after_⟩],after_,⟨.fault,result⟩⟩ := by
   have c := enabled ▸ i.aligned.contract
-  simp [Adapter.run,c.pack fit,i.aligned.target,response,c.fault fault_,Adapter.silenced i.adapter c.guarded c.raised,Journal.add]
+  simp [Adapter.run,Trampoline.enter,c.pack fit,i.aligned.target,response,c.fault fault_,Adapter.silenced i.adapter c.guarded c.raised,Journal.add]
 
 end Vive.C.Callback
