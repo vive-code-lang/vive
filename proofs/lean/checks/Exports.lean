@@ -109,3 +109,26 @@ run_cmd
       let result := if choose then 17 else 23
       unless (out 1).bind (·.contents) == some result && (out 2).bind (·.contents) == some 42 do
         throwError "lost a promised stage"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let path ← IO.FS.realPath "../../core/bench/scalar-inputs/foreign.vive"
+  let files ← Vive.Source.load path
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 999) true)
+  for name in ["foreign_inputs","forwarded_inputs"] do
+    let selected := (← IO.ofExcept (Surface.certify files name)).selected
+    let req : Exports.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
+    let c ← IO.ofExcept (Exports.Hosted.certify selected req)
+    for accept in [true,false] do
+      let service : Service (List (String × Words)) := fun sym args trace =>
+        (⟨accept,#[none,none,none,some 17]⟩,(sym,args) :: trace)
+      let (.returned ok out,trace) := runExport c.product service [5] 0 caller 50 []
+        | throwError "missing public provider return"
+      let (status,result) := if name == "foreign_inputs" then (true, if accept then 22 else 5)
+                             else (accept, if accept then 17 else 999)
+      unless trace == [("vive_probe_words",#[some 5,some 5,some 43,none])] && ok == status &&
+          (out 0).bind (·.contents) == some result && out 1 == caller 1 do
+        throwError "incorrect public provider call"
+    let unit := {c.product.unit with declarations := c.product.unit.declarations.map (·.replace "extern bool vive_probe_words(" "extern bool other(")}
+    if (Vive.Compiler.Rendered.Hosted.readArtifact selected.graph name (.ok {c.product with unit})
+        (Thunk.pure (.ok c.target))).isOk then throwError "unresolved provider declaration"

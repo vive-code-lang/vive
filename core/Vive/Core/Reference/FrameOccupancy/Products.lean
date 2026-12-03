@@ -3,6 +3,8 @@ import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 def CanPack (records : List Record) (a : Facts) (src : List Nat) (ts : List Ty) :=
   src.length = ts.length ∧ ∀ p ∈ src.zip ts, a[p.1]!.fits (layout records p.2)
 

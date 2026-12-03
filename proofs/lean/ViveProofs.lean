@@ -31,6 +31,7 @@ import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Renderer.ByteIO
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Procedures

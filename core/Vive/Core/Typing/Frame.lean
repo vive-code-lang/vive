@@ -163,7 +163,7 @@ def cleanSlot (g : Env) (i : Nat) :=
 def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with
   | .host (.get _ a _) => if ty == .bytes then some (.exact a none) else none
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
-  | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
+  | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)

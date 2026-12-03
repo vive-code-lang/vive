@@ -5,6 +5,8 @@ import Vive.Core.Reference.Typing.Simple
     order. Distinct homes let the typed writes be reordered to match
     Reference's declaration-order transfers. -/
 namespace Vive.Core.Reference.Typed
+
+variable {resources : Resources}
 open Typing
 open FrameOccupancy.Composition (layout Fact unpack)
 

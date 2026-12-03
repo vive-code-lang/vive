@@ -105,6 +105,16 @@ numbers. This includes recursive and unused helpers. [Preparation and
 discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
 [Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
 
+For a successfully checked module, `checkProgram_output` follows
+these declared and inferred positions through body checking, solving,
+numeric specialization and finalization. Each authored monomorphic
+declaration outside the reserved instance namespace has a checked
+function at its source path with all the specified types. The return
+type supplied to the body checker agrees with the emitted result for
+every supported statement form. Conversion hints can determine
+additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Persistence/Published.lean) ·
+[Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
 Installation admits copyable scalars, records and outcomes. A resource
 hole requires an eligible private `view` position and a prepared
 nominal whose finalizer takes that exact resource and returns a scalar

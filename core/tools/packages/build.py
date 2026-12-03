@@ -3,11 +3,13 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import platform
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -36,14 +38,28 @@ def code_string(encoded):
                          else f'\\{b:03o}' for b in bytes.fromhex(encoded)) + '"'
 
 
+def code_attribute(ty, value):
+    if ty == "bytes":
+        return code_string(value)
+    if ty in ("f32", "f64"):
+        # The checked header contains IEEE bits. Binary32 widens exactly
+        # here and a hexadecimal literal keeps that value in C and C++.
+        single = ty == "f32"
+        raw = int(value).to_bytes(4 if single else 8, "little")
+        number, = struct.unpack("<f" if single else "<d", raw)
+        if math.isinf(number):
+            return ("-" if number < 0 else "") + ("HUGE_VALF" if single else "HUGE_VAL")
+        return number.hex() + ("f" if single else "")
+    return code_number(int(value))
+
+
 def code_rows(body):
     head = body[0]["words"]
     if head[0] == "columns" and any(":" in field for field in head[1:]):
-        strings = [field.endswith(":bytes") for field in head[1:]]
+        types = [field.split(":")[1] for field in head[1:]]
         for n, row in enumerate(body[1:]):
             name, *values = row["words"]
-            attrs = [code_string(v) if string else code_number(int(v))
-                     for v, string in zip(values, strings, strict=True)]
+            attrs = [code_attribute(ty, v) for ty, v in zip(types, values, strict=True)]
             yield name, code_number(n), *attrs
     else:
         for i, member in enumerate(name for row in body for name in row["words"]):
@@ -58,6 +74,8 @@ def code_macros(headers):
             if words[:1] != ["codes"] or len(words) != 4:
                 continue
             rows = list(code_rows(declaration["body"]))
+            if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
+                yield b"#include <math.h>\n"
             members = {row[0] for row in rows}
             parameter = "ITEM"
             while parameter in members:

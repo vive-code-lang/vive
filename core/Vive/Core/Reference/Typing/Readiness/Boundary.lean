@@ -8,6 +8,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Fact WordOperand DestinationOperands ObjectOperands HostOperands)
 
+variable {resources : Resources}
+
 private theorem ticket (ok : Ticket g t v) : ∃ ty, g.ty t = .destination ty ∧ g.ty v = .ref (.destinations ty) := by
   obtain ⟨shape, _, rel⟩ := ok
   split at shape <;> try contradiction
@@ -42,6 +44,7 @@ theorem object_inputs (types : HasOperands g (.object op)) (reads : Reads g f (.
   cases op <;> operand_facts at refs args <;> simp only [ObjectOperands, refs]
   case fill => rfl
   case view => rw [byte_layout shape.2.1]; exact ⟨.inr rfl, args.2, args.1⟩
+  case project => rw [typed_view_layout shape.2.1]; exact ⟨.inr rfl, args⟩
   case read => rw [typed_view_layout shape.1]; exact ⟨.inr rfl, args⟩
   case write => rw [shape.1]; exact ⟨.inr rfl, args, rfl⟩
 
@@ -81,9 +84,9 @@ theorem Realizes.textEq (st : Realizes g f slots) (types : HasOperands g (.host 
   have refs := sources reads
   operand_facts at refs
   have types_ := types.1
-  have seen := st.facts (args := #[])
-  obtain ⟨x, l⟩ := seen.byteView (i := i) (by rw [refs.2, types_.1]; exact data_fits)
-  obtain ⟨y, r⟩ := seen.byteView (i := j) (by rw [refs.1, types_.2]; exact data_fits)
+  have seen := st.forget.facts (args := #[])
+  obtain ⟨x, l⟩ := seen.textView (i := i) (by rw [refs.2, types_.1]; exact data_fits)
+  obtain ⟨y, r⟩ := seen.textView (i := j) (by rw [refs.1, types_.2]; exact data_fits)
   have ok := (FrameOccupancy.Composition.textEq_iff (policy := policy) l r).mpr ⟨bound.1 _ l, bound.2 _ r⟩
   cases got : runOp policy slots m (.host (.textEq i j))
   · rw [got] at ok; contradiction

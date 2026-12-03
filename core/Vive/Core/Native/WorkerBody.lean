@@ -361,7 +361,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
 -- A checked resident procedure returns the selected item on both ordinary
 -- exits. Lend its initialized C slot directly. A fault may instead discharge
 -- the other parked owners, so faulting workers retain the cursor/unwind body.
-private def Emitter.residentBody? (e : Emitter) (prototype : String) :
+def Emitter.residentBody? (e : Emitter) (prototype : String) :
     Result (Option String) := do
   if e.banked then return none
   let some edit := e.graph.residentEdits.lookup e.proc.decl.name | return none

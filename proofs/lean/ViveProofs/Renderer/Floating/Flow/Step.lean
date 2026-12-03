@@ -72,6 +72,14 @@ theorem step (here : Here c pc slots store) (model : Contract platform choose) :
     have edge : dst ∈ Instr.successors (.jump dst) := List.mem_cons_self
     refine .next fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, here.objects⟩
     simp [Machine.advance, fetch, pure, Except.pure]
+  | @reflexive op x ypc npc =>
+    obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
+    cases Except.ok.inj (lread.symm.trans rread)
+    have chosen : (if op.eval u u then ypc else npc) ∈ Instr.successors (.step (.cmp op x x) ypc npc) := by
+      split <;> first | exact on_yes | exact on_no rfl
+    have same : op.eval 0 0 = op.eval u u := by cases op <;> simp [IR.Cmp.eval]
+    simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none, same]
+    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨covered _ chosen, after, here.objects⟩
   | @test x a y b op ypc npc left right =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     have chosen : (if op.eval u v then ypc else npc) ∈ Instr.successors (.step (.cmp op x y) ypc npc) := by

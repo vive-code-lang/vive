@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Supplied
-import Vive.Core.Reference.Library.Bytes.Visitor.Reader
+import Vive.Core.Reference.Library.Bytes.Walk.Kernel
 
 /-! # Scoped byte visitor effects
 
@@ -17,7 +17,18 @@ import Vive.Core.Reference.Library.Bytes.Visitor.Reader
     error 19 *after* its write. `Request.edited` identifies the resulting
     byte and the untouched memory around it for a backed view.
     `Access.write_cell` relates this edit to the parent offset in a
-    scoped loan. [Source checks](../../checks/TraversalBytes.lean) -/
+    scoped loan.
+
+    `walk` composes those operations across the serial loop. The
+    specification searches the *original* parent bytes for the first
+    interrupting index. `Walk.Certificate.exec` proves the actual
+    result, including a trap, and the exact final memory for a backed
+    parent with length in the declared Count domain and in-domain
+    scalar arguments. `Request.bounds` bounds the written prefix by
+    the request and the available bytes. The stop and post-visit cast
+    failure include their own byte in that prefix. An invalid index or
+    byte value leaves the prefix ending just before that position.
+    [Source checks](../../checks/TraversalBytes.lean) -/
 namespace ViveProofs.Traversal.Bytes
 open Vive.Core Vive.Compiler.Correspondence Reference.Library.Bytes
 variable (t : Supplied.Translation s root)
@@ -51,5 +62,7 @@ def access (name : String) (op : Access.Operation) :=
 
 def visitor (name : String) (kind : Visitor.Kind) :=
   certify (P := fun p q => Visitor.Certificate p q kind) t name (Visitor.certify? kind)
+
+def walk (name : String) := certify t name Walk.certify?
 
 end ViveProofs.Traversal.Bytes

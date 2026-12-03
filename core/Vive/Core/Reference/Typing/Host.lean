@@ -8,6 +8,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Shaped source_slot)
 
+variable {resources : Resources}
+
 theorem host_field_layout (forms : RecordForms g.records) (shape : Host g (.field d i name member j)) :
     ∃ ts, layout g.records (.named name []) = .product ts ∧ ts[j]? = some (g.ty d) := by
   obtain ⟨_, r, hit, view, field, pos, _, kind⟩ := shape
@@ -81,13 +83,30 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     cases pair
     exact (st.slot src).typed _ (source_slot held)
   case view =>
-    obtain ⟨_, _, next⟩ := Result.bind_ok ran
+    obtain ⟨parent, held, next⟩ := Result.bind_ok ran
     obtain ⟨_, _, next⟩ := Result.bind_ok next
     obtain ⟨_, _, done⟩ := Result.bind_ok next
     dsimp only at done
     split at done <;> try (cases done; contradiction)
+    rename_i child formed
     split at done <;> cases done <;> try contradiction
-    exact st.write (writeState_occupied _ _ _) (by rw [typed_view_layout shape.1]; constructor)
+    have valid := st.byteRegion (byte_layout shape.2.1) held
+    apply st.write (writeState_occupied _ _ _)
+    rw [typed_view_layout shape.1]
+    constructor
+    dsimp only
+    rw [(ByteView.window_within formed).1]
+    exact valid
+  case project =>
+    obtain ⟨_, held, next⟩ := Result.bind_ok ran
+    obtain ⟨_, _, done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> try (cases done; contradiction)
+    split at done <;> cases done <;> try contradiction
+    have parent := st.byteRegion (typed_view_layout shape.2.1) held
+    apply st.write (writeState_occupied _ _ _)
+    rw [typed_view_layout shape.1]
+    exact .bytes parent
   case read =>
     obtain ⟨_, _, next⟩ := Result.bind_ok ran
     obtain ⟨_, _, done⟩ := Result.bind_ok next

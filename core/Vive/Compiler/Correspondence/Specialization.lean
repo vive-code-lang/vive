@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Origins
 import Vive.Compiler.Correspondence.Traversal
+import Vive.Core.Typing.Projection
 
 namespace Vive.Compiler.Correspondence.Selection
 open Core Reference Reference.Machine
@@ -180,6 +181,28 @@ theorem view (o : Original cert.context i raw a)
   subst act
   obtain ⟨l,r,h,yes,no⟩ := site.step sequence
   exact ⟨shape,l,r,rfl,h,yes,no rfl⟩
+
+/-- Specialization resolves the same nominal path against both substituted types. -/
+theorem project (o : Original cert.context i raw a)
+    (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
+    (hit : raw.code[pc]? = some (.step (.object (.project d s x placeholder)) y z))
+    (parent : (Check.slotAt raw.decl s).ty = .view parentEdit outer)
+    (child : (Check.slotAt raw.decl d).ty = .view childEdit elem) :
+    ∃ pr l r, ObjectShape.projection src.records (outer.subst (raw.decl.params.zip i.types))
+        (elem.subst (raw.decl.params.zip i.types)) placeholder.path = .ok pr ∧
+      pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size ∧
+      b.code[Alignment.head b j]? = some (.step (.object (.project d s x pr)) l r) ∧
+      Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
+      Alignment.Site cert.meaning graph cert.forward.names a b z r := by
+  obtain ⟨act,picked,sequence⟩ := o.instruction hit site.live
+  simp only [Context.expansion,context,action,plan,instruction] at picked
+  cases made : ObjectShape.projection src.records (outer.subst (raw.decl.params.zip i.types))
+      (elem.subst (raw.decl.params.zip i.types)) placeholder.path <;>
+    simp [specializedObject,parent,child,made,Except.toOption] at picked
+  rename_i pr
+  subst act
+  obtain ⟨l,r,h,yes,no⟩ := site.step sequence
+  exact ⟨pr,l,r,rfl,ObjectShape.projection_within made,h,yes,no rfl⟩
 
 theorem call (o : Original cert.context i raw a)
     (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
