@@ -24,7 +24,7 @@ private def Member.children (f : Member p texts) : List Key :=
     guard (!((p.findProc? name).any (·.decl.nativeLeaf.isSome)))
     return (name,site.symbol)
 
-private def gather (p : Checked) (texts : List String) (name symbol : String) : Result (List (Member p texts)) := do
+def gather (p : Checked) (texts : List String) (name symbol : String) : Result (List (Member p texts)) := do
   let get := member p texts
   let keys ← reachableFromRoots [(name,symbol)] (fun k => (get k).map Member.children)
   keys.mapM get
