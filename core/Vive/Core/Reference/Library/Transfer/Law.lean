@@ -25,17 +25,19 @@ def Spec.result (sp : Spec W V) (b : Env W V) (ok : Bool) :=
 def Body.active (c : Body e p q spec) (x : I) (out : Reference.Effect) :=
   Provider.resume (site e q c.pc c.start.out x) c.args [] c.yes c.no out
 
+def Body.received (c : Body e p q spec) (x : I) (y : I) (out : Reference.Effect) :=
+  let b := e y
+  b.saved = (e x).slots c.start.out ∧ b.policy = (e x).policy ∧ b.memory 0 = out.mem ∧
+    out.slots = b.slots (spec.after out.ok).reply
+
 def Body.replies (c : Body e p q spec) (x : I) (y : Reference.Effect → I) (service : Oracle σ) (h : σ) :=
-  ∀ n out k, spec.attempt (e x) service h n out k →
-    let b := e (y out)
-    b.saved = (e x).slots c.start.out ∧ b.policy = (e x).policy ∧ b.memory 0 = out.mem ∧
-      out.slots = b.slots (spec.after out.ok).reply
+  ∀ n out k, spec.attempt (e x) service h n out k → c.received x (y out) out
 
 private theorem restore {a : Env W V} {s t : Template W V} :
     restoreArgs (moveArgs (a.slots s) args) args (a.slots t) = a.slots (s.restore args t) :=
   (a.restore_slots s t args fun _ _ => rfl).symm
 
-private theorem calls (c : Body e p q spec) (x : I) (stable : spec.stutters (e x) oracle) :
+theorem Body.calls (c : Body e p q spec) (x : I) (stable : spec.stutters (e x) oracle) :
     Execution p (e x).policy oracle (entry e q spec.inputs x) [] ((e x).memory spec.initial) h stop mem k ↔
       ∃ n out mid, spec.attempt (e x) oracle h n out mid ∧
         Execution p (e x).policy oracle (c.active x out) [] out.mem mid stop mem k := by
@@ -54,19 +56,19 @@ theorem visible_eq (h : Prefix out raw) :
   change Machine.Stop.returned ok (raw.toList.take out.size).toArray = _
   rw [h]
 
-private theorem answer (c : Body e p q spec) (t : spec.attempt (e x) oracle state n out h)
-    (given : c.replies x y oracle state) :
-    ∃ raw, visible q.decl.args.length raw = spec.result (e (y out)) out.ok ∧
+theorem Body.answer (c : Body e p q spec) (t : spec.attempt (e x) oracle state n out h)
+    (given : c.received x y out) :
+    ∃ raw, visible q.decl.args.length raw = spec.result (e y) out.ok ∧
       ∀ res mem k, Execution p (e x).policy oracle (c.active x out) [] out.mem h res mem k ↔
-        res = raw ∧ mem = (e (y out)).memory (spec.after out.ok).final ∧ k = h := by
-  obtain ⟨saved,rule,bank,received⟩ := given _ _ _ t
-  let b := e (y out)
+        res = raw ∧ mem = (e y).memory (spec.after out.ok).final ∧ k = h := by
+  obtain ⟨saved,rule,bank,received⟩ := given
+  let b := e y
   have replay : c.active x out =
-      site e q (if out.ok then c.yes else c.no) ((retained c.start.out).restore c.args (spec.after out.ok).reply) (y out) := by
+      site e q (if out.ok then c.yes else c.no) ((retained c.start.out).restore c.args (spec.after out.ok).reply) y := by
     unfold Body.active Provider.resume site
     simp only [restoreParents,List.foldl_nil]
     rw [← restore, retained_eq saved,←received]
-  obtain ⟨slots,done,values⟩ := (c.resume_ out.ok t.terminal).runs (y out)
+  obtain ⟨slots,done,values⟩ := (c.resume_ out.ok t.terminal).runs y
   rw [rule,bank,←replay] at done
   refine ⟨.returned (spec.after out.ok).ok slots, ?_,fun _ _ _ => Execution.ordinary_iff done⟩
   have size : (b.slots (spec.after out.ok).outputs).size = q.decl.args.length := by simp [Env.slots,c.arity]
@@ -79,12 +81,12 @@ theorem Body.runs (c : Body e p q spec) (stable : spec.stutters (e x) oracle) (g
     ∃ n out, spec.attempt (e x) oracle h n out k ∧ stop = spec.result (e (y out)) out.ok ∧ mem = (e (y out)).memory (spec.after out.ok).final := by
   constructor
   · rintro ⟨raw,run,rfl⟩
-    obtain ⟨n,out,mid,t,rest⟩ := (calls c x stable).mp run
-    obtain ⟨_,vis,concludes⟩ := answer c t given
+    obtain ⟨n,out,mid,t,rest⟩ := (c.calls x stable).mp run
+    obtain ⟨_,vis,concludes⟩ := c.answer t (given _ _ _ t)
     obtain ⟨rfl,rfl,rfl⟩ := (concludes ..).mp rest
     exact ⟨n,out,t,vis,rfl⟩
   · rintro ⟨n,out,t,rfl,rfl⟩
-    obtain ⟨raw,vis,concludes⟩ := answer c t given
-    exact ⟨raw,(calls c x stable).mpr ⟨n,out,k,t,(concludes ..).mpr ⟨rfl,rfl,rfl⟩⟩,vis⟩
+    obtain ⟨raw,vis,concludes⟩ := c.answer t (given _ _ _ t)
+    exact ⟨raw,(c.calls x stable).mpr ⟨n,out,k,t,(concludes ..).mpr ⟨rfl,rfl,rfl⟩⟩,vis⟩
 
 end Vive.Core.Reference.Library.Transfer

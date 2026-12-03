@@ -38,7 +38,7 @@ private theorem ignores (again : op.retry) (no : out.ok = false) : reported (rec
     rw [again]; rfl
   · rfl
 
-private theorem attempted (call : op.attempt (port d) id item m start n out log) :
+theorem attempted (call : op.attempt (port d) id item m start n out log) :
     ∃ memory, port d (.external op.symbol) (op.raw id item false) memory start out log := by
   induction call with
   | stop reply _ => exact ⟨_,reply⟩
@@ -66,5 +66,13 @@ theorem visible_prefix {expected : Slots} (seen : visible expected.size (.return
   obtain ⟨_,eq,contents⟩ := SharedCell.reveal seen
   cases eq
   exact ⟨rfl,contents⟩
+
+abbrev Publication (p : Checked) (d : Driver σ) := Provider.Supplies p (oracle d) Dialogue.Published
+
+theorem Publication.sends (abi : Publication p d) (c : SharedCell.Binding p q op)
+    (absent : op.receives = none) : op.answers (oracle d) id item := by
+  intro _ _ _ _ sent
+  exact SharedCell.responds c.profile (abi _ _ _ c.body.found c.body.external_ _ _ _ _ _ sent)
+    (fun _ loc _ => by rw [absent] at loc; cases loc)
 
 end Vive.Core.Reference.Library.TaskGroup.Scheduled

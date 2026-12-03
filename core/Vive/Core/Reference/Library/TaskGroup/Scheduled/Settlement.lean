@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Scheduled.Inventory.Collected
+import Vive.Core.Reference.Library.TaskGroup.Scheduled.Resident
 
 /-! Postcondition of a completed hosted task dispatcher, for
     every actual order of worker visits and fork decisions.
@@ -40,7 +41,7 @@ theorem Team.evaluated (team : Team l) (supply : Supplies l u.id d) (self_ : Mac
   obtain ⟨ok,ret,log⟩ := team.visited supply self_ count _ _ _ source
   exact ⟨ok,ret,log.settled fresh ready real_⟩
 
-theorem Team.settles (team : Team l) (supply : Supplies l u.id d) (provided : ProviderEffects d load)
+theorem Team.settles (team : Team l) (supply : Publication p d) (valid : l.valid r) (provided : ProviderEffects d load)
     (self_ : Machine.findProc p q.decl.name = .ok q) (fresh : Fresh r) (ready : u.ready load r.original flag before)
     {a : Scheduler.Activation} {w : Scheduler.World} (outer : a.stack = [])
     (initial_ : a.frame = Machine.frame q (actual u r.pool count)) (memory : w.memory = r.memory)
@@ -49,9 +50,13 @@ theorem Team.settles (team : Team l) (supply : Supplies l u.id d) (provided : Pr
     tag = true ∧ Prefix (actual u r.pool count) slots ∧ ∃ xs t, TeamLog l.lane.method u.id r.policy r.pool count xs ∧
       Interleaving.CallTree.Record observe d p cfg r.policy admit (.active a) w before fuel (.returned (.returned tag slots) grants banks) v after xs ∧
       Settlement l.lane.method u r flag xs v.memory (load after) t := by
-  obtain ⟨ok,ret,xs,log,record_,flow⟩ := team.scheduled supply self_ outer initial_ run_
+  obtain ⟨xs,record_,tree,flow⟩ := (Interleaving.CallTree.executed outer observe).mp run_
   rw [memory] at flow
-  obtain ⟨t,done_⟩ := log.settled fresh ready (effects provided flow)
+  rw [initial_] at tree
+  have old := resident_ ready (f := l.lane.method) ⟨r,rfl,valid⟩
+  have sequence := effects provided flow
+  obtain ⟨ok,ret,log⟩ := team.checked supply self_ old tree sequence
+  obtain ⟨t,done_⟩ := log.settled fresh ready sequence
   exact ⟨ok,ret,xs,t,log,record_,done_⟩
 
 theorem Settlement.after_signal (done_ : Settlement f u r flag (xs ++ .atomic (.set key_) :: ys) m h t) :

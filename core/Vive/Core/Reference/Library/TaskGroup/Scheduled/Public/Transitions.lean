@@ -25,16 +25,27 @@ include c
 
 private theorem take (sent : Sent oracle_ take_ id_ (.word 0) m before ⟨ok,slots,n⟩ after) :
     Effects m before (Notice.acquire id_ ok slots).marks n after := by
-  obtain ⟨_,move,shares,tokens,mem⟩ := c.acquire sent
-  change n = m at mem; subst n
+  let b := l.dispatch.lane.lock.binding
+  let ports := c.ports id_
+  have law := ports.cell b (congrArg take_.route l.workerType) (.word 0)
+  have move := b.transport (law.staged.send _ _ _ _ sent)
+  obtain ⟨shares,tokens⟩ := ports.count take_ _ _ _ _ _ _ sent
+  have mem : n = m := law.memory take_.unborrowed sent
+  subst n
   cases ok
   · rw [Store.ext (x := after) (y := before) move shares tokens]
     exact .nil
-  · obtain ⟨has,gave⟩ := move
+  · obtain ⟨desc,has,gave,seen⟩ := SharedCell.descriptor false (got := slots[2]!) move
     let final_ := {before with bank := install before.bank id_ (.held l.dispatch.element)}
     have done_ : after = final_ := Store.ext gave shares tokens
     rw [done_]
-    exact .step (.acquire has) .nil
+    change Effects _ _ [takeMark _ slots[2]!] _ _
+    rw [seen,takeMark]
+    cases h : readFull (some desc)
+    · exact .step (.malformed has h) .nil
+    · have contents := Option.some.inj (readFull_sound h)
+      rw [contents] at has
+      exact .step (.acquire has) .nil
 
 private theorem give (sent : Sent oracle_ .unlock id_ v m before ⟨ok,slots,n⟩ after) :
     Effects m before (Notice.unlock id_ v ok slots).marks n after := by
@@ -67,7 +78,7 @@ private theorem release (sent : Sent oracle_ .release id_ (.word 0) m before ⟨
 
 private theorem borrow (sent : Reported oracle_ m before req n after) (eq : Emitted req e) :
     Effects m before [.atomic e] n after := by
-  let raw := c.supply.ports 0
+  let raw := c.ports 0
   have changed := raw.atomic _ _ _ _ _ _ sent eq
   obtain ⟨same,counts,rfl⟩ := raw.separate _ _ _ _ _ _ sent eq
   have done_ : after = {before with tokens := after.tokens} := Store.ext same counts rfl

@@ -14,6 +14,7 @@ variable {d : Driver σ}
 
 inductive Mark where
   | acquired (key : UInt64) (v : Value)
+  | malformed (key : UInt64)
   | returned (key : UInt64) (v : Value)
   | retain (key : UInt64)
   | release (key : UInt64)
@@ -22,8 +23,28 @@ inductive Mark where
   | fill (pool : Nat) (index : UInt64) (v : Value)
   | other
 
+def readFull : Option Value → Option Value
+  | some (.buffer 1 xs) => match xs.toList with | [v] => some v | _ => none
+  | _ => none
+
+theorem readFull_eq : readFull (some (SharedCell.full value)) = some value := rfl
+
+theorem readFull_sound (seen : readFull got = some v) : got = some (SharedCell.full v) := by
+  unfold readFull at seen
+  split at seen
+  · rename_i xs
+    split at seen
+    · rename_i one eq
+      cases seen
+      have a : xs = #[v] := Array.toList_inj.mp eq
+      rw [a]; rfl
+    · contradiction
+  · contradiction
+
+def takeMark (id_ : UInt64) (got : Option Value) := (readFull got).elim (.malformed id_) (Mark.acquired id_)
+
 def Notice.marks : Notice x → List Mark
-  | .acquire key ok slots => if ok then [.acquired key (SharedCell.payload (.word 0) slots[2]!)] else []
+  | .acquire key ok slots => if ok then [takeMark key slots[2]!] else []
   | .unlock key value ok _ => if ok then [.returned key value] else []
   | .retain key .. => [.retain key]
   | .release key .. => [.release key]

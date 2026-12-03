@@ -28,16 +28,8 @@ private theorem project (sent : oracle d leaf args m h out k) :
 
 include c
 
-theorem Contract.methods (id_ : UInt64) : Supplies l.dispatch ⟨id_,x.token⟩ d where
-  published := fun name q leaf loc profile args m h out k sent =>
-    (c.supply.ports id_).abi name q leaf loc profile args m (load h) out (load k) (project sent)
-  lock := fun _ _ _ _ sent => (c.acquire (project sent)).publication
-  unlock := fun _ _ _ _ _ sent => (c.unlock (project sent)).publication
-  retain := fun _ _ _ _ sent => (c.retain (project sent)).publication
-  release := fun _ _ _ _ sent => (c.release (project sent)).publication
-  queue := by
-    rintro v ⟨_,_,_,_,sent,ok,rfl⟩
-    exact c.loaded (project sent) ok
+theorem Contract.published : Publication p d := fun name q leaf loc profile args m h out k sent =>
+  (c.ports 0).abi name q leaf loc profile args m (load h) out (load k) (project sent)
 
 theorem Contract.provides (wait : Waiting d load) : ProviderEffects d load where
   wait := wait
@@ -51,7 +43,7 @@ theorem Contract.provides (wait : Waiting d load) : ProviderEffects d load where
     apply c.effects
     exact ⟨decl,leaf,h,k,rfl,rfl,sent⟩
 
-theorem Contract.service (wait : Waiting d load) : Service l x d load :=
-  ⟨c.supply,c.methods,c.provides wait⟩
+theorem Contract.service (valid : l.valid x.prepared) (wait : Waiting d load) : Service l x d load :=
+  ⟨c,valid,c.published,c.provides wait⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Scheduled.Public

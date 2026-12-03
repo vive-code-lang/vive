@@ -31,10 +31,23 @@ inductive Skipped (r : Request) : UInt64 → List Mark → Prop
 def stopped (id : Handles) (r : Request) (w : UInt64) (xs : List Mark) :=
   takeArgs id r w ++ xs ++ [.returned id.queue r.original]
 
+def Valid (f : Method p dst) (v : Value) := ∃ r : Request, r.original = v ∧ Accepts (suitable f) r
+
+theorem Valid.within (h : Valid f v) (policy : RunPolicy) (pool : Nat) :
+    ∃ r : Request, r.policy = policy ∧ r.pool = pool ∧ r.original = v ∧ Accepts (suitable f) r := by
+  obtain ⟨r,eq,shape⟩ := h
+  exact ⟨{r with policy,pool},rfl,rfl,eq,shape⟩
+
+theorem Valid.rest {r : Request} (h : Valid f r.original) : Valid f r.rest := by
+  obtain ⟨t,eq,shape⟩ := h
+  obtain ⟨cap,jobs⟩ := Value.buffer.inj eq
+  refine ⟨Lane.advance t true (.word 0) {},?_,shape.next⟩
+  simp only [Lane.advance,Request.original,Request.rest,cap,jobs]
+
 inductive Round (f : Method p dst) (id : Handles) : RunPolicy → Nat → List Mark → Bool → Slots → Prop
-  | done (skip : Skipped r w xs) :
+  | done {r : Request} (valid : Valid f r.original) (skip : Skipped r w xs) :
     Round f id r.policy r.pool (stopped id r w xs) true (id.args r.pool)
-  | work {r : Request} (has : r.more) (task : Computed f r.policy r.item ok v) :
+  | work {r : Request} (valid : Valid f r.original) (has : r.more) (task : Computed f r.policy r.item ok v) :
     Round f id r.policy r.pool (performing id r ok) false (Lane.submission id r ok v)
 
 def delivered (id : Handles) (r : Request) (ok : Bool) (v : Value) :=
@@ -43,20 +56,13 @@ def delivered (id : Handles) (r : Request) (ok : Bool) (v : Value) :=
 /-- Across passes the shared queue may change. Each critical section
     uses the value transferred in its own successful lock response. -/
 inductive LaneLog (f : Method p dst) (id : Handles) : RunPolicy → Nat → List Mark → Prop
-  | done (skip : Skipped r w xs) : LaneLog f id r.policy r.pool (stopped id r w xs)
-  | work {r : Request} (has : r.more) (task : Computed f r.policy r.item ok v) (rest : LaneLog f id r.policy r.pool xs) :
+  | done {r : Request} (valid : Valid f r.original) (skip : Skipped r w xs) : LaneLog f id r.policy r.pool (stopped id r w xs)
+  | work {r : Request} (valid : Valid f r.original) (has : r.more) (task : Computed f r.policy r.item ok v) (rest : LaneLog f id r.policy r.pool xs) :
     LaneLog f id r.policy r.pool (delivered id r ok v ++ xs)
-
-def Valid (f : Method p dst) (v : Value) := ∃ r : Request, r.original = v ∧ Accepts (suitable f) r
-
-theorem Valid.within (h : Valid f v) (policy : RunPolicy) (pool : Nat) :
-    ∃ r : Request, r.policy = policy ∧ r.pool = pool ∧ r.original = v ∧ Accepts (suitable f) r := by
-  obtain ⟨r,eq,shape⟩ := h
-  exact ⟨{r with policy,pool},rfl,rfl,eq,shape⟩
 
 /-- Only the lane's own key and completed replies are constrained. -/
 structure Answers (l : Lane.Linked prog p q) (id : Handles) (d : Driver σ) : Prop where
-  published : Provider.Supplies p (oracle d) Dialogue.Published
+  published : Publication p d
   lock : take_.answers (oracle d) id.queue (.word 0)
   unlock : ∀ v, SharedCell.Operation.unlock.answers (oracle d) id.queue v
   queue : ∀ v, Loaded d id.queue v → Valid l.method v

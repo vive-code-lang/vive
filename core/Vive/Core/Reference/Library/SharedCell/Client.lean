@@ -61,4 +61,37 @@ theorem Client.effects (c : Client p q op) (ready : Ready op oracle id item m h)
   simp only [attempt_eq,outcome_eq,final] at run
   exact run
 
+/-- Select the terminal raw response before interpreting the reply.
+    The postcondition needs its layout only for that response. -/
+theorem Client.receipt (c : Client p q op)
+    (retry : ∀ m h out k, oracle (.external op.symbol) (op.raw id item false) m h out k →
+      op.retry → out.ok = false → out.slots = op.raw id item false)
+    (run : Returned p q op oracle policy id item m h result mem k) :
+    ∃ n out mid, op.attempt oracle id item m h n out mid ∧
+      (∃ f stop, Execution p policy oracle f [] out.mem mid stop mem k) ∧
+      (op.responds id item out → result = op.outcome id (op.receive item out) out.ok ∧ mem = op.memory out ∧ k = mid) := by
+  obtain ⟨stop,ran,rfl⟩ := run
+  let x : Sample := {key := id,item,policy,mem := m}
+  have input : Adapter.entry world q op.spec.inputs x = Machine.frame q (op.args id item) := by
+    unfold Adapter.entry Operation.spec
+    rw [args_eq]
+  have stable : op.spec.stutters (world x) oracle := by
+    simp only [Transfer.Spec.stutters,Operation.spec,raw_eq]
+    exact retry
+  rw [←input] at ran
+  obtain ⟨n,out,mid,t,tail⟩ := (c.calls x stable).mp ran
+  have issued := t
+  rw [attempt_eq] at issued
+  refine ⟨n,out,mid,issued,⟨_,_,tail⟩,?_⟩
+  intro reply
+  let y := staged c x out
+  have received : c.received x y out := by
+    refine ⟨rfl,rfl,rfl,?_⟩
+    simp only [Operation.spec,raw_eq]
+    exact reply
+  obtain ⟨raw,seen,after⟩ := c.answer t received
+  obtain ⟨rfl,rfl,rfl⟩ := (after ..).mp tail
+  rw [outcome_eq] at seen
+  exact ⟨seen,memory_eq _ _ _ rfl,rfl⟩
+
 end Vive.Core.Reference.Library.SharedCell
