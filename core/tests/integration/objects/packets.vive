@@ -11,6 +11,11 @@ fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
 private fn center(edit p:Packet, index:word)
   p.values[index] = 42
 
+fn mark(edit p:Packet, other:ref<Packet>, index:word) -> value:i16
+  serial = other.serial
+  p.serial = serial
+  return p.values[index]
+
 fn make(x:i16) -> packet:Packet
   let one two three:i16, samples:Samples
   one = x

@@ -69,7 +69,9 @@ clang -std=c11 -O2 -pthread -Iruntime "$out/caller.c" "$out/vive_ordering.c" run
 
 The caller lends a readable slice for the duration of the call and supplies writable result storage. A zero-length slice may have a null data pointer. The wrapper copies the slice into a private owner so the checked procedure can mutate or grow it. Allocation refusal or a checked error returns `false` and leaves the output untouched. The copy is part of each call's cost.
 
-The native ABI copies scalar and C product inputs. The compiler rejects an edited product or a scalar edit it cannot prove read-only on both exits. Writes through borrowed views still reach the caller.
+For a C product or fixed array `T`, use `x:T` for a copy, `x:ref<T>` for a shared pointer, or `edit x:T` for an exclusive pointer. The [packet example](../tests/integration/objects/packets.vive) reads one record and edits another. The wrapper checks alignment, disjointness and field ranges before entering the worker. Once admitted, edits reach the caller even if the worker later refuses. Fresh results publish only on success. Rust value bindings take `&T` and `&mut T` for the two pointer forms.
+
+Scalar inputs pass by value. The compiler rejects a scalar edit unless both exits preserve the original value.
 
 - If the procedure advances a private cursor and already returns its new position, declare the input `val pos`. That keeps the C signature unchanged.
 - If Vive callers rely on `edit pos`, keep that procedure. Export a wrapper that takes `val pos`, calls the procedure and returns the updated position. To publish an edit after refusal, handle that exit in the wrapper and return the status alongside the position.
