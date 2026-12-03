@@ -51,9 +51,8 @@ theorem retained_call {p : Checked} (workers : Workers p roots) (lookup : p.find
   obtain ⟨d,hit,_⟩ := (cover.resolved _ ready).1
   exact ⟨d,hit⟩
 
-theorem reused_inferred (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
-    (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b) :
-    Inferred (env graph b.decl plan) b := by
+theorem reused_source (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
+    (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) : WorkerSource graph b := by
   obtain ⟨unchanged,mapped,_,old⟩ := sourceGraphWith_results ran
   have method : graph.methods = p.methods := by rw [unchanged]
   have kept : Kept p graph := by
@@ -65,11 +64,15 @@ theorem reused_inferred (published : Published p) (ran : sourceGraph? p all = .o
     rfl
   have selected : Selection p graph (fun _ => True) :=
     ⟨by rw [unchanged],method,fun d h _ => ⟨d,kept d h,rfl⟩⟩
-  refine selected.inferred published mem impl ⟨trivial,fun n site => ?_⟩ form
+  refine selected.source published mem impl ⟨trivial,fun n site => ?_⟩
   obtain ⟨ok,entire⟩ := old b mem
   obtain ⟨ts,inv⟩ := invoked impl entire site
   have noMethod : graph.methods.lookup n = none := method ▸ method_absent ok site
   obtain ⟨d,hit⟩ := retained_call workers (kept.lookup mem) inv noMethod
   exact ⟨noMethod,d,Option.mem_toList.mpr hit,trivial⟩
+
+theorem reused_inferred (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
+    (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b) :
+    Inferred (env graph b.decl plan) b := (reused_source published ran workers mem impl).inferred form
 
 end ViveProofs.Typing.Producer
