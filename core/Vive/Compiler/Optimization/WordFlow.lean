@@ -160,11 +160,11 @@ def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts :=
 def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
   Flow.row (infer plan q seed) pc
 
-theorem knowledge (checked : CallFrame.validates p plan.get) (path : Provider.History p policy supplied q start pc slots)
+theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : Homes.Holds seed start) :
     Homes.Holds (aliases plan q seed pc) slots :=
   Flow.onVisit (fun _ => by simp [Homes.Holds]) Homes.intersected
     (fun prior valid step => transition (Cells.onVisit prior arity) valid step)
-    (CallFrame.suppliedSizedVisit checked path) arity initial
+    path arity initial
 
 end Vive.Compiler.Optimization.WordFlow

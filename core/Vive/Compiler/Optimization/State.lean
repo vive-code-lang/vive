@@ -24,7 +24,7 @@ theorem seen (same : PrefixEqual n s t) :
     List.map_congr_left (fun i hi => same i (List.mem_range.mp hi))
   simp only [observed,eq]
 
-variable {source : Program} {p : Checked} {workers : List Worker} {n : Nat}
+variable {source : Scope} {p : Checked} {workers : List Worker} {n : Nat}
 
 def Passing (ins : Option Instr) (point : Point) (seed : Homes.Facts) :=
   ∀ {name ts xs ws y n}, ins = some (.step (.call name ts xs ws) y n) → Installs point xs ws seed
@@ -35,7 +35,7 @@ theorem passing (site : ins = some (.step (.call name ts xs ws) y n)) (enter : I
   cases site.symm.trans same
   exact enter
 
-inductive Saved (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
+inductive Saved (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) :
     Nat → Homes.Facts → (Bool → Bool) → List Continuation → List Continuation → Prop where
   | nil : Saved source p workers n n [] permitted [] []
   | cons (body : Body source p workers params a b)
@@ -50,17 +50,17 @@ inductive Saved (source : Program) (p : Checked) (workers : List Worker) (n : Na
         (⟨⟨a,pc,s⟩,args,parents,y,z⟩::ks)
         (⟨⟨b,pc,t⟩,args,parents,yes,no⟩::ls)
 
-def Ready (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) :=
+def Ready (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) :=
   ∀ seed, Saved source p workers n f.proc.decl.args.length seed (exits p f.proc) ks ls → Holds (shapes source p f.proc f.pc seed) f.slots
 
-inductive Active (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
+inductive Active (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) :
     Frame → List Continuation → Frame → List Continuation → Prop where
   | pair (body : Body source p workers params a b) (local_ : a.decl.nativeLeaf = none)
       (visited : Reached p a b pc) (matches_ : Agree (body.positions pc) s t)
       (saved : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
       Active source p workers n ⟨a,pc,s⟩ ks ⟨b,pc,t⟩ ls
 
-inductive Related (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (policy : RunPolicy) : Next → Next → Prop where
+inductive Related (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) (policy : RunPolicy) : Next → Next → Prop where
   | done (same : observed n answer = observed n other) :
       Related source p workers n policy (.stop answer mem) (.stop other mem)
   | later (run : Segment p policy f ks m h hs nextMem) (active : Active source p workers n h hs g ls) :
@@ -69,7 +69,7 @@ inductive Related (source : Program) (p : Checked) (workers : List Worker) (n : 
 theorem Related.next (active : Active source p workers n f ks g ls) :
     Related source p workers n policy (.next f ks m) (.next g ls m) := .later .nil active
 
-inductive Steps (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (policy : RunPolicy) :
+inductive Steps (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) (policy : RunPolicy) :
     Result Next → Result Next → Prop where
   | error : Steps source p workers n policy (.error msg) (.error other)
   | ok (rel : Related source p workers n policy x y) : Steps source p workers n policy (.ok x) (.ok y)

@@ -46,8 +46,8 @@ def infer := tracker.infer
 
 def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) := Flow.row (infer plan q) pc
 
-theorem knowledge (checked : CallFrame.validates p plan.get) (path : Provider.History p policy supplied q start pc slots)
+theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) : Holds (aliases plan q pc) slots :=
-  tracker.knowledge checked path arity
+  tracker.onVisit path arity
 
 end Vive.Compiler.Optimization.Loans

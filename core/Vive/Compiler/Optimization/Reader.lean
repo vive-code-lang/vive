@@ -78,11 +78,11 @@ private structure Shared where
   kept : Thunk CallFrame.Plan
   hints : ExitHints
 
-private def shared (p : Checked) : Shared :=
-  ⟨Thunk.mk (fun _ => CallFrame.infer p),preserved p,Optimizer.silentReturns p⟩
+private def shared (p : Checked) (mode : Assumptions) : Shared :=
+  ⟨Thunk.mk (fun _ => CallFrame.infer p),preserved p mode,Optimizer.silentReturns p⟩
 
-private def checkBody (p q : Checked) (workers : List Worker) (source : Program)
-    (cache : Shared) (calculated : cache = shared p) (w : Worker) :
+private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
+    (cache : Shared) (calculated : cache = shared p source.mode) (w : Worker) :
     Except Failure (PLift (Covered source p q workers w)) := do
   let issue := Composition.Failure.mk w.source none
   match left : p.findProc? w.source, right : q.findProc? w.name with
@@ -95,7 +95,7 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Program)
       match found : reachableFromRoots [0] (edges cache.hints p a b) with
       | .error message => throw (issue message)
       | .ok pcs =>
-        let info := information source p a cache.frames cache.kept w.seed
+        let info := information source.program p a cache.frames cache.kept w.seed
         let all ← checkEach pcs (P := Valid source p workers w.seed positions a b) fun pc => do
           let bad := Composition.Failure.mk w.source (some pc)
           match l : a.code[pc]?, r : b.code[pc]? with
@@ -112,12 +112,12 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Program)
     throw (issue "frame or provider identity differs")
   | _,_ => throw (issue "missing linked or optimized worker")
 
-def checkProjection (source : Program) (p q : Checked) (root : String) (choices : List Worker := []) :
+def checkProjection (source : Scope) (p q : Checked) (root : String) (choices : List Worker := []) :
     Except Failure (Projection source p q root) := do
   let workers := q.procs.map fun proc =>
     (choices.find? (·.name == proc.decl.name)).getD (.ordinary proc.decl.name)
   if ok : Worker.ordinary root ∈ workers ∧ (p.findProc? root).any (·.decl.nativeLeaf.isNone) then
-    let cache := shared p
+    let cache := shared p source.mode
     let all ← checkEach workers (checkBody p q workers source cache rfl)
     return ⟨workers,ok.1,ok.2,all.down⟩
   throw ⟨root,none,"a local entry must appear in both graphs"⟩

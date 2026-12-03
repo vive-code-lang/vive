@@ -2,6 +2,7 @@
 import Vive.Compiler.Optimization.Dispatch
 import Vive.Compiler.Optimization.Inlined
 import Vive.Compiler.Optimization.LoanFlow
+import Vive.Compiler.Optimization.Retention
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -22,8 +23,6 @@ structure Information where
   loans : Thunk (Option (Array (Option Loans.Facts)))
   cells : Thunk (Option (Array (Option Cells.Facts)))
 
-def preserved (p : Checked) := Thunk.mk fun _ => Flow.retention p
-
 /-- Share the analyses across all sites of a procedure. Force one only
 when a proposed rewrite needs its result. -/
 @[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
@@ -42,8 +41,8 @@ def Information.site (f : Information) (records : List Record) (proc : Proc) (pc
   loans := Thunk.mk fun _ => Flow.row f.loans.get pc
   cells := Thunk.mk fun _ => Flow.row f.cells.get pc
 
-def shapes (source : Program) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
-  (information source p a (seed := seed)).site p.records a.decl pc
+def shapes (source : Scope) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
+  (information source.program p a (kept := preserved p source.mode) (seed := seed)).site p.records a.decl pc
 
 private def next (hints : ExitHints) (graph : Checked) (before : Option Instr) : Instr → List Nat
   | .step (.call ..) y n =>
@@ -100,22 +99,22 @@ inductive Rule (exit : Bool → Bool) (graph : Checked) (workers : List Worker) 
 def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
   accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)
 
-abbrev Valid (source : Program) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (positions : Positions)
+abbrev Valid (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (positions : Positions)
     (a b : CheckedProc) (pc : Nat) :=
   ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p workers (positions pc) positions (shapes source p a pc seed) i j
 
-structure Body (source : Program) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
+structure Body (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
   positions : Positions
   layout : Link.SameFrame a.decl b.decl
   leaf : a.decl.nativeLeaf = b.decl.nativeLeaf
   sites : a.decl.nativeLeaf = none → ∀ pc, Reached p a b pc → Valid source p workers seed positions a b pc
 
-def Covered (source : Program) (p q : Checked) (workers : List Worker) (w : Worker) : Prop :=
+def Covered (source : Scope) (p q : Checked) (workers : List Worker) (w : Worker) : Prop :=
   ∃ a b, p.findProc? w.source = some a ∧ q.findProc? w.name = some b ∧ Nonempty (Body source p workers w.seed a b)
 
 /-- Every callee at an admitted site has its own corresponding worker,
 including recursive targets. External leaf identities agree. -/
-structure Projection (source : Program) (p q : Checked) (root : String) where
+structure Projection (source : Scope) (p q : Checked) (root : String) where
   entries : List Worker
   rootMem : Worker.ordinary root ∈ entries
   local_ : (p.findProc? root).any (·.decl.nativeLeaf.isNone) = true

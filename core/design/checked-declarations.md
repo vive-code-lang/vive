@@ -287,6 +287,13 @@ It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
 
+After a foreign call, a substitution may depend on a word passed by value.
+In that case the claim lists the input positions in `providerFacts`. A
+reply must keep those values on both ordinary returns. The
+[retention proof](../Vive/Compiler/Optimization/Retention.lean) establishes
+this premise for the word ABI's staged reply and follows the original
+values through subsequent calls, including recursive ones.
+
 For an [inlined access](../Vive/Compiler/Optimization/Inlined.lean),
 the proof follows the resolved helper through its ordinary steps to
 the return instruction. The mapped access preserves the same value,

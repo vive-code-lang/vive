@@ -7,7 +7,7 @@ a nested invocation restores the actual positions on either exit. -/
 
 namespace Vive.Compiler.Optimization
 open Core Reference Reference.Machine Visibility
-variable {source : Program} {p q : Checked} {workers : List Worker} {n : Nat}
+variable {source : Scope} {p q : Checked} {workers : List Worker} {n : Nat}
 
 private theorem at_return (at_ : f.proc.code[f.pc]? = some (.ret ok)) :
     advance graph policy f stack m = .ok (resume stack ok f.slots m) := by
