@@ -24,7 +24,7 @@ and prebuilt Core identities is not a clean-commit or fresh-Core qualification.
 
 All twenty owned shared libraries were retired after the producer exited:
 298,624 logical / 327,680 allocated bytes. No Rust output was produced.
-The immutable [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+The immutable [evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
 retains `stdlib-little-endian-linux-20261113.tar.gz`: 104 files / 918,068 bytes
 (183,483 compressed), SHA256
 `d11cd7e1923f63fd19aa29b7fb837b71881aaa7a22e70573df91a6a9ada421f6`.

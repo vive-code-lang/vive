@@ -1,73 +1,46 @@
 # Checked Core word calls
 
-The [current normal word profile](multi-output/admission/CANDIDATE.md) also
-admits bounded named `Ok`/`Err` results. The initial scalar contract below is
-retained as historical design context. The later
-[consumed-copy qualification](consumed-words/README.md) permits private word
-snapshots to be consumed; owner/transition profiles keep their separate rules.
+Use this corpus when a Surface function calls a checked Core provider. Start with the [Surface client](program.vive) and [Core provider](library.vive). In `direct`, the bodyless declaration `probe(n:Input) -> Result[Value,Error]` binds the public Core procedure `probe`. In `ordered`, the provider takes its input words in a different order. Surface evaluates the arguments in source order and places each copy by formal name. The provider can change its copy while the caller retains its value. [Binding rules](../../spec/SPEC.md#s-library-001) · [Composition rules](../../spec/SPEC.md#s-module-023)
 
-This is an experimental bridge contract, frozen before implementation. A
-bodyless private Surface declaration supplies explicit scalar domains:
+## Check a binding
 
-```vive
-probe(n:Input) -> Result[Value,Error];
-```
-
-`--core-library FILE` selects a checked Core library. The declaration binds an
-identically named public Core procedure. Surface input names must match the
-live Core word formals; argument order in the Surface signature may differ from
-Core's formal order. Each input must remain present on both ordinary exits.
-Every type must be a plain word without a loan or generic parameter. The initial
-bridge requires `Result[A,E]` and refuses public or inferred prototype signatures.
-
-Each exit must produce one unambiguous initially vacant word or have an explicitly
-singleton Surface payload domain. The two outputs may share a word. Missing
-payloads reconstruct the unique value; present words remain guarded. See the
-[separately frozen singleton extension](singletons/README.md). Ambiguous or unaccounted formals reject;
-there is no guessing from names such as `result` or `error`. The checker reads
-Core's public declaration query; it does not repeat Core's custody analysis.
-
-Arguments are evaluated left to right and copied, so Core cannot mutate Surface
-locals through those word arguments. Returned payloads are checked against the
-selected Surface domain on **both** ordinary exits. Core success becomes `Ok`;
-ordinary refusal becomes `Err`, including zero. Existing Surface traps remain
-private failure. Core Fault retains Core's separate unwinding path; ordinary
-occupancy facts do not prove a procedure fault-free.
-
-Only callable typed-storage emission is admitted initially. Standalone execution
-emission, resource or borrowed arguments, multi-payload library outputs and
-implicit foreign authorization are outside this bridge. Final linked Core still
-requires public admission; native foreign leaves retain their declaring-module
-grant requirement. A successful query alone never grants execution authority.
-
-Every compiler invocation queries the selected source afresh. Generated Core
-imports that source and therefore remains dependent on it; the query is **not an
-immutable build snapshot**. Regenerate and recheck after a dependency change.
-Changed-provider and collision controls must accompany the behavior replay.
-
-The independent matrix contains 176 callable inputs: explicit domain failures,
-shared payload slots, differently ordered inputs, repeated calls, loop reuse and
-mutated Core inputs that must not change the caller's value. The fixture and
-oracle do not establish automatic cleanup or an agent-token efficiency win.
-
-The development implementation requires `--output` for library emission so
-imports are relative to the generated file, rather than an unknown stdout
-destination. Paths must fit Core's single-token `.vive` import syntax. Example:
+Run these commands from the repository root after [building the compiler](../../README.md). The component test uses explicit provider declarations to check accepted and refused bindings. The CLI example queries the actual provider, emits an import relative to the generated file, and checks that file with Core.
 
 ```sh
-./surface/vive emit-core-export surface/tests/libraries/program.vive \
-  --core-library surface/tests/libraries/library.vive --lake /path/to/lake \
-  --entry direct --output /tmp/vive-library.vive
+python3 -m unittest surface.tests.component.test_library_calls
+work=$(mktemp -d)
+fixtures=surface/tests/libraries
+./surface/vive emit-core-export "$fixtures/program.vive" \
+  --core-library "$fixtures/library.vive" --core-query compiled \
+  --entry direct --output "$work/client.vive"
+core/.lake/build/bin/vive check "$work/client.vive"
 ```
 
-Run `replay.py` with `--lake`, `--cc`, fresh `--artifacts` and `--report` paths.
-`holdouts.py` adds later literal cases for a private Core helper whose name
-collides with a generated Surface helper, Bool value/error zero, a Core Fault
-that must bypass Result error handling, and foreign execution refused without
-a host grant. It also checks that native symbols expose only the selected
-`vive_outcome` wrapper. Those holdouts are explicitly postimplementation evidence.
+Repeat emission and admission after a provider edit. The generated file imports the provider by path, so its behavior depends on the provider source at load time. Native execution of a foreign leaf also needs a grant for its declaring module. [Building with providers](../../BUILDING.md) · [Standard library provider table](../../std/README.md#choose-a-module-and-provider)
 
-The [later writeback isolation corpus](writeback/README.md) adds ordinary-refusal,
-repeated-actual, nested-helper and trap cases, plus a direct Core writeback witness.
-It preserves the original oracle and distinguishes Surface value copies from
-Core's intentionally writable input slots.
+## Replay the word corpus
+
+The [independent oracle](oracle.py) specifies 176 inputs for argument placement, shared output slots, loops, repeated calls and value isolation. The [replay](replay.py) emits each entry with `inline` and `shared`, checks the generated Core, and compares its reference and native outputs with the oracle. It checks an ordinary `Err(0)` as a returned value. When a domain guard traps, the native caller checks that its output sentinels survive.
+
+Use the [Core toolchain](../../../core/lean-toolchain) and a system C compiler with AddressSanitizer and UndefinedBehaviorSanitizer runtimes. Select `--cc clang` or `--cc gcc`. If Lake is outside `PATH`, supply its absolute path.
+
+```sh
+work=$(mktemp -d)
+python3 surface/tests/libraries/replay.py --lake lake --cc gcc \
+  --artifacts "$work/words" --report "$work/words.json"
+```
+
+Expect exit zero and `passed: true` in the report. For a failure, match the failing label to its `.stdout` and `.stderr` files in `$work/words`. The native profiles are O0, O2 and ASan/UBSan. The runner also tests nine source refusals, a changed input declaration, a provider body edit and reversed arguments in an admitted Core call. The output directory must be fresh.
+
+## Choose a related fixture
+
+| Behavior changed | Fixture |
+| --- | --- |
+| Reconstruct a missing payload from a singleton domain | [Singletons](singletons/README.md), selected with `--suite singletons` |
+| Provider mutation or consumption of copied inputs | [Writeback](writeback/README.md) · [Consumed words](consumed-words/README.md) |
+| Named alternatives, stored variants or finalization across a guard | [Multi-output declarations](multi-output/admission/CANDIDATE.md) · [Stored-variant reference and native check](variant-results/check.py) |
+| Read bytes or words by index, or pass an input to an imported helper | [Bytes](byte-values/README.md) · [Words](word-spans/README.md) · [Byte imports](byte-module-dag/README.md) |
+| Write, lend, or traverse a mutable buffer | [Mutable bytes](mutable-bytes/README.md) · [Stores](byte-stores/README.md) · [Reborrows](byte-reborrows/README.md) · [Traversal](scoped-byte-traversal/README.md) |
+| Validate source text or parse a packet | [UTF-8](utf8/README.md) · [AV1](borrowed-bytes/av1/README.md) |
+
+The [holdout runner](holdouts.py) adds symbol collisions, zero Bool/error values, Core faults and missing foreign grants. Its cases were written after implementation. Keep those observations separate from the original oracle when reporting a run. The [original bridge contract](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/libraries/README.md) describes the narrower initial profile.

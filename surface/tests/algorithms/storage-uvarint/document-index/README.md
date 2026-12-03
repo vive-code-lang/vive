@@ -77,7 +77,7 @@ cache marker (exit 101); its receipt remains. After checking exact ownership,
 recorded target identity and inactive consumers, the standard marker was repaired
 and `cargo clean --manifest-path ... --target-dir ...` exited 0 with no outputs
 remaining. Shared caches, installed tools and sources were preserved.
-The immutable [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+The immutable [evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
 retains `document-key-host-linux-20261113.tar.gz`: 40 files / 70,701 bytes
 (24,153 compressed), SHA256
 `49697130ce30b6052955da46ecb631e589ebc50b4112579f571819ce27d5fc1b`.
