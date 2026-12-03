@@ -84,6 +84,10 @@ private theorem bounds {r : Record} (chosen : r.pairIndices? = some (i,j)) :
   obtain ⟨hj,rfl⟩ := List.findIdx?_eq_some_iff_findIdx_eq.mp right
   exact ⟨hi,hj⟩
 
+/-- The declared field roles resolve in the uninstantiated product. -/
+def PairRoles (rs : List Record) :=
+  ∀ r ∈ rs, r.pairedFields.isSome → (r.pairRoots? rs (r.params.map Ty.var)).isSome
+
 def DeclaredPair (rs : List Record) (r : Record) :=
   ∃ i j, r.pairIndices? = some (i,j) ∧ MemberRole rs r.fields[i]!.ty ∧ MemberRole rs r.fields[j]!.ty
 
@@ -110,5 +114,15 @@ theorem Nominal.pairing {r : Record} (nom : Nominal rs r) (flags : ∀ r ∈ rs,
   rintro ⟨i,j,selected,left,right⟩
   obtain ⟨here,there⟩ := bounds selected
   exact ⟨i,j,selected,(role here).mpr left,(role there).mpr right⟩
+
+theorem PairRoles.instantiated (roles : PairRoles rs) (mem : r ∈ rs) (nom : Nominal rs r)
+    (flags : ∀ r ∈ rs, Anchors r) (bind_ : BindsTypes (findDecl? rs Record.name) r.params ps (r.params.zip args))
+    (pair : r.pairedFields.isSome) : (r.pairRoots? rs args).isSome := by
+  have vars : BindsTypes (findDecl? rs Record.name) r.params r.params (r.params.zip (r.params.map Ty.var)) := by
+    apply BindsTypes.zip (by simp)
+    intro t hit
+    obtain ⟨n,member,rfl⟩ := List.mem_map.mp hit
+    exact .var member
+  exact (nom.pairing flags bind_).mpr ((nom.pairing flags vars).mp (roles r mem pair))
 
 end Vive.Core.Typing

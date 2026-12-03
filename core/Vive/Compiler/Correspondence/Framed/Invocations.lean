@@ -8,16 +8,18 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core Core.Reference
 open Frame (Lifetime)
 
-def input (p : Frame.Order.Program) (place : String) : Option (List String) → Result (Arg × Lifetime.Mode)
-  | none => (Capture.operand p.script place).map (·, .value)
-  | some fields => do
-    let .reg root ← Capture.operand p.script place | throw "reference operand requires storage"
-    let (base,path) ← FieldLoan.locate p root fields
-    return (.reg base, .borrow path)
+namespace Invocation
 
-theorem input.loan (sample : input p place (some fields) = .ok (arg,mode)) :
+def input (p : Frame.Order.Program) (place : String) : InputAccess → Result (Arg × Lifetime.Mode)
+  | none => (Capture.operand p.script place).map (·, .value)
+  | some (kind,fields) => do
+    let .reg root ← Capture.operand p.script place | throw "field operand requires storage"
+    let (base,path) ← FieldLoan.locate p root fields
+    return (.reg base, .selected kind path)
+
+theorem input.selected (sample : input p place (some (kind,fields)) = .ok (arg,mode)) :
     ∃ owner base path, Capture.operand p.script place = .ok (.reg owner) ∧
-      FieldLoan.locate p owner fields = .ok (base,path) ∧ arg = .reg base ∧ mode = .borrow path := by
+      FieldLoan.locate p owner fields = .ok (base,path) ∧ arg = .reg base ∧ mode = .selected kind path := by
   obtain ⟨x,hit,rest⟩ := Result.bind_ok sample
   cases x with
   | lit _ => contradiction
@@ -26,7 +28,6 @@ theorem input.loan (sample : input p place (some fields) = .ok (arg,mode)) :
     cases eq
     exact ⟨i,base,path,hit,part,rfl,rfl⟩
 
-namespace Invocation
 def Argument (i : Invocation) (sig : Source.Signature) (name : String) (j slot : Nat) : Prop :=
   ∃ f, sig.formals[j]? = some f ∧ f.name = name ∧ f.live = true ∧ i.args[j]? = some slot
 
@@ -58,22 +59,32 @@ private def publication (s : Frame.Order.Program) (i : Invocation) (initial : Na
       | some (.step op ..) => decide (Lifetime.Copy op saved (.reg actual))
       | _ => false).getD i.pc
 
+private def staging (r : InputRead) (s : Frame.Order.Program) (i : Invocation)
+    (first : Nat) (saved : Arg) (actual : Nat) : Result (Arg × Nat × Nat × Nat) := do
+  match r.middle? with
+  | none => return (saved,actual,0,publication s i first saved actual)
+  | some (tmp,label) =>
+    let .reg slot := saved | throw "projected actual requires storage"
+    let head ← Capture.operand s.script tmp
+    let pos ← Capture.lookup s.script label
+    return (head,slot,i.pc-publication s i pos saved actual,pos)
+
 def resolve (s : Frame.Order.Program) (i : Invocation) (arg : NamedInput) (r : InputRead)
     (actual : Nat) : Result (Capture × Lifetime.Mode) := do
-  let (src,mode) ← input s r.place r.fields?
-  let held ← Capture.operand s.script arg.actual
+  let (src,mode) ← input s r.place r.access
+  let saved ← Capture.operand s.script arg.actual
   let first ← Capture.lookup s.script r.first
-  let commit := publication s i first held actual
-  return (⟨src,held,actual,actual,0,first,commit⟩,mode)
+  let (held,storage,offset,commit) ← staging r s i first saved actual
+  return (⟨src,held,actual,storage,offset,first,commit⟩,mode)
 
 theorem resolve_source (h : resolve s i arg r actual = .ok (c,mode)) :
-    input s r.place r.fields? = .ok (c.value,mode) ∧ Capture.operand s.script arg.actual = .ok c.held ∧
-      Capture.lookup s.script r.first = .ok c.readAt ∧ c.destination = actual := by
+    input s r.place r.access = .ok (c.value,mode) ∧ Capture.lookup s.script r.first = .ok c.readAt ∧ c.destination = actual := by
   obtain ⟨⟨_,_⟩,src,rest⟩ := Result.bind_ok h
-  obtain ⟨_,saved,rest⟩ := Result.bind_ok rest
-  obtain ⟨_,at_,eq⟩ := Result.bind_ok rest
+  obtain ⟨_,_,rest⟩ := Result.bind_ok rest
+  obtain ⟨_,at_,rest⟩ := Result.bind_ok rest
+  obtain ⟨⟨_,_,_,_⟩,_,eq⟩ := Result.bind_ok rest
   cases eq
-  exact ⟨src,saved,at_,rfl⟩
+  exact ⟨src,at_,rfl⟩
 
 def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) :=

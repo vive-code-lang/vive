@@ -5,10 +5,16 @@ import ViveProofs.Expressions.Structured
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Packages
+import ViveProofs.Expressions.Components
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Components.source_iff` starts with separately parsed
+      client and library documents. It covers labelled providers with
+      loops, nested calls, borrowed windows and conditional outputs.
+      `Lexical.Borrowed.ProviderProof.source_iff` exposes the complete
+      word frame of a supplied procedure directly.
     * `Expressions.Packages.source_iff` covers linked package values
       whose callers supply the declared parameter types. On a split
       exit the status identifies the constructor and its named output

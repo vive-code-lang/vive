@@ -43,15 +43,15 @@ theorem Body.Properties.invocation (checked : b.Properties) (plan : readProgram 
   exact ⟨valid.target found,⟨inst,choice,picked,nm ▸ label⟩,ty.symm,xs,windows ▸ coords,windows ▸ ready,valid.timeline found size pred⟩
 
 namespace InvocationPlan
-def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : String) (fields : Option (List String)) (pc : Nat) :=
+def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : String) (fields : InputAccess) (pc : Nat) :=
   ∃ arg read_, plan.arguments.inputs[i]? = some arg ∧ arg.read? = some read_ ∧ read_.origin = (place,fields) ∧
     Capture.lookup script read_.first = .ok pc
 
 def Entered (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots)
-    (seen : Nat → Frame.Order.Visit) (i : Nat) (place : String) (fields : Option (List String)) : Prop :=
+    (seen : Nat → Frame.Order.Visit) (i : Nat) (place : String) (fields : InputAccess) : Prop :=
   ∃ f pos slot pc src mode, plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
-    input context place fields = .ok (src,mode) ∧
+    Framed.Invocation.input context place fields = .ok (src,mode) ∧
     plan.SampleAt context.script i place fields pc ∧ Projected context q policy start pc (seen pc).slots (seen pc).events ∧
     (seen pc).events <+: events ∧ mode.Initialized (seen pc).slots src ∧
     ∀ v, mode.load (seen pc).slots src = .ok v ↔
@@ -102,31 +102,52 @@ theorem Timeline.supplied {plan : InvocationPlan} {inv : Invocation}
     (ready : prepareCall out inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) :
     plan.Received context q inv policy start events (entrySlots callee actual) := (timeline.issued ready callee).plain
 
+def Member (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+    (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots)
+    (seen : Nat → Frame.Order.Visit) (i : Nat) (place : String) (fields : List String) (kind : Frame.Lifetime.Access) :=
+  ∃ owner f pos slot pc, Capture.operand context.script place = .ok (.reg owner) ∧
+    plan.SampleAt context.script i place (some (kind,fields)) pc ∧
+    plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
+    Projected context q policy start pc (seen pc).slots (seen pc).events ∧ (seen pc).events <+: events ∧
+    (∃ v, FieldLoan.Follows context (seen pc).slots owner fields v) ∧
+    ∀ v, FieldLoan.Follows context (seen pc).slots owner fields v ↔ entered[pos]? = some (some (kind.supply v))
+
+theorem Issued.selections {plan : InvocationPlan} (h : plan.Issued context q inv policy start events entered) :
+    ∃ seen, plan.InOrder context.script seen ∧
+      ∀ (i : Nat) e place fields kind, plan.arguments.expanded[i]? = some e →
+        plan.arguments.scope.observation e = some (place,some (kind,fields)) →
+        plan.Member context q inv policy start events entered seen i place fields kind := by
+  obtain ⟨seen,order,all⟩ := h
+  refine ⟨seen,order,?_⟩
+  intro i e place fields kind arg source
+  obtain ⟨f,pos,slot,pc,src,mode,field,actual,same,marker,trace,pref,init,value⟩ :=
+    all i e place _ arg source
+  obtain ⟨owner,base,path,orig,layout,rfl,rfl⟩ := Framed.Invocation.input.selected same
+  have iff_ v : FieldLoan.Follows context (seen pc).slots owner fields v ↔
+      (Frame.Lifetime.Mode.selected kind path).load (seen pc).slots (.reg base) = .ok (kind.supply v) := by
+    rw [FieldLoan.Follows.read layout,Frame.Lifetime.Mode.load]
+    cases readPlace (seen pc).slots base path <;> cases kind <;> simp [Functor.map,Except.map,Frame.Lifetime.Access.supply]
+  obtain ⟨x,exists_⟩ := init kind path rfl
+  exact ⟨owner,f,pos,slot,pc,orig,marker,field,actual,trace,pref,⟨x,(iff_ x).mpr exists_⟩,fun v => (iff_ v).trans (value _)⟩
+
 /-- An explicitly borrowed field follows its original name path in
     the linked record layout. The issued reference contains the
     value reached along that path when its operand is evaluated. -/
-theorem Issued.fields {plan : InvocationPlan}
-    (h : plan.Issued context q inv policy start events entered) :
+theorem Issued.fields {plan : InvocationPlan} (h : plan.Issued context q inv policy start events entered) :
     ∃ seen, plan.InOrder context.script seen ∧
       ∀ (i : Nat) e place fields, plan.arguments.expanded[i]? = some e → plan.arguments.scope.loan? e = some (place,fields) →
-        ∃ owner f pos slot pc, Capture.operand context.script place = .ok (.reg owner) ∧
-          plan.SampleAt context.script i place (some fields) pc ∧
-          plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
-          Projected context q policy start pc (seen pc).slots (seen pc).events ∧ (seen pc).events <+: events ∧
-          (∃ v, FieldLoan.Follows context (seen pc).slots owner fields v) ∧
-          ∀ v, FieldLoan.Follows context (seen pc).slots owner fields v ↔ entered[pos]? = some (some (.reference v)) := by
-  obtain ⟨seen,order,all⟩ := h
-  refine ⟨seen,order,?_⟩
-  intro i e place fields arg loan
-  obtain ⟨f,pos,slot,pc,src,mode,field,actual,same,marker,trace,pref,init,value⟩ :=
-    all i e place (some fields) arg (PlaceScope.reference loan)
-  obtain ⟨owner,base,path,orig,layout,rfl,rfl⟩ := input.loan same
-  have iff_ v : FieldLoan.Follows context (seen pc).slots owner fields v ↔
-      (Frame.Lifetime.Mode.borrow path).load (seen pc).slots (.reg base) = .ok (.reference v) := by
-    rw [FieldLoan.Follows.read layout,Frame.Lifetime.Mode.load]
-    cases readPlace (seen pc).slots base path <;> simp [Functor.map,Except.map]
-  obtain ⟨x,exists_⟩ := init path rfl
-  exact ⟨owner,f,pos,slot,pc,orig,marker,field,actual,trace,pref,⟨x,(iff_ x).mpr exists_⟩,fun v => (iff_ v).trans (value _)⟩
+        plan.Member context q inv policy start events entered seen i place fields .loan := by
+  obtain ⟨seen,order,all⟩ := h.selections
+  exact ⟨seen,order,fun i e place fields arg source => all i e place fields .loan arg (PlaceScope.reference source)⟩
+
+/-- The worker receives the selected value of a declared word field
+    at its lexical read, before evaluation of the later arguments. -/
+theorem Issued.projected {plan : InvocationPlan} (h : plan.Issued context q inv policy start events entered) :
+    ∃ seen, plan.InOrder context.script seen ∧
+      ∀ (i : Nat) e place fields, plan.arguments.expanded[i]? = some e → plan.arguments.scope.field? e = some (place,fields) →
+        plan.Member context q inv policy start events entered seen i place fields .field := by
+  obtain ⟨seen,order,all⟩ := h.selections
+  exact ⟨seen,order,fun i e place fields arg source => all i e place fields .field arg (PlaceScope.projected source)⟩
 
 theorem Issued.reference {plan : InvocationPlan}
     (h : plan.Issued context q inv policy start events entered) :

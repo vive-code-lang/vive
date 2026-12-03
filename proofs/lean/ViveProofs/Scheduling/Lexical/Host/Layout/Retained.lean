@@ -53,6 +53,11 @@ theorem public_iff (c : Verified src input name) :
     (∃ n, runHostObserved input name xs n policy = .ok result) ↔
       (∃ n, interpret src name xs n policy = some result) := interpreted c (by simp)
 
+/-- Shared package interfaces mark their inputs as checked. The
+    raw host entry receives the physical words directly. Package
+    execution establishes this premise through the published
+    entry ranges before invoking the worker.
+    See `Guards.rejected_eq` and `Guards.invoke_iff`. -/
 theorem nominal_iff (c : Verified src input name true) (valid : accepted (.ok (Borrowed.Program.catalog src)) name xs) :
     (∃ n, runHostObserved input name xs n policy = .ok result) ↔
       (∃ n, interpret src name xs n policy = some result) := interpreted c (fun _ => valid)

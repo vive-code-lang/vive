@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
+import ViveProofs.Diagnostics.Editor.Report
+import ViveProofs.Diagnostics.Editor.Reply
+import ViveProofs.Diagnostics.Editor.Buffers
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -30,6 +33,25 @@ reason from all three parser formats given the file being read.
 `Substitution.situated` identifies the original span behind any
 character produced by the template scanner. `Substitution.binding`
 recovers the exact parameter or interpolation that supplied its value.
+
+`Editor.direct` and `Editor.imported` recover the reported URI, diagnostic
+and token range from an addressed compiler error for a known, open
+document. `Editor.selected_iff` characterizes the longest known path
+with a parseable address suffix. This rule resolves filenames that
+contain colons, spaces and numbers. `Editor.publication` recovers the
+URI, diagnostics and current open version from the outgoing payload.
+`Editor.Buffers.texts` identifies the exact text of each open buffer
+in the validation snapshot.
+
+`Editor.bodyEdit_iff` characterizes a successful versioned proposal.
+The compiler parses the replacement fragment, refreshes the project
+and validates the revised document against the draft overlay. Both
+validations consult the same proposed text. `Editor.bodyEdit` recovers
+the unique replacement and its document URI, version, body range and
+new text from the reply fields. `Editor.stale_edit` rejects a stale or
+absent requested version before a draft reaches validation. These
+results describe the returned JSON and the sequence of IO actions.
+The filesystem and transport execute those actions externally.
 
 `SliceIssues.fromFiles` follows the public compiler's rejection through
 input expansion, parallel-provider forwarding, and exclusive-slice

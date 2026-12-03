@@ -25,6 +25,7 @@ def Scalar.supply (find : Contract) : Scalar → Scalar
   | .binary t x y s => .binary t (supply find x) (supply find y) s
   | .compare op x y s => .compare op (supply find x) (supply find y) s
   | .choose c x y => .choose (supply find c) (supply find x) (supply find y)
+  | .form op args => .form op (supplyEach find args)
   | .wordOp op x y => .wordOp op (supply find x) (supply find y)
   | .isolated args body => .isolated (supply find args) body
   | .recover k r x y => .recover k (supply find r) (supply find x) (supply find y)
@@ -48,6 +49,7 @@ theorem Scalar.supply_call (bound : find n loans = some impl) :
   simp only [Scalar.supply,bound,Scalar.value]
 
 def Block.supply (find : Contract) : Block → Block
+  | .labels first steps => .labels (first.supply find) (steps.map (Scalar.supply find))
   | .declare n d x b => .declare n d (x.supply find) (supply find b)
   | .assign n d x b => .assign n d (x.supply find) (supply find b)
   | .effect s x b => .effect s (x.supply find) (supply find b)

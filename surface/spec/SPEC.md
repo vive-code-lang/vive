@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.353 / contract 366.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c7fa0708df3fcc990e2c339f3fba5323539a8535`.
+> **Paired edition 0.1-draft.354 / contract 367.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `81102ea666cd2ebdd3ca43965374cbdb1d22ddf7`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -97,6 +97,8 @@ pub fn payload<T>(row:ref<Row<T>>) -> item:ref<T>@row {
 
 <a id="s-module-023"></a>
 **S-MODULE-023 - Composition by procedure.** Calls can recurse, including across source forms and package implementations. Inference must establish one consistent contract for every function in a recursive component. Calls may run indefinitely. Lexical imports must form an acyclic graph. The loader checks all declarations in each unit, including unused ones. A public function exposes a closed signature, and forwarding derives its types, modes, outcomes and effects from the imported target.
+
+A local module owns its exact declared name even when another local module has the same generated package-qualified spelling. For a package `owner` containing both `owner.a` and `a`, `import owner.a as q` selects the authored `owner.a` in either manifest order. A forward to `q.id()` retains that member’s callable grant and result. [Local scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
 
 The checker determines admissible values, modes and capabilities at the point of use. Each procedure’s inputs, grants, effects, cleanup and export eligibility depend on that procedure and its calls. A signed value keeps its interpretation beside a byte or word view, provider, host input or opaque resource. Each projected provider formal must match its selected Core declaration. The selected entry’s contract determines the available ABI. Native grants and target requirements include reachable callees.
 
@@ -467,6 +469,10 @@ A static loop can bind tuple rows, as in `static for (width, layout) in [(2,u16l
 A row can supply a floating literal such as `1.25`. It can also supply a dotted symbol such as `arg.stamp` for a place operand. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A single parameter uses `static for name in …`, and a tuple puts its comma-separated parameters in parentheses. [Family reader](../../core/Vive/Surface/Frame/Family.lean)
 
 Inside a literal family table, the brackets delimit the rows across physical lines. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
+
+Block comments in template declarations, tables and bodies can contain apparent brackets and import lines. The prepasses mask the full lexical comment while retaining each line break and scalar column, so only visible tokens delimit the table or introduce declarations. [Comment interval proof](../../proofs/lean/ViveProofs/CoreSyntax/Comments/Region.lean)
+
+For an indented declaration template, the first content row determines the indentation. A left-margin `#` or `//` comment between indented members belongs to the template. A trailing comment before the next module-level declaration retains its original site. [Template extent](../../proofs/lean/ViveProofs/Parser/Family/Block/Read.lean)
 
 A static declaration template can bind the precision in `private ambient scale_{p} p.native_expr x0*x1` from `static for p in [f32,f64]`. Expansion supplies a concrete precision and a distinct procedure name for each instance, for example when the procedure is named `scale_{p}`. A template provider effect can also include the parameter in its name. [Template grammar](grammar.ebnf)
 
@@ -927,6 +933,8 @@ transports it.
 | [Floating place](#floating-values-in-logical-frames), e.g. `f32` | The precision of each operation in a logical frame. Private ambient operations select a host floating-point policy. | Conversions specify their own checks. See the [Core floating-point interface](../../core/spec/SPEC.md#vc-013). |
 
 #### Prelude and library types
+
+The [standard library proof](../../proofs/lean/ViveProofs/Libraries.lean) lists the operations of each maintained `surface/std` module and its documented Core provider. `Standard.load` captures the source closure. `Standard.certify` verifies each public declaration in that capture, deriving its functional contract for the expanded source and selected serial Reference worker. The checked inventory has 118 public operations across 11 modules. The integer ordering client instantiates the full unsigned word range. Collection laws assume their representation invariants and quantify over the indicated allocator policy. The deque iterator and range clients observe the loan’s length inside its scope. [Inventory and reader](../../proofs/lean/ViveProofs/Libraries/Standard.lean)
 
 The S0 prelude defines `Unit` with its sole value `()`, `Bool` with
 `true` and `false`, `Text` for valid UTF-8, and `Bytes` for octets.
@@ -1644,6 +1652,8 @@ Monomorphic inference determines one type for a parameter or result across all u
 
 <a id="s-infer-001"></a>
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type` when the module's calls and bodies determine its exact type. Conflicting nominal domains, conflicting Boolean and numeric uses, and unconstrained parameters all reject, including in an unused function. The compiler resolves conversion contexts after call and body constraints. Declaration order cannot choose the domain. Multiple incompatible contexts for an unresolved conversion operand require an annotation. Ordinary public value functions specify parameter and result types. [S-MODULE-004](#s-module-004) derives an entire forwarding signature from a selected imported public contract.
+
+An expected type on a record field or a propagated `Result` is retained while the receiver’s type is unresolved. In `drive(item) -> A { return item.field + sink(Read(item)); }`, the return type constrains the arithmetic and the field. The call can then resolve the procedure whose parameter gives `item` its record type. An annotated local `value:A := item?;` supplies the corresponding constraint for propagation. [Delayed projection](../../proofs/lean/ViveProofs/Inference/Discovery/Projection.lean)
 
 A replacement of a scalar local can constrain the result of a private helper. The checker also uses the declared type of a record field being assigned and revisits the assignment once the receiver’s type becomes known. Independently inferred scalar components propagate through chains of replacements at the end of an inference round. [Inference examples](../../core/tests/unit/SurfaceInference.lean)
 
@@ -4258,6 +4268,8 @@ The [language server](../../editors/vive/README.md) resolves visible symbols thr
 Diagnostics identify an originating source span, rule/contract ID, relevant prior declaration/transition and a stable error category. Generated Core errors are mapped back to the Surface operation and preserved as diagnostic detail. A suggestion is not an automatic semantic change. Structured edits must preserve comments, names, visibility and the canonical source meaning.
 
 A Reference fault reports the recorded file and line and the procedure’s source name. Import qualification and generic specialization retain the lexical name for this message. The issuing frame also identifies the selected worker symbol. [Source of the name](../../proofs/lean/ViveProofs/Diagnostics/Specialization/Restored.lean)
+
+Adapter selection for an exclusive slice or resident edit reports a missing procedure at the requesting instruction or binding. A signature diagnostic uses the declaration site, and a rejected operation uses its own site. [Selection diagnostics](../../proofs/lean/ViveProofs/Diagnostics/SliceIssues/Origin.lean)
 
 The CLI must distinguish syntax, type and admission errors, unsupported capabilities, Reference limits, runtime outcomes and host failures. Use `./surface/vive` for standalone Surface modules and `./vive` for project directories. The [build guide](../BUILDING.md) lists the commands for each source form.
 

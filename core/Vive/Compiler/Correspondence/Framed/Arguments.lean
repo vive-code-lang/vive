@@ -31,7 +31,7 @@ def position (s : Frame.Script) (r : InputRead) := (Capture.lookup s r.first).to
 
 private theorem position_eq (got : Invocation.resolve s i arg r actual = .ok (c,mode)) :
     position s.script r = c.time false := by
-  have h := (Invocation.resolve_source got).2.2.1
+  have h := (Invocation.resolve_source got).2.1
   simp [position,Capture.time,h,Except.toOption]
 
 abbrev Ordered (plan : InvocationPlan) (s : Frame.Script) :=
@@ -133,7 +133,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
     ∀ (k : Nat) e, plan.arguments.expanded[k]? = some e →
       ∃ x f pos slot, plan.arguments.inputs[k]? = some x ∧ plan.arguments.formals[k]? = some f ∧
         x.formal = f.name ∧ i.Argument plan.signature x.formal pos slot ∧ ∀ r, x.read? = some r →
-          ∃ src mode, input p r.place r.fields? = .ok (src,mode) ∧
+          ∃ src mode, Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
             Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
               (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧ liveAt out slot = mode.load (seen at_).slots src ∧
@@ -164,7 +164,7 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     refine ⟨x,f,j,slot,actual,formal,name,arg,?_⟩
     intro r obs
     obtain ⟨c,mode,got,cv,plain⟩ := holds r obs
-    obtain ⟨key,_,marker,dest⟩ := Invocation.resolve_source got
+    obtain ⟨key,marker,dest⟩ := Invocation.resolve_source got
     refine ⟨c.value,mode,key,?_⟩
     rw [position_eq got,←dest]
     obtain ⟨past,pre,same⟩ := cv.observed h false

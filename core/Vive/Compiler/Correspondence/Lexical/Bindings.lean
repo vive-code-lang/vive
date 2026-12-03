@@ -108,6 +108,7 @@ theorem Preserves.count (body : Preserves r) (rest : Preserves t) : Preserves (C
     Only the nearest visible binding of each name can change. -/
 theorem Block.preserves (b : Block) : Preserves b.run := by
   induction b with
+  | labels => rintro _ _ _ ⟨_,_,_,_,⟨_,rfl⟩,_⟩; exact True.intro
   | done => rintro _ _ _ ⟨_,rfl⟩; exact Scope.Update.refl _ _
   | declare _ _ _ _ ih => exact ih.declare
   | assign _ _ _ _ ih => exact Preserves.assign.after ih
