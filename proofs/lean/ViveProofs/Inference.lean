@@ -11,6 +11,7 @@ import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Intervals.Domain
+import ViveProofs.Inference.Package.Spans
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -130,6 +131,12 @@ import ViveProofs.Inference.Templates.Termination
     a checked function at the rigid numeric identity, including
     the independent fixed Bool positions. `Package.payload_iff`
     characterizes the production payload constructor.
+
+    `Package.parsed_payload` identifies the exact source window
+    from the first consumed public keyword to the last closing
+    brace of each parsed numeric definition. The compiler can
+    always extract this span. `Package.Required.window` gives
+    the same result for a recovered logical interface row.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.

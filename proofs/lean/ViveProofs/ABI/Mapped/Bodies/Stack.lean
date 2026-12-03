@@ -28,7 +28,7 @@ inductive Stack (g : Group u top) (space : Space) (mem : Memory) (policy : RunPo
       Stack g space mem policy callee active (continuation src pc s xs y n :: ks) (⟨src.worker,cells,call⟩ :: cs)
 
 inductive Related (g : Group u top) (space : Space) (mem : Memory) (policy : RunPolicy) : Next → Body.State → Prop where
-  | running (ok : Valid u g.keys src) (site : pc < src.proc.code.size)
+  | running (ok : Valid u g.keys src) (site : src.active pc)
       (size : s.size = src.proc.decl.slots.length)
       (path : Path src policy pc s) (paired : Holds u.schema space mem (src.row pc) cells s) (parents : Stack g space mem policy src cells ks cs) :
       Related g space mem policy (.next ⟨src.proc,pc,s⟩ ks mem) (.running src.worker ⟨Vive.C.label pc,cells⟩ cs)
@@ -75,7 +75,7 @@ private theorem jumped {body : Body.Function} {b : Body.Block}
     Body.step space defs body ⟨label,cells⟩ stack = .running body pt stack := by
   cases b <;> first | contradiction | simp [Body.step,read,ok]
 
-theorem matched (valid : Valid u g.keys w) (pcOK : pc < w.proc.code.size)
+theorem matched (valid : Valid u g.keys w) (pcOK : w.active pc)
     (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s) (held : Holds u.schema space mem (w.row pc) cells s)
     (parents : Stack g space mem policy w cells ks cs) :
     ∃ next, advance u.graph policy ⟨w.proc,pc,s⟩ ks mem = .ok next ∧

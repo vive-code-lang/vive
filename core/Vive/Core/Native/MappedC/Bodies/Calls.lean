@@ -39,7 +39,7 @@ def receives (caller callee : Context) (r : Row) (xs : List Nat) (call : Invocat
 instance : Decidable (receives s d r xs call ret f) := by unfold receives; infer_instance
 
 def restores (src dest : Context) (r : Row) (xs : List Nat) (call : Invocation) (b : Bool) (pc : Nat) :=
-  (if b then call.yes else call.no) = C.label pc ∧ pc < src.proc.code.size ∧
+  (if b then call.yes else call.no) = C.label pc ∧ src.active pc ∧
   ∀ fact ∈ src.row pc, receives src dest r xs call (results dest.proc b) fact
 
 instance : Decidable (restores s d r xs call b pc) := by unfold restores; infer_instance

@@ -63,7 +63,9 @@ derives each substitution and column shift under the row bindings.
 `Layout.Static.expand_iff` derives the complete recursive expansion
 of static directives. Its maximal indented intervals, adjusted
 columns and one lexical block per selected row determine the
-emitted tokens. `Layout.Prepared.sites` gives each token reaching
+emitted tokens. `Layout.Input.outcomes` proves that preprocessing
+physical and inline inputs yields a finite expansion or a located
+diagnostic for the same path. `Layout.Prepared.sites` gives each token reaching
 layout its original line and ordinal and bounds its translated column.
 After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family

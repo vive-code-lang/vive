@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Specialization.Host
+import ViveProofs.Diagnostics.Specialization.Physical
+import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -75,6 +76,33 @@ diagnostic from that original row and the issuing worker's symbol.
 `Specialization.words` gives the exact error seen by `runWords`.
 `Specialization.reachable` identifies the original reachable fault
 and its new label position for each reified fault in a generic clone.
+
+`Specialization.authored` uses the same premises to recover the input
+snapshot, ordinal, path, text and original module declaration before
+layout resolution and typing. Its selected command after an optional
+label is exactly `fault`. The snapshot comes from the submitted files
+or the structural-key library. `Captured.instruction` proves that
+lexical target renaming preserves labels, opcodes and fault words.
+For a direct standalone Core file, `Authored.literal` identifies
+the numbered Unicode source line strictly between its declaration
+header and closing `end`, with the exact text of the host diagnostic
+at that path and line. This physical-line theorem permits lexical
+renaming and assumes the selected file uses its text parser with
+empty frame inputs. `Specialization.physical` gives the analogous
+result for an entire snapshot of standalone Core files, with a
+separate case for a fault issued by the bundled library.
+`Specialization.physical_origin` supplies the reachable key-bearing
+instruction required by that case. `physical_submitted` excludes it
+when the selected instances have no reachable key operand.
+`single_file` takes this condition directly from the supplied
+graph's `noKeys` test and recovers the literal line in that file.
+
+`Specialization.lowered` and `reachableNamed` trace every PC of
+the two production root selectors. `Recorded.pc` yields its actual
+row and the corresponding submitted position, slice intrinsic,
+loaded library template or directly synthesized key location.
+`direct_location` gives the generated symbol and row number. Both
+key cases retain the request and concrete image used by rechecking.
 
 `hostSite` starts directly with a fault in a successful `runHostObserved`
 report. It identifies the actual specialized graph, initialized arguments,

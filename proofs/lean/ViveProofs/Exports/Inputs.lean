@@ -92,7 +92,7 @@ private theorem inputs_of_frame (same : Link.SameFrame a b) (typed : Inputs rs b
     obtain ⟨_,found,layout,holds⟩ := corresponding same hit
     simpa only [layout] using typed.stored _ _ found (by rw [holds]; exact live)
 
-theorem same_frame (path : Path source root target)
+theorem same_frame (path : Path source root target policyKind)
     (left : source.findProc? root = some a) (right : target.findProc? root = some b) :
     Link.SameFrame a.decl b.decl := by
   cases path with
@@ -112,7 +112,7 @@ theorem same_frame (path : Path source root target)
       cases Option.some.inj (right.symm.trans t)
       exact body.layout
 
-theorem source_inputs (c : Artifact source root action family) (bound : Carriers c.call.inputs xs) :
+theorem source_inputs (c : Artifact source root action family policyKind) (bound : Carriers c.call.inputs xs) :
     Inputs source.records c.original.decl (arguments c.call.inputs xs) :=
   inputs_of_frame (same_frame c.path c.found c.call.image.selected) (supplied c.call.shape bound)
 

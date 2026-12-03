@@ -78,8 +78,8 @@ theorem runtime_iff (file : File files root request) (rt : Runtime file.artifact
 
 theorem runtime_forward (rt : Runtime c.call profile ieee envText) (legal : Legal c xs)
     (ready : Ready c.call dst caller) (stable : c.stable)
-    (target : Required rt.arithmetic.worker.header.library c.call.image.worker platform)
-    (forward : c.call.image.Forward) (enough : c.call.image.proc.code.size ≤ fuel) :
+    (target : Renderer.Floating.Group.Required rt.arithmetic.worker.header.library c.call.image platform)
+    (forward : c.call.image.Forward) (enough : c.call.image.budget ≤ fuel) :
     if Enabled c profile regs then
       ∃ v, invoke c rt regs order platform xs dst caller fuel = reports caller dst v ∧
         Permitted source c.original policy mem c.call.arity xs v

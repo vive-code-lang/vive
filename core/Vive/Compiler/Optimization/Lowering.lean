@@ -1,14 +1,35 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization
-import Vive.Core.Native.Emitter
+import Vive.Core.Native.BoundsProof
 
 namespace Vive.Compiler.Optimization
 open Core Reference.FrameOccupancy
 
+/-- The optimizer stage used by the ordinary native lowering request.
+The callback classification is the one selected by its host-view ABI. -/
+def beforeLayout (p : Checked) (name : String) :=
+  Optimizer.run p name (ctx := {isCallback := (HostView.ABI.direct none).isCallback})
+
+/-- Every successful lowering under these optimizer settings retains
+this graph, including when the caller supplies a host layout. -/
+theorem graph_before_layout (selected : beforeLayout p root = .ok result)
+    (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+      (hostLayout := layout) (inputs := inputs) (separate := separate) = .ok l) :
+    l.graph = result.graph := by
+  obtain ⟨pr,run,graph,_⟩ := Native.Bounds.prepared_program ran
+  change beforeLayout p root = .ok pr at run
+  cases Except.ok.inj (run.symm.trans selected)
+  exact graph
+
+private def choice (w : Optimizer.Procedure) : Option Worker :=
+  w.callContext.map fun c => ⟨c.source,w.proc.decl.name,c.arguments⟩
+
+def selectedChoices (program : Optimizer.Program) := program.procedures.filterMap choice
+
 /-- Recover the selected source and input tuple from each prepared worker.
 The graph checker discharges the tuple at all reached callers. -/
 def choices (l : Native.Lowering) : List Worker :=
-  l.workerFrames.filterMap fun w => w.callContext.map fun c => ⟨c.source,w.proc.decl.name,c.arguments⟩
+  l.workerFrames.filterMap fun w => choice w.toProcedure
 
 def validateLowering (p : Checked) (l : Native.Lowering) (root : String)
     (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root)
@@ -17,14 +38,19 @@ def validateLowering (p : Checked) (l : Native.Lowering) (root : String)
   validate p l.graph root frames (choices l) mode
 
 /-- Find the weakest reply contract under which this graph validates. -/
-def inspectLowering (p : Checked) (l : Native.Lowering) (root : String)
-    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root) :
-    Except Failure ((mode : Assumptions) × Certificate p l.graph root mode) := do
-  let picks := choices l
-  if let .ok aligned := align p l.graph root then return ⟨.frame,.exact aligned⟩
+def inspectGraph (p q : Checked) (root : String)
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root)
+    (picks : List Worker := []) :
+    Except Failure ((mode : Assumptions) × Certificate p q root mode) := do
+  if let .ok aligned := align p q root then return ⟨.frame,.exact aligned⟩
   let modes := if providerFree p then [Assumptions.frame,.unrestricted] else [.unrestricted,.frame]
   for mode in modes do
-    if let .ok cert := projectWith p l.graph root frames picks mode then return ⟨mode,cert⟩
-  return ⟨.byValue,← projectWith p l.graph root frames picks .byValue⟩
+    if let .ok cert := projectWith p q root frames picks mode then return ⟨mode,cert⟩
+  return ⟨.byValue,← projectWith p q root frames picks .byValue⟩
+
+def inspectLowering (p : Checked) (l : Native.Lowering) (root : String)
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root) :
+    Except Failure ((mode : Assumptions) × Certificate p l.graph root mode) :=
+  inspectGraph p l.graph root frames (choices l)
 
 end Vive.Compiler.Optimization
