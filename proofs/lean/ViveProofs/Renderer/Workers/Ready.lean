@@ -124,4 +124,12 @@ theorem Aligned.readableArg (h : Aligned w addr store slots) (x : Arg)
   | lit n => exact ⟨n,rfl⟩
   | reg i => exact h.readable (present i rfl)
 
+def Prepared (graph : Checked) (root : String) (notes : Typing.Notes) : Next → Prop
+  | .next f .. => Ready graph root notes f.proc f.pc f.slots
+  | .stop .. => True
+
+abbrev Progress (graph : Checked) (root : String) (notes : Typing.Notes)
+    (policy : RunPolicy) (q : CheckedProc) (pc : Nat) (slots : Slots) (m : Memory) :=
+  ∃ out, advance graph policy ⟨q,pc,slots⟩ [] m = .ok out ∧ Prepared graph root notes out
+
 end ViveProofs.Renderer.Workers
