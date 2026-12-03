@@ -20,7 +20,8 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
-  let groupWidth := plan.groupWidth
+  let compact := plan.compactionWidth?
+  let groupWidth := compact.getD plan.groupWidth
   let idx := arg (.reg plan.counter)
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
@@ -43,7 +44,8 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
       else readValue layout s!"({place view}.data + {i})",
     scalar := scalarExpression id id,
     extent, term := SignedLanes.word narrow }
-  let fitted := plan.fittedMap || plan.fittedReduction
+  let total := plan.fittedMap || plan.fittedReduction
+  let fitted := total && compact.isNone
   let period? := plan.samplePeriod?
   if let some period := period? then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
@@ -68,11 +70,11 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
   unless fitted do
     for ((span,_),i) in fields do
       lines := lines.push s!"      uint8_t {staged i}[{groupWidth * span.layout.bytes}];"
-  let validating := !fitted && !plan.body.tests.isEmpty
+  let validating := !total && !plan.body.tests.isEmpty
   if validating then lines := lines.push "      uint8_t lane_ok = 1;"
   for (i,_) in plan.writebacks do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
   for r in plan.reductions do lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  if plan.stridedMapCandidate then
+  if fitted && plan.stridedMapCandidate then
     lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
   match period? with
   | some period =>
@@ -131,6 +133,7 @@ def render (plan : Plan p) (place : Nat → String) (arg : Arg → String)
   let orderedBody := ordered plan place arg admittedByteLoans namePrefix
   let start := place plan.counter
   let stop := arg plan.limit
+  let minimum := max minimum (plan.compactionWidth?.getD 0)
   let guardLength := fun (body : String) => if minimum ≤ 1 then body else
     s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength <| if plan.hasFloat then

@@ -187,6 +187,19 @@ head: lt i stop else done
 done: return ok
 end
 
+family ResizeFields(name, source, dest, stride, step, offset)
+  fn name(edit dst:mutbytes, stop:word)
+    for i in 0..stop
+      pos = i *% stride
+      bytes.read x dst pos source ?
+      value = (x ^ (x >> 16)) & 0xffff
+      pos = i *% step +% offset
+      bytes.write dst pos dest value ?
+
+instantiate ResizeFields(shrink, u32be, u16le, 4, 2, 0)
+instantiate ResizeFields(shifted, u32be, u16le, 4, 2, 3)
+instantiate ResizeFields(expand, u16be, u32le, 2, 4, 0)
+
 # Update unaligned f32 records in place with a separate stream of unsigned deltas.
 proc add_deltas in src:bytes dst:mutbytes stop:word ok = err =
   locals i:word pos:word offset:word x:word d:word value:f32 delta:f32

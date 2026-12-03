@@ -55,6 +55,17 @@ def sobel_frames():
 
 
 def map_frames():
+    for name, read, write, offset in (("shrink", 4, 2, 0), ("shifted", 4, 2, 3), ("expand", 2, 4, 0)):
+        src = bytes((i * 37) % 256 for i in range(4 * 67 + 1))
+        after = bytearray(src)
+        for i in range(67):
+            x = int.from_bytes(after[i*read:(i+1)*read], "big")
+            value = (x ^ (x >> 16)) & 0xffff
+            start = offset + i * write
+            after[start:start+write] = value.to_bytes(write, "little")
+        for count in (67, 68):
+            yield Frame(name, (), src, (count,), count == 67, bytes(after))
+
     words = [0, 1, 1 << 32, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
     folded = [((x << 31) ^ (x >> 31)) if x < 1 << 63 else x + (x >> 32) for x in words]
     src = struct.pack(f"<{len(words)}Q", *words)
