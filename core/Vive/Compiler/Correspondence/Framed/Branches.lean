@@ -23,11 +23,11 @@ private def test (e : Expr) (fail : String) (direct : Bool) : Read Unit := do
   if let .binary t a b := arg then
     if let some cmp := Surface.comparison? t.text then
       let (left, right) ← pair a b
-      let (op, x, y) := cmp.operands left right
+      let (op, x, y) ← operands t.toSite cmp left right
       let yes ← label
       predicate t.text left right (.condition (.result yes fail)) negated
       match op, cmp.reversed != negated with
-      | "eq", true => effect t.toSite op [x, y] (.branch fail yes)
+      | "eq", true | "str-eq", true => effect t.toSite op [x, y] (.branch fail yes)
       | "lt", true => effect t.toSite "le" [y, x] (.branch yes fail)
       | "le", true => effect t.toSite "lt" [y, x] (.branch yes fail)
       | _, _ => effect t.toSite op [x, y] (.branch yes fail)

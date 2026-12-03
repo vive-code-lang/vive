@@ -35,7 +35,7 @@ structure Extent where
 private def endpoints (lo hi : Expr) : Read Extent := do
   let first ← word lo
   let stop ← temporary
-  let held ← hold lo first (mayWrite hi)
+  let held ← holdBefore lo first hi
   discard <| value hi (some stop)
   consumes [held]
   return ⟨held.saved, stop, .index⟩
