@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
-import ViveProofs.CoreSyntax.Decode.Body
+import ViveProofs.CoreSyntax.Refusal.Graph
 
 /-!
 # Physical Core syntax
@@ -28,5 +28,7 @@ characterizes every resolved control edge given the operation decoder
 and label table. `Decode.resolve_bounded` establishes that all its
 destinations lie inside the body from the bounds on that table.
 `Decode.code_iff` lifts the relation to every PC in an admitted resolver
-graph and accounts for the projected-field read-only check.
+graph and accounts for the projected-field read-only check. For an
+ordinary refusal suffix, `Refusal.raw_request` and `Refusal.call_request`
+identify both graph destinations in that body.
 -/

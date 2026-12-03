@@ -68,6 +68,13 @@ theorem text_iff (plain : ¬Direct line.words) :
   · rintro ⟨_,_,_,cut,prim,edge⟩
     exact (parsed plain cut.read).mpr ⟨_,_,prim,Call.continuation_iff.mpr rfl,prepared_iff.mpr edge⟩
 
+theorem operand_iff (plain : ¬Direct line.words) (split : Cut operand line.words words edge.words) :
+    resolveLine p scope labels size pc line none = .ok ins ↔
+      ∃ op, Primitive p scope words op line.literalTable ∧ Connected labels size pc op edge ins := by
+  rw [parsed plain split.read]
+  have suffix : Continuation.parse edge.words = .ok edge := Call.continuation_iff.mpr rfl
+  simp [suffix,prepared_iff]
+
 /-- A prepared operation supplies a structured continuation. The raw
     path recognizes direct control forms, then the operation decoder. -/
 def Resolution (p : Program) (scope : OperandScope) (labels : Labels) (size pc : Nat) (line : Line)
