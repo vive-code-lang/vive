@@ -67,7 +67,7 @@ theorem encoded (target : ctx.home dst = some p) (spec : ctx.scalar dst ty)
   rw [C.Objects.Machine.decode,Scope.typeAt spec target,spec.1]
   exact .number (fromScalar st read) (normalized _ _)
 
-theorem Store.modified (h : Match ctx base m slots c) (raw : runOp policy slots m (.object (.write a i src s)) = .ok out) :
+theorem Store.modified (h : Match ctx base m slots c) (raw : runOp policy other m (.object (.write a i src s)) = .ok out) :
     Match ctx base out.mem slots c := by
   obtain ⟨v,_,next⟩ := Result.bind_ok raw
   obtain ⟨j,_,done⟩ := Result.bind_ok next

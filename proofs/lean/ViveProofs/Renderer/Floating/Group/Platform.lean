@@ -20,16 +20,16 @@ open Vive.C.Floating (Platform)
 open Arithmetic.Floating (Prediction)
 open Arithmetic.Floating.Sequence (Choose)
 
-variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u}
-variable {img : Image p name sym u}
+variable {p : Checked} {u : Vive.C.TranslationUnit} {links : Native.FloatingC.Group.Links p u} {f : Member p u}
+variable {img : Image p name sym u links}
 
-def Compatible (img : Image p name sym u) (host : Platform) (choose : Choose) :=
+def Compatible (img : Image p name sym u links) (host : Platform) (choose : Choose) :=
   ∀ f ∈ img.members, ∃ model, Contract model choose ∧ Agrees f.worker model host
 
-def Requires (img : Image p name sym u) (host : Platform) :=
+def Requires (img : Image p name sym u links) (host : Platform) :=
   ∀ f ∈ img.members, Renderer.Floating.Requires f.worker host
 
-def Required (lib : Vive.C.Floating.Header.Library) (img : Image p name sym u) (host : Vive.C.Floating.Header.Host) :=
+def Required (lib : Vive.C.Floating.Header.Library) (img : Image p name sym u links) (host : Vive.C.Floating.Header.Host) :=
   ∀ f ∈ img.members, Header.Required lib f.worker host
 
 theorem linked (valid : lib.Valid) (h : Required lib img host) (order : Bool) : Requires img (lib.link order host) :=

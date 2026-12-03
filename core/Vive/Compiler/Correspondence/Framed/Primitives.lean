@@ -42,27 +42,43 @@ def policyName (p : Policy) (args : List String) : Core.Result String := do
   | .isolated => return "call.isolated"
   | _ => return "call"
 
-structure Actuals where
+abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
+
+structure Actuals (op : Operation) where
   signature : Option Callable
   supplied : List String
   places : List String
+  windows? : Option (Written op)
 
-def actuals (op : Operation) (target : String) : Read Actuals := do
+private def supplied (op : Operation) (logical : Bool) (formals : List String) : Read (List String × Option (Written op)) := do
+  if logical then
+    match h : op.windows? with
+    | some xs =>
+      let rows ← Windows.arguments xs formals
+      return (rows.val.actual.map Windows.Row.text, some ⟨rows.val,by rw [rows.property.1]; exact h⟩)
+    | none => pure ()
+  return (← liftM (forwarded op.operands formals id),none)
+
+def actuals (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let formals := signature.elim [] (·.frame.formals)
-  let written ← match c.source.body.logical, op.windows? with
-    | some _, some xs => Windows.arguments xs
-    | _, _ => pure op.operands
-  let args ← liftM (forwarded written (formals.map (·.name)) id)
+  let (args,windows) ← supplied op c.source.body.logical.isSome (formals.map (·.name))
   if c.source.body.logical.isSome then
     if let some callee := signature then freshResults callee args
-  return ⟨signature, args, args.map (← get).scope.names.argument⟩
+  return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
 private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals op target
   let kind ← liftM (policyName op.policy args.supplied)
-  effect site kind (target :: args.places) edge
+  let command := effect site kind (target :: args.places) edge
+  let some rows := args.windows? | return ← command
+  let names := (← get).scope.names
+  let first ← checkpoint site
+  command
+  let last ← checkpoint site
+  let plan := Windows.Plan.mk op target names rows.val rows.property first last
+  modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
 private def parts (op : String) (args : List String) : Read (List String) := do
   if op != "pack" && op != "unpack" then return args
@@ -85,12 +101,13 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
     else if Source.selector op (i+1) then n
     else env.argument n
 
-def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let c ← read
+def invokes (c : Context) (op : Operation) :=
+  !(op.policy matches .infer) || (c.source.body.logical.isSome && c.calls.contains (Source.Targets.name (resolveTarget c op.target)))
+
+private def performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
   let logical := c.source.body.logical.isSome
-  let call := !(op.policy matches .infer) || (logical && c.calls.contains (Source.Targets.name target))
-  if call then return ← invoke site op target edge
+  if invokes c op then return ← invoke site op target edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
       if Identifier.valid dst then discard <| ensure dst "word"
@@ -99,5 +116,65 @@ def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := 
   if logical && ["clear", "drop"].contains target && args.length > 1 then
     for arg in args do effect site target [arg]
   else effect site target args edge
+
+def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+  performIn (← read) site op edge
+
+private theorem supplied_window {op : Operation} {given : Option (Written op)}
+    (source : op.windows? = some terms) (read_ : ((supplied op true fs).run ctx).run s = .ok ((args,given),t)) :
+    ∃ w, given = some w := by
+  unfold supplied at read_
+  simp only [↓reduceIte] at read_
+  split at read_
+  · obtain ⟨⟨_,_⟩,_,eq⟩ := Core.Result.bind_ok read_
+    cases eq
+    exact ⟨_,rfl⟩
+  · rename_i fail
+    rw [source] at fail
+    cases fail
+
+private theorem actuals_window {op : Operation} {row : Actuals op}
+    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
+    (read_ : ((actuals op target).run ctx).run s = .ok (row,t)) : ∃ w, row.windows? = some w := by
+  unfold actuals at read_
+  obtain ⟨⟨sig,t'⟩,_,next⟩ := Core.Result.bind_ok read_
+  obtain ⟨⟨⟨args,w⟩,state⟩,origin,after_⟩ := Core.Result.bind_ok next
+  rw [logical] at origin
+  obtain ⟨v,rfl⟩ := supplied_window source origin
+  dsimp only at after_
+  simp only [logical,↓reduceIte] at after_
+  cases sig with
+  | none => cases after_; exact ⟨v,rfl⟩
+  | some _ =>
+    obtain ⟨_,_,eq⟩ := Core.Result.bind_ok after_
+    cases eq
+    exact ⟨v,rfl⟩
+
+private theorem invoke_window {op : Operation}
+    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
+    (read_ : ((invoke site op target edge).run ctx).run s = .ok ((),done)) :
+    ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = target ∧ p.args.written = terms := by
+  obtain ⟨⟨args,_⟩,origin,rest⟩ := Core.Result.bind_ok read_
+  obtain ⟨w,got⟩ := actuals_window logical source origin
+  obtain ⟨⟨_,state⟩,_,choice⟩ := Core.Result.bind_ok rest
+  simp only [got] at choice
+  obtain ⟨⟨a,_⟩,_,more⟩ := Core.Result.bind_ok choice
+  obtain ⟨_,_,more⟩ := Core.Result.bind_ok more
+  obtain ⟨⟨b,_⟩,_,last⟩ := Core.Result.bind_ok more
+  cases last
+  refine ⟨⟨op,target,state.scope.names,w.val,w.property,a,b⟩,?_,rfl,rfl,Option.some.inj (w.property.symm.trans source)⟩
+  simp
+
+/-- Both an explicit invocation and a visible callee selected by
+    implicit invocation record the parsed window expressions. -/
+theorem window_recorded {op : Operation} {ctx : Context}
+    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
+    (visible : invokes ctx op = true)
+    (read_ : ((perform site op edge).run ctx).run s = .ok ((),done)) :
+    ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
+  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at read_
+  unfold performIn at read_
+  simp only [visible,↓reduceIte,bind_pure] at read_
+  exact invoke_window logical source read_
 
 end Vive.Compiler.Correspondence.Framed

@@ -44,9 +44,21 @@ run_cmd
   -- The complete emitted text selects a loop with macros. The
   -- size and unoptimized branches retain the scalar worker.
   let le ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/le.vive"
-  discard <| IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some false))
+  for op in Reference.Library.Endian.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.Endian.certify le op.name (request mode) .little op (some false))
+  for wide in [false,true] do
+    unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
   let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
   discard <| IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some false))
+  let hot ← IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some true))
+  -- A premature return in the speed profile's copied loop would
+  -- corrupt long keys while preserving every fallback instruction.
+  let mutate := fun text : String => String.intercalate "\n" ((text.splitOn "\n").map fun line =>
+    if (line.splitOn "_ordered_").length > 1 && (line.splitOn ".data[").length > 1 then (line.splitOn ":").head! ++ ": return false;" else line)
+  let changed := {hot.code.product.unit with definitions := hot.code.product.unit.definitions.map mutate}
+  if (Native.ViewC.Group.readGroup hot.code.graph "window" hot.code.header.wrapper.target changed).isOk then
+    throwError "accepted a copied loop that refuses every long key"
 
   -- Four calls share a helper whose shifted 32-bit locals are
   -- justified by the field widths supplied by every caller.

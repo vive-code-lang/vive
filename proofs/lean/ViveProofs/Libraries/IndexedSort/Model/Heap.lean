@@ -34,6 +34,20 @@ structure Best (ord : Order α) (xs : Sequence α) (n p c : Nat) : Prop where
   inside : c < n
   largest : ∀ k, Child p k → k < n → ord.le (xs k) (xs c)
 
+theorem Best.left (inside : 2*i+1 < n)
+    (ge : 2*i+2 < n → o.le (xs (2*i+2)) (xs (2*i+1))) : Best o xs n i (2*i+1) := by
+  refine ⟨.inl rfl,inside,?_⟩
+  rintro k (rfl|rfl) h
+  · exact o.refl _
+  · exact ge h
+
+theorem Best.right (inside : 2*i+2 < n)
+    (ge : o.le (xs (2*i+1)) (xs (2*i+2))) : Best o xs n i (2*i+2) := by
+  refine ⟨.inr rfl,inside,?_⟩
+  rintro k (rfl|rfl) _
+  · exact ge
+  · exact o.refl _
+
 /-- Only the current parent's outgoing edges may violate heap order.
     Its own parent already dominates the candidate grandchildren. -/
 structure Gap (ord : Order α) (xs : Sequence α) (first stop current : Nat) : Prop where

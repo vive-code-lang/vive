@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Collection
-import Vive.Surface.Frame.Family.Render
+import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
@@ -68,56 +68,39 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
 
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
-  let mut rows : Array ExpandedRow := #[]
+  let mut out : FamilyOutput.Buffer := {}
   let (lines,hidden) := Source.Comments.templateRows source
   let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
-  let families ← if lines.any defines then do
-    let own ← Collection.run path lines hidden
-    pure (own.fold (fun env n f => env.insert n f) imports)
-    else pure imports
-  let mut arithmetic := Source.WordArithmetic.checked
+  let families ← Collection.scope path lines hidden imports
   let mut expanded := false
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
     if hidden.contains (i+1) then
-      rows := rows.push ⟨line,{number := i+1}⟩
+      out := {out with rows:=out.rows.push ⟨line,{number := i+1}⟩}
       i := i+1
     else if hasCodeLookup line.toSubstring then
       let generated ← codeLookup path lines i
-      rows := rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)
+      out := {out with rows:=out.rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)}
       expanded := true
       i := i+1
     else if defines line then
       expanded := true
       i := FamilyBody.limit lines (i+1)
     else if FamilyDirective.starts line.toSubstring "instantiate" then
-      let ⟨_,family,bindings⟩ ← DeclarationFamily.application path line (i+1) families
-      let mut mode := family.arithmetic
-      if mode != arithmetic then
-        rows := rows.push ⟨arithmeticLine mode,{number := i+1}⟩
-      for j in [:family.body.size] do
-        let row ← family.expandRow j bindings
-        mode := (arithmeticMode? row.text.toSubstring).getD mode
-        rows := rows.push row
-      if mode != arithmetic then
-        rows := rows.push ⟨arithmeticLine arithmetic,{number := i+1}⟩
+      let use ← DeclarationFamily.application path line (i+1) families
+      out ← FamilyOutput.named use (i+1) out
       expanded := true
       i := i+1
-    else if !FamilyDirective.selection line.toSubstring then
-      arithmetic := (arithmeticMode? line.toSubstring).getD arithmetic
-      rows := rows.push ⟨line,{number := i+1}⟩
-      i := i+1
+    else if FamilyDirective.selection line.toSubstring then
+      let block ← StaticBlock.read path lines i
+      out ← FamilyOutput.selected path block out
+      expanded := true
+      i := block.body.stop
     else
-      let ⟨f,body⟩ ← StaticBlock.read path lines i
-      expanded := true
-      i := body.stop
-      for values in f.rows do
-        let bindings := Substitution.environment f.names values
-        for j in [:body.rows.size] do
-          let row ← body.expandRow path j bindings
-          arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
-          rows := rows.push row
+      out := out.add ⟨line,{number := i+1}⟩
+      i := i+1
+  let mut rows := out.rows
   let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring
   if rows.any invokes then
     -- Family instantiation changes physical row numbers. Route fragment

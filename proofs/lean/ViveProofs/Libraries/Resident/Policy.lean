@@ -23,6 +23,18 @@ def Policy (p : Checked) (q : CheckedProc) (w : Window) :=
 
 namespace Natural
 
+abbrev defaultPolicy := Value.record []
+
+theorem dropPolicy (site : q.code[pc]? = some (.step (.drop i) y z))
+    (read : liveAt (packed n s) i = .ok defaultPolicy)
+    (next : At p pol q n y m (Bank.set s i none) P) : At p pol q n pc m s P := by
+  refine At.clear site i ?_ next
+  simp [runOp,read,release,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+
+def window (plan : StructuralKeys.Plan) (xs : Storage) (cap : Nat) (first count : UInt64)
+    (inside : first.toNat + count.toNat ≤ xs.size) (addressable : first.toNat + count.toNat ≤ UInt64.size) : Window :=
+  ⟨xs,cap,first,count,defaultPolicy,inside,addressable,plan.Ready,plan.order,False⟩
+
 def keysCode (key : String) : List Instr :=
   [.step (.set 3 (.lit 1)) 1 1,
    .step (.call key [] [0, 1, 3] []) 2 2,

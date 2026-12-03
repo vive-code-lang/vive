@@ -41,7 +41,7 @@ theorem fallback (large : 16 < hi-lo) (b : Bank) :
   obtain ⟨_,_,_,_,ran,ys,stop,rfl,rfl,rfl,valid,deny,groups⟩ :=
     Gather.run (lo := lo) g.engine accepts g.grouping limit live (by omega)
   refine At.call g.gather (g.body.site 16) (fun s => (s.set 0 (w.root ys)).set 10 (stop.bind reg))
-    ran rfl (by exact Nat.le_refl 7) (restore_two (by simp) (by simp) rfl) ?_
+    ran rfl (by exact Nat.le_refl 7) (restore_pair (by simp) (by simp) rfl) ?_
   have changed := groups.edits (Nat.le_refl lo)
   cases stop with
   | none => exact refused g valid (deny rfl) changed rfl

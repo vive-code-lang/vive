@@ -65,7 +65,7 @@ theorem reused_source (published : Published p) (ran : sourceGraph? p all = .ok 
   obtain ⟨ts,inv⟩ := invoked impl entire site
   have noMethod : graph.methods.lookup n = none := method ▸ method_absent ok site
   obtain ⟨d,hit⟩ := retained_call workers (kept.lookup mem) inv noMethod
-  exact ⟨noMethod,by rw [hit]; rfl⟩
+  exact ⟨by rw [hit]; rfl,by simp [noMethod]⟩
 
 theorem reused_inferred (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
     (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b) :

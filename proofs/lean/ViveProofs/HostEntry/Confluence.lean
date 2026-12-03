@@ -69,7 +69,7 @@ theorem Selection.source {source : String} (s : Selection p name) (compiled : Vi
   s.observed (source_products compiled) done
 
 private theorem restore (c : Workers src g name) (valid : c.input args m)
-    (route : g.procs.any Capabilities.usesSchedule ∨ Serial.replayable g) (caps : Capabilities.checkCallable g = .ok ())
+    (route : g.procs.any Capabilities.usesSchedule ∨ Serial.replayable g) (caps : Capabilities.checkCallableRoot g c.proc.decl.name = .ok ())
     (first : (Interference.Source.entry g {} policy c.proc args m).run ticks = .ok (.returned stop hs bs,w)) :
     let time := (Interference.Source.entry g {} policy c.proc args m).time ticks
     ∃ fuel, 4*fuel ≤ 5*time ∧ Scheduler.callable g c.proc args policy fuel m = .ok (stop,w.memory) := by

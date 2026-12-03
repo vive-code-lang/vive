@@ -2,7 +2,7 @@
 import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
-import ViveProofs.ABI.Mapped.Host.Runtime
+import ViveProofs.ABI.Mapped.Host.Profile
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -141,5 +141,29 @@ run_cmd
   let bad := {unit_ with definitions := unit_.definitions.map (·.replace "ct_begin(" "ct_write(")}
   if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "begin" symbol bad).isOk then
     throwError "accepted the wrong transaction provider"
+
+open Vive.C.Mapped.Body in
+run_cmd
+  let name := "sum_pairs"
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  let cert ← IO.ofExcept (Host.Profile.verifyFiles files name)
+  let space : Space := {
+    width := fun _ => 8
+    member := fun ptr path =>
+      if path == ["field_value"] && 4096 ≤ ptr && ptr < 4136 then some (.integer (ptr.toNat - 4096)) else none
+    byte := fun _ => none }
+  for fast in [false,true] do
+    let side := (cert.profiles.choose fast).artifact
+    let defs := parseUnit side.product.unit.definitions
+    for count in [2,3] do
+      let cells := [Datum.sequence ⟨4096,5⟩,.word count]
+      let .returned true result := Vive.C.Mapped.Body.run space defs 60
+        (start defs side.result.image.wrapper.call.target (cells[·]?)) | throwError "pair worker failed"
+      unless result 2 == some (.word 48) do throwError "sum includes an incomplete pair"
+  let hot := cert.profiles.hot.artifact
+  let bad := hot.product.unit.definitions.map (·.replace ".len / UINT64_C(2)" ".len / UINT64_C(1)")
+  let inv := Vive.Core.Native.MappedC.Bodies.inventory hot.graph hot.binding bad
+  if (Vive.Core.Native.MappedC.Bodies.attach inv name hot.result.image.wrapper).isOk then
+    throwError "accepted a count admitting out-of-bounds pairs"
 
 end ViveChecks.Mapped

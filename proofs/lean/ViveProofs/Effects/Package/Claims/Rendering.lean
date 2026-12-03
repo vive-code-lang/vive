@@ -13,7 +13,7 @@ variable {M : Type → Type} [Monad M] [MonadExceptOf IO.Error M] {o : Manifest.
 inductive Rendered (scope : Scope) (units : Forwarding.Units) (d : Decl) : Decl → Prop where
   | same : Rendered scope units d d
   | call (src : d.value = .function f) (body : f.body = .forwarding t bindings)
-      (expansion : Physical.Expansion scope units d t ds name base fn) :
+      (expansion : Physical.Expansion scope contracts units d t ds name base fn) :
       Rendered scope units d {d with value := .function fn}
 
 theorem Rendered.same_of_plain (r : Rendered s units d out) (value : d.value = .function f) (plain : Physical.Plain f.body) :
@@ -36,7 +36,7 @@ theorem Rendered.bounds (r : Rendered s units d out) (value : d.value = .functio
       (f.effects.isSome → g.effects = f.effects) ∧ (InBody g.body ↔ InBody f.body) := by
   cases r with
   | same => exact ⟨f,value,rfl,rfl,fun _ => rfl,Iff.rfl⟩
-  | @call _ target bs ds _ _ fn src body step =>
+  | @call _ target bs _ ds _ _ fn src body step =>
     cases DeclValue.function.inj (value.symm.trans src)
     have raw : (ds.get! d.name.text).decl.value = .function f := by rw [step.selected,value]
     obtain ⟨params,lim⟩ := step.resolves.implementation raw
@@ -45,7 +45,7 @@ theorem Rendered.bounds (r : Rendered s units d out) (value : d.value = .functio
 
 private theorem selected (cap : Manifest.Captured o pkg ordinary specs docs trace i)
     (run : Preparation.Run i provider retain deps t result) (impl : Implements i c) (src : Issued i t.imported.env deps c r)
-    (loc : Present t.sources.sources c.file.disk r) (batch : Physical.Batch i.scope t.inputs ds st out)
+    (loc : Present t.sources.sources c.file.disk r) (batch : Physical.Batch i.scope t.imported.env.signatures t.inputs ds st out)
     (alias_ : Forward.Alias ds r.name.text) : (ds.get! r.name.text).decl = r := by
   obtain ⟨f,target,bs,found,route⟩ := alias_
   rcases Physical.original batch.declarations found with ⟨a,hit,form⟩|⟨_,_,_,_,done_,_⟩
@@ -57,7 +57,7 @@ private theorem selected (cap : Manifest.Captured o pkg ordinary specs docs trac
 
 theorem render (cap : Manifest.Captured o pkg ordinary specs docs trace i)
     (run : Preparation.Run i provider retain deps t result) (impl : Implements i c) (src : Issued i t.imported.env deps c r)
-    (loc : Present t.sources.sources c.file.disk r) (fw : resolveForwards t.inputs i.scope = .ok out) :
+    (loc : Present t.sources.sources c.file.disk r) (fw : resolveForwards t.inputs i.scope t.imported.env.signatures = .ok out) :
     ∃ d, Present out c.file.disk d ∧ Rendered i.scope t.inputs r d := by
   have local_ := Preparation.entering loc
   by_cases quiet : Forwarding.requests t.inputs = #[]

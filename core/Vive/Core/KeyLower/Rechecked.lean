@@ -52,16 +52,8 @@ private theorem joined (input : Forward p.procs) (done : parallelProviders p [] 
     have mono := (input d hit).resolve_right (fun ⟨_, no⟩ => by rw [no] at native; contradiction)
     exact .inl (ps.trans mono)
 
-private theorem unexpanded (done : ExclusiveSlices.lower p hs es name retain = .ok (q,ws,none,rs)) : q = p := by
-  simp only [ExclusiveSlices.lower, pure_bind] at done
-  split at done
-  · repeat' obtain ⟨_, _, done⟩ := bind_ok done
-    cases done
-  · cases done
-    rfl
-
 private theorem bound_params (initial : Headers p)
-    (done : Admission.bindBodies p true {} none = .ok bound) (simple : bound.authored = none) :
+    (done : Admission.bindBodies p true {} none = .ok bound) :
     ∀ d ∈ bound.source.procs, d.params = [] := by
   obtain ⟨trace⟩ := Admission.scope_trace done
   have src : Forward trace.expanded := by
@@ -80,10 +72,8 @@ private theorem bound_params (initial : Headers p)
       cases made
       exact .inl ((recheck expanded).trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
         cases eq : d.byteMap <;> simp [eq] at *)))
-  have lower := trace.split
-  rw [simple] at lower
   have start := trace.bind
-  rw [unexpanded lower] at start
+  rw [trace.rechecked.1] at start
   have headers := installed (joined src trace.providers) start
   intro q member
   obtain ⟨d,hit,origin⟩ := trace.owned member
@@ -102,16 +92,14 @@ private theorem declared (rs : List Record) (d : Proc) : (Admission.declaredCont
   unfold Admission.declaredContract
   split <;> rfl
 
-/-- Rechecking a concrete image retains its substituted headers when the
-    child-slice authoring pass introduces no additional declarations. -/
+/-- Rechecking a concrete image retains its substituted headers. -/
 theorem ConcreteImage.recheck_parameters (image : ConcreteImage)
     (concrete : Headers image.program) (done : image.recheck = .ok checked)
-    (ordinary : ∀ b, Admission.bindBodies image.program true {} none = .ok b → b.authored = none)
     (member : q ∈ checked.procs) : q.decl.params = [] := by
   obtain ⟨unit, prepared, rfl⟩ := image.recheck_prepared done
   have names := Admission.prepared_contracts prepared
   obtain ⟨bound, got, prepared⟩ := bind_ok prepared
-  have params := bound_params concrete got (ordinary _ got)
+  have params := bound_params concrete got
   obtain ⟨⟨_,_⟩,_,prepared⟩ := bind_ok prepared
   cases prepared
   have owns := List.mem_map_of_mem (f := fun q : CheckedProc => Admission.contract q.decl) member

@@ -39,7 +39,7 @@ def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface
    codes := env.codes.includeDirect provider.codes,
    shapes := env.shapes.includeDirect provider.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
-   families := provider.families.fold (fun m n f => m.insert n f) env.families}
+   families := env.families.union provider.families}
 
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {env.importFields provider with calls := env.calls.withLocals provider.calls}
@@ -324,21 +324,20 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   return input
 partial_fixpoint
 
-private abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
+abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
 
-private def Files.availableFamilies (files : Files) : Except String FamilyMap := do
-  let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
-  for (file,src) in files.texts do
+def Files.availableFamilies (files : Files) : Except String FamilyMap :=
+  files.texts.foldlM (init := {}) fun available (file,src) => do
     if Rows.any src Surface.Frame.FamilyDirective.defines then
-      available := available.insert file (← Surface.Frame.declarationFamilies file src)
-  return available
+      return available.insert file (← Surface.Frame.declarationFamilies file src)
+    else return available
 
-private def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String) :
-    Surface.Frame.DeclarationFamilies := Id.run do
-  let mut families := {}
-  for dep in files.dependencies.getD file [] do
-    if let some defs := available[dep]? then families := defs.fold (fun m n f => m.insert n f) families
-  return families
+def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String) :
+    Surface.Frame.DeclarationFamilies :=
+  (files.dependencies.getD file []).foldl (init := {}) fun families dep =>
+    match available[dep]? with
+    | none => families
+    | some defs => families.union defs
 
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/

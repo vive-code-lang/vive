@@ -46,7 +46,7 @@ private theorem parts (env : Imports) : (frame (visible env)).methods = env.meth
 
 private theorem binding_view (p recheck env memo) :
     bindBodies p recheck (frame (visible env)) memo = bindBodies p recheck env memo := by
-  simp only [bindBodies,callScope,frames,names,find,aliasLookup,(parts env).1,(parts env).2]
+  simp only [bindBodies,lowerSlices,callScope,frames,names,find,aliasLookup,(parts env).1,(parts env).2]
 
 theorem binding_eq (same : visible a = visible b) :
     bindBodies p recheck a memo = bindBodies p recheck b memo := by rw [←binding_view _ _ a,same,binding_view]

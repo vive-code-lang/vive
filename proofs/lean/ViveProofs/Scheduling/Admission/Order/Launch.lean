@@ -22,7 +22,7 @@ def ballot (s : Stamp) :=
 abbrev height (plan : Plan p) (q : CheckedProc) := level plan.rank q 0
 
 def eligible (plan : Plan p) (bound : Nat) (q : CheckedProc) :=
-  q.decl.name ∈ owners p ∧ conditional q ∧ 0 < height plan q ∧ height plan q = bound
+  (q.decl.name ∈ owners p ∧ q ∈ p.procs) ∧ conditional q ∧ 0 < height plan q ∧ height plan q = bound
 
 def valid (plan : Plan p) (bound : Nat) : Option Vote → Prop
   | none => True
@@ -52,7 +52,7 @@ theorem launched (cur : Focus plan a.frame a.stack limit) (yes : gate a)
   change level plan.rank _ _ = height plan a.frame.proc at eq
   have pos := more.cost
   simp only [choice,yes,↓reduceIte,Move,valid,remaining]
-  refine ⟨⟨inOwners cur.mem line,cond,eq ▸ pos,by have now := cur.here; unfold activeAt at now; omega⟩,?_⟩
+  refine ⟨⟨⟨inOwners cur.mem line,cur.mem⟩,cond,eq ▸ pos,by have now := cur.here; unfold activeAt at now; omega⟩,?_⟩
   simp only [Scheduler.active,Interleaving.hit line] at done
   split at done
   · cases done

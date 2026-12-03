@@ -72,7 +72,7 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
 private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.deadlockFree ||
   q.decl.body.any (fun line => line.isolatedCall || line.effectLimit.isSome)
 
-private def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
+def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
   if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _ | .restricted ..) then some <$> p.callRestrictions instances .concurrent else pure none
 
 -- Intrinsic destinations require settlement even in a monomorphic program
@@ -88,15 +88,18 @@ private def hasDestinations (p : Checked) :=
     p.procs.any (fun q => q.decl.args.any (fun s => ownsDestination s.ty) ||
       q.decl.locals.any (fun s => ownsDestination s.ty))
 
+/-- Programs with structural or conditional obligations run their inference graph. -/
+@[inline] def needsInference (p : Checked) :=
+  p.records.any (fun r => r.isResource || r.isHostOwned) ||
+    p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p || hasDestinations p
+
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
-  if p.records.any (fun r => r.isResource || r.isHostOwned) ||
-      p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p || hasDestinations p then do
+  if needsInference p then do
     let faults ← p.callRestrictions instances .noFault
     let workers ← workerRestrictions p instances seeds
     let ctx := Context.ofProgram p faults workers
     let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults))
-    let graph := Graph.ofBodies nodes
-    {graph with roots := seeds ++ graph.roots}.solve ctx
+    (Graph.seeded nodes seeds).solve ctx
   else pure {}
 
 end Vive.Core.Requirements

@@ -86,12 +86,7 @@ theorem Layout.compares (g : Layout p q) (worker_ : Policy p g.cmp.proc w) : Com
       refine dropRef (body.site 5) y rfl ?_
       refine dropRef (body.site 6) x rfl ?_
       refine At.call g.decode (body.site 7) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
-        rfl (by exact Nat.le_refl 2) ?_ ?_
-      · refine restore_bank ?_ ?_
-        · rfl
-        intro i h
-        simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at h
-        simp [Bank.set,Bank.put,Ne.symm h.1,Ne.symm h.2]
+        rfl (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
       exact At.finish (body.site 8) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨n,out⟩ := result_
   exact ⟨n,r,out,post⟩

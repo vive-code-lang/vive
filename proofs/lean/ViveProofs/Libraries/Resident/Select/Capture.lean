@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Select.Natural
+import ViveProofs.Libraries.Resident.Capture
 
 namespace ViveProofs.Libraries.Resident
 
@@ -35,48 +36,14 @@ def policy? (p : Checked) (q : CheckedProc) : Option (PolicyWorker p q) :=
     return ⟨ty,policy,h,impl⟩
   | _ => none
 
-def applies (q : CheckedProc) := q.decl.sourceName == naturalName || q.decl.sourceName == policyName
+def family : Family :=
+  ⟨⟨naturalName,NaturalWorker,natural?⟩,⟨policyName,fun _ => PolicyWorker,fun _ => policy?⟩⟩
 
-/-- The applicable set consists of every retained specialization of
-    either source worker, even when a caller selects several policies. -/
-structure Verified (rs : List Record) (p : Checked) (q : CheckedProc) : Prop where
-  natural : q.decl.sourceName = naturalName → Nonempty (NaturalWorker rs p q)
-  byOrder : q.decl.sourceName = policyName → Nonempty (PolicyWorker p q)
-
-private def one (rs : List Record) (p : Checked) (q : CheckedProc) : Except String (PLift (Verified rs p q)) := do
-  if name : q.decl.sourceName = naturalName then
-    let some worker := natural? rs p q | throw s!"{q.decl.name}: expected natural rank selection"
-    return ⟨⟨fun _ => ⟨worker⟩,fun h => by rw [name] at h; contradiction⟩⟩
-  else if custom : q.decl.sourceName = policyName then
-    let some worker := policy? p q | throw s!"{q.decl.name}: expected rank selection by a comparator"
-    return ⟨⟨fun h => (name h).elim,fun _ => ⟨worker⟩⟩⟩
-  else
-    return ⟨⟨fun h => (name h).elim,fun h => (custom h).elim⟩⟩
-
-private def each (rs : List Record) (p : Checked) : (qs : List CheckedProc) →
-    Except String (PLift (∀ q ∈ qs, Verified rs p q))
-  | [] => .ok ⟨by simp⟩
-  | q::qs => do
-    let head ← one rs p q
-    let tail ← each rs p qs
-    return ⟨by
-      intro worker h
-      rcases List.mem_cons.mp h with rfl|rest
-      · exact head.down
-      · exact tail.down _ rest⟩
-
-structure Certificate (files : Vive.Source.Files) (root : String) where
-  source : Surface.Translation files root
-  verified : ∀ q ∈ source.selected.graph.procs, Verified source.input.records source.selected.graph q
-
-def Certificate.workers (g : Certificate files root) := g.source.selected.graph.procs.filter applies
-
-def check (rs : List Record) (p : Checked) := each rs p p.procs
-
-def certify (files : Vive.Source.Files) (root : String) : Except String (Certificate files root) := do
-  let src ← Surface.certify files root
-  let h ← check src.input.records src.selected.graph
-  return ⟨src,h.down⟩
+abbrev applies := family.applies
+abbrev Verified := family.Verified
+abbrev Certificate := family.Certificate
+abbrev check := family.check
+abbrev certify := family.certify
 
 end Select
 
