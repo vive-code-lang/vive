@@ -27,3 +27,8 @@ run_cmd
   let translation ← IO.ofExcept (Whole.certify proof.catalog sel)
   if (Diagnostics.check translation).isOk || (Diagnostics.checkOrigins files sel).isOk then
     throwError "accepted a fault moved to its declaration header"
+
+  -- The lexical fault lies inside a lifted closure on the same physical
+  -- line as its declaration. Check the recorded token column as well.
+  let callback ← Vive.Source.load "../../core/tests/integration/foreign_callback/lines.vive"
+  discard <| IO.ofExcept (Diagnostics.certify callback "cancel")

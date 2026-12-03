@@ -23,14 +23,25 @@ def names (u : Source.Module) (d : Source.Declaration) (original : Proc) : Prop 
 
 def explicit (words : List String) := (Source.statement words).2 = ["fault"]
 
+/-- A framed fault is written as a call, possibly inside another
+    statement. Confirm both the physical spelling at the emitted column
+    and the lexed empty argument list at that position. -/
+def CallsFault (l : Source.Line) (text : String) : Prop :=
+  let ts := (Vive.Surface.lexFrame "" text l.number).toOption.getD #[]
+  l.column > 0 ∧ (text.drop (l.column - 1)).take 5 = "fault" ∧
+    ∃ i ∈ List.range ts.size, ts[i]?.map (·.column) = some l.column ∧
+      ts[i]?.map (·.text) = some "fault" ∧ ts[i+1]?.map (·.text) = some "(" ∧
+      ts[i+2]?.map (·.text) = some ")"
+
+instance : Decidable (CallsFault l text) := by unfold CallsFault; infer_instance
+
 /-- One originating operation in a specific procedure. Both the declaration
     reader and the independently inspected physical source line identify an
     explicit fault. A label and a trailing comment are permitted. -/
 def Written (texts : Source.Texts) (modules : List Source.Module) (original : Proc) (location : String) :=
   ∃ u ∈ modules, ∃ d ∈ u.declarations.toList, names u d original ∧
     ∃ l ∈ d.body.toList, explicit l.words ∧ location = address u l ∧
-      ((textAt texts (fileOf u l) l.number).map fun line => (Source.statement (Source.tokens line)).2) =
-        some ["fault"]
+      ∃ text ∈ (textAt texts (fileOf u l) l.number).toList, explicit (Source.tokens text) ∨ CallsFault l text
 
 instance : Decidable (Written texts modules original location) := by
   unfold Written names explicit

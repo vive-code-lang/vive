@@ -83,7 +83,7 @@ private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line
   appendResolved d line right (b ++ ["->",ny,nn])
 
 private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
-  let line : Core.Line := {location := line.location,content := line.content}
+  let line := Frontend.locatedLine d.origin line
   let line ← ByteFields.resolveLine s.byteFields (FieldProjection.recordReceiver d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
