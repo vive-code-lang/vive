@@ -22,20 +22,6 @@ theorem reusable_keys (h : reusableBody p q) : Keyless q := by
   have checked := Array.any_eq_false.mp none_ pc bound
   cases key : keyOperand? q.code[pc] <;> simp [key] at *
 
-private theorem loop {xs : List α} {step : α → σ → Result (ForInStep σ)}
-    (done : forIn xs initial step = .ok result) (P : σ → Prop) (start : P initial)
-    (moved : ∀ x a b, P a → step x a = .ok b → match b with | .done c | .yield c => P c) :
-    P result := by
-  induction xs generalizing initial with
-  | nil => cases done; exact start
-  | cons x xs ih =>
-    rw [List.forIn_cons] at done
-    obtain ⟨next, first, last⟩ := bind_ok done
-    have valid := moved _ _ _ start first
-    cases next
-    · cases last; exact valid
-    · exact ih last valid
-
 private def waiting {α} (s : MProd (Option (Option Checked)) α) := ∀ g, s.1 ≠ some (some g)
 
 theorem sourceGraphWith_workers {P : CheckedProc → Prop} (source : ∀ n q, find n = .ok q → reuse q → P q)
@@ -44,8 +30,8 @@ theorem sourceGraphWith_workers {P : CheckedProc → Prop} (source : ∀ n q, fi
   unfold sourceGraphWith at made
   obtain ⟨a, selected, made⟩ := bind_ok made
   have first : waiting a ∧ ∀ q ∈ a.2, P q := by
-    refine loop selected (fun s => waiting s ∧ ∀ q ∈ s.2, P q) (by simp [waiting]) ?_
-    intro inst buf next valid h
+    refine forIn_inv selected (fun s => waiting s ∧ ∀ q ∈ s.2, P q) (by simp [waiting]) ?_
+    intro inst _ buf next valid h
     dsimp only at h
     split at h
     · cases h
@@ -59,8 +45,8 @@ theorem sourceGraphWith_workers {P : CheckedProc → Prop} (source : ∀ n q, fi
   case some => cases made; exact (first.1 _ stop).elim
   obtain ⟨b, scanned, made⟩ := bind_ok made
   have last : waiting b := by
-    refine loop scanned waiting (by simp [waiting]) ?_
-    intro q buf next _ h
+    refine forIn_inv scanned waiting (by simp [waiting]) ?_
+    intro q _ buf next _ h
     obtain ⟨_, _, h⟩ := bind_ok h
     split at h <;> cases h <;> simp [waiting]
   cases stop : b.1 <;> simp only [stop, pure_bind] at made
