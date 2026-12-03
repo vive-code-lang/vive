@@ -2,6 +2,9 @@
 #define VIVE_CORE_H
 
 #include <stdbool.h>
+#ifndef __cplusplus
+#include <stdalign.h>
+#endif
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>

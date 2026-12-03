@@ -84,7 +84,7 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     let n := s!"n{i}"
     let x := s!"x{i}"
     if let some (elem, writable) := Object.address? s then
-      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % _Alignof({layout.ctype elem})")
+      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({layout.ctype elem})")
       footprints := footprints.push (writable, s!"{x}, sizeof *{x}")
       continue
     match s.ty with

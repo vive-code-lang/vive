@@ -184,9 +184,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
+  let plainValue := fun ty => (ObjectShape.ofType g.records ty).isOk
   let scalarLeaf := fun (q : CheckedProc) =>
-    (dependencies q).isEmpty && q.decl.slots.all fun s =>
-      (ObjectShape.ofType g.records s.ty).isOk
+    (dependencies q).isEmpty && q.decl.slots.all fun s => plainValue s.ty
   let nodes := g.procs.map fun q =>
     let n := q.decl.name
     let inst := instances[n]?
@@ -276,11 +276,12 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       closure.mapM fun n => do
         let member := byName[n]!
         let localBody := member.decl.nativeLeaf.all (· matches .ambient _)
-        unless localBody && member.decl.slots.all (·.ty.isScalar) && !saves member && (env.getD n 0) &&& 12 == 0 do
-          throw s!"{entry.symbol} requires stateless scalar procedures for header inlining"
+        let plain := member.decl.slots.all fun s => plainValue s.ty.referent
+        unless localBody && plain && !saves member && (env.getD n 0) &&& 12 == 0 do
+          throw s!"{entry.symbol} requires stateless C value procedures for header inlining"
         pure (Body.pack member)
     else pure []
-    let records ← recordsFor g (wrapper.decl.slots.map (·.ty))
+    let records ← recordsFor g ((wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty))
     -- A direct host starts with fresh banks. Moves can import saved words
     -- through an open worker boundary, but never through this value ABI.
     let runtimeMask := if direct && !saves q then 8 else runtimeMask

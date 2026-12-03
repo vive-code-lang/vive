@@ -943,11 +943,15 @@ ratio = "vive_ratio"
 scale = "vive_scale"
 typed = "vive_typed"
 ambient_bits = "vive_ambient"
+accumulate = "vive_add"
 [native]
-inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient"]
+inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add"]
 """)
     src = app / "lib.vive"
     src.write_text("""places: word
+record Counter repr C value:word derive copy forget
+fn accumulate(edit dst:Counter, src:ref<Counter>)
+  dst.value = dst.value +% src.value
 fn scale(val x) -> y
   y = x *% 3
 fn ratio(x, d) -> q, r
@@ -972,6 +976,10 @@ fn ambient_bits a b -> bits
 #include <fenv.h>
 int main(void) {
     uint64_t q = 42, r = 43;
+    vv_obj_Counter a, b;
+    a.f0 = 4;
+    b.f0 = 3;
+    if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
     if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL

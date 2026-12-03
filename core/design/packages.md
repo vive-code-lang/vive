@@ -149,7 +149,7 @@ Choose `--kind shared` for a dynamic library. On macOS the install name defaults
 
 If the host build owns compilation, run `./vive package emit "$readers" -o "$products/c"`. It writes `package.h` and generated C. Use the report’s `units` list to compile the current files, `runtime` for required sources under `core/runtime` and `sources` for input dependencies. Include `core/runtime` and supply the foreign providers. Repeated emissions preserve timestamps for unchanged files and can leave older units in the directory. Emission needs the bodies of all reachable workers. For a relocatable CMake source bundle see [Python staging](../../python/README.md).
 
-### Inline a scalar export in a C or C++ caller
+### Inline an export in a C or C++ caller
 
 Select the public C symbols in the package manifest.
 
@@ -162,8 +162,9 @@ inline = ["vive_scale"]
 ```
 
 The generated header includes the checked procedure and its callees. Each
-must use only scalar slots and require no external provider, saved state or
-concurrent execution. Floating-point procedures retain their checked IEEE
+may use scalars, fixed arrays, `repr C` products and references to those
+values. It cannot require external providers, saved state or concurrent
+execution. Floating-point procedures retain their checked IEEE
 environment or explicitly trusted ambient policy. The package compiler
 rejects unsupported selections. Add the runtime header directory to the
 caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
