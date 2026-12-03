@@ -8,6 +8,8 @@ wait. A read checks the library's queued frames and buffered data before
 waiting on the socket, so a second delivery can be read without another
 publisher waking the file descriptor.
 
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build).
+
 Configure the paired FFmpeg build with `--enable-librabbitmq` and the
 `libamqp` protocol. Add `--enable-libvive-url-amqp` for the Surface adapter.
 The data demuxer, data muxer, file and pipe protocols support the CLI checks.
@@ -17,7 +19,7 @@ The registered differential uses an independent Python Pika client and a live,
 private broker. Give it an owner-readable file containing the broker URL.
 
 ```sh
-python3 ports/ffmpeg/avformat/protocols/amqp/check.py BUILD --url-file PRIVATE_FILE
+python3 ports/ffmpeg/avformat/protocols/amqp/check.py "$OUT" --url-file PRIVATE_FILE
 ```
 
 It checks exchange routing, the content type, transient and persistent delivery,

@@ -15,7 +15,9 @@ use their existing interfaces.
 | Basic and Digest challenges and responses | [auth.vive](auth.vive) |
 | Line framing, transfer coding, content decoding, ICY and seeks | [wire.vive](wire.vive), [stream.vive](stream.vive), [seek.vive](seek.vive) |
 
-Run `python3 ports/ffmpeg/avformat/protocols/http/check.py BUILD` on a build
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-url-http` in the candidate for [`libavformat/http.c`](ffmpeg.patch).
+
+Run `python3 ports/ffmpeg/avformat/protocols/http/check.py "$OUT"` on a build
 with sibling `stock/`, `vive/` and `link/` directories. Both FFmpeg builds need
 the data demuxer and muxer, pipe, HTTP, HTTPS with a TLS backend, and HTTP proxy.
 Enable zlib in both to exercise gzip and deflate through the command. The test

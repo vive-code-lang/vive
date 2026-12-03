@@ -4,4 +4,6 @@
 
 The adapter performs environment and file access, opens the resolved URL with the original flags, options and protocol restrictions, and forwards reads, seeks and closes to that child. M5 qualification used the system TLS backend, which FFmpeg requires to register the gateway protocols even when the gateway itself uses plain HTTP.
 
-`python3 ports/ffmpeg/avformat/protocols/gateway/check.py BUILD` runs both original and Surface-backed registries against a local HTTP gateway. It verifies the exact HTTP path, ranges, reads, relative configuration paths, invalid inputs, and output from the real `ffmpeg` command.
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-url-gateway` in the candidate for [`libavformat/ipfsgateway.c`](ffmpeg.patch).
+
+`python3 ports/ffmpeg/avformat/protocols/gateway/check.py "$OUT"` runs both original and Surface-backed registries against a local HTTP gateway. It verifies the exact HTTP path, ranges, reads, relative configuration paths, invalid inputs, and output from the real `ffmpeg` command.

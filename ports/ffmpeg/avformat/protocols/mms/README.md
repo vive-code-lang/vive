@@ -5,7 +5,9 @@ parser, stream index, and media reader. Surface owns request negotiation,
 stream selection, fragmentation, padding, keepalives, and time-seek rollback.
 The adapters supply FFmpeg's URL, allocation, and logging APIs.
 
-Run `python3 ports/ffmpeg/avformat/protocols/mms/check.py BUILD` with both
+From the Vive root, set `OUT` to the directory containing the [paired builds](../../../libraries.md#choose-the-build). Select `--enable-libvive-url-mms` in the candidate for [`libavformat/mms.c`](ffmpeg.patch).
+
+Run `python3 ports/ffmpeg/avformat/protocols/mms/check.py "$OUT"` with both
 registered protocols in the stock and checked builds. The local HTTP and binary
 MMS peers capture the actual requests. They stream a freshly muxed ASF file
 through FFmpeg and FFprobe and exercise failure paths with malformed replies.
