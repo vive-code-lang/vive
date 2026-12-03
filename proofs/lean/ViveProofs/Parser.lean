@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Expression
-import ViveProofs.Parser.Type
+import ViveProofs.Parser.ExpressionSyntax
 
 /-!
 # Production Surface parsing
@@ -14,5 +13,7 @@ qualified names and types with their original source locations.
 an inductive syntax over located tokens. It determines primary forms,
 calls, match values, postfix selectors, comparison grouping, all binary
 levels in S-EXPR-001 and the exact ending cursor. The block inside a
-spawned task is parameterized by its production read.
+spawned task is parameterized by its production read. `Expression.syntax`
+projects the result onto the named expression production of an EBNF
+supplying `expressionShapes` and a corresponding judgment for blocks.
 -/
