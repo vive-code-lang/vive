@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Exports.Conversion.BFloat16
+import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Expressions.Reader
@@ -82,3 +83,12 @@ run_cmd do
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request schema)
       count := count + 1
   IO.println s!"Certified all-input bfloat16 conversion laws on {count} emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Binary16 in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/binary16.vive"
+  for (name, mode) in [("f16_bits_to_f32_bits", Policy.raw),
+      ("f16_bits_to_quiet_f32_bits", .quiet), ("f16_bits_to_canonical_f32_bits", .canonical)] do
+    let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+    discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (widen mode))
+  IO.println "Certified all three binary16 widening policies on their emitted public C functions."
