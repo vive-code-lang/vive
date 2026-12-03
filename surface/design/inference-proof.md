@@ -541,6 +541,26 @@ and a matching compact query over its published header.
 forwarding declaration’s effects. [Source collection](../../proofs/lean/ViveProofs/Effects/Package/Collection.lean) ·
 [Authored query](../../proofs/lean/ViveProofs/Effects/Package/Authored.lean)
 
+The manifest loader emits one catalog per declared module and one
+input per Core or Surface body file, in manifest order.
+`Manifest.input_files` derives a receipt for its returned inputs.
+`Captured.file_order`, `module_order`, `file_owner` and `paths_eq`
+identify the file sequence, owning module and lexical/canonical path
+pairs. `Admitted.read` recovers the payload and its successful ordinary
+or mixed parser. `Captured.direct` and `Captured.forwarded` follow an
+acquired public declaration through compilation to a matching
+compact query. A forwarding terminal comes from a local source or a
+decoded dependency. `Manifest.input_query` derives registry ownership
+from the loader itself. The proof models successful reads by their
+returned values and the monad’s sequencing laws. It instantiates
+those laws for arbitrary state and for Lean IO. `Opened.located`
+identifies the package prefix check and the selected overlay or disk
+response. The filesystem supplies the path and text, and the physical
+declaration reader supplies the Core headers.
+[File acquisition](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Opening.lean) ·
+[Manifest receipt](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Capture.lean) ·
+[Loader to query](../../proofs/lean/ViveProofs/Effects/Package/Manifest.lean)
+
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
 and `a` keep their own names in either manifest order.

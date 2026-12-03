@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Core
 import Vive.Surface.Package.Materialize
-import Vive.Source.Module
+import Vive.Surface.Package.Manifest
 import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Package.CheckedSources
@@ -12,102 +12,6 @@ import Vive.Surface.Frame.Module
 
 namespace Vive.Surface.Package
 open Lean
-
-structure ModuleSpec where
-  name : String
-  «interface» : Option String := none
-  core : Option (List String) := none
-  surface : Option (List String) := none
-  deriving FromJson
-
-private def readFile (overlay : Std.HashMap String String) (root : System.FilePath) (identity file : String) : IO (String × String) := do
-  let path := root / file
-  let canonical ← ModuleGraph.overlayPath path
-  unless canonical.toString.startsWith (root.toString ++ "/") do
-    throw (IO.userError s!"{path}: source lies outside package {identity}")
-  let contents ← (overlay[canonical.toString]?).elim (IO.FS.readFile canonical) pure
-  return (canonical.toString,contents)
-
-/-- Parse each manifest unit once, with the authority of its declaring module. Both
-    the lexical and canonical file names enter the incremental cache's input set. -/
-def inputFiles (root : System.FilePath) (identity : String) (ordinary : List String)
-    (specs : List ModuleSpec) (external : List Json) (choices : Source.Implementations := {})
-    (overlay : Std.HashMap String String := {}) : IO Inputs := do
-  let root ← IO.FS.realPath root
-  let mut names : Std.HashSet String := {}
-  let mut disks := Std.HashSet.ofList ordinary
-  let mut modules := #[]
-  let mut units := #[]
-  let mut paths := #[]
-  let mut scope : Scope := {}
-  for ext in external do scope := scope.add (← IO.ofExcept (Interface.fromApi ext)) false
-  let mut frameCalls : Std.HashMap String Frame.Callable := {}
-  let mut physical : Std.HashMap String (String × String) := {}
-  let mut sources := []
-  for spec in specs do
-    for disk in spec.core.getD [] do
-      let src ← readFile overlay root identity disk
-      physical := physical.insert disk src
-      sources := src :: sources
-  let headers ← Source.declarationHeaders sources choices
-  for spec in specs do
-    if names.contains spec.name then throw (IO.userError s!"{identity}: duplicate module {spec.name}")
-    names := names.insert spec.name
-    let mut m : Interface := {package := identity,name := spec.name,path := "vive.toml"}
-    if let some filename := spec.interface then
-      let (path,src) ← readFile overlay root identity filename
-      paths := paths.push (root / filename).toString |>.push path
-      let unit ← IO.ofExcept (parseModule filename src .interface)
-      m ← IO.ofExcept ({m with path := filename}.collect unit filename false)
-    for (isSurface,files) in [(false,spec.core.getD []),(true,spec.surface.getD [])] do
-      for filename in files do
-        if disks.contains filename then throw (IO.userError s!"{identity}: duplicate source {filename}")
-        disks := disks.insert filename
-        let (path,src) ← if isSurface then readFile overlay root identity filename else pure physical[filename]!
-        paths := paths.push (root / filename).toString |>.push path
-        if isSurface && Frame.isModule src then
-          let ⟨values,frame⟩ ← IO.ofExcept (readModuleParts filename src (some path) .implementation)
-          let name := values.name.text
-          let parsed := if values.declarations.isEmpty then none else some values
-          if parsed.isSome then m ← IO.ofExcept (m.collect values filename true src)
-          unless name == spec.name do throw <| IO.userError s!"{filename}: expected module {spec.name}, found {name}"
-          let env ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit true)
-          m := (coreNames m filename env.calls).1
-          for (n,c) in env.calls.own do frameCalls := frameCalls.insert (memberName identity name n) c
-          for d in frame.unit.declarations do
-            if let some n := Frame.TypeNames.declared? d then
-              let sym := if frame.ordinary then memberName identity name n else n
-              m := {m with nominals := m.nominals.insert n sym}
-          units := units.push ⟨filename,spec.name,src,parsed,frame,[]⟩
-        else if isSurface then
-          let unit ← IO.ofExcept (parseModule filename src .implementation)
-          m ← IO.ofExcept (m.collect unit filename true src)
-          units := units.push ⟨filename,spec.name,src,unit,none,[]⟩
-        else
-          let calls := headers[path]!
-          let (owner,defs) := coreNames m filename calls
-          for (n,c) in calls.own do frameCalls := frameCalls.insert (memberName identity m.name n) c
-          m := owner
-          units := units.push ⟨filename,spec.name,src,none,none,defs⟩
-    let finalizers := Std.HashSet.ofList (m.types.toList.filterMap fun (_,d) =>
-      match d.value with | .resource (some f) => if d.isPublic then some f.text else none | _ => none)
-    if !finalizers.isEmpty then
-      for file in units do
-        if file.module != m.name then continue
-        let some src := file.parsed | continue
-        for d in src.declarations do
-          unless finalizers.contains d.name.text && !m.members.contains d.name.text do continue
-          let .function f := d.value | continue
-          let some result := f.result | IO.ofExcept (failAt file.disk d.name.toSite "S_SIGNATURE" "resource finalizer needs a result contract")
-          m ← IO.ofExcept <| m.insertMember ⟨d.name,false,f.params,result,f.effects.getD #[],f.exits⟩
-          m := {m with privateFinalizers := m.privateFinalizers.push d.name.text}
-    for (name,_) in m.schemes do
-      if m.members.contains name || m.types.contains name || m.core.contains name || m.forwards.contains name then
-        throw (IO.userError s!"{spec.name}: duplicate shared scheme declaration {name}")
-    modules := modules.push m
-    scope := scope.add m true
-  let (closed,publicModules) ← IO.ofExcept (closeExports scope modules)
-  return ⟨closed,publicModules,units,paths,frameCalls⟩
 
 /-- Keep the expanded headers and lexical names. Imported and private
     table declarations distinguish indexed calls from view loads. -/
