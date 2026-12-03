@@ -28,6 +28,7 @@ structure Pair (hot cold : Worker) where
   helpers : hot.helpers ⊆ cold.helpers
   entry : plan.label hot.entry = cold.entry
   initial : Initial plan hot cold
+  firstTime : plan.time hot.entry = none
   checked : ∀ pc src, hot.fetch pc = some src → Matched hot cold plan pc src
   absent : ∀ pc, hot.fetch pc = none → cold.fetch (plan.label pc) = none
 
@@ -43,29 +44,30 @@ private theorem emptyBlock (b : Block) : Need.block {} dst b = b := by
   cases b <;> simp [Need.block,emptyBody]
 
 def plain (w : Worker) : Pair w w :=
-  { plan := ⟨[],fun _ => {},id⟩
+  { plan := {keys:=[],need:=fun _ => {},label:=id}
     named := rfl
     extends_ := ⟨rfl,by simp⟩
     helpers := fun _ v => v
     entry := rfl
     initial := by simp [Initial]
+    firstTime := rfl
     checked := fun _ b hit => by
       refine ⟨b,hit,.usual ?_⟩
-      simp [Align,emptyBlock,Scoped.identity,Plan.keeps,Retains]
+      cases b <;> simp [Align,Plan.current,Ordered.restoreTest,emptyBlock,Scoped.identity,Plan.keeps,Retains,Plan.carries,Ordered.Carries,Ordered.Keeps]
     absent := fun _ h => h }
 
 def validate (hot cold : Worker) : Except String (Pair hot cold) := do
   if e : hot = cold then return e ▸ plain hot
   let p := propose hot cold
   if h : hot.name = cold.name ∧ Scoped.Extends hot cold ∧ hot.helpers ⊆ cold.helpers ∧
-      p.label hot.entry = cold.entry ∧ Initial p hot cold ∧ cold.fetch "" = none then
-    let ⟨named,vars,helpers,entry,start,unknown⟩ := h
+      p.label hot.entry = cold.entry ∧ Initial p hot cold ∧ p.time hot.entry = none ∧ cold.fetch "" = none then
+    let ⟨named,vars,helpers,entry,start,first,unknown⟩ := h
     let present ← Profiles.points hot cold p.label "unproved motion block"
       (fun pc src dst => checkPoint p hot cold pc dst src)
     have absent : ∀ pc, hot.fetch pc = none → cold.fetch (p.label pc) = none := by
       intro l hit
       simpa only [p,propose,coordinate,hit] using unknown
-    return ⟨p,named,vars,helpers,entry,start,present.down,absent⟩
+    return ⟨p,named,vars,helpers,entry,start,first,present.down,absent⟩
   throw s!"{hot.name}: incompatible motion frame or unproved initial operand"
 
 end Vive.C.Scalar.Motion

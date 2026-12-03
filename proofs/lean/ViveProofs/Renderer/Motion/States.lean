@@ -17,7 +17,7 @@ theorem helpers (pair : Pair h c) (linked : WordHelper.Linked defs c.helpers) : 
   List.all_eq_true.mpr fun _ hit => List.all_eq_true.mp linked _ (pair.helpers hit)
 
 abbrev atPoint (p : Pair h c) := position p.plan (frame h c)
-abbrev Holds (p : Pair h c) (cur : Exit) := Ready p.plan.keys (p.plan.need cur.label) h.address cur.store
+abbrev Holds (p : Pair h c) (cur : Exit) := Live p.plan cur.label h.address cur.store
 abbrev Shared (v : View) (site : Invocation) := ∀ i, i < site.args.length → v.visible i
 
 inductive Parents (root : View) : View → List Program.Saved → List Program.Saved → Prop where
@@ -35,7 +35,7 @@ inductive Related (root : View) : Program.State → Program.State → Prop where
 theorem frames (p : Pair h c) (parents : Parents root (frame h c) cs hs) (init : Start p s) :
     Related root (.running c ⟨c.entry,(frame h c).cut s⟩ cs) (.running h ⟨h.entry,s⟩ hs) := by
   rw [←p.entry]
-  exact .active (cur := ⟨h.entry,s⟩) p init parents
+  exact .active (cur := ⟨h.entry,s⟩) p ⟨init,by rw [p.firstTime]; exact True.intro⟩ parents
 
 theorem initial (p : Pair h c) (hot : Worker.resolve xs sym = some h) (cold : Worker.resolve ys sym = some c)
     (init : Inputs h args) :

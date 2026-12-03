@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Plan
+import ViveProofs.Renderer.Motion.Schedule
 import ViveProofs.Renderer.Motion.Aliases
 import ViveProofs.Renderer.Motion.Rebase
 import ViveProofs.Renderer.Peeling.Edges
@@ -32,17 +33,21 @@ private theorem established (typed : Peeling.Declared w s) (ok : Facts n w.addre
     (ran : f.exec w.address s = some out) (e : Established w (.transfer f) n m) : Stored w.address out.store m :=
   e.elim (fun h => copied typed ok h ran) (fun h => rebased h ok ran)
 
-theorem reaches (typed : Peeling.Declared w s) (keep : p.keeps w pc (.transfer f)) (ok : Ready p.keys (p.need pc) w.address s)
-    (ran : f.exec w.address s = some out) : Ready p.keys (p.need out.label) w.address out.store :=
-  retains (keep _ (Peeling.edge ran)) ok (fun _ m => established typed ok.2 ran m)
+theorem reaches (typed : Peeling.Declared w s) (keep : p.keeps w pc (.transfer f)) (ok : Live p pc w.address s)
+    (ran : f.exec w.address s = some out) : Live p out.label w.address out.store := by
+  obtain ⟨held,timed⟩ := keep _ (Peeling.edge ran)
+  refine ⟨?_,Ordered.reached timed ok.2 ran⟩
+  exact retains held ok.1 (fun _ m => established typed ok.1.2 ran m)
     (fun _ x => produced typed x ran) fun _ stable => Peeling.preserved stable ran
 
 abbrev Receipt (p : Plan) (site : Invocation) (a : Address) (s : Store) :=
-  ∀ flag out, Ready p.keys (p.need (site.exit flag)) a (site.restore a s out)
+  ∀ flag out, Live p (site.exit flag) a (site.restore a s out)
 
-theorem lends (keep : p.keeps w pc (.call site)) (ok : Ready p.keys (p.need pc) w.address s) : Receipt p site w.address s := by
+theorem lends (keep : p.keeps w pc (.call site)) (ok : Live p pc w.address s) : Receipt p site w.address s := by
   intro flag out
-  apply retains (keep _ (Peeling.exit_edge site flag)) ok
+  obtain ⟨held,timed⟩ := keep _ (Peeling.exit_edge site flag)
+  refine ⟨?_,Ordered.returned timed ok.2⟩
+  apply retains held ok.1
   · intro m h
     cases h with
     | inl cp => cases cp.1

@@ -58,7 +58,9 @@ def Admission.expandInput (rechecking : Bool) (source : Proc) : Result Proc :=
   | some spec =>
     if d.floatFamily then pure d
     else pure { (spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName }
-  | none => atSource d.location (ValueInputs.expand d)
+  -- A concrete image reifies the entry copies as ordinary instructions.
+  -- Its public names still identify the bindings used in the body.
+  | none => atSource d.location (if rechecking then ValueInputs.recheck d else ValueInputs.expand d)
 
 def Admission.callScope (scope : ProcedureScope) (imports : Admission.Imports)
     (workers : List Proc) (authored : Option ExclusiveSlices.Authored) : ProcedureScope :=
