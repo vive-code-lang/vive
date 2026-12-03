@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.Operands
 import Vive.Core.Native.PackedLanes
 import Vive.Core.Native.SignedLanes
 import Vive.Core.Native.Scalar
@@ -19,15 +20,17 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
 
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
-private def group (plan : Plan p) (writes : Array (Nat × Value))
-    (place : Nat → String) (arg : Arg → String) (namePrefix count : String) : Array String := Id.run do
+private def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
+    (count : String) : Array String := Id.run do
+  let place := e.place
+  let arg := e.arg
   let mut lines := #[]
   let compact := plan.compactionWidth?
   let groupWidth := compact.getD plan.groupWidth
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
-    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") namePrefix, compare := C.compare,
+    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
     choose := fun c x y => s!"{c} ? {x} : {y}",
     narrow := fun width x => s!"(uint{width}_t)({x})",
     read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
@@ -58,7 +61,8 @@ private def group (plan : Plan p) (writes : Array (Nat × Value))
       s!"      for (uint64_t phase = 0; phase < {period}; ++phase)" ++ " {",
       "        const uint64_t lane = group + phase;"]
   | none => lines := lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
-  let (used, choices) := SignedLanes.choices exprs plan (plan.usedTerms validating)
+  let cap := plan.operandCap e.storedWords
+  let (used, choices) := SignedLanes.choices exprs plan cap (plan.usedTerms validating)
   let bounds := plan.wordBounds.get
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
@@ -68,7 +72,7 @@ private def group (plan : Plan p) (writes : Array (Nat × Value))
         lines := lines ++ #[s!"        uint{span.layout.bytes * 8}_t lv{i};", "        {"] ++
           (readElement span.layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
         continue
-    lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node choices[i]!)
+    lines := lines.push (SignedLanes.bind narrow exprs plan cap bounds i node choices[i]!)
   if validating then
     for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
   for ((span,v),offset) in fields do
@@ -103,7 +107,9 @@ private def group (plan : Plan p) (writes : Array (Nat × Value))
 
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
+private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) : String := Id.run do
+  let place := e.place
+  let arg := e.arg
   let compact := plan.compactionWidth?
   let groupWidth := compact.getD plan.groupWidth
   let idx := arg (.reg plan.counter)
@@ -132,15 +138,15 @@ private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat
       s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
   else if fitted then
     let separate := if plan.stridedMapCandidate then
-      plan.cSeparationTests "lane_count" place arg admittedByteLoans
+      plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
       else []
     let guards := String.intercalate " && " ("lane_count" :: separate)
     lines := lines.push (s!"  if ({guards})" ++ " {")
   else
-    let separate := plan.cSeparationTests "lane_count" place arg admittedByteLoans
+    let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
     let guard := String.intercalate " && " (s!"lane_count >= {groupWidth}" :: separate)
     lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
-  lines := lines ++ group plan writes place arg namePrefix count
+  lines := lines ++ group e plan writes count
   for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted do lines := lines ++ #[s!"      lane_count -= {groupWidth};", "    }"]
@@ -148,18 +154,17 @@ private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
-def render (plan : Plan p) (discarded : List Nat) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans := false) (namePrefix := "") (minimum := 0) : String := Id.run do
-  let writes := plan.writebacks.filter fun (slot, _) => !discarded.contains slot
-  let orderedBody := ordered plan writes place arg admittedByteLoans namePrefix
-  let start := place plan.counter
-  let stop := arg plan.limit
+def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) : String := Id.run do
+  let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
+  let orderedBody := ordered e plan writes
+  let start := e.place plan.counter
+  let stop := e.arg plan.limit
   let minimum := max minimum (plan.compactionWidth?.getD 0)
   let guardLength := fun (body : String) => if minimum ≤ 1 then body else
     s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength <| if plan.hasFloat then
-    let replay := fun () => group plan writes place arg namePrefix "VV_IEEE_LANES"
-    match PackedLanes.render? plan writes place arg admittedByteLoans replay with
+    let replay := fun () => group e plan writes "VV_IEEE_LANES"
+    match PackedLanes.render? plan writes e.place e.arg e.admittedByteLoans replay with
     | some (target,packed) => String.intercalate "\n" ["{", "#if " ++ target, packed, "#else", orderedBody, "#endif", "}"]
     | none => orderedBody
   else orderedBody

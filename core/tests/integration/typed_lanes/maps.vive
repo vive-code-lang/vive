@@ -195,15 +195,22 @@ head: lt i stop else done
 done: return ok
 end
 
-fn shift_fields(src:bytes, edit dst:mutbytes, stop:word)
-  for i in 0..stop
-    x = src.u64le[i *% 8]
-    y = src.u32le[i *% 8]
-    k = x & 31
-    high = (x >> k) & 0xffffffff
-    low = y >> k
-    other = y >> (x & 63)
-    dst.u32le[i *% 4] = high ^ low ^ other
+# The captured operand and shift count have different bounds at each loop header.
+fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
+  let bias by:word
+  static for (size, layout, mask) in [(4, u32le, 15), (8, u64le, 63)]
+    if width == size
+      bytes.read bias src 0 layout ?
+      by = src[1] & mask
+      for i in 0..stop
+        x = src.u64le[i *% 8]
+        y = src.u32le[i *% 8]
+        k = x & 31
+        high = (x >> k) & 0xffffffff
+        low = y >> k
+        other = y >> (x & 63)
+        shifted = (bias >> 16) & 0xffffffff
+        dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by)
 
 family ResizeFields(name, source, dest, stride, step, offset)
   fn name(edit dst:mutbytes, stop:word)

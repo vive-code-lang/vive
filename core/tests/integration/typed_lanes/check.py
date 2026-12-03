@@ -80,13 +80,16 @@ def map_frames():
             yield Frame(name, (), src, (count,), count == 67, bytes(after))
 
     words = [0x93f106ad8000ffc0 | k for k in range(65)]
-    shifted = []
-    for x in words:
-        y = x & 0xffffffff
-        shifted.append(((x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))) & 0xffffffff)
     src = struct.pack(f"<{len(words)}Q", *words)
-    after = struct.pack(f"<{len(words)}I", *shifted)
-    yield Frame("shift_fields", (src,), bytes(len(after)), (len(words),), True, after)
+    for width, count in ((4, 15), (8, 63)):
+        bias = int.from_bytes(src[:width], "little") >> 16
+        shifted = []
+        for x in words:
+            y = x & 0xffffffff
+            value = (x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))
+            shifted.append((value ^ bias ^ (y >> count)) & 0xffffffff)
+        after = struct.pack(f"<{len(words)}I", *shifted)
+        yield Frame("shift_fields", (src,), bytes(len(after)), (len(words), width), True, after)
 
     words = [0, 1, 1 << 32, 1 << 61, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
     folded = [x + (x >> 32) if (5*x) & (1 << 63) else (x << 31) ^ (x >> 31) for x in words]
