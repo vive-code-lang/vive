@@ -22,7 +22,7 @@ The [authoring studies](authoring/README.md) supply development tasks, and the [
 
 ### Which DefraDB behavior should the first application comparison cover?
 
-The [indexed reopen replay](../ports/defradb/tests/upstream/INDEXED-REOPEN.md) exercises two upstream engines. The [Vive service](../examples/durable-kv/README.md) exercises persistence and recovery. [Agree on the comparison](https://github.com/vive-code-lang/vive/issues/25) by naming the baseline revisions, shared corpus, expected outputs and artifact owners. Run the selected history against each implementation and compare persisted state as well as client responses.
+The [indexed reopen replay](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/INDEXED-REOPEN.md) exercises two upstream engines. The [Vive service](../examples/durable-kv/README.md) exercises persistence and recovery. [Agree on the comparison](https://github.com/vive-code-lang/vive/issues/25) by naming the baseline revisions, shared corpus, expected outputs and artifact owners. Run the selected history against each implementation and compare persisted state as well as client responses.
 
 A concrete client helps decide whether to add a library operation. For example, the [typed map](../core/tests/integration/typed_modules/map_iteration.vive) can yield a borrowed key and value during a catalog walk. A [private word hashmap experiment](tests/stdlib/hashmap-pair/QUALIFIED.md) returns a copied pair while advancing a drain or consuming iterator. Use the [pair design](design/pair-yield-transport.md) when the selected application needs that ownership transition.
 

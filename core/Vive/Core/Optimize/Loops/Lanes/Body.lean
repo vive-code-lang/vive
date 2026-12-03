@@ -130,7 +130,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         pc := other
       else return ← none
     | .step (.call name _ actuals windows) next _ =>
-      lap ← Helpers.expand effects name lap actuals windows
+      lap ← Helpers.expand effects name lap actuals windows (ambientBinary := true)
       pc := next
     | .step op next _ =>
       lap ← lap.primitive ty op
@@ -162,6 +162,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
+  for term in body.terms do
+    if let .gather view layout index := term then
+      guard (ty view == .bytes && ok index && gatherExtent bounds.get layout index < UInt64.size)
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl⟩
@@ -174,6 +177,14 @@ def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Ar
 
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
+
+/-- A used input is invariant or a unit cursor. Only an invariant keeps
+    its header value at every ordinal. Computed terms use the lane DAG. -/
+def Plan.operandCap (plan : Plan p) (stored : StoredWord.Plan p) (v : Value) : Nat :=
+  match v with
+  | .input i => if plan.cursors.contains i then plan.wordCap v
+    else (stored.upper? plan.header (.reg i)).getD StoredWord.wordMax
+  | _ => plan.wordCap v
 
 def Plan.signed32 (plan : Plan p) (value : Value) : Bool :=
   (value.range plan.ranges.get.facts).signed32
@@ -196,11 +207,25 @@ def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
     (!out.window.first.unitByte || plan.body.reads.any fun src => !src.unitByte) &&
     !plan.hasFloat && plan.fittedMap
 
+/-- Earlier stores end before later reads. Later stores may destroy earlier
+    inputs, so the complete group's reads must precede its commit. -/
+def Span.compacts (dst src : Span) : Bool :=
+  dst.view == src.view && dst.base == src.base && dst.cursor == src.cursor &&
+    dst.contiguous && src.contiguous && dst.offset ≤ src.offset && dst.scale < src.scale
+
+/-- Stage 64 bytes of contiguous output for an infallible prefix. This
+    batch can contain several groups of the cost model's SIMD width.
+    Other reads retain their separation requirements over the prefix. -/
+def Plan.compactionWidth? (plan : Plan p) : Option Nat := do
+  let (dst,_) ← plan.body.singleStore?
+  guard (plan.body.reads.any dst.compacts && plan.stridedMapCandidate)
+  return 64 / dst.layout.bytes
+
 /-- Advancing all cursors by this period advances each sampled read by a
 constant number of records, even when its starting phase differs. Group only
 when the common period fits one natural batch, bounding the scalar tail. -/
 def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
-  guard (plan.body.reads.any (·.divisor > 1) && plan.stridedMapCandidate)
+  guard (plan.body.reads.any (·.divisor > 1) && plan.stridedMapCandidate && plan.compactionWidth?.isNone)
   let batch := plan.naturalBatch
   let mut period := 1
   for src in plan.body.reads do
@@ -217,22 +242,27 @@ def Plan.needsBacking (plan : Plan p) : Bool :=
 
 /-- A dependency between a read stream and the record written each lap. -/
 inductive SeparationRule where
-  | disjointViews | admittedLoans | sameLane
-  | disjointPrefix | disjointGroup | identicalOrDisjointGroup
+  | disjointViews | admittedLoans | sameLane | forwardOnly
+  | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
   deriving Repr
 
 /-- Unit streams keep their relative displacement across commit groups.
-    Other streams need separation across the whole fitted prefix. -/
+    A fitted map reads before it writes. Equal contiguous steps allow the
+    same element to supply an input throughout the prefix. -/
 def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × SeparationRule) := Id.run do
   let some stores := plan.body.store | return []
   unless plan.needsBacking do return []
   let dst := stores.window.first
+  let pointwise := plan.fittedMap && stores.fields.size == 1
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
+  let compact := plan.compactionWidth?.isSome
   let rule := fun (src : Span) => match plan.separated.lookup src.view with
     | some .always => SeparationRule.disjointViews
     | scope =>
       if scope.isSome && admitted then .admittedLoans
+      else if compact && dst.compacts src then .forwardOnly
       else if !plan.body.readsAfterStore && stores.window.containsInStride src then .sameLane
+      else if pointwise && dst.sameStep src then .identicalOrDisjointPrefix
       else if !unitGroup || !src.unitByte then .disjointPrefix
       else if plan.body.readsAfterStore then .disjointGroup
       else .identicalOrDisjointGroup

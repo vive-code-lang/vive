@@ -1,0 +1,176 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Inference.Source
+
+/-! An expected type can be a fixed annotation or a free parameter
+    shared with a caller. In the scalar fragment it adds exactly one
+    equation relating that parameter to the expression result. -/
+
+namespace ViveProofs.Inference
+
+open Vive.Surface Vive.Surface.Elaboration Unification
+
+theorem Defines.enter {r : Reading α β} (h : Defines r z ctx spec result)
+    (step : Change q z []) (preserved : ∀ σ, Model q.store σ → Model z.store σ) :
+    Defines r q ctx spec result := by
+  cases result with
+  | error => exact fun σ t ds m => h σ t ds (preserved σ m)
+  | ok x u =>
+    obtain ⟨cs, old⟩ := h
+    refine ⟨cs, step.then old.state, old.result, old.sound, ?_⟩
+    intro σ t ds m src
+    obtain ⟨τ, sat, same, facts⟩ := old.complete σ t ds (preserved σ m) src
+    exact ⟨τ, sat, fun i hi => same i (Nat.lt_of_lt_of_le hi step.size), facts⟩
+
+def contextAt (q : Problem) (i : Var) (σ : Assignment) := (named q σ, σ i)
+
+theorem Ready.capturesContext (ready : Ready q) (bound : i < q.store.size) :
+    Captures q.store.size (contextAt q i) :=
+  fun σ τ same => Prod.ext (ready.captures σ τ same) (same i bound)
+
+theorem Same.contextAt (same : Same q z) (i : Var) : contextAt z i = contextAt q i := by
+  funext σ; simp [Inference.contextAt, same.named]
+
+def contextual (spec : Rule Names Ty) : Rule (Names × Ty) Ty :=
+  fun g ty ds => spec g.1 ty ds ∧ ty = g.2
+
+def InContext (e : Expr) (spec : Ground) :=
+  ∀ q i, Ready q → i < q.store.size →
+    Defines variableRead q (contextAt q i) (contextual (spec q.path)) (expression e (some i) q)
+
+/-- A literal can use its expected variable immediately. Other
+    ordinary scalar nodes receive the equation after reading children. -/
+def seeded (e : Expr) (spec : Rule Names Ty) : Rule (Names × Ty) Ty :=
+  fun g ty ds => spec g.1 ty ds ∧ (isLiteral e → ty = g.2)
+
+def Seeds (e : Expr) (spec : Ground) :=
+  ∀ q i, Ready q → i < q.store.size →
+    Defines variableRead q (contextAt q i) (seeded e (spec q.path)) (expressionCore e (some i) q)
+
+private def finish (e : Expr) (want actual : Var) : Solve Var := do
+  if let some ty ← typeOf want then
+    let env := (← get).env
+    if env.isOutcome ty then
+      if let some t ← typeOf actual then
+        unless env.isOutcome t do atSite e.site "S_RESULT" "expected an outcome constructor, local or helper call"
+  unify e.site actual want
+  return actual
+
+private theorem enter_value (ready : Ready q) (e : Expr) (want : Var) :
+    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧
+      expression e (some want) q = (expressionCore e (some want) >>= finish e want) z := by
+  obtain ⟨ty, z, eq, step, model, good⟩ := typeOf_stable ready want
+  refine ⟨z, step, model, ?_⟩
+  rw [Elaboration.expression.eq_def e (some want)]
+  dsimp only [Bind.bind, EStateM.bind]
+  rw [eq]
+  cases ty with
+  | none => rfl
+  | some t =>
+    have no : z.env.isOutcome t = false := by rw [step.same.env]; exact (good _ rfl).2
+    dsimp only [Bind.bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get]
+    simp only [no, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+    rfl
+
+private theorem finish_value (ready : Ready q) (e : Expr) (want actual : Var) :
+    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧
+      finish e want actual q = ((do unify e.site actual want; pure actual) : Solve Var) z := by
+  obtain ⟨ty, z, eq, step, model, good⟩ := typeOf_stable ready want
+  refine ⟨z, step, model, ?_⟩
+  dsimp only [finish, Bind.bind, EStateM.bind]
+  rw [eq]
+  cases ty with
+  | none => rfl
+  | some t =>
+    have no : z.env.isOutcome t = false := by rw [step.same.env]; exact (good _ rfl).2
+    dsimp only [Bind.bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get]
+    simp only [no, Bool.false_eq_true, ↓reduceIte]
+    rfl
+
+def Joined := Rule.guarded equalTypes (Rule.value Prod.fst)
+
+theorem joins (site : Site) (ready : Ready q) (hi : i < q.store.size) (hj : j < q.store.size) :
+    Defines variableRead q (pairRead i j) Joined (((do unify site i j; pure i) : Solve Var) q) := by
+  have eq := equate_defines (site := site) (ctx := pairRead i j) (e := .equal i j)
+    (predicate := equalTypes) ready ⟨hi, hj⟩ trivial (fun _ => Iff.rfl)
+  apply Defines.guarded (pair_read hi hj) eq
+  intro z _ same
+  exact pure_var same.ready (Nat.lt_of_lt_of_le hi same.size) (fun _ => rfl)
+
+private theorem finish_matches (ready : Ready q) (want : i < q.store.size) (actual : j < q.store.size) :
+    Defines variableRead q (pairRead j i) Joined (finish e i j q) := by
+  obtain ⟨z, step, model, eq⟩ := finish_value ready e i j
+  rw [eq]
+  exact (joins _ step.ready (Nat.lt_of_lt_of_le actual step.size) (Nat.lt_of_lt_of_le want step.size)).enter step model
+
+private theorem enter_then_join (ready : Ready q) (hi : i < q.store.size) (seed : Seeds e spec) :
+    Defines variableRead q (contextAt q i) (contextual (spec q.path))
+      ((expressionCore e (some i) >>= finish e i) q) := by
+  let endRule : Rule ((Names × Ty) × Ty) Ty := fun g => Joined (g.2,g.1.2)
+  have typed := seed q i ready hi
+  have end_ (v z cs) (s : Generated variableRead q (contextAt q i) (seeded e (spec q.path)) v z cs) :
+      Defines variableRead z (extended (contextAt q i) variableRead v) endRule (finish e i v z) :=
+    (finish_matches s.state.ready (Nat.lt_of_lt_of_le hi s.state.size) s.result).congr (fun _ _ _ => Iff.rfl)
+  have emitted := Defines.bind (ready.capturesContext hi) typed end_
+  refine emitted.congr ?_
+  intro σ ty ds
+  simp [Rule.then, seeded, contextual, endRule, Joined, Rule.guarded, equalTypes, Rule.value, and_assoc]
+  constructor
+  · rintro ⟨_, _, src, _, same, rfl, rfl⟩
+    exact ⟨src, same⟩
+  · rintro ⟨src, eq⟩
+    exact ⟨ty, ds, src, fun _ => eq, eq, rfl, rfl⟩
+
+theorem Seeds.context (seed : Seeds e spec) : InContext e spec := by
+  intro q i ready hi
+  obtain ⟨z, step, model, eq⟩ := enter_value ready e i
+  rw [eq]
+  have emitted := enter_then_join step.ready (Nat.lt_of_lt_of_le hi step.size) seed
+  rw [step.same.contextAt, step.same.path] at emitted
+  exact emitted.enter step model
+
+private theorem context_free (h : ScalarTerm e) (no : isLiteral e = false) (i : Var) :
+    expressionCore e (some i) = expression e := by
+  rw [expression_none]
+  cases h <;> try contradiction
+  all_goals rw [expressionCore.eq_def, expressionCore.eq_def]
+
+theorem scalar_seeds (shape : ScalarTerm e) : Seeds e (Equations e) := by
+  intro q i ready hi
+  cases lit : isLiteral e with
+  | false =>
+    rw [context_free shape lit]
+    exact (scalar_generates shape q ready).congr (by simp [seeded, contextAt, lit])
+  | true =>
+    cases e <;> try contradiction
+    rename_i site n
+    rw [expressionCore]
+    have noted := note_var (ctx := contextAt q i) (pick := Prod.snd) ready hi (fun _ => rfl) site
+    exact noted.congr (by simp [seeded, contextAt, Rule.value, lit, Equations, Rule.anchor, and_comm])
+
+theorem scalar_context (shape : ScalarTerm e) : InContext e (Equations e) := (scalar_seeds shape).context
+
+def ascribed (spec : Rule Names Ty) (ty : Ty) : Rule Names Ty :=
+  fun g t ds => spec g t ds ∧ t = ty
+
+def expectType (e : Expr) (ty : Ty) : Solve Var := do expression e (some (← fresh (some ty)))
+
+theorem InContext.ascribed (h : InContext e spec) (ready : Ready q) (anchor : Ordinary q.env ty) :
+    Defines variableRead q (named q) (ascribed (spec q.path) ty) (expectType e ty q) := by
+  have initial := fresh_defines (ctx := named q) (want := some ty) ready (by simpa using anchor)
+  have use (v z cs) (given : Generated variableRead q (named q) (Rule.anchor (some ty)) v z cs) :
+      Defines variableRead z (extended (named q) variableRead v) (contextual (spec q.path)) (expression e (some v) z) := by
+    have done := h z v given.state.ready given.result
+    rw [given.state.same.contextAt, given.state.same.path] at done
+    exact done
+  have emitted := Defines.bind (next := fun v => expression e (some v)) ready.captures initial use
+  exact emitted.congr (by simp [Rule.then, Rule.anchor, contextual, Inference.ascribed, and_assoc, eq_comm])
+
+/-- A closed annotation fixes the result in the source rule, including
+    every operand connected to it by a chain of equalities. -/
+theorem infer_ascribed_iff (shape : ScalarTerm e) (ready : Ready q) (initial : FreshBody q)
+    (ordinary : Ordinary q.env ty) :
+    Returns ((expectType e ty >>= readType e.site) q) t ↔
+      PrincipalType (Alternatives q (named q)) (ascribed (Equations e q.path) ty) q.env t :=
+  ((scalar_context shape).ascribed ready ordinary).close_ground initial
+
+end ViveProofs.Inference

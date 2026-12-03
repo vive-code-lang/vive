@@ -57,18 +57,18 @@ def rejected(tmp):
         'local_annotation': ('proc bad in a:ref<word> ok a err a', 'locals r:ref<word>@a\n  fault',
                              'only borrowed results'),
         'drop_view': ('proc bad in vec:Vector<word> i:word ok = err =',
-                      'locals view:ref<Vector<word>> item:ref<word>\n  ref.local view vec\n'
-                      '  call vector_get<word> view i item else no\n  drop view\n  fault\nno:\n  fault',
+                      'locals view:ref<Vector<word>> item:ref<word> x:word\n  ref.local view vec\n'
+                      '  call vector_get<word> view i item else no\n  drop view\n  ref.word x item\n  fault\nno:\n  fault',
                       'live read span or reference'),
         'heap_move': ('proc bad in heap:BinaryHeap<word> ok heap err heap',
                       'locals view:ref<BinaryHeap<word>> item:ref<word> x:word\n  ref.local view heap\n'
-                      '  call heap_peek<word> view item else no\n  call heap_pop<word> heap x else no\n  fault\nno:\n  fault',
+                      '  call heap_peek<word> view item else no\n  call heap_pop<word> heap x else no\n  ref.word x item\n  fault\nno:\n  fault',
                       'live read span or reference'),
         'missing_result': ('proc bad in a:ref<word> out?:ref<word>@a ok a out err a',
                            'return ok', 'not definitely live'),
         'error_result': ('proc bad in vec:Vector<word> i:word ok = err =',
-                         'locals view:ref<Vector<word>> item:ref<word>\n  ref.local view vec\n'
-                         '  call lookup_inverted<word> view i item -> done held\nheld:\n  drop view\n  fault\ndone:\n  fault',
+                         'locals view:ref<Vector<word>> item:ref<word> x:word\n  ref.local view vec\n'
+                         '  call lookup_inverted<word> view i item -> done held\nheld:\n  drop view\n  ref.word x item\n  fault\ndone:\n  fault',
                          'live read span or reference'),
     }
     for name,(header,body,reason) in cases.items():

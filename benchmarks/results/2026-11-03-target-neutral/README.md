@@ -14,7 +14,7 @@ Both compilers exported the same sources at `d381881b7`. The earlier compiler ca
 | SHA-1, stored DocID v5 | 0.919 / 0.912 | 2.750 / 2.773 |
 | Fused Sobel row | 1.046 / 1.049 | 1.088 / 1.072 |
 
-The geometric mean weighs each benchmark shape equally. The two standalone SHA cases account for every Xeon regression above 10% in both seeds. Both ordinary C exports implement the SHA rounds with integer operations. Clang emitted SHA instructions in the explicitly linked provider object on each machine. The checked port owns length validation, padding, byte counts, digest publication and fallback. The provider consumes a borrowed context and complete compression blocks. It adds no external library. [Port entry points](../../../ports/defradb/sha256/native.vive) · [Provider](../../../ports/defradb/sha256/native.c)
+The geometric mean weighs each benchmark shape equally. The two standalone SHA cases account for every Xeon regression above 10% in both seeds. Both ordinary C exports implement the SHA rounds with integer operations. Clang emitted SHA instructions in the explicitly linked provider object on each machine. The checked port owns length validation, padding, byte counts, digest publication and fallback. The provider consumes a borrowed context and complete compression blocks. It adds no external library. [Port entry points](https://github.com/vive-code-lang/vive/blob/d381881b7892b829d878e67a7a73016b16305f90/ports/defradb/sha256/native.vive) · [Provider](https://github.com/vive-code-lang/vive/blob/d381881b7892b829d878e67a7a73016b16305f90/ports/defradb/sha256/native.c)
 
 | 334-byte SHA-256 parent, ns/byte | Ordinary Vive | Vive with native compression | C++ with native compression | Rust with native compression |
 | --- | ---: | ---: | ---: | ---: |

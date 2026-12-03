@@ -29,9 +29,9 @@ bool refusal_preserves_fp_state(void) {
 extern bool vive_test_exponent_map(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 
 bool committed_domain_matches_libm(void) {
-    uint8_t src[33], dst[33];
+    uint8_t src[65], dst[65];
     memset(src, 3, sizeof(src));
-    src[17] = 0;
+    src[3] = src[47] = 0;
     fenv_t saved;
     const int saved_errno = errno;
     feholdexcept(&saved);
@@ -47,6 +47,8 @@ bool committed_domain_matches_libm(void) {
     bool ok = vive_test_exponent_map(src, sizeof(src), dst, sizeof(dst), 0, UINT32_C(0xc0000000));
     bool matches = ok && errno == expected_errno && fetestexcept(FE_INVALID) == expected_invalid
                    && fetestexcept(FE_OVERFLOW);
+    for (size_t i = 0; i < sizeof(src); ++i)
+        matches = matches && dst[i] == (src[i] ? 127 : 255);
     fesetenv(&saved);
     errno = saved_errno;
     return matches;
@@ -84,6 +86,32 @@ bool domain_root_flags(void) {
     uint8_t result[8];
     bool ok = vive_test_magnitude(result, 8, UINT64_C(0xbff0000000000000));
     bool matches = ok && errno == 79 && fetestexcept(FE_ALL_EXCEPT) == (FE_INEXACT | FE_DIVBYZERO);
+    fesetenv(&saved);
+    errno = saved_errno;
+    return matches;
+}
+
+extern bool vive_test_wide_root(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+
+bool wide_root_flags(void) {
+    uint8_t src[33 * 4] = {0}, dst[sizeof(src)], scalar[4];
+    for (size_t i = 0; i < 33; ++i) {
+        src[4*i+2] = 0x80;
+        src[4*i+3] = i == 21 ? 0xbf : 0x3f;
+    }
+    fenv_t saved;
+    const int saved_errno = errno;
+    feholdexcept(&saved);
+    feraiseexcept(FE_DIVBYZERO);
+    errno = 79;
+    bool matches = !vive_test_wide_root(src, sizeof(src), dst, 19*4, 33)
+                   && errno == 79 && fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO;
+    matches &= vive_test_wide_root(src, sizeof(src), dst, sizeof(dst), 33);
+    int full_errno = errno;
+    matches &= fetestexcept(FE_ALL_EXCEPT) == (FE_DIVBYZERO | FE_INVALID);
+    errno = 79;
+    matches &= vive_test_wide_root(src+21*4, 4, scalar, 4, 1);
+    matches &= errno == full_errno && memcmp(scalar, dst+21*4, 4) == 0;
     fesetenv(&saved);
     errno = saved_errno;
     return matches;

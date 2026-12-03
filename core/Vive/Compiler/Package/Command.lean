@@ -64,8 +64,10 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   return names.toList
 
 private def emit (input output : String) : IO PUnit := do
-  let r : Recipe ← read input
-  let product ← IO.ofExcept (render r)
+  let request ← JsonInput.readFile input
+  let product ← IO.ofExcept <| match request with
+    | .arr _ => fromJson? request >>= renderState
+    | _ => (fromJson? request >>= render).map NativeProduct.files
   IO.FS.writeFile output product.code
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
@@ -94,7 +96,8 @@ private def run (mode input output : String) : IO PUnit := do
           if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
           for name in d.missingCalls?.getD [] do
             missingCalls := missingCalls.insert name
-      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
+      IO.FS.writeFile (output ++ ".memo") (toJson result.cache).compress
+      pure <| (toJson result.toAdmissionReport).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
         ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
         ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
     | "contract" => do
@@ -103,6 +106,12 @@ private def run (mode input output : String) : IO PUnit := do
       let logical ← IO.ofExcept (j.getObjVal? "logical")
       let entry ← IO.ofExcept (j.getObjValAs? (Option String) "entry")
       IO.ofExcept (Promises.describe image logical (entry.map (fun n => [n])))
+    | "edit-positions" => do
+      let modules : List Json ← read input
+      let mut scope : Surface.Package.Scope := {}
+      for m in modules do scope := scope.add (← IO.ofExcept (Surface.Package.Interface.fromApi m)) false
+      let prepared ← IO.ofExcept (Surface.Package.prepare ⟨scope,#[],#[],#[],{}⟩ none)
+      pure (toJson (editPositions prepared).toList)
     | "signature" => do
       let r : SignatureRequest <- read input
       IO.ofExcept (Surface.Package.callableSignatures r.identity r.logical r.entry)
@@ -141,6 +150,14 @@ private def run (mode input output : String) : IO PUnit := do
         (.ofList r.archiveWorkers) (if r.debugInfo == some true then some (r.sourceDirs.getD []) else none)
         (r.executable == some true && r.optimize) r.selection)
       pure (toJson result)
+    | "loops" => do
+      let paths : List String ← read input
+      let profiles ← paths.mapM fun path => do
+        let recipe : Recipe ← read path
+        let (_,l) ← IO.ofExcept recipe.prepare
+        let workers := l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)
+        pure (recipe.symbol,JsonOutput.encode (LoopReport.packageProfiles workers))
+      return ← IO.FS.writeFile output (JsonOutput.object profiles).compress
     | "emit" => return ← emit input output
     | "emit-many" => do
       let paths : List (String × String) ← read input
@@ -175,7 +192,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|inspect|plan|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|inspect|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

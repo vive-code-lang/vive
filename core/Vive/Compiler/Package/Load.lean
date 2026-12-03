@@ -82,13 +82,23 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
   let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
     (seed := dependencies) (symbol := symbol) (types := fun path => (logical[path]?).elim {} (·.2.typeNames))
   let mut shapes : Surface.Frame.RecordShapes := {}
+  let mut codes : Surface.Frame.Codes := {}
+  let mut tables : Surface.Frame.Tables := {}
   for dep in deps do
     for file in dep.headers do
-      for d in file.declarations do shapes := shapes.add d.header.words
+      for d in file.declarations do
+        shapes := shapes.add d.header.words
+        codes ← IO.ofExcept (codes.add (Surface.Frame.CodeColumns.vocabulary d))
+        for column in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
+          tables := tables.insert column none
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes := shapes.add d.header.words
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
+  if !codes.direct.isEmpty then
+    frameImports := frameImports.map fun _ env =>
+      {env with codes := {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
+                tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
       let calls := prepared.frameScope ctx files.publicCalls env.calls
@@ -145,6 +155,14 @@ structure Admitted where
   /-- Only a retained source unit needs its exact slice import environment. -/
   sliceImports? : Option (String × List Unit) := none
 
+/-- A Core implementation may rename the slots of a typed interface.
+    Resolve edit positions after expanding logical parameters into carriers. -/
+def editPositions (p : Surface.Package.Prepared) : Std.HashMap String (List Nat) :=
+  p.signatures.fold (init := {}) fun edits name call =>
+    let positions := call.frame.formals.zipIdx.filterMap fun (f,i) =>
+      if call.mode f == .edit then some i else none
+    if positions.isEmpty then edits else edits.insert name positions
+
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
@@ -164,7 +182,7 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
           checkSplit q c (SSA.WordFacts.contextOf q #[]) total contracts
           return {q with excludesExplicitFault := true}
     return q
-  let result ← IO.ofExcept (admit r.identity modules deps old origins hidden refine)
+  let result ← IO.ofExcept (admit r.identity modules deps old origins hidden refine (editPositions prepared))
   unless rules.isEmpty do
     let members := result.image.members ++ deps.flatMap (·.members)
     let sigs := SSA.signatures (members.map (·.signature))

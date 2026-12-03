@@ -1,0 +1,132 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Program
+
+/-!
+# A public C function with one scalar output
+
+The input variables are passed to the worker in declaration order by
+value or by address. The function takes a separate output pointer. It
+passes the address of a fresh local to the worker and copies that local
+to the caller's object on success. The parser checks these binding sites
+before assigning positions to the inputs and output.
+
+In this fragment, each addressed parameter and local of the worker has
+distinct automatic storage. Its contents are indexed by variable position.
+A pointer actual designates the corresponding object in the wrapper.
+The result pointer designates an object in the caller's separate store.
+-/
+namespace Vive.C.Scalar
+
+structure Adapter where
+  name : String
+  /-- The pointer flag describes passing a by-value input to the worker by address. -/
+  inputs : List Variable
+  result : CType
+  checks : List Expr
+  target : String
+  deriving Repr, DecidableEq
+
+namespace Parser
+
+private def preflight (scope : Scope) : Nat → Tokens → List Expr × Tokens
+  | k+1, ts@(.name "if" :: .symbol "(" :: rest) =>
+    match expression scope rest with
+    | some (test, .symbol ")" :: .name "return" :: .name "false" :: .symbol ";" :: tail) =>
+      let (checks, tail) := preflight scope k tail
+      (test :: checks, tail)
+    | _ => ([], ts)
+  | _, ts => ([], ts)
+
+/-- Read the initial sequence of scalar guards returning false on rejection. -/
+def checks (scope : Scope) (ts : Tokens) := preflight scope ts.length ts
+
+/-- Match each input to its worker argument, followed by the result arguments. -/
+def arguments : List Variable → Tokens → Option (List Variable × Tokens)
+  | [], ts => some ([], ts)
+  | v :: xs, ts => do
+    let (pointer, ts) := match ts with
+      | .symbol "&" :: rest => (true, rest)
+      | _ => (false, ts)
+    let .name name :: .symbol "," :: rest := ts | none
+    guard (v.name == name && !v.pointer)
+    let (args, ts) ← arguments xs rest
+    return ({v with pointer} :: args, ts)
+
+/-- Read the complete function, including each refusal and both uses of
+    the result local. Names in a preflight test resolve to input positions. -/
+def parseAdapter (text : String) : Option Adapter := do
+  let tokens ← Lexer.functionTokens text
+  let tokens := match tokens with
+    | .name "static" :: .name "inline" :: rest => rest
+    | _ => tokens
+  let (name, params, .symbol "{" :: rest) ← boolSignature .ordinary tokens | none
+  let out :: rev := params.reverse | none
+  let inputs := rev.reverse
+  let (checks, rest) := checks {names := inputs.map Variable.name} rest
+  let ([slot], .name "if" :: .symbol "(" :: .symbol "!" :: .name target :: .symbol "(" :: rest) :=
+    localDecls rest | none
+  guard (out.pointer && slot.ty == out.ty && Lexer.identifier target && name != target)
+  guard ((target :: slot.name :: params.map Variable.name).Nodup)
+  let (passed, rest) ← arguments inputs rest
+  let .symbol "&" :: .name tmp :: .symbol ")" :: .symbol ")" ::
+    .name "return" :: .name "false" :: .symbol ";" :: rest := rest | none
+  let [.symbol "*", .name dest, .symbol "=", .name src, .symbol ";",
+    .name "return", .name "true", .symbol ";", .symbol "}"] := rest | none
+  guard (tmp == slot.name && src == tmp && dest == out.name)
+  return ⟨name, passed, out.ty, checks, target⟩
+
+end Parser
+
+def Variable.mode (v : Variable) := (v.ty, v.pointer)
+
+abbrev Adapter.Calls (a : Adapter) (w : Worker) :=
+  a.target = w.name ∧ w.params.map Variable.mode = a.inputs.map Variable.mode ++ [(a.result, true)]
+
+@[simp] def lookupInputs (inputs : List Variable) (xs : List Int) : Lookup
+  | .temp i => (inputs[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
+  | .outer _ => none
+
+def Adapter.lookup (a : Adapter) (xs : List Int) : Lookup := lookupInputs a.inputs xs
+
+/-- Tests execute left to right and the first true test refuses the call. -/
+def admitted (get : Lookup) : List Expr → Option Bool
+  | [] => some true
+  | test :: tests => do
+    let v ← test.eval get
+    if v.val == 0 then admitted get tests else some false
+
+/-- Both private and external stores have typed objects. The success
+    path reads the staged local and writes one object through the pointer. -/
+def Adapter.publish (a : Adapter) (dest : Nat) (caller work : Store) : Option Store := do
+  let field ← work a.inputs.length
+  let n ← field.contents
+  let old ← caller dest
+  guard (old.ty == a.result && field.ty == a.result && old.writable)
+  return put caller dest ⟨a.result, some (a.result.convert n), true⟩
+
+def Adapter.finish (a : Adapter) (dest : Nat) (caller : Store) : Status → Status
+  | .returned false _ => .returned false caller
+  | .returned true work =>
+    match a.publish dest caller work with
+    | some store => .returned true store
+    | none => .undefined
+  | other => other
+
+/-- Execute one modeled wrapper call. Inputs are the mathematical values
+    of its C parameters after argument conversion. Fuel counts worker blocks. -/
+def Adapter.invoke (a : Adapter) (w : Worker) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
+    (texts : List String := []) : Status :=
+  if a.Calls w then
+    match admitted (a.lookup xs) a.checks with
+    | none => .undefined
+    | some false => .returned false caller
+    | some true => a.finish dest caller (Program.inUnit texts w fuel (w.storage xs))
+  else .undefined
+
+def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
+    (texts : List String := []) : Status :=
+  match Parser.parseAdapter wrapper, Parser.parseWorker worker with
+  | some a, some w => a.invoke w xs dest caller fuel texts
+  | _, _ => .undefined
+
+end Vive.C.Scalar

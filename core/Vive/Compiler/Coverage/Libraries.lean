@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ProofReport
-import Vive.Compiler.Correspondence.Equality
+import Vive.Compiler.Coverage.Libraries.WordMap
+import Vive.Compiler.Coverage.Libraries.WordVector
 import Vive.Core.Reference.Library.Search.Window.Adapter
 import Vive.Core.Reference.Library.Bytes.Fill
 import Vive.Core.Reference.Library.Bytes.Reverse
 import Vive.Core.Reference.Library.Bytes.Order.Read
-import Vive.Core.Reference.Library.WordMap.Read
 
 namespace Vive.Compiler.Coverage
-open Core Reference.Library ProofReport
+open Core Reference.Library ProofReport Libraries
 open JsonOutput (Value encode)
 
 private def searchClaim : Search.Query → String
@@ -17,12 +16,6 @@ private def searchClaim : Search.Query → String
   | .binary => "Success at the first match, or ordinary refusal carrying the insertion index"
   | .find => "Tag 0 at the first match, or tag 1 with the insertion index"
   | .bounds => "Tag 1 with the half-open range of all matches, or tag 0 with two equal insertion indexes"
-
-private def operation (rule name : String) (result : Value) :=
-  withField (withField result "rule" (encode rule)) "operation" (encode name)
-
-private def report (rule name : String) (steps : Nat) (theorems claims assumptions : List String) :=
-  operation rule name (counted (proved theorems claims assumptions) [("maxReferenceInstructions",encode steps)])
 
 private def search (p : Checked) (proc : CheckedProc) : Option Value := do
   let assumption := "A nondecreasing unsigned word span of length < 2^64 and a word key"
@@ -81,36 +74,12 @@ private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
   none
 
 
-private def mapClaim : WordMap.Query → String
-  | .len => "Returns Ok with the exact number of occupied buckets"
-  | .capacity => "Returns Ok with the usable capacity, the bucket count minus its integer quarter"
-  | .isEmpty => "Returns Ok(true) exactly when the map contains zero entries"
-  | .get => "Returns Ok with the stored value, including zero, or Err(0) on a miss"
-  | .contains => "Returns Ok(true) exactly when the requested key is stored"
-  | .release => "Returns Ok(0), consumes the owner and subtracts its backing size from held memory"
-
-private def wordMap (p : Checked) (proc : CheckedProc) : Option Value := do
-  for q in WordMap.Query.all do
-    if let some d := WordMap.Inspect.certify? p proc q then
-      let rule := if q == .contains || q == .isEmpty then "S-LIBRARY-035" else "S-LIBRARY-032"
-      let ns := "Vive.Core.Reference.Library.WordMap."
-      let extra := if q == .release then ["Preserves all other memory fields"]
-        else ["Preserves the map, any query key, and all memory including allocation counters"]
-      let spec := proved [ns ++ "Read.executes",ns ++ "Table.Unique.lookup",ns ++ "Table.Valid.terminal"]
-        (mapClaim q :: extra)
-        ["Word map in the representation of Table.owner with Table.Valid, and vacant output slots",
-         "Bucket count zero or power of two from 8 to 2^63, load at most three quarters, unique keys and no holes before a resident on its probe path"]
-      let cost := s!"{d.cost.fixed} + {d.cost.rate} per skipped bucket"
-      return operation rule ("hashmap." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
-  none
-
-/-- Functional specifications are identified by their checked effect
-    on the public parameters, independent of the worker's spelling. -/
+/-- Each reader checks the selected graph against a functional specification. -/
 def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc
   | some Ty.mutbytes => byteEdit proc
   | some Ty.bytes => byteRead p proc
-  | some (.named "HashMap" _) | some (.ref (.named "HashMap" _)) => wordMap p proc
-  | _ => none
+  | _ => Libraries.map? p proc <|> Libraries.vector? p proc
+
 end Vive.Compiler.Coverage

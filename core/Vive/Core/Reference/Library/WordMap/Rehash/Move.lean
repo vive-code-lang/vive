@@ -1,0 +1,73 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.WordMap.Rehash.Body
+
+/-! Transferring a resident follows its new probe path. Occupied targets
+    leave both backings unchanged. The first vacancy accepts the full
+    bucket and the source scan advances past the vacated origin. -/
+namespace Vive.Core.Reference.Library.WordMap
+
+namespace Rehash
+open Machine
+variable {t u : Table} {x : Pair} {k : UInt64}
+
+private def temp (k : UInt64) (j : Nat) (inc : Option Value) : Temp :=
+  ⟨word (digest k),word j.toUInt64,inc⟩
+private def seek (t u : Table) (i : Nat) (k : UInt64) (j : Nat) (inc : Option Value) :=
+  slots t u i (temp k j inc)
+
+private theorem skip (c : Certificate p q) (layout : Layout u.width) (hit : u.at? j = some y) :
+    ∃ tmp, run p policy q m (fuel+4) 11 (seek t u i k j inc) =
+      run p policy q m fuel 11 (seek t u i k (next u.width j) tmp) := by
+  let plus := word (j.toUInt64+1)
+  let s := seek t u i k j inc
+  let added := seek t u i k j plus
+  let advanced := seek t u i k (next u.width j) plus
+  have lt := Table.inside hit
+  have blocked : runOp policy s m (.smove 0 (.reg 8) 3 (.reg 9)) = .ok ⟨false,s,m⟩ :=
+    Table.blocked (t := t) (value := i.toUInt64) rfl rfl rfl rfl (Nat.lt_trans lt layout.fits) hit
+  have band : runOp policy added m (.bin .band 9 (.reg 10) (.reg 7)) = .ok ⟨true,advanced,m⟩ := by
+    unfold advanced seek temp
+    rw [←next_op layout lt]; rfl
+  refine ⟨plus,?_⟩
+  calc
+    _ = run p policy q m (fuel+3) 12 s := step (c.body.site 11) blocked
+    _ = run p policy q m (fuel+2) 13 added := step (ok := true) (c.body.site 12) rfl
+    _ = run p policy q m (fuel+1) 14 advanced := step (c.body.site 13) band
+    _ = _ := jump (c.body.site 14)
+
+private theorem place (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x) :
+    ∃ tmp, run p policy q m (fuel+3+4*u.depth x.key) 11 (seek t u i x.key (home u.width x.key) inc) =
+      run p policy q m fuel 5 (slots (t.put i none) (u.add x) (i+1) tmp) := by
+  let j := u.cursor x.key
+  let dst := u.add x
+  let src := t.put i none
+  obtain ⟨a,path⟩ := v.valid.approach (fuel := fuel+3) (site := 11) (tmp := inc) (k := x.key) (policy := policy)
+    (m := m) 4 (seek t u i x.key) (fun _ _ _ _ atSlot _ => skip c v.valid.layout atSlot)
+  let tmp := temp x.key j a
+  let s := seek t u i x.key j a
+  let out := slots src dst i tmp
+  have ok := v.valid.cursor_lt (v.space hit).nz x.key
+  have free : u.at? j = none := by rw [v.valid.terminal,v.missing hit]; rfl
+  have mov : runOp policy s m (.smove 0 (.reg 8) 3 (.reg 9)) = .ok ⟨true,out,m⟩ := by
+    rw [Table.smove (t := t) (u := u) rfl rfl (by decide) rfl rfl (Nat.lt_trans (Table.inside hit) fit)
+      (Nat.lt_trans ok v.valid.layout.fits) hit ok free]
+    unfold out slots src dst
+    simp only [Table.put_width,Table.add_width]; rfl
+  exact ⟨tmp,path.trans ((step (c.body.site 11) mov).trans (advance c))⟩
+
+theorem resident (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x)
+    (rest : ∀ tmp, Returns p policy fuel ⟨q,5,slots (t.put i none) (u.add x) (i+1) tmp⟩ m true out final) :
+    Returns p policy (fuel+14+4*u.depth x.key) ⟨q,5,slots t u i tmp⟩ m true out final := by
+  let ready := prepare t u i x.key tmp.inc
+  let n := fuel+3+4*u.depth x.key
+  obtain ⟨after_,walk⟩ := place (fuel := fuel) (inc := tmp.inc) (policy := policy) (m := m) c fit v hit
+  have loc := Home.Certificate.locates (p := p) (policy := policy) (m := m) c.worker.cert v.valid.layout.fits x.key
+  have continued := (rest after_).before walk
+  have call : Returns p policy (3+1+n) ⟨q,10,ready⟩ m true out final :=
+    c.worker.call (c.body.site 10) rfl loc (Nat.le_refl _) rfl continued
+  rw [show fuel+14+4*u.depth x.key = (3+1+n)+7 by unfold n; omega]
+  exact call.before (digest_read c fit hit)
+
+end Rehash
+
+end Vive.Core.Reference.Library.WordMap

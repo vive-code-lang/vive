@@ -7,6 +7,13 @@ import Vive.Core.Native.RustBindings
 
 open Vive
 
+private def reportError (path : String) (err : IO.Error) : IO UInt32 := do
+  let message := toString err
+  let file ← try pure (← IO.FS.realPath path).toString catch _ => pure path
+  let located := message.startsWith (file ++ ":") || message.startsWith (path ++ ":")
+  IO.eprintln (if located then message else s!"{path}: {message}")
+  return 1
+
 private def process (path : String) (action : Vive.Core.Checked → Frontend.Result String) : IO UInt32 := do
   try
     IO.println (← IO.ofExcept (action (← Compiler.load path)))
@@ -18,7 +25,7 @@ private def withExports (path : String) (selection : Compiler.ExportSelection) (
     (binding : Option Core.Native.BorrowedABI.Request := none) : IO UInt32 := do
   try
     write (← Compiler.ExportGroup.prepare path selection flags withInterface binding)
-  catch e => IO.eprintln s!"{path}: {e}"; return (1 : UInt32)
+  catch e => reportError path e
 
 private def writeCompanion (path : System.FilePath) (openings : List String) (contents : Option String) : IO Unit := do
   if let some source := contents then
@@ -104,8 +111,8 @@ private def emitExecutable (path : String) (flags : List String) (observe := fal
     let graph ← Compiler.load path (choices := options.modules)
     let unit ← IO.ofExcept (Compiler.executable graph observe (← Compiler.loopPolicy) options.trusted options.optimizer)
     IO.println unit.render
-    return 0
-  catch e => IO.eprintln s!"{path}: {e}"; return 1
+    return (0 : UInt32)
+  catch e => reportError path e
 
 def Vive.Compiler.nativeCommand : List String → IO UInt32
   | "bind-rust" :: "--host" :: host :: "--members" :: file :: path :: out :: args => do

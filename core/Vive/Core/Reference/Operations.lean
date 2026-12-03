@@ -63,23 +63,38 @@ def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List Call
 def Reference.windowRead (s : Slots) (w : CallWindow) :=
   (w.position,readArg s w.start,readArg s w.count)
 
-/-- Changing the homes of window bounds preserves the entire call
-    preflight when their reads agree, including the refusal and saved parents. -/
-theorem Reference.prepare_congr (s : Slots) (args : List Nat)
-    (equal : a.map (windowRead s) = b.map (windowRead s)) :
-    prepareCall s args a = prepareCall s args b := by
-  have go (a b : List CallWindow) (inputs ps) (eq : a.map (windowRead s) = b.map (windowRead s)) :
-      prepareWindows s args a inputs ps = prepareWindows s args b inputs ps := by
+/-- The call preflight observes the actuals, the selected parent views and
+the two bounds of each window, in order. The caller's other slots are private. -/
+theorem Reference.prepare_same {s t : Slots} {args : List Nat}
+    (actuals : ∀ i ∈ args, s[i]! = t[i]!)
+    (views : ∀ w ∈ a, readByteView s args[w.position]! = readByteView t args[w.position]!)
+    (equal : a.map (windowRead s) = b.map (windowRead t)) :
+    prepareCall s args a = prepareCall t args b := by
+  have gathered : gatherArgs s args = gatherArgs t args :=
+    congrArg List.toArray (List.map_congr_left actuals)
+  have go (a b : List CallWindow) (inputs ps)
+      (views : ∀ w ∈ a, readByteView s args[w.position]! = readByteView t args[w.position]!)
+      (eq : a.map (windowRead s) = b.map (windowRead t)) :
+      prepareWindows s args a inputs ps = prepareWindows t args b inputs ps := by
     induction a generalizing b inputs ps with
-    | nil => cases b <;> simp_all
+    | nil => cases b <;> first | rfl | cases eq
     | cons w ws ih =>
       cases b with
       | nil => cases eq
       | cons v rest =>
         simp only [List.map_cons,List.cons.injEq,windowRead,Prod.mk.injEq] at eq
         obtain ⟨⟨place,start,count⟩,tail⟩ := eq
-        simp only [prepareWindows,place,start,count,ih _ _ _ tail]
-  exact go a b _ _ equal
+        obtain ⟨parent,more⟩ := List.forall_mem_cons.mp views
+        rw [place] at parent
+        simp only [prepareWindows,place,parent,start,count,ih _ _ _ more tail]
+  simp only [prepareCall,gathered,go a b _ _ views equal]
+
+/-- Changing the homes of window bounds preserves the entire call
+    preflight when their reads agree, including the refusal and saved parents. -/
+theorem Reference.prepare_congr (s : Slots) (args : List Nat)
+    (equal : a.map (windowRead s) = b.map (windowRead s)) :
+    prepareCall s args a = prepareCall s args b :=
+  prepare_same (fun _ _ => rfl) (fun _ _ => rfl) equal
 
 theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
     prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
@@ -133,6 +148,14 @@ private def initialLocal (args : Slots) (s : Slot) : Option Reference.Value :=
 
 def Reference.entrySlots (p : CheckedProc) (args : Slots) : Slots :=
   args ++ p.decl.locals.toArray.map (initialLocal args)
+
+/-- A local without a byte initializer contributes a vacant cell to the
+new frame. An out-of-range slot also reads as vacant. -/
+theorem Reference.entry_vacant {args : Slots} {proc : CheckedProc}
+    (local_ : args.size ≤ i) (unbound : proc.decl.locals[i-args.size]?.all (·.byteSource.isNone)) :
+    (entrySlots proc args)[i]?.join = none := by
+  simp only [entrySlots,Array.getElem?_append_right local_,Array.getElem?_map,List.getElem?_toArray]
+  cases h : proc.decl.locals[i-args.size]? <;> simp_all [initialLocal]
 
 /-- These locals have no byte initializer and enter the reference frame vacant. -/
 abbrev Reference.VacantLocals (p : CheckedProc) (count : Nat) : Prop :=

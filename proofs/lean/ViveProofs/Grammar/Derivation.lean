@@ -17,7 +17,7 @@ inductive Rule where
   | alt (left right : Rule)
   | optional (body : Rule)
   | many (body : Rule)
-  deriving Repr, BEq, DecidableEq
+  deriving Repr, BEq, DecidableEq, Hashable
 
 abbrev Rules := List (String × Rule)
 
@@ -55,7 +55,8 @@ inductive Derives (g : Rules) (v : Vocabulary α) : Rule → List α → Prop
   | more (d : Derives g v a xs) (ds : Derives g v (.many a) ys) :
       Derives g v (.many a) (xs ++ ys)
 
-private def consume (g : Rules) (v : Vocabulary α) : Tree → Rule → List α → Option (List α)
+/-- Consume a tree from the front of a token stream, leaving the unused suffix. -/
+def consume (g : Rules) (v : Vocabulary α) : Tree → Rule → List α → Option (List α)
   | .leaf, .literal text, x :: xs => if v.literal text x then some xs else none
   | .leaf, .token kind, x :: xs => if v.token kind x then some xs else none
   | .ref t, .ref name, xs => (g.lookup name).bind fun r => consume g v t r xs

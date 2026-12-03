@@ -23,6 +23,48 @@ from compiler import execute, package_compiler, write
 from manifest import encode, lock, resolve
 
 CORE = Path(__file__).resolve().parents[2]
+GENERATED_INPUT = ("-x", "c", "-")
+
+
+def code_number(n):
+    return str(n) if n < 2**63 else hex(n)
+
+
+def code_string(encoded):
+    # A fixed-width octal escape cannot consume a following digit.
+    return '"' + ''.join(chr(b) if 32 <= b < 127 and b not in b'"?\\'
+                         else f'\\{b:03o}' for b in bytes.fromhex(encoded)) + '"'
+
+
+def code_rows(body):
+    head = body[0]["words"]
+    if head[0] == "columns" and any(":" in field for field in head[1:]):
+        strings = [field.endswith(":bytes") for field in head[1:]]
+        for n, row in enumerate(body[1:]):
+            name, *values = row["words"]
+            attrs = [code_string(v) if string else code_number(int(v))
+                     for v, string in zip(values, strings, strict=True)]
+            yield name, code_number(n), *attrs
+    else:
+        for i, member in enumerate(name for row in body for name in row["words"]):
+            name, _, ordinal = member.partition("=")
+            yield name, code_number(int(ordinal) if ordinal else i)
+
+
+def code_macros(headers):
+    for module in headers:
+        for declaration in module["declarations"]:
+            words = declaration["header"]["words"]
+            if words[:1] != ["codes"] or len(words) != 4:
+                continue
+            rows = list(code_rows(declaration["body"]))
+            members = {row[0] for row in rows}
+            parameter = "ITEM"
+            while parameter in members:
+                parameter += "_"
+            lines = [f"#define {words[3]}({parameter})"]
+            lines.extend(f"  {parameter}({', '.join(row)})" for row in rows)
+            yield (" \\\n".join(lines) + "\n").encode()
 
 
 def apple_target(target):
@@ -48,6 +90,52 @@ def exported_member(pkg, image, name):
     if local in api.get('core', {}):
         return api['core'][local]
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
+
+
+def unit_filename(symbol):
+    return "unit_" + sha256(symbol.encode()).hexdigest() + ".c"
+
+
+def loop_report(link, plan_key, entry, packages, images, installed, store, work, compiler):
+    # Follow the selected export only after planning the whole library.
+    # Removing other roots before planning could change worker placement.
+    pending = [entry] if entry else list(link["order"])
+    files = {name: unit_filename(obj["symbol"]) for obj in planning.objects(link)
+             for name in obj.get("members", [obj["symbol"]])}
+    units, paths, relevant = {}, [], set()
+    while pending:
+        name = pending.pop()
+        if name in units:
+            continue
+        if name in link["units"]:
+            unit = link["units"][name]
+            units[name] = {key: unit[key] for key in ("root", "host", "imports", "calls")}
+            units[name]["file"] = files[name]
+            path = work / f"loops-{len(paths)}.input"
+            path.write_text(store.get("plan-unit", planning.unit_key(plan_key, name)))
+            paths.append(str(path))
+            relevant.add(unit["root"])
+            relevant.update(unit["uses"]["bodies"])
+            relevant.update(unit["imports"])
+        else:
+            archive, _, record = installed[name]
+            units[name] = dict(archive=str(archive), calls=record["calls"])
+            relevant.add(name)
+        pending.extend(units[name]["calls"])
+    output = work / "loops.json"
+    compiler("loops", write(work / "loops-request", paths), output)
+    for name, profiles in json.loads(output.read_bytes()).items():
+        units[name]["profiles"] = profiles
+        relevant.update(p["plan"]["instance"] for p in profiles)
+    declarations = {m["signature"]["name"]: m["signature"]
+                    for pkg in packages for m in images.header(pkg)["members"]}
+    sources = {}
+    for name in sorted(relevant):
+        source = link["nodes"].get(name, {}).get("source")
+        if source in declarations:
+            decl = declarations[source]
+            sources[name] = dict(name=decl["sourceName"], location=decl["location"])
+    return dict(units=units, sources=sources)
 
 
 def native_toolchain(args):
@@ -103,14 +191,20 @@ def build(args, packages, store, work, compiler, compiler_id):
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
-    exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": []}
+    inline = set(root.inline)
+    unknown = inline.difference(root.exports.values())
+    if unknown:
+        raise ValueError(f"{root.path}: unknown native.inline export {min(unknown)}")
+    exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
+                "headerInline": not args.program and symbol in inline}
                for name, symbol in sorted(entries.items())]
     if root.modules:
         for export in exports:
             export["name"] = exported_member(root, images.header(root), export["name"])
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
-        exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False, "entryRanges": []}
+        exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
+                    "entryRanges": [], "headerInline": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
@@ -131,7 +225,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         sources["program"] = (["-DVV_STATUS"] if formals else []) + (["-DVV_OS"] if "os" in sources else [])
     runtime = CORE / "runtime"
     emit_only = args.action == "emit"
-    cc, flags, native_config = (None, [], None) if emit_only else native_toolchain(args)
+    cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args)
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
@@ -155,7 +249,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"])]
     last = store.json("selection", output_key)
-    if args.action != "pack" and not args.emit_dir and valid_plan and last == selection:
+    if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
         stats["cache_hit"] = True
         return stats, output_key
     if valid_plan:
@@ -188,11 +282,15 @@ def build(args, packages, store, work, compiler, compiler_id):
         store.save("plan-reads", plan_key, encode(dict(base=plan_base, versions=versions)))
         stats["plan_rebuilt"] = True
         stats["plan_seconds"] = time.perf_counter() - started
-    plan = [link["units"][n] for n in link["order"]]
+    if args.action == "loops":
+        if args.entry and args.entry not in entries:
+            raise ValueError(f"{root.path}: unknown export {args.entry!r}")
+        return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
+    plan = list(planning.objects(link))
     objects, tasks, object_keys = [], [], []
     for i, unit in enumerate(plan):
         name = unit["symbol"]
-        key = encode([name, native_config])
+        key = encode([name, native_config, GENERATED_INPUT])
         previous = store.json("recipe", key, {})
         obj = work / f"unit{i}.o"
         objects.append(obj)
@@ -203,8 +301,12 @@ def build(args, packages, store, work, compiler, compiler_id):
         same_compiler = previous.get("compiler") == compiler_id
         if same_compiler and previous["input"] == reference:
             continue
-        recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
-        # Another project may have rendered the same worker in this cache.
+        if "members" in unit:
+            recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
+                                    for n in unit["members"]) + "]"
+        else:
+            recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
+        # Another target of this project may have rendered the same worker.
         if same_compiler and store.get("rendered-input", key) == recipe:
             continue
         obj.with_suffix(".input").write_text(recipe)
@@ -217,7 +319,10 @@ def build(args, packages, store, work, compiler, compiler_id):
         code = c.read_text()
         changed = code != store.get("c", key)
         if changed and not emit_only:
-            execute([cc, *flags, "-c", c, "-o", obj])
+            # The same worker can occur at different positions in two archives.
+            # Its object must not record the temporary unit number as its source.
+            with c.open("rb") as source:
+                execute([cc, *flags, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return task, code, Path(str(c) + ".remarks").read_text(), changed
@@ -279,7 +384,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
     fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
-    header = b"#pragma once\n" + b"\n".join(fragments)
+    codes = code_macros(m for pkg in packages for m in images.header(pkg)["headers"])
+    header = b"#pragma once\n" + b"\n".join([*fragments, *codes])
     if args.program:
         (work / "program-entry.h").write_bytes(header)
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
@@ -299,7 +405,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                         for p in packages for m in images.header(p)["members"]}
         units, origins = {}, {}
         for r, (key, _) in zip(plan, object_keys):
-            filename = "unit_" + sha256(r["symbol"].encode()).hexdigest() + ".c"
+            filename = unit_filename(r["symbol"])
             units[filename] = store.get("c", key).encode()
             source = link["nodes"][r["root"]]["source"]
             if source is not None and (not r["host"] or r["uses"]["bodies"]):
@@ -417,7 +523,7 @@ def targets(args, root):
 
 def compile_project(args, packages, binary, compiler, outputs):
     while True:
-        store = Store(args.cache)
+        store = Store(args.cache, packages[-1].path, binary)
         try:
             with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
                 result, product = build(args, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])
@@ -442,14 +548,14 @@ def compile_project(args, packages, binary, compiler, outputs):
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
         publish(out, product)
         result.update(output=str(out), binary_bytes=len(product))
-    if args.action not in ("interface", "contract", "signature", "run", "inspect"):
+    if args.action not in ("interface", "contract", "signature", "run", "inspect", "loops"):
         result["seconds"] = time.perf_counter() - args.started
     return result
 
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect"))
+    p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])

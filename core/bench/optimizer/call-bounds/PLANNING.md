@@ -17,7 +17,7 @@ The timings compare compiler `5e43c58` with parent `98b1a4e`. The tested parent 
 
 Fourteen of the 21 interquartile ranges include 1. The DefraDB query cursor and limit ratios were 1.013 and 1.017. The 700-request comparison includes 209 successful exports or compilations and 491 unchanged rejections. It covers 175 Core files, two DefraDB exports and eight explicitly trusted resource exports. [1,008 compiler observations](results/planning.tsv) · [Compilation comparison](results/planning-corpus.tsv) · [Exact command and environment](results/planning-environment.json)
 
-To reproduce from `core/`, use the owner and span sources emitted by the incoming-storage benchmark and generate the five repeated-call fixtures. Set `PARENT` and `CANDIDATE` to the built executables and `CPU` to an isolated physical core.
+To reproduce from `core/` in the `470ff0e299` checkout containing the workload and its DefraDB inputs, use the owner and span sources emitted by the incoming-storage benchmark and generate the five repeated-call fixtures. Set `PARENT` and `CANDIDATE` to the built executables and `CPU` to an isolated physical core.
 
 ```sh
 for n in 1 8 32; do

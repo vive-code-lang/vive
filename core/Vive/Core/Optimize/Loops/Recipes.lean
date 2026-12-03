@@ -69,7 +69,7 @@ private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Inf
           peeled := peeled.push (offer info trip.head (.lap (.peeled trip))
             {scalar := {branches := 1}, entry := {branches := 1}, addedInstructions := trip.pcs.length})
     if let some row := CountedAccess.Loop.ofSpine? spine stored r unit then
-      let reads := row.fields.length + (row.rows.map (·.reads.length)).getD 0
+      let reads := row.fields.length + (row.rows.map (·.reads.length)).getD 0 + row.windows.length
       counted := counted.push (offer info row.head (.lap (.fitted row))
         {scalar := {branches := reads+1}, entry := {branches := reads}, addedInstructions := row.body.length})
   return (structured ++ counted, peeled)

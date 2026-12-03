@@ -1,0 +1,78 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Mutations
+import Vive.Core.Reference.FrameOccupancy.Allocation
+
+namespace Vive.Core.Reference.BankLifetime
+open Scheduler (Activation World)
+open System (Row Word)
+open References (View)
+open Interleaving (hit)
+
+variable {a b : Activation} {w z : World} {i token : Nat} {xs : Array Word}
+
+inductive Issuer (i : Nat) : Op → Prop
+  | alloc : Issuer i (.alloc i n)
+  | words : Issuer i (.fromWords i words)
+
+private theorem newToken {s : Slots} (raw : newOwner policy s m i n make = .ok out)
+    (vacant : s[i]! = none) (issued : out.slots[i]! = some (.owner token xs)) :
+    token = m.owners ∧ out.mem.owners = token + 1 := by
+  unfold newOwner at raw
+  cases allowed : Reference.request policy m n with
+  | mk ok mem =>
+    cases ok <;> simp only [allowed,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at raw
+    · cases raw
+      simp [vacant] at issued
+    · obtain ⟨cells,_,made⟩ := Result.bind_ok raw
+      cases made
+      have room := Ownership.inFrame issued
+      have bound : i < s.size := by simpa [Array.set!_eq_setIfInBounds] using room
+      simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at issued
+      exact ⟨issued.1.symm.trans (Ownership.requested allowed).1,by simp [issued.1]⟩
+
+private theorem Issuer.created (issuer : Issuer i op) (raw : runOp policy s m op = .ok out)
+    (vacant : s[i]! = none) (issued : out.slots[i]! = some (.owner token xs)) :
+    token = m.owners ∧ out.mem.owners = token + 1 := by
+  cases issuer
+  · obtain ⟨_,_,made⟩ := Result.bind_ok raw
+    exact newToken made vacant issued
+  · simp only [runOp] at raw
+    exact newToken raw vacant issued
+
+/-- The concrete owner ID and the bank's previous next epoch are
+    recorded together by the scheduler at allocation. -/
+structure Issued (before : Row) (i token : Nat) (b : Activation) (w z : World) : Prop where
+  fresh : token = w.memory.owners
+  count : z.memory.owners = token + 1
+  bound : before.next < 2^64 - 1
+  record : z.allocations[token]? = some (before.bank,before.next)
+  row : b.banks[i]? = some {before with next := before.next + 1, val := .owner before.next #[]}
+
+theorem Issuer.issued (issuer : Issuer i op)
+    (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
+    (bank : a.banks[i]? = some row) (vacant : a.frame.slots[i]! = none)
+    (ran : Scheduler.active p cfg policy a w = .ok (.active b,z))
+    (made : b.frame.slots[i]! = some (.owner token xs)) : Issued row i token b w z := by
+  have at_ := hit site
+  have index := (Array.getElem?_eq_some_iff.mp bank).1
+  cases raw : runOp policy a.frame.slots w.memory op with
+  | error msg =>
+    cases issuer <;> simp [Scheduler.active,Scheduler.advanceFrame,at_,Machine.advance,site,raw,bind,Except.bind] at ran
+    all_goals split at ran <;> cases ran <;> simp [vacant] at made
+  | ok out =>
+    have source (h : out.slots[i]! = some (.owner token xs)) := issuer.created raw vacant h
+    cases issuer <;> simp [Scheduler.active,Scheduler.advanceFrame,at_,Machine.advance,site,raw,
+      bind,Except.bind,pure,Except.pure,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,bank] at ran
+    all_goals
+      split at ran
+      · cases ran
+        simp [vacant] at made
+      · have issued : out.slots[i]! = some (.owner token xs) := by
+          split at ran <;> cases ran <;> exact made
+        obtain ⟨fresh,count⟩ := source issued
+        simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] at issued
+        rw [issued] at ran
+        cases ran
+        exact ⟨fresh,count,by omega,by simp,by simp [index]⟩
+
+end Vive.Core.Reference.BankLifetime

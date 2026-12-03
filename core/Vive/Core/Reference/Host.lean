@@ -72,12 +72,12 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
   Capabilities.checkCallable p
-  let outputs := (← proc.decl.hostEntryResults).filter fun (s,_) => proc.decl.liveOnExit true s
+  let outputs := (← proc.decl.hostEntryResults (byteSlices := true)).filter fun (s,_) => proc.decl.liveOnExit true s
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length⟩
 
 /-- Bind a host value against its checked declaration. Nested strings share
     the call's byte-region table, and record fields follow declaration order. -/
-private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
+def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
     (regions : Array ByteArray) : Result (Value × Array ByteArray) := do
   let bytes := fun (data : ByteArray) => (Value.byteView ⟨regions.size,0,data.size⟩, regions.push data)
   match ty, input with
@@ -96,20 +96,29 @@ private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
     unless name == actual && fields.length == r.fields.length do throw s!"expected the fields of '{name}'"
     let mut values := []
     let mut memory := regions
-    for (f,item) in r.fields.zip fields do
-      let (v,next) ← bindHostInput p f.ty item memory
+    for pair in r.fields.zip fields do
+      let (v,next) ← bindHostInput p pair.1.ty pair.2 memory
       values := v :: values
       memory := next
     return (.reference (.record values.reverse),memory)
-  | .host (.slice elem), .slice items =>
+  | _, .slice items =>
+    let some elem := ty.hostElement? | throw s!"expected {ty.spelling} host input"
     let mut values := #[]
     let mut memory := regions
     for item in items do
-      let (v,next) ← bindHostInput p (.host elem.type) item memory
+      let (v,next) ← bindHostInput p elem item memory
       values := values.push v
       memory := next
     return (.slice values 0 values.size,memory)
   | _, _ => throw s!"expected {ty.spelling} host input"
+termination_by sizeOf input
+decreasing_by
+  · simp_wf
+    have := List.sizeOf_lt_of_mem (List.of_mem_zip ‹(pair.1, pair.2) ∈ r.fields.zip fields›).2
+    omega
+  · simp_wf
+    have := List.sizeOf_lt_of_mem ‹item ∈ items›
+    omega
 
 /-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
     outlives all callee frames, so preceding writes remain visible on refusal or fault. -/

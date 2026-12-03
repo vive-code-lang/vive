@@ -113,12 +113,17 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     lane[n] = tick(edit n)?
   i = n -% 3
   lane[i] = move i
+  for j in n..tick(edit n)? +% 1
+    lane[0] = j
+  pos = 1
+  write lane[edit pos] u8(tick(edit pos)?)
+  lane[3] = pos
   return lhs,rhs,n
 """, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 5)()
     result = observe(fn, data, len(data), 1)
-    assert result == (2, 4, 5), result
-    assert list(data) == [0, 0, 2, 0, 4]
+    assert result == (2, 4, 6), result
+    assert list(data) == [5, 1, 2, 2, 4], list(data)
 
 
 def check_window_expressions(work):
@@ -304,31 +309,88 @@ fn caller(x) -> low high original
         assert observe(fn, 7) == (7, 12, 7)
 
     with tempfile.TemporaryDirectory() as directory:
-        work = Path(directory)
-        (work / "data.vive").write_text('table values u16 offsets starts u8\n  257 2\n  5 8 13\nend\n')
-        fn = export(work, """import data.vive
-places: word
-private table letters u8 offsets boundaries u8
-  "x"
-  ""
-  "ab"
+        fn = export(Path(directory), """codes Op
+  compare_lt compare_le
 end
-private fn visit(index, edit seen total)
-  for value in values.rows[index]
-    seen +%= 1
-    if value == 2 continue
-    total +%= value
-private fn read(index, edit byte)
-  byte = letters[index]
-fn caller(index) -> seen total byte
-  seen, total, byte = 0, 0, 99
-  on fail goto done
-  visit(index, edit seen, edit total)?
-  for value in letters.rows[index]
-    total +%= value
-  read(index *% 4, edit byte)?
-  done:
+codes Relation
+  LessEqual Less
+end
+places: word
+private fn relation_lt() -> value = Relation::Less
+private fn relation_le() -> value = Relation::LessEqual
+fn caller(tag) -> op relation strict
+  static for (suffix, kind, first) in [(lt, Less, Op::compare_lt), (le, LessEqual, Op::compare_lt)]
+    static for check in [first]
+      if tag == Op::compare_{suffix}
+        value = relation_{suffix}()?
+        guard value == Relation::{kind}
+        return tag, value, tag == check
+  fail
 """, [WORD])
+        assert observe(fn, 0) == (0, 1, 1)
+        assert observe(fn, 1) == (1, 0, 0)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """codes Op
+  cheap costly
+end
+places: word
+static for name in [cheap, costly]
+  private fn score_{name}(x) -> y = x + Op::name
+fn caller(code) -> tag value okbit
+  static for name in [
+    cheap, costly
+  ]
+    if Op::name == code
+      v = score_{name}(42)?
+      return code, v, 1
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (0, 42, 1)
+        assert observe(fn, 1) == (1, 43, 1)
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "family.vive").write_text("""family Check(name)
+  fn name x:word -> y:word
+    expand Dec()
+static for mode in [checked, wrapping]
+  arithmetic mode
+fragment Dec()
+  y = x - 1
+family Wrap(name)
+  fn name x:word -> y:word
+    expand Dec()
+family Switch(name)
+  arithmetic checked
+  fn name x:word -> y:word
+    expand Dec()
+""")
+        fn = export(work, """import family.vive
+instantiate Wrap(wrap_dec)
+arithmetic wrapping
+instantiate Check(check_dec)
+instantiate Switch(switched)
+places: word
+fn caller(x select_check) -> low high rest
+  a = wrap_dec(x)?
+  b = 42
+  if select_check == 1
+    b = check_dec(x)?
+  if select_check == 2
+    b = switched(x)?
+  return a, b, x - 1
+""", [WORD, WORD])
+        assert observe(fn, 0, 0) == (2**64 - 1, 42, 2**64 - 1)
+        assert observe(fn, 1, 1) == (0, 0, 0)
+        for checked in (1, 2):
+            assert not fn(0, checked, *(c.byref(WORD()) for _ in range(3)))
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        fixtures = Path(__file__).with_name("table_rows")
+        (work / "data.vive").write_text((fixtures / "data.vive").read_text())
+        fn = export(work, (fixtures / "caller.vive").read_text(), [WORD])
         for index, expected in [(0, (2, 377, 120)), (1, (3, 26, 99)),
                                 (2, (0, 0, 99)), (2**64 - 1, (0, 0, 99))]:
             assert observe(fn, index) == expected
@@ -643,7 +705,7 @@ end
             for x in (0, 7, 8, 15, 2**64-1):
                 assert observe(fn, x) == (x, (x+1) % 2**64, x<8)
     with tempfile.TemporaryDirectory() as directory:
-        fn = export(Path(directory), f"""import {os.path.relpath(ROOT/'ports/defradb/uvarint/read.vive', Path(directory).resolve())}
+        fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_name('read_uvarint.vive'), Path(directory).resolve())}
 proc caller in src:bytes width?:word value?:word accepted?:word ok = width value accepted err =
   call read_uvarint src width value -> yes no
 yes: set accepted 1

@@ -1,0 +1,294 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Boundaries
+import Vive.Compiler.Correspondence.Framed.ClosureFrames
+import Vive.Compiler.Correspondence.Framed.Places
+import Vive.Compiler.Correspondence.Framed.Phrases
+import Vive.Compiler.Correspondence.Commands
+
+/-! Interpret a framed body as named actions and symbolic continuations.
+    Lexical references are resolved before physical slot placement. The
+    meaning supplies its own locals and labels, so the selected worker
+    contributes no instructions or bindings to this interpretation. -/
+namespace Vive.Compiler.Correspondence.Framed
+
+open Core (Result)
+open Core.Check (Continuation)
+open Surface (Site)
+
+inductive Command where
+  | label (place : String)
+  | goto (place : String)
+  | effect (operator : String) (operands : List String) (edge : Continuation)
+  | finish (ok : Bool)
+
+def Command.instruction : Command → Source.Instruction
+  | .label name => .text [name ++ ":"]
+  | .goto name => .text ["jump", name]
+  | .effect operator args edge => Source.Instruction.ofWords (operator :: args ++ edge.words)
+  | .finish ok => .text ["return", if ok then "ok" else "err"]
+
+structure Program where
+  origin : FrameOrigin := .authored
+  locals : Array (String × String) := #[]
+  commands : Array (Site × Command) := #[]
+  calculations : Array Surface.Frame.Calculation := #[]
+  reads : Array Surface.Frame.ScalarRead := #[]
+  predicates : Array Surface.Frame.Predicate := #[]
+
+def Program.lines (p : Program) (file : String) : Array Source.Line :=
+  p.commands.map fun (site, c) => ⟨site.line, c.instruction, some file, site.column⟩
+
+/-- Core resolves the primitive operands, indexed fields, call grants
+    and frame layouts of the interpreted actions in the ordinary way. -/
+def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) :=
+  let s := {s with signature := p.origin.signature s.signature}
+  Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
+    p.calculations {} p.reads p.predicates
+
+structure Context where
+  source : Frame.Source
+  origin : String
+  calls : Surface.Frame.Callables
+  clearSuccess : List String
+  clearFailure : List String
+  shared : Thunk (Std.HashSet String)
+  localCalls : Std.HashMap String Surface.Frame.LocalCall
+
+structure Scope where
+  inner : Bool := false
+  names : Names := {}
+  declared : Std.HashSet String := {}
+  opened : List Surface.Frame.OpenRecord := []
+  rescue : Rescue := {}
+  retry : Option String := none
+  loop : Option (String × String) := none
+
+structure Environment where
+  scope : Scope := {}
+  implicitPlaces : Std.HashSet String := {}
+  types : Std.HashMap String String := {}
+  labelCount : Nat := 0
+  propagated : Bool := false
+  pending : Array (String × Rescue) := #[]
+  uses : Requests := {}
+  workers : Array (String × Program) := #[]
+  helperCount : Nat := 0
+  program : Program := {}
+
+abbrev Read := ReaderT Context (StateT Environment (Except String))
+
+def initial (source : Frame.Source) (origin : String) : Context × Environment := Id.run do
+  let sig := source.signature
+  let declared := sig.formals
+  let types := declared.map (fun f => (f.name, source.types.resolve ((f.type <|> sig.resultType f.name).getD "word")))
+  let types := Std.HashMap.ofList types
+  let scalar := fun x =>
+    let ty := types.getD x ""
+    ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty
+  let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
+  let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
+  let calls := source.environment.calls.enter source.declaration.procedure.get!.name
+  return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}, {}⟩,
+          {types, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
+
+def syntaxContext : Read SyntaxContext := do
+  let c ← read
+  let s ← get
+  return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared⟩
+
+def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
+  unless (← get).uses.outer.isEmpty do
+    modify fun s => {s with uses := s.uses.add place mode}
+
+private def mention (place : String) : Read Unit := do
+  unless (← get).uses.outer.isEmpty do
+    let root := (place.splitOn "[").head!
+    request (root.splitOn ".").head! .read
+
+def name (place : String) : Read String := do
+  let n := (← get).scope.names.place place
+  mention n
+  return n
+
+def typeOf (place : String) : Read (Option String) := do
+  let place ← name place
+  let env ← get
+  if let some ty := env.types[place]? then return some ty
+  let root :: fields := place.splitOn "." | return none
+  let some ty := env.types[root]? | return none
+  return ((← read).source.environment.shapes.project ty fields).toOption
+
+def slot (place ty : String) : Read String := do
+  modify fun st =>
+    {st with program := {st.program with locals := st.program.locals.push (place, ty)},
+             types := st.types.insert place ty}
+  return place
+
+/-- Private positions have reserved names outside the identifier grammar. -/
+def temporary (ty : String := "word") : Read String := do
+  slot s!"(slot {(← get).program.locals.size})" ty
+
+def introduce (key ty : String) : Read String := do
+  let env ← get
+  let place ← if !env.scope.inner && !env.types.contains key then slot key ty else temporary ty
+  modify fun e =>
+    let bound := e.scope.names.bindings.insert key place
+    {e with scope := {e.scope with names := {e.scope.names with bindings := bound},
+                                   declared := e.scope.declared.insert key}}
+  return place
+
+def ensure (key ty : String) : Read String := do
+  let dst ← name key
+  request dst .edit
+  if (← get).types.contains dst then return dst
+  modify fun st => {st with implicitPlaces := st.implicitPlaces.insert key}
+  slot dst ty
+
+def inferOutput (key ty : String) : Read String := do
+  if (← get).scope.inner then
+    if (← read).shared.get.contains key then return ← ensure key ty
+  introduce key ty
+
+def label : Read String := do
+  let n := (← get).labelCount
+  modify fun s => {s with labelCount := n + 1}
+  return s!"(edge {n})"
+
+def append (site : Site) (command : Command) : Read Unit :=
+  modify fun s => {s with program := {s.program with commands := s.program.commands.push (site, command)}}
+
+def mark (s : Site) (l : String) := append s (.label l)
+def goto (s : Site) (l : String) := append s (.goto l)
+
+def Rescue.key (r : Rescue) := (r.target, r.records.map Surface.Frame.OpenRecord.pack)
+
+def Environment.refusal? (s : Environment) : Option String :=
+  let rescue := s.scope.rescue
+  if rescue.records.isEmpty then
+    rescue.target <|> if s.propagated then some "(ordinary refusal)" else none
+  else (s.pending.find? fun (_, r) => r.key == rescue.key).map Prod.fst
+
+def failure : Read String := do
+  let s ← get
+  if let some target := s.refusal? then return target
+  let rescue := s.scope.rescue
+  if rescue.records.isEmpty then
+    modify fun u => {u with propagated := true}
+    return "(ordinary refusal)"
+  let entry ← label
+  modify fun u => {u with pending := u.pending.push (entry, rescue)}
+  return entry
+
+/-- Free operands identify the enclosing places visible to a local
+    function. Its direct calls also request all transitively captured
+    inputs in the modes of their originating closure. -/
+private def captureModes (op : String) (args : List String) : Read Unit := do
+  let callees := Source.Targets.indices (op :: args)
+  for (arg, i) in args.zipIdx do
+    unless callees.contains (i+1) || Source.selector op (i+1) do mention arg
+  match op, args with
+  | "move", x :: _ | "drop", x :: _ | "clear", x :: _ => request x .take
+  | "pack", _ :: fields | "inject", _ :: _ :: fields =>
+    for x in fields do request x .take
+  | "call", target :: actuals =>
+    let ctx ← read
+    if let some sig := ctx.calls.find? (Source.Targets.name target) then
+      for (f, n) in sig.frame.formals.zip actuals do request n (sig.mode f)
+    if let some worker := ctx.localCalls[target]? then
+      for (n, mode) in worker.actuals do request n mode
+  | _, _ => pure ()
+
+private def liftedOperands (ctx : Context) (op : String) (args : List String) :=
+  match op, args with
+  | "call", target :: actuals =>
+    match ctx.localCalls[target]? with
+    | none => args
+    | some worker => worker.target :: actuals ++ worker.actuals.map Prod.fst
+  | _, _ => args
+
+def effect (site : Site) (op : String) (operands : List String) (edge : Continuation := .next) : Read Unit := do
+  let route ← match edge with
+    | .propagate => do pure (Continuation.otherwise (← failure))
+    | other => pure other
+  unless (← get).uses.outer.isEmpty do captureModes op operands
+  append site (.effect op (liftedOperands (← read) op operands) route)
+
+def pack (site : Site) (r : Surface.Frame.OpenRecord) : Read Unit :=
+  effect site "pack" (r.root :: r.parts)
+
+private def exit (site : Site) (ok : Bool) : Read Unit := do
+  let ctx ← read
+  let clears := if ok then ctx.clearSuccess else ctx.clearFailure
+  for n in clears do effect site "clear" [n]
+  append site (.finish ok)
+
+def finish (site : Site) (ok : Bool) : Read Unit := do
+  for r in (← get).scope.opened do
+    if !ok || !r.consume then pack site r
+  exit site ok
+
+def Rescue.restore (r : Rescue) (site : Site) : Read Unit := do
+  for owner in r.records do pack site owner
+  match r.target with
+  | some t => goto site t
+  | none => exit site false
+
+def decline (site : Site) : Read Unit := do (← get).scope.rescue.restore site
+
+def endBody (site : Site) : Read Unit := do
+  if (← read).source.body.logical.isSome then finish site true
+  for (target, r) in (← get).pending do
+    mark site target
+    r.restore site
+  if (← get).propagated then
+    mark site "(ordinary refusal)"
+    exit site false
+
+def Environment.inside (s : Environment) : Environment :=
+  {s with scope := {s.scope with inner := true}}
+
+def nested (action : Read α) : Read α := do
+  let outer := (← get).scope
+  modify Environment.inside
+  let a ← action
+  modify fun s => {s with scope := outer}
+  return a
+
+def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
+  if ctx.localCalls.contains spelling then return spelling
+  let named := ctx.calls.nominals.call spelling
+  if let some member := ctx.calls.memberTarget? named then return member
+  if let some l := ctx.source.body.logical then
+    let stem := (named.splitOn "<").head!
+    if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
+      return l.qualifier ++ named
+  return named
+
+/-- Select the formal slice by the forwarding relation. Operand expressions
+    and target symbols are kept distinct during lexical lookup. -/
+def forwarded (xs fields : List α) (spelling : α → String) : Result (List α) := do
+  let (actual, _) ← Surface.Pass.finish (Surface.Frame.forwardPlaces default xs fields spelling)
+    {cursor := {path := "", tokens := #[]}, signature := default, file := none}
+  return actual
+
+theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
+  let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}
+  constructor
+  · intro h
+    unfold forwarded at h
+    obtain ⟨⟨a, t⟩, read, eq⟩ := Core.Result.bind_ok h
+    cases eq
+    have run : Surface.Frame.forwardPlaces default xs fields spelling s = .ok actual t := by
+      unfold Surface.Pass.finish at read
+      split at read <;> try contradiction
+      cases read
+      assumption
+    exact (forwardPlaces_iff.mp run).1
+  · intro h
+    have run : Surface.Frame.forwardPlaces default xs fields spelling s = .ok actual s :=
+      forwardPlaces_iff.mpr ⟨h, rfl⟩
+    simp only [forwarded, Surface.Pass.finish]
+    rw [run]
+    rfl
+
+end Vive.Compiler.Correspondence.Framed

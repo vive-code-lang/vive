@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.FrameOccupancy.Projection
 import Vive.Core.Reference.FrameOccupancy.Inventory
 
@@ -9,54 +10,12 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Fact
   | .copy i => a[i]!
   | .project i p => ((selected rs a[i]! p).map Fact.store).getD .unknown
-  | _ => .data .scalar
+  | .integer op .. => .data (.integer op.dst)
+  | .octetOfWord _ => .data .octet
+  | .convert _ p _ | .fromBits p _ | .ofWord p _ | .neg p _ | .sqrt p _ | .binary p .. | .fma p .. => .data (.fp p)
+  | .boolSet .. | .boolXor .. | .wordOfBool .. | .wordOfOctet .. | .bits .. => .data .word
 
-def refuses : ScalarInstr → Bool
-  | .fromBits p (.lit n) => !(n.toNat < 2^p.width)
-  | .octetOfWord (.lit n) => !(n.toNat < 256)
-  | .fromBits p _ => p.width < 64
-  | .integer op .. => op.fn.checked
-  | .octetOfWord _ => true
-  | _ => false
-
-theorem scalar_refused (ran : scalarResult slots op = .ok none) : refuses op := by
-  cases op <;> try rfl
-  case integer op _ _ =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok ran
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    obtain ⟨fn,src,dst⟩ := op
-    cases fn <;> first | rfl | simp +decide [IntOp.eval,IntFn.checked,pure,Except.pure] at done
-  case fromBits p arg =>
-    obtain ⟨n,read,done⟩ := Result.bind_ok ran
-    split at done
-    · cases done
-    rename_i denied
-    cases arg with
-    | lit v => cases read; simp [refuses,denied]
-    | reg i =>
-      change decide (p.width < 64) = true
-      apply decide_eq_true
-      by_cases small : p.width < 64
-      · exact small
-      exact (denied (Nat.lt_of_lt_of_le n.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega)))).elim
-  case octetOfWord arg =>
-    cases arg <;> try rfl
-    obtain ⟨_,read,done⟩ := Result.bind_ok ran
-    cases read
-    try dsimp only at done
-    split at done
-    · cases done
-    · rename_i denied; simp [refuses,denied]
-  case wordOfOctet =>
-    obtain ⟨x,_,bad⟩ := Result.bind_ok ran
-    cases x <;> cases bad
-  case boolSet => cases ran
-  all_goals
-    obtain ⟨_,_,done⟩ := Result.bind_ok ran
-    repeat' obtain ⟨_,_,done⟩ := Result.bind_ok done
-    cases done
-
-theorem Matches.scalar (seen : Matches rs args a slots) (valid : Ownership.disposable rs (scalarPlace rs a op))
+theorem Matches.scalar (seen : Matches rs args a slots)
     (ran : scalarResult slots op = .ok (some x)) : (scalarPlace rs a op).Holds rs args (some x) := by
   cases op
   case copy i =>
@@ -66,17 +25,16 @@ theorem Matches.scalar (seen : Matches rs args a slots) (valid : Ownership.dispo
   case project i path =>
     obtain ⟨v,read,done⟩ := Result.bind_ok ran
     cases done
-    cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some] at valid ⊢
-    · contradiction
+    cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some]
+    · trivial
     · exact Fact.stored (seen.selected kind read)
-  all_goals apply Fact.stored (shape := .scalar)
+  all_goals refine ⟨x,rfl,?_⟩
   case integer =>
     obtain ⟨_,_,next⟩ := Result.bind_ok ran
     obtain ⟨_,_,done⟩ := Result.bind_ok next
     have ⟨_,_,eq⟩ := Option.map_eq_some.mp (Except.ok.inj done)
     rw [← eq]
-    unfold integerValue
-    split <;> constructor
+    exact Shaped.integer _ _
   case boolSet => cases ran; exact .word
   case wordOfOctet =>
     obtain ⟨v,_,done⟩ := Result.bind_ok ran
@@ -106,7 +64,7 @@ def projection (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → 
     none
   | .scalar dst op =>
     if Ownership.disposable rs (scalarPlace rs a op) then
-      some ⟨a.set! dst (scalarPlace rs a op), if refuses op then some a else none⟩
+      some ⟨a.set! dst (scalarPlace rs a op), if ScalarInstr.canTakeFailure op then some a else none⟩
     else none
   | _ => none
 
@@ -120,7 +78,7 @@ theorem projection_sound (seen : Matches records args a s)
     obtain ⟨v,result,done⟩ := Result.bind_ok ran
     cases v <;> cases done
     · exact ⟨_,by simp only [scalar_refused result,if_true],seen⟩
-    · exact seen.put dst (seen.scalar ‹_› result)
+    · exact seen.put dst (seen.scalar result)
   case borrow dst src path =>
     simp only [projection] at known
     split at known <;> try contradiction

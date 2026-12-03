@@ -1,5 +1,6 @@
 """Run with the installed wheel's Python, using -I and any working directory."""
 import ctypes as C
+import json
 import os
 from pathlib import Path
 import shutil
@@ -17,6 +18,10 @@ Word = C.c_uint64
 def exercise(work):
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    # The C++ caller embeds the same export that ctypes uses by address.
+    # Editing its Surface callee must rebuild the caller in the same Ninja run.
+    with (package / "vive.toml").open("a") as manifest:
+        manifest.write('\n[native]\ninline = ["vive_packet_accept"]\n')
     product = work / "packet.so"
 
     def build():
@@ -39,7 +44,7 @@ def exercise(work):
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
-    print("Mixed package, warm cache, borrowed bytes, staged C++ build and installed map passed.")
+    print("Mixed package, warm cache, borrowed bytes, staged C++ build, installed map and IEEE rows passed.")
 
 
 def stage_native(work, package, src):
@@ -60,6 +65,14 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
 }
 """)
     stage("rows", rows, "convert=vive_convert")
+    ieee = FIXTURES.parents[1] / "bench/ieee"
+    stage("ieee", ieee / "binary_rows.vive",
+          *(f"row_{op}=vive_row_{op}" for op in ("add", "sub", "mul", "div", "chain", "ratio")))
+    shutil.copyfile(ieee / "binary_rows.c", bundle / "binary_rows.c")
+    report = json.loads(subprocess.check_output(
+        [sys.executable, "-I", "-m", "vive", "loops", rows, "convert", "--json"]))
+    assert any(offer["disposition"] == "selected"
+               for profile in report["profiles"] for offer in profile["plan"]["offers"])
     stage("packet", package)
     assert "policy.vive" in (work / "packet.d").read_text()
 
@@ -70,7 +83,9 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
     (bundle / "main.cc").write_text("""#include "vive_index.abi.h"
 #include "package.h"
 #include "vive_convert.abi.h"
+extern "C" void binary_rows(void);
 int main(int argc, char**) {
+    binary_rows();
     uint64_t result;
     uint8_t input[4] = {};
     if (!vive_packet_accept(input, 4, 0, &result) || result != unsigned(argc - 1)) return 1;
@@ -81,7 +96,7 @@ int main(int argc, char**) {
 """)
     (bundle / "CMakeLists.txt").write_text("""cmake_minimum_required(VERSION 3.19)
 project(consumer LANGUAGES C CXX)
-add_executable(consumer main.cc)
+add_executable(consumer main.cc binary_rows.c)
 target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
 target_compile_options(consumer PRIVATE -fno-fast-math -ffp-contract=off)
 if(VIVE_MODULE)
@@ -89,7 +104,7 @@ if(VIVE_MODULE)
   vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
   vive_generate("../rows.vive" "${CMAKE_CURRENT_SOURCE_DIR}/rows" convert=vive_convert)
 endif()
-foreach(group packet map rows)
+foreach(group packet map rows ieee)
   include(${group}/sources.cmake)
   if(NOT VIVE_MODULE AND group STREQUAL "packet"
      AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")

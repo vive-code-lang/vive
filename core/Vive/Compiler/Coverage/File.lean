@@ -54,7 +54,7 @@ def loadFile (path : System.FilePath) (library : Option System.FilePath := none)
 def FileInput.query (input : FileInput) (args : List String) : Result JsonOutput.Value := do
   let ⟨p,root,evidence⟩ := input
   if args == ["--typing"] then return declaredTyping p
-  let owned := fun (q : CheckedProc) => q.decl.origin == root
+  let owned := ownedByFile root
   if args == ["--entries"] then return ← inventory p owned evidence
   let some name := args.head? | report p none (some root) evidence
   let mut key := name

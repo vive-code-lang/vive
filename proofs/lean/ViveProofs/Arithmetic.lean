@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Reachability
+import ViveProofs.Arithmetic.Packed.Admission
+import ViveProofs.Arithmetic.Floating
+import ViveProofs.Arithmetic.Word.Execution
 
 /-!
-# VC-001 · Fixed integers
+# VC-001 and VC-007 · Numeric operations
 
 `parseRange_iff` characterizes physical representation selection. `meaning`
 specifies the resolved `int.*` instructions on mathematical values.
@@ -10,4 +12,12 @@ specifies the resolved `int.*` instructions on mathematical values.
 `reachable_integer` derives operands from typing and carries the slot
 invariant to the selected continuation. `execution_integer_iff` relates
 that step to completed executions of the surrounding program.
+
+`Word.reachable_binary` gives the operand values, exact result and successor
+for every binary word instruction in a reachable typed frame. For `lane.*`,
+`Packed.eval_field` gives the mathematical value of any output digit.
+`Packed.eval_reduction` gives the low 64 bits of the sum
+of digits or of full digit products.
+
+See `Arithmetic.Floating` for the binary32 and binary64 rules.
 -/

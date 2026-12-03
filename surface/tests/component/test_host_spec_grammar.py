@@ -39,6 +39,21 @@ class HostSpecGrammar(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.grammar.accepts(f'module names; domain {name} = 0..9;')
 
+    def test_escaped_backtick_stays_inside_one_symbol(self):
+        self.grammar.accepts(r'frame module symbols; proc `a\`b`() ok() err() {}')
+
+    def test_escapes_follow_the_operand_context(self):
+        text = 'module names; import "{}";'
+        physical = 'fn run(x:word) -> out:word\n  return consume("{}")\n'
+        for source in (text, physical):
+            self.grammar.accepts(source.format(r'café\0\\u{d800}'))
+        self.grammar.accepts(text.format(r'\u{1f309}'))
+        self.grammar.accepts(physical.format(r'\xff'))
+        for source, escape in ((text, r'\xff'), (text, r'\u{d800}'),
+                               (physical, r'\u{41}'), (physical, r'\x1')):
+            with self.subTest(escape=escape), self.assertRaises(ValueError):
+                self.grammar.accepts(source.format(escape))
+
     def test_physical_names_in_nested_expressions(self):
         self.grammar.accepts('''module names;
             fn pass(x:word) -> out:word { return x; }

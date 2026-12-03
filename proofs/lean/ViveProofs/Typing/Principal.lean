@@ -37,6 +37,13 @@ theorem principal_assignment (h : Implicit p root plan n) (hq : q ∈ p.procs) (
   rw [lookup]
   exact best
 
+theorem principal_of_resolved (resolved : Resolved p root plan) (member : q ∈ p.procs) (impl : body q) :
+    ∃ a, PrincipalAssignment (env p q.decl plan) q.code a := by
+  obtain ⟨labels,_,typed⟩ := resolved
+  have best := principal_assignment typed (q := Masks.put labels q) (List.mem_map_of_mem member) impl
+  rw [Masks.same_env] at best
+  exact ⟨_,best⟩
+
 /-- Every solution supplies a context for this instruction. -/
 def RequiredSite (g : Env) (code : Array Instr) (pc : Nat) : Prop :=
   ∀ a, Flow.Solution g code a → (a pc).isSome
@@ -75,7 +82,7 @@ structure FaithfulRow (g : Env) (q : CheckedProc) (pc : Nat) : Prop where
   live : ∀ i < g.slots.size, q.occupiedAt pc i ↔ Attainable g q.code pc i (fun v => occupied v)
   unwind : ∀ i, i ∈ q.unwindAt pc ↔ Attainable g q.code pc i (NeedsUnwind g i)
 
-private theorem recorded_iff (a : PrincipalAssignment g q.code atPC)
+theorem recorded_iff (a : PrincipalAssignment g q.code atPC)
     (hi : pc < q.code.size) (hit : atPC pc = some s) :
     Recorded g q pc s ↔ FaithfulRow g q pc := by
   have scope := a.1.scope pc (List.mem_range.mpr hi) s (by simp [hit])

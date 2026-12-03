@@ -1,3 +1,0 @@
-The MPEG video encoder algorithms derive from FFmpeg libavcodec/mpeg12enc.c,
-copyright 2000–2001 Fabrice Bellard and 2002–2004 Michael Niedermayer.
-They retain LGPL-2.1-or-later. See ../../upstream/licenses/COPYING.LGPLv2.1.

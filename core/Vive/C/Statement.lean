@@ -36,7 +36,7 @@ def join (sep : String) : List Statement → Statement
   | [] => text ""
   | x :: xs => xs.foldl (fun p q => p ++ sep ++ q) x
 
-private inductive Condition where
+inductive Condition where
   | always
   | flag (test : String) (enabled : Bool)
   | both (x y : Condition)
@@ -60,7 +60,7 @@ private def Condition.code : Condition → String
   | .both x y => "(" ++ Condition.code x ++ " && " ++ Condition.code y ++ ")"
   | .either x y => "(" ++ Condition.code x ++ " || " ++ Condition.code y ++ ")"
 
-private abbrev Targets := Std.HashMap String Condition
+abbrev Targets := Std.HashMap String Condition
 
 private def collect (scope : Condition) (uses : Targets) : Statement → Targets
   | .text _ | .mark _ => uses
@@ -71,18 +71,18 @@ private def collect (scope : Condition) (uses : Targets) : Statement → Targets
   | .target test y n =>
     collect (scope.under test false) (collect (scope.under test true) uses y) n
 
-private def targets (lines : List Statement) : Targets := lines.foldl (collect .always) {}
+def targets (lines : List Statement) : Targets := lines.foldl (collect .always) {}
 
 /-- A checked instruction can expand into several C lines. Every line in
     that expansion belongs to the same Vive statement. -/
-private def continueAt (loc : String) (code : String) : String :=
+def continueAt (loc : String) (code : String) : String :=
   if loc.isEmpty || !code.contains '\n' then code
   else code.replace "\n" ("\n" ++ loc ++ "\n")
 
 def locateText (loc : String) (code : String) : String :=
   if loc.isEmpty then code else loc ++ "\n" ++ continueAt loc code
 
-private def write (uses : Targets) (scope : Condition) (loc out : String) : Statement → String
+def write (uses : Targets) (scope : Condition) (loc out : String) : Statement → String
   | .text s => out ++ continueAt loc s
   | .jump name => out ++ "goto " ++ name ++ ";"
   | .mark name => match uses[name]? with

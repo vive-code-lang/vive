@@ -27,7 +27,7 @@ def main():
     prior=json.loads((prior_path/'report.json').read_text());evidence.validate(prior)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',prior['source_revision'],pin,'--','core','surface/compiler',
-        'ports/ffmpeg/av1_obu/header.vive',str((HERE/'program.vive').relative_to(ROOT))],cwd=ROOT,text=True).strip()
+        str((HERE/'header.vive').relative_to(ROOT)),str((HERE/'program.vive').relative_to(ROOT))],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     data=dict(status='running',route='surface-byte-host-publication-v1',source_revision=pin, storage_compiler_revision=prior.get('storage_compiler_revision', prior['source_revision']),
         core_tools_built_from=prior['core_tools_built_from'],source_dirty=False,normal_admission=False,

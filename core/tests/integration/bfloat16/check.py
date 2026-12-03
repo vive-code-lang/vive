@@ -13,6 +13,7 @@ with tempfile.TemporaryDirectory() as directory:
     subprocess.run([CORE / ".lake/build/bin/nativeC", "export-many",
                     CORE / "std/bfloat16.vive", work, "widen_bits_row", "vive_widen",
                     "widen_canonical_row", "vive_canon",
+                    "narrow", "vive_narrow_word",
                     "narrow_row", "vive_narrow"], check=True)
     subprocess.run([os.environ.get("CC", "clang"), "-O3", "-std=c11", "-I", CORE / "runtime",
                     *work.glob("*.c"), HERE / "rows.c",

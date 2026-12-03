@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Host
+import ViveProofs.Diagnostics.Admission
+import ViveProofs.Diagnostics.Bindings
+import ViveProofs.Diagnostics.Expansion
+import ViveProofs.Diagnostics.Substitution
+import ViveProofs.Diagnostics.Debug.Source
+import ViveProofs.Diagnostics.Debug.Unit
+
+/-!
+# VC-018. Where did a diagnostic originate?
+
+`fromFiles_error_iff` attributes a rejected snapshot to its first
+failing stage, with the exact text the compiler issued. For concurrent
+module reads or batches of framed bodies, `modules_error_iff` and
+`orderedMap_error_iff` identify the first failure in input order.
+
+`Expansion.fromFiles` transports a parser rejection from the first
+failing expanded module to its template file, row and column.
+`Address.read_render` proves exact recovery of the coordinates and
+reason from all three parser formats given the file being read.
+`Substitution.situated` identifies the original span behind any
+character produced by the template scanner. `Substitution.binding`
+recovers the exact parameter or interpolation that supplied its value.
+
+`Bindings.fromFiles_instruction` connects the exact issued PC and
+reason to the final file-loader error. `Bindings.prepare_error_iff`
+identifies the first failing declaration in the linked body order,
+including cached packages. `Cache.unmasked` proves that reuse cannot
+hide a resolution failure. `Bodies.resolve_error_iff` locates the rejection
+within dispatch, pattern matching, operand preparation or instruction
+resolution. `Preparation.At` and `Resolution.At` identify the exact
+instruction, the builder from its successfully checked prefix, and
+the cause rendered at its source location.
+
+`Dispatch.reported` identifies the first rejected dispatch by its
+source PC. The reported error contains the source location and the
+failure from resolving the arms and continuations. On success,
+`Dispatch.original_location` and `Dispatch.generated_location`
+recover the site of each emitted instruction.
+
+`Diagnostics.certify files root` loads the captured declarations and checks
+the graph used by the Reference host, including its private symbols.
+`Report.hostOrigin` starts with a fault in the public report and identifies
+the frame that issued its exact text, its original definition and the
+authored `fault` or `fault()`. In a scheduled run it gives the issuing
+tick, task path, active frame and suspended callers. In a serial run
+`Report.hostFault` also recovers a corresponding execution before jump
+removal. The certificate inspects the captured source text and checks
+each fault reached by control-flow alignment. For scheduled graphs it
+also checks that this alignment covers every fault instruction.
+
+`Debug.atPC` recovers the local file and line from the native emitter’s
+actual directive. `Debug.sourceLine` separates the decimal line field
+from a path containing colons. `Debug.readPath_quote` recovers every
+character of an escaped C path. `Debug.sourcePath_mapped` records the
+first matching directory mapping and its relative path. `Debug.issuer`
+identifies the shared source declaration and physical row for an observed
+Reference fault and an emitter processing the same worker and PC.
+
+`Debug.Optimization.source` traces every selected worker back through
+`Lowering.prepare` with arbitrary optimizer options. Every field of its
+declaration besides the private symbol comes from one input declaration.
+Context clones retain the entire body array, lexical name and definition
+site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
+of declarations in their original order.
+
+`Debug.Unit.prepared` follows these source declarations through the
+emitter’s `Lowering.render` with stepping enabled. For every selected variant, it identifies each
+reachable PC outside a parallel region by its index in the merged blocks.
+The final C text contains its independently decoded directive immediately
+before the complete block for each choice of target features.
+`Debug.Rendering.locateText` also tracks the marker on every physical
+line of a multiline expansion.
+
+`Diagnostics.check` extends a whole-program translation with a location
+check at corresponding fault PCs. `Certificate.execution_iff` preserves
+the exact ordinary return or fault diagnostic, final memory and provider
+state in both directions. It also applies to generated faults when the
+expanded and selected locations agree.
+-/

@@ -1,0 +1,56 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ScalarC.Hosted.Contract
+
+/-! Match an inspected C provider adapter to one declared word ABI.
+    Every assignment references its own output stage on precisely the
+    exits that promise it. The declaration checker for complete units
+    also checks the external function's ordered pointer modes. -/
+namespace Vive.Core.Native.ScalarC.Hosted
+open Vive.C.Scalar
+open Vive.C.Scalar.Foreign (Handler)
+
+abbrev Copies (h : Handler) (ps : Ports) (ok : Bool) :=
+  (∀ pair ∈ h.writes ok, pair.1 = pair.2 ∧ (ps[pair.1]?).any (·.write ok)) ∧
+  (∀ pair ∈ ps.zipIdx, (h.writes ok).lookup pair.2 = if pair.1.write ok then some pair.2 else none)
+
+instance : Decidable (Copies h ps ok) := by unfold Copies; infer_instance
+
+abbrev Signature (h : Handler) (ps : Ports) :=
+  h.operands = positions ps ∧ h.params.length = ps.length ∧ Copies h ps true ∧ Copies h ps false
+
+abbrev Prototype (decls : List String) (h : Handler) :=
+  Vive.C.Scalar.Foreign.declaration decls h.symbol = some (h.operands.map Option.isNone)
+
+structure Adapter (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String) where
+  proc : CheckedProc
+  selected : p.findProc? name = some proc
+  handler : Handler
+  resolved : Vive.C.Scalar.Foreign.resolve texts symbol = some handler
+  external : proc.decl.nativeLeaf = some (.external handler.symbol)
+  direct : Direct proc.decl
+  registered : registry handler.symbol = some (ports proc.decl)
+  shape : Signature handler (ports proc.decl)
+
+def external (q : CheckedProc) (h : Handler) :=
+  match q.decl.nativeLeaf with
+  | some (.external name) => name == h.symbol
+  | _ => false
+
+theorem external_eq (yes : external q h) : q.decl.nativeLeaf = some (.external h.symbol) := by
+  unfold external at yes
+  split at yes
+  · rename_i sym hit
+    rw [beq_iff_eq.mp yes] at hit
+    exact hit
+  · contradiction
+
+def inspect (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String) :
+    Result (Adapter registry p texts name symbol) :=
+  match proc : p.findProc? name, parsed : Vive.C.Scalar.Foreign.resolve texts symbol with
+  | some q,some h =>
+    if check : external q h ∧ Direct q.decl ∧ registry h.symbol = some (ports q.decl) ∧ Signature h (ports q.decl) then
+      .ok ⟨q,proc,h,parsed,external_eq check.1,check.2.1,check.2.2.1,check.2.2.2⟩
+    else .error s!"{name}: incompatible word provider ABI"
+  | _,_ => .error s!"{name}: missing external word adapter '{symbol}'"
+
+end Vive.Core.Native.ScalarC.Hosted

@@ -7,8 +7,9 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
-import Vive.Compiler.Coverage.Protocols
+import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Coverage.Libraries
+import Vive.Compiler.Coverage.Protocols
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -149,8 +150,21 @@ def waits (p : Checked) (name : String) : Result Value := do
   return interaction graph name
 
 private def compact : Value → Value
-  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
+  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "comparison" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
+
+/-- Count source instances and the bodies retained after specialization. -/
+private def instanceClosure (graph : Checked) (named : List (ProcInstance × String)) : Value :=
+  let result := proved
+    ["ViveProofs.Packages.Instances.query", "ViveProofs.Packages.Instances.native",
+     "ViveProofs.Packages.Instances.combined", "Vive.Core.CheckedProc.callSites_iff",
+     "ViveProofs.Packages.Instances.query_workers", "ViveProofs.Packages.Instances.Workers.members"]
+    ["The source instance inventory contains exactly the concrete root and all instances reachable through feasible calls and declared callbacks, once each",
+     "Each call substitutes its caller's type arguments before method selection. Joint native roots need the union of their source instances",
+     "The specialized worker list follows the call search from the selected roots in discovery order. A generated helper is present exactly when the search reaches it"]
+    ["Resolved declarations and a concrete root. Reachability uses feasible control-flow edges in each graph before native optimization"]
+  counted result [("sourceInstances", encode (if named.isEmpty then graph.procs.length else named.length)),
+    ("specializedWorkers", encode graph.procs.length)]
 
 /-- Share source loading and the specialization index across the selected
     roots. Compact inventories retain individual refusal sites. -/
@@ -159,11 +173,11 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
     | .standalone files => Correspondence.report files p
     | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
     | .package units sources => Correspondence.reportPackage units sources p
-  let prepare := p.prepareRoots
+  let reader := p.rootReader
   let exports ← roots.mapM fun q => do
     let d := q.decl
     let concrete := d.params.isEmpty && !d.isMethod
-    let (graph,named) ← if concrete then prepare d.name else do pure (← direct p d.name, [])
+    let (graph,named) ← if concrete then reader.select d.name else do pure (← direct p d.name, [])
     let names := Std.HashMap.ofList (named.map fun (i,n) => (n,i.spelling))
     let methods := graph.procs.find? fun r => (graph.methods.lookup r.decl.name).isSome
     let schedule := match methods with
@@ -182,9 +196,12 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else if concrete then do
         pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
+    let units := products p graph name
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      executionReports graph name checks ++ nativeReports graph name concrete ++
+      (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units ++
+      (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
       (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
@@ -204,7 +221,17 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
   entries p roots evidence
 
+def ownedByFile (path : String) (q : CheckedProc) : Bool :=
+  q.decl.origin == path
+
+def ownedByPackage (identity : String) (q : CheckedProc) : Bool :=
+  (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
+
+/-- The local runtime bodies in declaration order, including private helpers. -/
+def inventoryEntries (p : Checked) (owned : CheckedProc → Bool) : List CheckedProc :=
+  p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty
+
 def inventory (p : Checked) (owned : CheckedProc → Bool) (evidence : Evidence) :=
-  entries p (p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty) evidence true
+  entries p (inventoryEntries p owned) evidence true
 
 end Vive.Compiler.Coverage

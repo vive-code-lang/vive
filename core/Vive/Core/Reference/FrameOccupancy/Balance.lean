@@ -16,7 +16,7 @@ private theorem projections (seen : Matches rs args row s) (guard : safeOp rs ro
     obtain ⟨v,read,done⟩ := Result.bind_ok raw
     cases v <;> cases done
     · exact unchanged _ _
-    · exact trivialWrite seen guard (fun a => omitted a (seen.scalar ‹_› read) ‹_›)
+    · exact trivialWrite seen guard (fun a => omitted a (seen.scalar read) ‹_›)
   case borrow =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     cases done

@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
+import Vive.Compiler.Coverage.Locators
 import Vive.Core.Reference.Interleaving.Partitions
 import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.Interleaving.Runnable.Execute
+import Vive.Core.Reference.Interleaving.Authority.Check
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Reference.Provider.Shared.Accounting
 import Vive.Core.Reference.DequeRead
@@ -147,10 +150,25 @@ private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof g
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.returned",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.execute",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.retains","Vive.Core.Reference.Ownership.Arena.Linear.Certificate.delivers",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.serialPrefix",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.provider",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.serial","Vive.Core.Reference.Ownership.Arena.Linear.Reserved.tickets"]
+      else if a.scoped.isOk then
+        ["Vive.Core.Reference.Ownership.Arena.Scoped.available_iff",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.serialPrefix",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.authorizedProvider",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.returned",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.callable",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Ledger.unpassed",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.samePools",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.lent",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.publishes",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.collectedInput"]
       else ["Vive.Core.Reference.Ownership.Arena.Access.worker","Vive.Core.Reference.Ownership.Arena.Access.joined"]
     let custody := if a.linear.isOk then
         "Each reservation has exactly one live ticket. Recovery delivers the original payload at its index. Either exit closes the arena"
+      else if a.scoped.isOk then
+        "Each reservation has exactly one ticket for its pool and index. Unpassed tickets remain with the caller. A published payload stays at its index until the owner recovers it unchanged. Every recovery follows settlement of all tickets for that pool"
       else "The reservation count and target need evidence from the worker or the schedule"
     a.report (["Vive.Core.Reference.Ownership.Arena.Certificate.execute","Vive.Core.Reference.Ownership.Arena.Certificate.parallel",
         "Vive.Core.Reference.Ownership.Arena.Forest.visits"] ++ extra)
@@ -188,7 +206,41 @@ private def dequeRead (graph : Checked) (root : String) : Option Value := do
     ["DequeRead.Ring inputs, length <= capacity <= 2^63, head < capacity when nonempty",
      s!"At least {cert.kind.steps} Reference steps"]
 
-private def parallelExecution (graph : Checked) (root : String) (scheduled : Bool) : Value :=
+open Reference.Interleaving in
+private def workerGrants (checks : EntryChecks graph root) : Except Typing.Failure (Authority.Plan graph) := do
+  if enabled : Typing.protocols graph then
+    if let .ok notes := checks.types then return Authority.Plan.ofTyping notes.property enabled
+  Authority.certify graph
+
+open Reference.Interleaving in
+private def workerProgress (graph : Checked) (root : String) (checks : EntryChecks graph root) (gap : Value) : Value :=
+  match workerGrants checks with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok grants =>
+    let providers := graph.procs.any (·.decl.nativeLeaf.isSome)
+    let localReport := if providers then conditional else proved
+    let proof := "Vive.Core.Reference.Interleaving.Runnable."
+    let certificate (q : CheckedProc) (names : List String) (resolved : graph.findProc? root = some q)
+        (theoremName : String) (report : Report) :=
+      match Runnable.certify (Inspect.declarations graph) graph root q names resolved grants with
+      | .error e => unsupported graph e.procedure e.pc e.reason
+      | .ok _ =>
+        let theorems := [proof ++ theoremName, proof ++ "Throughout.run"]
+        let claims := ["Every finite sequence of scheduler ticks and conditional launch decisions produces a task, memory and protocol state",
+          "A protocol wait or suspended provider is a defined transition and may repeat indefinitely"]
+        let inputs := ["Entry values match declared storage layouts, occupancy and loan roots. Protocol grants start in their declared initial state"]
+        if providers then report theorems claims (inputs ++
+          ["Each attempted provider call with typed inputs either suspends or supplies an outcome satisfying its declared contract"])
+        else report (theorems ++ [proof ++ "Progress.execute"]) (claims ++
+          ["The executable Reference scheduler returns an outcome or its fuel-exhaustion diagnostic"]) inputs
+    match checks.tree, checks.arena with
+    | some (.ok (.ordinary c)), _ => certificate c.proc c.frame.names c.resolved "ordinary" localReport
+    | some (.ok (.unwind c)), _ => certificate c.proc c.frame.names c.resolved "unwind" localReport
+    | _, some (.ok a) => certificate a.arena.root a.arena.names a.arena.resolved
+        (if a.linear.isOk then "linear" else if a.scoped.isOk then "scoped" else "destinations") a.report
+    | _, _ => gap
+
+private def parallelExecution (graph : Checked) (root : String) (scheduled : Bool) (checks : EntryChecks graph root) : Value :=
   let assumptions := ["Typed, backed entry values and exclusive writable ranges", "The modeled scheduler and its primitive contracts"]
   match Reference.Interleaving.Execution.certify graph root with
   | .ok _ => proved
@@ -202,11 +254,11 @@ private def parallelExecution (graph : Checked) (root : String) (scheduled : Boo
       proved ["Vive.Core.Reference.Interleaving.Projected.prefixes","Vive.Core.Reference.Interleaving.Projected.execute"]
         ["A windowed entry preserves caller descriptors and confines nested worker writes to authorized byte ranges",
          "Either ordinary return satisfies the entry contract, including preflight and launch refusal"] assumptions
-    else unsupported graph e.procedure e.pc e.reason
+    else workerProgress graph root checks (unsupported graph e.procedure e.pc e.reason)
 
 /-- A worker prefix starts at a dispatch, not at the export's first
     instruction. Include the actual site, even in a specialized helper. -/
-private def interleavings (graph : Checked) (root : String) (frame : FrameProof graph root) : List (String × Value) := Id.run do
+private def interleavings (graph : Checked) (root : String) (checks : EntryChecks graph root) : List (String × Value) := Id.run do
   let mut sites := #[]
   let mut gap := none
   for q in graph.procs do
@@ -244,7 +296,7 @@ private def interleavings (graph : Checked) (root : String) (frame : FrameProof 
          "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
         ["Well-typed values and declared occupancy at the named entry",
          "Input byte descriptors are backed and exclusive when writable"]
-  let scheduled := frame >>= fun _ => Reference.Interleaving.Schedule.check graph
+  let scheduled := checks.frame >>= fun _ => Reference.Interleaving.Schedule.check graph
   let result := match scheduled with
     | .error e => unsupported graph e.procedure e.pc e.reason
     | .ok _ => proved
@@ -257,7 +309,7 @@ private def interleavings (graph : Checked) (root : String) (frame : FrameProof 
         ["Declared input arity, occupancy, descriptors, aggregate loan roots and recursive storage layouts",
          "An actual finite Reference schedule and, for the exit facts, an ordinary return"]
   return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup),("scheduledReturn",result),
-    ("parallelExecution",parallelExecution graph root scheduled.isOk)]
+    ("parallelExecution",parallelExecution graph root scheduled.isOk checks)]
 
 def executionReports (graph : Checked) (root : String) (checks : EntryChecks graph root) :
     List (String × Value) :=
@@ -267,8 +319,8 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
       (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
         hostedExecution graph root r checks.hosted.isSome)) ++
     checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
-    byteReports graph root checks ++
+    retainedLocators graph root checks ++ byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
-    (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks.frame
+    (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks
 
 end Vive.Compiler.Coverage

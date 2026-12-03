@@ -31,6 +31,9 @@ def Cost.next (c : Cost) : Cost := ⟨c.fixed+1,c.rate⟩
 def Cost.call (a b : Cost) : Cost := ⟨a.fixed+1+b.fixed,a.rate+b.rate⟩
 def Cost.join (a b : Cost) : Cost := ⟨max a.fixed b.fixed,max a.rate b.rate⟩
 
+theorem Cost.mono (c : Cost) (h : i ≤ j) : c.bound i ≤ c.bound j :=
+  Nat.add_le_add_left (Nat.mul_le_mul_left _ h) _
+
 theorem Cost.next_bound (a : Cost) (n : Nat) : a.next.bound n = a.bound n + 1 := by
   simp only [bound,next]; omega
 theorem Cost.call_bound (a b : Cost) (n : Nat) : (a.call b).bound n = a.bound n + 1 + b.bound n := by

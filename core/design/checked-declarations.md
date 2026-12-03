@@ -193,8 +193,14 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `typing` | Do the recorded occupancy, loans, permissions, obligations and grants agree with an independent, terminating [Core type checker](explicit-typing.md)? |
 | `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? |
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
+| `sourceTables` | Does each selected literal table have the width and elements decoded from its declaration? A lookup returns the element at a valid index and refuses with the original index outside the table. The report counts table workers and words. [Lookup theorem](../../proofs/lean/ViveProofs/Tables.lean) |
+| `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false guard exhausts the half-open interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
+| `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
+| `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean) |
 | `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
+| `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
+| `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -205,6 +211,36 @@ meaning for each selected worker. The report counts retained Surface
 bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
+
+The schedule check follows each reachable pair of instructions through calls,
+forks and all four join outcomes. It compares the grant cuts, bank layout,
+retained slots and launch conditions. At the same ticks with the same inputs
+and run options, a proved entry has matching live workers, saved calls, grants,
+memory and release records. Hosted runs require corresponding launch decisions
+and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
+agrees at every fuel budget. The comparison erases PCs and fault location text.
+An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
+`sourceInterleaving` checks whether repeating or omitting that tick gives
+the same visible execution. Each action keeps its tick number, the path
+from the root to its worker, and the entire tree and world after the step.
+All provider polls, joins and failed visits remain visible. An infinite
+schedule of live visits exists on one graph exactly when it exists on the
+other. A [total correctness proof](../Vive/Compiler/Correspondence/Scheduling/Total.lean)
+requires every visit to succeed and every schedule to reach a permitted
+terminal outcome. This proof transfers in both directions for any
+postcondition on the outcome, held grants, banks, world and provider state.
+
+When a callable entry dispatches to the scheduler, each successful result
+has a [source execution](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
+with the same returned values, refusal or fault and the same final memory. If
+the callable entry passes admission and its source contract holds for every
+schedule, the selected call returns a permitted result at every sufficient
+fuel budget.
+
+For example, inspect `./dev coverage core/std/tests/sync/tasks.vive grouped`. Its linked
+worker takes an extra jump after releasing a loan. The interleaving proof
+allows that jump and the built-in round-robin schedule can allocate a
+different tick to the next action.
 
 ### What survives execution?
 
@@ -219,6 +255,7 @@ supplies a contract. Its code remains outside this proof.
 | `destinationOwnership`, `destinationWorker` | Ownership while results are pending and the single-use reservation protocol. Check the stated prerequisites for each arena and ticket. |
 | `libraryProtocols` | For listed source-library instances, the [request sequence](../Vive/Core/Reference/Library/Dialogue/Visible.lean) and public values match the compiled body under its callback contracts. The [two-read client](../Vive/Core/Reference/Library/ReadJobs/Provider.lean) joins each issued handle and restores the host inventory under the worker contract. The [construction wrapper](../Vive/Core/Reference/Library/Construction.lean) forwards the publisher's result or disposes of the returned draft. The [cancellation proof](../Vive/Core/Reference/Library/Cancellation/Provider.lean) accounts for cloned tokens and checks their response after a request under the atomic provider contract. The [shared edit wrapper](../Vive/Core/Reference/Library/SharedEdit.lean) unlocks with the modified payload on both callback exits. Each instance lists its selected targets. |
 | `protocolExecution` | For graphs with grants, protocol instructions, or joined work, every successful [Reference scheduler path](../Vive/Core/Reference/Interleaving/Authority/Path.lean) preserves the grants held by active tasks and saved callers. Replaying the selected protocol instructions with their actual inputs yields the same FIFO, publication, and transaction stores. |
+| `protocolProgress` | From fresh grants, every state reached by a successful Reference or hosted prefix has a selector tick that avoids an internal FIFO or publication wait. One full selector period covers every choice at that state. The [analysis](../Vive/Core/Reference/Interleaving/Waiting/Certificate.lean) checks the assembled graph and the actual nested calls and joins. When `sufficientTicks` is present, the [completion proof](../Vive/Core/Reference/Interleaving/Waiting/Network/Completion.lean) establishes a declared return by that scheduler budget from typed inputs. Provider responses depend on the environment. |
 | `protocolRetirement` | With fresh grants at `main`, both exits checked and the fault classification verified, every reported stop retires the grants. A transaction or publication excludes explicit faults. The [custody proof](../../proofs/lean/ViveProofs/Protocols/Reference/Custody.lean) accounts for one live transaction owner or one receipt across parked callers and workers. The [request grammar](../Vive/Protocol/Completion.lean) requires reconciliation after an uncertain attempt and before a retry. When delivery succeeds but the acknowledgment is lost, the remaining operations are reconciliation and settlement as applied, interspersed with cancellation polls. This assumes definitive reconciliation. |
 | `workerSafety`, `isolation` | Whether each selected callee satisfies its [effect policy](../std/sync.md). A refusal names the callee responsible. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
@@ -248,6 +285,71 @@ Some queries establish stronger or more specific results.
   writes covering the original packet followed by sync on the same file.
 
 ### What does the native plan preserve?
+
+`optimizedGraph` compares the linked Core input to the graph prepared
+for native emission. With the same inputs, policy and provider, every
+completed serial Reference run has a corresponding run in the other
+graph with the same status, public argument slots, memory and provider
+state. This includes memory after a fault unwinds the caller stack. The
+[source theorem](../../proofs/lean/ViveProofs/Optimization/Graph.lean)
+extends the result through validated source expansion.
+
+The [validator](../Vive/Compiler/Optimization.lean) first aligns
+reachable actions. For [substitutions and constant folding](../Vive/Compiler/Optimization/Words.lean),
+it relates registers holding the same value at the reached source instruction.
+The [analysis](../Vive/Compiler/Optimization/WordFlow.lean) records
+equalities established by successful comparisons, copies and folded
+arithmetic. A fact at a join must follow from every incoming edge.
+It survives a call when its registers retain their values on the
+selected exit. The operand shapes justify removing a read, and the
+folded operation produces the same next instruction and memory.
+
+After a foreign call, a substitution may depend on a word passed by value.
+In that case the claim lists the input positions in `providerFacts`. A
+reply must keep those values on both ordinary returns. The
+[retention proof](../Vive/Compiler/Optimization/Retention.lean) establishes
+this premise for the word ABI's staged reply and follows the original
+values through subsequent calls, including recursive ones.
+
+For an [inlined access](../Vive/Compiler/Optimization/Inlined.lean),
+the proof follows the resolved helper through its ordinary steps to
+the return instruction. The mapped access preserves the same value,
+refusal, caller arguments and memory. The proof checks every helper
+in a forwarding chain and follows [private copies](../Vive/Compiler/Optimization/Staging.lean)
+that stage the index or the loaded value.
+
+[Load forwarding](../Vive/Compiler/Optimization/Cells.lean) remembers
+the index and value of each successful word access. A later load can
+read the saved value while the source, index and value keep their
+meaning. This also proves the value used by subsequent scalar operations.
+
+[Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
+the original place and field path while both the loan and its base
+retain their values. A nested projection can then read the fields
+directly from that base. Removing a borrow requires a readable path
+in the source frame, and ending a reference releases no owner.
+
+The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
+values of window bounds before either graph moves its arguments. A proposed
+return bit must hold at every reached return site before it can rule
+out a continuation. Window preflight can still refuse, and the provider
+can still select either ordinary exit.
+
+The prepared [worker choices](../Vive/Compiler/Optimization/Lowering.lean)
+identify the source procedure and constants used to specialize its body.
+[Each call site](../Vive/Compiler/Optimization/Arguments.lean) must supply
+the chosen values at the indicated argument positions. The execution proof
+carries them through parked callers, including recursive activations.
+
+[The frame relation](../Vive/Compiler/Optimization/Differences.lean)
+tracks slots after an assignment disappears. Both their previous and
+new values must be safe to forget during fault cleanup. Another write
+can make a position visible again. A checked load does so on success
+and keeps the old value on refusal. The validator checks that every
+returned argument agrees and every operation reads equal inputs.
+This [projection](../Vive/Compiler/Optimization/Reader.lean)
+requires typed inputs. Its provider obligations are listed with the
+claim. Try `./dev coverage surface/spec/examples/checked-division.vive quotient`.
 
 `nativeTransfers` checks the actual call operands, window preflight,
 alias handling, both exits and symbolic cleanup. `nativeBounds` reports

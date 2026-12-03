@@ -2,16 +2,54 @@
 import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
+import ViveProofs.Libraries.WordVector
 
 /-!
 # Functional specifications of authored libraries
+
+With a `Supplied.Snapshot` of the library and its Core provider,
+`WordMap.certifyModule`, `Bytes.certifyModule` and `Search.certifyModule`
+produce a `Libraries.Complete` certificate. `Complete.exact` identifies
+every public function in the parsed source. `checked` supplies its
+operation-specific proof for the actual selected graph. For map
+bindings, `Forwarding` derives one caller per declaration. The client
+retains the entire original source capture and its provider.
+`Supplied.prepare` reuses one admission across all selections.
+
+For S-LIBRARY-023–027, `WordVector.certifyRead` checks all six
+read operations. The search proof locates the loop head and index
+in the actual selected instructions, checks the setup, backedge
+and terminal cases, and proves the first matching index. A miss
+reports the appropriate empty variant. All views, input scalars
+and allocation state survive. `WordVector.certifyEdit` covers pop,
+replacement, swap, swap-removal and release. The edit proofs identify
+the exact changed slots, retained scalar inputs and untouched memory.
+See `checks/WordVector.lean`.
 
 For S-LIBRARY-032 and S-LIBRARY-035, `Libraries.WordMap.certify`
 checks lookup, membership, length, usable capacity, emptiness and
 release. `WordMap.Table.get` scans the occupied key/value pairs. The
 selected hash probe calculates the same lookup on a valid backing
-with unique reachable keys and spare capacity. See `checks/WordMap.lean`
-for a client of the public provider bindings.
+with unique reachable keys and spare capacity. `WordMap.certifyInit`
+selects the minimum suitable power of two and accounts for allocation.
+`WordMap.certifyClear` (S-LIBRARY-037) removes all pairs, preserving
+the backing width and the entire memory state. Both establish the
+representation invariant for an empty map. For S-LIBRARY-036,
+`WordMap.certifySize` proves that reservation and shrinking preserve
+every stored pair, with the exact tagged result and allocation effects.
+The selected rehash transfers residents to a new backing of minimum
+sufficient width. `WordMap.certifyWrite` (S-LIBRARY-032/034) proves
+exact pair insertion and in-place replacement. A duplicate insert
+keeps the stored value. A refused request retains the original table.
+`WordMap.certifyRemove` (S-LIBRARY-033/043) follows the backshift
+loop, proving that every remaining key is reachable even in wrapped
+clusters. The two pair-returning forms publish the same ordered words.
+Their transport proofs distinguish a direct query from a loan of a
+fresh snapshot and verify that both temporary slots are released.
+`WordMap.certifyIteration` covers all seven owning iterator and
+drain operations, including recovery of an empty map, intact refusal
+on a nonempty drain and complete disposal of the remaining pairs. See `checks/WordMap.lean`
+for the complete module replay.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and
 `certifyReverse` inspect the actual selected byte editing loops. They

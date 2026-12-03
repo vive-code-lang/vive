@@ -14,9 +14,12 @@ private ambient unsigned_truncate f64.trunc_u64
 private ambient wide_truncate f64.trunc_i64
 private ambient rounded f64.rint
 
+private ambient binary_max_first f64.expr select(x0 < x1, x1, x0)
+private ambient binary_min_first f64.expr select(x1 < x0, x1, x0)
+
 namespace ambient_f64
 
-static for operation in [add, sub, mul, div]
+static for operation in [add, sub, mul, div, max_first, min_first]
   fn operation a b:f64 -> result:f64
     invoke binary_{operation} a b result ?
 

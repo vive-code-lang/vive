@@ -96,17 +96,8 @@ theorem Certificate.action (law : Certificate c) (act : Hosted.Action p policy m
 private theorem received (law : Certificate c) {r : Hosted.Request p a}
     (receipt : Hosted.Receipt driver r m host out next) (now : Active c policy q args a) :
     Unchanged m out.mem ∧ worker (r.resume out).frame (r.resume out).stack = worker a.frame a.stack := by
-  have hit := Hosted.found r.found
-  have member := ((now.body law.control).1.calls r.site hit).1
-  have absent := law.leaf _ ⟨_,member,hit⟩ (by simp [r.native])
-  have route := law.route (registered law now) r.site hit
-  have params : arguments r.callee.decl = [] := by simp [arguments,absent]
-  have free : NoLocals r.callee.decl out.slots := by simp [NoLocals,absent]
-  have placed_ := route.returned (now.now.typed now.start.valid).1.1 r.prepared free
-  rw [route.parked params,free.zero params] at placed_
-  exact ⟨by rw [receipt.confined.frame]; exact ⟨rfl,rfl⟩,by
-    simp only [Hosted.Request.resume,Provider.resume,worker,placed_]
-    rfl⟩
+  exact ⟨by rw [receipt.confined.frame]; exact ⟨rfl,rfl⟩,
+    law.provider_holdings now r.site r.prepared r.found r.native out⟩
 
 theorem Certificate.event (law : Certificate c) (step : Hosted.Event driver p cfg policy task w host next v final)
     (forest : Forest c policy q args task) (valid : Ledger stage w.memory (plus (holdings p q task) other))

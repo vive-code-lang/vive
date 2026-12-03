@@ -2,6 +2,7 @@
 import argparse
 import ctypes as ct
 from dataclasses import dataclass
+from itertools import accumulate
 import os
 import platform
 from pathlib import Path
@@ -55,15 +56,128 @@ def sobel_frames():
 
 
 def map_frames():
+    codes = bytes([0x81] * 17 + list(range(16)))
+    table = b"".join(struct.pack(">ff", -1, i + 0.5) for i in range(16))
+    initial = b"!" * (len(codes) * 4)
+    expected = b"".join(struct.pack("<f", 2 * (code & 15) + 1) for code in codes)
+    yield Frame("lookup_scale", (codes, table), initial, (), True, expected)
+    # A short table still commits all iterations before the first missing field.
+    yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
+
+    # The first subtraction rounds back to -2**24. The negative
+    # last input of the second row must stop before the missing third.
+    for width in (15, 16, 17):
+        dst = struct.pack("<f", -2**24) * width
+        src = struct.pack(">f", 1) * width + b"pad" + struct.pack(">f", -2**24) * width
+        words = (width, 4 * width + 3, 3)
+        yield Frame("subtract_rows", (src,), dst, words, True, bytes(len(dst)))
+        yield Frame("subtract_rows", (src[:-1],), dst, words, False, bytes(len(dst) - 4) + dst[-4:])
+
+    src = bytes((37*i) % 256 for i in range(65))
+    seed = 2**64 - 1
+    for start in (0, 17):
+        bits = [1 << i if src[i] < 127 else 0 for i in range(start, 64)]
+        expected = struct.pack("<QQ", (sum(bits) + seed) & seed, bits[-1])
+        yield Frame("mark_bits", (src,), bytes(16), (seed, start), True, expected)
+    yield Frame("mark_bits", (src[:63],), bytes(16), (seed, 0), False, bytes(16))
+
+    # The larger mask keeps a quiet NaN. The smaller mask turns this
+    # particular payload into infinity and clears a fraction bit on 3.0.
+    quiet = 0x7ff8000000000000
+    src = struct.pack("<dddQ", -6, -5, 1, quiet) * 9
+    for name, twice, special in (("magnitude_chain", 6, quiet),
+                                  ("payload_chain", 4, 0x7ff0000000000000)):
+        expected = struct.pack("<dddQ", 8, twice, twice, special) * 9
+        yield Frame(name, (src,), bytes(len(src)), (), True, expected)
+        yield Frame(name, (src,), bytes(137), (), False, expected[:136] + b"\0")
+
+    # A store feeds the next row only in the forward order.
+    dst = b"!" + bytes(34)
+    full = 2**64 - 1
+    yield Frame("mark_rows", (), dst, (1, 2, 1, 33), True, bytes([32, *range(34)]))
+    yield Frame("mark_rows", (), dst, (33, 2, full, 33), True, bytes([32, 0]) + bytes([1]) * 33)
+    # The third increment no longer fits a byte. Keep both writes and the pending row marker.
+    yield Frame("mark_rows", (), b"!\xfdabc", (1, 2, 1, 3), False, b"\x02\xfd\xfe\xffc")
+    # Invalid geometry refuses after the first marker. Empty windows ignore the displacement.
+    yield Frame("mark_rows", (), dst, (1, 2, 1 << 63, 3), False, bytes(len(dst)))
+    yield Frame("mark_rows", (), dst, (full, 0, 1 << 63, 3), True, b"\x02" + dst[1:])
+    yield Frame("mark_rows", (), dst, (full, 2, 1, 0), True, dst)
+
+    yield Frame("add_ratio", (), struct.pack("<9Q", *range(9)), (), True, struct.pack("<9Q", *range(2, 11)))
+    values = [0x80000000, 0x7fffffff, 0xffffffff] * 11
+    for limit in (1 << 32, 0x80000004):
+        expected = struct.pack("<II", min(values), min(max(values), limit))
+        yield Frame("extrema", (struct.pack("<33I", *values),), bytes(8), (limit,), True, expected)
+    for name, read, write, offset in (("shrink", 4, 2, 0), ("shifted", 4, 2, 3), ("expand", 2, 4, 0)):
+        src = bytes((i * 37) % 256 for i in range(4 * 67 + 1))
+        after = bytearray(src)
+        for i in range(67):
+            x = int.from_bytes(after[i*read:(i+1)*read], "big")
+            value = (x ^ (x >> 16)) & 0xffff
+            start = offset + i * write
+            after[start:start+write] = value.to_bytes(write, "little")
+        for count in (67, 68):
+            yield Frame(name, (), src, (count,), count == 67, bytes(after))
+
+    src, after = bytearray(), bytearray()
+    for k in [*range(65), 0xffffffff]:
+        x = 0xfc911c03 ^ k
+        src.extend(struct.pack("<II", k, x))
+        field = x << k if k < 32 else 0
+        product = x * x if k else x
+        after.extend(struct.pack("<I", (field ^ product ^ (product >> 32)) & 0xffffffff))
+    yield Frame("mix_fields", (bytes(src),), bytes(len(after)), (), True, bytes(after))
+
+    words = [0, *(1 << i for i in range(64)), 0xfedcba9887654321]
+    src = struct.pack(f"<{len(words)}Q", *words)
+    after = bytes(64 - part.bit_length() for x in words for part in (x, x & 0xffffffff))
+    yield Frame("count_prefix", (src,), bytes(len(after)), (), True, after)
+    yield Frame("count_prefix", (src,), bytes(len(after) - 1), (), False, after[:-2] + b"\0")
+    counts = [after[2*i] + (after[2*i+1] << 7) + (((x & -x).bit_length() - 1 if x else 64) << 14)
+              for i, x in enumerate(words)]
+    floats = struct.pack(f"<{len(words)}f", *counts)
+    yield Frame("zero_counts", (src,), bytes(len(floats)), (), True, floats)
+
+    words = [0x93f106ad8000ffc0 | k for k in range(65)]
+    src = struct.pack(f"<{len(words)}Q", *words)
+    for width, count in ((4, 15), (8, 63)):
+        bias = int.from_bytes(src[:width], "little") >> 16
+        shifted = []
+        for x in words:
+            y = x & 0xffffffff
+            value = (x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))
+            shifted.append((value ^ bias ^ (y >> count)) & 0xffffffff)
+        after = struct.pack(f"<{len(words)}I", *shifted)
+        yield Frame("shift_fields", (src,), bytes(len(after)), (len(words), width), True, after)
+
+    words = [0, 1, 1 << 32, 1 << 61, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
+    folded = [x + (x >> 32) if (5*x) & (1 << 63) else (x << 31) ^ (x >> 31) for x in words]
+    src = struct.pack(f"<{len(words)}Q", *words)
+    after = struct.pack(f"<{len(words)}I", *(y & 0xffffffff for y in folded))
+    yield Frame("fold_words", (src,), bytes(len(after)), (len(words),), True, after)
+
     deltas = [257 * i + 1 for i in range(49)]
     src = struct.pack(">49H", *deltas)
     initial = [i / 2 for i in range(49)]
+    initial[3] = -float("inf")
     initial[34] = float("inf")
     dst = b"!" + struct.pack("<49f", *initial)
     after = b"!" + struct.pack("<49f", *(x + d for x, d in zip(initial, deltas)))
-    yield Frame("add_deltas", (src,), dst, (49,), True, after)
-    yield Frame("add_deltas", (src[:67],), dst, (49,), False, after[:133] + dst[133:])
+    yield Frame("add_deltas", (src,), dst, (49, 1), True, after)
+    yield Frame("add_deltas", (src[:67],), dst, (49, 1), False, after[:133] + dst[133:])
+    # One element ahead, each read sees the previous sum until the last store refuses.
+    prefix = dst[:5] + struct.pack("<48f", *accumulate(deltas[:-1]))
+    yield Frame("add_deltas", (src,), dst, (49, 5), False, prefix)
 
+    # (1 + 2^-23) * (1 - 2^-40) cancels to zero if rounded before adding.
+    src = struct.pack("<I", 0x3f800001) * 33
+    yield Frame("wide_fma", (src,), bytes(132), (0x3fefffffffffe000, 0xbff000001ffff000),
+                True, struct.pack("<f", -(2**-63)) * 33)
+    # Rounding sqrt(6) before the reciprocal would change the final bit.
+    for length in (33, 19):
+        src = struct.pack("<f", 6) * length
+        after = struct.pack("<I", 0x3ed105ec) * length + bytes(4 * (33 - length))
+        yield Frame("wide_root", (src,), bytes(132), (33,), length == 33, after)
     for raw, root in ((1 << 63, 0), (1, 0), (0xbff0000000000000, 0x3ff6a09e667f3bcd),
                       (0xfff0000000000000, 0x7ff0000000000000)):
         yield Frame("magnitude", (), bytes(8), (raw,), True, root.to_bytes(8, "little"))
@@ -108,6 +222,18 @@ def packed_frames():
 
 
 def interleaved_frames():
+    # The late read can see the preceding record, the current stamp, or a disjoint stream.
+    for base, size in ((2, 136), (5, 136), (136, 268), (136, 228)):
+        dst = bytes(i % 256 for i in range(size))
+        after = bytearray(dst)
+        for i in range(33):
+            pos = 4*i
+            after[pos+4:pos+6] = bytes([0x71, i])
+            if pos + base >= size:
+                break
+            after[pos+6] = after[pos+base]
+        yield Frame("stamp_pairs", (), dst, (base, 33), base + 32*4 < size, bytes(after))
+
     src = bytes(range(1, 34))
     for size, reject in ((264, 0), (264, 19), (167, 0)):
         # A call validates all eight bytes before its first store. A marker
@@ -224,6 +350,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         assert image.refusal_preserves_fp_state(), "FP state changed after a refused lane"
         image.committed_domain_matches_libm.restype = ct.c_bool
         assert image.committed_domain_matches_libm(), "committed sqrt domain state differs from scalar libm"
+        image.wide_root_flags.restype = ct.c_bool
+        assert image.wide_root_flags(), "mixed precision changed a committed or refused FP effect"
         image.domain_root_flags.restype = ct.c_bool
         assert image.domain_root_flags(), "sqrt of a sum of squares lost rounding or sticky flags"
         image.carried_sqrt_sets_invalid.restype = ct.c_bool
@@ -245,7 +373,11 @@ def main():
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")
                          .replace("sobel_pixel", "edge_magnitude"))
         run(sobel, list(sobel_frames()), work, args.bin_dir, args.lake, args.cc)
-        run(HERE / "maps.vive", [*map_frames(), *packed_frames(), *interleaved_frames(), *planar_frames()], work, args.bin_dir, args.lake, args.cc)
+        maps = [*map_frames(), *packed_frames(), *interleaved_frames(), *planar_frames()]
+        run(HERE / "maps.vive", maps, work, args.bin_dir, args.lake, args.cc)
+        if sys.platform == "linux" and platform.machine() == "x86_64":
+            run(HERE / "maps.vive", list(map_frames()), work, args.bin_dir, args.lake, args.cc,
+                ("-march=x86-64", '-DVIVE_TARGET_CLONES="avx512f"', "-Werror=psabi"))
 
 
 if __name__ == "__main__":

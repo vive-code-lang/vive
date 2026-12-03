@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
+import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Coverage.Rendered
+import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
 
@@ -129,15 +132,46 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
       ["Typed inputs, successful scheduler steps, valid index and storage, and the selected specialization gate",
        "Any providers obey their typed transport and byte-access obligations"]
 
-def nativeReports (graph : Checked) (root : String) (concrete : Bool) : List (String × Value) :=
+private def byValue (graph : Checked) (result : Value) : Value :=
+  let facts := graph.procs.filterMap fun q =>
+    let positions := (List.range q.decl.args.length).filter (Foreign.retainedInput q.decl)
+    if positions.isEmpty then none else
+      some (object [("procedure",encode q.decl.name),("retainedInputs",encode positions)])
+  withField result "providerFacts" (encode facts)
+
+private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (checks : EntryChecks p root) : Value :=
+  let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
+  match Optimization.inspectLowering p l root frames with
+  | .error e => unsupported p e.procedure e.pc e.reason
+  | .ok ⟨_,.exact _⟩ => proved ["Vive.Compiler.Optimization.Exact.run"]
+      ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
+       "The return status, returned slots, final memory and provider state agree, including memory after a fault"]
+      ["Identical inputs, run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
+  | .ok ⟨mode,.projected _⟩ =>
+    let local_ := Optimization.providerFree p
+    let retention := !local_ && (mode matches .byValue)
+    let inputs := if local_ then [] else ["Provider replies satisfy their declared output frame"]
+    let inputs := if retention then inputs ++ ["The positions listed in providerFacts retain their input value on both returns"] else inputs
+    let result := (if local_ then proved else conditional)
+      ["Vive.Compiler.Optimization.Certificate.outcomes","Vive.Compiler.Optimization.Evidence.run"]
+      ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
+       "The return status, public argument slots, final memory and provider state agree. Fault cleanup releases the same owners in the same order"]
+      (["Typed inputs and the same run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
+        ++ inputs)
+    if retention then byValue p result else result
+
+def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
+    (catalog : Correspondence.Catalog) (units := products graph graph root) : List (String × Value) :=
   if !concrete then [] else
-    match Native.Lowering.prepare graph root "" false (admittedByteLoans := true) with
+    valueReports catalog graph root checks.types units ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
-      [("nativeTransfers",gap),("nativeBounds",gap)]
+      [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
       let report := Native.Bounds.inspect l
-      [("nativeTransfers",transfers l root),("nativeBounds",bounds l root report)] ++
+      [("optimizedGraph",optimizedGraph graph l root checks),
+        ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
+        ("renderedWorker",renderedWorker graph l root)] ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
 
 end Vive.Compiler.Coverage

@@ -10,11 +10,20 @@ import Vive.Core.Native.Module
 import Vive.Core.Native.Object
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.LoadRunPlan
+import Vive.Core.ScalarInputs
 
 /-! Host signatures, argument checks and result publication for native value exports. -/
 namespace Vive.Core.Native
 
 namespace HostABI
+
+/-- Scalar edits must be unobservable across the by-value scalar ABI. -/
+def checkEdits (p : Checked) (entry : CheckedProc) : Result Unit := do
+  for (s,i) in entry.decl.args.zipIdx do
+    let some (.edit _) := s.binding | continue
+    if s.ty.isScalar && !ScalarInputs.acceptsReadOnly p entry i then
+      let site := s.location.getD entry.decl.location
+      throw s!"{site}: '{entry.decl.sourceName}': native export passes edit input '{s.name}' by value. Use 'val' for a local copy. To expose the edit, export a wrapper that returns the updated value."
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -24,6 +33,7 @@ private def isSymbol (s : String) : Bool :=
 inductive Input where
   | boolean (index : Nat)
   | object (index : Nat) (ty : Ty)
+  | address (index : Nat) (ty : Ty) (writable : Bool)
   | host (index : Nat) (kind : HostView.Kind)
   | span (index : Nat)
   | bytes (index : Nat) (writable : Bool)
@@ -34,6 +44,7 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let .host kind := s.ty then some (.host i kind)
   else if s.ty == .span then some (.span i)
   else if s.ty.isByteView then some (.bytes i (s.ty == .mutbytes))
+  else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
 private def Input.cParameters (layout : Layout) : Input → List String
@@ -43,7 +54,7 @@ private def Input.cParameters (layout : Layout) : Input → List String
   | .host i (.slice elem) =>
     let element := HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?
     [s!"const {element} *p{i}", s!"size_t n{i}"]
-  | .object i (.ref e) => [s!"const {layout.ctype e} *x{i}"]
+  | .address i e w => [(if w then "" else "const ") ++ s!"{layout.ctype e} *x{i}"]
   | .object i (.view w e) => [(if w then "" else "const ") ++ s!"{layout.ctype e} *p{i}", s!"size_t n{i}"]
   | .object i (.slice e) => [s!"const {layout.ctype e} *p{i}", s!"size_t n{i}"]
   | .object i ty => [s!"{layout.ctype ty} x{i}"]
@@ -73,12 +84,13 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     let p := s!"p{i}"
     let n := s!"n{i}"
     let x := s!"x{i}"
+    if let some (elem, writable) := Object.address? s then
+      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({layout.ctype elem})")
+      footprints := footprints.push (writable, s!"{x}, sizeof *{x}")
+      continue
     match s.ty with
-    | .ref elem =>
-      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % _Alignof({layout.ctype elem})")
-      footprints := footprints.push (false, s!"{x}, sizeof *{x}")
     | .view _ elem | .slice elem =>
-      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % _Alignof({layout.ctype elem}))")
+      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))")
       footprints := footprints.push (s.ty.isExclusiveView, s!"{p}, {n} * sizeof *{p}")
     | .host (.record name) =>
       let root := x ++ ", sizeof *" ++ x
@@ -130,6 +142,15 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
   let separate := guards ++ viewGuards (results.map wordRange)
+  let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
+  unless slices.isEmpty do
+    let writes := results.map wordRange ++ (regions.filter Prod.fst).map Prod.snd
+    let nested := slices.flatMap fun (_,i) =>
+      let extent := s!"p{i}[at].data, p{i}[at].len"
+      let checks := invalid extent :: writes.map (overlaps extent)
+      [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{",
+       reject (String.intercalate " || " checks), "  }"]
+    return separate ++ nested
   if regions.length ≥ 2 && pairs > regions.length + results.length then return cached ()
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
@@ -262,7 +283,8 @@ def stateSlot? (entry : Proc) :=
 def workerCall (m : Module) (name : String) (persistent : Bool) (exposed : List (Slot × Nat))
     (banks : String) : String :=
   let values := m.inputs.getD name []
-  let slots := exposed.map fun (_, i) => (if values.contains i then "x" else "&x") ++ toString i
+  let slots := exposed.map fun (s, i) =>
+    (if Object.edited s || values.contains i then "x" else "&x") ++ toString i
   let args := (if m.frames.banked name then [banks] else []) ++ (if persistent then ["&state->slots"] else []) ++ slots
   m.symbol name ++ "(" ++ String.intercalate ", " args ++ ")"
 
@@ -275,6 +297,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let mayFault := module.faulty.contains proc.decl.name
   let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
+  checkEdits module.graph proc
   checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
@@ -297,7 +320,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let publication := Publication.ofSlots symbol byValue outputs
   let (objects,rustObjects) ← Object.declarations module.graph layout exposed
   let inputs := exposed.filterMap fun (s,i) => hostInput? s i
-  let views := args.filter fun (s,_) => s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty
+  let views := args.filter fun (s,_) => s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s
   let descriptors := args.filterMap fun (s,i) => Id.run do
     if let .view w _ := s.ty then
       let ty := if w then "uint8_t" else "const uint8_t"
@@ -327,7 +350,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
   let code := typeDecl ++ definition entry embedded signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
-  let needsHostTypes := state.isSome || inputs.any fun i => i matches .host ..
+  let needsHostTypes := state.isSome || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let typedHeader := if byValue || needsHostTypes || !objects.isEmpty then
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?

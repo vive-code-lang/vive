@@ -97,12 +97,33 @@ pub main(x:Word)->Word { return twice(x); }
     assert refused.returncode and b"y" in refused.stderr
 
 
+def selector_shadowing(work):
+    path = work / 'selector.vive'
+    path.write_text("""private record Cell item:word _frame2:word
+places: word
+fn inspect edit cell:ref<Cell> val code -> result
+  if code
+    let item:ref<word>
+    ref.field item cell item
+    ref.word result item
+    return
+  return 0
+fn caller val code -> result
+  packed = Cell(7, 99)
+  place = &packed
+  on fail
+    drop packed
+    fail
+  value = inspect(edit place, code)?
+  drop packed
+  return value
+""")
+    run_cases(path, 'caller', work, [(1, 7), (0, 0)])
+
+
 def packed_words(work):
     path = work / 'lanes.vive'
-    source = """module pixels;
-domain Word = 0..18446744073709551615;
-pub main(a:Word,b:Word)->Word { return lane.reduce_add(lane.absdiff(a,b,8),8); }
-"""
+    source = SOURCE.with_name('packed_words.vive').read_text()
     path.write_text(source)
     cli = CORE.parent/'surface/vive'
     obs = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[255,256]']))
@@ -187,6 +208,7 @@ def main():
         edit_origins(work)
         imported_split(work)
         mixed_calls(work)
+        selector_shadowing(work)
         packed_words(work)
         package_calls(work)
         # Consuming an affine input on both paths invalidates a later release.

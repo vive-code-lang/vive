@@ -1,7 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../channel.vive
-places: word
-fn ralf_channel_probe src:bytes start limit, directory:bytes, cells:bytes, coeff:mutbytes, audio:mutbytes, mode count depth -> next bias
-  pos = start
-  dc = ralf_channel(src, edit pos, limit, directory, cells, coeff, audio, mode, count, depth)?
-  return pos, dc

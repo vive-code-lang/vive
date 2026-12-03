@@ -1,0 +1,92 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Typing.Host
+import Vive.Core.Reference.FrameOccupancy.Ready
+
+/-! Operand shapes for host products, typed object views and
+    destination tickets follow from their declaration judgments. -/
+namespace Vive.Core.Reference.Typed
+open Typing
+open FrameOccupancy.Composition (layout Fact WordOperand DestinationOperands ObjectOperands HostOperands)
+
+private theorem ticket (ok : Ticket g t v) : ∃ ty, g.ty t = .destination ty ∧ g.ty v = .ref (.destinations ty) := by
+  obtain ⟨shape, _, rel⟩ := ok
+  split at shape <;> try contradiction
+  rename_i ty eq
+  rw [eq] at rel
+  exact ⟨ty, eq, (Option.some.inj rel).symm⟩
+
+theorem destination_inputs (types : HasOperands g (.destination op)) (reads : Reads g f (.destination op)) :
+    DestinationOperands (row g f) op := by
+  have refs := sources reads
+  have args := wordArgs types reads rfl
+  have shape := types.1
+  cases op <;> operand_facts at refs args <;> simp only [Shape, Typing.Destination] at shape
+  case prepare => exact args
+  case finish =>
+    have pool := shape.1
+    split at pool <;> try contradiction
+    rename_i ty eq
+    simp only [DestinationOperands, refs, eq]
+    rfl
+  case' fill => have shape := shape.1
+  all_goals
+    obtain ⟨_, ticket_, view⟩ := ticket shape
+    simp only [DestinationOperands, WordOperand, refs, ticket_, view]
+    first | exact ⟨rfl,args⟩ | exact ⟨rfl,.inr rfl,rfl⟩ | exact ⟨rfl,.inr rfl⟩
+
+theorem object_inputs (types : HasOperands g (.object op)) (reads : Reads g f (.object op)) :
+    ObjectOperands (row g f) op := by
+  have refs := sources reads
+  have args := wordArgs types reads rfl
+  have shape := types.1
+  cases op <;> operand_facts at refs args <;> simp only [ObjectOperands, refs]
+  case fill => rfl
+  case view => rw [byte_layout shape.2.1]; exact ⟨.inr rfl, args.2, args.1⟩
+  case read => rw [typed_view_layout shape.1]; exact ⟨.inr rfl, args⟩
+  case write => rw [shape.1]; exact ⟨.inr rfl, args, rfl⟩
+
+def readsText (op : Op) := op matches .host (.textEq ..)
+
+theorem host_inputs (forms : RecordForms g.records)
+    (types : HasOperands g (.host op)) (reads : Reads g f (.host op)) (plain : readsText (.host op) = false) :
+    HostOperands g.records (row g f) op := by
+  have refs := sources reads
+  have args := wordArgs types reads rfl
+  have shape := types.1
+  cases op <;> operand_facts at refs args
+  case textEq => contradiction
+  case get d i x =>
+    have elem := host_element (x := x) shape
+    simp only [HostOperands, refs, elem]
+    exact ⟨rfl, args⟩
+  case field d i name member j =>
+    obtain ⟨ts, product, idx⟩ := host_field_layout forms shape
+    simp only [HostOperands, refs, shape.1]
+    change (match layout g.records (.named name []) with | .product ts => decide (j < ts.length) | _ => false) = true
+    rw [product]
+    exact decide_eq_true (List.getElem?_eq_some_iff.mp idx).1
+
+
+/-- Text equality indexes two provider-backed byte regions. -/
+def HasRegion (slots : Slots) (m : Memory) (i : Nat) :=
+  ∀ v, readByteView slots i = .ok v → v.region < m.regions.size
+
+def TextRegions (slots : Slots) (m : Memory) : Op → Prop
+  | .host (.textEq i j) => HasRegion slots m i ∧ HasRegion slots m j
+  | _ => True
+
+theorem Realizes.textEq (st : Realizes g f slots) (types : HasOperands g (.host (.textEq i j)))
+    (reads : Reads g f (.host (.textEq i j))) (bound : TextRegions slots m (.host (.textEq i j))) :
+    ∃ out, runOp policy slots m (.host (.textEq i j)) = .ok out := by
+  have refs := sources reads
+  operand_facts at refs
+  have types_ := types.1
+  have seen := st.facts (args := #[])
+  obtain ⟨x, l⟩ := seen.byteView (i := i) (by rw [refs.2, types_.1]; exact data_fits)
+  obtain ⟨y, r⟩ := seen.byteView (i := j) (by rw [refs.1, types_.2]; exact data_fits)
+  have ok := (FrameOccupancy.Composition.textEq_iff (policy := policy) l r).mpr ⟨bound.1 _ l, bound.2 _ r⟩
+  cases got : runOp policy slots m (.host (.textEq i j))
+  · rw [got] at ok; contradiction
+  · exact ⟨_, rfl⟩
+
+end Vive.Core.Reference.Typed

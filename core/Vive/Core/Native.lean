@@ -57,7 +57,7 @@ def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (Strin
       throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
     if fpRuntimeSymbol symbol && usesIeeeRuntime.get then
       throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-    if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
+    if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask","vv_pack_flags"].contains symbol ||
         l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
         l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
         (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
@@ -134,17 +134,18 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (describe : Native.Lowering → List C.Worker := fun _ => []) : Result C.Export := do
   checkForeignOrigins p trustedModules
   checkNativeOrigins p trustedModules
-  let (embedded, inlineRoot) := match placement with
-    | .external => (false, none)
-    | .embedded requested => (true, if requested then some proc else none)
+  let (embedded, inlineRequested) := match placement with
+    | .external => (false, false)
+    | .embedded requested => (true, requested)
   let entry ← Native.prepareCallable p proc symbol embedded byValue policy options workspace binding cBinding
   -- Scalar results are committed by the public wrapper. Keep that ABI
   -- adapter and its worker together so the temporaries can become SSA.
-  let inlineRoot := if entry.fuseResultAdapter then some proc else inlineRoot
-  let workers ← entry.lowering.render inlineRoot tables prepared
+  let inlineRoot : Option Native.InlineRoot :=
+    if entry.fuseResultAdapter || inlineRequested then some ⟨proc, false⟩
+    else if !embedded && binding.isNone then some ⟨proc, true⟩ else none
+  let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code]
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
-  let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,
-                            definitions := workers.definitions ++ [entry.wrapper.code]}
+  let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
   return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
            requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
@@ -163,10 +164,10 @@ def prepareExports (p : Checked) (trusted : List String) (shareTables := false) 
     (cBinding : Option HostView.C.Binding := none) (withInterface := false) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
-  let program := if shareTables then p.prepareRoots else p.reachableNamed
+  let program : RootReader := if shareTables then p.rootReader else ⟨p.reachableNamed⟩
   let originals := if withInterface then p.proceduresByName else {}
   return fun proc symbol placement => do
-    let (graph,named) ← program proc
+    let (graph,named) ← program.select proc
     let describe := if withInterface then Native.workerProvenance originals named graph else fun _ => []
     renderSpecialized graph proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding cBinding describe
 

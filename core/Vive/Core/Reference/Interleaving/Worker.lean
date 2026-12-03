@@ -107,12 +107,16 @@ private def body (p : Checked) (name : String) : Option (Body p name) :=
     else if ok : f.decl.nativeLeaf.isSome = false then some ⟨f,found,ok⟩
     else none
 
+/-- The serial gate uses the admission policy. If the scheduler always
+    launches, both serial outcomes must enter the first worker. -/
+def serialGate (total : Bool) (start refused : Nat) := !total || start == refused
+
 /-- Suspended and running slots together must retain the exact input
     inventory. This also proves that siblings never share an owner token. -/
 structure Fork (p : Checked) (f : CheckedProc) (a : Point) where
   site : Parallel.Site
   found : Parallel.site f a.pc = .ok site
-  conditional : f.decl.body[a.pc]!.totalFork = false
+  replay : serialGate f.decl.body[a.pc]!.totalFork site.leftPC site.unstarted
   left : Body p site.left.name
   right : Body p site.right.name
   cut : Capabilities.forkCut f site left.proc.decl right.proc.decl = plainCut
@@ -128,7 +132,7 @@ private def fork? (p : Checked) (q : CheckedProc) (a : Point) : Option (Fork p q
   | .ok s =>
     let l ← body p s.left.name
     let r ← body p s.right.name
-    if ok : q.decl.body[a.pc]!.totalFork = false ∧ Capabilities.forkCut q s l.proc.decl r.proc.decl = plainCut ∧
+    if ok : serialGate q.decl.body[a.pc]!.totalFork s.leftPC s.unstarted ∧ Capabilities.forkCut q s l.proc.decl r.proc.decl = plainCut ∧
         Conserves a.scope.input (pick a.row s.left.slots ++ pick a.row s.right.slots ++ a.park s) then
       return ⟨s,hit,ok.1,l,r,ok.2.1,ok.2.2⟩
     none
@@ -136,7 +140,8 @@ private def fork? (p : Checked) (q : CheckedProc) (a : Point) : Option (Fork p q
 inductive At (p : Checked) (f : CheckedProc) (replies : Replies) (a : Point) : Instr → List Point → Prop where
   | jump : At p f replies a (.jump dst) [{a with pc := dst}]
   | step (rule : Rule a.scope.grants a.row op edges) :
-      At p f replies a (.step op y n) (edges.map fun (ok,row) => a.next y n ok row)
+      At p f replies a (.step op y n) (edges.filterMap fun (ok,row) =>
+        if ok || op.canTakeFailure then some (a.next y n ok row) else none)
   | call (callee : Body p name) (cut : Capabilities.callCut f a.pc callee.proc.decl = plainCut)
       (partition : Conserves a.scope.input (pick a.row xs ++ vacate a.row xs)) :
       At p f replies a (.step (.call name types xs []) y n) (a.calls replies callee.proc name xs y n)

@@ -1,0 +1,185 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Optimization.State
+
+/-! A projected pair takes the same kind of serial transition. Calls
+prepare the same actuals and park related caller frames. Returning from
+a nested invocation restores the actual positions on either exit. -/
+
+namespace Vive.Compiler.Optimization
+open Core Reference Reference.Machine Visibility
+variable {source : Scope} {p q : Checked} {workers : List Worker} {n : Nat}
+
+private theorem at_return (at_ : f.proc.code[f.pc]? = some (.ret ok)) :
+    advance graph policy f stack m = .ok (resume stack ok f.slots m) := by
+  cases stack <;> simp only [advance,at_,resume,pure,Except.pure]
+
+theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers name)
+    (at_ : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls) :
+    Steps source p workers n policy (Machine.advance p policy f ks m) (Machine.advance q policy g ls m) := by
+  cases at_ with
+  | @pair params a b pc s t _ _ body local_ reached agree saved =>
+    obtain ⟨i,j,l,r,rule⟩ := body.sites local_ pc reached
+    let f := Frame.mk a pc s
+    let g := Frame.mk b pc t
+    cases rule with
+    | fault =>
+      simp only [Machine.advance,l,r,pure,Except.pure]
+      change Steps source p workers n policy (.ok (.stop _ (ks.foldl unwind (s.foldr dispose m))))
+        (.ok (.stop _ (ls.foldl unwind (t.foldr dispose m))))
+      rw [agree.unwind,saved.unwind_eq]
+      exact .ok (.done rfl)
+    | ret ok accept =>
+      rw [at_return (f := f) l,at_return (f := g) r]
+      obtain ⟨bit,params⟩ := Bool.and_eq_true_iff.mp accept
+      have pub := agree.public_ (count := a.decl.args.length) (by simpa using params)
+      exact .ok (saved.resume_eq (exits_at bit l) pub agree.size)
+    | local_ step =>
+      have both := step.step (policy := policy) (mem := m) (ready _ saved) agree
+      rw [performed (f := f) l step.left,performed (f := g) r step.right]
+      dsimp only [f,g]
+      generalize lhs : perform i policy s m = x at both ⊢
+      generalize rhs : perform j policy t m = y at both ⊢
+      cases both with
+      | error => exact .error
+      | done slots =>
+        have visited := reached.performed r rhs
+        exact .ok (.next (.pair body local_ visited slots saved))
+    | @inlined name args y z j plan reads matched =>
+      have known := ready _ saved
+      obtain ⟨_,slots⟩ := known.typed
+      obtain ⟨out,ran⟩ := slots.runs (policy := policy) (mem := m) reads
+      obtain ⟨entered,stack,open_,path⟩ := plan.expand (f := f) (stack := ks) slots.size.symm l ran
+      let post := After.mk (if out.ok then y else z) out.slots out.mem
+      have done : perform (.step plan.action y z) policy s m = .ok post := by
+        simp only [perform,ran,post,Except.map]
+      have both := matched.step (policy := policy) (mem := m) known agree
+      rw [done] at both
+      obtain ⟨_,target,frames⟩ := both.result
+      rw [open_, performed (f := g) r matched.right, target]
+      exact .ok (.later path (.pair body local_ (reached.performed r target) frames saved))
+    | @call ts xs w from_ into transfer =>
+      obtain ⟨c,d,src,dst,⟨callee⟩⟩ := table w transfer.member
+      have len := arity_eq transfer.count src
+      have same := transfer.inputs (ready _ saved) agree
+      simp only [Arm.ins] at l r
+      simp only [Machine.advance,l,r,findProc,src,dst,same]
+      cases prepared : prepareCall s xs from_.ws with
+      | error _ => exact .error
+      | ok result =>
+        cases result with
+        | none =>
+          have legal := allows_preflight (p := p) (name := w.source) prepared
+          have route : from_.no = into.no := transfer.route false legal
+          rw [route]
+          exact .ok (.next (.pair body local_ (reached.branch l r legal) (agree.widen (transfer.next false)) saved))
+        | some values =>
+          obtain ⟨inputs,parents⟩ := values
+          by_cases foreign : c.decl.nativeLeaf.isSome
+          · simp only [bind,Except.bind,←callee.leaf,foreign,↓reduceIte]
+            exact .error
+          · have internal : c.decl.nativeLeaf = none := by simpa using foreign
+            simp only [bind,Except.bind,←callee.leaf,foreign,Bool.false_eq_true,↓reduceIte,pure,Except.pure]
+            refine .ok (.next (.enter callee internal ?_))
+            rw [len]
+            refine .cons body local_ (agree.move _) transfer.actual ?_ (passing l transfer.input) saved
+            intro ok can
+            have allowed := allows_return (ws := from_.ws) src can
+            exact ⟨transfer.route ok allowed,reached.branch l r allowed,transfer.next ok⟩
+
+private def external (p : Checked) (name : String) := (p.findProc? name).any (·.decl.nativeLeaf.isSome)
+
+private theorem external_of (found : findProc p name = .ok c) (provider : c.decl.nativeLeaf = some leaf) :
+    external p name := by
+  simp [external,Provider.resolved found,provider]
+
+private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts args ws) y z)
+    (rp : Rule permit p workers m positions shape i j) (one : (i = instr ∧ external p name) ∨ j = instr) :
+    ∃ (w : Worker) (src dst : Arm), i = src.ins w.source ts args ∧ j = dst.ins w.name ts args ∧
+      Invocation p workers m positions shape w src dst ts args := by
+  subst instr
+  cases rp with
+  | local_ same =>
+    rcases one with ⟨rfl,_⟩|rfl
+    · have := same.left; contradiction
+    · have := same.right; contradiction
+  | inlined plan _ step =>
+    rcases one with ⟨hit,foreign⟩|rfl
+    · cases hit
+      simp only [external,plan.resolved,plan.local_,Option.any_some] at foreign
+      contradiction
+    · have := step.right; contradiction
+  | call w src dst valid =>
+    rcases one with ⟨hit,_⟩|hit <;> simp only [Arm.ins] at hit <;> cases hit <;> exact ⟨w,src,dst,rfl,rfl,valid⟩
+  | ret _ _ | fault => rcases one with ⟨h,_⟩|h <;> cases h
+
+private theorem Active.invocation (table : ∀ w ∈ workers, Covered source p q workers w)
+    (active : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls)
+    (hit : (f.proc.code[f.pc]? = some (.step (.call name ts args ws) y z) ∧ external p name) ∨
+      g.proc.code[g.pc]? = some (.step (.call name ts args ws) y z)) :
+    ∃ (w : Worker) (from_ into : Arm) (a b : CheckedProc),
+      f.proc.code[f.pc]? = some (from_.ins w.source ts args) ∧
+      g.proc.code[g.pc]? = some (into.ins w.name ts args) ∧
+      prepareCall f.slots args from_.ws = prepareCall g.slots args into.ws ∧
+      findProc p w.source = .ok a ∧ findProc q w.name = .ok b ∧ a.decl.nativeLeaf = b.decl.nativeLeaf ∧
+      ∀ parents out, a.decl.nativeLeaf.isSome → Active source p workers n
+        (Provider.resume f args parents from_.yes from_.no out) ks
+        (Provider.resume g args parents into.yes into.no out) ls := by
+  cases active with
+  | @pair params a b pc s t _ _ body local_ reached agree saved =>
+    obtain ⟨i,j,l,r,rule⟩ := body.sites local_ pc reached
+    simp only [l,r,Option.some.injEq] at hit
+    obtain ⟨w,src,dst,rfl,rfl,valid⟩ := rule.called rfl hit
+    obtain ⟨c,d,left,right,⟨callee⟩⟩ := table w valid.member
+    refine ⟨w,src,dst,c,d,l,r,(valid.inputs (ready _ saved) agree).symm,by simp only [findProc,left],
+      by simp only [findProc,right],callee.leaf,?_⟩
+    intro parents out native
+    have can := allows_native (ok := out.ok) (ws := src.ws) left native
+    have go := valid.route out.ok can
+    dsimp only [Arm.dest] at go
+    dsimp only [Provider.resume]
+    rw [go]
+    exact .pair body local_ (reached.branch l r can)
+      (((agree.move _).restore valid.actual (fun _ _ => rfl)).widen (valid.next _)) saved
+
+variable (table : ∀ name ∈ workers, Covered source p q workers name)
+  (active : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls)
+
+include table active ready
+
+theorem forward (step : Provider.Step p policy oracle f ks m host next state) :
+    ∃ other, Provider.Step q policy oracle g ls m host other state ∧ Related source p workers n policy next other := by
+  cases step with
+  | ordinary raw =>
+    have both := active.advance (policy := policy) (m := m) table ready
+    rw [raw] at both
+    generalize h : Machine.advance q policy g ls m = result at both
+    cases both with | ok rel => exact ⟨_,.ordinary h,rel⟩
+  | foreign call =>
+    cases call with
+    | dispatch site prep found native provider =>
+      obtain ⟨w,from_,into,c,d,src,dst,same,left,right,leaf,resume⟩ := active.invocation table ready (.inl ⟨site,external_of found native⟩)
+      simp only [Arm.ins] at src dst
+      cases src.symm.trans site
+      cases Except.ok.inj (left.symm.trans found)
+      exact ⟨_,.foreign (.dispatch dst (same.symm.trans prep) right (leaf.symm.trans native) provider),
+        .next (resume _ _ (by simp [native]))⟩
+
+theorem backward (step : Provider.Step q policy oracle g ls m host next state) :
+    ∃ other, Provider.Step p policy oracle f ks m host other state ∧ Related source p workers n policy other next := by
+  cases step with
+  | ordinary raw =>
+    have both := active.advance (policy := policy) (m := m) table ready
+    rw [raw] at both
+    generalize h : Machine.advance p policy f ks m = result at both
+    cases both with | ok rel => exact ⟨_,.ordinary h,rel⟩
+  | foreign call =>
+    cases call with
+    | dispatch site prep found native provider =>
+      obtain ⟨w,from_,into,c,d,src,dst,same,left,right,leaf,resume⟩ := active.invocation table ready (.inr site)
+      simp only [Arm.ins] at src dst
+      cases dst.symm.trans site
+      cases Except.ok.inj (right.symm.trans found)
+      exact ⟨_,.foreign (.dispatch src (same.trans prep) left (leaf.trans native) provider),
+        .next (resume _ _ (by simp [leaf,native]))⟩
+
+end Vive.Compiler.Optimization

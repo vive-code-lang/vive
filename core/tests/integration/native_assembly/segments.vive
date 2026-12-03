@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private asm proc lookup in entries:slice<bytes> idx:word value?:word present?:word ok = value present err =
+  target x86_64 __LP64__
+  clobber rax
+  | xor %[value], %[value]
+  | xor %[present], %[present]
+  | cmp %[entries_len], %[idx]
+  | jae 1f
+  | mov %[idx], %%rax
+  | shl $4, %%rax
+  | cmpq $4, 8(%[entries],%%rax)
+  | jb 1f
+  | mov (%[entries],%%rax), %%rax
+  | mov (%%rax), %k[value]
+  | inc %[present]
+  | 1:
+end
+
+proc first_word in entries:slice<bytes> idx:word value?:word ok = value err =
+  locals flag:word tmp:word
+  call lookup entries idx tmp flag else fallback
+  eq flag 1 ?
+  set value tmp
+  return ok
+fallback: call read_word entries idx value ?
+  return ok
+end
+
+private fn read_word(entries:slice<bytes>, idx:word) -> value:word
+  block = entries[idx]
+  return block.u32le[0]

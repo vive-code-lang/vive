@@ -2,3 +2,38 @@
 fn product a b:word -> hi lo:word
   mulhi hi a b
   lo = a *% b
+
+# Append one base-2^32 digit to rem and divide by normalized d. Since
+# rem < d and d's top bit is set, the trial quotient is at most 2^32+1
+# and exceeds the true digit by at most two. Both cross terms fit a word.
+private fn divide_digit rem digit d:word -> q r:word
+  upper = d >> 32
+  lower = d & 0xffffffff
+  divmod estimate residue rem upper ?
+  subtrahend = estimate *% lower
+  partial = (residue <<% 32) | digit
+  q = estimate
+  r = partial -% subtrahend
+  if subtrahend > partial
+    q = q -% 1
+    r = r +% d
+    if subtrahend -% partial > d
+      q = q -% 1
+      r = r +% d
+
+# Divide hi * 2^64 + lo, refusing a zero divisor or a quotient above 2^64-1.
+fn wide_divmod hi lo divisor:word -> quotient remainder:word
+  guard hi < divisor
+  if hi == 0
+    divmod quotient remainder lo divisor ?
+    return
+  clz shift divisor
+  d = divisor <<% shift
+  prefix = hi <<% shift
+  if shift != 0
+    prefix = prefix | (lo >>% (64 -% shift))
+  suffix = lo <<% shift
+  top, residual = divide_digit(prefix, suffix >> 32, d)?
+  bottom, residual = divide_digit(residual, suffix & 0xffffffff, d)?
+  quotient = (top <<% 32) | bottom
+  remainder = residual >>% shift

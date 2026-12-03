@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Core.Typing.Objects
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
@@ -8,7 +9,7 @@ open Ownership
     An offset must exist for every product field. -/
 private def representation (rs : List Record) (obj : ObjectShape) (expected : Layout) : Bool :=
   match obj,expected with
-  | .scalar _,.scalar => true
+  | .scalar t,k => layout rs t == k
   | .array n e,.product ts => n == ts.length && ts.all (fun t => representation rs e (layout rs t))
   | .product _ fs,.product ts =>
     fs.length == ts.length && fs.length ≤ obj.layout.offsets.length &&
@@ -19,6 +20,34 @@ decreasing_by
   · simp; omega
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
+
+private theorem represents (ok : ObjectShape.describes rs obj t) : representation rs obj (layout rs t) := by
+  rw [ObjectShape.describes.eq_def] at ok
+  split at ok <;> try contradiction
+  · obtain ⟨eq, _⟩ := Bool.and_eq_true_iff.mp ok
+    cases eq_of_beq eq
+    simp [representation]
+  · obtain ⟨eq, child⟩ := Bool.and_eq_true_iff.mp ok
+    cases eq_of_beq eq
+    rw [layout, representation]
+    simp [List.all_eq_true]
+    exact .inr (represents child)
+  · rename_i align fields name args
+    cases found : rs.find? (·.name == name) <;> simp only [found, Option.any_none, Option.any_some] at ok
+    · contradiction
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at ok
+    obtain ⟨⟨⟨⟨⟨_, owned⟩, cases_⟩, _⟩, size⟩, each⟩ := ok
+    simp only [layout, found, owned, Bool.false_eq_true, ↓reduceIte, cases_]
+    rw [representation]
+    simp only [size, ObjectShape.product_offsets, Nat.le_refl, decide_true, Bool.true_and]
+    apply List.all_eq_true.mpr
+    rintro ⟨f, ty⟩ inFields
+    exact represents (List.all_eq_true.mp each (f, ty) inFields)
+termination_by sizeOf obj
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp_all; omega
 
 private theorem collect {xs : List α} {f : α → Option Value} {ts : List Ty}
     (width : xs.length = ts.length) (built : xs.mapM f = some vs)
@@ -46,7 +75,7 @@ private theorem collect {xs : List α} {f : α → Option Value} {ts : List Ty}
         · cases eq; exact head
         · exact items k y hit
 
-private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v) : Shaped rs .scalar v := by
+private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v) : Shaped rs (layout rs t) v := by
   rw [readObject.eq_def] at ran
   obtain ⟨bits,_,ran⟩ := Option.bind_eq_some.mp ran
   dsimp only at ran
@@ -54,17 +83,18 @@ private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v)
   · cases ran; exact .fp
   · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp ran
     cases done; exact .word
-  · obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp ran
+  · obtain ⟨d,domain,next⟩ := Option.bind_eq_some.mp ran
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
     cases done
-    unfold integerValue
-    split <;> constructor
+    rw [layout_integer domain]
+    exact Shaped.integer _ _
 
 private theorem read_shape (fit : representation rs obj k)
     (read : readObject obj bytes offset = some v) : Shaped rs k v := by
   rw [representation.eq_def] at fit
   split at fit <;> try contradiction
-  · exact scalar_read read
+  · rw [← beq_iff_eq.mp fit]
+    exact scalar_read read
   · rename_i n element ts
     obtain ⟨size,each⟩ := Bool.and_eq_true_iff.mp fit
     rw [readObject.eq_def] at read
@@ -95,6 +125,11 @@ decreasing_by
   · simp_all; omega
   · have := List.sizeOf_lt_of_mem f.property
     simp_all; omega
+
+/-- Every successful decode publishes a value of the complete declared type. -/
+theorem readObject_typed (ok : ObjectShape.describes rs obj ty) (read : readObject obj bytes offset = some v) :
+    Shaped rs (layout rs ty) v :=
+  read_shape (represents ok) read
 
 def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
   | .object (.fill dst src n) => do

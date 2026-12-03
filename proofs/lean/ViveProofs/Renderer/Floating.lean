@@ -1,0 +1,28 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Header
+
+/-!
+# VC-007 · IEEE instructions in emitted C
+
+`Vive.Core.Native.FloatingC.inspect?` reads the actual text from the
+scalar instruction emitter and validates the operands, operations,
+destination and labels. `emitted_step` proves that its execution in
+the C model realizes a permitted Core successor for any `IEEEPlatform`.
+The input slots must have corresponding C objects and the destination
+must be writable and distinct from other homes. The target assumption
+covers numerical results of strict floating operations. The analysis
+observes the raw result bits and the store.
+
+`certifyFile` checks an entire definition from the prepared lowering of
+captured source files. `issued_refinement` and `issued_canonical` give
+termination and result agreement for every declared input, with either
+permitted or canonical NaNs. `issued_status` covers every finite prefix.
+
+`issued_required` and `required_status` restrict the numerical
+assumptions to the primitives in the selected definition. `issued_bits`
+proves deterministic results for any platform when the function only
+operates on encodings. `Header.linked_refinement` and `linked_reference`
+compose these results with the parsed `ieee.h` helpers and their scope
+in the rendered C unit, including byte-exact bitcasts and concrete
+selection of the library or builtin square root.
+-/

@@ -73,18 +73,37 @@ private def angles (g : Rules) (v : Vocabulary Token) (rule : Rule) (xs : List T
 
 private def Profile.derive (g : Rules) (rule : Rule) (xs : List Token) :
     (profile : Profile) → Option (PLift (profile.Derivation g rule xs))
-  | .value => do
-    let tree ← search g Lexical.vocabulary rule xs
-    if valid : check g Lexical.vocabulary rule xs tree then return ⟨check_sound valid⟩
-    none
+  | .value =>
+    if d : Derives g Lexical.vocabulary rule xs then some ⟨d⟩ else none
   | .mixed => angles g Lexical.vocabulary rule xs
   | .logical => do
     let placed ← (Layout.read xs).toOption
     let valid ← angles g Layout.vocabulary rule placed.val
     return ⟨placed.val, placed.property, valid.down⟩
 
-/-- Search proposes a witness. The independent checker establishes the
-    derivation, including angle and layout constraints when relevant. -/
+private theorem angles_complete (closed : Closed g) (d : Angles.Derives g v (.ref name) xs) :
+    (angles g v (.ref name) xs).isSome := by
+  obtain ⟨⟨tree,marks⟩, found⟩ := Option.isSome_iff_exists.mp ((searchMixed_iff closed).mpr d)
+  simpa [angles,found] using searchMixed_valid closed found
+
+private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
+    (d : profile.Derivation g (.ref name) xs) : (profile.derive g (.ref name) xs).isSome := by
+  cases profile with
+  | value => simp [derive, Derivation] at *; exact d
+  | mixed => exact angles_complete closed d
+  | logical =>
+    obtain ⟨ys,valid,tree⟩ := d
+    have h := Layout.read_iff.mpr valid
+    cases placed : Layout.read xs with
+    | error e => simp [placed, Except.map] at h
+    | ok y =>
+      simp only [placed,Except.map,Except.ok.injEq] at h
+      subst ys
+      obtain ⟨_, found⟩ := Option.isSome_iff_exists.mp (angles_complete closed tree)
+      simp [derive, placed, found, Except.toOption]
+
+/-- Decide whether the source has a grammar derivation, including angle
+    and layout constraints when relevant. -/
 def recognize (g : Rules) (rule path text : String) (profile := Profile.ofText text) :
     Except String (PLift (Sentence g rule path text profile)) := do
   match h : profile.lex path text with
@@ -95,5 +114,23 @@ def recognize (g : Rules) (rule path text : String) (profile := Profile.ofText t
         return ⟨⟨ts, h, eof, d.down⟩⟩
       throw s!"{path}: no EBNF derivation found for '{rule}'"
     throw s!"{path}: missing final token"
+
+/-- For a closed grammar, every successful tokenization ending in the
+    required marker is recognized exactly when the chosen production has
+    a derivation over that stream. This covers all three profiles. -/
+theorem recognize_iff (closed : Closed g) (profile : Profile) :
+    (recognize g rule path text profile).isOk ↔ Sentence g rule path text profile := by
+  constructor
+  · intro ok
+    cases result : recognize g rule path text profile with
+    | ok p => exact p.down
+    | error reason => rw [result] at ok; contradiction
+  · rintro ⟨ts,lexed,eof,d⟩
+    obtain ⟨_, found⟩ := Option.isSome_iff_exists.mp (profile.derive_complete closed d)
+    unfold recognize
+    split <;> rename_i h
+    · simp [lexed] at h
+    · cases Except.ok.inj (h.symm.trans lexed)
+      simp [eof,found]; rfl
 
 end ViveProofs.Grammar

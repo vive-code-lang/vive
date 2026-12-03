@@ -199,7 +199,7 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
     (got : node.eval? input values = some w) (bound : w.toNat ≤ upper) :
     Valid (node.range facts upper) w := by
   cases node with
-  | read | scalar | extent => exact unsigned_valid bound
+  | read | gather | scalar | extent | zeros => exact unsigned_valid bound
   | magnitude x =>
     cases hx : x.eval? input values with
     | none => simp [Term.eval?,hx] at got
@@ -266,6 +266,22 @@ private theorem Body.ranges_valid (body : Body) (got : body.values? input = some
 theorem Plan.wordCap_sound (plan : Plan p) (got : plan.body.values? input = some values)
     (observed : v.eval? input values = some w) : w.toNat ≤ plan.wordCap v := by
   simpa [Plan.wordCap,plan.ranges_eq] using (plan.body.ranges_valid got observed).1
+
+open Reference in
+/-- A non-cursor word keeps its certified header bound at every lane.
+    Either operand may use this bound in `WordNarrow.shift_eq`. -/
+theorem Plan.invariantCap_sound (plan : Plan p) (stored : StoredWord.Plan p)
+    (reach : Reachable prog policy root args initial p plan.header slots)
+    (live : liveAt slots i = .ok (.word x)) (fixed : plan.cursors.contains i = false)
+    (mem : Memory) (n : Nat) :
+    (⟨slots,mem,plan.cursors,n⟩ : Inputs).word i = some x ∧
+      x.toNat ≤ plan.operandCap stored (.input i) := by
+  constructor
+  · simp only [Inputs.word,live,fixed]; rfl
+  · simp only [Plan.operandCap,fixed,Bool.false_eq_true,↓reduceIte]
+    cases hit : stored.upper? plan.header (.reg i) with
+    | none => have := UInt64.toNat_lt x; simp [StoredWord.wordMax]; omega
+    | some cap => exact stored.upper_bound reach hit (by simp only [readArg,live]; rfl)
 
 /-- The low 32 bits recover every full word for which the selected lane body
     uses signed narrowing, including negative wrapping differences. -/

@@ -238,10 +238,11 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
-    (fitsBinary32 : Bool := false) : Result Statement := do
+    (fitsBinary32 := false) (fittedWindow := false) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place
   let a := e.arg
+  let low := fun operand => s!"(uint32_t)({C.word r operand})"
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
   let (address,fittedCursor) := GuardedAccess.resolve e.toProcedure pc op body gate
@@ -257,6 +258,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
     | .get dst src idx =>
+      if (← e.typeAt src) == .slice .bytes then
+        let cell := e.layout.typedCell .bytes (r src) (position idx) true
+        return elementAccess (s!"{position idx} < {r src}.len") s!"{r dst} = {cell};"
       let .host (.slice elem) ← e.typeAt src | throw "expected a host slice"
       let cell := e.layout.viewABI.element e.layout.namePrefix e.layout.hostViews (r src) (position idx) elem
       let assign := s!"{r dst} = {cell};"
@@ -283,7 +287,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
-      | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
+      | .reg slot =>
+        C.countZeros side ((e.storedWords.bound? pc slot).any (· < UInt32.size)) (a x)
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
     let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
@@ -291,12 +296,21 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if let some pair := WordProducts.followedBy? e.proc f i x y yes then
       return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
         r pair.high ++ " = product.hi; " ++ r pair.low ++ " = product.lo; " ++ go pair.finish ++ " }"
+    -- These operations commute with truncation to the low 32 bits.
+    -- Keep the operands narrow when the destination already discards the
+    -- upper bits or a constant mask clears them.
+    if LowWord.masked f x y || (LowWord.modular f && e.lowWords.contains i) then
+      return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (low x) (low y) ++ ";")
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with
           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
           | .zero => "UINT64_C(0)"
         return success (r i ++ " = " ++ expr ++ ";")
+    if let (.shr, .reg _) := (f,y) then
+      let cap := fun v => (e.storedWords.upper? pc v).getD StoredWord.wordMax
+      if WordNarrow.fitsShift32 (cap x) (cap y) then
+        return success s!"{r i} = (uint32_t)({a x}) >> (uint32_t)({a y});"
     let scalar := scalar ()
     if let some rotate := MaskedRotate.afterShift? e.proc f i x y yes then
       let fast := Statement.whenTarget
@@ -348,8 +362,15 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
     return cond test yes no
   | .select f dst x y t v =>
+    -- An extremum returns one of the compared operands. Other selects
+    -- need a separate width proof for their two possible results.
+    let fits := fun (operand : Arg) =>
+      (match operand with | .reg i => e.narrowWords.contains i | _ => false) ||
+      (e.storedWords.upper? pc operand).any (· < UInt32.size)
     let symbol := Instructions.extremumSymbol? f x y t v
-    let value := match symbol with
+    let value := if fits x && fits y && (symbol.isSome || (fits t && fits v)) then
+      s!"{C.compare f (low x) (low y)} ? {low t} : {low v}"
+    else match symbol with
       | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
       | none => "vv_select(" ++ C.compare f (a x) (a y) ++ ", " ++ a t ++ ", " ++ a v ++ ")"
     return success (r dst ++ " = " ++ value ++ ";")
@@ -382,8 +403,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         | some false => go no
         | none => guarded (active ++ " == " ++ toString tag) body
   | .openWindow ⟨dst,src,start,count,series⟩ =>
-    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series
-    return guarded ("!(" ++ outside ++ ")") (r dst ++ " = " ++ child ++ ";")
+    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series fittedWindow
+    let assign := r dst ++ " = " ++ child ++ ";"
+    return if fittedWindow then success assign else guarded ("!(" ++ outside ++ ")") assign
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
     let array := (← e.typeAt dst) matches .array ..
@@ -427,7 +449,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .octetFind dst src needle reverse =>
     let view := r src
     let k := if reverse then Scan.Kernel.rfind else .find
-    let args := "(vv_bytes){" ++ view ++ ".data, " ++ view ++ ".len}, " ++
+    let args := "VV_LITERAL(vv_bytes){" ++ view ++ ".data, " ++ view ++ ".len}, " ++
       (if reverse then "" else "0, ") ++ r needle ++ ", &at"
     return "{ uint64_t at; " ++ guarded (k.symbol e.toModule ++ "(" ++ args ++ ") && at != " ++ view ++ ".len")
       (r dst ++ " = at;") ++ " }"

@@ -7,6 +7,7 @@ Use the loop study when a change to an optimizer pass affects compilation time. 
 Build each checkout with `./dev build` using its pinned Lean toolchain. Run the commands from the repository root, with the two built Core directories as arguments. `--stage loops` selects the loop fixtures. Omitting `--stage` selects the [historical indexing experiment](#indexed-range-planning) and prepares its original compilers.
 
 ```sh
+./benchmarks/bench inputs ffmpeg
 before=/path/to/before/core
 after=/path/to/after/core
 work=$(mktemp -d)
@@ -71,6 +72,12 @@ python3 benchmarks/studies/core/range_planning/artifact_costs.py --built /tmp/vi
 ```
 
 Use `--full` for 32 paired observations, or `--case` to inspect one loop. The acyclic, nested, many-loop and irreducible controls expose compile costs as loop structure changes. Native workload cases retain the actual PCM, guarded-sum, Sobel, planar and IDCT procedures. Compare native runtime with `./benchmarks/bench run` against the two Vive compilers, Clang++ and Rust.
+
+Use `--case row-dispatch --phase compiler` to measure a chain of loops
+selected by element width and shift. A bound that holds on a backedge
+may be missing on entry. Searching the backedges first can make export
+many times slower without proving another access. Compare emitted C
+and proof coverage when changing predecessor order.
 
 The decision phase reads the normal `vive loops` report from each unified compiler. For the pre-cutover baseline `794e55638`, it builds the historical observer against that revision's own modules. Its rows identify candidate producers and original PCs, including candidates considered during worker construction or rendering. Its export status and byte count come from the normal target preparation. The unified report records which competing candidates the target selected.
 

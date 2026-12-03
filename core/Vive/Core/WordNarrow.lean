@@ -17,7 +17,7 @@ theorem shift_eq (fit : Fits x) (count : k.toNat % 64 < 32) :
   simp [IR.Bin.eval, UInt64.toNat_shiftRight, UInt32.toNat_shiftRight,
         Nat.mod_eq_of_lt fit, Nat.mod_eq_of_lt count]
 
-private theorem shift_zero (fit : Fits v) (high : 32 ≤ k.toNat % 64) : (.shr : Bin).eval v k = 0 := by
+theorem shift_zero (fit : Fits v) (high : 32 ≤ k.toNat % 64) : (.shr : Bin).eval v k = 0 := by
   apply UInt64.toNat_inj.mp
   simp only [IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftRight_eq_div_pow]
   exact Nat.div_eq_of_lt (Nat.lt_of_lt_of_le fit (Nat.pow_le_pow_right (by decide) high))

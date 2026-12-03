@@ -25,6 +25,12 @@ missing:
   return err
 end
 """
+BORROW = """private record Box item:word
+proc choose in left:ref<Box> right:ref<Box> found?:ref<word>@left ok = found:ref<word>@left err =
+  ref.field found left item
+  return ok
+end
+"""
 
 
 def reject(path, source, error):
@@ -40,11 +46,31 @@ def main():
         for packed, expected in [(773, {"status": "ok", "result": 15}), (0, {"status": "err", "result": None})]:
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
+        reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
+        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected ;, found =")
         reject(path, DIMS.replace("w?:word", "w??:word"), "invalid name 'w?'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")
         reject(path, DIMS.replace("  shr h packed 8\n", ""), "'h' is not definitely live")
+        reject(path, "proc f in - ok - err -\n  branch ?\n  return err\nelse:\n  return ok\nend\n",
+               "malformed instruction 'branch ?'")
+        for place, operands in [("with", " with with out"), ("else", "")]:
+            path.write_text(f"""proc get in first:word result?:word ok = result err =
+  set result first
+  return ok
+end
+proc main in {place}:word out?:word ok = out err =
+  call get{operands} ?
+  return ok
+end
+""")
+            actual = subprocess.check_output([VIVE, "run", path, "main", "42"], text=True)
+            assert json.loads(actual) == {"status": "ok", "result": 42}, actual
+        path.write_text(BORROW)
+        subprocess.run([VIVE, "check", path], capture_output=True, check=True)
+        reject(path, BORROW.replace("@left err", "@right err"), "wrong loan origin")
+        reject(path, BORROW.replace("@left err", "@left@right err"), "expected one borrow-source annotation")
     print("Core source forms: additive multi-result exits, clean refusal, invalid names and missing initialization passed")
 
 
