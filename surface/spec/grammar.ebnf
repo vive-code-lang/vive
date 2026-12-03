@@ -22,7 +22,7 @@ ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">="
 logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
-                      INDENT, logical-line, { logical-line }, DEDENT
+                      INDENT, logical-statements, DEDENT
                     | family-member
                     | "family", CORE-NAME, "(", CORE-NAME, { ",", CORE-NAME }, ")", NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
@@ -218,7 +218,7 @@ logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [
                  | frame-place, binary-op, "=", logical-value
                  | [ call-policy ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
-                 | "if", logical-condition, ( "return" | "fail" ), [ logical-values ]
+                 | "if", logical-condition, ( ( "return" | "fail" ), [ logical-values ] | "break" | "continue" | "goto", CORE-NAME )
                  | "return", [ logical-values ] | "fail", [ logical-values ]
                  | "on", "fail", ( "return", [ logical-values ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
@@ -234,7 +234,8 @@ logical-control = ( "on", "fail" | "with", "ambient" | "with", ( "edit" | "move"
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
-logical-arm = ( logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
+place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
               ( logical-line | logical-value, ",", logical-values, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-value ] ;
@@ -294,7 +295,7 @@ logical-statement = "match", logical-value, "{", place-arm, { place-arm }, "}" |
                   | "retry", frame-block | "for", CORE-NAME, "in", logical-value, frame-block
                   | frame-assignment, ";" ;
 
-place-arm = CORE-NAME, [ "(", CORE-NAME, { ",", CORE-NAME }, ")" ], "=>", frame-block ;
+place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
 indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,
                      { ( "type", CORE-NAME | "fn", CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
