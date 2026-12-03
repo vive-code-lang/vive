@@ -194,6 +194,17 @@ on a successful consumer reload. These theorems concern the
 logical JSON value before storage or cache lookup. [Ordered
 rows](../../proofs/lean/ViveProofs/Inference/Package/Archive/Rows.lean) · [Logical field](../../proofs/lean/ViveProofs/Inference/Package/Archive/Fields.lean) · [Readback](../../proofs/lean/ViveProofs/Inference/Package/Archive/Inputs.lean)
 
+For a parsed implementation file, `Archive.lookup` characterizes
+the entire scheme table after collection. Each entry either came
+from a previous file or from a checked public declaration in this
+one. The added keys are distinct and fresh. `Archive.issue` locates
+the exact source window of every selected declaration. Its
+`Issued.readback` theorem follows this window into a successful
+consumer parse. `Issued.differs` shows that editing the text
+between `pub` and the closing brace changes the logical API when
+both versions export the same module and procedure name. [Declaration
+collection](../../proofs/lean/ViveProofs/Inference/Package/Archive/Collection.lean) · [Source to consumer](../../proofs/lean/ViveProofs/Inference/Package/Archive/Producer.lean)
+
 When the compiler loads a logical interface, `Package.archive_entry`
 identifies the declaration, canonical module origin, parser derivation
 and checked payload of every supplied scheme row. `Package.archive_scheme`
