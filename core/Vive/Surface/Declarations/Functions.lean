@@ -30,36 +30,53 @@ def skipBalanced (l r : String) : Parse Unit := do
   let pos ← balancedEnd l r
   modify fun c => {c with pos}
 
-def operationTail (start : Nat) : Parse FunctionDecl := do
+def continuations : Parse Unit := do
   unless (← peek).text == "else" do skipBalanced "{" "}"
   if ← accept "else" then skipBalanced "{" "}"
+
+def operationTail (start : Nat) : Parse FunctionDecl := do
+  continuations
   -- The operation parser reports its first invalid token, including a trailing semicolon.
   discard <| accept ";"
   let c ← get
   return {body := .operation (c.tokens.extract start c.pos)}
 
+def forwardingTarget : Parse Token := do
+  let qualifier ← identifier
+  unless ← accept "." do
+    parseError qualifier "S_FORWARD" "forwarding requires a direct imported public function"
+  let member ← identifier
+  return {qualifier with text := qualifier.text ++ "." ++ member.text}
+
+def scalarExpr : Expr → Bool
+  | .literal .. | .boolean .. => true
+  | _ => false
+
+def readBinding (seen : Std.HashSet String) : Parse (Token × Expr) := do
+  let formal ← identifier
+  if seen.contains formal.text then duplicate formal "duplicate forwarding binding"
+  expect ":"
+  let t ← peek
+  if t.text == "-" then parseError t "S_FORWARD" "forwarding bindings require unsigned scalar literals"
+  let v ← expression
+  unless scalarExpr v do parseError t "S_FORWARD" "forwarding bindings require scalar literals"
+  return (formal,v)
+
 def forwardedBindings : Parse (Array (Token × Expr)) := do
   expect "("
-  let mut bindings := #[]
-  let mut formals : Std.HashSet String := {}
-  unless ← accept ")" do
-    repeat
-      let formal ← identifier
-      if formals.contains formal.text then duplicate formal "duplicate forwarding binding"
-      formals := formals.insert formal.text
-      expect ":"
-      let t ← peek
-      if t.text == "-" then parseError t "S_FORWARD" "forwarding bindings require unsigned scalar literals"
-      let v ← expression
-      unless v matches .boolean .. | .literal .. do parseError t "S_FORWARD" "forwarding bindings require scalar literals"
-      bindings := bindings.push (formal,v)
-      unless ← accept "," do break
-    expect ")"
-  return bindings
+  if ← accept ")" then return #[]
+  let mut xs := #[]
+  let mut names : Std.HashSet String := {}
+  repeat
+    let x ← readBinding names
+    names := names.insert x.1.text
+    xs := xs.push x
+    unless ← accept "," do break
+  expect ")"
+  return xs
 
 def forwarded (start : Nat) : Parse FunctionDecl := do
-  let target ← reference
-  unless target.text.contains '.' do parseError target "S_FORWARD" "forwarding requires a direct imported public function"
+  let target ← forwardingTarget
   let c ← get
   let close ← balancedEnd "(" ")"
   if ["{","else"].contains (c.tokens[close]?.map (·.text) |>.getD "") then

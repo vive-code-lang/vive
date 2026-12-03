@@ -26,6 +26,9 @@ private def check (text : String) : Except String CheckedModule := do
 -- An identifier named proc cannot turn a value module into a frame module.
 #guard !(parseModule "mode.vive" "module m; # comment\npub f(proc:Bool)->Bool { return proc; }").isOk
 
+-- Forwarding refers to a member of a single import alias.
+#guard !(parseModule "target.vive" "module m; f = a.b.c();").isOk
+
 -- An inferred input cannot carry an origin marker.
 #guard !(parseModule "origin.vive" "module m; f(x@) { return x; }").isOk
 
