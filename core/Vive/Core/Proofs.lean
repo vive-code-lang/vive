@@ -91,6 +91,7 @@ import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.BankLifetime
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/
