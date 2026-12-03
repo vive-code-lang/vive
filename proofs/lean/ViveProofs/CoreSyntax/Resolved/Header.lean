@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Resolved.Arguments
 import ViveProofs.CoreSyntax.Resolved.Promises
-import ViveProofs.CoreSyntax.Header.Physical
-import ViveProofs.CoreSyntax.Unicode.Lines
+import ViveProofs.CoreSyntax.Header.Dispatch
 
 /-!
 # Physical signature resolution (VC-003, VC-005, VC-012)
@@ -125,5 +124,23 @@ theorem from_source {d : Vive.Source.Declaration} (normal : d.words.head? ≠ so
   · rintro ⟨part,rest,words,raw,name,first,lex,header,contract⟩
     have eq := input.trans ((Unicode.lineWords_iff cursor).mpr ⟨part,rest,first,lex⟩)
     exact ⟨raw,eq.symm ▸ header,name,contract⟩
+
+/-- A raw physical header, including a trusted provider's procedure frame,
+    resolves to this Core signature under the supplied name and grant scope.
+    The provider contract itself is given by `Header.foreignBinding_iff`. -/
+theorem declared_source {d : Vive.Source.Declaration} (uncached : d.procedure = none)
+    (cursor : Text.Suffix text first source)
+    (input : d.header.words = Vive.Source.lineTokens ⟨text,⟨first⟩,⟨Vive.Source.lineEnd text first⟩⟩) :
+    (do let raw ← d.parseProcedure
+        Vive.Frontend.Header.read resolve imports loc file raw.name d.isPrivate raw.frame) = .ok p ↔
+      ∃ raw private_ name, Header.SourceHeader source raw private_ ∧
+        Contract resolve imports loc file raw.name private_ raw.frame name p := by
+  rw [bind_iff]
+  simp only [← Header.parse_source_iff uncached cursor input,read_iff]
+  constructor
+  · rintro ⟨raw,header,name,contract⟩
+    exact ⟨raw,_,name,⟨header,rfl⟩,contract⟩
+  · rintro ⟨raw,_,name,⟨header,rfl⟩,contract⟩
+    exact ⟨raw,header,name,contract⟩
 
 end ViveProofs.CoreSyntax.Resolved
