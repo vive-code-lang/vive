@@ -78,7 +78,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut tables := {}
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
-    codes ← codes.add d
+    codes ← codes.add (Surface.Frame.CodeColumns.vocabulary d)
     calls := (calls.withAlias d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
@@ -128,7 +128,7 @@ structure FrameSource where
   deriving Inhabited
 
 private def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
+    (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
   let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
   let mut interfaces := {}
@@ -166,9 +166,10 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
         if !row.front.isWhitespace && words == ["end"] then break
         if !words.isEmpty then body := body.push (⟨line,.text words,file,1⟩ : Line)
       let d : Declaration := {header,body}
-      let (scope,group) ← codes.declare d
+      let (scope,group) ← codes.declare (Surface.Frame.CodeColumns.vocabulary d)
       codes := scope
-      interfaces := interfaces.insert first (line,pos,#[group.header d])
+      for n in ← Surface.Frame.CodeColumns.tables d locate do tables := tables.insert n none
+      interfaces := interfaces.insert first (line,pos,#[← Surface.Frame.CodeColumns.header group d locate])
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
@@ -282,7 +283,7 @@ private def prepareFrame (source : String) (file : Option String)
     (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
   let expansion ← expand file source families
   let source := (expansion.map (·.source)).getD source
-  let parsed ← frameHeaders source file exportsOnly types
+  let parsed ← frameHeaders source file exportsOnly types (expansion.elim id locateExpanded)
   let some e := expansion | return parsed
   let calls := parsed.scope.calls.mapOrigins (locateExpanded e)
   return {parsed with expansion, scope := {parsed.scope with calls}}
@@ -366,7 +367,9 @@ private def coreBodies (source : String) (file : Option String) (imports : Frame
     if let some (last,after,ds) := prepared.interfaces[number]? then
       for d in ds do
         shapes := shapes.add d.words
-        let expanded ← Surface.Frame.Interface.elaborate interface.calls d
+        let expanded ← if d.words.head? == some "codes" then
+            Surface.Frame.CodeColumns.elaborate interface.codes d (prepared.expansion.elim id locateExpanded)
+          else Surface.Frame.Interface.elaborate interface.calls d
         result := {result with declarations := result.declarations ++ expanded}
       number := last
       pos := after

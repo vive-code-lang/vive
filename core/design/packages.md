@@ -187,7 +187,39 @@ static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
 #undef LABEL
 ```
 
-Code names resolve after static row substitution. For example, inside `static for shade in [Red, Blue]`, `Color::{shade}` refers to each named color. One member name may combine several substitutions and literal text.
+### Attach attributes to named codes
+
+Use a `columns` line when each name has several attributes. Each following
+line supplies one name and one value per column, in declaration order.
+
+```text
+codes Action c VIVE_CODES_ACTION lookup action
+  columns event:u8 cost:u16 label:bytes
+  Begin Event::Start 40 "begin stream"
+  End   Event::Stop  12 "end stream"
+end
+
+fn event_for name:bytes -> code:word
+  row = action(name)?
+  return Action_event[row]
+```
+
+The row number is the key. In this example the rows are 0 and 1, and
+the wire codes are 32 and 255. Numeric columns accept literals or
+visible code names and must fit their declared `u8`, `u16`, `u32` or
+`u64` width. Each becomes an indexed table named `Family_column`.
+An absent name or an out-of-range index refuses.
+
+The C macro supplies the name, row number and all attributes. A
+`bytes` column is a C string literal, including any embedded zero bytes.
+It takes no storage in the Vive procedure. For example, a C++ caller
+can build a constant array of the labels.
+
+```cpp
+#define LABEL(name, row, event, cost, text) text,
+constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
+#undef LABEL
+```
 
 ## Build two clients of one library
 

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
 import Vive.Source.Syntax
 import ViveCodeLookup
@@ -302,8 +302,9 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
     let row := lines[j]!
     let words := Source.tokens row
     if !row.front.isWhitespace && words == ["end"] then break
-    members := members.push ⟨j+1,.text words,some path,1⟩
-  let codes ← CodeGroup.read ⟨i+1,.text header,some path,1⟩ members
+    if !words.isEmpty then members := members.push ⟨j+1,.text words,some path,1⟩
+  let d := CodeColumns.vocabulary {header := ⟨i+1,.text header,some path,1⟩,body := members}
+  let codes ← CodeGroup.read d.header d.body
   let group := "_codes_" ++ header[1]!
   let (tables,longest,mask) := CodeLookup.tables group codes.members
   let families ← declarationFamilies "std/code_lookup.vive" CodeLookup.source

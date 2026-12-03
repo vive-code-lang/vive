@@ -26,23 +26,44 @@ CORE = Path(__file__).resolve().parents[2]
 GENERATED_INPUT = ("-x", "c", "-")
 
 
+def code_number(n):
+    return str(n) if n < 2**63 else hex(n)
+
+
+def code_string(encoded):
+    # A fixed-width octal escape cannot consume a following digit.
+    return '"' + ''.join(chr(b) if 32 <= b < 127 and b not in b'"?\\'
+                         else f'\\{b:03o}' for b in bytes.fromhex(encoded)) + '"'
+
+
+def code_rows(body):
+    head = body[0]["words"]
+    if head[0] == "columns" and any(":" in field for field in head[1:]):
+        strings = [field.endswith(":bytes") for field in head[1:]]
+        for n, row in enumerate(body[1:]):
+            name, *values = row["words"]
+            attrs = [code_string(v) if string else code_number(int(v))
+                     for v, string in zip(values, strings, strict=True)]
+            yield name, code_number(n), *attrs
+    else:
+        for i, member in enumerate(name for row in body for name in row["words"]):
+            name, _, ordinal = member.partition("=")
+            yield name, code_number(int(ordinal) if ordinal else i)
+
+
 def code_macros(headers):
     for module in headers:
         for declaration in module["declarations"]:
             words = declaration["header"]["words"]
             if words[:1] != ["codes"] or len(words) != 4:
                 continue
-            members = {}
-            for row in declaration["body"]:
-                for member in row["words"]:
-                    name, _, ordinal = member.partition("=")
-                    members[name] = int(ordinal) if ordinal else len(members)
+            rows = list(code_rows(declaration["body"]))
+            members = {row[0] for row in rows}
             parameter = "ITEM"
             while parameter in members:
                 parameter += "_"
             lines = [f"#define {words[3]}({parameter})"]
-            lines.extend(f"  {parameter}({name}, {n if n < 2**63 else hex(n)})"
-                         for name, n in members.items())
+            lines.extend(f"  {parameter}({', '.join(row)})" for row in rows)
             yield (" \\\n".join(lines) + "\n").encode()
 
 
