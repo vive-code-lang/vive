@@ -9,6 +9,10 @@ open Vive.Surface.Elaboration Vive.Surface.Elaboration.Calls
 open Effects.Generation (Relates)
 open scoped ViveProofs.Scheduling.Scope.Usage
 
+@[usage_steps] theorem reserve_still (call arg roots type?) : Still (reserve call arg roots type?) keep := by
+  unfold reserve
+  preserve
+
 private theorem context_ok (expected : Option Var) (next : Option Ty → Solve α)
     (ok : ∀ ctx, Checks paths (next ctx)) :
     Checks paths (match expected with | some v => typeOf v >>= next | none => pure none >>= next) := by
@@ -86,8 +90,10 @@ theorem generate_checks {args : Array Expr}
     intro _
     pairs id with pv pp
   case procedure fn =>
+    unfold procedure
     split
     · exact abort
+    simp only [pure_bind]
     pairs MProd.fst with pv pp
   case unknown =>
     repeat' first
