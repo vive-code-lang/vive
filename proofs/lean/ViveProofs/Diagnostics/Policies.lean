@@ -137,25 +137,41 @@ theorem explains (input : check raw = .ok p) (select : p.prepareRoots root = .ok
   obtain ⟨exact_,point⟩ := site input select trace.located
   exact ⟨r,d,steps,why,_,derived,hit,trace,points input select trace,exact_,point,rfl,fields ..,rfl,rfl,rfl⟩
 
-theorem report (input : check raw = .ok p) (select : p.prepareRoots root = .ok (graph,names))
-    (plain : Policy.Concrete graph) (read : callPolicy graph root kind = .ok value)
-    (negative : field? value "status" ≠ some (.string "proved")) :
-    field? value "status" = some (.string "refuted") ∧ Explains raw p graph root kind (field? value "firstUnsupported") := by
-  have bad : kind.Excludes graph root := Classical.byContradiction fun valid =>
-    negative ((Policy.callPolicy_iff read).mpr ⟨plain.2,valid⟩)
-  suffices status : field? value "status" = some (.string "refuted") from ⟨status,explains input select read status⟩
-  simp only [callPolicy,(Policy.materialized_iff graph).mpr plain.2,Bool.not_true,Bool.false_eq_true,↓reduceIte] at read
+/-- The direct closure of the requested root suffices for completeness,
+    even when the other workers retain method registrations. -/
+theorem direct_iff {p : Checked} (select : p.prepareRoots root = .ok (graph,names)) (direct : Witness.Direct graph root)
+    (eligible : Policy.Materialized graph) (read : callPolicy graph root kind = .ok value) :
+    field? value "status" = some (.string "refuted") ↔ kind.Excludes graph root := by
+  refine ⟨fun status => (refuted read status).1,?_⟩
+  intro bad
+  simp only [callPolicy,(Policy.materialized_iff graph).mpr eligible,Bool.not_true,Bool.false_eq_true,↓reduceIte] at read
   split at read
   · cases read
   rename_i r issued
   have blocked := Std.HashSet.mem_iff_contains.mp ((Checked.restrictions_exact issued).mpr bad)
-  obtain ⟨d,path,why,found,_⟩ := Witness.named plain.1 (Packages.WorkerLookup.prepared select)
+  obtain ⟨d,path,why,found,_⟩ := Witness.direct (root := concrete root) direct (Packages.WorkerLookup.prepared select)
     (query_workers select) issued bad
   obtain ⟨steps,hit,_⟩ := Witness.recover found
   change r.diagnostic graph kind ⟨root,[]⟩ = _ at hit
   simp only [blocked,if_true,pure_bind,hit,bind,Except.bind,pure,Except.pure] at read
   cases Except.ok.inj read
   rfl
+
+theorem reused_iff {p : Checked} (select : p.prepareRoots root = .ok (graph,[]))
+    (entry : p.methods.lookup root = none)
+    (callbacks : ∀ q ∈ graph.procs, ∀ n ts, q.decl.callback = some (n,ts) → p.methods.lookup n = none)
+    (eligible : Policy.Materialized graph) (read : callPolicy graph root kind = .ok value) :
+    field? value "status" = some (.string "refuted") ↔ kind.Excludes graph root :=
+  direct_iff select (Witness.Direct.reused select entry callbacks) eligible read
+
+theorem report (input : check raw = .ok p) (select : p.prepareRoots root = .ok (graph,names))
+    (plain : Policy.Concrete graph) (read : callPolicy graph root kind = .ok value)
+    (negative : field? value "status" ≠ some (.string "proved")) :
+    field? value "status" = some (.string "refuted") ∧ Explains raw p graph root kind (field? value "firstUnsupported") := by
+  have bad : kind.Excludes graph root := Classical.byContradiction fun valid =>
+    negative ((Policy.callPolicy_iff read).mpr ⟨plain.2,valid⟩)
+  have status := (direct_iff select (Witness.Direct.empty plain.1) plain.2 read).mpr bad
+  exact ⟨status,explains input select read status⟩
 
 theorem refuted_iff (input : check raw = .ok p) (select : p.prepareRoots root = .ok (graph,names))
     (plain : Policy.Concrete graph) (read : callPolicy graph root kind = .ok value) :
