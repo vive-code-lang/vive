@@ -53,6 +53,15 @@ def invoke(manifest, cache, action="build", *options, success=True):
     return proc.stderr
 
 
+def ambient_calls(work):
+    lib = work / "rounding.so"
+    exe = work / "rounding"
+    invoke(HERE / "ambient", work / "cache", "build", "--profile", "release",
+           "--header", work / "rounding.h", "-o", lib)
+    subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, "-lm", "-o", exe], check=True)
+    subprocess.run([exe], check=True)
+
+
 def readers(path, order, width):
     lib = ctypes.CDLL(str(path))
     for name in ("direct", "guarded"):
@@ -921,6 +930,7 @@ if __name__ == "__main__":
         codecs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
+        ambient_calls(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))
