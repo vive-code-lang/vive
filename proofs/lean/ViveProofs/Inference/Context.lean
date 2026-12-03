@@ -21,30 +21,39 @@ theorem Defines.enter {r : Reading α β} (h : Defines r z ctx spec result)
     obtain ⟨τ, sat, same, facts⟩ := old.complete σ t ds (preserved σ m) src
     exact ⟨τ, sat, fun i hi => same i (Nat.lt_of_lt_of_le hi step.size), facts⟩
 
+def Basis.withType (basis : Basis γ) (q : Problem) (i : Var) (σ : Assignment) := (basis.read q σ, σ i)
+
+theorem Basis.captureType (basis : Basis γ) (ready : basis.supports q) (bound : i < q.store.size) :
+    Captures q.store.size (basis.withType q i) :=
+  fun σ τ same => Prod.ext (basis.captures ready σ τ same) (same i bound)
+
+theorem Basis.sameType (basis : Basis γ) (same : Same q z) (i : Var) :
+    basis.withType z i = basis.withType q i := by
+  funext σ; simp [Basis.withType, basis.same same]
+
 def contextAt (q : Problem) (i : Var) (σ : Assignment) := (named q σ, σ i)
 
 theorem Ready.capturesContext (ready : Ready q) (bound : i < q.store.size) :
     Captures q.store.size (contextAt q i) :=
-  fun σ τ same => Prod.ext (ready.captures σ τ same) (same i bound)
+  lexical.captureType ready bound
 
-theorem Same.contextAt (same : Same q z) (i : Var) : contextAt z i = contextAt q i := by
-  funext σ; simp [Inference.contextAt, same.named]
+theorem Same.contextAt (same : Same q z) (i : Var) : contextAt z i = contextAt q i := lexical.sameType same i
 
-def contextual (spec : Rule Names Ty) : Rule (Names × Ty) Ty :=
+def contextual (spec : Rule γ Ty) : Rule (γ × Ty) Ty :=
   fun g ty ds => spec g.1 ty ds ∧ ty = g.2
 
-def InContext (e : Expr) (spec : Ground) :=
-  ∀ q i, Ready q → i < q.store.size →
-    Defines variableRead q (contextAt q i) (contextual (spec q.path)) (expression e (some i) q)
+def InContext (e : Expr) (spec : Ground γ) (basis : Basis γ := by exact lexical) :=
+  ∀ q i, basis.supports q → i < q.store.size →
+    Defines variableRead q (basis.withType q i) (contextual (spec q.path)) (expression e (some i) q)
 
 /-- A literal can use its expected variable immediately. Other
     ordinary scalar nodes receive the equation after reading children. -/
-def seeded (e : Expr) (spec : Rule Names Ty) : Rule (Names × Ty) Ty :=
+def seeded (e : Expr) (spec : Rule γ Ty) : Rule (γ × Ty) Ty :=
   fun g ty ds => spec g.1 ty ds ∧ (isLiteral e → ty = g.2)
 
-def Seeds (e : Expr) (spec : Ground) :=
-  ∀ q i, Ready q → i < q.store.size →
-    Defines variableRead q (contextAt q i) (seeded e (spec q.path)) (expressionCore e (some i) q)
+def Seeds (e : Expr) (spec : Ground γ) (basis : Basis γ := by exact lexical) :=
+  ∀ q i, basis.supports q → i < q.store.size →
+    Defines variableRead q (basis.withType q i) (seeded e (spec q.path)) (expressionCore e (some i) q)
 
 private def finish (e : Expr) (want actual : Var) : Solve Var := do
   if let some ty ← typeOf want then
@@ -102,15 +111,15 @@ private theorem finish_matches (ready : Ready q) (want : i < q.store.size) (actu
   rw [eq]
   exact (joins _ step.ready (Nat.lt_of_lt_of_le actual step.size) (Nat.lt_of_lt_of_le want step.size)).enter step model
 
-private theorem enter_then_join (ready : Ready q) (hi : i < q.store.size) (seed : Seeds e spec) :
-    Defines variableRead q (contextAt q i) (contextual (spec q.path))
+private theorem enter_then_join {basis : Basis γ} (ready : basis.supports q) (hi : i < q.store.size) (seed : Seeds e spec basis) :
+    Defines variableRead q (basis.withType q i) (contextual (spec q.path))
       ((expressionCore e (some i) >>= finish e i) q) := by
-  let endRule : Rule ((Names × Ty) × Ty) Ty := fun g => Joined (g.2,g.1.2)
+  let endRule : Rule ((γ × Ty) × Ty) Ty := fun g => Joined (g.2,g.1.2)
   have typed := seed q i ready hi
-  have end_ (v z cs) (s : Generated variableRead q (contextAt q i) (seeded e (spec q.path)) v z cs) :
-      Defines variableRead z (extended (contextAt q i) variableRead v) endRule (finish e i v z) :=
+  have end_ (v z cs) (s : Generated variableRead q (basis.withType q i) (seeded e (spec q.path)) v z cs) :
+      Defines variableRead z (extended (basis.withType q i) variableRead v) endRule (finish e i v z) :=
     (finish_matches s.state.ready (Nat.lt_of_lt_of_le hi s.state.size) s.result).congr (fun _ _ _ => Iff.rfl)
-  have emitted := Defines.bind (ready.capturesContext hi) typed end_
+  have emitted := Defines.bind (basis.captureType ready hi) typed end_
   refine emitted.congr ?_
   intro σ ty ds
   simp [Rule.then, seeded, contextual, endRule, Joined, Rule.guarded, equalTypes, Rule.value, and_assoc]
@@ -120,12 +129,12 @@ private theorem enter_then_join (ready : Ready q) (hi : i < q.store.size) (seed 
   · rintro ⟨src, eq⟩
     exact ⟨ty, ds, src, fun _ => eq, eq, rfl, rfl⟩
 
-theorem Seeds.context (seed : Seeds e spec) : InContext e spec := by
+theorem Seeds.context {basis : Basis γ} (seed : Seeds e spec basis) : InContext e spec basis := by
   intro q i ready hi
-  obtain ⟨z, step, model, eq⟩ := enter_value ready e i
+  obtain ⟨z, step, model, eq⟩ := enter_value (basis.ready ready) e i
   rw [eq]
-  have emitted := enter_then_join step.ready (Nat.lt_of_lt_of_le hi step.size) seed
-  rw [step.same.contextAt, step.same.path] at emitted
+  have emitted := enter_then_join (basis.after ready step) (Nat.lt_of_lt_of_le hi step.size) seed
+  rw [basis.sameType step.same, step.same.path] at emitted
   exact emitted.enter step model
 
 private theorem context_free (h : ScalarTerm e) (no : isLiteral e = false) (i : Var) :
@@ -139,30 +148,30 @@ theorem scalar_seeds (shape : ScalarTerm e) : Seeds e (Equations e) := by
   cases lit : isLiteral e with
   | false =>
     rw [context_free shape lit]
-    exact (scalar_generates shape q ready).congr (by simp [seeded, contextAt, lit])
+    exact (scalar_generates shape q ready).congr (by simp [seeded, contextAt, Basis.withType, lexical, lit])
   | true =>
     cases e <;> try contradiction
     rename_i site n
     rw [expressionCore]
     have noted := note_var (ctx := contextAt q i) (pick := Prod.snd) ready hi (fun _ => rfl) site
-    exact noted.congr (by simp [seeded, contextAt, Rule.value, lit, Equations, Rule.anchor, and_comm])
+    exact noted.congr (by simp [seeded, contextAt, Basis.withType, lexical, Rule.value, lit, Equations, Rule.anchor, and_comm])
 
 theorem scalar_context (shape : ScalarTerm e) : InContext e (Equations e) := (scalar_seeds shape).context
 
-def ascribed (spec : Rule Names Ty) (ty : Ty) : Rule Names Ty :=
+def ascribed (spec : Rule γ Ty) (ty : Ty) : Rule γ Ty :=
   fun g t ds => spec g t ds ∧ t = ty
 
 def expectType (e : Expr) (ty : Ty) : Solve Var := do expression e (some (← fresh (some ty)))
 
-theorem InContext.ascribed (h : InContext e spec) (ready : Ready q) (anchor : Ordinary q.env ty) :
-    Defines variableRead q (named q) (ascribed (spec q.path) ty) (expectType e ty q) := by
-  have initial := fresh_defines (ctx := named q) (want := some ty) ready (by simpa using anchor)
-  have use (v z cs) (given : Generated variableRead q (named q) (Rule.anchor (some ty)) v z cs) :
-      Defines variableRead z (extended (named q) variableRead v) (contextual (spec q.path)) (expression e (some v) z) := by
-    have done := h z v given.state.ready given.result
-    rw [given.state.same.contextAt, given.state.same.path] at done
+theorem InContext.ascribed {basis : Basis γ} (h : InContext e spec basis) (ready : basis.supports q) (anchor : Ordinary q.env ty) :
+    Defines variableRead q (basis.read q) (ascribed (spec q.path) ty) (expectType e ty q) := by
+  have initial := fresh_defines (ctx := basis.read q) (want := some ty) (basis.ready ready) (by simpa using anchor)
+  have use (v z cs) (given : Generated variableRead q (basis.read q) (Rule.anchor (some ty)) v z cs) :
+      Defines variableRead z (extended (basis.read q) variableRead v) (contextual (spec q.path)) (expression e (some v) z) := by
+    have done := h z v (basis.after ready given.state) given.result
+    rw [basis.sameType given.state.same, given.state.same.path] at done
     exact done
-  have emitted := Defines.bind (next := fun v => expression e (some v)) ready.captures initial use
+  have emitted := Defines.bind (next := fun v => expression e (some v)) (basis.captures ready) initial use
   exact emitted.congr (by simp [Rule.then, Rule.anchor, contextual, Inference.ascribed, and_assoc, eq_comm])
 
 /-- A closed annotation fixes the result in the source rule, including

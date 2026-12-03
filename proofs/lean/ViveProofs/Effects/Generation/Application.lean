@@ -13,6 +13,14 @@ open Vive.Surface.Elaboration.Calls
   unfold viewArgument
   preserves_scopes
 
+@[effect_steps] theorem checkValue_records (arg ty mode) : Records False (checkValue arg ty mode) := by
+  unfold checkValue
+  preserves_scopes
+
+@[effect_steps] theorem reserve_records (call arg roots ty) : Records False (reserve call arg roots ty) := by
+  unfold reserve
+  preserves_scopes
+
 theorem argument_records (a p m) (value place : Solve Var)
     (v : Records False value) (q : Records False place) :
     Records False (argument a p m value place) := by
@@ -103,7 +111,7 @@ theorem generate_records (t : Token) (args : Array Expr) (expected : Option Var)
     (v : ∀ a mem ctx, Records False (value a mem ctx))
     (p : ∀ a mem, Records False (place a mem)) :
     Records False (generate t args expected value place) := by
-  unfold generate
+  unfold generate procedure
   simp only [bind_pure]
   apply entry
   intro q
