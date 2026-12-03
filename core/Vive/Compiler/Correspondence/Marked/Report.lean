@@ -33,6 +33,10 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
       | .body _ =>
         ["Vive.Compiler.Correspondence.Marked.Body.Certificate.execution",
          "Vive.Compiler.Correspondence.Marked.Body.Certificate.issues"]
+      | .series _ =>
+        ["Vive.Compiler.Correspondence.Marked.Series.Certificate.execution",
+         "Vive.Compiler.Correspondence.Marked.Series.Certificate.performs",
+         "Vive.Compiler.Correspondence.Marked.Series.pieces_exact"]
       | .counted _ =>
         ["Vive.Compiler.Correspondence.Marked.Counted.Certificate.execution",
          "Vive.Compiler.Correspondence.Marked.Counted.Certificate.performs",
