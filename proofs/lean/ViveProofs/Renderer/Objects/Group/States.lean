@@ -10,7 +10,7 @@ open C.Objects.Machine (Bases)
 open C.Objects.Group (Saved)
 variable {p : Checked} {u : C.TranslationUnit}
 section
-variable {notes : Core.Typing.Notes} {f g : Member p u} {site : C.Scalar.Invocation}
+variable {notes : Core.Typing.Notes} {f g : Member p u} {site : C.Objects.Group.Invocation}
 variable {xs req : List Nat} {y n pc : Nat} (e : Edge f g req site xs y n)
 
 abbrev invocation (_e : Edge f g req site xs y n) (pc : Nat) :=

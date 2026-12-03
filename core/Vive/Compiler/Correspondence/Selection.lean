@@ -107,8 +107,10 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
     (op : ObjectOp Nat Arg) : Option (ObjectOp Nat Arg) := do
   if let .project dst parent index pr := op then
     let .view _ outer := (Check.slotAt d parent).ty | none
-    let .view _ elem := (Check.slotAt d dst).ty | none
-    let geometry ← (ObjectShape.projection src.records (outer.subst args) (elem.subst args) pr.path).toOption
+    let geometry ← match (Check.slotAt d dst).ty with
+      | .view _ elem => (ObjectShape.projection src.records (outer.subst args) (elem.subst args) pr.path).toOption
+      | .bytes | .mutbytes => (ObjectShape.selectWindow src.records (outer.subst args) none pr.path).toOption
+      | _ => none
     return .project dst parent index geometry
   let place ← match op with
     | .view v .. | .read _ v .. | .write v .. => pure v

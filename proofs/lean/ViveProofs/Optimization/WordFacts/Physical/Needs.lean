@@ -70,10 +70,10 @@ theorem result (held : Present c pc s (inputs pc site op)) (got : Calculates (Re
     refine ⟨x,y,read_ _ (.tail _ (.tail _ (.tail _ (.head _)))) _ a,read_ _ (.tail _ (.tail _ (.head _))) _ b,read_ _ ?_ _ rest⟩
     split <;> first | exact .head _ | exact .tail _ (.head _)
 
-private def homes (g : Graph) (pc : Nat) :=
+def homes (g : Graph) (pc : Nat) :=
   List.range g.fixedInputs.size ++ ((g.values[pc]?).getD {}).toList.map Prod.fst
 
-private theorem home {g : Graph} (h : g.valueAt? pc slot = some v) : slot ∈ homes g pc := by
+theorem home {g : Graph} (h : g.valueAt? pc slot = some v) : slot ∈ homes g pc := by
   obtain ⟨row,at_,given⟩ := Option.bind_eq_some.mp h
   unfold valueIn at given
   split at given

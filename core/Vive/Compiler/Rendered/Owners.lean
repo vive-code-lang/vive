@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Owners.Checker
 import Vive.C.Mapped.Owners.Words
-import Vive.Compiler.ValueABI.Rendered
+import Vive.Compiler.Rendered.MappedWords
 
 /-! Public word tuples can have a managed worker behind the ordinary
 C adapter. Check the wrapper and the allocator-aware body in the
@@ -15,11 +15,7 @@ open C.Scalar (TupleAdapter)
 open ValueABI (WordFrame)
 open ValueABI.Rendered (Schema)
 
-def Form (w : Context) (a : TupleAdapter) (n k : Nat) :=
-  C.Mapped.Words.calls a w.worker ∧ WordFrame w.proc.decl n k ∧
-  (∀ p ∈ inputs w.proc, p.1 < n ∧ p.2 = .word) ∧
-  (∀ i ∈ List.range k, (n+i,.word) ∈ results w.proc true)
-instance : Decidable (Form w a n k) := by unfold Form; infer_instance
+export MappedWords (Form)
 
 structure Worker (s : Schema) (a : TupleAdapter) (unit : C.TranslationUnit) (graph : Checked) (name : String) where
   cert : Core.Native.MappedC.Owners.Certificate (unitInventory graph unit) (name,a.target)

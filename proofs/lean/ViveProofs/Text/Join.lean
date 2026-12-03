@@ -53,4 +53,25 @@ theorem split_last (src : String) (sep : Char) (plain : sep ∉ field.toList) :
   have added := ((splitOn_iff src sep).mp rfl).snoc plain
   simpa [chars,String.singleton] using added
 
+theorem Delimited.separate {sep : Char} {xs : List String} (some_ : xs ≠ [])
+    (clean : ∀ s ∈ xs, sep ∉ s.toList) :
+    Delimited sep (String.intercalate (String.singleton sep) xs).toList xs := by
+  induction xs with
+  | nil => exact (some_ rfl).elim
+  | cons s xs ih =>
+    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp clean
+    by_cases more : xs = []
+    · subst xs
+      exact .last first
+    rw [intercalate_cons _ _ _ more]
+    simpa [String.toList,String.singleton] using Delimited.more first (ih more rest)
+
+theorem Delimited.excludes (parts : Delimited sep src fields) (other : c ≠ sep)
+    (clean : ∀ s ∈ fields, c ∉ s.toList) : c ∉ src := by
+  induction parts with
+  | last => exact clean _ (by simp)
+  | more _ _ ih =>
+    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp clean
+    simpa [other] using And.intro first (ih rest)
+
 end ViveProofs.Text

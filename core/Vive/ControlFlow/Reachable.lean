@@ -5,13 +5,15 @@ namespace Vive.ControlFlow
 
 /-- Expand each unmarked block in depth-first order. A fresh visit decreases
     the number of unmarked blocks. A repeat only shortens the worklist. -/
-@[specialize] def visit (successors : Nat → List Nat) (live : Array Bool) :
+@[specialize] def visitWith (successors : Nat → Option (List Nat)) (live : Array Bool) :
     List Nat → Except Nat (Array Bool)
   | [] => .ok live
   | pc::rest =>
     if bound : pc < live.size then
-      if live[pc] then visit successors live rest
-      else visit successors (live.set pc true) (successors pc ++ rest)
+      if live[pc] then visitWith successors live rest
+      else match successors pc with
+        | none => .error pc
+        | some next => visitWith successors (live.set pc true) (next ++ rest)
     else .error pc
 termination_by pending => (live.count false,pending.length)
 decreasing_by
@@ -21,6 +23,12 @@ decreasing_by
     have pos : 0 < live.count false := Array.count_pos_iff.mpr (off ▸ Array.getElem_mem bound)
     simp [Array.count_set,off]
     omega
+
+/-- The first rejected or out-of-bounds block ends the traversal. -/
+@[inline] def reachableWith (size : Nat) (successors : Nat → Option (List Nat)) :=
+  visitWith successors (Array.replicate size false) [0]
+
+@[inline] def visit (successors : Nat → List Nat) := visitWith (fun i => some (successors i))
 
 /-- Mark each block reachable from entry zero in the supplied successor graph.
     An edge outside the procedure returns its invalid target. -/

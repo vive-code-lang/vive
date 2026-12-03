@@ -14,9 +14,9 @@ theorem enter (site : f.proc.code[f.pc]? = some (.step (.call name types args wi
     (prep : prepareCall f.slots args windows = .ok (some (values,parents)))
     (known : ∀ {stop z}, Invoked p oracle calls name values w stop z ↔
       Activated p policy oracle calls (Machine.frame q values) w.1 w.2 stop z.1 z.2)
-    (h : Across (activation p policy oracle calls) meaning (saved f args parents yes no :: ks) c a
+    (h : Across (activation p policy oracle calls) meaning permit (saved f args parents yes no :: ks) c a
       (.next (Machine.frame q values) [] w.1,w.2) post (cost-count ks 1)) :
-    Across (activation p policy oracle calls) meaning ks c a (.next f [] w.1,w.2) post cost := by
+    Across (activation p policy oracle calls) meaning permit ks c a (.next f [] w.1,w.2) post cost := by
   let m := activation p policy oracle calls
   let k := saved f args parents yes no
   let begin_ := (Machine.Next.next f [] w.1,w.2)
@@ -25,7 +25,7 @@ theorem enter (site : f.proc.code[f.pc]? = some (.step (.call name types args wi
     obtain ⟨out,z,i,path,tail⟩ := r
     have call := (known (z := z)).mpr ⟨i,path⟩
     exact prepend (i := 1) (.cons (call.step site prep) .nil) tail
-  refine ⟨?_,?_⟩
+  refine ⟨h.pending,?_,?_⟩
   · intro log v world run trace
     obtain ⟨n,y,r,out,min⟩ := h.forward run trace
     exact ⟨_,_,return_ r,out,by omega⟩
@@ -37,8 +37,9 @@ theorem enter (site : f.proc.code[f.pc]? = some (.step (.call name types args wi
     obtain ⟨v,log,world,t,u,s,run,tr,post,h',r,size,le⟩ := h.backward nested stop
     exact ⟨v,log,world,_,u,s,run,tr,post,return_ h',r,by omega,by omega⟩
 
-theorem resume (h : Across (activation p policy oracle calls) meaning ks c a (answerTo k out w) post cost) :
-    Across (activation p policy oracle calls) meaning (k::ks) c a (.stop out w.1,w.2) post cost where
+theorem resume (h : Across (activation p policy oracle calls) meaning permit ks c a (answerTo k out w) post cost) :
+    Across (activation p policy oracle calls) meaning permit (k::ks) c a (.stop out w.1,w.2) post cost where
+  pending := h.pending
   forward := by
     intro log v world run trace
     obtain ⟨n,y,r,out,min⟩ := h.forward run trace

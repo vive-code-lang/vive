@@ -52,23 +52,23 @@ abbrev Procedures := Thunk (Std.HashMap String CheckedProc)
 def resolve (program : Procedures) (p : CheckedProc) : Lookup := fun name =>
   if name == p.decl.name then some p else program.get[name]?
 
-def proposed (program : Procedures) (p : CheckedProc) : Instr → Option ZeroRanges
+@[inline] def proposed (program : Procedures) (p : CheckedProc) : Instr → Option ZeroRanges
   | .step (.alloc owner (.lit n)) start _ =>
     if n == 0 then none
     else defaults (resolve program p) (4 * p.code.size + 1) n.toNat ⟨p.decl.name,start,owner,[]⟩
   | _ => none
 
-def collect (program : Procedures) (p : CheckedProc) (pc : Nat) (out : Plan) : Plan :=
-  if h : pc < p.code.size then
-    let next := match proposed program p p.code[pc] with
-      | none => out
-      | some ranges => out.insert pc ranges
-    collect program p (pc+1) next
-  else out
-termination_by p.code.size-pc
+@[inline] def install (program : Procedures) (p : CheckedProc) (out : Plan) (pc : Nat) (ins : Instr) :=
+  match proposed program p ins with
+  | none => out
+  | some ranges => out.insert pc ranges
 
 /-- Each entry lists the original default words that still need a physical
     store. Unlisted sites retain the original allocator and zero policy. -/
-def select (program : Procedures) (p : CheckedProc) : Plan := collect program p 0 {}
+def select (program : Procedures) (p : CheckedProc) : Plan := Id.run do
+  let mut out := {}
+  for h : pc in [:p.code.size] do
+    out := install program p out pc p.code[pc]
+  return out
 
 end Vive.Core.Initialization

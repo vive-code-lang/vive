@@ -58,23 +58,27 @@ def neutral (records : List Record) (d : Proc) (s : Slot) : Prop :=
 instance (records d s) : Decidable (neutral records d s) := by
   unfold neutral Foreign.Retained; infer_instance
 
+private theorem empty_input {j : Nat} (a : Asset) (inputs : Composition.Inputs records d args)
+    (formal : d.args[j]? = some s) (light : disposable records (.data (Composition.layout records s.ty)) = true) :
+    a.slot args[j]! = 0 := by
+  have present : args[j]!.isSome = s.live := by
+    simpa only [CallInventory.value_eq_join] using inputs.present _ _ formal
+  cases live : s.live
+  · have vacant : args[j]! = none := by
+      cases val : args[j]! <;> simp_all
+    simp [vacant]
+  · obtain ⟨v,hit,shape⟩ := inputs.stored _ _ formal live
+    rw [hit,Asset.some]
+    exact no_assets a shape light
+
 theorem Contract.neutral_slot {j : Nat} (host : Contract (stored records) d args m out)
     (inputs : Composition.Inputs records d args) (formal : d.args[j]? = some s)
     (known : neutral records d s) (a : Asset) : a.slot args[j]! = a.slot out.slots[j]! := by
   obtain ⟨stage,written,same⟩ := host.frame
   rw [same]
-  have present : args[j]!.isSome = s.live := by
-    simpa only [CallInventory.value_eq_join] using inputs.present _ _ formal
   rcases known with retained | light
   · simp [commit_at formal,retained.1,retained.onExit]
-  · have empty : a.slot args[j]! = 0 := by
-      cases live : s.live
-      · have vacant : args[j]! = none := by
-          cases val : args[j]! <;> simp_all
-        simp [vacant]
-      · obtain ⟨v,hit,shape⟩ := inputs.stored _ _ formal live
-        rw [hit,Asset.some]
-        exact no_assets a shape light
+  · have empty := empty_input a inputs formal light
     cases after : d.liveOnExit out.ok s
     · simp [commit_at formal,after,empty]
     cases live : s.live
@@ -108,6 +112,46 @@ theorem Contract.balanced (host : Contract (stored records) d args m out)
   rw [same a]
   cases a <;> rfl
 
+/-- Current holds the live places after a synchronous provider returns.
+    Only admitted, resource-free writable objects can differ from entry. -/
+structure LiveEdits (records : List Record) (d : Proc) (entry current : Slots) : Prop where
+  incoming : Incoming records d entry current
+  allowed : ∀ (i : Nat) s, d.args[i]? = some s → entry[i]! ≠ current[i]! →
+    Foreign.checkedParam d s records = .ok (.objectEdit s.ty) ∧
+      disposable records (.data (Composition.layout records s.ty)) = true
+
+private theorem LiveEdits.equal_assets {entry current : Slots} (h : LiveEdits records d entry current)
+    (inputs : Composition.Inputs records d entry) (a : Asset) :
+    a.frame entry = a.frame current := by
+  apply equal_frames a (inputs.arity.trans h.incoming.typed.arity.symm)
+  intro j hit
+  by_cases same : entry[j]! = current[j]!
+  · rw [same]
+  rw [inputs.arity] at hit
+  have formal := getElem?_pos d.args j hit
+  obtain ⟨_,light⟩ := h.allowed j _ formal same
+  rw [empty_input a inputs formal light, empty_input a h.incoming.typed formal light]
+
+/-- Stage fresh outputs against the live frame after provider edits, for
+    either status. Byte descriptors retain the original loan. -/
+theorem accountedEdits
+    (host : ∀ name callee leaf, Machine.findProc p name = .ok callee → callee.decl.nativeLeaf = some leaf →
+      ∀ args m state out final, oracle leaf args m state out final →
+        Composition.Inputs p.records callee.decl args →
+        selfContained p.records callee.decl = true ∧ ∃ current, LiveEdits p.records callee.decl args current ∧
+          Contract (stored p.records) callee.decl current m out) :
+    Ownership.Accounted p oracle := by
+  constructor
+  · intro name callee leaf found native args m state out final observed inputs
+    obtain ⟨profile,_,edits,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
+    have abi := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp profile).1).1
+    obtain ⟨_,written,frame⟩ := response.frame
+    rw [frame]
+    exact written.ownership abi edits.incoming
+  · intro name callee leaf found native args m state out final observed inputs _
+    obtain ⟨profile,_,edits,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
+    exact (Ownership.same (edits.equal_assets inputs)).trans (response.balanced edits.incoming.typed profile)
+
 /-- Direct calls whose changed values carry no assets can use ordinary
     ownership accounting. Unrelated or unsupported leaves need never
     respond. The obligation refers only to typed occurrences. -/
@@ -117,13 +161,9 @@ theorem accounted
         Composition.Inputs p.records callee.decl args →
         selfContained p.records callee.decl = true ∧ Contract (stored p.records) callee.decl args m out) :
     Ownership.Accounted p oracle := by
-  constructor
-  · intro name callee leaf found native args m state out final observed inputs
-    obtain ⟨profile,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
-    have abi := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp profile).1).1
-    exact response.supply abi inputs
-  · intro name callee leaf found native args m state out final observed inputs _
-    obtain ⟨profile,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
-    exact response.balanced inputs profile
+  apply accountedEdits
+  intro name callee leaf found native args m state out final observed inputs
+  obtain ⟨profile,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
+  exact ⟨profile,args,⟨.start inputs,fun _ _ _ diff => (diff rfl).elim⟩,response⟩
 
 end Vive.Core.Reference.Provider

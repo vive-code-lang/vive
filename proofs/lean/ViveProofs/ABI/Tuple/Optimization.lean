@@ -63,7 +63,7 @@ def Receipt (style : Bool) (dst : Destinations) (caller : Store) (n k : Nat)
   | some (false,_) => result = declined style k caller
   | some (true,pub_) => ∃ words, Represents n k pub_ words ∧ Delivered style dst words caller result
 
-private theorem Behavior.receipt (h : Behavior style dst caller n k m source result)
+theorem Behavior.receipt (h : Behavior style dst caller n k m source result)
     (done : source = .ok (out,final)) :
     final = m ∧ Receipt style dst caller n k result (observed (n+k) out) := by
   cases h with

@@ -27,6 +27,7 @@ def Echo (cells : Cells) : Option LastWrite → Prop
 def Needed (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (s : Cells) : Option Block → Prop
   | some (.owner (.allocate mode _ size ..)) => ∀ n, Body.word s size = some n →
       Agrees policy alloc l mode.flavor n
+  | some (.owner (.fromWords _ xs ..)) => Agrees policy alloc l .copy xs.length.toUInt64
   | _ => True
 
 def step (alloc : Allocator) (space : Space) (defs : Body.Unit) :=
@@ -49,6 +50,7 @@ theorem controlled (fits : Realizable policy) : Compatible policy (policyAllocat
     unfold Needed
     split
     · exact fun _ _ => policy_agrees fits
+    · exact policy_agrees fits
     · trivial
 
 structure Current (schema : Schema) (w : Context) (tbl : Table) (space : Space) (base : Memory)

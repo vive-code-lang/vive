@@ -28,6 +28,12 @@ run_cmd
   let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
   if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
+  let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
+  let modules ← IO.ofExcept destination.modules
+  let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2
+  let some (op :: _ :: args) := operations.find? (fun ws => (ws.headD "").startsWith "call.permit[")
+    | throwError "missing destination policy"
+  discard <| IO.ofExcept (reference.readLimit op (args.takeWhile CoreSyntax.Decode.operand))
   let split ← source "../../core/examples/split-view.vive"
   let lines := body split
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
@@ -97,4 +103,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, the destination effect policy, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

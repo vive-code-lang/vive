@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Bounded
+import Vive.Core.Native.ViewC.Group.Paint
 import Vive.Core.Native.ViewC.Group.Capacity
 import Vive.C.Views.Counted.Shape
 import Vive.Core.Native.ViewC.Rules
@@ -21,6 +22,7 @@ def ready (vars : C.Views.Vars) : Instr → Expr → Prop
 instance : Decidable (ready vars ins count) := by unfold ready; split <;> infer_instance
 
 inductive Choice (f : Member p texts) : Instr → C.Views.Block → C.Views.Edges → Prop where
+  | paint (check : PaintCheck f p_ i j) : Choice f (.step (.cmp .lt (.reg i) j) y n) (.fill p_) ⟨p_.fallback,p_.fallback⟩
   | gate (h : ready f.worker.vars ins t.count) : Choice f ins (.gate t) t.edges
   | loop (h : C.Views.Counted.Loop.shape t f.worker i j) : Choice f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.counted t) t.gate.edges
   | tile (s : C.Views.Tiling.Strip) (shape : s.shape f.worker.vars) (body : s.loop.shape f.worker i j)
@@ -32,6 +34,8 @@ inductive Choice (f : Member p texts) : Instr → C.Views.Block → C.Views.Edge
 
 def choice? (f : Member p texts) (ins : Instr) (b : C.Views.Block) : Option {t // Choice f ins b t} :=
   match ins,b with
+  | .step (.cmp .lt (.reg i) j) ..,.fill t => do
+    return ⟨_,.paint (← paintCheck? f t i j)⟩
   | ins,.gate t => if h : ready f.worker.vars ins t.count then some ⟨_,.gate h⟩ else none
   | .step (.cmp .lt (.reg i) (.reg j)) ..,.counted t => if h : t.shape f.worker i j then some ⟨_,.loop h⟩ else none
   | .step (.cmp .lt (.reg i) (.reg j)) ..,.tiled s => do
@@ -49,6 +53,9 @@ def choice? (f : Member p texts) (ins : Instr) (b : C.Views.Block) : Option {t /
     none
   | _,_ => none
 
-theorem Choice.edges (h : Choice f ins b t) : b.targets = [t.yes,t.no] := by cases h <;> rfl
+theorem Choice.includes (h : Choice f ins b t) (edge : l ∈ [t.yes,t.no]) : l ∈ b.targets := by
+  cases h <;> try exact edge
+  simp only [List.mem_cons,List.not_mem_nil,or_false,or_self] at edge
+  exact List.mem_cons.mpr (.inl edge)
 
 end Vive.Core.Native.ViewC.Group

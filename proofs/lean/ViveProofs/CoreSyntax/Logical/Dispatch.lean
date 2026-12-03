@@ -50,7 +50,7 @@ theorem logical_iff (ctx : Context) (loc : File.Authored text row)
     simp [Vive.Source.Rows.Cursor.extent,Vive.Source.Rows.Cursor.advance,Nat.add_sub_cancel_left]
 
 theorem step_iff (ctx : Context) (loc : File.Authored text row)
-    (selected : Vive.Source.Bodies.directive ctx.interfaces row s.blocks.current = some .logical)
+    (selected : Vive.Source.Bodies.directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical)
     (ordinary : (headerAt ctx row).declaration.words.head? ≠ some "foreign") :
     ctx.step row s = .ok (t,skip) ↔ Lowered ctx s text row t skip := by
   simp only [Context.step,selected]

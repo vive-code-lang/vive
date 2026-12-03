@@ -28,21 +28,17 @@ abbrev Frame (f : Member p u) := Flow.frameAt f.view
 
 theorem ids (f : Member p u) : Indexed f.worker := indexed f.view.definition
 
-theorem count (f : Member p u) : f.worker.params.length = f.proc.decl.args.length := by
-  have h := congrArg List.length f.view.body.signature.1
-  simpa using h.symm
-
-theorem variable_at (h : f.worker.params[j]? = some v) : f.worker.vars[j]? = some v := by
-  rw [Vive.C.Scalar.Worker.vars, List.getElem?_append_left (List.getElem?_eq_some_iff.mp h).1]
-  exact h
+theorem count (f : Member p u) : f.worker.params.length = f.proc.decl.args.length :=
+  (Flow.arity f.view.body.shape.1).symm
 
 theorem declared (h : f.worker.params[j]? = some v) (slot : f.proc.decl.args[j]? = some a) :
-    storage a.ty = some v.ty := by
-  have eq := congrArg (fun ts : List (Option CType) => ts[j]?) f.view.body.signature.1
-  simpa [List.getElem?_map, h, slot] using eq
+    storage a.ty = some v.ty :=
+  Flow.param_type f.view.body.shape.1 h slot
 
-theorem bound (here : Here f pc s store) : s.size = f.worker.vars.length :=
-  (Flow.width here.physical).trans (Flow.size f.view.body.signature).symm
+theorem distinct (f : Member p u) (i j : Nat) (x y : Variable) (first : f.view.places i = some x)
+    (second : f.view.places j = some y) (diff : i ≠ j) :
+    f.worker.address x.place ≠ f.worker.address y.place :=
+  Flow.separate (q := f.proc) (ids f) i j _ _ (Flow.home first) (Flow.home second) diff
 
 abbrev Link (b : Bridge p u) (claims : List Transfers.Formal) := b.wiring.Link (b.kept claims)
 
@@ -52,13 +48,5 @@ theorem route (h : b.Valid claims) (pos : b.call.args[j]? = some i) : Nonempty (
 theorem route_at (h : b.Valid claims) (inside : j < b.callee.worker.params.length) :
     ∃ i, b.call.args[j]? = some i ∧ Nonempty (Link b claims i j) :=
   Native.FloatingC.Wiring.Layout.route_at h.connected inside
-
-theorem Link.referent (path : Link b claims i j) :
-    b.call.site.referent b.caller.worker.address i = if path.child.pointer then some j else none :=
-  Native.FloatingC.Wiring.Layout.Link.referent path (ids b.caller)
-
-theorem separate (h : b.Valid claims) (apart : i ∉ b.call.args) :
-    b.call.site.referent b.caller.worker.address i = none :=
-  Native.FloatingC.Wiring.Layout.separate h.connected (ids b.caller) apart
 
 end ViveProofs.Renderer.Floating.Group
