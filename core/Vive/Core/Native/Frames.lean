@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.Check.BankEffects
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.Pipeline
 
@@ -31,6 +31,7 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
   let mut frames : Frames := {saved := optimized.saved, silent := optimized.silent}
   let mut callers : Std.HashMap String (List String) := {}
   for p in graph.procs do
+    let arity := p.decl.args.length
     if let some (.linked w) := p.decl.nativeLeaf then
       if w.banks then frames := {frames with banks := frames.banks.insert p.decl.name, runtime := true}
     if let some (name,_) := p.decl.callback then
@@ -39,11 +40,7 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
       if let .step op _ _ := ins then
         if let .call name .. := op then
           callers := callers.alter name fun xs => some (p.decl.name :: xs.getD [])
-        let needsBank := match op with
-          | .bank (.save ..) | .bank (.restore ..) => true
-          | .bank .cleanup => saves
-          | .alloc .. | .fromWords .. | .reserve .. | .move .. => observe || saves
-          | _ => false
+        let needsBank := BankEffects.needsBank arity observe saves op
         if op matches .protocol (.recvWord ..) | .protocol (.sendWord ..) | .protocol (.channel _) then
           frames := {frames with channel := true}
         if needsBank then frames := {frames with banks := frames.banks.insert p.decl.name}

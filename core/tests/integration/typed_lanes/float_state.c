@@ -29,9 +29,9 @@ bool refusal_preserves_fp_state(void) {
 extern bool vive_test_exponent_map(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 
 bool committed_domain_matches_libm(void) {
-    uint8_t src[33], dst[33];
+    uint8_t src[65], dst[65];
     memset(src, 3, sizeof(src));
-    src[17] = 0;
+    src[3] = src[47] = 0;
     fenv_t saved;
     const int saved_errno = errno;
     feholdexcept(&saved);
@@ -47,6 +47,8 @@ bool committed_domain_matches_libm(void) {
     bool ok = vive_test_exponent_map(src, sizeof(src), dst, sizeof(dst), 0, UINT32_C(0xc0000000));
     bool matches = ok && errno == expected_errno && fetestexcept(FE_INVALID) == expected_invalid
                    && fetestexcept(FE_OVERFLOW);
+    for (size_t i = 0; i < sizeof(src); ++i)
+        matches = matches && dst[i] == (src[i] ? 127 : 255);
     fesetenv(&saved);
     errno = saved_errno;
     return matches;

@@ -66,7 +66,7 @@ def copy_cases():
 
 def entry_checks(compiler, cc, work):
     samples = [
-        (CORE.parent / "ports/defradb/regolith_lz4/expand.vive", "expand_match",
+        (HERE / "expand_match.vive", "expand_match",
          "0, n, 3", "next == n + 3 && bytes[n + 2] == bytes[(n - 1) % 3]"),
         (HERE / "overlap.vive", "add_shifted", "1, n", "next == n && bytes[n] == n + 3"),
     ]

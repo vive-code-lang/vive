@@ -25,7 +25,7 @@ theorem Local.exit (h : Local rs d) (ret : Outputs rs d args ok slots) : NoLocal
   obtain ⟨_,yes,no⟩ := h i member past
   cases ok <;> first | rw [no] at ready; exact ready | rw [yes] at ready; exact ready
 
-private theorem omitZero (ids : List Nat) (f : Nat → Nat) (keep : Nat → Bool)
+theorem omitZero (ids : List Nat) (f : Nat → Nat) (keep : Nat → Bool)
     (zeros : ∀ j ∈ ids, keep j = false → f j = 0) : weight f ids = weight f (ids.filter keep) := by
   induction ids with
   | nil => rfl
@@ -75,7 +75,7 @@ private theorem Route.split (h : Route names d child xs ws) (ready : NoLocals ch
     intro i hit
     simp only [Function.comp_apply,localCount,(h.2.2.2 i hit).2,match_ i hit]
 
-private theorem Route.plain (h : Route names d child xs ws) (member : j ∈ arguments child)
+theorem Route.plain (h : Route names d child xs ws) (member : j ∈ arguments child)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
     parents = [] ∧ actual = (xs.map fun i => s[i]!).toArray := by
   have empty_ := h.2.2.1 (fun bad => by simp [bad] at member)
@@ -94,7 +94,7 @@ theorem Route.entered (h : Route names d q.decl xs ws)
   rw [CallInventory.value_eq_join (entrySlots q _),entrySlots,Array.getElem?_append_left (by simpa using inside),List.getElem?_toArray,List.getElem?_map,present]
   rfl
 
-private theorem Route.installed (h : Route names d child xs ws) (member : j ∈ arguments child)
+theorem Route.installed (h : Route names d child xs ws) (member : j ∈ arguments child)
     (width : parked_.size = d.slots.length) :
     (restoreArgs parked_ xs returned)[xs[j]!]! = returned[j]! := by
   obtain ⟨at_,last⟩ := Bool.and_eq_true_iff.mp (h.2.2.2 j member).1

@@ -1,0 +1,58 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Ready.Operands
+
+/-! Host field and sequence access require physical layouts. Text
+    comparison additionally reads two entries of the region table. -/
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+
+private def field (rs : List Record) (kind : Option Layout) (j : Nat) : Bool :=
+  match kind with
+  | some (.reference t) => match layout rs t with
+    | .product ts => j < ts.length
+    | _ => false
+  | _ => false
+
+def HostOperands (rs : List Record) (row : Facts) : HostView.Op → Prop
+  | .field _ src _ _ j => field rs row[src]!.kind j
+  | .get _ src i => (row[src]!.kind matches some (.slice _)) ∧ WordOperand row i
+  | .textEq .. => False
+
+instance (rs row op) : Decidable (HostOperands rs row op) := by
+  cases op <;> unfold HostOperands <;> infer_instance
+
+theorem Matches.runsHost (seen : Matches rs inputs row s) (ok : HostOperands rs row op) :
+    ∃ out, runOp policy s mem (.host op) = .ok out := by
+  cases op with
+  | textEq => contradiction
+  | field _ src _ _ j =>
+    simp only [HostOperands,field] at ok
+    split at ok <;> try contradiction
+    rename_i t shape
+    split at ok <;> try contradiction
+    rename_i ts product
+    obtain ⟨_,read,held⟩ := seen.operand (.inr shape)
+    cases held with
+    | reference item =>
+      rw [product] at item
+      cases item with
+      | @product _ vs width _ =>
+        have pos : j < vs.length := width ▸ of_decide_eq_true ok
+        simp [runOp,hostOp,hostResult,read,pos,bind,Except.bind,pure,Except.pure]
+  | get _ src index =>
+    obtain ⟨kind,i⟩ := ok
+    split at kind <;> try contradiction
+    obtain ⟨_,read,shape⟩ := seen.operand (.inr (by assumption))
+    obtain ⟨value,n⟩ := seen.word i
+    cases shape with
+    | @slice cells _ first stop _ _ =>
+      by_cases large : first + value.toNat ≥ stop <;>
+        simp [runOp,hostOp,hostResult,read,n,large,bind,Except.bind,pure,Except.pure]
+
+/-- Given byte-view operands, both region lookups are required for an
+    ordinary result, even when the two declared lengths differ. -/
+theorem textEq_iff {m : Memory} (left : readByteView slots i = .ok x) (right : readByteView slots j = .ok y) :
+    (runOp policy slots m (.host (.textEq i j))).isOk ↔ x.region < m.regions.size ∧ y.region < m.regions.size := by
+  by_cases hx : x.region < m.regions.size <;> by_cases hy : y.region < m.regions.size <;>
+    simp [runOp,hostOp,hostResult,left,right,getElem?_def,hx,hy,bind,Except.bind,pure,Except.pure,Except.isOk,Except.toBool]
+
+end Vive.Core.Reference.FrameOccupancy.Composition

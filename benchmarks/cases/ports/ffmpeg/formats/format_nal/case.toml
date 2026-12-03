@@ -1,3 +1,4 @@
+application = "ffmpeg"
 source = "ports/ffmpeg/h264_nal.vive"
 procedure = "h264_nal_plan"
 description = "Find the raw NAL extent and decoded RBSP length."

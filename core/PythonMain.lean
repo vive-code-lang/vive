@@ -6,6 +6,7 @@ open Vive
 
 def main : List String → IO UInt32
   | ["serve"] => Compiler.Package.command ["serve"]
+  | "loops" :: args => Compiler.LoopReport.command args
   | ["check", file] => do
     try
       let p ← Compiler.load file

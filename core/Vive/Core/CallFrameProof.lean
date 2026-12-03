@@ -80,6 +80,39 @@ private theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan
   apply kept
   simpa [intact,exits] using retains _ _ atPC
 
+/-- Values promised unchanged on the selected return are restored to
+    their original caller positions. -/
+theorem returned_frame (accepted : validates p plan)
+    (prepared : prepareCall s args ws = .ok (some (values, parents)))
+    (found : p.procs.find? (·.decl.name == name) = some callee)
+    (child : Analysis.Visit (Step plan callee policy) (entrySlots callee values) ret returned)
+    (exits : callee.code[ret]? = some (.ret ok)) :
+    ∀ i, keeps plan i ok (.call name types args ws) →
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
+  intro i test
+  apply ScalarInputs.restore_plain (callee := callee) prepared
+  intro j pair
+  have passed := List.all_eq_true.mp test (i,j) pair
+  have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
+  have valid := List.all_eq_true.mp accepted (name,j,ok) both.1
+  exact ⟨both.2,on_exit valid found child exits⟩
+
+/-- A validated plan restricts promises about native leaves to
+    positions outside their actual arguments. -/
+theorem native_frame (accepted : validates p plan)
+    (found : p.procs.find? (·.decl.name == name) = some callee)
+    (leaf : callee.decl.nativeLeaf = some provider) :
+    ∀ i, keeps plan i ok (.call name types args ws) →
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
+  intro i test
+  apply Range.call_other
+  intro hit
+  obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp hit
+  have passed := List.all_eq_true.mp test (i,j) (List.mem_zipIdx_iff_getElem?.mpr here)
+  have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
+  obtain ⟨_,available,_⟩ := checks_iff.mp (List.all_eq_true.mp accepted _ both.1)
+  simp [bodies_none found (by simp [leaf])] at available
+
 def SizedStep (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) (i : Nat) (s : Slots) (j : Nat) (t : Slots) :=
   Step plan proc policy i s j t ∧ t.size = s.size
 
@@ -103,26 +136,11 @@ theorem suppliedSizedVisit (accepted : validates p plan = true)
   | windowRefused _ atPC _ prior => exact .next prior ⟨.call atPC false (fun _ _ => rfl),rfl⟩
   | @call proc start pc s name types args ws yes no values parents callee ret returned ok
       _ atPC prepared found _ exits prior child =>
-    refine .next prior ⟨.call atPC ok ?_,by simp [restoreArgs_size,moveArgs_size]⟩
-    intro i test
-    apply ScalarInputs.restore_plain (callee := callee) prepared
-    intro j pair
-    have passed := List.all_eq_true.mp test (i,j) pair
-    have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
-    have valid := List.all_eq_true.mp accepted (name,j,ok) both.1
-    exact ⟨both.2,on_exit valid found (forgetSize child) exits⟩
-
+    exact .next prior ⟨.call atPC ok (returned_frame accepted prepared found (forgetSize child) exits),
+      by simp [restoreArgs_size,moveArgs_size]⟩
   | @native proc start pc s name types args ws yes no values parents callee provider ok returned
       _ atPC prepared found leaf given prior =>
-    refine .next prior ⟨.call atPC ok ?_,by simp [restoreArgs_size,moveArgs_size]⟩
-    intro i test
-    apply Range.call_other
-    intro hit
-    obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp hit
-    have passed := List.all_eq_true.mp test (i,j) (List.mem_zipIdx_iff_getElem?.mpr here)
-    have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
-    obtain ⟨_,available,_⟩ := checks_iff.mp (List.all_eq_true.mp accepted _ both.1)
-    simp [bodies_none found (by simp [leaf])] at available
+    exact .next prior ⟨.call atPC ok (native_frame accepted found leaf), by simp [restoreArgs_size,moveArgs_size]⟩
 
 theorem suppliedVisit (accepted : validates p plan = true)
     (history : Provider.History p policy supplied proc start pc slots) :

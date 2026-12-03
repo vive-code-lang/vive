@@ -1,4 +1,0 @@
-The inverse quantization and scan table algorithms derive from FFmpeg
-libavcodec/mpegvideo_unquantize.c, copyright 2000–2001 Fabrice Bellard and
-2002–2004 Michael Niedermayer. The port retains LGPL-2.1-or-later.
-The full license is in ../../upstream/licenses/COPYING.LGPLv2.1.

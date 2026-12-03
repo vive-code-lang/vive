@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import byte_copy.vive
+arithmetic wrapping
 
 # A stream retains chaining words, a big-endian byte count, and a pending
 # block. The compression worker can use the block as schedule scratch.

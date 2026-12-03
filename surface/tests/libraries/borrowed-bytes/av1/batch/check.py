@@ -34,12 +34,12 @@ def main():
     parser.add_argument('--qualified-artifacts',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
-    old=args.qualified_artifacts.resolve();core=ROOT/'core';provider=ROOT/'ports/ffmpeg/av1_obu/header.vive'
+    old=args.qualified_artifacts.resolve();core=ROOT/'core';provider=AV1/'header.vive'
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
-        str(AV1.relative_to(ROOT)),'ports/ffmpeg/av1_obu'],cwd=ROOT,text=True).strip()
+        str(AV1.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     prior=source_evidence.expand(json.loads((old/'report.json').read_text()));source_evidence.validate(prior)
     previous={r['subject']:r for r in prior['surface']}
     data=dict(status='running',route='internal-bounded-export-groups-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,

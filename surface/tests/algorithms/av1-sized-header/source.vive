@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Port of the sized OBU policy in ports/ffmpeg/av1_obu/header.vive.
+// Port of the sized OBU policy in surface/tests/libraries/borrowed-bytes/av1/header.vive.
 module borrowed_header_candidate;
 pub domain Span = 2..2147483647;
 pub domain Payload = 0..2147483647;
