@@ -83,6 +83,10 @@ def summary(rows):
                 group['roots']['parallelGates'] += spec['parallelGates']
                 group['roots']['usesSchedule'] += spec['usesSchedule']
                 group['storage'][spec['storage']] += 1
+            if keys := spec.get('structuralKeys'):
+                key_counts = group.setdefault('structuralKeys', dict(entries=Counter(), workers=Counter()))
+                key_counts['entries'][keys['status']] += 1
+                key_counts['workers'][keys['status']] += len(keys['workers'])
             public = entry['coverage']
             if 'error' in public:
                 group['claims']['query']['unsupported'] += 1
@@ -119,6 +123,9 @@ def verdicts(entry, client_reader):
     spec = entry['specification']
     premises = [spec.get('storage', ''), *spec.get('providers', ())]
     claims = dict(specification=claim(spec['status'], premises, (client_reader, spec.get('error', ''))))
+    if keys := spec.get('structuralKeys'):
+        evidence = [keys.get('theorem', ''), keys.get('firstUnsupported', ''), json.dumps(keys['workers'], sort_keys=True)]
+        claims['specification.structuralKeys'] = claim(keys['status'], keys.get('assumptions', []), evidence)
     coverage = entry['coverage']
     if 'error' in coverage:
         claims['query'] = claim('unsupported', evidence=[coverage['error']])

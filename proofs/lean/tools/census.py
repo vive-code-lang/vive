@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -68,6 +68,11 @@ root = "CensusProviders"
         (work / task_reader.name).write_text(
             'import Vive.Compiler.Coverage.File\n'
             'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
+    if not (lib / 'ViveProofs/Libraries/StructuralKeys.lean').is_file():
+        (work / 'CensusKeys.lean').write_text(
+            'import Vive.Compiler.Coverage.File\n'
+            'def Census.keyClaims (_ : Vive.Compiler.Correspondence.Selection.Validation src input graph named root) : '
+            'List (String × Vive.JsonOutput.Value) := []\n')
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     targets = ['census', 'suppliers'] if discover else ['census']
