@@ -54,9 +54,11 @@ def binary16(lib):
     quiet = lib.vive_f16_bits_to_quiet_f32_bits
     canonical = lib.vive_f16_bits_to_canonical_f32_bits
     narrow = lib.vive_f32_bits_to_f16_bits
+    narrow64 = lib.vive_f64_bits_to_f16_bits
+    raw64 = lib.vive_f64_bits_to_raw_f16_bits
     out = C.c_uint64()
     cases = {fn.__name__: [] for fn in (exact, quiet, canonical, narrow)}
-    for fn in (exact, quiet, canonical, narrow):
+    for fn in (exact, quiet, canonical, narrow, narrow64, raw64):
         fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
 
@@ -85,8 +87,18 @@ def binary16(lib):
             for raw, rounded in [(mid-1, bits), (mid, bits + bits % 2), (mid+1, bits+1)]:
                 check(narrow, raw, rounded)
                 check(narrow, raw | 0x80000000, rounded | 0x8000)
+            # Both binary64 neighbors would collapse to the midpoint via binary32.
+            mid64 = int.from_bytes(struct.pack('<d', (x + y) / 2), 'little')
+            for raw, rounded in [(mid64-1, bits), (mid64, bits + bits % 2), (mid64+1, bits+1)]:
+                for sign in (0, 1):
+                    assert narrow64(raw | sign << 63, out) and out.value == rounded | sign << 15
     for bits in (0x7f800001, 0xff800001):
         check(narrow, bits, 0x7e00)
+    for sign in (0, 1):
+        for payload in (1, 0x155 << 42, 0x201 << 42, (1 << 52)-1):
+            bits = sign << 63 | 0x7ff0000000000000 | payload
+            assert narrow64(bits, out) and out.value == 0x7e00
+            assert raw64(bits, out) and out.value == (sign << 15 | 0x7c00 | max(1, payload >> 42))
     return cases
 
 
