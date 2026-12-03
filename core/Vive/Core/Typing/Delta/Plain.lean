@@ -8,29 +8,29 @@ namespace Vive.Core.Typing.Plain
 
 def Unbound (g : Env) := ∀ i, g.roots i = none
 
-def creates (d : Proc) (op : Op) : SlotState := Id.run do
+def creates (d : Proc) (op : Op) (ty : Ty) : SlotState := Id.run do
   if let .openSlice _ a start count := op then
     if let some first := ChildLoans.window? d a start count then return .child a first
-  return (loanSource op).elim .live .loan
+  return (loanSource op ty).elim .live .loan
 
-theorem Unbound.writeRoots (h : Unbound g) (op : Op) (i : Nat) : Typing.writeRoots g op i = loanSource op := by
+theorem Unbound.writeRoots (h : Unbound g) (op : Op) (i : Nat) : Typing.writeRoots g op i = loanSource op (g.ty i) := by
   unfold Unbound at h
   unfold Typing.writeRoots
   split <;> try rfl
   all_goals simp [loanSource,h]
 
-theorem Unbound.write (h : Unbound g) (op : Op) (i : Nat) : writeState g op i = creates g.caller op := by
+theorem Unbound.write (h : Unbound g) (op : Op) (i : Nat) : writeState g op i = creates g.caller op (g.ty i) := by
   have src := h.writeRoots op i
   unfold Unbound at h
   have loan (r) : issued g i r = .loan r := by simp [issued,h]
   unfold writeState creates
   simp only [src,h,loan,Option.isNone_none,↓reduceIte]
-  cases root : loanSource op <;> simp [pure,bind,Id.run] <;> repeat' first | rfl | split | contradiction
+  cases root : loanSource op (g.ty i) <;> simp [pure,bind,Id.run] <;> repeat' first | rfl | split | contradiction
 
 def localOp (op : Op) := !(op matches .call .. | .bank .cleanup)
 
-def run (d : Proc) (f : Frame) (op : Op) (taken : SlotState := .vacant) : Frame :=
-  if restoresOctets op then f else applyChanges f (changes op (fun _ => creates d op) taken)
+def run (d : Proc) (ty : Nat → Ty) (f : Frame) (op : Op) (taken : SlotState := .vacant) : Frame :=
+  if restoresOctets op then f else applyChanges f (changes op (fun i => creates d op (ty i)) taken)
 
 theorem ordinary (h : localOp op) (restoring : ¬restoresOctets op) : edits op := by
   unfold edits
@@ -41,7 +41,7 @@ theorem restored (h : restoresOctets op) : result g f op ok = f := by
   split at h <;> first | contradiction | rfl
 
 theorem Unbound.result (h : Unbound g) (primitive : localOp op) :
-    Typing.result g f op true = run g.caller f op (takeState g f op) := by
+    Typing.result g f op true = run g.caller g.ty f op (takeState g f op) := by
   unfold run
   split
   · exact restored (by assumption)
@@ -85,8 +85,8 @@ theorem apart_eq (r : ReadMap) (op : Op) : Apart (r.operation op) = Apart op := 
   all_goals simp [ReadMap.operation,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,ReadMap.operand,Apart]
   all_goals rw [map_places] <;> intro h <;> cases h
 
-theorem run_eq (r : ReadMap) (op : Op) (same : creates d op = creates d' (r.operation op)) :
-    run d f op t = run d' f (r.operation op) t := by
+theorem run_eq (r : ReadMap) (op : Op) (same : ∀ i, creates d op (ty i) = creates d' (r.operation op) (ty' i)) :
+    run d ty f op t = run d' ty' f (r.operation op) t := by
   simp only [run,restores_eq,changes_remap,same]
 
 end Vive.Core.Typing.Plain

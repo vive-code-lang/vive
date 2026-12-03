@@ -39,21 +39,21 @@ local macro "outputs" : tactic => `(tactic|
   simp [run,Typing.restoresOctets,creates,Typing.loanSource,Id.run,pure,bind,Typing.apply_tail,Typing.group_apply])
 
 theorem Unbound.ending :
-    Ensures (· = (run c.decl s (.endLoans ids),s)) (Check.transfer c pc held s (.endLoans ids)) := by
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.endLoans ids),s)) (Check.transfer c pc held s (.endLoans ids)) := by
   dsimp only [Check.transfer]
   simp only [bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
   intros
   outputs
 
 theorem Unbound.inject (h : Unbound c) :
-    Ensures (· = (run c.decl s (.inject d n ids),s)) (Check.transfer c pc held s (.inject d n ids)) := by
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.inject d n ids),s)) (Check.transfer c pc held s (.inject d n ids)) := by
   simp only [Check.transfer,Slot.exactRoot?,h.local_,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
   intros
   outputs
   rfl
 
 theorem Unbound.pack (h : Unbound c) :
-    Ensures (· = (run c.decl s (.pack d ids),s)) (Check.transfer c pc held s (.pack d ids)) := by
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.pack d ids),s)) (Check.transfer c pc held s (.pack d ids)) := by
   by_cases ip : partition c.slot d ids <;>
     simp only [Check.transfer,h.local_,ip,↓reduceIte,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark] <;>
     intros <;> rename_i row ran
@@ -61,14 +61,14 @@ theorem Unbound.pack (h : Unbound c) :
   all_goals cases Except.ok.inj ran; outputs; exact clears_first _ _ _
 
 theorem Unbound.inspect (h : Unbound c) :
-    Ensures (· = (run c.decl s (.caseOf a n ids true),s)) (Check.transfer c pc held s (.caseOf a n ids true)) := by
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.caseOf a n ids true),s)) (Check.transfer c pc held s (.caseOf a n ids true)) := by
   simp only [Check.transfer,h.borrow,List.foldlM_pure,bind_assoc,pure_bind,ensures_bind,ensures_pure]
   intros
   outputs
   rfl
 
 theorem Unbound.consume (h : Unbound c) (apart : a ∉ ids) :
-    Ensures (· = (run c.decl s (.caseOf a n ids false),s)) (Check.transfer c pc held s (.caseOf a n ids false)) := by
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.caseOf a n ids false),s)) (Check.transfer c pc held s (.caseOf a n ids false)) := by
   simp only [Check.transfer,Slot.exactRoot?,h.local_,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure]
   intros
   rename_i row ran
@@ -81,7 +81,7 @@ theorem Unbound.consume (h : Unbound c) (apart : a ∉ ids) :
   exact group_comm (.inl apart)
 
 theorem Unbound.unpack (h : Unbound c) (link : Products c g) (apart : a ∉ ids) :
-    Ensures (· = (run c.decl s (.unpack a ids) (takeState g s (.unpack a ids)),s))
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.unpack a ids) (takeState g s (.unpack a ids)),s))
       (Check.transfer c pc held s (.unpack a ids)) := by
   have eq := link.payload (s := s) a ids
   unfold Ensures at eq
@@ -90,7 +90,7 @@ theorem Unbound.unpack (h : Unbound c) (link : Products c g) (apart : a ∉ ids)
   all_goals intros; rename_i row ran; rw [eq row ran]; outputs; exact group_comm (.inl apart)
 
 theorem Unbound.produces (h : Unbound c) (link : Products c g) (apart : Apart op) (local_ : localOp op) :
-    Ensures (· = (run c.decl s op (takeState g s op),s)) (Check.transfer c pc held s op) := by
+    Ensures (· = (run c.decl (fun i => (c.slot i).ty) s op (takeState g s op),s)) (Check.transfer c pc held s op) := by
   by_cases fixed : Edits.repeated op = false
   · rw [Typing.takeState_vacant (fun a ids eq => by subst op; contradiction)]
     exact simple h fixed apart
