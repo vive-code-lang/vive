@@ -12,7 +12,7 @@ def assigned := ["<<=", ">>="]
 def stays (t : Token) (c : Char) : Bool :=
   match t with
   | .name _ => !continuesName c
-  | .number _ | .unsigned _ => !(continuesName c || c == '.')
+  | .number _ | .unsignedInt _ | .unsigned _ => !(continuesName c || c == '.')
   | .symbol piece =>
     let next := piece ++ String.singleton c
     !outside.contains next && !pairTokens.contains next && !assigned.contains next
@@ -30,16 +30,18 @@ theorem Stops.append (left : Stops p initial) (right : initial = [] → Stops p 
 private theorem name (h : Boundary (some (.name s)) xs.head?) : NameEnd xs := by
   cases xs <;> simp_all [Boundary,stays,NameEnd]
 
-private theorem number (tag : t = Token.number n ∨ t = Token.unsigned n)
+private theorem number (tag : t = Token.number n ∨ t = Token.unsigned n ∨ t = Token.unsignedInt n)
     (h : Boundary (some t) xs.head?) : NumberEnd xs := by
-  cases xs <;> rcases tag with rfl|rfl <;> simp_all [Boundary,stays,NumberEnd]
+  cases xs <;> rcases tag with rfl|rfl|rfl <;> simp_all [Boundary,stays,NumberEnd]
 
 private theorem Ending.extend (mark : Ending n middle t rest) (ok : rest = [] → Boundary (some t) extra.head?) :
     Ending n (middle++extra) t (rest++extra) := by
   cases mark with
   | plain h => exact .plain (Stops.append h (fun e => number (.inl rfl) (ok e)))
-  | unsignedLong h => exact .unsignedLong (Stops.append h (fun e => number (.inr rfl) (ok e)))
-  | unsignedLongLong h => exact .unsignedLongLong (Stops.append h (fun e => number (.inr rfl) (ok e)))
+  | unsignedSmall h => exact .unsignedSmall (Stops.append h (fun e => number (.inr (.inr rfl)) (ok e)))
+  | unsignedCapital h => exact .unsignedCapital (Stops.append h (fun e => number (.inr (.inr rfl)) (ok e)))
+  | unsignedLong h => exact .unsignedLong (Stops.append h (fun e => number (.inr (.inl rfl)) (ok e)))
+  | unsignedLongLong h => exact .unsignedLongLong (Stops.append h (fun e => number (.inr (.inl rfl)) (ok e)))
 
 private theorem alone (ok : Boundary (some (.symbol (String.singleton c))) extra.head?) : Alone c extra := by
   intro y eq
