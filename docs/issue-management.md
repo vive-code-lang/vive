@@ -21,7 +21,7 @@ through an API or CLI. Begin agent-authored bodies and comments with
 | Field | What the next contributor needs |
 | --- | --- |
 | Outcome and acceptance | State the problem and the observation that would resolve it. For a defect, give the smallest reproduction and the expected and actual results. For a documentation defect, link the affected section and name the reader task that fails. |
-| Owner and scope | Name the accountable human and agent if known, the paths to edit and any shared interface. |
+| Owner and scope | Name the accountable human and agent if known, the paths to edit and any shared interface. For a reader-visible change, link the [owning guide](documentation.md#find-the-page-that-owns-the-change). |
 | Checkpoint and evidence | Give the base revision and recoverable candidate, if any. Link the reproduction, checks, results and material gaps. |
 | Next action and dependencies | Give the first command or decision, its prerequisites and who can supply them. |
 

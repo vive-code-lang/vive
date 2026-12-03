@@ -12,7 +12,7 @@ body:
     id: scope
     attributes:
       label: Owner and scope
-      description: Name the responsible human and agent if known, the affected paths, and any shared interface that needs coordination.
+      description: Name the responsible human and agent if known, the affected paths, and any shared interface that needs coordination. For a reader-visible change, link the guide or example to update.
   - type: textarea
     id: checkpoint
     attributes:
