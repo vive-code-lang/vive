@@ -125,6 +125,24 @@ theorem preservingGroup (b : Body files root name PreservingGroup)
 
 end Preserving
 
+section Aggregate
+open Vive.Core.Reference.Library.TaskGroup
+
+theorem aggregate (b : Body files root name Library.Aggregate) (workers reject : UInt64)
+    (raw : Aggregate.Contract b.protocol.f (b.protocol.input workers reject m policy)
+      (replies (context b.program cfg policy admit) d load (start b (Aggregate.args workers reject) m seed).1
+        ((start b (Aggregate.args workers reject) m seed).2,h) ticks))
+    (paused : waits (context b.program cfg policy admit) d load (start b (Aggregate.args workers reject) m seed).1
+      ((start b (Aggregate.args workers reject) m seed).2,h) ticks)
+    (run : Interleaving.Hosted.run d b.program cfg policy (start b (Aggregate.args workers reject) m seed).1
+      ((start b (Aggregate.args workers reject) m seed).2,h) ticks admit = .ok (.returned (.returned ok out) grants banks,v,k)) :
+    Aggregate.Answer (b.protocol.input workers reject m policy) ok out v.memory ∧ load k = load h := by
+  let e : Session σ := context b.program cfg policy admit
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) rfl rfl rfl (observed_run (e := e) run)
+
+end Aggregate
+
 section Checksum
 open Vive.Core.Reference.Library.TaskGroup
 
