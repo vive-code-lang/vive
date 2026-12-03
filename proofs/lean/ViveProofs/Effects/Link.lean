@@ -14,12 +14,17 @@ structure Procedure (g : ModuleGraph) (u : UnitSource) (d : Decl) (fn : Function
   closed : fn.typeParameters.isEmpty
   unique : Unique g u d
 
+def Translated (g : ModuleGraph) (provider : Option Provider.Catalog) (opts : Frontend.Options)
+    (u : UnitSource) (d : Decl) (fn : FunctionDecl) :=
+  ∃ expanded, Expanded g provider opts expanded ∧ Renamed {g with modules := expanded} u d fn
+
 /-- Link from one raw authored declaration to its emitted row.
     The source and output retain the same declaration site. A direct
     body keeps its effects, and a forwarder inherits a terminal bound. -/
 structure Published (g : ModuleGraph) (provider : Option Provider.Catalog) (opts : Frontend.Options)
     (u : UnitSource) (d : Decl) (src : FunctionDecl) (m : CheckedModule) (row : CheckedFunction)
     (fn : FunctionDecl) : Prop where
+  source : Procedure g u d src
   member : row ∈ m.functions
   name : row.decl.name.text = outputName g u d
   path : row.path = u.label
@@ -27,6 +32,7 @@ structure Published (g : ModuleGraph) (provider : Option Provider.Catalog) (opts
   value : row.decl.value = .function fn
   scopes : InBody src.body ↔ InBody fn.body
   direct : Forward.Terminal src → fn.effects = src.effects
+  translated : Forward.Terminal src → Translated g provider opts u d fn
   alias : forwarding src → Routed g provider opts u d fn
   requires : NeedsSpawn m row.decl.name.text ↔ row.effects = #["spawn"]
   bound : d.isPublic ∨ fn.effects.isSome → row.effects = grants fn.effects
@@ -42,8 +48,11 @@ theorem publish (ok : Frontend.admit g provider opts = .ok front) (ordinary : fr
     src.value src.closed unique
   have name : row.decl.name.text = outputName g u d := by
     simpa only [outputName,raw.name,qualification expand] using decl.name
-  refine ⟨row,fn,mem,name,path.trans raw.path,decl.site,decl.value,decl.origin.scopes,
-    decl.origin.direct,?_,(reported_mask ok mem).1.symm,?_⟩
+  refine ⟨row,fn,src,mem,name,path.trans raw.path,decl.site,decl.value,decl.origin.scopes,
+    decl.origin.direct,?_,?_,(reported_mask ok mem).1.symm,?_⟩
+  · intro direct
+    refine ⟨xs,expand,?_⟩
+    simpa only [Renamed,Symbols.rename,raw.name] using decl.origin.renamed direct
   · intro alias
     refine ⟨xs,expand,?_⟩
     simpa only [Forwarded,Symbols.rename,key,raw.name] using decl.origin.chain alias
