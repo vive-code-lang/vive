@@ -86,6 +86,8 @@ Read `exports[0].proofs.renderedWorker`. For `update`, it reports `proved` with 
 
 ### Prove a public call
 
+A [literal branch](../../../bench/optimizer/literal-branches/branches.vive) can emit a single assignment using unsigned subtraction, a mask and xor. The [reader](../../../Vive/Compiler/Rendered/Literals.lean) reconstructs a select at the actual C label. Its [source proof](../../../Vive/Compiler/Optimization/Fusion.lean) follows the comparison, the selected assignment and any jump to the shared continuation. The other incoming edges still enter their original arms. The [C proof](../../../../proofs/lean/ViveProofs/Renderer/Words/Blend.lean) establishes the selected word for either comparison result.
+
 The same coverage command reports `exports[0].proofs.renderedExport` for a concrete public scalar signature with one initial vacancy. For `update` the default external export has two inputs, four guard comparisons and four worker blocks. The first unsupported operation or ABI is reported when validation fails. The field concerns the selected Reference graph. Use the Lean reader below for the connection to the expanded source.
 
 From `proofs/lean`, run `lake build ViveProofs.Exports` followed by `lake env lean checks/Exports.lean`. The example selects `update` from `kernels.vive` and emits `vive_update` through the group exporter. `Exports.certify selected {symbol := "vive_update"}` reads the public definition and the worker it calls from that translation unit. It checks the two signatures, operand order, domain tests, each worker block and the copy to the caller's pointer. [Example](../../../../proofs/lean/checks/Exports.lean) · [Export reader](../../../../proofs/lean/ViveProofs/Exports/Source.lean)
