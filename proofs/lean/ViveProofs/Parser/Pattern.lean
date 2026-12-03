@@ -81,19 +81,6 @@ theorem continues : Reads (closeBlock opening) s false t ↔ InBlock s ∧ s = t
     and_assoc, exists_and_left, exists_eq_left']
   simp [InBlock, and_assoc, and_comm, and_left_comm]
 
-abbrev MatchArm := Token × Array Token × Token × Expr
-
-inductive ValueArm (child : ExprRule) (arms : Array MatchArm) (s : Cursor) :
-    ForInStep (Array MatchArm) → Cursor → Prop
-  | done (close : (token s).text = "}") : ValueArm child arms s (.done arms) (advance s)
-  | arm (continues_ : InBlock s) (tag : Named s (token s).text) (payloads : Payloads (advance s) names u)
-      (arrow : (token u).text = "=>") (body : child 1 (advance u) e v) (semi : (token v).text = ";") :
-      ValueArm child arms s (.yield (arms.push (token s, names, token u, e))) (advance v)
-
-def MatchValue (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
-  ∃ value u arms, child 1 (advance s) value u ∧ (token u).text = "{" ∧
-    Steps (ValueArm child) #[] (advance u) arms t ∧ e = .matchValue (token s) value arms
-
 theorem Binder.framed (xs) : Framed (Binder xs) := by
   intro s x t h
   cases h with
@@ -107,56 +94,132 @@ theorem Payloads.span (p : Payloads s xs t) : Span s t := by
     have middle := (Lifts.steps (lo := s) (hi := s) (fun a => Lifts.id (p := Binder a) (Binder.framed a)) items).span
     exact ((Span.advance.trans .advance).trans middle).trans .advance
 
-theorem Lifts.arm {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) (arms) :
-    Lifts (ValueArm child arms) (ValueArm other arms) lo hi := by
+inductive Item (read : ReadRule α) (xs : Array α) (s : Cursor) : ForInStep (Array α) → Cursor → Prop
+  | done (close : (token s).text = "}") : Item read xs s (.done xs) (advance s)
+  | add (more : InBlock s) (value : read s x t) : Item read xs s (.yield (xs.push x)) t
+
+def Braces (read : ReadRule α) (s : Cursor) (xs : Array α) (t : Cursor) : Prop :=
+  (token s).text = "{" ∧ Steps (Item read) #[] (advance s) xs t
+
+theorem Lifts.item {read other : ReadRule α} (f : Lifts read other lo hi) (xs) :
+    Lifts (Item read xs) (Item other xs) lo hi := by
   intro s x t h
   cases h with
   | done close => exact .known .advance (.done close)
-  | arm ok tag payload arrow val semi =>
-    exact (((f val).before ((Span.advance.trans payload.span).trans .advance)).after .advance).map
-      fun v => .arm ok tag payload arrow v semi
+  | add ok val => exact (f val).map (.add ok)
 
-theorem Lifts.matchValue {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
-    Lifts (MatchValue child) (MatchValue other) lo hi := by
-  rintro s e t ⟨x, u, arms, val, bracket, body, same⟩
-  exact (((f val).after .advance).seq (steps f.arm body)
-    fun v b => ⟨x, u, arms, v, bracket, b, same⟩).lead
+theorem Lifts.braces {read other : ReadRule α} (f : Lifts read other (advance lo) hi) :
+    Lifts (Braces read) (Braces other) lo hi := by
+  rintro s x t ⟨open_,body⟩
+  exact (steps f.item body).lead.map fun h => ⟨open_,h⟩
 
-private theorem matcher :
-    ∃ step : Token → Array MatchArm → Parse (ForInStep (Array MatchArm)),
-      (∀ tok, primary tok false "match" = (do
-        discard take
-        let value ← expression
+private theorem braced (p : Parse α) :
+    ∃ step : Token → Array α → Parse (ForInStep (Array α)),
+      (Vive.Surface.Parser.braces p = (do
         let opening ← peek
         expect "{"
-        let arms ← loop (step opening) #[]
-        pure (.matchValue tok value arms))) ∧
-      (∀ op arms s out t, Reads (step op arms) s out t ↔ ValueArm ReadExpr arms s out t) := by
+        loop (step opening) #[])) ∧
+      (∀ op xs s out t, Reads (step op xs) s out t ↔ Item (Reads p) xs s out t) := by
   refine ⟨?_, ?_, ?_⟩
   rotate_left
-  · intro tok
-    rw [primary]
-    simp only [forIn_eq, Bool.false_eq_true, ↓reduceIte, pure_bind]
+  · unfold Vive.Surface.Parser.braces
+    simp only [forIn_eq, bind_pure]
     exact rfl
-  · intro op arms s out t
-    simp only [reads_bind, reads_ite, reads_identifier, reads_take, payloads_iff, reads_expect,
-      reads_syntaxError, reads_pure, and_assoc, exists_and_left, exists_eq_left']
-    simp [closes, continues, and_assoc, exists_and_left]
+  · intro op xs s out t
+    simp [reads_bind, reads_ite, closes, continues, and_assoc, exists_and_left]
     constructor
-    · rintro (⟨guard,tag,_,_,names,arrow,_,_,body,semi,rfl,rfl⟩ | ⟨close,rfl,rfl⟩)
-      · exact .arm guard tag names arrow body semi
+    · rintro (⟨ok,_,val,rfl⟩ | ⟨close,rfl,rfl⟩)
+      · exact .add ok val
       · exact .done close
     · intro h
       cases h with
+      | add ok val => exact .inl ⟨ok,_,val,rfl⟩
       | done close => exact .inr ⟨close,rfl,rfl⟩
-      | arm guard tag names arrow body semi =>
-          exact .inl ⟨guard,tag,_,_,names,arrow,_,_,body,semi,rfl,rfl⟩
+
+theorem braces_iff (p : Parse α) : Reads (Vive.Surface.Parser.braces p) s xs t ↔ Braces (Reads p) s xs t := by
+  obtain ⟨step,eq,rule⟩ := braced p
+  rw [eq]
+  simp [Braces, reads_bind, loop_iff, Steps.congr (rule _), and_assoc, exists_and_left]
+
+abbrev ArmBody (α : Type) := Token → Array Token → Token → ReadRule α
+
+/-- The callback receives the located tag, payload names and arrow. -/
+def Arm (body : ArmBody α) (s : Cursor) (x : α) (t : Cursor) : Prop :=
+  Named s (token s).text ∧ ∃ names u, Payloads (advance s) names u ∧ (token u).text = "=>" ∧
+    body (token s) names (token u) (advance u) x t
+
+def Arms (body : ArmBody α) (s : Cursor) (xs : Array α) (t : Cursor) : Prop :=
+  Braces (Arm body) s xs t ∧ xs ≠ #[]
+
+theorem Lifts.arms {body other : ArmBody α}
+    (f : ∀ tag names arrow, Lifts (body tag names arrow) (other tag names arrow) (advance lo) hi) :
+    Lifts (Arms body) (Arms other) lo hi := by
+  have arm : Lifts (Arm body) (Arm other) (advance lo) hi := by
+    rintro s x t ⟨tag,names,u,vals,arrow,h⟩
+    exact ((f _ _ _ h).before ((Span.advance.trans vals.span).trans .advance)).map
+      fun item => ⟨tag,names,u,vals,arrow,item⟩
+  rintro s xs t ⟨body,ne⟩
+  exact (arm.braces body).map fun h => ⟨h,ne⟩
+
+theorem matchArms_iff {p : Token → Array Token → Token → Parse α} {body : ArmBody α}
+    (eq : ∀ tag names arrow s x t, Reads (p tag names arrow) s x t ↔ body tag names arrow s x t) :
+    Reads (Vive.Surface.Parser.matchArms p) s xs t ↔ Arms body s xs t := by
+  let item : Parse α := do
+    let tag ← identifier
+    let names ← patternPayloads
+    let arrow ← peek
+    expect "=>"
+    p tag names arrow
+  have rule : Reads item = Arm body := by
+    funext s x t
+    simp [item, reads_bind, payloads_iff, eq, Arm, and_assoc, exists_and_left]
+  change Reads (do
+    let opening ← peek
+    let arms ← Vive.Surface.Parser.braces item
+    if arms.isEmpty then syntaxError opening "match requires at least one arm"
+    return arms) s xs t ↔ _
+  simp [Arms, reads_bind, reads_ite, braces_iff, rule, and_assoc, exists_and_left]
+  constructor
+  · rintro ⟨_,_,h,ne,rfl,rfl⟩; exact ⟨h,ne⟩
+  · rintro ⟨h,ne⟩; exact ⟨_,_,h,ne,rfl,rfl⟩
+
+abbrev MatchArm := Token × Array Token × Token × Expr
+
+def ValueBody (child : ExprRule) : ArmBody MatchArm := fun tag names arrow s item t =>
+  ∃ e u, child 1 s e u ∧ (token u).text = ";" ∧ item = (tag,names,arrow,e) ∧ t = advance u
+
+def MatchValue (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
+  ∃ value u arms, child 1 (advance s) value u ∧ Arms (ValueBody child) u arms t ∧
+    e = .matchValue (token s) value arms
+
+theorem Lifts.matchValue {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
+    Lifts (MatchValue child) (MatchValue other) lo hi := by
+  have arm (tag names arrow) : Lifts (ValueBody child tag names arrow) (ValueBody other tag names arrow)
+      (advance lo) hi := by
+    rintro s x t ⟨e,u,h,semi,eq,rfl⟩
+    exact ((f h).after .advance).map fun v => ⟨e,u,v,semi,eq,rfl⟩
+  rintro s e t ⟨x, u, items, val, body, same⟩
+  exact (f val).lead.seq (arms arm body) fun v b => ⟨x, u, items, v, b, same⟩
+
+def valueReader : Token → Array Token → Token → Parse MatchArm := fun tag names arrow => do
+  let e ← expression
+  expect ";"
+  return (tag,names,arrow,e)
+
+theorem valueBody_iff (tag names arrow s item t) :
+    Reads (valueReader tag names arrow) s item t ↔ ValueBody ReadExpr tag names arrow s item t := by
+  simp [ValueBody, ReadExpr, valueReader, reads_bind, and_assoc, exists_and_left, eq_comm]
+  simp [and_comm]
 
 theorem matchValue_iff : Reads (primary (token s) false "match") s e t ↔ MatchValue ReadExpr s e t := by
-  obtain ⟨step, eq, rule⟩ := matcher
-  rw [eq]
-  simp only [reads_bind, reads_pure, reads_discard, reads_take, reads_expect, reads_peek, loop_iff,
-    and_assoc, exists_and_left, exists_eq_left', Steps.congr (rule _)]
-  simp [MatchValue, ReadExpr, and_assoc, exists_and_left, eq_comm]
+  rw [primary]
+  simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
+  change Reads (do
+    discard take
+    let value ← expression
+    let arms ← Vive.Surface.Parser.matchArms valueReader
+    pure (.matchValue (token s) value arms)) s e t ↔ _
+  simp [MatchValue, ReadExpr, reads_bind, reads_discard, matchArms_iff valueBody_iff,
+    and_assoc, exists_and_left, eq_comm]
 
 end ViveProofs.Parser
