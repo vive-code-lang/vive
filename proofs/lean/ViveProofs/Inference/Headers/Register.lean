@@ -89,7 +89,7 @@ private theorem series {action : α → Solve Unit} {change : TypeEnv → Index 
 
 def registerItem (p : External) := registerImport p.1 p.2
 
-private theorem register_series (work : Array Work) :
+theorem register_series (work : Array Work) :
     registerSignatures work = (do
       let q ← get
       sequence registerWork work.toList

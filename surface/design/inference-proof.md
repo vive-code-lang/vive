@@ -84,15 +84,16 @@ ordinary calls, record construction, conversions, numeric templates,
 typed bindings, aliases, branches, loops and returns. A call head must
 be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
 
-Given successful header preparation and one such assignment,
-`prepared_inputs` proves that an eligible hole has type `T` after
-private discovery exactly when every assignment gives it `T`. The
-compiler establishes the allocation bounds and creates a distinct
-cell for each hole. For two successful preparations of the same
-distinct declarations, `prepared_order` proves equal answers at
+`prepare_iff` states the conditions on parameter names, origins, modes
+and return annotations that make the production header pass succeed.
+Given legal headers and one compatible assignment, `infer_positions`
+proves that an eligible hole has type `T` after private discovery exactly
+when every assignment gives it `T`. The compiler establishes the bounds
+and creates a distinct cell for each hole. For the same distinct
+declarations in different orders, `infer_order` proves equal answers at
 every source position, including positions whose cells get different
 numbers. This includes recursive and unused helpers. [Preparation and
-discovery](../../proofs/lean/ViveProofs/Inference/Headers/Principal.lean) ·
+discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
 [Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
 
 Installation admits copyable scalars, records and outcomes. A resource

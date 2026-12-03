@@ -45,9 +45,9 @@ theorem checkedResult_ok {w : Work} (h : w.checkedResult env path = .ok out) :
     · cases h; rfl
   · repeat' first | (cases h <;> rfl) | split at h
 
-private theorem addParameter_ok {w : Work} (h : Reads (w.addParameter env native acc p) q next z) :
+theorem addParameter_ok {w : Work} (h : Reads (w.addParameter env native acc p) q next z) :
     ∃ i, q.store.fresh (sourceParameter env p).2.1 = (i, z.store) ∧
-      next.1 = acc.1.push (p.name, i, p.mode) ∧ StoreOnly q z := by
+      next.1 = acc.1.push (p.name, i, p.mode) ∧ next.2 = acc.2.insert p.name.text ∧ StoreOnly q z := by
   unfold Work.addParameter at h
   obtain ⟨params, seen⟩ := acc
   dsimp only at h
@@ -61,7 +61,7 @@ private theorem addParameter_ok {w : Work} (h : Reads (w.addParameter env native
     cases (lift_ok check).2
     obtain ⟨i, _, slot, result⟩ := (reads_bind ..).mp step
     cases result
-    exact ⟨i, (fresh_ok slot).1, rfl, (fresh_ok slot).2⟩
+    exact ⟨i, (fresh_ok slot).1, rfl, rfl, (fresh_ok slot).2⟩
 
 private theorem fold_params {w : Work} {xs : List ParamDecl} (h : Reads (xs.foldlM (w.addParameter env native) acc) q end_ z) :
     ∃ slots, end_.1.toList = acc.1.toList ++ slots ∧
@@ -71,7 +71,7 @@ private theorem fold_params {w : Work} {xs : List ParamDecl} (h : Reads (xs.fold
   | cons x xs ih =>
     rw [List.foldlM_cons, reads_bind] at h
     obtain ⟨next, u, head, tail⟩ := h
-    obtain ⟨i, slot, args, state⟩ := addParameter_ok head
+    obtain ⟨i, slot, args, _, state⟩ := addParameter_ok head
     obtain ⟨more, appended, alloc, kept⟩ := ih tail
     refine ⟨(x.name, i, x.mode) :: more, by simp [appended, args, List.append_assoc], ?_, state.then kept⟩
     exact .cons slot alloc
