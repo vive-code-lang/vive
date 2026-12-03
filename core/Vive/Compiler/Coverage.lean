@@ -150,16 +150,18 @@ private def compact : Value → Value
   | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
 
-/-- The selection table enumerates source instances even when the
-    specialized graph also contains derived key workers. -/
+/-- Count source instances and the bodies retained after specialization. -/
 private def instanceClosure (graph : Checked) (named : List (ProcInstance × String)) : Value :=
   let result := proved
     ["ViveProofs.Packages.Instances.query", "ViveProofs.Packages.Instances.native",
-     "ViveProofs.Packages.Instances.combined", "Vive.Core.CheckedProc.callSites_iff"]
+     "ViveProofs.Packages.Instances.combined", "Vive.Core.CheckedProc.callSites_iff",
+     "ViveProofs.Packages.Instances.query_workers", "ViveProofs.Packages.Instances.Workers.members"]
     ["The source instance inventory contains exactly the concrete root and all instances reachable through feasible calls and declared callbacks, once each",
-     "Each call substitutes its caller's type arguments before method selection. Joint native roots need the union of their source instances"]
-    ["Resolved declarations and a concrete root. Source reachability uses feasible control-flow edges before further specialization or optimization"]
-  counted result [("sourceInstances", encode (if named.isEmpty then graph.procs.length else named.length))]
+     "Each call substitutes its caller's type arguments before method selection. Joint native roots need the union of their source instances",
+     "The specialized worker list follows the call search from the selected roots in discovery order. A generated helper is present exactly when the search reaches it"]
+    ["Resolved declarations and a concrete root. Reachability uses feasible control-flow edges in each graph before native optimization"]
+  counted result [("sourceInstances", encode (if named.isEmpty then graph.procs.length else named.length)),
+    ("specializedWorkers", encode graph.procs.length)]
 
 /-- Share source loading and the specialization index across the selected
     roots. Compact inventories retain individual refusal sites. -/
