@@ -2,6 +2,7 @@
 import Lean.Data.Lsp.LanguageFeatures
 import Lean.Data.Lsp.Utf16
 import Init.System.Uri
+import Vive.Source.Rows
 import Vive.Surface.Syntax
 
 namespace Vive.Editor
@@ -18,8 +19,17 @@ structure Document where
   rows : Array (Array Token)
   deriving Inhabited
 
+/-- The editor uses the compiler's streaming LF reader. Lean's FileMap
+    stores the start of each line and a final byte position at EOF. -/
+def Document.nextLine (row : Vive.Source.Rows.Row) : Option String.Pos :=
+  if row.slice.stopPos < row.slice.str.endPos then some ⟨row.after.byte⟩ else none
+
+def Document.fileMap (text : String) : FileMap :=
+  let starts := Vive.Source.Rows.collectWith text Document.nextLine {} #[0]
+  {source := text, positions := starts.push text.endPos}
+
 def Document.parse (path text : String) : Document := Id.run do
-  let map := FileMap.ofString text
+  let map := Document.fileMap text
   let mut rows := Array.replicate map.positions.size #[]
   let tokens := Surface.lexFrame path text 1
   if let .ok ts := tokens then

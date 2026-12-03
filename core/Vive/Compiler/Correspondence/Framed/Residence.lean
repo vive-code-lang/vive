@@ -162,6 +162,13 @@ inductive Motion (p : Place) (width : Nat) : Op → Nat → Nat → Prop where
       (bound : f.child < width) (last : f.child ∉ children.drop (f.ordinal+1)) :
       Motion p width (.unpack (p.slotAt k) children) k (k+1)
 
+theorem Motion.level {p : Place} (motion : p.Motion width op k d) (start : k ≤ p.route.length) :
+    d ≤ p.route.length := by
+  cases motion with
+  | stay => exact start
+  | close => omega
+  | split pos => exact (List.getElem?_eq_some_iff.mp pos).1
+
 theorem Motion.move {p : Place} (motion : p.Motion width op k j) (size : s.size = width)
     (act : Performs g dec policy s op e ok t) (v : p.Visible k s value) : p.Visible j t value := by
   unfold Visible at v ⊢

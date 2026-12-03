@@ -18,10 +18,10 @@ theorem active : Vive.C.Scalar.Preprocessor.active macros c.original = some (cho
   · exact Target.active_unit flag c.picked
   · exact Target.active_unit flag c.active
 
-theorem units : Vive.C.Scalar.Profiles.Units strategy (choice c macros).definitions c.unit.definitions := by
+theorem units : Vive.C.Scalar.Profiles.Units (strategy (choice c macros).definitions) (choice c macros).definitions c.unit.definitions := by
   unfold choice
   cases speed macros
-  · exact Vive.C.Scalar.Profiles.reflexive strategy _
+  · exact Vive.C.Scalar.Profiles.reflexive _ _
   · exact c.paired
 
 abbrev WorkerAt (symbol : String) (w : Worker) := Worker.resolve (choice c macros).definitions symbol = some w

@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Editor.Snapshot.Textual
+import ViveProofs.Diagnostics.Specialization.Restored
+
+/-! VC-018. From the host’s public loader and reported fault to the actual source-file bytes. -/
+namespace ViveProofs.Diagnostics.Filesystem
+open Vive.Core
+
+open Editor (Returned)
+open Editor.Capture (Bytes)
+open _root_.System (FilePath)
+
+structure Input (path : FilePath) (choices : Vive.Source.Implementations) (u : IO.RealWorld) (g : Checked) (v : IO.RealWorld) where
+  files : Vive.Source.Files
+  read : Returned (Vive.Source.load path (choices := choices)) u files v
+  checked : Vive.Compiler.fromFiles files = .ok g
+
+theorem load_iff : Returned (Vive.Compiler.load path (choices := choices)) u g v ↔ Nonempty (Input path choices u g v) := by
+  unfold Vive.Compiler.load
+  rw [Returned.then_]
+  constructor
+  · rintro ⟨files,_,read,done⟩
+    obtain ⟨ok,rfl⟩ := Returned.lifted.mp done
+    exact ⟨⟨files,read,ok⟩⟩
+  · rintro ⟨input⟩
+    exact ⟨input.files,_,input.read,Returned.lifted.mpr ⟨input.checked,rfl⟩⟩
+
+namespace Input
+variable (h : Input path choices u g v)
+
+theorem bytes (mem : (key,text) ∈ h.files.texts) : Bytes key text := by
+  obtain ⟨_,_,_,ready⟩ := Editor.Capture.loadRoots h.read
+  apply Editor.Capture.Reading.bytes (ready.received _ mem)
+  exact Std.HashMap.getElem?_ofList_of_contains_eq_false (l := []) (by rfl)
+
+theorem original (mem : (key,text) ∈ h.files.texts) (raw : CoreSyntax.File.standalone text) :
+    Captured.Textual h.files key text := Editor.Capture.textual h.read (by simp) mem raw
+
+theorem original_iff (mem : (key,text) ∈ h.files.texts) :
+    Captured.Textual h.files key text ↔ CoreSyntax.File.standalone text :=
+  ⟨(·.format),h.original mem⟩
+
+theorem grants (raw : Captured.standalone h.files.texts) : CoreSyntax.Linked.Authority h.files pure g :=
+  CoreSyntax.Linked.fromFiles_grants (fun path text mem => h.original mem (raw path text mem)) h.checked
+
+theorem document (src : Specialization.Capture h.files site) (chosen : src.snapshot = h.files) :
+    Bytes src.path src.text ∧ (CoreSyntax.File.standalone src.text → Captured.Textual src.snapshot src.path src.text) := by
+  have mem := List.mem_of_getElem? src.captured
+  rw [chosen] at mem
+  refine ⟨h.bytes mem,?_⟩
+  intro raw; rw [chosen]; exact h.original mem raw
+
+end Input
+
+/-- A submitted fault came from a real read of the exact original
+    bytes. Physical Core text additionally identifies the literal
+    sentence and declared procedure spelling in that same file. -/
+def OnDisk (r : Specialization.Authored files g name args fuel policy msg) :=
+  r.source.snapshot = files ∧ Bytes r.source.path r.source.text ∧
+    (CoreSyntax.File.standalone r.source.text → r.atLine)
+
+theorem host (load : Returned (Vive.Compiler.load path (choices := choices)) u g v)
+    (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg) :
+    ∃ h : Input path choices u g v, ∃ src : Specialization.Authored h.files g name args fuel policy msg,
+      OnDisk src ∨ src.source.snapshot = KeySources.files ∧ Nonempty (Specialization.Dependency g name) := by
+  obtain ⟨h⟩ := load_iff.mp load
+  obtain ⟨src,where_⟩ := Specialization.captured h.checked run fault
+  rcases src.dependency where_ with own|library
+  · obtain ⟨bytes,original⟩ := h.document src.source own
+    exact ⟨h,src,.inl ⟨own,bytes,fun raw => src.textual (original raw)⟩⟩
+  · exact ⟨h,src,.inr library⟩
+
+theorem submitted (load : Returned (Vive.Compiler.load path (choices := choices)) u g v)
+    (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg)
+    (no : ¬Nonempty (Specialization.Dependency g name)) :
+    ∃ h : Input path choices u g v, ∃ src : Specialization.Authored h.files g name args fuel policy msg, OnDisk src := by
+  obtain ⟨input,src,source⟩ := host load run fault
+  exact ⟨input,src,source.resolve_right (fun dep => no dep.2)⟩
+
+end ViveProofs.Diagnostics.Filesystem

@@ -32,6 +32,7 @@ def Need.substitute (n : Need) : Expr → Expr
     | some m => m.expr
     | none => .load (.outer p)
   | .cast t x => .cast t (n.substitute x)
+  | .wordExtreme greater x y => .wordExtreme greater (n.substitute x) (n.substitute y)
   | .wordSelect c x y => .wordSelect (n.substitute c) (n.substitute x) (n.substitute y)
   | .binary op x y => .binary op (n.substitute x) (n.substitute y)
   | e => e

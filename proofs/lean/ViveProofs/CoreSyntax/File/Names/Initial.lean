@@ -50,15 +50,18 @@ theorem nominal (hit : TypeNames.declared? d = some name) : Nominal d := by
 def headOf (ws : List String) :=
   (match ws with | "private" :: rest | "policy" :: rest => rest | xs => xs).head?
 
+/-- Kinds unaffected by initial substitution of a type declaration. -/
+def Stable (k : String) := k ∉ ["type","record","variant","resource","sealed","mobile","impl","dynamic","bind"]
+
 private theorem nominal_words (before : Modifiers flags) (word : kind ∈ ["type","record","variant","resource"])
-    (expected : k = "proc" ∨ k = "frame") :
+    (expected : Stable k) :
     headOf (flags ++ kind :: tail) ≠ some k := by
   simp only [Modifiers,List.mem_cons,List.not_mem_nil,or_false] at before word
   rcases before with rfl | rfl | rfl | rfl | rfl <;> rcases word with rfl | rfl | rfl | rfl <;>
-    rcases expected with rfl | rfl <;> simp [headOf]
+    simp [headOf] <;> intro eq <;> simp_all [Stable]
 
 private theorem named_tail (layout : recordModifiers ws = (v,m,kind::name::args))
-    (word : kind ∈ ["type","record","variant","resource"]) (expected : k = "proc" ∨ k = "frame") :
+    (word : kind ∈ ["type","record","variant","resource"]) (expected : Stable k) :
     headOf (ws.take (ws.length-args.length-1) ++ rest) ≠ some k := by
   obtain ⟨pre,ok,rfl⟩ := mods _ layout
   have off : (pre ++ kind::name::args).length-args.length-1 = pre.length + 1 := by simp; omega
@@ -67,7 +70,7 @@ private theorem named_tail (layout : recordModifiers ws = (v,m,kind::name::args)
     List.take_succ_cons,List.take_zero,List.append_assoc]
   exact nominal_words ok word expected
 
-theorem plain_kind (env : TypeNames) (none_ : d.procedure = none) (expected : k = "proc" ∨ k = "frame")
+theorem stable_kind (env : TypeNames) (none_ : d.procedure = none) (expected : Stable k)
     (proc : (env.declaration d).words.head? = some k) :
     env.declaration d = d := by
   unfold TypeNames.declaration at proc ⊢
@@ -83,12 +86,16 @@ theorem plain_kind (env : TypeNames) (none_ : d.procedure = none) (expected : k 
   | none =>
     simp only [named] at proc
     split at proc
-    · rcases expected with rfl | rfl <;> simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc
+    · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
     · split at proc
-      · rcases expected with rfl | rfl <;> simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc
+      · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
       · split at proc
-        · rcases expected with rfl | rfl <;> simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc
+        · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
         · simp_all
+
+theorem plain_kind (env : TypeNames) (none_ : d.procedure = none) (expected : k = "proc" ∨ k = "frame")
+    (proc : (env.declaration d).words.head? = some k) : env.declaration d = d :=
+  stable_kind env none_ (by rcases expected with rfl | rfl <;> simp [Stable]) proc
 
 theorem plain_header (env : TypeNames) (none_ : d.procedure = none) (proc : ProcedureBlock (env.declaration d)) :
     env.declaration d = d :=

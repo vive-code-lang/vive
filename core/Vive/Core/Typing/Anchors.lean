@@ -60,7 +60,7 @@ theorem Anchors.single (flags : ∀ r ∈ rs, Anchors r) (hit : Ty.scopeRoot? t 
 
 theorem Formed.noLoan (ty : Formed lookup ps b t) : t.isLoan = false := by cases ty <;> rfl
 
-private theorem nominal_unscoped (hit : findDecl? rs Record.name n = some r) (no : r.isScoped = false) :
+theorem nominal_unscoped (hit : findDecl? rs Record.name n = some r) (no : r.isScoped = false) :
     (Ty.named n args).scopedRoots? rs = none := by
   have none_ : r.anchor = none ∧ r.pairedFields = none := by simpa [Record.isScoped] using no
   have pair : r.pairRoots? rs args = none := by simp [Record.pairRoots?,Record.pairIndices?,none_.2]

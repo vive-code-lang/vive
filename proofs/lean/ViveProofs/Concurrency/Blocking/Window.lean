@@ -43,7 +43,7 @@ theorem window_sweeps (safe : Routing.clean t) (start : Nat) : Sweeps (window t 
   refine ⟨Fairness.scheduled xs k,⟨lo,?_⟩,Fairness.assigned safe here live k⟩
   exact Nat.lt_of_lt_of_le hi (Nat.add_le_add_left less start)
 
-private theorem nonblocking {cert : Effects.Control.Certificate p name} (model : Execution cert env s state)
+private theorem nonblocking {cert : Effects.Control.Certificate p name contracts} (model : Execution cert env s state)
     (map : Aligned who t state) (codes : Bodies p t) : Authority.selected cfg i t = none := by
   induction t generalizing who i with
   | returned => rfl
@@ -61,7 +61,7 @@ private theorem nonblocking {cert : Effects.Control.Certificate p name} (model :
       induction r using Vive.Compiler.Correspondence.Scheduling.forms <;>
       rw [Authority.selected.eq_def] <;> first | rfl | exact left | exact right | simp only [left,right,ite_self]
 
-theorem Matched.no_protocol_wait {cert : Effects.Control.Certificate p name}
+theorem Matched.no_protocol_wait {cert : Effects.Control.Certificate p name contracts}
     (m : Matched cert env rel t host) (codes : Bodies p t) : Waiting.blocked cfg shared_ t i = false := by
   obtain ⟨_,_,model,map,_⟩ := m
   rw [Waiting.blocked,nonblocking model map codes]

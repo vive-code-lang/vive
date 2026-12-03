@@ -75,6 +75,18 @@ abbrev ScheduledGroup (p : Checked) (q : CheckedProc) :=
 def scheduledGroup := capture (kind := ScheduledGroup) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
+abbrev RepeatedGroup (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Repeated.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def repeatedGroup := capture (kind := RepeatedGroup) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Repeated.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev Checksum (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Checksum.Plan (Vive.Compiler.Inspect.declarations p) p q
+
+def checksum := capture (kind := Checksum) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Checksum.select? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
 def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
 
 def sharedCell := capture Vive.Core.Reference.Library.SharedCell.assess

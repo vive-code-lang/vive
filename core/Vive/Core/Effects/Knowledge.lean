@@ -37,7 +37,7 @@ def Handles.word (env : Handles) : Identity → Option UInt64
   | .fresh path => some (env.issued path)
   | .input i path => observed env.inputs[i]! path
 
-def Known (env : Handles) (n : Name) (v : Option Actual) : Prop :=
+def Named (env : Handles) (n : Name) (v : Option Actual) : Prop :=
   ∀ path, n.at path ≠ .unknown → observed v path = env.word (n.at path)
 
 private theorem unused (path) : Name.opaque.at path = .unknown := by
@@ -45,13 +45,38 @@ private theorem unused (path) : Name.opaque.at path = .unknown := by
   | nil => rfl
   | cons i rest ih => cases i <;> simpa [Name.at,Name.field] using ih
 
-theorem Known.opaque (env) (v) : Known env .opaque v := by simp [Known,unused]
+inductive Known (env : Handles) : Name → Option Actual → Prop
+  | hidden : Known env .opaque v
+  | symbol {id : Identity} (has : Named env (.atom id) v) : Known env (.atom id) v
+  | product (body : v.map bare = some (.record (x::xs))) (head : Known env a (some x))
+      (tail : Known env b (some (.record xs))) : Known env (.cons a b) v
+  | empty (body : v.map bare = some (.buffer cap #[])) : Known env .empty v
+  | one (body : v.map bare = some (.buffer cap #[x])) (item : Known env a (some x)) : Known env (.one a) v
+
+theorem Known.opaque (env) (v) : Known env .opaque v := .hidden
 
 theorem Known.handle (known : Known env n v) (uses : n.whole ≠ .unknown) :
-    observed v [] = env.word n.whole := known [] uses
+    observed v [] = env.word n.whole := by
+  cases known <;> try contradiction
+  rename_i h
+  exact h [] uses
 
-theorem Known.field (h : Known env n v) (i) : Known env (n.field i) (child v i) :=
-  fun path known => h (i::path) known
+theorem Known.field (h : Known env n v) (i) : Known env (n.field i) (child v i) := by
+  induction h generalizing i with
+  | hidden | empty | one => cases i <;> exact .hidden
+  | @symbol v id named =>
+    cases id <;> try {cases i <;> exact .hidden}
+    exact .symbol (fun path got => named (i::path) got)
+  | product data head tail _ ih =>
+    cases i with
+    | zero => simpa [Name.field,child,data] using head
+    | succ j => simpa [Name.field,child,bare,data] using ih j
+
+theorem Known.named (h : Known env n v) : Named env n v := by
+  intro path used
+  induction path generalizing n v with
+  | nil => exact h.handle used
+  | cons i _ ih => exact ih (h.field i) used
 
 private theorem input_field (i base path) :
     (Name.atom (.input i base)).at path = .input i (base ++ path) := by
@@ -60,34 +85,39 @@ private theorem input_field (i base path) :
   | cons k rest ih => simp [Name.at,Name.field,ih,List.append_assoc]
 
 theorem Known.input (env) (i) : Known env (.atom (.input i [])) env.inputs[i]! := by
-  simp [Known,input_field,Handles.word]
+  apply Known.symbol
+  simp [Named,input_field,Handles.word]
 
 theorem Known.issued (env) (site) : Known env (.atom (.fresh site)) (some (.word (env.issued site))) := by
+  apply Known.symbol
   intro path used
   cases path with
   | nil => rfl
   | cons k ks => cases k <;> simp [Name.at,Name.field,unused] at used
 
 theorem Known.literal (env) (n : UInt64) : Known env (.atom (.literal n.toNat)) (some (.word n)) := by
+  apply Known.symbol
   intro path used
   cases path with
   | nil => simp [Name.at,Name.whole,observed,Handles.word,bare]
   | cons k ks => cases k <;> simp [Name.at,Name.field,unused] at used
 
 theorem Known.cons (item : Known env a (some v)) (rest : Known env b (some (.record vs))) :
-    Known env (.cons a b) (some (.record (v::vs))) := by
-  intro path used
-  cases path with
-  | nil => cases used rfl
-  | cons i path =>
-    cases i with
-    | zero => exact item path used
-    | succ i => exact rest (i::path) used
+    Known env (.cons a b) (some (.record (v::vs))) := .product rfl item rest
 
-theorem Known.reference : Known env n (some (.reference v)) ↔ Known env n (some v) := by
-  have identical (path) : observed (some (.reference v)) path = observed (some v) path := by
-    cases path <;> rfl
-  simp only [Known,identical]
+private theorem Known.transfer (h : Known env n x) (same : y.map bare = x.map bare) : Known env n y := by
+  cases h with
+  | hidden => exact .hidden
+  | empty data => exact .empty (same.trans data)
+  | one data item => exact .one (same.trans data) item
+  | product data head tail => exact .product (same.trans data) head tail
+  | symbol has =>
+    have identical (path) : observed y path = observed x path := by
+      cases path <;> simp only [observed,child,same]
+    exact .symbol (fun path used => (identical path).trans (has path used))
+
+theorem Known.reference : Known env n (some (.reference v)) ↔ Known env n (some v) :=
+  ⟨fun h => h.transfer rfl,fun h => h.transfer rfl⟩
 
 structure Matches (env : Handles) (slots : Slots) (values : Reference.Slots) : Prop where
   sizeEq : slots.size = values.size
@@ -140,7 +170,7 @@ private theorem exact_ (at_ : Reference.liveAt slots i = .ok v) : slots[i]! = so
       have size := (Array.getElem?_eq_some_iff.mp h)
       simpa [getElem!_pos slots i size.choose,h,size.choose_spec] using at_
 
-private theorem Matches.copy (h : Matches env s v) (at_ : Reference.liveAt v i = .ok x) :
+theorem Matches.copy (h : Matches env s v) (at_ : Reference.liveAt v i = .ok x) :
     Known env s[i]! (some x) := by
   simpa [exact_ at_] using h.slot i
 

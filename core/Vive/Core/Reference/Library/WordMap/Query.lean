@@ -18,6 +18,13 @@ def Shape (proc : CheckedProc) (borrowed : Bool) (inputs outputs : Nat) :=
 instance (proc : CheckedProc) (b : Bool) (i o : Nat) : Decidable (Shape proc b i o) :=
   inferInstanceAs (Decidable (_ = _))
 
+structure KeyRequest where
+  table : Table
+  valid : table.Valid
+  key : UInt64
+  policy : RunPolicy
+  mem : Memory
+
 inductive Query where
   | len | capacity | isEmpty | get | contains | release
   deriving DecidableEq, Repr

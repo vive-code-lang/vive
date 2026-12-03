@@ -64,7 +64,7 @@ private theorem observed (run : Observes prog policy oracle q pc s m h trace poi
     Bounded w result := by
   induction run with
   | ret hit => cases success; exact before (by simp [ends,hit])
-  | request | release | text => contradiction
+  | request | release | text | item => contradiction
   | jump hit _ ih => exact ih check fits (by intro h; rw [previous check hit] at h; contradiction) success
   | op hit raw _ ih =>
     exact ih check (by rwa [run_size raw]) (fun h => written (incoming check hit h) fits raw) success
