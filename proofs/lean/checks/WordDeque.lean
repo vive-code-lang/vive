@@ -41,3 +41,6 @@ run_cmd
     IO.println s!"std.deque.{q.name}: exact cyclic order and shorter-side movement"
   discard <| IO.ofExcept <| select "make_contiguous" >>= Libraries.WordDeque.inspectContiguous
   IO.println "std.deque.make_contiguous: complete S-LIBRARY-041 effect"
+  for q in Resize.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectResize selected q
+    IO.println s!"std.deque.{q.name}: exact prefix, repeated suffix and refusal effects"
