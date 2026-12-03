@@ -10,30 +10,40 @@ structure CodeGroup where
   members : Array (String × Nat)
   deriving Inhabited
 
+structure CodeGroup.Builder where
+  byName : Std.HashMap String Nat := {}
+  members : Array (String × Nat) := #[]
+  seen : Std.HashSet Nat := {}
+  next : Nat := 0
+
+def CodeGroup.parseMember (line : Source.Line) (token : String) (next : Nat) : Except String (String × Nat) := do
+  unless token.contains '=' do return (token,next)
+  let [member,raw] := token.splitOn "=" | line.problem s!"invalid code '{token}'"
+  let some n ← (Core.wordLiteral? raw).mapError (line.location ++ ": " ++ ·)
+    | line.problem s!"expected a word value for '{member}'"
+  return (member,n.toNat)
+
+def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (token : String) :
+    Except String Builder := do
+  let (member,value) ← CodeGroup.parseMember line token b.next
+  unless Identifier.valid member do line.problem s!"invalid code '{member}'"
+  if b.byName.contains member then line.problem s!"duplicate code '{family}::{member}'"
+  if value ≥ 2^64 then line.problem s!"code '{member}' exceeds a word"
+  if b.seen.contains value then line.problem s!"duplicate value {value} in '{family}'"
+  return {
+    byName := b.byName.insert member value
+    members := b.members.push (member,value)
+    seen := b.seen.insert value
+    next := value + 1
+  }
+
+def CodeGroup.Builder.row (family : String) (b : Builder) (line : Source.Line) : Except String Builder :=
+  line.words.foldlM (Builder.add family line) b
+
 def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except String CodeGroup := do
-  let name := header.words[1]!
-  let mut byName : Std.HashMap String Nat := {}
-  let mut members := #[]
-  let mut seen : Std.HashSet Nat := {}
-  let mut next := 0
-  for line in body do
-    for token in line.words do
-      let (member,value) ← if token.contains '=' then do
-        let [member,raw] := token.splitOn "=" | line.problem s!"invalid code '{token}'"
-        let some n ← (Core.wordLiteral? raw).mapError (line.location ++ ": " ++ ·)
-          | line.problem s!"expected a word value for '{member}'"
-        pure (member,n.toNat)
-      else pure (token,next)
-      unless Identifier.valid member do line.problem s!"invalid code '{member}'"
-      if byName.contains member then line.problem s!"duplicate code '{name}::{member}'"
-      if value ≥ 2^64 then line.problem s!"code '{member}' exceeds a word"
-      if seen.contains value then line.problem s!"duplicate value {value} in '{name}'"
-      byName := byName.insert member value
-      members := members.push (member,value)
-      seen := seen.insert value
-      next := value + 1
-  if members.isEmpty then header.problem s!"empty code family '{name}'"
-  return {byName, members}
+  let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) {}
+  if b.members.isEmpty then header.problem s!"empty code family '{header.words[1]!}'"
+  return ⟨b.byName,b.members⟩
 
 /-- Export resolved values so clients need no numbering rules. -/
 def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Declaration :=
@@ -55,18 +65,21 @@ structure Codes where
 def Codes.includeDirect (scope provider : Codes) : Codes :=
   {scope with direct := scope.direct.insertMany provider.direct.toList}
 
-/-- Keep the ordered names in the source vocabulary. Only ordinal literals
-    enter procedure bodies. -/
-def Codes.declare (codes : Codes) (d : Source.Declaration) : Except String (Codes × CodeGroup) := do
-  let "codes" :: name :: options := d.header.words | d.header.problem "expected a code family name"
-  unless Identifier.valid name do d.header.problem "expected a code family name"
+def Codes.checkHeader (line : Source.Line) (name : String) (options : List String) : Except String Unit := do
+  unless Identifier.valid name do line.problem "expected a code family name"
   match options with
   | [] => pure ()
   | ["c",symbol] =>
     unless symbol.startsWith "VIVE_CODES_" && symbol.length > 11 &&
         Identifier.valid symbol && (symbol.splitOn "__").length == 1 do
-      d.header.problem "expected a C macro name starting with VIVE_CODES_"
-  | _ => d.header.problem "expected codes NAME [c VIVE_CODES_NAME]"
+      line.problem "expected a C macro name starting with VIVE_CODES_"
+  | _ => line.problem "expected codes NAME [c VIVE_CODES_NAME]"
+
+/-- Keep the ordered names in the source vocabulary. Only ordinal literals
+    enter procedure bodies. -/
+def Codes.declare (codes : Codes) (d : Source.Declaration) : Except String (Codes × CodeGroup) := do
+  let "codes" :: name :: options := d.header.words | d.header.problem "expected a code family name"
+  Codes.checkHeader d.header name options
   let group ← CodeGroup.read d.header d.body
   return ({codes with direct := codes.direct.insert name group},group)
 
@@ -88,7 +101,7 @@ def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) : Option (Str
   return (name,(← tokens[i+3]?).text,3)
 
 /-- Unique consecutive values need only one range. Otherwise retain source order. -/
-private def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.run do
+def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.run do
   let values := group.members.map Prod.snd
   let lo := values.foldl min values[0]!
   let hi := values.foldl max lo + 1
@@ -97,26 +110,28 @@ private def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token
   let entries := List.intersperse "," (values.toList.map toString)
   return (("[" :: entries ++ ["]"]).map site.token).toArray
 
-def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) := do
-  let mut result : Array Token := #[]
-  let mut i := 0
-  while h : i < tokens.size do
-    let token := tokens[i]
-    if let some (name,member,after) := codeAt? tokens i then
-      let some group := codes.direct[name]? <|> codes.indirect.bind (· name)
-        | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
-      if member == "*" then
-        unless result.back?.any (·.text == "in") do
-          failAt path token.toSite "S_SYNTAX" "use a whole code family after 'in'"
-        result := result ++ group.membership token.toSite
-      else
-        let some value := group.byName[member]?
-          | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
-        result := result.push {token with text := toString value}
-      i := after
-    else
-      result := result.push token
-      i := i+1
-  return result
+def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
+    (name member : String) : Except String (Array Token) := do
+  let some group := codes.direct[name]? <|> codes.indirect.bind (· name)
+    | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
+  if member == "*" then
+    unless result.back?.any (·.text == "in") do
+      failAt path token.toSite "S_SYNTAX" "use a whole code family after 'in'"
+    return result ++ group.membership token.toSite
+  let some value := group.byName[member]?
+    | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
+  return result.push {token with text := toString value}
+
+def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+  go 0 #[]
+where
+  go (i : Nat) (result : Array Token) : Except String (Array Token) := do
+    if h : i < tokens.size then
+      let token := tokens[i]
+      if let some (name,member,extra) := Codes.codeAt? token.text tokens i then
+        go (i+1+extra) (← codes.expand path result token name member)
+      else go (i+1) (result.push token)
+    else return result
+  termination_by tokens.size - i
 
 end Vive.Surface.Frame

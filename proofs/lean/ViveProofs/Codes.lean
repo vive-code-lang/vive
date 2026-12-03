@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Rewrite
-
-/-! Named code families at the header and logical expression boundaries.
-    The optional lookup procedure is expanded before the header reader. -/
+import ViveProofs.Codes.Archive
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
@@ -11,54 +9,68 @@ open Vive.Core.Result (bind_ok)
 open Vive.Surface (Token)
 
 private theorem unjoined {s : String} (name : Grammar.Lexical.Name s) : Codes.qualified? s = none := by
-  have noColon : ∀ c ∈ s.toList, c ≠ ':' := by
-    unfold Grammar.Lexical.Name at name
-    split at name
-    · contradiction
-    · rename_i c cs shape
-      rw [shape]
-      intro x mem eq
-      rcases List.mem_cons.mp mem with head | tail
-      · rw [← head,eq] at name
-        exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial ':') name.1
-      · have := name.2 x tail
-        rw [eq] at this
-        exact (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Subsequent ':' false) this
+  have noColon : ':' ∉ s.toList := name.excludes (by
+    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+    decide)
   have plain : s.contains ':' = false := by
-    have all := (Text.Suffix.all (i := 0) (Text.Suffix.start s) (fun c => !(c == ':'))).mpr
-      (by simpa using noColon)
-    simpa [String.contains,String.any] using all
+    cases hit : s.contains ':' with
+    | false => rfl
+    | true => exact (noColon ((Text.contains_iff ..).mp hit)).elim
   simp [Codes.qualified?,plain,guard]
 
 private theorem written {d : Vive.Source.Declaration} {family sep colon item : Token}
     (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
     label family (sep::colon::item::tail) = some (family.text,item.text,3) := by
-  simp [label,unjoined (added head ok).1.1.1,syntax₁,syntax₂]
+  simp [label,unjoined (added head ok).1.1,syntax₁,syntax₂]
 
-/-- A qualified name at the start of a token stream becomes its authored
-    ordinal. The replacement retains the original location and provenance.
-    Resolution continues on the remaining tokens. -/
+private theorem not_wildcard (h : Has raw key i) : key ≠ "*" := by
+  obtain ⟨_,⟨_,_,read⟩,entry⟩ := h
+  have plain := ((read.legal Indexed.empty.legal).bounds _ entry).1
+  intro eq
+  subst key
+  exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '*') plain.1
+
+theorem fragment_tag {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
+    (ok : Codes.add prior d = .ok cs) (hit : Has (names d.body) key i) :
+    fragment cs path pre t f key = .ok [token t i] := by
+  obtain ⟨g,scope,_⟩ := family head ok
+  have value : g.byName[key]? = some i := by simpa [lookup,scope] using (tag head ok ..).mpr hit
+  simp [fragment,scope,not_wildcard hit,value]
+
+/-- A qualified name becomes its assigned word at the original token location. -/
 theorem substitute {d : Vive.Source.Declaration} {family sep colon item : Token}
     (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
-    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : (names d.body)[i]? = some item.text)
-    (rest : Rewrite cs path tail result) :
-    (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList =
-      result.map (token family i :: ·) := by
+    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : Has (names d.body) item.text i)
+    (rest : Rewrite cs path [token family i] tail result) :
+    (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
-  exact .named (written head ok syntax₁ syntax₂) ((ordinal head ok ..).mpr member) rest
+  exact .named (written head ok syntax₁ syntax₂) (fragment_tag head ok member) rest
 
-/-- An unrecognized member fails at the family token before processing the suffix. -/
-theorem missing {d : Vive.Source.Declaration} {family sep colon item : Token}
-    (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
-    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (absent : item.text ∉ names d.body) :
-    (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList =
-      unknown path family family.text item.text := by
-  have none_ : lookup cs family.text item.text = none := by
-    cases read : lookup cs family.text item.text with
+/-- An unrecognized member fails before processing the suffix. -/
+theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
+    (head : d.header.words = "codes" :: f.text :: opts) (ok : Codes.add prior d = .ok cs)
+    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (plain : item.text ≠ "*")
+    (absent : ∀ i, ¬ Has (names d.body) item.text i) :
+    (cs.resolve path (f::sep::colon::item::tail).toArray).map Array.toList = unknown path f f.text item.text := by
+  obtain ⟨g,scope,_⟩ := family head ok
+  have none_ : g.byName[item.text]? = none := by
+    cases read : g.byName[item.text]? with
     | none => rfl
-    | some value => exact (absent (List.mem_iff_getElem?.mpr ⟨value,(ordinal head ok ..).mp read⟩)).elim
+    | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
-  exact .missing (written head ok syntax₁ syntax₂) none_
+  apply Rewrite.invalid (written head ok syntax₁ syntax₂)
+  simp [fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
+
+/-- A whole-family fragment in a membership expression denotes exactly the
+    assigned tags in the declaration, including explicit decreasing tags. -/
+theorem wildcard {d : Vive.Source.Declaration} {pre : List Token}
+    (head : d.header.words = "codes" :: f :: opts) (ok : Codes.add prior d = .ok cs)
+    (position : pre.getLast?.any (·.text == "in")) :
+    ∃ form : Test, form.fits ∧ fragment cs path pre t f "*" = .ok (form.tokens t.toSite).toList ∧
+      ∀ i, form.accepts i ↔ ∃ key, Has (names d.body) key i := by
+  obtain ⟨_,scope,group⟩ := family head ok
+  obtain ⟨form,fits,emitted,equivalent⟩ := group.membership t.toSite
+  exact ⟨form,fits,by simp [fragment,scope,position,emitted],equivalent⟩
 
 end ViveProofs.Codes
