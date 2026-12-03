@@ -30,6 +30,14 @@ For example, the binary32 inputs `0x3f800400`, `0x3f7ff800` and `0xbf800000` pro
 
 When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. The caller restores its controls across both outcomes of a synchronous foreign call. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
 
+## Independent packed arithmetic
+
+On an admitted thread, [Clang's packed path](../../Vive/Core/Native/PackedLanes.lean) can commit a complete group even when a lane produces infinity or a quiet NaN. This applies when the only arithmetic is binary32 addition, subtraction, multiplication or division, and no arithmetic result feeds another arithmetic operation, even through bit operations or a selection. Every lane must execute each operation. The byte ranges and refusal checks must already admit the entire group.
+
+These operators round independently, accumulate sticky exceptions across lanes and leave `errno` alone. Bit transport and negation retain their exact behavior. An arithmetic NaN can differ in sign or payload from a scalar result. An explicit normalization still sees the chosen bits. This reasoning trusts the native compiler and host FP instructions. The [row comparison](../../bench/ieee/environment.c) checks packed and scalar results, flags and `errno`.
+
+Other packed maps keep the existing replay checks. When needed, the worker restores the group's initial flags and `errno`, executes that group in order and resumes packed execution. The [Lean frontier proof](../../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean) covers which nonfinite results those checks detect. It does not establish native arithmetic or the independent-group rule.
+
 ## Ordinary machine and native tests
 
 For a quick regression, build Core and run the following from `core/` on Linux with Python 3, Clang, GCC, pthreads and libm. The harness exercises endian-aware byte transfers, generic storage, checked rejections, thread controls and callbacks. It saves the subprocess statuses in `commands.json` under the temporary directory. [Boundary runner](../../bench/ieee/check.py)

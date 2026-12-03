@@ -94,6 +94,7 @@ def run_tests(work, lean):
     (generated / "vive_point.c").write_bytes(run("point", [native, "export", POINT, "swr_point_float_one", "vive_point"]).stdout)
     roots = HERE / 'sqrt.vive'
     run("sqrt-export", [native, "export-many", roots, generated, "root32", "vive_root32", "root64", "vive_root64"])
+    run("rows-export", [native, "export-many", HERE / "binary_rows.vive", generated, "--public-prefix", "vive_"])
     check_runtime_names(work, native, run)
 
     negative = {
