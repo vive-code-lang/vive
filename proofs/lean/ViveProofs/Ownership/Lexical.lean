@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Prefixes
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Interruption
 import ViveProofs.Ownership.Divergence
 
 /-!
@@ -115,6 +115,26 @@ keeps the current call pending and follows its selected helper.
 of responses and descents in the selected graph.
 `Exact.Certificate.located` provides the reached physical frame and
 a `Provider.Prefix` from the actual invocation.
+
+`Exact.Certificate.interruptions` supplies a full account of
+faults and blocked requests. Its `origin_iff` identifies the
+prepared request, operands and previous public responses at each
+depth. Its `blocked_iff` equates a lexical interruption with a
+reached `Provider.Prefix` admitting no step with the same memory
+and host state. A text comparison needs both byte regions and an
+indexed exchange needs the prescribed operands. A native request
+needs a reply at its particular inputs. An opaque local worker
+can supply a blocked execution or an explicit Core fault.
+
+At an explicit fault, `fault_iff` gives the same diagnostic and
+host state. `unwind_iff` locates its origin in the opaque worker
+with its own fault execution and memory. Replaying the lexical
+events identifies each pending caller, its prior replies and the
+operands passed to its callee. `Interruption.Unwind.paired` gives
+the corresponding held frames, innermost first. `Handoff.left`
+gives the value of every saved slot after the transferred operands
+have left. The final memory applies `ParallelReturn.unwind` to
+these frames in that order, starting from the supplier’s memory.
 
 `ViveProofs.Ownership.Divergence.lexical_iff` equates lexical
 may-divergence with the existence of an infinite serial Reference

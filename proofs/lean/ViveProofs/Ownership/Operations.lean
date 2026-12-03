@@ -53,6 +53,13 @@ the declared shapes and occupancy and native suppliers meet the
 typed payload contract. `Certificate.equivalence` runs this checker
 on the previously selected operation.
 
+`Execution.Certificate.interruptions` identifies the blocked
+request and its current states. At a supplied Core fault it
+identifies the actual faulting worker and the stack of pending
+lexical calls. The physical unwind releases each caller’s
+remaining values in stack order and preserves the diagnostic
+and provider state.
+
 `ViveProofs.Ownership.Divergence.operation_iff` equates an
 infinite role execution with an infinite serial Reference
 instruction stream, including divergence in a called local
