@@ -48,10 +48,45 @@ def rounding(lib):
                 assert fn(bits, C.byref(out)) == fits, hex(bits)
                 assert out.value == (n if fits else 71), hex(bits)
 
+
+def binary16(lib):
+    quiet = lib.vive_f16_bits_to_quiet_f32_bits
+    canonical = lib.vive_f16_bits_to_canonical_f32_bits
+    narrow = lib.vive_f32_bits_to_f16_bits
+    out = C.c_uint64()
+    for fn in (quiet, canonical, narrow):
+        fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
+        fn.restype = C.c_bool
+
+    def check(fn, bits, expected):
+        assert fn(bits, out) and out.value == expected, (fn.__name__, hex(bits), hex(out.value))
+
+    def f32(x):
+        return int.from_bytes(struct.pack('<f', x), 'little')
+
+    for bits in range(1 << 16):
+        x = struct.unpack('<e', bits.to_bytes(2, 'little'))[0]
+        wide = f32(x)
+        if math.isnan(x):
+            wide = ((bits & 0x8000) << 16) | 0x7fc00000 | ((bits & 1023) << 13)
+        check(quiet, bits | 0xabcd0000, wide)
+        check(canonical, bits, 0x7fc00000 if math.isnan(x) else wide)
+        check(narrow, wide | (1 << 32), 0x7e00 if math.isnan(x) else bits)
+        if bits < 0x7c00:
+            # At overflow, the next value before exponent clipping is 65536.
+            y = 65536 if bits == 0x7bff else struct.unpack('<e', (bits + 1).to_bytes(2, 'little'))[0]
+            mid = f32((x + y) / 2)
+            for raw, rounded in [(mid-1, bits), (mid, bits + bits % 2), (mid+1, bits+1)]:
+                check(narrow, raw, rounded)
+                check(narrow, raw | 0x80000000, rounded | 0x8000)
+    for bits in (0x7f800001, 0xff800001):
+        check(narrow, bits, 0x7e00)
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
-        for module in ('ieee_order', 'float_int'):
+        for module in ('ieee_order', 'float_int', 'binary16'):
             subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', CORE/'std'/f'{module}.vive',
                             out, '--public-prefix', 'vive_'], check=True)
         subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', '-I', CORE/'runtime',
@@ -60,4 +95,6 @@ if __name__ == '__main__':
         order(lib, 32, 0x7f800000, 0x7fc00000)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)
+        binary16(lib)
     print('IEEE order matched 144 pairs per precision. Ceiling and truncation matched 16,384 inputs each.')
+    print('All binary16 encodings and both signs of each rounding boundary matched.')

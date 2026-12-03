@@ -86,6 +86,10 @@ For native floating-point inputs, `private ambient below f32.region_expr x0 < x1
 
 ## Convert numeric encodings
 
+Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. The word inputs use the low 16 or 32 bits. Both widening procedures are exact for finite values and infinities. `f16_bits_to_quiet_f32_bits` retains the sign and payload of a NaN and sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
+
+`f32_bits_to_f16_bits` rounds to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. All three preserve signed zero and use integer operations independent of the host floating-point environment. [Native checks](../tests/integration/ieee_bits/check.py)
+
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
 
 | Word conversion | Little-endian row conversion | Result |
