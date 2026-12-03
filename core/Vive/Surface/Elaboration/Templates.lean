@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.CallClosure
 import Vive.Surface.Lanes
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Rewrite
@@ -280,6 +281,43 @@ def scalarOrResult (env : TypeEnv) : Ty → Bool
   | .result ok error => env.isScalar ok && env.isScalar error
   | ty => env.isScalar ty
 
+def inspectChecked (env : TypeEnv) (context : String) (valueAllowed parameterAllowed : Option (Ty → Bool))
+    (f : CheckedFunction) : Except String Unit := do
+  let admittedValue := valueAllowed.getD (scalarOrResult env)
+  let admittedParameter := parameterAllowed.getD env.isScalar
+  let annotatedEffects := match f.decl.value with
+    | .function fn => fn.effects.any (!·.isEmpty)
+    | _ => true
+  let valueModes := parameterAllowed.isNone || (match f.decl.value with
+    | .function fn => fn.params.all (fun p => p.mode == .value)
+    | _ => false)
+  unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
+      !annotatedEffects && valueModes &&
+      admittedValue f.result && f.params.all (fun p => admittedParameter p.2) &&
+      f.exprs.fold (fun ok _ info => ok && admittedValue info.type) true do
+    let requirement :=
+      if parameterAllowed.isSome then
+        " require effect-free Source callees with admitted closed value parameters and results"
+      else if valueAllowed.isSome then
+        " require effect-free Source callees with scalar parameters and admitted closed values"
+      else " require pure scalar Source callees or scalar-payload Result computations"
+    failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ requirement)
+
+def enqueueChecked (index : CallClosure.Index CheckedFunction) (context : String) (f : CheckedFunction)
+    (pending : List String) (callee : String) : Except String (List String) :=
+  if index.contains callee then pure (callee :: pending)
+  else failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ " cannot call an external provider")
+
+def checkedStep (env : TypeEnv) (index : CallClosure.Index CheckedFunction) (context : String)
+    (valueAllowed parameterAllowed : Option (Ty → Bool)) : CallClosure.Visit CheckedFunction :=
+  fun f pending roots => do
+    inspectChecked env context valueAllowed parameterAllowed f
+    let next ← f.calls.foldlM (enqueueChecked index context f) pending
+    return (next,roots)
+
+def checkedIndex (functions : Array CheckedFunction) : CallClosure.Index CheckedFunction :=
+  functions.foldl (fun a f => a.insert f.decl.name.text f) {}
+
 /-- Pure Source closure. Numeric callers retain independent scalar parameter
     and scalar/Result value defaults. Other checked callers supply their admitted
     value and value-parameter predicates. Actuals keep their effects and order. -/
@@ -287,55 +325,35 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
     (context : String := "numeric template bodies")
     (valueAllowed : Option (Ty -> Bool) := none)
     (parameterAllowed : Option (Ty -> Bool) := none) : Except String Unit := do
-  let admittedValue := valueAllowed.getD (scalarOrResult env)
-  let admittedParameter := parameterAllowed.getD env.isScalar
-  let index := functions.foldl (fun a f => a.insert f.decl.name.text f) ({} : Std.HashMap String CheckedFunction)
-  let mut seen : Std.HashSet String := {}
-  let mut pending := instances.toList
-  while !pending.isEmpty do
-    let name := pending.head!; pending := pending.tail!
-    if seen.contains name then continue
-    seen := seen.insert name
-    let some f := index[name]? | throw s!"missing checked template callee {name}"
-    let annotatedEffects := match f.decl.value with
-      | .function fn => fn.effects.any (!·.isEmpty)
-      | _ => true
-    let valueModes := parameterAllowed.isNone || (match f.decl.value with
-      | .function fn => fn.params.all (fun p => p.mode == .value)
-      | _ => false)
-    unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
-        !annotatedEffects && valueModes &&
-        admittedValue f.result && f.params.all (fun p => admittedParameter p.2) &&
-        f.exprs.fold (fun ok _ info => ok && admittedValue info.type) true do
-      let requirement :=
-        if parameterAllowed.isSome then
-          " require effect-free Source callees with admitted closed value parameters and results"
-        else if valueAllowed.isSome then
-          " require effect-free Source callees with scalar parameters and admitted closed values"
-        else " require pure scalar Source callees or scalar-payload Result computations"
-      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ requirement)
-    for callee in f.calls do
-      unless index.contains callee do
-        failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ " cannot call an external provider")
-      pending := callee :: pending
+  let index := checkedIndex functions
+  discard <| CallClosure.walk index (checkedStep env index context valueAllowed parameterAllowed) {} instances.toList {}
+
+def publicStep (env : TypeEnv) (templates : CallClosure.Index NumericTemplate) : CallClosure.Visit NumericTemplate :=
+  fun t pending roots => do
+    let refs ← calls env t templates.contains
+    return refs.foldl (fun (queue, roots) target =>
+      if templates.contains target then (target :: queue, roots)
+      else (queue, roots.insert target)) (pending,roots)
+
+def publicRoots (templates : CallClosure.Index NumericTemplate) (publicNames : Names) : List String :=
+  templates.toList.filterMap fun (name,_) => if publicNames.contains name then some name else none
 
 /-- An uninstantiated public scheme cannot hide an effectful/provider callee.
     Template-to-template edges are traversed before seeding the same checked
     ordinary-callee predicate used for real closed instances. -/
 def checkPublicPure (env : TypeEnv) (functions : Array CheckedFunction)
     (templates : Std.HashMap String NumericTemplate) (publicNames : Std.HashSet String) : Except String Unit := do
-  let mut pending := templates.toList.filterMap fun (name,_) => if publicNames.contains name then some name else none
-  let mut seen : Std.HashSet String := {}
-  let mut roots : Std.HashSet String := {}
-  while !pending.isEmpty do
-    let name := pending.head!
-    pending := pending.tail!
-    if seen.contains name then continue
-    seen := seen.insert name
-    let template := templates.get! name
-    for callee in (← calls env template templates.contains) do
-      if templates.contains callee then pending := callee :: pending
-      else roots := roots.insert callee
+  let roots ← CallClosure.walk templates (publicStep env templates) {} (publicRoots templates publicNames) {}
   checkPure env functions roots
+
+def exportOne (env : TypeEnv) (templates : CallClosure.Index NumericTemplate) (t : NumericTemplate) :
+    Except String NumericScheme := do
+  let refs ← calls env t templates.contains
+  return {path := t.path,decl := t.decl,calls := refs}
+
+def exported (env : TypeEnv) (templates : CallClosure.Index NumericTemplate) (publicNames : Names) :
+    Except String (Array NumericScheme) :=
+  templates.foldM (fun out k t =>
+    if publicNames.contains k then out.push <$> exportOne env templates t else pure out) #[]
 
 end Vive.Surface.Elaboration.Templates
