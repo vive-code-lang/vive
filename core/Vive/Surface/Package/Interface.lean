@@ -88,27 +88,29 @@ def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   if m.members.contains f.name.text || m.forwards.contains f.name.text || m.schemes.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
 
+def singleton? (xs : Array α) : Option α :=
+  if h : xs.size = 1 then some xs[0] else none
+
+def schemeSlot (binder : Token) : Option TypeRef → Bool
+  | some (.named n) => n.text == binder.text || n.text == "Bool"
+  | _ => false
+
+def schemeForm (d : Decl) (f : FunctionDecl) (binder : Token) :=
+  d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
+    schemeSlot binder f.result && f.params.all (fun p => p.mode == .value && schemeSlot binder p.type)
+
 /-- Each required payload contains one self-contained numeric definition with
     value inputs in its binder or intrinsic Bool. -/
 def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
   unless source.imports.isEmpty do throw s!"{path}: package schemes must be self-contained"
-  let [d] := source.declarations.toList | throw s!"{path}: a package scheme unit must contain one definition"
+  let some d := singleton? source.declarations | throw s!"{path}: a package scheme unit must contain one definition"
   let .function f := d.value | throw s!"{path}: expected a Source scheme definition"
-  let [binder] := f.typeParameters.toList | throw s!"{path}: expected one numeric binder"
-  unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
-      f.result.any (fun t => match t with
-        | .named n => n.text == binder.text || n.text == "Bool"
-        | _ => false) &&
-      f.params.all (fun p => p.mode == .value &&
-        p.type.any (fun t => match t with
-          | .named n => n.text == binder.text || n.text == "Bool"
-          | _ => false)) do
+  let some binder := singleton? f.typeParameters | throw s!"{path}: expected one numeric binder"
+  unless schemeForm d f binder do
     throw s!"{path}: package schemes require a pure public Source definition with binder/Bool inputs and result"
   return d
 
-def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
-  let isolated := {unit with imports := #[], declarations := #[d]}
-  discard <| schemeHeader path isolated
+def schemeText (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result String := do
   let some first := document.characterOffset? d.span.1.toSite |
     throw s!"{path}: invalid authored scheme declaration coordinates"
   let some last := document.characterOffset? d.span.2.toSite |
@@ -117,7 +119,14 @@ def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedM
   unless first <= last && stop <= document.characterLength do
     throw s!"{path}: invalid authored scheme declaration extent"
   let definition := document.extractCharacters first stop
-  let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
+  return "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
+
+def isolatedScheme (unit : ParsedModule) (d : Decl) := {unit with imports := #[], declarations := #[d]}
+
+def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
+  let isolated := isolatedScheme unit d
+  discard <| schemeHeader path isolated
+  let source ← schemeText path document unit d
   return ⟨source,isolated,← Elaboration.checkScheme path isolated d⟩
 
 def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool)
