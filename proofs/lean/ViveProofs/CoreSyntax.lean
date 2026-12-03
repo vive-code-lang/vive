@@ -411,6 +411,16 @@ worker with those exact words after layout resolution for headers
 with no procedure signature. `Declared.lookup` identifies its two
 exits and its three instructions.
 
+`Physical.Tables.Offsets.finished` gives the exact two declarations
+published at the closing row of an `offsets` table. `rendered`
+identifies the initial zero and cumulative decoded lengths, and
+`positions` identifies the corresponding source rows. `contents_iff`
+proves that the index table fits precisely when its row count including
+the initial endpoint fits the table limit and its endpoint type can
+represent the total payload length. `published` gives both workers
+when the frontend admits the retained declarations. `qualifier` and
+`policy` identify the refused `policy table` headers.
+
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
