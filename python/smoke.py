@@ -106,7 +106,7 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
 
     env = dict(os.environ, XDG_CACHE_HOME=str(work))
     build = work / "build"
-    configure(build, f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")
+    configure(build, "-G", "Ninja", f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")
     run(build)
     assert timestamps() == initial
     policy = package / "policy.vive"

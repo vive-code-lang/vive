@@ -96,6 +96,8 @@ For a development build with the wheel installed, CMake 3.19 or newer
 can regenerate a package when its inputs change. Replace the `include`
 line above with the following. Select the wheel's environment with
 `-DPython3_EXECUTABLE=/path/to/venv/bin/python`.
+Use `-G Ninja` for rapid edits. Some Make versions miss changes to a
+generated file in the same second as the previous compilation.
 
 ```cmake
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

@@ -36,6 +36,7 @@ jobs:
       - name: Build, install and exercise the native wheel
         shell: bash
         run: |
+          command -v ninja || python -m pip install ninja
           python -m pip wheel --no-deps ./python -w "$RUNNER_TEMP/wheels"
           mv "$(dirname "$(dirname "$VIVE_BENCH_LAKE")")" "$RUNNER_TEMP/unused-toolchain"
           cd "$RUNNER_TEMP"
