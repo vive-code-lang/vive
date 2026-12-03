@@ -21,18 +21,18 @@ namespace Vive.Core
 
 open Check
 
-private def compactElem (d : OperandScope) (i : Nat) : Result Ty := do
+def Check.compactElem (d : OperandScope) (i : Nat) : Result Ty := do
   let .compact t := (d.slot i).ty | throw "expected a compaction cursor"
   return t
 
-private def refElem (d : OperandScope) (i : Nat) : Result Ty := do
+def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   let slot := d.slot i
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
   return elem
 
 /-- Select the existing storage operation after alias and type-argument
     resolution. Named records keep their own fields, including len and capacity. -/
-private def storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → Op) :=
+def Check.storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → Op) :=
   match field, ty with
   | "len", .view .. | "len", .array .. | "len", .ref (.array ..) => some .len
   | "len", .slots _ | "len", .ref (.slots _) => some .slen
@@ -83,7 +83,7 @@ def Check.resolveVariant (p : Program) (d : OperandScope) (opening : Bool) (name
   return if opening then .caseOf target tag fields borrowed else .inject target tag fields
 
 /-- Share the ordinary slot namespace, refusal targets and ownership checker. -/
-private def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
+def Check.resolveScalar (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
   if name == "fp.bits" then
     let [a] := args | throw "fp.bits expects one floating operand"
     let (i,p) ← d.float a
@@ -107,7 +107,7 @@ private def resolveScalar (d : OperandScope) (name dst : String) (args : List St
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
-private def resolveStorageOp (records : List Record) (d : OperandScope) (words : List String) : Result Op := do
+def Check.resolveStorageOp (records : List Record) (d : OperandScope) (words : List String) : Result Op := do
   if (words.headD "").startsWith "slots." then return ← resolveSparseOp records d words
   let op ← resolveBufferOp d words
   if let some (dst,properties) := Requirements.bulkUses op then
@@ -120,7 +120,7 @@ def Check.resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
   let use ← op.arguments args "0" IR.LaneWidth.parse?
   return .bin (.lanes op use.width) (← scope.typed target .word) (← scope.word use.left) (← scope.word use.right)
 
-private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
   let dst := fun n => d.typed n .word
