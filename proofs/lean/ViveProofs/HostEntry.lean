@@ -33,7 +33,7 @@ private theorem success {action : Result α} {f : α → Result β} :
   cases action <;> simp [bind, Except.bind]
 
 private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteSlices := true) = .ok outputs) :
-    d.hostEntryResults (byteSlices := true) = .ok (vacantParams d.args.zipIdx) ∧ NonOwning records d := by
+    d.hostEntryResults (byteSlices := true) = .ok (vacantParams d.args.zipIdx) ∧ NonOwning records d ∧ d.params = [] := by
   have result := checked
   unfold Proc.hostEntryResults at checked
   obtain ⟨_, _, checked⟩ := Result.bind_ok checked
@@ -43,7 +43,7 @@ private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteS
     split at checked
     · cases checked
     cases checked
-    refine ⟨result, List.all_eq_true.mpr ?_⟩
+    refine ⟨result, List.all_eq_true.mpr ?_, by simpa using valid.1⟩
     intro s hit
     have ok := valid.2 s hit
     simp only [Ty.isMemoryView, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at ok
@@ -56,7 +56,10 @@ private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteS
   · split at checked <;> cases checked
 
 theorem Prepared.nonOwning (prep : Prepared p name graph proc) : NonOwning graph.records proc.decl :=
-  (checkedSignature prep.signature).2
+  (checkedSignature prep.signature).2.1
+
+theorem Prepared.concrete (prep : Prepared p name graph proc) : proc.decl.params = [] :=
+  (checkedSignature (records := graph.records) prep.signature).2.2
 
 theorem Prepared.checked (make : prepareHostEntry p name = .ok entry) :
     Prepared p name entry.program entry.proc := by
@@ -376,6 +379,47 @@ order may differ from creation order. No live capacity remains at the host. -/
 def Accounted (report : RunReport) : Prop :=
   report.ownersReleased.toList.Perm (List.range report.ownersCreated) ∧ report.elementsHeld = 0
 
+private theorem Reported.accounted (seen : Reported graph d stop final report regions)
+    (bound : Initial graph d inputs args initial) (input : FrameOccupancy.Composition.Inputs graph.records d args)
+    (signature : NonOwning graph.records d)
+    (exit : Execution.TypedExit graph.records d args initial (Correspondence.Link.outcome stop) final) :
+    Accounted report := by
+  obtain ⟨released, _, held⟩ := exit.releases input signature
+  obtain ⟨_, _, rfl⟩ := bound
+  unfold Accounted
+  rw [seen.released, seen.issued, seen.held]
+  exact ⟨by simpa [Execution.newReleases, List.range_eq_range'] using released, held⟩
+
+theorem Serial.accounting (h : Serial g name n) (forms : RecordForms g.records)
+    (local_ : Typed.Accounting.NoPools g name n) : Typed.Accounting.Program g name n :=
+  ⟨h.typed,h.dispatch,h.concrete,forms,h.tags,local_⟩
+
+/-- Every report of the public sequential runner accounts for the owners
+    issued during the invocation. The binding supplies the input proof,
+    and the selected procedure's typing supplies the transfers. -/
+theorem Prepared.accounts (prep : Prepared p name g proc) (law : Typed.Accounting.Program g name n)
+    (ordinary : Typed.Unscheduled g)
+    (done : runHostObserved p name inputs fuel policy = .ok (report,regions)) : Accounted report := by
+  obtain ⟨_,_,_,_,bound,run,seen⟩ := prep.invokes.mp done
+  have input := bound.typed (host_products law.forms) law.typed prep.resolved
+  exact seen.accounted bound input prep.nonOwning
+    (Execution.typedCallable law prep.resolved prep.concrete input (by rw [bound.free]; omega) ordinary run)
+
+/-- At every fuel budget, a valid host input yields either the fuel
+    diagnostic or a return, refusal or fault with a complete ledger. -/
+theorem run_accounted (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Prepared p name g proc)
+    (serial : Serial g name n) (local_ : Typed.Accounting.NoPools g name n)
+    (values : ValidInputs g.records proc.decl.args xs) :
+    runHostObserved p name xs fuel policy = .error "value execution exhausted its instruction fuel" ∨
+      ∃ report regions, runHostObserved p name xs fuel policy = .ok (report,regions) ∧
+        Invocation g proc xs fuel policy report regions ∧ Accounted report := by
+  have law := serial.accounting (prep.forms (Vive.Compiler.file_forms compiled)) local_
+  have response := run_files (fuel := fuel) (policy := policy) compiled prep serial values
+  cases done : runHostObserved p name xs fuel policy <;> rw [done] at response
+  · cases response; exact .inl rfl
+  · cases response with
+    | reported h => exact .inr ⟨_,_,rfl,h,prep.accounts law serial.ordinary done⟩
+
 /-- For a typed graph with declared host products and a certificate for
 the selected runner, the public report accounts for all allocated owners.
 This holds on success, refusal and explicit fault. -/
@@ -389,11 +433,7 @@ theorem receipts (lowered : lowerKeys p name = .ok g)
   cases Except.ok.inj (lower.symm.trans lowered)
   have input := bound.typed forms types prep.resolved
   have exit := Execution.callable checks covered prep.resolved input (by rw [bound.free]; omega) run
-  obtain ⟨released, _, held⟩ := exit.releases input prep.nonOwning
-  obtain ⟨_, _, rfl⟩ := bound
-  unfold Accounted
-  rw [seen.released, seen.issued, seen.held]
-  exact ⟨by simpa [Execution.newReleases, List.range_eq_range'] using released, held⟩
+  exact seen.accounted bound input prep.nonOwning exit.typed
 
 
 /-- Host product layouts follow from parsing the supplied files and survive
