@@ -2,9 +2,9 @@
 from pathlib import Path
 import json
 import os
+import platform
 import subprocess
 import sys
-import sysconfig
 import tempfile
 import tomllib
 
@@ -15,28 +15,34 @@ ROOT = HERE.parent
 CORE = ROOT / "core"
 
 
-def compiler():
+def target():
+    # A universal Python can run on either Mac architecture. The bundled
+    # executable has only the architecture of the active Lean toolchain.
+    arch = platform.machine()
+    if sys.platform == "darwin" and arch == "arm64":
+        return "macosx_15_0_arm64", ["-mmacosx-version-min=15.0"], ["-Wl,-dead_strip,-S,-x"]
+    if sys.platform == "linux" and arch in ("x86_64", "aarch64"):
+        return "linux_" + arch, [], ["-Wl,--gc-sections,--icf=safe,-s"]
+    raise RuntimeError(f"unsupported Vive wheel host: {sys.platform}/{arch}")
+
+
+def compiler(flags, link):
     sys.path.insert(0, str(ROOT))
     from benchmarks.build import lake_for
     lake = lake_for(CORE, None)
     lean = Path(subprocess.check_output([lake, "env", "lean", "--print-prefix"],
                                         cwd=CORE, text=True).strip())
-    if sys.platform == "darwin":
-        link = ["-Wl,-dead_strip,-S,-x"]
-    elif sys.platform == "linux":
-        link = ["-Wl,--gc-sections,--icf=safe,-s"]
-    else:
-        raise RuntimeError("Vive requires Linux or macOS")
     # Keep size-optimized objects separate from the ordinary developer build.
     # Lean 4.19 treats even Lean.Data.Json as use of the elaborator. Only
     # PythonMain's C startup needs the runtime form. All module initializers
     # still run, and no Lean interpreter or elaborator is invoked by this CLI.
+    compile_flags = ['-Os', '-ffunction-sections', '-fdata-sections', *flags]
     config = ('buildDir = ".lake/wheel"\n'
-              'moreLeancArgs = ["-Os","-ffunction-sections","-fdata-sections"]\n'
+              f'moreLeancArgs = {json.dumps(compile_flags)}\n'
               + (CORE / "lakefile.toml").read_text() +
               '\n[[lean_exe]]\nname = "compiler"\nroot = "PythonMain"\n'
               'moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]\n'
-              f'moreLinkArgs = {json.dumps(link)}\n')
+              f'moreLinkArgs = {json.dumps(flags + link)}\n')
     with tempfile.TemporaryDirectory() as tmp:
         recipe = Path(tmp) / "wheel.toml"
         recipe.write_text(config)
@@ -48,9 +54,9 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
     spec = tomllib.loads((HERE / "pyproject.toml").read_text())["project"]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     version = tomllib.loads((CORE / "lakefile.toml").read_text())["version"] + "+g" + revision
-    binary, lean = compiler()
-    platform = sysconfig.get_platform().replace("-", "_").replace(".", "_")
-    tag = "py3-none-" + platform
+    host, flags, link = target()
+    binary, lean = compiler(flags, link)
+    tag = "py3-none-" + host
     name = spec["name"].replace("-", "_")
     filename = f"{name}-{version}-{tag}.whl"
     info = f"{name}-{version}.dist-info"

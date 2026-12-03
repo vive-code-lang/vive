@@ -1,0 +1,50 @@
+name: Vive wheels
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['python/**', 'core/**', 'benchmarks/*.py', 'LICENSE', 'NOTICE', '.github/workflows/wheels.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, lean: linux, platform: linux_x86_64}
+          - {runner: ubuntu-24.04-arm, lean: linux_aarch64, platform: linux_aarch64}
+          - {runner: macos-15, lean: darwin_aarch64, platform: macosx_15_0_arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install the pinned Lean distribution
+        shell: bash
+        run: |
+          version=$(cut -d: -f2 core/lean-toolchain)
+          name="lean-${version#v}-${{ matrix.lean }}"
+          curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst" -o "$RUNNER_TEMP/lean.tar.zst"
+          zstd -dc "$RUNNER_TEMP/lean.tar.zst" | tar xf - -C "$RUNNER_TEMP"
+          echo "VIVE_BENCH_LAKE=$RUNNER_TEMP/$name/bin/lake" >> "$GITHUB_ENV"
+      - name: Build, install and exercise the native wheel
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps ./python -w "$RUNNER_TEMP/wheels"
+          cd "$RUNNER_TEMP"
+          python -m venv consumer
+          consumer/bin/pip install --no-index wheels/*-py3-none-${{ matrix.platform }}.whl
+          consumer/bin/vive --version
+          consumer/bin/python -I "$GITHUB_WORKSPACE/python/smoke.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ runner.temp }}/wheels/*.whl
+          if-no-files-found: error
+          compression-level: 0

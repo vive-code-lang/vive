@@ -71,3 +71,9 @@ runtime initialization, without the interactive Lean compiler. This
 optimization affects the compiler executable only. Generated code uses
 the package's normal profile and C toolchain. The distribution includes
 the Vive and Lean license notices.
+
+[Wheel CI](../.github/workflows/wheels.yml) builds Linux x86-64, Linux
+ARM64 and macOS 15+ Apple Silicon on native runners. Each job installs
+its wheel into a fresh virtual environment and tests it outside the
+checkout before uploading the artifact. Select the platform for the
+machine running the compiler. The three wheels share one Git version.
