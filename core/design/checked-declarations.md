@@ -245,13 +245,21 @@ Some queries establish stronger or more specific results.
 
 ### What does the native plan preserve?
 
-`optimizedGraph` compares the linked Core input to the graph actually
-prepared for native emission. A successful [alignment](../Vive/Compiler/Optimization.lean)
-matches the reachable operations in both directions. With the same inputs,
-policy and provider, every completed serial Reference run has a corresponding
-run with the same return status, slots, memory and provider state. Faults
-agree on the final memory after cleanup. The [source theorem](../../proofs/lean/ViveProofs/Optimization.lean)
-extends this result back through validated source expansion.
+`optimizedGraph` compares the linked Core input to the graph prepared
+for native emission. With the same inputs, policy and provider, every
+completed serial Reference run has a corresponding run in the other
+graph with the same status, public argument slots, memory and provider
+state. This includes memory after a fault unwinds the caller stack. The
+[source theorem](../../proofs/lean/ViveProofs/Optimization/Graph.lean)
+extends the result through validated source expansion.
+
+The [validator](../Vive/Compiler/Optimization.lean) first aligns
+reachable actions. If the optimizer removed local word assignments, it
+checks that each original read has a live word operand, every remaining
+operation uses only visible slots, and no erased value has a release
+effect. This [projection](../Vive/Compiler/Optimization/Reader.lean)
+requires typed inputs. Its provider obligations are listed with the
+claim. Try `./dev coverage surface/spec/examples/checked-division.vive quotient`.
 
 `nativeTransfers` checks the actual call operands, window preflight,
 alias handling, both exits and symbolic cleanup. `nativeBounds` reports
