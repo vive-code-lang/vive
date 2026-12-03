@@ -5,7 +5,7 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
-import ViveProofs.Diagnostics.SourceRows.Allocated
+import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
@@ -80,6 +80,15 @@ matching calls, operand elaboration and refusal suffixes.
 `SourceRows.fault` proves an allocated fault has its identical row
 there, including metadata. `SourceRows.signature` identifies this
 position for the issuing activation of `hostSite`.
+
+`Signatures.checked` and `Signatures.rechecked` trace each explicit
+fault all the way to a declaration and PC in the checker's **input
+program**. `Signatures.FaultAt` retrieves its lexical name, origin,
+header and complete row, allowing specialization of type arguments in
+the row's call metadata. The proof follows value slots, staged results,
+joined providers, exclusive slice workers, generated adapters, private
+renaming and float widths. `Signatures.concrete` applies directly to a
+`hostSite` witness and identifies the fault in its concrete image.
 
 `Clone.named` recovers every named generic instance and its original
 checked procedure at the same index in the image sent for rechecking.
