@@ -110,10 +110,7 @@ theorem Prediction.observes_iff (v : Prediction.valid pred) (ref : pred.referenc
 
 variable {S W : Type} {word : W → UInt64 → Prop} {fp : (p : Precision) → S → Raw p → Prop}
 
-/-- The IEEE scalar instructions, including bit interchange and sign change. -/
-def floating : ScalarOp S W → Bool
-  | .fromBits .. | .bits .. | .ofWord .. | .convert .. | .neg .. | .sqrt .. | .binary .. | .fma .. => true
-  | _ => false
+abbrev floating := @ScalarOp.floating S W
 
 /-- The operand relations select the mathematical result before a destination is written. -/
 inductive Instruction (word : W → UInt64 → Prop) (fp : (p : Precision) → S → Raw p → Prop) :

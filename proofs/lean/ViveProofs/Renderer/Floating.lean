@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Emission
+import ViveProofs.Renderer.Floating.Worker
 
 /-!
 # VC-007 · IEEE instructions in emitted C
@@ -12,4 +12,9 @@ The input slots must have corresponding C objects and the destination
 must be writable and distinct from other homes. The target assumption
 covers numerical results of strict floating operations. The analysis
 observes the raw result bits and the store.
+
+`certifyFile` checks an entire definition from the prepared lowering of
+captured source files. `issued_refinement` and `issued_canonical` give
+termination and result agreement for every declared input, with either
+permitted or canonical NaNs. `issued_status` covers every finite prefix.
 -/
