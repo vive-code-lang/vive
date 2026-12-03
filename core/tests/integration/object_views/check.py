@@ -16,7 +16,9 @@ SOURCE = HERE / 'access.vive'
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        pairs = [s for name in ('replace', 'increment', 'length', 'field_edit', 'update_batch', 'visit_sample') for s in (name, 'vive_' + name)]
+        names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
+                 'visit_sample', 'copy_history')
+        pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
         subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
@@ -61,6 +63,24 @@ def main():
             observed.check_returncode()
             ref = json.loads(observed.stdout)
             assert ref['result'] == result and ref['mutableBytes'] == [list(expected)]
+        fn = dll.vive_copy_history
+        fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(short)], c.c_bool
+        first = row + bytes(8)
+        for last, index, expected in (
+            (row, 1, row[:4] + row[6:] * 2),
+            (row, 2, None),
+            (bytes([2]) + row[1:], 1, None),
+            (row[:2] + b'\xff\x7f' + row[4:], 1, None),
+        ):
+            data = first + last + bytes(8)
+            backing = (word * 4).from_buffer_copy(data)
+            out = short(71)
+            ok = fn(backing, len(data), index, c.byref(out))
+            assert ok == (expected is not None) and out.value == (-2 if ok else 71)
+            assert bytes(backing) == (first + expected + bytes(8) if ok else data)
+            ref = json.loads(subprocess.check_output([VIVE, 'opt', 'inspect', SOURCE, 'copy_history',
+                '--emit', 'reference', '--', 'hex:'+data.hex(), str(index)]))
+            assert ref['result'] == (-2 if ok else None) and ref['mutableBytes'] == [list(bytes(backing))]
         fn = dll.vive_field_edit
         fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(word)], c.c_bool
         entry = row + bytes(8)

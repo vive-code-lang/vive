@@ -27,6 +27,26 @@ fn length(data:bytes, offset:word, count:word) -> n:word
 
 record Entry repr C row:Sample stamp:word derive copy forget
 
+private proc singleton<T> in rows:mutview<T> index:word out?:mutview<T>@rows ok = out err =
+  view.project out rows index ?
+  return ok
+end
+
+proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
+  locals rows:mutview<Entry> history:mutview<i16> one:mutview<i16> cell:view<i16> value:i16
+  view.open rows data 0 2 ?
+  view.project history rows index row history ?
+  call singleton<i16> history index one ?
+  view.project cell one 0 ?
+  set index 0
+  view.read value cell index ?
+  drop cell
+  drop one
+  view.write history 0 value ?
+  view.read result history 0 ?
+  return ok
+end
+
 private fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
   rows[index].row.on = rows[1].row.on
   guard rows[index].stamp == 0

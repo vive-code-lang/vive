@@ -254,6 +254,14 @@ private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Str
     let target ← d.loan a (.view writable elem)
     let shape ← ObjectShape.ofType p.records elem
     return .object (.view target src (← w offset) (← w count) shape.layout)
+  | "view.project" :: a :: b :: index :: path =>
+    let src ← i b
+    let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"
+    let .view writable elem := (d.slot (← i a)).ty | throw "expected a typed view destination"
+    if writable && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
+    let dst ← d.loan a (.view writable elem)
+    let field ← ObjectShape.projection p.records outer elem path
+    return .object (.project dst src (← w index) field)
   | ["view.len", a, b] =>
     let src ← i b
     unless (d.slot src).ty matches .view .. do throw "expected a typed view"

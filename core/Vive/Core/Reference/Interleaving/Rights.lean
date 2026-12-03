@@ -33,6 +33,10 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
       Objects.fits p.records shape (FrameOccupancy.Composition.layout p.records (Check.slotAt q.decl src).ty)
   | .object (.view d src _ _ repr) => !editable q.decl d ||
       (editable q.decl src && width p.records q.decl src == 1 && width p.records q.decl d == repr.size)
+  | .object (.project d src _ pr) =>
+      decide (pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) &&
+        (!editable q.decl d || (editable q.decl src && width p.records q.decl src == pr.parent.layout.size &&
+          width p.records q.decl d == pr.layout.size))
   | .byteStore dst .. => editable q.decl dst && width p.records q.decl dst == 1
   | .call name _ xs _ => (p.findProc? name).any (fun child => decide (Delegates p.records q.decl child xs))
   | .openWindow w => !editable q.decl w.dst ||
@@ -46,7 +50,7 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
 def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr → Bool
   | .step (.lendOctets ..) .. | .step (.endLoans ..) .. | .step (.drop _) .. | .step (.clear _) .. => true
   | .step (.openWindow w) .. => w.dst != i || !temporary.contains i
-  | .step (.object (.view dst ..)) .. => dst != i || !temporary.contains i
+  | .step (.object (.view dst ..)) .. | .step (.object (.project dst ..)) .. => dst != i || !temporary.contains i
   | .step (.call name ts xs ws) y n => Schedule.preserves p d i (.step (.call name ts xs ws) y n) ||
       (!temporary.contains i && (p.findProc? name).any fun child =>
         child.decl.nativeLeaf.isNone && xs.zipIdx.all fun (slot,j) => slot != i || editable child.decl j)

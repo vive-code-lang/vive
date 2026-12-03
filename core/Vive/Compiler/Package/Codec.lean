@@ -200,6 +200,7 @@ deriving instance ToJson, FromJson for Core.WindowSeries
 deriving instance ToJson, FromJson for Core.WindowBorrow
 deriving instance ToJson, FromJson for Core.ObjectShape
 deriving instance ToJson, FromJson for Core.ObjectShape.Layout
+deriving instance ToJson, FromJson for Core.ObjectShape.Projection
 deriving instance ToJson, FromJson for Core.ObjectOp
 deriving instance ToJson, FromJson for Core.DestinationOp
 deriving instance ToJson, FromJson for Core.Operation
