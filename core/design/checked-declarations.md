@@ -196,6 +196,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
+| `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -214,7 +215,15 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
-An inserted jump can cost a worker a tick and make this check fail.
+An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
+`sourceInterleaving` checks whether repeating or omitting that tick gives
+the same visible execution. Each action keeps its tick number, the path
+from the root to its worker, and the entire tree and world after the step.
+All provider polls, joins and failed visits remain visible. For example,
+inspect `./dev coverage core/std/tests/sync/tasks.vive grouped`. Its linked
+worker takes an extra jump after releasing a loan. The interleaving proof
+allows that jump and the built-in round-robin schedule can allocate a
+different tick to the next action.
 
 ### What survives execution?
 
