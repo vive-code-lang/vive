@@ -158,7 +158,7 @@ theorem pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i
 end Asset
 
 private def light (rs : List Record) : Nat → Layout → Bool
-  | _, .reference _ | _, .scalar | _, .span | _, .bytes | _, .slice _ => true
+  | _, .word | _, .octet | _, .fp _ | _, .reference _ | _, .span | _, .bytes | _, .slice _ => true
   | fuel+1, .product ts => ts.all fun t => light rs fuel (layout rs t)
   | fuel+1, .choice tags => tags.all fun ts => light rs fuel (.product ts)
   | _, _ => false
