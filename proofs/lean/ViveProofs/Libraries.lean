@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.SearchWindow
 import ViveProofs.Libraries.IndexedSort
+import ViveProofs.Libraries.StructuralKeys
 import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
 import ViveProofs.Libraries.WordVector
