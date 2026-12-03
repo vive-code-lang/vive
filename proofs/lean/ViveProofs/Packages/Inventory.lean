@@ -98,11 +98,11 @@ private theorem original_instances (h : ConcreteImage.build p entry all rs = .ok
   cases done
   exact erase_names all _
 
-private theorem lower_names (h : lowerInstances p entry all false others = .ok (graph,named)) :
+private theorem lower_names (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named)) :
     named.map Prod.fst = all := by
   have same : Result.Ensures (fun pair => pair.2.map Prod.fst = all)
-      (lowerInstances p entry all false others) := by
-    unfold lowerInstances
+      (KeyLower.lowerInstances p entry all false others) := by
+    unfold KeyLower.lowerInstances
     simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, pure_bind, Result.ensures_bind]
     intro rs _ image made
     have names := original_instances made

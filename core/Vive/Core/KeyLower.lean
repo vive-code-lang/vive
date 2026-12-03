@@ -48,7 +48,7 @@ def KeyLower.requests (p : Checked) (all : List ProcInstance) : Result (List (Ke
         requests ← request p requests kind t
   return requests
 
-def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
+def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
     (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
   let requests ← KeyLower.requests p all
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
@@ -90,7 +90,7 @@ def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
 /-- Specialize the entry's reachable instances and derive ordinary checked
     key procedures. A reference caller can keep executable source bodies. -/
 def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
-  return (← lowerInstances p entry (← concreteInstances p entry) keepConcrete).1
+  return (← KeyLower.lowerInstances p entry (← concreteInstances p entry) keepConcrete).1
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when
@@ -98,7 +98,7 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
 def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × List (ProcInstance × String)) := do
   let all ← concreteInstances p entry
   if let some graph ← sourceGraph? p all then return (graph, [])
-  lowerInstances p entry all false
+  KeyLower.lowerInstances p entry all false
 
 /-- All roots of a batch share source-body decisions and the lexical index.
     A parameterized callee still resolves its own substitution and dispatch. -/
@@ -116,7 +116,7 @@ def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (Pro
       if inst.types.isEmpty then callee.get else p.selectCallees (← q.calleesAt inst.types)
     if let some graph ← KeyLower.sourceGraphWith p (fun n => (find n).map Prod.fst)
         (fun q => bodies[q.decl.name]?.any (·.2.1.get)) all then return (graph,[])
-    lowerInstances p entry all false
+    KeyLower.lowerInstances p entry all false
 
 /-- All native roots in a link share one concrete instantiation and method resolution. -/
 def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do
@@ -126,7 +126,7 @@ def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checke
     unless d.decl.params.isEmpty do throw s!"'{name}' requires concrete type arguments"
   let all ← p.instancesFrom (roots.map fun n => ⟨n,[]⟩)
   if let some graph ← sourceGraph? p all then return (graph,[])
-  lowerInstances p entry all false rest
+  KeyLower.lowerInstances p entry all false rest
 
 /-- A source graph keeps its own names. Specialization assigns private symbols
     and keeps the source instances available to diagnostic clients. -/
