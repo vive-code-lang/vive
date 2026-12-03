@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.TaskGroup.Workers.Agreement
-import Vive.Core.Reference.Library.TaskGroup.Recovery.Journal
+import Vive.Core.Reference.Library.TaskGroup.Group.Restored
 
-/-! A checked task lane consumes a suffix of its input queue. Each
-    callback's result occupies its original job index, including the
-    failing result that requests cancellation in a serial run. -/
+/-! Checked source-library task groups. A successful serial call
+    returns the unstarted job prefix and the tagged callback results
+    at the corresponding suffix indices. Refusal preserves its jobs,
+    token and held resources. -/
