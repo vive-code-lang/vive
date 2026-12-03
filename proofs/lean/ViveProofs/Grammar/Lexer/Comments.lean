@@ -5,6 +5,7 @@ import ViveProofs.Grammar.Lexer.Position
     at its first star-slash pair, including when its body contains another
     opener. The scanner advances by Unicode scalars inside both. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface (Site)
 open Vive.Surface.Lexer
 

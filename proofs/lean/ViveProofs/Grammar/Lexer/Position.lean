@@ -4,6 +4,7 @@ import ViveProofs.Grammar.Lexer.Matching
 /-! Source columns count Unicode scalars. A line feed advances the line
     and restarts at column one. Byte offsets advance by the UTF-8 width. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface (Site)
 
 def tick (site : Site) (c : Char) : Site :=

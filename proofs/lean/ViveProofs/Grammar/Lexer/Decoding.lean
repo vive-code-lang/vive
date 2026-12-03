@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Integer
 import ViveProofs.Grammar.Lexer.Numerals
-import ViveProofs.Grammar.Lexer.Prefix
+import ViveProofs.Text.Prefix
 
 /-! Bridge the scalar spelling of an integer token to the byte-based
     grammar used to specify its value. The token chosen by the production
     scanner can always be decoded by the production numeric reader. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface.Lexer
 
 private theorem digitValue_present (hex : Bool) (b : UInt8) :

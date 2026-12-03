@@ -6,6 +6,7 @@ import ViveProofs.Grammar.Lexer.Position
     one- and two-character punctuation. The two shifts can extend by a
     final percent sign. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface.Lexer
 
 def singles : List Char := "{}();,:.+*<>=!?/%&|^[]-@".toList

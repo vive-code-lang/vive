@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lexer
 import ViveProofs.Grammar.Identifier
 
 /-! The scanner may test a leading UTF-8 byte for an ASCII character.
     These tests implement the corresponding tests on the source scalar.
     Advancing by one byte after a successful ASCII test is exact. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface.Lexer
 
 def Ascii (c : Char) : Prop := c.toNat < 128
@@ -26,8 +28,8 @@ theorem Ascii.value (h : Ascii c) : (ascii c).toNat = c.toNat := by
   have bound : c.toNat < 128 := h
   omega
 
-theorem Ascii.lead (h : Ascii c) : Lexer.lead c = ascii c := by
-  unfold Lexer.lead
+theorem Ascii.lead (h : Ascii c) : Text.lead c = ascii c := by
+  unfold Text.lead
   simp only [String.utf8EncodeChar, narrow, h, ↓reduceIte, List.getElem_cons_zero]
   rfl
 
@@ -70,29 +72,6 @@ theorem lead_between (lo : Ascii a) (hi : Ascii b) :
     unfold Ascii at *
     omega
 
-theorem Suffix.forward (h : Suffix s i (c :: cs)) (small : Ascii c) : Suffix s (i+1) cs := by
-  simpa only [small.size] using h.tail
-
-theorem Suffix.head_eq (h : Suffix s i xs) (small : Ascii c) (nz : c.toNat ≠ 0) :
-    byteAt s i = ascii c ↔ xs.head? = some c := by
-  cases xs with
-  | nil =>
-    rw [h.eof]
-    have zero : (0 : UInt8) ≠ ascii c := by
-      intro eq
-      apply nz
-      rw [←small.value, ←eq]
-      rfl
-    simp [zero]
-  | cons x xs => rw [h.byte, lead_eq small]; simp
-
-theorem Suffix.pair_eq (h : Suffix s i (c :: cs)) (first : Ascii a) (second : Ascii b) (nz : b.toNat ≠ 0) :
-    (lead c == ascii a && byteAt s (i+1) == ascii b) ↔ c = a ∧ cs.head? = some b := by
-  simp only [Bool.and_eq_true, beq_iff_eq, lead_eq first]
-  constructor <;> rintro ⟨rfl, hit⟩
-  · exact ⟨rfl, ((h.forward first).head_eq second nz).mp hit⟩
-  · exact ⟨rfl, ((h.forward first).head_eq second nz).mpr hit⟩
-
 theorem lead_letter (c : Char) : letter (lead c) ↔ Lexical.Initial c := by
   simp only [letter, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
     lead_eq (d := '_') (by decide),
@@ -126,6 +105,40 @@ theorem Digit.ascii (h : Digit hex c) : Ascii c := by
   rcases h with ⟨_, up⟩ | ⟨_, (⟨_, up⟩ | ⟨_, up⟩)⟩ <;>
     exact Nat.lt_of_le_of_lt up (by decide)
 
+end ViveProofs.Grammar.Lexer
+
+namespace ViveProofs.Text
+open Vive.Surface.Lexer ViveProofs.Grammar.Lexer
+
+theorem Suffix.byte (h : Suffix s i (c :: cs)) : byteAt s i = lead c := by
+  rw [byteAt, dif_pos h.inside, h.getByte]
+
+theorem Suffix.eof (h : Suffix s i []) : byteAt s i = 0 := by
+  simp [byteAt, h.empty]
+
+theorem Suffix.forward (h : Suffix s i (c :: cs)) (small : Ascii c) : Suffix s (i+1) cs := by
+  simpa only [small.size] using h.tail
+
+theorem Suffix.head_eq (h : Suffix s i xs) (small : Ascii c) (nz : c.toNat ≠ 0) :
+    byteAt s i = ascii c ↔ xs.head? = some c := by
+  cases xs with
+  | nil =>
+    rw [h.eof]
+    have zero : (0 : UInt8) ≠ ascii c := by
+      intro eq
+      apply nz
+      rw [←small.value, ←eq]
+      rfl
+    simp [zero]
+  | cons x xs => rw [h.byte, lead_eq small]; simp
+
+theorem Suffix.pair_eq (h : Suffix s i (c :: cs)) (first : Ascii a) (second : Ascii b) (nz : b.toNat ≠ 0) :
+    (lead c == ascii a && byteAt s (i+1) == ascii b) ↔ c = a ∧ cs.head? = some b := by
+  simp only [Bool.and_eq_true, beq_iff_eq, lead_eq first]
+  constructor <;> rintro ⟨rfl, hit⟩
+  · exact ⟨rfl, ((h.forward first).head_eq second nz).mp hit⟩
+  · exact ⟨rfl, ((h.forward first).head_eq second nz).mpr hit⟩
+
 theorem Suffix.has_digit (h : Suffix s i xs) :
     numericDigit (byteAt s i) hex ↔ ∃ c cs, xs = c :: cs ∧ Digit hex c := by
   cases xs with
@@ -134,4 +147,4 @@ theorem Suffix.has_digit (h : Suffix s i xs) :
     cases hex <;> simp <;> decide
   | cons c cs => simp [h.byte, lead_numeric]
 
-end ViveProofs.Grammar.Lexer
+end ViveProofs.Text

@@ -5,6 +5,7 @@ import ViveProofs.Grammar.Lexer.Matching
     decimal digit or a lowercase 0x followed by a hexadecimal digit.
     A separator belongs to the token exactly between successive digits. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface.Lexer
 
 inductive DigitTail (hex : Bool) : List Char → Prop

@@ -4,6 +4,7 @@ import ViveProofs.Grammar.Lexer.Matching
 /-! A leading name or keyword consumes the maximal ASCII identifier
     spelling under S-LEX-001. Keyword recognition is a later decision. -/
 namespace ViveProofs.Grammar.Lexer
+open ViveProofs.Text
 open Vive.Surface.Lexer
 
 private def continuation (c : Char) := Lexical.Subsequent c false
