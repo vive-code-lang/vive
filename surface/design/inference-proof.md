@@ -271,6 +271,19 @@ the singleton `spawn` mask on a public task parent. `graph_parent`
 establishes its emitted return type using the same graph certificate.
 [Captured module names](../../proofs/lean/ViveProofs/Effects/Link/Graph.lean)
 
+`restored_distinct` proves that all returned function names are unique
+after capture restoration and frontend admission. Projection expansion
+emits each claimed name in order. Qualification distinguishes same-named
+declarations in different modules, and specialization assigns distinct
+keys to the generated instances. `restored_index` identifies the exact
+worker-table entry of a published procedure. For each reachable helper
+with a non-template statement body, `restored_helper` establishes the
+access policy and absence of nested scopes on the authored body.
+`SourcePolicy.same_store` identifies the original edit parameter used by
+any two stores in that body.
+[Name uniqueness](../../proofs/lean/ViveProofs/Effects/Link/Identity.lean) ·
+[Worker identity](../../proofs/lean/ViveProofs/Scheduling/Workers/Identity.lean)
+
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing
 site and group, with the scope body transformed by the exact module
