@@ -148,6 +148,18 @@ def packed_frames():
 
 
 def interleaved_frames():
+    # The late read can see the preceding record, the current stamp, or a disjoint stream.
+    for base, size in ((2, 136), (5, 136), (136, 268), (136, 228)):
+        dst = bytes(i % 256 for i in range(size))
+        after = bytearray(dst)
+        for i in range(33):
+            pos = 4*i
+            after[pos+4:pos+6] = bytes([0x71, i])
+            if pos + base >= size:
+                break
+            after[pos+6] = after[pos+base]
+        yield Frame("stamp_pairs", (), dst, (base, 33), base + 32*4 < size, bytes(after))
+
     src = bytes(range(1, 34))
     for size, reject in ((264, 0), (264, 19), (167, 0)):
         # A call validates all eight bytes before its first store. A marker
