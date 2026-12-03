@@ -17,9 +17,11 @@ structure Products where
   lowering : Thunk (Result Native.Lowering)
   external : Thunk (Result C.Export)
 
+def publicRequest : Rendered.Request := {symbol := "vive_entry"}
+
 def products (input graph : Checked) (root : String) : Products := {
   lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
-  external := Thunk.mk fun _ => ({symbol := "vive_entry"} : Rendered.Request).emit input root }
+  external := Thunk.mk fun _ => publicRequest.emit input root }
 
 private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=
   let paired := mode matches .paired
