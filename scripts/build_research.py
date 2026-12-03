@@ -123,10 +123,6 @@ The {len(all_ids)} extracted mechanism records map to {', '.join(all_ids)}. Evid
     audit += ['', '## Unresolved evidence and experiments', '',
               'Full original CHILL and DiBOL semantic verification, original S normative material, and deeper Curl implementation evidence remain open. Some publisher pages were blocked and reviewed through web extracts; see data/web-evidence.json. No historical compiler was inferred to support current Wasm. All 100 entries retain unrun quantitative and agent experiments. These gaps constrain adoption claims, not inventory coverage.']
     write(DOCS / '02-language-audit.md', '\n'.join(audit))
-    progress = json.loads((DOCS / 'PROGRESS.json').read_text())
-    progress.update(phase='catalogue-synthesis', dossiers_reviewed=100,
-                    evidence_gaps=[x['number'] for x in ledger if x['review_status'].endswith('gaps')])
-    write(DOCS / 'PROGRESS.json', json.dumps(progress, indent=2))
     # Synthesis begins only after every inventory entry has been emitted and reviewed.
     findings, matrix = [], []
     for kind, registry in [('PRO', PROS), ('CON', CONS)]:
@@ -156,7 +152,12 @@ The {len(all_ids)} extracted mechanism records map to {', '.join(all_ids)}. Evid
     write(DATA / 'design-coverage.json', json.dumps(matrix, indent=2))
     with (DATA / 'design-coverage.csv').open('w', newline='') as file:
         writer = csv.DictWriter(file, fieldnames=list(matrix[0])); writer.writeheader(); writer.writerows(matrix)
-    progress.update(phase='phase-3-additional-research', catalogues=dict(pros=len(PROS), cons=len(CONS)))
+    progress = json.loads((DOCS / 'PROGRESS.json').read_text())
+    progress.update(
+        dossiers_reviewed=len(ledger),
+        evidence_gaps=[row['number'] for row in ledger if row['review_status'].endswith('gaps')],
+        catalogues=dict(pros=len(PROS), cons=len(CONS)),
+    )
     write(DOCS / 'PROGRESS.json', json.dumps(progress, indent=2))
     print(f'100 dossiers; {len(PROS)} pros; {len(CONS)} cons; {len(matrix)} design dispositions')
 

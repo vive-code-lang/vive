@@ -42,3 +42,15 @@ The proposed application comparison required equivalent behavior in serialized d
 The Rust baseline CLI occupied 60,249,696 bytes. Its enabled features differed from the Go build, which prevented a like-for-like size comparison. The Rust binary contained 852 families of repeated generic code totaling 10.3 MB. The study proposed measuring how much of that code could be shared in destruction and sorting routines. [Baseline builds and attribution](15-defra-baselines.md)
 
 A wrapping-add primitive passed a native comparison against the pinned stored-document merge code. The team proposed testing canonical encoding and integration through the database's actual callers. The [first-port contract](research/defradb-2026-10-25/first-port-contract.md) specified an index planner and probe policy with Rust retaining storage and execution. The [decision ledger](research/defradb-2026-10-25/language-decisions.md) ties those proposals to their acceptance criteria.
+
+## Correct a generated page
+
+For an editorial correction, edit the generating source and rebuild from the retained data. Run the matching command from the repository root with Python 3. Review the changed pages alongside the source. For a new measurement, follow the [experiment guide](../../experiments/README.md) and the [evidence storage guide](../artifacts/README.md).
+
+| Page to correct | Source of the text | Rebuild from saved inputs |
+| --- | --- | --- |
+| Language dossiers, audit and findings | [Dossier records](../../scripts/audit_data.py), [finding definitions](../../scripts/catalogue_data.py) and [dossier generator](../../scripts/build_research.py) | `make research PYTHON=python3` also rebuilds the requirements and summaries that depend on these records. |
+| Requirements and design decisions | [Requirement definitions and matrix generator](../../scripts/build_matrices.py) | `python3 scripts/build_matrices.py` |
+| Feasibility results and bibliography | [Report generator](../../scripts/build_results.py) | `python3 scripts/build_results.py` |
+| Binary size study | [Size report generator](../../scripts/build_size_report.py) | `python3 scripts/build_size_report.py` |
+| DefraDB baseline builds | [Baseline report generator](../../scripts/build_defra_report.py) | `python3 scripts/build_defra_report.py` |
