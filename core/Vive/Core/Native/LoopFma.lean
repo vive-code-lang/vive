@@ -11,7 +11,7 @@ def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id
   let n := e.place c.bound
   let views := [e.place c.left, e.place c.right]
   let affordable := views.map fun v => v ++ ".len / 256 <= " ++ n
-  let scans := views.map fun v => Scan.Kernel.finite.symbol e.toModule ++ "((vv_bytes){" ++ v ++ ".data, " ++ v ++ ".len})"
+  let scans := views.map fun v => Scan.Kernel.finite.symbol e.toModule ++ "(VV_LITERAL(vv_bytes){" ++ v ++ ".data, " ++ v ++ ".len})"
   let test := String.intercalate " && " ([n ++ " >= 8"] ++ affordable ++ scans)
   return .whenTarget finiteFmaTarget ("  const bool vv_finite_inputs = " ++ test ++ ";")
 
@@ -28,7 +28,7 @@ def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement
     s!"{i} <= {v}.len && {n} <= ({v}.len - {i}) / {stride}"
   let test := String.intercalate " && " [n ++ " != 0", "((" ++ first ++ " | " ++ second ++ ") & 3) == 0",
     interval first left, interval second right]
-  let pack := fun fields => "(pack_words){" ++ String.intercalate ", " fields ++ "}"
+  let pack := fun fields => "VV_LITERAL(pack_words){" ++ String.intercalate ", " fields ++ "}"
   let load := fun view pos => pack <| (List.range lanes).map fun lane =>
     readValue .u32le (s!"{view}.data + {pos} + group * {stride} + {4*lane}")
   let stores := variables.zipIdx.map fun (v,k) => s!"{v} = bits[{k}];"
