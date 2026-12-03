@@ -29,6 +29,17 @@ The `run` table reports median time in ns/byte for each implementation. Its `aft
 
 Pass the same names, quoted patterns or area flags to `check`, `run` or `prepare`. A pattern combined with `--area` searches that area's default cases. With no selection arguments, the runner uses the default suite. For `--built` or `--prepared`, the selection is limited to cases saved in that directory.
 
+## Fetch application inputs
+
+The default suite includes procedures from the [FFmpeg](https://github.com/vive-code-lang/ffmpeg) and [DefraDB](https://github.com/vive-code-lang/defradb) projects. To build these cases in a fresh Vive checkout, fetch the [pinned revisions](inputs.py) from the repository root. You can request either project individually.
+
+```sh
+./benchmarks/bench inputs ffmpeg defradb
+./benchmarks/bench check --area ffmpeg --area defradb --out "$bench_dir/applications"
+```
+
+The first command uses Git to populate `ports/ffmpeg` and `ports/defradb` from their respective projects. Only the application source subtrees are checked out. Run it again after updating Vive to apply any new pins. If a change conflicts with a local edit, move the edited directory aside and retry. Application revisions and local edits to tracked sources are recorded in the `applications` field of the prepared manifest, verification and timing reports. The build and timing commands use local files, so a prepared directory can run offline on another host. The `core`, `stdlib` and `surface` native cases have their inputs in this checkout.
+
 ## Compare alternatives
 
 To measure the effect of Vive's loop lowering on the byte sum, export the same source twice. The `before` export uses the default compiler passes, and the `after` export disables loop lowering. Clang compiles both generated C files with the same host flags. For a revision comparison, replace the two `.` arguments with paths to the baseline and candidate checkouts and omit `--after-without loop-lowering`. The runner takes the workload from the checkout where you invoke it and the compiler and runtime from each selected revision. [Optimizer guide](../core/tools/optimizer.md)
