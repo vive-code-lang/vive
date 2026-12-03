@@ -135,9 +135,9 @@ def normalized (facts : Point) (i : Instr) : Instr :=
   | .step op y n => route <| fold facts.shape (substitute (Homes.original facts.copies.get) op) y n
   | _ => i
 
-theorem normalize (h : Holds rs facts s) :
+theorem normalize (h : Holds facts s) :
     perform (normalized facts i) policy s m = perform i policy s m := by
-  obtain ⟨⟨_,seen⟩,aliases⟩ := h
+  obtain ⟨⟨_,seen⟩,aliases,_⟩ := h
   cases i <;> try rfl
   case step op y n =>
     dsimp only [normalized]
@@ -145,28 +145,28 @@ theorem normalize (h : Holds rs facts s) :
     simp only [perform,substituted aliases]
 
 def Equivalent (facts : Point) (i j : Instr) :=
-  ∀ {rs s policy m}, Holds rs facts s → perform i policy s m = perform j policy s m
+  ∀ {s policy m}, Holds facts s → perform i policy s m = perform j policy s m
 
 theorem Local.rewrite (h : Local m facts j k) (ord : ordinary i) (eq : Equivalent facts i j) :
     Local m facts i k := by
   refine ⟨ord,h.right,?_,?_⟩
-  · intro _ _ _ _ known clean
+  · intro _ _ _ known clean
     rw [eq known]
     exact h.step known clean
-  · intro _ _ _ _ _ known clean run
+  · intro _ _ _ _ known clean run
     exact h.clean known clean ((eq known).symm.trans run)
 
 /-- First compare the instruction directly. This keeps the copy analysis
 lazy for bodies whose operations are already identical after projection. -/
-def checkWords (m : Visibility.Mask) (facts : Point) (i j : Instr) : Option (PLift (Local m facts i j)) := do
+def checkCanonical (m : Visibility.Mask) (facts : Point) (canonical : Instr → Instr)
+    (correct : ∀ i, Equivalent facts i (canonical i)) (i j : Instr) : Option (PLift (Local m facts i j)) := do
   if let some h := checkLocal m facts i j then return h
   if ord : ordinary i then
-    let source := normalized facts i
-    if let some h := checkLocal m facts source j then
-      return ⟨h.down.rewrite ord (fun known => (normalize known).symm)⟩
-    if same : source = normalized facts j then
+    let source := canonical i
+    if let some h := checkLocal m facts source j then return ⟨h.down.rewrite ord (correct i)⟩
+    if same : source = canonical j then
       let h ← checkLocal m facts j j
-      return ⟨h.down.rewrite ord (fun known => by rw [← normalize (i := i) known,← normalize (i := j) known,← same])⟩
+      return ⟨h.down.rewrite ord (fun known => by rw [correct i known,correct j known,←same])⟩
   none
 
 end Vive.Compiler.Optimization

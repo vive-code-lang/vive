@@ -204,6 +204,7 @@ structure Script where
   reads : List ReadUse := []
   predicates : List Predicate := []
   counts : List Surface.Frame.CountLoop := []
+  literals : Std.HashMap String Vive.Source.Declaration := {}
 
 private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Line)
     (call : Option (Op × Check.Continuation)) : Result Statement := do
@@ -269,7 +270,8 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList}
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList,
+          literals := s.literals}
 
 /-- Elaborate tokens in the defining lexical environment. No checked body,
     PC, slot index or instruction is an input to the source reader. -/

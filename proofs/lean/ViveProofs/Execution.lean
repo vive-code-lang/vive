@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Provider.Environment
 import Vive.Core.Reference.Typing.Control
+import Vive.Core.Reference.Typing.Scalar
 import ViveProofs.Execution.Dispatch
 import ViveProofs.Execution.Ledger
 import ViveProofs.Execution.Frames

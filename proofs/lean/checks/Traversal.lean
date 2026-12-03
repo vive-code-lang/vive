@@ -54,6 +54,10 @@ fn total xs:span -> answer
   -- Token 11 encodes the empty JSON array and its newline.
   unless row.contents 11 == some [91,93,10] && (row.contents 13).isNone do
     throwError "wrong row endpoints or contents"
+  let declarations := body.script.literals
+  let some raw := declarations[row.payload.name]? | throwError "missing authored rows"
+  if row.issued (declarations.insert row.payload.name {raw with body := raw.body.reverse}) then
+    throwError "accepted a reordered literal declaration"
   let wrong := {row with payload := {row.payload with words := #[0]}}
   if (Iteration.certify {range with row := some wrong} body width).isOk then
     throwError "accepted different table contents from the selected worker"

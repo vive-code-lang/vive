@@ -17,14 +17,14 @@ def plain : Op → Bool
   | .protocol .. | .joinStart | .call .. => false
   | _ => true
 
-theorem Point.jump (point : Point plan id g d q pc x) (site : q.code[pc]? = some (.jump dst)) :
-    Point plan id g d q dst x := by
+theorem Point.jump (point : Point plan id g d q pc x cursor) (site : q.code[pc]? = some (.jump dst)) :
+    Point plan id g d q dst x cursor := by
   obtain ⟨_, held, edge⟩ := point.read site
   exact .at point.member edge held
 
-theorem Point.next (point : Point plan id g d q pc x) (site : q.code[pc]? = some (.step op yes no))
+theorem Point.next (point : Point plan id g d q pc x cursor) (site : q.code[pc]? = some (.step op yes no))
     (ordinary : plain op) (allowed : ok = true ∨ op.canTakeFailure) :
-    Point plan id g d q (if ok then yes else no) x := by
+    Point plan id g d q (if ok then yes else no) x cursor := by
   obtain ⟨t, held, edge⟩ := point.read site
   have edges : Arrives q (plan.atProc q) yes t ∧ (op.canTakeFailure → Arrives q (plan.atProc q) no t) := by
     unfold Typing.Authorized at edge
@@ -56,18 +56,18 @@ private theorem proc_name (found : p.findProc? n = some q) : q.decl.name = n := 
   have name := List.find?_some found
   exact eq_of_beq name
 
-theorem Point.declined (point : Point plan id g d q pc x)
+theorem Point.declined (point : Point plan id g d q pc x cursor)
     (site : q.code[pc]? = some (.step (.call name ts xs ws) yes no)) (preflight : ws ≠ []) :
-    Point plan id g d q no x := by
+    Point plan id g d q no x cursor := by
   obtain ⟨_, held, _, _, _, _, _, _, _, fail⟩ := point.read site
   exact .at point.member (fail (by simpa using preflight)) held
 
-theorem Point.call (point : Point plan id g d q pc x) (valid : (model id).world g)
+theorem Point.call (point : Point plan id g d q pc x cursor) (valid : (model id).world g)
     (site : q.code[pc]? = some (.step (.call name ts xs ws) yes no)) (found : p.findProc? name = some callee) :
     let k := Capabilities.callCut q pc callee.decl
     ∃ pass keep l r retained, Scheduler.partition k x = .ok (pass,keep) ∧
-      (model id).family k d l r ∧ Point plan id g l callee 0 pass ∧
-      Held id r retained keep g ∧ Resume plan q callee k retained yes no := by
+      (model id).family k d l r ∧ Point plan id g l callee 0 pass cursor ∧
+      Held id r retained keep g cursor ∧ Resume plan q callee k retained yes no := by
   obtain ⟨t,held,_,target,parts,split,enter,faults,resume,_⟩ := point.read site
   cases found.symm.trans target
   simp only [Capabilities.callCut, read_cut]
@@ -77,29 +77,29 @@ theorem Point.call (point : Point plan id g d q pc x) (valid : (model id).world 
   rw [proc_name found] at may
   exact ⟨point.fault_rule site aware may, faults may⟩
 
-private theorem Point.dispatch (point : Point plan id g d q pc x)
+private theorem Point.dispatch (point : Point plan id g d q pc x cursor)
     (site : q.code[pc]? = some (.step .joinStart yes no)) :
-    ∃ s t, Parallel.site q pc = .ok s ∧ Held id d t x g ∧ Typing.Fork p q (plan.atProc q) s t := by
+    ∃ s t, Parallel.site q pc = .ok s ∧ Held id d t x g cursor ∧ Typing.Fork p q (plan.atProc q) s t := by
   obtain ⟨_, held, _, lookup, grant⟩ := point.read site
   cases h : Parallel.site q pc <;> rw [h] at lookup
   · contradiction
   cases lookup
   exact ⟨_,_,rfl,held,grant⟩
 
-theorem Point.unstarted (point : Point plan id g d q pc x)
+theorem Point.unstarted (point : Point plan id g d q pc x cursor)
     (site : q.code[pc]? = some (.step .joinStart yes no)) (conditional : q.decl.body[pc]!.totalFork = false) :
-    Point plan id g d q no x := by
+    Point plan id g d q no x cursor := by
   obtain ⟨s,t,found,held,_,_,_,_,_,_,_,_,_,stays⟩ := point.dispatch site
   obtain ⟨gate,ins,_⟩ := ParallelReturn.site_calls q pc s found
   cases site.symm.trans ins
   exact .at point.member (stays (by simp [gate, ← total, conditional])) held
 
-theorem Point.fork (point : Point plan id g d q pc x) (valid : (model id).world g)
+theorem Point.fork (point : Point plan id g d q pc x cursor) (valid : (model id).world g)
     (site : Parallel.site q pc = .ok s)
     (left : p.findProc? s.left.name = some a) (right : p.findProc? s.right.name = some b) :
     let k := Capabilities.forkCut q s a.decl b.decl
     ∃ l r u v, Scheduler.partition k x = .ok (u,v) ∧ (model id).family k d l r ∧
-      Point plan id g l a 0 u ∧ Point plan id g r b 0 v ∧ Join plan q a b k s := by
+      Point plan id g l a 0 u cursor ∧ Point plan id g r b 0 v cursor ∧ Join plan q a b k s := by
   obtain ⟨_,ins,_⟩ := ParallelReturn.site_calls q pc s site
   obtain ⟨_,t,found,held,_,lf,_,rf,parts,split,enterL,enterR,done,_⟩ := point.dispatch ins
   cases site.symm.trans found
@@ -114,18 +114,18 @@ theorem Point.fork (point : Point plan id g d q pc x) (valid : (model id).world 
   exact point.fault_rule ins aware s (by simp [site,Except.toOption])
 
 theorem Resume.rejoin (resume : Resume plan q callee k t yes no)
-    (left : Held id l (exits callee.decl ok) x g) (right : Held id r t y g)
+    (left : Held id l (exits callee.decl ok) x g cursor) (right : Held id r t y g cursor)
     (family : (model id).family k d l r) (valid : (model id).world g) (member : q ∈ p.procs) (tail) :
-    ∃ z, Scheduler.rejoin k x y = .ok z ∧ Point plan id g d q (if ok then yes else no) (tailLocal tail x z) := by
+    ∃ z, Scheduler.rejoin k x y = .ok z ∧ Point plan id g d q (if ok then yes else no) (tailLocal tail x z) cursor := by
   obtain ⟨_,join,after⟩ := resume.ordinary ok
   obtain ⟨z,run,held⟩ := left.rejoin right family valid join
   exact ⟨z,run,.at member after (left.tailLocal held)⟩
 
 theorem Join.rejoin (join : Join plan q lp rp k s)
-    (left : Ready plan id g l lp (.returned (.returned a xs) u lb))
-    (right : Ready plan id g r rp (.returned (.returned b ys) v rb))
+    (left : Ready plan id g l lp (.returned (.returned a xs) u lb) cursor)
+    (right : Ready plan id g r rp (.returned (.returned b ys) v rb) cursor)
     (family : (model id).family k d l r) (valid : (model id).world g) (member : q ∈ p.procs) :
-    ∃ z, Scheduler.rejoin k u v = .ok z ∧ Point plan id g d q (s.continuation a b) z := by
+    ∃ z, Scheduler.rejoin k u v = .ok z ∧ Point plan id g d q (s.continuation a b) z cursor := by
   obtain ⟨_,merge,after⟩ := join.merged a b
   obtain ⟨z,run,held⟩ := left.returned.rejoin right.returned family valid merge
   exact ⟨z,run,.at member after held⟩

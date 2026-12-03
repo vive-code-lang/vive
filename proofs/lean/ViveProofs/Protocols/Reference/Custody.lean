@@ -21,7 +21,7 @@ def owners : Task → List Nat
   | .returned _ x _ => live x
   | .joining a _ _ left right => (owners left ++ owners right) ++ parked a.saved
 
-private theorem stack_accounts (stack : Stack plan id g base root d q ks ss)
+private theorem stack_accounts (stack : Stack plan id g base root d q ks ss cursor)
     (local_ : accounts id d.2.2 ids g.2.2) : accounts id base.2.2 (ids ++ parked ss) g.2.2 := by
   induction stack generalizing ids with
   | root => simpa [parked] using local_
@@ -29,7 +29,7 @@ private theorem stack_accounts (stack : Stack plan id g base root d q ks ss)
     have joined := ih (merge_accounts split.2.2 local_ (local_accounts frame.fit.2.2))
     simpa [parked,List.append_assoc] using joined
 
-theorem task_accounts (ready : Ready plan id g d q t) (aware : FaultAware plan) :
+theorem task_accounts (ready : Ready plan id g d q t cursor) (aware : FaultAware plan) :
     accounts id d.2.2 (owners t) g.2.2 := by
   induction ready with
   | active stack point =>

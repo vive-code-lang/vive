@@ -18,7 +18,7 @@ def NoFault : Task → Prop
   | .returned (.fault _) .. => False
   | .joining _ _ _ l r => NoFault l ∧ NoFault r
 
-theorem Ready.noFault (h : Ready plan id g d q t) (aware : FaultAware plan)
+theorem Ready.noFault (h : Ready plan id g d q t cursor) (aware : FaultAware plan)
     (safe : q.decl.name ∉ plan.faulty ∨ d.2.1 ≠ none ∨ d.2.2 ≠ none) : NoFault t := by
   induction h with
   | active | done => trivial
@@ -32,7 +32,7 @@ theorem Ready.noFault (h : Ready plan id g d q t) (aware : FaultAware plan)
     obtain ⟨left,right⟩ := join.ordinary aware
     exact ⟨il (.inl left),ir (.inl right)⟩
 
-theorem Ready.mandatory {grants : Grants} (h : Ready plan id g grants.territory q t) (aware : FaultAware plan)
+theorem Ready.mandatory {grants : Grants} (h : Ready plan id g grants.territory q t cursor) (aware : FaultAware plan)
     (must : grants.publication ∨ grants.transaction) : NoFault t := by
   apply h.noFault aware
   right
@@ -40,7 +40,7 @@ theorem Ready.mandatory {grants : Grants} (h : Ready plan id g grants.territory 
   · left; simp [Grants.territory, Runtime.Service.granted, pub]
   · right; simp [Grants.territory, Runtime.Service.granted, txn]
 
-private theorem terminal_bare {grants : Grants} (h : Held id grants.territory bare x g) :
+private theorem terminal_bare {grants : Grants} (h : Held id grants.territory bare x g cursor) :
     grants.terminal bare := by
   obtain ⟨pub,txn,_⟩ := h.absent
   have a : grants.publication = false := by
@@ -52,7 +52,7 @@ private theorem terminal_bare {grants : Grants} (h : Held id grants.territory ba
 /-- All stops retire the grants. An explicit fault is possible only
     after the current and parked grant contexts are empty. -/
 theorem Entry.stopped (entry : Entry p q grants) (aware : FaultAware plan)
-    (ready : Ready plan id g grants.territory q (.returned stop x banks))
+    (ready : Ready plan id g grants.territory q (.returned stop x banks) cursor)
     (world : (model id).world g) : Retired grants id x g := by
   cases stop with
   | returned => exact entry.retired ready world

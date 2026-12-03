@@ -49,7 +49,7 @@ inductive Saved (source : Program) (p : Checked) (workers : List Worker) (n : Na
         (⟨⟨b,pc,erase body.mask s⟩,args,parents,y,z⟩::ls)
 
 def Ready (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) :=
-  ∀ seed, Saved source p workers n f.proc.decl.args.length seed ks ls → Holds p.records (shapes source p f.proc f.pc seed) f.slots
+  ∀ seed, Saved source p workers n f.proc.decl.args.length seed ks ls → Holds (shapes source p f.proc f.pc seed) f.slots
 
 inductive Active (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
     Frame → List Continuation → Frame → List Continuation → Prop where
