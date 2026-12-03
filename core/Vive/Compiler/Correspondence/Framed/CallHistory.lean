@@ -44,6 +44,22 @@ abbrev InvocationPlan.Executes (site : InvocationPlan) (src : Frame.Source) (pro
     prepareCall slots args inv.windows = prepareCall slots args ws ∧
     site.Timeline program q inv policy start slots events
 
+/-- At an intermediate instruction, including a refusing one, every
+    earlier argument boundary has been visited once by the current
+    evaluation. All later boundaries are still pending. -/
+theorem Body.Properties.argument_prefix (checked : b.Properties) (plan : readProgram s q.decl.origin = .ok p)
+    (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots events) :
+    ∃ i, Reached (Frame.Expansion.source b) q i pc ∧
+      ∀ site ∈ p.calls.toList, ∀ inv, site.call b.script = .ok inv →
+        Frame.Order.Within (site.stages b.script inv.pc).start inv.pc i →
+        site.Prefix (Frame.Expansion.source b) q inv policy start slots events i := by
+  obtain ⟨i,at_,history⟩ := b.ordered.project size visit
+  refine ⟨i,at_,?_⟩
+  intro site mem inv call active
+  obtain ⟨_,here,_,_,_,timed,_⟩ := checked.calls p plan site mem
+  cases Except.ok.inj (here.symm.trans call)
+  exact timed.prefix history active
+
 theorem Body.Properties.invocation (checked : b.Properties) (plan : readProgram s q.decl.origin = .ok p)
     (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots events)
     (call : q.code[pc]? = some (.step (.call n ts args ws) yes no)) :
@@ -69,11 +85,15 @@ def Entered (plan : InvocationPlan) (context : Frame.Order.Program) (q : Checked
     ∀ v, mode.load (seen pc).slots src = .ok v ↔
       entered[pos]? = some (some v)
 
+def Arrived (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+    (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots)
+    (seen : Nat → Frame.Order.Visit) : Prop :=
+  ∀ (i : Nat) e place fields, plan.arguments.expanded[i]? = some e → plan.arguments.scope.observation e = some (place,fields) →
+    plan.Entered context q inv policy start events entered seen i place fields
+
 def Issued (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots) : Prop :=
-  ∃ seen, plan.InOrder context.script seen ∧
-    ∀ (i : Nat) e place fields, plan.arguments.expanded[i]? = some e → plan.arguments.scope.observation e = some (place,fields) →
-      plan.Entered context q inv policy start events entered seen i place fields
+  ∃ seen, plan.InOrder context.script seen ∧ plan.Arrived context q inv policy start events entered seen
 
 def Received (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots) : Prop :=
@@ -88,12 +108,13 @@ theorem Issued.plain {plan : InvocationPlan} (h : plan.Issued context q inv poli
 
 /-- The same ordered visits supply ordinary words and the references
     issued from their owners during argument evaluation. -/
-theorem Timeline.issued {plan : InvocationPlan} {inv : Invocation}
+theorem Timeline.arrived {plan : InvocationPlan} {inv : Invocation}
     (timeline : plan.Timeline context q inv policy start out events)
     (ready : prepareCall out inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) :
-    plan.Issued context q inv policy start events (entrySlots callee actual) := by
-  obtain ⟨seen,order,slots⟩ := timeline
-  refine ⟨seen,order,?_⟩
+    ∃ seen, plan.Staged context q inv policy start out events seen ∧ plan.InOrder context.script seen ∧
+      plan.Arrived context q inv policy start events (entrySlots callee actual) seen := by
+  obtain ⟨seen,order,sequence_,slots⟩ := timeline
+  refine ⟨seen,sequence_,order,?_⟩
   intro i e place fields wrote name
   obtain ⟨x,f,pos,slot,loc,field,key,formal,reads⟩ := slots i e wrote
   obtain ⟨r,read,eq,role⟩ := Arguments.observed wrote loc name
@@ -105,6 +126,13 @@ theorem Timeline.issued {plan : InvocationPlan} {inv : Invocation}
   intro v
   rw [←value]
   exact Frame.prepared_value_iff arg plain ready
+
+theorem Timeline.issued {plan : InvocationPlan} {inv : Invocation}
+    (timeline : plan.Timeline context q inv policy start out events)
+    (ready : prepareCall out inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) :
+    plan.Issued context q inv policy start events (entrySlots callee actual) := by
+  obtain ⟨seen,_,ok⟩ := timeline.arrived ready callee
+  exact ⟨seen,ok⟩
 
 /-- A plain word name in the expanded source argument list has a
     lexical read. On successful preflight that value is the callee's

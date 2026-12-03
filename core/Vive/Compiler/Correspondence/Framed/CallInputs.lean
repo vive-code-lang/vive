@@ -74,6 +74,10 @@ private def pass (term : Input) (ty : String) : Read String := do
 
 private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
+  let begin_ ← checkpoint arg.term.site
+  let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
+    let ready ← checkpoint arg.term.site
+    return (NamedInput.mk f.name name read_ begin_ ready,held)
   if let .unary marker e := arg.term then
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
@@ -81,8 +85,8 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
         let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
         let first ← checkpoint marker.toSite
         let loan ← borrow marker.toSite e (some (← temporary ty))
-        return (⟨f.name,loan,some ⟨base,first,some (.loan,fields),none⟩⟩,none)
-      return (⟨f.name,".".intercalate (base :: fields),none⟩,none)
+        return ← finish loan (some ⟨base,first,some (.loan,fields),none⟩) none
+      return ← finish (".".intercalate (base :: fields)) none none
   let selected ← (scope.field? arg.term).mapM fun (root,keys) => do
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
@@ -98,9 +102,9 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
     let start := (← get).program.commands.size
     let dst ← temporary
     effect arg.term.site "set" [dst, value]
-    return (⟨f.name,dst,trace⟩, some {place := value, saved := dst, start})
+    return ← finish dst trace (some {place := value, saved := dst, start})
   let held ← hold arg.term value later
-  return (⟨f.name,held.saved,trace⟩, some held)
+  finish held.saved trace (some held)
 
 abbrev Bindings := List (String × String)
 
