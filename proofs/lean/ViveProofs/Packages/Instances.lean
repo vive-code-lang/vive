@@ -157,12 +157,19 @@ theorem Needed.widen (more : left ⊆ right) (path : Needed p left i) : Needed p
   | root member => exact .root (more member)
   | call _ e ih => exact .call ih e
 
-/-- Restricting an admitted package to fewer roots always succeeds. -/
-theorem subset (more : small ⊆ roots) (full : p.instancesFrom roots = .ok xs) :
+/-- Any reached instance can itself serve as a root. Reordering roots or
+    repeating one still selects only instances in the original closure. -/
+theorem reselect (full : p.instancesFrom roots = .ok xs) (selected : small ⊆ xs) :
     ∃ ys, p.instancesFrom small = .ok ys ∧ ys ⊆ xs := by
   have c := covers full
-  obtain ⟨ys,ok⟩ := admits.mpr ⟨xs,fun i hi => c.roots i (more hi),c.resolved,c.closed⟩
-  exact ⟨ys,ok,fun {_} hi => c.needed (Needed.widen more (((instances_exact ok).2 _).mp hi))⟩
+  have sub : Covers p small xs := ⟨fun _ hi => selected hi,c.resolved,c.closed⟩
+  obtain ⟨ys,ok⟩ := admits.mpr ⟨xs,sub⟩
+  exact ⟨ys,ok,fun {_} hi => sub.needed (((instances_exact ok).2 _).mp hi)⟩
+
+/-- Restricting an admitted package to fewer roots always succeeds. -/
+theorem subset (more : small ⊆ roots) (full : p.instancesFrom roots = .ok xs) :
+    ∃ ys, p.instancesFrom small = .ok ys ∧ ys ⊆ xs :=
+  reselect full (fun {_} hi => (covers full).roots _ (more hi))
 
 theorem needed_append : Needed p (left ++ right) i ↔ Needed p left i ∨ Needed p right i := by
   constructor
