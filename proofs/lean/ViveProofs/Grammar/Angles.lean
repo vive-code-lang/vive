@@ -27,7 +27,7 @@ def closes (name : String) :=
 
 /-- Mark type closers with the empty token class. The EBNF reader accepts
     only declared lexical class names, all of which are nonempty. -/
-private def mark : Rule → Rule
+def mark : Rule → Rule
   | .literal s => if s == ">" then .token "" else .literal s
   | .seq a b => .seq (mark a) (mark b)
   | .alt a b => .alt (mark a) (mark b)
@@ -92,6 +92,18 @@ def validate (g : Rules) (v : Vocabulary Token) (r : Rule) (raw : List Token)
     if exactRule : check g v r (ys.map Mark.token) tree then
       return ⟨ys, expanded, check_sound roles, check_sound exactRule⟩
   none
+
+private theorem replay_self (e : Expansion xs marks) : replay xs marks = some ⟨marks,e⟩ := by
+  induction e with
+  | nil => rfl
+  | keep _ ih => simp [replay, ih]
+  | split h _ ih => simp [replay, h, ih]
+
+theorem validates (e : Expansion xs marks)
+    (marked : check (rules g) (vocabulary v) r marks tree)
+    (body : check g v r (marks.map Mark.token) tree) :
+    (validate g v r xs tree marks).isSome := by
+  simp [validate, replay_self e, marked, body]
 
 /-- If the original tokens contain no `>>`, validation yields a
     derivation on the exact original tokens. -/
