@@ -4,7 +4,7 @@ places: word
 
 # A nonempty prefix of complete 16-element groups. SAE suppresses floating
 # exceptions. Immediate zero selects round-to-nearest, ties-to-even.
-private asm proc narrow16 in dst:mutbytes src:bytes count:word box:word upper:word ok = err =
+fragment NarrowHalfGroup(source)
   target x86_64 cpu.avx512f
   clobber rax zmm0 zmm1 zmm2 k1
   | mov $0x7fc00000, %%eax
@@ -12,7 +12,7 @@ private asm proc narrow16 in dst:mutbytes src:bytes count:word box:word upper:wo
   | vpbroadcastd %k[upper], %%zmm2
   | xor %%eax, %%eax
   | .macro narrow_words boxed
-  | 1: vmovdqu32 (%[src],%%rax,4), %%zmm0
+  |> 1: vmovdqu32 (%[{source}],%%rax,4), %%zmm0
   | vcmpps $3, %{sae%}, %%zmm0, %%zmm0, %%k1
   | vmovdqa32 %%zmm1, %%zmm0%{%%k1%}
   | vcvtps2ph $0, %{sae%}, %%zmm0, %%ymm0
@@ -34,17 +34,20 @@ private asm proc narrow16 in dst:mutbytes src:bytes count:word box:word upper:wo
   | 2: narrow_words 1
   | 3:
   | .purgem narrow_words
+
+private asm proc narrow16 in dst:mutbytes src:bytes count:word box:word upper:word ok = err =
+  expand NarrowHalfGroup(src)
 end
 
-# An empty source selects the destination itself at stride four.
+private asm proc narrow16_inplace in dst:mutbytes count:word box:word upper:word ok = err =
+  expand NarrowHalfGroup(dst)
+end
+
 # The masked load touches only the selected halfwords.
 # The conversion quiets NaNs. Raw widening reconstructs their original bits.
-private asm proc widen16 in dst:mutbytes src:bytes count:word stride:word mode:word ok = err =
+fragment WidenHalfGroup(source)
   target x86_64 cpu.avx512f cpu.avx512bw
-  clobber rax rcx zmm0 zmm1 zmm2 k1 k2
-  | mov %[src], %%rcx
-  | test %[src_len], %[src_len]
-  | cmovz %[dst], %%rcx
+  clobber rax zmm0 zmm1 zmm2 k1 k2
   | mov $0x55555555, %%eax
   | kmovd %%eax, %%k2
   | mov $0x7f800000, %%eax
@@ -56,10 +59,10 @@ private asm proc widen16 in dst:mutbytes src:bytes count:word stride:word mode:w
   | .macro widen_words stride,mode
   | 2:
   | .if \stride == 4
-  | vmovdqu16 (%%rcx,%%rax,4), %%zmm0%{%%k2%}%{z%}
+  |> vmovdqu16 (%[{source}],%%rax,4), %%zmm0%{%%k2%}%{z%}
   | vpmovdw %%zmm0, %%ymm0
   | .else
-  | vmovdqu (%%rcx,%%rax,2), %%ymm0
+  |> vmovdqu (%[{source}],%%rax,2), %%ymm0
   | .endif
   | vcvtph2ps %{sae%}, %%ymm0, %%zmm1
   | .if \mode != 1
@@ -93,6 +96,13 @@ private asm proc widen16 in dst:mutbytes src:bytes count:word stride:word mode:w
   | 9:
   | .purgem widen_mode
   | .purgem widen_words
+
+private asm proc widen16 in dst:mutbytes src:bytes count:word stride:word mode:word ok = err =
+  expand WidenHalfGroup(src)
+end
+
+private asm proc widen16_inplace in dst:mutbytes count:word stride:word mode:word ok = err =
+  expand WidenHalfGroup(dst)
 end
 
 family WidenHalf(name, convert, policy)
@@ -124,13 +134,24 @@ fn f16_to_f32_words(edit dst:mutbytes)
   prefix = count & 0xfffffffffffffff0
   i = 0
   if prefix
-    invoke widen16 dst "" prefix 4 0 else tail
+    invoke widen16_inplace dst prefix 4 0 else tail
     i = prefix
   tail:
   while i < count
     bits = dst.u16le[i <<% 2]
     wide = f16_bits_to_f32_bits(bits)?
     dst.u32le[i <<% 2] = wide
+    i +%= 1
+
+fragment NarrowHalfTail(source, boxed)
+  tail:
+  while i < count
+    bits = source.u32le[i <<% 2]
+    narrow = f32_bits_to_f16_bits(bits)?
+    if boxed
+      dst.u32le[i <<% 2] = narrow | upper
+    else
+      dst.u16le[i <<% 1] = narrow
     i +%= 1
 
 private fn narrow_row(edit dst:mutbytes, src:bytes, box upper:word)
@@ -141,15 +162,7 @@ private fn narrow_row(edit dst:mutbytes, src:bytes, box upper:word)
   if prefix
     invoke narrow16 dst src prefix box upper else tail
     i = prefix
-  tail:
-  while i < count
-    bits = src.u32le[i <<% 2]
-    narrow = f32_bits_to_f16_bits(bits)?
-    if box
-      dst.u32le[i <<% 2] = narrow | upper
-    else
-      dst.u16le[i <<% 1] = narrow
-    i +%= 1
+  expand NarrowHalfTail(src, box)
 
 fn f32_to_f16_row(edit dst:mutbytes, src:bytes)
   narrow_row(edit dst, src, 0, 0)?
@@ -157,3 +170,14 @@ fn f32_to_f16_row(edit dst:mutbytes, src:bytes)
 fn f32_to_f16_words(edit dst:mutbytes, src:bytes, upper:word)
   guard upper <= 0xffff
   narrow_row(edit dst, src, 1, upper <<% 16)?
+
+fn f32_to_f16_words_inplace(edit dst:mutbytes, val upper:word)
+  guard dst.len & 3 == 0, upper <= 0xffff
+  upper = upper <<% 16
+  count = dst.len >> 2
+  prefix = count & 0xfffffffffffffff0
+  i = 0
+  if prefix
+    invoke narrow16_inplace dst prefix 1 upper else tail
+    i = prefix
+  expand NarrowHalfTail(dst, 1)
