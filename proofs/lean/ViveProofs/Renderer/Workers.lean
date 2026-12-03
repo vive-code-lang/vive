@@ -1,0 +1,166 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ScalarC
+import ViveProofs.Renderer.Workers.Progress
+
+/-!
+# Execution of a complete emitted C worker
+
+The native translation unit contains a worker definition with the
+selected symbol. The validator reads its C signature, declarations,
+entry jump, labeled statements and returns. For each finite defined
+Reference prefix, the parsed C worker executes the corresponding
+blocks, without undefined behavior, and preserves the slot relation.
+Every completed Reference run has the same return status and encoded
+live values. One unit of fuel counts a whole labeled C block.
+-/
+
+namespace ViveProofs.Renderer.Workers
+open Vive.Core Native Reference Reference.Machine
+open Vive.C.Scalar
+variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
+variable {pc : Nat} {m : Memory} {cert : ScalarC.Workers.Certificate q w}
+
+/-- A finite sequence of actual successful Reference machine steps. -/
+inductive Prefix (graph : Checked) (policy : RunPolicy) : Nat → Next → Next → Prop where
+  | zero : Prefix graph policy 0 s s
+  | step (ran : advance graph policy f stack mem = .ok mid)
+      (more : Prefix graph policy n mid out) : Prefix graph policy (n+1) (.next f stack mem) out
+
+private def walk (w : Worker) (addr : Address) (n : Nat) : Status → Status
+  | .running s => w.run addr n s
+  | s => s
+
+private theorem walk_step (s : Exit) :
+    w.run addr (n+1) s = walk w addr n (w.step addr s) := by
+  rw [Worker.run]
+  cases w.step addr s <;> rfl
+
+private theorem prefix_related (sep : Distinct w addr) (match_ : Related q w cert.pcs addr m source target)
+    (ran : Prefix graph policy fuel source out) :
+    Related q w cert.pcs addr m out (walk w addr fuel target) := by
+  induction ran generalizing target with
+  | zero => cases target <;> exact match_
+  | step first _ ih =>
+    cases match_ with
+    | next atPC live =>
+      rw [walk,walk_step]
+      exact ih (matched_step cert atPC live sep first)
+
+/-- Parse and execute the actual definition, including its initial jump.
+    The result describes either a live frame or a returned status. -/
+theorem validated_prefix (image : ScalarC.Image p name symbol u)
+    (sep : Distinct image.definition.worker addr)
+    (live : Aligned image.definition.worker addr store slots)
+    (prefix_ : Prefix p policy fuel (.next ⟨image.proc,0,slots⟩ [] m) out) :
+    Related image.proc image.definition.worker image.certificate.pcs addr m out
+      (runWorker image.definition.text addr fuel store) := by
+  simp only [runWorker, image.definition.parsed, image.certificate.entry]
+  exact prefix_related sep (.next image.certificate.starts live) prefix_
+
+private theorem returns_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
+    (live : Aligned w addr store slots) (ran : exec graph policy fuel ⟨q,pc,slots⟩ [] m = .ok (out,final)) :
+    ∃ ok slots' store', out = .returned ok slots' ∧ final = m ∧
+      w.run addr fuel ⟨Vive.C.label pc,store⟩ = .returned ok store' ∧ Aligned w addr store' slots' := by
+  induction fuel generalizing pc store slots with
+  | zero => contradiction
+  | succ fuel ih =>
+    rw [exec] at ran
+    obtain ⟨_,advance,ran⟩ := Result.bind_ok ran
+    have step := matched_step cert atPC live sep advance
+    rw [walk_step]
+    generalize w.step addr ⟨Vive.C.label pc,store⟩ = status at step ⊢
+    cases step with
+    | next atPC live => exact ih atPC live ran
+    | done live =>
+      cases ran
+      exact ⟨_,_,_,rfl,rfl,rfl,live⟩
+
+/-- A definition in a supplied translation unit, selected by its actual
+    symbol, refines the corresponding lowered Core worker. -/
+theorem validated_return (image : ScalarC.Image p name symbol u)
+    (sep : Distinct image.definition.worker addr)
+    (live : Aligned image.definition.worker addr store (entrySlots image.proc args))
+    (ran : exec p policy fuel (frame image.proc args) [] m = .ok (out,final)) :
+    ∃ ok slots' store', out = .returned ok slots' ∧ final = m ∧
+      runWorker image.definition.text addr fuel store = .returned ok store' ∧
+      Aligned image.definition.worker addr store' slots' := by
+  simp only [runWorker, image.definition.parsed, image.certificate.entry]
+  exact returns_from sep image.certificate.starts live ran
+
+/-- The text comes from the default production rendering of this
+    lowering. Every defined complete Reference execution has a defined
+    C execution in the scalar target profile. -/
+theorem issued_return (issued : ScalarC.Issued p l name)
+    (sep : Distinct issued.image.definition.worker addr)
+    (live : Aligned issued.image.definition.worker addr store (entrySlots issued.image.proc args))
+    (ran : exec p policy fuel (frame issued.image.proc args) [] m = .ok (out,final)) :
+    l.render = .ok issued.unit ∧ issued.image.definition.text ∈ issued.unit.definitions ∧
+      ∃ ok slots' store', out = .returned ok slots' ∧ final = m ∧
+        runWorker issued.image.definition.text addr fuel store = .returned ok store' ∧
+        Aligned issued.image.definition.worker addr store' slots' :=
+  ⟨issued.rendered,issued.image.definition.member,validated_return issued.image sep live ran⟩
+
+/-- Compare the two fuel-bounded executions. Running out of fuel
+    corresponds to a live C state. Returning requires exact status,
+    encoded slots and the original Reference memory. -/
+def Agreement (w : Worker) (addr : Address) (m : Memory) (source : Result (Stop × Memory)) : Status → Prop
+  | .undefined => False
+  | .running _ => source = .error "value execution exhausted its instruction fuel"
+  | .returned ok store => ∃ slots, source = .ok (.returned ok slots,m) ∧ Aligned w addr store slots
+
+private theorem agrees_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
+    (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (live : Aligned w addr store slots) (fuel : Nat) :
+    Agreement w addr m (exec graph policy fuel ⟨q,pc,slots⟩ [] m)
+      (w.run addr fuel ⟨Vive.C.label pc,store⟩) := by
+  induction fuel generalizing pc store slots with
+  | zero => rfl
+  | succ fuel ih =>
+    obtain ⟨_,first,more⟩ := progress (policy := policy) (m := m) cert atPC typed ready live
+    have step := matched_step cert atPC live sep first
+    rw [exec,first,walk_step]
+    generalize w.step addr ⟨Vive.C.label pc,store⟩ = status at step ⊢
+    cases step with
+    | next next live => exact ih next more live
+    | done live => exact ⟨_,rfl,live⟩
+
+def Initialized (q : CheckedProc) (slots : Slots) : Prop :=
+  ∀ (i : Nat) v, q.decl.slots[i]? = some v → v.live → Present slots i
+
+private theorem initialized_entry (h : Initialized q slots) :
+    Supplied (Typing.entry (environment graph q notes)) slots := by
+  intro i need
+  obtain ⟨_,found,used⟩ := need
+  simp only [Typing.entry,Array.getElem?_mapIdx,environment,Typing.env,List.getElem?_toArray] at found
+  obtain ⟨v,slot,rfl⟩ := Option.map_eq_some'.mp found
+  have live : v.live := by
+    cases b : v.live <;> simp [b,Typing.occupied] at used ⊢
+  exact h i _ slot live
+
+/-- The typed certificate removes the defined-execution premise.
+    Every fuel budget yields matching return or continued execution.
+    In particular, the scalar C worker never reaches undefined behavior. -/
+theorem validated_agreement (image : ScalarC.Image p name symbol u) (typed : Typing.WellTyped p name notes)
+    (sep : Distinct image.definition.worker addr) (initialized : Initialized image.proc (entrySlots image.proc args))
+    (live : Aligned image.definition.worker addr store (entrySlots image.proc args)) (fuel : Nat) :
+    Agreement image.definition.worker addr m (exec p policy fuel (frame image.proc args) [] m)
+      (runWorker image.definition.text addr fuel store) := by
+  have ready := Ready.start typed image.selected (initialized_entry initialized)
+  simp only [runWorker,image.definition.parsed,image.certificate.entry]
+  exact agrees_from sep image.certificate.starts typed ready live fuel
+
+/-- Executing the emitted C definition and its checked Core worker
+    agree for every fuel budget. The certificate includes typing of
+    the selected graph, syntax of the actual definition and a closed
+    table of matching control locations. -/
+theorem issued_agreement (verified : ScalarC.Verified p l name)
+    (sep : Distinct verified.image.definition.worker addr)
+    (initialized : Initialized verified.image.proc (entrySlots verified.image.proc args))
+    (live : Aligned verified.image.definition.worker addr store (entrySlots verified.image.proc args)) (fuel : Nat) :
+    l.render = .ok verified.unit ∧ verified.image.definition.text ∈ verified.unit.definitions ∧
+      Agreement verified.image.definition.worker addr m (exec p policy fuel (frame verified.image.proc args) [] m)
+        (runWorker verified.image.definition.text addr fuel store) :=
+  ⟨verified.rendered,verified.image.definition.member,
+    validated_agreement verified.image verified.typed sep initialized live fuel⟩
+
+end ViveProofs.Renderer.Workers

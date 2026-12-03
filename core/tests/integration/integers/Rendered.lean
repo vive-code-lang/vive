@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
-import Vive.Core.Native.Prepare
+import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
 
 open Vive.Core Native
@@ -18,11 +18,32 @@ private def exercise (text : String) (t : CType) (x y : Int) (dst : Nat) (expect
   unless (exit.store dst).bind Cell.contents == some expected do
     throw (IO.userError s!"unexpected store after {text}")
 
+private def worker (image : ScalarC.Image p name symbol u) (x y : Int) (value : Option Int) : IO Unit := do
+  let w := image.definition.worker
+  let address := fun place => (w.vars.map Variable.place).idxOf place
+  let store : Store := fun i => (w.vars[i]?).map fun v => ⟨v.ty,[x,y,73][i]?,true⟩
+  let .returned ok final := runWorker image.definition.text address w.blocks.length store
+    | throw (IO.userError s!"{name} failed to return")
+  unless ok == value.isSome && (final 2).bind Cell.contents == some (value.getD 73) do
+    throw (IO.userError s!"{name} gave an unexpected C result for {x} and {y}")
+
 def main : IO Unit := do
   let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
   let mut sites := 0
+  let mut workers := 0
   for q in graph.procs do
     let l ← IO.ofExcept (Lowering.prepare graph q.decl.name "" false)
+    if ["update","unsigned","quotient","remainder","shift","magnitude","negative","same_on_overflow"].contains q.decl.name then
+      let v ← IO.ofExcept (ScalarC.verify graph l q.decl.name)
+      workers := workers + 1
+      if q.decl.name == "update" then
+        worker v.image 34 (-40) (some (-6))
+        worker v.image 100 1 none
+        let wrong := v.image.definition.text.replace "return false;" "return true;"
+        let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+        if (ScalarC.Workers.certify v.image.proc parsed).isOk then
+          throw (IO.userError "validated a worker with an incorrect refusal exit")
+      if q.decl.name == "same_on_overflow" then worker v.image 125 3 (some 125)
     for frame in l.workerFrames do
       let e := l.emitter frame
       if e.proc.decl.name != q.decl.name then continue
@@ -42,4 +63,4 @@ def main : IO Unit := do
           let some parsed := Parser.parseFragment wrong | throw (IO.userError "expected a valid C fragment")
           if (ScalarC.certify? (ScalarC.homes e) op x y dst (Vive.C.label yes) (Vive.C.label no) (some parsed)).isSome then
             throw (IO.userError "validated an incorrect refusal condition")
-  IO.println s!"Validated {sites} rendered checked integer statements."
+  IO.println s!"Validated {sites} rendered checked integer statements and {workers} complete workers."
