@@ -8,6 +8,8 @@ import Vive.Core.Reference.Library.WordDeque.Pop.Reader
 import Vive.Core.Reference.Library.WordDeque.Into.Reader
 import Vive.Core.Reference.Library.WordDeque.Swap.Reader
 import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
+import Vive.Core.Reference.Library.WordDeque.Insert.Reader
+import Vive.Core.Reference.Library.WordDeque.Remove.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -121,10 +123,32 @@ private def dequeReserve (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation "S-LIBRARY-038" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
+private def dequeInsert (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Insert.Operation.all do
+    if let some c := WordDeque.Insert.certify? p proc q then
+      let meaning := match q with
+        | .push .front => "Adds the word at the front in circular order, preserving the original owner on refused growth"
+        | .push .back => "Adds the word at the back in circular order, preserving the original owner on refused growth"
+        | .insert => "Validates the index before growing. Shifts the shorter side and inserts the word in order. Refusal preserves the owner and scalar snapshots"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Insert.Operation.added"] [meaning] dequeAssumptions
+      let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per position on the shorter side"
+      return operation "S-LIBRARY-030/040" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
+private def dequeRemove (p : Checked) (proc : CheckedProc) : Option Value := do
+  let c ← WordDeque.Remove.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordDeque.Remove.removed"]
+    ["Returns the indexed word and moves the vacancy to the closer end, preserving logical order, capacity, input index and memory",
+     "An invalid index returns Err(0) with the original owner"] dequeAssumptions
+  let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per word on the shorter side"
+  return operation "S-LIBRARY-040" "deque.remove" (withField spec "referenceInstructionBound" (encode cost))
+
 def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.named "Deque" [.word])) => dequeRead p proc <|> dequeAcquire p proc <|> dequeIter p proc
-  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc
+  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc <|> dequeInsert p proc <|> dequeRemove p proc
   | some (Ty.named "DequeIntoIter" [.word]) => dequePop p proc <|> dequeInto p proc
   | some Ty.word => dequeInit p proc
   | _ => none
