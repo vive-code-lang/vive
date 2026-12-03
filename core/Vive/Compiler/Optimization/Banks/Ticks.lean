@@ -73,4 +73,22 @@ theorem pop_tick (site : a.proc.code[pc]? = some (.step (.bank (.restore d k)) y
   unfold popState
   cases v.saved <;> rfl
 
+def changed (a : CheckedProc) (rows : Rows) : Instr → Rows
+  | .step op .. => Banks.changes a rows op
+  | _ => rows
+
+theorem unchanged : keys (changed a.proc ls ins) = keys ls := by
+  cases ins <;> first | rfl | exact Banks.changes_keeps
+
+theorem ordinary_tick (site : a.proc.code[pc]? = some ins) (ord : ordinaryInstruction ins) :
+    tick p cfg policy i (state a pc s held ls w) =
+      (perform ins policy s w.memory).toOption.bind fun e => state a e.pc e.slots held (changed a.proc ls ins) {w with memory := e.mem} := by
+  cases ins with
+  | ret _ | fault => contradiction
+  | jump k => exact Banks.jump_tick site
+  | step op y n =>
+    rw [Banks.plain_tick site ord]
+    simp only [perform]
+    cases runOp policy s w.memory op <;> rfl
+
 end Vive.Compiler.Optimization.Banks
