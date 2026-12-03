@@ -84,6 +84,16 @@ private theorem stockStep (ran : Hosted.step Hosted.closed p cfg policy tick (w,
         unfold Scheduler.step at next
         simp_all [bind,Except.bind,pure,Except.pure]
 
+/-- One ordinary tick preserves readiness for every subsequent prefix. -/
+theorem Throughout.next (ready : Throughout p cfg policy Hosted.closed t w () (fun _ _ => true)) (tick : Nat) :
+    ∃ u v, Scheduler.step p cfg policy tick w t = .ok (u,v) ∧
+      Throughout p cfg policy Hosted.closed u v () (fun _ _ => true) := by
+  have here := ready [] _ _ _ rfl
+  obtain ⟨⟨u,v,_⟩,one⟩ := result (here.step (tick := tick) (allow := fun _ => true))
+  refine ⟨u,v,stockStep one,?_⟩
+  intro ticks task world state ran
+  exact ready (tick::ticks) task world state (by rw [Hosted.run,one]; exact ran)
+
 /-- A closed host never provides a native reply, so each successful
     closed trace is exactly a trace of the ordinary scheduler. -/
 theorem stockRun (ran : Hosted.run Hosted.closed p cfg policy t (w,()) ticks = .ok (u,v,())) :
