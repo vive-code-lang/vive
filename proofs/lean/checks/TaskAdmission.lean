@@ -72,3 +72,33 @@ run_cmd
       fun _ _ _ _ => c.results (c.valid (by simp [ViveProofs.Scheduling.Lexical.Domains]) h)
     Lean.logInfo m!"Verified lexical reports and final memory for both groups over all admissions and schedules."
   else throwError "unexpected interference requirements"
+
+private def repeated := twoGroups ++ "
+bit(n:Word)->Word !{spawn} {
+  return match first(n) { Ok(x) => 1; Err(e) => 0; };
+}
+pub pair(n:Word)->Word !{spawn} { return bit(n)*2 + bit(n); }
+"
+
+private def expected : List (Option (List UInt64)) := [some [3],some [2],some [1],some [0]]
+
+private def Outcomes :=
+  ∀ packet, packet ∈ expected ↔ ∃ final, HostResult (Vive.Compiler.fromSource repeated) "pair"
+    policy Hosted.closed {} () [.word 0] memory packet final
+
+private def choices : Result (PLift Outcomes) := do
+  let c ← Paths.certifyText repeated "pair"
+  if free : c.unrestricted then
+    match h : Paths.evaluate (Vive.Compiler.Correspondence.Lexical.resolveText repeated) 50 "pair" policy [.word 0] memory with
+    | some replies =>
+      if eq : replies.map Prod.fst = expected then
+        return ⟨fun packet => by
+          rw [←eq]
+          exact c.packets (c.groups.valid (by simp [ViveProofs.Scheduling.Lexical.Domains]) free) h⟩
+      throw "the repeated launch decisions produced unexpected words"
+    | none => throw "the lexical groups did not finish"
+  throw "unexpected interference requirements"
+
+run_cmd
+  let _ ← IO.ofExcept choices
+  Lean.logInfo "Two calls to the same helper have exactly four hosted results, one for each pair of launch decisions."
