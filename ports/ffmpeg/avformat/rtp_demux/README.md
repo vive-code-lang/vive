@@ -11,15 +11,17 @@
 
 Run with the pinned FFmpeg source archive and a local FATE sample directory.
 
+From the Vive root, complete the [source and compiler setup](../../upstream/README.md#prepare-the-source-and-compiler) and keep `ARCHIVE` set to the pinned codeload archive. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
+pair=$(mktemp -d)
 port=ports/ffmpeg/avformat/rtp_demux
-build=/tmp/vive-rtp-demux
-python3 "$port/build.py" stock --archive "$archive" --out "$build"
-python3 "$port/build.py" vive --archive "$archive" --out "$build"
-python3 "$port/check.py" "$build/stock" "$build/vive"
-python3 "$port/payload/check.py" "$build/stock" "$build/link/libvive_rtp_demux.a"
-python3 "$port/rtcp/check.py" "$build/stock" "$build/link/libvive_rtp_demux.a"
-make -C "$build/vive" SAMPLES="$samples" fate-h264 fate-hevc
+python3 "$port/build.py" stock --archive "$ARCHIVE" --out "$pair"
+python3 "$port/build.py" vive --archive "$ARCHIVE" --out "$pair"
+python3 "$port/check.py" "$pair/stock" "$pair/vive"
+python3 "$port/payload/check.py" "$pair/stock" "$pair/link/libvive_rtp_demux.a"
+python3 "$port/rtcp/check.py" "$pair/stock" "$pair/link/libvive_rtp_demux.a"
+make -C "$pair/vive" SAMPLES="$SAMPLES" fate-h264 fate-hevc
 ```
 
 The direct comparison uses a deterministic arrival clock in both builds. It checks full packet data, side data, codec callback results, the reorder queue, sequence/jitter state, SRTP authentication refusals, allocation failures, SDP callbacks and diagnostic output. On Apple M5 Max, 96 sessions matched across 7,680 packet and queue operations, 557 service observations and 3,783 diagnostics. The payload control matched 16,384 operations and the RTCP control matched 12,288 operations. The [H.264/HEVC RTP loopback](../../h26x/rtp_hevc_decode/README.md#registered-sender-and-receivers) exercises the registered sender and both codec receivers in memory.

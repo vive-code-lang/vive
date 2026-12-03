@@ -18,17 +18,15 @@ timestamp-reading callback and still use the common index and flush behavior.
 
 ## Verify against FFmpeg 8.1.1
 
-Use two builds with the same FFmpeg configuration and compiler. Set `STOCK`
-to the original build, `VIVE` to the build with the seek package enabled, and
-`SAMPLES` to the FATE sample directory. From this directory run
+Use the [paired build paths](../../libraries.md#choose-the-build) with `format-seek` in the candidate. Set `SAMPLES` to the root of the [FATE sample tree](../../upstream/fate/README.md). From the Vive root, run
 
 ```sh
-python3 index_check.py "$STOCK" "$VIVE" --out /tmp/vive-seek/index
-python3 control_check.py "$STOCK" "$VIVE" --out /tmp/vive-seek/control
-python3 binary_check.py "$STOCK" "$VIVE" --samples "$SAMPLES" --out /tmp/vive-seek/binary
-python3 media_check.py "$STOCK" "$VIVE" --samples "$SAMPLES" --out /tmp/vive-seek/media
+python3 ports/ffmpeg/avformat/seek/index_check.py "$STOCK" "$CHECKED" --out "$WORK/index"
+python3 ports/ffmpeg/avformat/seek/control_check.py "$STOCK" "$CHECKED" --out "$WORK/control"
+python3 ports/ffmpeg/avformat/seek/binary_check.py "$STOCK" "$CHECKED" --samples "$SAMPLES" --out "$WORK/binary"
+python3 ports/ffmpeg/avformat/seek/media_check.py "$STOCK" "$CHECKED" --samples "$SAMPLES" --out "$WORK/media"
 make -C "$STOCK" SAMPLES="$SAMPLES" fate-seek
-make -C "$VIVE" SAMPLES="$SAMPLES" fate-seek
+make -C "$CHECKED" SAMPLES="$SAMPLES" fate-seek
 ```
 
 The index and control probes compare flags, allocation failures, callback

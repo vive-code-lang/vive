@@ -14,8 +14,10 @@ the EBML writer, stream side-data ownership and rational approximation.
 
 Enable `--enable-libvive-video-hdr` on pinned FFmpeg to run the comparison.
 
+Use the [paired build paths](../../libraries.md#choose-the-build) and run from the Vive root. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
-python3 ports/ffmpeg/avformat/video_hdr/check.py STOCK VIVE --samples FATE_SAMPLES
+python3 ports/ffmpeg/avformat/video_hdr/check.py "$STOCK" "$CHECKED" --samples "$SAMPLES"
 ```
 
 The check compares direct callbacks, then remuxes HEVC and ProRes through

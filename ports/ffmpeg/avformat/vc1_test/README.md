@@ -6,10 +6,13 @@ A stream without WMV3 configuration returns `AVERROR_INVALIDDATA` from the check
 
 Run the callback and public media comparisons from the repository root. They cover short reads, seeking, allocation failures, truncated input, fixed and variable rates, and both official RCV samples over files and pipes.
 
+From the Vive root, complete the [source and compiler setup](../../upstream/README.md#prepare-the-source-and-compiler) and keep `ARCHIVE` set to the pinned codeload archive. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
+pair=$(mktemp -d)
 P=ports/ffmpeg/avformat/vc1_test
-python3 "$P/build.py" stock --archive "$ARCHIVE" --out "$OUT"
-python3 "$P/build.py" vive --archive "$ARCHIVE" --out "$OUT"
-python3 "$P/check.py" "$OUT/stock" "$OUT/vive" "$SAMPLES/vc1/SMM0005.rcv" "$SAMPLES/vc1/SMM0015.rcv"
-make -C "$OUT/vive" SAMPLES="$SAMPLES" fate-vc1test_smm0005 fate-vc1test_smm0015
+python3 "$P/build.py" stock --archive "$ARCHIVE" --out "$pair"
+python3 "$P/build.py" vive --archive "$ARCHIVE" --out "$pair"
+python3 "$P/check.py" "$pair/stock" "$pair/vive" "$SAMPLES/vc1/SMM0005.rcv" "$SAMPLES/vc1/SMM0015.rcv"
+make -C "$pair/vive" SAMPLES="$SAMPLES" fate-vc1test_smm0005 fate-vc1test_smm0015
 ```

@@ -11,9 +11,11 @@ Two upstream behaviors matter when comparing these demuxers.
 
 Run the [registered build](../../upstream/media.md) and compare its stock and checked binaries. The command generates its ordinary inputs locally. Passing an FFmpeg sample directory also runs the upstream RSD FATE targets and compares the multistream XMA2 payload with the pinned decoder.
 
+Use the [paired build paths](../../libraries.md#choose-the-build) and run from the Vive root. Set `SAMPLES` to the root of your [FATE sample tree](../../upstream/fate/README.md).
+
 ```sh
 python3 ports/ffmpeg/avformat/game_audio/check.py \
-  --stock /path/to/stock --vive /path/to/vive --samples /path/to/fate-suite
+  --stock "$STOCK" --vive "$CHECKED" --samples "$SAMPLES"
 ```
 
 The optional sample directories are [rsd](https://fate-suite.ffmpeg.org/rsd/) and [xma2](https://fate-suite.ffmpeg.org/xma2/). The report records the separate comparison with the published PCM sample. FFmpeg 8.1.1 decodes 7,680 three-channel samples through both containers. The published PCM contains 8,192 and also differs in the overlapping output.
