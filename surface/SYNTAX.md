@@ -1,48 +1,116 @@
-# Surface lessons from the recovered design
+# Reading Surface source
 
-Use the [implemented profile](spec/SPEC.md#implemented-scalar-development-profile) for runnable source. Use this guide to understand candidate choices and the guarantees behind them.
+A value function describes a calculation in terms of its inputs and result. A logical procedure (`fn`) also describes the places its caller can read, edit, transfer or receive. Both forms can appear in one module. Start with the [quick start](README.md#start-here) to build the tools, then run the examples below from the repository root. For the full grammar and rules, use the [Surface specification](spec/SPEC.md) or its [browser edition](spec/SPEC.html).
 
-The [Surface S0 specification](spec/SPEC.md) now supplies one complete candidate grammar and complete examples; [SPEC.html](spec/SPEC.html) is its browser edition. S0 uses keyword-free function declarations and `:=` bindings as a reviewable experiment. This note preserves the alternatives and recovered mechanisms; production selection still requires the token/authoring gate.
+## Read a value function
 
-The [recovered design](../docs/vive/20-vive-2-design.md) supplies useful semantic and syntax precedents. Carry its contracts into Surface without inheriting every spelling or implementation choice. Its interface sketches are proposed notation; the earlier Rust/LLVM implementation is reported ancestry, not a rebuilt or imported Surface compiler. The [feature ledger](FEATURES.md) preserves both achievements and remaining work.
+The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
+
+```vive
+pub run(n:N,mode:Mode)->Out {
+  return match choose(n) {
+    Ok(value) => Out(value)+Out(mode);
+    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));
+  };
+}
+```
+
+With `n = 3` and `mode = 1`, the `Ok` arm adds 3 and 1. With `n = 0` and `mode = 0`, the `Err` arm computes `(10 + 0) / (1 - 0)`. Both calls to `run` succeed because the caller handles both results from `choose`.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/returned-match.vive --entry run --inputs '[0,0]'
+```
+
+```json
+{"value":10,"status":"ok"}
+```
+
+Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This time its caller divides by zero while handling the error, so the calculation traps and the driver exits with code 1.
+
+<!-- vive:run exit=1 -->
+```sh
+./surface/vive run surface/spec/examples/returned-match.vive --entry run --inputs '[0,1]'
+```
+
+```json
+{"status":"trap"}
+```
+
+See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
+
+## Read both exits of a procedure
+
+A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.
+
+```vive
+fn pair(?low, val x, ?high) -> low high ! low high
+  low = x
+  high = x +% 1
+  guard x < 8
+```
+
+| Where | What the caller knows |
+| --- | --- |
+| Entry | `low` and `high` are vacant. `val x` supplies a word by value. |
+| Success (`->`) | Both outputs are live. At `x = 7`, they hold 7 and 8. |
+| Refusal (`!`) | Both outputs are also live because the assignments precede the guard. At `x = 8`, they hold 8 and 9. |
+
+`+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls.py) reads both outputs on each exit.
+
+To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
+
+## Parameter access and writeback
+
+Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
+
+For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
+
+<!-- vive:run -->
+```sh
+cd core
+.lake/build/bin/nativeC reference tests/integration/source_forms/logical_calls.vive recover_owned 3
+```
+
+```json
+{"status":"ok","result":71}
+```
+
+With input 3, `bump` increments the field to 4. Its guard `pair.a < 4` fails, so `on fail return 7` returns marker 7. The caller sees the edited field and combines it with the marker as `(4 << 4) | 7`. The [loan rules](spec/SPEC.md#vc-005) describe how long a field reference can live. The [cleanup example](spec/SPEC.md#framed-refusal-cleanup) follows a refusal through several handlers.
 
 ## Principles carried forward
 
-Express independent facts compositionally: ownership, dependencies/access, validity, representation, mobility, and outcomes/effects. A single storage category cannot answer all six questions. Infer facts that follow locally, and expose only the reusable contract a caller needs. Do not force six annotations onto every binding.
+The sections below track design questions from the [recovered language design](../docs/vive/20-vive-2-design.md). Use the [implemented profiles](spec/SPEC.md#typed-cpu-programs) to decide which source forms to write today. The [feature ledger](FEATURES.md) tracks each recovered contract and its evidence.
 
-Products retain their fields' duties; a sum retains the selected arm's duties; a generic wrapper retains its type arguments' relevant dependencies and terminal policies. A scope-dependent observation need not borrow memory, while a checked index may additionally require a still-valid structural fact. These distinctions should be represented precisely by the checker even when source notation stays compact.
-
-Closed interfaces and deterministic elaboration remain the boundary. Surface may hide instruction labels, private scratch slots and internal cleanup edges, but it must reconstruct them correctly and retain useful source mappings. Native flags and omitted checks require evidence about the exact subject they affect.
+When reading a type, ask who owns the value, which access it permits, what keeps it valid, how it is represented, whether it can cross a task boundary, and what happens on each exit. A record carries its fields' obligations. A sum carries those of its active alternative. A returned index can depend on a collection's structure even when the collection itself is still live. The [validity rules](spec/SPEC.md#vc-006) describe that distinction.
 
 ## Candidate source ideas
 
-| ID | Idea and source | Surface use | What must be tested before choosing the spelling |
-| --- | --- | --- | --- |
-| SX-01 | Boundary modes `view`, `edit`, `take`; recovered value/interface sketches | Distinguish read access, exclusive edits and custody transfer at reusable interfaces; infer routine local uses | Compare verbs, symbolic forms and inferred forms; token counts, ambiguity, move/alias errors and public summary cost |
-| SX-02 | Named value domains separate from layout; recovered numeric section and numeric prototype | Avoid repeated storage-width decisions in ordinary code; preserve explicit codec/FFI/precision boundaries | Underconstrained values, intermediate overflow, conversion errors and physical layout visibility |
-| SX-03 | Direct outcome alternatives carrying responsibility; recovered `submit` sketch | Keep success, refusal-with-input and unknown-with-pending-owner distinct without repeated outer wrappers | Exhaustiveness, custody on each arm, propagation, cleanup and error API compatibility |
-| SX-04 | Lexical task scopes with ordinary observation collections; recovered concurrency section | Infer scope dependencies; permit helper-created observations to live in appropriate collections while the scope owns the jobs | Escape rejection, dropped observations, helper-stack lifetime and unobserved result cleanup |
-| SX-05 | Separate discardable and linear task results | Require explicit join/recovery where result abandonment would lose a resource | Cancellation, early scope exit and completed-but-unobserved linear results |
-| SX-06 | Structured exclusive slice traversal; recovered implemented traversal | Express one high-level mutable traversal, lower to admitted disjoint loans and preserve original logical indices | Overlap rejection, readonly mutation, escaping references, uneven chunks and spawn-refusal fallback |
-| SX-07 | Structured control and inferred block contexts; existing Core and first-principles review | Replace repetitive label/jump/frame plumbing while keeping explicit semantic outcomes internally | Evaluation order, joins, loops, recursion, error edges and source diagnostics |
-| SX-08 | Compositional records, sums and generic wrappers | Reuse ordinary value syntax for resource-bearing data rather than a separate syntax for each handle family | Selected-arm cleanup, partial initialization, failed insertion and nominal/private boundaries |
-| SX-09 | Compact stable public summaries; recovered lowering policy | Publish dependencies, mobility, error outcomes and facts actually used by callers; hide physical scratch state | Public invalidation, inference bounds and teaching/retrieval cost |
-| SX-10 | Typed proof/evidence preservation in the compiler | Preserve checked-index facts, alias/access premises and lowering records behind concise source | Exact-subject invalidation, sound native attributes and bounded optimization work |
+The SX identifiers track authoring experiments. SX-01 through SX-06 come from the recovered design. SX-07 through SX-10 combine it with the Surface and Core reviews. The linked rules describe the scope of each mechanism.
 
-SX-01 through SX-06 are directly motivated by the recovered design. SX-07 through SX-10 synthesize it with the existing Surface review and Core implementation. They are candidates for authoring experiments, not a finalized grammar or a new list of implemented Surface features.
+| ID | Design question | What to compare |
+| --- | --- | --- |
+| SX-01 | How should [access modes](spec/SPEC.md#vc-005) distinguish viewing, editing and taking? | Explicit words, symbols and local inference. Count tokens and check aliasing and move errors. |
+| SX-02 | Where should a [numeric domain](spec/SPEC.md#vc-001) require an explicit physical layout? | Inference, overflow, conversions and the layout visible to a codec or foreign caller. |
+| SX-03 | Can [result alternatives](spec/SPEC.md#vc-003) carry each outstanding obligation directly? | Exhaustive handling, cleanup and propagation on success, refusal and uncertain completion. |
+| SX-04 | Which [task observations](spec/SPEC.md#vc-008) can outlive a helper inside a lexical scope? | Collection storage, scope escape, dropped observations and ownership of unfinished jobs. |
+| SX-05 | When must a caller join or recover a task result? | Cancellation and early exit with an unobserved result that owns a resource. |
+| SX-06 | Can one [mutable traversal](spec/SPEC.md#vc-014) express disjoint loans? | Overlap, escaping references, logical indices, uneven chunks and refused spawns. |
+| SX-07 | Which [control-flow details](spec/SPEC.md#vc-002) can the frontend infer? | Evaluation order, joins, loops, recursive calls, error edges and source locations. |
+| SX-08 | How do [records, sums and wrappers](spec/SPEC.md#vc-007) carry resources? | Cleanup of active fields, partial initialization, failed insertion and private types. |
+| SX-09 | Which facts belong in a [public signature](spec/SPEC.md#vc-012)? | Dependencies, mobility and outcomes needed by callers, plus the cost of retrieving them. |
+| SX-10 | How does [lowering](spec/SPEC.md#vc-015) preserve evidence for an optimization? | Which subject a fact covers, what invalidates it, and which native attributes remain justified. |
 
 ## Responsibility belongs in the result
 
-This complete proposed signature comes from the recovered notes:
+The recovered design proposed the following two interfaces. These sketches describe who owns each value after the call.
 
 ```text
 submit(take request: Request)
     -> Applied(Receipt) | Refused(Request) | Unknown(Pending)
 ```
 
-`Refused` returns custody rather than losing the input on error. `Unknown` returns an owned recovery obligation rather than authorizing a blind retry. Surface should make these alternatives easy to handle, infer routine routing, and reject paths that discard a required owner. A single boolean would erase necessary meaning. The words and punctuation above still need the token/authoring comparison.
-
-The other recovered sketch makes capacity refusal explicit:
+`Applied` supplies the receipt. `Refused` returns the request to its caller. `Unknown` gives the caller a pending operation to resolve before deciding whether to retry.
 
 ```text
 choose_index(view input: PlanningInput, edit scratch: Scratch)
@@ -50,34 +118,12 @@ choose_index(view input: PlanningInput, edit scratch: Scratch)
      | NeedCapacity(required) | PlanningError(code, subject)
 ```
 
-The call retains no pointer; input and scratch remain caller-owned on every outcome. `NeedCapacity` exposes no usable partial decision. Treat these as contract requirements, not proof that their spelling is the shortest or most reliable.
+The caller retains the input and scratch on every outcome. Only `Candidate` publishes an index and the ordering facts that justify it. `NeedCapacity` gives the caller the required capacity before it tries again.
 
 ## Compact resource use without hidden obligations
 
-Resource acquisition installs custody before later fallible work. Infer normal lexical cleanup when a library supplies an admissible policy. Let ordinary helper calls and containers compose that policy; do not require callers to repeat the protocol graph, state parameters or generated cleanup edges. Keep explicit transfer, retry/recovery and external-effect decisions where the program genuinely must choose.
-
-The same machinery should serve SSH, files, sockets, cursors, locks, task handles, GPU work and user-defined resource families. [Resource contracts](RESOURCES.md) define the shared model and acceptance cases. A separate new keyword or runtime registry for every family would defeat the token and bloat goals.
+An acquisition makes a caller responsible for a resource before the next fallible operation. The design question is which cleanup the compiler can infer from a library policy and which decisions require an explicit transfer, retry or recovery. The [resource profiles](RESOURCES.md) work through these questions for SSH, files, sockets and other families. For supported Surface operations, consult the [library and protocol rules](spec/SPEC.md#vc-011).
 
 ## Selection rule
 
-The [authoring experiments](../docs/research/agent-authoring-and-deployment.md) extend these lessons with revision-bound typed edits, outcome forwarding and bounded dependency inference. They include direct prior art and rejection criteria; their sketches are not additional S0 grammar productions.
-
-Use the [token protocol](TOKENS.md) to compare familiar text, compact text and structured edits with identical semantics and API access. Retain canonical spelling, bounded local inference and clear errors. Do not choose punctuation by character count, hide required API information in the benchmark setup, or advertise a one-shot guarantee from a grammar mask.
-
-The preferred candidate is the one that removes repeated reasoning and source work while preserving guarantees, independent success rates, compile budgets and execution efficiency. The recovered notes provide mechanisms to test, not permission to freeze syntax without that evidence.
-
-## Parameter access and writeback
-
-The implemented scalar and copyable-outcome parameters are **values**. Assigning
-one in a helper does not assign its caller's variable. The Core word bridge also
-snapshots scalar arguments; a Core provider may write those snapshots on either
-ordinary exit. Its declared output payload, not incidental input writeback, is
-what Surface exposes. See the [independent writeback cases](tests/libraries/writeback/README.md).
-
-SX-01's future borrowed `view` and `edit` parameters are a separate contract.
-A read-only view must not satisfy a formal that can write the same storage;
-exclusive edit permission must appear in the boundary contract and checked Core
-mapping. Automatic copying must not hide that mismatch for reference/resource
-values. The existing opaque-owner `edit`/`take` subset does not establish the
-broader borrowed connector. Keep Core writeback semantics intact, and freeze
-read/write capability, aliasing and both-exit cases before extending that path.
+Evaluate candidate spellings and structured edits with the [token protocol](TOKENS.md). Give each author the same API information and require the same observable behavior on every outcome. Measure independent task success and total authoring cost, including setup and repairs. The [authoring research](../docs/research/agent-authoring-and-deployment.md) describes the experiments for typed edits, outcome forwarding and dependency inference.

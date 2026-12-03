@@ -1,28 +1,31 @@
-# Surface contributor context
+# Contributing to Surface
 
-Read the root `AGENTS.md` and `.local/LOCAL_AGENTS.md` when present. Follow `docs/agent-coordination.md` for broadcasts, work claims, design decisions and handoffs.
+Read the [repository instructions](../AGENTS.md) and the local pointer in `.local/LOCAL_AGENTS.md` when present. Shahzad’s team owns Surface and Jeff’s team owns Core. The Surface compiler lives in [core/Vive/Surface](../core/Vive/Surface/) and its host tools in [surface/tools](tools/). Keep parsing, checking and lowering in Lean. Use the [coordination protocol](../docs/agent-coordination.md) to claim paths, discuss changes to shared contracts and hand off results. Small Core fixes for Surface integration or stale references are authorized. Coordinate work on active Core paths with their owners.
 
-Start with `surface/README.md` and `surface/PROGRESS.json`. Read `surface/DECISIONS.md` before treating a previous proposal as settled, `surface/PLAN.md` for the active milestone, and `surface/CORE_INTERFACE.md` before lowering or interop work. Consult `surface/RESEARCH.md` for evidence instead of duplicating the full research corpus.
+## Pick up a change
 
-Follow `surface/TESTING.md` for independent expectations and full-flow integration. Update `surface/PROGRESS.json` at logical checkpoints; use `surface/STATE.md` after interruption. Never derive oracle expectations from the compiler under test or count a skipped native stage as a passing integration result.
+Start with the [reader guide](README.md), [current work](STATE.md) and [machine checkpoint](PROGRESS.json). The [plan](PLAN.md) identifies open decisions, and the [decision ledger](DECISIONS.md) records owner choices and constraints. Read the [research map](RESEARCH.md) for the original evidence before promoting a candidate design. Production syntax, numeric defaults and additional backends are research choices. Preserve the independent numeric prototype and alternative authoring experiments.
 
-Keep resume context focused on current work. Replace superseded next steps,
-link compact qualification summaries and retain historical checkpoints through
-the immutable Git references in `surface/history/README.md`. Do not append whole
-run histories or unrelated completed studies under `active_work`. Preserve the
-archived-field index, feature/resource ledgers, fixtures and original evidence pins.
+For a change to a language rule, read the [Surface](spec/SPEC.md) and [Core](../core/spec/SPEC.md) references together. Follow the [paired workflow](../docs/spec/README.md) for the manifest, source lock, generated HTML and conformance checks. Read the [interface guide](CORE_INTERFACE.md) before changing lowering or host interop. Distinguish the source contract from its physical representation. A shorter spelling should preserve behavior and execution cost.
 
-Keep frozen Surface source fixtures, independently specified expected values and Git-bound provider/tool metadata with the relevant tests. Publish retained transcripts, observed outputs and captured copies of the run inputs as private Vive release assets. In the qualification summary, identify the Surface revision, the Core build used and the restore group. [Evidence storage](../docs/artifacts/README.md)
+## Update the reader’s guide in the same change
 
-The current reference is `surface/spec/SPEC.md`; its companion is `core/spec/SPEC.md`. Follow `docs/spec/README.md` for paired rule/manifest/source-lock updates and generated HTML. The scalar-0 development profile checks and lowers its supported subset through Core. Broader S0 remains a candidate. Preserve the alternative authoring experiments before a syntax freeze and keep unsupported resource/host/traversal capabilities explicit.
+Follow the [documentation standard](../docs/documentation.md). Start with the page a caller would consult for the operation you changed.
 
-- This is **Surface**, the higher-level source language/frontend layer owned by Shahzad's team.
-- The lower-level implementation is **Core**, under `core/`, owned by Jeff's team. Do not modify its active work without coordination.
-- Small Core fixes needed for Surface integration or stale-reference maintenance are authorized. Coordinate overlapping active paths and shared interfaces, while leaving Jeff's main Core development with his team.
-- Keep syntax, semantic contracts and physical representation decisions distinct. Do not add runtime cost merely to implement source-level sugar.
-- Record and discuss material language/interface choices before other agents build against them. Do not imply that a naming decision or formal model completes the implementation.
-- Preserve the existing numeric prototype and independent verification fixtures while designing the Surface-to-Core interface.
-- The Surface frontend lives in Lean under `core/Vive/Surface/`. Keep source semantics and procedure lowering there, and use `surface/tools/` for host tooling. Production syntax, numeric defaults and additional backends remain research choices. Do not promote candidate choices or passing prototype tests into implemented Surface capabilities.
-- Keep the checkpoint and decision ledger current after material work. Use the existing requirement/finding IDs and G0-G6 gates; do not create replacement pros/cons catalogues.
-- Treat at least 2x token efficiency (Surface/Core ratios at most 0.50) as the minimum gate; consult the current evidence before claiming it is met, and continue pursuing larger gains without treating 2x as completion. Read `surface/TOKENS.md`; never gain a ratio by weakening guarantees, hiding setup/glue or inflating Core verbosity.
-- Preserve recovered SF feature contracts and the RP resource coverage from `surface/FEATURES.md`, `surface/features.json` and `surface/RESOURCES.md`. SSH stays an intact example among the profiles. Read `surface/SYNTAX.md` before inventing new spellings for recovered mechanisms.
+| Change | Update and exercise |
+| --- | --- |
+| Source form or procedure signature | Update the [syntax guide](SYNTAX.md) and the corresponding paired rule. Run a checked example showing the input and the outcome. |
+| Command, export or provider | Update the [build guide](BUILDING.md) and [interface guide](CORE_INTERFACE.md). Identify which launcher accepts the input and check the emitted client with the relevant Core or native tool. |
+| Library operation | Update the [module and provider table](std/README.md#choose-a-module-and-provider). Use a real caller and describe what it owns on each exit. |
+| Inspection, edit or recovery | Update the [editing guide](EDITING.md). Exercise the documented edit on a temporary copy and check the result. |
+| Test runner or evidence | Update the [test guide](TESTING.md) or the family guide it links. Identify the producing revision, tool build, inputs, restore group and command. Keep dated receipts with their study. |
+
+Preserve the existing requirement and finding IDs, G0–G6 gates, [SF feature contracts](FEATURES.md), [feature ledger](features.json) and [RP resource profiles](RESOURCES.md), including the SSH example. The [token protocol](TOKENS.md) sets a minimum goal of 2× efficiency against equivalent direct Core authoring, or Surface/Core ratios at most 0.50. Account for setup, glue, failures and repairs in both treatments. Preserve guarantees and execution efficiency throughout. Continue pursuing larger gains after meeting the minimum.
+
+## Verify and hand off
+
+Use the [test guide](TESTING.md) to choose an independent expectation and follow a changed program through the affected stages. Derive expected results from the contract. Report each stage’s actual exit code and identify skipped stages. State which behavior the model proves and what the host or native run observed.
+
+Keep frozen source fixtures, independent expectations and provider metadata beside their tests. Follow the [artifact guide](../docs/artifacts/README.md) for release assets, restoration and cleanup. Vive releases are public. Publish only material suitable for public distribution and keep private coordination and transport details outside the checkout.
+
+At a logical checkpoint, update [PROGRESS.json](PROGRESS.json) and the [decision ledger](DECISIONS.md) when their entries change. In [STATE.md](STATE.md), replace a completed step with the next question and link the owning test or study. Preserve superseded fields and their original revisions through the [checkpoint history](history/README.md). Keep `active_work` focused on work someone can resume.
