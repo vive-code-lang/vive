@@ -17,8 +17,8 @@ def nominalTypes (m : Interface) := m.types.toList.filterMap fun (n,d) =>
 
 def loanOrigins (f : Member) (loans : Array ResidentInput) : Member :=
   let params := loans.foldl (fun (ps : Array ParamDecl) loan =>
-    let parent := ps[loan.parentInput]!.name
-    ps.modify loan.residentInput fun p => {p with origin := some parent}) f.params
+    let parent := f.params[loan.parentInput]!.name
+    ps.modify loan.residentInput fun p => {p with origin := p.origin <|> some parent}) f.params
   {f with params}
 
 structure Exposed where

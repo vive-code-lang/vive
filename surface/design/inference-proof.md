@@ -695,6 +695,22 @@ in the acquired scope. `prepared_row` identifies its ordered
 types and result on every matching checked worker.
 [Contract rules](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Checked.lean) · [Acquired signatures](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Table.lean) · [Worker and ABI](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Paired.lean)
 
+From a public monomorphic declaration in a manifest's acquired
+header or body, `Transfer.input_declarations` connects the
+source, the checked physical signature and the published JSON.
+`Copied.position` identifies every reloaded parameter by its
+source label, access mode and nominal type reference. Publication
+keeps an explicit parent token and fills an omitted parent from
+the checked loan's position. `Copied.resolves` shows that
+interpreting the reloaded contract in its declaring scope gives
+the same nominal signature. `Delivered.query` identifies the
+whole compact row in a successful `package signature` report,
+including the parameter labels, origins, modes and result.
+`Offered.single` proves that an allowed, unambiguous request
+for the member returns exactly that row. The transport here
+uses the logical JSON object supplied to the decoder.
+[Public source](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Transfer/Source.lean) · [Reloaded header](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Transfer/Header.lean) · [Compact query](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Transfer/Query.lean)
+
 A named argument of a forwarding declaration selects the parameter
 at that position in the shared header. For `pub leaf(first:N,last:N)`
 with `implements leaf(last,first)`, the call `leaf(first:3)` fixes
