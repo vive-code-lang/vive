@@ -48,7 +48,7 @@ private theorem LinkedBody.backing (h : LinkedBody q) (made : Issued q c t) (r :
   have ready := h.write ((Plain.local_eq r op).trans (direct_local one)) fetch
   by_cases roots : Unrooted q.decl
   · exact .inl (.inl roots.locals)
-  rcases ready.2.2.2.resolve_left roots with creation | group_
+  rcases ready.2.2.resolve_left roots with creation | group_
   · exact .inl (.inr ⟨made.parents h.1,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩)
   exact .inr ⟨roots,by rwa [Check.Flow.Product.mapped] at group_⟩
 

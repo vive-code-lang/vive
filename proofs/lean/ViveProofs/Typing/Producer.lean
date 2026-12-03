@@ -15,6 +15,7 @@ open Vive.Core.Check.Flow
 structure Issued (q : CheckedProc) (c : Config) (table : Arrivals) : Prop where
   graph : Allocation.Allocates c.code q.code
   encoded : SSA.Encodes q.graph c.code
+  children : q.decl.childWindows ≠ [] → SSA.RetainsCoordinates c.code q.code
   slots : c.slots = c.scope.decl.slots.toArray
   layout : Admission.layout q.decl = Admission.layout c.scope.decl
   visible : Admission.frameDecl (ValueInputs.bodyScope q.decl) = Admission.frameDecl c.scope.decl
@@ -27,9 +28,14 @@ theorem emitted {o : Admission.Origin} (done : o.Produces p concrete excluded ch
   obtain ⟨decl,h,b,resolve,frame⟩ := done.frame member
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp body
   obtain ⟨table,report⟩ := frame.recorded leaf (by simpa using method)
-  refine ⟨decl,h,b,table,resolve,frame.reads,?_,rfl,frame.layout resolve,frame.visible resolve body,report⟩
-  rw [frame.graph]
-  exact SSA.build_encodes _ _ _ _
+  refine ⟨decl,h,b,table,resolve,frame.reads,?_,?_,rfl,frame.layout resolve,frame.visible resolve body,report⟩
+  · rw [frame.graph]
+    exact SSA.build_encodes _ _ _ _
+  intro children
+  have same := congrArg Proc.childWindows frame.decl
+  change q.decl.childWindows = (o.candidate b).decl.childWindows at same
+  rw [CheckedProc.code,frame.graph]
+  exact SSA.build_children (same ▸ children)
 
 theorem Issued.original (sent : Issued q c t) (here : SSA.original q.graph pc) : q.code[pc]? = c.code[pc]? := by
   obtain ⟨r,map_⟩ := sent.graph pc
