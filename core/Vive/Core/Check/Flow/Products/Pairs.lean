@@ -91,7 +91,7 @@ theorem Matched.pair (h : Matched c g) (schema : Schema g) (bound : dst < g.slot
   obtain ⟨j,place,binding,root⟩ := each ix parent chosen
   cases Option.some.inj (place.symm.trans loc)
   exact ⟨parent,binding,root,parent,by rw [root]; rfl,r,by rw [ty]; exact read,
-    parent,chosen,by simp [flags.direct empty]⟩
+    parent,chosen,by simp [Typing.directParent,flags.direct empty]⟩
 
 def Bounded (g : Env) (dst : Nat) (ids : List Nat) :=
   dst < g.slots.size ∧ ∀ i ∈ ids, i < g.slots.size
