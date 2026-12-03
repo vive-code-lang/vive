@@ -34,7 +34,9 @@ theorem fields_end (stop : Closed tail) : fields x tail = some (x,tail) := by
   · exact (stop.2 rfl).elim
   · rfl
 
-theorem suffixed (ok : Stop p tail) : suffix (n+1) {} p x tail = some (x,tail) := by
+variable {scope : Scope}
+
+theorem suffixed (ok : Stop p tail) : suffix (n+1) scope p x tail = some (x,tail) := by
   cases tail with
   | nil => rfl
   | cons t ts =>
@@ -52,26 +54,30 @@ theorem suffixed (ok : Stop p tail) : suffix (n+1) {} p x tail = some (x,tail) :
         have low : prio < p := by simpa [got] using last
         simp [low]
 
-theorem read_head (r : head n {} ts = some (x,rest)) : Vive.C.Scalar.Parser.read (n+1) {} p ts = suffix n {} p x rest := by
+theorem read_head (r : head n scope ts = some (x,rest)) : Vive.C.Scalar.Parser.read (n+1) scope p ts = suffix n scope p x rest := by
   rw [Vive.C.Scalar.Parser.read,r]
   rfl
 
-private theorem simple (valid : Valid name_) :
-    primary {} (.name name_ :: ts) = fields (.load (.outer (.name name_))) ts := by
+private theorem simple (valid : Valid name_) (free : scope.tables.lookup name_ = none) :
+    primary scope (.name name_ :: ts) = fields (.load (Vive.C.Scalar.Parser.lookup scope name_)) ts := by
   have bad := (identifier_iff.mp valid.ok).2.1
   rw [primary]
-  · simp [valid.ok,guard,Vive.C.Scalar.Parser.lookup]
+  · simp [valid.ok,guard,free]
   all_goals intros; subst name_; exact bad (by decide)
 
 private theorem bare (after : Standalone ts) :
-    head (n+1) {} (.name name_ :: ts) = primary {} (.name name_ :: ts) := by
+    head (n+1) scope (.name name_ :: ts) = primary scope (.name name_ :: ts) := by
   have par : ∀ rest, ts ≠ .symbol "(" :: rest := fun _ eq => after.1 (by rw [eq]; rfl)
   have idx : ∀ rest, ts ≠ .symbol "[" :: rest := fun _ eq => after.2 (by rw [eq]; rfl)
   rw [head] <;> simp [par,idx]
 
+theorem scoped_name (valid : Valid name_) (after : Standalone ts) (free : scope.tables.lookup name_ = none) :
+    head (n+1) scope (.name name_ :: ts) = fields (.load (Vive.C.Scalar.Parser.lookup scope name_)) ts :=
+  (bare after).trans (simple valid free)
+
 theorem name_head (valid : Valid name_) (after : Standalone ts) :
     head (n+1) {} (.name name_ :: ts) = fields (.load (.outer (.name name_))) ts :=
-  (bare after).trans (simple valid)
+  scoped_name (scope := {}) valid after rfl
 
 theorem member (valid : Valid name_) :
     fields (.load (.outer p)) (.symbol "." :: .name name_ :: rest) =
@@ -79,8 +85,8 @@ theorem member (valid : Valid name_) :
   simp [fields,valid.ok,guard]
 
 theorem paren (notType : NoCast ts)
-    (inner : Vive.C.Scalar.Parser.read n {} 1 ts = some (x,.symbol ")" :: rest)) :
-    head (n+1) {} (.symbol "(" :: ts) = fields x rest := by
+    (inner : Vive.C.Scalar.Parser.read n scope 1 ts = some (x,.symbol ")" :: rest)) :
+    head (n+1) scope (.symbol "(" :: ts) = fields x rest := by
   by_cases form : ∃ name rest, ts = .name name :: .symbol ")" :: rest
   · obtain ⟨name,_,rfl⟩ := form
     rw [head,notType name rfl,inner]
@@ -89,34 +95,55 @@ theorem paren (notType : NoCast ts)
   · rfl
   · exact fun _ _ eq => form ⟨_,_,eq⟩
 
-theorem star (inner : head n {} ts = some (.load (.outer p),rest)) :
-    head (n+1) {} (.symbol "*" :: ts) = some (.load (.outer (.deref p)),rest) := by
+theorem star (inner : head n scope ts = some (.load (.outer p),rest)) :
+    head (n+1) scope (.symbol "*" :: ts) = some (.load (.outer (.deref p)),rest) := by
   rw [head,inner]
   rfl
 
-theorem cast (ty_ : CType.parse? spelling = some ty) (inner : head n {} ts = some (x,rest)) :
-    head (n+1) {} (.symbol "(" :: .name spelling :: .symbol ")" :: ts) = some (.cast ty x,rest) := by
+theorem cast (ty_ : CType.parse? spelling = some ty) (inner : head n scope ts = some (x,rest)) :
+    head (n+1) scope (.symbol "(" :: .name spelling :: .symbol ")" :: ts) = some (.cast ty x,rest) := by
   rw [head,ty_,inner]
   rfl
 
 theorem constant_head (i n : Nat) (ts : Tokens) :
-    head (n+1) {} (.name "UINT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
+    head (n+1) scope (.name "UINT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
       fields (.literal .u64 i) ts := by
-  change (fields (.literal .u64 i) ts >>= pure) = _
-  exact bind_pure _
+  obtain ⟨names,tables,on⟩ := scope
+  cases on <;> change (fields (.literal .u64 i) ts >>= pure) = _ <;> exact bind_pure _
 
-theorem maximum (after : Standalone ts) : head (n+1) {} (.name "UINT8_MAX" :: ts) =
+theorem maximum (after : Standalone ts) : head (n+1) scope (.name "UINT8_MAX" :: ts) =
     some (.literal .int 255,ts) := by
   rw [bare after,primary]
 
-theorem negate (inner : head n {} ts = some (x,rest)) :
-    head (n+1) {} (.symbol "!" :: ts) = some (.unary .logicalNot x,rest) := by
+theorem negate (inner : head n scope ts = some (x,rest)) :
+    head (n+1) scope (.symbol "!" :: ts) = some (.unary .logicalNot x,rest) := by
   rw [head,inner] <;> first | rfl | decide
 
 theorem infixed (rule : infix? op = some (power,f)) (notCond : op ≠ "?") (available : p ≤ power)
-    (next : Vive.C.Scalar.Parser.read n {} (power+1) ts = some (y,rest)) :
-    suffix (n+1) {} p x (.symbol op :: ts) = suffix n {} p (f x y) rest := by
+    (next : Vive.C.Scalar.Parser.read n scope (power+1) ts = some (y,rest)) :
+    suffix (n+1) scope p x (.symbol op :: ts) = suffix n scope p (f x y) rest := by
   rw [suffix]
   simp [notCond,rule,Nat.not_lt.mpr available,next]
+
+theorem signed_head (i n : Nat) (ts : Tokens) :
+    head (n+1) scope (.name "INT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
+      fields (.literal .i64 i) ts := by
+  obtain ⟨names,tables,on⟩ := scope
+  cases on <;> change (fields (.literal .i64 i) ts >>= pure) = _ <;> exact bind_pure _
+
+theorem number_head (fits : i < 2^31) :
+    head (n+1) scope (.number i :: ts) = fields (.literal .int i) ts := by
+  change fields (.literal (if i < 2^31 then .int else .i64) _) ts = _
+  rw [if_pos fits]
+
+theorem negative (inner : head n scope ts = some (x,rest)) :
+    head (n+1) scope (.symbol "-" :: ts) = some (.unary .negate x,rest) := by
+  rw [head,inner] <;> first | rfl | decide
+
+theorem conditional (yes : Vive.C.Scalar.Parser.read n scope 1 ts = some (x, .symbol ":" :: other))
+    (no : Vive.C.Scalar.Parser.read n scope 1 other = some (y,rest)) :
+    suffix (n+1) scope 1 c (.symbol "?" :: ts) = some (.cond c x y, rest) := by
+  rw [suffix]
+  simp [yes,no]
 
 end ViveProofs.Renderer.Operands
