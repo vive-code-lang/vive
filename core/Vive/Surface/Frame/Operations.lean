@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
-import Vive.Source.Targets
+import Vive.Source.Selectors
 
 namespace Vive.Surface.Frame
 
@@ -138,6 +138,12 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
+def resolveOperands (words : List String) : Compile (List String) :=
+  let targets := Source.Targets.indices words
+  let op := words.headD ""
+  words.zipIdx.mapM fun (w, i) =>
+    if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
+
 private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do
   let start ← peek
   let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
@@ -207,11 +213,7 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
       pure (kind :: op :: raw)
     else if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
     else pure (op :: raw)
-  let targets := Source.Targets.indices words
-  let mut out := #[]
-  for (w,i) in words.zipIdx do
-    out := out.push (← if i == 0 || targets.contains i then pure w else resolveArgument w)
-  return (start.toSite,out.toList)
+  return (start.toSite, ← resolveOperands words)
 
 /-- Read inputs are snapshots. Core sees the original storage of every
     edited or consumed place, including implicit closure arguments. -/
