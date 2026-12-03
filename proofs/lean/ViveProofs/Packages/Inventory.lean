@@ -151,7 +151,7 @@ theorem reuse_of_unnamed {p : Checked} (h : p.specializeRoots (entry :: rest) = 
   | none =>
     have c := covers hit
     have root := c.roots (concrete entry) (by simp)
-    obtain ⟨names,_⟩ := lowered done (instances_exact hit).1 fun n m =>
+    obtain ⟨names,_⟩ := lowered_inventory done (instances_exact hit).1 fun n m =>
       c.roots (concrete n) (List.mem_map.mpr ⟨n,List.mem_cons_of_mem _ m,rfl⟩)
     simp [←names] at root
 
