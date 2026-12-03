@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared
+import Vive.Core.Result.Lists
 import Vive.Core.Typing.Delta.Inputs
 
 /-! Every named origin of a formal can be resolved within the formal
@@ -7,18 +8,6 @@ import Vive.Core.Typing.Delta.Inputs
 namespace Vive.Core.Check
 
 open Result Typing
-
-private theorem each {step : α → β → Result (ForInStep β)} {xs : List α} {p : α → Prop}
-    (done : forIn xs initial step = .ok out)
-    (checked : ∀ x prev ack, step x prev = .ok ack → (∃ next, ack = .yield next) ∧ p x) :
-    ∀ x ∈ xs, p x := by
-  induction xs generalizing initial with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.forIn_cons] at done
-    obtain ⟨ack,h,done⟩ := bind_ok done
-    obtain ⟨⟨_,rfl⟩,req⟩ := checked x _ _ h
-    exact List.forall_mem_cons.mpr ⟨req,ih done⟩
 
 private theorem passed {flag : Bool} {work : Result α} (ok : (if flag then work else .error e) = .ok x) :
     flag ∧ work = .ok x := by
@@ -89,7 +78,7 @@ private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈
   simpa using (show ¬s.productRoots?.isSome by assumption)
 
 private def BareInput (d : Proc) (s : Slot) :=
-  (s.ty.isBorrowed → s.origins = none → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧ AllRoots d s
+  (s.ty.isBorrowed → s.origins = none → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧ AllRoots d s ∧ (s.origins.isSome → s.ty.isBorrowed)
 
 private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
     ∀ s ∈ d.args, (s.ty.scopedRoots? p.records).isNone → BareInput d s := by
@@ -110,10 +99,13 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
     rename_i keep
     simpa [borrowed,and_assoc] using keep
   rename_i origin
-  refine ⟨by simp [named],?_⟩
+  obtain ⟨allowed,ran⟩ := passed ran
+  have loan : s.ty.isBorrowed := by
+    have type_ := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp allowed).1).2
+    cases t : s.ty <;> rw [t] at type_ <;> first | rfl | contradiction
+  refine ⟨by simp [named],?_,fun _ => loan⟩
   unfold AllRoots
   simp only [Slot.roots,named,Option.map_some,Option.getD_some]
-  obtain ⟨_,ran⟩ := passed ran
   obtain ⟨_,ok,_⟩ := bind_ok ran
   refine each (p := Root d) ok ?_
   intro n _ _ ran
@@ -132,7 +124,7 @@ theorem formal_roots {d : Proc} (hit : checkSlotDeclarations p d = .ok ()) (mem 
   have pos := positions hit s (List.mem_append_left _ mem)
   unfold PositionLaw at pos
   by_cases plain : (s.ty.scopedRoots? p.records).isNone
-  · obtain ⟨borrow,name⟩ := arguments hit _ mem plain
+  · obtain ⟨borrow,name,_⟩ := arguments hit _ mem plain
     exact ⟨borrow,name,fun _ => by simpa [plain] using pos⟩
   simp only [if_neg plain] at pos
   exact ⟨fun _ empty => (by simp [empty] at pos),pos.2 mem,fun empty => (plain (by simp [empty])).elim⟩
@@ -140,7 +132,7 @@ theorem formal_roots {d : Proc} (hit : checkSlotDeclarations p d = .ok ()) (mem 
 theorem slot_origins (hit : checkSlotDeclarations p d = .ok ()) : Described p.records d := by
   intro s mem
   obtain ⟨held,names,product⟩ := formal_roots hit mem
-  refine ⟨?_,?_,product⟩
+  refine ⟨?_,?_,product,fun h => (arguments hit _ mem (by simp [h])).2.2⟩
   · intro borrow empty
     simpa [Proc.liveOnExit] using (held borrow empty).2
   intro n name
