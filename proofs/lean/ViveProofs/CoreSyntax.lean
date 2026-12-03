@@ -204,4 +204,10 @@ and extent operands. `read_field`, `write_field` and `set_extent` use
 the layouts recovered from original declarations. A field access
 expands to its offset and layout while retaining the source label
 and continuation. `ambiguous` identifies an extent/record name conflict.
+
+`Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
+and ordered target sections. `requirement_iff` describes architecture
+macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
+`.clobbers` and `.instructions` identify each alternative’s source rows.
+`inventory` locates the corresponding worker in the frontend.
 -/
