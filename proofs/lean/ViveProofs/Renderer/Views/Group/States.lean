@@ -4,7 +4,7 @@ import ViveProofs.Optimization.BitDemand.Machine
 import ViveProofs.Renderer.Views.Counted.Machine
 import ViveProofs.Renderer.Views.Loans.Resumption
 import ViveProofs.Renderer.Views.Group.Reach
-import ViveProofs.Renderer.Views.Group.Dispatch
+import ViveProofs.Renderer.Views.Group.Scopes
 import ViveProofs.Renderer.Views.Group.Labels
 import ViveProofs.Renderer.Views.Group.Preflight
 import ViveProofs.Renderer.Views.Group.Entering
@@ -43,7 +43,7 @@ def Received (p : Checked) (q : CheckedProc) (start : Slots) :=
 structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) : Prop where
   member : f ∈ im.all
-  gates : Allowed f.gates start
+  gates : Allowed (f.under loc) start
   received : Received p f.proc start
   live : C.Views.Control.Attached f.worker loc pc
   typed : Typed.Active p root notes policy f.proc start pc s

@@ -30,6 +30,13 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     array objects. [Range dispatch](Views/Group/Dispatch.lean)
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
+    [Inside a worker](Views/Group/Bounded.lean), comparisons of the
+    remaining trips with the remaining bytes establish the exact
+    extent assumptions for a bounded copy. Every incoming edge
+    must supply the assumptions used by its destination.
+    [Fused multiplication](Views/Group/Products.lean) retains the
+    full product between its two assignment steps. The two fields
+    agree with both implementations in the supplied runtime header.
     Each completed worker returns the exact shared
     heap and public slots. An empty view can carry a null pointer.
 

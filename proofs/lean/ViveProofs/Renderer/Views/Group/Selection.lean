@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Group.Available
+import ViveProofs.Renderer.Views.Group.Bounded
 import ViveProofs.Renderer.Views.Tiling.Entry
 
 /-! First instruction at a scoped dispatch. Both ordinary and
@@ -24,28 +24,36 @@ variable {f : Member p unit.definitions}
 
 private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
     (site : f.proc.code[pc]? = some (.step (.cmp cmp (.reg i) (.reg j)) y n)) :
-    ∃ x z, C.Views.readWord cs i = some x ∧ C.Views.readWord cs j = some z := by
+    ∃ x z, readArg s (.reg i) = .ok x ∧ readArg s (.reg j) = .ok z := by
   obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
   obtain ⟨_,a,rest⟩ := Result.bind_ok raw
   obtain ⟨_,b,_⟩ := Result.bind_ok rest
-  exact ⟨_,_,cur.storage.word a,cur.storage.word b⟩
+  exact ⟨_,_,a,b⟩
 
 theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
     (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some b) (h : Choice f ins b t) :
-    ∃ l, (l = t.yes ∨ l = t.no) ∧ CountedLoop.Follows
+    ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ CountedLoop.Follows
       (ordinary get f.worker ⟨l,cs,m.regions⟩ ls) (advance get f.worker ⟨loc,cs,m.regions⟩ ls) := by
   simp only [advance,fetch]
   cases h with
   | gate ready =>
     obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready
-    refine ⟨l,taken,?_⟩
+    refine ⟨l,taken,rfl,?_⟩
     simp only [pick]
     exact .same
   | loop shape =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
-    exact opening (CountedLoop.opening shape a b)
+    obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
+      (CountedLoop.opening shape (cur.storage.word a) (cur.storage.word b))
+    exact ⟨l,edge,rfl,ok⟩
   | tile strip match_ shape view =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
-    exact opening (Tile.opening match_ shape a b fun item mem => lengthAvailable cur (view item mem))
+    obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
+      (Tile.opening match_ shape (cur.storage.word a) (cur.storage.word b) fun item mem => lengthAvailable cur (view item mem))
+    exact ⟨l,edge,rfl,ok⟩
+  | bounded spec =>
+    obtain ⟨_,_,a,b⟩ := operands typed cur site
+    obtain ⟨l,pick,edge,extra⟩ := bounded cur spec a b
+    exact ⟨l,edge,extra,by simp only [pick]; exact .same⟩
 
 end ViveProofs.Renderer.Views.Group

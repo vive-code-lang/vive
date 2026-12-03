@@ -25,15 +25,19 @@ def available? (f : Member p texts) (view : C.Scalar.Place) : Option (PLift (Ava
 abbrev Accessible (f : Member p texts) (limits : List C.Views.Tiling.Limit) :=
   ∀ l ∈ limits, Available f l.view
 
-def accessible? (f : Member p texts) : (ls : List C.Views.Tiling.Limit) → Option (PLift (Accessible f ls))
-  | [] => some ⟨by simp [Accessible]⟩
+def availableAll? (f : Member p texts) : (ls : List C.Scalar.Place) → Option (PLift (∀ v ∈ ls, Available f v))
+  | [] => some ⟨by simp⟩
   | l::ls => do
-    let h ← available? f l.view
-    let rest ← accessible? f ls
+    let h ← available? f l
+    let rest ← availableAll? f ls
     return ⟨by
       intro item mem
       rcases List.mem_cons.mp mem with rfl | mem
       · exact h.down
       · exact rest.down item mem⟩
+
+def accessible? (f : Member p texts) (limits : List C.Views.Tiling.Limit) : Option (PLift (Accessible f limits)) := do
+  let h ← availableAll? f (limits.map C.Views.Tiling.Limit.view)
+  return ⟨fun _ mem => h.down _ (List.mem_map_of_mem mem)⟩
 
 end Vive.Core.Native.ViewC.Group

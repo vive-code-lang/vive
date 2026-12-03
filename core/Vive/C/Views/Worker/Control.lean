@@ -12,7 +12,7 @@ def name (l : String) : String :=
     match l.splitOn "_" with
     | [head,"entry"] => head
     | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
-    | [head,"lap",_] => head
+    | [head,"bounded",_] | [head,"lap",_] => head
     | _ => l
 
 def byte (t : Transfer) := {t with success := name t.success, failure := t.failure.map name}
@@ -27,6 +27,7 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .bounded b => .bounded b
   | .tiled s => .tiled s
   | .counted t => .counted t
   | .product p => .product p

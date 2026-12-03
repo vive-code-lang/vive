@@ -73,6 +73,19 @@ run_cmd
   if (Native.ViewC.Group.readGroup hot.code.graph "window" hot.code.header.wrapper.target changed).isOk then
     throwError "accepted a copied loop that refuses every long key"
 
+  -- The fallback backedge repeats the checked body. Entering
+  -- the bounded copy here would bypass the two extent checks.
+  let swap ← Vive.Compiler.load "../../core/bench/byte-windows/split-at.vive"
+  let exchange ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) swap "swap_after" (profile := some true))
+  let edges := exchange.image.all.findSome? fun f => f.worker.blocks.findSome? fun (_,op) =>
+    match op with | .bounded b => some b.edges | _ => none
+  let some e := edges | throwError "missing exchange dispatch"
+  let jump := fun dst => "goto " ++ dst ++ ";"
+  let defs := exchange.product.unit.definitions.map (·.replace (jump e.no) (jump e.yes))
+  let bypass := {exchange.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup exchange.graph "swap_after" exchange.header.wrapper.target bypass).isOk then
+    throwError "accepted an unguarded entry to a bounded copy"
+
   -- Four calls share a helper whose shifted 32-bit locals are
   -- justified by the field widths supplied by every caller.
   let base64 ← Vive.Compiler.load "../../core/std/base64.vive"

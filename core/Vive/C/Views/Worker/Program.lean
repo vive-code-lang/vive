@@ -67,16 +67,20 @@ def startLoop (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (h
   | some none => ordinary find w {f with label := loop.gate.no} stack host
   | some (some c) => inside w {f with label := loop.head} c stack host
 
+def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
+    (chosen : Option String) : Next :=
+  match chosen with
+  | none => .undefined
+  | some label => ordinary find w {f with label} stack host
+
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
-  | some (.gate t) =>
-    match t.choose (lookup w.vars f.slots) with
-    | none => .undefined
-    | some label => ordinary find w {f with label} stack host
+  | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
+  | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host
 
 def runFrom (find : Resolver) (host : ByteIO.Host) : Nat → Next → Status
