@@ -49,8 +49,25 @@ theorem initialized_entry (h : Initialized q slots) :
     cases b : v.live <;> simp [b,Typing.occupied] at used ⊢
   exact h i _ slot live
 
+private def Visited (policy : RunPolicy) (start : Slots) : Next → Prop
+  | .next f [] _ => Vive.Analysis.Visit (RawStep f.proc policy) start f.pc f.slots
+  | _ => True
+
+private theorem visited_next (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
+    (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) : Visited policy start out := by
+  cases out with
+  | stop => trivial
+  | next frame stack =>
+    cases stack with
+    | cons => trivial
+    | nil =>
+      cases InstructionStep.observed ran with
+      | jump hit => exact .next visit (.jump hit)
+      | op hit step => exact .next visit (.op hit step)
+      | refused hit _ => exact .next visit (.windowRefused hit)
+
 private theorem prefix_related (typed : Typing.WellTyped graph root notes)
-    (prepared : Prepared graph root notes source) (sep : Distinct w addr) (match_ : Related q w cert.pcs addr m source target)
+    (visit : Visited policy start source) (prepared : Prepared graph root notes source) (sep : Distinct w addr) (match_ : Related q w cert.pcs addr m source target)
     (ran : Prefix graph policy fuel source out) :
     Related q w cert.pcs addr m out (walk w addr fuel target) := by
   induction ran generalizing target with
@@ -61,7 +78,7 @@ private theorem prefix_related (typed : Typing.WellTyped graph root notes)
       rw [walk,walk_step]
       obtain ⟨_,same,more⟩ := progress (policy := policy) (m := m) cert atPC typed prepared live
       rw [first] at same
-      exact ih ((Except.ok.inj same).symm ▸ more) (matched_step typed prepared cert atPC live sep first)
+      exact ih (visited_next visit first) ((Except.ok.inj same).symm ▸ more) (matched_step typed prepared visit cert atPC live sep first)
 
 /-- Parse and execute the actual definition, including its initial jump.
     The result describes either a live frame or a returned status. -/
@@ -73,7 +90,7 @@ theorem validated_prefix (image : ScalarC.Image p name symbol u) (typed : Typing
     Related image.proc image.definition.worker image.certificate.pcs addr m out
       (runWorker image.definition.text addr fuel store) := by
   simp only [runWorker, image.definition.parsed, image.certificate.entry]
-  exact prefix_related (source := .next ⟨image.proc,0,slots⟩ [] m) typed
+  exact prefix_related (source := .next ⟨image.proc,0,slots⟩ [] m) typed .entry
     (Ready.start typed image.selected (initialized_entry initialized)) sep (.next image.certificate.starts live) prefix_
 
 /-- Compare the two fuel-bounded executions. Running out of fuel
@@ -108,7 +125,8 @@ theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : 
 def Publishes (q : CheckedProc) (ran : Result (Stop × Memory)) :=
   ∀ ok slots m, ran = .ok (.returned ok slots,m) → SuppliedExit q ok slots
 
-private theorem agrees_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
+private theorem agrees_from (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
+    (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
     (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (live : Aligned w addr store slots) (fuel : Nat) :
     Agreement w addr m (exec graph policy fuel ⟨q,pc,slots⟩ [] m)
@@ -117,11 +135,11 @@ private theorem agrees_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
   | zero => exact ⟨rfl, fun _ _ _ impossible => by cases impossible⟩
   | succ fuel ih =>
     obtain ⟨_,first,more⟩ := progress (policy := policy) (m := m) cert atPC typed ready live
-    have step := matched_step typed ready cert atPC live sep first
+    have step := matched_step typed ready visit cert atPC live sep first
     rw [exec,first,walk_step]
     generalize w.step addr ⟨Vive.C.label pc,store⟩ = status at step ⊢
     cases step with
-    | next next live => exact ih next more live
+    | next next live => exact ih (visited_next visit first) next more live
     | done live =>
       refine ⟨⟨_,rfl,live⟩,?_⟩
       intro ok out after eq
@@ -140,7 +158,7 @@ theorem validated_result (image : ScalarC.Image p name symbol u) (typed : Typing
       Publishes image.proc (exec p policy fuel (frame image.proc args) [] m) := by
   have ready := Ready.start typed image.selected (initialized_entry initialized)
   simp only [runWorker,image.definition.parsed,image.certificate.entry]
-  exact agrees_from sep image.certificate.starts typed ready live fuel
+  exact agrees_from .entry sep image.certificate.starts typed ready live fuel
 
 theorem validated_agreement (image : ScalarC.Image p name symbol u) (typed : Typing.WellTyped p name notes)
     (sep : Distinct image.definition.worker addr) (initialized : Initialized image.proc (entrySlots image.proc args))

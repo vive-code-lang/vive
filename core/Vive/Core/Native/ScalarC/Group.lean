@@ -42,7 +42,7 @@ variable {notes : Typing.Notes} {claims : List Transfers.Formal} {members : List
 
 inductive Rule (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts)) :
     Member p texts → Nat → Instr → Block → Prop where
-  | scalar {f : Member p texts} {block : Block} (h : Workers.Rule f.worker f.pcs ins block) : Rule notes claims members f pc ins block
+  | scalar {f : Member p texts} {block : Block} (h : Workers.Rule f.proc pc f.worker f.pcs ins block) : Rule notes claims members f pc ins block
   | call (b : Bridge p texts) (known : b.callee ∈ members) (valid : b.Valid notes claims types) :
       Rule notes claims members b.caller b.pc (.step (.call b.callee.key.1 types b.args []) b.yes b.no) (.call b.site)
 
@@ -64,18 +64,18 @@ private def checkCall (notes : Typing.Notes) (claims : List Transfers.Formal) (m
     else throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
 
 private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
+    (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
   match i,body with
   | .step (.call n ts args []) y z,.call site => checkCall notes claims members f pc site n ts args y z
   | ins,block =>
-    match Workers.checkRule f.worker f.pcs ins block with
+    match Workers.checkRule plan pc f.worker f.pcs ins block with
     | some h => .ok ⟨.scalar h.down⟩
     | none => .error s!"{f.key.1}:{pc}: unproved C block or successor"
 
 private def checkPoint (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) (pc : Nat) : Result (PLift (Point notes claims members f pc)) :=
+    (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) : Result (PLift (Point notes claims members f pc)) :=
   match a : f.proc.code[pc]?, b : f.worker.fetch (C.label pc) with
-  | some i,some block => (inspect notes claims members f pc i block).map fun r => ⟨i,block,a,b,r.down⟩
+  | some i,some block => (inspect notes claims members f plan pc i block).map fun r => ⟨i,block,a,b,r.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing worker block"
 
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes) where
@@ -93,7 +93,7 @@ def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) (no
   | none => throw s!"missing root worker '{name}'"
   | some root =>
     let r ← retention p (seeds members)
-    let blocks ← Workers.each (fun f => Workers.each (checkPoint notes r.claims members f) f.pcs) members
+    let blocks ← Workers.each (fun f => Workers.each (checkPoint notes r.claims members f (Workers.bounds f.proc)) f.pcs) members
     return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down⟩
 
 end Vive.Core.Native.ScalarC.Group

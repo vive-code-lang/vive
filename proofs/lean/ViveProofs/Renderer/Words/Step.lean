@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Words.Narrow
 import ViveProofs.Renderer.Words.Progress
 
 /-! A complete labeled block that writes or compares words. -/
@@ -23,7 +24,8 @@ private theorem branch (h : Test ((State.enter [] store).lookup addr) c b) :
   cases b <;> rfl
 
 theorem matched (types : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
-    (rule : WordRule w pcs ins block) (hit : q.code[pc]? = some ins)
+    (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
+    (rule : WordRule q pc w pcs ins block) (hit : q.code[pc]? = some ins)
     (fetch : w.fetch (Vive.C.label pc) = some block) (sep : Distinct w addr) (live : Aligned w addr store slots)
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
     Related q w pcs addr m out (w.step addr ⟨Vive.C.label pc,store⟩) := by
@@ -35,7 +37,7 @@ theorem matched (types : Typing.WellTyped graph root notes) (ready : Ready graph
     obtain ⟨n,got⟩ := formula_reads typed reads ready.supplied live
     rw [formula_advance hit got] at ran
     cases ran
-    obtain ⟨_,expr⟩ := formula_eval (temps := (State.enter [] store).locals) live typed target got
+    obtain ⟨_,expr⟩ := Narrow.target_eval (temps := (State.enter [] store).locals) visit live typed target got
     have fit : v.ty.Fits n.toNat := ty.symm ▸ word_range n
     obtain ⟨_,ready⟩ := live.allocated var
     have assigned := assign (yes := yes) ready expr fit

@@ -130,7 +130,18 @@ private def groupCase : IO Unit := do
   let .returned true out := run 100 | throw (IO.userError "expected recursive return")
   unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
 
+private def countCase : IO Unit := do
+  let (proc,w,text) ← readImage "std/word_byte_lanes.vive" "word_byte_matching_lane"
+  for (mask,rev,expected) in [(0,0,8),(0,1,18446744073709551615),(0x0000800000008000,0,2),(0x0000800000008000,1,6)] do
+    let .returned true store := runWorker text w.address w.blocks.length (w.storage [mask,rev])
+      | throw (IO.userError "expected the lane lookup to return")
+    unless (store 2).bind Cell.contents == some expected do throw (IO.userError "incorrect matching lane")
+  let wrong := text.replace "vv_ctz64" "vv_clz64"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated a reversed bit scan")
+
 def main : IO Unit := do
+  countCase
   groupCase
   selectionCase
   divisionCase

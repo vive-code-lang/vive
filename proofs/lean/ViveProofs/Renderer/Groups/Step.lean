@@ -57,7 +57,7 @@ theorem matched (typed : Typing.WellTyped p root notes) (active : Active img pol
   | scalar basic =>
     have point : ScalarC.Workers.Point f.proc f.worker f.pcs pc := ⟨i,block,src,tgt,basic⟩
     obtain ⟨mid,ran,ready⟩ := Workers.progress_point (policy := policy) (m := m) point typed active.source active.objects
-    have matched_ := Workers.matched_point typed active.source point active.objects (indexedMember f).distinct ran
+    have matched_ := Workers.matched_point typed active.source active.history.toRaw point active.objects (indexedMember f).distinct ran
     generalize result : f.worker.step f.worker.address ⟨Vive.C.label pc,store⟩ = status at matched_
     cases matched_ with
     | next where_ live =>

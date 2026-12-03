@@ -85,6 +85,7 @@ private theorem transfer {src dst : Variable} (read : store (addr src.place) = s
     convert_id fit, writeVar]
 
 theorem matched_point (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
     (point : ScalarC.Workers.Point q w pcs pc)
     (live : Aligned w addr store slots) (sep : Distinct w addr)
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
@@ -93,7 +94,7 @@ theorem matched_point (typed : Typing.WellTyped graph root notes) (ready : Ready
   simp only [Worker.step,fetch]
   cases rule with
   | division h => simpa only [Worker.step,fetch] using Words.Division.matched h hit fetch sep live ran
-  | word h => simpa only [Worker.step,fetch] using Words.matched typed ready h hit fetch sep live ran
+  | word h => simpa only [Worker.step,fetch] using Words.matched typed ready visit h hit fetch sep live ran
   | ret =>
     simp [advance,hit,pure,Except.pure] at ran
     subst out
@@ -124,10 +125,11 @@ theorem matched_point (typed : Typing.WellTyped graph root notes) (ready : Ready
     | true => exact (live.clear _).put sep right fit eq
 
 theorem matched_step (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
     (valid : ScalarC.Workers.Certificate q w) (atPC : pc ∈ valid.pcs)
     (live : Aligned w addr store slots) (sep : Distinct w addr)
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
     Related q w valid.pcs addr m out (w.step addr ⟨Vive.C.label pc,store⟩) :=
-  matched_point typed ready (valid.sites pc atPC) live sep ran
+  matched_point typed ready visit (valid.sites pc atPC) live sep ran
 
 end ViveProofs.Renderer.Workers

@@ -60,6 +60,7 @@ def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   | .cmp cmp (.lit k) (.reg j) => some (j,min (argBound facts (.reg j)) ((cmp.edge ok).flip.upperBound k.toNat))
   | .cmp cmp (.reg j) (.lit k) => some (j,min (argBound facts (.reg j)) ((cmp.edge ok).upperBound k.toNat))
   | .set d a => some (d,argBound facts a)
+  | .countZeros _ d _ => some (d,64)
   | .bin fn d a b => some (d,binBound facts fn a b)
   | .select cmp d x y yes no =>
     let a := argBound facts yes

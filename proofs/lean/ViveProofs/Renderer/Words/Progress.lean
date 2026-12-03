@@ -76,7 +76,7 @@ private theorem cmp_refusal (op : Cmp) : Typing.refuses g pc s (.cmp op x y) := 
   cases vacancy <;> rfl
 
 theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
-    (live : Aligned w addr store slots) (hit : q.code[pc]? = some i) (rule : WordRule w pcs i blk) :
+    (live : Aligned w addr store slots) (hit : q.code[pc]? = some i) (rule : WordRule q pc w pcs i blk) :
     Progress graph root notes policy q pc slots m := by
   cases rule with
   | @assign _ dst _ yes _ f types _ var _ _ =>
