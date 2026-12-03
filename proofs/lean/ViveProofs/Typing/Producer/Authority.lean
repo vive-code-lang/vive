@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Canonical
+import ViveProofs.Typing.Producer.Grants
 import ViveProofs.Typing.Declarations
 
 /-! Syntactic structural duties for ordinary procedures. A potential
@@ -88,7 +89,7 @@ def Interface (p : Checked) (plan : CallFrame.Plan) (q : CheckedProc) :=
     (if body q then 0 < q.code.size else q.code.isEmpty = true)
 
 def Static (p : Checked) (plan : CallFrame.Plan) :=
-  Contracts.Authorizes p.records (requirements p plan) ∧ Sharing p plan ∧ protocols p = false ∧
+  Contracts.Authorizes p.records (requirements p plan) ∧ Sharing p plan ∧ Capabilities.Supported p ∧
     ∀ q ∈ p.procs, Interface p plan q
 
 instance : Decidable (Interface p plan q) := by unfold Interface; infer_instance
@@ -139,16 +140,18 @@ theorem Static.procedure (static_ : Static p n.plan) (bodies : Bodies p n.plan)
     exact ⟨recorded,_,op,permitted mem known authorized shares recorded op,ops _ _ _ active op,best.1.next _ _ _ active op⟩
   simpa only [impl,if_false] using size
 
-theorem Static.implicit (ok : Static p plan) (bodies : Bodies p plan) (valid : CallFrame.validates p plan)
+theorem Static.implicit (ok : Static p plan) (source : Capabilities.Source p) (bodies : Bodies p plan) (valid : CallFrame.validates p plan)
     (nominal : ViveProofs.Typing.Nominals p.records) (distinct : (p.procs.map (·.decl.name)).Nodup)
     (entry : Found (p.findProc? root) (fun q => body q)) : ∃ n, Implicit p root plan n := by
   obtain ⟨growth,ps,closed,uses_⟩ := ok.1
   obtain ⟨shared,keeps,shares⟩ := ok.2.1
   obtain ⟨frames,ctx⟩ := bodies.contexts
-  let n : Notes := {plan,frames,shared,faulty := Faults.potential p,permissions := ps}
+  let faulty := Faults.potential p
+  let n : Notes := {plan,frames,shared,faulty,permissions := ps,grants := Authority.all p faulty}
   refine ⟨n,growth,rfl,ctx,entry,distinct,nominal.distinct,nominal.fields,valid,closed,?_,?_,?_⟩
   · exact retains keeps
-  · simp [ok.2.2.1]
+  · intro on q mem
+    exact Authority.supplied on distinct mem (source.grants ok.2.2.1 on q mem)
   exact fun q mem => Static.procedure (n:=n) ok bodies ctx distinct rfl uses_ shares mem
 
 end ViveProofs.Typing.Producer

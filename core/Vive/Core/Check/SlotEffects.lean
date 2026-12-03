@@ -94,7 +94,7 @@ def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Na
 
 /-- A payload may borrow through an intermediate projection. Every path
     must reach the one view that remains live when this value changes hands. -/
-private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
+def Check.checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
     (kind : String) : Result Unit := do
   for i in fields do
     if (scope.slot i).ty.isLoan && !CoveredBy.accepts (fun i => (scope.slot i).ty.isLoan) s [root] i then

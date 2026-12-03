@@ -185,20 +185,38 @@ run_cmd
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
 
 private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
-  locals i:word base:word high:word mask:word sample:word
+  locals lap:word i:word index:word scaled:word base:word high:word mask:word sample:word
   xor base seed 131072
   set result 1
   set i 0
+  set index seed
 loop:
   lt i limit else done
   shr high base 17
   xor mask high seed
-  xor sample mask i
+  shl scaled index 3
+  xor sample mask scaled
   xor result result sample
   mul result result 29
+  add index index 5
   add i i 1
   jump loop
-done: return ok
+done:
+  set lap 0
+outer:
+  lt lap 3 else finish
+  set i 0
+inner:
+  lt i limit else next
+  xor result result i
+  mul result result 29
+  add i i 1
+  jump inner
+next:
+  add lap lap 1
+  jump outer
+finish:
+  return ok
 end"
 
 run_cmd
@@ -207,19 +225,23 @@ run_cmd
   let req : Exports.Request := {symbol := "vive_mix"}
   let c ← IO.ofExcept (Exports.Motion.certify t.selected req)
   let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
-  let seed := (UInt64.ofNat (2^63 + 1))
+  let seed := UInt64.ofNat (2^64-4)
+  let mask := ((seed ^^^ 131072) >>> 17) ^^^ seed
   for fast in [true,false] do
     let macros := fun key => fast && key == "__OPTIMIZE__"
     for n in [0,1,8] do
-      let expected := (List.range n).foldl (fun total i => (total ^^^ ((seed ^^^ 131072) >>> 17) ^^^ seed ^^^ i.toUInt64) * 29) 1
-      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 128
+      let first := (List.range n).foldl (fun total i => (total ^^^ mask ^^^ ((seed + i.toUInt64*5) * 8)) * 29) 1
+      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+      let expected := fold (fold (fold first))
+      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 500
         | throwError "missing motion result"
       unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
   let raw ← IO.ofExcept (req.emit t.input "mix")
-  let skip := raw.unit.definitions.map (·.replace "goto L3_motion_init;" "goto L3_motion_lap_4;")
-  let edited := {raw with unit := {raw.unit with definitions := skip}}
-  if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
-      (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted a load before its declaration"
+  for (before,after_) in [("goto L4_motion_init;","goto L4_motion_lap_5;"),("+= UINT64_C(40);","+= UINT64_C(39);")] do
+    let definitions := raw.unit.definitions.map (·.replace before after_)
+    let edited := {raw with unit := {raw.unit with definitions}}
+    if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
+        (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated an incorrect motion recurrence"
 
 private def retained := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
 proc retain in x:word result?:word ok = result err =

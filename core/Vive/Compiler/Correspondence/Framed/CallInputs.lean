@@ -77,11 +77,12 @@ private def argument (c : Callable) (f : Source.Formal) (arg : Input) (later : B
   if let .unary marker e := arg.term then
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
-      if marker.text == "&" && fields.isEmpty then
+      if marker.text == "&" then
         let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
         let first ← checkpoint marker.toSite
         let loan ← borrow marker.toSite e (some (← temporary ty))
-        return (⟨f.name,loan,some ⟨base,first,true⟩⟩,none)
+        let read := if fields.isEmpty then some (InputRead.mk base first true) else none
+        return (⟨f.name,loan,read⟩,none)
       return (⟨f.name,".".intercalate (base :: fields),none⟩,none)
   let value ← match c.mode f, arg.produce? with
     | .take, some make => make f.type

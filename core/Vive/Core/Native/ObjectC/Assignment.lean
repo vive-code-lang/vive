@@ -13,7 +13,7 @@ private theorem converted (r : IntRep) (x : Int) :
   have lhs := intWord_nat ((CType.fixed r).convert x)
   have rhs := intWord_nat x
   have eq : ((CType.fixed r).convert x) % (2^r.bits) = x % (2^r.bits) := by
-    simp only [CType.convert,CType.bits]
+    simp [CType.convert,CType.bits]
     split <;> simp
   generalize (CType.fixed r).convert x = y at *
   obtain ⟨sign,w⟩ := r

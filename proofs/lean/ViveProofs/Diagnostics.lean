@@ -12,7 +12,7 @@ import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
-import ViveProofs.Diagnostics.Debug.Unit
+import ViveProofs.Diagnostics.Debug.Export.Stream
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -194,6 +194,24 @@ declaration besides the private symbol comes from one input declaration.
 Context clones retain the entire body array, lexical name and definition
 site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
 of declarations in their original order.
+
+`Debug.Export.compiled` starts with the public file loader and one
+export issued through `Compiler.exporter` in stepping mode. Every
+ordinary optimized worker has a stream in the returned C unit.
+`Stream.position` obtains an in-bounds source row for every retained
+PC outside the private worker calls of a parallel gate. Across access
+rewrites, constant propagation, context clones and call pruning,
+`Optimizer.SourcePC` proves that a fault or successful return refers
+to the identical instruction at its pre-optimization PC.
+`Stream.fault` locates each retained fault in the original captured
+module and identifies its marker and block for every emitted variant.
+An explicit fault is always outside those private calls.
+`Stream.literal` reads the final marker as the remapped source path
+and exact physical line, given standalone Core files and no selected
+reachable structural-key operand. `Receipt.worker` covers both debug
+modes and includes the helper-level markers for native leaves and
+direct resident edits. These claims concern the supplied C text.
+The subsequent compiler and debugger determine machine addresses.
 
 `Debug.Unit.compiled` follows every selected worker through the final
 C unit under both native debug modes. Each native leaf or optimized

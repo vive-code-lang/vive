@@ -51,7 +51,7 @@ private def checkAttributes (find : String → Result Record) (r : Record) : Res
     | .bytes | .mutbytes => pure ()
     | _ => validType find r.params false root
 
-private def checkProjections (p : Program) (r : Record) : Result Unit := do
+def Check.checkProjections (p : Program) (r : Record) : Result Unit := do
   if r.anchorField.isSome then
     let [inner] := r.fields | throw "a scoped projection requires one nested position"
     unless r.readableFields.isEmpty do throw "a nested position cannot be exposed as a borrowed field"

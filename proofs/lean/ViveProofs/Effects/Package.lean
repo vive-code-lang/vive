@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Package.Authored
-import ViveProofs.Effects.Package.Implementation
+import ViveProofs.Effects.Package.Physical
 
 /-! S-MODULE-023 and S-EFFECT-001 at the Surface package boundary.
     The logical export resolver follows finite visible import paths,

@@ -5,6 +5,7 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Header
+import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
 import ViveProofs.Parser.Layout.Emission.Update

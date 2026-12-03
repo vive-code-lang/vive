@@ -53,7 +53,7 @@ private theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch :
   obtain ⟨out,eval,st,change_⟩ := known e raw
   have modified := change_.bytes.weaken cur.permits
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out :=
-    ⟨cur.member,nextLabel fetch eval,act,cur.history.op ins raw,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
+    ⟨cur.member,nextLabel fetch eval,act,cur.history.op ins raw,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
   refine ⟨_,Library.advance_step ins raw,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
@@ -72,7 +72,7 @@ theorem step : Advances cur stack edits := by
     rw [jump rule] at fetch
     have live : labeled f k := nextLabel (slots := c) (heap := m.regions) fetch rfl
     have next : Current im notes policy scope m f start k s c :=
-      ⟨cur.member,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,cur.storage,cur.permits⟩
+      ⟨cur.member,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,cur.normalized,cur.storage,cur.permits⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     simp [C.Views.Program.advance,C.Views.step,fetch,Block.eval]
     exact .next next stack edits
@@ -85,7 +85,7 @@ theorem step : Advances cur stack edits := by
       exact transfer typed cur stack edits site fetch (packedAtom field) fun _ ran =>
         (Packed.transfer cur.storage field (fun off => positioned cur stack plan (room off))
           (fun off => narrow cur plan (size off)) ran).follows
-    | scalar h => exact transfer typed cur stack edits site fetch (scalarAtom h) (fun _ => scalar typed cur.typed site cur.storage h cur.history)
+    | scalar h => exact transfer typed cur stack edits site fetch (scalarAtom h) (fun _ => scalar typed cur.typed site cur.storage cur.normalized h cur.history)
     | call child known path =>
       obtain ⟨src,tgt,ran,actual,post⟩ := invoking typed path site known cur stack edits
       refine ⟨src,ran,?_⟩

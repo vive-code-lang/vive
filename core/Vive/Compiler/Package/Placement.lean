@@ -64,14 +64,26 @@ def wanted (mask : Option (Std.HashSet String)) (n : String) := mask.all (·.con
 
 def Workers.exportRoot (workers : Workers) (entry : Export) := workers.root entry.name
 
-def Workers.checkHosts (workers : Workers) (exports : List Export) : Result _root_.Unit := do
+/-- A slice can omit hosts and can reach a requested host through a
+    different anchor. Only an emitted host needs its binding here. -/
+def Workers.missingHost (workers : Workers) (exports : List Export) (mask : Option (Std.HashSet String)) :=
+  mask.bind fun chosen => exports.find? fun e =>
+    e.host && chosen.contains e.symbol && !workers.index.concrete.contains e.name
+
+def Workers.presentHosts (workers : Workers) (exports : List Export) :=
+  exports.filterMap fun e =>
+    if e.host then workers.index.concrete[e.name]?.map (fun n => ProcInstance.mk n []) else none
+
+def Workers.checkHosts (workers : Workers) (exports : List Export)
+    (mask : Option (Std.HashSet String) := none) : Result _root_.Unit := do
+  if let some missing := workers.missingHost exports mask then
+    throw s!"selected host '{missing.symbol}' has no source worker '{missing.name}'"
   let g := workers.graph
   -- Specialization already took the union of the roots. Mixed host/archive
   -- requests need only one further traversal, over the host roots together.
   if exports.all (·.host) then Capabilities.checkCallable g
   else if exports.any (·.host) then
-    let hosts := (exports.filter (·.host)).map fun e => ProcInstance.mk (workers.exportRoot e) []
-    let reachable ← g.instancesFrom hosts
+    let reachable ← g.instancesFrom (workers.presentHosts exports)
     Capabilities.checkCallable {g with procs := reachable.map fun i => workers.byName[i.name]!}
 
 def saves (closed : Bool) (q : CheckedProc) :=
@@ -204,7 +216,8 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
     (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))
     (archive : Std.HashSet String) (closed : Bool) (selection : Option Selection) : Result Placement := do
   let workers ← Workers.prepare program (rootsFor selection exports) trusted archive
-  workers.checkHosts exports
+  let mask := Selection.mask selection
+  workers.checkHosts exports mask
   let g := workers.graph
   let byName := workers.byName
   let ctx := ScalarInputs.Forwarding.indexed g
@@ -232,7 +245,6 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let facts := BoundaryCache.build g fun n =>
     boundary byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
   let entries := candidates workers convention deps exports objects closed selection
-  let mask := Selection.mask selection
   -- An incremental request can name hosts outside the selected graph.
   let localRoots := exports.filterMap fun e =>
     if e.host && e.localBodies then workers.index.concrete[e.name]? else none

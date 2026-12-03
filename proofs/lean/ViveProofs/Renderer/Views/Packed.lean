@@ -47,10 +47,12 @@ theorem transfer (h : Storage vars.length m s c) (source : ViewC.packedWith boun
       simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail]
     · simp [runOp,readV,readX,fail,bind,Except.bind,pure,Except.pure] at ran
       cases ran
-      refine ⟨_,fun profile => ?_,h.updated (word_bound target) .word,.assign _ _⟩
+      refine ⟨_,fun profile => ?_,h.updated (number_bound target.1) .word,.assign _ _⟩
+      have fit : C.Views.Fits vars dst (v.wordAt m x.toNat l) := fun low =>
+        Nat.lt_of_le_of_lt (UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits ..)) (target.2 low)
       have got := load (i := x) (skip := 0) (l := l) enc backed (by omega) profile
       simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail,C.Views.Packed.apply,found,layout,delta,got,
-        h.target target,success,shift]
+        h.boundedTarget target.1 fit,success,shift]
   · rename_i dst index val l
     split at field <;> try contradiction
     rename_i place action

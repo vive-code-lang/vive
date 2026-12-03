@@ -6,7 +6,9 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Frame.Origin
+import ViveProofs.CoreSyntax.Frame.Mask
+import ViveProofs.CoreSyntax.Frame.Exit
+import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -85,6 +87,12 @@ combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
 
+`Ebnf.FrameRules.frame_iff` characterizes the complete maintained frame
+production. Its packed fields correspond exactly to the physical field
+reader, and every resolved percent reference satisfies the reference
+production. `Ebnf.Reference.readFrames` certifies every named frame
+in a standalone physical file with the linked grammar and its schema.
+
 `Schemas.parse_iff` recognizes precisely a named field with an optional
 vacant, word or owner kind. `Schemas.frames_iff` characterizes the
 ordered collection of named layouts from physical declarations, with
@@ -92,7 +100,16 @@ unique frame names and exact source clauses. `Collection.origin` and
 `Collection.declared` relate each schema and its defining file in both
 directions. `Proper.exposure` restricts exposed fields to word storage,
 and `Ready.separate` identifies a differing live member between any
-two distinct explicit states. `Schemas.inferred_iff` connects physical
+two distinct explicit states. `Schemas.selected_masks` shows that
+these states expand to the same physical slots and different masks,
+with each requested live member set at its original field ordinal. `Schemas.resolve_iff` resolves each percent reference to a unique
+source frame and its full, empty or declared state. `entry_iff` and
+`placed` give every physical slot its exact ordinal, brand, printed
+token and live bit. `visibility` and `foreign_word` enforce visibility
+by origin or word exposure. `exit_contains` requires the whole branded
+layout for a grouped exit. `exit_public` excludes hidden names from
+individual exits. `takes_all` covers every field in an explicit cut.
+`Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
 `Layouts.Index.signatures_grounded` finds the declared slot or first
@@ -108,8 +125,10 @@ derivation for every changed formal at its exact position. Under
 consistent source constraints `Rules.inferred_iff` and `resolved_iff`
 characterize all solutions to a bare parameter without typed exits.
 The latter applies when the file set needs no frame expansion.
-`Rules.hole_stays_bare` excludes a default type in any ungrounded
-component, including recursive call cycles.
+`Rules.hole_stays_bare` leaves ungrounded components, including recursive
+call cycles, unannotated at the end of the layout pass. In the subsequent
+header reader, `Resolved.spelling` uses `word` for a formal with no
+annotation or typed exit.
 `Layouts.Inference.close_spec` gives finite derivations for the physical
 type solver, preservation of initial facts and saturation of reachable
 keys. For a coherent constraint graph, `close_iff` and
@@ -199,4 +218,15 @@ The five terminals of each field concatenate to its original word.
 all matching original headers in module and declaration order. The
 layouts have distinct names. `member_iff` recovers a declaration in
 either direction across inference and layout expansion.
+`Physical.Bytes.resolve_iff` gives the exact substitution of named fields
+and extent operands. `read_field`, `write_field` and `set_extent` use
+the layouts recovered from original declarations. A field access
+expands to its offset and layout while retaining the source label
+and continuation. `ambiguous` identifies an extent/record name conflict.
+
+`Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
+and ordered target sections. `requirement_iff` describes architecture
+macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
+`.clobbers` and `.instructions` identify each alternative’s source rows.
+`inventory` locates the corresponding worker in the frontend.
 -/

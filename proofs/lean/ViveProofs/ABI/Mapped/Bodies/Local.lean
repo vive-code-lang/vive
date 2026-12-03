@@ -2,6 +2,7 @@
 import Vive.Core.Native.MappedC.Bodies.Local
 import Vive.Core.Reference.Machine
 import ViveProofs.ABI.Mapped.Bodies.Division
+import ViveProofs.ABI.Mapped.Bodies.Products
 import ViveProofs.ABI.Mapped.Bodies.Index
 import ViveProofs.ABI.Mapped.Bodies.Bounds
 
@@ -36,6 +37,9 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
   | drop live at_ =>
     exact ⟨_,_,c,ordinary site (dropped current live),rfl,at_.1,by simpa using sized,
       Holds.restrict (current.lost none) at_.2⟩
+  | product rule target =>
+    obtain ⟨logical,physical,ran,ok,sz,paired⟩ := product_step sized current rule
+    exact ⟨_,logical,physical,ordinary site ran,by simp [Block.execute,ok],target.1,sz.trans sized,paired.restrict target.2⟩
   | divide checked =>
     obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := divide_step sized current checked
     exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩

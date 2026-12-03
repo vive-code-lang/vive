@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Division
+import Vive.Core.Native.MappedC.Bodies.Products
 
 /-! Pair a local Reference transition with its C label. A missing
 assignment can be certified when the source value can be computed
@@ -12,6 +13,8 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
   | drop (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
       Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
+  | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after name r m)) :
+      Local s w pc r (.step (Products.source m) y n) (.product m (C.label y))
   | divide (checked : Divides w r q m x y ok no f) :
       Local s w pc r (.step (.divmod q m x y) ok no) (.fragment f)
   | assign (a : Assignment w.worker.vars s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
@@ -39,6 +42,13 @@ private def assignment (w : Context) (a : Assignment w.worker.vars s r op) (y n 
     some ⟨h.2.symm ▸ .discard a h.1⟩
   else none
 
+private def product (s : Schema) (w : Context) (pc : Nat) (r : Row) (m : Vive.C.Mapped.Body.ProductMove)
+    (y n : Nat) (b : Block) : Option (PLift (Local s w pc r (.step (Products.source m) y n) b)) := do
+  let .product name ← w.sort m.object | none
+  if h : Products.Ready s w r name m ∧ w.next y (Products.after name r m) ∧ b = .product m (C.label y) then
+    some ⟨h.2.2.symm ▸ .product h.1 h.2.1⟩
+  else none
+
 private def divide (w : Context) (q m : Nat) (x y : Arg) (ok no : Nat) :
     (b : Block) → Option (PLift (Local s w pc r (.step (.divmod q m x y) ok no) b))
   | .fragment f => if h : Divides w r q m x y ok no f then some ⟨.divide h⟩ else none
@@ -61,6 +71,8 @@ private def folded (w : Context) (y n : Nat) (b : Block) :
 def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : Instr) → Option (PLift (Local s w pc r i b))
   | .jump l =>
     if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
+  | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields⟩ y n b
+  | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields⟩ y n b
   | .step (.divmod q m x y) yes no => divide w q m x y yes no b
   | .step (.clear d) y _ =>
     if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .clear h.1⟩ else none

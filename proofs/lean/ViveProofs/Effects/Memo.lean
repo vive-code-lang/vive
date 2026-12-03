@@ -7,9 +7,6 @@ namespace ViveProofs.Effects.Forward
 open Vive.Surface Vive.Surface.Resolve
 open Vive.Core.Result (bind_ok)
 
-private def request (ds : Declarations) (st : ForwardState) (name : String) :=
-  Prod.snd <$> resolveForward ds name st
-
 def Solved (ds : Declarations) (st : ForwardState) (name : String) :=
   ∃ f, Resolves ds name f ∧ (Alias ds name → st.resolved[name]? = some f)
 
@@ -17,8 +14,8 @@ def Valid (ds : Declarations) (names : Array String) (st : ForwardState) :=
   Records ds st ∧ ∀ n ∈ names, Solved ds st n
 
 private theorem request_iff (ds st n out) :
-    request ds st n = .ok out ↔ ∃ fn, resolveForward ds n st = .ok (fn,out) := by
-  unfold request
+    resolveRequest ds st n = .ok out ↔ ∃ fn, resolveForward ds n st = .ok (fn,out) := by
+  unfold resolveRequest
   cases resolveForward ds n st with
   | error _ => simp [Functor.map,Except.map]
   | ok val =>
@@ -26,19 +23,22 @@ private theorem request_iff (ds st n out) :
     simp [Functor.map,Except.map]
 
 private theorem collected (good : Records ds first)
-    (run : (names : List String).foldlM (request ds) first = .ok out) :
-    Records ds out ∧ Extends first out ∧ ∀ n ∈ names, Solved ds out n := by
+    (run : (names : List String).foldlM (resolveRequest ds) first = .ok out) :
+    Records ds out ∧ Extends first out ∧ (∀ k ∈ out.resolved, k ∈ first.resolved ∨ Alias ds k) ∧
+      ∀ n ∈ names, Solved ds out n := by
   induction names generalizing first with
   | nil =>
     cases Except.ok.inj run
-    exact ⟨good,fun _ _ => id,by simp⟩
+    exact ⟨good,fun _ _ => id,fun _ m => .inl m,by simp⟩
   | cons n ns ih =>
     rw [List.foldlM_cons] at run
     obtain ⟨st,done,run⟩ := bind_ok run
     obtain ⟨fn,lookup⟩ := (request_iff ..).mp done
     have cert := checked good lookup
-    obtain ⟨valid,extended,mem⟩ := ih cert.records run
-    refine ⟨valid,fun k f hit => extended k f (cert.extends_ k f hit),?_⟩
+    obtain ⟨valid,extended,written,mem⟩ := ih cert.records run
+    refine ⟨valid,fun k f hit => extended k f (cert.extends_ k f hit),?_,?_⟩
+    · intro key h
+      exact (written key h).elim (cert.writes key) Or.inr
     intro k incl
     rcases List.mem_cons.mp incl with rfl | seen
     · exact ⟨fn,cert.valid,fun alias => extended _ fn (cert.stored alias)⟩
@@ -47,12 +47,19 @@ private theorem collected (good : Records ds first)
 theorem valid (done : collectForwards ds names = .ok out) : Valid ds names out := by
   unfold collectForwards at done
   rw [←Array.foldlM_toList] at done
-  obtain ⟨out_,_,mem⟩ := collected initial done
+  obtain ⟨out_,_,_,mem⟩ := collected initial done
   exact ⟨out_,fun n h => mem n (Array.mem_toList.mpr h)⟩
+
+theorem stored_alias (done : collectForwards ds names = .ok out) (present : k ∈ out.resolved) : Alias ds k := by
+  unfold collectForwards at done
+  rw [←Array.foldlM_toList] at done
+  rcases (collected initial done).2.2.1 k present with old | new_
+  · simp at old
+  · exact new_
 
 private theorem finished (good : Records ds first) (idle : Idle first)
     (all_ : ∀ n ∈ (ns : List String), ∃ fn, Resolves ds n fn) :
-    ∃ state, ns.foldlM (request ds) first = .ok state := by
+    ∃ state, ns.foldlM (resolveRequest ds) first = .ok state := by
   induction ns generalizing first with
   | nil => exact ⟨_,rfl⟩
   | cons k ns ih =>

@@ -64,22 +64,19 @@ instance [DecidableEq Instr] : Decidable (Sites q name base field pc cleanup rej
 
 variable {idx : Nat}
 
-theorem member (worker : Target p) (sites : Sites q worker.name base idx pc cleanup rejected last)
-    (room : base+1 < n) (key : fs[idx]? = some sh)
-    (x_ : Objects.Window.Loaded (.product align fs) x) (y_ : Objects.Window.Loaded (.product align fs) y)
-    (cmp : Means p worker.proc sh o)
-    (rest : ∀ r, Rank (o.on (Field · idx)) x y r → At p pol q (n+3) (pc+3) m (Words.bank x y r) P) :
+theorem member_call (worker : Target p) (sites : Sites q worker.name base idx pc cleanup rejected last)
+    (room : base+1 < n) (xGet : Present x idx) (yGet : Present y idx)
+    (ran : Returns p pol fuel (Machine.frame worker.proc (pair (Field x idx) (Field y idx) 1)) m
+      true (pair (Field x idx) (Field y idx) r) m)
+    (rest : At p pol q (n+3) (pc+3) m (Words.bank x y r) P) :
     At p pol q (n+3) pc m (Words.bank x y 1) P := by
   obtain ⟨left,right,call_,end_,_⟩ := sites
-  obtain ⟨xGet,knownX⟩ := field_get x_ key
-  obtain ⟨yGet,knownY⟩ := field_get y_ key
   refine take left xGet ?_ ?_
   · rw [packed_get _ (by omega)]; rfl
   refine take right yGet ?_ ?_
   · rw [packed_get _ (by omega)]
     simp [firstLoan,Bank.set,Words.bank,Bank.put]
   change At p pol q (n+3) (pc+2) m (withLoans base idx x y) P
-  obtain ⟨fuel,r,ran,rank⟩ := cmp pol m _ _ knownX knownY
   have in_ := taken (i := idx) (x := x) (y := y) (r := 1) room
   rw [kept] at in_
   refine At.call worker call_ (·.put 2 r) ran in_ (by exact Nat.le_refl 3) (restore_set (by simp [taking]) (taken room)) ?_
@@ -87,7 +84,18 @@ theorem member (worker : Target p) (sites : Sites q worker.name base idx pc clea
   refine At.endLoans end_ ?_ ?_
   · simp [runOp,pure,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   rw [unloan]
-  exact rest r rank.on
+  exact rest
+
+theorem member (worker : Target p) (sites : Sites q worker.name base idx pc cleanup rejected last)
+    (room : base+1 < n) (key : fs[idx]? = some sh)
+    (x_ : Objects.Window.Loaded (.product align fs) x) (y_ : Objects.Window.Loaded (.product align fs) y)
+    (cmp : Means p worker.proc sh o)
+    (rest : ∀ r, Rank (o.on (Field · idx)) x y r → At p pol q (n+3) (pc+3) m (Words.bank x y r) P) :
+    At p pol q (n+3) pc m (Words.bank x y 1) P := by
+  obtain ⟨xGet,knownX⟩ := field_get x_ key
+  obtain ⟨yGet,knownY⟩ := field_get y_ key
+  obtain ⟨fuel,r,ran,rank⟩ := cmp pol m _ _ knownX knownY
+  exact member_call worker sites room xGet yGet ran (rest r rank.on)
 
 end Keys
 

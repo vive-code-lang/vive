@@ -71,22 +71,31 @@ theorem Input.space (x : Input) : Lane.Space x.prepared := by
   change i < x.jobs.size at hi
   simp [initial,hi]
 
+abbrev Journal (α : Type) := Claim.Request → Bool → α → Claim.Request → Bool → Prop
+
 /-- The observable results of a completed public group, including all
     three allocation failures. Recovery under both exits consumes its
     private descriptor and restores the previous shared-cell bank. -/
-inductive Outcome (act : Callback) (x : Input) (base : Store) (clones : Nat) (flag : Bool) : Stop → Memory → Store → Prop where
-  | disabled (zero : x.workers = 0) : Outcome act x base clones flag (.returned false x.args) x.memory base
+inductive Report (work : Journal α) (x : Input) (base : Store) (clones : Nat) (flag : Bool) : Stop → Memory → Store → Prop where
+  | disabled (zero : x.workers = 0) : Report work x base clones flag (.returned false x.args) x.memory base
   | direct (enabled : x.workers ≠ 0) (short : flag = true ∨ x.jobs.size = 0) :
-    Outcome act x base clones flag (.returned x.direct.1 x.short) x.direct.2 base
-  | decline (enabled : x.active flag) : Outcome act x base clones flag (.returned false x.args) (charged x.memory false) base
+    Report work x base clones flag (.returned x.direct.1 x.short) x.direct.2 base
+  | decline (enabled : x.active flag) : Report work x base clones flag (.returned false x.args) (charged x.memory false) base
   | denied (enabled : x.active flag) (shared : offered x.policy x.memory) (refused : x.allocate.1 = false) :
-    Outcome act x base clones flag (.returned false x.args) (SharedCell.dispose x.allocate.2) base
+    Report work x base clones flag (.returned false x.args) (SharedCell.dispose x.allocate.2) base
   | complete (enabled : x.active flag) (shared : offered x.policy x.memory) (space : x.allocate.1)
-      (trace : Lane.History act x.prepared flag xs t d) (done_ : Lane.ended t d) :
-    Outcome act x base clones flag (.returned true (x.finish t.original (some (published t))))
+      (trace : work x.prepared flag xs t d) (done_ : Lane.ended t d) :
+    Report work x base clones flag (.returned true (x.finish t.original (some (published t))))
       (SharedCell.dispose (retire t)) (signaled x base clones d)
 
-def post (act : Callback) (x : Input) (base : Store) (clones : Nat) (flag : Bool) (load : σ → Store) : Dialogue.Post σ :=
-  fun stop mem k => Outcome act x base clones flag stop mem (load k)
+def received (work : Journal α) (x : Input) (base : Store) (clones : Nat) (flag : Bool) (load : σ → Store) : Dialogue.Post σ :=
+  fun stop mem k => Report work x base clones flag stop mem (load k)
+
+abbrev Outcome (act : Callback) := Report (Lane.History act)
+abbrev post {σ : Type} (act : Callback) := received (σ := σ) (Lane.History act)
+
+namespace Outcome
+export Report (disabled direct decline denied complete)
+end Outcome
 
 end Vive.Core.Reference.Library.TaskGroup.Group

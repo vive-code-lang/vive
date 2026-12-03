@@ -76,17 +76,17 @@ def frontendVerifier (f : Surface.Frontend) (named : Selection.Names) :
   return (verifier (moduleSource f.checked) (fun _ s => plan s.fn) f.checked.functions.size,symbol)
 
 def certifyFrontend (f : Surface.Frontend) (graph : Checked) (named : Selection.Names) (name target : String)
-    (denials : Denials := []) : Result (Certificate (Program.ofModule f.checked) graph name target denials) := do
+    (denials : Denials := []) (nominal := false) : Result (Certificate (Program.ofModule f.checked) graph name target denials false nominal) := do
   let (read,symbol) ← frontendVerifier f named
-  verify read graph symbol name target denials
+  verify read graph symbol name target denials false nominal
 
 def catalogVerifier (catalog : Catalog) : Verifier (Program.catalog catalog) :=
   let hint := fun key (_ : Authored) q => do hints (← catalogValue catalog key) q
   verifier (catalogSource catalog) hint catalog.bodies.size
 
-def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) :
-    Result (Certificate (Program.catalog catalog) graph root root) :=
-  verify (catalogVerifier catalog) graph (physical named) root root
+def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String)
+    (denials : Denials := []) (nominal := false) : Result (Certificate (Program.catalog catalog) graph root root denials false nominal) :=
+  verify (catalogVerifier catalog) graph (physical named) root root denials false nominal
 
 def Program.resolved (source : Result Surface.Frontend) : Result Program :=
   source.map (fun front => ofModule front.checked)
