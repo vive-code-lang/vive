@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Control.Public
 import ViveProofs.Exports.Projection
 import ViveProofs.Exports.Emission
 import ViveProofs.Specification.Refinement
@@ -37,6 +38,12 @@ variable (c : Artifact source root action)
     carries the caller's memory for success and refusal. -/
 def Artifact.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
   runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions
+
+/-- The result is the same on the graph with the original C labels.
+    This includes the private copies of a structured loop body. -/
+theorem Artifact.physical : Renderer.Control.Preserved (c.run xs dst caller fuel)
+    (runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions Parser.parsePhysical) :=
+  Renderer.Control.public_ _ _
 
 theorem Artifact.append (bound : Carriers c.call.inputs xs) :
     runExport c.call.text c.call.image.definition.text xs dst caller fuel (c.product.unit.definitions ++ more) =

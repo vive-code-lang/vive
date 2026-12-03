@@ -140,9 +140,8 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
   if protect then Mask.render (Mask.parent ("(" ++ ty ++ "){0}") "reply" (region prefix_ target ty yes no))
   else String.intercalate "\n" (prefix_ ++ ["  if (" ++ target ++ ") return " ++ yes ++ ";","  return " ++ no ++ ";"])
 
-def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
-    (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
-  let concrete := request.host
+private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
+    (request : Request) : Result (List (Slot × Nat)) := do
   let decl := proc.decl
   HostABI.checkEdits m.graph proc
   HostABI.checkSymbol symbol m.frames.runtime
@@ -150,11 +149,18 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let outputs := (← decl.hostEntryResults true).filter fun (s,_) => decl.liveOnExit true s || decl.liveOnExit false s
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
+  if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
+  Member.validate request.members m.graph.records
+  return outputs
+
+def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
+    (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
+  let concrete := request.host
+  let decl := proc.decl
+  let outputs ← checkedOutputs m proc symbol request
   let inputs := decl.args.zipIdx.filter (·.1.live)
   let projected := m.layout.types.any fun t => t matches .host (.record _) | .host (.slice _)
   let schema := m.layout.hostViews
-  if concrete.isSome && schema.isEmpty then throw "a concrete host binding needs a declared host record"
-  Member.validate request.members m.graph.records
   let members := request.members.filter fun member => schema.any (·.name == member.record)
   let rootViews := entryViews m.layout decl members
   let root := fun (s : Slot) => match s.ty with | .host (.record r) => rootViews.lookup r | _ => none

@@ -175,7 +175,7 @@ def wordOutputs? (effects : EffectPlan) (name : String) :
       frame := inputs.map (·.map Value.literal), views := #[], cursors := #[], mapperSteps := 256 }
     let result ← enter context [name] false p start actuals []
     guard (result.body.terms.isEmpty && result.body.tests.isEmpty &&
-      result.body.reads.isEmpty && result.body.store.isNone)
+      result.body.reads.isEmpty && result.body.stores.isEmpty)
     result.frame.mapM fun
       | none => some none
       | some (.literal n) => some (some n)

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Dispatch
 import Vive.Compiler.Optimization.Convergence
-import Vive.Compiler.Optimization.Inlined
+import Vive.Compiler.Optimization.Fusion
 import Vive.Compiler.Optimization.LoanFlow
 import Vive.Compiler.Optimization.Retention
 import Vive.Compiler.Correspondence.Link
@@ -92,10 +92,10 @@ theorem Reached.performed (prior : Reached p a b pc) (site : b.code[pc]? = some 
 
 inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) : Instr → Instr → Prop where
   | local_ (step : Local mask positions (views pc) i j) : Rule exit graph proc workers mask positions views pc i j
-  | inlined (plan : InlineAccess.Expansion graph name args (views pc).shape.get.size)
+  | expanded (plan : Expansion graph proc (views pc).shape.get.size i)
       (reads : Composition.Ready (views pc).records (views pc).shape.get plan.action)
-      (step : Local mask positions (views pc) (.step plan.action y n) j) :
-      Rule exit graph proc workers mask positions views pc (.step (.call name [] args []) y n) j
+      (step : Local mask positions (views pc) (.step plan.action plan.yes plan.no) j) :
+      Rule exit graph proc workers mask positions views pc i j
   | converged (path : Convergence.Fork proc views mask (positions dst) pc x z y n dst) :
       Rule exit graph proc workers mask positions views pc (.step (.cmp fn x z) y n) (.jump dst)
   | ret (ok) (accept : exit ok) : Rule exit graph proc workers mask positions views pc (.ret ok) (.ret ok)

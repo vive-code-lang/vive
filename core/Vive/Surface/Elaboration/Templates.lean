@@ -1,17 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Lanes
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Elaboration.Templates
 
-private partial def expression (path binder : String) (e : Expr) : Except String (Array String) := do
+private partial def expression (path binder : String) (e : Expr) : Except String (Array Token) := do
   match e with
   | .literal .. | .boolean .. | .name _ => return #[]
   | .unary _ a => expression path binder a
   | .binary _ a b => return (← expression path binder a) ++ (← expression path binder b)
   | .call t args =>
-    let mut calls := if t.text == binder then #[] else #[t.text]
+    let mut calls := if t.text == binder then #[] else #[t]
     for arg in args do calls := calls ++ (← expression path binder arg)
     return calls
   | .matchValue _ value arms =>
@@ -20,7 +21,7 @@ private partial def expression (path binder : String) (e : Expr) : Except String
     return calls
   | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
 
-private partial def statements (path binder : String) (body : Array Stmt) : Except String (Array String) := do
+private partial def statements (path binder : String) (body : Array Stmt) : Except String (Array Token) := do
   let mut calls := #[]
   for stmt in body do
     match stmt with
@@ -34,11 +35,21 @@ private partial def statements (path binder : String) (body : Array Stmt) : Exce
     | _ => failAt path stmt.site "S_UNSUPPORTED" "numeric templates require ordinary scalar statements"
   return calls
 
-/-- A domain conversion contributes no procedure edge. -/
-def calls (env : TypeEnv) (template : NumericTemplate) : Except String (Array String) := do
+/-- Reserved operations are lexical primitives when the call has no
+    declared target. Imported lane members have ordinary signatures. -/
+def lane? (env : TypeEnv) (declared : String → Bool) (t : Token) : Option Core.IR.LaneOp := do
+  let op ← Lanes.parse? t
+  let name := t.text
+  guard (!declared name && !env.signatures.contains name && !env.isRecord (env.asType name))
+  return op
+
+/-- Domain conversions and lane primitives contribute no procedure edge. -/
+def calls (env : TypeEnv) (template : NumericTemplate) (declared : String → Bool := fun _ => false) :
+    Except String (Array String) := do
   let .function {body := .statements body,..} := template.decl.value
     | failAt template.path template.binder.toSite "S_UNSUPPORTED" "numeric templates require an ordinary Source body"
-  return (← statements template.path template.binder.text body).filter fun name => (env.domain (env.asType name)).isNone
+  return (← statements template.path template.binder.text body).filterMap fun t =>
+    if (env.domain (env.asType t.text)).isNone && (lane? env declared t).isNone then some t.text else none
 
 private def annotation (env : TypeEnv) (path binder : String) (t : Token) : Except String Unit := do
   if t.text == binder then return
@@ -61,6 +72,8 @@ mutual
     | .call t args =>
       if t.text == binder || (env.domain (env.asType t.text)).isSome then
         unless args.size == 1 do failAt path t.toSite "S_ARITY" "domain conversion expects one argument"
+      else if let some op := lane? env definitions.contains t then
+        Lanes.validate path t op args
       else
         let some fn := definitions[t.text]?
           | failAt path t.toSite "S_NAME" s!"unknown function {t.text}"
@@ -186,7 +199,7 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
       if let .function fn := d.value then definitions := definitions.insert d.name.text fn
   for (_,template) in templates do
     if publicNames.contains template.decl.name.text then preflight env definitions template
-    for name in (← calls env template) do
+    for name in (← calls env template definitions.contains) do
       if templates.contains name then continue
       if let some fn := definitions[name]? then
         unless fn.params.all (·.type.isSome) do
@@ -277,7 +290,7 @@ def checkPublicPure (env : TypeEnv) (functions : Array CheckedFunction)
     if seen.contains name then continue
     seen := seen.insert name
     let template := templates.get! name
-    for callee in (← calls env template) do
+    for callee in (← calls env template templates.contains) do
       if templates.contains callee then pending := callee :: pending
       else roots := roots.insert callee
   checkPure env functions roots

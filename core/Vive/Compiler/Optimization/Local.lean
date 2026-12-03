@@ -195,9 +195,28 @@ private theorem Local.load (ready : permitsLoad m positions src index d y n) :
     | none => exact .done (eq.widen refused)
     | some word => exact .done ((eq.set d (some (.word word))).widen done)
 
+private def permitsDivision (m : Hidden) (positions : Positions) (q r : Nat) (x z : Arg) (y n : Nat) :=
+  Visibility.argument m.visible x && Visibility.argument m.visible z &&
+    ((m.reveal q).reveal r).covered (positions y) && m.covered (positions n)
+
+private theorem Local.divide (ready : permitsDivision m positions q r x z y n) :
+    Local m positions facts (.step (.divmod q r x z) y n) (.step (.divmod q r x z) y n) := by
+  refine ⟨rfl,rfl,?_⟩
+  intro s t mem policy _ eq
+  simp only [permitsDivision,Bool.and_eq_true] at ready
+  obtain ⟨⟨⟨a,b⟩,yes⟩,no⟩ := ready
+  simp only [perform,runOp,eq.word a,eq.word b]
+  cases readArg t x <;> cases readArg t z <;> try exact .error
+  simp only [bind,Except.bind]
+  split
+  · exact .done (eq.widen no)
+  · exact .done (((eq.set q _).set r _).widen yes)
+
 private def checkSame (m : Hidden) (positions : Positions) (shape : Point) (op : Op) (y n : Nat) :
     Option (PLift (Local m positions shape (.step op y n) (.step op y n))) :=
   match op with
+  | .divmod q r x z =>
+    if h : permitsDivision m positions q r x z y n then some ⟨Local.divide h⟩ else none
   | .load d src index =>
     if h : permitsLoad m positions src index d y n then some ⟨Local.load (fmt := none) h⟩ else none
   | .byteLoad d src index fmt =>

@@ -70,4 +70,6 @@ theorem count_strict (bound : Inside n y) (sub : Subset x y) (ne : x ≠ y) :
   obtain ⟨le,same⟩ := counts sub (List.range n)
   exact Nat.lt_of_le_of_ne le (fun eq => ne (sub.eq (fun i hi => same eq i (List.mem_range.mpr (bound i hi)) hi)))
 
+theorem count_mono (sub : Subset x y) (n : Nat) : count n x ≤ count n y := (counts sub _).1
+
 end ViveProofs.Cost.Bits

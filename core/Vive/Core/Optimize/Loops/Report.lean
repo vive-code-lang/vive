@@ -120,8 +120,9 @@ structure LaneOutput where
   compactionWidth : Option Nat
   rules : List (Lanes.Span × Lanes.SeparationRule)
 
-def LaneOutput.ofPlan? (v : Lanes.Plan p) (admitted : Bool) : Option LaneOutput :=
-  v.body.store.map fun stores => ⟨stores, v.samplePeriod?, v.compactionWidth?, v.separationRules admitted⟩
+def LaneOutput.ofPlan (v : Lanes.Plan p) (admitted : Bool) : List LaneOutput :=
+  v.body.stores.toList.zipIdx.map fun (stores,i) =>
+    ⟨stores, v.samplePeriod?, v.compactionWidth?, v.separationRules admitted i⟩
 
 private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
   [("view",encode (slot s.view)), ("cursor",encode (slot s.cursor)), ("base",encode (s.base.map slot)),
@@ -168,7 +169,7 @@ private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List 
       | .forwardOnly => some "compact forward with staged writes"
       | .disjointPrefix | .identicalOrDisjointPrefix | .disjointGroup | .identicalOrDisjointGroup => none
     return s!"    {slot src.view} and {slot w.first.view} {evidence}"
-  return lines ++ proofs.eraseDups
+  return lines ++ proofs
 
 structure Recipe where
   label : String
@@ -177,7 +178,7 @@ structure Recipe where
   preflight : Option (Nat × Array Span) := none
   tiling : Option Nat := none
   shuffleTile : Bool := false
-  laneOutput : Option LaneOutput := none
+  laneOutputs : List LaneOutput := []
 
 private def spanEdges (p : CheckedProc) (s : Span) :=
   (SSA.successors p.code[s.pc]!).map fun (dst,kind) => Continuation.ofEdge p (.from s.pc kind) dst
@@ -231,7 +232,10 @@ private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat
   let preflight := recipe.preflight.toList.map fun (test,spans) => ("preflight",object [
     ("entry",encode o.entry), ("tripTest",encode test), ("sites",encode (spans.map fun span =>
       object (spanFields p slot span ++ [("edges",encode ((spanEdges p span).map (edgeJSON slot)))])))])
-  let output := recipe.laneOutput.toList.map fun out => ("laneOutput",out.json slot)
+  let output := match recipe.laneOutputs with
+    | [] => []
+    | [out] => [("laneOutput",out.json slot)]
+    | outs => [("laneOutputs",encode (outs.map (·.json slot)))]
   object (regionContract slot o ++ output ++ domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
     ("kind", encode (name o.kind)), ("index", encode o.profileIndex), ("recipe", encode recipe.label),
     ("members", encode o.members),
@@ -335,7 +339,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     let rank := if recipe.dimensions.isEmpty then "" else s!" (rank {recipe.dimensions.size})"
     let q := s.quotes[i]!
     lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
-    if let some out := recipe.laneOutput then lines := lines ++ (out.evidence slot).toArray
+    lines := lines ++ (recipe.laneOutputs.flatMap (·.evidence slot)).eraseDups.toArray
     for guard in recipe.guards.getD [] do lines := lines.push s!"    guard {guard}"
     if let some (_,spans) := recipe.preflight then
       lines := lines.push s!"    one entry preflight covers {spans.size} checked accesses. On failure the shared body checks each access."

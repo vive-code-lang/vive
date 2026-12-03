@@ -15,6 +15,7 @@ theorem Contract.of_record (h : Contract lang σ name inputs result)
     inputs = (lang.calls.env.fields ty).toList.map Prod.snd ∧ result = ty := by
   cases h with
   | procedure found => cases named_unique found head
+  | lanes found _ _ => cases named_unique found head
   | template found _ => cases named_unique found head
   | record found => cases Calls.Target.record.inj (named_unique found head); exact ⟨rfl, rfl⟩
   | conversion found _ => cases named_unique found head
@@ -23,6 +24,7 @@ theorem Contract.of_conversion (h : Contract lang σ name inputs result)
     (head : Calls.Named lang.calls name (.conversion ty)) : ∃ arg, inputs = [arg] ∧ result = ty := by
   cases h with
   | procedure found => cases named_unique found head
+  | lanes found _ _ => cases named_unique found head
   | template found _ => cases named_unique found head
   | record found => cases named_unique found head
   | conversion found arg =>
@@ -34,6 +36,7 @@ theorem Contract.of_template (h : Contract lang σ name inputs result)
     ∃ t, inputs = plan.parameterTypes.toList.map (·.getD t) ∧ result = plan.resultType.getD t := by
   cases h with
   | procedure found => cases named_unique found head
+  | lanes found _ _ => cases named_unique found head
   | template found t =>
     cases Calls.Target.template.inj (named_unique found head)
     exact ⟨t, rfl, rfl⟩
@@ -112,11 +115,11 @@ theorem Establishes.finish {q z : Snapshot old} (h : Establishes q z rule) (loc 
   have both := h.andReads loc last (by intro σ τ same; dsimp only; rw [slot.stable _ _ same])
   exact both.congr (by simp [and_assoc])
 
-def Handles (lang : Language) (keys : List String) (head : Calls.Target) (expr : Expr) (args : Array Expr) :=
+def Handles (lang : Language) (keys : List String) (head : Calls.Target) (name : Token) (args : Array Expr) :=
   ∀ {old} (q : Snapshot old), Inputs lang keys q → ∀ (expected : Option Var), Allocated (width q) expected →
-    Reads q (perform lang.calls.env head args expected q) (fun σ t => wanted lang q expr σ t ∧ Matches expected σ t)
+    Reads q (perform name lang.calls.env head args expected q) (fun σ t => wanted lang q (.call name args) σ t ∧ Matches expected σ t)
 
-theorem Handles.generates (h : Handles lang keys target (.call name args) args) (single : Unambiguous lang name)
+theorem Handles.generates (h : Handles lang keys target name args) (single : Unambiguous lang name)
     (head : Calls.Named lang.calls name target) : Generates lang keys (.call name args) := by
   intro old q ins expected slot defer
   rw [probe_selected (ins.language.symm ▸ single) (ins.language.symm ▸ head)]

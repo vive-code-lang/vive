@@ -44,7 +44,7 @@ private def fieldOf (p : CheckedProc) (slot : Nat) : Option (Nat × Nat) := do
           result := some (root,field)
       else if !(op matches .drop .. | .clear .. | .endLoans ..) then
         guard (op.foldOperands true (fun ok role i =>
-          ok && (i != slot || role == .read)) (fun ok _ => ok))
+          ok && (i != slot || (role matches .read | .address))) (fun ok _ => ok))
   result
 
 def readsStorageOnly (callReadsOnly : String → Bool) : Instr → Bool
@@ -119,7 +119,7 @@ private def maskOfCursor (p : CheckedProc) (pred index : SSA.Value) (load borrow
 @[noinline] private def unchangedRoot (p : CheckedProc) (root : Nat) : Bool :=
   p.code.all fun ins => match ins with
     | .step op .. => op.foldOperands true (fun yes role i =>
-        yes && (i != root || role == .read || role == .clear)) (fun yes _ => yes)
+        yes && (i != root || (role matches .read | .address | .clear))) (fun yes _ => yes)
     | _ => true
 
 private def fields (p : CheckedProc) (arena directory : Nat) (mask : SSA.Value) : Option (Nat × Schema) := do

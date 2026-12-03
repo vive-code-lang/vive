@@ -235,11 +235,12 @@ def package_codes(tmp):
     tags.mkdir()
     app.mkdir()
     (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
-    (tags/'codes.vive').write_text('namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
+    (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
+                                  'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
-codes Channel c VIVE_CODES_CHANNEL lookup channel
+codes Channel c VIVE_CODES_CHANNEL lookup channel by label
   columns kind:u8 label:bytes
   First Kind::Small "one"
   Second Kind::Large "\\xffA\\07"
@@ -250,6 +251,7 @@ codes Sample c VIVE_CODES_SAMPLE
   Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126
   Far 1e999 -0.0
 end
+type Size = EntrySize
 family Select(operation)
   fn operation() -> result:word
     let tag:u8
@@ -259,14 +261,13 @@ family Select(operation)
     return Word(Kind.Large)
 """)
     (tags/'lib.vive').write_text("""import getter.vive
-record Size Large:u8 derive copy forget
 instantiate Select(selected)
 """)
     assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nroute="vive_route"\nsample="vive_sample"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nrank="vive_rank"\nroute="vive_route"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -276,6 +277,13 @@ instantiate Select(selected)
 instantiate Choose(Kind::Large)
 fn read_kind name:bytes -> tag:word = kind_decode(name)?
 fn known tag:word -> yes:word = tag in Kind::*
+fn rank tag:word -> position:word
+  i = 0
+  static for member in Kind
+    if tag == Kind::{member}
+      return i
+    i = i +% 1
+  fail
 fn route name:bytes -> kind:word
   id = channel(name)?
   return Channel_kind[id]
@@ -309,11 +317,15 @@ int main(void) {
     if (vive_sample(3, &a, &b) || a != 1 || b != 2) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
-    if (!vive_route((const uint8_t *)"Second", 6, &n) || n != Large || n != channels[1].kind) return 1;
     const unsigned char *label = (const unsigned char *)channels[1].label;
+    if (!vive_route(label, 4, &n) || n != Large || n != channels[1].kind) return 1;
+    if (vive_route((const uint8_t *)"Second", 6, &n) || n != Large) return 1;
     if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
+    uint64_t index = 0;
+    #define RANK(name, id) if (!vive_rank(id, &n) || n != index++) return 1;
+    VIVE_CODES_KIND(RANK)
     const uint8_t *name = (const uint8_t *)" MultiwordTestCode" + 1;
     if (!vive_read(name, 17, &n) || n != MultiwordTestCode) return 1;
     n = 17;
@@ -329,6 +341,9 @@ int main(void) {
 
     getter = tags/'getter.vive'
     original = getter.read_text()
+    for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
+        getter.write_text(original.replace('"one"', key))
+        command('check', tags, cache, error=error + " lookup key")
     for invalid in ('1e-', '2147483648'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")

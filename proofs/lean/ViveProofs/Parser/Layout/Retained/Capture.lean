@@ -1,0 +1,171 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Retained.Binding
+import ViveProofs.Parser.Layout.Retained.Owners
+import ViveProofs.CoreSyntax.Logical.Capture
+
+/-! Provenance of the lexical tokens selected by a captured
+    header. The declaration, code environment and expansion originate
+    in the same snapshot, even for a lifted or projected worker. -/
+namespace ViveProofs.Parser.Layout.Retained
+open Vive.Compiler.Correspondence
+open Vive.Core (Result declaredProc)
+open Vive.Core.Result (bind_ok)
+open LogicalSource (Header candidate targets)
+open Vive.Surface.Package (FramedText)
+
+open Vive.Source.Rows (Row Cursor all indented)
+open LogicalSource (row?)
+
+def contents (text : String) (i : Nat) :=
+  ((row? (all text) i).map (fun row => (indented row).1)).getD ""
+
+def Interval (text : String) (line : Nat) :=
+  ∃ row stop, row? (all text) line = some row ∧ row.number = line ∧
+    CoreSyntax.Logical.Capture text row (contents text line) stop
+
+theorem numbered (key : row? (all text) line = some row) :
+    row.number = line ∧ CoreSyntax.Logical.Capture text row (contents text line) (indented row).2 := by
+  have same : contents text line = (indented row).1 := by simp [contents,key]
+  rw [same]
+  cases line with
+  | zero => cases key
+  | succ n => exact (CoreSyntax.Logical.indexed_iff key).mp rfl
+
+/-- The original logical procedure before any helper selection. -/
+structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
+    (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
+  ordinary : h.declaration.words.head? ≠ some "foreign"
+  interval : Interval snapshot.text line
+  declaration : owner.declaration = h.declaration
+  original : owner.enclosing = none
+  unprojected : owner.slice? = none
+  names : owner.resolve = resolve
+  families : owner.environment.codes = codes
+  expansion : owner.expansion = snapshot.expansion
+  types : owner.types = snapshot.names.types
+  source : Body h file (contents snapshot.text line) (line+1) codes owner.body.tokens
+  exits : ∃ mode scopeName exits, h.exits mode scopeName = .ok exits ∧ owner.body.logical = some exits
+  signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
+    owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
+
+def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) :=
+  if direct then worker = owner else Helper file proc owner worker
+
+theorem candidate_read (ok : candidate schemas environment file proc captured resolve
+    (all captured.text) direct (line,h) = .ok (some authored)) :
+    ∃ owner worker, AtHeader captured file environment.codes resolve line h owner ∧
+      Selected file proc direct owner worker ∧ authored = .framed worker := by
+  unfold candidate at ok
+  dsimp only at ok
+  split at ok
+  · rename_i decl found
+    obtain ⟨sig,read,ok⟩ := bind_ok ok
+    split at ok
+    · cases ok
+    rename_i ordinary
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    split at ok
+    · rename_i row indexed
+      split at ok
+      · cases ok
+      obtain ⟨_,_,ok⟩ := bind_ok ok
+      obtain ⟨tokens,b,ok⟩ := bind_ok ok
+      obtain ⟨scope,_,ok⟩ := bind_ok ok
+      obtain ⟨exits,e,ok⟩ := bind_ok ok
+      obtain ⟨owner,made,ok⟩ := bind_ok ok
+      have k := bound made
+      obtain ⟨number,span⟩ := numbered indexed
+      have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
+      have at_ : AtHeader captured file environment.codes resolve line h owner :=
+        ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
+          by rw [k.body,text,←number]; exact (body_iff h).mp b,
+          ⟨scope.arithmetic,scope.qualifier,exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
+          ⟨decl,sig,found,read,k.params,k.signature⟩⟩
+      cases direct
+      · obtain ⟨worker,eq,helper⟩ := lifted_iff.mp ok
+        exact ⟨owner,worker,at_,helper,eq⟩
+      · cases ok
+        exact ⟨owner,owner,at_,rfl,rfl⟩
+    · cases ok
+  · cases ok
+
+/-- A direct worker is named by the retained declaration. A lifted
+    worker is named by a helper in its parent's elaboration. -/
+inductive Route (file proc : String) (owner : Frame.Source) : Frame.Source → Prop where
+  | direct (decl : owner.declaration.procedure = some d)
+      (named : owner.resolve (Vive.Source.Targets.name d.name) = some proc) : Route file proc owner owner
+  | helper (picked : Helper file proc owner worker) : Route file proc owner worker
+
+def bare (s : Frame.Source) : Frame.Source := {s with slice? := none}
+
+theorem bare_self (absent : s.slice? = none) : bare s = s := by
+  unfold bare
+  rw [←absent]
+
+theorem Route.bare (h : Route file proc owner worker) (clean : owner.slice? = none) :
+    Route file proc owner (bare worker) := by
+  have absent : worker.slice? = none := by
+    cases h with
+    | direct => exact clean
+    | helper helper => cases helper; exact clean
+  rw [bare_self absent]
+  exact h
+
+theorem Route.body (h : Route file proc owner worker) : worker.body = owner.body := by
+  cases h with
+  | direct => rfl
+  | helper helper => exact helper.body.1
+
+theorem Route.replay (h : Route file proc owner worker) (first : owner.enclosing = none) :
+    worker.elaborate file = owner.elaborate file := by
+  cases h with
+  | direct => rfl
+  | helper helper => exact helper.replay first
+
+/-- A map lookup at the original header line supplies the source of
+    the worker, accounting for lexical helpers and window projections. -/
+def Captured (snapshot : FramedText) (file proc : String) (codes : Vive.Surface.Frame.Codes)
+    (resolve : String → Option String) (s : Frame.Source) :=
+  ∃ line h owner, snapshot.headers[line]? = some h ∧ AtHeader snapshot file codes resolve line h owner ∧
+    Route file proc owner (bare s)
+
+theorem Captured.project (h : Captured snapshot file proc codes resolve s) :
+    Captured snapshot file proc codes resolve {s with slice? := b} := h
+
+theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
+    ∃ line header exits, snapshot.headers[line]? = some header ∧
+      Body header file (contents snapshot.text line) (line+1) codes s.body.tokens ∧
+      s.body.logical = some exits ∧ exits.declaration = header.declaration.header ∧
+      exits.success = header.outputs.map (·.name) ∧ exits.failure = header.failure := by
+  obtain ⟨line,header,owner,found,h,route⟩ := h
+  have body : s.body = owner.body := route.body
+  obtain ⟨mode,scopeName,exits,e,stored⟩ := h.exits
+  have names := exit_names header e
+  rw [body]
+  exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
+
+theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot resolve = .ok (some authored)) :
+    ∃ s, authored = .framed s ∧ Captured snapshot file proc environment.codes resolve s := by
+  unfold LogicalSource.find at ok
+  dsimp only at ok
+  split at ok
+  · rename_i item found
+    rcases item with ⟨i,h⟩
+    obtain ⟨owner,worker,site,own,eq⟩ := candidate_read ok
+    have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp (List.mem_of_find?_eq_some found)
+    have hit := List.find?_some found
+    have same : worker = owner := own
+    subst worker
+    obtain ⟨d,_,decl,_⟩ := site.signature
+    have picked : Route file proc owner owner := by
+      refine .direct (site.declaration ▸ decl) ?_
+      rw [site.names]
+      simpa [targets,decl] using hit
+    exact ⟨owner,eq,i,h,owner,mem,site,picked.bare site.unprojected⟩
+  · obtain ⟨⟨i,h⟩,first,ok⟩ := (search _ _).mp ok
+    obtain ⟨owner,worker,site,helper,eq⟩ := candidate_read ok
+    have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp first.member
+    have route : Route file proc owner worker := .helper helper
+    exact ⟨worker,eq,i,h,owner,mem,site,route.bare site.unprojected⟩
+
+end ViveProofs.Parser.Layout.Retained

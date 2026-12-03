@@ -90,6 +90,9 @@ theorem progress_point (proved : ScalarC.Workers.Point q w pcs pc)
   | @jump k _ =>
     exact ⟨.next ⟨q,k,slots⟩ [] m,by simp [advance,hit,pure,Except.pure],
       ready.next typed hit .jump ready.supplied⟩
+  | drop plain bound _ =>
+    obtain ⟨ran,after_⟩ := drop_step (policy := policy) (m := m) typed ready hit plain bound live
+    exact ⟨_,ran,after_⟩
   | @clear _ dst _ _ =>
     exact ⟨.next ⟨q,_,slots.set! dst none⟩ [] m,
       by simp [advance,hit,runOp,bind,Except.bind,pure,Except.pure],ready.next typed hit .success ready.supplied.clear⟩

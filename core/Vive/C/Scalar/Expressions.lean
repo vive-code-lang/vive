@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Execution
-import Vive.C.Scalar.Lexer
+import Vive.C.Scalar.SignedShift
+import Vive.C.Scalar.WordProduct
 
 /-!
 # Reading scalar C expressions
@@ -43,6 +43,7 @@ private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
     fields (.literal .i64 n) rest
   | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
+  | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
@@ -91,6 +92,14 @@ mutual
       if let some fn := Counter.parse? id then
         let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
         return (.wordCount fn arg,rest)
+      if id == "vv_word_product" then
+        let (x,.symbol "," :: ts) ← read k scope 1 ts | none
+        let (y,.symbol ")" :: .symbol "." :: .name field :: rest) ← read k scope 1 ts | none
+        return (← WordProduct.field? field (WordProduct.full x y),rest)
+      if let some width := SignedShift.width? id then
+        let (x,.symbol "," :: ts) ← read k scope 1 ts | none
+        let (y,.symbol ")" :: rest) ← read k scope 1 ts | none
+        return (SignedShift.call width x y,rest)
       if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
         let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
         return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)

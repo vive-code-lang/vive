@@ -33,7 +33,7 @@ def count (c : Expression.Source) : Nat := Id.run do
 
 private def resourceType (types : Surface.TypeEnv) : Surface.Ty → Bool
   | .result good bad => resourceType types good || resourceType types bad
-  | ty => types.isResource ty || types.ownerTypes.contains ty.spelling
+  | ty => types.isResource ty || types.ownerCount ty > 0
 
 /-- Look at the retained function's parameters, result and expression
 sites. A resource in an unrelated imported signature creates no local

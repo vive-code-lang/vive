@@ -1,0 +1,275 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Placement
+
+/-! Build each selected worker or host recipe, retaining the bodies
+    and boundary facts read while planning that unit. -/
+namespace Vive.Compiler.Package
+open Core Lean
+
+/-- A native object owns its entry and local callees. Calls to other objects
+    use their declared worker ABI. -/
+structure Recipe where
+  symbol : String
+  roots : List (String × String)
+  host : Bool
+  freshBanks : Bool
+  optimize : Bool
+  debugDirs? : Option (List (String × String)) := none
+  runtime : Bool
+  bodies : List Body
+  records : List Record
+  residents : List (String × ResidentCall)
+  effects : List (String × CallSummary)
+  imports : List String
+  entryRanges : List WordContract := []
+  inlineBodies : List Body := []
+  stateType : Option Ty := none
+  deriving ToJson, FromJson
+
+structure UnitReads where
+  bodies : List String
+  boundaries : List String
+  prices : List String := []
+  deriving ToJson
+
+structure LinkPlan where
+  units : List Recipe
+  reads : List String
+  nodes : List (String × Node)
+  facts : List (String × Boundary)
+  uses : List (String × UnitReads)
+  specialized : Bool
+  bankRoots : List String
+  deriving ToJson
+
+def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
+  let types ← Native.reachableTypes program roots
+  let required := Std.HashSet.ofList ((types.filterMap fun | .named n _ => some n | _ => none) ++
+    (HostView.schema program.records types).map (·.name))
+  return program.records.filter (required.contains ·.name)
+
+structure RecipeOptions where
+  summaries : Std.HashMap String CallSummary
+  optimize : Bool
+  debugDirs? : Option (List (String × String))
+
+def RecipeOptions.inlineCalls (options : RecipeOptions) := options.optimize && options.debugDirs?.isNone
+
+/-- How the unit reads a dependency. A boundary resolves to the linked
+    signature. An opened definition may also import callees into its body. -/
+inductive Access where
+  | signature (watch : Bool)
+  | definition (copied : Bool) (imports : List String)
+
+structure Part where
+  name : String
+  body : Body
+  targets : List String
+  effects : Option CallSummary
+  access : Access
+
+def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.HashSet String)
+    (member n : String) : Part :=
+  let q := layout.workers.byName[n]!
+  let shared := n != member && layout.boundaries.contains n
+  if shared && !copies.contains n then
+    let fact := layout.facts.read n
+    -- A byte-view leaf can become profitable to inline without changing its ABI.
+    let watch := options.inlineCalls && q.decl.args.any (·.ty.isByteView)
+    ⟨n,fact.body,[],some fact.effects,.signature watch⟩
+  else
+    -- Keep a distinct definition for Clang to record the inline call chain.
+    let (body,imports) := if options.inlineCalls then Optimizer.ImportBody.atCalls layout.workers.graph q else (q,[])
+    let effects := match body.decl.nativeLeaf with
+      | some (.linked w) => some ((options.summaries[w.symbol]?).getD (CallSummary.unknown q.decl.args.length))
+      | _ => none
+    ⟨n,Body.pack body,layout.dependencies body,effects,.definition shared imports⟩
+
+structure UnitContent where
+  bodies : Array Body := #[]
+  effects : List (String × CallSummary) := []
+  imports : List String := []
+  reads : Std.HashSet String := {}
+  contacts : Std.HashSet String := {}
+
+def UnitContent.add (out : UnitContent) (part : Part) : UnitContent :=
+  let n := part.name
+  let bodies := out.bodies.push part.body
+  let effects := match part.effects with
+    | some summary => (n,summary) :: out.effects
+    | none => out.effects
+  match part.access with
+  | .signature watch =>
+    {out with bodies, effects, contacts := out.contacts.insert n,
+              reads := if watch then out.reads.insert n else out.reads}
+  | .definition copied imports =>
+    {out with bodies, effects, reads := (out.reads.insert n).insertMany imports,
+              imports := imports ++ (if copied then n :: out.imports else out.imports)}
+
+def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : Std.HashSet String × ImportReads :=
+  if optimize then
+    (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none) layout.boundaries member).run {}
+  else ({}, {})
+
+def Placement.gather (layout : Placement) (options : RecipeOptions) (copies : Std.HashSet String)
+    (reads : ImportReads) (member : String) :=
+  Analysis.Reachable.foldFromRoots [member] (layout.part options copies member)
+    (fun part => .ok part.targets) UnitContent.add {reads := reads.bodies}
+
+def buildWorker (layout : Placement) (options : RecipeOptions) (member : String) : Result (Recipe × UnitReads) := do
+  let (copies,examined) := layout.copies options.optimize member
+  let collected ← layout.gather options copies examined member
+  let content := collected.value
+  let bodies := content.bodies.toList
+  let records ← recordsFor layout.workers.graph (bodies.flatMap fun q => q.decl.slots.map (·.ty))
+  let residents := layout.workers.graph.residentEdits.filter (collected.members.contains ·.1)
+  let prices := examined.prices.toList.filter (!content.reads.contains ·)
+  let recipe := {
+    symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
+    optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
+    bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
+  return (recipe,⟨content.reads.toList,content.contacts.toList,prices⟩)
+
+/-- Local products and arrays use the worker's own typedefs. Their entire
+    storage must be plain values, with no loans or resource obligations. -/
+def headerValue (records : List Record) (ty : Ty) : Bool :=
+  (ty.collectParams fun
+    | .array _ elem => some (.element elem)
+    | .named name args => do
+      let r ← records.find? (·.name == name)
+      guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
+        r.vtable.isEmpty && r.cases.isEmpty && r.allocator.isNone)
+      return .fields (r.fieldsAt args)
+    | t => if t.isScalar then some (.done []) else none).isSome
+
+def headerType (g : Checked) (parameter : Bool) : Ty → Bool
+  | .slice .bytes => true
+  | .slice t | .view _ t | .ref t => plainValue g t
+  | t => t.isByteView || (if parameter then plainValue g t else headerValue g.records t)
+
+def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat)
+    (item : Slot × Nat) : Result _root_.Unit := do
+  let (s,i) := item
+  let formal := i < arity
+  unless headerType g (entry && formal) s.ty do
+    let slot := if formal then "parameter" else "local"
+    let label := s.binding.elim s.name FormalBinding.name
+    throw s!"{context} with {slot} '{label}' of type '{s.ty.spelling}'. Use repr C for plain boundary records or omit this export from native.inline"
+
+def Placement.headerBody (layout : Placement) (symbol root n : String) : Result Body := do
+  let workers := layout.workers
+  let member := workers.byName[n]!
+  let proc := (workers.index.instances[n]?).map (·.name) |>.getD n
+  let context := s!"{symbol} cannot inline '{proc}'"
+  unless member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _) do
+    throw s!"{context} without a local implementation. Omit this export from native.inline"
+  member.decl.slots.zipIdx.forM (checkHeaderSlot workers.graph context (n == root) member.decl.args.length)
+  unless !saves layout.closed member && (layout.convention.flags.getD n 0) &&& 12 == 0 do
+    throw s!"{context} with stateful operations. Omit this export from native.inline"
+  return Body.pack member
+
+def Placement.inlineBodies (layout : Placement) (entry : Export) : Result (List Body) := do
+  if !entry.headerInline then return []
+  let workers := layout.workers
+  let root := workers.exportRoot entry
+  let closure ← Analysis.Reachable.reachableFromRoots [root] fun n =>
+    pure (layout.dependencies workers.byName[n]!)
+  closure.mapM (layout.headerBody entry.symbol root)
+
+def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
+  let root := layout.workers.exportRoot entry
+  let q := layout.workers.byName[root]!
+  -- A sole host of a plain value leaf owns its definition. Sliced replans
+  -- retain the global boundaries, even when other callers are out of view.
+  let direct := !layout.boundaries.contains root
+  let wrapper := if direct then Body.pack q else (layout.facts.read root).body
+  let inlineBodies ← layout.inlineBodies entry
+  let types := (wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty)
+  let records ← recordsFor layout.workers.graph types
+  let recipe := {
+    symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
+    runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
+    stateType := (Native.HostABI.stateSlot? wrapper.decl).map (·.ty)
+    bodies := [wrapper], records, inlineBodies
+    effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
+    residents := [], imports := [] : Recipe}
+  let reads := if entry.headerInline then inlineBodies.map (·.decl.name) else if direct then [root] else []
+  return (recipe,⟨reads,if direct then [] else [root],[]⟩)
+
+/-- Always respect the global boundary set when replanning a slice. -/
+def Placement.hostDefinition (l : Placement) (entry : Export) : Bool :=
+  let root := l.workers.exportRoot entry
+  !entry.headerInline && !l.boundaries.contains root && l.workers.byName[root]!.decl.nativeLeaf.isNone
+
+def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
+  unless layout.hostDefinition entry do return ← buildWrapper layout options entry
+  let root := layout.workers.exportRoot entry
+  let q := layout.workers.byName[root]!
+  let (worker,uses) ← buildWorker layout options root
+  return ({worker with
+    symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    entryRanges := entry.entryRanges, stateType := (Native.HostABI.stateSlot? q.decl).map (·.ty)
+    runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
+
+structure Units where
+  recipes : List Recipe := []
+  uses : List (String × UnitReads) := []
+  symbols : Std.HashSet String := {}
+
+def Units.add (units : Units) (recipe : Recipe) (reads : UnitReads) : Result Units := do
+  if recipe.host && units.symbols.contains recipe.symbol then throw s!"duplicate export symbol '{recipe.symbol}'"
+  return ⟨recipe :: units.recipes,(recipe.symbol,reads) :: units.uses,units.symbols.insert recipe.symbol⟩
+
+def Units.emit (units : Units) (items : List α) (produce : α → Result (Recipe × UnitReads)) : Result Units :=
+  items.foldlM (fun out x => do
+    let (recipe,reads) ← produce x
+    out.add recipe reads) units
+
+def Placement.hosts (layout : Placement) (exports : List Export) :=
+  exports.filter fun entry => entry.host && wanted layout.mask entry.symbol
+
+def Placement.link (layout : Placement) (exports : List Export) (options : RecipeOptions) : Result LinkPlan := do
+  let outputs ← Units.emit {} layout.entries (buildWorker layout options)
+  let outputs ← outputs.emit (layout.hosts exports) (buildHost layout options)
+  return {
+    units := outputs.recipes, reads := layout.workers.reads, nodes := layout.nodes, uses := outputs.uses
+    facts := layout.entries.map fun n => (n, layout.facts.read n)
+    specialized := !layout.workers.named.isEmpty, bankRoots := layout.convention.bankRoots}
+
+def plan (program : Checked) (exports : List Export) (trusted : List String)
+    (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
+    (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
+    (debugDirs? : Option (List (String × String)) := none) (closed := false)
+    (selection : Option Selection := none) : Result LinkPlan := do
+  let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection
+  layout.link exports ⟨summaries,optimize,debugDirs?⟩
+
+structure LinkRequest where
+  packages : List String
+  exports : List Export
+  trusted : List String := []
+  optimize : Bool := true
+  debugInfo : Option Bool := none
+  sourceDirs : Option (List (String × String)) := none
+  objectCalls : List (String × List String) := []
+  executable : Option Bool := none
+  archiveWorkers : List String := []
+  selection : Option Selection := none
+  deriving FromJson
+
+def LinkRequest.options (r : LinkRequest) (units : List Unit) : RecipeOptions :=
+  let effects := (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
+  let directories := if r.debugInfo == some true then some (r.sourceDirs.getD []) else none
+  ⟨.ofList effects,r.optimize,directories⟩
+
+def LinkRequest.closed (r : LinkRequest) := r.executable == some true && r.optimize
+
+/-- Plan over the decoded units in the driver's package order. -/
+def LinkRequest.compile (r : LinkRequest) (units : List Unit) : Result LinkPlan := do
+  let program ← link units
+  let options := r.options units
+  plan program r.exports r.trusted options.summaries options.optimize (.ofList r.objectCalls)
+    (.ofList r.archiveWorkers) options.debugDirs? r.closed r.selection
+
+end Vive.Compiler.Package

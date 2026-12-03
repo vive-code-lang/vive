@@ -64,10 +64,18 @@ structure ObservedBody where
 structure ObservedFrame extends Observed where
   workers : Std.HashMap String ObservedBody := {}
 
+structure WorkerName where
+  stem : String
+  declaration : String
+  target : String
+
 structure State where
   observed : Option ObservedFrame := none
+  procedure : String := ""
+  ambientArithmetic : Bool := false
   localCalls : Std.HashMap String LocalCall := {}
   helpers : Array Source.Declaration := #[]
+  generated : Std.HashMap (String × String) WorkerName := {}
   outer : Std.HashSet String := {}
   captures : Std.HashMap String CallMode := {}
   placeTypes : PlaceTypes := {}
@@ -101,6 +109,27 @@ structure State where
   serial : Nat := 0
 
 abbrev Compile := Pass State
+
+/-- Lift a worker in its caller's type scope. The declaration retains the
+    bounds on parameters and the call supplies just their names. -/
+def State.workerName (s : State) (kind suffix : String) : WorkerName := Id.run do
+  let name := s.procedure.takeWhile (· != '<')
+  let mut stem := "_" ++ kind ++ "_" ++ Identifier.component name ++ "_" ++ suffix
+  while s.calls.contains stem do stem := stem ++ "_"
+  let args := s.calls.parameters
+  let target := if args.isEmpty then stem else stem ++ "<" ++ String.intercalate "," args ++ ">"
+  return ⟨stem, stem ++ s.procedure.drop name.length, target⟩
+
+/-- Repeated uses of a lowered operation share one private declaration. -/
+def internWorker (kind suffix : String)
+    (make : WorkerName → State → Except String Source.Declaration) : Compile WorkerName := do
+  let s ← get
+  let key := (kind,suffix)
+  if let some worker := s.generated[key]? then return worker
+  let worker := s.workerName kind suffix
+  let decl ← liftM <| make worker s
+  modify fun st => {st with helpers := st.helpers.push decl, generated := st.generated.insert key worker}
+  return worker
 
 @[inline] def syntaxP (p : Parse α) : Compile α := fun st =>
   match p st.cursor with
