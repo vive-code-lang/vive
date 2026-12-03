@@ -112,7 +112,7 @@ theorem same_frame (path : Path source root target)
       cases Option.some.inj (right.symm.trans t)
       exact body.layout
 
-theorem source_inputs (c : Artifact source root action) (bound : Carriers c.call.inputs xs) :
+theorem source_inputs (c : Artifact source root action family) (bound : Carriers c.call.inputs xs) :
     Inputs source.records c.original.decl (arguments c.call.inputs xs) :=
   inputs_of_frame (same_frame c.path c.found c.call.image.selected) (supplied c.call.shape bound)
 

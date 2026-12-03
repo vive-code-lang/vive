@@ -56,11 +56,11 @@ theorem Behavior.returned (h : Behavior ty i dst caller m ref native) (ran : ref
     cases eq
     exact ⟨store,rfl,w⟩
 
-variable (img : PublicImage p name unit)
+variable (img : PublicImage p name unit family)
 
 theorem rejects (bound : Carriers img.inputs xs) (bad : valid img.inputs xs = false) :
     runExport img.text img.image.definition.text xs dst caller fuel unit.unit.definitions = .returned false caller := by
-  simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, if_pos img.called,
+  simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, Adapter.start, if_pos img.called,
     preflight_correct img bound, bad]
 
 /-- Lift a worker return into the copy through the result pointer.
@@ -103,6 +103,8 @@ theorem finish {view : Slots → Slots} (canWrite : Writable img.adapter.result 
       simp only [Adapter.finish, publish]
       exact ⟨slots,ran,w⟩
 
+variable (img : PublicImage p name unit)
+
 /-- The C definitions in this export run with the public
     caller values and the worker's own automatic storage. -/
 theorem behavior (typed : Typing.WellTyped p name notes)
@@ -113,7 +115,7 @@ theorem behavior (typed : Typing.WellTyped p name notes)
       (runExport img.text img.image.definition.text xs dst caller fuel unit.unit.definitions) := by
   obtain ⟨agree,present⟩ := Renderer.Groups.unit_result (m := m) (policy := policy) img.image typed
     (initialized img bound) (entered img bound) fuel
-  simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, if_pos img.called,
+  simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, Adapter.start, if_pos img.called,
     preflight_correct img bound, good]
   exact finish img canWrite (fun _ => rfl) agree present
 
@@ -129,7 +131,11 @@ theorem extension (typed : Typing.WellTyped p name notes) (bound : Carriers img.
       (initialized img bound) (entered img bound) fuel).1
     rw [bad] at ok
     exact ok
-  simp only [runExport,img.parsed,img.image.definition.parsed,Adapter.invoke]
+  simp only [runExport,img.parsed,img.image.definition.parsed,Adapter.invoke,Adapter.start,if_pos img.called,
+    preflight_correct img bound]
+  cases valid img.inputs xs
+  · rfl
+  simp only []
   rw [Renderer.Groups.inUnit_append (more := more) defined]
 
 end ViveProofs.Exports
