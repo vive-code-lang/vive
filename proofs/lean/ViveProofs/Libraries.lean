@@ -4,6 +4,7 @@ import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
 import ViveProofs.Libraries.WordVector
 import ViveProofs.Libraries.WordDeque
+import ViveProofs.Libraries.WordSet
 import ViveProofs.Libraries.UTF8
 import ViveProofs.Libraries.Endian
 import ViveProofs.Libraries.WordSpan
