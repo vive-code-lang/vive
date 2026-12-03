@@ -21,8 +21,15 @@ def Produces (lang : Language) (vars : Variables) (expr : Expr) (expected ref : 
   ∀ {n old} (q : Snapshot old), Incoming n lang vars q → Allocated n expected → ∀ defer,
     Read n q (probe expr expected defer q) ref cs
 
-def Operands (lang : Language) (vars : Variables) (ps : List Pair) (program : Pair → Clauses) :=
-  ∀ a ∈ ps, Produces lang vars a.1 (some (actual a)) none (program a)
+def Operands (lang : Language) (vars : Variables) (ps : List Pair) (program : Nat → Clauses) (start : Nat) :=
+  ∀ a ∈ ps.zipIdx start, Produces lang vars a.1.1 (some (actual a.1)) none (program a.2)
+
+def clauses (ps : List Pair) (program : Nat → Clauses) (start : Nat := 0) :=
+  (List.range' start ps.length).flatMap program
+
+theorem holds_clauses (ps : List Pair) :
+    Holds m (clauses ps program) ↔ ∀ i < ps.length, Holds m (program i) := by
+  simp only [clauses,Holds,List.forall_mem_flatMap,List.mem_range'_1,Nat.zero_le,Nat.zero_add,true_and]
 
 private theorem bound (p : HeaderSlots n f) (value : a ∈ pairs args f) : actual a < n := by
   obtain ⟨i,b,rfl⟩ := List.getElem_of_mem value
@@ -31,20 +38,20 @@ private theorem bound (p : HeaderSlots n f) (value : a ∈ pairs args f) : actua
   exact p.2 _ (Array.mem_toList.mp (List.getElem_mem ..))
 
 private theorem operands {q : Snapshot old} (ins : Incoming n lang vars q)
-    (within : ∀ a ∈ xs, actual a < n) (law : Operands lang vars xs program) :
+    (within : ∀ a ∈ xs, actual a < n) (law : Operands lang vars xs program start) :
     let z := (sequence (fun a => procArg a.1 a.2) xs q).2
-    Step n q z (xs.flatMap program) ∧ z.locals = q.locals := by
-  induction xs generalizing q with
+    Step n q z (clauses xs program start) ∧ z.locals = q.locals := by
+  induction xs generalizing q start with
   | nil => exact ⟨.skip ins.size ins.bounded,rfl⟩
   | cons pair xs ih =>
-    have first := law _ (.head _) q ins (by simpa [Allocated] using within pair (.head _)) true
-    obtain ⟨next,locals⟩ := ih (first.after ins) (fun a m => within a (.tail _ m)) (fun a m => law a (.tail _ m))
+    have first := law (pair,start) (.head _) q ins (by simpa [Allocated] using within pair (.head _)) true
+    obtain ⟨next,locals⟩ := ih (start := start + 1) (first.after ins) (fun a m => within a (.tail _ m)) (fun a m => law a (.tail _ m))
     exact ⟨first.toStep.then next,locals.trans first.locals⟩
 
 theorem procedure (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.procedure f))
-    (args : Array Expr) (law : Operands lang vars (pairs args f) program) :
+    (args : Array Expr) (law : Operands lang vars (pairs args f) program 0) :
     Produces lang vars (.call t args) expected (some f.result)
-      ((pairs args f).flatMap program ++ [connects f.result expected]) := by
+      (clauses (pairs args f) program ++ [connects f.result expected]) := by
   intro n old q ins allowed defer
   rw [probe_procedure (ins.language.symm ▸ single) (ins.language.symm ▸ head),procArgs_sequence]
   have slots := ins.frame.headers _ _ head.2.2

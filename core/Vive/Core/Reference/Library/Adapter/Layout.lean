@@ -11,6 +11,7 @@ inductive Place where
   | vacant
   | input (i : Nat)
   | output (i : Nat)
+  | box (place : Place)
   | change (place : Place) (path : PlacePath) (borrow : Bool)
 
 def Place.loan (v : Place) := Place.change v {} true
@@ -23,6 +24,7 @@ def select (a : Call) : Place → Option Value
   | .vacant => none
   | .input i => a.args[i]!
   | .output i => a.out[i]!
+  | .box v => (select a v).map fun t => Value.record [t]
   | .change v path loan => get (select a v) path loan
 
 private def changeOp (path : PlacePath) (borrow : Bool) : Op :=
@@ -34,6 +36,14 @@ private theorem changed (h : runOp p #[v] m (changeOp path b) = .ok ⟨ok,t,m'�
     simp only [changeOp,Bool.false_eq_true,↓reduceIte,runOp,scalarResult,eq,
       bind,Except.bind,pure,Except.pure] at h <;> cases h <;> rfl
 
+private theorem boxed (h : runOp p #[v] m (.pack 0 [0]) = .ok ⟨ok,t,m'⟩) :
+    v.map (fun z => Value.record [z]) = t[0]! := by
+  cases v with
+  | none => contradiction
+  | some x =>
+    change (Except.ok ⟨true,#[some (.record [x])],m⟩ : Result Reference.Effect) = .ok ⟨ok,t,m'⟩ at h
+    cases h; rfl
+
 variable {e : World I W V}
 private def choose? (r : Reader e p) (c : Pattern W V) (v : Place) :
     Option {s // ∀ x, select (c.eval (e x)) v=(e x).value s} :=
@@ -41,6 +51,12 @@ private def choose? (r : Reader e p) (c : Pattern W V) (v : Place) :
   | .vacant => some ⟨.vacant,fun _ => rfl⟩
   | .input i => some ⟨c.args[i]!,fun x => (e x).read _ _⟩
   | .output i => some ⟨c.out[i]!,fun x => (e x).read _ _⟩
+  | .box v => do
+    let ⟨s,h⟩ ← choose? r c v
+    let f ← r.primitive (.pack 0 [0]) #[s] 0
+    return ⟨f.out[0]!,fun x => by
+      rw [select,h x,←(e x).read]
+      exact boxed (f.sound x)⟩
   | .change v path b => do
     let ⟨s,h⟩ ← choose? r c v
     let f ← r.primitive (changeOp path b) #[s] 0
@@ -94,18 +110,12 @@ def Layout.template? {e : World I W V} (l : Layout) (r : Reader e p) (c : Patter
 def Layout.spec (l : Layout) (s : I → Call) := l.apply ∘ s
 
 variable {s : I → Call} [DecidableEq W] [DecidableEq V]
-private def Cases.layout? (c : Cases s K W V p) (l : Layout) (q : CheckedProc) (k : K) :
-    Option (Plan (fun n t => ∀ x : Sample c.classify k, (l.spec s x.val).units=n → (l.spec s x.val).runs p q t)) := do
-  let ⟨v,h⟩ ← l.template? (c.reader k) (c.pattern k)
-  let r ← (c.reader k).check q v.args v.out v.ok (final:=v.final)
-  return ⟨r.cost,fun n t le x eq => by
-    have ev : v.eval (c.world k x)=l.spec s x.val := (h _).trans (congrArg _ (c.meaning k x))
-    have u : (c.world k x).units=n := (congrArg Call.units ev).trans eq
-    rw [←ev]; rw [←u] at le
-    exact (r.executes x).extend le⟩
-@[nospecialize] def Cases.project? (c : Cases s K W V p) (l : Layout) (q : CheckedProc) :
-    Option (Implementation (l.spec s) p q) := do
-  let plan ← Plan.partition c.all c.covers (c.layout? l q)
-  return ⟨plan.cost,fun x => plan.proves _ _ (Nat.le_refl _) (c.classify x) ⟨x,rfl⟩ rfl⟩
+def Family.project? (c : Family s K W V p) (l : Layout) (q : CheckedProc) :
+    Option (Implementation (l.spec s) p q) :=
+  c.inspect? l.apply (fun k => l.template? (c.reader k) (c.pattern k)) q
+
+def Cases.project? (c : Cases s K W V p) (l : Layout) (q : CheckedProc) :
+    Option (Implementation (l.spec s) p q) :=
+  c.family.project? l q
 
 end Vive.Core.Reference.Library.Adapter

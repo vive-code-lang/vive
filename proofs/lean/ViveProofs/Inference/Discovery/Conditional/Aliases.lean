@@ -15,9 +15,9 @@ theorem Term.unary (head : Calls.Named lang.calls t (.procedure f)) (plain : Una
     (args : f.params = #[arg]) (value : Term lang vars e (some arg.2.1) none cs) :
     Term lang vars (.call t #[e]) expected (some f.result) (cs ++ [connects f.result expected]) := by
   have valid : Term lang vars (.call t #[e]) expected (some f.result)
-      ((pairs #[e] f).flatMap (fun _ => cs) ++ [connects f.result expected]) :=
+      (clauses (pairs #[e] f) (fun _ => cs) ++ [connects f.result expected]) :=
     .procedure plain head (by simp [args]) (by simpa [pairs,args,actual] using value)
-  simpa [pairs,args] using valid
+  simpa [pairs,args,clauses] using valid
 
 inductive Passed (op : Projection) (callee : Token) : String → List Stmt → Prop where
   | call : Passed op callee x.text [.ret site (some (.call callee #[op.read (.name x)]))]

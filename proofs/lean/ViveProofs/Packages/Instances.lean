@@ -67,6 +67,21 @@ private theorem selection {p : Checked} (xs : List ProcInstance) :
     | cons i xs ih => simp [List.mapM_cons,self,←ih,pure,Except.pure,bind,Except.bind]
   · rfl
 
+theorem targets_missing {p : Checked} {x : ProcInstance} (no : p.findProc? x.name = none) : targets p x = .error s!"unknown procedure '{x.name}'" := by
+  simp only [targets,requests,Checked.procedure,no]
+  rfl
+
+theorem targets_calls {p : Checked} {x : ProcInstance} (hit : p.findProc? x.name = some q) (read_ : q.callSites = .ok raw) :
+    targets p x = (ProcInstance.atSites raw (q.decl.params.zip x.types)).mapM p.selectMethod := by
+  simp only [targets,requests,Checked.procedure,hit,Option.elim,bind,Except.bind,CheckedProc.calleesAt,read_,
+    pure,Except.pure]
+  exact selection _
+
+theorem located_calls {p : Checked} {x : ProcInstance} (hit : p.findProc? x.name = some q) (read_ : q.callSites = .ok raw) :
+    p.methodCallees x = (targets p x).mapError (fun e => s!"{q.decl.location}: {e}") := by
+  simp only [targets,requests,Checked.procedure,hit,Option.elim,bind,Except.bind,CheckedProc.calleesAt,read_,
+    pure,Except.pure,Checked.methodCallees]
+
 theorem targets_iff (ran : targets p i = .ok cs) :
     j ∈ cs ↔ Edge p i j := by
   obtain ⟨_,req,selected⟩ := Result.bind_ok ran
