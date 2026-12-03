@@ -118,10 +118,7 @@ def advance (g : Env) (s : Point) (op : Op) (ok : Bool) : Point :=
   ⟨result g (retire g s.frame op) op ok, (VacantSuffix.effect s.vacancy ok op g.plan).join⟩
 
 def refuses (g : Env) (pc : Nat) (s : Point) (op : Op) : Bool :=
-  match op with
-  | .joinStart => !g.caller.body[pc]?.any (·.totalFork)
-  | .call name _ _ [] => !g.withoutErr name
-  | _ => op.canTakeFailure && (VacantSuffix.put? s.vacancy op).isNone
+  g.caller.mayRefuse g.withoutErr pc op && (VacantSuffix.put? s.vacancy op).isNone
 
 /-- A refused subview preflight has not transferred its actuals. Its
     continuation must accept the original frame as well as a callee refusal. -/

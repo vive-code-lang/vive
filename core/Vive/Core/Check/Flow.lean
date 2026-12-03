@@ -128,7 +128,8 @@ private def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr
   let returnedWindows := d.args.zipIdx.filterMap fun (arg,i) =>
     if arg.ty.isWindow && arg.origins.isSome then some i else none
   let mutableWindows := slots.any (fun slot => !slot.live && slot.ty.isExclusiveView)
-  let vacancies := VacantSuffix.analyze code plan
+  let mayRefuse := d.mayRefuse withoutErr.contains
+  let vacancies := VacantSuffix.analyze code plan mayRefuse
   let initial := (Array.replicate code.size (none : Option Live), Array.replicate code.size (none : Option α))
   walkEdges [(0,entry,entryBits,entryBits,entryLoans)] initial fun
       (pc,incoming,incomingOccupancy,incomingCleanup,incomingLoans) rest (states,observations) => do
@@ -183,11 +184,7 @@ private def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr
       work := (yes,onYes,yesBits,(if places.isSome then afterOccupancy cleanup onYes op true else yesBits),yesLoans) :: work
       -- A direct call with no windows enters its callee unconditionally.
       -- Faults unwind the stack separately from an ordinary return err.
-      let canRefuse := match op with
-        | .joinStart => !d.body[pc]!.totalFork
-        | .call name _ _ [] => !withoutErr.contains name
-        | _ => op.canTakeFailure
-      if canRefuse && !vacancies.any (·.provesPut pc op) then
+      if mayRefuse pc op && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
         if d.body[pc]!.words.getLast? == some refusalLabel && (code[no]? matches some (.ret false)) then
           d.atInstruction pc ((checkReturn d onNo false).mapError fun e =>

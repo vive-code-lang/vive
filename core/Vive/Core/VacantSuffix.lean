@@ -34,26 +34,32 @@ def effect (f : Option Fact) (ok : Bool) (op : Op) (plan : CallFrame.Plan := {})
     | none => some (retain f plan ok op)
   | _ => some (retain f plan ok op)
 
-def advance (code : Array Instr) (plan : CallFrame.Plan) (pc : Nat) (f : Option Fact) : List (Nat × Option Fact) :=
+def advance (code : Array Instr) (plan : CallFrame.Plan) (pc : Nat) (f : Option Fact)
+    (mayRefuse : Nat → Op → Bool := fun _ _ => true) : List (Nat × Option Fact) :=
   match code[pc]? with
   | some (.jump dst) => [(dst, f)]
   | some (.step op yes no) =>
-    ((effect f true op plan).toList.map (yes, ·)) ++ ((effect f false op plan).toList.map (no, ·))
+    (yes, (effect f true op plan).join) ::
+      (if mayRefuse pc op then (effect f false op plan).toList.map (no, ·) else [])
   | _ => []
 
-def solve (code : Array Instr) (plan : CallFrame.Plan) := Analysis.forward code.size none common (advance code plan)
+def solve (code : Array Instr) (plan : CallFrame.Plan) (mayRefuse : Nat → Op → Bool := fun _ _ => true) :=
+  Analysis.forward code.size none common (fun pc f => advance code plan pc f mayRefuse)
 
-structure Certificate (code : Array Instr) (plan : CallFrame.Plan := {}) where
+structure Certificate (code : Array Instr) (plan : CallFrame.Plan := {})
+    (mayRefuse : Nat → Op → Bool := fun _ _ => true) where
   states : Array (Option (Option Fact))
-  closed : solve code plan = some states
+  closed : solve code plan mayRefuse = some states
 
-def Certificate.provesPut (c : Certificate code plan) (pc : Nat) (op : Op) : Bool :=
+def Certificate.provesPut (c : Certificate code plan mayRefuse) (pc : Nat) (op : Op) : Bool :=
   (put? ((c.states[pc]?).join.join) op).isSome
 
-/-- The checker only runs the pass in procedures that can establish a fact. -/
-def analyze (code : Array Instr) (plan : CallFrame.Plan := {}) : Option (Certificate code plan) := do
+/-- The caller supplies the refusal edges in its control flow. A raw machine
+    analysis can include both edges of every primitive and call. -/
+def analyze (code : Array Instr) (plan : CallFrame.Plan := {})
+    (mayRefuse : Nat → Op → Bool := fun _ _ => true) : Option (Certificate code plan mayRefuse) := do
   unless code.any (fun i => match i with | .step (.sinit _ (.lit _)) .. => true | _ => false) do none
-  match h : solve code plan with
+  match h : solve code plan mayRefuse with
   | some states => some ⟨states, h⟩
   | none => none
 

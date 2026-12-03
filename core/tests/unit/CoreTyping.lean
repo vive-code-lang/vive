@@ -49,6 +49,26 @@ private def delayedSuccess : Bool := Id.run do
 
 #guard delayedSuccess
 
+private def deadPut := "proc main in out?:word ok out err -
+  locals cells:slots<word> item:word temp:word q:word r:word
+  slots.init cells 1 ?
+  set item 7
+  divmod q r item 1 else impossible
+put:
+  slots.put cells 0 item else done
+  set temp 5
+done:
+  drop cells
+  set out 0
+  return ok
+impossible:
+  slots.put cells 0 item -> put put
+end"
+
+/- The literal divisor makes the second put unreachable. The first put
+    therefore fills a vacant cell on every path, and temp is initialized. -/
+#guard ((Vive.Compiler.fromSource deadPut).toOption.any (fun p => (Typing.certify p "main").isOk))
+
 private def refs := "proc first<T> in a:ref<T> b:ref<T> result?:ref<T>@a ok = result err =
   borrow.place result a
   return ok
