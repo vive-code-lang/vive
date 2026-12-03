@@ -203,44 +203,60 @@ private def capabilities := Json.mkObj [
   ("documentSymbolProvider",toJson true),("referencesProvider",toJson true),
   ("completionProvider",Json.mkObj [("triggerCharacters",toJson #[".","?"])])]
 
+def Server.respond (s : Server) (out : IO.FS.Stream) (id : Lean.JsonRpc.RequestID)
+    (method : String) (params : Option Lean.Json.Structured) : IO Unit := do
+  match method with
+  | "initialize" =>
+    out.writeLspMessage (.response id (Json.mkObj [
+      ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
+  | "vive/holes" =>
+    try out.writeLspMessage (.response id (← s.holes (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "textDocument/completion" =>
+    try out.writeLspMessage (.response id (← s.completion (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "vive/inspect" =>
+    try out.writeLspMessage (.response id (← s.inspectSite (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "vive/checkBodyEdit" =>
+    try out.writeLspMessage (.response id (← s.bodyEdit (toJson params)))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "shutdown" =>
+    out.writeLspMessage (.response id .null)
+  | "textDocument/documentSymbol" | "textDocument/definition" | "textDocument/hover"
+  | "textDocument/references" | "textDocument/signatureHelp" =>
+    match s.query method (toJson params) with
+    | .ok value => out.writeLspMessage (.response id value)
+    | .error e => out.writeLspMessage (.responseError id .invalidParams e none)
+  | _ => out.writeLspMessage (.responseError id .methodNotFound method none)
+
+inductive Turn where
+  | exit (code : UInt32)
+  | next (server : Server) (shutdown : Bool)
+
+def Server.dispatch (s : Server) (out : IO.FS.Stream) (shutdown : Bool) (msg : Lean.JsonRpc.Message) : IO Turn := do
+  match msg with
+  | .notification "exit" _ => return .exit (if shutdown then 0 else 1)
+  | .notification method params =>
+    try return .next (← s.notify out method (toJson params)) shutdown
+    catch e =>
+      IO.eprintln e
+      return .next s shutdown
+  | .request id method params =>
+    s.respond out id method params
+    return .next s (shutdown || method == "shutdown")
+  | _ => return .next s shutdown
+
+open scoped Vive.Analysis.IOOrder in
+def listen (input out : IO.FS.Stream) (s : Server) (shutdown : Bool) : IO UInt32 := do
+  match ← s.dispatch out shutdown (← input.readLspMessage) with
+  | .exit code => return code
+  | .next s shutdown => listen input out s shutdown
+partial_fixpoint
+
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  let mut s : Server := {provider,project}
-  let mut shutdown := false
-  repeat
-    match ← input.readLspMessage with
-    | .notification "exit" _ => return if shutdown then 0 else 1
-    | .notification method params =>
-      try s ← s.notify out method (toJson params)
-      catch e => IO.eprintln e
-    | .request id "initialize" _ =>
-      out.writeLspMessage (.response id (Json.mkObj [
-        ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
-    | .request id "vive/holes" params =>
-      try out.writeLspMessage (.response id (← s.holes (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "textDocument/completion" params =>
-      try out.writeLspMessage (.response id (← s.completion (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "vive/inspect" params =>
-      try out.writeLspMessage (.response id (← s.inspectSite (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "vive/checkBodyEdit" params =>
-      try out.writeLspMessage (.response id (← s.bodyEdit (toJson params)))
-      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-    | .request id "shutdown" _ =>
-      shutdown := true
-      out.writeLspMessage (.response id .null)
-    | .request id method params =>
-      match method with
-      | "textDocument/documentSymbol" | "textDocument/definition" | "textDocument/hover"
-      | "textDocument/references" | "textDocument/signatureHelp" =>
-        match s.query method (toJson params) with
-        | .ok value => out.writeLspMessage (.response id value)
-        | .error e => out.writeLspMessage (.responseError id .invalidParams e none)
-      | _ => out.writeLspMessage (.responseError id .methodNotFound method none)
-    | _ => pure ()
-  return 1
+  listen input out {provider,project} false
 
 end Vive.Editor

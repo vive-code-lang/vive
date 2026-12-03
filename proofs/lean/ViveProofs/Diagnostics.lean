@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.State.Session
+import ViveProofs.Diagnostics.Editor.State.Responses
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -47,6 +47,16 @@ notification, including the files published again when an import
 changes. `State.Session.selected` identifies the same parsed document
 in the current overlay at every subsequent request. `Session.displayed`
 traces the highlighted range to this document.
+
+`Editor.State.serve_iff` characterizes a successful return of the
+stdio server by its complete transcript of consecutive reads and
+dispatches. `Transcript.resumes` describes resumption after any
+finite prefix. `State.served` establishes the open-document invariant
+at each exchange and determines the exit status from the shutdown
+request. `Observed.edit` distinguishes the validated replacement,
+its rejection, and a transport failure while sending the checked
+result. `Observed.stale` derives the exact error returned for a
+stale version. Protocol IO denotes the actual Lean stream operations.
 
 `Editor.Position.fileMap` derives the editor’s byte offsets from the
 compiler’s physical row stream, including the sentinel at EOF.
