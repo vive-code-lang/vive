@@ -41,6 +41,14 @@ theorem Supplied.clear (h : Supplied held slots) :
       simpa [Typing.Holds,Array.getElem?_setIfInBounds_ne same] using new
     simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] using h j old
 
+theorem Supplied.replace (h : Supplied held slots) (inside : i < slots.size) :
+    Supplied held (slots.set! i (some v)) := by
+  intro j need
+  by_cases output : i = j
+  · subst j
+    exact ⟨v,by simp [Array.set!_eq_setIfInBounds,inside]⟩
+  · simpa [Present,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne output] using h j need
+
 def environment (graph : Checked) (q : CheckedProc) (notes : Typing.Notes) := Typing.env graph q.decl notes.plan
 
 def point (notes : Typing.Notes) (q : CheckedProc) (pc : Nat) := (notes.point q.decl.name pc).getD default
@@ -96,7 +104,7 @@ theorem Aligned.readable (h : Aligned w addr store slots) (live : Present slots 
     ∃ word, readInteger slots (.reg i) = .ok word := by
   obtain ⟨value,read⟩ := live
   have inside : i < w.vars.length := h.size ▸ (Array.getElem?_eq_some_iff.mp read).1
-  obtain ⟨n,_,_,raw'⟩ := h.read (getElem?_pos w.vars i inside) read
+  obtain ⟨n,_,_,raw',_⟩ := h.read (getElem?_pos w.vars i inside) read
   refine ⟨intWord n,?_⟩
   simp only [readInteger,liveAt,read,Option.join,bind,Except.bind]
   cases value <;> simp [raw] at raw'

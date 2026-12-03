@@ -17,11 +17,16 @@ def raw : Value → Option UInt64
   | .octet x => some x.toUInt64
   | _ => none
 
-theorem stored (fit : InRange d.rep n) : raw (integerValue d (intWord n)) = some (intWord n) := by
+/-- The octet carrier is only used for an unsigned eight-bit object.
+    A refined octet may instead occupy the regular word carrier. -/
+def Payload (ty : CType) (value : Value) (n : Int) :=
+  raw value = some (intWord n) ∧ (ty ≠ .fixed IntDomain.octet.rep → value = .word (intWord n))
+
+theorem stored (fit : InRange d.rep n) : Payload (.fixed d.rep) (integerValue d (intWord n)) n := by
   have h := read_stored (slots := #[some (integerValue d (intWord n))]) (i := 0) fit rfl
   by_cases oct : d = .octet
-  · simpa [readInteger,liveAt,integerValue,oct,raw,pure,Except.pure,bind,Except.bind] using h
-  · simp [oct,integerValue,raw]
+  · simpa [Payload,readInteger,liveAt,integerValue,oct,raw,pure,Except.pure,bind,Except.bind] using h
+  · simp [Payload,oct,integerValue,raw]
 
 theorem live_cell (h : liveAt slots i = .ok value) : slots[i]? = some (some value) := by
   unfold liveAt at h
@@ -49,11 +54,11 @@ structure Aligned (w : Worker) (addr : Address) (store : Store) (slots : Slots) 
   size : slots.size = w.vars.length
   object : ∀ (i : Nat) v, w.vars[i]? = some v →
     ∃ old, store (addr v.place) = some ⟨v.ty,old,true⟩ ∧
-      ∀ u, slots[i]? = some (some u) → ∃ n, old = some n ∧ v.ty.Fits n ∧ raw u = some (intWord n)
+      ∀ u, slots[i]? = some (some u) → ∃ n, old = some n ∧ v.ty.Fits n ∧ Payload v.ty u n
 
 theorem Aligned.read (h : Aligned w addr store slots) (var : w.vars[i]? = some v)
     (source : slots[i]? = some (some value)) :
-    ∃ n, store (addr v.place) = some ⟨v.ty,some n,true⟩ ∧ v.ty.Fits n ∧ raw value = some (intWord n) := by
+    ∃ n, store (addr v.place) = some ⟨v.ty,some n,true⟩ ∧ v.ty.Fits n ∧ Payload v.ty value n := by
   obtain ⟨_,phys,log⟩ := h.object i v var
   obtain ⟨n,rfl,fit,raw⟩ := log value source
   exact ⟨n,phys,fit,raw⟩
@@ -70,7 +75,7 @@ theorem Aligned.encodes (h : Aligned w addr store slots) : Encodes (layout w) ad
   let v := w.vars[i]
   have var : w.vars[i]? = some v := getElem?_pos ..
   obtain ⟨n,cell,_,eq⟩ := h.read var get
-  exact ⟨v.place,v.ty,n,true,by simp [layout,var],cell,Option.some.inj (eq.symm.trans raw)⟩
+  exact ⟨v.place,v.ty,n,true,by simp [layout,var],cell,Option.some.inj (eq.1.symm.trans raw)⟩
 
 theorem Aligned.arg (h : Aligned w addr store slots) (typed : ArgType w r x)
     (read : readInteger slots x = .ok word) : ∃ n, InRange r n ∧ intWord n = word := by
@@ -83,13 +88,13 @@ theorem Aligned.arg (h : Aligned w addr store slots) (typed : ArgType w r x)
     obtain ⟨v,var,t⟩ := Option.map_eq_some'.mp typed
     obtain ⟨n,_,fit,eq⟩ := h.read var get
     rw [t] at fit
-    exact ⟨n,fit,Option.some.inj (eq.symm.trans raw)⟩
+    exact ⟨n,fit,Option.some.inj (eq.1.symm.trans raw)⟩
 
 def writeVar (store : Store) (addr : Address) (v : Variable) (n : Int) :=
   put store (addr v.place) ⟨v.ty,some n,true⟩
 
 theorem Aligned.put (h : Aligned w addr store slots) (sep : Distinct w addr) (var : w.vars[i]? = some v)
-    (fit : v.ty.Fits n) (eq : raw value = some (intWord n)) :
+    (fit : v.ty.Fits n) (eq : Payload v.ty value n) :
     Aligned w addr (writeVar store addr v n) (slots.set! i (some value)) := by
   refine ⟨by simpa using h.size,?_⟩
   intro j other hit
@@ -117,5 +122,20 @@ theorem Aligned.clear (h : Aligned w addr store slots) (i : Nat) :
     simp [Array.set!_eq_setIfInBounds,inside] at seen
   · apply log u
     simpa [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] using seen
+
+end ViveProofs.Renderer.Workers
+
+namespace ViveProofs.Renderer.Workers
+open Vive.Core Native Reference Reference.Machine
+open Vive.C.Scalar
+
+/-- Finite executions in the scalar fragment stay in one procedure.
+    The outer Reference memory is carried through every step. -/
+inductive Related (q : CheckedProc) (w : Worker) (pcs : List Nat) (addr : Address) (mem : Memory) :
+    Next → Status → Prop where
+  | next (atPC : pc ∈ pcs) (aligned : Aligned w addr store slots) :
+    Related q w pcs addr mem (.next ⟨q,pc,slots⟩ [] mem) (.running ⟨Vive.C.label pc,store⟩)
+  | done (aligned : Aligned w addr store slots) :
+    Related q w pcs addr mem (.stop (.returned ok slots) mem) (.returned ok store)
 
 end ViveProofs.Renderer.Workers

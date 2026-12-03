@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ScalarC.Checked
+import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Instantiation.Callees
 import Vive.C.Scalar.Worker
 
@@ -15,31 +15,6 @@ successors. A loop needs one pair per label.
 
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
-
-def layout (w : Worker) : Homes :=
-  ⟨fun i => (w.vars[i]?).map Variable.place, fun _ => false⟩
-
-private def storage (ty : Ty) : Option CType :=
-  ty.intDomain?.map fun d => .fixed d.rep
-
-abbrev Signature (q : CheckedProc) (w : Worker) :=
-  q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧
-  q.decl.locals.map (storage ·.ty) = w.locals.map (some ·.ty)
-
-abbrev HasType (w : Worker) (i : Nat) (ty : CType) := (w.vars[i]?).map Variable.ty = some ty
-
-def ArgType (w : Worker) (r : IntRep) : Arg → Prop
-  | .lit n => intWord (r.decode n) = n
-  | .reg i => HasType w i (.fixed r)
-
-instance (w : Worker) (r : IntRep) (arg : Arg) : Decidable (ArgType w r arg) := by
-  cases arg <;> unfold ArgType <;> infer_instance
-
-abbrev ValidDomain (d : IntDomain) := d.rep.lower ≤ d.lo ∧ d.lo ≤ d.hi ∧ d.hi ≤ d.rep.upper
-
-abbrev Types (w : Worker) (op : IntOp) (dst : Nat) (x y : Arg) :=
-  ValidDomain op.dst ∧ (op.fn == .cast ∨ op.src = op.dst.rep) ∧
-    HasType w dst (.fixed op.dst.rep) ∧ ArgType w op.src x ∧ ArgType w op.src y
 
 def jump (pc : Nat) : Block := .transfer ⟨[],[],C.label pc⟩
 
@@ -59,6 +34,8 @@ inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | copy (op : Copy i src dst move) (left : w.vars[src]? = some x) (right : w.vars[dst]? = some y)
       (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule w pcs (.step i yes no) (copy x y yes)
   | clear (ok : yes ∈ pcs) : Rule w pcs (.step (.clear dst) yes no) (jump yes)
+  | table (found : w.vars[i]? = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
+      (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no))
 
 private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (b : Block) (yes no : Nat) :
     Option (PLift (Rule w pcs (.step i yes no) b)) :=
@@ -84,6 +61,13 @@ def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PL
   | .step (.move ..) yes no,b => checkCopy w pcs .move b yes no
   | .step (.clear _) yes _,b =>
     if h : yes ∈ pcs ∧ jump yes = b then some ⟨h.2 ▸ Rule.clear h.1⟩ else none
+  | .step (.lookup i t) yes no,.transfer actual =>
+    match found : w.vars[i]? with
+    | some v =>
+      if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧ lookup v t yes no = actual then
+        some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
+      else none
+    | none => none
   | _,_ => none
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
@@ -125,6 +109,7 @@ def outside? (q : CheckedProc) : Option (Option Nat × String) := Id.run do
   for (ins,pc) in q.reachable.toOption.getD [] do
     let supported := match ins with
       | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
+      | .step (.lookup ..) .. => true
       | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
       | _ => false
     if !supported then return some (some pc, "instruction outside the scalar C rules")

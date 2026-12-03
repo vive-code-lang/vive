@@ -100,6 +100,22 @@ theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pc
       by simp [advance,hit,runOp,bind,Except.bind,pure,Except.pure],ready.next typed hit .success ready.supplied.clear⟩
   | integer ty c _ _ =>
     exact integer_progress typed ready live hit c.selected (live.boundOfType ty.2.2.1)
+  | @table i v yes no t var ty _ _ _ =>
+    have read := ready.reads typed hit
+    have need := (read.2.1 (.update,i) (.head _)).1.1
+    obtain ⟨k,src,_⟩ := live.word var ty (ready.supplied _ need)
+    cases found : t.words[k.toNat]? with
+    | none =>
+      have refuses : Typing.refuses (environment graph q notes) pc (point notes q pc) (.lookup i t) := by
+        generalize point notes q pc = info
+        obtain ⟨_,vacancy⟩ := info
+        cases vacancy <;> rfl
+      refine ⟨.next ⟨q,no,slots⟩ [] m,?_,ready.next typed hit (.refusal refuses) ready.supplied⟩
+      simp [advance,hit,runOp,src,found,bind,Except.bind,pure,Except.pure]
+    | some val =>
+      refine ⟨.next ⟨q,yes,slots.set! i (some (.word val))⟩ [] m,?_,
+        ready.next typed hit .success (ready.supplied.replace (live.bound var))⟩
+      simp [advance,hit,runOp,src,found,bind,Except.bind,pure,Except.pure]
   | @copy _ src dst mv _ _ yes _ op _ to_ _ _ =>
     obtain ⟨v,found⟩ := (ready.supplied _ (copy_reads op (ready.reads typed hit))).live
     refine ⟨.next ⟨q,yes,copied slots mv src dst v⟩ [] m,?_,
