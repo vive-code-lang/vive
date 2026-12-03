@@ -6,7 +6,8 @@ import Vive.Surface.Frame.Family
     fragment emits a row with a sparse location map. Identify the
     authored span behind any column, including substituted names. -/
 namespace ViveProofs.Diagnostics.Substitution
-open Vive.Surface.Frame Vive.Surface.Frame.Substitution ViveProofs.Text
+open Vive.Surface.Frame ViveProofs.Text
+open Vive.Surface.Frame.Substitution (Bindings instantiate)
 
 def body (env : Bindings) (xs : Chars) :=
   if (String.mk xs).trimLeft.startsWith "|" then [Segment.mk xs none]
