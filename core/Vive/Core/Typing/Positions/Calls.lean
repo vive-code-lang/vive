@@ -21,7 +21,7 @@ theorem WellTyped.headers (typed : WellTyped p root notes) : Headers (env p d no
 
 theorem Application.member (app : Application g d ts args ws) (arg : (i,s) ∈ args.zip d.args) :
     let ty := s.ty.subst (d.params.zip ts)
-    g.ty i = ty ∨ (g.ty i = .mutbytes ∧ ty = .bytes) := by
+    g.ty i = ty ∨ (g.ty i).sharedView? = some ty := by
   obtain ⟨j,inside,eq⟩ := List.mem_iff_getElem.mp arg
   have pair : ((i,s),j) ∈ (args.zip d.args).zipIdx := List.mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_some_iff.mpr ⟨inside,eq⟩)
   exact (app.2.2.2.2.2.2.1 _ (List.mem_map_of_mem pair)).1
@@ -30,9 +30,9 @@ theorem Application.descriptor (app : Application g d ts args ws) (arg : (i,s) �
     (loan : (g.ty i).isLoan) : s.ty.isLoan := by
   have valid := loan_subst (t := s.ty) (keys := d.params) app.2.2.1
   rw [←valid]
-  rcases app.member arg with eq | ⟨_,eq⟩
+  rcases app.member arg with eq | shared
   · rwa [←eq]
-  rw [eq]; rfl
+  rcases Ty.sharedView_cases shared with ⟨_,eq⟩ | ⟨_,_,eq⟩ <;> rw [eq] <;> rfl
 
 theorem zip_formal (arg : (i,s) ∈ args.zip d.args) : s ∈ d.args := by
   obtain ⟨j,inside,eq⟩ := List.mem_iff_getElem.mp arg

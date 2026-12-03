@@ -11,6 +11,8 @@ import ViveProofs.Packages.Replay.Archives
 namespace ViveProofs.Packages.Replay
 open Vive.Core Vive.Compiler.Package
 
+variable {separate : Std.HashSet String}
+
 abbrev EffectsAgree (x y : Layout.Summaries) := ∀ n : String, x[n]? = y[n]?
 
 variable {l : Placement} {p q : Checked} {x y : Layout.Summaries}
@@ -20,18 +22,19 @@ namespace EffectsAgree
 variable (h : EffectsAgree x y)
 include h
 
-theorem part : l.part ⟨x,optimize,dirs⟩ = l.part ⟨y,optimize,dirs⟩ := by
+theorem part : l.part ⟨x,optimize,dirs,separate⟩ = l.part ⟨y,optimize,dirs,separate⟩ := by
   funext copies member n
   unfold Placement.part
-  simp only [RecipeOptions.inlineCalls,h]
+  have policy : RecipeOptions.external ⟨x,optimize,dirs,separate⟩ = RecipeOptions.external ⟨y,optimize,dirs,separate⟩ := rfl
+  simp only [RecipeOptions.inlineCalls,policy,h]
 
-theorem worker : buildWorker l ⟨x,optimize,dirs⟩ = buildWorker l ⟨y,optimize,dirs⟩ := by
+theorem worker : buildWorker l ⟨x,optimize,dirs,separate⟩ = buildWorker l ⟨y,optimize,dirs,separate⟩ := by
   funext member
   simp only [buildWorker,Placement.gather,h.part]
 
-theorem link : l.link es ⟨x,optimize,dirs⟩ = l.link es ⟨y,optimize,dirs⟩ := by
-  have wrapper : buildWrapper l ⟨x,optimize,dirs⟩ = buildWrapper l ⟨y,optimize,dirs⟩ := rfl
-  have host : buildHost l ⟨x,optimize,dirs⟩ = buildHost l ⟨y,optimize,dirs⟩ := by
+theorem link : l.link es ⟨x,optimize,dirs,separate⟩ = l.link es ⟨y,optimize,dirs,separate⟩ := by
+  have wrapper : buildWrapper l ⟨x,optimize,dirs,separate⟩ = buildWrapper l ⟨y,optimize,dirs,separate⟩ := rfl
+  have host : buildHost l ⟨x,optimize,dirs,separate⟩ = buildHost l ⟨y,optimize,dirs,separate⟩ := by
     funext entry
     unfold buildHost
     rw [h.worker,wrapper]
@@ -57,24 +60,24 @@ theorem layout (initial : Placement.prepare p es trust x objects archive closed 
 /-- A successful plan supplies the read set. Replanning the same
     exports reproduces the full result, including ordering, generated
     names, payloads, opaque boundaries, bank decisions and receipts. -/
-theorem under_edits (initial : plan p es trust x optimize objects archive dirs closed selection = .ok out)
+theorem under_edits (initial : plan p es trust x optimize objects archive dirs closed selection separate = .ok out)
     (revision : Revision p q out.reads) (effects : EffectsAgree x y) :
-    plan q es trust y optimize objects archive dirs closed selection = .ok out := by
+    plan q es trust y optimize objects archive dirs closed selection separate = .ok out := by
   obtain ⟨l,prepared,done⟩ := Result.bind_ok initial
   obtain ⟨_,_,use⟩ := Products.linked done
   rw [use.sources] at revision
   have next := layout prepared revision effects
   unfold plan
   rw [next]
-  change l.link es ⟨y,optimize,dirs⟩ = _
+  change l.link es ⟨y,optimize,dirs,separate⟩ = _
   rw [←effects.link]
   exact done
 
-theorem same_plan (initial : plan p es trust x optimize objects archive dirs closed selection = .ok out)
-    (revision : Revision p q out.reads) : plan q es trust x optimize objects archive dirs closed selection = .ok out :=
+theorem same_plan (initial : plan p es trust x optimize objects archive dirs closed selection separate = .ok out)
+    (revision : Revision p q out.reads) : plan q es trust x optimize objects archive dirs closed selection separate = .ok out :=
   under_edits initial revision (fun _ => rfl)
 
-theorem declaration (ran : plan p es trust x optimize objects archive dirs closed selection = .ok out)
+theorem declaration (ran : plan p es trust x optimize objects archive dirs closed selection separate = .ok out)
     (used : n ∈ out.reads) : ∃ body, p.findProc? n = some body := by
   obtain ⟨_,_,_,cert⟩ := Plans.planned ran
   obtain ⟨_,_,basis⟩ := cert.layout.sources
@@ -85,8 +88,8 @@ theorem declaration (ran : plan p es trust x optimize objects archive dirs close
 /-- Exact minimum declaration set for a native request. A restricted
     program succeeds precisely when it retains every name in the read
     list. Every such restriction produces the identical complete plan. -/
-theorem retain_iff (initial : plan p es trust x optimize objects archive dirs closed selection = .ok out) :
-    plan (retain p keys) es trust x optimize objects archive dirs closed selection = .ok value ↔
+theorem retain_iff (initial : plan p es trust x optimize objects archive dirs closed selection separate = .ok out) :
+    plan (retain p keys) es trust x optimize objects archive dirs closed selection separate = .ok value ↔
       out.reads ⊆ keys ∧ value = out := by
   constructor
   · intro got

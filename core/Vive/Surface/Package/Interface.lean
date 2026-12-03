@@ -12,17 +12,19 @@ open Lean
 
 abbrev Result := Except String
 
-/-- Physical procedure identity, also used for object-only packages. Components have
-    an injective UTF-8 encoding even when the package and module names contain dots. -/
-def memberName (package module name : String) : String := Id.run do
+/-- Each component starts with a separator outside the UTF-8 hex alphabet. -/
+def physicalName (parts : List String) : String := Id.run do
   let digits := "0123456789abcdef".toUTF8
   let digit := fun n => Char.ofNat digits[n]!.toNat
   let mut id := "mixed"
-  for part in [package,module,name] do
+  for part in parts do
     id := id.push '_'
     for b in part.toUTF8.data do
       id := id.push (digit (b.toNat / 16)) |>.push (digit (b.toNat % 16))
   return id
+
+/-- Shared procedure identity, also used for object-only packages. -/
+def memberName (package module name : String) := physicalName [package,module,name]
 
 /-- Required authored definition, parsed by the ordinary Source parser. It has no
     physical ABI until a downstream caller requests a checked closed instance. -/

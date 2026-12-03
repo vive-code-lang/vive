@@ -2,6 +2,7 @@ import Vive.Core.SourceScope
 import Vive.Core.Aliases
 import Vive.Core.ExclusiveSlices.Lines
 import Vive.Core.IR.ResidentCall
+import Vive.Core.BufferRepeat
 import Vive.Core.ValueInputs
 
 /-! A synchronous split lends two disjoint mutable slices to a checked callee.
@@ -57,6 +58,7 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
   unless item.live && d.args.all (fun a => d.yes.contains a.name && d.no.contains a.name == a.live) do
     throw "edit.call requires its inputs to stay live on both exits and its outputs only on success"
   let owner := match kind with
+    | .array count => [slot n.root (.array count item.ty)]
     | .buffer => [slot n.root (.buf item.ty)]
     | .view => [slot n.root (.view true item.ty)]
     | .slots => [slot n.root (.slots item.ty)]
@@ -75,19 +77,27 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
     name, args, requiredReadOnly, locals := [{item with live := false}],
     yes := args.map (·.name), no := (args.filter (·.live)).map (·.name), isPrivate := true,
     tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
-  if kind == .view then
-    -- A typed view can cover byte storage. Read and validate a snapshot,
-    -- then preserve padding with the ordinary field writer. The view and
-    -- index are parked during the call, so the bounds check still holds.
-    let put := fun dest => loc d ["view.write",n.root,n.cut,item.name,"else",dest]
-    let discard := loc d ["drop",item.name]
-    return ({worker with
-      labels := [("keep_yes",2),("keep_no",5),(n.refusal,7)],
-      body := #[loc d ["view.read",item.name,n.root,n.cut,"else",n.refusal], invoke,
-        put "keep_yes", discard, loc d ["return","ok"], put "keep_no", discard, loc d ["return","err"]]},none)
   let resident : ResidentCall := {
     target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length
     stateArgs := List.range' (owner.length+1) extra.length }
+  if kind == .view || (kind matches .array _) then
+    -- The root and index stay parked while the callback edits the element.
+    -- Byte-backed views validate the snapshot and preserve padding on write.
+    -- An array exchanges the edited value back and forgets the displaced copy.
+    let view := kind matches .view
+    let loan := n.root ++ "_item"
+    let get := if view then #[loc d ["view.read",item.name,n.root,n.cut,"else",n.refusal]]
+      else #[loc d ["array.get",loan,n.root,n.cut,"else",n.refusal],
+        loc d ["dup",item.name,loan], loc d ["drop",loan]]
+    let write := if view then "view.write" else "array.exchange"
+    let put := fun dest => loc d [write,n.root,n.cut,item.name,"else",dest]
+    let discard := loc d [if view then "drop" else "clear",item.name]
+    return ({worker with
+      locals := if view then worker.locals else {name := loan, ty := .ref item.ty} :: worker.locals,
+      labels := [("keep_yes",get.size+1),("keep_no",get.size+4),(n.refusal,get.size+6)],
+      body := get ++ #[invoke,
+        put "keep_yes", discard, loc d ["return","ok"], put "keep_no", discard, loc d ["return","err"]]},
+      if view then none else some resident)
   if kind == .slots then
     -- The callback cannot access the owner or index. After a successful
     -- take the same position is vacant, so both restoring puts succeed.
@@ -328,7 +338,7 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
   let usesWorker := p.procs.any fun d => d.body.any fun line =>
     let op := line.words.headD ""
-    op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
+    op == "buffer.repeat" || op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
   unless hasChild || usesWorker do return (p,[],none,[])
   let locals ← ProcedureScope.bind p.procs
   let scope ← locals.addImports (headers ++ external.map (·.source))
@@ -354,6 +364,9 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
   let operations := if packageName.isEmpty then operations else operations.map fun d =>
     if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
+  let operations := if p.procs.any (fun d => d.body.any (fun l => l.words.head? == some "buffer.repeat")) then
+      BufferRepeat.worker (n.root ++ "_repeat") (packageName ++ "/<buffer.repeat>") :: operations
+    else operations
   let targets := Group.targets locals.procs groups
   let replay := if retain then some (fun d => (emit d).map Group.members) else none
   let residents := editWorkers.filterMap fun (worker,edit) => edit.map (worker,·)

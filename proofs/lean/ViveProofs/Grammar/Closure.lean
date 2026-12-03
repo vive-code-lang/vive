@@ -79,6 +79,10 @@ theorem Closed.reference (h : Closed rules dialect) (member : (k,body) ∈ rules
 def Retains (original extended : Rules) : Prop :=
   ∀ name body, (name, body) ∈ original → extended.lookup name = some body
 
+instance : Decidable (Retains original extended) := decidable_of_iff
+  (∀ p ∈ original, extended.lookup p.1 = some p.2)
+  ⟨fun h n r m => h (n,r) m,fun h _ m => h _ _ m⟩
+
 private def Bound (g : Rules) (symbols : List Symbol) :=
   ∀ n, Symbol.production n ∈ symbols → n ∈ g.map Prod.fst
 

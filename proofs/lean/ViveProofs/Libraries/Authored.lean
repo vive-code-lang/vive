@@ -3,6 +3,10 @@ import ViveProofs.Libraries.Authored.Report
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
+import ViveProofs.Libraries.Authored.LinkedOwned
+import ViveProofs.Libraries.Authored.LinkedRemoval
+import ViveProofs.Libraries.Authored.LinkedSequence
+import ViveProofs.Libraries.Authored.LinkedExtract
 
 /-!
 # Authored Core library contracts
@@ -111,6 +115,20 @@ actual input and output frames of successful boxing, a shared
 view and a transfer back to a vector, with the same items and
 capacity trimmed to length.
 
+For endpoint operations, `Linked.lifecycle` checks the constructor
+and the public push, pop, reserve and clear procedures at a chosen
+element type. `Lifecycle.session` follows any finite command
+history after successful construction, including refusals.
+`Command.sequence` describes its logical contents using just
+the operations, their success flags and the input values. Every
+returned arena has a managed directory with valid reciprocal links,
+a distinct free chain and a vacant unused suffix. `Lifecycle.reuse`
+proves that a push immediately after a successful pop reuses the
+same handle without allocating. `cleared` gives the exact sequence
+of disposals in front-to-back order, retaining the allocation for
+refill. Cursor insertion preserves the focused handle and can
+insert on either side or at the exhausted sentinel.
+
 For a linked list, `Linked.certify` checks the procedures in
 `core/std/linked_list.vive` at the requested element type.
 `Arena.Represents` associates a logical sequence with its resident
@@ -126,6 +144,38 @@ obtains the entries with one further attempt. `Navigation.roundTrip`
 checks cursor creation, current-item loans, arbitrary direction
 changes and recovery of the owner. Moving past an end yields a
 persistent exhausted focus.
+
+`Linked.mutating` selects the mutable iterator family. In each
+successful step, the visitor owns a list with one vacant slot,
+and the caller receives that slot’s former occupant. The next
+call fills the same slot. `Mutating.prefixResult` allows arbitrary
+replacement values and early close, retaining the original
+unvisited segment. `Mutating.map` proves that a complete walk
+returns the pointwise replacement of the original logical list
+in its original order, for any mix of ends. `identity` recovers
+the exact initial arena when each item is returned unchanged.
+
+For consuming iteration, call `Linked.consuming` on the inventory
+of `core/std/list_into_iter.vive`. The model unlinks each yielded
+node and places its handle at the head of the free chain.
+`Consuming.stop` gives the exact sequence of survivors and their
+retained arena. `premature` composes an unsuccessful release
+with successful recovery. `complete` transfers every original
+item exactly once and releases the empty arrays, including the
+word-owner receipt. `Arena.remove` proves that reconnecting the
+two neighboring links preserves the list representation after
+deletion at any position. `Consuming.directory` gives the entire
+free chain for a managed arena. Its head segment contains the
+transferred handles in reverse order, followed by the original
+free chain.
+
+For lazy extraction, `Linked.filter` binds the scanner and both
+ways to settle an active visit. `Filter.stop` returns the ordered
+filter-map of the processed prefix followed by the original
+untouched suffix, while the history records each removed item in
+order. `complete` identifies the final surviving sequence.
+`suspended` allows early recovery with an edited current item
+through `list_visit_close` and `list_cursor_close`.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

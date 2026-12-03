@@ -5,6 +5,7 @@ import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Native.Prepare
 import ViveProofs.Tables.Worker
+import ViveProofs.CoreSyntax.Physical.Tables.Image
 
 /-! # Literal tables
 
@@ -13,6 +14,11 @@ import ViveProofs.Tables.Worker
     the actual checked instructions used by Reference. The declaration
     denotes the concatenation of its decoded lines. This includes
     generated offset tables from declarations with named rows.
+
+    `Capture.lexical` traces this value to the numeric literals, decoded
+    byte sequences and big-endian words in the retained rows.
+    `Capture.rows_exec_iff` gives the complete reference result from those
+    sequences for every index and instruction budget.
 
     `Capture.exec_iff` characterizes every word index, instruction fuel,
     return frame and final memory. A lookup takes two instructions.
@@ -57,6 +63,23 @@ theorem Capture.exec_iff (t : Capture files root name) :
     Machine.exec t.graph policy fuel (Machine.frame t.entry.proc (argument i)) [] m = .ok (result,final) ↔
       2 ≤ fuel ∧ (value t.entry.source.raw i).map (outcome i) = .ok result ∧ final = m :=
   t.entry.checked.exec_iff
+
+theorem Capture.lexical (t : Capture files root name) :
+    ∃ rows, CoreSyntax.Physical.Tables.Image t.entry.source.raw t.entry.checked.lookup.table.width rows ∧
+      ∀ i : UInt64, value t.entry.source.raw i = .ok rows.flatten[i.toNat]? := by
+  obtain ⟨rows,src,eq⟩ := CoreSyntax.Physical.Tables.image_iff.mp t.entry.checked.table
+  exact ⟨rows,src,fun i => by rw [t.entry.checked.read,eq]; simp⟩
+
+theorem Capture.rows_exec_iff (t : Capture files root name) :
+    ∃ rows, CoreSyntax.Physical.Tables.Image t.entry.source.raw t.entry.checked.lookup.table.width rows ∧
+      ∀ policy fuel (i : UInt64) m result final,
+        Machine.exec t.graph policy fuel (Machine.frame t.entry.proc (argument i)) [] m = .ok (result,final) ↔
+          2 ≤ fuel ∧ outcome i rows.flatten[i.toNat]? = result ∧ final = m := by
+  obtain ⟨rows,src,read⟩ := t.lexical
+  refine ⟨rows,src,?_⟩
+  intro policy fuel i mem result final
+  rw [t.exec_iff,read]
+  simp [Except.map]
 
 structure Emission (t : Capture files root name) where
   lowering : Native.Lowering

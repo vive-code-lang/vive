@@ -99,19 +99,19 @@ theorem actual {p : CheckedProc} {pc : Nat} (hit : p.code[pc]? = some (.step op 
     rw [lowered src frame]
     exact ⟨_,_,_,raw,(pass _).symm,rfl⟩
 
-private theorem other {site : Site} {s t : Slots} (frame : site.lower = .step op y n) (opaque_ : ¬relevant op)
+theorem Transfer.other {site : Site} {s t : Slots} (frame : site.lower = .step op y n) (opaque_ : ¬relevant op)
     (kept : ∀ i, preserves plan site exit i → t[i]? = s[i]?) : Transfer plan site exit s t :=
   ⟨kept, fun _ _ _ h ok => (opaque_ ((lowered h frame) ▸ remains ok)).elim⟩
 
 theorem refused {p : CheckedProc} {pc : Nat} (hit : p.code[pc]? = some (.step (.call name ts args (w :: ws)) y n)) :
     Step plan p pc s n s := by
   obtain ⟨site,here,frame⟩ := toSite hit
-  refine ⟨site,.preflight,here,by simp [frame,successors,SSA.successors],other frame (by simp [relevant]) (fun _ _ => rfl)⟩
+  refine ⟨site,.preflight,here,by simp [frame,successors,SSA.successors],Transfer.other frame (by simp [relevant]) (fun _ _ => rfl)⟩
 
 theorem outside {s t : Slots} {p : CheckedProc} {pc : Nat} (hit : p.code[pc]? = some (.step op y n))
     (allow : ((if ok then y else n),exitOf ok) ∈ successors (.step op y n)) (excluded : ¬relevant op)
     (same : ∀ i, held plan i ok op → t[i]? = s[i]?) : Step plan p pc s (if ok then y else n) t := by
   obtain ⟨site,here,frame⟩ := toSite hit
-  exact ⟨site,exitOf ok,here,by rw [frame]; exact allow,other frame excluded (by simpa [preserves,frame] using same)⟩
+  exact ⟨site,exitOf ok,here,by rw [frame]; exact allow,Transfer.other frame excluded (by simpa [preserves,frame] using same)⟩
 
 end ViveProofs.Optimization.WordFacts.Physical

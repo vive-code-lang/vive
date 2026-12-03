@@ -48,18 +48,17 @@ theorem resolved (code : LocalCode p) (h : discharges p r) : Resolved p r := by
 
 structure Selection (p : Checked) (root : String) (policy : CallPolicy) where
   restrictions : CallRestrictions
-  concrete : p.methods = []
   derived : p.callRestrictions [] policy = .ok restrictions
   code : LocalCode p
   allowed : allows restrictions root
 
 theorem Selection.closed (s : Selection p root policy) : s.restrictions.Closed policy p.procs :=
-  Checked.callPolicy_closed s.concrete s.derived
+  (Checked.restrictions_linked s.derived).1
 
 def selectWith? {p : Checked} (root : String) (derived : p.callRestrictions [] policy = .ok r) :
     Option (Selection p root policy) :=
-  if h : p.methods.isEmpty ∧ localCode p ∧ root ∉ r.blocked then
-    some ⟨r,by simpa using h.1,derived,localCode_iff.mp h.2.1,h.2.2⟩
+  if h : localCode p ∧ root ∉ r.blocked then
+    some ⟨r,derived,localCode_iff.mp h.1,h.2⟩
   else none
 
 def select? (p : Checked) (root : String) (policy : CallPolicy) : Option (Selection p root policy) :=

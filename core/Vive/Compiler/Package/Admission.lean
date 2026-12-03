@@ -72,7 +72,7 @@ def Member.merge (old m : Member) : Result Member := do
 
 /-- Prebuilt libraries may carry the same dependency. Merge equal declarations
     once and keep an available body. Distinct definitions never share a name. -/
-private def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
+def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
   let mut seen : Std.HashMap String α := {}
   let mut out := #[]
   for item in items do

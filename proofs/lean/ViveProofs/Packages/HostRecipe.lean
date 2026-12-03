@@ -117,7 +117,7 @@ def owner (l : Placement) (entry : Export) := (procedure l (root l entry)).decl.
 
 structure Wrapper (l : Placement) (e : Export) (r : Recipe) (uses : UnitReads) : Prop where
   bodies : r.bodies = [wrapper l e]
-  residents : r.residents = []
+  residents : r.residents = headerResidents l.workers.graph.residentEdits (r.inlineBodies.map (·.decl.name))
   imports : r.imports = []
   effects : r.effects = if (wrapper l e).decl.nativeLeaf.isSome then [(root l e,(l.facts.read (root l e)).effects)] else []
   reads : uses.bodies = if e.headerInline then r.inlineBodies.map (·.decl.name)
@@ -130,11 +130,12 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
   roots : r.roots = [(root l e,e.symbol)]
   host : r.host = true
   ranges : r.entryRanges = e.entryRanges
+  callSite : r.callSite = e.callSite
   fresh : r.freshBanks = true
   runtime : r.runtime ↔ l.convention.runtime (root l e) ∨ owner l e
   optimize : r.optimize = o.optimize
   debug : r.debugDirs? = o.debugDirs?
-  state : r.stateType = (Native.HostABI.stateSlot? (wrapper l e).decl).map (·.ty)
+  state : r.stateTypes = storeTypes (wrapper l e).decl
   header : Header l e r.inlineBodies
   records : recordsFor l.workers.graph (WorkerRecipe.types (r.bodies ++ r.inlineBodies)) = .ok r.records
   contents : if l.hostDefinition e then
@@ -150,7 +151,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     obtain ⟨bs,header,more⟩ := Result.bind_ok ok
     obtain ⟨records,have_,done⟩ := Result.bind_ok more
     cases done
-    refine ⟨rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,have_,?_⟩
+    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,have_,?_⟩
     · simp only [wrapper,root,body,procedure]
       cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
     · simp only [h,Bool.false_eq_true,↓reduceIte]
@@ -163,7 +164,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     have conditions := h
     simp only [Placement.hostDefinition,Bool.and_eq_true,Bool.not_eq_true'] at conditions
     obtain ⟨⟨external,direct⟩,_⟩ := conditions
-    refine ⟨rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,worker.optimize,worker.debug,?_,?_,?_,?_⟩
+    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,worker.optimize,worker.debug,?_,?_,?_,?_⟩
     · simp only [wrapper,root,body,procedure,direct,Bool.false_eq_true,↓reduceIte]; rfl
     · simpa [Header,external] using worker.header
     · simpa only [worker.header,List.append_nil] using worker.records

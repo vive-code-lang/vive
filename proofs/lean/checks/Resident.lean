@@ -41,21 +41,18 @@ run_cmd
   if natural.isEmpty || policy.length < 2 then
     throwError "expected natural and supplied-policy sort workers for SortResident"
   IO.println s!"Resident in-place sorting: {natural.length} natural and {policy.length} policy workers"
-  let applies := graph.procs.filter (·.decl.sourceName == "stable_apply")
-  unless !applies.isEmpty && applies.all (fun q => (Stable.Apply.inspect graph q).isSome) do
-    throwError "expected an applicable permutation worker for SortResident"
-  IO.println s!"Stable plan application: {applies.length} resident workers"
-  let planners := graph.procs.filter (·.decl.sourceName == "stable_index_plan")
-  unless !planners.isEmpty && planners.all (fun q => (Stable.IndexPlan.inspect graph q).isSome) do
-    throwError "expected stable index merge workers for SortResident"
-  IO.println s!"Stable index planning: {planners.length} resident workers"
-  let runs := graph.procs.filter (·.decl.sourceName == "stable_run_end")
-  unless !runs.isEmpty && runs.all (fun q => (Stable.RunEnd.inspect graph q).isSome) do
-    throwError "expected natural run scans for SortResident"
-  let indices := graph.procs.filter (·.decl.sourceName == "stable_run_indices")
-  unless !indices.isEmpty && indices.all (fun q => (Vive.Core.Reference.Library.body? q Stable.RunIndices.code 6).isSome) do
-    throwError "expected natural run index initialization for SortResident"
-  IO.println s!"Stable natural runs: {runs.length} scans, {indices.length} initializers"
+  let _ ← IO.ofExcept (Stable.check g.source.input.records graph)
+  let natural := graph.procs.filter (·.decl.sourceName == Stable.naturalName)
+  let policy := graph.procs.filter (·.decl.sourceName == Stable.policyName)
+  if natural.isEmpty || policy.length < 2 then
+    throwError "expected natural and supplied-policy stable sort workers for SortResident"
+  IO.println s!"Stable resident sort: {natural.length} natural and {policy.length} policy workers"
+  let _ ← IO.ofExcept (KeySort.check g.source.input.records graph)
+  let files ← Vive.Source.load "../../core/bench/algorithms/stable.vive"
+  let verification ← IO.ofExcept (KeySort.certify files "stable_run")
+  unless verification.workers.any (·.decl.sourceName == KeySort.Operation.sort.name) do
+    throwError "expected key-value vector sort in stable_run"
+  IO.println s!"Vector key order: {verification.workers.length} workers in stable_run"
   let scope ← Vive.Compiler.load "../../core/bench/slice-bound-sort/host.vive"
   host scope "words_select_child" true
   host scope "words_sort_child" false

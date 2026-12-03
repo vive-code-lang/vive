@@ -45,9 +45,11 @@ instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
 
   let continued := "fn probe() -> out:word
-  static for (x, y) in [(2,3),
-                        (5,7)]
+  static for (x, y) in [(2,3)
+                        , (5,
+                           7)]
     out = x + y"
+  discard <| IO.ofExcept (Vive.Source.parse continued)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
 
   let terms ← IO.ofExcept (Grammar.read "program = term | \"pair\", term, term; term = \">\" | IDENT, [ \"<\", term, \">\" ];")

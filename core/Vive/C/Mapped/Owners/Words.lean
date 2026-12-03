@@ -7,7 +7,7 @@ worker. The checks precede the first allocation. Results
 cross the boundary only after a successful worker return. -/
 namespace Vive.C.Mapped.Owners
 
-def vacant : Body.Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+abbrev vacant := Mapped.Words.vacant
 
 def worker (api : Helpers) (alloc : Allocator) (words : Scalar.Helpers) (fuel : Nat) : Mapped.Words.WorkerCall Ledger :=
   fun defs name cells l => Owners.run api alloc words vacant defs fuel (Body.start defs name cells,l)

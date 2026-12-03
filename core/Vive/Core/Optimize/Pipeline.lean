@@ -220,12 +220,17 @@ def WordPlan (graph : Checked) (root : String) (inputs : Loops.Inputs) (w : Proc
   let basis := queried w.proc inputs w.bitDemand (demand.contains w.proc.decl.name || (Loops.discover w.proc).regions.isEmpty)
   w.bitDemand = demand.getD w.proc.decl.name {} ∧ w.wordDecisions = w.loops.wordTests.fold (init := basis) (fun m pc => m.insert pc true)
 
+structure CursorPlan (graph : Checked) (w : Procedure) : Prop where
+  arity : Reference.incomingArity graph w.proc = false → w.cursors = []
+  vacancies : w.vacancies = CursorVacancy.select w.proc graph
+
 private structure PlanFacts (graph : Checked) (root : String) (inputs : InputPlan)
     (summaries : EffectPlan) (options : Options) (w : Procedure) : Prop where
   member : w.toWorker ∈ CallBounds.plan graph
   bounds : w.elisions.Issued graph root inputs summaries
   tags : w.caseDecisions = (if options.variants then Variants.decisions graph.records w.proc else #[])
   words : WordPlan graph root (wordInputs graph root summaries options) w
+  compaction : CursorPlan graph w
   fresh : w.freshOwners = Initialization.select (Thunk.mk fun _ => graph.proceduresByName) w.proc
 
 /-- Prove both policy branches over an arbitrary procedure list so the
@@ -240,12 +245,12 @@ private theorem selected_data (choices : Std.HashMap String ContextCalls.Choice)
   dsimp only at member
   split at member
   · obtain ⟨q,h,rfl⟩ := List.mem_map.mp member
-    obtain ⟨sel,b,v,words,f⟩ := valid q h
-    exact ⟨sel,b,v,words,f⟩
+    obtain ⟨sel,b,v,words,cur,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,f⟩
   · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
     obtain ⟨q,h,rfl⟩ := List.mem_map.mp fromWorker
-    obtain ⟨sel,b,v,words,f⟩ := valid q h
-    exact ⟨sel,b,v,words,f⟩
+    obtain ⟨sel,b,v,words,cur,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,f⟩
 
 private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
     let words := wordInputs graph extents.root summaries options
@@ -253,7 +258,13 @@ private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
     PlanFacts graph extents.root inputs summaries options
       (plan graph (Thunk.mk fun _ => graph.proceduresByName) inputs summaries storage words extents demands
         w (Loops.discover w.proc) base options) :=
-  ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,rfl⟩
+  by
+    refine ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,⟨?_,rfl⟩,rfl⟩
+    intro bad
+    change Reference.incomingArity graph w.proc = false at bad
+    change (if _ && Reference.incomingArity graph w.proc then _ else []) = []
+    rw [bad,Bool.and_false]
+    rfl
 
 /-- Only the transformed graph supplies the facts consumed by its workers.
     Context and schedule selection preserve each worker's access table. -/
@@ -273,6 +284,19 @@ private theorem run_data (ran : run graph root fresh policy options ctx = .ok re
   let extents := Elision.incoming called.graph root inputs (if options.accesses then args.extents else {})
   exact worker_properties (extents := extents) (summaries := effects) (options := options) selected
 
+private theorem original_proc :
+    (plan graph names inputs summaries storage operands extents demands w info base options).proc = w.proc := rfl
+
+/-- Every worker plan retains the source procedure at its position
+    in the transformed graph. Named lookup selects the same body. -/
+theorem run_procedures (ran : run graph root fresh policy options ctx = .ok result) :
+    result.procedures.map (·.proc) = result.graph.procs := by
+  obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
+  cases done
+  dsimp only
+  split <;> simp only [prepareBounds,List.map_map,Function.comp_def,original_proc]
+  all_goals exact CallBounds.plan_procedures _
+
 theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
     w.toWorker ∈ CallBounds.plan result.graph ∧
@@ -291,6 +315,10 @@ theorem run_words (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) : WordPlan result.graph root (wordInputs result.graph root result.effects options) w := by
   rw [run_effects ran]
   exact (run_data ran member).words
+
+theorem run_cursors (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) : CursorPlan result.graph w :=
+  (run_data ran member).compaction
 
 theorem run_fresh (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :

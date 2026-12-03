@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Bounded
+import ViveProofs.Renderer.Views.Group.Paint
 import ViveProofs.Renderer.Views.Group.Capacity
 import ViveProofs.Renderer.Views.Tiling.Entry
 
@@ -24,8 +25,8 @@ variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Im
 variable {f : Member p unit.definitions}
 
 private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
-    (site : f.proc.code[pc]? = some (.step (.cmp cmp (.reg i) (.reg j)) y n)) :
-    ∃ x z, readArg s (.reg i) = .ok x ∧ readArg s (.reg j) = .ok z := by
+    (site : f.proc.code[pc]? = some (.step (.cmp cmp (.reg i) j) y n)) :
+    ∃ x z, readArg s (.reg i) = .ok x ∧ readArg s j = .ok z := by
   obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
   obtain ⟨_,a,rest⟩ := Result.bind_ok raw
   obtain ⟨_,b,_⟩ := Result.bind_ok rest
@@ -37,6 +38,9 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
       (ordinary get f.worker ⟨l,cs,m.regions⟩ ls) (advance get f.worker ⟨loc,cs,m.regions⟩ ls) := by
   simp only [advance,fetch]
   cases h with
+  | paint check =>
+    obtain ⟨_,_,a,b⟩ := operands typed cur site
+    exact ⟨_,.inl rfl,rfl,paint cur check a b⟩
   | gate ready =>
     obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready
     refine ⟨l,taken,rfl,?_⟩

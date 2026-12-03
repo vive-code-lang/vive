@@ -68,7 +68,7 @@ theorem observation {img : Image p name sym u} (out : ReturnedAt img ok s store)
   have decl := getElem?_pos img.proc.decl.args i.val i.isLt
   have lt : i.val < img.root.worker.params.length := by rw [Group.count]; exact i.isLt
   have param := getElem?_pos img.root.worker.params i.val lt
-  exact represented (result _ _ decl) (Group.stored here.objects _ _ (Group.variable_at param))
+  exact represented (result _ _ decl) (here.parameter param)
     (Group.declared param decl)
 
 end ViveProofs.Renderer.Floating.Hosted

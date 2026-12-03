@@ -39,7 +39,7 @@ theorem correct (c : Certificate p q) (xs : Storage) (plan : Table) (first count
   let w : Window := ⟨xs,cap,first,count,default,inside,addressable,fun _ => True,any,False⟩
   obtain ⟨ys,ts,run_,out⟩ := worker c (id_ := id_) (pol := pol) (m := m) xs plan
     (w.valid (fun _ _ => True.intro)) length_ valid
-  rw [fields_eq,fields_eq] at run_
+  simp only [fields_eq] at run_
   exact ⟨ys,ts,run_,out.valid.size,w.whole out.valid out.moves,out.order,out.preserved,out.fixed⟩
 
 end Apply

@@ -70,9 +70,21 @@ private theorem walk {xs : List String} {next : String → Cursor → Result (Fo
 
 /-- The offsets emitted by the production projection builder follow
     the declared member ordinals, including the final array count. -/
-theorem resolved (made : ObjectShape.projection rs from_ to_ labels = .ok pr) :
-    pr.path = labels ∧ ∃ shape route, Resolution rs from_ to_ pr shape route := by
-  unfold ObjectShape.projection at made
+structure ByteResolution (rs : List Record) (from_ : Ty) (pr : Projection)
+    (target : ObjectShape) (ids : List Nat) (ty : Ty) : Prop where
+  source : ofType rs from_ = .ok pr.parent
+  destination : ofType rs ty = .ok target
+  names : Names rs from_ pr.path ids ty
+  position : Path pr.parent ids target pr.offset
+  plain : target.bytePlain
+  count : pr.count = target.layout.size
+  stride : pr.layout.size = 1
+
+private theorem resolvedWindow (made : ObjectShape.selectWindow rs from_ elem labels = .ok pr) :
+    pr.path = labels ∧ match elem with
+      | some ty => ∃ shape route, Resolution rs from_ ty pr shape route
+      | none => ∃ shape ids ty, ByteResolution rs from_ pr shape ids ty := by
+  unfold ObjectShape.selectWindow at made
   obtain ⟨outer, src, more⟩ := Result.bind_ok made
   obtain ⟨⟨off,layout,ty⟩,run,done⟩ := Result.bind_ok more
   have proof := walk (rs := rs) run src (by
@@ -93,7 +105,20 @@ theorem resolved (made : ObjectShape.projection rs from_ to_ labels = .ok pr) :
   obtain ⟨keys, _, names, addr, pos, madeField⟩ := proof
   simp only [Nat.zero_add] at pos
   subst off
-  dsimp only at done
+  cases elem
+  · simp only [Option.isNone, Option.getD, ↓reduceIte] at done
+    split at done <;> try contradiction
+    rename_i plain
+    simp only [pure_bind] at done
+    obtain ⟨octet, spec, hi⟩ := Result.bind_ok done
+    have byte : ofType rs .octet = .ok (.scalar .octet) := by rw [ofType] <;> first | rfl | simp
+    rw [byte] at spec
+    cases spec
+    split at hi <;> cases hi
+    refine ⟨rfl, _,keys,_,src,madeField,names,addr,plain,rfl,?_⟩
+    rw [ObjectShape.layout] <;> try simp
+    rfl
+  simp only [Option.isNone, Option.getD, Bool.false_eq_true, ↓reduceIte] at done
   split at done
   · rename_i same
     cases eq_of_beq same
@@ -114,5 +139,13 @@ theorem resolved (made : ObjectShape.projection rs from_ to_ labels = .ok pr) :
     have equal : layout = .array n shape := Except.ok.inj (madeField.symm.trans (array_of dst))
     subst layout
     exact ⟨rfl,_,⟨keys,true⟩,src,dst,rfl,names,addr,fun h => by contradiction⟩
+
+theorem resolved (made : ObjectShape.projection rs from_ to_ labels = .ok pr) :
+    pr.path = labels ∧ ∃ shape route, Resolution rs from_ to_ pr shape route :=
+  resolvedWindow (elem := some to_) made
+
+theorem byteResolved (made : ObjectShape.selectWindow rs from_ none labels = .ok pr) :
+    pr.path = labels ∧ ∃ shape ids ty, ByteResolution rs from_ pr shape ids ty :=
+  resolvedWindow made
 
 end Vive.Core.Reference.ObjectCodec

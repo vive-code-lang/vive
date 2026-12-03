@@ -71,13 +71,35 @@ private theorem finalized {w : Worker} (h : (({} : Edges).resolve result).presen
   · obtain ⟨rfl,value⟩ := out
     exact ⟨v,slots,rfl,value,held,rfl⟩
 
-theorem Implements.produce (body : Implements w at_ (invocation proc) ({} : Edges).resolve)
+private theorem raw_plan (site : SmallStep.Activation) :
+    (entryPlan proc).code site (rawVars args) = (syntaxPlan.procedure proc).code site args := by
+  have eq : (rawVars args).flatMap Prod.snd = args := by simp [rawVars]
+  change SmallStep.Code.seq (.done (arguments proc ((rawVars args).flatMap Prod.snd))) _ = _
+  rw [eq]
+  rfl
+
+theorem Implements.safe (body : Implements w at_ (entryPlan proc) ({} : Edges).resolve)
+    (agreement : Agreement w.imports graph policy oracle calls meaning roots)
+    (env : SmallStep.Environment SmallStep.Activation (w.imports.Allows roots) meaning)
+    (ready : (at_ (rawVars args)).rep w graph policy roots before x) :
+    SmallStep.Safe env.offers env.reply (SmallStep.invoke env.site proc args) before := by
+  let ok := body _ graph policy oracle calls meaning roots agreement
+  unfold SmallStep.invoke
+  change SmallStep.Safe _ _ (((syntaxPlan.procedure proc).code env.site args).seq _) _
+  rw [←raw_plan env.site]
+  refine .seq (ok.safe env (a := rawVars args) ready) ?_
+  intro v z ran
+  obtain ⟨_,post,_⟩ := ok.reached env (x := rawVars args) ready ran
+  obtain ⟨_,_,rfl,_⟩ := finalized post
+  exact .done
+
+theorem Implements.produce (body : Implements w at_ (entryPlan proc) ({} : Edges).resolve)
     (agreement : Agreement w.imports graph policy oracle calls meaning roots)
     (ready : (at_ (rawVars args)).rep w graph policy roots before (.next frame [] before.1,before.2))
     (run : proc.yields args trace value) (received : Region.Trace meaning before trace after_) :
     ∃ slots, Activated graph policy oracle calls frame before.1 before.2
       (.returned (w.encoding.flag value) slots) after_.1 after_.2 ∧ w.encoding.present w.output w.result value slots ∧ w.ports.hold roots slots := by
-  have impl := body _ graph policy oracle calls meaning roots agreement
+  have impl := (body _ graph policy oracle calls meaning roots agreement).tracks
   have src := (raw_invocation args).mpr run
   obtain ⟨_,_,path,out,_⟩ := impl.forward (a := (rawVars args,before)) (b := (.inr (.answer value),after_))
     ready ⟨rfl,_,src,received⟩
@@ -85,13 +107,13 @@ theorem Implements.produce (body : Implements w at_ (invocation proc) ({} : Edge
   cases Signal.answer.inj (Sum.inr.inj eq)
   exact ⟨slots,⟨_,path⟩,live,held⟩
 
-theorem Implements.observe (body : Implements w at_ (invocation proc) ({} : Edges).resolve)
+theorem Implements.observe (body : Implements w at_ (entryPlan proc) ({} : Edges).resolve)
     (agreement : Agreement w.imports graph policy oracle calls meaning roots)
     (ready : (at_ (rawVars args)).rep w graph policy roots (m,host) (.next frame [] m,host))
     (run : Activated graph policy oracle calls frame m host stop final last) :
     ∃ value slots trace, proc.yields args trace value ∧ Region.Trace meaning (m,host) trace (final,last) ∧
       w.encoding.present w.output w.result value slots ∧ w.ports.hold roots slots ∧ stop = .returned (w.encoding.flag value) slots := by
-  have impl := body _ graph policy oracle calls meaning roots agreement
+  have impl := (body _ graph policy oracle calls meaning roots agreement).tracks
   obtain ⟨_,path⟩ := run
   obtain ⟨⟨b,m',h'⟩,_,_,_,_,_,⟨_,trace,src,calls⟩,out,_,rest,_⟩ :=
     impl.backward (a := (rawVars args,(m,host))) ready path True.intro
