@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Invocation
+import Vive.C.Scalar.Worker.Labels
 
 /-!
 # Scalar C workers
@@ -11,30 +11,6 @@ executes a complete C block, including any nested automatic storage.
 -/
 
 namespace Vive.C.Scalar
-
-inductive Block where
-  | call (site : Invocation)
-  | transfer (fragment : Fragment)
-  | ret (ok : Bool)
-  deriving DecidableEq, Repr
-
-/-- A parsed worker whose labels carry blocks in the selected statement grammar. -/
-structure Worker (B : Type := Block) where
-  name : String
-  params : List Variable
-  locals : List Variable
-  entry : String
-  blocks : List (String × B)
-  shifts : List SignedShift.Key := []
-  deriving DecidableEq, Repr
-
-def Worker.vars (w : Worker B) := w.params ++ w.locals
-def Worker.fetch (w : Worker B) (label : String) := w.blocks.lookup label
-
-/-- Each live automatic object in a call gets a distinct cell. -/
-def Worker.address (w : Worker B) : Address := (w.vars.map Variable.place).idxOf
-def Worker.storage (w : Worker B) (xs : List Int) : Store :=
-  fun i => (w.vars[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
 
 namespace Parser
 
@@ -54,32 +30,87 @@ private def blocks (readBlock : Tokens → Option (B × Tokens)) : Nat → Token
     return (label,b) :: (← blocks readBlock n rest)
   | _,_ => none
 
-private def definition? (readBlock : Tokens → Option (B × Tokens)) (ts : Tokens) : Option (Worker B) := do
+private def definition? (contents : Tokens → Option (List (String × B))) (ts : Tokens) : Option (Worker B) := do
   let .name "static" :: .name "inline" :: ts := ts | none
   let (name,args,.symbol "{" :: rest) ← boolSignature .restricted ts | none
   let (vars,rest) := localDecls rest
   let (first,rest) ← jump rest
-  let body ← blocks readBlock rest.length rest
+  let body ← contents rest
   return ⟨name,args,vars,first,body,[]⟩
 
 private def declared (ts : Tokens) (w : Worker B) :=
   {w with shifts := SignedShift.references ts}
+
+private def readFunction (entries : Tokens → Option (List (String × B))) (text : String)
+    (expand : Tokens → Tokens := id) : Option (Worker B) :=
+  let w := (Lexer.functionTokens text).bind fun ts => (definition? entries (expand ts)).map (declared ts)
+  w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
     function with uniquely named variables and control labels. -/
 def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String) (expand : Tokens → Tokens := id) :
     Option (Worker B) :=
-  let w := (Lexer.functionTokens text).bind fun ts => (definition? readBlock (expand ts)).map (declared ts)
-  w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
+  readFunction (fun ts => blocks readBlock ts.length ts) text expand
 
-def parseWorker (text : String) : Option Worker := parseWorkerWith block text
+private def loopHeader? : Tokens → Option Tokens
+  | .name "for" :: .symbol "(" :: .symbol ";" :: .symbol ";" :: .symbol ")" :: .symbol "{" :: ts => some ts
+  | _ => none
 
-theorem shift_references (read : parseWorkerWith readBlock text expand = some w) :
+private def statement (loops : List String) : Tokens → Option (Block × Tokens)
+  | .name "continue" :: .symbol ";" :: rest => do
+    return (.transfer ⟨[],[],← loops.head?⟩,rest)
+  | ts => block ts
+
+/-- A label on an infinite loop denotes its first statement, and
+    `continue` names the innermost loop. Every parsed statement ends
+    with an explicit transfer. An unlabelled statement after a
+    transfer therefore has no incoming control edge. -/
+private def flow : Nat → List String → Tokens → Option (List (String × Block))
+  | _,[],[.symbol "}"] => some []
+  | k+1,_ :: outer,.symbol "}" :: rest => flow k outer rest
+  | k+1,loops,.name label :: .symbol ":" :: after => do
+    guard (Lexer.identifier label)
+    let start := match after with
+      | .symbol ";" :: tail => loopHeader? tail
+      | _ => loopHeader? after
+    let loops := if start.isSome then label :: loops else loops
+    let (b,ts) ← statement loops (start.getD after)
+    return (label,b) :: (← flow k loops ts)
+  | k+1,loops,ts => do
+    let (_,ts) ← statement loops ts
+    flow k loops ts
+  | 0,_,_ => none
+
+/-- Read the physical C labels and transfers, including infinite loops. -/
+def parsePhysical (text : String) : Option Worker :=
+  readFunction (fun ts => flow ts.length [] ts) text
+
+/-- Project the physical graph to labels used by the source certificate.
+    If projection fails, `Control.choose` selects the original graph. -/
+def parseWorker (text : String) := (parsePhysical text).map Control.normalized
+
+theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodup := by
+  obtain ⟨p,hit,rfl⟩ := Option.map_eq_some'.mp h
+  have raw := (of_decide_eq_true (Option.filter_eq_some.mp hit).2).1
+  rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
+  exact raw
+
+private theorem references (read : readFunction entries text expand = some w) :
     ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
   exact ⟨ts,hit,rfl⟩
+
+theorem shift_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts :=
+  references read
+
+theorem shift_references (read : parseWorker text = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+  obtain ⟨p,raw,rfl⟩ := Option.map_eq_some'.mp read
+  rw [← (Control.valid p).shifts]
+  exact references raw
 
 end Parser
 
@@ -105,8 +136,9 @@ def Worker.run (w : Worker) (addr : Address) (fuel : Nat) (state : Exit) (helper
     | .running out => w.run addr n out helpers
     | other => other
 
-def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) (helpers : Helpers := .specified) : Status :=
-  match Parser.parseWorker text with
+def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) (helpers : Helpers := .specified)
+    (read := Parser.parseWorker) : Status :=
+  match read text with
   | some w => w.run addr fuel ⟨w.entry,store⟩ helpers
   | none => .undefined
 
