@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Loaded
+import ViveProofs.Packages.BankWrites.Sharing
 import Vive.Core.Typing.Contracts
 import ViveProofs.Packages.Grants
 import ViveProofs.Packages.Grants.Order
@@ -57,6 +58,8 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   ordered : Grants.Ordered a.grants
   grants : ∀ k, k ∈ a.grants ↔ Grants.Requires selected n k
   banks : a.banks ↔ Environment.Requires selected n 0
+  writes : ∀ i, i ∈ a.byteBankWrites ↔ BankWrites.Required selected selected.proceduresByName
+    (fun k => ((environment selected).getD k 0).testBit 0) n i
   fp : a.fp ↔ Environment.Requires selected n 1
   parallel : a.parallel ↔ Environment.Requires selected n 2
   retained : a.retained = (InputPlan.analyze selected).getD n []
@@ -82,7 +85,7 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
     ∃ selected, publicationGraph p = .ok selected ∧ ∀ source q without needs,
       Describes p selected deps false source q without needs (get source q without needs) := by
   obtain ⟨g,selected,more⟩ := Result.bind_ok ran
-  obtain ⟨_,_,more⟩ := Result.bind_ok more
+  obtain ⟨_,writes,more⟩ := Result.bind_ok more
   obtain ⟨_,computed,more⟩ := Result.bind_ok more
   obtain ⟨faulty,faults,more⟩ := Result.bind_ok more
   obtain ⟨unsafe_,safety,more⟩ := Result.bind_ok more
@@ -90,7 +93,8 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   cases done
   refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
-    Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,rfl,rfl,⟨faulty,faults,rfl⟩,
+    fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
+    rfl,rfl,⟨faulty,faults,rfl⟩,
     ⟨unsafe_,safety,rfl⟩,⟨isolated,isolation,rfl⟩⟩
 
 def FromRow (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.HashSet String) (row : Admission.Row) (m : Member) :=
