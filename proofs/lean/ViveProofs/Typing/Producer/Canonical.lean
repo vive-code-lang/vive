@@ -24,15 +24,10 @@ theorem PathObligations.complete (no : Plain.Unbound g) (h : PathObligations g f
   split at h
   · obtain ⟨q,found,all⟩ := h
     exact ⟨q,found,fun p mem => (all p mem).complete no⟩
-  · refine ⟨?_,h.2⟩
-    unfold Product
-    rw [no]
-    simp
-  · simp only [Obligations]
-    unfold Product
-    rw [no]
-    simp
-  · exact h
+  all_goals try exact h
+  all_goals
+    refine ⟨?_,h.2⟩
+    simp [Product,no _]
 
 theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads g f op := by
   refine ⟨h.words,?_,h.separate,h.obligations.complete no⟩
