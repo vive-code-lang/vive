@@ -100,7 +100,7 @@ theorem Route.returned (h : Route d child xs ws) (closed : ClosedOver d (moveArg
       plus (count child body) (count d (moveArgs s xs)) :=
   h.publish closed (cleared _ _) (by simpa [moveArgs_size] using width) free (fun _ member => (h.1.plain member prepared).1)
 
-private theorem ownerType {s : Slots} (owned : credit d s i = some (.owner pool)) :
+theorem ownerType {s : Slots} (owned : credit d s i = some (.owner pool)) :
     role d i = some .pool ∧ itemType d i = pool.ty ∧ s[i]! ≠ none := by
   unfold credit classify at owned
   split at owned <;> try contradiction

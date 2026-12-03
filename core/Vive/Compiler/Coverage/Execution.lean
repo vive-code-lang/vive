@@ -155,12 +155,17 @@ private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof g
          "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.serialPrefix",
          "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.authorizedProvider",
          "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.returned",
-         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.callable"]
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.callable",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Ledger.unpassed",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.samePools",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.lent",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.publishes",
+         "Vive.Core.Reference.Ownership.Arena.Scoped.Certificate.collectedInput"]
       else ["Vive.Core.Reference.Ownership.Arena.Access.worker","Vive.Core.Reference.Ownership.Arena.Access.joined"]
     let custody := if a.linear.isOk then
         "Each reservation has exactly one live ticket. Recovery delivers the original payload at its index. Either exit closes the arena"
       else if a.scoped.isOk then
-        "Each reservation has exactly one ticket for its pool and index across the worker tree and the caller. Every recovery occurs after all tickets for that pool have been settled"
+        "Each reservation has exactly one ticket for its pool and index. Unpassed tickets remain with the caller. A published payload stays at its index until the owner recovers it unchanged. Every recovery follows settlement of all tickets for that pool"
       else "The reservation count and target need evidence from the worker or the schedule"
     a.report (["Vive.Core.Reference.Ownership.Arena.Certificate.execute","Vive.Core.Reference.Ownership.Arena.Certificate.parallel",
         "Vive.Core.Reference.Ownership.Arena.Forest.visits"] ++ extra)

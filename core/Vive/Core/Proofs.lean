@@ -71,7 +71,7 @@ import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.Interleaving.UnwindProof
 import Vive.Core.Reference.Interleaving.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
-import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
+import Vive.Core.Reference.FrameOccupancy.Arena.Scoped
 import Vive.Core.Reference.FrameOccupancy.Arena.Persistence
 import Vive.Core.Reference.FrameOccupancy.Arena.Explore
 import Vive.Core.Reference.FrameOccupancy.Arena.Grants
