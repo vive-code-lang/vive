@@ -51,6 +51,9 @@ abbrev LinkedWorkers (p : Checked) (q : CheckedProc) :=
 def taskWorkers := capture (kind := LinkedWorkers) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Workers.link? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
+def taskRecovery := capture (kind := Vive.Core.Reference.Library.TaskGroup.Recovery.Linked) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Recovery.link? p q).map .ok
+
 def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
 
 def sharedCell := capture Vive.Core.Reference.Library.SharedCell.assess
