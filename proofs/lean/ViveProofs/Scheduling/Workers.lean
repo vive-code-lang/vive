@@ -1,2 +1,2 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Workers.Roots
+import ViveProofs.Scheduling.Workers.Frontend
