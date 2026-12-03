@@ -5,7 +5,7 @@ import Vive.Core.Check.Declared.Representation
 import Vive.Core.Check.ProcedureNames
 import ViveProofs.Typing.Producer.Exits
 import ViveProofs.Typing.Producer.Records
-import ViveProofs.Typing.Producer.Suffix
+import ViveProofs.Typing.Producer.Focus
 import Vive.Compiler.Load
 import ViveProofs.ControlFlow
 
@@ -74,23 +74,13 @@ theorem source_published (hit : Vive.Compiler.fromSource text = .ok p) : Publish
   obtain ⟨_,_,hit⟩ := Result.bind_ok hit
   exact modules_published hit
 
-def StablePolicy (code : Array Instr) := UsesFacts code → Every code stable
-
-theorem StablePolicy.apply_ (h : StablePolicy code) : Compatible (env p d a) (env p d b) raw code := by
-  intro r pc op y n _ hit
-  refine ⟨(Allocation.mayRefuse_eq _ _ _).symm,?_⟩
-  intro need i ok
-  have local_ := h need _ _ _ _ hit
-  rw [stable_eq] at local_
-  exact keeps_eq r op local_
-
 theorem Links.feasible (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
     (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code a) (hit : a pc = some f) (r : ReadMap)
     (source : c.code[pc]? = some (.step op y n)) (target : q.code[pc]? = some (.step (r.operation op) y n)) :
     c.possible pc op = Producer.feasible (env p q.decl plan) pc f (r.operation op) := by
   obtain ⟨pre,eq⟩ := h.policy
   rw [eq]
-  exact (stable.apply_ (a:=pre)).feasible sent.graph best hit r source target
+  exact stable.feasible (pre:=pre) sent.graph best hit r source target
 
 theorem Links.branch (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) (atPC : a pc = some s) (r : ReadMap)
@@ -98,6 +88,7 @@ theorem Links.branch (h : Links p q c) (sent : Issued q c t) (stable : StablePol
     c.possible pc op = Vive.Core.Typing.refuses (env p q.decl plan) pc s (r.operation op) := by
   obtain ⟨pre,eq⟩ := h.policy
   rw [eq]
-  exact (stable.apply_ (a:=pre)).possible sent.graph best atPC r source target
+  exact stable.feasible (pre:=pre) sent.graph (Vacancies.principal_facts best)
+    (show Vacancies.project a pc = some s.vacancy by simp [Vacancies.project,atPC]) r source target
 
 end ViveProofs.Typing.Producer
