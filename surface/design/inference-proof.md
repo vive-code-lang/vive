@@ -496,6 +496,19 @@ modules with distinct origins in an existing coherent scope.
 [Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
 [Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
 
+Physical package forwarding resolves names after source linking.
+`Physical.possible_iff` characterizes the whole pass by target lookup
+and finite valid chains. The source table selects the last declaration
+under a local key. It admits an imported signature only at a fresh
+key. `Physical.expansion` identifies the immediate call, terminal
+definition and inherited annotation of each unshadowed forwarding
+request. `Physical.public_alias` follows it through the checked pipeline.
+`Physical.implementation` preserves both promises of an unshadowed
+direct implementation, including the task-scope judgment on its original
+syntax. `Physical.unit_at` retains the exact input file and array
+position when every name in the unit is outside the request set.
+[Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
+
 The logical package header stores an ordered effect array for each
 public member. `Transport.public_roundtrip` proves that a successful
 import of this header recovers the member’s visibility, physical symbol,
