@@ -6,6 +6,7 @@ import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
+import ViveProofs.CoreSyntax.Linked.Vacancy
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
@@ -204,6 +205,11 @@ provides all three boundary derivations for a linked worker.
 `Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
 sequence of individually packed names, frame references and
 capability cuts.
+`Linked.captured_header` relates the physical procedure signature to the
+nominal scope selected by the loader. `Vacancy.captured` proves that the
+worker excludes every source name marked `:vacant` from the corresponding
+published exit, including when the file imports a type named `vacant`.
+
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.

@@ -36,6 +36,10 @@ private def special (schema : Schema) (w : Context) (t : Table) (pc : Nat) (b : 
     if eq : b = .owner (.allocate mode d (.lit size) (C.label y) (C.label n)) ∧ allocates w t pc d mode size y n then
       return ⟨eq.1.symm ▸ .allocate eq.2⟩
     else none
+  | .step (.fromWords d xs) y n => do
+    if h : b = .owner (.fromWords d xs (C.label y) (C.label n)) ∧ initializes w t pc d xs y n then
+      return ⟨h.1.symm ▸ .fromWords h.2⟩
+    else none
   | .step (.store d (.lit i) x) y _ => do
     let p ← (plans t pc).live.lookup d
     let no := rejection b
