@@ -5,75 +5,58 @@ import Vive.Core.Reference.ReleaseProof
 namespace Vive.Core.Reference.ParallelReturn
 open Machine
 
-private abbrev resumeCaller (saved : Continuation) (ok : Bool) (returned : Slots) : Frame :=
+abbrev resumeCaller (saved : Continuation) (ok : Bool) (returned : Slots) : Frame :=
   { saved.caller with
     pc := if ok then saved.yes else saved.no
     slots := restoreArgs saved.caller.slots saved.args (restoreParents saved.parents returned) }
 
-private abbrev unwind (stack : List Continuation) (mem : Memory) : Memory :=
+abbrev unwind (stack : List Continuation) (mem : Memory) : Memory :=
   (Destruction.unwindValues (stack.map (·.caller))).foldl (fun m value => release value m) mem
 
-private abbrev withCaller (saved : Continuation) (tail : List Continuation) : Next → Next
+abbrev withCaller (saved : Continuation) (tail : List Continuation) : Next → Next
   | .next g stack mem => .next g (stack ++ saved :: tail) mem
   | .stop (.returned ok slots) mem => .next (resumeCaller saved ok slots) tail mem
   | .stop (.fault why) mem => .stop (.fault why) (unwind (saved :: tail) mem)
 
-private theorem advance_with_caller {p : Checked} {policy : RunPolicy} {f : Frame} {localStack : List Continuation}
-    (step : advance p policy f localStack mem = .ok next) :
-    advance p policy f (localStack ++ saved :: tail) mem = .ok (withCaller saved tail next) := by
+/-- A saved caller affects the step that returns into it, or a fault
+    that unwinds it. Other instructions append the caller to the stack. -/
+theorem advance_with_caller (p : Checked) (policy : RunPolicy) (f : Frame) (stack : List Continuation)
+    (mem : Memory) (saved : Continuation) (tail : List Continuation) :
+    advance p policy f (stack ++ saved :: tail) mem =
+      (advance p policy f stack mem).map (withCaller saved tail) := by
   cases found : f.proc.code[f.pc]? with
-  | none => simp [advance,found,throw] at step
+  | none => simp [advance,found,throw,Except.map]; rfl
   | some instr =>
     cases instr with
     | fault =>
-      simp [advance,found,pure,Except.pure] at step
-      cases step
-      exact Destruction.fault_with_callers _ _ _ localStack (saved :: tail) mem found (by simp [advance,found,pure,Except.pure])
-    | jump dst =>
-      simp [advance,found,pure,Except.pure] at step
-      cases step
-      simp [advance,found,pure,Except.pure]
-    | ret ok =>
-      cases localStack with
-      | nil =>
-        simp [advance,found,pure,Except.pure] at step
-        cases step
-        simp [advance,found,pure,Except.pure,resumeCaller]
-      | cons k rest =>
-        simp [advance,found,pure,Except.pure] at step
-        cases step
-        simp [advance,found,pure,Except.pure]
+      conv => rhs; simp only [advance,found,pure,Except.pure,Except.map,withCaller]
+      exact Destruction.fault_with_callers _ _ _ stack (saved :: tail) mem found
+        (by simp [advance,found,pure,Except.pure])
+    | jump dst => simp [advance,found,pure,Except.pure,Except.map,withCaller]
+    | ret ok => cases stack <;> simp [advance,found,pure,Except.pure,Except.map,withCaller,resumeCaller]
     | step op yes no =>
-      have viaOp (ins : Op) (ran : (do
-            let e ← runOp policy f.slots mem ins
-            pure (Next.next {f with pc := if e.ok then yes else no, slots := e.slots} localStack e.mem)) = .ok next) :
-          (do
-            let e ← runOp policy f.slots mem ins
-            pure (Next.next {f with pc := if e.ok then yes else no, slots := e.slots} (localStack ++ saved :: tail) e.mem)
-            : Result Next) = .ok (withCaller saved tail next) := by
-        obtain ⟨out,raw,done⟩ := Result.bind_ok ran
-        cases done
-        simp [raw,bind,Except.bind,pure,Except.pure]
-      cases op <;> try (simpa [advance,found] using viaOp _ (by simpa [advance,found] using step))
+      let direct (stack : List Continuation) (ins : Op) : Result Next := do
+        let e ← runOp policy f.slots mem ins
+        return .next {f with pc := if e.ok then yes else no, slots := e.slots} stack e.mem
+      have same (ins : Op) : direct (stack ++ saved :: tail) ins =
+          (direct stack ins).map (withCaller saved tail) := by
+        unfold direct
+        cases runOp policy f.slots mem ins <;> rfl
+      simp only [advance,found]
+      cases op <;> try {exact same _}
       case call name types args windows =>
-        cases prepared : prepareCall f.slots args windows with
-        | error => simp [advance,found,prepared,bind,Except.bind] at step
+        cases prep : prepareCall f.slots args windows with
+        | error msg => simp [prep,bind,Except.bind,Except.map]
         | ok result =>
           cases result with
-          | none =>
-            simp [advance,found,prepared,bind,Except.bind,pure,Except.pure] at step
-            cases step
-            simp [advance,found,prepared,bind,Except.bind,pure,Except.pure]
+          | none => simp [prep,bind,Except.bind,pure,Except.pure,Except.map,withCaller]
           | some pair =>
             obtain ⟨values,parents⟩ := pair
-            cases resolved : findProc p name with
-            | error => simp [advance,found,prepared,resolved,bind,Except.bind] at step
+            cases look : findProc p name with
+            | error msg => simp [prep,look,bind,Except.bind,Except.map]
             | ok callee =>
-              by_cases foreign : callee.decl.nativeLeaf.isSome
-              · simp [advance,found,prepared,resolved,foreign,bind,Except.bind,throw] at step
-              · simp [advance,found,prepared,resolved,foreign,bind,Except.bind,pure,Except.pure] at step
-                cases step
-                simp [advance,found,prepared,resolved,foreign,bind,Except.bind,pure,Except.pure]
+              by_cases foreign : callee.decl.nativeLeaf.isSome <;>
+                simp [prep,look,foreign,throw,pure,Except.pure,bind,Except.bind,Except.map,withCaller] <;> rfl
 
 /-- Embed a complete standalone execution under a saved caller. A return
     resumes it with the unused fuel. A fault unwinds the additional stack. -/
@@ -93,7 +76,8 @@ private theorem exec_with_caller (p : Checked) (policy : RunPolicy) (fuel : Nat)
     cases step : advance p policy f localStack mem with
     | error => simp [exec,step,bind,Except.bind] at done
     | ok n =>
-      have lifted := advance_with_caller step (saved := saved) (tail := tail)
+      have lifted := advance_with_caller p policy f localStack mem saved tail
+      simp only [step,Except.map] at lifted
       cases n with
       | stop reason final =>
         simp [exec,step,bind,Except.bind,pure,Except.pure] at done
