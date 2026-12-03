@@ -3,6 +3,8 @@ from importlib import import_module
 import json
 from pathlib import Path
 
+from surface.tests.cross_layer.fault_diagnostics import FaultDiagnostic
+
 HERE = Path(__file__).resolve().parent
 faults = import_module('surface.tests.libraries.multi-output.admission.fault_controls')
 MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
@@ -13,6 +15,7 @@ MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
 def validate(bundle):
     assert bundle['format'] == 'position-runtime-retained-v1'
     data = bundle['report']
+    diagnostic = FaultDiagnostic.recorded(data)
     assert data['status'] == 'passed' and data['route'] == 'literal-position-runtime-v1'
     assert data['phase'] in ('baseline', 'candidate')
     commands = {r['label']: r for r in data['commands']}
@@ -48,7 +51,7 @@ def validate(bundle):
         tape = []
         for row in rows:
             answer = faults.reference_answer(dict(fault=row.get('fault'), **{
-                k: row[k] for k in ('inputs', 'ok', 'words')}), provider, sites)
+                k: row[k] for k in ('inputs', 'ok', 'words')}), provider, sites, diagnostic)
             expected.append(dict(id=row['id'], ok=row['ok'], words=row['words'], fault=answer['fault'],
                                  unchanged_memory=True, allocations=0))
             tape.append(dict(id=row['id'], bytes=list(bytes.fromhex(row['hex'])), inputs=row['inputs'],
