@@ -24,7 +24,7 @@ private def rootName : Expr → Option Token
   | .field e _ | .index e _ _ => rootName e
   | _ => none
 
-private def hostPath (e : Expr) : Solve (Option {p : Host.Path // Host.SmallerIndices e p}) := do
+def hostPath (e : Expr) : Solve (Option {p : Host.Path // Host.SmallerIndices e p}) := do
   let q ← get
   if q.env.hosts.isEmpty then return none
   let some t := rootName e | return none
@@ -48,7 +48,7 @@ private def packedLayout (n : String) : Bool :=
 
 /-- Read only independent exact arm-root evidence. Payload names shadow outer
     locals structurally; no arm checking, speculative calls or template request. -/
-private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Solve (Option Ty) := do
+def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Solve (Option Ty) := do
   let q ← get
   match arm with
   | .name t =>
@@ -71,7 +71,7 @@ private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Sol
 
 /-- One cheap scan chooses one ground nominal identity before any arm is checked.
     Numeric literals and nested matches cannot manufacture that identity. -/
-private def matchResultAnchor (keyword : Token) (inputTy : Ty)
+def matchResultAnchor (keyword : Token) (inputTy : Ty)
     (arms : Array (Token × Array Token × Token × Expr)) : Solve Ty := do
   let alternatives := (← get).env.alternatives inputTy
   let mut chosen : Option Ty := none
@@ -91,7 +91,7 @@ private def matchResultAnchor (keyword : Token) (inputTy : Ty)
     | atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
   return ty
 
-private def projected (e : Expr) (v : Var) : Solve Var := do
+def projected (e : Expr) (v : Var) : Solve Var := do
   let ty ← known e.site v
   if ty == .rawWord then
     if let .field root field := e then
@@ -102,11 +102,11 @@ private def projected (e : Expr) (v : Var) : Solve Var := do
   if ty matches .host _ | .hostSlice _ | .view _ | .text then atSite e.site "S_UNSUPPORTED" "host/view descriptors are not ordinary Source values"
   return v
 
-@[inline] private def indexValue (e : Expr) (value : Solve Var) : Solve Unit := do
+@[inline] def indexValue (e : Expr) (value : Solve Var) : Solve Unit := do
   unless ← physical e do
     require (.numeric e.site (← value)); stored e
 
-@[inline] private def windowBound (env : TypeEnv) (e : Expr) (value : Solve Var) : Solve (Option Var) := do
+@[inline] def windowBound (env : TypeEnv) (e : Expr) (value : Solve Var) : Solve (Option Var) := do
   if env.contextualPositions then
     if ← physical e then return none
   let x ← value

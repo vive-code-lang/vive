@@ -1,193 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Join
-import Vive.Core.Typing.Contexts
+import Vive.Core.Check.Join.Slots
 
-/-! A production merge of two arrival frames. The raw merge has a
-    decreasing rank whenever it revises a slot. -/
+/-! A production merge of two arrival frames. Its rank decreases on
+    each revision. For shaped frames the merge decides the principal
+    pointwise weakening. -/
 
 namespace Vive.Core.Check
 
-open Typing
+open Typing Join
 open Analysis (Domain)
-
-private theorem ordered_unique {xs ys : List Nat} (a : xs.Pairwise (· ≤ ·)) (b : ys.Pairwise (· ≤ ·))
-    (left : xs.Nodup) (right : ys.Nodup) (same : ∀ i, i ∈ xs ↔ i ∈ ys) : xs = ys := by
-  induction xs generalizing ys with
-  | nil =>
-    cases ys with
-    | nil => rfl
-    | cons y ys => have := (same y).mpr List.mem_cons_self; contradiction
-  | cons x xs ih =>
-    cases ys with
-    | nil => have := (same x).mp List.mem_cons_self; contradiction
-    | cons y ys =>
-      obtain ⟨leastA, ax⟩ := List.pairwise_cons.mp a
-      obtain ⟨leastB, bys⟩ := List.pairwise_cons.mp b
-      obtain ⟨freshA, dx⟩ := List.nodup_cons.mp left
-      obtain ⟨freshB, dy⟩ := List.nodup_cons.mp right
-      have xy := List.mem_cons.mp ((same x).mp List.mem_cons_self)
-      have yx := List.mem_cons.mp ((same y).mpr List.mem_cons_self)
-      have eq : x = y := by
-        rcases xy with eq | h
-        · exact eq
-        rcases yx with eq | k
-        · exact eq.symm
-        exact Nat.le_antisymm (leastA _ k) (leastB _ h)
-      subst y
-      congr 1
-      apply ih ax bys dx dy
-      intro i
-      by_cases e : i = x
-      · simp [e, freshA, freshB]
-      simpa [e] using same i
-
-private def indexed (n : Nat) (ps : List Nat) :=
-  ((Std.HashSet.ofList ps).toList.filter (· < n)).mergeSort
-
-private theorem indexed_eq (n : Nat) (ps : List Nat) :
-    indexed n ps = (List.range n).filter ps.contains := by
-  unfold indexed
-  let set := Std.HashSet.ofList ps
-  have distinct : set.toList.Nodup := by
-    simpa only [List.Nodup, beq_eq_false_iff_ne] using set.distinct_toList
-  refine ordered_unique ?_ ((List.pairwise_le_range).filter _) ?_
-    (List.filter_sublist.nodup List.nodup_range) ?_
-  · simpa using List.sorted_mergeSort (le := fun a b : Nat => decide (a ≤ b))
-      (by intros; simp_all; omega) (by intros; simp; omega) (set.toList.filter (· < n))
-  · exact (List.mergeSort_perm _ _).nodup_iff.mpr (List.filter_sublist.nodup distinct)
-  · intro i
-    simp [Std.HashSet.mem_toList, Std.HashSet.mem_iff_contains, Std.HashSet.contains_ofList, and_comm]
-
-private theorem joinReads_shape (a b : SlotState) (n : Nat) :
-    a.joinReads? b n = if reader a && reader b then
-      match (List.range n).filter (a.parents ++ b.parents).contains with
-      | [] => none
-      | p :: rest => some (.fromOrigins p rest)
-    else none := by
-  change (if reader a && reader b then
-    match indexed n (a.parents ++ b.parents) with
-    | [] => none
-    | p :: rest => some (SlotState.fromOrigins p rest)
-    else none) = _
-  rw [indexed_eq]
-
-private theorem joinReads_result (hit : SlotState.joinReads? a b n = some t) :
-    reader a ∧ reader b ∧ t = States.collect n (a.parents ++ b.parents) ∧ States.Plain n t := by
-  rw [joinReads_shape] at hit
-  split at hit <;> try contradiction
-  rename_i both
-  obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp both
-  split at hit <;> try contradiction
-  rename_i p rest eq
-  have same : t = States.collect n (a.parents ++ b.parents) := by
-    rw [States.collect, eq]
-    exact Option.some.inj hit.symm
-  subst t
-  exact ⟨x, y, rfl, States.plain_collect (i := p) (by rw [States.parents_collect, eq]; exact List.mem_cons_self)⟩
-
-private theorem joinReads_complete (ha : States.BoundedRead n a) (hb : States.BoundedRead n b) :
-    a.joinReads? b n = some (States.collect n (a.parents ++ b.parents)) := by
-  obtain ⟨i, hi⟩ := States.reader_parent ha.1
-  have h : i ∈ (List.range n).filter (a.parents ++ b.parents).contains := by simp [ha.2 i hi, hi]
-  rw [joinReads_shape, ha.1, hb.1]
-  unfold States.collect
-  cases eq : (List.range n).filter (a.parents ++ b.parents).contains <;> first | rfl | rw [eq] at h; contradiction
-
-private theorem unprojected_plain (h : States.Plain n s) : unprojected s := by
-  obtain ⟨i, hi⟩ := States.reader_parent h.1
-  rw [h.2, States.parents_collect] at hi
-  rw [h.2]
-  unfold States.collect
-  cases eq : (List.range n).filter s.parents.contains with
-  | nil => rw [eq] at hi; contradiction
-  | cons p ps => cases ps <;> rfl
-
-/-- The extra unit of rank lets the source checker drop a field
-    projection even when called with a malformed parent index. -/
-def slotRank (n : Nat) : SlotState → Nat
-  | .borrowed _ (some _) => n + 3
-  | s => States.rank n s
-
-theorem slotRank_bound (n : Nat) (s : SlotState) : slotRank n s ≤ n+3 := by
-  have bound := States.rank_bound n s
-  unfold slotRank
-  split <;> omega
-
-private theorem ordinary_rank (h : unprojected s) : slotRank n s = States.rank n s := by
-  unfold unprojected at h
-  split at h <;> first | contradiction | rfl
-
-private theorem canonical_rank (plain : States.Plain n s) : slotRank n s ≤ n+1 := by
-  have bound := List.length_filter_le (fun i => !s.parents.contains i) (List.range n)
-  rw [ordinary_rank (unprojected_plain plain), States.rank, if_pos plain]
-  simp only [List.length_range] at bound
-  unfold States.missing
-  split <;> omega
-
-private theorem joinReads_rank {slot : Slot} (loan : slot.ty.isLoan) (merged : SlotState.joinReads? a b n = some t) :
-    a = t ∨ slotRank n t < slotRank n a := by
-  obtain ⟨read, _, eq, plain⟩ := joinReads_result merged
-  by_cases old : States.Plain n a
-  · have sub : a.parents ⊆ t.parents := by
-      rw [eq]
-      exact fun i hi => States.mem_collect.mpr ⟨States.plain_bound old hi, List.mem_append_left _ hi⟩
-    have le : States.Below slot n a t := .inr (.inr ⟨read, loan, plain, sub⟩)
-    rw [ordinary_rank (unprojected_plain plain), ordinary_rank (unprojected_plain old)]
-    exact (States.domain slot n).growth le
-  have high := canonical_rank plain
-  have actual : a ≠ .maybeScalar := by intro eq; cases eq; contradiction
-  right
-  have large : n+2 ≤ slotRank n a := by
-    unfold slotRank
-    split
-    · omega
-    rw [States.rank, if_neg actual, if_neg old]
-    omega
-  omega
-
-private inductive Source (slot : Slot) (n : Nat) (a b : SlotState) : SlotState → Prop where
-  | shared (left : a = .borrowed p field) (right : b.origin? = some p) : Source slot n a b (.borrowed p)
-  | union (loan : slot.ty.isLoan) (hit : a.joinReads? b n = some t) : Source slot n a b t
-  | forget : Source slot n a b .maybeScalar
-
-private theorem source_of_join (hit : joinDifferent slots i a b = .ok t) :
-    Source slots[i]! slots.size a b t := by
-  simp only [joinDifferent, pure_bind] at hit
-  repeat' split at hit <;> try contradiction
-  all_goals
-    cases Except.ok.inj hit
-    first | exact .shared rfl (eq_of_beq (by assumption)) | exact .union (by assumption) (by assumption) | exact .forget
-
-private theorem rank_positive (diff : s ≠ .maybeScalar) : 0 < slotRank n s := by
-  unfold slotRank
-  split
-  · omega
-  · rw [States.rank, if_neg diff]
-    split <;> omega
-
-theorem joinDifferent_rank (hit : joinDifferent slots i a b = .ok t) :
-    a = t ∨ slotRank slots.size t < slotRank slots.size a := by
-  cases source_of_join hit with
-  | @shared p field left _ =>
-    subst a
-    cases field with
-    | none => exact .inl rfl
-    | some ix =>
-      right
-      have bound := States.rank_bound slots.size (.borrowed p)
-      change States.rank slots.size (.borrowed p) < slots.size + 3
-      omega
-  | union loan both => exact joinReads_rank loan both
-  | forget =>
-    by_cases same : a = .maybeScalar
-    · exact .inl same
-    right
-    change States.rank slots.size .maybeScalar < _
-    rw [States.rank, if_pos rfl]
-    exact rank_positive same
-
-private def choose (slots : Array Slot) (i : Nat) (a b : SlotState) : Result SlotState :=
-  if a != b then joinDifferent slots i a b else .ok a
 
 private abbrev Joined := MProd Bool Live
 
@@ -331,5 +152,128 @@ theorem joinLive_strict (width : old.size = slots.size) (hit : joinLive slots ol
         exact vote check) with same | lt
   · exact (changed (Array.toList_inj.mp same.symm)).elim
   exact lt
+
+private theorem walk_complete (can : ∀ k < slots.size, ∃ t, choose slots k old[k]! incoming[k]! = .ok t)
+    (bound : i + count ≤ slots.size) (z : Joined) :
+    ∃ finish, forIn (List.range' i count) z (visit slots old incoming) = .ok finish := by
+  induction count generalizing i z with
+  | zero => exact ⟨z,rfl⟩
+  | succ n ih =>
+    rw [List.range',List.forIn_cons]
+    obtain ⟨t,ok⟩ := can i (by omega)
+    have h : visit slots old incoming i z = .ok (.yield (update old i z t)) := by rw [visit,ok]; rfl
+    rw [h]
+    exact ih (i := i+1) (by omega) _
+
+private theorem joinLive_complete
+    (can : ∀ k < slots.size, ∃ t, mergeSlot slots[k]! slots.size old[k]! incoming[k]! = some t) :
+    ∃ out, joinLive slots old incoming = .ok out := by
+  rw [walk_eq]
+  have atIndex (i : Nat) (lt : i < slots.size) : ∃ t, choose slots i old[i]! incoming[i]! = .ok t := by
+    obtain ⟨t,hit⟩ := can i lt
+    rw [← choose_eq] at hit
+    cases h : choose slots i old[i]! incoming[i]! <;> first | exact ⟨_,rfl⟩ | rw [h] at hit; contradiction
+  obtain ⟨⟨changed,row⟩,hit⟩ := walk_complete atIndex (i := 0) (count := slots.size) (by omega) ⟨false,old⟩
+  rw [hit]
+  exact ⟨_,rfl⟩
+
+/-- Pointwise principal order on production frames. -/
+def frames (slots : Array Slot) := Domain.arrays fun i => States.domain (slots[i]?.getD default) slots.size
+
+theorem frames_iff (width : a.size = slots.size) :
+    (frames slots).le a b ↔ b.size = slots.size ∧
+      ∀ i < slots.size, States.Below slots[i]! slots.size a[i]! b[i]! := by
+  unfold frames
+  rw [Domain.arrays_iff]
+  constructor
+  · rintro ⟨len,each⟩
+    refine ⟨by omega,fun i hi => ?_⟩
+    have ha : i < a.size := by omega
+    have hb : i < b.size := by omega
+    simpa [States.domain,getElem!_def,hi,ha,hb] using each i _ _ (getElem?_pos a i ha) (getElem?_pos b i hb)
+  rintro ⟨len,each⟩
+  refine ⟨by omega,?_⟩
+  intro i x y hx hy
+  have hi : i < slots.size := width ▸ (Array.getElem?_eq_some_iff.mp hx).1
+  simpa [States.domain,hi,getElem!_def,hx,hy] using each i hi
+
+/-- When two arrival frames have a common typed context, the actual
+    join succeeds, covers both inputs and lies below that context. -/
+theorem joinLive_least (width : upper.size = slots.size)
+    (left : (frames slots).le old upper) (right : (frames slots).le incoming upper) :
+    ∃ out, joinLive slots old incoming = .ok out ∧
+      (frames slots).le old (out.getD old) ∧ (frames slots).le incoming (out.getD old) ∧
+      (frames slots).le (out.getD old) upper := by
+  have a := ((Domain.arrays_iff _).mp left).1.trans width
+  have b := ((Domain.arrays_iff _).mp right).1.trans width
+  have both (i : Nat) (hi : i < slots.size) := mergeSlot_least
+    (((frames_iff a).mp left).2 i hi) (((frames_iff b).mp right).2 i hi)
+  obtain ⟨out,done⟩ := joinLive_complete (slots := slots) (old := old) (incoming := incoming)
+    (by intro i hi; obtain ⟨t,h,_⟩ := both i hi; exact ⟨t,h⟩)
+  obtain ⟨size,_,each⟩ := selected a done
+  have w := size.trans a
+  have joined (i : Nat) (hi : i < slots.size) :
+      let below := States.Below slots[i]! slots.size
+      let t := (out.getD old)[i]!
+      below old[i]! t ∧ below incoming[i]! t ∧ below t upper[i]! := by
+    obtain ⟨t,h,bounds⟩ := both i hi
+    rw [← choose_eq,each i hi] at h
+    cases Option.some.inj h
+    exact bounds
+  exact ⟨out,done,(frames_iff a).mpr ⟨w,fun i hi => (joined i hi).1⟩,
+    (frames_iff b).mpr ⟨w,fun i hi => (joined i hi).2.1⟩,
+    (frames_iff w).mpr ⟨width,fun i hi => (joined i hi).2.2⟩⟩
+
+def MergeableFrame (slots : Array Slot) (row : Live) : Prop :=
+  row.size = slots.size ∧ ∀ i < slots.size, Mergeable slots[i]! slots.size row[i]!
+
+/-- For frames with the declared shapes, an accepted join is a common
+    upper bound and is minimal among all possible typings of both inputs. -/
+theorem joinLive_principal (a : MergeableFrame slots old) (b : MergeableFrame slots incoming)
+    (hit : joinLive slots old incoming = .ok out) :
+    let t := out.getD old
+    let d := frames slots
+    d.le old t ∧ d.le incoming t ∧ ∀ u, d.le old u → d.le incoming u → d.le t u := by
+  obtain ⟨size,_,each⟩ := selected a.1 hit
+  have bounds (i : Nat) (hi : i < slots.size) :
+      let below := States.Below slots[i]! slots.size
+      let x := (out.getD old)[i]!
+      below old[i]! x ∧ below incoming[i]! x := by
+    apply mergeSlot_sound (a.2 i hi) (b.2 i hi)
+    rw [← choose_eq,each i hi]; rfl
+  have width := size.trans a.1
+  refine ⟨(frames_iff a.1).mpr ⟨width,fun i hi => (bounds i hi).1⟩,
+    (frames_iff b.1).mpr ⟨width,fun i hi => (bounds i hi).2⟩,?_⟩
+  intro upper l r
+  obtain ⟨_,h,_,_,least⟩ := joinLive_least ((frames_iff a.1).mp l).1 l r
+  cases Except.ok.inj (hit.symm.trans h)
+  exact least
+
+theorem MergeableFrame.weaken (valid : MergeableFrame slots s) (step : (frames slots).le s t) :
+    MergeableFrame slots t := by
+  obtain ⟨len,bounds⟩ := (frames_iff valid.1).mp step
+  exact ⟨len,fun i hi => (valid.2 i hi).weaken (bounds i hi)⟩
+
+theorem joinLive_stable (width : old.size = slots.size) (fits : (frames slots).le incoming old) :
+    joinLive slots old incoming = .ok none := by
+  let d := frames slots
+  obtain ⟨out,h,l,_,r⟩ := joinLive_least width (d.refl old) fits
+  have eq := d.antisymm r l
+  have stable := (selected width h).2.1
+  cases out with
+  | none => exact h
+  | some t => exact (stable.mp rfl eq).elim
+
+theorem joinLive_stable_iff (a : MergeableFrame slots old) (b : MergeableFrame slots incoming) :
+    joinLive slots old incoming = .ok none ↔ (frames slots).le incoming old :=
+  ⟨fun hit => (joinLive_principal a b hit).2.1,joinLive_stable a.1⟩
+
+/-- Conflicts from the source join exclude every declarative upper
+    bound of the right width, even for malformed input states. -/
+theorem joinLive_conflict (bad : joinLive slots old incoming = .error e) (width : upper.size = slots.size)
+    (left : (frames slots).le old upper) (right : (frames slots).le incoming upper) : False := by
+  obtain ⟨_,ok,_⟩ := joinLive_least width left right
+  rw [bad] at ok
+  contradiction
 
 end Vive.Core.Check

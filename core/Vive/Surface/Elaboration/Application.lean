@@ -4,7 +4,7 @@ import Vive.Core.IR.Lanes
 
 namespace Vive.Surface.Elaboration.Calls
 
-private def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
+def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
   if actual != required && !(actual == .view .mutableBytes && required == .view .bytes) then
     atSite s "S_VIEW" "argument requires the declared view capability"
 
