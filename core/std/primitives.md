@@ -113,6 +113,8 @@ Select the `float_int` standard module for checked binary64 conversions to unsig
 
 ## Use the host floating-point environment
 
+`ambient_f32_max_first` and `ambient_f64_max_first` select `b` when `a < b`. The corresponding `min_first` functions select `b` when `b < a`. Each returns `a` on ties (including opposite signed zeros) and unordered comparisons (either input is NaN). The comparison observes the caller's floating environment. For a numeric result when exactly one input is NaN, use the [checked number extrema](ieee_order.vive).
+
 Use ambient arithmetic when a native caller observes the rounding mode, exception flags or subnormal controls. Both precisions support typed addition, subtraction, multiplication and division. Narrowing and widening casts observe the active environment. Existing exception flags stay set, and multiplying zero by infinity can trap when the host unmasks invalid operations. Grant the declaring module with `--trust-foreign-module` on export. [Binary32](ambient_f32.vive) · [Binary64](ambient_f64.vive) · [Executable host checks](../tests/integration/ambient_f32/check.py)
 
 | Conversion | Behavior |

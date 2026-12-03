@@ -97,6 +97,9 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
   if let some (.assembly variants) := d.nativeLeaf then
     unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped byte views and words"
     checkShape d records
+    if variants.any (·.instructions.isEmpty) then
+      unless d.args.isEmpty && variants.all (fun v => v.instructions.isEmpty && v.clobbers.isEmpty) do
+        throw "empty assembly implementation"
     unless d.args.all (fun s => d.liveOnExit false s == s.live && (s.live || d.liveOnExit true s)) do
       throw "assembly refusal must preserve inputs and success must publish each fresh word"
     let names := d.args.flatMap fun s => if assemblyView s.ty then [s.name, s.name ++ "_len"] else [s.name]

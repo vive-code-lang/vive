@@ -993,8 +993,12 @@ private fn first(src:bytes) -> x = src[0]?
 fn mix(edit dst:mutbytes, src:bytes)
   invoke first(src[1,1],x)?
   dst[0] = dst[0] ^ x
+record Multiplier factor:word derive copy forget
+private fn multiplier x -> result:Multiplier
+  result = Multiplier(x)
 fn scale(val x) -> y
-  y = x *% 3
+  m = multiplier(x)?
+  y = m.factor *% 3
 fn ratio(x, d) -> q, r
   scaled = scale(x)?
   divmod q r scaled d ?
