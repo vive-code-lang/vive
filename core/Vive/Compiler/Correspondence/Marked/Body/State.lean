@@ -147,7 +147,7 @@ def refuse (c : Expression.Source) (site : Surface.Site) (cause : Cause) (err : 
   if !s.pending.isEmpty || !s.residents.isEmpty then checked site (← readResult (domain c.types bad)) err
   leave site cause (.error err)
 
-def active (c : Expression.Source) (site : Surface.Site) (cause : Cause) : Datum → Action Datum
+def activeResult (c : Expression.Source) (site : Surface.Site) (cause : Cause) : Datum → Action Datum
   | .result true v => pure v
   | .result false e => do refuse c site cause (← word e)
   | _ => missing "expected a Result"

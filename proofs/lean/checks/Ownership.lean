@@ -206,3 +206,10 @@ run_cmd
     let some proc := client.program.procs.find? (·.decl.sourceName == name) | throwError "missing {name}"
     discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog proc.decl.name)
 
+  -- A represented Result can pass through a helper and be returned
+  -- unchanged without opening its tag.
+  let path := "../../surface/tests/resources/helpers/program.vive"
+  let client ← Coverage.loadFile path (some "../../surface/tests/resources/owned/library.vive")
+  let .client catalog := client.evidence | throwError "missing relay catalog"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "relay")
+

@@ -106,6 +106,12 @@ def variant (types : TypeEnv) (ty : Ty) (tag : Nat) (values : List Datum) : Acti
   let args ← flatten types fields.toList values
   return .packed ty (tagged (← width types ty) tag args)
 
+def active (c : Expression.Source) (site : Site) (cause : Cause) (value : Datum) : Action Datum := do
+  let data ← match value with
+    | .packed ty vs => decode c.types ty vs
+    | other => pure other
+  activeResult c site cause data
+
 private def unpack (types : TypeEnv) (fields : List Ty) (values : List Atom) : Action (List Datum) := do
   let mut rest := values
   let mut result := []
