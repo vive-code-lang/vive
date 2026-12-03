@@ -36,7 +36,7 @@ theorem Rescoped.literals (scope : Rescoped a b) (known : ByteLiterals.Declared 
   induction scope with
   | same => exact known
   | hide _ ih => exact ih
-  | expose _ header ih =>
+  | expose _ header _ ih =>
     intro slot hit
     obtain ⟨s, member, rfl⟩ := List.mem_map.mp hit
     split <;> first | exact ih s member | split <;> exact ih s member
