@@ -370,7 +370,6 @@ def render (recipe : Recipe) : Result NativeProduct := do
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
-  let unit ← l.render (if recipe.host then none else some root)
   let (wrappers, header) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
@@ -379,12 +378,13 @@ def render (recipe : Recipe) : Result NativeProduct := do
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none)
+  let unit ← l.render (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes, definitions := unit.definitions ++ wrappers}
+  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes}
   return ⟨code.render, header, remarks⟩
 
 end Vive.Compiler.Package

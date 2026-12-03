@@ -19,11 +19,10 @@ typedef int32_t vv_ieee_lane_i32 __attribute__((ext_vector_type(VV_IEEE_LANES)))
 typedef uint64_t vv_ieee_lane_words __attribute__((ext_vector_type(VV_IEEE_LANES)));
 typedef float vv_ieee_lane_floats __attribute__((ext_vector_type(VV_IEEE_LANES)));
 
-static inline vv_ieee_lane_words vv_ieee_lane_offsets(void) {
-    vv_ieee_lane_words indices;
-    for (unsigned i = 0; i < VV_IEEE_LANES; ++i) indices[i] = i;
-    return indices;
-}
+/* Keep vector values inside the caller's target-specific ABI. */
+static const vv_ieee_lane_words vv_ieee_lane_offsets = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+};
 /* The fitted counter cannot wrap in this group. Clip its distance to the
    uniform limit before adding the inclusive endpoint. */
 static inline uint32_t vv_ieee_lane_prefix(uint64_t first, uint64_t limit, bool inclusive) {
@@ -31,20 +30,15 @@ static inline uint32_t vv_ieee_lane_prefix(uint64_t first, uint64_t limit, bool 
     const uint64_t distance = limit - first;
     return distance >= VV_IEEE_LANES ? VV_IEEE_LANES : (uint32_t)distance + (uint32_t)inclusive;
 }
-static inline vv_ieee_lane_floats vv_ieee_lane_float(vv_ieee_lane_u32 bits) {
-    return (vv_ieee_lane_floats)bits;
-}
-static inline vv_ieee_lane_u32 vv_ieee_lane_bits(vv_ieee_lane_floats value) {
-    return (vv_ieee_lane_u32)value;
-}
-static inline vv_ieee_lane_floats vv_ieee_lane_sqrt(vv_ieee_lane_floats value) {
 #if __has_builtin(__builtin_elementwise_sqrt)
-    return __builtin_elementwise_sqrt(value);
+#define vv_ieee_lane_sqrt __builtin_elementwise_sqrt
 #else
-    for (unsigned i = 0; i < VV_IEEE_LANES; ++i) value[i] = sqrtf(value[i]);
-    return value;
+#define vv_ieee_lane_sqrt(x) __extension__ ({ \
+    vv_ieee_lane_floats roots = (x); \
+    for (unsigned i = 0; i < VV_IEEE_LANES; ++i) roots[i] = sqrtf(roots[i]); \
+    roots; \
+})
 #endif
-}
 
 #endif
 #endif

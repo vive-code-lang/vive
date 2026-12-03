@@ -272,7 +272,11 @@ def main():
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")
                          .replace("sobel_pixel", "edge_magnitude"))
         run(sobel, list(sobel_frames()), work, args.bin_dir, args.lake, args.cc)
-        run(HERE / "maps.vive", [*map_frames(), *packed_frames(), *interleaved_frames(), *planar_frames()], work, args.bin_dir, args.lake, args.cc)
+        maps = [*map_frames(), *packed_frames(), *interleaved_frames(), *planar_frames()]
+        run(HERE / "maps.vive", maps, work, args.bin_dir, args.lake, args.cc)
+        if sys.platform == "linux" and platform.machine() == "x86_64":
+            run(HERE / "maps.vive", list(map_frames()), work, args.bin_dir, args.lake, args.cc,
+                ("-march=x86-64", '-DVIVE_TARGET_CLONES="avx512f"', "-Werror=psabi"))
 
 
 if __name__ == "__main__":

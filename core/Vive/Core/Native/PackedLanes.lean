@@ -25,7 +25,7 @@ private def operand (plan : Plan p) (arg : Arg → String) (v : Value) : String 
     let base := literal (representation plan v) (arg (.reg i))
     if plan.cursors.contains i then
       let ty := ctype (representation plan v)
-      s!"({base} + {convert "vv_ieee_lane_offsets()" ty})"
+      s!"({base} + {convert "vv_ieee_lane_offsets" ty})"
     else base
   | .term i => s!"lv{i}"
 
@@ -39,7 +39,7 @@ private def inWidth (plan : Plan p) (arg : Arg → String) (r : WordRep) (v : Va
 private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : WordRep) : String := Id.run do
   if let some cut := test.prefix? plan.counter plan.cursors then
     let bound := s!"vv_ieee_lane_prefix({arg (.reg plan.counter)}, {arg cut.bound}, {cut.inclusive})"
-    let offsets := convert "vv_ieee_lane_offsets()" "vv_ieee_lane_u32"
+    let offsets := convert "vv_ieee_lane_offsets" "vv_ieee_lane_u32"
     let pred := s!"({offsets} < (vv_ieee_lane_u32){bound})"
     return convert (if cut.inside then pred else "!" ++ pred) (ctype r)
   -- Unsigned ordering is preserved on sign-extended Int32 words. An arbitrary
@@ -50,8 +50,8 @@ private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : Wo
   let pred := "(" ++ C.compare test.cmp (inWidth plan arg width test.left) (inWidth plan arg width test.right) ++ ")"
   return convert (if test.takeTrue then pred else "!" ++ pred) (ctype r)
 
-private def float (value : String) := s!"vv_ieee_lane_float({value})"
-private def bits (value : String) := s!"vv_ieee_lane_bits({value})"
+private def float (value : String) := s!"((vv_ieee_lane_floats)({value}))"
+private def bits (value : String) := s!"((vv_ieee_lane_u32)({value}))"
 
 private def scalar (plan : Plan p) (arg : Arg → String) : ScalarOp Value Value → Option String
   | .ofWord .binary32 a => some (bits (convert (inWidth plan arg .unsigned32 a) "vv_ieee_lane_floats"))
