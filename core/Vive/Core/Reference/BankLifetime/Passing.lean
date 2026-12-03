@@ -10,7 +10,7 @@ instance (width ids) : Decidable (Passable width ids) := by unfold Passable; inf
 
 variable {ids skip : List Nat} {ss args parked : Slots} {rs : Array Row} {i j : Nat}
 
-private def route (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
+def route (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
   | .inl j => ids[j]? = some i
   | .inr k => k = i ∧ i ∉ ids
 
@@ -21,7 +21,7 @@ private theorem forward (unique : ids.Nodup) (p : route ids i x) (q : route ids 
   · exact (p.2 (List.mem_of_getElem? q)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)
 
-private theorem backward (p : route ids i x) (q : route ids j x) : i = j := by
+theorem backward (p : route ids i x) (q : route ids j x) : i = j := by
   cases x
   · exact Option.some.inj (p.symm.trans q)
   · exact p.1.symm.trans q.1
@@ -56,7 +56,7 @@ theorem dispatch (allowed : Passable rs.size ids) (apart : ∀ i ∈ ids, i ∉ 
     simp only [List.mem_append,not_or] at keep
     exact ⟨i,⟨r,v⟩,frame_get.mpr ⟨keep.1,bank,same.symm.trans slot⟩,⟨rfl,keep.2⟩,.same _ _⟩
 
-private theorem received {vals kept : Slots} (retains : Retains vals kept)
+theorem received {vals kept : Slots} (retains : Retains vals kept)
     (unique : ids.Nodup) (actual : ids[j]? = some i) :
     Grows vals[j]! (CallSlots.restore ss ids kept)[i]! := by
   intro token ys owner
@@ -65,8 +65,24 @@ private theorem received {vals kept : Slots} (retains : Retains vals kept)
   apply retains j
   simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,slot] using owner
 
-/-- Restore in caller order. A bank absent from the serializing return
-    is dropped, and local banks are eligible to move to an output. -/
+theorem Picked.recover {us : Slots} (inputs : Picked ss ids args) (matching : Retains args us) (unique : ids.Nodup) :
+    Retains ss (restoreArgs (moveArgs ss ids) ids us) := by
+  unfold restoreArgs
+  rw [CallSlots.restore_eq]
+  intro i
+  by_cases here : i ∈ ids
+  · obtain ⟨j,at_⟩ := List.mem_iff_getElem?.mp here
+    intro token ys held
+    obtain ⟨v,prior,more⟩ := received matching unique at_ _ _ held
+    obtain ⟨xs,original,extent⟩ := inputs _ _ at_ _ _ prior
+    exact ⟨xs,original,Nat.le_trans extent more⟩
+  · have same : (CallSlots.restore (moveArgs ss ids) ids us)[i]! = (moveArgs ss ids)[i]! := by
+      simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,unsent here]
+    rw [same,Ownership.move_at,if_neg here]
+    exact .same _
+
+/-- Restore each forwarded position from its matching formal slot.
+    The callee can move a private bank into an output position. -/
 theorem receive (unique : ids.Nodup) (size : ids.length ≤ child.size)
     (values : Retains args us) :
     Flow (pair (frame args child) (frame ss rs (skip ++ ids))) n

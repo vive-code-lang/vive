@@ -13,13 +13,19 @@ namespace Vive.Core
 
 open Check
 
+/-- An operation can use a refusal suffix. Direct control instructions
+    carry their complete set of operands, including any named targets. -/
+def Check.refusalRequest (line : Line) :=
+  match line.words with
+  | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
+  | words => words.getLast? == some "?"
+
 /-- A standalone final `?` branches to an ordinary refusal. Share one return
     block, including an existing source `return err` when one is present. -/
 def Check.expandRefusals (d : Proc) : Proc := Id.run do
-  let propagates := fun (line : Line) => line.words.getLast? == some "?"
-  let some first := d.body.find? propagates | return d
+  let some first := d.body.find? refusalRequest | return d
   let target := d.body.findIdx? (·.words == ["return", "err"])
-  let body := d.body.map fun line => if propagates line then
+  let body := d.body.map fun line => if refusalRequest line then
     { line with content := line.words.dropLast ++ ["else", refusalLabel] } else line
   return { d with
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
@@ -30,7 +36,9 @@ def Check.expandRefusals (d : Proc) : Proc := Id.run do
   if let some origins := slot.origins then return .loan (← declaredLoan d origins)
   return .live
 
-private def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat := Id.run do
+namespace Check.Flow
+
+def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat := Id.run do
   let mut pending := parents
   let mut visited : Std.HashSet Nat := {}
   let mut kept := []
@@ -46,7 +54,7 @@ private def remainingParents (live : Live) (ending : List Nat) (parents : List N
 /-- An outgoing window keeps its immediate loans through the body. When
     intermediate local descriptors expire, transfer their outstanding
     result loans to the nearest surviving parents before ending them. -/
-private def retireWindows (results : List Nat) (live : Live) (op : Op) :
+def retireWindows (results : List Nat) (live : Live) (op : Op) :
     Option {out : Live // out.size = live.size} := Id.run do
   if results.isEmpty then return none
   let ending ← match op with
@@ -61,8 +69,6 @@ private def retireWindows (results : List Nat) (live : Live) (op : Op) :
         let prior := updated.getD ⟨live, rfl⟩
         updated := some ⟨prior.val.set! i (.fromOrigins first rest), by simpa [Array.set!] using prior.property⟩
   return updated
-
-namespace Check.Flow
 
 structure Payload where
   live : Live

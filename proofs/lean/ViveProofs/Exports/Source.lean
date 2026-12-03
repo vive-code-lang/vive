@@ -11,8 +11,8 @@ open Vive.Core Reference Native.ScalarC
 open Vive.C.Scalar
 open Vive.Compiler.Correspondence
 
-abbrev Artifact (source : Checked) (root : String) (action : Result Vive.C.Export) :=
-  Vive.Compiler.Rendered.Artifact source root action
+abbrev Artifact (source : Checked) (root : String) (action : Result Vive.C.Export) (family : BodyFamily := Bodies) :=
+  Vive.Compiler.Rendered.Artifact source root action family
 
 abbrev Certified (s : Surface.Selected input src catalog root) (r : Request) :=
   Artifact s.graph root (r.emit input root)
@@ -36,7 +36,13 @@ variable (c : Artifact source root action)
 /-- Run the complete C definitions witnessed in the product. The result
     carries the caller's memory for success and refusal. -/
 def Artifact.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
-  runExport c.call.text c.call.image.definition.text xs dst caller fuel
+  runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions
+
+theorem Artifact.append (bound : Carriers c.call.inputs xs) :
+    runExport c.call.text c.call.image.definition.text xs dst caller fuel (c.product.unit.definitions ++ more) =
+      c.run xs dst caller fuel := by
+  obtain ⟨_, typed⟩ := c.typed
+  exact extension c.call typed bound
 
 theorem Artifact.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid c.call.inputs xs = false) :
     c.run xs dst caller fuel = .returned false caller :=
@@ -68,7 +74,7 @@ private theorem Artifact.target_iff (bound : Carriers c.call.inputs xs) (good : 
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
-  simp only [Answer, completed_iff_exec c.call.image.selected]
+  simp only [Answer, AnswerWith, completed_iff_exec c.call.image.selected]
   have agree := c.agreement (m := m) (policy := policy) bound good dstReady
   constructor
   · rintro ⟨fuel, out, ran, observed⟩
@@ -96,7 +102,7 @@ theorem Certified.source_iff (bound : Carriers c.call.inputs xs) (good : valid c
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       ∃ slots, Specification.Completed s.whole.meaning root policy Provider.closed
         (arguments c.call.inputs xs) m () (some (ok,slots)) m () ∧ sourceResult c.call.inputs.length ok slots = bits := by
-  simpa only [Answer, Specification.completed_iff s.whole] using c.selected_iff bound good dstReady
+  simpa only [Answer, AnswerWith, Specification.completed_iff s.whole] using c.selected_iff bound good dstReady
 
 def Occurs (text source : String) := ∃ before after_ : String, source = before ++ text ++ after_
 
@@ -132,7 +138,7 @@ theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.definitions) :
     · exact .inl (first _)
     · exact .inr rest
 
-theorem Artifact.code (c : Artifact graph root action) :
+theorem Artifact.code (c : Artifact graph root action family) :
     Occurs c.call.text c.product.code ∧ Occurs c.call.image.definition.text c.product.code :=
   ⟨inUnit _ (List.mem_of_getLast? c.call.last), inUnit _ c.call.image.definition.member⟩
 

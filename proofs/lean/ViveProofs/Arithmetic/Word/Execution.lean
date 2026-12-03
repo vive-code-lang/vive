@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Word.Evaluation
 import ViveProofs.Arithmetic.Reachability
+import ViveProofs.Arithmetic.Physical
 
 /-!
 # Word operations in a typed graph
@@ -70,6 +71,16 @@ theorem execution_binary_iff (f : Frame)
         stack mem host result final state :=
   continuation_iff (advance_binary f site left right)
 
+private theorem destination (types : Typing.HasOperands g (.bin op dst lhs rhs)) : dst < g.slots.size := by
+  apply types.2.1 (.write, dst)
+  cases lhs <;> cases rhs <;> exact List.mem_singleton_self _
+
+private theorem stored_binary (f : Frame) (op : IR.Bin) (a b : UInt64) (inside : dst < f.slots.size) :
+    let value := meaning op a.toNat b.toNat
+    ∃ v, (successor f dst yes value).slots[dst]? = some (some (.word v)) ∧ v.toNat = value := by
+  refine ⟨op.eval a b, ?_, eval_eq ..⟩
+  simp [successor, ← eval_eq, Array.set!_eq_setIfInBounds, inside]
+
 private theorem update_binary (g : Typing.Env) (held : Typing.Frame) (op : IR.Bin) (dst : Nat) (a b : Arg) :
     Typing.result g held (.bin op dst a b) true = held.setIfInBounds dst ((g.roots dst).elim .live .loan) := by
   cases a <;> cases b <;> rfl
@@ -95,15 +106,44 @@ theorem reachable_binary (typed : Typing.WellTyped p root notes) (atSite : AtInt
     | reg _ => exact .tail _ (.head _))
   obtain ⟨b, right⟩ := arg (x := rhs) (by rintro i rfl; cases lhs <;> exact .head _)
   refine ⟨a, b, left, right, advance_binary f site left right, ?_, flow .success ?_⟩
-  · have inside : dst < f.slots.size := by
-      rw [aligned.1]
-      apply operands.2.1 (.write, dst)
-      cases lhs <;> cases rhs <;> exact List.mem_singleton_self _
-    refine ⟨op.eval a b, ?_, eval_eq ..⟩
-    simp [successor, ← eval_eq, Array.set!_eq_setIfInBounds, inside]
+  · apply stored_binary
+    rw [aligned.1]
+    exact destination operands
   · change IntegerFrame _ (Typing.result _ _ _ true) _
     rw [update_binary]
     exact aligned.put_word operands.1 _
+
+/-- At a site whose incoming frame has the physical representation
+    supplied by a typed prefix, both word operands are available.
+    The slot at the successor holds their exact mathematical result.
+    This includes each lane operation and reduction. -/
+theorem physical_binary (typed : Typing.WellTyped p root notes) (atSite : AtPhysicalFrame p root notes f)
+    (site : f.proc.code[f.pc]? = some (.step (.bin op dst lhs rhs) yes no)) :
+    ∃ a b, readArg f.slots lhs = .ok a ∧ readArg f.slots rhs = .ok b ∧
+      let value := meaning op a.toNat b.toNat
+      let next := successor f dst yes value
+      advance p policy f stack mem = .ok (.next next stack mem) ∧
+        (∃ v, next.slots[dst]? = some (some (.word v)) ∧ v.toNat = value) ∧
+        AtPhysicalFrame p root notes next := by
+  obtain ⟨s, aligned, types, reads, flow⟩ :=
+    AtFrame.instruction typed atSite site Typed.Realizes.weaken
+  have ready := Typed.wordArgs types reads rfl
+  operand_facts at ready
+  let matched := (aligned.retire (.bin op dst lhs rhs)).facts (args := #[])
+  obtain ⟨a, left⟩ := matched.word ready.2
+  obtain ⟨b, right⟩ := matched.word ready.1
+  refine ⟨a, b, left, right, advance_binary f site left right, ?_, flow .success ?_⟩
+  · apply stored_binary
+    rw [aligned.size, aligned.width]
+    exact destination types
+  · let g := Typing.env p f.proc.decl notes.plan
+    have dstTy : g.ty dst = .word := types.1
+    change Typed.Realizes g (Typing.result g s.frame _ true) _
+    rw [update_binary]
+    apply aligned.write
+    · cases g.roots dst <;> rfl
+    · rw [dstTy]
+      exact .word
 
 end Word
 end ViveProofs.Arithmetic

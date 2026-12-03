@@ -9,10 +9,16 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Shaped layout Matches Fact Facts)
 
-structure Cell (rs : List Record) (t : Ty) (state : SlotState) (v : Option Value) : Prop where
+variable {resources : Resources}
+
+theorem byte_layout (bytes : Ty.isByteView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+
+def partitionState (state : SlotState) := state matches .partitioned ..
+
+structure Cell [Resources] (rs : List Record) (t : Ty) (state : SlotState) (v : Option Value) : Prop where
   present : state ≠ .maybeScalar → v.isSome = occupied state
   typed : ∀ x, v = some x → Shaped rs (layout rs t) x
-  partition : (state matches .partitioned ..) → t.isWindow = false
+  partition : partitionState state → t.isWindow = false
 
 theorem Cell.vacant : Cell rs t .vacant none :=
   ⟨fun _ => rfl, fun _ h => by contradiction, fun h => by contradiction⟩
@@ -36,10 +42,19 @@ theorem Cell.weaken (cell : Cell rs slot.ty old v) (weak : Weakens slot old now)
     obtain ⟨_, rfl, h⟩ := cell.get before
     exact .live after h
 
-structure Realizes (g : Env) (f : Frame) (s : Slots) : Prop where
+structure Realizes [Resources] (g : Env) (f : Frame) (s : Slots) : Prop where
   width : f.size = g.slots.size
   size : s.size = f.size
   slot : ∀ i : Nat, Cell g.records (g.ty i) f[i]! s[i]!
+
+theorem Realizes.extend {a b : Resources} (h : @Realizes a g f s) (weak : a.Extension b) : @Realizes b g f s := by
+  obtain ⟨width, size, slots⟩ := h
+  refine ⟨width, size, fun i => ?_⟩
+  obtain ⟨live, item, part⟩ := slots i
+  exact ⟨live, fun v eq => (item v eq).extend weak, part⟩
+
+theorem Realizes.forget (h : Realizes g f s) : @Realizes Resources.unrestricted g f s :=
+  h.extend resources.unrestrict
 
 theorem Realizes.weaken (state : Realizes g f s) (fit : Fits g f next) : Realizes g next s := by
   refine ⟨fit.2.1, state.size.trans (fit.1.trans fit.2.1.symm), fun i => ?_⟩
@@ -71,6 +86,20 @@ theorem Realizes.read (h : Realizes g f s) (live : Holds f i true) :
   obtain ⟨cell, hit, ready⟩ := live
   obtain ⟨x, atSlot, typed⟩ := (h.slot i).get (by simpa [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, hit] using ready)
   exact ⟨_, by simp only [liveAt, ← CallInventory.value_eq_join, atSlot], typed⟩
+
+theorem Realizes.byteRegion (h : Realizes g f s) (kind : layout g.records (g.ty i) = .bytes)
+    (read : readByteView s i = .ok v) : Resources.bytes v.region := by
+  have value := (h.slot i).typed _ (view_slot read)
+  rw [kind] at value
+  cases value
+  assumption
+
+theorem Realizes.textRegion (h : Realizes g f s) (kind : g.ty i = .host .text)
+    (read : readByteView s i = .ok v) : Resources.text v := by
+  have value := (h.slot i).typed _ (view_slot read)
+  rw [kind] at value
+  cases value
+  assumption
 
 theorem Realizes.presence (h : Realizes g f s) (specified : Holds f i b) : s[i]!.isSome = b := by
   cases b with
@@ -155,5 +184,10 @@ theorem live_fact (h : Holds f i true) : (row g f)[i]! = .data (layout g.records
   obtain ⟨bound, rfl⟩ := Array.getElem?_eq_some_iff.mp seen
   rw [getElem!_pos (row g f) i (by simpa [row] using bound)]
   simp only [row, Array.getElem_ofFn, Fin.getElem_fin, live, if_true]
+
+
+def Preserves [Resources] (g : Env) (op : Op) : Prop :=
+  ∀ {f s policy m out}, Realizes g f s → HasOperands g op → Reads g f op → runOp policy s m op = .ok out →
+    Realizes g (result g f op out.ok) out.slots
 
 end Vive.Core.Reference.Typed

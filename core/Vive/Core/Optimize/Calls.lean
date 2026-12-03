@@ -36,7 +36,7 @@ private def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : Stri
 
 /-- A jump or a tail transfer performs no work before its callee. Other
     instructions can have observable effects even when their return is known. -/
-private def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
+def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
   unless p.procs.any (fun q => Parallel.hasGate q) do return {}
   let procs := p.procs.toArray
   let ids := Std.HashMap.ofList (p.procs.zipIdx.map fun (q,id) => (q.decl.name,id))

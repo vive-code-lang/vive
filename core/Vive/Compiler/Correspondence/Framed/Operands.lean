@@ -30,6 +30,30 @@ def constructorType? (key : String) (expected : Option String) : Read (Option (S
   let c ← read
   return Surface.Frame.constructorType? c.source.environment.shapes c.calls.nominals key expected
 
+def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
+  let shapes := (← read).source.environment.shapes
+  let s ← get
+  let lookup := fun n => s.types[s.scope.names.place n]?.bind shapes.hostType?
+  let member := fun record field =>
+    match (shapes.hostField? record field).bind shapes.hostType? with
+    | some ty => .ok ty
+    | none => .error s!"unknown host field {record}.{field}"
+  liftM (Surface.Host.resolveWith member lookup e)
+
+def hostStorage? (e : Expr) : Read (Option String) :=
+  return (← hostPath? e).bind (Surface.Host.storage ·.type)
+
+def indexed? (base : Expr) : Read (Option (String × String)) := do
+  let some parts := path base | return none
+  let some ty ← typeOf (".".intercalate parts) | return none
+  return (← read).source.environment.shapes.indexed? ty
+
+def decimals : Expr → Bool
+  | .name t => t.isDecimal
+  | .unary _ x => decimals x
+  | .binary _ x y => decimals x && decimals y
+  | _ => false
+
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
   | .unary op arg => do
@@ -40,23 +64,25 @@ def typeFor : Expr → Read String
     if op.text == "-" then return ← typeFor arg
     return "word"
   | .name n => do
+    if n.isDecimal then return "f64"
     let ty := (← typeOf n.text).getD "word"
-    if ← fixed ty then return ty
+    if (← floating ty) || (← fixed ty) || ((← read).source.environment.shapes.hostType? ty).isSome then return ty
     return "word"
   | e@(.field ..) => do
+    if let some ty ← hostStorage? e then return ty
     let (root, fields) ← address e
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
-  | .index base .. => do
-    let some keys := path base | return "word"
-    let ty := (← typeOf (".".intercalate keys)).getD ""
-    let shape := (← read).source.environment.shapes.indexed? ty
-    return (shape.map Prod.snd).getD "word"
+  | e@(.index base ..) => do
+    if let some ty ← hostStorage? e then return ty
+    return ((← indexed? base).map Prod.snd).getD "word"
   | .binary op a b => do
     if (Surface.comparison? op.text).isNone then
       let left ← typeFor a
       if ← fixed left then return left
       let right ← typeFor b
       if ← fixed right then return right
+      if left == "f32" || right == "f32" then return "f32"
+      if left == "f64" || right == "f64" then return "f64"
     return "word"
   | .call t _ => do
     let target := resolveTarget (← read) t.text
@@ -83,7 +109,7 @@ def boolWord (site : Site) (src : String) : Read String := do
 
 def borrow (site : Site) (e : Expr) (target : Option String) : Read String := do
   let (root, fields) ← address e
-  let dst ← result target (← borrowType e)
+  let dst ← match target with | some n => pure n | none => temporary (← borrowType e)
   effect site (if fields.isEmpty then "ref.local" else "borrow.place") ([dst, root] ++ fields)
   return dst
 
@@ -175,13 +201,17 @@ private def aliasesPlace : Expr → Bool
   | .call n _ => ["word", "Word"].contains n.text
   | _ => false
 
+private def scalarType? (place : String) : Read (Option String) := do
+  let some ty ← typeOf place | return none
+  if ["word", "bool", "u8"].contains ty || (← fixed ty) || (← floating ty) then return some ty
+  return none
+
 /-- Keep evidence of the read even when the source needs no copy. The
     validator checks stability over the entire intervening expression. -/
 def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRead := do
   let start := (← get).program.commands.size
   if needed && aliasesPlace e then
-    let some ty ← typeOf src | return {place := src, saved := src, start}
-    if ["word", "bool", "u8"].contains ty || (← fixed ty) || (← floating ty) then
+    if let some ty ← scalarType? src then
       let saved ← temporary ty
       effect e.site (if ty == "word" then "set" else "dup") [saved, src]
       return {place := src, saved, start}
@@ -197,7 +227,7 @@ def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.Scala
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size
   for x in xs do
-    if x.start < stop && (← typeOf x.place).isSome then
+    if x.start < stop && (← scalarType? x.place).isSome then
       modify fun s => {s with program := {s.program with reads := s.program.reads.push {x with stop}}}
 
 end Vive.Compiler.Correspondence.Framed

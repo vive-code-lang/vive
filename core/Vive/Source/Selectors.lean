@@ -8,6 +8,7 @@ namespace Vive.Source
 def selector (op : String) (index : Nat) : Bool :=
   match op with
   | "borrow.place" | "read.place" => index ≥ 3
+  | "view.project" => index ≥ 4
   | "field" | "ref.field" | "slots.exchange_field" | "bytes.write" => index == 3
   | "bytes.read" | "slice.read" => index == 4
   | "inject" | "case" | "bool-set" => index == 2

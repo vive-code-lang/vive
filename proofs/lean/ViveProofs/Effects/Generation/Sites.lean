@@ -51,6 +51,20 @@ theorem mapped (h : Writes project expected step) (source : SiteMap α) (k : Key
   | none => left; simp
   | some x => exact .inr ⟨x,Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr value⟩
 
+
+/-- Rebuilding a map by key retains the same support. -/
+theorem rebuild (source : SiteMap α) (f : Key → α → β) (k : Key) :
+    (source.fold (fun m i x => m.insert i (f i x)) ({} : SiteMap β))[k]? = source[k]?.map (f k) := by
+  let step := fun (m : SiteMap β) i x => (pure (m.insert i (f i x)) : Pass Unit (SiteMap β))
+  have writes : Writes id f step := by
+    intro _ _ _ _ _ _ ok
+    cases ok
+    exact ⟨_,rfl,rfl⟩
+  have read : Reads (source.foldM step {}) () (source.fold (fun m i x => m.insert i (f i x)) {}) () := by
+    rw [Std.HashMap.foldM_eq_foldlM_toList, Std.HashMap.fold_eq_foldl_toList]
+    simp [step,List.foldlM_pure]
+  simpa using mapped (step := step) writes source k read
+
 theorem resolved (row : Inferred) (ok : Reads row.resolveSites q xs z) (k : Key) :
     xs[k]?.map ExprInfo.call = row.exprs[k]?.map Prod.snd := by
   apply mapped (expected := fun _ item => item.2) (source := row.exprs) (ok := ok)

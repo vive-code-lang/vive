@@ -56,14 +56,15 @@ structure Growth (q z : Snapshot old) : Prop where
   language : language z = language q
   size : width q ≤ width z
   bounded : bounded z
+  replacements : z.deferred = q.deferred
   todo : q.pending.queue.todo ⊆ z.pending.queue.todo
   retains : ∀ σ, fits z σ → fits q σ
 
 theorem Growth.refl {q : Snapshot old} (h : Discovery.bounded q) : Growth (old := old) q q :=
-  ⟨rfl, Nat.le_refl _, h, fun _ hx => hx, fun _ hx => hx⟩
+  ⟨rfl, Nat.le_refl _, h, rfl, fun _ hx => hx, fun _ hx => hx⟩
 
 theorem Growth.then (h : Growth q z) (k : Growth z w) : Growth q w :=
-  ⟨k.language.trans h.language, Nat.le_trans h.size k.size, k.bounded,
+  ⟨k.language.trans h.language, Nat.le_trans h.size k.size, k.bounded, k.replacements.trans h.replacements,
     fun _ hx => k.todo (h.todo hx), fun _ hx => h.retains _ (k.retains _ hx)⟩
 
 abbrev Relation (α : Type) := Assignment → α → Prop

@@ -1,0 +1,132 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Lexer.Classes
+
+/-! Source characters in a complete lexical-class spelling. Unquoted
+    names and numeric operands use ASCII; quoted operands keep the
+    whole delimited span through tokenization. -/
+namespace ViveProofs.Grammar.Lexer
+open Vive.Surface (Token Site lexMixed)
+
+def WordChar (c : Char) := Lexical.Initial c ∨ Digit false c ∨ c ∈ ['+', '-', '.']
+
+instance (c : Char) : Decidable (WordChar c) := by unfold WordChar Lexical.Initial; infer_instance
+
+def BareWord (text : String) := text.toList ≠ [] ∧ Run WordChar text.toList
+
+def Quoted (text : String) := ∃ c cs, text.toList = c :: cs ∧ Quote c ∧ ThroughQuote c cs
+
+private theorem digit_char (d : Digit hex c) : WordChar c := by
+  rcases d with number | ⟨_,upper | lower⟩
+  · exact .inr (.inl (.inl number))
+  · exact .inl (.inl ⟨upper.1, Nat.le_trans upper.2 (by decide)⟩)
+  · exact .inl (.inr (.inl ⟨lower.1, Nat.le_trans lower.2 (by decide)⟩))
+
+private theorem tail_chars (tail : DigitTail hex xs) : Run WordChar xs := by
+  induction tail with
+  | nil => simp [Run]
+  | digit d _ ih => exact List.forall_mem_cons.mpr ⟨digit_char d, ih⟩
+  | separated d _ ih => exact List.forall_mem_cons.mpr ⟨by decide,List.forall_mem_cons.mpr ⟨digit_char d,ih⟩⟩
+
+private theorem digit_chars (d : Digits hex xs) : xs ≠ [] ∧ Run WordChar xs := by
+  cases xs with
+  | nil => contradiction
+  | cons _ _ => exact ⟨by simp,List.forall_mem_cons.mpr ⟨digit_char d.1,tail_chars d.2⟩⟩
+
+theorem numeral_bare {text : String} (h : Numeral text.toList) : BareWord text := by
+  unfold BareWord
+  generalize text.toList = xs at *
+  cases h with
+  | decimal d => exact digit_chars d
+  | hex d =>
+    exact ⟨by simp,List.forall_mem_cons.mpr ⟨by decide,List.forall_mem_cons.mpr ⟨by decide,(digit_chars d).2⟩⟩⟩
+
+theorem name_bare (name : Lexical.Name text hyphen) : BareWord text := by
+  rcases text with ⟨_ | ⟨c,cs⟩⟩
+  · contradiction
+  · refine ⟨by simp, List.forall_mem_cons.mpr ⟨.inl name.1,?_⟩⟩
+    intro d m
+    rcases name.2 d m with letter | number | ⟨_,rfl⟩
+    · exact .inl letter
+    · exact .inr (.inl (.inl number))
+    · decide
+
+theorem float_bare (h : Lexical.Floating text) : BareWord text := by
+  obtain ⟨_,_,eq,_⟩ := h.initial
+  refine ⟨by rw [eq]; simp, ?_⟩
+  intro c m
+  rcases h.alphabet c m with d | mark
+  · exact digit_char d
+  · exact (by decide : ∀ x ∈ ['_', '.', 'e', 'E', '+', '-'], WordChar x) c mark
+
+/-- The six external spelling classes of the EBNF have either a
+    delimited spelling or a nonempty ASCII word. -/
+theorem class_form {t : Token} (h : Lexical.vocabulary.token kind t) : BareWord t.text ∨ Quoted t.text := by
+  unfold Lexical.vocabulary at h
+  dsimp only at h
+  split at h
+  · exact .inl (name_bare ((Lexical.ident_iff t).mp h).1)
+  · exact .inl (numeral_bare ((Lexical.int_iff t).mp h))
+  · exact .inl (float_bare ((Lexical.float_iff t).mp h))
+  · obtain ⟨_,_,eq,body⟩ := (Lexical.string_iff t).mp h
+    exact .inr ⟨_,_,eq,by decide,body.quoted⟩
+  · obtain ⟨_,line,_,eq,body⟩ := (Lexical.byte_string_iff t).mp h
+    rw [eq] at line
+    exact .inr ⟨_,_,eq,by decide,body.quoted (List.forall_mem_cons.mp line).2⟩
+  · rcases (Lexical.core_name_iff t).mp h with name | ⟨_,eq,body⟩
+    · exact .inl (name_bare name)
+    · exact .inr ⟨_,_,eq,by decide,body⟩
+  · contradiction
+
+private theorem WordChar.route (piece : WordChar c) : select true c rest = .token := by
+  let specials := ['\n',' ','\t','\r','#','/','"','`']
+  have all : ∀ d ∈ specials, ¬ WordChar d := by decide
+  have diff : ∀ d ∈ specials, c ≠ d := fun _ hit eq => all _ hit (eq ▸ piece)
+  simp [specials] at diff
+  simp [select, Quote, diff]
+
+private theorem WordChar.single (piece : WordChar c) : Lexeme true [c] := by
+  rcases piece with init | digit | mark
+  · exact .name ⟨init,by simp⟩
+  · exact .number (.integer (.decimal ⟨digit,.nil⟩))
+  · exact .punctuation (.one (.inl ((by decide : ∀ x ∈ ['+', '-', '.'], x ∈ singles) _ mark)))
+
+/-- A sequence entirely in the unquoted alphabet has a scan with
+    no skipped trivia and its pieces concatenate to the original text. -/
+private theorem Scan.join (h : Scan true path site xs result) (all : Run WordChar xs) :
+    ∃ body : List Token, result = .ok (body ++ [(advance site xs).token "<eof>"]) ∧
+      xs = body.flatMap (fun t => t.text.toList) := by
+  induction h with
+  | eof => exact ⟨[],rfl,rfl⟩
+  | @reject c cs site miss =>
+    have first := all _ (List.mem_cons_self ..)
+    rw [first.route] at miss
+    exact (miss [c] cs rfl first.single).elim
+  | @consume c cs piece rest site result best nonempty next ih =>
+    have first := all _ (List.mem_cons_self ..)
+    have suffix : Run WordChar rest := by
+      rw [best.split] at all
+      exact (List.forall_mem_append.mp all).2
+    obtain ⟨body,ok,same⟩ := ih suffix
+    refine ⟨site.token (String.mk piece) :: body,?_,?_⟩
+    · rw [first.route,ok,best.split,advance_append]
+      rfl
+    · rw [List.flatMap_cons,←same,best.split]
+      rfl
+
+def endToken (line : Nat) (text : String) := (advance (.atPosition line 1) text.toList).token "<eof>"
+
+theorem BareWord.tokens (h : BareWord text) (path : String) (line : Nat) :
+    ∃ body : List Token, lexMixed path text line = .ok (body ++ [endToken line text]).toArray ∧ body ≠ [] ∧
+      text.toList = body.flatMap (fun t => t.text.toList) := by
+  obtain ⟨body,ok,parts⟩ := ((lexMixed_iff (source := text) (line := line) (path := path)).mp rfl).join h.2
+  have full : body ≠ [] := fun e => h.1 (by rw [parts,e]; rfl)
+  exact ⟨body,lexMixed_ok_iff.mpr (lexMixed_iff.mp ok),full,parts⟩
+
+theorem Quoted.tokens (q : Quoted text) (path : String) (line : Nat) :
+    lexMixed path text line = .ok #[(Site.atPosition line 1).token text,endToken line text] := by
+  apply lexMixed_ok_iff.mpr
+  obtain ⟨c,cs,eq,mark,tail⟩ := q
+  rw [←List.append_nil text.toList,eq,Scan.quoted_iff mark tail,←eq]
+  exact ⟨_,.eof,rfl⟩
+
+end ViveProofs.Grammar.Lexer

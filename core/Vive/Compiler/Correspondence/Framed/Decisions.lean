@@ -18,14 +18,17 @@ def successors : Route → String × String
 def Input.word (x : Input) : Read String :=
   x.eval none >>= boolWord x.term.site
 
-private def Input.signed (x : Input) (other : Expr) (dst : Option String) : Read String := do
+def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String := do
+  if decimals x.term then
+    if let some ty := (← dst.mapM floatPlace?).join then return ← x.eval (some (← temporary ty))
+    if (← typeFor other) == "f32" then return ← x.eval (some (← temporary "f32"))
   if let some lit := negative? x.term then
     if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
   x.word
 
 def Input.pair (a b : Input) (dst : Option String := none) : Read (String × String) := do
-  let held ← holdBefore a.term (← a.signed b.term dst) b.term
-  let y ← b.signed a.term dst
+  let held ← holdBefore a.term (← a.number b.term dst) b.term
+  let y ← b.number a.term dst
   consumes [held]
   return (held.saved, y)
 

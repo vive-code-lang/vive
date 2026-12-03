@@ -11,18 +11,6 @@ structure ModuleParts where
 namespace Parser
 open scoped Pass.Recursion
 
-/-- Collect the value declarations in order while threading the separate
-place unit. A declaration owned by the frame reader updates the state only. -/
-@[specialize] def collect (more : Token → Bool) (initial : β) (read : β → Parse (Option α × β)) :
-    Parse (Array α × β) := do
-  let mut state := initial
-  let mut xs := #[]
-  while more (← peek) do
-    let (value,updated) ← read state
-    state := updated
-    if let some x := value then xs := xs.push x
-  return (xs,state)
-
 def importStep (file : Option String) (mixed : Bool) (places : Frame.Pending) :
     Parse (Option ImportDecl × Frame.Pending) := do
   if mixed && (← peekAt 1).text.startsWith "\"" then

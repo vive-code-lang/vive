@@ -35,7 +35,7 @@ private theorem initial (c : Char) : (c.isAlpha || c == '_') = true ↔ Initial 
   rw [or_assoc]
   rfl
 
-private theorem subsequent (c : Char) (h : Bool) :
+theorem subsequent_iff (c : Char) (h : Bool) :
     (c.isAlphanum || c == '_' || (h && c == '-')) = true ↔ Subsequent c h := by
   simp only [Char.isAlphanum, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     Subsequent, ← initial]
@@ -57,6 +57,6 @@ theorem name_iff (text : String) (allowHyphen := false) :
     have tail : Text.Suffix s (s.next 0).byteIdx cs := suffix.next_tail
     have full : (!s.isEmpty) = true := by simp [String.isEmpty, suffix.not_end.symm]
     simp only [Vive.Identifier.valid, first, suffix.drop_one, full, Bool.true_and, Bool.and_eq_true, initial,
-      Substring.all, Substring.any, Bool.not_eq_true', tail.all, subsequent]
+      Substring.all, Substring.any, Bool.not_eq_true', tail.all, subsequent_iff]
 
 end ViveProofs.Grammar.Lexical

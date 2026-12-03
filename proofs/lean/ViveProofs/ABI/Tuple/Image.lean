@@ -9,28 +9,7 @@ namespace ViveProofs.ABI.Tuple
 open Vive.C.Scalar
 open Vive.Compiler.ValueABI (Words)
 
-structure Shape (a : TupleAdapter) (symbol : String) (byValue : Bool) (n k : Nat) (tests : List Expr) : Prop where
-  named : a.name = symbol
-  resultStyle : a.byValue = byValue
-  inputs : a.inputs.map Variable.ty = List.replicate n .u64
-  outputs : a.count = k
-  checks : a.checks = tests
-  ranges : a.ranges = required a
-
-structure Image (text symbol : String) (byValue : Bool) (n k : Nat) (tests : List Expr) where
-  adapter : TupleAdapter
-  parsed : Parser.Tuple.parse text = some adapter
-  shape : Shape adapter symbol byValue n k tests
-
-def inspect (text symbol : String) (byValue : Bool) (n k : Nat) (tests : List Expr := []) :
-    Except String (Image text symbol byValue n k tests) :=
-  match found : Parser.Tuple.parse text with
-  | none => .error s!"{symbol}: expected a complete word tuple adapter"
-  | some a =>
-    if h : a.name = symbol ∧ a.byValue = byValue ∧ a.inputs.map Variable.ty = List.replicate n .u64 ∧
-        a.count = k ∧ a.checks = tests ∧ a.ranges = required a then
-      .ok ⟨a,found,h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1,h.2.2.2.2.2⟩
-    else .error s!"{symbol}: inconsistent C parameters, tests or results"
+export Vive.Compiler.ValueABI.Rendered (Shape Image inspect)
 
 def args (w : Words) (n : Nat) : List Int := (List.range n).map fun i => (w i).toNat
 

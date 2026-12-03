@@ -20,6 +20,31 @@ def Item.op (counter : Nat) : Item → Op
   | .byte dst src => .byteLoad dst src (.reg counter) .u8
   | .word dst src => .load dst src (.reg counter)
 
+/-- Choose what counts as delivery during a visit. A counted source
+    exposes the counter at entry. A framed binder or designated call
+    can receive its item later in the iteration. -/
+inductive Delivery where
+  | counter
+  | item (source : Item)
+  | row (source : Row)
+  | call (worker : String)
+  deriving Repr
+
+def Delivery.watches (worker : Option String) : Delivery → Bool
+  | .call name => worker == some name
+  | _ => false
+
+@[simp] theorem Delivery.watches_none (d : Delivery) : d.watches none = false := by
+  cases d <;> rfl
+
+def targetOp : Op → Option String
+  | .call name .. => some name
+  | _ => none
+
+def targetEvent : Event → Option String
+  | .declined call | .returned call .. => some call.name
+  | _ => none
+
 structure Range where
   first : Arg
   limit : Nat
@@ -28,17 +53,28 @@ structure Range where
   body : Nat
   advance : Nat
   stop : Nat
-  item : Option Item
-  row : Option Row := none
+  delivery : Delivery
   deriving Repr
+
+def Range.item (r : Range) : Option Item :=
+  match r.delivery with
+  | .item it => some it
+  | _ => none
+
+def Range.row (r : Range) : Option Row :=
+  match r.delivery with
+  | .row row => some row
+  | _ => none
+
+def Range.delayed (r : Range) := !(r.delivery matches .counter)
 
 def Range.seed (r : Range) := r.test - 1
 
 /-- Extra local transfers in the order proof handle record fields and loans.
     Neither the counter nor its captured limit may be one of their destinations. -/
-def privateWord (s : Script) (i : Nat) :=
+def privateSlot (s : Script) (i : Nat) :=
   s.products.products.all (fun p => i != p.parent && !p.fields.contains i) &&
-  !(s.frame.slots[i]?.any (·.ty.isLoan)) &&
+  !transfer s (.endLoans [i]) &&
   s.forms.all fun stmt => match stmt with
     | .effect (.lendOctets _ src) _ => src != i
     | _ => true
@@ -47,7 +83,7 @@ def Range.reserved (r : Range) (s : Script) (size : Nat) : Prop :=
   r.index < size ∧ r.index ≠ r.limit ∧
   r.seed < r.test ∧ r.test < r.body ∧ r.body ≤ r.advance ∧ r.advance + 1 < r.stop ∧
   (∀ item ∈ r.item.toList, item.dst < size ∧ r.body < r.advance) ∧
-  privateWord s r.index ∧ privateWord s r.limit
+  privateSlot s r.index ∧ privateSlot s r.limit
 
 instance : Decidable (Range.reserved r s size) := by unfold Range.reserved; infer_instance
 
@@ -67,10 +103,10 @@ def Range.rows (r : Range) (s : Order.Program) (size : Nat) : Prop :=
     row.offsets.matchesWorker s.graph (row.offsets.symbol s.context.named) ∧
     row.payload.matchesWorker s.graph (row.payload.symbol s.context.named) ∧
     row.offsets.words.size < 2^64 ∧ 3 ≤ r.seed ∧ r.body+1 < r.advance ∧
-    r.limit < size ∧ row.dst < size ∧ r.item.isSome ∧
+    r.limit < size ∧ row.dst < size ∧
     row.dst ≠ r.index ∧ row.dst ≠ r.limit ∧
     r.first ≠ .reg r.index ∧ r.first ≠ .reg r.limit ∧
-    privateWord s.script row.dst ∧ onRegister (privateWord s.script) r.first
+    privateSlot s.script row.dst ∧ onRegister (privateSlot s.script) r.first
 
 instance : Decidable (Range.rows r s size) := by unfold Range.rows; infer_instance
 
@@ -134,15 +170,19 @@ def RowPoint.after (ok : Bool) : RowPoint → Phase
 
 def Range.directAfter (r : Range) (pc : Nat) (op : Op) (ok : Bool) (phase : Phase) : Phase :=
   if pc = r.seed then .ready
-  else if pc = r.test then if ok then (if r.item.isSome then .binding else .running) else .outside
+  else if pc = r.test then if ok then (if r.delayed then .binding else .running) else .outside
   else if pc = r.advance then .ready
   else if pc = r.body ∧ r.item.isSome then if ok then .running else .outside
   else if r.stableAt op phase then phase else .outside
 
-def Range.after (r : Range) (pc : Nat) (op : Op) (ok : Bool) (phase : Phase) :=
+def Range.normalAfter (r : Range) (pc : Nat) (op : Op) (ok : Bool) (phase : Phase) :=
   match r.rowAt pc with
   | some (_,point) => point.after ok
   | none => r.directAfter pc op ok phase
+
+def Range.after (r : Range) (pc : Nat) (op : Op) (ok : Bool) (phase : Phase) :=
+  if r.delivery.watches (targetOp op) then if ok then Phase.running else .outside
+  else r.normalAfter pc op ok phase
 
 def Range.binding (r : Range) (s : Order.Program) (phase : Phase) : Prop :=
   ∀ item ∈ r.item.toList, phase = .binding ∧ r.stable (item.op r.index) ∧
@@ -167,12 +207,22 @@ def instructionOp : Instr → Option Op
   | .step op .. => some op
   | _ => none
 
-def Range.control (r : Range) (s : Order.Program) (pc : Nat) (phase : Phase) : Prop :=
+def Range.normalControl (r : Range) (s : Order.Program) (pc : Nat) (phase : Phase) : Prop :=
   match r.rowAt pc with
   | some (row,point) => point.entered phase ∧ (s.read pc).bind instructionOp = some (point.op r row s.context.named)
   | none => r.directControl s pc phase
 
-instance : Decidable (Range.control r s pc phase) := by unfold Range.control; split <;> infer_instance
+instance : Decidable (Range.normalControl r s pc phase) := by unfold Range.normalControl; split <;> infer_instance
+
+def Range.dispatch (r : Range) (instr : Option Instr) (phase : Phase) : Bool :=
+  match instr with
+  | some (.step op ..) => !r.delivery.watches (targetOp op) || (phase == .binding && r.stable op)
+  | _ => true
+
+def Range.control (r : Range) (s : Order.Program) (pc : Nat) (phase : Phase) : Prop :=
+  r.normalControl s pc phase ∧ r.dispatch (s.read pc) phase
+
+instance : Decidable (Range.control r s pc phase) := by unfold Range.control; infer_instance
 
 def Range.at (r : Range) (dst : Nat) (phase : Phase) := if dst = r.stop then Phase.outside else phase
 

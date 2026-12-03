@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProcedureNames
+import Vive.Compiler.Package.Names
+import Vive.Core.Check.Names
 import ViveProofs.Specification.Inventory
 import ViveProofs.Specification.FileReader
 
@@ -46,6 +49,14 @@ theorem ModuleCertificate.input_eq (c : ModuleCertificate files configure) (root
     (c.get root member).translation.input = c.input :=
   Except.ok.inj ((c.get root member).translation.loaded.symm.trans c.admitted)
 
+/-- Each member name denotes one compiled procedure, including private workers. -/
+theorem ModuleCertificate.distinct (c : ModuleCertificate files configure) : c.roots.Nodup :=
+  Inventory.names_unique (fromFiles_unique c.admitted)
+
+theorem ModuleCertificate.lookup (c : ModuleCertificate files configure) (mem : q ∈ c.input.procs) :
+    c.input.findProc? q.decl.name = some q :=
+  findDecl?_named (fromFiles_unique c.admitted) mem
+
 abbrev PackageEntry (units : List Package.Unit) (sources : List Package.Admitted) (root : String) :=
   Verified fun t : Packages.Translation units sources root => Certificate t.selected
 
@@ -81,6 +92,18 @@ theorem PackageModuleCertificate.input_eq (c : PackageModuleCertificate units so
     (member : root ∈ c.roots) : (c.get root member).translation.input = c.input :=
   Except.ok.inj ((c.get root member).translation.linked.symm.trans c.admitted)
 
+theorem PackageModuleCertificate.input_names (c : PackageModuleCertificate units sources identity) :
+    c.input.procs.map (·.decl.name) = Package.procedureNames units :=
+  (Package.link_exact c.admitted).1
+
+theorem PackageModuleCertificate.distinct (c : PackageModuleCertificate units sources identity) :
+    c.roots.Nodup :=
+  Inventory.names_unique (Package.link_unique c.admitted)
+
+theorem PackageModuleCertificate.lookup (c : PackageModuleCertificate units sources identity)
+    (mem : q ∈ c.input.procs) : c.input.findProc? q.decl.name = some q :=
+  findDecl?_named (Package.link_unique c.admitted) mem
+
 abbrev ClientEntry (snapshot : Supplied.Snapshot) (root : String) :=
   Verified fun t : Supplied.Translation snapshot root => Certificate t.selected
 
@@ -110,5 +133,19 @@ theorem clientModule_failure {s : Supplied.Snapshot} (h : s.compile = .ok input)
 theorem ClientModuleCertificate.input_eq (c : ClientModuleCertificate s) (root) (member : root ∈ c.roots) :
     (c.get root member).translation.input = c.input :=
   Except.ok.inj ((c.get root member).translation.compiled.symm.trans c.admitted)
+
+theorem ClientModuleCertificate.input_unique (c : ClientModuleCertificate s) :
+    (c.input.program.procs.map (·.decl.name)).Nodup := by
+  have loaded : s.compile = .ok c.input := c.admitted
+  obtain ⟨provider,_,loaded⟩ := Result.bind_ok loaded
+  obtain ⟨_,_,loaded⟩ := Result.bind_ok loaded
+  exact provider.bind_unique loaded
+
+theorem ClientModuleCertificate.distinct (c : ClientModuleCertificate s) : c.roots.Nodup :=
+  Inventory.names_unique c.input_unique
+
+theorem ClientModuleCertificate.lookup (c : ClientModuleCertificate s) (mem : q ∈ c.input.program.procs) :
+    c.input.program.findProc? q.decl.name = some q :=
+  findDecl?_named c.input_unique mem
 
 end ViveProofs.Specification

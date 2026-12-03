@@ -11,6 +11,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (ScalarInputs IntegerOperand WordOperand layout layout_integer Layout Fact Shaped scalarPlace)
 
+variable {resources : Resources}
+
 private theorem int_arg (domain : t.intDomain? = some src) (type_ : Env.intArg g t src assign x)
     (regs : ∀ i ∈ registers x, Holds f i true) : IntegerOperand (row g f) x := by
   cases x with
@@ -52,7 +54,7 @@ theorem scalar_inputs (types : HasOperands g (.scalar d expr)) (reads : Reads g 
 theorem Realizes.scalarResult (state : Realizes g f s)
     (types : HasOperands g (.scalar d expr)) (reads : Reads g f (.scalar d expr)) :
     ∃ value, Reference.scalarResult s expr = .ok value :=
-  (state.facts (args := #[])).scalarResult (scalar_inputs types reads)
+  (state.forget.facts (args := #[])).scalarResult (scalar_inputs types reads)
 
 
 private theorem stored_kind (k : Layout) : (Fact.store k).kind = some k := by cases k <;> rfl

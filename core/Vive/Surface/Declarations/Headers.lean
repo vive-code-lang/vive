@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax.Declarations
+import Vive.Surface.Syntax.Lists
 
 /-! Value declaration headers, through the token immediately before a
     function's implementation. The scoped parser loops expose their
@@ -12,30 +13,12 @@ def signedNumber : Parse Int := do
   let n : Int := Int.ofNat (← number (← take))
   return if neg then -n else n
 
-def duplicate (t : Token) (what : String) : Parse α :=
-  parseError t "S_DUPLICATE" what
-
 def parseDomain (n : Token) : Parse DeclValue := do
   expect "="; let low ← signedNumber; expect ".."; let high ← signedNumber; expect ";"
   if low > high then parseError n "S_DOMAIN" "domain lower bound exceeds upper bound"
   if (low < 0 && (low < -(2^63) || high >= 2^63)) || high >= 2^64 then
     parseError n "S_UNSUPPORTED" "domain exceeds its signed or unsigned word carrier"
   return .domain low high
-
-/-- A nonempty list. A comma commits the parser to one more item. -/
-@[specialize] def commaList (item : Parse α) : Parse (Array α) := do
-  let mut xs := #[← item]
-  while ← accept "," do xs := xs.push (← item)
-  return xs
-
-@[specialize] def parens (item : Parse α) : Parse (Array α) := do
-  expect "("
-  if ← accept ")" then return #[]
-  let xs ← commaList item
-  expect ")"
-  return xs
-
-def namesInParens := parens identifier
 
 /-- Each entry reader diagnoses a repeated name at its own source location. -/
 @[specialize] def members (commas : Bool) (item : Std.HashSet String → Parse (Token × α)) :

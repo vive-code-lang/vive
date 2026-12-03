@@ -26,7 +26,7 @@ theorem Lexeme.quoted_mode {text : String} (h : Lexeme mode text.toList)
   rw [eq] at h
   exact h.mode_of_quote (by decide)
 
-private theorem simple (h : Lexical.Name text) : Lexical.Name text true := by
+theorem name_hyphen (h : Lexical.Name text) : Lexical.Name text true := by
   rcases text with ⟨_ | ⟨c,cs⟩⟩
   · contradiction
   · refine ⟨h.1,fun x m => ?_⟩
@@ -52,7 +52,7 @@ theorem Lexeme.physical {text : String} (h : Lexeme mode text.toList) :
         exact h.as_name name.1
     · rw [eq] at h
       exact .inr ⟨h.mode_of_quote (by decide),cs,eq,body⟩
-  · exact fun x => x.imp simple And.right
+  · exact fun x => x.imp name_hyphen And.right
 
 /-- Complete tokens emitted by either scanner obey these profile
     restrictions before physical operand assembly. -/

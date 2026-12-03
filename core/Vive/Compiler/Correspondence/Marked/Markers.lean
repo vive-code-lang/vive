@@ -31,4 +31,16 @@ def count (c : Expression.Source) : Nat := Id.run do
   let .statements body := f.body | return 0
   return body.foldl (fun total st => total + marks st) 0
 
+private def resourceType (types : Surface.TypeEnv) : Surface.Ty → Bool
+  | .result good bad => resourceType types good || resourceType types bad
+  | ty => types.isResource ty || types.ownerTypes.contains ty.spelling
+
+/-- Look at the retained function's parameters, result and expression
+sites. A resource in an unrelated imported signature creates no local
+ownership obligation. -/
+def involves (c : Expression.Source) : Bool :=
+  if c.adapter?.isSome || (c.types.resources.isEmpty && c.types.ownerTypes.isEmpty) then false else
+    resourceType c.types c.fn.result || c.fn.params.any (resourceType c.types ·.2) ||
+    c.fn.exprs.toList.any (fun (_,info) => resourceType c.types info.type)
+
 end Vive.Compiler.Correspondence.Marked

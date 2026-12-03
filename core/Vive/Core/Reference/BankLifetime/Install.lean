@@ -7,7 +7,7 @@ open Interleaving (hit)
 
 variable {ss us : Slots} {rs : Array System.Row} {i : Nat} {a : Activation} {w : World}
 
-private theorem Issuer.others (kind : Issuer i op) (raw : runOp policy ss m op = .ok out) :
+theorem Issuer.others (kind : Issuer i op) (raw : runOp policy ss m op = .ok out) :
     ∀ (j : Nat), i ≠ j → out.slots[j]! = ss[j]! := by
   have writes : out.slots = ss ∨ ∃ value, out.slots = ss.set! i value := by
     cases kind

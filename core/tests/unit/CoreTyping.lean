@@ -267,3 +267,17 @@ end
   return true
 
 #guard dispatchRefusal
+
+/-- Stable private names include their module origin. A float instance
+    must reserve its suffix against the renamed workers of other modules. -/
+private def stableFamilies (origin : String) : Bool :=
+  let sibling : Proc := {
+    name := "copy", origin, isPrivate := true, params := [], args := [], locals := [],
+    yes := [], no := [], labels := [], location := "ordinary",
+    body := #[{location := "ordinary", content := .text ["return","ok"]}] }
+  let family := {sibling with origin := "family", params := ["F"], floatFamily := true}
+  (Admission.prepareBindings {procs := [family,sibling]} false {} (some {}) {}).isOk
+
+#guard stableFamilies "other"
+#guard !(stableFamilies "family@f32")
+

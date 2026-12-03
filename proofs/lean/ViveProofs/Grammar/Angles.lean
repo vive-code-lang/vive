@@ -23,7 +23,7 @@ def Mark.token : Mark → Token
 /-- Exactly the productions whose literal `>` closes an angle group.
     In particular the comparison operator in `binary-op` stays literal. -/
 def closes (name : String) :=
-  ["frame-part", "range-type", "array-type", "object-view", "place-type", "place-parameters"].contains name
+  ["frame-type-arguments", "range-type", "array-type", "object-view", "place-type", "place-parameters"].contains name
 
 /-- Mark type closers with the empty token class. The EBNF reader accepts
     only declared lexical class names, all of which are nonempty. -/

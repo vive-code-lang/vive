@@ -25,7 +25,7 @@ def parseWordInput (word : String) : Result UInt64 := do
 def parseIntInput (t : Ty) (text : String) : Result UInt64 := do
   if t == .word then return ← parseWordInput text
   let some d := t.intDomain? | throw "entry requires integer arguments"
-  let some n := text.toInt? | throw s!"expected a decimal {t.spelling}, got '{text}'"
+  let some n := decimalInt? text | throw s!"expected a decimal {t.spelling}, got '{text}'"
   unless d.contains n do throw s!"'{text}' is outside {t.spelling}"
   return intWord n
 

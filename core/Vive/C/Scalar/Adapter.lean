@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Program
 
 /-!
 # A public C function with one scalar output
@@ -112,19 +112,27 @@ def Adapter.finish (a : Adapter) (dest : Nat) (caller : Store) : Status → Stat
     | none => .undefined
   | other => other
 
-/-- Execute one modeled wrapper call. Inputs are the mathematical values
-    of its C parameters after argument conversion. Fuel counts worker blocks. -/
-def Adapter.invoke (a : Adapter) (w : Worker) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat) : Status :=
+/-- A preflight either returns immediately or initializes the worker frame. -/
+def Adapter.start (a : Adapter) (w : Worker) (xs : List Int) (caller : Store) : Except Status Store :=
   if a.Calls w then
     match admitted (a.lookup xs) a.checks with
-    | none => .undefined
-    | some false => .returned false caller
-    | some true => a.finish dest caller (w.run w.address fuel ⟨w.entry, w.storage xs⟩)
-  else .undefined
+    | none => .error .undefined
+    | some false => .error (.returned false caller)
+    | some true => .ok (w.storage xs)
+  else .error .undefined
 
-def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat) : Status :=
+/-- Execute one modeled wrapper call. Inputs are the mathematical values
+    of its C parameters after argument conversion. Fuel counts worker blocks. -/
+def Adapter.invoke (a : Adapter) (w : Worker) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
+    (texts : List String := []) : Status :=
+  match a.start w xs caller with
+  | .error status => status
+  | .ok initial => a.finish dest caller (Program.inUnit texts w fuel initial)
+
+def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
+    (texts : List String := []) : Status :=
   match Parser.parseAdapter wrapper, Parser.parseWorker worker with
-  | some a, some w => a.invoke w xs dest caller fuel
+  | some a, some w => a.invoke w xs dest caller fuel texts
   | _, _ => .undefined
 
 end Vive.C.Scalar

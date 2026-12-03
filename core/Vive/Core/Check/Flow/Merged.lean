@@ -40,10 +40,10 @@ theorem Edited.join (step : Edited c op a b) (w : a.size = slots.size) (hit : jo
   obtain ⟨touch,_⟩ := (step.cell i).resolve_left (Ne.symm diff)
   exact .inr ⟨touch,.inl plain⟩
 
-theorem outcomes_edits (layout : Paired c.scope op) (width : s.size = c.slots.size)
+theorem outcomes_edits (width : s.size = c.slots.size)
     (step : outcomes c pc s loans op = .ok (a,b)) : Edited c.scope op s a ∧ Edited c.scope op s b := by
   obtain ⟨failure,done,refusal⟩ := transferred step
-  obtain ⟨left,right⟩ := transfer_edits layout done
+  obtain ⟨left,right⟩ := transfer_edits done
   refine ⟨left,?_⟩
   unfold Refusal at refusal
   split at refusal

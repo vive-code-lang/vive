@@ -53,4 +53,26 @@ theorem project_layout (ok : Env.project g i path = some t) :
     rw [type_] at fields
     simpa [selected, layout, FrameOccupancy.Composition.Fact.kind, indirect, Ty.referent] using fields_layout fields
 
+
+theorem product_layout (known : Env.fields g ty = some ts) : layout g.records ty = .product ts := by
+  unfold Env.fields at known
+  cases ty <;> try contradiction
+  case array => cases known; rfl
+  case named name args =>
+    simp only [pure_bind] at known
+    obtain ⟨r, hit, known⟩ := Option.bind_eq_some.mp known
+    obtain ⟨_, open_, done⟩ := Option.bind_eq_some.mp known
+    cases done
+    have valid : r.cases.isEmpty ∧ r.canOpenFrom (some g.caller.origin) := by
+      unfold guard at open_
+      split at open_
+      · exact Bool.and_eq_true_iff.mp (by assumption)
+      · cases open_
+    have owned : r.isHostOwned = false := by
+      have open_ := valid.2
+      unfold Record.canOpenFrom at open_
+      simpa using (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp open_).1).1
+    have decl : g.records.find? (·.name == name) = some r := by simpa [Env.record, findDecl?] using hit
+    simp only [layout, decl, owned, Bool.false_eq_true, ↓reduceIte, valid.1]
+
 end Vive.Core.Reference.Typed

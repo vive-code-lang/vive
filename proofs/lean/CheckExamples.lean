@@ -3,6 +3,7 @@ import Lean
 import ViveProofs.Examples
 import ViveProofs.Expressions
 import ViveProofs.Grammar
+import ViveProofs.Parser.Declarations.Source
 
 /-! Read maintained examples anew on each audit. The readers produce
     certificates for these snapshots. The kernel checks the theorems
@@ -23,6 +24,7 @@ private def grammarCases : IO (Array System.FilePath) := do
 run_cmd
   let ebnf ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let rules := (← IO.ofExcept (Grammar.readEdition ebnf)).rules
+  discard <| IO.ofExcept (Parser.Declarations.checkProgramRules rules)
   let cases ← grammarCases
   for path in cases do
     discard <| IO.ofExcept (Grammar.recognize rules "program" path.toString (← IO.FS.readFile path))
@@ -69,6 +71,11 @@ open Vive.Compiler.Package in
 run_cmd
   let dir := "../../core/tests/integration/packages"
   let wire ← admitSources {identity := "wire", directory := dir ++ "/wire", sources := ["lib.vive"]} [] []
+  let some worker := wire.product.image.members.find? (·.body.isSome)
+    | throwError "the wire fixture requires a retained worker"
+  let alias := {worker with signature := {worker.signature with name := "wire_alias"}}
+  if (link [{wire.product.image with members := [worker,alias]}]).isOk then
+    throwError "two distinct signatures installed the same retained worker"
   let client ← admitSources {identity := "direct", directory := dir ++ "/direct", sources := ["client.vive"]}
     [wire.product.image] []
   let sources := [wire, client]
