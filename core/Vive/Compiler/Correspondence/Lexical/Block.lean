@@ -15,6 +15,7 @@ inductive Block where
   | done
   | declare (name : Token) (domain : Shape) (expr : Scalar) (body : Block)
   | assign (name : Token) (domain : Shape) (expr : Scalar) (rest : Block)
+  | effect (site : Site) (expr : Scalar) (rest : Block)
   | inspect (site : Site) (value : Scalar) (arms : Arms) (bodies : Fin arms.size → Block) (rest : Block)
   | branch (site : Site) (cond : Scalar) (yes no rest : Block)
   | loop (site : Site) (cond : Scalar) (body rest : Block)
@@ -51,6 +52,11 @@ def publishNow (ws : Packet) : α ⊕ Signal := .inr (.answer (some ws))
 
 def enter (fresh : Bool) (name : String) (d : Shape) (e : Scalar) (vars : Scope) : Computation Flow :=
   ((e.restrict d).value vars).handle (save fresh name vars) publishNow
+
+def discarded (vars : Scope α) (v : Option β) : Flow α := if v.isSome then .inl vars else .inr (.answer none)
+
+def executeEffect (e : Scalar) (vars : Scope) : Computation Flow :=
+  (e.value vars).handle (discarded vars) publishNow
 
 def decideBranch (vars : Scope) : Option UInt64 → Choice
   | none => .inr (.answer none)
@@ -140,6 +146,7 @@ def Block.run : Block → Action
   | .done => .pure Sum.inl
   | .declare n d e b => after (Computation.action (enter true n.text d e)) (b.run.seq (.pure Flow.pop))
   | .assign n d e b => after (Computation.action (enter false n.text d e)) b.run
+  | .effect _ e b => after (Computation.action (executeEffect e)) b.run
   | .inspect _ e arms bs rest => after (arms.run e (fun i => (bs i).run)) rest.run
   | .branch _ e y n b => after (select e y.run n.run) b.run
   | .loop _ e body b => after (.Repeat (iteration e body.run)) b.run
@@ -179,6 +186,10 @@ def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns
   | .assign n e :: tail =>
     let some d := locals.lookup n.text | throw s!"no variable '{n.text}'"
     return .assign n (← Shape.read types d) (← Scalar.read types fn e) (← read types fn returns locals tail)
+  | .store name idx rhs :: tail =>
+    let index ← Scalar.read types fn idx
+    let value ← Scalar.read types fn rhs
+    return .effect name.toSite (.invoke (.access name.text .store) [index,value]) (← read types fn returns locals tail)
   | .assignField n field e :: tail =>
     let some ty := locals.lookup n.text | throw s!"no variable '{n.text}'"
     let part ← Projection.field types ty field.text
@@ -234,13 +245,16 @@ structure Procedure where
   result : Shape
   body : Block
 
-def Procedure.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) : Result Procedure := do
+def Procedure.fromParams (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (params : Named Shape) : Result Procedure := do
   let seq ← match fn.decl.value with
     | .function {body := .statements xs, ..} | .implements _ xs => pure xs
     | _ => throw "expected a value procedure"
-  let params ← fn.params.toList.mapM fun (n,t) => do return (n, ← Shape.read types t)
   let result ← Shape.read types fn.result
   return ⟨params,result, ← Block.read types fn result fn.params.toList seq.toList⟩
+
+def Procedure.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) : Result Procedure := do
+  let params ← fn.params.toList.mapM fun (n,t) => do return (n, ← Shape.read types t)
+  fromParams types fn params
 
 def widths (ps : Named Shape) := (ps.map (·.2.width)).sum
 

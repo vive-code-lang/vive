@@ -10,7 +10,7 @@ open Core
 
 inductive Prediction where
   | done (goal : Endpoint Terms)
-  | pending (name : String) (args : List Term)
+  | pending (name : Request) (args : List Term)
 
 def Prediction.valid (post : α → Endpoint) (v : Inputs) (task : Computation α) : Prediction → Prop
   | .done end_ => ∃ x, task = .done x ∧ end_.eval v = post x

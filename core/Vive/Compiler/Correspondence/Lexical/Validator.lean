@@ -10,7 +10,7 @@ namespace Vive.Compiler.Correspondence.Lexical
 open Core (Checked CheckedProc Result)
 open Core.Reference
 
-structure Verifier (program : Program) where
+structure Verifier {α : Type} (program : String → Option α) where
   read : (key : String) → Result ({d // program key = some d} × (CheckedProc → Result Hints))
   calls : String → List String
   size : Nat
@@ -20,7 +20,7 @@ def Verifier.targets (fn : Surface.CheckedFunction) (resolve : String → Option
     let .procedure name ← info.call | none
     resolve name).eraseDups
 
-private def required (verify : Verifier program) (graph : Checked) (symbol : String → String) (key : String) : List String :=
+private def required {program : String → Option α} (verify : Verifier program) (graph : Checked) (symbol : String → String) (key : String) : List String :=
   match graph.findProc? (symbol key) with
   | some q =>
     let names := q.code.toList.filterMap fun i =>
@@ -36,15 +36,36 @@ private def discover (dependencies : String → List String) : Nat → List Stri
     n :: discover dependencies k (more ++ rest) (more.foldl Std.HashSet.insert seen)
   | _,_,_ => []
 
-private def member (b : Family) (verify : Verifier b.program) (key : String) : Result (Member b key) := do
-  let (⟨d,src⟩,hints) ← verify.read key
-  match v : Machine.findProc b.graph (b.symbol key) with
+def Verifier.tail {program : String → Option α} (verify : Verifier program) (graph : Checked)
+    (symbol : String → String) (root : String) :=
+  (discover (required verify graph symbol) verify.size [root] (Std.HashSet.ofList [root])).tail
+
+def Verifier.worker (graph : Checked) (name : String) :
+    Result {q // Machine.findProc graph name = .ok q ∧ q.decl.nativeLeaf = none} := do
+  match Machine.findProc graph name with
   | .error why => throw why
   | .ok q =>
-    if local_ : q.decl.nativeLeaf.isNone then
-      let checked ← validate (← hints q) d.body q (b.imports d)
-      return ⟨d,src,q,v,Option.isNone_iff_eq_none.mp local_,checked.down⟩
+    if local_ : q.decl.nativeLeaf.isNone then return ⟨q,rfl,Option.isNone_iff_eq_none.mp local_⟩
     throw "expected a local worker"
+
+theorem Verifier.selected {graph : Checked} (found : Machine.findProc graph name = .ok proc) :
+    graph.findProc? name = some proc := by
+  simp only [Machine.findProc] at found
+  split at found <;> cases found; assumption
+
+def Verifier.group {M : String → Type} (check : (key : String) → Result (M key)) (root : String) (tail : List String) :
+    Result {_m : M root // ∀ key ∈ root::tail, Nonempty (M key)} := do
+  let m ← check root
+  let rest ← verifyAll (P := fun k => Nonempty (M k)) (fun k => do
+    let v ← (check k).mapError (fun why => s!"{k}: {why}")
+    return ⟨⟨v⟩⟩) tail
+  return ⟨m,List.forall_mem_cons.mpr ⟨⟨m⟩,rest.down⟩⟩
+
+private def member (b : Family) (verify : Verifier b.program) (key : String) : Result (Member b key) := do
+  let (⟨d,src⟩,hints) ← verify.read key
+  let ⟨q,sym,internal⟩ ← Verifier.worker b.graph (b.symbol key)
+  let checked ← validate (← hints q) d.body q (b.imports d)
+  return ⟨d,src,q,sym,internal,checked.down⟩
 
 /-- The scalar interface exposes a singleton result and one word per
     formal. The vector interface exposes every component of each value. -/
@@ -66,24 +87,15 @@ structure Validation (program : Program) (graph : Checked) (symbol : String → 
   selected : graph.findProc? target = some entry.proc
   closed : Family.Closed ⟨program,graph,symbol,members⟩
 
-def Verifier.certify (verify : Verifier program) (graph : Checked) (symbol : String → String) (root target : String)
+def Verifier.certify {program : Program} (verify : Verifier program) (graph : Checked) (symbol : String → String) (root target : String)
     (form := Interface.scalar) : Result (Validation program graph symbol root target form) := do
-  let tail := (discover (required verify graph symbol) verify.size [root] (Std.HashSet.ofList [root])).tail
+  let tail := verify.tail graph symbol root
   let names := root :: tail
   let b := Family.mk program graph symbol names
-  let one := member b verify
-  let first ← one root
+  let ⟨first,closed⟩ ← Verifier.group (member b verify) root tail
   if mapped : symbol root = target then
-    let rest ← verifyAll (P := fun n => Nonempty (Member b n)) (fun key => do
-      let m ← (one key).mapError (fun why => s!"{key}: {why}")
-      return ⟨⟨m⟩⟩) tail
-    have actual : graph.findProc? target = some first.proc := by
-      have selected := first.selected
-      change Machine.findProc graph (symbol root) = .ok first.proc at selected
-      rw [mapped,Machine.findProc] at selected
-      split at selected <;> cases selected; assumption
     if h : form.fits first.defn.body then
-      return ⟨names,first,h,actual,List.forall_mem_cons.mpr ⟨⟨first⟩,rest.down⟩⟩
+      return ⟨names,first,h,mapped ▸ Verifier.selected first.selected,closed⟩
     throw "expected a scalar calling interface"
   throw s!"expected '{target}' to implement '{root}'"
 

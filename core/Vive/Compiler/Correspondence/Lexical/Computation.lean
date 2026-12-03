@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Shape
+import Vive.Compiler.Correspondence.Lexical.Request
 import Vive.Compiler.Correspondence.Regions
 
 /-! An expression can request a call result after computing its arguments.
@@ -7,15 +7,17 @@ import Vive.Compiler.Correspondence.Regions
     prefix of replies exposes the next request without choosing its result. -/
 namespace Vive.Compiler.Correspondence.Lexical
 structure Event (α := UInt64) where
-  name : String
+  request : Request
   args : List α
   answer : Option (Packet α)
   deriving Repr, DecidableEq
 
+def Event.name (e : Event α) := e.request.name
+
 inductive Computation (α : Type) where
   | done (out : α)
   | early (ws : Packet)
-  | ask (name : String) (args : List UInt64) (next : Option Packet → Computation α)
+  | ask (name : Request) (args : List UInt64) (next : Option Packet → Computation α)
 
 namespace Computation
 
@@ -130,7 +132,7 @@ end Computation
 inductive View (word α : Type) where
   | done (out : α) (rest : List (Option (Packet word)))
   | early (ws : Packet word)
-  | pending (name : String) (args : List word)
+  | pending (name : Request) (args : List word)
 
 def View.map (w : word → word') (f : α → β) : View word α → View word' β
   | .done x rest => .done (f x) (rest.map (Option.map (List.map w)))
