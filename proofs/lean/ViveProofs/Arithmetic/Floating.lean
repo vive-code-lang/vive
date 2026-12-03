@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Floating.Arithmetic
-import ViveProofs.Arithmetic.Floating.Conversion
+import ViveProofs.Arithmetic.Floating.SquareRoot
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -21,4 +21,7 @@ up to 24 magnitude bits in binary32 and 53 in binary64.
 `widen_exact` preserves the exact dyadic value across widening, and
 `convert_roundtrip` describes the bits after conversion back to the
 source precision.
+
+`sqrt_iff` and `sqrt_agrees` specify each square root by its squared
+midpoints. `sqrt_positive_normal` covers every positive finite operand.
 -/
