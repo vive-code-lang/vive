@@ -2,6 +2,7 @@
 import Vive.Core.Check.FlowTrace
 import ViveProofs.Cost.Predecessors
 import ViveProofs.Cost.Ranks
+import ViveProofs.Cost.Workspace
 import ViveProofs.ControlFlow
 
 /-! Upper bounds on the actual source admission traversal, in the
@@ -19,9 +20,6 @@ variable {α : Type}
 private def score (slots : Array Slot) (rows : Array (Option Live)) (pc : Nat) :=
   ((rows[pc]?).join).elim (capacity slots.toList) (frame slots)
 
-private def fits (c : Config) (rows : Array (Option Live)) :=
-  rows.size = c.code.size ∧ ∀ (i : Nat) live, rows[i]? = some (some live) → live.size = c.slots.size
-
 private def model (c : Config) (site : Nat → Prop) : Graph Edge (Tables α) where
   size := c.code.size
   targets := targets c.code
@@ -30,7 +28,7 @@ private def model (c : Config) (site : Nat → Prop) : Graph Edge (Tables α) wh
   rank rows := score c.slots rows.1
   height := capacity c.slots.toList
   valid x := site x.1 ∧ x.2.live.size = c.slots.size
-  state rows := fits c rows.1
+  state := Rows c
 
 private theorem sparse (c : Config) (h : c.predecessors = predecessors c.code) (site) :
     (model (α := α) c site).Sparse := by
@@ -48,7 +46,7 @@ structure Covered (c : Config) (site : Nat → Prop) : Prop where
   bound : ∀ i, site i → i < c.code.size
   edge : ∀ i, site i → ∀ j ∈ enabled c i c.code[i]!, site j
 
-private theorem received {c : Config} {rows : Array (Option Live)} {pc : Nat} (ok : fits c rows)
+private theorem received {c : Config} {rows : Array (Option Live)} {pc : Nat} (ok : Inputs c rows)
     (hi : pc < rows.size) (incoming : input.live.size = c.slots.size)
     (take : enter c pc rows[pc]! input = .ok (some got)) :
     got.live.size = c.slots.size ∧ frame c.slots got.live < score c.slots rows pc := by
@@ -59,24 +57,24 @@ private theorem received {c : Config} {rows : Array (Option Live)} {pc : Nat} (o
     exact ⟨incoming,frame_lt _ _⟩
   · rw [getElem!_pos rows pc hi] at prior
     rw [prior]
-    exact join (ok.2 pc s (by simp [hi,prior])) hit
+    exact join (ok.saved pc s (by simp [hi,prior])).1 hit
 
 private def store (c : Config) (rows : Array (Option Live)) (pc : Nat) (input : Live) :=
   if retains c pc then rows.set! pc (some input) else rows
 
 private theorem fits_store (c : Config) (rows : Array (Option Live)) (pc : Nat) (s : Live)
-    (old : fits c rows) (size : s.size = c.slots.size) : fits c (store c rows pc s) := by
+    (old : Inputs c rows) (size : s.size = c.slots.size) : Inputs c (store c rows pc s) := by
   unfold store
   split
-  · refine ⟨by simpa [Array.set!] using old.1,?_⟩
+  · refine ⟨by simpa [Array.set!] using old.size,?_⟩
     intro i live hit
     by_cases same : pc = i
     · subst i
       have hi := (Array.getElem?_eq_some_iff.mp hit).1
       simp [Array.set!] at hi
       simp [Array.set!,hi] at hit
-      exact hit ▸ size
-    · exact old.2 i live (by simpa [Array.set!,Array.getElem?_setIfInBounds,same] using hit)
+      exact ⟨hit ▸ size,by assumption⟩
+    · exact old.saved i live (by simpa [Array.set!,Array.getElem?_setIfInBounds,same] using hit)
   · exact old
 
 private theorem score_store (c : Config) (rows : Array (Option Live)) (pc : Nat) (s : Live)
@@ -97,15 +95,16 @@ private theorem dispatch (c : Config) (summary : Summary α)
     (model c site).Conforms (visit c summary) := by
   rintro ⟨pc,input⟩ tail ⟨rows,snap⟩ todo final ⟨here,known,valid⟩ state ok
   change pc < c.code.size at here
-  change fits c rows at state
-  have hi : pc < rows.size := state.1.symm ▸ here
+  change Inputs c rows ∧ snap.size = c.code.size at state
+  obtain ⟨state,width⟩ := state
+  have hi : pc < rows.size := state.size.symm ▸ here
   rcases (visit_iff ..).mp ok with ⟨_,rfl,rfl⟩ | ⟨got,joined,sent,rfl⟩
   · exact .inl ⟨rfl,rfl⟩
   obtain ⟨length,strict⟩ := received state hi valid joined
   obtain ⟨ys,sends,rfl⟩ := emitted sent
   have targets := sends.targets (allow pc)
   right
-  refine ⟨ys,rfl, fits_store c rows pc got.live state length, ?_,targets,?_,?_⟩
+  refine ⟨ys,rfl, ⟨fits_store c rows pc got.live state length,by simpa using width⟩, ?_,targets,?_,?_⟩
   · intro x hx
     have dst := graph.edge pc known x.1 (sends.enabled ▸ List.mem_map_of_mem hx)
     exact ⟨graph.bound x.1 dst, dst, sends.width ((promote_width ..).trans length) x hx⟩
@@ -136,21 +135,32 @@ theorem size_bounds (code : Array Instr) : total code ≤ code.size * 2 ∧ grow
 def Measured (c : Config) (summary : Summary α) (entry : Live) (out : Result (Tables α)) :=
   ∃ history, Run (visit c summary) [initial c entry] (empty c.code.size) history out ∧
     history.length ≤ 1 + capacity c.slots.toList * total c.code ∧
-    ∀ f ∈ history, f.rest.length + 1 ≤ 1 + capacity c.slots.toList * growth c.code
+    (∀ f ∈ history, f.rest.length + 1 ≤ 1 + capacity c.slots.toList * growth c.code) ∧
+    Workspace c.code.size c.slots.size (retained c) (1 + capacity c.slots.toList * growth c.code) history out
 
 private theorem configured (c : Config) (summary : Summary α) (entry : Live)
     (size : entry.size = c.slots.size) (known : c.predecessors = predecessors c.code)
     (allow : ∀ pc op, c.possible pc op → op.canTakeFailure)
     (graph : Covered c site) :
     Measured c summary entry (Vive.Analysis.Worklist.run [initial c entry] (empty c.code.size) (visit c summary)) := by
-  apply Memoization.bounded (g := model c site) (sparse c known site) (by simp [model,capacity])
-    (dispatch c summary allow graph)
-  · rfl
-  · exact ⟨graph.bound 0 graph.initial, graph.initial, size⟩
-  · simp [model,fits,empty,Array.getElem?_replicate]
-  · intro i _
-    simp [model,score,empty,Array.getElem?_replicate]
+  let g := model (α := α) c site
+  have first : g.Ready (initial c entry) := ⟨graph.bound 0 graph.initial,graph.initial,size⟩
+  have rows : g.state (empty c.code.size) := by
+    refine ⟨⟨by simp [empty],?_⟩,by simp [empty]⟩
+    simp [empty,Array.getElem?_replicate]
+  have rank : ∀ i, g.keeps i → g.rank (empty c.code.size) i ≤ g.height := by
+    intro i _
+    simp [g,model,score,empty,Array.getElem?_replicate]
     split <;> simp
+  have move := dispatch c summary allow graph
+  obtain ⟨history,run,count,peak⟩ := Memoization.bounded (sparse c known site)
+    (by simp [model,capacity]) move rfl first rows rank
+  obtain ⟨seen,final⟩ := Memoization.states move rows (by simpa using first) run
+  refine ⟨history,run,count,peak,?_,fun t result => Rows.space (final t result)⟩
+  intro f here
+  obtain ⟨table,pending⟩ := seen f here
+  have space := Rows.space table
+  exact ⟨space,space.cells (fun x h => (pending x h).2.2) (peak f here)⟩
 
 variable (p : Program) (d : Proc) (code : Array Instr) (quiet : Std.HashSet String)
   (plan : CallFrame.Plan) (summary : Summary α) (materialize : Bool)
