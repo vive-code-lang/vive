@@ -97,6 +97,7 @@ private theorem Valid.unconstrained (unused : isFree plan) : Valid q pc i regs f
 private def derive (q : CheckedProc) (fuel pc index : Nat) (regs : Registers)
     (facts : Facts) (plan : Protocol) : Result (PLift (Valid q pc index regs facts plan)) := do
   let goal := plan.reduce facts
+  if let .unsupported reason := goal then throw reason
   if end_ : isFree goal then
     return ⟨Valid.reduce (Valid.unconstrained end_)⟩
   match fuel with

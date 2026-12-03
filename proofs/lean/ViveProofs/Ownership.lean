@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Whole
-import Vive.Compiler.Correspondence.Marked.Outcome
+import Vive.Compiler.Correspondence.Marked.Body.Reader
 
 /-!
-# S-OWNER-012 through S-OWNER-016 · partial acquisition
+# S-OWNER-012 through S-OWNER-016 · marked ownership
 
 Suppose a function starts with consecutive `using keep` or `using replace`
 bindings. At the first refused acquisition, the caller settles the owners
@@ -17,25 +17,30 @@ protocol against the allocated worker. The profile here uses direct split
 providers and scalar inputs and errors. It covers partial acquisition and
 the resulting cleanup through a completed serial return. Names and reply
 projections come from resolved declarations and provider interfaces. The
-all-acquired body, faults in callees and physical provider effects have
-separate obligations. See `checks/Ownership.lean` for the real clients.
+all-acquired body has its own `certifyBody` reader. Each completed
+history splits into direct calls during source evaluation and the
+implicit terminals at its exit. This covers explicit errors, postfix
+propagation and guard traps within the supported statement bodies.
+Faults in callees and physical provider effects have separate
+obligations. See `checks/Ownership.lean` for the real clients.
 -/
 
 namespace ViveProofs.Ownership
 
 open Vive.Core Reference Vive.Compiler.Correspondence
 
-structure Certificate (input : Checked) (catalog : Catalog) (root : String) where
+structure Selection (input : Checked) (catalog : Catalog) (root : String) where
   graph : Checked
-  named : Selection.Names
+  named : Vive.Compiler.Correspondence.Selection.Names
   prepared : input.prepareRoots root = .ok (graph, named)
-  source : Expression.Source
-  sourceAt : Whole.read catalog named root = .ok (some (.value source))
+  authored : Expression.Source
+  sourceAt : Whole.read catalog named root = .ok (some (.value authored))
   proc : CheckedProc
   selected : graph.findProc? root = some proc
-  prefix_ : Marked.Certificate source proc
 
-def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Certificate input catalog root) := do
+def Selection.source (s : Selection input catalog root) := Marked.selectProviders s.named s.authored
+
+private def select (input : Checked) (catalog : Catalog) (root : String) : Result (Selection input catalog root) := do
   match prepared : input.prepareRoots root with
   | .error why => throw why
   | .ok (graph, named) =>
@@ -44,8 +49,33 @@ def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Cert
     | .ok (some (.value value)) =>
       match selected : graph.findProc? root with
       | none => throw s!"missing worker '{root}'"
-      | some proc => return ⟨graph, named, prepared, value, found, proc, selected, ← Marked.certify value proc⟩
+      | some proc => return ⟨graph, named, prepared, value, found, proc, selected⟩
     | _ => throw s!"'{root}' requires a retained brace body"
+
+structure Certificate (input : Checked) (catalog : Catalog) (root : String) extends Selection input catalog root where
+  prefix_ : Marked.Certificate (Marked.selectProviders named authored) proc
+
+def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Certificate input catalog root) := do
+  let s ← select input catalog root
+  return ⟨s, ← Marked.certify s.source s.proc⟩
+
+structure Body (input : Checked) (catalog : Catalog) (root : String) extends Selection input catalog root where
+  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc
+
+/-- Validate the entire marked procedure through the return or cleanup point. -/
+def certifyBody (input : Checked) (catalog : Catalog) (root : String) : Result (Body input catalog root) := do
+  let s ← select input catalog root
+  return ⟨s, ← Marked.Body.certify s.source s.proc⟩
+
+/-- Split a completed invocation at its lexical return or failure. The
+ordered cleanup starts with the duties held there, including the updates
+from calls that have already returned. -/
+theorem Body.execution (body : Body input catalog root) (count : args.size = body.proc.decl.args.length)
+    (run : Provider.Execution body.graph policy oracle (Machine.frame body.proc args) [] m h (.returned ok out) n k) :
+    ∃ trace, Marked.History body.graph policy oracle body.proc 0 (entrySlots body.proc args) m h trace ok out n k ∧
+      Marked.Body.Responds ⟨entrySlots body.proc args, trace⟩
+        body.protocol.body.script body.protocol.body.ports ok out :=
+  body.protocol.execution count run
 
 open Marked (Exchange Succeeded Tape acquired Requested Finalized ReadableReplies Published carried)
 

@@ -22,11 +22,13 @@ structure Domain where
   upper : UInt64
   deriving Repr
 
-def Domain.guard (d : Domain) (v : Atom) (yes no : Protocol) : Protocol :=
+def Domain.select (d : Domain) (test : Test → (Bool → α) → α) (v : Atom) (yes no : α) : α :=
   let checked := if d.upper = UInt64.ofNat (2^64 - 1) then yes
-    else .test ⟨.le, v, .literal d.upper⟩ fun b => if b then yes else no
+    else test ⟨.le, v, .literal d.upper⟩ fun b => if b then yes else no
   if d.lower = 0 then checked
-  else .test ⟨.le, .literal d.lower, v⟩ fun b => if b then checked else no
+  else test ⟨.le, .literal d.lower, v⟩ fun b => if b then checked else no
+
+def Domain.guard (d : Domain) := d.select Protocol.test
 
 /-- A provider can return a word or represent a singleton by its exit bit. -/
 inductive Payload where

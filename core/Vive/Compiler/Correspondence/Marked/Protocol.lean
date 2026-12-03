@@ -33,6 +33,7 @@ theorem Agrees.fits (h : Agrees env regs slots) (valid : binds regs bs) : Fits e
 
 inductive Protocol where
   | free
+  | unsupported (reason : String)
   | returns (ok : Bool) (outputs : List Binding)
   | call (target : String) (inputs : List Binding) (next : Bool → Protocol)
   | test (guard : Test) (next : Bool → Protocol)
@@ -91,7 +92,7 @@ def Protocol.reduce (facts : Facts) : Protocol → Protocol
 theorem Accepts.ofReduce (valid : Holds env facts) (h : Accepts env ok out (plan.reduce facts) trace) :
     Accepts env ok out plan trace := by
   induction plan with
-  | free | returns | call => exact h
+  | free | unsupported | returns | call => exact h
   | test t k ih =>
     cases known : t.known facts with
     | none => simpa [Protocol.reduce, known] using h

@@ -56,7 +56,7 @@ theorem Accepts.choice (seen : Accepts env ok slots (.test t fun b => if b then 
 
 theorem Accepts.guard (seen : Accepts env ok slots (Domain.guard bounds payload yes no) trace) :
     Accepts env ok slots yes trace ∨ Accepts env ok slots no trace := by
-  unfold Domain.guard at seen
+  unfold Domain.guard Domain.select at seen
   by_cases low : bounds.lower = 0 <;> by_cases hi : bounds.upper = UInt64.ofNat (2^64 - 1)
   · simp only [low, hi, if_true] at seen
     exact .inl seen
