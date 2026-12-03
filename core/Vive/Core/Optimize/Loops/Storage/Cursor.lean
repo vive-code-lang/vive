@@ -78,17 +78,4 @@ def checked (p : CheckedProc) (q : Probe) (links : Bool) :=
     ((rows[q.metadata]?).join.any fun fs => (p.code[q.metadata]?).any (reads fs)) &&
     (!links || ((rows[q.cell]?).join.any fun fs => (p.code[q.cell]?).any (borrows fs)))
 
-
-/-- The directory bound and the origin of the linked index are separate
-    conclusions of one analysis. A missing index fact still permits the
-    directory guard. Neither conclusion asserts cell occupancy. -/
-def certify? (p : CheckedProc) (q : Probe) : Option {index : Bool // checked p q index} :=
-  match found : solve p q with
-  | none => none
-  | some rows =>
-    if good : (rows[q.metadata]?).join.any fun fs => (p.code[q.metadata]?).any (reads fs) then
-      let link := (rows[q.cell]?).join.any fun fs => (p.code[q.cell]?).any (borrows fs)
-      some ⟨link,by simp only [checked,found,Option.any_some,good,Bool.true_and]; simp [link]⟩
-    else none
-
 end Vive.Core.Loops.Storage.Cursor

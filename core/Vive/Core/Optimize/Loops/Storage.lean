@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.Optimize.Loops.Storage.Reference
-import Vive.Core.Optimize.Loops.Storage.Cursor
+import Vive.Core.Optimize.Loops.Storage.Carry
 import Vive.Core.Optimize.Loops.Storage.Producers
 import Vive.Core.Optimize.EffectSummary
 
@@ -9,6 +9,7 @@ namespace Vive.Core.Loops.Storage
 
 structure Sites extends Probe where
   linkedIndex : Bool
+  readAhead : Bool
   /-- Whole-graph mutation analysis is advisory. Only loop inspection
       requests it. Sparse cells retain their capacity and occupancy test. -/
   publications : Thunk Issuance
@@ -20,6 +21,7 @@ def Sites.cellReason (s : Sites) : String :=
 structure Plan (p : CheckedProc) where
   sites : Array Sites := #[]
   checked : ∀ s ∈ sites, Cursor.checked p s.toProbe s.linkedIndex := by simp
+  carries : ∀ s ∈ sites, s.readAhead = Cursor.carries p s.toProbe := by simp
 
 instance : Inhabited (Plan p) := ⟨{}⟩
 
@@ -47,6 +49,7 @@ def select (prepared : Thunk Prepared) (p : CheckedProc) (effects : EffectPlan) 
   let some probe := (Procedure.ofBody p reads #[]).probe | return {}
   let some checked := Cursor.certify? p probe | return {}
   let publications := Thunk.mk fun _ => prepared.get.getD p.decl.name .openRepresentation
-  return ⟨#[⟨probe,checked.val,publications⟩],by simpa using checked.property⟩
+  return ⟨#[⟨probe,checked.linkedIndex,checked.readAhead,publications⟩],
+    by simpa using checked.fits,by simpa using checked.next⟩
 
 end Vive.Core.Loops.Storage

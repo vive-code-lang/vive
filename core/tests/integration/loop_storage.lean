@@ -47,6 +47,17 @@ def main : IO Unit := do
     | ins => ins)
   check (Storage.Cursor.checked zero site.toProbe false && !Storage.Cursor.checked zero site.toProbe true)
     "a masked directory read must not authorize a borrow after a zero link"
+  check site.readAhead "a checked borrow could not supply the next directory link"
+  -- Both addresses fit, but a new bucket head cannot use the previous
+  -- cell's successor. Preserve the ordinary load in that case.
+  let some head := probe.code.findSome? (fun ins => match ins with
+    | .step (.bin .band d x y) .. => if d == site.predecessor then some (Op.bin .band d x y) else none
+    | _ => none) | throw (IO.userError "missing directory head")
+  let reseed := probe.withCode (probe.code.map fun
+    | ins@(.step (.bin .add d _ _) x y) =>
+      if d == site.predecessor then .step head x y else ins
+    | ins => ins)
+  check (Storage.Cursor.checked reseed site.toProbe true && !Storage.Cursor.carries reseed site.toProbe) "read a saved link after changing the cursor"
   let (_,openSite) ← lookup graph probe.decl.name
   check (openSite.publications.get != .recognized) "an external table inherited an internal constructor"
   for inserting in [true,false] do

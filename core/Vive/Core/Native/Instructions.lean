@@ -416,8 +416,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return elementAccess (position idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx =>
     let src ← e.contents i
-    let read := r dst ++ " = " ++ src ++ ".data[" ++ position idx ++ "];"
-    return elementAccess (e.storageTest pc op (position idx ++ " < " ++ src ++ ".len")) read
+    let (test,read) := e.storageLoad pc op (position idx ++ " < " ++ src ++ ".len")
+      (r dst) (src ++ ".data[" ++ position idx ++ "]")
+    return elementAccess test read
   | .octetFind dst src needle reverse =>
     let view := r src
     let k := if reverse then Scan.Kernel.rfind else .find
@@ -460,7 +461,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    return guarded test (r dst ++ " = &" ++ cell ++ ";")
+    return guarded test (e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++

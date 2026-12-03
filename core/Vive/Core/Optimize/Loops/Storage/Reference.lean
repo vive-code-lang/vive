@@ -75,6 +75,19 @@ theorem Source.read {words : Array UInt64} (h : Source heads cells p) (read : wo
     rw [live,read]
     rfl
 
+theorem read_exact {words : Array UInt64} (hit : words[offset.toNat]? = some value)
+    (input : Reference.readArg frame index = .ok offset)
+    (storage : Reference.liveAt frame slot = .ok (.reference (.owner ownerId words))) :
+    Reference.runOp policy frame mem (.load dst slot index) =
+      .ok ⟨true, frame.set! dst (some (.word value)), mem⟩ := by
+  obtain ⟨room,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
+  have view : words.toSubarray[offset.toNat]? = some words[offset.toNat] := by
+    have bound : offset.toNat < words.toSubarray.size := by simpa [Array.toSubarray,Subarray.size] using room
+    rw [getElem?_pos words.toSubarray _ bound]
+    change some (words.toSubarray.get ⟨_,bound⟩) = _
+    simp [Subarray.get,Array.toSubarray]
+  simp [Reference.runOp,Reference.readWords,storage,input,view,pure,bind,Except.pure,Except.bind]
+
 /-- A directory head or live-cell successor addresses the actual borrowed word owner. -/
 theorem read_word {ownerId : Nat} {words : Array UInt64} {cells : Array (Option Reference.Value)}
     (accessible : Source heads cells offset.toNat) (fits : heads + cells.size ≤ words.size)
@@ -82,12 +95,7 @@ theorem read_word {ownerId : Nat} {words : Array UInt64} {cells : Array (Option 
     (storage : Reference.liveAt frame slot = .ok (.reference (.owner ownerId words))) :
     ∃ w, Reference.runOp policy frame mem (.load dst slot index) =
       .ok ⟨true, frame.set! dst (some (.word w)), mem⟩ := by
-  have room := accessible.fits fits
-  have bound : offset.toNat < words.toSubarray.size := by simpa [Array.toSubarray,Subarray.size] using room
-  refine ⟨words.toSubarray[offset.toNat],?_⟩
-  have view : Reference.readWords frame slot = .ok words.toSubarray := by
-    simp [Reference.readWords, storage,pure,bind,Except.pure,Except.bind]
-  simp [Reference.runOp,view,input,getElem?_pos words.toSubarray offset.toNat bound,pure,bind,Except.pure,Except.bind]
+  exact ⟨_,read_exact (Array.getElem?_eq_getElem (accessible.fits fits)) input storage⟩
 
 /-- A reachable nonzero link authorizes the actual checked sparse borrow.
 Its successful frame installs the reference and retains the backing memory. -/

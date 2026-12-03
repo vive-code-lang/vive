@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.LoopStorage
-import Vive.Core.Optimize.Loops.Storage.CursorProof
+import Vive.Core.Optimize.Loops.Storage.CarryProof
 
 namespace Vive.Core.Native.Emitter
 open Reference Loops.Storage
@@ -34,6 +34,31 @@ theorem metadata_bound {e : Emitter} (chosen : e.storageSite? pc (.load d view i
     diagnostics and the directory flag cannot authorize a borrow. -/
 theorem cell_checked (e : Emitter) : e.storageSite? pc (.borrowCell d view i) = none := by
   cases selected : e.loops.storage.guardAt? pc <;> simp [storageSite?,selected,Option.filter]
+
+/-- The emitter can queue one word after a successful borrow. Even if
+    the loop terminates before consuming it, the read is in bounds. -/
+theorem next_link {e : Emitter} (chosen : e.storageNext? pc (.borrowCell d v (.reg i)) = some site)
+    (a : Cursor.Storage site.schema) (gate : a.gate) (root : a.has start site.root .root)
+    (shape : e.proc.decl.slots.length ≤ start.size) (visit : Analysis.Visit (RawStep e.proc policy) start pc s)
+    (raw : runOp policy s m (.borrowCell d v (.reg i)) = .ok out) (success : out.ok)
+    (read : e.proc.code[site.metadata]? = some (.step (.load dst owner (.reg j)) y n)) :
+    ∃ yes no, e.proc.code[pc]? = some (.step (.borrowCell d v (.reg i)) yes no) ∧
+      a.has s site.root .root ∧ ∃ k w, readArg s (.reg i) = .ok k ∧
+        (a.mask+1+k).toNat < a.words.size ∧ a.words[(a.mask+1+k).toNat]? = some w ∧
+        ∀ t mem, Cursor.Segment e.proc policy site.metadata yes out.slots site.metadata t →
+          runOp policy t mem (.load dst owner (.reg j)) = .ok ⟨true,t.set! dst (some (.word w)),mem⟩ := by
+  obtain ⟨pick,ok⟩ := filtered chosen
+  have member := Array.mem_of_find?_eq_some pick
+  have pc_ : site.cell = pc := by simpa using Array.find?_some pick
+  obtain ⟨enabled,same⟩ := Bool.and_eq_true_iff.mp ok
+  rw [e.loops.storage.carries site member] at enabled
+  split at same <;> try contradiction
+  rename_i checked emitted
+  cases emitted
+  simp only [Bool.and_eq_true,beq_iff_eq] at same
+  obtain ⟨⟨rfl,rfl⟩,rfl⟩ := same
+  subst pc
+  exact ⟨_,_,checked,Cursor.read_ahead (e.loops.storage.checked _ member) enabled gate shape root visit checked raw success read⟩
 
 /-- A valid entry directory would also make the sparse borrow succeed.
     The gate alone does not establish this stronger invariant. -/

@@ -198,7 +198,7 @@ private def arithmeticJSON (v : View) : JsonOutput.Value :=
 private def storageFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
   encode (w.loops.storage.sites.map fun s =>
     object [("metadataInBounds",encode s.metadata), ("missingLivenessReason",encode s.cellReason),
-      ("checkedCell",encode s.cell), ("nonzeroLink",encode s.linkedIndex),
+      ("checkedCell",encode s.cell), ("nonzeroLink",encode s.linkedIndex), ("readAhead",encode s.readAhead),
       ("guard", object [("root",encode s.root), ("maskField",encode s.schema.mask),
         ("metadataField",encode s.schema.words), ("cellsField",encode s.schema.cells),
         ("condition",encode "mask < metadataExtent && cellCapacity <= metadataExtent - mask - 1")])])
@@ -284,6 +284,7 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
         for s in v.worker.loops.storage.sites do
           write s!"  storage guard on place {s.root}: mask < metadata extent and capacity <= extent - mask - 1"
           write s!"    proves ^{s.metadata} (metadata extent)"
+          if s.readAhead then write s!"    reads the next directory word after a successful borrow at ^{s.cell}"
           write s!"    retains the cell check at ^{s.cell} because {s.cellReason}"
     return 0
 

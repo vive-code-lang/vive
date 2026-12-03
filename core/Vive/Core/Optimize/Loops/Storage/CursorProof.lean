@@ -191,12 +191,7 @@ private theorem issued {a : Storage schema} (g : a.gate) (v : Valid a len fs s)
     have store : liveAt s view = .ok (.reference (.owner _ _)) := v.2 _ _ (of_decide_eq_true words_)
     obtain ⟨idx,read,inside⟩ := v.arg cursor
     have room := inside.fits (words := a.words) (by unfold Storage.gate at g; omega)
-    have hit : a.words.toSubarray[idx.toNat]? = some a.words[idx.toNat] := by
-      have room' : idx.toNat < a.words.toSubarray.size := by simpa [Array.toSubarray,Subarray.size] using room
-      rw [getElem?_pos a.words.toSubarray idx.toNat room']
-      change some (a.words.toSubarray.get ⟨idx.toNat,room'⟩) = _
-      simp [Subarray.get,Array.toSubarray]
-    simp [runOp,readWords,store,read,hit,bind,Except.bind,pure,Except.pure] at raw
+    rw [Directory.read_exact (Array.getElem?_eq_getElem room) read store] at raw
     cases raw
     exact ⟨_,assigned bound _,idx.toNat,inside,Array.getElem?_eq_getElem room⟩
   case h_6 | h_7 =>
