@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Closures
 import Vive.Compiler.Correspondence.Framed.Cases
 import Vive.Compiler.Correspondence.Framed.Owners
 import Vive.Compiler.Correspondence.Framed.Statements
@@ -14,6 +15,7 @@ inductive Flow where
   | atom (words : Phrase)
   | label (token : Part)
   | scope (body : List Flow)
+  | letFn (header : Phrase) (body : List Flow)
   | dispatch (site : Site) (subject : Phrase) (arms : List Flow)
   | arm (pattern : Phrase) (body : List Flow)
   | openRecord (site : Site) (header : Phrase) (body : List Flow)
@@ -55,6 +57,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
+    | "let", _ => after.insert (.letFn head body)
     | "match", subject => after.insert (.dispatch site subject body)
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
@@ -137,10 +140,41 @@ private def handler (site : Site) (body : Read Unit) : Read Unit := do
   mark site body_
   install rescue
 
+def Statement.assigned : Statement → List String
+  | .assign n false _ => [n.text]
+  | .chain ns _ | .tuple ns _ => ns.map (·.text)
+  | .fields _ _ items => items.filterMap fun (_, field) =>
+    match field with | .read n => some n.text | .write _ => none
+  | .operation op _ => op.operands.take (Surface.Frame.wordResults op.target)
+  | _ => []
+
+/-- An implicit output mentioned in an assignment belongs to the
+    procedure. A fresh result confined to one arm stays in that arm. -/
+def assignments (ctx : SyntaxContext) : List Flow → List String
+  | [] => []
+  | head :: rest =>
+    let assigned := match head with
+      | .atom p => ((Statement.parse ctx p).toOption.map Statement.assigned).getD []
+      | .choose _ _ yes no => assignments ctx yes ++ assignments ctx no
+      | .scope body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
+      | .repeatBody _ _ body | .each _ _ body | .loop _ _ body | .retry _ body
+      | .handler _ body => assignments ctx body
+      | _ => []
+    assigned ++ assignments ctx rest
+
+private def assigning (flow : List Flow) (act : Read α) : Read α := do
+  let parser ← syntaxContext
+  let shared := Thunk.mk fun _ => Std.HashSet.ofList (assignments parser flow)
+  withReader (fun ctx => {ctx with shared}) act
+
 def interpret : List Flow → Read Unit
   | [] => pure ()
   | head :: rest => do
     match head with
+    | .letFn header body =>
+      let ctx ← defineLocal header (assigning body (interpret body))
+      return ← withReader (fun _ => ctx) (interpret rest)
+    | .atom [] => pure ()
     | .atom words => atom words
     | .label token => mark token.val.toSite (Surface.Frame.symbolText token.val)
     | .scope body => nested (interpret body)
@@ -172,35 +206,17 @@ def readFlow (source : Frame.Source) : Core.Result (List Flow) := do
   let some rows := block source.body.tokens | throw "expected a retained framed block"
   shape rows
 
-def Statement.assigned : Statement → List String
-  | .assign n false _ => [n.text]
-  | .chain ns _ | .tuple ns _ => ns.map (·.text)
-  | .fields _ _ items => items.filterMap fun (_, field) =>
-    match field with | .read n => some n.text | .write _ => none
-  | .operation op _ => op.operands.take (Surface.Frame.wordResults op.target)
-  | _ => []
-
-/-- An implicit output mentioned in an assignment belongs to the
-    procedure. A fresh result confined to one arm stays in that arm. -/
-def assignments (ctx : SyntaxContext) : List Flow → List String
-  | [] => []
-  | head :: rest =>
-    let assigned := match head with
-      | .atom p => ((Statement.parse ctx p).toOption.map Statement.assigned).getD []
-      | .choose _ _ yes no => assignments ctx yes ++ assignments ctx no
-      | .scope body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
-      | .repeatBody _ _ body | .each _ _ body | .loop _ _ body | .retry _ body
-      | .handler _ body => assignments ctx body
-      | _ => []
-    assigned ++ assignments ctx rest
-
 def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.Result Program := do
-  let (ctx, state) := initial source origin
-  let parser := SyntaxContext.mk origin source.body.logical.isSome state.implicitPlaces
-  let ctx := {ctx with shared := Thunk.mk fun _ => Std.HashSet.ofList (assignments parser flow)}
+  let enclosing := match source.enclosing with
+    | none => source
+    | some (declaration, signature) => {source with declaration, signature, enclosing := none}
+  let (ctx, state) := initial enclosing origin
   let site := source.body.tokens[0]!.toSite
-  let (_, out) ← ((interpret flow *> endBody site).run ctx).run state
-  return out.program
+  let (_, out) ← ((assigning flow (interpret flow) *> endBody site).run ctx).run state
+  if source.enclosing.isNone then return out.program
+  let key := source.declaration.procedure.get!.name
+  let some (_, worker) := out.workers.find? (·.1 == key) | throw s!"missing lexical closure '{key}'"
+  return worker
 
 def script (s : Frame.Source) (input : Core.Checked) (name origin : String) : Core.Result Frame.Script := do
   let flow ← readFlow s
