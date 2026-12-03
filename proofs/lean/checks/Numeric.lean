@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
+import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Expressions.Reader
@@ -102,3 +103,13 @@ run_cmd do
       let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (narrow p raw))
   IO.println "Certified all four binary16 narrowing policies on their emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Order in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/ieee_order.vive"
+  for (prefix_, p) in [("f32", Vive.IEEE.Precision.binary32), ("f64", .binary64)] do
+    for (suffix_, op) in [("eq", Operation.eq), ("lt", .lt), ("le", .le), ("min_number", .min), ("max_number", .max)] do
+      let name := prefix_ ++ "_bits_" ++ suffix_
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (schema p op))
+  IO.println "Certified IEEE comparisons and number extrema on ten emitted public C functions."

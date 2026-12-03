@@ -3,6 +3,7 @@ import ViveProofs.Exports.Executable
 import ViveProofs.Exports.Hosted
 import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
+import ViveProofs.Exports.Conversion.Order
 
 /-! Guarantees for a public C export of one concrete Vive procedure.
     `Exports.emission` traces every successful export. On scalar
