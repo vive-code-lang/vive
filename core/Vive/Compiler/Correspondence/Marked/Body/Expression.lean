@@ -15,6 +15,9 @@ private def bits : String → Option Core.IR.Bin
   | "^" => some .xor
   | _ => none
 
+private def compareText (x y : Atom) : Action Bool :=
+  ⟨fun s k => .call .textEq [⟨0,x⟩,⟨1,y⟩] fun b => k b {s with index := s.index+1}⟩
+
 private def binary (c : Expression.Source) (site left : Surface.Site) (op : String) (a b : Datum) : Action Datum := do
   let x ← word a
   let y ← word b
@@ -32,6 +35,11 @@ private def binary (c : Expression.Source) (site left : Surface.Site) (op : Stri
     checked site (← readResult (domain c.types info.type)) result
     return .atom result
   let some info := c.fn.exprs[left.key]? | missing "missing comparison operand type"
+  if info.type == .text then
+    let same ← compareText x y
+    if op == "==" then return boolean same
+    if op == "!=" then return boolean (!same)
+    missing s!"unsupported text operator '{op}'"
   let bounds ← readResult (domain c.types info.type)
   let orderedX := bounds.operand x
   let orderedY := bounds.operand y

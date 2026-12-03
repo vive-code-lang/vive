@@ -86,12 +86,22 @@ private def tighter (l r : Option (Limit fs a)) :=
   | none, _ => r
   | _, none => l
 
-private def upperFact (facts : Facts) (a : Atom) : Option (Limit facts a) :=
+private theorem upperThrough (right : Upper env rhs y) (guard_ : Test.value ⟨.lt,x,rhs⟩ env = some true) :
+    Upper env x (y-1) := by
+  obtain ⟨w,at_,bound⟩ := right
+  cases left : x.value env <;> simp [Test.value,Atom.word?,left,at_] at guard_
+  rename_i v
+  cases v <;> simp [IR.Cmp.eval] at guard_
+  rename_i a
+  have less := UInt64.lt_iff_toNat_lt.mp guard_
+  exact ⟨a,left,by omega⟩
+
+private def upperFact (facts : Facts) (a : Atom) (through : Bool := true) : Option (Limit facts a) :=
   match facts with
   | [] => none
   | (test, bit) :: tail =>
     let more : (t : Test) → (b : Bool) → Option (Limit ((t, b) :: tail) a) := fun _ _ =>
-      (upperFact tail a).map fun b => ⟨b.val, fun env valid => b.property env (List.forall_mem_cons.mp valid).2⟩
+      (upperFact tail a through).map fun b => ⟨b.val, fun env valid => b.property env (List.forall_mem_cons.mp valid).2⟩
     match test, bit with
     | ⟨.le, lhs, .literal m⟩, true =>
       if same : lhs = a then
@@ -102,6 +112,13 @@ private def upperFact (facts : Facts) (a : Atom) : Option (Limit facts a) :=
       if same : lhs = a then
         some ⟨m.toNat, fun _ valid => same ▸ equal_upper (List.forall_mem_cons.mp valid).1⟩
       else more ⟨.eq, lhs, .literal m⟩ true
+    | ⟨.lt,lhs,rhs⟩, true =>
+      if same : lhs = a ∧ through then
+        let bound := upperFact tail rhs false
+        tighter (more ⟨.lt,lhs,rhs⟩ true) (bound.map fun h =>
+          ⟨h.val-1,fun env valid => same.1 ▸ upperThrough (h.property env (List.forall_mem_cons.mp valid).2)
+            (List.forall_mem_cons.mp valid).1⟩)
+      else more ⟨.lt,lhs,rhs⟩ true
     | t, b => more t b
 
 private def ceiling (op : IR.Bin) (x y : Nat) :=
