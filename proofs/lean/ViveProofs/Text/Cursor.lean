@@ -146,4 +146,35 @@ theorem Suffix.getByte (h : Suffix s i (c :: cs)) (bound : i < s.utf8ByteSize) :
   rw [List.getElem_append_left (by simp [c.utf8Size_pos])]
   rfl
 
+theorem Suffix.not_end (h : Suffix s 0 (c :: cs)) : (0 : String.Pos) ≠ s.endPos := by
+  have inside : (0 : String.Pos) < s.endPos := h.inside
+  intro e
+  rw [← e] at inside
+  contradiction
+
+theorem Suffix.drop_one (h : Suffix s 0 (c :: cs)) :
+    s.toSubstring.drop 1 = ⟨s, s.next 0, s.endPos⟩ := by
+  simp only [Substring.drop, String.toSubstring, Substring.nextn, Substring.next]
+  change {str := s, startPos := 0 + (if (0 : String.Pos) = s.endPos then 0 else s.next 0), stopPos := s.endPos : Substring} = _
+  rw [if_neg (h.not_end)]
+  congr 1
+  apply String.Pos.ext
+  exact Nat.zero_add _
+
+theorem Suffix.foldl {i : String.Pos} (h : Suffix s i.byteIdx cs) (f : α → Char → α) (init : α) :
+    String.foldlAux f s s.endPos i init = cs.foldl f init := by
+  induction cs generalizing i init with
+  | nil =>
+    have last : ¬ i < s.endPos := by
+      change ¬ i.byteIdx < s.utf8ByteSize
+      rw [h.empty]
+      omega
+    rw [String.foldlAux.eq_1, dif_neg last]
+    rfl
+  | cons c cs ih =>
+    have inside : i < s.endPos := h.inside
+    have first : s.get i = c := h.char
+    rw [String.foldlAux.eq_1, dif_pos inside, first, ih h.next_tail]
+    rfl
+
 end ViveProofs.Text
