@@ -18,6 +18,7 @@ inductive Flow where
   | letFn (header : Phrase) (body : List Flow)
   | dispatch (site : Site) (subject : Phrase) (arms : List Flow)
   | arm (pattern : Phrase) (body : List Flow)
+  | ambient (body : List Flow)
   | openRecord (site : Site) (header : Phrase) (body : List Flow)
   | choose (site : Site) (test : Phrase) (yes no : List Flow)
   | loop (site : Site) (test : Phrase) (body : List Flow)
@@ -30,15 +31,19 @@ inductive Flow where
 structure Sites where
   children : Array (List Flow) := #[]
   headers : Array Phrase := #[]
+  statements : Array Phrase := #[]
+
+def Sites.exits (s : Sites) := s.statements.filter writtenExit
 
 private def walk : List Flow → Sites → Sites
   | [], seen => seen
   | f :: fs, seen =>
     let next := match f with
+      | .atom words => {seen with statements := seen.statements.push words}
       | .letFn _ body => {seen with children := seen.children.push body}
       | .each _ header body => walk body {seen with headers := seen.headers.push header}
       | .choose _ _ yes no => walk no (walk yes seen)
-      | .scope body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
+      | .scope body | .ambient body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
       | .repeatBody _ _ body | .loop _ _ body | .retry _ body | .handler _ body => walk body seen
       | _ => seen
     walk fs next
@@ -49,13 +54,27 @@ def scopeAt (body : List Flow) : List Nat → Option (List Flow)
   | [] => some body
   | i :: rest => do scopeAt (← (sites body).children[i]?) rest
 
-def FrameOrigin.headers (from_ : FrameOrigin) (scope : List Flow) : Array Phrase :=
+def FrameOrigin.sites (from_ : FrameOrigin) (scope : List Flow) : Sites :=
   match from_ with
-  | .adapter _ => #[]
-  | _ => (sites scope).headers
+  | .adapter _ | .resident .. => {}
+  | _ => Framed.sites scope
 
-def CompleteHeaders (body : List Flow) (p : Program) : Prop :=
-  (scopeAt body p.scopePath).map p.origin.headers = some (p.ranges.map RangeSite.header)
+abbrev FrameOrigin.headers (o : FrameOrigin) (scope : List Flow) := (o.sites scope).headers
+abbrev FrameOrigin.exits (o : FrameOrigin) (scope : List Flow) := (o.sites scope).exits
+
+private def written (o : FrameOrigin) (scope : List Flow) :=
+  let seen := o.sites scope
+  (seen.headers,seen.exits)
+
+def HasOrigin (body : List Flow) (p : Program) : Prop :=
+  match p.origin with
+  | .resident w _ _ =>
+    w.header ∈ ((scopeAt body p.scopePath).map (fun scope => (sites scope).statements.toList)).getD []
+  | _ => True
+
+def CompleteSites (body : List Flow) (p : Program) : Prop :=
+  (scopeAt body p.scopePath).map (written p.origin) =
+    some (p.ranges.map RangeSite.header, p.exits.map ReturnSite.header) ∧ HasOrigin body p
 
 local instance : DecidableEq Surface.Site := fun x y => by
   cases x; cases y
@@ -67,15 +86,20 @@ local instance : DecidableEq Surface.Token := fun x y => by
   simp only [Surface.Token.mk.injEq]
   infer_instance
 
-instance (body : List Flow) (p : Program) : Decidable (CompleteHeaders body p) := by
-  unfold CompleteHeaders
+instance (body : List Flow) (p : Program) : Decidable (HasOrigin body p) := by
+  unfold HasOrigin
+  split <;> infer_instance
+
+instance (body : List Flow) (p : Program) : Decidable (CompleteSites body p) := by
+  unfold CompleteSites
   infer_instance
 
-theorem CompleteHeaders.atScope (h : CompleteHeaders outer p) :
-    ∃ body, scopeAt outer p.scopePath = some body ∧ p.origin.headers body = p.ranges.map RangeSite.header := by
-  unfold CompleteHeaders at h
+theorem CompleteSites.atScope (h : CompleteSites outer p) :
+    ∃ body, scopeAt outer p.scopePath = some body ∧ p.origin.headers body = p.ranges.map RangeSite.header ∧
+      p.origin.exits body = p.exits.map ReturnSite.header := by
+  obtain ⟨h,_⟩ := h
   cases loc : scopeAt outer p.scopePath with
   | none => simp [loc] at h
-  | some body => exact ⟨body, rfl, by simpa [loc] using h⟩
+  | some body => exact ⟨body, rfl, by simpa [loc,written] using h⟩
 
 end Vive.Compiler.Correspondence.Framed

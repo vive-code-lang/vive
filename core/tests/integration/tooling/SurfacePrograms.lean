@@ -362,6 +362,20 @@ pub fn run(n:word) -> result:word {
   let input ← Source.load "tests/integration/object_views/access.vive"
   let views ← IO.ofExcept (Compiler.fromFiles input)
   framedEdits (fileCatalog input views) views [("update_batch", "1", "0"), ("nested_edit", "inner", "0")]
+  let (editor, r) ← unit "module resident;
+record Cell { stamp:word; }
+pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
+  let bump = fn(x:word) -> new:word { return x +% 1; };
+  groups[index].stamp = bump(17)?;
+  return groups[index].stamp;
+}"
+  framedEdits (fileCatalog editor r) r [("put", "17", "18")]
+  let input ← Source.load "tests/integration/objects/storage.vive"
+  let buffers ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input buffers) buffers [("set_item", "17", "18")]
+  let input ← Source.load "tests/integration/ambient_f32/policy.vive"
+  let floats ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]
   let entries ← Source.load "tests/integration/native_assembly/segments.vive"
   let segments ← IO.ofExcept (Compiler.fromFiles entries)
   framedEdits (fileCatalog entries segments) segments [("read_word", "u32le", "u32be")]
@@ -407,6 +421,36 @@ fn kind data:bytes -> result
     _ => 3"
   framedEdits (fileCatalog match_ cases) cases [
     ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
+
+/-- The old value of pos must survive the nested call in both exits.
+    Reject the proposed shortcut that reads pos again at publication. -/
+private def returnOrder : IO Unit := do
+  let (files,p) ← unit "places: word
+fn tick edit pos -> old
+  old = pos
+  pos +%= 1
+fn staged val n -> pos old last
+  stage(results)
+  pos = n
+  return pos, tick(edit pos)?, pos +% 5
+fn refusal val n -> pos old ! pos old
+  pos = n
+  if n == 0
+    fail pos, tick(edit pos)?
+  return tick(edit pos)?, pos"
+  for n in ["staged", "refusal"] do
+    let (g, names) ← IO.ofExcept (p.prepareRoots n)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
+    let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
+    let q ← IO.ofExcept (g.procedure n)
+    let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
+    let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+    let some row := plan.exits.toList.findSome? (·.tuple?) | throw (IO.userError "missing return tuple")
+    let some x := row.result.values.head? | throw (IO.userError "missing first operand")
+    let last ← IO.ofExcept (row.result.returnPC b.script)
+    let lost := {x with saved := x.place}
+    if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
+      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
 
 private def callSyntax := "places: word
 
@@ -496,6 +540,7 @@ pub echo(value:Reply) -> Reply { return value; }"
 
 def main : IO Unit := do
   framedCalls
+  returnOrder
   framedSyntax
   recordABI
   mixed
