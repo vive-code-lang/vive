@@ -31,7 +31,7 @@ private theorem advance_eq (h : advance u.graph policy f stack m = .ok next) :
   rw [resume,exec,h]
   cases next <;> rfl
 
-private theorem forward (h : Related g space mem src native) (fuel : Nat) :
+private theorem forward (h : Related g space mem policy src native) (fuel : Nat) :
     Agreement g space mem (resume u policy fuel src) (Body.run space u.unit fuel native) := by
   induction fuel generalizing src native with
   | zero =>
@@ -41,8 +41,8 @@ private theorem forward (h : Related g space mem src native) (fuel : Nat) :
   | succ n ih =>
     cases h with
     | returned out => exact ⟨_,rfl,out⟩
-    | running valid pc len held stack =>
-      obtain ⟨_,takes,pair_⟩ := matched valid pc len held stack
+    | running valid pc len path held stack =>
+      obtain ⟨_,takes,pair_⟩ := matched valid pc len path held stack
       rw [advance_eq takes,Body.run]
       exact ih pair_
 

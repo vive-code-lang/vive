@@ -2,6 +2,7 @@
 import Vive.C.Mapped.Worker.Execution
 import Vive.Core.Native.MappedC.Fields
 import Vive.C.Statement
+import Vive.Core.Optimize.Elision.Flow
 
 /-!
 # Facts available at a mapped worker label
@@ -54,11 +55,18 @@ structure Context where
   proc : CheckedProc
   worker : Function
   rows : Array Row
+  bounds : Thunk (Optimizer.Elision.Sites proc .opaque {})
 
 def Context.prepare (q : CheckedProc) (w : Function) : Context :=
   let reads := needed q
-  let rows := q.code.mapIdx fun pc _ => select q.decl.slots fun _ i => reads.contains i && q.occupiedAt pc i
-  ⟨q,w,rows⟩
+  let rows := q.code.mapIdx fun pc ins => match ins with
+    | .ret ok => results q ok
+    | _ => select q.decl.slots fun _ i => reads.contains i && q.occupiedAt pc i
+  let bounds := Thunk.mk fun _ =>
+    let omitted := (List.range q.code.size).filter fun pc =>
+      w.fetch (C.label pc) matches some (.assign _ (.item ..) _)
+    Optimizer.Elision.selectSites q .opaque {} {} omitted.toArray
+  ⟨q,w,rows,bounds⟩
 
 def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
 def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))

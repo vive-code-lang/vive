@@ -72,4 +72,17 @@ run_cmd
       if (Vive.Core.Native.MappedC.Bodies.inspect code.graph code.binding changed "inspect"
           code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"
 
+run_cmd
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  for style in [true,false] do
+    let _ ← IO.ofExcept (Host.certifyGenerated files "guarded" "vive_entry" style)
+  let entry := (← IO.ofExcept (Host.certifyGenerated files "dynamic" "vive_entry")).captured
+  let p := entry.issued.product
+  let header := p.publicHeader.replace "uint64_t field_value;" "bool field_value;"
+  if (Vive.Compiler.Rendered.Host.readArtifact entry.input "dynamic" {symbol := "vive_entry"}
+      (.ok {p with typedHeader := some header})).isOk then throwError "accepted a different public record layout"
+  let bad := p.unit.definitions.map (·.replace "if (!(a1 < s4.len)) goto L5; " "")
+  if (Vive.Core.Native.MappedC.Bodies.inspect entry.issued.graph entry.issued.binding bad "dynamic"
+      entry.issued.wrapper.call.target).isOk then throwError "accepted an unguarded dynamic index"
+
 end ViveChecks.Mapped
