@@ -58,7 +58,7 @@ private fn rat_scale n d shift -> out
 
 # This public function returns unsigned binary32 bits. Preserve FFmpeg's
 # zero, 0/0, signed-part and infinity branches before integer normalization.
-fn av_q2intfloat edit n d -> out
+fn av_q2intfloat val n d -> out
   let sample:f32
   sign = 0
   if d >= 0x8000000000000000

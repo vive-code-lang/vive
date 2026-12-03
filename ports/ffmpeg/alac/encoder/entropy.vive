@@ -26,7 +26,7 @@ private fn emit_scalar edit dst pos, value parameter width
     n += tail
   bits_write(edit dst, edit pos, n, field)?
 
-fn alac_encode_residuals edit dst, samples:bytes edit pos, count width -> next
+fn alac_encode_residuals edit dst, samples:bytes val pos, count width -> next
   guard count <= samples.len >> 2
   history, sign, i = 10, 0, 0
   while i < count
