@@ -1,6 +1,7 @@
 """Compare portable encodings with host IEEE values and Python integers."""
 import ctypes as C
 from itertools import product
+import json
 import math
 import os
 from pathlib import Path
@@ -10,6 +11,40 @@ import tempfile
 
 CORE = Path(__file__).resolve().parents[3]
 OPS = ('eq', 'lt', 'le', 'min_number', 'max_number')
+
+
+def literals(work):
+    # Constructing a constant must preserve a worker's fault-free contract.
+    (work/'pair.vive').write_text('fn pair -> a b:f32\n  a = 1.0\n  b = -2.5\n')
+    manifest = work/'vive.toml'
+    manifest.write_text('[package]\nname="pair"\nversion="1"\nsources=["pair.vive"]\n'
+                        '[exports]\npair="vive_pair"\n')
+    contract = subprocess.check_output([CORE/'.lake/build/bin/vive', 'package', 'contract',
+                                        manifest, '--cache', work/'cache'])
+    assert {'withoutRefusal', 'faultFree'} <= set(json.loads(contract)['pair']['ensures'])
+    # The first two round to opposite sides of a binary32 midpoint even
+    # though they round to the same binary64 value.
+    cases = [
+        (32, "1.000000059604644775390625", 0x3f800000),
+        (32, "1.00000005960464477539062500001", 0x3f800001),
+        (32, "7.01e-46", 1),
+        (64, "9.6", 0x4023333333333333),
+        (64, "5E-324", 1),
+        (64, "-0.0", 1 << 63),
+        (64, "-1e-999999999", 1 << 63),
+        (64, "1e+999999999", 0x7ff0000000000000),
+    ]
+    source = work/'literals.vive'
+    source.write_text(''.join(f"""private ambient formula{i} f{w}.native_expr x0 * {x}
+fn pair{i} x:f{w} -> a b:word
+  product = {x} * x
+  let native:f{w}
+  invoke formula{i} x native ?
+  return product.bits, native.bits
+""" for i, (w, x, _) in enumerate(cases)))
+    subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, work, '--public-prefix',
+                    'vive_', '--trust-foreign-module', source], check=True)
+    return cases
 
 
 def order(lib, width, infinity, quiet):
@@ -143,12 +178,20 @@ def binary16_rows(work, cases):
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
+        cases = literals(out)
         for module in ('ieee_order', 'float_int', 'binary16'):
             subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', CORE/'std'/f'{module}.vive',
                             out, '--public-prefix', 'vive_'], check=True)
         subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', '-I', CORE/'runtime',
                         *out.glob('*.c'), '-o', out/'bits.so'], check=True)
         lib = C.CDLL(str(out/'bits.so'))
+        for i, (width, literal, expected) in enumerate(cases):
+            fn = getattr(lib, f'vive_pair{i}')
+            fn.argtypes = [C.c_uint32 if width == 32 else C.c_uint64, *[C.POINTER(C.c_uint64)]*2]
+            fn.restype = C.c_bool
+            a, b = C.c_uint64(), C.c_uint64()
+            assert fn(0x3f800000 if width == 32 else 0x3ff0000000000000, a, b)
+            assert a.value == b.value == expected, (literal, hex(a.value), hex(b.value))
         order(lib, 32, 0x7f800000, 0x7fc00000)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)

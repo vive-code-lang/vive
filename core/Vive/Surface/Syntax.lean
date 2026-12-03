@@ -266,6 +266,7 @@ mutual
       | "(" => do discard take; let e ← expression; expect ")"; pure e
       | _ => do
         if c.logicalFrame && t.text.startsWith "\"" then discard take; pure (.name t)
+        else if t.isDecimal then discard take; pure (.name t)
         else if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
         else
           let root ← applicationName (← identifier)

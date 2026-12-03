@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
 import Vive.Core.ByteLayout
 import Vive.Core.ByteLiterals
+import Vive.IEEE
 
 namespace Vive.Surface.Frame
 
@@ -70,6 +71,23 @@ private def resultPlace (dest : Option String) : Compile String :=
 private def floatType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
   return if ← isFloatType ty then some ty else none
+
+private def decimal (t : Token) (dest : Option String) (negative := false) : Compile String := do
+  let out ← match dest with | some x => pure x | none => freshSlot "f64"
+  let p ← match ← placeType out with
+    | some "f32" => pure IEEE.Precision.binary32
+    | some "f64" => pure IEEE.Precision.binary64
+    | _ => problem t "decimal literal requires f32 or f64"
+  let magnitude := IEEE.ofDecimal p t.text
+  let bits := if negative then IEEE.negate p magnitude else magnitude
+  emit t.toSite ["fp.from_bits",out,toString bits.toNat]
+  return out
+
+private def decimalOnly : Expr → Bool
+  | .name t => t.isDecimal
+  | .unary _ e => decimalOnly e
+  | .binary _ a b => decimalOnly a && decimalOnly b
+  | _ => false
 
 private def integerType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
@@ -391,7 +409,10 @@ partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
   match e with
   | .propagate _ v => return ← bindingType v
-  | .name n => if let some ty ← integerType? n.text then return ty
+  | .name n =>
+    if n.isDecimal then return "f64"
+    if let some ty ← integerType? n.text then return ty
+    if let some ty ← floatType? n.text then return ty
   | .field .. =>
     if let some (_,_,ty) ← viewField? e then return ty
     if let some ty ← fieldType? e then return ty
@@ -402,8 +423,10 @@ partial def bindingType (e : Expr) : Compile String := do
     if (comparison? op.text).isNone then
       let ty ← bindingType x
       if ← isFixedInteger ty then return ty
-      let ty ← bindingType y
-      if ← isFixedInteger ty then return ty
+      let other ← bindingType y
+      if ← isFixedInteger other then return other
+      if ty == "f32" || other == "f32" then return "f32"
+      if ty == "f64" || other == "f64" then return "f64"
   | .call t _ =>
     let target ← callTarget t.text
     if ← integerConstructor target then return target
@@ -571,6 +594,11 @@ mutual
     return dst
 
   private partial def intOperand (e other : Expr) (dest : Option String := none) : Compile String := do
+    if decimalOnly e then
+      if let some ty := (← dest.mapM floatType?).join then
+        return ← value e (some (← freshSlot ty))
+      if (← bindingType other) == "f32" then
+        return ← value e (some (← freshSlot "f32"))
     if let .unary sign (.literal _ n) := e then
       if sign.text == "-" && ((← dest.mapM integerType?).join.isSome || (← isFixedInteger (← bindingType other))) then
         return "-" ++ toString n
@@ -606,7 +634,9 @@ mutual
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
       assignWord s dest (toString n)
     | .boolean s b => assignBoolean s dest b
-    | .name t => assignWord t.toSite dest (← resolve t.text)
+    | .name t =>
+      if t.isDecimal then return ← decimal t dest
+      assignWord t.toSite dest (← resolve t.text)
     | .unary op arg =>
       if op.text == "move" then
         let (instruction,src,ty) ← transfer op arg
@@ -616,9 +646,11 @@ mutual
       if op.text == "&" then return ← borrowValue op arg dest
       if op.text == "!" && (← isBoolean dest) then return ← materialize e dest
       if op.text == "-" then
+        if let .name t := arg then
+          if t.isDecimal then return ← decimal t dest true
         if let .literal _ n := arg then
           if (← dest.mapM integerType?).join.isSome then return ← assignWord op.toSite dest ("-" ++ toString n)
-      let x ← word arg
+      let x ← if op.text == "-" && decimalOnly arg then intOperand arg arg dest else word arg
       match op.text with
       | "!" =>
         let r ← resultPlace dest
@@ -793,6 +825,8 @@ mutual
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
     if let some t := ty then
+      if (← isFloatType t) && decimalOnly e then
+        return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
     if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
     value e
