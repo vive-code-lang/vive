@@ -59,7 +59,7 @@ def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) 
 theorem candidate_read (ok : candidate schemas environment file proc captured resolve
     (all captured.text) (Vive.Source.Comments.hidden captured.text) direct (line,h) = .ok (some authored)) :
     ∃ owner worker, AtHeader captured file environment.codes resolve line h owner ∧
-      Selected file proc direct owner worker ∧ authored = .framed worker := by
+      Selected file proc.name direct owner worker ∧ authored = .framed worker := by
   unfold candidate at ok
   dsimp only at ok
   split at ok
@@ -89,7 +89,7 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
           ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
-      · obtain ⟨worker,eq,helper⟩ := lifted_iff.mp ok
+      · obtain ⟨worker,eq,helper⟩ := (lifted_iff.mp ok).2
         exact ⟨owner,worker,at_,helper,eq⟩
       · cases ok
         exact ⟨owner,owner,at_,rfl,rfl⟩
@@ -152,7 +152,7 @@ theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
   exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot resolve = .ok (some authored)) :
-    ∃ s, authored = .framed s ∧ Captured snapshot file proc environment.codes resolve s := by
+    ∃ s, authored = .framed s ∧ Captured snapshot file proc.name environment.codes resolve s := by
   unfold LogicalSource.find at ok
   dsimp only at ok
   split at ok
@@ -164,7 +164,7 @@ theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot r
     have same : worker = owner := own
     subst worker
     obtain ⟨d,_,decl,_⟩ := site.signature
-    have picked : Route file proc owner owner := by
+    have picked : Route file proc.name owner owner := by
       refine .direct (site.declaration ▸ decl) ?_
       rw [site.names]
       simpa [targets,decl] using hit
@@ -172,7 +172,7 @@ theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot r
   · obtain ⟨⟨i,h⟩,first,ok⟩ := (search _ _).mp ok
     obtain ⟨owner,worker,site,helper,eq⟩ := candidate_read ok
     have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp first.member
-    have route : Route file proc owner worker := .helper helper
+    have route : Route file proc.name owner worker := .helper helper
     exact ⟨worker,eq,i,h,owner,mem,site,route.bare site.unprojected⟩
 
 end ViveProofs.Parser.Layout.Retained

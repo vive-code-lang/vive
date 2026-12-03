@@ -372,7 +372,12 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
   framedEdits (fileCatalog editor r) r [("put", "17", "18")]
   let input ← Source.load "tests/integration/objects/storage.vive"
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
-  framedEdits (fileCatalog input buffers) buffers [("set_item", "17", "18")]
+  let catalog := fileCatalog input buffers
+  framedEdits catalog buffers [("set_item", "17", "18")]
+  for q in buffers.procs do
+    if q.decl.name.startsWith "_exchange_" then
+      let .framed body ← IO.ofExcept (catalog.retained q.decl.name) | throw (IO.userError q.decl.name)
+      discard <| IO.ofExcept (Framed.script body buffers q.decl.name q.decl.origin)
   let input ← Source.load "tests/integration/ambient_f32/policy.vive"
   let floats ← IO.ofExcept (Compiler.fromFiles input)
   framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]
