@@ -8,6 +8,7 @@ import ViveProofs.Concurrency
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
 import ViveProofs.Diagnostics
+import ViveProofs.Diagnostics.Debug.Emission
 import ViveProofs.Domains
 import ViveProofs.Effects
 import ViveProofs.Examples
