@@ -98,7 +98,7 @@ def claims (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : L
 
 /-- Quickly rule out graphs with only Core or framed definitions before
 specializing the retained bodies and validating their protocols. -/
-private def candidate (catalog : Catalog) (named : Selection.Names) (graph : Checked) :=
+def hasOwners (catalog : Catalog) (named : Selection.Names) (graph : Checked) :=
   let eligible := fun name => match catalog name with
     | .ok (some (.value c)) => count c != 0 || involves c
     | _ => false
@@ -129,7 +129,7 @@ private def graphResult (key : String) (q : CheckedProc) (result : Graph.Scan P)
 
 def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : CheckedProc) :
     List (String × Value) := Id.run do
-  unless candidate catalog named p do return []
+  unless hasOwners catalog named p do return []
   let all_ := Graph.scan catalog named p .owners
   let broad := graphResult "ownerWorkers" q all_
   if all_.workers.any (·.bindings > 0) then

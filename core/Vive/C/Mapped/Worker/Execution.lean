@@ -19,12 +19,33 @@ def word (s : Cells) (x : Arg) : Option UInt64 := do
   let .word n ← value s x | none
   return n
 
+def boolean (s : Cells) (i : Nat) : Option Bool := do
+  let .flag b ← s i | none
+  return b
+
+def WordOp.eval (f : WordOp) (a b : UInt64) :=
+  match f with
+  | .add => a+b
+  | .sub => a-b
+  | .mul => a*b
+  | .band => a &&& b
+  | .bor => a ||| b
+  | .xor => a ^^^ b
+
+def compare (cmp : Vive.Core.IR.Cmp) (a b : UInt64) : Bool :=
+  match cmp with
+  | .eq => a == b
+  | .lt => a < b
+  | .le => a ≤ b
+
 def Expr.eval (m : Space) (s : Cells) : Expr → Option Datum
   | .value x => Body.value s x
   | .fromFlag i => do
     let .flag b ← s i | none
     return .word (if b then 1 else 0)
-  | .add a b => do return .word ((← word s a) + (← word s b))
+  | .literal v => some (.flag v)
+  | .different i j => do return .flag ((← boolean s i) != (← boolean s j))
+  | .binary op a b => do return .word (op.eval (← word s a) (← word s b))
   | .field src access => do
     let .object ptr ← s src | none
     access.read m ptr
@@ -34,7 +55,8 @@ def Expr.eval (m : Space) (s : Cells) : Expr → Option Datum
     e.load m v (← word s index)
 
 def Test.eval (m : Space) (s : Cells) : Test → Option Bool
-  | .cmp op a b => do return op.eval (← word s a) (← word s b)
+  | .cmp op a b => do return compare op (← word s a) (← word s b)
+  | .flagEq i j => do return (← boolean s i) == (← boolean s j)
   | .equal i j => do
     let .text a ← s i | none
     let .text b ← s j | none

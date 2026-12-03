@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
 
@@ -29,56 +30,6 @@ private def conditionalArms (path : String) (tokens assign : Array Token) : Exce
       then a.extract 1 (a.size-1) else a
     #[t.toSite.token "{"] ++ assign ++ a ++ #[t.toSite.token ";",t.toSite.token "}"]
   return tokens.extract 0 yes ++ arm (tokens.extract (yes+1) no) ++ #[t.toSite.token "else"] ++ arm (tokens.extract (no+1) tokens.size)
-
-/-- Select statically known branches and instantiate literal rows before
-    allocating locals or lowering runtime control flow. -/
-partial def expandStatic (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) := do
-  unless tokens.any (·.text == "static") do return tokens
-  let mut result := #[]
-  let mut active : List (Nat × Nat) := []
-  let mut i := 0
-  while i < tokens.size-1 do
-    let head := tokens[i]!
-    if i == 0 || tokens[i-1]!.line != head.line then
-      active := active.dropWhile fun (column,_) => head.column <= column
-    let removed := (active.head?.map Prod.snd).getD 0
-    if head.text != "static" || !["for","if"].contains tokens[i+1]!.text then
-      result := result.push {head with column := head.column-removed}; i := i+1; continue
-    let conditional := tokens[i+1]!.text == "if"
-    let (family,first,enabled) ← if conditional then do
-      let negated := tokens[i+2]!.text == "!"
-      let at_ := i + (if negated then 3 else 2)
-      let t := tokens[at_]!
-      let value ← match t.text with
-        | "true" => pure true | "false" => pure false
-        | _ => failAt path t.toSite "S_SYNTAX" "static if expects true or false"
-      pure (⟨#[],#[]⟩,at_+1,value != negated)
-    else do
-      let (f,c) ← Pass.finish (familyHeader (some codes)) {path,tokens,pos := i}
-      pure (f,c.pos,true)
-    if first >= tokens.size-1 || tokens[first]!.column <= head.column || tokens[first]!.line == tokens[first-1]!.line then
-      failAt path head.toSite "S_SYNTAX" "expected an indented static body"
-    let shift := tokens[first]!.column - head.column
-    let mut stop := first
-    while stop < tokens.size-1 do
-      if (stop == first || tokens[stop-1]!.line != tokens[stop]!.line) && tokens[stop]!.column <= head.column then break
-      stop := stop+1
-    if conditional then
-      if enabled then
-        active := (head.column,removed+shift) :: active
-        i := first
-      else i := stop
-      continue
-    let template := rowTemplate (tokens.extract first stop)
-    for row in family.rows do
-      -- A synthetic block scopes each copy, including single-line template bodies.
-      result := result.push ({head with column := head.column-removed}.toSite.token "{")
-      let rowTokens := bindRow family.names row (shift+removed) template
-      let body ← expandStatic codes path (rowTokens.push tokens.back!)
-      result := result ++ body.pop
-      result := result.push ({head with column := head.column-removed}.toSite.token "}")
-    i := stop
-  return result.push tokens.back!
 
 private def transfers := ["return","fail","goto","break","continue"]
 

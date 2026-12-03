@@ -51,17 +51,10 @@ def certifyText (text name : String) (target := name) : Result (Text text name t
 def certifyFiles (files : Vive.Source.Files) (name : String) (target := name) : Result (Files files name target) :=
   Views.certifyFiles files name target >>= check
 
-private def independent : Interference.Plan p names → Bool
-  | .partitioned .. => false
-  | _ => true
-
-def Verified.unrestricted (c : Verified src compiled name target) := independent c.scope.parallel.plan
+def Verified.unrestricted (c : Verified src compiled name target) := c.scope.unrestricted
 
 theorem Verified.any_memory (c : Verified src compiled name target) (ok : c.unrestricted) :
-    c.scope.memory xs mem := by
-  unfold unrestricted at ok
-  unfold Certificate.memory
-  cases eq : c.scope.parallel.plan <;> simp [eq,independent,Interference.Plan.input] at *
+    c.scope.memory xs mem := c.scope.any_memory ok
 
 theorem Verified.produces_iff (c : Verified src compiled name target) (m : c.scope.memory xs mem) :
     Views.SourceProduces (Borrowed.Program.resolved src) name xs policy mem value final ↔

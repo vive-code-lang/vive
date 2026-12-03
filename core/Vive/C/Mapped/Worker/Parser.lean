@@ -12,7 +12,11 @@ private def comparison (vs : Vars) (e : Scalar.Expr) : Option Test := do
     | .lt => some .lt
     | .le => some .le
     | _ => none
-  return .cmp cmp (← operand vs x) (← operand vs y)
+  let a ← operand vs x
+  let b ← operand vs y
+  if let (.eq,.reg i,.reg j) := (cmp,a,b) then
+    if vs.type? i == some .flag then return .flagEq i j
+  return .cmp cmp a b
 
 private def extent (vs : Vars) : Scalar.Expr → Option Nat
   | .load (.outer (.field p "len")) => vs.id? p

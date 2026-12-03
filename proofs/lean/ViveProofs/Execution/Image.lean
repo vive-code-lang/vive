@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Executability
+import Vive.Core.Reference.Typing.Loans.Execution
 import ViveProofs.Packages.Inventory
 import ViveProofs.HostEntry.Source
 import ViveProofs.HostEntry.Stores
@@ -117,5 +118,18 @@ theorem Image.callable (h : Image g root) (typed : Typing.WellTyped g root n) (t
     found (inputs.inputs (HostEntry.host_products h.records) typed found)
   unfold Typed.Unscheduled at ordinary
   simpa only [Scheduler.callable, ordinary, Bool.false_eq_true, ↓reduceIte, bind_pure] using result
+
+/-- Every live incoming loan in the original procedure frame is the
+    descriptor supplied by its caller, throughout the selected run. -/
+theorem Image.retained (h : Image g root) (typed : Typing.WellTyped g root n) (found : g.findProc? root = some q)
+    (given : Provider.Supplies g oracle Typed.Loans.Reply) (arity : args.size = q.decl.args.length)
+    (run : Provider.Prefix g policy oracle q args m host f [] mem state) : Typed.Loans.Same q.decl args f.slots :=
+  (Typed.Loans.atRoot typed (h.dispatch typed) (h.code.executable typed).instantiated (.enter found) given arity run).2
+
+theorem Image.descriptors (h : Image g root) (typed : Typing.WellTyped g root n) (found : g.findProc? root = some q)
+    (given : Provider.Supplies g oracle Typed.Loans.Reply) (arity : args.size = q.decl.args.length)
+    (run : Provider.Execution g policy oracle (Machine.frame q args) [] m host (.returned ok slots) mem state) :
+    Typed.Loans.Same q.decl args slots :=
+  Typed.Loans.returned typed (h.dispatch typed) (h.code.executable typed).instantiated (.enter found) given arity run
 
 end ViveProofs.Execution

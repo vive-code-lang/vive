@@ -73,7 +73,7 @@ private theorem clearing (d : Proc) (terms : List (Slot × Nat)) (s : Swept) :
     simp only [flush,stamp,Provider.clearing]
     cases ValueInputs.retained d h.2 <;> cases (h.1.ty == Ty.word || h.1.ty == Ty.owner) <;> rfl
 
-private theorem accounted (d : Proc) (mem : Memory) (s : Slots) :
+theorem accounted (d : Proc) (mem : Memory) (s : Slots) :
     Provider.Observed d (.bank .cleanup) s true (cleaned d s mem ks).slots := by
   have eq := clearing d d.slots.zipIdx (ks := ks) ⟨unkept ks,mem,s⟩
   change (cleaned d s mem ks).slots = moveArgs s (Provider.cleanup d) at eq

@@ -9,23 +9,11 @@ open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar
 open ScalarC.Product (captured)
 open Renderer.Workers (WordVal)
-open Words.Width (rep kept)
+open Words.Width (rep kept still_writable)
 open Renderer.Statement (plain)
 variable {loc : Locations} {addr : Address} {store : Store} {a b : UInt64}
 
-private theorem still_writable (hi : Writable store addr h r) (lo : Writable store addr l t) :
-    Writable (written store addr h r n) addr l t := by
-  obtain ⟨u,first⟩ := hi
-  obtain ⟨v,last⟩ := lo
-  by_cases same : addr h = addr l
-  · rw [same,last] at first
-    have eq := congrArg Cell.ty (Option.some.inj first)
-    cases CType.fixed.inj eq
-    exact ⟨some n,by simp [written,put,same]⟩
-  · exact ⟨v,by simp [written,put,same,last]⟩
-
-def save (store : Store) (addr : Address) (p : Place) (small : Bool) (v : UInt64) :=
-  written store addr p (rep small) (kept small v)
+abbrev save := Words.Width.save
 
 def Locations.result (loc : Locations) (store : Store) (addr : Address) (smallH smallL : Bool) (a b : UInt64) :=
   save (save store addr loc.high smallH (Product.upper a b)) addr loc.low smallL (a*b)

@@ -38,13 +38,26 @@ private def binary (c : Expression.Source) (site left : Surface.Site) (op : Stri
     | _ => missing s!"unsupported operator '{op}'"
   return boolean value
 
+private def bindFields (names : Array Surface.Token) (fields : List Datum) : Action Unit := do
+  for (n, data) in names.toList.zip fields do
+    if n.text != "_" then bindName n data
+
 def pattern (c : Expression.Source) (tag : Surface.Token) (names : Array Surface.Token)
     (v : Datum) : Action Bool := do
   if let .owner key := v then return ← matchOwner c tag.tagName names key
   let (label, fields) ← arm c.types v
   if tag.tagName != label then return false
-  for (n, data) in names.toList.zip fields do
-    if n.text != "_" then bindName n data
+  bindFields names fields
+  return true
+
+/-- A refutable binding compares its one named constructor with the
+active tag. All other tags take its authored failure continuation. -/
+def refutable (c : Expression.Source) (tag : Surface.Token) (names : Array Surface.Token) (v : Datum) : Action Bool := do
+  let .packed ty (value :: fields) := v | return ← pattern c tag names v
+  let cases_ := c.types.alternatives ty
+  let some pos := cases_.findIdx? (·.1 == tag.tagName) | missing s!"unknown constructor '{tag.text}'"
+  unless ← test ⟨.eq,value,.literal pos.toUInt64⟩ do return false
+  bindFields names (← unpack c.types cases_[pos]!.2.toList fields)
   return true
 
 /-- Evaluate subexpressions and actuals from left to right. Propagation

@@ -509,6 +509,7 @@ fn bump edit pos -> old ! old
 fn plus left right -> out
   return left +% right
 fn caller val n -> out
+  guard n in 0..32
   if n == 0 || n == bump(edit n)?
     return n
   return plus(n,bump(edit n)?)?"
@@ -518,6 +519,11 @@ fn caller val n -> out
   let q ← IO.ofExcept (g.procedure "caller")
   let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
   let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+  let some interval := plan.members[0]? | throw (IO.userError "missing membership test")
+  let .call op args := interval.token | throw (IO.userError "missing interval")
+  let changed := {interval with token := .call op (args.set! 2 (.literal op.toSite 33))}
+  if (changed.certify (Frame.Expansion.source b) q).isOk then
+    throw (IO.userError "accepted a different upper bound")
   let some guard_ := plan.conditions[0]? | throw (IO.userError "missing condition")
   let .binary t left right := guard_.term | throw (IO.userError "missing disjunction")
   let wrong := Framed.Condition.Site.mk (.binary {t with text := "&&"} left right) guard_.atoms guard_.yes guard_.no

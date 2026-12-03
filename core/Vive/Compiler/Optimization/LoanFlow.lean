@@ -21,9 +21,10 @@ private def tracker : Flow.Tracker (Nat × Location) where
     rintro f ⟨i,loc⟩ s t both test prior
     obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp both
     simpa only [Snapshot,value,liveAt,readPlace,readRoot,test _ x,test _ y] using prior
-  capture
+  capture := fun n fs op ok => (capture n fs op ok).toList
   captured := by
     intro policy s m op out fs x raw prior candidate
+    have candidate := Option.mem_toList.mp candidate
     unfold capture at candidate
     split at candidate <;> try contradiction
     rename_i d i path

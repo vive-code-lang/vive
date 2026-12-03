@@ -98,15 +98,26 @@ private theorem Rules.step (sim : Rules w p policy oracle) (h : State w start ro
         exact ⟨r, future, valid, _, active, site⟩
       | cons k rest => exact ⟨r, future, valid, saved r (w.now r) _ _ ⟨_, active, site⟩⟩
 
+private theorem Rules.tracks (sim : Rules w p policy oracle) (valid : w.valid start m)
+    (entered : w.holds start root (entrySlots root args) 0 (entrySlots root args))
+    (run : Prefix p policy oracle root args m host f stack mem state) :
+    State w start root (entrySlots root args) f stack mem := by
+  induction run with
+  | begin => exact ⟨_, w.now _, valid, _, entered, rfl, rfl⟩
+  | next _ move ih => exact sim.step ih move
+
+theorem Rules.atRoot (sim : Rules w p policy oracle) (valid : w.valid start m)
+    (entered : w.holds start root (entrySlots root args) 0 (entrySlots root args))
+    (run : Prefix p policy oracle root args m host f [] mem state) :
+    ∃ r, w.later start r ∧ w.valid r mem ∧ f.proc = root ∧ w.holds r root (entrySlots root args) f.pc f.slots := by
+  obtain ⟨r,path,valid_,_,active,same,origin⟩ := sim.tracks valid entered run
+  exact ⟨r,path,valid_,same,by rwa [same,origin] at active⟩
+
 theorem Rules.prefix_ (sim : Rules w p policy oracle) (valid : w.valid start m)
     (entered : w.holds start root (entrySlots root args) 0 (entrySlots root args))
     (run : Prefix p policy oracle root args m host f stack mem state) :
     ∃ r, w.later start r ∧ w.valid r mem ∧ ∃ input, w.holds r f.proc input f.pc f.slots := by
-  have all : State w start root (entrySlots root args) f stack mem := by
-    induction run with
-    | begin => exact ⟨_, w.now _, valid, _, entered, rfl, rfl⟩
-    | next _ move ih => exact sim.step ih move
-  obtain ⟨r, path, backed, input, active, _⟩ := all
+  obtain ⟨r, path, backed, input, active, _⟩ := sim.tracks valid entered run
   exact ⟨r, path, backed, input, active⟩
 
 theorem Rules.returned (sim : Rules w p policy oracle) (valid : w.valid start m)

@@ -73,6 +73,9 @@ run_cmd
           code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"
 
 run_cmd
+  for (path,name) in [("scalar-inputs/host-reads/positive.vive","read_repeated"),("defradb-ordering/host.vive","ordering_host")] do
+    let supplied ← Vive.Source.load ("../../core/bench/" ++ path)
+    let _ ← IO.ofExcept (Host.certifyGenerated supplied name "vive_entry")
   let files ← Vive.Source.load (dir ++ "/hosts.vive")
   for style in [true,false] do
     let _ ← IO.ofExcept (Host.certifyGenerated files "guarded" "vive_entry" style)
