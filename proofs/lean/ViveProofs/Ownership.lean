@@ -11,6 +11,15 @@ has been evaluated. `Marked.Body.State.transferredPrefix` identifies
 the surviving duties and `give_once` checks the nominal identity at
 return. `ownerLifecycle` reports this local claim for unmarked bodies.
 
+Opening a product or the active arm of a variant installs all its
+owning fields before evaluating scalar guards. `Marked.Body.State.installed`
+gives their order. On a trap the protocol visits the aggregate's
+owning fields in reverse declaration order, recursively resolving
+active tags. `Marked.Unwind.finalized` gives their ordered values on
+a return. `Marked.Body.Issues.unwindRequest` identifies the next
+terminal after the observed cleanup replies with only the tags
+encountered so far.
+
 Suppose a function starts with consecutive `using keep` or `using replace`
 bindings. At the first refused acquisition, the caller settles the owners
 that preceding acquisitions actually returned. The selected Core worker
