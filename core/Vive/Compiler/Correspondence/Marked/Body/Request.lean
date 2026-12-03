@@ -48,7 +48,7 @@ private theorem issues (seen : Allows env (.request name args) (Script.protocol 
   | unsupported => cases seen
   | stop x =>
     cases x with
-    | success | again => cases seen
+    | success | output | again => cases seen
     | cleanup site why pending mode => exact .inr ⟨[],calls,site,why,pending,mode,rfl,.stop,seen.nextTerminal⟩
   | test t k ih =>
     cases seen with

@@ -178,3 +178,31 @@ run_cmd
     tested := true
   unless tested do throwError "expected the nested release sequence on failure"
 
+  -- An unmarked client handles both exits explicitly. Its returned
+  -- report combines the operation and cleanup outcomes in separate arms.
+  let path := "../../surface/tests/resources/owned/direct.vive"
+  let provider := "../../surface/tests/resources/exit-policy-foreign.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing direct catalog"
+  let c ← IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "run")
+  let source := c.toSelection.source
+  unless Marked.count source == 0 && Marked.involves source do throwError "expected an unmarked owner"
+  -- A different nominal type can have the same physical carrier and
+  -- terminal. It still cannot be passed as the declared owner.
+  let some sig := source.types.signatures["read_resource"]? | throwError "missing edit operation"
+  let sig := {sig with params := sig.params.set! 0 (sig.params[0]!.1,.named "Other")}
+  let types := {source.types with resources := source.types.resources.insert "Other" (some "finish_resource"),
+                                  signatures := source.types.signatures.insert "read_resource" sig}
+  if (Marked.Body.certify {source with types} c.proc (some c.graph)).isOk then
+    throwError "accepted a different nominal type with the same finalizer"
+
+  -- The outer map owners and the nested resident projections return
+  -- a tagged aggregate with an inactive lane on the absent branch.
+  let path := "../../surface/tests/modules/composition/resident.vive"
+  let provider := "../../surface/tests/modules/composition/resident-provider.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing resident map catalog"
+  for name in ["run","inspect"] do
+    let some proc := client.program.procs.find? (·.decl.sourceName == name) | throwError "missing {name}"
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog proc.decl.name)
+

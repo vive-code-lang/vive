@@ -2,7 +2,14 @@
 import Vive.Compiler.Correspondence.Marked.Graph
 
 /-!
-# S-OWNER-012 through S-OWNER-016 · marked ownership
+# S-OWNER-001 through S-OWNER-006 and S-OWNER-012 through S-OWNER-016
+
+The ordinary `certifyBody` reader follows each live nominal resource
+through acquisition, borrow, edit, taking calls, return and modeled
+trap. The taking operands transfer together, after the last operand
+has been evaluated. `Marked.Body.State.transferredPrefix` identifies
+the surviving duties and `give_once` checks the nominal identity at
+return. `ownerLifecycle` reports this local claim for unmarked bodies.
 
 Suppose a function starts with consecutive `using keep` or `using replace`
 bindings. At the first refused acquisition, the caller settles the owners

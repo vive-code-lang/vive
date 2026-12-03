@@ -51,7 +51,7 @@ private theorem reached (seen : Arrives env values (Script.protocol ports index 
   | unsupported => cases seen
   | stop x =>
     cases x with
-    | success => cases seen
+    | success | output => cases seen
     | cleanup => exact (settled seen).elim
     | again refs => cases seen; exact .stop
   | call _ _ _ ih =>

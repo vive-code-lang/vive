@@ -32,12 +32,12 @@ structure Exchange where
   ok : Bool
   returned : Slots
 
-/-- Observe each drop of a named carrier or of its borrowed reference.
-The first class includes resident iterators. The second includes the
+/-- Observe each drop of a named carrier or a borrowed reference.
+This includes resident iterators, direct element references and the
 parent adapter retained for the duration of such a loan. -/
 def releaseAt (q : CheckedProc) : Op → Option Nat
   | .drop i => match (q.decl.slots[i]?).map (fun (s : Slot) => s.ty) with
-    | some (.named ..) | some (.ref (.named ..)) => some i
+    | some (.named ..) | some (.ref _) => some i
     | _ => none
   | _ => none
 

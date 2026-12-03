@@ -85,13 +85,39 @@ def Duty.release (v : Atom) : Duty :=
 
 def Duty.actual (d : Duty) : List Binding := [⟨d.finish.input, d.owner⟩]
 
+inductive Encoding where
+  | flat (padding : Nat)
+  | stored
+  deriving Repr
+
 structure Ports where
   tag : Nat
   payload : Nat
+  encoding : Encoding
   deriving Repr
 
+def Ports.scalar (tag : Nat) : Ports := ⟨tag,tag+1,.flat 0⟩
+
+private def tagWord (success : Bool) : UInt64 := if success then 0 else 1
+
 def Ports.outputs (out : Ports) (success : Bool) (value : Atom) : List Binding :=
-  [⟨out.tag, .literal (if success then 0 else 1)⟩, ⟨out.payload, value⟩]
+  match out.encoding with
+  | .stored => [⟨out.tag,.alternative (tagWord success) value⟩]
+  | .flat n =>
+    ⟨out.tag,.literal (tagWord success)⟩ :: ⟨out.payload,value⟩ ::
+      (List.range n).map fun i => ⟨out.payload+1+i,.literal 0⟩
+
+/-- A single active payload is encoded in a nominal alternative or
+as a tag and a value followed by zeroed inactive lanes. -/
+def Ports.Written (p : Ports) (ok : Bool) (v : Option Value) (out : Slots) : Prop :=
+  match p.encoding with
+  | .stored => out[p.tag]! = v.map (fun a => .record [.word (tagWord ok),a])
+  | .flat n => out[p.tag]! = some (.word (tagWord ok)) ∧ out[p.payload]! = v ∧
+    ∀ i < n, out[p.payload+1+i]! = some (.word 0)
+
+theorem Ports.written (p : Ports) (valid : Fits env (p.outputs ok v) out) :
+    p.Written ok (v.value env) out := by
+  cases h : p.encoding <;> simp [Fits,outputs,Written,h,Atom.value] at valid ⊢ <;> assumption
 
 /-- A trap takes the refusing Core exit. A represented error is an ordinary
 successful Core exit with tag 1, even for a payload of zero. -/

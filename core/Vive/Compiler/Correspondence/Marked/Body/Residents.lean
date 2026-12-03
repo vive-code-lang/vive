@@ -24,7 +24,7 @@ theorem Closed.length (released : Closed env loans calls) : calls.length = loans
 
 private def held (env : Tape) (values : List Atom) := values.map (fun v => (Duty.release v).held env)
 
-def State.owners (s : State) (env : Tape) := s.pending.map (fun (_,d) => d.held env)
+def State.owners (s : State) (env : Tape) := s.terminals.map (fun d => d.held env)
 
 private theorem State.duties_order (s : State) (env : Tape) :
     s.duties.map (·.held env) = held env s.loans ++ s.owners env := by

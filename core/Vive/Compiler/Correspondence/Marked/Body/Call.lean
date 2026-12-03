@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Body.Aggregate
+import Vive.Compiler.Correspondence.Marked.Body.Operand
 
 namespace Vive.Compiler.Correspondence.Marked.Body
 open Surface (Ty)
@@ -8,7 +9,7 @@ private def projected (c : Expression.Source) (site : Surface.Site) (ty : Ty)
     (e : Surface.Provider.EdgePlan) (index : Nat) : Action Datum := do
   if c.types.isResource ty then
     let [pos] := e.outputs.toList | missing "requires one returned owner"
-    return .atom (.reply index pos)
+    return ← receive c site.key ty (.reply index pos)
   if !c.types.isScalar ty then
     let data ← decode c.types ty (e.outputs.toList.map (Atom.reply index))
     inspect c.types site ty data
@@ -24,13 +25,15 @@ private def arguments (types : Surface.TypeEnv) (sig : Surface.FunctionType) (ar
   let mut inputs := []
   for (((_, ty), arg), i) in (sig.params.toList.zip args).zipIdx do
     let mode := sig.modes[i]?.getD .value
+    if types.isResource ty && !(arg matches .owner .. | .grant .. | .resident ..) then
+      missing "resource operand requires a live binding"
     let fields ← match arg with
       | .owner .. | .grant .. | .resident .. | .window .. => pure [arg]
       | _ => (·.map Datum.atom) <$> lanes types ty arg
-    inputs := inputs ++ fields.map (mode, ·)
+    inputs := inputs ++ fields.map (ty, mode, ·)
   let positions := mapping.getD (List.range inputs.length)
   unless positions.length == inputs.length do missing "call argument layout differs"
-  (positions.zip inputs).mapM fun (pos, mode, value) => prepare pos mode value
+  (positions.zip inputs).mapM fun (pos, ty, mode, value) => prepare pos ty mode value
 
 /-- A provider stores its variant in the declared order of its Core
 cases. Transfer each active scalar into the matching Surface case by
@@ -53,7 +56,7 @@ private def storedValue (c : Expression.Source) (site : Surface.Site) (ty : Ty)
 
 private def byReference (positions : Array Nat) (arg : Operand) :=
   if positions.contains arg.actual.slot then
-    {arg with actual := {arg.actual with value := .reference arg.actual.value}}
+    {arg with actual := {arg.actual with value := .reference arg.actual.value}, temporary := true}
   else arg
 
 /-- A split provider selects the active payload by its physical exit.
@@ -81,14 +84,18 @@ private def valueCall (c : Expression.Source) (site : Surface.Site) (name : Stri
   let operands ← arguments c.types sig args
   let (i, ok) ← ask target operands
   unless ok do leave site .callTrap .trap
+  if c.types.isResource sig.result then return ← receive c site.key sig.result (.reply i operands.length)
   if let .result good bad := sig.result then
-    if c.types.isResource good then
+    if c.types.isResource good || c.types.isResource bad then
       let carrier := Atom.reply i operands.length
       let payload := Atom.field carrier 1
-      if ← test (Test.tag carrier 0) then return .result true (.atom payload)
-      unless ← test (Test.tag carrier 1) do missing "invalid owner result tag"
-      checked site (← readResult (domain c.types bad)) payload
-      return .result false (.atom payload)
+      let bit ← test (Test.tag carrier 0)
+      if !bit then
+        unless ← test (Test.tag carrier 1) do missing "invalid owner result tag"
+      let ty := if bit then good else bad
+      if c.types.isResource ty then return .result bit (← receive c site.key ty payload)
+      checked site (← readResult (domain c.types ty)) payload
+      return .result bit (.atom payload)
   let n ← width c.types sig.result
   decode c.types sig.result ((List.range' operands.length n).map (Atom.reply i))
 

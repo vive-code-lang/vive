@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Body.Expression
+import Vive.Compiler.Correspondence.Marked.Body.Interface
 import Vive.Compiler.Correspondence.Marked.Body.Transfer
 import Vive.Compiler.Correspondence.Marked.Body.Loop
 
@@ -16,12 +17,8 @@ private def use (c : Expression.Source) (pol name : Surface.Token) (expr : Surfa
   let finish ← readResult (finalizer c owner)
   let select ← readResult (policy pol)
   let v ← active c expr.site .acquisition (← eval c expr)
-  own name ⟨← word v, finish, select⟩
+  own name (.named owner) ⟨← give (.named owner) v, finish, select⟩
 
-private def returns (c : Expression.Source) (site : Surface.Site) (out : Datum) : Action Unit := do
-  let .result ok payload := out | missing "requires a Result return value"
-  let w ← word payload
-  if ok then success w else refuse c site .errorReturn w
 
 private theorem listSize (xs : Array Surface.Stmt) : sizeOf xs.toList < sizeOf xs := by cases xs; simp
 
@@ -69,21 +66,6 @@ decreasing_by
       simp at sm ⊢
       omega
 
-def entry (c : Expression.Source) (params : Array Surface.ParamDecl) : Action Unit := do
-  for (param, i) in params.zipIdx do
-    let (_, ty) := c.fn.params[i]!
-    let value := Atom.input i
-    if c.types.isResource ty then
-      match param.mode with
-      | .view | .edit => grant param.name (param.mode == .view) value
-      | .take => takeInput param.name value (← readResult (finalizer c ty.spelling))
-      | .value => missing "requires an owner parameter mode"
-    else bindName param.name (.atom value)
-  -- The invocation owns all taking parameters before any entry guard.
-  for (param,i) in params.zipIdx do
-    let (_,ty) := c.fn.params[i]!
-    unless c.types.isResource ty || ty == .view .bytes do
-      checked param.name.toSite (← readResult (domain c.types ty)) (.input i)
 
 structure Procedure where
   ports : Ports
@@ -92,14 +74,11 @@ structure Procedure where
 def read (c : Expression.Source) (records : List Record := []) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
-  let .result good bad := c.fn.result | throw "requires a scalar Result"
-  discard <| domain c.types good
-  discard <| domain c.types bad
-  let n := fn.params.size
+  let frame ← interface c
   let body := do
-    entry c fn.params
+    entry c frame
     block c stmts.toList
-  return ⟨⟨n, n+1⟩, body.run {records} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records} (fun _ _ => .unsupported "body without return")⟩
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure

@@ -62,8 +62,9 @@ termination_by (available, sizeOf ty)
 
 /-- Along an acyclic layout path each nominal declaration is visited
 at most once. A Result descends into its syntactic parameter types. -/
-private def layout (types : TypeEnv) (ty : Ty) :=
-  readResult (describe types (types.records.size + types.sums.size) ty)
+def layoutOf (types : TypeEnv) (ty : Ty) := describe types (types.records.size + types.sums.size) ty
+
+private def layout (types : TypeEnv) (ty : Ty) := readResult (layoutOf types ty)
 
 def width (types : TypeEnv) (ty : Ty) : Action Nat := Layout.width <$> layout types ty
 
@@ -133,6 +134,11 @@ def field (types : TypeEnv) (name : String) : Datum → Action Datum
   | .packed ty fields => do
     let (offset, t, n) ← position types ty name
     decode types t ((fields.drop offset).take n)
+  | .resident key => do
+    let some r := (← current).residents.find? (·.key == key) | missing "missing resident"
+    unless name == "value" && types.residents[r.ty.spelling]?.any (·.kind == .word) do
+      missing "requires a projected word resident"
+    return .atom (.deref r.value)
   | _ => missing "field access requires a record"
 
 def setField (types : TypeEnv) (name : String) (root : Datum) (value : Datum) : Action Datum := do
