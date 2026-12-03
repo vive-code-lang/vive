@@ -256,10 +256,15 @@ extends the result through validated source expansion.
 The [validator](../Vive/Compiler/Optimization.lean) first aligns
 reachable actions. For [substitutions and constant folding](../Vive/Compiler/Optimization/Words.lean),
 it relates registers holding the same value at the reached source instruction.
-It checks the operand shapes before removing a read, and proves that the
-folded operation produces the same next instruction and memory. If the
-optimizer removed local word assignments, it
-checks that each original read has a live word operand, every remaining
+The [analysis](../Vive/Compiler/Optimization/WordFlow.lean) records
+equalities established by successful comparisons, copies and folded
+arithmetic. A fact at a join must follow from every incoming edge.
+It survives a call when its registers retain their values on the
+selected exit. The operand shapes justify removing a read, and the
+folded operation produces the same next instruction and memory.
+
+For discarded local assignments, the validator checks that each original
+read has a live word operand, every remaining
 operation uses only visible slots, and no erased value has a release
 effect. This [projection](../Vive/Compiler/Optimization/Reader.lean)
 requires typed inputs. Its provider obligations are listed with the

@@ -80,32 +80,41 @@ private theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan
   apply kept
   simpa [intact,exits] using retains _ _ atPC
 
+def SizedStep (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) (i : Nat) (s : Slots) (j : Nat) (t : Slots) :=
+  Step plan proc policy i s j t ∧ t.size = s.size
+
+private theorem forgetSize (visit : Analysis.Visit (SizedStep plan proc policy) start pc slots) :
+    Analysis.Visit (Step plan proc policy) start pc slots := by
+  induction visit with
+  | entry => exact .entry
+  | next _ step ih => exact .next ih step.1
+
 /-- Induct on both the caller prefix and the actual callee history. Recursive
     invocations need no termination assumption or trusted effect summary. -/
-theorem suppliedVisit (accepted : validates p plan = true)
+theorem suppliedSizedVisit (accepted : validates p plan = true)
     (history : Provider.History p policy supplied proc start pc slots) :
-    Analysis.Visit (Step plan proc policy) start pc slots := by
+    Analysis.Visit (SizedStep plan proc policy) start pc slots := by
   induction history with
   | entry => exact .entry
-  | jump _ atPC prior => exact .next prior (.jump atPC)
-  | op _ atPC raw prior => exact .next prior (.op atPC raw)
-  | denied _ atPC eligible prior => exact .next prior (.denied atPC (Provider.mayDeny eligible))
-  | scheduled _ atPC obs prior => exact .next prior (.scheduled atPC obs)
-  | windowRefused _ atPC _ prior => exact .next prior (.call atPC false (fun _ _ => rfl))
+  | jump _ atPC prior => exact .next prior ⟨.jump atPC,rfl⟩
+  | op _ atPC raw prior => exact .next prior ⟨.op atPC raw,run_size raw⟩
+  | denied _ atPC eligible prior => exact .next prior ⟨.denied atPC (Provider.mayDeny eligible),rfl⟩
+  | scheduled _ atPC obs prior => exact .next prior ⟨.scheduled atPC obs,obs.size⟩
+  | windowRefused _ atPC _ prior => exact .next prior ⟨.call atPC false (fun _ _ => rfl),rfl⟩
   | @call proc start pc s name types args ws yes no values parents callee ret returned ok
       _ atPC prepared found _ exits prior child =>
-    apply Analysis.Visit.next prior (.call atPC ok ?_)
+    refine .next prior ⟨.call atPC ok ?_,by simp [restoreArgs_size,moveArgs_size]⟩
     intro i test
     apply ScalarInputs.restore_plain (callee := callee) prepared
     intro j pair
     have passed := List.all_eq_true.mp test (i,j) pair
     have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
     have valid := List.all_eq_true.mp accepted (name,j,ok) both.1
-    exact ⟨both.2,on_exit valid found child exits⟩
+    exact ⟨both.2,on_exit valid found (forgetSize child) exits⟩
 
   | @native proc start pc s name types args ws yes no values parents callee provider ok returned
       _ atPC prepared found leaf given prior =>
-    apply Analysis.Visit.next prior (.call atPC ok ?_)
+    refine .next prior ⟨.call atPC ok ?_,by simp [restoreArgs_size,moveArgs_size]⟩
     intro i test
     apply Range.call_other
     intro hit
@@ -114,6 +123,11 @@ theorem suppliedVisit (accepted : validates p plan = true)
     have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
     obtain ⟨_,available,_⟩ := checks_iff.mp (List.all_eq_true.mp accepted _ both.1)
     simp [bodies_none found (by simp [leaf])] at available
+
+theorem suppliedVisit (accepted : validates p plan = true)
+    (history : Provider.History p policy supplied proc start pc slots) :
+    Analysis.Visit (Step plan proc policy) start pc slots :=
+  forgetSize (suppliedSizedVisit accepted history)
 
 theorem visit (accepted : validates p plan = true) (history : History p policy proc start pc slots) :
     Analysis.Visit (Step plan proc policy) start pc slots :=
