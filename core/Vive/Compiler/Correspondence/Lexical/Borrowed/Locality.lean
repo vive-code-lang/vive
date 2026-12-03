@@ -64,6 +64,12 @@ theorem Certificate.locality (c : Certificate p g name target denials) (ran : em
       (fun a b => emits g c.entry.proc policy xs a val b) m final :=
   ((p.serial policy denials).locality c.entry.body (c.emits_iff.mpr ran)).map (fun _ _ h => c.emits_iff.mp h)
 
+theorem Certificate.nominal_locality (c : Certificate p g name target denials false true)
+    (domains : c.entry.defn.decl.accepts xs) (ran : emits g c.entry.proc policy xs m val final) :
+    Replays (footprint false c.entry.profile.params xs) (footprint true c.entry.profile.params xs)
+      (fun a b => emits g c.entry.proc policy xs a val b) m final :=
+  ((p.serial policy denials).locality c.entry.body ((c.nominal_iff domains).mpr ran)).map (fun _ _ h => (c.nominal_iff domains).mp h)
+
 end Borrowed
 
 end Vive.Compiler.Correspondence.Lexical
