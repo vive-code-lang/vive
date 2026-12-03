@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Banks.Calling
 import Vive.C.Mapped.Owners.Parser
 import Vive.C.Service.Execution
 
@@ -36,6 +37,36 @@ structure Call where
   restoreFIFO : Bool := false
   deriving DecidableEq, Repr
 
+structure Arm where
+  call : Call
+  start : Vive.C.Service.Banks.Calling.Start
+  deriving DecidableEq, Repr
+
+/-- The parent's response to pthread creation. The direct form omits the
+    pthread when one of the total arms has a known silent return. -/
+inductive LaunchMode where
+  | conditional (unstarted : String)
+  | required
+  | fallback
+  | direct
+  deriving DecidableEq, Repr
+
+structure Fork where
+  left : Arm
+  right : Arm
+  mode : LaunchMode
+  pending : Nat
+  channel : Bool
+  both : String
+  leftOnly : String
+  rightOnly : String
+  neither : String
+  deriving DecidableEq, Repr
+
+def Fork.next (f : Fork) (left right : Bool) : String :=
+  if left then (if right then f.both else f.leftOnly)
+  else if right then f.rightOnly else f.neither
+
 inductive Prefix where
   | drop (owner : Nat)
   | transfer (dst src : Nat)
@@ -72,6 +103,7 @@ inductive Last where
   | ret (code : Int)
   | raw (block : Scalar.Fragment)
   | invoke (call : Call)
+  | fork (site : Fork)
   | test (req : Request) (yes no : String)
   | allocate (bank dst : Nat) (words : Expr) (mode : Allocation) (yes no : String)
   | access (op : Mapped.Owners.Operation)
@@ -90,6 +122,7 @@ structure Function where
   signed : Bool
   banked : Bool
   privateRows : Nat := 0
+  reserved : Bool := false
   deriving DecidableEq, Repr
 
 abbrev Definitions := List Function
