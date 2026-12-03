@@ -36,6 +36,6 @@ theorem finish (calls : a.Calls c) :
   have seen := Scoped.parameter (h := h) (c := c) a.inputs.length (by omega)
   cases flag <;> simp only [Adapter.finish,Adapter.publish,Scoped.View.cut,Scoped.clip,seen,↓reduceIte]
 
-theorem called (p : Pair h c) : a.Calls h ↔ a.Calls c := by rw [Adapter.Calls,Adapter.Calls,p.named,p.extends_.1]
+theorem called (p : Pair h c offer) : a.Calls h ↔ a.Calls c := by rw [Adapter.Calls,Adapter.Calls,p.named,p.extends_.1]
 
 end ViveProofs.Renderer.Motion

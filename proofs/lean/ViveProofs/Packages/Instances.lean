@@ -117,13 +117,14 @@ theorem Resolved.sites (h : Resolved p i) :
   obtain ⟨q,read,sites⟩ := Result.bind_ok got
   exact ⟨q,xs,procedure_iff.mp read,sites,fun _ => requests_iff got⟩
 
+theorem indexed_targets (p : Checked) (i : ProcInstance) :
+    p.indexedCallees p.proceduresByName i = targets p i := by
+  simp only [Checked.indexedCallees,Typing.Contracts.indexed,targets,requests,Checked.procedure]
+  cases p.findProc? i.name <;> rfl
+
 theorem instances_eq {p : Checked} :
     p.instancesFrom roots = reachableFromRoots roots (targets p) := by
-  unfold Checked.instancesFrom
-  apply congrArg (reachableFromRoots roots)
-  funext i
-  simp only [Typing.Contracts.indexed,targets,requests,Checked.procedure]
-  cases p.findProc? i.name <;> rfl
+  exact congrArg (reachableFromRoots roots) (funext (indexed_targets p))
 
 theorem same_targets {p : Checked} : targets p i = .ok cs ↔ p.methodCallees i = .ok cs := by
   simp only [targets,requests,Checked.procedure,Checked.methodCallees,bind_assoc]

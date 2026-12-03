@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Renderer.Floating.Group.Worker
@@ -78,4 +79,13 @@ standard signed integer conversion through the stored output bits.
 `Conversion.unsigned_iff` establishes the exact integer result and
 refusal domain of ceiling and truncation for every binary64 encoding,
 using only the scalar C integer model.
+
+For calls to ambient functions and external word providers, `Hosted.certifyFile` reads the selected
+call graph and the entire emitted C unit. `Hosted.file_iff` identifies
+the possible returns of the source and C worker for each caller state,
+including every live argument, the return status, and the final state
+of the shared environment. A provider writes each output promised by
+the selected exit. `Hosted.file_bits` removes the ordinary
+arithmetic premise for callers that delegate all floating arithmetic. `Hosted.bounded` bounds even incomplete traces on an acyclic
+call graph with forward control flow.
 -/

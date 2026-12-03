@@ -23,7 +23,7 @@ theorem ends (xs : List Nat) : Typing.operands (.endLoans xs) = (xs.reverse.map 
   change ((xs.mapM clear).run ([],[])).2 = _
   simp only [cleared,List.append_nil]
 
-private theorem available_end {g : Typing.Env} (ok : transfer c pc held_ s (.endLoans ids) = .ok out) :
+theorem available_end {g : Typing.Env} (ok : transfer c pc held_ s (.endLoans ids) = .ok out) :
     ∀ i ∈ ids, Free (Typing.result g s (.endLoans ids) true) i := by
   have h : Typing.edits (.endLoans ids) := rfl
   simp only [Typing.result_edits h,Typing.changes_endLoans,Typing.group_apply]

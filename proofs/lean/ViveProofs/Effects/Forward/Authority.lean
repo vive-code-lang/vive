@@ -56,7 +56,7 @@ theorem Authority.unique (a : Authority ds n k f) (b : Authority ds n p g) : k =
       obtain ⟨rfl,_⟩ := FunctionBody.forwarding.inj (link.symm.trans route)
       exact ih next
 
-theorem Resolves.authority (a : Resolves .shared ds n f) : ∃ k src, Authority ds n k src ∧ f.effects = src.effects := by
+theorem Resolves.authority (a : Resolves (.shared contracts) ds n f) : ∃ k src, Authority ds n k src ∧ f.effects = src.effects := by
   induction a with
   | direct decl plain => exact ⟨_,_,.leaf decl plain,rfl⟩
   | @next n alias t bs target fn decl link _ made ih =>
@@ -67,7 +67,7 @@ theorem Resolves.authority (a : Resolves .shared ds n f) : ∃ k src, Authority 
       obtain ⟨k,src,path,grant⟩ := ih
       exact ⟨k,src,.alias decl link hit path,by simp [effect,ForwardPolicy.effects,hit,grant]⟩
 
-theorem Resolves.supplies (a : Resolves .shared ds n f) (source : Authority ds n k src) : f.effects = src.effects := by
+theorem Resolves.supplies (a : Resolves (.shared contracts) ds n f) (source : Authority ds n k src) : f.effects = src.effects := by
   obtain ⟨_,_,authority,eff⟩ := a.authority
   cases (authority.unique source).2
   exact eff

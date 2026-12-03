@@ -43,18 +43,6 @@ def result (v : Window) (lo hi i dst : Nat) (data : Storage) (m : Memory) : Post
   ∃ ys stop, ok = stop.isSome ∧ out = args v ys lo hi stop ∧ exit = m ∧
     v.Valid ys ∧ (ok = false → v.mayRefuse) ∧ Groups v.order hi i dst (v.read data) stop (v.read ys)
 
-private theorem clamp (site : q.code[pc]? = some (.step (.select .lt i (.reg i) (.lit 5) (.reg i) (.lit 5)) y z))
-    (fits : k < UInt64.size) (read : readArg (packed n s) (.reg i) = .ok k.toUInt64)
-    (next : At p pol q n y m (Bank.set s i (reg (min k 5))) P) : At p pol q n pc m s P := by
-  refine At.write site i _ ?_ next
-  have cmp : IR.Cmp.lt.eval k.toUInt64 5 = decide (k < 5) := Library.cmp_lt fits (b := 5) (by decide)
-  have val : readArg (packed n s) (.lit 5) = .ok 5 := rfl
-  by_cases low : k < 5
-  · rw [Nat.min_eq_left (by omega)]
-    simp [runOp,read,val,cmp,low,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
-  · rw [Nat.min_eq_right (by omega)]
-    simp [runOp,read,val,cmp,low,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
-
 variable {v : Window} (e : Engine p) (accepts : e.Accepts v)
   (body : Body q (code e.insertion.name e.swapAt.name) 10) (limit : hi ≤ v.n)
 
@@ -69,11 +57,11 @@ private theorem step (ready : v.Valid xs) (scanned : dst ≤ i) (low : i < hi)
   have sized := v.sized
   have chunk : 0 < n ∧ i+n ≤ hi := by unfold n width; omega
   refine At.compute (body.site 6) 10 (Library.word_sub (Nat.le_of_lt low)) rfl ?_
-  refine clamp (body.site 7) (k := hi-i) (by omega) rfl ?_
+  refine selectMin (body.site 7) (left := hi-i) (right := 5) (by omega) (by decide) rfl rfl ?_
   refine At.compute (body.site 8) 11 (add i n) rfl ?_
   obtain ⟨_,ok,ys,ran,live,deny,sorted⟩ := Insertion.sorts (lo := i) (hi := i+n) e accepts (by omega) (by omega) ready
   refine At.call e.insertion (body.site 9) (fun s => (s.set 0 (v.root ys)).set 7 (if ok then word 1 else none))
-    ran rfl (by exact Nat.le_refl 8) (restore_two (by simp) (by simp) rfl) ?_
+    ran rfl (by exact Nat.le_refl 8) (restore_pair (by simp) (by simp) rfl) ?_
   cases ok with
   | false =>
     exact At.finish (body.site 19) (args v ys lo hi none) rfl ⟨ys,none,rfl,rfl,rfl,live,deny,.failed low sorted.edits⟩

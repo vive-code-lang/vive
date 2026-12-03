@@ -7,7 +7,7 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Select
 
-abbrev defaultPolicy := Value.record []
+open Natural (defaultPolicy dropPolicy window)
 
 def publicArgs (w : Window) (xs : Storage) (k : Nat) := w.args xs ++ #[reg k]
 
@@ -44,12 +44,6 @@ def read [DecidableEq Instr] (rs : List Record) (p : Checked) (q : CheckedProc) 
 
 private def start (w : Window) (xs : Storage) (k : Nat) := (w.bank xs Bank.empty).set 3 (reg k)
 
-private theorem dropPolicy (site : q.code[pc]? = some (.step (.drop i) y z))
-    (read : liveAt (packed n s) i = .ok defaultPolicy)
-    (next : At p pol q n y m (Bank.set s i none) P) : At p pol q n pc m s P := by
-  refine At.clear site i ?_ next
-  simp [runOp,read,release,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
-
 private theorem wrap (g : Default rs p q ty) (pol_ : w.policy = defaultPolicy)
     (ran : Returns p pol fuel (Machine.frame g.worker.proc (args w w.initial k)) m ok (args w ys k) m) :
     ∃ n, Returns p pol n (Machine.frame q (publicArgs w w.initial k)) m ok (publicArgs w ys k) m := by
@@ -74,10 +68,6 @@ private theorem wrap (g : Default rs p q ty) (pol_ : w.policy = defaultPolicy)
     refine At.clear (g.body.site 8) 5 rfl (At.jump (g.body.site 9) ?_)
     refine dropPolicy (g.body.site 4) rfl ?_
     exact At.finish (g.body.site 5) (publicArgs w ys k) rfl ⟨rfl,rfl,rfl⟩
-
-def window (plan : StructuralKeys.Plan) (xs : Storage) (cap : Nat) (first count : UInt64)
-    (inside : first.toNat + count.toNat ≤ xs.size) (addressable : first.toNat + count.toNat ≤ UInt64.size) : Window :=
-  ⟨xs,cap,first,count,defaultPolicy,inside,addressable,plan.Ready,plan.order,False⟩
 
 theorem Default.run (g : Default rs p q ty) (cap : Nat) (first count rank : UInt64)
     (inside : first.toNat + count.toNat ≤ xs.size) (addressable : first.toNat + count.toNat ≤ UInt64.size)

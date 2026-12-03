@@ -53,10 +53,10 @@ def run (policy : RunPolicy) (ticks : List Nat) :=
 
 theorem public (policy : RunPolicy) (enough : b.public c.entry.program ≤ fuel) : runHostObserved p name xs fuel policy = .ok (c.outcome policy) := by
   obtain ⟨s,z,ran,ok⟩ := (c.answers.property policy).callable (Prepared.checked c.prepared).capabilities enough
-  simpa [runHostObserved,c.prepared,c.initial,Vive.Core.HostEntry.runObserved,ran,bind,Except.bind,outcome] using ok
+  simpa [runHostObserved,c.prepared,c.initial,Vive.Core.HostEntry.runObserved,Vive.Core.HostEntry.invokes c.prepared,ran,bind,Except.bind,outcome] using ok
 
 theorem observed (h : runHostObserved p name xs k policy = .ok x) : x = c.outcome policy := by
-  simp only [runHostObserved,c.prepared,c.initial,Vive.Core.HostEntry.runObserved,bind,Except.bind] at h
+  simp only [runHostObserved,c.prepared,c.initial,Vive.Core.HostEntry.runObserved,Vive.Core.HostEntry.invokes c.prepared,bind,Except.bind] at h
   obtain ⟨⟨s,z⟩,ran,out⟩ := Result.bind_ok h
   exact Except.ok.inj (out.symm.trans ((c.answers.property policy).observed ran))
 

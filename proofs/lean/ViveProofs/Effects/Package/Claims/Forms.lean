@@ -47,6 +47,19 @@ theorem callable (ok : linkDeclaration ctx d = .ok out) (source : d.value = .fun
   obtain ⟨g,body,read⟩ := selected ok source
   simpa [body] using placed read
 
+theorem target_name (ok : linkDeclaration ctx d = .ok out) (src : d.value = .function f)
+    (alias_ : f.body = .forwarding t bs) : ∃ n, ctx.resolve t = .ok n ∧ Target out n.text := by
+  obtain ⟨g,body,read⟩ := selected ok src
+  simp [linkFunction,body,alias_] at read
+  obtain ⟨_,_,read⟩ := bind_ok read
+  obtain ⟨fn,pass,read⟩ := bind_ok read
+  cases read
+  have change_ := Implementation.resolved_body pass
+  rw [body,alias_,resolvedBody] at change_
+  obtain ⟨_,_,change_⟩ := bind_ok change_
+  obtain ⟨n,get,change_⟩ := bind_ok change_
+  exact ⟨n,get,fn,n,_,rfl,(Except.ok.inj change_).symm,rfl⟩
+
 private theorem branch (ok : linkDeclaration ctx d = .ok out) (value : Procedure out) :
     Procedure d ∨ ∃ ps xs, d.value = .implements ps xs := by
   cases eq : d.value

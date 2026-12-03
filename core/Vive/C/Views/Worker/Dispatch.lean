@@ -33,12 +33,12 @@ private def prologue (vars : Vars) : Tokens → Option (Option Tail × Tokens)
   | ts => some (none,ts)
 
 def callable (text : String) :=
-  (Scalar.Parser.parseWorkerParts declarations prologue labeled text Packed.tokens).map fun (w,tail) => Callable.mk w tail
+  ((Scalar.Parser.parseWorkerParts declarations prologue labeled text Packed.tokens).filter (uniqueLabels ·.1)).map fun (w,tail) => Callable.mk (proposals w) tail
 
 theorem references (read : callable text = some f) :
     ∃ ts, Packed.tokens text = some ts ∧ f.worker.helpers = Scalar.WordHelper.references ts := by
   obtain ⟨_,hit,rfl⟩ := Option.map_eq_some'.mp read
-  exact Scalar.Parser.helper_referencesParts hit
+  exact Scalar.Parser.helper_referencesParts (Option.filter_eq_some.mp hit).1
 end Parser
 
 namespace Program

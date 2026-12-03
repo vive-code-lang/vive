@@ -105,6 +105,7 @@ theorem denied (h : Execution cert env w v) (pick : v.actors.lookup who = some (
   have opts : (network p cert.proc contracts).head t =
       .silent [t.move y (keep slots op true),t.move n (keep slots op false)] := by
     cases op <;> try contradiction
+    all_goals simp only [instruction,transfer,batch,ite_self] at head
     all_goals exact (Except.ok.inj head).symm
   have held : Matches env (keep slots op false) a.frame.slots :=
     hf.current.slots.footprint rfl (fun _ _ => rfl)
@@ -123,8 +124,9 @@ theorem bank (h : Execution cert env w v) (pick : v.actors.lookup who = some (.r
   have head := classified cert.closed h.history hit
   rw [observed_at hf.current found local_ site] at head
   let slots := keep t.active.slots (.bank op)
-  have opts : (network p cert.proc contracts).head t = .silent [t.move y (slots true),t.move n (slots false)] :=
-    (Except.ok.inj head).symm
+  have opts : (network p cert.proc contracts).head t = .silent [t.move y (slots true),t.move n (slots false)] := by
+    simp only [instruction,transfer,batch,ite_self] at head
+    exact (Except.ok.inj head).symm
   have held : Matches env (slots ok) after :=
     hf.current.slots.footprint ran.size (fun _ kept => by cases kept)
   have edge : t.move (if ok then y else n) (slots ok) ∈ [t.move y (slots true),t.move n (slots false)] := by
@@ -207,7 +209,7 @@ theorem reply (h : Execution cert env w v) (pick : v.actors.lookup who = some (.
     (found : p.procedure a.frame.proc.decl.name = .ok a.frame.proc)
     (native : a.frame.proc.decl.nativeLeaf.isSome) (contract : contracts a.frame.proc.decl = some c)
     (ready : a.frame.pc = 1 ∨ (a.frame.pc = 0 ∧ a.frame.proc.decl.callback = none))
-    (issued_ : Issued env t c ok (Reference.Provider.commit a.frame.proc.decl a.frame.slots staged ok))
+    (issued_ : Supplies contracts env t a.frame.proc.decl c ok (Reference.Provider.commit a.frame.proc.decl a.frame.slots staged ok))
     (agrees : Honors a.frame.proc.decl c who v.resources after t ok) :
     ∃ u, Execution cert env u (update {v with resources := after} who (.run
       ⟨{a.frame with pc := if ok then 2 else 3,
@@ -216,6 +218,7 @@ theorem reply (h : Execution cert env w v) (pick : v.actors.lookup who = some (.
   cases Cursor.run.inj (Option.some.inj (hit.symm.trans site))
   have go := provider_step (q := cert.proc) site (taken.current.name ▸ found)
     native contract (taken.current.pc ▸ ready) (h.resources ▸ agrees)
+    (recognizes h.history site (taken.current.name ▸ found) native contract (taken.current.pc ▸ ready))
   refine ⟨_,.step h.history go,rfl,h.actors.set ?_ who⟩
   refine .active ⟨⟨?_,rfl,taken.current.slots.response issued_⟩,taken.stack⟩
   exact taken.current.name
@@ -275,16 +278,13 @@ private theorem pending (h : Execution cert env w v) (stalled : Stalled p env v 
     have hit := classified cert.closed h.history picked
     have found := no.found
     rw [← tracks.current.name] at found
-    have same : observe p t contracts = issue a.frame.proc.decl c t := by
-      simp only [observe,found,bind,Except.bind,no.native,↓reduceIte]
-      rcases no.pending with one | ⟨zero,none_⟩
-      · simp [provider,no.contract,tracks.current.pc,one,bind,Except.bind, pure,Except.pure] <;> split <;> simp_all
-      · simp [provider,no.contract,tracks.current.pc,zero,none_,bind,Except.bind, pure,Except.pure] <;> split <;> simp_all
-    rw [same] at hit
+    have ready := tracks.current.pc ▸ no.pending
+    have port := recognizes h.history picked found no.native no.contract ready
+    rw [provider_observed found no.native no.contract ready] at hit
     cases e : interaction a.frame.proc.decl c t with
-    | none => simp [issue,no.waits,e] at hit
+    | none => simp [issue,port,no.waits,e] at hit
     | some named =>
-      simp only [issue,beq_iff_eq,no.waits,↓reduceIte,e,Bool.or_eq_true] at hit
+      simp only [issue,port,bind,Except.bind,pure,Except.pure,beq_iff_eq,no.waits,↓reduceIte,e,Bool.or_eq_true] at hit
       split at hit
       · contradiction
       · rename_i known

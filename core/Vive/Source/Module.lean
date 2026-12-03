@@ -17,8 +17,8 @@ def familyHead (s : Substring) :=
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
-  (row.dropPrefix? "codes ".toSubstring).isSome ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || (Braced.starts row &&
+  RowHead.begins row ["codes"] ||
+  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -39,7 +39,7 @@ def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface
    codes := env.codes.includeDirect provider.codes,
    shapes := env.shapes.includeDirect provider.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
-   families := provider.families.fold (fun m n f => m.insert n f) env.families}
+   families := env.families.union provider.families}
 
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {env.importFields provider with calls := env.calls.withLocals provider.calls}
@@ -240,10 +240,10 @@ def isSurface (text : String) := Surface.Preamble.value text
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
     logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    ["codes ","layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
-     "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
-     "frame ","method ","private method ","places:","import proc "].any
-      (fun k => (row.dropPrefix? k.toSubstring).isSome))
+    Bodies.isPlaceDeclaration row ||
+    [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
+     ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
+     ["frame"],["method"],["private","method"],["import","proc"]].any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
   (← Surface.Frontend.admit graph).lowerLinked
@@ -324,21 +324,20 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   return input
 partial_fixpoint
 
-private abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
+abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
 
-private def Files.availableFamilies (files : Files) : Except String FamilyMap := do
-  let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
-  for (file,src) in files.texts do
+def Files.availableFamilies (files : Files) : Except String FamilyMap :=
+  files.texts.foldlM (init := {}) fun available (file,src) => do
     if Rows.any src Surface.Frame.FamilyDirective.defines then
-      available := available.insert file (← Surface.Frame.declarationFamilies file src)
-  return available
+      return available.insert file (← Surface.Frame.declarationFamilies file src)
+    else return available
 
-private def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String) :
-    Surface.Frame.DeclarationFamilies := Id.run do
-  let mut families := {}
-  for dep in files.dependencies.getD file [] do
-    if let some defs := available[dep]? then families := defs.fold (fun m n f => m.insert n f) families
-  return families
+def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String) :
+    Surface.Frame.DeclarationFamilies :=
+  (files.dependencies.getD file []).foldl (init := {}) fun families dep =>
+    match available[dep]? with
+    | none => families
+    | some defs => families.union defs
 
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/

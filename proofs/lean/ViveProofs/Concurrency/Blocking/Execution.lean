@@ -32,10 +32,13 @@ structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Ins
 theorem Plan.root (plan : Plan p name src contracts) : plan.effects.proc = plan.worker.root :=
   Except.ok.inj (plan.effects.found.symm.trans (procedure plan.worker.resolved))
 
-def Models (cert : Effects.Control.Certificate p name contracts) (env : Handles) (rel : Relation σ)
-    (e : Session σ) (driver : Hosted.Driver σ) (t : Task) (s : External.State σ) (ticks : List Nat) :=
+def Contacts (rule : Rule p σ) (e : Session σ) (driver : Hosted.Driver σ) (t : Task) (s : External.State σ) (ticks : List Nat) :=
   ∀ {before i rest u z}, ticks = before++i::rest → e.run driver t s before = .ok (u,z) →
-    OnCall (models cert env rel) driver [] i u z.1 z.2
+    OnCall rule driver [] i u z.1 z.2
+
+abbrev Models (cert : Effects.Control.Certificate p name contracts) (env : Handles) (rel : Relation σ)
+    (e : Session σ) (driver : Hosted.Driver σ) (t : Task) (s : External.State σ) (ticks : List Nat) :=
+  Contacts (models cert env rel) e driver t s ticks
 
 private theorem Models.tail (h : Models cert env rel e driver t s (i::rest)) (take : e.step driver i t s = .ok (u,z)) :
     Models cert env rel e driver u z rest := by

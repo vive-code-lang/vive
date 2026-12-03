@@ -29,10 +29,17 @@ def Site.inside (s : Site) (pc : Nat) : Bool :=
 def Site.continuation (s : Site) (left right : Bool) : Nat :=
   if left then (if right then s.both else s.leftOnly) else (if right then s.rightOnly else s.neither)
 
-private def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × List Nat × Nat × Nat) := do
+def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × List Nat × Nat × Nat) := do
   let some (.step (.call name types slots []) yes no) := q.code[pc]?
     | throw "parallel workers must be named procedures with whole, exclusive arguments"
   return (name, types, slots, yes, no)
+
+/-- Only the gate and its first call may enter the protected
+    calls of a dispatch. -/
+def Site.forbidden (s : Site) (pair : Instr × Nat) :=
+  pair.2 != s.gate && pair.2 != s.leftPC && (pair.1.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1)
+
+def outside (q : CheckedProc) (s : Site) := q.code.toList.zipIdx.any s.forbidden
 
 /-- Read the ordinary call checker’s four worker exit edges and the separate dispatch edge. -/
 def site (q : CheckedProc) (pc : Nat) : Result Site := do
@@ -49,9 +56,7 @@ def site (q : CheckedProc) (pc : Nat) : Result Site := do
   if [both,leftOnly,rightOnly,neither].any s.inside ||
       (s.inside unstarted && !(q.decl.body[pc]!.totalFork && unstarted == leftPC)) then
     throw "parallel exit reenters a private worker call"
-  for (ins, i) in q.code.toList.zipIdx do
-    if i != pc && i != leftPC && (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1) then
-      throw "parallel worker call has an outside predecessor"
+  if outside q s then throw "parallel worker call has an outside predecessor"
   return s
 
 def hasGate (q : CheckedProc) : Bool := q.code.any fun

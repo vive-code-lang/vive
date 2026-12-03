@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Member
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Approach
 
 /-! From any reached location accessibility and operand typing lead to
 a request, release or return. The intervening primitive operations
@@ -49,44 +50,51 @@ theorem primitive (first : ordinary q op) : allowed q op := (Bool.and_eq_true_if
 
 private theorem Member.reachBy (member : Member prog g name q) (past : Running ctx q args pc s m h prior)
     (acc : Acc (Step g q) (pc,s)) :
-    ∃ j t point, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Continues ctx q m h pc s j t := by
+    ∃ j t point, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Approach ctx.policy q m j t pc s := by
   generalize src : (pc,s) = node at acc
   induction acc generalizing pc s with
   | intro pos _ ih =>
     subst pos
     obtain ⟨_,fetch⟩ := past.reached.fetch
     cases member.instruction fetch with
-    | ret => exact ⟨_,_,_,past,.ret fetch,fun next => next⟩
-    | item diff => exact ⟨_,_,_,past,.item fetch diff,fun next => next⟩
-    | text => exact ⟨_,_,_,past,.text fetch,fun next => next⟩
-    | call hit => exact ⟨_,_,_,past,.call fetch rfl hit,fun next => next⟩
+    | ret => exact ⟨_,_,_,past,.ret fetch,.here⟩
+    | item diff => exact ⟨_,_,_,past,.item fetch diff,.here⟩
+    | text => exact ⟨_,_,_,past,.text fetch,.here⟩
+    | call hit => exact ⟨_,_,_,past,.call fetch rfl hit,.here⟩
     | jump =>
       obtain ⟨j,t,point,at_,where_,more⟩ := ih _ (Step.fromJump past fetch) (past.jump fetch) rfl
-      exact ⟨j,t,point,at_,where_,fun next => .jump fetch (more next)⟩
+      exact ⟨j,t,point,at_,where_,.jump fetch more⟩
     | primitive plain =>
       obtain ⟨out,ran⟩ := past.reached.runs fetch (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp plain).1).2 (regions plain)
       cases changed (primitive plain) past.reached.inert ran with
-      | release mark live events effect => exact ⟨_,_,_,past,.release fetch ran mark live events effect,fun next => next⟩
+      | release mark live events effect => exact ⟨_,_,_,past,.release fetch ran mark live events effect,.here⟩
       | text => simp [ordinary,isText] at plain
       | silent abs no effect =>
         have advanced := past.step fetch ran
         rw [no,List.append_nil,effect] at advanced
         obtain ⟨j,t,point,at_,where_,more⟩ := ih _ (Step.fromOp past fetch (silent_of plain abs) ran) advanced rfl
-        refine ⟨j,t,point,at_,where_,?_⟩
-        intro events ok slots n k next
-        have final := more next
-        rw [←effect] at final
-        simpa [no] using Marked.Observes.op fetch ran final
+        exact ⟨j,t,point,at_,where_,.op fetch ran no effect more⟩
+
+theorem Member.approaches (member : Member prog g name q) (past : Running ctx q args pc s m h prior) :
+    ∃ j t point, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Approach ctx.policy q m j t pc s :=
+  member.reachBy past (member.terminating pc s)
+
+theorem Member.locatePath (member : Member prog g name q) (aligned : Aligned prog g) (past : Running ctx q args pc s m h prior)
+    (signal : prog.Next name args (prog.history prior) point) :
+    ∃ j t, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Approach ctx.policy q m j t pc s := by
+  obtain ⟨j,t,_,at_,request,more⟩ := member.approaches past
+  cases (request.next member aligned at_).unique signal
+  exact ⟨j,t,at_,request,more⟩
 
 theorem Member.ahead (member : Member prog g name q) (past : Running ctx q args pc s m h prior) :
-    ∃ j t point, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Continues ctx q m h pc s j t :=
-  member.reachBy past (member.terminating pc s)
+    ∃ j t point, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Continues ctx q m h pc s j t := by
+  obtain ⟨j,t,point,at_,request,more⟩ := member.approaches past
+  exact ⟨j,t,point,at_,request,fun run => more.follow run⟩
 
 theorem Member.locate (member : Member prog g name q) (aligned : Aligned prog g) (past : Running ctx q args pc s m h prior)
     (signal : prog.Next name args (prog.history prior) point) :
     ∃ j t, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Continues ctx q m h pc s j t := by
-  obtain ⟨j,t,_,at_,request,more⟩ := member.ahead past
-  cases (request.next member aligned at_).unique signal
-  exact ⟨j,t,at_,request,more⟩
+  obtain ⟨j,t,at_,request,more⟩ := member.locatePath aligned past signal
+  exact ⟨j,t,at_,request,fun run => more.follow run⟩
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact

@@ -29,6 +29,22 @@ def lexical_imports(work):
     assert json.loads(restored) == {'status':'ok','result':83}
 
 
+def imported_state_names(work):
+    (work / 'provider.vive').write_text("""module provider;
+pub type fresh = word;
+pub type root = word;
+""")
+    app = work / 'carry.vive'
+    app.write_text("""import provider.vive
+import publication
+import transaction
+proc carry in x:fresh y:root @txn:fresh @pub:root ok x:fresh y:root @txn:fresh @pub:root err =
+  return ok
+end
+""")
+    subprocess.run([BIN / 'vive', 'check', app], check=True)
+
+
 def run_native_and_reference(work, source, entry, cases):
     c = work / (entry + '.c')
     c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', source, entry, 'vive_probe']))
@@ -123,6 +139,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
         lexical_imports(work)
+        imported_state_names(work)
         ordinary(work)
         iteration(work)
         consumed_anchors(work)

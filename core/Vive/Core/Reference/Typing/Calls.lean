@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Visits
 import Vive.Core.Reference.Typing.Control
 import Vive.Core.Reference.Provider.Calls
 
@@ -9,18 +10,7 @@ namespace Vive.Core.Reference.Typed.Calls
 open Typing
 open Provider.Calls (Closed name_of member_of LocalCode)
 
-private theorem can_take (h : Proc.mayRefuse d quiet pc op) : op.canTakeFailure := by
-  unfold Proc.mayRefuse at h
-  split at h <;> first | rfl | assumption
-
-theorem next_member (edge : Next g pc s ins k t) : k ∈ Instr.successors ins := by
-  cases edge with
-  | jump => simp [Instr.successors,Instr.edges]
-  | success => simp [Instr.successors,Instr.edges]
-  | refusal h =>
-    have both := can_take (Bool.and_eq_true_iff.mp h).1
-    simp [Instr.successors,Instr.edges,both]
-  | preflight _ => exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+theorem next_member (edge : Next g pc s ins k t) : k ∈ Instr.successors ins := edge.member
 
 theorem visited (h : Reached p root n q pc) : ProcFlow.Visited q.code pc := by
   induction h with

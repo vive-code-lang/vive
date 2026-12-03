@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unseen
 import Vive.Surface.Resolve.Names
+import Vive.Surface.Resolve.Parameters
 import Vive.Surface.Resident.Syntax
 import Vive.Surface.Ownership.Signatures
 
@@ -151,16 +152,27 @@ def forwardedDecl (s : ForwardState) (d : Decl) : Decl :=
   | some fn => {d with value := .function fn}
   | none => d
 
-/-- A separate package signature can provide the callable grant for a
-    forwarding implementation. Other aliases derive it from the callee. -/
-inductive ForwardPolicy where
-  | derived
-  | shared
+def bindActual (s : Scope) (formals : Std.HashSet String) (bound : Std.HashMap String Expr) (binding : Token × Expr) :
+    Except String (Std.HashMap String Expr) := do
+  let (formal,x) := binding
+  unless formals.contains formal.text do s.problem formal "S_FORWARD" "unknown forwarding formal"
+  return bound.insert formal.text x
 
-def ForwardPolicy.effects (p : ForwardPolicy) (alias callee : FunctionDecl) : Option (Array Token) :=
-  match p with
-  | .derived => callee.effects
-  | .shared => alias.effects <|> callee.effects
+def forwardedToken (name : Token) (position : Nat) (p : ParamDecl) :=
+  {name with text := p.name.text, ordinal := position+1}
+
+/-- Fill one callee position with its bound argument or with a fresh
+    lexical parameter of the forwarding declaration. -/
+def forwardArgument (declarations : Declarations) (a : Authored) (target : Token) (bound : Std.HashMap String Expr)
+    (acc : Array ParamDecl × Array Expr) (p : ParamDecl) : Except String (Array ParamDecl × Array Expr) := do
+  let (params,args) := acc
+  let some ty := p.type | a.owner.problem target "S_SIGNATURE" "forwarding target requires closed parameter contracts"
+  if let some x := bound[p.name.text]? then
+    if p.mode != .value || (ty matches .result ..) || isSum declarations ty.spelling then
+      failAt a.owner.unit.label x.site "S_FORWARD" "forwarding literals require scalar parameter contracts"
+    return (params,args.push x)
+  let arg := forwardedToken a.decl.name args.size p
+  return (params.push {p with name := arg},args.push (.name arg))
 
 /-- Construct the forwarding signature and its call to the immediate alias. -/
 def applyForward (policy : ForwardPolicy) (declarations : Declarations) (a : Authored) (f : FunctionDecl)
@@ -168,25 +180,10 @@ def applyForward (policy : ForwardPolicy) (declarations : Declarations) (a : Aut
     Except String FunctionDecl := do
   let d := a.decl
   let s := a.owner
-  let formals := targetFn.params.foldl (fun names p => names.insert p.name.text) ({} : Std.HashSet String)
-  let mut bound : Std.HashMap String Expr := {}
-  for (formal,x) in bindings do
-    unless formals.contains formal.text do s.problem formal "S_FORWARD" "unknown forwarding formal"
-    bound := bound.insert formal.text x
-  let mut params := #[]
-  let mut args := #[]
-  for p in targetFn.params do
-    let some ty := p.type | s.problem target "S_SIGNATURE" "forwarding target requires closed parameter contracts"
-    if let some x := bound[p.name.text]? then
-      if p.mode != .value || (ty matches .result ..) || isSum declarations ty.spelling then
-        failAt s.unit.label x.site "S_FORWARD" "forwarding literals require scalar parameter contracts"
-      args := args.push x
-    else
-      -- Generated arguments share the alias declaration's location and keep
-      -- distinct identities in the type and ownership checkers.
-      let arg := {d.name with text := p.name.text,ordinal := args.size + 1}
-      params := params.push {p with name := arg}
-      args := args.push (.name arg)
+  let visible ← policy.parameters s.unit.label target targetFn.params
+  let formals := visible.foldl (fun names p => names.insert p.name.text) ({} : Std.HashSet String)
+  let bound ← bindings.foldlM (bindActual s formals) {}
+  let (params,args) ← visible.foldlM (forwardArgument declarations a target bound) (#[],#[])
   let body := FunctionBody.statements #[.ret d.name.toSite (some (.call target args))]
   let fn := {f with params, result := targetFn.result, effects := policy.effects f targetFn, body}
   checkResultName declarations s d fn

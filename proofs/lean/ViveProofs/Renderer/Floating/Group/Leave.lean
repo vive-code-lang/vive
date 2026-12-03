@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Group.Enter
 import ViveProofs.Renderer.Floating.Group.Retention
+import ViveProofs.Renderer.Floating.Wiring.Restoring
 
 /-!
 # Resuming a suspended mixed caller
@@ -35,24 +36,16 @@ theorem room (valid : b.Valid claims) (child : Here b.callee k out result) : b.c
 theorem restored_objects (valid : b.Valid r.claims) (parent : Here b.caller b.pc s store)
     (child : Here b.callee k out result) (kept : Kept r b.callee (initialSlots b s) out) :
     Objects b.caller.worker b.caller.worker.address (returned b store result) (afterSlots b s out) := by
-  have size : (afterSlots b s out).size = b.caller.worker.vars.length := by
-    simpa [afterSlots, restored, restoreArgs_size, moveArgs_size] using bound parent
-  refine objects ?_ size
-  intro i v var
-  by_cases passed : i ∈ b.call.args
-  · obtain ⟨j,pos,write⟩ := received (out := out) passed (parent.inside var)
-    have here := write (Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp pos).1 (room valid child))
-    obtain ⟨path⟩ := route valid pos
-    cases Option.some.inj (var.symm.trans path.from_)
-    simp only [afterSlots, here, returned, Invocation.restore, path.referent]
-    cases hp : path.child.pointer
-    · have holds := kept _ (path.valid.2.2.1 hp).2
-      rw [holds, initialSlots, arguments, entered_slot pos (parent.inside path.from_)]
-      exact stored parent.objects _ _ path.from_
-    · rw [path.valid.1]
-      exact stored child.objects _ _ (variable_at path.into)
-  · simp only [afterSlots, outside passed, returned, Invocation.restore, separate valid passed]
-    exact stored parent.objects _ _ var
+  have cells : Wiring.Cells b.callee.worker.params out result := fun _ _ hit =>
+    stored child.objects _ _ (variable_at hit)
+  have holds : Wiring.Preserved b.wiring s out := by
+    intro j v hit value
+    obtain ⟨_,pos,⟨path⟩⟩ := route_at valid (List.getElem?_eq_some_iff.mp hit).1
+    cases Option.some.inj (path.into.symm.trans hit)
+    have inside : j < (arguments b s).size := by simpa [arguments] using (List.getElem?_eq_some_iff.mp pos).1
+    rw [kept _ (path.valid.2.2.1 value).2, initialSlots, entrySlots, Array.getElem?_append_left inside]
+  have restored := Wiring.restore valid.connected (wired b parent) cells (room valid child) holds
+  exact objects restored.cells restored.size
 
 theorem leaving (valid : b.Valid r.claims) (fetch : b.Source) (parent : Here b.caller b.pc s store)
     (child : Here b.callee k out result) (kept : Kept r b.callee (initialSlots b s) out)

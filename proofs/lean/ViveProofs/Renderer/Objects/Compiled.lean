@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Outputs
+import ViveProofs.Renderer.Objects.Group.Execution
 import Vive.Compiler.Rendered.ObjectWorkers
 import ViveProofs.Renderer.Optimization
 import ViveProofs.Diagnostics.Debug.Definition
@@ -12,55 +13,64 @@ open Optimization (Completed Observation)
 open Diagnostics.Debug.Definition (Includes joined)
 variable {result : Observation} {l : Native.Lowering} {u : C.TranslationUnit}
 
+theorem memberDefinition (member : ObjectC.Group.Member p u) :
+    ∃ text w, Includes text u.render ∧ C.Objects.Parser.worker text = some w ∧
+      w.name = member.key.2 ∧
+      C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) w = member.worker := by
+  obtain ⟨w,located,built⟩ := Option.map_eq_some'.mp member.parsed
+  obtain ⟨row,hit,rfl⟩ := Option.map_eq_some'.mp located
+  obtain ⟨member,parsed,named⟩ := (C.Objects.prepare u.definitions).selected hit
+  exact ⟨row.1,row.2,(joined (List.mem_append_right _ member) _).after _,parsed,named,built⟩
+
 theorem definition (cert : Certificate p l root u) :
     ∃ text w, Includes text u.render ∧ C.Objects.Parser.worker text = some w ∧
       w.name = l.toModule.symbol root ∧
       C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) w = cert.link.image.worker := by
-  obtain ⟨w,located,built⟩ := Option.map_eq_some'.mp cert.link.image.parsed
-  obtain ⟨row,hit,rfl⟩ := Option.map_eq_some'.mp located
-  obtain ⟨member,parsed,named⟩ := (C.Objects.prepare u.definitions).selected hit
-  exact ⟨row.1,row.2,(joined (List.mem_append_right _ member) _).after _,parsed,named,built⟩
+  simpa [cert.link.image.key] using memberDefinition cert.link.image.top
 
 /-- Initial value kinds, occupied positions and physical allocation
     extents. All intermediate layouts follow by simulation. -/
 structure Initial (c : Certificate p l root u) (base : Bases) (args : Slots) (m : Memory) : Prop where
   typed : FrameOccupancy.Composition.Inputs p.records c.link.original.decl args
-  backing : Backed (scope c.link.image.proc c.link.target.graph.records c.link.image.worker) base m args
+  backing : Backed c.link.image.scope base m args
 
 theorem Initial.entry {c : Certificate p l root u} (h : Initial c base args m) :
-    Entry c.link.image base m args (arguments args) := by
+    Group.Entry c.link.image base m args (arguments args) := by
   have init := c.inputs h.typed
   refine ⟨init,?_⟩
-  rw [←c.link.image.fits.entry.2.1,←init.arity]
+  rw [←c.link.image.top.layout.2.1,←init.arity]
   exact Backed.store h.backing
 
 abbrev execute (l : Native.Lowering) (root : String) (u : C.TranslationUnit) (base : Bases)
     (args : Slots) (m : Memory) (fuel : Nat) :=
-  C.Objects.Machine.run u (l.toModule.symbol root) base fuel (arguments args) m.regions
+  C.Objects.Group.run u (l.toModule.symbol root) base fuel (arguments args) m.regions
+
+/-- The physical activation stack and reference continuations
+    describe the same invocations, including every saved caller. -/
+theorem activations (c : Certificate p l root u) (init : Initial c base args m) (policy : RunPolicy) (fuel : Nat) :
+    ∃ t, Group.Snapshot c.link.image c.link.target.notes policy base (Group.first c.link.image args m) fuel t
+      (C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions) :=
+  Group.state c.link.image c.link.target.checked.typed init.entry fuel
 
 /-- Each fuel-limited prefix of the emitted worker reaches the exact
     reference continuation in the validated optimized graph. -/
 theorem execution (c : Certificate p l root u) (init : Initial c base args m) (policy : RunPolicy) (fuel : Nat) :
-    Outcome c.link.target.graph c.link.image.proc policy c.link.image.worker base
-      (fun k => Reference.Machine.exec c.link.target.graph policy (fuel+k)
-        (Reference.Machine.frame c.link.image.proc args) [] m)
+    Group.Agreement c.link.image c.link.target.notes policy base (Group.first c.link.image args m) fuel
       (execute l root u base args m fuel) :=
-  worker c.link.image c.link.target.checked.typed init.entry fuel
+  Group.worker c.link.image c.link.target.checked.typed init.entry fuel
 
 /-- The matching reference prefix consists of exactly `fuel`
     successful advance steps from the optimized procedure's entry. -/
 theorem location (c : Certificate p l root u) (init : Initial c base args m) (policy : RunPolicy)
     (ran : execute l root u base args m fuel = .running f) :
-    let g := c.link.target.graph
-    let q := c.link.image.proc
-    ∃ pc s last, Workers.Prefix g policy fuel (.next (Reference.Machine.frame q args) [] m)
-      (.next ⟨q,pc,s⟩ [] last) ∧ f.label = C.label pc ∧ f.heap = last.regions ∧
-      Match (scope q g.records c.link.image.worker) base last s f.slots := by
-  have store := init.entry.2.enter c.link.image.fits.entry.2.2.1
-  rw [←List.length_append] at store
-  simp only [execute,C.Objects.Machine.run,c.link.image.parsed,C.Objects.Machine.initial,c.link.image.fits.entry.1] at ran
-  have typed := c.link.target.checked.typed
-  exact running c.link.image.fits typed (dispatch c.link.image) (.enter typed (.enter c.link.image.named) init.entry.1) .entry store ran
+    let im := c.link.image
+    let graph := c.link.target.graph
+    ∃ proc ∈ im.all, ∃ pc s stack last, Workers.Prefix graph policy fuel (Group.first im args m)
+      (.next ⟨proc.proc,pc,s⟩ stack last) ∧ f.label = C.label pc ∧ f.heap = last.regions ∧
+      Match (im.context proc) base last s f.slots := by
+  have run := execution c init policy fuel
+  rw [ran] at run
+  exact run.location
 
 theorem defined (c : Certificate p l root u) (init : Initial c base args m) (fuel : Nat) :
     execute l root u base args m fuel ≠ .undefined :=

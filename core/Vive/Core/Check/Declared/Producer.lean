@@ -26,7 +26,12 @@ theorem bound (done : Admission.bindBodies p mode {} none = .ok unit) (initial :
     intro q hit
     obtain ⟨d,mem,read⟩ := mapM_produced t.expand hit
     exact expand read (fun h => initial h d mem)
-  have ps := installed (slices t.split (parallel ok t.providers)) t.bind
+  have before := parallel ok t.providers
+  have after : Clear t.lowered.procs := by
+    cases mode
+    · exact slices t.split before
+    · rw [t.rechecked.1]; exact before
+  have ps := installed after t.bind
   intro d hit
   obtain ⟨src,mem,shape⟩ := t.owned hit
   exact published shape (ps src mem)

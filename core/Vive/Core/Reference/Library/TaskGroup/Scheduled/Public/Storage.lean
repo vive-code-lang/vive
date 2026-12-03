@@ -65,17 +65,25 @@ theorem Report.storage (h : Report l x base clones flag (.returned true slots) m
     exact saved.trans (after_ ok enabled_)
   | disabled _ | decline _ | denied _ _ _ => cases eq
 
-theorem Plan.output (s : Plan l) (ports : Service l x d load) (old : Group.live x (load before) clones flag)
-    {a : Scheduler.Activation} {w : Scheduler.World} (outer : a.stack = [])
-    (initialFrame : a.frame = Machine.frame q x.args) (memory : w.memory = x.memory)
-    (run_ : Interleaving.Hosted.run d p cfg x.policy (.active a) (w,before) fuel admit =
-      .ok (.returned (.returned ok slots) grants banks,v,after)) :
-    ∃ out, Prefix out slots ∧ Report l x (load before) clones flag (.returned ok out) v.memory (load after) := by
-  have h := s.executed ports old outer initialFrame memory run_
+theorem Report.projection (h : Report l x base clones flag (Dialogue.visible 4 (.returned ok slots)) mem after) :
+    ∃ out, Prefix out slots ∧ Report l x base clones flag (.returned ok out) mem after := by
   obtain ⟨b,out,eq⟩ := Group.Report.returned h
   rw [eq] at h
   rw [←Group.Report.size h] at eq
   obtain ⟨rfl,seen⟩ := visible_prefix eq
   exact ⟨out,seen,h⟩
+
+theorem Plan.called {l : Group.Linked src p q} (s : Plan l) (ports : Service l x d load) (live : Group.live x base clones flag)
+    (actual : Interleaving.CallTree.Returned d load p x.policy q x.args x.memory base out after) :
+    ∃ vals, Prefix vals out.slots ∧ Report l x base clones flag (.returned out.ok vals) out.mem after :=
+  (s.result ports live actual).projection
+
+theorem Plan.output (s : Plan l) (ports : Service l x d load) (old : Group.live x (load before) clones flag)
+    {a : Scheduler.Activation} {w : Scheduler.World} (outer : a.stack = [])
+    (initialFrame : a.frame = Machine.frame q x.args) (memory : w.memory = x.memory)
+    (run_ : Interleaving.Hosted.run d p cfg x.policy (.active a) (w,before) fuel admit =
+      .ok (.returned (.returned ok slots) grants banks,v,after)) :
+    ∃ out, Prefix out slots ∧ Report l x (load before) clones flag (.returned ok out) v.memory (load after) :=
+  (s.executed ports old outer initialFrame memory run_).projection
 
 end Vive.Core.Reference.Library.TaskGroup.Scheduled.Public

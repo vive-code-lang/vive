@@ -354,9 +354,9 @@ import missing.vive
   for source in [family,table,call,named,selected] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
-  let (scope,workers) ← unit "namespace ns # local calls
-arithmetic wrapping # increment modulo the word width
-fn increment(val x:word) -> y:word
+  let (scope,workers) ← unit "namespace\tns # local calls
+arithmetic\twrapping # increment modulo the word width
+fn\tincrement(val x:word) -> y:word
   y = x + 1
 fn probe(val x:word) -> y:word
   y = increment(x)
@@ -628,6 +628,10 @@ fn read_first(src:bytes) -> value = src[0]?
 fn cut(src other:bytes, edit pos) -> value
   invoke read_first(src[pos,bump(edit pos)?],value)?
 
+fn slices(a b:bytes) -> value = a[0]? +% b[0]?
+fn cached(src other:bytes, edit pos) -> value
+  invoke slices(src[0,pos],src[pos,bump(edit pos)?],value)?
+
 fn write_next edit dst:mutbytes edit pos
   write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
 
@@ -657,7 +661,7 @@ fn local_result val x -> result
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+  framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
     ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
   for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)

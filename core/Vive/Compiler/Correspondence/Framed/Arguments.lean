@@ -55,8 +55,8 @@ def localTarget (src : Frame.Source) (origin name : String) : Result String :=
 
 /-- Resolve the lexical call, including inferred parameters and
     method bindings, using the positions in its typed frame. -/
-def resolved (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
-  let (name,spelled) ← src.invocation plan.symbol
+def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
+  let (name,spelled) ← src.invocation symbol
   let target ← localTarget src p.script.frame.origin name
   let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
@@ -64,6 +64,8 @@ def resolved (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progr
   let actuals := Invocation.actuals i
   let types ← Check.callTypes callee frame spelled (actuals.map some) methods
   Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types actuals
+
+def resolved (plan : InvocationPlan) := namedCall plan.symbol
 
 abbrev Targets (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) :=
   (plan.resolved src p i).toOption = some (Invocation.operation i)

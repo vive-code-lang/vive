@@ -13,15 +13,15 @@ open Vive.Compiler.Rendered.Profiles (Public PublicHosted)
 open Vive.C.Scalar.Foreign (Service responses)
 open Native.ScalarC.Hosted (Supplies catalog)
 
-abbrev Closed (strategy : Vive.C.Scalar.Profiles.Strategy) (s : Surface.Selected input src registry root) (r : Request) := Public strategy s.graph root (r.emit input root)
-abbrev Open (strategy : Vive.C.Scalar.Profiles.Strategy) (s : Surface.Selected input src registry root) (r : Request) := PublicHosted strategy s.graph root (r.emit input root)
+abbrev Closed (strategy : Vive.C.Scalar.Profiles.Family) (s : Surface.Selected input src registry root) (r : Request) := Public strategy s.graph root (r.emit input root)
+abbrev Open (strategy : Vive.C.Scalar.Profiles.Family) (s : Surface.Selected input src registry root) (r : Request) := PublicHosted strategy s.graph root (r.emit input root)
 
 def call (c : Public strategy p root action) (macros : Macros) (xs : List Int) (dst : Nat) (caller : Store) (n : Nat) :=
   Target.call macros action c.cold.call.text
     (if speed macros then c.other.body.text else c.cold.call.image.definition.text) xs dst caller n
 
-abbrev Covers (strategy : Vive.C.Scalar.Profiles.Strategy) (a : Adapter) (args : List Int) :=
-  ∀ {hs cs : List String} {h c : Worker}, Vive.C.Scalar.Profiles.Units strategy hs cs → strategy.Pair h c →
+abbrev Covers (strategy : Vive.C.Scalar.Profiles.Family) (a : Adapter) (args : List Int) :=
+  ∀ {hs cs : List String} {h c : Worker}, Vive.C.Scalar.Profiles.Units (strategy hs) hs cs → (strategy hs).Pair h c →
     Renderer.Profiles.FitsWrapper hs cs h c a args
 
 theorem returns (c : Public strategy p root action) (macros : Macros)

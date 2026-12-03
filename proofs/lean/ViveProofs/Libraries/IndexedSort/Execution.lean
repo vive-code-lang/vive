@@ -154,6 +154,14 @@ theorem restore_set {args : List Nat} (member : j ∈ args)
     have diff : j ≠ i := fun eq => absent (eq ▸ member)
     simp [Bank.set,diff]
 
+theorem restore_pair {s : Bank} {args : List Nat} (a : i ∈ args) (b : j ∈ args)
+    (received : (args.map fun k => (packed n ((s.set i first).set j second))[k]!).toArray = fields) :
+    restoreArgs (moveArgs (packed n s) args) args fields = packed n ((s.set i first).set j second) :=
+  restore_bank received fun k absent => by
+    have left : i ≠ k := fun eq => absent (eq ▸ a)
+    have right : j ≠ k := fun eq => absent (eq ▸ b)
+    simp [Bank.set,left,right]
+
 theorem At.drop (site : q.code[pc]? = some (.step (.drop i) yes no)) (r : UInt64)
     (value : liveAt (packed n s) i = .ok (.word r))
     (erase : (packed n s).set! i none = packed n (s.set i none))

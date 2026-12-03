@@ -68,7 +68,7 @@ private theorem changes (h : LE g a b) (xs : List (Nat × SlotState)) : LE g (ap
 def Direct (g : Env) (code : Array Instr) :=
   ∀ (pc : Nat) op y n, code[pc]? = some (.step op y n) → ∀ s, retire g s op = s
 
-theorem direct (h : LinkedBody q) : Direct (env p q.decl plan) q.code := fun _ _ _ _ hit _ => (h.ordinary hit).2
+theorem direct (h : LinkedBody q) : Direct (env p q.decl plan) q.code := fun _ _ _ _ hit _ => (h.stationary hit).retired
 
 private theorem progress (h : Typing.Context.Below g a b) (width : b.frame.size = g.slots.size)
     (noop : ∀ s, retire g s op = s) : Typing.Context.Below g (advance g a op side) (advance g b op side) := by

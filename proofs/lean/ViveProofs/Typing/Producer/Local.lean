@@ -24,6 +24,9 @@ theorem coordinates_eq (r : ReadMap) (op : Op) : coordinates (r.operation op) = 
 
 def Unbounded (d : Proc) (op : Op) := d.childWindows = [] ∨ coordinates op = false
 
+instance : Decidable (Unbounded d op) :=
+  decidable_of_iff (d.childWindows.isEmpty = true ∨ coordinates op = false) (by simp [Unbounded])
+
 theorem Unbounded.window (none_ : Unbounded d (.openSlice dst src start count)) :
     ChildLoans.window? d src start count = none := by
   cases start <;> cases count <;> cases src <;> try rfl

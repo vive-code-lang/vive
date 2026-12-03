@@ -9,11 +9,11 @@ open Vive.Surface
 open Vive.Surface.Package
 open Forwarding
 
-structure Expansion (s : Scope) (units : Units) (alias : Decl) (t : Token) (table : Resolve.Declarations)
+structure Expansion (s : Scope) (contracts : Std.HashMap String FunctionType) (units : Units) (alias : Decl) (t : Token) (table : Resolve.Declarations)
     (key : String) (base output : FunctionDecl) : Prop where
   loaded : declarations units s = .ok table
   selected : (table.get! alias.name.text).decl = alias
-  resolves : Forward.Resolves .shared table alias.name.text output
+  resolves : Forward.Resolves (.shared contracts) table alias.name.text output
   authority : Forward.Authority table alias.name.text key base
   source : Original s units key base
   effects : output.effects = base.effects
@@ -21,9 +21,9 @@ structure Expansion (s : Scope) (units : Units) (alias : Decl) (t : Token) (tabl
     Original s units leaf ret ∧ output.result = ret.result
   invokes : Forward.CallsAt output alias.name.toSite t
 
-theorem Batch.expansion (batch : Batch s units ds st out) (mem : Present units p d) (src : d.value = .function fn)
+theorem Batch.expansion (batch : Batch s contracts units ds st out) (mem : Present units p d) (src : d.value = .function fn)
     (call : fn.body = .forwarding t bindings) (selected : (ds.get! d.name.text).decl = d) :
-    ∃ key base g, Expansion s units d t ds key base g ∧ g.typeParameters = fn.typeParameters ∧
+    ∃ key base g, Expansion s contracts units d t ds key base g ∧ g.typeParameters = fn.typeParameters ∧
       Present out p {d with value := .function g} := by
   have edge := request mem ⟨fn,t,bindings,src,call,rfl⟩
   have val : (ds.get! d.name.text).decl.value = .function fn := by rw [selected,src]
@@ -46,9 +46,9 @@ theorem Batch.expansion (batch : Batch s units ds st out) (mem : Present units p
   exact ⟨name,base,g,⟨batch.declarations,selected,resolved,from_,original batch.declarations from_.source.1,copy,
     ⟨leaf,_,below,final_,original batch.declarations decl,ret⟩,invokes⟩,ps,installed⟩
 
-theorem expansion (ok : resolveForwards units s = .ok out) (mem : Present units p d) (distinct : Unshadowed units d)
+theorem expansion (ok : resolveForwards units s contracts = .ok out) (mem : Present units p d) (distinct : Unshadowed units d)
     (src : d.value = .function fn) (call : fn.body = .forwarding t bindings) :
-    ∃ table key base g, Expansion s units d t table key base g ∧ g.typeParameters = fn.typeParameters ∧
+    ∃ table key base g, Expansion s contracts units d t table key base g ∧ g.typeParameters = fn.typeParameters ∧
       Present out p {d with value := .function g} := by
   have edge := request mem ⟨fn,t,bindings,src,call,rfl⟩
   have some_ : requests units ≠ #[] := by rintro nothing; simp [nothing] at edge

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
+import ViveProofs.CoreSyntax.File.Immediate.Site
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
@@ -8,7 +9,7 @@ import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
-import ViveProofs.CoreSyntax.Protocol.Profile
+import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -17,7 +18,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
+import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -49,6 +50,31 @@ physical cursors in the selected text. `File.parse_complete` applies the
 two-pass relation when format dispatch selects the physical reader.
 `File.embeddedBodies_iff` describes the same walk with token and value
 body capture enabled.
+
+`File.Immediate.site` locates every one-line declaration in the
+original indexed physical rows, tracking nominal substitution and
+the parsed method or foreign signature. The source file, row and
+column survive the substitution. `File.Immediate.here` specializes
+to standalone input. `Here.original` gives the exact UTF-8 interval,
+source line and Unicode sentence producing its header words.
+`Here.signature` gives the signature grammar on those original words
+for a method or foreign header.
+`Ebnf.Reference.original` starts at a successful `Compiler.fromSource`
+on standalone physical text. Each checked nominal and each frontend
+binding or byte layout has a grammar derivation over the words of
+its original Unicode line. Every authored method header has both
+a grouped EBNF derivation and a typed worker in the frontend with
+the same declared name and parameter roles. `.readOriginal` returns
+the checked program and these source facts.
+`.snapshot` gives these source and grammar facts for immediate
+declarations throughout the import closure checked by the default
+`Compiler.fromFiles`. The predicate `File.Immediate.originalFile`
+selects physical sources with an original cache and empty nominal
+substitution, without a frame, brace module or file-name map
+supplied in their place. `Here.index` identifies the actual entry
+in `Source.Rows.all`. `.readSnapshot` returns the checked program
+with the proof and retains the nominal grammar certificate for
+the complete set of loaded modules.
 
 `File.parse_iff` characterizes `Source.parse` for standalone
 physical files (`File.standalone`). It relates Unicode LF boundaries and
@@ -157,6 +183,16 @@ capability cuts.
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.
+`Linked.declarations_prepared` and `AuthoredWorker.authority` recover a
+compiled physical worker with the ordered markers from its signature before
+frame expansion and bare-type inference. `Protocol.authored` recovers the original header and its three lists of
+protocol markers through arbitrary imported nominal scopes.
+`Protocol.fromFiles` recovers the indexed original header of a textual
+Core worker, its Unicode tokenization and three delimited clauses. The
+grants of the worker passed to compiler configuration correspond exactly
+to the written markers and explicit exit inheritance. `AuthoredWorker.libraries` gives the exact imports and their leading
+position in declaration order. `AuthoredWorker.required` locates the
+source import of any protocol used at a worker boundary.
 `Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
 and protocol sides, including the implicit left side. `capabilities_iff`
 characterizes all three boundaries of a physical signature. In a
@@ -302,6 +338,16 @@ and extent operands. `read_field`, `write_field` and `set_extent` use
 the layouts recovered from original declarations. A field access
 expands to its offset and layout while retaining the source label
 and continuation. `ambiguous` identifies an extent/record name conflict.
+
+
+`Physical.Provider.effect_iff` specifies the typed provider effect,
+including protocol roles, nowait, the identity and optional wait flag.
+`Contract.operand` and `.flag` identify the actual slots at the
+stored ordinals. `.creation` proves a new identity occupies a fresh
+word returned on success alone. `typed_iff` links the full foreign
+header, callback types and resolved effects to the emitted worker.
+`linked` locates that worker for each header in the original module
+set through layout inference.
 
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
