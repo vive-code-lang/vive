@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.355 / contract 368.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `eb189069af63f3a047626a602c51eb406a6bc30f`.
+> **Paired edition 0.1-draft.356 / contract 369.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `feddad05549bd83ef1b395d41ae4549bd740ec56`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -130,6 +130,8 @@ access = "read" | "write" ;
 ```
 
 Write `x:word`, `%Vector.live` and `@txn:fresh` without spaces inside a token. `PUBSTATE`, `TXNSTATE` and `CUT-CAPABILITY` come from the [selected protocol library](#vc-010). Compilation requires at least one procedure, with a nonempty body and an instruction for each label. Slot, procedure and label names must be unique in their respective scopes. See the [signature parser](../Vive/Source/Signature.lean) for the entry and exit forms.
+
+Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub:root` denote their respective states even in a module importing types named `fresh` and `root`. Value slots can use the imported types. [Nominal substitution](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Nominal.lean)
 
 ### Importing files, modules and procedures
 
@@ -1025,8 +1027,16 @@ storage-proc = [ "private" ], "proc", storage-header,
                { storage-directive }, { STORAGE-LINE }, "end", NL ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
+storage-assembly = "private", "asm", "proc", NAME, storage-signature,
+                   assembly-section, { assembly-section }, "end", NL ;
+assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
+assembly-target = "x86_64", { X86-FEATURE } | ( "aarch64" | TARGET-MACRO ), { ASM-NAME } ;
+assembly-member = "clobber", { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
-                  "c", C-SYMBOL, [ "via", GENERIC-NAME ], storage-signature ;
+                  foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], storage-signature ;
+foreign-target = "c", C-SYMBOL | "vtable", NAME ;
+provider-effect = "effect", provider-spec | "nowait", provider-spec ;
+provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
 storage-parallel = "parallel", GENERIC-NAME, { NAME }, "|", GENERIC-NAME, { NAME },
                    "->", LABEL, LABEL, LABEL, LABEL, LABEL, NL ;
@@ -1048,6 +1058,8 @@ storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+
+A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 
 A shared reference or typed-slice result slot can append `@origin` or `@left|right` to its type. The origin names and their lifetime obligations are checked under [VC-005](#vc-005).
 
@@ -1247,6 +1259,8 @@ A shared slice exposes its emptiness and borrows its original first or last resi
 The [shared slice library](../std/slice_match.vive) supplies membership, prefix and suffix tests, prefix and suffix stripping, and a nondecreasing-order check. The first five use the element’s checked key equality. The order check uses borrowed comparison. A successful strip returns a shared remainder anchored to the data slice, including an empty remainder. A mismatch refuses before opening the result. [Loan rules](#vc-005)
 
 A lexical mutable child can use its element type’s declared order. `slice_sort` is stable. `slice_sort_unstable` sorts in place. `slice_select_nth_unstable` places the element of the requested zero-based rank in its sorted position and partitions the child around it. An out-of-range rank refuses before moving any resident. Each move carries the complete resident, including owned fields outside the ordering projection. The sibling retains its original order. [Library](../std/slice_natural_order.vive) · [Executable example](../bench/slice-bound-sort/natural-order.vive)
+
+The [resident worker proof](../../proofs/lean/ViveProofs/Libraries/Resident.lean) covers `slice_sort_unstable` and `slice_select_nth_unstable` at their selected Reference call frames. The window lies within the initialized buffer and has representable element indices. Natural ordering requires typed elements and word-sized lengths of owners in the ordering projection. A supplied read-only comparator can refuse after exchanges. In both outcomes the complete residents form a permutation inside the selected window. The exterior, capacity and memory are preserved.
 
 For a borrowed `mutview<T>` with a declared order, `view_sort_unstable(edit rows)?` sorts in place. Each exchange reads and validates both elements before writing either value. Ranges of up to 16 elements use insertion. For a longer range, the shared routine recognizes nondecreasing input, reverses nonincreasing input, and tries a bounded insertion pass on mixed input. At index `i` it allows up to `8 + floor(i/16)` exchanges in that pass. If the next exchange exceeds the credit, the routine partitions around the median of the first, middle and last elements. It recurses on the shorter side, continues on the longer side and uses a heap once a path exhausts its initial budget of `2 * floor(log2(n))` partitions. It uses the view’s existing storage. A refused read may leave earlier successful swaps visible. [View sort](../std/view_sort.vive) · [Shared routines](../std/indexed_sort.vive) · [Typed record client](../tests/integration/object_views/access.vive)
 
@@ -2304,6 +2318,8 @@ policy-specific cases use binary64 and cover selected exception flags.
 
 A private assembly procedure with no parameters or results can serve as a capability probe. Give it target alternatives containing only architecture and feature requirements. Every alternative omits instructions and clobbers. A granted probe succeeds when an alternative qualifies on the caller’s target. Reference execution and a caller defining `VIVE_DISABLE_ASM` take the refusal edge. [Probe example](../tests/integration/native_assembly/lanes.vive)
 
+In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
+
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes` and `mutbytes`, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 
 ```text
@@ -2752,7 +2768,9 @@ A projection can account for differences in private locals. It preserves every p
 
 The `optimizedGraph` report identifies the stage that supplied its target. At `stage: lowering` the reader validates the graph and caller choices of the prepared native worker. If preparation fails after optimization, `stage: optimizer` validates the output of the ordinary optimizer with the same ABI callback classification. `loweringError` gives the subsequent failure, and `stageTheorem` identifies the proof that any successful lowering under those settings retains the validated graph. In `core/bench/buffer-shrink/host.vive` the Rust provider supplies the size, alignment and destructor of `HostValue`. Pass its generated metadata to `coverage --host-types` to inspect the prepared worker. [Stage proof](../Vive/Compiler/Optimization/Lowering.lean) · [Host layout client](../bench/buffer-shrink/check.py)
 
-The `selectedExecution` comparison starts with the linked Core graph. It follows the engine chosen by `Scheduler.callable` in each graph. The choice uses `Capabilities.usesSchedule` across all retained workers. A serial worker runs `Machine.exec` with a closed provider. A scheduled worker runs `Scheduler.execute` with the grants of its declared entry. The comparison covers completed public argument slots, the return or refusal, and final memory, including fault cleanup. It abstracts instruction counts and fault text. `inputClaims` gives the status of the earlier link and source interpretation. `sourceEngine` and `targetEngine` identify the two interpreters, and `sourceCallable` and `targetCallable` give their capability gate results. Rejection includes the gate diagnostic. `callableComparison` identifies a verified comparison of two permitted calls with the default scheduler options. In particular, optimization can remove the last reference to a protocol, allowing a previously rejected callable entry. [Dispatcher and observer](../Vive/Compiler/Optimization/Selected/Model.lean) · [Graph selection](../Vive/Compiler/Optimization/Selected.lean) · [Actual callable entry](../Vive/Core/Reference/Scheduler.lean)
+The `selectedExecution` comparison starts with the linked Core graph. It follows the engine chosen by `Scheduler.callable` in each graph. The choice uses `Capabilities.usesSchedule` across all retained workers. A serial worker runs `Machine.exec` with a closed provider. A scheduled worker runs `Scheduler.execute` with the grants of its declared entry. The comparison covers completed public argument slots, the return or refusal, and final memory, including fault cleanup. It abstracts instruction counts and fault text. `inputClaims` gives the status of the earlier link and source interpretation. `sourceEngine` and `targetEngine` identify the two interpreters, and `sourceCallable` and `targetCallable` give their capability gate results. Rejection includes the gate diagnostic. `callableComparison` identifies a verified comparison of two permitted calls with the default scheduler options. The ordinary callable preflight accepts a protocol-free worker table directly. If the table contains protocols, the preflight examines the workers retained by default through-call optimization with the direct host ABI. An analysis failure preserves the original denial. `directSourceCallable` and `directTargetCallable` report the respective strict worker-table tests. `samePreflight` checks agreement of the effective permissions and diagnostic with the strict native worker check. [Dispatcher and observer](../Vive/Compiler/Optimization/Selected/Model.lean) · [Graph selection](../Vive/Compiler/Optimization/Selected.lean) · [Actual callable entry](../Vive/Core/Reference/Scheduler.lean)
+
+Callable permission is checked on the linked workers. A Reference host then runs its original linked graph with the original engine, policy and fuel. Any reached protocol primitive uses the declared grants and protocol world. Service entry and `--observe` have their own fresh-grant checks. `Pipeline.public` compares denials and completions from independently interpreted source behavior with the prepared graph, given matched preflights and typed inputs. [Preflight](../Vive/Core/Reference/Callable.lean) · [Public comparison](../../proofs/lean/ViveProofs/Optimization/Pipeline.lean)
 
 `scheduleOptions` identifies the options for which the comparison holds. If the source uses the scheduler and the prepared graph executes serially, the reader can combine a comparison of both scheduled graphs with a proof of serial replay for the prepared worker. At certain entries this relies on the default scheduler allocation settings and a fresh bank epoch, in which case the report gives `default`. The `arbitrary` cases quantify over all common scheduler options. Each case supports the callable theorem at its actual default options, subject to the two capability checks. [Option scope](../Vive/Compiler/Optimization/Selected/Bridge.lean) · [Comparison of the engines](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Prepared replay](../../proofs/lean/ViveProofs/Concurrency/Bridge.lean)
 
@@ -3117,10 +3135,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/eb189069af63f3a047626a602c51eb406a6bc30f/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/feddad05549bd83ef1b395d41ae4549bd740ec56/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show eb189069af63f3a047626a602c51eb406a6bc30f:core/Vive/Core/Check.lean
+git show feddad05549bd83ef1b395d41ae4549bd740ec56:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

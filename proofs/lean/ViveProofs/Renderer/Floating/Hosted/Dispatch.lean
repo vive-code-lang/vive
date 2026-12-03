@@ -19,21 +19,20 @@ open Reference.SlotTransfer
 open Native.FloatingC.Hosted (Site resume)
 open Native.FloatingC.Group (Member)
 open Native.FloatingC.Flow (Request request_spec)
-open Vive.IEEE.Ambient.Formula (Host)
 open Vive.C.Scalar (Store)
 open Vive.C.Floating.Hosted (Pending pending)
 open Group (Here)
 open Ambient
 
-abbrev Source (p : Checked) (policy : RunPolicy) (host : Host σ) := Provider.Step p policy (Reference.Ambient.serve host)
-abbrev Target (u : Vive.C.TranslationUnit) (platform : Vive.C.Floating.Platform) (host : Host σ) :=
-  Vive.C.Floating.Hosted.Step u.definitions platform host
+abbrev Source (p : Checked) (policy : RunPolicy) (host : Environment p σ) := Provider.Step p policy host.serve
+abbrev Target (u : Vive.C.TranslationUnit) (platform : Vive.C.Floating.Platform) (host : Environment p σ) :=
+  Vive.C.Floating.Hosted.Step u.definitions platform host.toServices
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {r : Request}
 variable {pc : Nat} {s : Slots} {store : Store}
 
-abbrev Response (site : Site f r) (host : Host σ) (s : Slots) :=
-  Reference.Ambient.serve host (.ambient site.leaf.op) (actuals s r.args)
+abbrev Response (site : Site f r) (host : Environment p σ) (s : Slots) :=
+  host.serve site.leaf.native (actuals s r.args)
 
 abbrev sourceReturn (f : Member p u) (r : Request) (s : Slots) (out : Effect) :=
   Group.Frame f (resume r out.ok) (restored s r.args out.slots)
@@ -67,21 +66,19 @@ theorem awaiting (site : Site f r) (fetch : f.request pc = some r) :
     pending u.definitions (Group.state f pc store parents) = some (request site store parents) := by
   simp [pending,Group.state,(request_spec fetch).2,site.terminal,site.leaf.resolved,guard,request]
 
-theorem target_step {site : Site f r} (valid : site.Valid) (fetch : f.request pc = some r) (here : Here f pc s store) (mem : Memory) :
-    Vive.C.Floating.Hosted.Step u.definitions platform host (Group.state f pc store parents) start next stop ↔
-      ∃ out, Response site host s mem start out stop ∧
-        next = Group.state f (resume r out.ok) (delivered site store out) parents := by
+theorem target_step {site : Site f r} (valid : site.Valid) (fetch : f.request pc = some r) (here : Here f pc s store)
+    (env : Environment p σ) :
+    Target u platform env (Group.state f pc store parents) start next stop ↔
+      ∃ ok ret, site.leaf.handler.Run env.toServices (transferred site store) start ok ret stop ∧
+        next = Group.state f (resume r ok) (delivered site store ret) parents := by
   have req := awaiting (parents := parents) (store := store) site fetch
-  obtain ⟨passes,_,xs,given⟩ := enter valid fetch here
-  simp only [Vive.C.Floating.Hosted.Step,req,Pending.step]
-  change (_ ∧ ∃ ok ret, site.leaf.handler.Run host (transferred site store) start ok ret stop ∧
-    next = (request site store parents).restore ok ret) ↔ _
-  constructor
-  · rintro ⟨_,ok,ret,exec,rfl⟩
-    obtain ⟨out,source,rfl,rfl⟩ := (Leaves.run_iff site.leaf host mem given).mp exec
-    exact ⟨out,source,by simp only [request,Pending.restore,(valid.label _).1]; rfl⟩
-  · rintro ⟨out,source,rfl⟩
-    have run := (Leaves.run_iff site.leaf host mem given).mpr ⟨out,source,rfl,rfl⟩
-    exact ⟨passes,_,_,run,by simp only [request,Pending.restore,(valid.label _).1]; rfl⟩
+  have pass : r.site.accepts site.leaf.handler.params f.worker.address store := (enter valid fetch here).passes
+  simp only [Target,Vive.C.Floating.Hosted.Step,req,Pending.step]
+  change (r.site.accepts site.leaf.handler.params f.worker.address store ∧
+    ∃ ok ret, site.leaf.handler.Run env.toServices (transferred site store) start ok ret stop ∧
+      next = (request site store parents).restore ok ret) ↔ _
+  rw [and_iff_right pass]
+  simp only [request,Pending.restore,(valid.label _).1]
+  rfl
 
 end ViveProofs.Renderer.Floating.Hosted

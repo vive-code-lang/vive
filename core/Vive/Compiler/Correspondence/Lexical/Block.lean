@@ -217,7 +217,7 @@ private theorem smaller (xs : List Surface.Stmt) (n : Nat) : sizeOf (xs.drop n) 
 /-- Read the original list in source order. A nested block starts with
     its enclosing declarations and can shadow a name with a fresh one. -/
 def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns : Shape)
-    (locals : Named Surface.Ty) (xs : List Surface.Stmt) : Result Block := do
+    (locals : Named Surface.Ty) (xs : List Surface.Stmt) (scopeKey : Surface.Token → String := (·.text)) : Result Block := do
   match xs with
   | [] => return .done
   | [.ret s none] => return .ret s none
@@ -231,56 +231,56 @@ def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns
     let ty ← binding fn n
     let d ← Shape.read types ty
     let value ← Scalar.read types fn e
-    return .declare n d value (← read types fn returns ((n.text,ty)::locals) tail)
+    return .declare n d value (← read (scopeKey := scopeKey) types fn returns ((n.text,ty)::locals) tail)
   | .assign n e :: tail =>
     let some d := locals.lookup n.text | throw s!"no variable '{n.text}'"
-    return .assign n (← Shape.read types d) (← Scalar.read types fn e) (← read types fn returns locals tail)
+    return .assign n (← Shape.read types d) (← Scalar.read types fn e) (← read (scopeKey := scopeKey) types fn returns locals tail)
   | .taskScope group block :: tail =>
-    let plan ← Task.read types fn group block
-    let inner ← read types fn returns (plan.locals ++ locals) (block.toList.drop plan.locals.length)
-    return inspecting group.toSite plan.group #[(plan.arm,inner)] (← read types fn returns locals tail)
+    let plan ← Task.read types fn group block scopeKey
+    let inner ← read (scopeKey := scopeKey) types fn returns (plan.locals ++ locals) (block.toList.drop plan.locals.length)
+    return inspecting group.toSite plan.group #[(plan.arm,inner)] (← read (scopeKey := scopeKey) types fn returns locals tail)
   | .store name idx rhs :: tail =>
     let index ← Scalar.read types fn idx
     let value ← Scalar.read types fn rhs
-    return .effect name.toSite (.invoke (.access name.text .store) [index,value]) (← read types fn returns locals tail)
+    return .effect name.toSite (.invoke (.access name.text .store) [index,value]) (← read (scopeKey := scopeKey) types fn returns locals tail)
   | .assignField n field e :: tail =>
     let some ty := locals.lookup n.text | throw s!"no variable '{n.text}'"
     let part ← Projection.field types ty field.text
     let rhs ← Scalar.read types fn e
-    return .assign n (← Shape.read types ty) (.update part (.var n.text) rhs) (← read types fn returns locals tail)
+    return .assign n (← Shape.read types ty) (.update part (.var n.text) rhs) (← read (scopeKey := scopeKey) types fn returns locals tail)
   | .unpack t names arg :: tail =>
     let value ← Scalar.read types fn arg
     let arm : Arm := {names := ← Bindings.record types (← typeOf fn arg.site) names}
-    let body ← read types fn returns (← arm.locals fn locals) tail
+    let body ← read (scopeKey := scopeKey) types fn returns (← arm.locals fn locals) tail
     return inspecting t.toSite value #[(arm,body)] .done
   | .patternBind tag names arg failure :: tail =>
     let value ← Scalar.read types fn arg
     let arm := (← Pattern.read types (← typeOf fn arg.site) tag names).arm
-    let body ← read types fn returns (← arm.locals fn locals) tail
-    let no ← read types fn returns locals failure.toList
+    let body ← read (scopeKey := scopeKey) types fn returns (← arm.locals fn locals) tail
+    let no ← read (scopeKey := scopeKey) types fn returns locals failure.toList
     return inspecting tag.toSite value #[(arm,body),({},no)] .done
   | .matchValue t arg branches :: tail =>
     let value ← Scalar.read types fn arg
     let ty ← typeOf fn arg.site
     let arms ← branches.mapM fun b => do
       let arm := (← Pattern.read types ty b.1 b.2.1).arm
-      let body ← read types fn returns (← arm.locals fn locals) b.2.2.toList
+      let body ← read (scopeKey := scopeKey) types fn returns (← arm.locals fn locals) b.2.2.toList
       return (arm,body)
-    return inspecting t.toSite value arms (← read types fn returns locals tail)
+    return inspecting t.toSite value arms (← read (scopeKey := scopeKey) types fn returns locals tail)
   | .branch cond a b :: tail =>
     let value ← Scalar.read types fn cond
-    let yes ← read types fn returns locals a.toList
-    let no ← read types fn returns locals b.toList
-    return .branch cond.site value yes no (← read types fn returns locals tail)
+    let yes ← read (scopeKey := scopeKey) types fn returns locals a.toList
+    let no ← read (scopeKey := scopeKey) types fn returns locals b.toList
+    return .branch cond.site value yes no (← read (scopeKey := scopeKey) types fn returns locals tail)
   | .loop cond a :: tail =>
     let value ← Scalar.read types fn cond
-    let body ← read types fn returns locals a.toList
-    return .loop cond.site value body (← read types fn returns locals tail)
+    let body ← read (scopeKey := scopeKey) types fn returns locals a.toList
+    return .loop cond.site value body (← read (scopeKey := scopeKey) types fn returns locals tail)
   | .count name endpoint a :: tail =>
     let d ← scalarDomain types fn endpoint.site
     let value ← Scalar.read types fn endpoint
-    let body ← read types fn returns ((name.text,← typeOf fn endpoint.site)::locals) a.toList
-    return .count name d value body (← read types fn returns locals tail)
+    let body ← read (scopeKey := scopeKey) types fn returns ((name.text,← typeOf fn endpoint.site)::locals) a.toList
+    return .count name d value body (← read (scopeKey := scopeKey) types fn returns locals tail)
   | s :: _ => throw s!"unsupported lexical statement at {s.site.line}:{s.site.column}"
 termination_by sizeOf xs
 decreasing_by
@@ -299,12 +299,13 @@ structure Procedure where
   result : Shape
   body : Block
 
-def Procedure.fromParams (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (params : Named Shape) : Result Procedure := do
+def Procedure.fromParams (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (params : Named Shape)
+    (scopeKey : Surface.Token → String := (·.text)) : Result Procedure := do
   let seq ← match fn.decl.value with
     | .function {body := .statements xs, ..} | .implements _ xs => pure xs
     | _ => throw "expected a value procedure"
   let result ← Shape.read types fn.result
-  return ⟨params,result, ← Block.read types fn result fn.params.toList seq.toList⟩
+  return ⟨params,result, ← Block.read types fn result fn.params.toList seq.toList scopeKey⟩
 
 def Procedure.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) : Result Procedure := do
   let params ← fn.params.toList.mapM fun (n,t) => do return (n, ← Shape.read types t)

@@ -168,7 +168,7 @@ theorem FormedBody.returns (form : FormedBody p q plan) (exits : ExitNames q.dec
 def ReturnsAt (g : Env) (q : CheckedProc) (a : Flow.AtPC) :=
   ∀ pc point ok, a pc = some point → q.code[pc]? = some (.ret ok) → Returns g point.frame ok
 
-theorem Published.returns (made : Published p) (mem : q ∈ p.procs) (impl : body q) (form : FormedBody p q)
+theorem Published.returns (made : Published p) (mem : q ∈ p.procs) (impl : body q) (form : FormedBody p q plan)
     (exits : ExitNames q.decl) :
     ∃ a, Reports (env p q.decl plan) q a ∧ ReturnsAt (env p q.decl plan) q a := by
   obtain ⟨_,_,sent,links⟩ := made q mem impl
@@ -177,7 +177,7 @@ theorem Published.returns (made : Published p) (mem : q ∈ p.procs) (impl : bod
   exact ⟨_,valid.reports sent links best,fun _ _ _ hit ret => valid.returns exits sent hit ret⟩
 
 theorem files_returns (src : Vive.Compiler.fromFiles files configure = .ok p) (mem : q ∈ p.procs)
-    (impl : body q) (form : FormedBody p q) (exits : ExitNames q.decl) :
+    (impl : body q) (form : FormedBody p q plan) (exits : ExitNames q.decl) :
     ∃ a, Reports (env p q.decl plan) q a ∧ ReturnsAt (env p q.decl plan) q a :=
   (files_published src).returns mem impl form exits
 

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Front
-import ViveProofs.Renderer.Ordered.Test
+import ViveProofs.Renderer.Ordered.Assertions
 import ViveProofs.Renderer.Ordered.Evaluation
 
 /-! Every condition on either side of the trip-count operation is
@@ -29,10 +29,10 @@ private theorem false_test (test : Testable inputs e) (ok : Full a s inputs) :
   exact ⟨b.val == 0,by unfold Test; rw [Expr.eval,hit]; rfl⟩
 
 theorem guard_checks (tests : Tests inputs list) (ok : Full a s inputs) (back : String) :
-    ∃ follow : Bool, ∀ k, execute a (checks back list) k (State.enter [] s) =
+    ∃ follow : Bool, (follow = true → Assertions inputs list a s) ∧ ∀ k, execute a (checks back list) k (State.enter [] s) =
       if follow then k (State.enter [] s) else some ⟨back,s⟩ := by
   induction list with
-  | nil => exact ⟨true,fun _ => rfl⟩
+  | nil => exact ⟨true,by simp [Assertions],fun _ => rfl⟩
   | cons e xs ih =>
     obtain ⟨term,rest⟩ := List.forall_mem_cons.mp tests
     obtain ⟨flag,hit⟩ := false_test term ok
@@ -40,9 +40,9 @@ theorem guard_checks (tests : Tests inputs list) (ok : Full a s inputs) (back : 
         if flag then some ⟨back,s⟩ else execute a (checks back xs) k (State.enter [] s) :=
       branch_exec hit
     cases flag
-    · obtain ⟨yes,h⟩ := ih rest
-      exact ⟨yes,fun k => (one k).trans (h k)⟩
-    · exact ⟨false,one⟩
+    · obtain ⟨yes,traces,h⟩ := ih rest
+      exact ⟨yes,fun q => accepted term ok hit (traces q),fun k => (one k).trans (h k)⟩
+    · exact ⟨false,by simp,one⟩
 
 theorem place (old : s (a p) = some (cell v)) : WordInput (get a s) (readWord p) v := by
   refine ⟨?_,Motion.load old⟩

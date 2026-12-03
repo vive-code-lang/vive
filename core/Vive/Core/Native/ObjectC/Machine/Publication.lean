@@ -16,8 +16,7 @@ theorem Store.published (h : Match ctx base m slots c) (valid : ctx.object op) (
   | inline data =>
     cases seen with
     | @loaded _ s _ _ _ _ width image =>
-      cases s <;> try contradiction
-      exact encoded place valid.2.1 width image
+      exact loaded place valid.2.1 width image
   | descriptor d =>
     cases seen with
     | @window dst src off count layout =>

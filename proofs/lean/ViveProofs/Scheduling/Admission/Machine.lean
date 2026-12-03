@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Graph
-import Vive.Core.Reference.Scheduler
+import ViveProofs.Scheduling.Relabel
 
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
@@ -9,6 +9,8 @@ open Machine (Frame Continuation Next)
 open Scheduler (Activation Task)
 
 namespace Mask
+
+def relabel (ds : Mask) : Relabel := ⟨id,ds.proc,ds.declaration⟩
 
 def frame (ds : Mask) (f : Frame) := {f with proc := ds.proc f.proc}
 def caller (ds : Mask) (k : Continuation) := {k with caller := ds.frame k.caller}
@@ -20,10 +22,12 @@ def next (ds : Mask) : Next → Next
 
 def leaf (ds : Mask) (a : Activation) := {a with frame := ds.frame a.frame,stack := ds.stack a.stack}
 
-def task (ds : Mask) : Task → Task
-  | .active a => .active (ds.leaf a)
-  | .joining a site c l r => .joining (ds.leaf a) site c (ds.task l) (ds.task r)
-  | .returned o hs bs => .returned o hs bs
+abbrev task (ds : Mask) := ds.relabel.task
+
+@[simp] theorem active_eq (ds : Mask) : ds.task (.active a) = .active (ds.leaf a) := rfl
+@[simp] theorem joining_eq (ds : Mask) : ds.task (.joining a s c l r) =
+    .joining (ds.leaf a) s c (ds.task l) (ds.task r) := rfl
+@[simp] theorem returned_eq (ds : Mask) : ds.task (.returned o hs bs) = .returned o hs bs := rfl
 
 def pair (ds : Mask) (v : Task × σ) := (ds.task v.1,v.2)
 

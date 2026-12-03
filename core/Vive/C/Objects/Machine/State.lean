@@ -7,12 +7,21 @@ open Scalar (CType Expr Number Place)
 abbrev Vars := List Variable
 abbrev Bases := Nat → UInt64
 
+/-- A reference into an inline frame object. Only the slot and byte
+    offset determine a dereference. The captured bytes record its
+    initial referent for the lifetime proof. -/
+structure Loan where
+  slot : Nat
+  off : Nat
+  captured : ByteArray
+
 /-- Scalars carry their complete low representation in a machine
     word. Loads interpret it at the physical C declaration's type. -/
 inductive Datum where
   | number (bits : UInt64)
   | descriptor (v : View)
   | inline (bytes : ByteArray)
+  | loan (p : Loan)
   | array (items : List Datum)
 
 abbrev Slots := Array (Option Datum)

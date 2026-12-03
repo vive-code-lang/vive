@@ -5,9 +5,9 @@ namespace ViveProofs.Scheduling.Admission.Order
 open Vive.Core Reference
 
 open Vive.Compiler.Correspondence.Tasks.History (Stamp Visit Portion)
-variable {plan : Plan p}
+variable {plan : Plan p watch}
 
-theorem transition (h : Visit p addr t e u) (states : Bounded plan n t) : Move plan n u (ballot e) := by
+theorem transition (h : Visit p addr t e u) (states : Bounded plan n t) : Move plan n u (ballot e watch) := by
   induction h generalizing n with
   | direct h =>
     cases h with
@@ -15,24 +15,32 @@ theorem transition (h : Visit p addr t e u) (states : Bounded plan n t) : Move p
       cases states with | active cur => exact frame cur ok
     | merge =>
       cases states with
-      | joining parent => exact ⟨True.intro,.active ((parent _ _).widen n)⟩
+      | joining parent | right parent => exact ⟨True.intro,.active ((parent _ _).widen n)⟩
+      | parked parent => exact ⟨True.intro,.active (parent _ _)⟩
     | idle | faultL | faultR => exact ⟨True.intro,.done⟩
   | left _ ih =>
     cases states with
     | joining parent left right =>
       obtain ⟨eligible_,next_⟩ := ih left
       exact ⟨eligible_,.joining parent next_ right⟩
+    | parked parent left right | right parent left right =>
+      obtain ⟨ok,next_⟩ := ih left
+      rw [ok.empty] at next_ ⊢
+      first | exact ⟨True.intro,.parked parent next_ right⟩ | exact ⟨True.intro,.right parent next_ right⟩
   | right _ ih =>
     cases states with
-    | joining parent left right =>
-      obtain ⟨eligible_,next_⟩ := ih right
-      rw [eligible_.empty] at next_ ⊢
-      exact ⟨True.intro,.joining parent left next_⟩
+    | right parent left right =>
+      obtain ⟨ok,next_⟩ := ih right
+      exact ⟨ok,.right parent left next_⟩
+    | parked parent left right | joining parent left right =>
+      obtain ⟨ok,next_⟩ := ih right
+      rw [ok.empty] at next_ ⊢
+      first | exact ⟨True.intro,.parked parent left next_⟩ | exact ⟨True.intro,.joining parent left next_⟩
 
-/-- Actual decisions have strictly decreasing ranks and end at
+/-- Selected decisions have strictly decreasing ranks and end at
     the first denial. Intervening steps and worker waits do not
     spend any of the remaining gate budget. -/
-inductive Chain (plan : Plan p) : Nat → List Vote → Prop where
+inductive Chain (plan : Plan p watch) : Nat → List Vote → Prop where
   | empty : Chain plan n []
   | declined (ok : eligible plan n q) : Chain plan n [(q,false)]
   | issued (ok : eligible plan n q) (tail : Chain plan (height plan q - 1) votes) :
@@ -45,15 +53,15 @@ theorem Chain.zero (h : Chain plan 0 votes) : votes = [] := by
     obtain ⟨_,_,pos,le⟩ := ok
     omega
 
-def decisions (log : List Stamp) := log.filterMap ballot
+def decisions (log : List Stamp) (watch : Watch := every) := log.filterMap (ballot · watch)
 
-theorem collect (run : Portion p path t log u) (state : Bounded plan n t) : Chain plan n (decisions log) := by
+theorem collect (run : Portion p path t log u) (state : Bounded plan n t) : Chain plan n (decisions log watch) := by
   induction run generalizing n with
   | nil => exact .empty
   | @cons _ mark _ _ _ step rest ih =>
     obtain ⟨use_,state⟩ := transition step state
     have next := ih state
-    cases b : ballot mark with
+    cases b : ballot mark watch with
     | none =>
       simp only [decisions,List.filterMap_cons,b]
       simpa [b,remaining,decisions] using next

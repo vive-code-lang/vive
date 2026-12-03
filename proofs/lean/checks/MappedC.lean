@@ -3,6 +3,7 @@ import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Profile
+import ViveProofs.ABI.Mapped.Owners.Receipts
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -165,5 +166,29 @@ run_cmd
   let inv := Vive.Core.Native.MappedC.Bodies.inventory hot.graph hot.binding bad
   if (Vive.Core.Native.MappedC.Bodies.attach inv name hot.result.image.wrapper).isOk then
     throwError "accepted a count admitting out-of-bounds pairs"
+
+open Vive.C.Mapped.Owners (Event) in
+run_cmd
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  let proof ← IO.ofExcept (Owners.verifyFiles files "stored")
+  unless (Vive.Compiler.Rendered.Host.Owners.accounts? proof.image.host.program "stored").isSome do
+    throwError "missing owner identity accounting"
+  let e := proof.captured.issued
+  let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let point := heap 0 4096 8192
+  let space := {backing with member := fun p path =>
+    if p == 4096 && path == ["field_value"] then some (.integer 42) else none}
+  for grant in [false,true] do
+    let some rt := Owners.runtime? {} ⟨true,true⟩ grant hdr | throwError "missing owner helpers"
+    let (.returned ok cells,l) := Vive.C.Mapped.Owners.invoke rt.owners.library.link (fun _ _ _ => grant)
+      .specified space e.product.unit.definitions e.wrapper.call.target (e.wrapper.cells point) 10
+      | throwError "owner worker failed"
+    let expected := if grant then #[Event.allocate .overwrite 1 (some 0),.free (some 0)] else #[Event.allocate .overwrite 1 none]
+    unless ok == grant && (!ok || cells 1 == some (.word 42)) && l.events == expected && l.held == 0 do
+      throwError "unexpected owner result or release"
+  let bad := e.product.unit.definitions.map (·.replace ".data[UINT64_C(0)]" ".data[UINT64_C(1)]")
+  let inv := Vive.Core.Native.MappedC.Bodies.inventory e.graph e.binding bad
+  if (Vive.Core.Native.MappedC.Owners.attach inv "stored" e.wrapper).isOk then
+    throwError "accepted a forwarded load from an uninitialized cell"
 
 end ViveChecks.Mapped

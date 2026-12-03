@@ -74,7 +74,7 @@ def specializations (p : Checked) (name : String) : List (List Ty × String) :=
 /-- Only visit parameters reached by forwarding this actual. Every queued
     parameter is distinct. The program's formal count bounds the search
     even for mutually recursive procedures. -/
-private def collect (p : Checked) (ctx : Forwarding p) : Nat → List Formal → List Formal → List Formal
+def collect (p : Checked) (ctx : Forwarding p) : Nat → List Formal → List Formal → List Formal
   | 0, _, seen | _ + 1, [], seen => seen
   | fuel + 1, key :: todo, seen =>
     let seen := key :: seen

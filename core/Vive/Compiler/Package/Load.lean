@@ -26,7 +26,7 @@ def declarations (units : List Unit) : Result Declarations.Interface := do
 
 /-- Feed dependency declarations into the same signature scope as source files.
     Final package visibility includes the shared module interface's restrictions. -/
-private def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
+def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
   let mut calls := {}
   for dep in deps do
     let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>

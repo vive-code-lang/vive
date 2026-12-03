@@ -14,7 +14,8 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all)
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.site caller hit
   cases rule with
-  | atom h => have := Objects.allowed h; contradiction
+  | access h _ => cases h
+  | atom _ h => have := Objects.allowed h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
 theorem reached (im : Image p root sym unit) (here : Vive.Core.Typing.Reached p root notes q pc) :

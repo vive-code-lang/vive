@@ -240,8 +240,8 @@ private def adapters (values : ValueTable) : ValueTable := Id.run do
 
 /-- Reuse the source layout planner's exact worker symbols. Several closed
     instances may have the same authored name and source location. -/
-private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
-    (resolve : String → Option String) : ValueSources := Id.run do
+def valueDeclarations (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
+    (resolve : String → Option String) : Std.HashMap String Expression.Source := Id.run do
   let m := front.checked
   let mut names := {}
   for (n,plan) in layouts do
@@ -255,8 +255,13 @@ private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap Strin
       result := result.insert key {
         types := m.types,fn := f,names,templates,layouts,resolve
         providers := front.providers,operands := front.operandTemps n}
+  return result
+
+private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
+    (resolve : String → Option String) : ValueSources :=
+  let result := valueDeclarations front layouts resolve
   let extra := Thunk.mk fun _ => adapters result
-  return fun n => result[n]?.orElse fun _ => extra.get[n]?
+  fun n => result[n]?.orElse fun _ => extra.get[n]?
 
 /-- A physical declaration can enclose either Surface language. Ask
     the source loader for the block before it emits any instructions. -/

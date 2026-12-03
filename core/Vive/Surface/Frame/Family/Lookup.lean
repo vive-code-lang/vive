@@ -1,0 +1,83 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Collection
+import Vive.Surface.Frame.Family.Render
+import Vive.Surface.Frame.CodeColumns
+import ViveCodeLookup
+
+/-! Prepare a code lookup from the authored vocabulary. Its ordinary
+    procedure comes from the standard family beside private search
+    tables. The vocabulary retains its own header and member rows. -/
+namespace Vive.Surface.Frame.CodeLookup
+
+structure Request where
+  plain : List String
+  operation : String
+  field : Option String
+
+def request (path : String) (number : Nat) (header : List String) : Except String Request := do
+  let req ← match header.reverse with
+    | col :: "by" :: op :: "lookup" :: rest => pure (Request.mk rest.reverse op (some col))
+    | op :: "lookup" :: rest => pure (Request.mk rest.reverse op none)
+    | _ => failAt path (Site.atPosition number 1) "S_SYNTAX" "expected lookup NAME [by COLUMN]"
+  unless Identifier.valid req.operation do
+    failAt path (Site.atPosition number 1) "S_SYNTAX" "invalid lookup procedure name"
+  return req
+
+def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Source.Line := #[]) :
+    Array Source.Line :=
+  if live : pos < lines.size then
+    let line := lines[pos]
+    let words := Source.tokens line
+    if !line.front.isWhitespace && words == ["end"] then rows
+    else
+      let acc := if words.isEmpty then rows else rows.push ⟨pos+1,.text words,some path,1⟩
+      members path lines (pos+1) acc
+  else rows
+termination_by lines.size-pos
+
+def capture (path : String) (lines : Array String) (pos : Nat) (words : List String) : Source.Declaration :=
+  {header:=⟨pos+1,.text words,some path,1⟩,body:=members path lines (pos+1)}
+
+abbrev Key := Array UInt8 × Nat
+
+def column (d : Source.Declaration) (field : String) : Except String Nat := do
+  let columns ← CodeColumns.columns d id
+  let name := d.header.words[1]! ++ "_" ++ field
+  let some index := columns.findIdx? (fun c => c.name == name && (c.encoding matches .bytes))
+    | d.header.problem s!"lookup requires a bytes column named '{field}'"
+  return index
+
+structure Builder where
+  seen : Std.HashSet (Array UInt8) := {}
+  keys : Array Key := #[]
+
+def Builder.add (codes : CodeGroup) (field : String) (index : Nat) (b : Builder) (row : Source.Line) :
+    Except String Builder := do
+  let some raw := row.words[index+1]? | row.problem s!"missing lookup key '{field}'"
+  let key ← (Core.ByteLiterals.decode raw).mapError (row.location ++ ": " ++ ·)
+  if key.isEmpty then row.problem s!"empty lookup key in '{field}'"
+  if b.seen.contains key then row.problem s!"duplicate lookup key in '{field}'"
+  return ⟨b.seen.insert key,b.keys.push (key,codes.members[b.keys.size]!.2)⟩
+
+def keys (d : Source.Declaration) (field : Option String) : Except String (Array Key) := do
+  let codes ← CodeGroup.read d.header (CodeColumns.vocabulary d).body
+  let some name := field | return codes.members.map fun (k,n) => (k.toUTF8.data,n)
+  let index ← column d name
+  return (← d.body.foldlM (Builder.add codes name index) {} (start:=1)).keys
+
+def standard (operation group : String) (longest mask : Nat) : Except String (Array String) := do
+  let families ← declarationFamilies "std/code_lookup.vive" source
+  let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
+  let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
+  return (Array.range family.body.size).map fun j => (family.row j bindings).text
+
+def expand (path : String) (lines : Array String) (pos : Nat) : Except String (Array String) := do
+  let header := Source.tokens lines[pos]!
+  let req ← request path (pos+1) header
+  let labels ← keys (capture path lines pos header) req.field
+  let group := "_codes_" ++ header[1]!
+  let (packed,longest,mask) := tables group labels
+  let body ← standard req.operation group longest mask
+  return (packed ++ body).push (String.intercalate " " req.plain)
+
+end Vive.Surface.Frame.CodeLookup

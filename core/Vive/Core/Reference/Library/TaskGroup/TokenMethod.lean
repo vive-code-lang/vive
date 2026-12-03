@@ -72,4 +72,31 @@ theorem TokenMethod.released (f : TokenMethod p .release) (fresh : h.tokens key 
   funext i
   by_cases hit : i = key <;> simp [opened,token,put,Cancellation.release,fresh,hit]
 
+theorem TokenMethod.signals (f : TokenMethod p .request)
+    (call_ : cut d load p policy (.external f.method.name) #[packed key] m (opened h key flag) out k) :
+    out.mem = m ∧ out.ok = true ∧ Prefix #[packed key] out.slots ∧ k = opened h key true := by
+  obtain ⟨e,res,update,bank,shares,mem⟩ := f.transfer given (key := key) call_
+  generalize eq : Dialogue.visible _ _ = raw at res
+  cases res
+  obtain ⟨yes,see⟩ := Scheduled.visible_prefix (expected := #[packed key]) eq
+  refine ⟨mem,yes,see,Store.ext bank shares ?_⟩
+  generalize final_ : k.tokens = after at update
+  cases update with | set live =>
+  rw [opened_live,Option.some.injEq] at live
+  rw [←live]
+  exact put_twice
+
+theorem TokenMethod.reads (f : TokenMethod p .requested)
+    (call_ : cut d load p policy (.external f.method.name) #[packed key,none] m (opened h key flag) out k) :
+    out.mem = m ∧ out.ok = true ∧ Prefix #[packed key,word (if flag then 1 else 0)] out.slots ∧ k = opened h key flag := by
+  obtain ⟨e,res,update,bank,shares,mem⟩ := f.transfer given (key := key) call_
+  generalize eq : Dialogue.visible _ _ = raw at res
+  cases res
+  generalize final_ : k.tokens = after at update
+  cases update with | load live =>
+  rw [opened_live,Option.some.injEq] at live
+  rw [←live] at eq
+  obtain ⟨yes,see⟩ := Scheduled.visible_prefix (expected := #[packed key,word _]) eq
+  exact ⟨mem,yes,see,Store.ext bank shares final_⟩
+
 end Vive.Core.Reference.Library.TaskGroup

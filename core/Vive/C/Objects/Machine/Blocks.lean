@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Machine.References
 import Vive.C.Objects.Machine.Scoped
 import Vive.C.Views.Transfer
 
@@ -36,16 +37,18 @@ def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Op
   parsePlain tokens
 
 structure Code where
+  registry : Declarations.Registry
+  references : References
   worker : Worker
   blocks : List (String × Option Block)
 
 def Code.fetch (c : Code) (label : String) := (c.blocks.lookup label).join
 
-def build (reg : Declarations.Registry) (w : Worker) : Code :=
-  ⟨w,w.blocks.map (fun (l,tokens) => (l,parseBlock reg w tokens))⟩
+def build (reg : Declarations.Registry) (refs : References) (w : Worker) : Code :=
+  ⟨reg,refs,w,w.blocks.map (fun (l,tokens) => (l,parseBlock reg w tokens))⟩
 
 def parse (u : TranslationUnit) (name : String) :=
-  (locate u.definitions name).map (build (Declarations.registry u.declarations))
+  (locate u.definitions name).map (build (Declarations.registry u.declarations) (references u.declarations))
 
 def test (vars : Vars) (values : Slots) (e : Expr) :=
   (e.eval (lookup vars values)).map (fun n => n.val != 0)

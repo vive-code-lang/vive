@@ -11,7 +11,7 @@ open Vive.C.Mapped.Body (Block)
 inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
   | jump (at_ : w.next l r) : Local s w pc r (.jump l) (.jump (C.label l))
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
-  | drop (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
+  | drop (passive : Logical.forgettable t) (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
       Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
   | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after name r m)) :
       Local s w pc r (.step (Products.source m) y n) (.product m (C.label y))
@@ -86,8 +86,10 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
   | .step (.clear d) y _ =>
     if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .clear h.1⟩ else none
   | .step (.drop d) y _ => do
-    let ⟨_,live⟩ ← typed r d
-    if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .drop live h.1⟩ else none
+    let ⟨t,live⟩ ← typed r d
+    if h : t.forgettable ∧ w.next y (erase r d) ∧ b = .jump (C.label y) then
+      some ⟨h.2.2.symm ▸ .drop h.1 live h.2.1⟩
+    else none
   | .step (.host (.get d src i)) y n => do
     let a ← access? s r src i
     if h : w.valid d (.host a.kind.type) ∧ w.next y (emit r d (.host a.kind.type)) ∧ w.next n r ∧

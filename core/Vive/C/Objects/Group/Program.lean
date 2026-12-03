@@ -45,6 +45,7 @@ def step (resolve : Resolver) (base : Bases) (w : Code) (f : Frame) (ks : List S
   match lookup w f.label with
   | none => Next.undefined
   | some (.call site) => (enter resolve w f.slots f.heap ks site).getD .undefined
+  | some (.local_ b) => ((b.eval w.worker.vars f.slots base f.heap).map (Next.go w · ks)).getD .undefined
   | some (.atom b) => update w ks ((b.eval w.worker.vars f.slots f.heap base).getD .undefined)
 
 def walk (resolve : Resolver) (base : Bases) : Nat → Next → Next

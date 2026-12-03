@@ -17,19 +17,23 @@ private theorem carries (ws : List String) (kw : headOf ws = some k) :
   unfold headOf at kw
   split at kw <;> obtain ⟨tail,eq⟩ := List.head?_eq_some_iff.mp kw <;> exact ⟨tail,by simp_all⟩
 
-private theorem lead (kw : headOf ws = some k) (ok : k ∈ ["proc","method","foreign"]) :
+private theorem lead (kw : headOf ws = some k) (ok : k ∈ ["proc","method","foreign","asm"]) :
     headOf (rename f ws) = some k := by
   obtain ⟨tail,here⟩ := carries ws kw
   simp only [List.mem_cons,List.not_mem_nil,or_false] at ok
-  rcases here with rfl | rfl | rfl <;> rcases ok with rfl | rfl | rfl <;> simp [rename,headOf]
+  rcases here with rfl | rfl | rfl <;> rcases ok with rfl | rfl | rfl | rfl <;> simp [rename,headOf]
 
-theorem kind (env : TypeNames) (sig : d.procedure = some p) (kw : d.words.head? = some k)
-    (ok : k ∈ ["proc","method","foreign"]) : (env.declaration d).words.head? = some k := by
+theorem signatureTag (env : TypeNames) (sig : d.procedure = some p) (kw : d.words.head? = some k)
+    (ok : k ∈ ["proc","method","foreign","asm"]) : (env.declaration d).words.head? = some k := by
   unfold TypeNames.declaration
   simp only [Id.run,sig,span_eq,pure_bind]
   split
   · exact kw
   · exact lead kw ok
+
+theorem kind (env : TypeNames) (sig : d.procedure = some p) (kw : d.words.head? = some k)
+    (ok : k ∈ ["proc","method","foreign"]) : (env.declaration d).words.head? = some k :=
+  signatureTag env sig kw (List.mem_append_left ["asm"] ok)
 
 theorem append_rows (env : TypeNames) (sig : d.procedure = some p) (rows : Array Line) :
     env.declaration {d with body := rows} = {env.declaration d with body := rows} := by
@@ -73,4 +77,3 @@ theorem without_procedure (env : TypeNames) (none_ : d.procedure = none) : env.c
   split <;> rfl
 
 end ViveProofs.CoreSyntax.File.Names
-

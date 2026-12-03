@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Header.Assembly
 import Vive.Source.Blocks
 import ViveProofs.CoreSyntax.Header.Dispatch
 
@@ -33,7 +34,8 @@ def Open (line : Line) (s z : Draft) : Prop :=
   | "foreign" :: _ | "method" :: _ => ∃ p, Header.Declared line.words p ∧ s.pushed (annotated line p) = z
   | "proc" :: _ => ∃ p, Header.Declared line.words p ∧ s.opened (annotated line p) = z
   | "frame" :: _ :: fields => Places fields ∧ s.opened d = z
-  | "table" :: _ | "asm" :: _ => s.opened d = z
+  | "table" :: _ => s.opened d = z
+  | "asm" :: _ => ∃ p, Header.Assembly d.words p ∧ s.opened (annotated line p) = z
   | _ => s.pushed d = z
 
 theorem no_names (d : Declaration) : ({} : TypeNames).declaration d = d := by rfl
@@ -61,8 +63,10 @@ theorem header_iff (s : Blocks.State) :
     (∃ t, s.header {} line = .ok t ∧ draft t = z) ↔ Open line (draft s) z := by
   simp only [Blocks.State.header,no_names,Open]
   have pr (p : Procedure) : ({header := line} : Declaration).parseProcedure = .ok p ↔ Header.Declared line.words p := parse line
+  have raw (p : Procedure) : ({header := line} : Declaration).parseAssembly = .ok p ↔
+      Header.Assembly ({header := line} : Declaration).words p := Header.assembly_iff
   unfold header
-  generalize ({header := line} : Declaration).words = ws
-  split <;> simp [bind_iff,pure,Except.pure,Blocks.State.publish,draft,Draft.pushed,Draft.opened,annotated,pr,← places,project]
+  generalize ({header := line} : Declaration).words = ws at raw ⊢
+  split <;> simp [bind_iff,pure,Except.pure,Blocks.State.publish,draft,Draft.pushed,Draft.opened,annotated,pr,raw,← places,project]
 
 end ViveProofs.CoreSyntax.File

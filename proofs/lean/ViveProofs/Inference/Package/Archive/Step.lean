@@ -80,7 +80,10 @@ theorem read_step (h : Interface.collectDeclaration src path body text s d = .ok
       | split at h
       | contradiction
       | (cases h;exact .keep other eq rfl)
-      | (obtain ⟨_,added,done_⟩ := bind_ok h; cases done_; exact .keep other ((member added).trans eq) rfl)
+      | (obtain ⟨_,_,h⟩ := bind_ok h
+         obtain ⟨_,added,done_⟩ := bind_ok h
+         cases done_
+         exact .keep other ((member added).trans eq) rfl)
   all_goals
     have other : ¬Wanted body d := by simp [Wanted,val]
     repeat' first | split at h | contradiction | (cases h; exact .keep other rfl rfl)

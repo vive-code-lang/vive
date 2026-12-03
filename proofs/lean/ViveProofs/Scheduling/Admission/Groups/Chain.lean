@@ -8,11 +8,12 @@ open Order (Chain decisions)
 open Vive.Compiler.Correspondence.Tasks.History (Stamp Portion)
 open Interleaving
 
-private theorem reached (h : Saw log a b) : (a.frame.proc,b) ∈ decisions log := by
+private theorem reached {w : Order.Watch} (h : Saw log a b) (track : w (point a)) : (a.frame.proc,b) ∈ decisions log w := by
+  unfold point at track
   obtain ⟨s,m,at_,g,rfl⟩ := h
-  exact List.mem_filterMap.mpr ⟨s,m,by simp [Order.ballot,at_,Order.choice,g]⟩
+  exact List.mem_filterMap.mpr ⟨s,m,by simp [Order.ballot,at_,Order.choice,g,track]⟩
 
-private theorem members {plan : Order.Plan p} (h : Chain plan n vs) (hit : (q,b) ∈ vs) :
+private theorem members {plan : Order.Plan p w} (h : Chain plan n vs) (hit : (q,b) ∈ vs) :
     q ∈ p.procs ∧ conditional q := by
   induction h with
   | empty => simp at hit
@@ -22,16 +23,29 @@ private theorem members {plan : Order.Plan p} (h : Chain plan n vs) (hit : (q,b)
     · cases eq; exact ⟨ok.1.2,ok.2.1⟩
     · exact ih next
 
-theorem coherent {plan : Order.Plan p} (h : Chain plan n (decisions log)) : Coherent p log where
-  linked := fun a => members h (reached a)
+/-- For every dispatch location there is a chain observing it.
+    Different locations may use different chains. -/
+def Observed (p : Checked) (log : List Stamp) :=
+  ∀ pt, ∃ (watch : Order.Watch) (plan : Order.Plan p watch) (n : Nat), watch pt ∧ Chain plan n (decisions log watch)
+
+theorem Observed.coherent (h : Observed p log) : Coherent p log where
+  linked := by
+    intro a b have_
+    obtain ⟨_,_,_,track,chain⟩ := h (point a)
+    exact members chain (reached have_ track)
   decisions := by
     intro a b x y have_ seen same
-    have l := h.matchesKey (reached have_)
-    have r := h.matchesKey (reached seen)
+    obtain ⟨w,_,_,track,chain⟩ := h (point a)
+    have other : w (point x) := same ▸ track
+    have l := chain.matchesKey (reached have_ track)
+    have r := chain.matchesKey (reached seen other)
     have eq : a.frame.proc.decl.name = x.frame.proc.decl.name := congrArg Prod.fst same
-    rw [Mask.rejects_all,(members h (reached have_)).2,eq] at l
-    rw [Mask.rejects_all,(members h (reached seen)).2] at r
+    rw [Mask.rejects_all,(members chain (reached have_ track)).2,eq] at l
+    rw [Mask.rejects_all,(members chain (reached seen other)).2] at r
     exact l.symm.trans r
+
+theorem coherent {plan : Order.Plan p} (h : Chain plan n (decisions log)) : Coherent p log :=
+  Observed.coherent (fun _ => ⟨_,plan,n,rfl,h⟩)
 
 def Stable (p : Checked) (q : CheckedProc) :=
   ∀ {args mem path log u}, Portion p path (Runnable.boot q args mem).1 log u → Coherent p log

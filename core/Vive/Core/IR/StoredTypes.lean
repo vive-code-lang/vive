@@ -22,7 +22,7 @@ def ObjectShape.instances? (records : List Record) : Option (List Ty → Result 
     | .named n (_ :: _) => (byName[n]?).any (·.reprC)
     | _ => false
 
-partial def ObjectShape.parameters : ObjectShape → List String
+def ObjectShape.parameters : ObjectShape → List String
   | .scalar (.var n) => [n]
   | .scalar _ => []
   | .array _ elem => elem.parameters

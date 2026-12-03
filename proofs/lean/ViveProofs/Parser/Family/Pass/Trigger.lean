@@ -1,0 +1,56 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Pass
+import ViveProofs.CoreSyntax.Headers.Prefix.Phrase
+import ViveProofs.Parser.Family.Directive.Copied
+import ViveProofs.Parser.Family.Collection.Visit
+
+/-! Dispatch at each physical row in source order. A row
+    beginning inside a comment takes priority over every
+    directive. Lookup requires a separate word after the name. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamilies StaticBlock)
+open Vive.Surface.Frame.FamilyPass
+open Vive.Surface.Frame.DeclarationFamily (Use)
+open Vive.Core.Result (bind_ok)
+
+namespace Pass
+open CoreSyntax.Headers.Prefix (Phrase copied)
+open Vive.Surface.Frame (hasCodeLookup)
+open Vive.Source (tokens)
+
+def LookupRow (line : String) := Phrase line.toList ["codes"] ∧ "lookup" ∈ (tokens line).drop 2
+
+theorem lookup_row {line : String} : hasCodeLookup line.toSubstring ↔ LookupRow line := by
+  unfold hasCodeLookup LookupRow tokens
+  rw [Bool.and_eq_true,copied,List.contains_iff_mem]
+
+noncomputable def route (mask : Nat → Prop) (lines : Array String) (i : Nat) : Kind := by
+  classical
+  let line := lines[i]!
+  exact if mask (i+1) then .hidden
+    else if LookupRow line then .lookup
+    else if Directive.Defines line then .definition
+    else if Directive.Starts line.toList "instantiate" then .instance_
+    else if Directive.Selection line.toList [] then .selection
+    else .literal
+
+theorem route_eq {lines : Array String} (ok : Collection.Mask hidden mask) :
+    classify (hidden.contains (i+1)) lines[i]! = route mask lines i := by
+  classical
+  simp only [route,classify,ok (i+1),lookup_row,Directive.defines_row,Directive.starts_row,Directive.selection_row]
+
+theorem hidden_iff : route mask lines i = .hidden ↔ mask (i+1) := by
+  unfold route
+  dsimp only
+  split
+  · simp_all
+  · repeat' first | split | simp_all
+
+theorem lookup_iff : route mask lines i = .lookup ↔ ¬mask (i+1) ∧ LookupRow lines[i]! := by
+  unfold route
+  dsimp only
+  repeat' first | split | simp_all
+
+end Pass
+
+end ViveProofs.Parser.Family

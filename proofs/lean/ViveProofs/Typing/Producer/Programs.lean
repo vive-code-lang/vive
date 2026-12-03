@@ -2,9 +2,9 @@
 import ViveProofs.Typing.Producer.Authority
 
 /-! From ordinary compilation to the declarative program judgment.
-    The fragment condition inspects only declarations, instruction
-    shapes, operand placement and structural permissions. The frames,
-    ownership obligations and both masks follow from compilation. -/
+    The fragment inspects declarations, operand placement and the
+    structural permissions required at each instruction, including its
+    unwind set. The source checker supplies exact frames and masks. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
@@ -24,23 +24,24 @@ theorem Fragment.implicit (f : Fragment p) (pub : Published p) (source : Capabil
     ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=
   Static.implicit f.1 source (f.bodies pub) (CallFrame.inferred_valid p) nominal unique ⟨q,findDecl?_named unique mem,impl⟩
 
-theorem check_implicit (src : Vive.Core.check input = .ok p) (variants : ∀ r ∈ input.records, Check.CaseShape r)
+theorem check_implicit (src : Vive.Core.check input = .ok p)
     (fragment : Fragment p) (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=
-  fragment.implicit (check_published src) (.admitted src) ⟨check_records_distinct src,(check_nominals_iff src).mpr variants⟩
+  fragment.implicit (check_published src) (.admitted src) (admitted_nominal src)
     (check_unique src) mem impl
 
 theorem recheck_implicit {image : KeyLower.ConcreteImage} (src : image.recheck = .ok p)
-    (variants : ∀ r ∈ image.program.records, Check.CaseShape r) (fragment : Fragment p) (mem : q ∈ p.procs)
+    (fragment : Fragment p) (mem : q ∈ p.procs)
     (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=
-  fragment.implicit (recheck_published src) (.rechecked src) ⟨image.recheck_records_distinct src,(image.recheck_nominals_iff src).mpr variants⟩
+  fragment.implicit (recheck_published src) (.rechecked src) (rechecked_nominal src)
     (image.recheck_unique src) mem impl
 
-theorem modules_implicit (src : Vive.Compiler.check modules = .ok p) (fragment : Fragment p)
+theorem modules_implicit (src : Vive.Compiler.check modules cfg = .ok p) (fragment : Fragment p)
     (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n := by
-  obtain ⟨_,declarations,checked⟩ := Result.bind_ok src
-  exact check_implicit checked (Vive.Frontend.declarations_shape declarations) fragment mem impl
+  obtain ⟨_,_,src⟩ := Result.bind_ok src
+  obtain ⟨_,_,checked⟩ := Result.bind_ok src
+  exact check_implicit checked fragment mem impl
 
-theorem files_implicit (src : Vive.Compiler.fromFiles files = .ok p) (fragment : Fragment p)
+theorem files_implicit (src : Vive.Compiler.fromFiles files cfg = .ok p) (fragment : Fragment p)
     (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n := by
   obtain ⟨_,_,checked⟩ := Result.bind_ok src
   exact modules_implicit checked fragment mem impl
@@ -52,14 +53,14 @@ theorem source_implicit (src : Vive.Compiler.fromSource text = .ok p) (fragment 
 
 /-- An admitted file in the fragment has a declarative typing derivation
     for every ordinary entry, including private workers. -/
-theorem files_wellTyped (src : Vive.Compiler.fromFiles files = .ok p) (fragment : Fragment p)
+theorem files_wellTyped (src : Vive.Compiler.fromFiles files cfg = .ok p) (fragment : Fragment p)
     (mem : q ∈ p.procs) (impl : body q) : ∃ n, WellTyped p q.decl.name n := by
   obtain ⟨n,checked⟩ := files_implicit src fragment mem impl
   exact ⟨n,checked.typed⟩
 
 /-- The independent verifier succeeds on the masks and instructions
     emitted by ordinary admission of these files. -/
-theorem files_certified (src : Vive.Compiler.fromFiles files = .ok p) (fragment : Fragment p)
+theorem files_certified (src : Vive.Compiler.fromFiles files cfg = .ok p) (fragment : Fragment p)
     (mem : q ∈ p.procs) (impl : body q) : (certify p q.decl.name).isOk :=
   certify_iff.mpr (files_implicit src fragment mem impl)
 

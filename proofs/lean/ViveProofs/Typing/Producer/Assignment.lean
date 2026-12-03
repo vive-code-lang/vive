@@ -136,7 +136,7 @@ private theorem agreed (best : PrincipalFacts g code facts) (upper : PrincipalAs
 private def beneath (g : Env) (labels : Flow.AtPC) (pc : Nat) (frame : Frame) :=
   ∃ v, labels pc = some v ∧ Order.LE g frame v.frame
 
-private theorem bounded (valid : LinkedBody q) (sent : Issued q c t) (entry_ : 0 < q.code.size)
+private theorem bounded (valid : LinkedBody q (supported p q plan)) (sent : Issued q c t) (entry_ : 0 < q.code.size)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (upper : PrincipalAssignment (env p q.decl plan) q.code labels)
     (solution : Order.Solution (env p q.decl plan) q.code labels) :
     Preserved (env p q.decl plan) c.slots q.code facts (beneath (env p q.decl plan) labels) := by
