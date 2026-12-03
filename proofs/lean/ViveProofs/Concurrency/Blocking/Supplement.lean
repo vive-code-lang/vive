@@ -26,8 +26,8 @@ def listed (names : List String) (d : Proc) := d.providerEffect.isNone && names.
 
 def immediate (d : Proc) : Effects.Provider := ⟨d.sourceName,none,.immediate,none⟩
 
-def supplement (names : List String) : Contracts := fun d =>
-  if listed names d then some (immediate d) else d.providerEffect
+def supplement (names : List String) : Contracts where
+  effect d := if listed names d then some (immediate d) else d.providerEffect
 
 theorem supplement.declared (h : d.providerEffect = some c) : supplement names d = some c := by
   simp [supplement,listed,h]
