@@ -42,12 +42,18 @@ theorem Aligned.load (live : Aligned w addr store slots)
   cases Except.ok.inj (same.symm.trans read)
   simp [WordVal,Eval,Expr.eval,State.lookup,cell]
 
+theorem assign_convert (ready : store (addr v.place) = some ⟨v.ty,old,true⟩)
+    (h : Eval ((State.mk store locals).lookup addr) x t n) :
+    (Action.assign (.outer v.place) x).exec addr (exitTo label) ⟨store,locals⟩ =
+      some ⟨label,writeVar store addr v (v.ty.convert n)⟩ := by
+  unfold Eval at h
+  rw [Action.exec,h]
+  simp [State.write,State.lookup,ready,writeVar,guard,exitTo]
+
 theorem assign_var (ready : store (addr v.place) = some ⟨v.ty,old,true⟩)
     (h : Eval ((State.mk store locals).lookup addr) x t n) (fit : v.ty.Fits n) :
     (Action.assign (.outer v.place) x).exec addr (exitTo label) ⟨store,locals⟩ =
       some ⟨label,writeVar store addr v n⟩ := by
-  unfold Eval at h
-  rw [Action.exec,h]
-  simp [State.write,State.lookup,ready,convert_id fit,writeVar,guard,exitTo]
+  simpa only [convert_id fit] using assign_convert ready h
 
 end ViveProofs.Renderer.Workers
