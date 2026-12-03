@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth.Native
 import Vive.Core.TypeGrowth.Pool
-import Vive.Core.Typing.Contracts
+import Vive.Core.Check.Growth
 import ViveProofs.Cost.Worklist
 
 /-! The specialization reader substitutes whole tuples at each reachable
@@ -320,5 +320,10 @@ theorem ordinary_search {p : Checked} (plain : p.methods = []) (ok : finiteNativ
   obtain ⟨run,_⟩ := h.2.2.2
   refine ⟨xs,?_,h⟩
   simpa [Checked.methodInstances,plain,ordinary] using run
+
+/-- The source checker discharges the procedure growth premise. -/
+theorem checked (ok : Vive.Core.check program = .ok p) (plain : p.methods = []) (init : Named p roots) :
+    ∃ xs, p.instancesFrom roots = .ok xs ∧ Bounded p roots xs :=
+  instances plain (check_growth ok) init
 
 end ViveProofs.Cost.Specialization

@@ -109,7 +109,7 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
     obtain ⟨worker,hdr,done⟩ := bind_ok done
     have marked : NoChildren worker := by
       split at hdr
-      · exact (regular_args (generated hdr)).mpr (by rfl)
+      · exact (regular_args (generated (of_mapError hdr))).mpr (by rfl)
       · cases hdr; rfl
     obtain ⟨windows,_,done⟩ := bind_ok done
     split at done
@@ -154,7 +154,7 @@ theorem lower_noChildren (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
       intro d inside
       obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp inside
       obtain ⟨_,_,made⟩ := mapM_produced run mem
-      exact group_all (of_mapError made) d hit
+      exact group_all made d hit
     have edited : ∀ d ∈ edits.map Prod.fst, NoChildren d := by
       intro d inside
       obtain ⟨pair,mem,rfl⟩ := List.mem_map.mp inside
