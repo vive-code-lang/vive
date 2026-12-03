@@ -1,0 +1,146 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.Parameters
+import ViveProofs.Grammar.Identifier
+import ViveProofs.Parser.Operands.Reader
+import ViveProofs.Parser.Declarations.Collect
+
+/-! A group shares one mode and optional type annotation. An explicit
+    annotation overrides the named and ambient type defaults for each
+    field. The physical name grammar permits an internal hyphen. -/
+namespace ViveProofs.Parser.Headers
+open Vive.Surface (Cursor Token)
+open Vive.Surface.Frame (PlaceTypes)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart symbol parameterMode parameterNames annotation parameter parameterGroup)
+open Operands (Operand operand_iff)
+open Declarations (Series manyWhile_iff)
+open Grammar.Lexical (Name name_iff)
+
+def Symbol (s : Cursor) (n : String) (t : Cursor) := (token s).text = n ∧ Name n true ∧ advance s = t
+
+theorem symbol_iff : Reads symbol s n t ↔ Symbol s n t := by
+  simp [symbol,reads_ite,Symbol,name_iff,and_assoc,exists_and_left]
+  by_cases eq : (token s).text = n <;> simp [eq]
+
+theorem Symbol.span (h : Symbol s n t) : Span s t := by rw [←h.2.2]; exact .advance
+
+def hasMode (s : Cursor) := Name (token s 1).text false ∧ (token s).text ∈ ["edit","take","val"]
+
+def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
+  match part with
+  | .places => m = "" ∧ t = s
+  | .results => m = "" ∧ t = if (token s).text = "?" then advance s else s
+  | .inputs =>
+    if (token s).text = "?" then m = "out" ∧ t = advance s
+    else (hasMode s ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
+
+theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
+  cases part with
+  | places => simp [parameterMode,mode,eq_comm]
+  | results =>
+    by_cases q : (token s).text = "?" <;> simp [parameterMode,mode,accept_bind,q,eq_comm,and_comm]
+  | inputs =>
+    by_cases q : (token s).text = "?" <;>
+      simp [parameterMode,mode,accept_bind,reads_ite,q,name_iff,hasMode,and_assoc,exists_and_left]
+    all_goals simp only [eq_comm,and_comm,and_assoc,and_left_comm]
+
+theorem mode.span (h : mode part s m t) : Span s t := by
+  cases part with
+  | places => rw [h.2]; exact .refl
+  | results =>
+    rw [h.2]
+    split
+    · exact .advance
+    · exact .refl
+  | inputs =>
+    simp only [mode] at h
+    split at h
+    · rw [h.2]; exact .advance
+    · rcases h with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
+      · exact .advance
+      · exact .refl
+
+def further (stop : List String) (s : Cursor) := (token s).text ∉ ":" :: "," :: stop
+
+inductive Names (stop : List String) (s : Cursor) : List String → Cursor → Prop
+  | group (name : Symbol s x u) (others : Series (further stop) Symbol u xs t) : Names stop s (x :: xs) t
+
+theorem names_iff : Reads (parameterNames stop) s xs t ↔ Names stop s xs t := by
+  have no (xs : List String) (x : String) : xs.contains x = false ↔ x ∉ xs := by simp
+  simp only [parameterNames,reads_bind,symbol_iff,manyWhile_iff symbol_iff,reads_pure,Bool.not_eq_true',no]
+  constructor
+  · rintro ⟨_,_,n,_,_,rest,rfl,rfl⟩
+    exact .group n rest
+  · rintro ⟨n,rest⟩
+    rename_i tail
+    exact ⟨_,_,n,tail.toArray,_,rest,rfl,rfl⟩
+
+theorem Names.span (h : Names stop s xs t) : Span s t := by
+  cases h with | group n others => exact n.span.trans (others.span (fun x => x.span))
+
+inductive Annotation (stop : List String) (s : Cursor) : Option String → Cursor → Prop
+  | inferred (no : (token s).text ≠ ":") : Annotation stop s none s
+  | given (op : (token s).text = ":") (read : Operand ("," :: stop) (advance s) ty t) : Annotation stop s (some ty) t
+
+theorem annotation_iff : Reads (annotation stop) s ty t ↔ Annotation stop s ty t := by
+  simp [annotation,accept_bind,operand_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,read,rfl⟩)
+    · exact .inferred no
+    · exact .given kw read
+  · intro h
+    cases h with
+    | inferred no => exact .inl ⟨no,rfl,rfl⟩
+    | given kw read => exact .inr ⟨kw,_,read,rfl⟩
+
+theorem Annotation.span (h : Annotation stop s ty t) : Span s t := by
+  cases h with
+  | inferred => exact .refl
+  | given _ read => exact Span.advance.trans read.span
+
+def lookup (defaults : PlaceTypes) (supplied : Option String) (n : String) := supplied <|> (defaults.named[n]? <|> defaults.defaultType)
+
+inductive Typed (defaults : PlaceTypes) (m : String) (supplied : Option String) : List String → List Parameter → Prop
+  | nil : Typed defaults m supplied [] []
+  | field (found : lookup defaults supplied n = some ty) (rest : Typed defaults m supplied ns xs) :
+      Typed defaults m supplied (n :: ns) (⟨n,ty,m⟩ :: xs)
+
+private theorem parameter_iff : Reads (parameter defaults m ann n) s p t ↔
+    ∃ ty, lookup defaults ann n = some ty ∧ p = ⟨n,ty,m⟩ ∧ s = t := by
+  unfold parameter lookup PlaceTypes.lookup
+  cases ann <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
+
+theorem typed_iff {ns : List String} : Reads (ns.mapM (parameter defaults m ann)) s ps t ↔ Typed defaults m ann ns ps ∧ s = t := by
+  induction ns generalizing s ps with
+  | nil => simp; intro _; exact ⟨fun e => by cases e; exact .nil, fun h => by cases h; rfl⟩
+  | cons x xs ih =>
+    simp [List.mapM_cons,parameter_iff,ih,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨_,_,⟨_,known,rfl,rfl⟩,_,tail,rfl,rfl⟩
+      exact ⟨.field known tail,rfl⟩
+    · rintro ⟨h,rfl⟩
+      cases h with | field known tail => exact ⟨_,_,⟨_,known,rfl,rfl⟩,_,tail,rfl,rfl⟩
+
+theorem Typed.names (h : Typed defaults m ann ns ps) : ps.map Parameter.name = ns := by
+  induction h <;> simp_all
+
+theorem Typed.fields (h : Typed defaults m ann ns ps) (x : Parameter) (mem : x ∈ ps) :
+    x.mode = m ∧ lookup defaults ann x.name = some x.ty := by
+  induction h with
+  | nil => simp at mem
+  | field ty _ ih =>
+    rcases List.mem_cons.mp mem with rfl | rest
+    · exact ⟨rfl,ty⟩
+    · exact ih rest
+
+def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  ∃ m u, mode part s m u ∧ ∃ names v, Names stop u names v ∧
+    ∃ ty, Annotation stop v ty t ∧ Typed defaults m ty names ps
+
+theorem group_iff : Reads (parameterGroup stop part defaults) s ps t ↔ Group stop part defaults s ps t := by
+  simp [parameterGroup,Group,mode_iff,names_iff,annotation_iff,typed_iff]
+
+theorem Group.span (h : Group stop part defaults s ps t) : Span s t := by
+  obtain ⟨_,_,m,_,_,ns,_,ty,_⟩ := h
+  exact (m.span.trans ns.span).trans ty.span
+
+end ViveProofs.Parser.Headers
