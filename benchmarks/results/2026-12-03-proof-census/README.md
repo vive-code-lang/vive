@@ -1,6 +1,6 @@
 # Certificate coverage on a fixed Vive source tree
 
-The draft-352 reader supplied certificates for **34,154 of 34,154 concrete root occurrences** in 5,752 admitted contexts of the fixed `39d12f0573` tree. These include the original 32,390 standalone roots and 45 later admissions. A module certificate proves a positive `sourceProgram` verdict for each local file or supplied-client entry in the compiler's coverage inventory. Independent claims cover particular source forms, runtime protocols and emitted C. In the generated standard library clients, all 118 public calls have the general certificate and 104 have a library-specific proof. [Fixed sources](https://github.com/vive-code-lang/vive/tree/39d12f05736fb8f0f72e9c3e14979df4ac197fbe) · [Draft 352](https://github.com/vive-code-lang/vive/commit/81052f82e17dabcd4f68b6d0b65d57dff95272e8) · [Inventory verdict theorem](../../../proofs/lean/ViveProofs/Specification/Modules.lean)
+The draft-355 reader supplied certificates for **34,154 of 34,154 concrete root occurrences** in 5,752 admitted contexts of the fixed `39d12f0573` tree. These include the original 32,390 standalone roots and 45 later admissions. A module certificate proves a positive `sourceProgram` verdict for each local file or supplied-client entry in the compiler's coverage inventory. Independent claims cover particular source forms, runtime protocols and emitted C. In the generated standard library clients, all 118 public calls have both the general certificate and the operation-specific library proof. [Fixed sources](https://github.com/vive-code-lang/vive/tree/39d12f05736fb8f0f72e9c3e14979df4ac197fbe) · [Draft 355](https://github.com/vive-code-lang/vive/commit/eb189069af63f3a047626a602c51eb406a6bc30f) · [Inventory verdict theorem](../../../proofs/lean/ViveProofs/Specification/Modules.lean)
 
 The fifth measurement used `2c46b029e57c316f8f7d0c823491a5bb0ffe2f3a`. Its Git tree is `ee784d88f0af3f0c4262bf10b6e72f98d330a5a5`, identical to published `c84048c1b29815b146a9c0bcbca11c56223dab39` after eight commit subjects were edited. The tables label it “draft 349” and the reproduction commands use the published revision. The fourth measurement used `cdc45ea65541cee7455ca4056328bdafa362774b`.
 
@@ -93,26 +93,49 @@ For `sourceLexical`, draft 352 proves equivalence of the selected Reference comp
 
 The byte-origin claim follows each live descriptor to its backing allocation under the declared initial region and host assumptions. For typed views, the physical claim relates length to bytes using the element stride. The C host and view claims check particular declarations and modeled executions of the emitted text. They assume the given ABI, representable input values, and accessible backing memory according to the declared read and write permissions. Compilation by the host toolchain and execution on hardware are separate measurements. The raw report identifies the bound theorem and assumptions on each successful entry. [Byte-origin claims](../../../core/Vive/Compiler/Coverage/ByteOrigin.lean) · [Native claims](../../../core/Vive/Compiler/Coverage/Native.lean)
 
+## Lexical execution and native lowering in drafts 353 and 354
+
+Both compilers certify all 34,154 concrete entries in the fixed contexts, all 34,255 in the pinned split-application contexts and all 6,598 standalone entries in their own sources. In draft 354 every applicable standalone and original supplied entry has a two-way proof of finite lexical execution. This includes the 241 clients that had a Reference-to-source implication in draft 353. Calls through a provider use the same specified replies and host effects on each side. The counts below use the original 6,814 standalone files and 296 supplied client/provider pairs. [Draft 353](https://github.com/vive-code-lang/vive/commit/741057acd581ec0970cc1dfbc786f16a0cb5df03) · [Draft 354](https://github.com/vive-code-lang/vive/commit/81102ea666cd2ebdd3ca43965374cbdb1d22ddf7)
+
+| Claim | Standalone 353 | Standalone 354 | Original clients 353 | Original clients 354 |
+| --- | ---: | ---: | ---: | ---: |
+| Two-way lexical execution | 1,742/1,744 | 1,744/1,744 | 697/938 | 938/938 |
+| Selected engine and optimizer | 32,411/32,435 | 32,432/32,435 | 947/947 | 947/947 |
+| Word decisions folded before C emission | — | (1,993 + 68)/2,069 | — | 212/212 |
+| Parsed scalar C worker | 16,130/32,435 | 17,167/32,435 | 295/947 | 371/947 |
+| Parsed integer C export | 2,577/8,161 | 2,579/8,161 | 18/242 | 18/242 |
+| Parsed public host call | 111/124 | 111/124 | 57/57 | 57/57 |
+| Parsed public byte-view call | 1,117/6,290 | 1,122/6,290 | 33/54 | 33/54 |
+| Structural key operations | — | 399/399 | — | 4/4 |
+| Lexical host API | — | 986/989 | — | 29/396 |
+| Lexical task parents | 26/26 | 26/26 | — | — |
+
+The engine comparison covers completed observations from the linked and prepared graphs under typed initial arguments, the same policy and memory, and each engine's declared grants. It abstracts step counts and fault locations. Each fixed word comparison selects the planned emitted branch. Its conditional proof requires provider replies to satisfy their declared output frame and preserve the named inputs. The key reader checks mathematical operations in the retained generated workers. The lexical host reader connects finite results to `runHostObserved`, recording input requirements per entry. All 26 standalone task parents cover arbitrary initial memory, and the additional package parent is proved under its nominal input types. [Optimizer claims](../../../core/Vive/Compiler/Coverage/Selected.lean) · [Key reader](../../../proofs/lean/tools/CensusKeys.lean) · [Host and task readers](../../../proofs/lean/tools/CensusTasks.lean)
+
+Of the previous positive claims, two byte-view results declined in draft 354. Both `qoi_header` and `qoi_info` call `qoi_be32`. The C reader split its function at the declaration after a target-clones directive. The paired archive contains the exact emitted-text diagnostic. [QOI source](https://github.com/vive-code-lang/vive/blob/39d12f05736fb8f0f72e9c3e14979df4ac197fbe/ports/ffmpeg/qoi.vive)
+
+Draft 355 recovers both QOI results and proves the complete engine comparison for **32,435/32,435** concrete standalone roots. Word decisions cover all 2,069 applicable standalone roots, including 71 that require the stated provider assumptions. They contribute 6,090 sites on proved roots and 219 on conditional roots. The original clients contribute another 722 sites in 212 proved roots. The remaining unsupported cases are three package selections reaching `emit_digit` in the pidigits benchmark and one supplied record-filter binding. The C scalar worker reader proves 17,387/32,435 and the public byte-view reader proves 1,143/6,290. [Measured compiler](https://github.com/vive-code-lang/vive/commit/eb189069af63f3a047626a602c51eb406a6bc30f)
+
 ## Public standard library calls
 
 The declaration reader constructed one client from each Surface standard module, with a call for every public function it parsed. The table uses the original `39d12f0573` sources. Each run staged the captured module under its declared import path. The seven explicit providers supply checked Vive code, and the selected graphs here have no native leaves. In `std.order` the numeric binder is a public domain spanning all unsigned 64-bit words. The `std.deque` consumers of `iter` and `range` observe the length of the iterator in its successful match arm, keeping the parent borrowed. The other declarations forward their results. [Client generator and declaration theorem](../../../proofs/lean/ViveProofs/Libraries/Forwarding.lean) · [Published provider mapping](../../../surface/std/README.md#choose-a-module-and-provider)
 
-The original query and drafts 349 through 352 certified all 118 public operations and 28 local helpers under these recipes. The original reader starts from the admitted graph for an explicit provider. Draft 349 replays admission from the captured client and library. The four rightmost columns count public calls carrying a proved `librarySemantics` claim about the operation in the selected graph. Its applicability is specific to the library proof. The full archive also reports claims for helper bodies.
+The original query and drafts 349 through 354 certified all 118 public operations and 28 local helpers under these recipes. The original reader starts from the admitted graph for an explicit provider. Draft 349 replays admission from the captured client and library. The six rightmost columns count public calls carrying a proved `librarySemantics` claim about the operation in the selected graph. Its applicability is specific to the library proof. The full archive also reports claims for helper bodies.
 
-| Module | Provider under `core/std/` | Public calls certified | All local bodies certified | 349 | 350 | 351 | 352 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `be` | Self-contained | 2 | 4 | 0 | 0 | 0 | 2 |
-| `bytes` | `byte_order.vive` | 4 | 8 | 2 | 2 | 2 | 2 |
-| `deque` | `deque_into_iter.vive` | 38 | 39 | 20 | 29 | 38 | 38 |
-| `hashmap` | `owned_hash_map.vive` | 23 | 24 | 23 | 23 | 23 | 23 |
-| `hashset` | `owned_hash_set.vive` | 10 | 10 | 0 | 0 | 0 | 0 |
-| `le` | Self-contained | 2 | 4 | 0 | 0 | 0 | 2 |
-| `order` | Self-contained | 5 | 10 | 0 | 0 | 5 | 5 |
-| `search` | `search.vive` | 4 | 8 | 4 | 4 | 4 | 4 |
-| `utf8` | `utf8.vive` | 2 | 4 | 0 | 0 | 0 | 0 |
-| `vector` | `vector_transfer.vive` | 25 | 29 | 25 | 25 | 25 | 25 |
-| `words` | Self-contained | 3 | 6 | 0 | 0 | 0 | 3 |
-| **Total** | | **118** | **146** | **74** | **83** | **97** | **104** |
+| Module | Provider under `core/std/` | Public calls certified | All local bodies certified | 349 | 350 | 351 | 352 | 353 | 354 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `be` | Self-contained | 2 | 4 | 0 | 0 | 0 | 2 | 2 | 2 |
+| `bytes` | `byte_order.vive` | 4 | 8 | 2 | 2 | 2 | 2 | 2 | 4 |
+| `deque` | `deque_into_iter.vive` | 38 | 39 | 20 | 29 | 38 | 38 | 38 | 38 |
+| `hashmap` | `owned_hash_map.vive` | 23 | 24 | 23 | 23 | 23 | 23 | 23 | 23 |
+| `hashset` | `owned_hash_set.vive` | 10 | 10 | 0 | 0 | 0 | 0 | 8 | 10 |
+| `le` | Self-contained | 2 | 4 | 0 | 0 | 0 | 2 | 2 | 2 |
+| `order` | Self-contained | 5 | 10 | 0 | 0 | 5 | 5 | 5 | 5 |
+| `search` | `search.vive` | 4 | 8 | 4 | 4 | 4 | 4 | 4 | 4 |
+| `utf8` | `utf8.vive` | 2 | 4 | 0 | 0 | 0 | 0 | 2 | 2 |
+| `vector` | `vector_transfer.vive` | 25 | 29 | 25 | 25 | 25 | 25 | 25 | 25 |
+| `words` | Self-contained | 3 | 6 | 0 | 0 | 0 | 3 | 3 | 3 |
+| **Total** | | **118** | **146** | **74** | **83** | **97** | **104** | **114** | **118** |
 
 ## Additional supplied and staged sources
 
@@ -121,6 +144,22 @@ A separate trial treated every admitted provider file as a possible library for 
 The binder admitted 17,042 combinations on 338 additional client paths. Of those paths, 328 have a local body under some provider. There are 1,264 distinct client-path and procedure-name pairs and 33,720 concrete occurrences across providers, including 4,624 with native leaves. Both the discovery compiler and draft 351 certified all 33,720 occurrences and 17,042 modules, including 1,965 empty modules. Draft 351 also proved all 27,635 applicable `ownerWorkers` and 24,800 `ownerLifecycle` claims. The other 125 captured clients have no admissible provider in this set. The 643 remaining inputs failed client capture, which requires a valid Surface graph and its imports. The archive includes the individual capture and binding diagnostics.
 
 For test layouts recorded in case metadata, a separate query reconstructs each logical pathname from its tracked file. The scope also includes two resource bridge variants, the public outcome driver and a three-module counted collection client. Draft 352 admitted 39/40 layouts and certified 256/256 entries, including 25 with native leaves. The remaining layout is the foreign nominal rejection fixture. Both the recorded layout and any required provider are in each query. Imported modules can also be selected directly with the original provider using `--imports`. These contexts overlap the standalone and provider populations. [Layout selector](../../../proofs/lean/tools/census_inputs.py)
+
+## Distinct files across admission contexts
+
+The original tree contains **6,814 tracked Vive files**. With the draft-352 compiler, **6,090** have an admitted context in the combined search below, and **5,935** have at least one certified local runtime entry. Files can contribute several procedures and appear under multiple hosts and providers. Each row counts a file once across the cumulative set of queries. Package members use their declared source location under the manifest directory. A prepared package fixture uses the source named by its recipe. The generated public library calls have their own inventory above.
+
+| Cumulative contexts | Files with admission | Files with a certified local entry |
+| --- | ---: | ---: |
+| Standalone file | 5,407 | 5,265 |
+| Documented providers, host grants, family configurations and reconstructed module layouts | 5,771 | 5,626 |
+| Package manifests and prepared fixtures | 5,803 | 5,658 |
+| Imported files promoted to entry modules with their provider | 5,866 | 5,715 |
+| Alternate explicit provider trials | 6,090 | 5,935 |
+
+For this trial, 1,043 files lacked an admitted context after the second row. Of these, 408 could supply a captured Surface graph. The compiler tried all 5,407 admitted providers against each of those graphs and admitted 15,462 combinations from 287 source paths. The additional contexts in the third and fourth rows include some of those paths. Among the final 724 unavailable files, 607 failed graph capture and 117 had a captured graph with zero accepted providers. The 155 files with admission and zero eligible local entries include declarations and generic workers. Their per-file inventories identify the applicable forms. [Cumulative path reader](../../../proofs/lean/tools/census_report.py) · [Selector and search inputs](../../../proofs/lean/tools/README.md)
+
+All 29,582 concrete root occurrences from the alternate bindings have the combined certificate. Repeating them at `41020ad128` yielded 27,746 lexical equivalences, 367 Reference-to-source implications and 1,089 unsupported cases among the 29,202 applicable occurrences. At draft 355, all **29,202/29,202** applicable occurrences have a lexical equivalence proof. The binding pairs supply explicit declarations and each proof carries the assumptions associated with its chosen provider. [Measured compiler](https://github.com/vive-code-lang/vive/commit/41020ad128)
 
 ## Which inputs contributed entries?
 
@@ -212,7 +251,10 @@ Reproduce the later paired measurements with the same source and fixture archive
 git worktree add --detach "$study/350" d5eb97b9adbc921d32b40051e89307a86ccb2682
 git worktree add --detach "$study/351" 84b2aaffe96f7dabc769ac94f2672390ff8b7fa1
 git worktree add --detach "$study/352" 81052f82e17dabcd4f68b6d0b65d57dff95272e8
-for rev in 350 351 352; do
+git worktree add --detach "$study/353" 741057acd581ec0970cc1dfbc786f16a0cb5df03
+git worktree add --detach "$study/354" 81102ea666cd2ebdd3ca43965374cbdb1d22ddf7
+git worktree add --detach "$study/355" eb189069af63f3a047626a602c51eb406a6bc30f
+for rev in 350 351 352 353 354 355; do
   tool="$study/$rev/proofs/lean/tools/census.py"
   for cohort in base complete apps public-calls; do
     python3 "$tool" run "$study/$rev-$cohort.tar.xz" --repeat "$study/$cohort.tar.xz"
@@ -223,4 +265,20 @@ python3 "$study/editions/proofs/lean/tools/census.py" run "$study/trial.tar.xz" 
 python3 "$study/351/proofs/lean/tools/census.py" run "$study/351-trial.tar.xz" --repeat "$study/trial.tar.xz"
 git worktree add --detach "$study/layouts" 7e833d305fab6aa5da45e4a1cff671406bae02d1
 python3 "$study/layouts/proofs/lean/tools/census.py" run "$study/staged.tar.xz" --compiler "$study/352" --source-revision 39d12f0573 --kind staged
+```
+
+The distinct-path query uses the original complete package fixtures in addition to all literal file contexts. From this guide’s checkout, run the following after the commands above. The final JSON lists each file whose captured contexts lack an admission, an eligible root or a certificate. The trial archive also retains the original capture results in `fixture/discovery/captures.json`.
+
+```sh
+git worktree add --detach "$study/contexts" 703dc73d6ebc936a11d66a49fb47ae12cb32fd46
+git worktree add --detach "$study/lexical" 41020ad128
+tool="$study/contexts/proofs/lean/tools/census.py"
+python3 "$tool" run "$study/literal.tar.xz" --compiler "$study/352" --source-revision 39d12f0573 \
+  --kind file --kind client --kind host --kind binding --kind family --kind staged --kind vendored
+python3 "$tool" run "$study/imports.tar.xz" --compiler "$study/352" --imports "$study/literal.tar.xz"
+python3 "$tool" run "$study/pairs.tar.xz" --compiler "$study/352" --discover "$study/literal.tar.xz"
+python3 proofs/lean/tools/census.py paths "$study/literal.tar.xz" "$study/352-complete.tar.xz" \
+  "$study/imports.tar.xz" "$study/pairs.tar.xz"
+python3 "$study/lexical/proofs/lean/tools/census.py" run "$study/lexical-pairs.tar.xz" --repeat "$study/pairs.tar.xz"
+python3 "$study/355/proofs/lean/tools/census.py" run "$study/355-pairs.tar.xz" --repeat "$study/pairs.tar.xz"
 ```
