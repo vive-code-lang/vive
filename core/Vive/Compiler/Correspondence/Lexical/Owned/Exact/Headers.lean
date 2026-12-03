@@ -45,7 +45,7 @@ def contracts (source : Owned.Program) (find : String → Option Proc) : Contrac
     | none => (find name).elim missing (fun d => header d 0)
 
 def declared (source : Owned.Program) (find : String → Option Proc) : Program :=
-  ⟨source,contracts source find⟩
+  {toProgram := source,contracts := contracts source find}
 
 def declarations (p : Checked) (name : String) := (p.findProc? name).map (·.decl)
 

@@ -18,6 +18,8 @@ inductive Boundary (prog : Program) (name : String) (ctx : Session g σ) (q : Ch
   | call (fetch : q.code[pc]? = some (.step (.call target ts xs ws) y z))
       (pre : prepareCall s xs ws = .ok (some (actual,parents))) (found : Machine.findProc g target = .ok child) :
       Boundary prog name ctx q pc s m (.request (.procedure target) actual)
+  | item (fetch : q.code[pc]? = some (.step (.exchange x (.lit i) y) yes no)) (diff : x ≠ y) :
+      Boundary prog name ctx q pc s m (.request (.item i) #[s[x]!,s[y]!])
   | text (fetch : q.code[pc]? = some (.step (.host (.textEq x y)) yes no)) :
       Boundary prog name ctx q pc s m (.request .textEq #[s[x]!,s[y]!])
   | release (fetch : q.code[pc]? = some (.step op y z)) (ran : runOp ctx.policy s m op = .ok out)
@@ -31,6 +33,7 @@ theorem Boundary.next (here : Boundary prog name ctx q pc s m point) (member : M
   cases here with
   | ret fetch => exact member.finished aligned past fetch
   | call fetch prep target => exact member.invoked aligned past fetch prep target
+  | item fetch _ => exact member.replaced aligned past fetch
   | text fetch => exact member.compared aligned past fetch
   | release fetch _ mark live => exact member.dropped aligned past fetch mark live
 
@@ -40,7 +43,7 @@ private theorem regions (regular : ordinary q op) : Typed.TextRegions s m op := 
 
 theorem silent_of (regular : ordinary q op) (none_ : Marked.releaseAt q op = none) : silent q op := by
   unfold silent
-  split <;> simp_all [ordinary,isText,Typed.direct]
+  split <;> simp_all [ordinary,isText,Typed.direct,allowed,plain]
 
 theorem primitive (first : ordinary q op) : allowed q op := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp first).1).1
 
@@ -54,6 +57,7 @@ private theorem Member.reachBy (member : Member prog g name q) (past : Running c
     obtain ⟨_,fetch⟩ := past.reached.fetch
     cases member.instruction fetch with
     | ret => exact ⟨_,_,_,past,.ret fetch,fun next => next⟩
+    | item diff => exact ⟨_,_,_,past,.item fetch diff,fun next => next⟩
     | text => exact ⟨_,_,_,past,.text fetch,fun next => next⟩
     | call hit => exact ⟨_,_,_,past,.call fetch rfl hit,fun next => next⟩
     | jump =>

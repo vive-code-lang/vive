@@ -42,7 +42,7 @@ theorem Family.threads (family : Family prog p) (inert : InertInputs p policy or
     (inside : q ∈ p.procs) (own : prog.source q.decl.name = some c) :
     Effects prog (External p policy oracle) m h calls n k := by
   induction seen generalizing stack c with
-  | request | release | text | ret => exact .nil
+  | request | release | text | item | ret => exact .nil
   | jump fetch _ ih =>
     exact ih (stack := stack) (path.next (.ordinary (by simp [advance,fetch,pure,Except.pure]))) inside own
   | op fetch ran _ ih =>
