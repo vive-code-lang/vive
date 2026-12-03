@@ -68,10 +68,13 @@ def Endpoint.eval (v : Inputs) : Endpoint Terms → Endpoint
   cases d.position <;> simp [Endpoint.eval, Scope.eval, Scope.mapValues]
 
 def Position.fresh (p : Position) (w : Worker) :=
+  if w.proc.code[p.pc]? matches some .fault then [] else
   w.outputs.filter fun i => !p.layout.any (·.2.places.contains (.reg i))
 
-theorem Position.vacant {w : Worker} (ok : Lexical.vacant s w.outputs) (p : Position) : Lexical.vacant s (p.fresh w) :=
-  fun i h => ok i (List.mem_filter.mp h).1
+theorem Position.vacant {w : Worker} (ok : Lexical.vacant s w.outputs) (p : Position) : Lexical.vacant s (p.fresh w) := by
+  unfold fresh; split
+  · intro i h; cases h
+  · exact fun i h => ok i (List.mem_filter.mp h).1
 
 def Endpoint.holds (w : Worker) (here : Site) (slots : Slots) : Endpoint → Prop
   | .impossible => False

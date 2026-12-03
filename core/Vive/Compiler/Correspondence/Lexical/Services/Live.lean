@@ -58,7 +58,8 @@ structure Header where
 
 def headers (s : Frame.Script) (sig : FrameType) (find : Scripts) : Result (Array Header) := do
   let needs ← uses s sig find
-  let back := (needs.toList.zipIdx.flatMap fun (u,pc) => u.next.filter (· ≤ pc)).eraseDups
+  let back := (needs.toList.zipIdx.flatMap fun (u,pc) =>
+    if s.fetch pc matches some .fault then [pc] else u.next.filter (· ≤ pc)).eraseDups
   if back.isEmpty then return #[]
   let state := solve needs needs.size (needs.map (·.reads))
   return back.toArray.map fun pc => ⟨pc,state[pc]?.getD []⟩

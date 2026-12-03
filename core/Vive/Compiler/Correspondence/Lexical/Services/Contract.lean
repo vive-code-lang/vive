@@ -49,7 +49,7 @@ theorem Scalar.supply_call (bound : find n loans = some impl) :
   simp only [Scalar.supply,bound,Scalar.value]
 
 def Block.supply (find : Contract) : Block → Block
-  | .labels first steps => .labels (first.supply find) (steps.map (Scalar.supply find))
+  | .labels first steps => .labels (first.supply find) (steps.map (Option.map (Scalar.supply find)))
   | .declare n d x b => .declare n d (x.supply find) (supply find b)
   | .assign n d x b => .assign n d (x.supply find) (supply find b)
   | .effect s x b => .effect s (x.supply find) (supply find b)
