@@ -61,6 +61,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
     return tupleReport graph d.name schema types units.lowering.get units.external
   guard (width == 1)
   let plan := Rendered.Candidate.from units.lowering
+  if let some owned := managed? (.framed (d.args.length-1) 1) graph d.name plan units.external then return owned
   if let some result := floatingExport? graph q units.external plan.graph then return result
   guard (d.args.all (·.ty.intDomain?.isSome))
   if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
