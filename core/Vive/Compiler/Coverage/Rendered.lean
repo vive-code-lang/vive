@@ -27,7 +27,7 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
   | .ok (.direct checked) =>
     let body := proved
       ["ViveProofs.Renderer.Workers.issued_agreement","ViveProofs.Renderer.Workers.validated_prefix"]
-      (execution ++ ["Each finite run agrees with Reference on control, status and all live scalar values"])
+      (execution ++ ["Each finite run agrees with Reference on control, status and the live scalar values bound to C objects"])
       target
     return counted body [("blocks",encode checked.image.certificate.pcs.length),("optimized",encode false)]
   | .ok (.optimized checked) =>

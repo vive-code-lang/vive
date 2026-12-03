@@ -8,7 +8,7 @@ import Vive.C.Scalar.Worker
 # Translation validation for a scalar C worker
 
 The parser supplies the function's real parameter and local declarations.
-Their order determines physical homes. At every paired Core PC and C
+Parameter positions and local names determine logical slots. At every paired Core PC and C
 label, the checker compares the operation, values, and both successors.
 The table of pairs contains the entry and is closed under the required
 successors. A loop needs one pair per label.
@@ -33,15 +33,15 @@ inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | integer (typed : Types w op dst x y) (c : ScalarC.Certificate (layout w) op x y dst
       (C.label yes) (C.label no) (some fragment)) (ok : yes ∈ pcs) (err : no ∈ pcs) :
       Rule w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
-  | copy (op : Copy i src dst move) (left : w.vars[src]? = some x) (right : w.vars[dst]? = some y)
+  | copy (op : Copy i src dst move) (left : binding w src = some x) (right : binding w dst = some y)
       (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule w pcs (.step i yes no) (copy x y yes)
   | clear (ok : yes ∈ pcs) : Rule w pcs (.step (.clear dst) yes no) (jump yes)
-  | table (found : w.vars[i]? = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
+  | table (found : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
       (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no))
 
 private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (b : Block) (yes no : Nat) :
     Option (PLift (Rule w pcs (.step i yes no) b)) :=
-  match left : w.vars[src]?, right : w.vars[dst]? with
+  match left : binding w src, right : binding w dst with
   | some x,some y =>
     if h : x.ty = y.ty ∧ yes ∈ pcs ∧ copy x y yes = b then
       some ⟨h.2.2 ▸ Rule.copy op left right h.1 h.2.1⟩
@@ -64,7 +64,7 @@ def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PL
   | .step (.clear _) yes _,b =>
     if h : yes ∈ pcs ∧ jump yes = b then some ⟨h.2 ▸ Rule.clear h.1⟩ else none
   | .step (.lookup i t) yes no,.transfer actual =>
-    match found : w.vars[i]? with
+    match found : binding w i with
     | some v =>
       if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧ lookup v t yes no = actual then
         some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
