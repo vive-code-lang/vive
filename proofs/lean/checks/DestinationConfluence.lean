@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.HostEntry.Decisions
+import ViveProofs.HostEntry.Schedules
 
 /-! In the contest either worker may win the sole reservation. The
     result reports whether the resident matches the winner. In the
@@ -58,3 +58,4 @@ private def prove (files : Vive.Source.Files) : Result (PLift (Claim files)) :=
 run_cmd
   let files ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   discard <| IO.ofExcept (prove files)
+  discard <| IO.ofExcept (ViveProofs.HostEntry.Schedules.certifyFiles files "contest" ⟨30,30⟩)
