@@ -38,8 +38,8 @@ def checkProgramRules (g : Rules) : Except String (PLift (ProgramRules g)) := do
 
 theorem source_ordinary (input : ParserInput path text places ts) : Parser.Ordinary (start path ts) := by
   rcases input with strict | ⟨_,mixed,_⟩
-  · exact ⟨rfl,lex_ranked (Grammar.Lexer.lex_ok_iff.mpr strict)⟩
-  · exact ⟨rfl,lexMixed_ranked (Grammar.Lexer.lexMixed_ok_iff.mpr mixed)⟩
+  · exact Parser.Ordinary.ofLex (Grammar.Lexer.lex_ok_iff.mpr strict) rfl
+  · exact Parser.Ordinary.ofMixed (Grammar.Lexer.lexMixed_ok_iff.mpr mixed) rfl
 
 theorem source_blocks (ok : ProgramRules g) (input : ParserInput path text places ts) : Blocks g (start path ts) := by
   have ctx := source_ordinary input
