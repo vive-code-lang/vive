@@ -12,13 +12,7 @@ open Schemas Schemas.Groups
 open Layouts (Matches)
 
 private theorem name (h : Header.Name n) : n.startsWith "@" = false := by
-  apply Bool.eq_false_iff.mpr
-  intro tag
-  have := marker.mp tag
-  obtain ⟨_,_,eq,valid⟩ := h.first
-  rw [eq] at this
-  cases Option.some.inj this
-  exact absurd valid (by unfold Grammar.Lexical.Initial; decide)
+  exact (h.unmarked (after := []) (by simp)).1
 
 private theorem hidden (n : String) (rest : List Char) :
     (String.mk ((hiddenName n).toList ++ rest)).startsWith "@" = false := by
