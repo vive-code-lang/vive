@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Motion.Produced
-import ViveProofs.Renderer.Motion.Facts
+import ViveProofs.Renderer.Motion.Writes
 import ViveProofs.Renderer.Peeling.Transfer
 
 /-! A completed assignment to an unsigned word stores its canonical
@@ -10,22 +9,10 @@ namespace ViveProofs.Renderer.Motion
 open Vive.C.Scalar Vive.C.Scalar.Motion
 variable {w : Worker} {s : Store} {f : Fragment}
 
-private theorem typed (store : Peeling.Declared w s) (slot : (w.vars[i]?).map Variable.ty = some .u64)
-    (read : s i = some c) : c.ty = CType.u64 := by
-  have eq := congrFun store i
-  simp only [Peeling.kinds,Worker.storage,Option.map_map,Function.comp_def,read,Option.map_some] at eq
-  exact Option.some.inj (eq.trans slot)
-
-private theorem initialized (store : Peeling.Declared w s) (slot : (w.vars[w.address p]?).map Variable.ty = some .u64)
-    (write_ : (State.enter decls s).write w.address (.outer p) val = some after_) :
-    after_.store (w.address p) = some (cell (Vive.Core.intWord val)) := by
-  unfold State.write at write_
-  obtain ⟨c,got,rest⟩ := Option.bind_eq_some.mp write_
-  have kind := typed store slot got
-  cases writable : c.writable <;> simp [writable,guard] at rest
-  · cases rest
-  rw [←rest]
-  simp [put,cell,kind,u64_convert]
+private theorem tagged (typed : Peeling.Declared w s) (slot : (w.vars[i]?).map Variable.ty = some .u64) :
+    Writes.Kind s i := by
+  rw [Writes.Kind,typed]
+  simpa only [Peeling.kinds,Worker.storage,Option.map_map,Function.comp_def] using slot
 
 theorem assigned_value (store : Peeling.Declared w s) (slot : (w.vars[w.address p]?).map Variable.ty = some .u64)
     (ran : (Fragment.mk decls [.assign (.outer p) e] next).exec w.address s ops = some out) :
@@ -34,17 +21,45 @@ theorem assigned_value (store : Peeling.Declared w s) (slot : (w.vars[w.address 
   obtain ⟨val,eval_,after_⟩ := Option.bind_eq_some.mp ran
   obtain ⟨_,wrote,done⟩ := Option.bind_eq_some.mp after_
   cases done
-  exact ⟨val,eval_,initialized store slot wrote⟩
+  have kind : Writes.Kind (State.enter decls s).store (w.address p) := tagged store slot
+  rcases Writes.assigned kind wrote with ⟨_,hit⟩ | ⟨no,_⟩
+  · exact ⟨val,eval_,hit⟩
+  · exact (no rfl).elim
 
-theorem produced (store : Peeling.Declared w s) (put_ : Produced w (.transfer f) x)
+private theorem through (xs : List Action) (st : State)
+    (ran : executeWith ops a xs (fun cur => some ⟨last,cur.store⟩) st = some out)
+    (ready : Writes.Eligible a i out.label xs st.store) : Writes.Known out.store i := by
+  induction xs generalizing st with
+  | nil => cases ran; exact ready.2.resolve_right (by simp [writesBefore])
+  | cons op xs ih =>
+    cases op with
+    | initializeConst =>
+      obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp ran
+      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp rest
+      exact ih _ done (Writes.stays ready rfl).later
+    | assign =>
+      obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp ran
+      obtain ⟨_,put_,done⟩ := Option.bind_eq_some.mp rest
+      exact ih _ done (Writes.transit ready (Writes.updated ready.1 put_)).later
+    | branch =>
+      obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp ran
+      have pending := Writes.stays ready rfl
+      split at next
+      · cases next; exact pending.exit rfl
+      · exact ih _ next pending.later
+    | overflow =>
+      obtain ⟨_,_,first⟩ := Option.bind_eq_some.mp ran
+      obtain ⟨_,_,second⟩ := Option.bind_eq_some.mp first
+      obtain ⟨_,put_,third⟩ := Option.bind_eq_some.mp second
+      obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp third
+      have pending := Writes.transit ready (Writes.updated ready.1 put_)
+      split at next
+      · cases next; exact pending.exit rfl
+      · exact ih _ next pending.later
+
+theorem produced (store : Peeling.Declared w s) (put_ : produces w (.transfer f) out.label x)
     (ran : f.exec w.address s ops = some out) : Set w.address out.store x := by
-  obtain ⟨effect,shape⟩ := put_
-  unfold assigned at effect
-  split at effect <;> try contradiction
-  rename_i decls target rhs next eq
-  cases Block.transfer.inj eq
-  cases Option.some.inj effect
-  obtain ⟨_,_,found⟩ := assigned_value store shape ran
-  exact ⟨_,found⟩
+  obtain ⟨must,kind⟩ := Bool.and_eq_true_iff.mp put_
+  exact through f.body _ ran ⟨tagged store (beq_iff_eq.mp kind),.inr must⟩
 
 end ViveProofs.Renderer.Motion
