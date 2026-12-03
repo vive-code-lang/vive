@@ -1,0 +1,121 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Body.Scheduling.Termination
+import Vive.C.Service.Body.Scheduling.Checker
+import Vive.C.Service.Body.Scheduling.Solo
+
+/-!
+# Public observations of a checked native schedule
+
+A successful response is compared after the parsed wrapper publishes
+the worker result. A pending outcome requires the entire task to be
+quiet with no returned worker. The certificate concerns successful
+pthread creation and arbitrary choices between launched workers.
+-/
+namespace Vive.C.Service.Body.Scheduling
+
+
+open Runtime.Service (RunOptions)
+
+def matching (main : Wrapper) (expected : Option Response) (s : State) : Bool :=
+  match result main.input.slots.length s with
+  | some worker => match main.finish worker with
+    | .ok done => expected == some done.answer
+    | .error _ => false
+  | none => expected.isNone && !s.1.stopped
+
+def cost (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (fuel : Nat) : Option Nat := do
+  let a ← defs.start main.input
+  search defs cfg true (matching main expected) fuel [boot a]
+
+def Resolved (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (budget : Nat) :=
+  ∃ a, defs.start main.input = some a ∧ Resolves defs cfg true (matching main expected) budget (boot a)
+
+theorem cost_ok (ok : cost defs cfg main expected fuel = some budget) : Resolved defs cfg main expected budget := by
+  obtain ⟨a,start,ok⟩ := Option.bind_eq_some.mp ok
+  exact ⟨a,start,search_ok ok _ (by simp)⟩
+
+def execution (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (ticks : Nat → Nat) (budget : Nat) :=
+  let machine := session defs ticks
+  machine.walk cfg 0 budget (machine.start main.input)
+
+theorem from_boot (start : defs.start main.input = some a) :
+    execution defs cfg main ticks k = walk defs cfg true ticks 0 k (boot a) := by
+  change (session defs ticks).walk cfg 0 k ((defs.start main.input).map boot) = _
+  rw [start]
+  rfl
+
+theorem returned (seen : result count s = some worker) : s.1.stopped := by
+  rcases s with ⟨task,w⟩
+  cases task <;> simp_all [Task.stopped,result]
+
+theorem published (matched : matching main expected s) (seen : result main.input.slots.length s = some worker) :
+    ∃ done, main.finish worker = .ok done ∧ expected = some done.answer := by
+  simp only [matching,seen] at matched
+  cases out : main.finish worker
+  · simp [out] at matched
+  · exact ⟨_,rfl,by simpa [out] using matched⟩
+
+theorem delivered (matched : matching main (some response) s) :
+    ∃ worker done, result main.input.slots.length s = some worker ∧ main.finish worker = .ok done ∧ done.answer = response := by
+  cases seen : result main.input.slots.length s
+  · simp [matching,seen] at matched
+  · obtain ⟨done,ran,eq⟩ := published matched seen
+    exact ⟨_,done,rfl,ran,Option.some.inj eq.symm⟩
+
+theorem open_request (matched : matching main none s) : s.1.stopped = false := by
+  cases seen : result main.input.slots.length s
+  · simpa [matching,seen] using matched
+  · obtain ⟨_,_,bad⟩ := published matched seen
+    cases bad
+
+namespace Resolved
+
+/-- All finite schedules stay within the interpreter and the same
+    resolution invariant. -/
+theorem throughout (ok : Resolved defs cfg main expected budget) (ticks : Nat → Nat) (count : Nat) :
+    ∃ s, execution defs cfg main ticks count = some s ∧ Resolves defs cfg true (matching main expected) budget s := by
+  obtain ⟨a,start,ready⟩ := ok
+  rw [from_boot start]
+  exact ready.walk
+
+theorem completed (ok : Resolved defs cfg main expected budget)
+    (got : (session defs ticks).worker cfg main.input k = some worker) :
+    ∃ done, main.finish worker = .ok done ∧ expected = some done.answer := by
+  obtain ⟨s,hit,plan⟩ := ok.throughout ticks k
+  change (execution defs cfg main ticks k).bind _ = _ at got
+  rw [hit] at got
+  exact published (plan.final (returned got)) got
+
+theorem pending (ok : Resolved defs cfg main none budget) (ticks : Nat → Nat) (k : Nat) :
+    (session defs ticks).worker cfg main.input k = none := by
+  cases hit : (session defs ticks).worker cfg main.input k
+  · rfl
+  · obtain ⟨_,_,bad⟩ := ok.completed hit
+    cases bad
+
+theorem stable (ok : Resolved defs cfg main expected budget) (fair : Recurrent ticks) :
+    ∃ d s, (Prompt ticks → d ≤ budget) ∧ Quiet defs cfg true s ∧ matching main expected s ∧
+      ∀ k, d ≤ k → execution defs cfg main ticks k = some s := by
+  obtain ⟨a,ran,ready⟩ := ok
+  obtain ⟨d,s,bound,quiet,hit,rest⟩ := ready.settles fair 0
+  exact ⟨d,s,bound,quiet,hit,fun k enough => (from_boot ran).trans (rest.at enough)⟩
+
+theorem completes (ok : Resolved defs cfg main (some answer) budget) (fair : Recurrent ticks) :
+    ∃ d worker done, (Prompt ticks → d ≤ budget) ∧ main.finish worker = .ok done ∧ done.answer = answer ∧
+      ∀ k, d ≤ k → (session defs ticks).worker cfg main.input k = some worker := by
+  obtain ⟨d,s,le,_,match_,rest⟩ := ok.stable fair
+  obtain ⟨worker,done,out,ret,eq⟩ := delivered match_
+  refine ⟨d,worker,done,le,ret,eq,fun k enough => ?_⟩
+  change (execution defs cfg main ticks k).bind _ = _
+  rw [rest k enough]
+  exact out
+
+theorem stranded (ok : Resolved defs cfg main none budget) (fair : Recurrent ticks) :
+    ∃ d s, (Prompt ticks → d ≤ budget) ∧ Quiet defs cfg true s ∧ s.1.stopped = false ∧
+      ∀ k, d ≤ k → execution defs cfg main ticks k = some s := by
+  obtain ⟨d,s,bound,idle,match_,rest⟩ := ok.stable fair
+  exact ⟨d,s,bound,idle,open_request match_,rest⟩
+
+end Resolved
+
+end Vive.C.Service.Body.Scheduling
