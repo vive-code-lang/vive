@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
+import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Packages.Native
 
 /-! # Public native calling conventions
@@ -13,4 +14,7 @@ Core texts emitted for inline and shared Surface calls against the
 same nominal layout. `Packages.host` compares a package host recipe
 with its declared public entry contract. `Packages.emit` checks the
 complete resulting C wrapper and proves its input and destination tests
-before the worker call and its publication afterward. -/
+before the worker call and its publication afterward. `Inputs.Prepared.render`
+checks a complete word wrapper and its worker in the issued C unit.
+`Tuple.source_to_c` and `Tuple.c_to_source` relate its published results
+to the original graph when the optimizer link succeeds. -/
