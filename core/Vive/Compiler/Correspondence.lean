@@ -114,6 +114,7 @@ private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Nam
   | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
      "Records concatenate fields in declaration order. Tagged values carry the active payload and zero padding",
+     "Statement matches, pattern bindings and record unpacking evaluate the subject once and snapshot the chosen fields",
      "Domain checks, mutable bindings, lexical scopes, branches and loops follow the resolved statements",
      "Counted loops capture the endpoint once and visit consecutive indices below it until exhaustion or an early exit",
      "Nested calls evaluate operands in source order and use the resolved definitions, including recursive calls",

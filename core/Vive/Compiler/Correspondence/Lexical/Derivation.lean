@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Counting
+import Vive.Compiler.Correspondence.Lexical.Matching
 
 /-! Check the positions suggested by the compiler for a lexical block.
     Each segment establishes the precondition of the next statement.
@@ -15,6 +16,11 @@ structure Hints where
 
 def Hints.position (h : Hints) (s : Surface.Site) (layout : Layout) : Result Position := do
   return ⟨← h.pc s,layout⟩
+
+private def Hints.caseLayout (h : Hints) (arm : Arm) (outer : Layout) : Result Layout := do
+  let names ← arm.names.mapM fun (n,p) => do
+    return (Binding.named n.text,Home.mk (← h.home n) p.shape)
+  return names ++ outer
 
 structure Derivation (w : Worker) (block : Block) (edges : Edges) where
   start : Destination
@@ -47,6 +53,16 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
     let out := {edges with next := tail.start}
     let r ← atSite n.toSite (check w knowledge pos [out.next] (enter false n.text d e) out.resolve (assign false n.text d e out))
     return ⟨.of pos, r.down.after tail.sound⟩
+  | .inspect s e arms bodies rest => do
+    let tail ← derive w knowledge hints layout edges rest
+    let out := {edges with next := tail.start}
+    let handlers ← tabulate (α := fun i => Derivation w (bodies i) (out.under arms[i].names.length)) fun (i : Fin arms.size) => do
+      let inner ← hints.caseLayout arms[i] layout
+      derive w knowledge hints inner (out.under arms[i].names.length) (bodies i)
+    let pos ← hints.position s layout
+    let dest := fun i => (handlers i).start
+    let r ← atSite s (check w knowledge pos (List.ofFn dest) (arms.subject e) (arms.enter dest out) (arms.branch e out dest))
+    return ⟨.of pos, (r.down.inspect (fun i => (handlers i).sound)).after (d := edges) tail.sound⟩
   | .branch s cond yes no rest => do
     let tail ← derive w knowledge hints layout edges rest
     let out := {edges with next := tail.start}

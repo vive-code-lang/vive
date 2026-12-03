@@ -12,6 +12,8 @@ import ViveProofs.Expressions.Document
       root selection and Reference execution for every input. Each result
       lane agrees, including the tag and inactive padding of an outcome.
       `Shape.product_iff` and `Shape.choice_iff` describe these values.
+      `Arms.run_iff` specifies selection and snapshots in pattern bindings,
+      statement matches and record unpacking.
       `text_iff` and `files_iff` specialize to scalar signatures.
       `Lexical.Block.preserves` protects shadowed bindings and saved
       loop state. `Block.count_iff` and `Count.Scan.indices` describe
