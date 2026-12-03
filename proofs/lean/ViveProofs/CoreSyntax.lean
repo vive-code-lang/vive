@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Complete
@@ -12,6 +13,11 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`Import.list_iff` and `Import.member_iff` derive the full dependency
+list or one import from its authored physical row, with path syntax,
+alias and visibility. `Import.ordered` proves strictly increasing
+line numbers, and `Import.module_iff` covers pre-parsed declarations.
 
 `File.parseCore_complete` characterizes successful reading of any physical
 Core text with any imported lexical context. `Headers.frameHeaders_iff`
