@@ -70,11 +70,11 @@ private def verifier (reader : Sources) (hint : String → Authored → CheckedP
   calls := fun key => (reader key).toOption.elim [] (fun s => Verifier.targets s.fn s.resolve)
   size := size
 
-def certifyFrontend (f : Surface.Frontend) (graph : Checked) (named : Selection.Names) (name target : String) :
-    Result (Certificate (Program.ofModule f.checked) graph name target) := do
+def certifyFrontend (f : Surface.Frontend) (graph : Checked) (named : Selection.Names) (name target : String)
+    (denials : Denials := []) : Result (Certificate (Program.ofModule f.checked) graph name target denials) := do
   let (plan,symbol) ← frontendHints f named
   let read := verifier (moduleSource f.checked) (fun _ s => plan s.fn) f.checked.functions.size
-  verify read graph symbol name target
+  verify read graph symbol name target denials
 
 def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) :
     Result (Certificate (Program.catalog catalog) graph root root) := do

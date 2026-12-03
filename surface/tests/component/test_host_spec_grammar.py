@@ -44,6 +44,19 @@ fn pair tag -> left right
     _ => 3, 4
 """)
 
+    def test_fragment_transfers_and_variant_bindings(self):
+        self.grammar.accepts("""places: word
+variant Choice = Left x:word | Right
+fragment Scan()
+  for i in 0..n
+    if i == 1 break
+fn pick(take choice:Choice,n:word) -> out:word
+  expand Scan()
+  match choice
+    Left(x) => x
+    Right => 0
+""")
+
     def test_canonical_grammar_covers_every_admitted_frozen_source_file(self):
         for case in PLAN['cases']:
             if case['candidate']['status'] != 'checked': continue

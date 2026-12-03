@@ -23,8 +23,17 @@ run_cmd
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
   let source ← IO.ofExcept client.compile
-  discard <| IO.ofExcept (certify (request true) source.program "run")
-  let e ← IO.ofExcept (certify (request false) source.program "run")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) source.program "run")
+  let e ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source.program "run")
+
+  -- The range reaches the last byte when the endpoint equals the
+  -- parent length. A different comparison rejects that valid call.
+  let defs := e.product.unit.definitions.map (·.replace " > " " >= ")
+  let altered := {e.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect e.graph "run" e.header.wrapper.target altered).isOk then throwError "accepted different window check"
+
+  let recursive ← Vive.Compiler.load "../../core/bench/byte-inputs/aliases.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) recursive "walk")
 
   -- A valid-looking check names the first pointer twice, leaving a
   -- potential alias between the second result and the input bytes.

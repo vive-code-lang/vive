@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Variables
+import Vive.C.Views.Worker.Route
 import Vive.C.Views.Transfer
 import Vive.C.Scalar.Definitions
 
@@ -10,6 +10,7 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 inductive Block where
+  | call (site : Call.Site)
   | jump (target : String)
   | assign (dst : Place) (value : Expr) (target : String)
   | branch (test : Expr) (yes no : String)
@@ -27,6 +28,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (t,tail) := Transfer.parse ts then
       let (guard,_) ← Transfer.preamble ts
       return (.byte (guard.map Prod.fst) t,tail)
+    if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     let (f,tail) ← Scalar.Parser.fragment ts
     match f with
     | ⟨[],[],l⟩ => return (.jump l,tail)
@@ -70,6 +72,7 @@ def access (vars : Vars) (guard : Option Expr) (t : Transfer) (s : Slots) (m : H
 
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) : Option Status := do
   match b with
+  | .call _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .assign p e l =>

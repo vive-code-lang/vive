@@ -6,7 +6,7 @@ import Vive.Compiler.Inspect
 namespace ViveProofs.Scheduling.Lexical
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical (resultWidth Packet)
+open Vive.Compiler.Correspondence.Lexical (resultWidth Packet Denials)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals callArgs)
 open ViveProofs.Concurrency
 open Vive.Runtime.Service (RunOptions)
@@ -14,13 +14,13 @@ open Vive.Runtime.Service (RunOptions)
 /-- Independent checks of the authored program and of the ability
     to reorder the selected workers. Both name the same entry of
     the graph selected for this invocation. -/
-structure Certificate (program : Vive.Compiler.Correspondence.Lexical.Borrowed.Program) (graph : Checked) (name target : String) where
-  lexical : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate program graph name target
+structure Certificate (program : Vive.Compiler.Correspondence.Lexical.Borrowed.Program) (graph : Checked) (name target : String) (denials : Denials := []) where
+  lexical : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate program graph name target denials
   parallel : Interference.Certificate (Vive.Compiler.Inspect.declarations graph) graph target
   replay : Serial.replayable graph
 
-def connect (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate p g name target) :
-    Result (Certificate p g name target) := do
+def connect (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate p g name target denials) :
+    Result (Certificate p g name target denials) := do
   let parallel ← Interference.certify (Vive.Compiler.Inspect.declarations g) g target
   if ok : Serial.replayable g then return ⟨c,parallel,ok⟩
   throw "the selected workers lack a serial replay proof"
@@ -31,7 +31,7 @@ def entry (p : Checked) (q : CheckedProc) (cfg : RunOptions) (policy : RunPolicy
   Interference.Source.entry p cfg policy q (arguments q xs) mem
 
 namespace Certificate
-variable (c : Certificate src p name target)
+variable (c : Certificate src p name target denials)
 
 abbrev proc := c.lexical.entry.proc
 

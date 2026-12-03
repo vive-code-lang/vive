@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Supply
+import Vive.Compiler.Correspondence.Lexical.Denials
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Permissions
 import Vive.Compiler.Correspondence.Regions.Interpretation
 
 /-! Stateful lexical executions thread the byte memory through each
@@ -23,9 +24,9 @@ instance : CoeFun Program (fun _ => String → Option Definition) := ⟨Program.
 
 def Program.scheduled (p : Program) (admit : Admission) := {p with grant := admit}
 
-def Program.serial (p : Program) (policy : Core.RunPolicy) := p.scheduled (fun _ _ => policy.admitParallel)
+def Program.serial (p : Program) (policy : Core.RunPolicy) (denials : Denials := []) := p.scheduled (denials.allow policy)
 
-def Program.agrees (p : Program) (policy : Core.RunPolicy) := p.grant = (fun _ _ => policy.admitParallel)
+def Program.agrees (p : Program) (policy : Core.RunPolicy) (denials : Denials := []) := p.grant = denials.allow policy
 
 abbrev Behavior := String → Actuals → Memory → Option Packet → Memory → Prop
 def includes (a b : Behavior) := ∀ {n args m r s}, a n args m r s → b n args m r s
@@ -36,9 +37,9 @@ def reply (p : Program) (calls : Behavior) (fn : Definition) (env : Roots) : Reg
   fun e m s =>
     match e.request with
     | .launch g n => e.answer = Task.answer (p.grant g n) ∧ s = m
-    | .access name k => ∃ d, env name = some d ∧ k.apply d m e.args = (e.answer,s)
+    | .access name k => fn.decl.params.access name k ∧ ∃ d, env name = some d ∧ k.apply d m e.args = (e.answer,s)
     | .procedure name loans => ∃ key defn args, fn.resolve name = some key ∧ p key = some defn ∧
-        defn.decl.params.supply env loans e.args = some args ∧ calls key args m e.answer s
+        fn.decl.params.lends defn.decl.params loans ∧ defn.decl.params.supply env loans e.args = some args ∧ calls key args m e.answer s
 
 def activation (p : Program) (calls : Behavior) : Behavior := fun name args mem out final =>
   ∃ fn words roots log, p name = some fn ∧ fn.decl.params.read args = some (words,roots) ∧
@@ -57,8 +58,8 @@ theorem forward {p : Program} (h : includes c d) : Region.Refines (p.reply c f e
     cases key with
     | launch | access => exact r
     | procedure =>
-      obtain ⟨_,_,_,n,v,w,run⟩ := r
-      exact ⟨_,_,_,n,v,w,h run⟩
+      obtain ⟨_,_,_,n,v,allowed,w,run⟩ := r
+      exact ⟨_,_,_,n,v,allowed,w,h run⟩
 
 theorem lift {p : Program} (h : includes c d) : includes (p.activation c) (p.activation d) := by
   rintro _ _ _ _ _ ⟨_,_,_,_,f,args,body,replies⟩
@@ -78,8 +79,8 @@ private theorem one {p : Program} (a : p.reply p.produces f env e m s) : ∃ n, 
     cases req with
     | launch | access => exact ⟨0,a⟩
     | procedure =>
-      obtain ⟨_,_,_,x,y,w,n,ran⟩ := a
-      exact ⟨n,_,_,_,x,y,w,ran⟩
+      obtain ⟨_,_,_,x,y,allowed,w,n,ran⟩ := a
+      exact ⟨n,_,_,_,x,y,allowed,w,ran⟩
 
 private theorem every {p : Program} (a : Region.Trace (p.reply p.produces f env) m log s) :
     ∃ n, Region.Trace (p.reply (p.tree n) f env) m log s := by
