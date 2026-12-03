@@ -60,6 +60,18 @@ theorem Expression.layer {body : BlockRule} (b : Framed body) (h : Expression bo
       ⟨f 1, f 12, Lifts.id (p := body) b⟩
     exact (here.layer _ layer).get
 
+/-- Reinterpret spawned bodies locally throughout a recursive value. -/
+theorem Lifts.expression {body other : BlockRule} (f : Lifts body other lo hi) (m) :
+    Lifts (Expression body m) (Expression other m) lo hi := by
+  intro s x t h
+  induction h with
+  | @node m s x t child sub layer ih =>
+    have c (k) : Lifts (child k) (Expression other k) (advance lo) hi := fun h =>
+      ⟨(ih _ _ _ _ h).span, fun a b => (ih _ _ _ _ h).useAt (Span.advance.trans a) b⟩
+    have change_ : Substitution child (Expression other) body other lo hi :=
+      ⟨c 1, c 12, f.later⟩
+    exact (change_.layer _ layer).map Expression.intro
+
 theorem readExpr_framed (m) : Framed (ReadExpr m) := fun h => forward.expression _ _ _ _ h
 
 theorem readBlock_framed : Framed (Reads block) := fun h => forward.block _ _ _ h
