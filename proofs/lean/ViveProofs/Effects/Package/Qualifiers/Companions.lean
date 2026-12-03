@@ -84,7 +84,8 @@ theorem private_keys {extra : Imports} (base : Sources p u) (ok : ∀ d ∈ extr
 theorem unbound (ref : Refers i.scope c.owner name dst n) (coh : Coherent i.scope) (mem : n ∈ dst.members)
     (present : memberName dst.package dst.name n ∈ env.signatures) (labels : Labels u)
     (file_ : fileScope i c.owner c.file u = .ok fs) : name ∉ (Claims.ctx i env deps c u fs).privateNames := by
-  have raw : Sources (· ≠ name) u := fun d seen fn => ref.different (simple labels d seen fn)
+  have raw : Sources (· ≠ name) (Prototypes.bodies c.owner u) := fun d seen fn =>
+    ref.different (simple labels d (Prototypes.mem_body.mp seen).1 fn)
   have extra := no_frame (deps := deps) ref coh mem present labels file_
   exact fun h => private_keys raw extra _ h rfl
 

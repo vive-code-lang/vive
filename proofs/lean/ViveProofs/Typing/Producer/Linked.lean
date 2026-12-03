@@ -33,7 +33,7 @@ instance : Decidable (LinkedBody q) := by unfold LinkedBody; infer_instance
 instance : Decidable (LinkedProgram p) := by unfold LinkedProgram; infer_instance
 
 theorem LocalBody.linked (h : LocalBody q) : LinkedBody q := by
-  refine ⟨h.roots.names,h.policy.2,?_⟩
+  refine ⟨h.roots.names,StablePolicy.legacy h.policy.2,?_⟩
   intro pc op y n hit
   simp [linkedOp,ReadyWrite,h.roots,h.operations _ _ _ _ hit,h.roots.stationary]
 

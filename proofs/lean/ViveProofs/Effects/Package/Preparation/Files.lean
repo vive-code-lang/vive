@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.LocalUnits
+import ViveProofs.Effects.Package.Prototypes.Partition
 import ViveProofs.Effects.Package.Implementation.Link
 
 /-! One linked unit per parsed input file, preserving file order
@@ -31,7 +31,7 @@ def FileRead (i : Inputs) (env : TypeEnv) (deps : Frame.Callables) (file : Input
   row.1 = file.disk ∧ ∃ parsed owner ctx, file.parsed = some parsed ∧ i.scope.module? file.module = .ok owner ∧
     fileScope i owner file parsed = .ok ctx ∧
     let supplemental := ctx.imports parsed env deps
-    linked i.scope owner file.disk (bundle parsed supplemental) (calls owner file.disk supplemental) = .ok row.2
+    linked i.scope owner file.disk (bundle (Prototypes.bodies owner parsed) supplemental) (calls owner file.disk supplemental) = .ok row.2
 
 private theorem appended (pass : LocalUnits.append i env deps acc file = .ok out) :
     (file.parsed = none ∧ out = acc) ∨ ∃ row, FileRead i env deps file row ∧ out.sources = acc.sources.push row := by
@@ -40,11 +40,12 @@ private theorem appended (pass : LocalUnits.append i env deps acc file = .ok out
   · exact .inl ⟨rfl,(Except.ok.inj pass).symm⟩
   obtain ⟨m,owner,pass⟩ := bind_ok pass
   obtain ⟨ctx,process,pass⟩ := bind_ok pass
+  obtain ⟨defs,group_,pass⟩ := bind_ok pass
   obtain ⟨linked_,link,pass⟩ := bind_ok pass
-  obtain ⟨_,_,pass⟩ := bind_ok pass
+  rw [Prototypes.body_order group_ rfl] at link
   cases pass
   refine .inr ⟨(file.disk,linked_),⟨rfl,_,m,ctx,e,owner,process,?_⟩,rfl⟩
-  simpa only [frame_calls] using link
+  simpa only [frame_calls,Prototypes.bodies] using link
 
 theorem FileRead.hasSource (h : FileRead i env deps file row) : file.parsed.isSome := by
   obtain ⟨_,_,_,_,src,_⟩ := h
@@ -93,12 +94,12 @@ theorem provenance (load : LocalUnits.load i env deps required = .ok out) (mem :
   exact .inr ⟨file,(Array.mem_filter.mp found).1,read⟩
 
 theorem FileRead.declaration (read : FileRead i env deps file row) (src : file.parsed = some parsed)
-    (mem : d ∈ parsed.declarations) :
+    (mem : d ∈ parsed.declarations) (kept : ∀ m, i.scope.module? file.module = .ok m → Prototypes.keep m d) :
     ∃ owner ctx, i.scope.module? file.module = .ok owner ∧ ctx.owner = owner ∧ ctx.file = file.disk ∧
       ∃ r ∈ row.2.declarations, linkDeclaration ctx d = .ok r := by
   obtain ⟨_,_,m,ctx,parsed_,mod,_,link⟩ := read
   cases Option.some.inj (src.symm.trans parsed_)
-  obtain ⟨_,hit,done_⟩ := (Implementation.declarations link).mem_left (Array.mem_append.mpr (.inl mem))
+  obtain ⟨_,hit,done_⟩ := (Implementation.declarations link).mem_left (Array.mem_append.mpr (.inl (Prototypes.mem_body.mpr ⟨mem,kept _ mod⟩)))
   exact ⟨m,_,mod,rfl,rfl,_,hit,done_⟩
 
 end ViveProofs.Effects.Package.Preparation

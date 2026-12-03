@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Group.Program
 import Vive.Core.Native.ObjectC.Machine.Image
+import Vive.Core.Native.ObjectC.Machine.Declarations
 import Vive.Core.Native.Transfers.Retention
 
 namespace Vive.Core.Native.ObjectC.Group
@@ -12,6 +13,11 @@ open Analysis.Reachable
 
 abbrev Key := String × String
 
+def needs (w : C.Objects.Machine.Code) (pc : Nat) :=
+  match C.Objects.Group.lookup w (C.label pc) with
+  | some (.local_ b) => b.needs
+  | _ => none
+
 structure Member (p : Checked) (u : C.TranslationUnit) where
   key : Key
   proc : CheckedProc
@@ -19,14 +25,17 @@ structure Member (p : Checked) (u : C.TranslationUnit) where
   worker : Code
   parsed : C.Objects.Machine.parse u key.2 = some worker
   layout : Machine.layout proc worker
+  types : Machine.Declared p.records proc worker
+  start : needs worker 0 = none
   body : Typing.body proc
   callback : proc.decl.callback.isNone
 
 def member (p : Checked) (u : C.TranslationUnit) (key : Key) : Result (Member p u) := do
   match found : p.findProc? key.1, parsed : C.Objects.Machine.parse u key.2 with
   | some q,some w =>
-    if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
-      return ⟨key,q,found,w,parsed,ok.1,ok.2.1,ok.2.2⟩
+    if ok : Machine.layout q w ∧ needs w 0 = none ∧ Typing.body q ∧ q.decl.callback.isNone then
+      let decl ← (Machine.types p.records q w).mapError (·.reason)
+      return ⟨key,q,found,w,parsed,ok.1,decl.down,ok.2.1,ok.2.2.1,ok.2.2.2⟩
     else throw s!"{key.1}: C worker entry or local declarations differ"
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
@@ -68,6 +77,7 @@ def demands (callee : Member p u) (xs : List Nat) (plan : List Argument) :=
     body graph certifies that every unaddressed slot returned by
     the model still has its original physical value. -/
 structure Edge (site : Invocation) (xs : List Nat) (yes no : Nat) where
+  returns : needs caller.worker yes = none ∧ needs caller.worker no = none
   called : site.symbol = callee.key.2
   success : site.yes = C.label yes
   failure : site.no = C.label no
@@ -79,7 +89,8 @@ structure Edge (site : Invocation) (xs : List Nat) (yes no : Nat) where
   kinds : ∀ pair ∈ plan.zipIdx, fits caller callee required pair.2 pair.1
 
 def edge (site : Invocation) (xs : List Nat) (y n : Nat) : Result (Edge caller callee required site xs y n) := do
-  if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length then
+  if next : needs caller.worker y = none ∧ needs caller.worker n = none then
+   if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length then
     let source (i : Nat) := match caller.proc.decl.slots[i]? with | some s => .ok s.ty | _ => .error "missing slot"
     let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer then none else some i
     match made : arguments source values callee.proc.decl.args xs [] with
@@ -90,8 +101,9 @@ def edge (site : Invocation) (xs : List Nat) (y n : Nat) : Result (Edge caller c
           ∀ pair ∈ plan.zipIdx, fits caller callee required pair.2 pair.1 then
         match cert : reachableFromRoots (demands callee xs plan) (Transfers.children p) with
         | .error why => throw why
-        | .ok claims => return ⟨h.1,h.2.1,h.2.2.1,plan,(Transfers.layout made arity).1,⟨claims,cert⟩,routed.1,arity,routed.2⟩
+        | .ok claims => return ⟨next,h.1,h.2.1,h.2.2.1,plan,(Transfers.layout made arity).1,⟨claims,cert⟩,routed.1,arity,routed.2⟩
       else throw "different argument cells or passing modes"
-  else throw "different callee, arity or return labels"
+   else throw "different callee, arity or return labels"
+  else throw "a resumed call uses an unverified local reference"
 
 end Vive.Core.Native.ObjectC.Group

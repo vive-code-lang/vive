@@ -14,6 +14,8 @@ abbrev wide := Storage.integer IntDomain.word.rep
 inductive Kind where
   | number (kind : Storage)
   | view (width : Nat)
+  | object (shape : ObjectShape)
+  | reference (shape : ObjectShape)
   | other
   deriving DecidableEq, Repr
 
@@ -22,7 +24,17 @@ def kind (rs : List Record) (t : Ty) := match t with
   | .view _ ty => match ObjectShape.ofType rs ty with
     | .ok shape => .view shape.layout.size
     | _ => .other
+  | .array .. | .named .. => ((ObjectShape.ofType rs t).toOption.map Kind.object).getD .other
+  | .ref elem => ((ObjectShape.ofType rs elem).toOption.map Kind.reference).getD .other
   | _ => ((stage (.scalar t)).map Kind.number).getD .other
+
+def Kind.flat : Kind → Bool
+  | .view .. | .number .. => true
+  | _ => false
+
+def Kind.descriptor : Kind → Bool
+  | .view .. => true
+  | _ => false
 
 structure Scope where
   vars : Vars
@@ -37,6 +49,9 @@ def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
   ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,q.code.toList.filterMap alignment⟩
 
 def Scope.kind (s : Scope) (i : Nat) := s.kinds[i]?.getD .other
+
+def Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).flat
+instance : Decidable (Scope.passable s arity) := by unfold Scope.passable; infer_instance
 
 def Scope.home (s : Scope) (i : Nat) : Option Place :=
   ((s.vars[i]?).map Variable.place).filter (fun p => index s.vars p == some i)
@@ -75,12 +90,18 @@ def Scope.scalar (s : Scope) (i : Nat) (ty : Ty) :=
 
 instance : Decidable (Scope.scalar s i ty) := by unfold Scope.scalar; split <;> infer_instance
 
+def Scope.data (s : Scope) (i : Nat) : ObjectShape → Prop
+  | .scalar ty => s.scalar i ty
+  | shape => s.kind i = .object shape ∧ (s.home i).bind (numeric s.vars) = none
+
+instance : Decidable (Scope.data s i t) := by unfold Scope.data; split <;> infer_instance
+
 def Scope.object (s : Scope) : ObjectC.Op → Prop
   | .view d a o c l => s.kind a = .view 1 ∧ s.kind d = .view l.size ∧
       s.word o ∧ s.word c ∧ l.alignment ∈ s.alignments
   | .project d a idx pr => s.kind a = .view pr.parent.layout.size ∧ s.kind d = .view pr.layout.size ∧ s.word idx
-  | .read d a i (.scalar ty) => s.kind a = .view (ObjectShape.scalar ty).layout.size ∧ s.scalar d ty ∧ s.word i
-  | .write d i a (.scalar ty) => s.kind d = .view (ObjectShape.scalar ty).layout.size ∧ s.scalar a ty ∧ s.word i
+  | .read d a i t => s.kind a = .view t.layout.size ∧ s.data d t ∧ s.word i
+  | .write d i a t => s.kind d = .view t.layout.size ∧ s.data a t ∧ s.word i
   | _ => False
 
 instance : Decidable (Scope.object s op) := by unfold Scope.object; split <;> infer_instance

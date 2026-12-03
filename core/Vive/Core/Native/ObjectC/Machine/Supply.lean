@@ -50,6 +50,24 @@ theorem Store.incoming (h : Match ctx base m slots c) (shape : ctx.scalar a ty)
   simp only [Incoming,kind_]
   exact ⟨_,_,number,carrier,normal.bits⟩
 
+theorem Store.aggregate (h : Match ctx base m slots c) (k : ctx.kind a = .object t)
+    (read : liveAt slots a = .ok x) :
+    ∃ data, c[a]? = some (some (.inline data)) ∧ data.size = t.layout.size ∧ Packed data t 0 x := by
+  obtain ⟨val,where_,item⟩ := h.live read
+  rw [k] at item
+  cases item with | packed width val => exact ⟨_,where_,width,val⟩
+
+theorem Store.incomingData (h : Match ctx base m slots c) (decl : ctx.data a t)
+    (home : ctx.homes.place a = some p) (read : liveAt slots a = .ok x) :
+    Incoming (project f ctx c base) p t x := by
+  cases t with
+  | scalar => exact h.incoming decl home read
+  | array | product =>
+    obtain ⟨data,loc,width,val⟩ := h.aggregate decl.1 read
+    refine ⟨data,?_,by omega,val.raw⟩
+    change C.Objects.Machine.aggregate ctx.vars c p = some data
+    simp [C.Objects.Machine.aggregate,location home loc]
+
 theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     (parsed : expected ctx.homes op y n whole = some cmd) (ran : runOp policy slots m (.object op) = .ok effect) :
     ObjectC.Operands ctx.homes (project f ctx c base) slots m op := by
@@ -78,7 +96,6 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     obtain ⟨v,ptr,_,bound⟩ := h.descriptor rule.1 home src
     exact .project ptr (h.argument rule.2.2 arg idx) bound.resident
   | read d a i s =>
-    cases s <;> try contradiction
     obtain ⟨_,src,raw⟩ := Result.bind_ok ran
     obtain ⟨_,idx,_⟩ := Result.bind_ok raw
     obtain ⟨_,home,more⟩ := Option.bind_eq_some.mp parsed
@@ -86,7 +103,6 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     obtain ⟨v,ptr,_,bound⟩ := h.descriptor rule.1 home src
     exact .read ptr (h.argument rule.2.2 arg idx) bound.resident
   | write d i src s =>
-    cases s <;> try contradiction
     obtain ⟨logical_,dst,raw⟩ := Result.bind_ok ran
     obtain ⟨j,idx,raw⟩ := Result.bind_ok raw
     obtain ⟨_,home,more⟩ := Option.bind_eq_some.mp parsed
@@ -99,6 +115,6 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     rw [if_neg enough] at raw
     simp only [pure_bind] at raw
     obtain ⟨x,get,_⟩ := Result.bind_ok raw
-    exact ⟨x,get,h.incoming rule.2.1 source get⟩
+    exact ⟨x,get,h.incomingData rule.2.1 source get⟩
 
 end Vive.Core.Native.ObjectC.Machine

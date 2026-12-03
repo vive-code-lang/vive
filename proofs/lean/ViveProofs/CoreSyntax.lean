@@ -10,6 +10,7 @@ import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
+import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -19,6 +20,7 @@ import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
+import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -162,9 +164,20 @@ clause in the same interval. `Grant.positions` locates the header
 and grant before the first end marker. `Diagnostics.Captured.restored_grants`
 applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
+`Layouts.Cuts.direct_iff` and `Layouts.Rules.direct` give the same
+grouped operands and inferred call constraints to ordinary, isolated,
+restricted and tail calls. `Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every
+named signature group its original frame, selected state and live slots.
+`Schemas.Groups.without_schemas` characterizes layout success on canonical
+inputs with zero schemas by absence of group references.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Ebnf.Ordinary.Syntax.physical` derives a complete lexical Core procedure
+from its header, admissible fields and body rows in the ordinary vocabulary.
+`Ebnf.Reference.readProcedure` searches the actual grammar for the whole
+procedure after splitting attached punctuation. `Ordinary.blocks_pack`
+recovers the exact original word boundaries from those terminals.
 `Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
 production to successful physical lowering in a scope of ordinary
 slot names. `LibraryRule.resolved` derives the maintained `instruction`
@@ -348,12 +361,22 @@ word returned on success alone. `typed_iff` links the full foreign
 header, callback types and resolved effects to the emitted worker.
 `linked` locates that worker for each header in the original module
 set through layout inference.
+`Ebnf.Provider.Rules.declaration_iff` links the physical header
+reader with lexical name checks and the maintained `storage-foreign`
+production. Its prefix contains the mode, name, direct C or indirect
+vtable target, optional callback and packed effect specification.
+`Ebnf.Framed` joins these terminal groups to the ordered signature
+clauses. `Rules.typed` obtains the name, callback and effect syntax
+from the typed provider under the native target’s name condition.
+`Ebnf.Reference.readProvider` certifies a raw physical header.
 
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
 `.clobbers` and `.instructions` identify each alternative’s source rows.
-`inventory` locates the corresponding worker in the frontend.
+`Header.assembly_iff` describes the signature indexed at the block header.
+`inventory` locates the corresponding worker in the frontend, where
+`Indexed.signature` recovers its expanded frame.
 `Physical.Assembly.template_iff` characterizes named input and output
 references with an optional register modifier and a closing bracket.
 `checked` traces operand names and live slots from Core admission to

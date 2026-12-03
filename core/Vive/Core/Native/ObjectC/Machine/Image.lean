@@ -12,10 +12,12 @@ open Reference (VacantLocals)
 def declaration (ty : Ty) (name : String) := match ty with
   | .bytes | .view false _ => name == "vv_bytes"
   | .mutbytes | .view true _ => name == "vv_mutbytes"
+  | .array .. | .named .. | .ref .. => (C.Objects.Storage.named name).isNone
   | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some k)
 
-def writable (vars : C.Objects.Machine.Vars) (p : C.Scalar.Place) :=
-  ((C.Objects.Machine.index vars p).bind (vars[·]?)).any fun v => !v.constant
+def writable (vars : C.Objects.Machine.Vars) : C.Scalar.Place → Bool
+  | .field p _ => writable vars p
+  | p => ((C.Objects.Machine.index vars p).bind (vars[·]?)).any fun v => !v.constant
 
 def writes (vs : C.Objects.Machine.Vars) : Block → Bool
   | .ret .. | .jump .. | .branch .. => true

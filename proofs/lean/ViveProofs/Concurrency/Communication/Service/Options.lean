@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Query
 import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
 import ViveProofs.Concurrency.Communication.Turn
 
@@ -10,25 +11,11 @@ open Vive.Core Reference Interleaving
 open Scheduler (Activation Task World)
 open Vive.Runtime.Service (RunOptions)
 
-abbrev Key := Nat × Nat
+export Vive.Compiler.Service.Launch (Key Query restrict)
 
-inductive Query where
-  | fixed
-  | branch
-  | allocator
-  | bank (key : Key)
-  | channel
-  | transaction
-  deriving DecidableEq, Inhabited
-
-def restrict (q : Query) (c : RunOptions) : RunOptions :=
-  match q with
-  | .fixed => {}
-  | .branch => {branch := c.branch}
-  | .allocator => {allocation := c.allocation}
-  | .bank key => {allocation := c.allocation, deny := if c.deny = some key then some key else none}
-  | .channel => {channelIO := c.channelIO}
-  | .transaction => {cancel := c.cancel, deliver := c.deliver, ack := c.ack}
+namespace Query
+export Vive.Compiler.Service.Launch.Query (fixed branch allocator bank channel transaction)
+end Query
 
 private def bits := [true,false]
 

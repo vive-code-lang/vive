@@ -31,12 +31,12 @@ theorem borrow (site : q.code[pc]? = some (.step (.borrowCell dst src idx) y z))
 
 namespace Shared
 
-def code (cmp decode : String) : List Instr :=
+def code (cmp decode : String) (fallible : Bool) : List Instr :=
   [.step (.set 8 (.reg 2)) 1 1,
    .step (.set 9 (.reg 3)) 2 2,
    .step (.borrowCell 5 0 (.reg 2)) 3 11,
    .step (.borrowCell 6 0 (.reg 3)) 4 10,
-   .step (.call cmp [] [1, 5, 6, 7] []) 5 9,
+   .step (.call cmp [] [1, 5, 6, 7] []) 5 (if fallible then 9 else 5),
    .step (.drop 6) 6 6,
    .step (.drop 5) 7 7,
    .step (.call decode [] [7, 4] []) 8 8,
@@ -48,26 +48,29 @@ def code (cmp decode : String) : List Instr :=
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
   decode : Target p
-  body : Body q (code cmp.name decode.name) 5
+  fallible : Bool
+  body : Body q (code cmp.name decode.name fallible) 5
   decoder : Body decode.proc Natural.decodeCode 0
 
 def read [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let cmp ← target p q 4
   let decode ← target p q 7
-  let body ← body? q (code cmp.name decode.name) 5
+  let fallible := hasRefusal q 4
+  let body ← body? q (code cmp.name decode.name fallible) 5
   let dec ← body? decode.proc Natural.decodeCode 0
-  return ⟨cmp,decode,body.down,dec.down⟩
+  return ⟨cmp,decode,fallible,body.down,dec.down⟩
 
 def Compares (p : Checked) (q : CheckedProc) (w : Window) :=
   ∀ pol m xs, w.Valid xs → ∀ i j, i < w.n → j < w.n → ∃ fuel r,
     Returns p pol fuel (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m ∧
       Response w (w.read xs i) (w.read xs j) r
 
-theorem Layout.compares (g : Layout p q) (worker_ : Policy p g.cmp.proc w) : Compares p q w := by
+theorem Layout.compares (g : Layout p q) (worker_ : Callable p g.cmp.proc w g.fallible) : Compares p q w := by
   intro pol m xs valid i j a b
   let x := w.read xs i
   let y := w.read xs j
   obtain ⟨fuel,r,ran,post⟩ := worker_ pol m x y (valid.members i a) (valid.members j b)
+  obtain ⟨post,permit⟩ := allowedReply post
   have result_ : ∃ n, Returns p pol n (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m := by
     apply StructuralKeys.Owned.returns
     let body := g.body
@@ -79,6 +82,7 @@ theorem Layout.compares (g : Layout p q) (worker_ : Policy p g.cmp.proc w) : Com
     refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
     cases r with
     | none =>
+      rw [permit rfl]
       refine dropRef (body.site 9) y rfl ?_
       refine dropRef (body.site 10) x rfl ?_
       exact At.finish (body.site 11) (w.sharedArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩

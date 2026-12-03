@@ -31,7 +31,7 @@ theorem Timeline.custody {plan : InvocationPlan} {inv : Invocation}
     (reads : plan.Timeline p q inv policy start s log) (size : start.size = q.decl.slots.length)
     (actual : Actual p.graph q policy start pc s log) (call : q.code[pc]? = some (.step (.call n ts inv.args ws) y f)) :
     plan.Protected p q inv policy start pc s log := by
-  obtain ⟨seen,order,get⟩ := reads
+  obtain ⟨seen,order,_,get⟩ := reads
   refine ⟨seen,order,?_⟩
   intro k e name keys arg loan
   obtain ⟨x,formal,pos,slot,hit,param,key,sel,first⟩ := get _ _ arg

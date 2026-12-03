@@ -35,7 +35,7 @@ inductive Related (offer : Providers) (root : View) : Program.State → Program.
 theorem frames (p : Pair h c offer) (parents : Parents offer root (frame h c) cs hs) (init : Start p s) :
     Related offer root (.running c ⟨c.entry,(frame h c).cut s⟩ cs) (.running h ⟨h.entry,s⟩ hs) := by
   rw [←p.entry]
-  exact .active (cur := ⟨h.entry,s⟩) p ⟨init,by rw [p.firstTime]; exact True.intro⟩ parents
+  exact .active (cur := ⟨h.entry,s⟩) p ⟨init,(by rw [p.firstTime]; exact True.intro),p.first⟩ parents
 
 theorem initial (p : Pair h c offer) (hot : Worker.resolve xs sym = some h) (cold : Worker.resolve ys sym = some c)
     (init : Inputs h args) :

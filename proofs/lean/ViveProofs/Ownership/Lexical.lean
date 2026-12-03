@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Prefixes
+import ViveProofs.Ownership.Divergence
 
 /-!
 # Lexical derivations for owners, host views and framed calls
@@ -101,6 +103,27 @@ respectively. The tree theorem permits nondeterministic suppliers.
 `Exact.Certificate.history_iff` projects the direct replies of the
 root in order. `Exact.produces_recorded` and `Exact.emits_recorded`
 recover the ordinary results by existentially quantifying the tree.
+
+`Exact.Certificate.request_iff` covers a prepared request before
+the supplier responds. It equates `Exact.Asks` with a raw
+`Marked.Observes` prefix, preserving its public reply history,
+next target, arguments, memory and provider state. A prefix ending
+inside a retained helper uses `Exact.Paths.Reach`. Completed calls
+contribute their full public trees and intermediate states. A descent
+keeps the current call pending and follows its selected helper.
+`Exact.Certificate.prefix_iff` identifies the same finite sequence
+of responses and descents in the selected graph.
+`Exact.Certificate.located` provides the reached physical frame and
+a `Provider.Prefix` from the actual invocation.
+
+`ViveProofs.Ownership.Divergence.lexical_iff` equates lexical
+may-divergence with the existence of an infinite serial Reference
+instruction stream from the same inputs. It follows an infinite
+sequence of responses and descents, or reaches an opaque local
+worker that supplies its own infinite execution. Native replies
+are atomic and may be nondeterministic. The source predicate also
+admits an infinite search for the next action. Certification
+establishes that this search finishes at every retained focus.
 
 `Exact.Tree.demands` lists the opaque transitions in execution order.
 Each has the name and arguments, the states at the call, the outcome,

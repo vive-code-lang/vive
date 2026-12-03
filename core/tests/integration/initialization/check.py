@@ -35,6 +35,7 @@ bool vive_filled(uint64_t, uint64_t *);
 bool vive_partial(uint64_t, uint64_t *);
 bool vive_gap(uint64_t, uint64_t *);
 bool vive_mostly_zero(uint64_t, uint64_t *);
+bool vive_large(uint64_t *);
 int main(void) {
     for (uint64_t mode = 0; mode <= 1; ++mode) {
         uint64_t n = 99;
@@ -47,8 +48,9 @@ int main(void) {
         assert(vive_gap(i,&n) && n==expected[i]);
         assert(vive_mostly_zero(i,&n) && n==(i==5 ? 10 : 0));
     }
-    refuse=1;
     uint64_t n=99;
+    assert(!vive_large(&n) && n==99);
+    refuse=1;
     assert(!vive_filled(0,&n) && n==99);
     assert(!vive_partial(0,&n) && n==99);
 #ifdef ALLOW_OVERWRITE
@@ -63,13 +65,16 @@ with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)
     (work / "hooks.h").write_text(HOOKS)
     (work / "driver.c").write_text(DRIVER)
-    for name in ("filled", "partial", "gap", "mostly_zero"):
-        with (work / f"{name}.c").open("w") as output:
+    sources = []
+    for name in ("filled", "partial", "gap", "mostly_zero", "large"):
+        source = work / f"{name}.c"
+        with source.open("w") as output:
             subprocess.run([ISSUER, "export", HERE / "owners.vive", name, f"vive_{name}"],
                            stdout=output, check=True)
+        sources.append(source)
     for flags in ([], ["-DALLOW_OVERWRITE"]):
-        subprocess.run([CC, "-O2", "-I", CORE / "runtime", "-include", work / "hooks.h", *flags,
-                        work / "filled.c", work / "partial.c", work / "gap.c", work / "mostly_zero.c", work / "driver.c", "-o", work / "run"],
+        subprocess.run([CC, "-O2", "-Werror", "-I", CORE / "runtime", "-include", work / "hooks.h", *flags,
+                        *sources, work / "driver.c", "-o", work / "run"],
                        check=True)
         subprocess.run([work / "run"], check=True)
 print("Both allocator policies preserved all initialization and refusal observations.")

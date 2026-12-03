@@ -7,6 +7,7 @@ import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Lookup.Checked
 import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
@@ -156,6 +157,14 @@ the table and body indices at each output position. `Named.provider`
 locates every copied member in its selected file. `following` and
 `restored` prove the emitted arithmetic matches the state tracked
 by collection, including restoration after an imported instance.
+`Family.Lookup.expand_iff` gives the exact code vocabulary block,
+search keys, standard template and ordered rows emitted for a lookup.
+`keys_iff` proves the labels come from numbered UTF-8 names or the
+specified byte column, including decoding, order and uniqueness.
+`certified_iff` pairs successful source preparation with a certificate
+of the selected procedure. `Built.hit_iff` and `Built.refuses_iff`
+characterize its reference result on every input by membership among
+the byte and tag pairs supplied to table generation.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.
