@@ -104,6 +104,16 @@ later inputs begin. It reads a group into temporary results before writing
 them back. The last incomplete group runs in source order. Expanding or
 shifted writes that can reach a later input still need an overlap check.
 
+When a group stages several fields, each record's fields sit together in
+the temporary buffer. On success the worker writes them in source order,
+leaving gaps untouched. On refusal it replays the group from its first
+iteration so earlier writes remain visible.
+
+For a shift, the compiler uses the [bound at the loop header](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+if the operand stays fixed. The same slot can supply a 32-bit value to
+one loop and a full word to another. A moving cursor needs a bound that
+covers its value in each lane.
+
 A packed floating-point map may need to replay operations to preserve
 exception flags or `errno`. It restores the state from before the group,
 executes that group in order, then resumes packed execution. A single
