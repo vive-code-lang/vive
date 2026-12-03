@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Execution
+import Vive.Core.Native.ObjectC.Siblings
 
 /-!
 # Typed object operations in emitted C
@@ -21,6 +21,15 @@ bytes. A rejection preserves the incoming slots and regions. Stores
 copy exactly the declared scalar members and preserve every padding
 byte. Projection validates the whole enclosing object. Source and
 temporary padding can have arbitrary contents.
+
+`Certificate.projected` relates publication by a parsed C projection
+to a named field and its enclosing value. `Lens.reader` selects the
+same member by its source field names and array ordinal. `Lens.write`
+performs an exact logical replacement given a representable incoming
+value, and `Lens.reused` reads it through the retained descriptor.
+`Lens.sibling` and `Lens.commute` apply to any incoming carrier bits.
+They preserve a sibling's decoded value and establish identical
+allocation tables for either order of distinct member stores.
 
 The target profile has 64-bit size_t and uintptr_t, little-endian
 scalars, one-byte flags and two's-complement integers. The declaration

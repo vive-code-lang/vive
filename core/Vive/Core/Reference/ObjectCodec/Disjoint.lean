@@ -11,6 +11,29 @@ def siblings [BEq α] : List α → List α → Bool
   | i :: xs, j :: ys => i != j || siblings xs ys
   | _,_ => false
 
+/-- Selecting a different sibling gives the same result before
+    and after a logical replacement, even for an invalid suffix. -/
+theorem replace_other (h : replace whole path value = some next) (different : siblings path other) :
+    readFields next other = readFields whole other := by
+  induction path generalizing whole next other with
+  | nil => contradiction
+  | cons i path ih =>
+    cases whole <;> try contradiction
+    rename_i xs
+    cases other with
+    | nil => contradiction
+    | cons j rest =>
+      simp only [replace,bind,Option.bind_eq_some] at h
+      obtain ⟨old,found,item,edit,finish⟩ := h
+      cases finish
+      by_cases same : i = j
+      · subst j
+        have bound := (List.getElem?_eq_some_iff.mp found).1
+        have get : (xs.set i item)[i]? = some item := by simp [bound]
+        rw [field_lookup get,field_lookup found]
+        exact ih edit (by simpa [siblings] using different)
+      · simp [readFields,List.foldlM_cons,same]
+
 theorem Path.siblings (x : Path p xs s a) (y : Path p ys t b) (layout : aligned p) (different : ObjectCodec.siblings xs ys) :
     a + s.layout.size ≤ b ∨ b + t.layout.size ≤ a := by
   induction x generalizing ys t b with
