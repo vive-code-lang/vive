@@ -5,6 +5,7 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
+import ViveProofs.Parser.Family.Grammar.Declared
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
@@ -116,6 +117,11 @@ reads of named family and fragment headers and their applications.
 The resulting document fixes the template and context. For distinct
 formal names, `Document.bindings` recovers a one-to-one association
 between formal and actual positions with an exact environment lookup.
+`Family.Form.header_syntax` and `application_syntax` project the
+entire consumed stream onto its maintained EBNF production under
+one per-edition schema. Every argument retains its lexical class,
+including the member of a qualified symbol. A scanned code reference
+consists of separate tokens before substitution.
 `signature_checked` and `application_checked` give located diagnostics
 for malformed inputs.
 `Captured.authored` identifies the exact indexed LF-delimited source

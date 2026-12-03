@@ -78,13 +78,13 @@ theorem transmitted (h : Holds claims s) (step : Call g root mode policy i s j t
     exact List.mem_filterMap.mpr ⟨_,member site,by simp [forwardCall,Thunk.get,ok]⟩
 
 def inputs (g : Checked) (root : String) (plan : Thunk CallFrame.Plan) :=
-  Analysis.forward (names g root).length [] join (sends g root plan)
+  propagate (names g root).length [] (sends g root plan)
 
 theorem arrivals (h : Provider.Arrival g policy (mode.grant g) q initial f start) (entry : g.findProc? root = some q) :
     ∃ args, atPC (inputs g root (Optimization.preserved g mode)) (index g root f.decl.name) = some args ∧ Holds args start := by
   cases found : inputs g root (Optimization.preserved g mode)
   · exact ⟨[],rfl,empty start⟩
-  · exact Analysis.closed_facts_on_visit (Analysis.forward_closed found) (empty _) merged
+  · exact Analysis.closed_facts_on_visit (Intervals.closed found) (empty _) merged
       (fun valid step => transmitted valid step) (called h entry).2
 
 /-- The outer option records whether any path enters the worker.

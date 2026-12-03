@@ -1,0 +1,61 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+/-! The physical syntax shared by nominal declaration admission
+    and Surface field projection. -/
+namespace Vive.Source
+
+/-- Record modifiers shared by declaration admission and field projection. -/
+def recordModifiers (source : List String) : Bool × Bool × List String :=
+  let (isPrivate, words) := match source with
+    | "sealed" :: "variant" :: rest => (true, "variant" :: rest)
+    | "private" :: rest => (true, rest)
+    | rest => (false, rest)
+  match words with
+  | "mobile" :: rest => (isPrivate, true, rest)
+  | rest => (isPrivate, false, rest)
+
+/-- Split the optional borrow origin and derivations from the record's
+    field declarations. Both the checked frontend and Surface place lookup
+    consume this spelling. -/
+structure RecordMembers where
+  anchor : Option String := none
+  viaField : Option String := none
+  paired : Option (String × String) := none
+  fields : List String
+  derives : List String := []
+  reprC : Bool := false
+  alignment : Option String := none
+  allocator : Option (String × String) := none
+  deriving Inhabited
+
+namespace RecordMembers
+
+def representation : List String → Bool × List String
+  | "repr" :: "C" :: rest => (true, rest)
+  | rest => (false, rest)
+
+def align : List String → Option String × List String
+  | "align" :: n :: rest => (some n, rest)
+  | rest => (none, rest)
+
+def allocate : List String → Option (String × String) × List String
+  | "allocator" :: "c" :: create :: release :: rest => (some (create, release), rest)
+  | rest => (none, rest)
+
+def origins : List String → Option String × Option String × Option (String × String) × List String
+  | "anchored" :: root :: "via" :: field :: rest => (some root, some field, none, rest)
+  | "anchored" :: root :: rest => (some root, none, none, rest)
+  | "paired" :: lhs :: rhs :: rest => (none, none, some (lhs,rhs), rest)
+  | rest => (none, none, none, rest)
+
+end RecordMembers
+
+def recordMembers (source : List String) : RecordMembers :=
+  let (reprC, source) := RecordMembers.representation source
+  let (alignment, source) := RecordMembers.align source
+  let (allocator, source) := RecordMembers.allocate source
+  let (anchor, viaField, paired, body) := RecordMembers.origins source
+  let (fields, derives) := body.span (· != "derive")
+  ⟨anchor, viaField, paired, fields, derives, reprC, alignment, allocator⟩
+
+end Vive.Source
