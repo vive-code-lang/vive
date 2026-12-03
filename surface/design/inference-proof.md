@@ -383,6 +383,22 @@ identifies the original declaration at the end of the chain whose effect
 tokens reach the alias. This includes the distinction between omission
 and `!{}`. The function still calls its immediate target.
 
+The logical package resolver carries a token array in each member
+signature. `Package.member_name_iff` proves that its physical keys
+identify the full package, module and procedure names, including
+Unicode spellings. `Package.resolve_iff` characterizes lookup through
+a finite chain of visible imports, removing supplied parameters in
+order and requalifying the exposed types. Its memoization preserves
+the selected member, and `Package.cycle` excludes a cyclic chain.
+`Package.close_exports_iff` requires a derivation for each requested
+alias. `Package.exported_effects` follows the exported member to the
+public terminal whose effect tokens it inherits. These theorems take
+a coherent name table containing the input modules under their origins.
+`Package.prepared_scope` constructs those facts when registering
+modules with distinct origins in an existing coherent scope.
+[Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
+[Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
+
 The [annotation reader](../../proofs/lean/ViveProofs/Parser/Declarations/Effects.lean)
 accepts omission, `!{}` and `!{spawn}`, retaining the source location of
 the grant. `EffectDiagnostics.outcome` covers every input cursor, and
