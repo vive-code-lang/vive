@@ -37,3 +37,13 @@ run_cmd
   -- family changes its position in the intermediate source text.
   let algebra ← Vive.Source.load "../../core/bench/set-algebra/trace.vive"
   discard <| IO.ofExcept (Diagnostics.certify algebra "set_trace")
+
+run_cmd
+  let dispatch ← Vive.Source.load "../../core/examples/dispatch.vive"
+  let (path,source) := dispatch.texts.head!
+  let text := source.replace "in write7 write11 with" "in write7 missing with"
+  let number := (text.splitOn "\n").findIdx (·.trim.startsWith "dispatch ") + 1
+  let .error msg := Vive.Compiler.fromFiles {texts := [(path,text)]}
+    | throwError "accepted an unknown dispatch target"
+  unless msg == s!"{path}:{number}: unknown procedure 'missing'" do
+    throwError "incorrect dispatch diagnostic {msg}"
