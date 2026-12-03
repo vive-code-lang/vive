@@ -14,7 +14,7 @@ variable {id : UInt64} {oracle : Oracle σ} {bank : σ → Bank}
 def acquired (id : UInt64) (item : Value) : Slots := #[none,some (guardValue id),some item]
 def restored (id : UInt64) : Slots := #[none,none,some (handle id)]
 
-private theorem reveal {want : Slots} (obs : visible want.size stop = .returned ok want) :
+theorem reveal {want : Slots} (obs : visible want.size stop = .returned ok want) :
     ∃ raw, stop = .returned ok raw ∧ Prefix want raw := by
   cases stop with
   | fault => contradiction
