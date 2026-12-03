@@ -106,6 +106,25 @@ theorem repeatedGroup (b : Body files root name RepeatedGroup)
 
 end Repeated
 
+section Preserving
+open Vive.Core.Reference.Library.TaskGroup.Preserving (job Observed)
+open ViveProofs.Protocols.Library (PreservingGroup)
+
+theorem preservingGroup (b : Body files root name PreservingGroup)
+    (raw : Contract b.protocol.group_.methods x (replies (context b.program cfg x.policy admit)
+      d load (boot b x seed).1 ((boot b x seed).2,before) ticks))
+    (paused : waits (context b.program cfg x.policy admit) d load (boot b x seed).1 ((boot b x seed).2,before) ticks)
+    (live : Vive.Core.Reference.Library.TaskGroup.Group.live x (load before) clones flag)
+    {xs : Array UInt64} (jobs : x.jobs = xs.map job)
+    (run : Interleaving.Hosted.run d b.program cfg x.policy (boot b x seed).1 ((boot b x seed).2,before) ticks admit =
+      .ok (.returned (.returned true slots) grants banks,v,after)) :
+    Observed b.protocol x xs (load before) clones flag slots (load after) := by
+  let e : Session σ := context b.program cfg x.policy admit
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) live jobs rfl rfl rfl (observed_run (e := e) run)
+
+end Preserving
+
 section Checksum
 open Vive.Core.Reference.Library.TaskGroup
 

@@ -155,6 +155,15 @@ private def repeated (t : Reference.Library.TaskGroup.Repeated.Plan p q) (info :
       s!"On a two-word job (x,n), the task applies {op} n times. It always returns success within {t.cost 0} steps for zero rounds or {t.cost 1} + {t.next.cost.fixed} × (n − 1) steps for positive n",
       "For a clear token and an array of these jobs, every successful hosted group returns all corresponding iterates in original order, an empty queue and the original provider store. The job shape satisfies the callback layout by construction"] }
 
+private def preserving (t : Reference.Library.TaskGroup.Preserving.Plan p q) (info : Details) : Details :=
+  let ns := "Vive.Core.Reference.Library.TaskGroup.Preserving."
+  { info with
+    theorems := info.theorems ++ ["Plan.returns","Plan.portion","Linked.executed","reassemble"].map (ns ++ ·)
+    claims := info.claims ++ [
+      s!"The task returns its original one-word job record. The error exit occurs exactly on {t.bad}. Its checked paths take at most {max (t.path true).cost.fixed (t.path false).cost.fixed} machine steps",
+      "On any successful group each input record appears exactly once at its original index across the remaining queue and the tagged result array. Combining them recovers the original array for every schedule",
+      s!"A live token ends set exactly when it started set or the jobs include {t.bad}. An initially set token preserves the entire queue. A newly set token has an error from a matching job in the processed suffix"] }
+
 private def checksum (s : Reference.Library.TaskGroup.Checksum.Plan src p q) : Details :=
   let f := s.methods
   let jobs := [f.fresh.method.proc,f.submit.proc,f.linked.group_.methods.dispatch.lane.method.proc,f.release.method.proc]
@@ -195,6 +204,7 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
       assumptions := serial.assumptions ++ [
         "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
     if let some c := Reference.Library.TaskGroup.Repeated.link? ⟨l,plan⟩ then return repeated c.task info
+    if let some c := Reference.Library.TaskGroup.Preserving.link? ⟨l,plan⟩ then return preserving c.task info
     return info
   return serial
 
