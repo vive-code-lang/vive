@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Reader
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
 
 /-!
 # Lexical derivations for owners and host views
@@ -34,9 +34,22 @@ equality of their byte ranges, including views in different regions.
 Unsigned division checks the divisor. A shift checks the count,
 and a left shift checks whether the result fits the word.
 
-The `equivalence` direction identifies lexical profiles with both
-implications. The converse for owning declarations calls for
-constructing a physical run from a lexical derivation.
+The `equivalence` direction also constructs a physical invocation from
+a finite lexical derivation. `Lexical.Owned.Exact.Runs` computes each
+request from the source protocol, the declared parameter roles and the
+public part of each earlier reply. A source helper runs recursively.
+External calls use their supplied response. The visible result lanes
+of a value definition start after its parameter lanes. Their full
+width comes from the source result type, as stated by
+`Exact.Certificate.projection`.
+
+`Certificate.equivalence` checks the stronger protocol for the whole
+family. A rank decreases on the intervening silent transitions.
+`Exact.Member.locate` finds the physical request or return matching
+the next source action. `Exact.Certificate.emits_iff` equates
+`Exact.Produces` with the existence of a serial Reference return with
+that outcome, exact public result, memory and provider state. Both
+directions use the typed input and native response conditions above.
 -/
 namespace ViveProofs.Ownership.Lexical
 open Vive.Core Reference Vive.Compiler.Correspondence
@@ -62,5 +75,9 @@ theorem Certificate.backward (cert : Certificate input catalog name)
     Owned.Produces (Owned.program catalog cert.named cert.graph.records)
       (Owned.External cert.graph policy oracle) name args m h ok slots n k :=
   cert.family.backward inputs provider run
+
+def Certificate.equivalence (cert : Certificate input catalog name) :
+    Result (Owned.Exact.Certificate catalog cert.graph cert.named name) :=
+  Owned.Exact.upgrade cert.family
 
 end ViveProofs.Ownership.Lexical
