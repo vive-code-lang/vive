@@ -327,7 +327,7 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     let body := decl.body.map line
     if words.head? != some "import" then declarations := true
     match words with
-    | "frame" :: _ => pure ()
+    | "frame" :: _ | "codes" :: _ :: _ => pure ()
     | ["import", dep] =>
       if let .ok lib := Vive.Std.Library.resolve dep then
         if declarations then throw s!"{loc}: imports must precede declarations"
@@ -446,6 +446,10 @@ structure SourceDeclarations where
   byteLayouts : List ByteFields
 
 private def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
+    let codes := modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
+      if d.header.words.head? == some "codes" then some d.header.words else none
+    distinct "code family" (codes.filterMap (·[1]?))
+    distinct "code macro" (codes.filterMap (·[3]?))
     let files ← modules.mapM parseModule
     let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
@@ -504,7 +508,7 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
   let all ← Frontend.Layouts.resolve (modules ++ imports)
   let own := all.take modules.length
   let vocabulary := fun (d : Vive.Source.Declaration) =>
-    ["frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains (d.words.headD "")
+    ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains (d.words.headD "")
   let imported := (all.drop modules.length).map fun m =>
     {m with declarations := m.declarations.filter vocabulary}
   let header := fun (d : Vive.Source.Declaration) => do

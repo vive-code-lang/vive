@@ -641,11 +641,11 @@ namespace Logical
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") : Except String (Array Source.Declaration) := do
+    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {}) : Except String (Array Source.Declaration) := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let logical ← h.exits arithmetic qualifier
-  let tokens ← h.body path source firstLine
+  let tokens ← h.body path source firstLine codes
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []

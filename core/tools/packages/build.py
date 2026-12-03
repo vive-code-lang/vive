@@ -25,6 +25,21 @@ from manifest import encode, lock, resolve
 CORE = Path(__file__).resolve().parents[2]
 
 
+def code_macros(headers):
+    for module in headers:
+        for declaration in module["declarations"]:
+            words = declaration["header"]["words"]
+            if words[:1] != ["codes"] or len(words) != 4:
+                continue
+            members = [name for row in declaration["body"] for name in row["words"]]
+            parameter = "ITEM"
+            while parameter in members:
+                parameter += "_"
+            lines = [f"#define {words[3]}({parameter})"]
+            lines.extend(f"  {parameter}({name}, {i})" for i, name in enumerate(members))
+            yield (" \\\n".join(lines) + "\n").encode()
+
+
 def apple_target(target):
     return ("apple" in target or "darwin" in target) if target else sys.platform == "darwin"
 
@@ -333,7 +348,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
     fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
-    header = b"#pragma once\n" + b"\n".join(fragments)
+    codes = code_macros(m for pkg in packages for m in images.header(pkg)["headers"])
+    header = b"#pragma once\n" + b"\n".join([*fragments, *codes])
     if args.program:
         (work / "program-entry.h").write_bytes(header)
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):

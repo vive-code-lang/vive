@@ -133,7 +133,7 @@ private def logical (schemas : Thunk (Result Layouts)) (environment : Source.Fra
       | "arithmetic checked" => some Source.WordArithmetic.checked
       | "arithmetic wrapping" => some Source.WordArithmetic.wrapping
       | _ => none
-    let tokens ← h.body file (String.intercalate "\n" rows) (line+1)
+    let tokens ← h.body file (String.intercalate "\n" rows) (line+1) environment.codes
     let mut imports := []
     let variants := (← schemas.get).privateVariants.getD file []
     let mut shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
@@ -242,6 +242,7 @@ private def mixedSources (files : Source.Files) (names : Definitions) (file : St
 
 private def environment (shared own : Source.FrameInterface) : Source.FrameInterface :=
   {shared with calls := shared.calls.withLocals own.calls
+               codes := shared.codes.insertMany own.codes.toList
                shapes := shared.shapes.insertMany own.shapes.toList
                tables := shared.tables.insertMany own.tables.toList}
 

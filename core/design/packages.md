@@ -132,6 +132,36 @@ fn run x y:f32 -> z:f32 = add(x, y)?
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import exposes public declarations and cannot supply a family to `instantiate`. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
+### Share integer codes with a C or C++ caller
+
+Declare the names in order in a Core source file. Ordinals start at zero and continue across lines. Append names to preserve existing values.
+
+```text
+codes Color c VIVE_CODES_COLOR
+  Red Green Blue
+end
+
+fn is_blue(tag:word) -> yes:word
+  match tag
+    Color::Red | Color::Green => 0
+    Color::Blue => 1
+    _ => fail
+```
+
+In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Import the file directly or select a package dependency that publishes the declaration.
+
+The optional `c VIVE_CODES_COLOR` names a macro in the package's generated header. Its list of names and ordinals can supply both an enum and a string table.
+
+```c
+#define MEMBER(name, value) color_##name = value,
+enum Color { VIVE_CODES_COLOR(MEMBER) };
+#undef MEMBER
+
+#define LABEL(name, value) #name,
+static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
+#undef LABEL
+```
+
 ## Build two clients of one library
 
 The [application manifest](../tests/integration/packages/application/vive.toml) exports both the guarded and direct clients of `wire`. Build the archive and header together.

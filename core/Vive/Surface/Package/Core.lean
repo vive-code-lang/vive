@@ -139,6 +139,7 @@ def linkCore (ctx : Names) (unit : Source.Module) : Result Source.Module := do
       return (← ctx.resolve ((Site.atPosition line.number line.column).token name)).text
     return {line with content}
   let ds ← unit.declarations.mapM fun d => do
+    if d.words.head? == some "codes" then return d
     let d ← d.mapCallback fun spec => do
       let n := Source.Targets.name spec
       if localNames.contains n then return spec

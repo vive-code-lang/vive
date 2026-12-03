@@ -17,6 +17,9 @@ private def familyValue : Parse String := do
   if Identifier.valid t.text then
     let mut symbol := t.text
     while ← Surface.accept "." do symbol := symbol ++ "." ++ (← Surface.identifier).text
+    if ← Surface.accept ":" then
+      Surface.expect ":"
+      symbol := symbol ++ "::" ++ (← Surface.take).text
     return symbol
   if t.text.front.isDigit then return t.text
   Surface.syntaxError t "expected a symbol, integer, or byte literal"
