@@ -73,7 +73,7 @@ theorem eval_type (got : x.eval get = some v) : x.type get = some v.ty := by
     obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp rest
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp rest; cases done
     rfl
-  | wordExtreme =>
+  | wordExtreme | wordLanes =>
     obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp got
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp rest; cases done
     rfl

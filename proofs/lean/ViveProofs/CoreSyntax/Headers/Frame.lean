@@ -1,0 +1,82 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Headers.Walk
+import ViveProofs.CoreSyntax.File.Mixed
+
+/-! The frame returned for a physical file is the result of an
+    indexed lexical header walk. Optional family expansion sets
+    the source used for cache keys and remaps callable origins. -/
+namespace ViveProofs.CoreSyntax.Headers
+open Vive.Source (Line FrameSource FrameInterface frameHeaders prepareFrame expandFrame)
+open Vive.Source.Headers (State Context)
+open Vive.Surface.Frame (TypeNames Expansion DeclarationFamilies)
+open Header (bind_iff)
+
+def start (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line) : Context :=
+  ⟨file,exports,types,locate,Vive.Source.Comments.hidden text⟩
+
+def frame (out : State) : FrameSource :=
+  let s := out.scope
+  {headers := out.headers,interfaces := out.interfaces,privateTables := s.privateTables,
+   scope := {calls := s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
+
+def Bound (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line) (p : FrameSource) :=
+  ∃ out, Collection text (start text file exports types locate) out ∧ frame out = p
+
+theorem frameHeaders_iff :
+    frameHeaders text file exports types locate = .ok p ↔ Bound text file exports types locate p := by
+  unfold frameHeaders Bound start frame
+  simp only [bind_iff,pure,Except.pure,Except.ok.injEq,collect_iff]
+
+theorem Bound.recorded (b : Bound text file exports types locate p) :
+    Recorded text (start text file exports types locate) p.headers p.interfaces := by
+  obtain ⟨out,walk,rfl⟩ := b
+  exact walk.recorded
+
+theorem Bound.logical_origin (b : Bound text file exports types locate p) (hit : p.headers[n]? = some h) :
+    let ctx := start text file exports types locate
+    exports = false ∧ ¬Comments.Masked text n ∧ ∃ r s overlay raw,
+      (Vive.Source.Rows.all text)[n-1]? = some r ∧ r.number = n ∧ Vive.Source.Bodies.logicalHead r.slice ∧
+        Read ctx s r overlay raw ∧ renamed ctx raw = h := by
+  obtain ⟨r,s,t,index,rfl,plan⟩ := b.recorded.logical _ _ hit
+  obtain ⟨visible,head,h⟩ := plan.logical
+  obtain ⟨private_,ov,raw,read,eq⟩ := h.origin
+  exact ⟨private_, fun masked => visible ((ignored_iff rfl).mpr (.inr (.inr masked))),
+    r,s,ov,raw,index,rfl,head,read,eq⟩
+
+theorem Bound.ready (b : Bound text file exports types locate p) : File.Ready text p := by
+  obtain ⟨out,walk,rfl⟩ := b
+  exact walk.recorded.aligned
+
+def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
+  {p with expansion := some e, scope := {p.scope with calls := p.scope.calls.mapOrigins e.locate}}
+
+def Prepared (text : String) (file : Option String) (families : DeclarationFamilies) (exports : Bool)
+    (types : TypeNames) (p : FrameSource) :=
+  (expandFrame file text families = .ok none ∧ Bound text file exports types id p) ∨
+    ∃ e raw, expandFrame file text families = .ok (some e) ∧ Bound e.source file exports types id raw ∧ mapped e raw = p
+
+theorem prepareFrame_iff :
+    prepareFrame text file families exports types = .ok p ↔ Prepared text file families exports types p := by
+  simp only [prepareFrame,Prepared,←frameHeaders_iff]
+  cases expandFrame file text families with
+  | error e => simp [bind,Except.bind]
+  | ok maybe =>
+    cases maybe with
+    | none => simp [bind_iff,pure,Except.pure]
+    | some e =>
+      simp only [bind_iff,pure,Except.pure,Except.ok.injEq]
+      simp [mapped,exists_and_left]
+      cases frameHeaders e.source file exports types <;> simp [Except.mapError,bind,Except.bind]
+
+def input (text : String) (p : FrameSource) := (p.expansion.map (·.source)).getD text
+
+theorem Prepared.recorded (prep : Prepared text file families exports types p) :
+    Recorded (input text p) (start (input text p) file exports types id) p.headers p.interfaces := by
+  rcases prep with ⟨_,out,walk,rfl⟩ | ⟨e,raw,_,bound,rfl⟩
+  · exact walk.recorded
+  · exact bound.recorded
+
+theorem Prepared.ready (prep : Prepared text file families exports types p) : File.Ready text p :=
+  prep.recorded.aligned
+
+end ViveProofs.CoreSyntax.Headers

@@ -35,6 +35,9 @@ def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
     let .literal d ← lap.read divisor | none
     guard (d != 0)
     return (lap.bind q (some (.literal (n / d)))).bind r (some (.literal (n % d)))
-  | op => lap.scalar ty op
+  | op => do
+    if let .scalar _ instruction := op then
+      guard (!lap.body.ambient || !instruction.arithmetic)
+    lap.scalar ty op
 
 end Vive.Core.Loops.Lanes

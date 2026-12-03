@@ -21,9 +21,10 @@ def inspectLowering (p : Checked) (l : Native.Lowering) (root : String)
     (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root) :
     Except Failure ((mode : Assumptions) × Certificate p l.graph root mode) := do
   let picks := choices l
-  if let .ok cert := validate p l.graph root frames picks then
-    return ⟨.frame,cert⟩
-  let workers ← checkProjection ⟨Inspect.declarations p,.byValue⟩ p l.graph root picks
-  return ⟨.byValue,.projected ⟨workers,← frames.get⟩⟩
+  if let .ok aligned := align p l.graph root then return ⟨.frame,.exact aligned⟩
+  let modes := if providerFree p then [Assumptions.frame,.unrestricted] else [.unrestricted,.frame]
+  for mode in modes do
+    if let .ok cert := projectWith p l.graph root frames picks mode then return ⟨mode,cert⟩
+  return ⟨.byValue,← projectWith p l.graph root frames picks .byValue⟩
 
 end Vive.Compiler.Optimization

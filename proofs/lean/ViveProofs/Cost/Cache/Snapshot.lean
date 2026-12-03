@@ -26,50 +26,10 @@ def retained (old : Previous) : Payload := ⟨old.unwind,old.occupied,old.forget
 def canonical (q : CheckedProc) : CheckedProc :=
   {q with cleanup := .explicit q.unwind,occupancy := q.occupied.map Occupancy.narrow}
 
-private theorem masks (xs : Array Nat) : (xs.map Occupancy.narrow).map Occupancy.mask = xs := by
-  rw [Array.map_map]
-  exact Array.map_id xs
-
-@[simp] theorem saved_payload (q : CheckedProc) : payload (canonical q) = payload q := by
-  unfold payload
-  have eq : (canonical q).occupied = q.occupied := masks _
-  rw [eq]
-  rfl
-
-@[simp] theorem twice (q : CheckedProc) : canonical (canonical q) = canonical q := by
-  have eq : (canonical q).occupied = q.occupied := masks _
-  unfold canonical at eq
-  unfold canonical
-  rw [eq]
-  rfl
-
-@[simp] theorem packed (q : CheckedProc) :
-    Vive.Compiler.Package.Body.pack (canonical q) = Vive.Compiler.Package.Body.pack q := by
-  have eq : (canonical q).occupied = q.occupied := masks _
-  unfold Vive.Compiler.Package.Body.pack
-  rw [eq]
-  rfl
-
-theorem unwind_at (q : CheckedProc) (pc : Nat) : (canonical q).unwindAt? pc = q.unwindAt? pc :=
-  Packages.Image.unwind_at q q.graph.calls pc
-
-theorem occupied_at (q : CheckedProc) (pc slot : Nat) : (canonical q).occupiedAt pc slot = q.occupiedAt pc slot :=
-  Packages.Image.occupied_at q q.graph.calls pc slot
-
-/-- Equal canonical values have the same entire SSA graph, per-site
-    release order and per-slot occupancy, including wide frames. -/
-structure Observations (q p : CheckedProc) : Prop where
-  graph : p.graph = q.graph
-  image : Vive.Compiler.Package.Body.pack p = Vive.Compiler.Package.Body.pack q
-  cleanup : ∀ pc, p.unwindAt? pc = q.unwindAt? pc
-  occupied : ∀ pc slot, p.occupiedAt pc slot = q.occupiedAt pc slot
-
-theorem observations (eq : canonical p = canonical q) : Observations q p := by
-  have g := congrArg CheckedProc.graph eq
-  refine ⟨g,?_,?_,?_⟩
-  · rw [←packed p,eq,packed]
-  · intro pc; rw [←unwind_at p,eq,unwind_at]
-  · intro pc i; rw [←occupied_at p,eq,occupied_at]
+/-- Exposing the cache representation preserves the entire typed frame. -/
+@[simp] theorem canonical_eq (q : CheckedProc) : canonical q = q := by
+  unfold canonical CheckedProc.unwind CheckedProc.occupied
+  rw [Cleanup.explicit_rows,Occupancy.unpacked]
 
 structure Source (c : Bodies) (b : Body) (q : CheckedProc) : Prop where
   decl : q.decl = b.decl
@@ -89,7 +49,8 @@ theorem source (done : c.admit b plan = .ok q) : Source c b q := by
 def recreate (c : Bodies) (b : Body) (data : Payload) :=
   {CheckedProc.ofCode b.decl b.code data.unwind data.occupied c.signatures with implicitForgets := data.forgets}
 
-theorem recreated (ready : Source c b q) : recreate c b (payload q) = canonical q := by
+theorem recreated (ready : Source c b q) : recreate c b (payload q) = q := by
+  conv => rhs; rw [←canonical_eq q]
   unfold recreate canonical payload
   simp only [CheckedProc.ofCode,CheckedProc.ofFrame,ready.decl,ready.graph,ready.raw]
 
@@ -108,7 +69,7 @@ theorem restore_source (hit : restored c (packageMemo identity saved f) b = some
     signature table and allocated code are unnecessary for replay. -/
 theorem restore_eq (hit : restored c (packageMemo identity saved f) b = some cached)
     (prior : saved[b.decl.name]? = some old) (done : c.admit b (c.plan b) = .ok fresh)
-    (same : retained old = payload fresh) : cached = canonical fresh := by
+    (same : retained old = payload fresh) : cached = fresh := by
   obtain ⟨old',found,rfl⟩ := restore_source (identity := identity) (f := f) hit
   cases Option.some.inj (found.symm.trans prior)
   rw [same,recreated (source done)]

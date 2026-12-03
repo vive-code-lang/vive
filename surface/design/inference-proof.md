@@ -102,6 +102,36 @@ proves the substitution succeeds, every binder position names that
 argument, and every fixed position keeps its type. These results end
 at the closed declaration, before its body is checked. [Lexical relation](../../proofs/lean/ViveProofs/Surface/Rewrite/Tree.lean) · [Substitution](../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean) · [Instance signature](../../proofs/lean/ViveProofs/Inference/Templates/Instances.lean)
 
+### From requests to checked workers
+
+A template call puts a numeric requirement on a fresh variable, then
+checks its arguments and records a request. Lean proves that every
+request in the production queue has this requirement. After the solver
+succeeds, every assignment satisfying its equations gives the request
+variable the same declared numeric domain. This property holds for
+all accepted bodies, including requests introduced while checking
+an instance. [Numeric arguments](../../proofs/lean/ViveProofs/Inference/Templates/Numeric.lean)
+
+Once the compiler reaches the queue, `checkPrepared_finite` proves it
+reaches an actual stop or diagnostic in finitely many steps. A new
+instance consumes a previously unseen pair from the finite set of
+scheme names and domains. It can add requests. Reuse leaves the queue
+intact and advances the cursor. The termination proof uses these two
+counts lexicographically, including for recursive schemes. [Finite queue](../../proofs/lean/ViveProofs/Inference/Templates/Termination.lean)
+
+`Templates.checkProgram_instances` relates the actual queue to the
+checked module. Two requests share a worker exactly when both the
+declaration name and the nominal argument are equal. `Report.workers`
+gives one additional function per distinct pair, in first-request
+order. Its private declaration is the authored lexical substitution,
+and its checked input and result types match the closed header.
+`Report.origin_iff` identifies the original declaration, binder,
+argument and ordered requesting sites in the module’s instance table.
+Every private scheme needs a request. Public schemes can be unused.
+These theorems start from successful checking of the resolved units.
+The source model below describes the equations before ordinary body
+checking for its specified grammar. [Module theorem](../../proofs/lean/ViveProofs/Inference/Templates/Program.lean) · [Worker and origin queries](../../proofs/lean/ViveProofs/Inference/Templates/Origins.lean)
+
 ### Private signatures by source position
 
 For a resolved group of helpers, assign a nominal type to each parameter
@@ -254,8 +284,10 @@ launch plan directly from its authored statements. The linked plan has
 the same child order, optional foreground binder, exact argument arrays
 and mutable partition. Each call at its authored site selects a checked
 target whose transitive helpers satisfy the worker policy. In a readonly
-scope, the original arguments meet the shared-root rule. The theorem
-covers non-template statement bodies in ordinary frontend admission.
+scope, the original arguments meet the shared-root rule. The continuation
+obeys its scope’s read and write policy, and `authored_control` applies
+the parent’s setup and subsequent access modes to the original statements.
+These results cover non-template statement bodies in ordinary frontend admission.
 [Source workers](../../proofs/lean/ViveProofs/Scheduling/Workers/Source.lean) ·
 [Plan correspondence](../../proofs/lean/ViveProofs/Scheduling/Workers/Source/Plan.lean)
 

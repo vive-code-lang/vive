@@ -320,6 +320,23 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let (members,program) ← unit "codes Kind
+  Red
+end
+fn copy x:word -> y:word = x
+fn probe() -> out:word
+  static for k in Kind
+    invoke copy 7 out ?
+  return out"
+  framedEdits (fileCatalog members program) program [("probe","7","8")]
+  let (scope,workers) ← unit "namespace ns # local calls
+arithmetic wrapping # increment modulo the word width
+fn increment(val x:word) -> y:word
+  y = x + 1
+fn probe(val x:word) -> y:word
+  y = increment(x)
+  y = y + 1"
+  framedEdits (fileCatalog scope workers) workers [("ns_probe","1","2")]
   let files ← Source.load "tests/integration/source_forms/frame_places.vive"
   let p ← IO.ofExcept (Compiler.fromFiles files)
   framedEdits (fileCatalog files p) p
@@ -387,7 +404,12 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
   framedEdits (fileCatalog editor r) r [("put", "17", "18")]
   let input ← Source.load "tests/integration/objects/storage.vive"
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
-  framedEdits (fileCatalog input buffers) buffers [("set_item", "17", "18")]
+  let catalog := fileCatalog input buffers
+  framedEdits catalog buffers [("set_item", "17", "18")]
+  for q in buffers.procs do
+    if q.decl.name.startsWith "_exchange_" then
+      let .framed body ← IO.ofExcept (catalog.retained q.decl.name) | throw (IO.userError q.decl.name)
+      discard <| IO.ofExcept (Framed.script body buffers q.decl.name q.decl.origin)
   let input ← Source.load "tests/integration/ambient_f32/policy.vive"
   let floats ← IO.ofExcept (Compiler.fromFiles input)
   framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]

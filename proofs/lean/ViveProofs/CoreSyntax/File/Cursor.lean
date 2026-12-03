@@ -40,20 +40,24 @@ theorem CursorAt.index (h : CursorAt text c) (inside : c.byte < text.utf8ByteSiz
 theorem CursorAt.authored (h : CursorAt text c) (inside : c.byte < text.utf8ByteSize) : Authored text (c.row text) :=
   (lookup (h.index inside)).2
 
-theorem CursorAt.seek (h : CursorAt text c) : CursorAt text (Vive.Source.Rows.seek text pred c).1 := by
-  rw [Vive.Source.Rows.seek]
+theorem CursorAt.seekBy (h : CursorAt text c) (step : Row → α → Option α) (s : α) :
+    CursorAt text (Vive.Source.Rows.seekBy text step c s).1 := by
+  rw [Vive.Source.Rows.seekBy]
   split
   · rename_i inside
     dsimp only
     split
     · exact h
-    · exact (h.next inside).seek
+    · exact (h.next inside).seekBy step _
   · exact h
 termination_by text.utf8ByteSize-c.byte
 decreasing_by
   have := Vive.Source.Rows.lineEnd_ge text c.byte
   simp only [Cursor.row,Row.after]
   omega
+
+theorem CursorAt.seek (h : CursorAt text c) : CursorAt text (Vive.Source.Rows.seek text pred c).1 :=
+  h.seekBy _ _
 
 theorem CursorAt.same (a : CursorAt text c) (b : CursorAt text d) (eq : c.number = d.number) : c = d := by
   induction a generalizing d with

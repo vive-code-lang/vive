@@ -68,6 +68,9 @@ structure Part where
   effects : Option CallSummary
   access : Access
 
+def Placement.localImports (layout : Placement) (member : String) :=
+  layout.localRoots.contains member && layout.convention.fresh member
+
 def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.HashSet String)
     (member n : String) : Part :=
   let q := layout.workers.byName[n]!
@@ -75,7 +78,8 @@ def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.
   if shared && !copies.contains n then
     let fact := layout.facts.read n
     -- A byte-view leaf can become profitable to inline without changing its ABI.
-    let watch := options.inlineCalls && q.decl.args.any (·.ty.isByteView)
+    let watch := (options.inlineCalls && q.decl.args.any (·.ty.isByteView)) ||
+      (options.optimize && layout.localImports member && q.decl.cold)
     ⟨n,fact.body,[],some fact.effects,.signature watch⟩
   else
     -- Keep a distinct definition for Clang to record the inline call chain.
@@ -107,7 +111,8 @@ def UnitContent.add (out : UnitContent) (part : Part) : UnitContent :=
               imports := imports ++ (if copied then n :: out.imports else out.imports)}
 
 def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : Std.HashSet String × ImportReads :=
-  if optimize then
+  if optimize && layout.localImports member then (layout.localCopies.get, {})
+  else if optimize then
     (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none) layout.boundaries member).run {}
   else ({}, {})
 

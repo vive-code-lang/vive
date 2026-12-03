@@ -110,6 +110,45 @@ inductive Observes (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle 
         (restoreArgs (moveArgs s args) args (restoreParents parents out.slots)) out.mem mid trace point n k) :
       Observes p policy oracle q pc s m h (⟨.procedure name, actual, out.ok, out.slots⟩ :: trace) point n k
 
+/-- The number of local frame transitions before an observation. A
+completed child invocation contributes one caller transition. This
+index supports induction through even a silent lexical backedge. -/
+inductive Depth {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ} :
+    {q : CheckedProc} → {pc : Nat} → {s : Slots} → {m : Memory} → {h : σ} → {trace : List Exchange} →
+    {point : Observation} → {n : Memory} → {k : σ} → Observes p policy oracle q pc s m h trace point n k → Nat → Prop where
+  | request : Depth (.request site pre) 0
+  | release : Depth (.release site mark live) 0
+  | ret : Depth (.ret site) 0
+  | jump (later : Depth tail d) : Depth (.jump site tail) (d+1)
+  | op (later : Depth tail d) : Depth (.op site ran tail) (d+1)
+  | denied (later : Depth tail d) : Depth (.denied site no tail) (d+1)
+  | call (later : Depth tail d) : Depth (.call site pre target local_ body tail) (d+1)
+  | native (later : Depth tail d) : Depth (.native site pre target leaf reply tail) (d+1)
+
+theorem Observes.sized (run : Observes p policy oracle q pc s m h trace point n k) : ∃ d, Depth run d := by
+  induction run with
+  | request site pre =>
+    exact ⟨_,.request (site := site) (pre := pre)⟩
+  | release site mark live =>
+    exact ⟨_,.release (site := site) (mark := mark) (live := live)⟩
+  | ret site =>
+    exact ⟨_,.ret (site := site)⟩
+  | jump site _ ih =>
+    obtain ⟨_,h⟩ := ih
+    exact ⟨_,.jump (site := site) h⟩
+  | op site ran _ ih =>
+    obtain ⟨_,h⟩ := ih
+    exact ⟨_,.op (site := site) (ran := ran) h⟩
+  | denied site no _ ih =>
+    obtain ⟨_,h⟩ := ih
+    exact ⟨_,.denied (site := site) (no := no) h⟩
+  | call site pre target local_ body _ _ ih =>
+    obtain ⟨_,h⟩ := ih
+    exact ⟨_,.call (site := site) (pre := pre) (target := target) (local_ := local_) (body := body) h⟩
+  | native site pre target leaf reply _ ih =>
+    obtain ⟨_,h⟩ := ih
+    exact ⟨_,.native (site := site) (pre := pre) (target := target) (leaf := leaf) (reply := reply) h⟩
+
 /-- A complete invocation, observed at its ordinary return. -/
 abbrev History (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (q : CheckedProc) (pc : Nat) (slots : Slots) (m : Memory) (h : σ)

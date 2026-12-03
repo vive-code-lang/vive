@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Retained.Binding
-import ViveProofs.Parser.Layout.Retained.Owners
+import ViveProofs.Parser.Layout.Retained.Scope
 import ViveProofs.CoreSyntax.Logical.Capture
 
 /-! Provenance of the lexical tokens selected by a captured
@@ -44,17 +44,22 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = snapshot.names.types
   source : Body h file (contents snapshot.text line) (line+1) codes owner.body.tokens
-  exits : ∃ mode scopeName exits, h.exits mode scopeName = .ok exits ∧ owner.body.logical = some exits
+  ambientExits : ∃ exits, h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = .ok exits ∧
+    owner.body.logical = some exits
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
+
+theorem AtHeader.exits (source : AtHeader snapshot file codes resolve line h owner) :
+    ∃ mode scopeName exits, h.exits mode scopeName = .ok exits ∧ owner.body.logical = some exits :=
+  ⟨_,_,source.ambientExits⟩
 
 def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) :=
   if direct then worker = owner else Helper file proc owner worker
 
 theorem candidate_read (ok : candidate schemas environment file proc captured resolve
-    (all captured.text) direct (line,h) = .ok (some authored)) :
+    (all captured.text) (Vive.Source.Comments.hidden captured.text) direct (line,h) = .ok (some authored)) :
     ∃ owner worker, AtHeader captured file environment.codes resolve line h owner ∧
-      Selected file proc direct owner worker ∧ authored = .framed worker := by
+      Selected file proc.name direct owner worker ∧ authored = .framed worker := by
   unfold candidate at ok
   dsimp only at ok
   split at ok
@@ -70,19 +75,21 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨tokens,b,ok⟩ := bind_ok ok
-      obtain ⟨scope,_,ok⟩ := bind_ok ok
+      obtain ⟨scope,readScope,ok⟩ := bind_ok ok
       obtain ⟨exits,e,ok⟩ := bind_ok ok
       obtain ⟨owner,made,ok⟩ := bind_ok ok
+      obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
+      rw [arithmetic,prefix_] at e
       have k := bound made
       obtain ⟨number,span⟩ := numbered indexed
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
       have at_ : AtHeader captured file environment.codes resolve line h owner :=
         ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           by rw [k.body,text,←number]; exact (body_iff h).mp b,
-          ⟨scope.arithmetic,scope.qualifier,exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
+          ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
-      · obtain ⟨worker,eq,helper⟩ := lifted_iff.mp ok
+      · obtain ⟨worker,eq,helper⟩ := (lifted_iff.mp ok).2
         exact ⟨owner,worker,at_,helper,eq⟩
       · cases ok
         exact ⟨owner,owner,at_,rfl,rfl⟩
@@ -145,7 +152,7 @@ theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
   exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot resolve = .ok (some authored)) :
-    ∃ s, authored = .framed s ∧ Captured snapshot file proc environment.codes resolve s := by
+    ∃ s, authored = .framed s ∧ Captured snapshot file proc.name environment.codes resolve s := by
   unfold LogicalSource.find at ok
   dsimp only at ok
   split at ok
@@ -157,7 +164,7 @@ theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot r
     have same : worker = owner := own
     subst worker
     obtain ⟨d,_,decl,_⟩ := site.signature
-    have picked : Route file proc owner owner := by
+    have picked : Route file proc.name owner owner := by
       refine .direct (site.declaration ▸ decl) ?_
       rw [site.names]
       simpa [targets,decl] using hit
@@ -165,7 +172,7 @@ theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot r
   · obtain ⟨⟨i,h⟩,first,ok⟩ := (search _ _).mp ok
     obtain ⟨owner,worker,site,helper,eq⟩ := candidate_read ok
     have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp first.member
-    have route : Route file proc owner worker := .helper helper
+    have route : Route file proc.name owner worker := .helper helper
     exact ⟨worker,eq,i,h,owner,mem,site,route.bare site.unprojected⟩
 
 end ViveProofs.Parser.Layout.Retained

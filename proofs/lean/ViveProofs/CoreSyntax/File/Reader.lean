@@ -6,8 +6,21 @@ import ViveProofs.CoreSyntax.Header.Clauses
     A reader consuming each row once has the ordinary finite list
     semantics, including the exact position of the first matching row. -/
 namespace ViveProofs.CoreSyntax.File
-open Vive.Source.Rows (Cursor Row Extent seek foldM)
+open Vive.Source.Rows (Cursor Row Extent seek seekBy foldM)
 open Header (bind_iff)
+
+def findBy (step : Row → α → Option α) (c : Cursor) (s : α) : List Row → Cursor × Option Row
+  | [] => (c,none)
+  | r :: rows => match step r s with
+    | none => (c,some r)
+    | some next => findBy step r.after next rows
+
+theorem Trace.seekBy_eq (trace : Trace text c rows end_) (step : Row → α → Option α) (s : α) :
+    seekBy text step c s = findBy step c s rows := by
+  induction trace generalizing s with
+  | eof end_ => rw [seekBy,dif_neg (Nat.not_lt.mpr end_)]; rfl
+  | step inside first _ ih =>
+    rw [seekBy,dif_pos inside,first,findBy]; simp only [ih]; rfl
 
 def find (pred : Substring → Bool) (c : Cursor) : List Row → Cursor × Option Row
   | [] => (c,none)
@@ -15,10 +28,11 @@ def find (pred : Substring → Bool) (c : Cursor) : List Row → Cursor × Optio
 
 theorem Trace.seek_eq (trace : Trace s c rows end_) : seek s pred c = find pred c rows := by
   induction trace with
-  | eof end_ => rw [seek,dif_neg (Nat.not_lt.mpr end_)]; rfl
-  | step inside first _ ih =>
-    rw [seek,dif_pos inside,first,find]
-    simp only [ih]
+  | eof end_ => rw [seek,seekBy,dif_neg (Nat.not_lt.mpr end_)]; rfl
+  | @step r _ _ _ inside first _ ih =>
+    rw [seek,seekBy,dif_pos inside,first,find]
+    dsimp only
+    cases pred r.slice <;> first | rfl | exact ih
 
 theorem found (rows : List Row) (c : Cursor) : (find pred c rows).2 = rows.find? (pred ·.slice) := by
   induction rows generalizing c with

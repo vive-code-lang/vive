@@ -195,11 +195,55 @@ run_cmd
     changed := true
   unless changed do throwError "missing search backedge"
 
+  -- Retain a marked owner across an arbitrary number of iterations
+  -- which contain no request or release. The endpoint spans all words.
+  let file ← IO.FS.withTempDir fun dir => do
+    let path := dir / "silent.vive"
+    IO.FS.writeFile path "module silent_owner;
+domain Count = 0..18446744073709551615;
+domain Code = 0..0;
+resource Numbers using release;
+acquire(cap:Count)->Result[Numbers,Code] = vector_init[word];
+release(take owner:Numbers)->Result[Code,Code] = vector_drop[word];
+pub run(limit:Count)->Result[Count,Code] {
+  using keep owner := acquire(0);
+  i:Count := 0;
+  while i < limit { i = i + 1; }
+  if i == 1 { return Err(0); }
+  done := release(owner);
+  return Ok(i);
+}"
+    Coverage.loadFile path (some "../../core/std/owned_vector.vive")
+  let .client catalog := file.evidence | throwError "missing silent loop provider"
+  let owner ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "run")
+  let mut testedLimit := false
+  for (instr,pc) in owner.proc.code.zipIdx do
+    let .step (.cmp .lt x y) a b := instr | continue
+    let widened := owner.proc.code.set! pc (.step (.cmp .le x y) a b)
+    if (Marked.Body.certify owner.toSelection.source (owner.proc.withCode widened) (some owner.graph)).isOk then
+      throwError "accepted a changed bound in a silent loop"
+    testedLimit := true
+  unless testedLimit do throwError "missing implicit comparison before silent iteration"
+
   -- The two loops share an owner and carry its latest edited value.
   for path in ["direct/candidate.surface.vive","counted/candidate.vive"] do
     let direct ← Coverage.loadFile ("../../surface/tests/collections/" ++ path) (some "../../core/std/owned_vector.vive")
     let .client catalog := direct.evidence | throwError "missing vector ownership catalog"
     discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody direct.program catalog "run")
+
+  -- A count nested under a while and a while nested under a count
+  -- use the guards and transfers of their own iteration scopes.
+  let nested ← Coverage.loadFile "../../surface/tests/resources/count-iteration/additional/nested/candidate.vive"
+    (some "../../surface/tests/resources/loops/provider.vive")
+  let .client catalog := nested.evidence | throwError "missing nested provider"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers nested.program catalog "scan_nested" .owners)
+
+  -- The walk shares literal inputs on early-return calls. Preserve
+  -- these snapshots only on paths that can reach the backedge.
+  let walk ← Coverage.loadFile "../../surface/tests/algorithms/one-head-history/source.vive"
+    (some "../../core/std/owned_vector.vive")
+  let .client catalog := walk.evidence | throwError "missing walk provider"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers walk.program catalog "run" .owners)
 
   -- The vendored Deque client holds two nested iterator loans while
   -- acquiring scratch through a helper. On Err the worker releases

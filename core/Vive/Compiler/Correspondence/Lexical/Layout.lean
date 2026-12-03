@@ -116,11 +116,11 @@ private def places (width : Nat) : Layout → Bank
   | [] => .ofFn width (fun _ => .unknown)
   | (_,h) :: xs => bindPlaces (places width xs) h.places
 
-def Layout.initial (width : Nat) (l : Layout) : State := ⟨.empty,places width l⟩
+def Layout.initial (width : Nat) (l : Layout) : State := ⟨.empty,places width l,[]⟩
 
 theorem Located.initial (loc : Located slots l vars) (size : slots.size = width) :
     (Layout.initial width l).Valid (.ofSlots slots roots) slots width := by
-  refine ⟨Facts.empty_valid,?_,size⟩
+  refine ⟨Facts.empty_valid,?_,size,by simp [Layout.initial,Measures.valid]⟩
   change (places width l).holds _ _
   induction loc with
   | nil => exact Bank.ofFn_holds (fun _ => True.intro)
@@ -143,7 +143,7 @@ theorem Located.states (loc : Located slots l vars) (start : State.Valid base (.
     obtain ⟨s,mem,v⟩ := ih
     obtain ⟨r,branch,hits⟩ := valid
     have t := read_terms (fun _ _ ok => term_ok ok v.bank) home
-    refine ⟨bindRow s h r,List.mem_flatMap.mpr ⟨s,mem,List.mem_map.mpr ⟨r,branch,rfl⟩⟩,?_,v.bank,v.size⟩
+    refine ⟨bindRow s h r,List.mem_flatMap.mpr ⟨s,mem,List.mem_map.mpr ⟨r,branch,rfl⟩⟩,?_,v.bank,v.size,v.measured⟩
     exact Facts.includes v.facts (Row.assume (by dsimp only [Valuation.ofSlots]; rwa [t]))
 
 def State.same (s : State) (x y : Term) : Result (PLift (Fact s.facts fun v => x.eval v = y.eval v)) := do

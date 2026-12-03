@@ -6,10 +6,6 @@ import Vive.Surface.Frame.Interface.Declaration
     types. Core checks the substituted signatures and specializes the calls. -/
 namespace Vive.Surface.Frame.Interface
 
-def starts (s : Substring) :=
-  let row := (s.dropPrefix? "private ".toSubstring).getD s
-  (row.dropPrefix? "impl<".toSubstring).isSome || keywords.any fun k => (row.dropPrefix? (k ++ " ").toSubstring).isSome
-
 /-- Line modules share the braced declaration grammar. Indentation supplies
     the opening delimiter and line ends separate members. -/
 def indented (file : Option String) (source : String) (first : Nat) :

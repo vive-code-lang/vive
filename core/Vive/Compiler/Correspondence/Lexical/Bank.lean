@@ -18,12 +18,15 @@ inductive Cell where
   | vacant
   | word (value : Term)
   | borrow (name : String) (medium : Medium)
+  | slice (name : String) (first count : Term)
 
 def Cell.holds (v : Valuation) (slot : Option (Option Value)) : Cell → Prop
   | .unknown => True
   | .vacant => slot = some none
   | .word t => slot = some (some (.word (t.eval v)))
   | .borrow n k => retained v.roots n k slot
+  | .slice n x y => ∃ p child, v.roots n = some (.words p) ∧
+    Span.project p (x.eval v).toNat (y.eval v).toNat = some child ∧ slot = some (some (.span child))
 
 structure Bank where
   cells : Array Cell
@@ -105,25 +108,32 @@ def Bank.operand (b : Bank) (a : Arg) : Result {t // b.arg a = some t} :=
   | some t => .ok ⟨t,rfl⟩
   | none => .error s!"unknown operand {repr a}"
 
+abbrev Measures := List (String × Term)
+
+def Measures.valid (ms : Measures) (v : Valuation) :=
+  ∀ p ∈ ms, ∃ d, v.roots p.1 = some d ∧ p.2.eval v = d.size.toUInt64
+
 structure State where
   facts : Facts
   bank : Bank
+  sizes : Measures
 
 structure State.Valid (s : State) (v : Valuation) (slots : Slots) (width : Nat) : Prop where
   facts : s.facts.holds v
   bank : s.bank.holds v slots
   size : slots.size = width
+  measured : s.sizes.valid v
 
 def State.put (s : State) (dst : Nat) (t : Term) := {s with bank := s.bank.put dst (.word t)}
 
 theorem State.Valid.put (h : State.Valid s v slots width) (ok : i < width) (t : Term) :
     (s.put i t).Valid v (slots.set! i (some (.word (t.eval v)))) width :=
-  ⟨h.facts, Bank.updated h.bank (by rwa [h.size]) rfl, by simpa using h.size⟩
+  ⟨h.facts, Bank.updated h.bank (by rwa [h.size]) rfl, by simpa using h.size,h.measured⟩
 
 def State.assume (s : State) (t : Test) := {s with facts := s.facts.insert t}
 
 theorem State.Valid.assume (h : State.Valid s v slots width) (t : Test.holds v p) :
     (s.assume p).Valid v slots width :=
-  ⟨Facts.add h.facts t,h.bank,h.size⟩
+  ⟨Facts.add h.facts t,h.bank,h.size,h.measured⟩
 
 end Vive.Compiler.Correspondence.Lexical

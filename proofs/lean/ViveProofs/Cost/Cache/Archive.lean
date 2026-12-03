@@ -43,7 +43,7 @@ theorem binds (p env identity saved f) :
     bindBodies p false env (some (packageMemo identity saved f)) =
       bindBodies p false env (some (packageMemo identity {} plain)) := rfl
 
-private theorem binding (ok : Request.prepare r = .ok j) (prev f) :
+theorem binding (ok : Request.prepare r = .ok j) (prev f) :
     bindBodies j.program false j.env (some (j.memo prev f)) = .ok j.bound := by
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨_,_⟩,_,ok⟩ := Result.bind_ok ok
@@ -93,42 +93,67 @@ theorem written (done : Request.produce r prev f = .ok product) :
   obtain ⟨row,hr,rfl⟩ := List.mem_map.mp mem
   exact ⟨row,hr,rfl,rfl⟩
 
-/-- The source inputs stay fixed. A successful run may replace the
+structure SameJob (a b : Job) : Prop where
+  bound : a.bound = b.bound
+  batch : a.batch = b.batch
+
+private theorem SameJob.body (eq : SameJob a b) (d : Proc) :
+    Diagnostics.Cache.body a.bound a.env d = Diagnostics.Cache.body b.bound b.env d := by
+  unfold Diagnostics.Cache.body
+  change (resolveBody _ _ _ d).map (Body.elaborate a.batch.callees a.batch.withoutErr) =
+    (resolveBody _ _ _ d).map (Body.elaborate b.batch.callees b.batch.withoutErr)
+  rw [eq.bound,eq.batch]
+
+private theorem SameJob.change (eq : SameJob a b) (c : Complete a.bound a.env prev) :
+    Complete b.bound b.env prev := by
+  intro pair mem
+  obtain ⟨d,loc,q,ran,name,recorded⟩ := c pair mem
+  change Recorded a.batch q _ at recorded
+  rw [eq.batch] at recorded
+  exact ⟨d,eq.bound ▸ loc,q,by rw [←eq.body]; exact ran,name,recorded⟩
+
+def Carries (r q : Request) := ∀ job, q.prepare = .ok job → ∃ old, r.prepare = .ok old ∧ SameJob old job
+
+/-- The effective batch stays fixed. A successful run may replace the
     cache and entries may be retained in any order, including repeats. -/
-inductive History (r : Request) : Archive → Prop where
+inductive History : Request → Archive → Prop where
+  | transport (before : History r prev) (same : Carries r q) : History q prev
   | empty : History r []
   | publish (before : History r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
   | retain (before : History r prev) (sub : ∀ pair ∈ kept, pair ∈ prev) : History r kept
 
 theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Complete j.bound j.env prev := by
-  induction h with
+  induction h generalizing j with
+  | transport _ same ih =>
+    obtain ⟨prior,init,eq⟩ := same j ready
+    exact eq.change (ih init)
   | empty => simp [Complete]
-  | retain _ sub ih => exact ih.subset sub
+  | retain _ sub ih => exact (ih ready).subset sub
   | publish _ keep done ih =>
     obtain ⟨job,output,source_,run,save⟩ := written done
     cases Except.ok.inj (source_.symm.trans ready)
-    exact Cache.complete (ih.authentic (unique ready)) keep run save
+    exact Cache.complete ((ih ready).authentic (unique ready)) keep run save
 
 theorem History.authentic (h : History r prev) (ready : r.prepare = .ok j) :
     Authentic j.batch j.bound.locals (.ofList prev) := (h.complete ready).authentic (unique ready)
 
-theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) (stable : Respects f see) :
-    (j.check prev f).map (observed see) = (j.check [] f).map (observed see) := by
+theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) :
+    (j.check prev f).map observed = (j.check [] f).map observed := by
   simp only [Job.check,Job.memo,Std.HashMap.ofList_nil]
-  exact checked (h.authentic ready) stable
+  exact checked (h.authentic ready)
 
 /-- Compare any two genuine cache histories for the actual local body
     admission phase. Success gives the same procedures in declaration
-    order and equal canonical rows, and rejection gives identical text. -/
+    order and equal procedure rows, and rejection gives identical text. -/
 theorem independent (a : History r xs) (b : History r ys) (ready : r.prepare = .ok job) :
-    (job.check xs plain).map (observed canonical) = (job.check ys plain).map (observed canonical) :=
-  (a.transparency ready plain_respects).trans (b.transparency ready plain_respects).symm
+    (job.check xs plain).map observed = (job.check ys plain).map observed :=
+  (a.transparency ready).trans (b.transparency ready).symm
 
 /-- A cold production success suffices to recover the batch, its
     success and all observations after arbitrary subsequent reuse. -/
 theorem repeatable (cold_ : Request.produce r [] plain = .ok product) :
     ∃ j records, r.prepare = .ok j ∧ j.check [] plain = .ok records ∧
-      ∀ prev, History r prev → (j.check prev plain).map (observed canonical) = .ok (observed canonical records) := by
+      ∀ prev, History r prev → (j.check prev plain).map observed = .ok (observed records) := by
   obtain ⟨j,xs,init,done,_⟩ := written cold_
   have ok : j.check [] plain = .ok (assemble xs) := by
     change (rows j.batch j.bound.locals (j.memo [] plain)).bind (fun rs => .ok (assemble rs)) = _

@@ -6,6 +6,7 @@ import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.SourceRows.Allocated
+import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -33,7 +34,10 @@ hide a resolution failure. `Bodies.resolve_error_iff` locates the rejection
 within dispatch, pattern matching, operand preparation or instruction
 resolution. `Preparation.At` and `Resolution.At` identify the exact
 instruction, the builder from its successfully checked prefix, and
-the cause rendered at its source location.
+the cause rendered at its source location. `SourceRows.rejected` proves
+that every resolver rejection begins at a position of its input signature.
+`SourceRows.fromFiles` carries the first such rejection through the
+file loader, with preceding declarations successfully inspected.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the

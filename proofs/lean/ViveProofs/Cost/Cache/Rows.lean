@@ -22,19 +22,6 @@ def Recorded (c : Bodies) (b : Body) (old : Previous) :=
 def Genuine (c : Bodies) (saved : Saved) (read_ : Result Body) :=
   ∀ b, read_ = .ok b → selected saved c b → ∀ old, saved[b.decl.name]? = some old → Recorded c b old
 
-def Respects (f : Refine) (observe : CheckedProc → CheckedProc) :=
-  ∀ q quiet, (f (canonical q) quiet).map observe = (f q quiet).map observe
-
-theorem plain_respects : Respects plain canonical := by
-  intro q quiet
-  simp [plain,Except.map]
-
-/-- A refinement over packed data or a representation-independent API
-    produces the same value from either state. -/
-theorem canonical_refine (f : Refine) : Respects (fun q => f (canonical q)) id := by
-  intro q quiet
-  simp only [twice]
-
 theorem cold (c b identity f) : restored c (packageMemo identity {} f) b = none := by
   unfold restored packageMemo
   simp
@@ -47,30 +34,28 @@ private theorem fresh (c b f) :
   unfold refined obtainProc; rw [cold]; rfl
 
 theorem authentic (h : Genuine c saved (.ok b)) (hit : restored c (packageMemo identity saved f) b = some q) :
-    ∃ fresh, c.admit b (c.plan b) = .ok fresh ∧ q = canonical fresh := by
+    c.admit b (c.plan b) = .ok q := by
   obtain ⟨old,idx,rebuild⟩ := restore_source (identity := identity) (f := f) hit
   have yes : selected saved c b := by
     change (restored c (packageMemo identity saved f) b).isSome
     rw [hit]
     rfl
   obtain ⟨new,checked,same⟩ := h b rfl yes old idx
-  exact ⟨new,checked,by rw [rebuild,same,recreated (source checked)]⟩
+  rw [rebuild,same,recreated (source checked)]
+  exact checked
 
-theorem refinement (h : Genuine c saved (.ok b)) (stable : Respects f see) :
-    (refined c saved f b).map see = (refined c {} f b).map see := by
-  rw [fresh]
-  unfold refined obtainProc
-  cases hit : restored c (packageMemo "" saved f) b with
+theorem obtained (h : Genuine c saved (.ok b)) :
+    obtainProc c (packageMemo identity saved f) b = c.admit b (c.plan b) := by
+  unfold obtainProc
+  cases hit : restored c (packageMemo identity saved f) b with
   | none => rfl
-  | some old =>
-    obtain ⟨q,valid,rfl⟩ := authentic h (identity := "") (f := f) hit
-    rw [valid]
-    exact stable q c.withoutErr
+  | some old => exact (authentic h (identity := identity) (f := f) hit).symm
 
-/-- Reuse is a performance observation. Normalization applies only
-    to the result body and the bit recording whether it was reused. -/
-def report (see : CheckedProc → CheckedProc) (r : Row) :=
-  {r with member := {r.member with checked := see r.member.checked},reused := false}
+theorem refinement (h : Genuine c saved (.ok b)) : refined c saved f b = refined c {} f b := by
+  rw [fresh,refined,obtained h]
+
+/-- Erase the bit recording whether a check was reused. -/
+def report (r : Row) := {r with reused := false}
 
 private def row (c : Bodies) (d : Proc) (b : Body) (q : CheckedProc) (hit : Bool) : Row :=
   ⟨⟨d,q,c.withoutErr.contains d.name⟩,key c b,hit⟩
@@ -88,16 +73,16 @@ theorem issued (c : Bodies) (b : Body) :
   | ok p => simp only [bind,Except.bind]; cases f p c.withoutErr <;> rfl
 
 private theorem examine (c : Bodies) (b : Body) :
-    (c.cached (packageMemo identity saved f) d (.ok b)).map (report see) =
-      ((refined c saved f b).map see).map (fun q => row c d b q false) := by
+    (c.cached (packageMemo identity saved f) d (.ok b)).map report =
+      (refined c saved f b).map (fun q => row c d b q false) := by
   rw [issued]; cases refined c saved f b <;> rfl
 
-theorem transparent (h : Genuine c saved body) (stable : Respects f see) :
-    (c.cached (packageMemo identity saved f) d body).map (report see) =
-      (c.cached (packageMemo identity {} f) d body).map (report see) := by
+theorem transparent (h : Genuine c saved body) :
+    (c.cached (packageMemo identity saved f) d body).map report =
+      (c.cached (packageMemo identity {} f) d body).map report := by
   cases body with
   | error msg => rfl
-  | ok b => rw [examine,examine,refinement h stable]
+  | ok b => rw [examine,examine,refinement h]
 
 def rows (c : Bodies) (locals : List Proc) (memo : Memo) :=
   (locals.zip c.resolved).mapM (fun (d,b) => c.cached memo d b)
@@ -122,29 +107,29 @@ private theorem map_all {get fresh : α → Result β} {xs : List α} {see : β 
     obtain ⟨head,tail⟩ := List.forall_mem_cons.mp same
     rw [mapped,mapped,head,ih tail]
 
-theorem batch (h : Authentic c locals saved) (stable : Respects f see) :
-    (rows c locals (packageMemo identity saved f)).map (List.map (report see)) =
-      (rows c locals (packageMemo identity {} f)).map (List.map (report see)) := by
+theorem batch (h : Authentic c locals saved) :
+    (rows c locals (packageMemo identity saved f)).map (List.map report) =
+      (rows c locals (packageMemo identity {} f)).map (List.map report) := by
   apply map_all
   rintro ⟨d,b⟩ m
-  exact transparent (h _ m) stable
+  exact transparent (h _ m)
 
-def observed (see : CheckedProc → CheckedProc) (x : List CheckedProc × List Row) :=
-  (x.1.map see,x.2.map (report see))
+def observed (x : List CheckedProc × List Row) :=
+  (x.1,x.2.map report)
 
 def assemble (xs : List Row) := (xs.map (·.member.checked),xs)
 
 private theorem check_eq (c : Bodies) (memo : Memo) :
-    (c.check locals (some memo) excluded).map (observed see) =
-      ((rows c locals memo).map (List.map (report see))).map assemble := by
+    (c.check locals (some memo) excluded).map observed =
+      ((rows c locals memo).map (List.map report)).map assemble := by
   change ((rows c locals memo).bind (fun rs => .ok (assemble rs))).map _ = _
   cases rows c locals memo with
   | error _ => rfl
   | ok rs => simp [assemble,Except.bind,Except.map,observed,List.map_map,report,Function.comp_def]
 
-theorem checked (h : Authentic c locals saved) (stable : Respects f see) :
-    (c.check locals (some (packageMemo identity saved f)) excluded).map (observed see) =
-      (c.check locals (some (packageMemo identity {} f)) excluded).map (observed see) := by
-  rw [check_eq,check_eq,batch h stable]
+theorem checked (h : Authentic c locals saved) :
+    (c.check locals (some (packageMemo identity saved f)) excluded).map observed =
+      (c.check locals (some (packageMemo identity {} f)) excluded).map observed := by
+  rw [check_eq,check_eq,batch h]
 
 end ViveProofs.Cost.Cache

@@ -15,6 +15,12 @@ include ok in
 private theorem backwards (runs : entails calls (actual b.graph policy oracle)) (correct : entails calls b.correct) :
     Agreement (b.imports d) b.graph policy oracle calls
       (fun e x y => b.answers d e x y ∧ Offered (b.imports d) b.graph oracle calls e x y) where
+  exits := fun h _ => by
+    obtain ⟨_,_,m,rfl⟩ := ok.imported h
+    rfl
+  routes := fun h => by
+    obtain ⟨_,_,m,rfl⟩ := ok.imported h
+    exact Routes.transparent_empty
   access := fun h => by cases h
   runs := runs
   produce := by
@@ -70,6 +76,12 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
       m.realizes policy oracle x e.args e.answer) :
     Agreement (b.imports d) b.graph policy oracle (actual b.graph policy oracle)
       (fun e x y => (e ∈ log ∧ x = y) ∨ Offered (b.imports d) b.graph oracle (actual b.graph policy oracle) e x y) where
+  exits := fun h _ => by
+    obtain ⟨_,_,m,rfl⟩ := ok.imported h
+    rfl
+  routes := fun h => by
+    obtain ⟨_,_,m,rfl⟩ := ok.imported h
+    exact Routes.transparent_empty
   access := fun h => by cases h
   runs := fun h => h
   produce := by

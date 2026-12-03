@@ -280,7 +280,8 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
         "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
         "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
-        "Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
+        "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
+        "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "Each explicit logical return or fail with several operands has ordered evaluation and publication prefixes carrying its final named results",

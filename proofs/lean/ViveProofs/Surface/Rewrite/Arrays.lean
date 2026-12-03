@@ -61,6 +61,22 @@ theorem Paired.index {i : Nat} (h : Paired r xs ys) (source : xs[i]? = some x) :
   have b := h.1 ▸ a
   exact ⟨_,Array.getElem?_eq_getElem b,h.2 i a b⟩
 
+theorem Paired.one (h : r x y) : Paired r #[x] #[y] := by
+  refine ⟨rfl, ?_⟩
+  intro i a b
+  have : i = 0 := by simpa using a
+  subst i
+  exact h
+
+theorem Paired.two (h : r x y) (k : r a b) : Paired r #[x, a] #[y, b] := by
+  refine ⟨rfl, ?_⟩
+  intro i l u
+  have bound : i < 2 := l
+  have : i = 0 ∨ i = 1 := by omega
+  cases this with
+  | inl zero => subst i; exact h
+  | inr one => subst i; exact k
+
 theorem Paired.single (h : Paired r xs #[y]) : ∃ x, xs = #[x] ∧ r x y := by
   obtain ⟨x,rfl⟩ := Array.size_eq_one_iff.mp (show xs.size = 1 from h.1)
   exact ⟨x,rfl,h.2 0 (by simp) (by simp)⟩

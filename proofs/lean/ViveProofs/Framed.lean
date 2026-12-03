@@ -3,13 +3,15 @@ import Vive.Compiler.Correspondence.Framed
 import ViveProofs.Divergence
 import ViveProofs.Divergence.Stuck
 import ViveProofs.Framed.Names
+import ViveProofs.Framed.Origin
 import ViveProofs.Surface
 
-/-! A framed source query starts at the preserved tokens after layout,
-    the declared places and the visible signatures of the owning file.
-    The compiler-side reader evaluates these inputs independently of
-    Surface.Frame.elaborate. Shared inputs include tokenization, layout,
-    expression parsing, Core primitive resolution and selected types. -/
+/-! The file and package readers link each selected logical definition
+    to its defining snapshot. Text-backed bodies carry the physical
+    header and its indented span. A mixed module supplies the block at
+    the declaration's recorded site. The lexical reader interprets
+    those tokens independently of Surface.Frame.elaborate, using the
+    declared places, expression parser and Core primitive resolver. -/
 namespace ViveProofs.Framed
 
 open Vive.Compiler.Correspondence

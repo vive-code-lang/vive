@@ -13,20 +13,22 @@ open Confluence (job)
 
 structure Model (c : Interference.Source) : Prop where
   ready : Runnable.Throughout c.graph c.cfg c.policy Hosted.closed c.start c.world () (fun _ _ => true)
-  valid : ∀ {ts t w}, c.run ts = .ok (t,w) → Interference.Clean (job t) ∧ ∀ a ∈ Interference.leaves (job t), Interference.supports a
+  project : ∀ {ts t w u z}, c.run ts = .ok (t,w) → Scheduling.phase t = .live →
+    Scheduler.step c.graph c.cfg c.policy 0 w t = .ok (u,z) →
+    pulse (Interference.advance c.graph c.cfg c.policy) (state t w) (state u z)
 
 theorem model (conn : Interference.Connection c) : Model c := by
-  refine ⟨conn.ready,fun {ts t w} ran => ?_⟩
+  refine ⟨conn.ready,fun {ts t w _ _} ran live move => ?_⟩
   have x := conn.valid (x := state t w) ⟨t,w,ts,ran,rfl⟩
-  exact ⟨x.clean,x.allowed⟩
+  exact Interference.project live x.clean x.allowed move
 
 theorem admitted {scope : Hosted.Certificate src p name} (profile : Interference.inventory p Interference.allowed)
     (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.decl args)
     (ready : Runnable.Progress p cfg policy scope.proc args m Hosted.closed () (fun _ _ => true)) :
     Model (Interference.Source.entry p cfg policy scope.proc args m) := by
-  refine ⟨ready,fun ran => ?_⟩
+  refine ⟨ready,fun ran live move => ?_⟩
   obtain ⟨clean,active⟩ := Interference.known (Interference.visits (scope := scope) typed ran)
-  exact ⟨clean,fun a h => (active a h).accepts profile⟩
+  exact Interference.project live clean (fun a h => (active a h).accepts profile) move
 
 private theorem Model.reflect (conn : Model c) (xs : ordered c.graph c.cfg c.policy start k last)
     (now : start = state t w) (before : c.run ts = .ok (t,w))
@@ -43,14 +45,13 @@ private theorem Model.reflect (conn : Model c) (xs : ordered c.graph c.cfg c.pol
       change Schedule.run _ _ _ t w [0] = _
       rw [Schedule.run,move]
       rfl
-    obtain ⟨clean,allowed⟩ := conn.valid before
     have live : Scheduling.phase t = .live := (Interference.phase_job t).symm.trans one.live
-    obtain ⟨same,mem⟩ := one.unique (Interference.project live clean allowed move)
+    obtain ⟨same,mem⟩ := one.unique (conn.project before live move)
     exact ih (Prod.ext same mem) prior more
 
 theorem Model.follows (conn : Model c)
-    (xs : ordered c.graph c.cfg c.policy (state c.start c.world) k (stop ok slots final)) :
-    ∃ hs bs z, c.run (List.replicate k 0) = .ok (.returned (.returned ok slots) hs bs,z) ∧ z.memory = final := by
+    (xs : ordered c.graph c.cfg c.policy (state c.start c.world) k (final s endMem)) :
+    ∃ hs bs z, c.run (List.replicate k 0) = .ok (.returned s hs bs,z) ∧ z.memory = endMem := by
   obtain ⟨_,_,actual⟩ := conn.ready.stock (List.replicate k 0)
   have target := conn.reflect xs rfl (ts := []) rfl actual
   obtain ⟨_,_,rfl⟩ := job.done (congrArg Prod.fst target)
@@ -62,19 +63,35 @@ theorem left {p : Checked} (ok : replayable p) (resolved : p.findProc? name = so
     ∃ k ≤ fuel, ∃ hs bs w, (Interference.Source.entry p cfg policy q args m).run (List.replicate k 0) =
       .ok (.returned out hs bs,w) ∧ w.memory = endMem := by
   have before : Known p (Machine.frame q args) [] := Known.entry (name := name) (by simp only [Machine.findProc,resolved])
-  obtain ⟨_,_,rfl⟩ := returns ok before ran
   obtain ⟨k,le,route⟩ := replay (cfg := cfg) ok before ran
   exact ⟨k,le,conn.follows route⟩
+
+/-- A serial projection together with a sufficient budget for
+    realizing the same terminal observation in each worker order. -/
+structure Linear (c : Source) : Prop extends Model c where
+  length : ∀ {xs out hs bs w}, c.run xs = .ok (.returned out hs bs,w) → c.time xs ≤ xs.length
+  reorder : ∀ {xs ys out hs bs w}, c.run xs = .ok (.returned out hs bs,w) → c.time xs ≤ ys.length →
+    ∃ h b z, c.run ys = .ok (.returned out h b,z) ∧ z.memory = w.memory
+
+theorem linear (conn : Interference.Connection c) : Linear c :=
+  ⟨model conn,fun h => (conn.result h h).1 rfl,fun h len => conn.run h len⟩
+
+theorem Linear.scheduled (ok : replayable p) (resolved : p.findProc? name = some q)
+    (conn : Linear (Interference.Source.entry p cfg policy q args m))
+    (ran : Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (out,endMem)) :
+    ∃ hs bs w, (Interference.Source.entry p cfg policy q args m).run (List.range fuel) =
+      .ok (.returned out hs bs,w) ∧ w.memory = endMem := by
+  obtain ⟨k,le,_,_,_,first,rfl⟩ := left ok resolved conn.toModel ran
+  apply conn.reorder first
+  have duration := conn.length first
+  simp only [List.length_replicate] at duration
+  simpa using Nat.le_trans duration le
 
 theorem scheduled (ok : replayable p) (resolved : p.findProc? name = some q)
     (conn : Interference.Connection (Interference.Source.entry p cfg policy q args m))
     (ran : Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (out,endMem)) :
     ∃ hs bs w, (Interference.Source.entry p cfg policy q args m).run (List.range fuel) =
-      .ok (.returned out hs bs,w) ∧ w.memory = endMem := by
-  obtain ⟨k,le,_,_,_,first,rfl⟩ := left ok resolved (model conn) ran
-  apply conn.run first
-  have duration := (conn.result first first).1 rfl
-  simp only [List.length_replicate] at duration
-  simpa using Nat.le_trans duration le
+      .ok (.returned out hs bs,w) ∧ w.memory = endMem :=
+  (linear conn).scheduled ok resolved ran
 
 end ViveProofs.Concurrency.Serial

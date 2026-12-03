@@ -19,6 +19,7 @@
 
 bool vive_evaluate(uint64_t, uint64_t, uint64_t, uint64_t *);
 void check_wide(void);
+void check_cost(void);
 void check_half(void);
 void binary_rows(void);
 bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
@@ -53,12 +54,14 @@ int main(void) {
     for (size_t m = 0; m < 4; ++m) {
         assert(fesetround(modes[m]) == 0);
         binary_rows();
+        check_cost();
 #if defined(__x86_64__)
         unsigned saved = _mm_getcsr();
         const unsigned subnormal[] = {0x40, 0x8000, 0x8040};
         for (unsigned i = 0; i < 3; ++i) {
             _mm_setcsr(saved | subnormal[i]);
             binary_rows();
+            check_cost();
         }
         _mm_setcsr(saved);
 #endif

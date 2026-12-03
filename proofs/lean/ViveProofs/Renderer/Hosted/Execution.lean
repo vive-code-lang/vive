@@ -70,10 +70,14 @@ theorem reflected (typed : Typing.WellTyped p root n) (sup : Supplies registry s
       obtain ⟨slots,body,out⟩ := ih paired
       exact ⟨slots,before ran body,out⟩
 
-inductive Prefix (u : Vive.C.TranslationUnit) (host : Host σ) : Program.State → σ → Program.State → σ → Prop where
-  | empty : Prefix u host s h s h
-  | step (one : CStep u host w cur stack startHost next state) (more : Prefix u host next state lastState lastHost) :
-      Prefix u host (.running w cur stack) startHost lastState lastHost
+inductive PrefixWith (u : Vive.C.TranslationUnit) (host : Host σ) (read : Worker.Resolver) :
+    Program.State → σ → Program.State → σ → Prop where
+  | empty : PrefixWith u host read s h s h
+  | step (one : Vive.C.Scalar.Foreign.Step host (Vive.C.Scalar.Foreign.effect u.definitions w cur stack .specified read) startHost next state)
+      (more : PrefixWith u host read next state lastState lastHost) :
+      PrefixWith u host read (.running w cur stack) startHost lastState lastHost
+
+abbrev Prefix (u : Vive.C.TranslationUnit) (host : Host σ) := PrefixWith u host (Worker.resolve u.definitions)
 
 theorem prefix_safe (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
     (path : Prefix u service target st end_ final) (rel : Related img policy base src target) : end_ ≠ .undefined := by

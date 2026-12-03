@@ -53,7 +53,7 @@ structure Projection (m : Layout) (raw logical : Worker) : Prop where
   name : raw.name = logical.name
   params : raw.params = logical.params
   locals : raw.locals = logical.locals
-  shifts : raw.shifts = logical.shifts
+  helpers : raw.helpers = logical.helpers
   entry : logical.entry = m.name raw.entry
   fetch : ∀ label, logical.fetch (m.name label) = (raw.fetch label).map m.block
 

@@ -68,12 +68,11 @@ private theorem xor (x y : UInt32) : binary .xor (number x) (number y) = some (n
   bitwise (· ^^^ ·) (UInt32.toNat_xor x y).symm
 
 theorem modular (hx : Reads get x a) (hy : Reads get y b)
-    (accepted : LowWord.modular op) (target : wordBinary op x y = some e) :
-    Reads get e (op.eval a b) := by
+    (accepted : LowWord.modular op) :
+    Reads get (wordBinary op x y) (op.eval a b) := by
   cases op <;> try contradiction
   all_goals
-    cases Option.some.inj target
-    unfold Reads
+    unfold wordBinary Reads
     rw [Expr.eval,hx,hy]
     simp only [IR.Bin.eval]
     simp [add,sub,mul,band,bor,xor]
@@ -91,6 +90,6 @@ theorem full (v : Reads get x a) (fit : a.toNat < 2^32) : Eval get x .u32 a.toNa
 theorem mask (left : Eval get x t a.toNat) (right : Eval get y u b.toNat)
     (bound : a.toNat < 2^32 ∨ b.toNat < 2^32) :
     Eval get (.binary .band (small x) (small y)) .u32 (a &&& b).toNat :=
-  full (modular (op := .band) (cast left) (cast right) rfl rfl) (bounded_mask bound)
+  full (modular (op := .band) (cast left) (cast right) rfl) (bounded_mask bound)
 
 end ViveProofs.Renderer.Words.LowBits

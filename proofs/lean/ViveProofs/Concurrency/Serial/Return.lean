@@ -38,9 +38,9 @@ private theorem native (closed : p.procs.all (·.decl.nativeLeaf.isNone)) (found
   simpa using List.all_eq_true.mp closed q member
 
 theorem reconstruct {p : Checked} (ok : replayable p) (closed : p.procs.all (·.decl.nativeLeaf.isNone))
-    (before : Known p f stack) (chain : ordered p cfg policy (current f stack m) count (stop result_ slots z)) :
-    ∃ k, 4*k+1 ≤ 5*count ∧ exec p policy k f stack m = .ok (.returned result_ slots,z) := by
-  induction count using Nat.strongRecOn generalizing f stack m result_ slots z with
+    (before : Known p f stack) (chain : ordered p cfg policy (current f stack m) count (final result_ z)) :
+    ∃ k, 4*k+1 ≤ 5*count ∧ exec p policy k f stack m = .ok (result_,z) := by
+  induction count using Nat.strongRecOn generalizing f stack m result_ z with
   | ind count ih =>
     cases chain with
     | @next _ target n _ step tail =>
@@ -59,7 +59,7 @@ theorem reconstruct {p : Checked} (ok : replayable p) (closed : p.procs.all (·.
           cases eq
           exact ⟨1,by omega,by rw [exec,moved]; rfl⟩
         | next =>
-          obtain ⟨k,le,last⟩ := ih n (by omega) (before.next ok moved) tail
+          obtain ⟨k,le,last⟩ := ih n (by omega) (before.next moved) tail
           exact ⟨k+1,by omega,by rw [exec,moved]; exact last⟩
       · obtain ⟨site,gate,guard⟩ := replayable.fork ok before.1 pc
         cases pc.symm.trans (ParallelReturn.site_calls _ _ _ gate).2.1

@@ -18,6 +18,7 @@ theorem ByteLiterals.Interned.inherit (h : Interned p) : Interned (Methods.inher
 theorem ByteLiterals.Interned.decline (h : Interned p) : Interned p.declineAssembly := by
   intro q member
   obtain ⟨a, hit, rfl⟩ := List.mem_map.mp member
+  unfold CheckedProc.declineAssembly
   split <;> exact h a hit
 
 theorem Admission.Origin.Produces.interned {o : Admission.Origin} (h : o.Produces p concrete excluded checked) :

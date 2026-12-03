@@ -292,6 +292,26 @@ result in the output slot because its checked operation requires rounding
 to nearest. The client checks that its rounding mode survives both calls.
 On x86-64 it also exercises flush-to-zero. A passing client exits with status 0.
 
+### Compile a host export with its callees
+
+Use `local` when calls between generated C files dominate an export's cost.
+
+```toml
+[exports]
+scale = "vive_scale"
+
+[native]
+local = ["vive_scale"]
+```
+
+In optimized builds, the worker for `vive_scale` can import reachable
+definitions across package boundaries without the usual size budget.
+The public header and calling convention stay the same. Cold and opaque
+calls stay external, and the usual provider and saved-state rules apply.
+The C compiler decides which calls to inline. Importing bodies can increase
+code size and causes the worker to rebuild when those bodies change.
+Other callers can still use the separate definitions.
+
 ### Inline an export in a C or C++ caller
 
 Select the public C symbols in the package manifest.

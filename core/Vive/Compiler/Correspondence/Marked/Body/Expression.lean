@@ -9,10 +9,21 @@ def truth (d : Datum) : Action Bool := do
 
 def boolean (b : Bool) := Datum.atom (.literal (if b then 1 else 0))
 
+private def bits : String → Option Core.IR.Bin
+  | "&" => some .band
+  | "|" => some .bor
+  | "^" => some .xor
+  | _ => none
+
 private def binary (c : Expression.Source) (site left : Surface.Site) (op : String) (a b : Datum) : Action Datum := do
   let x ← word a
   let y ← word b
   if let some kind := operation op then return ← number c site kind x y
+  if let some kind := bits op then
+    let some info := c.fn.exprs[site.key]? | missing "missing bitwise result type"
+    let result := Atom.apply kind x y
+    checked site (← readResult (domain c.types info.type)) result
+    return .atom result
   let some info := c.fn.exprs[left.key]? | missing "missing comparison operand type"
   let bounds ← readResult (domain c.types info.type)
   let orderedX := bounds.operand x

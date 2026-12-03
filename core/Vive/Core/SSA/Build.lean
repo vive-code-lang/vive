@@ -186,7 +186,7 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
     .value i (if info.reads.contains i then some (atSlot i) else none) (result true) (result false)
   else .place ⟨i⟩
 
-@[noinline] private def bindWord (fixed : Array Bool) (row : Std.TreeMap Nat Value)
+@[noinline] def bindWord (fixed : Array Bool) (row : Std.TreeMap Nat Value)
     (reachable : Bool) : Arg → Word
   | .reg i => if reachable then .use ((valueIn fixed row i).getD .vacant) else .load ⟨i⟩
   | .lit n => .literal n
@@ -286,6 +286,39 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
   return assemble (preserveHome d.body slots) cfg live returns code calls
 
+/-- A source step encodes a register argument using its site's value
+    row and retains each slot's original storage index in its binding. -/
+def Encodes (g : Graph) (code : Array Core.Instr) :=
+  ∀ (pc : Nat) op y n, code[pc]? = some (.step op y n) →
+    ∃ (site : Site) (s : IR.Role → Nat → Binding) (live : Bool),
+      g.sites[pc]? = some site ∧ (∀ r i, (s r i).home = i) ∧
+      site.instruction = .step (op.mapOperands s (bindWord g.fixedInputs g.values[pc]! live)) y n
+
+private theorem assemble_encodes : Encodes (assemble preserve cfg live returns code calls) code := by
+  intro pc op y n hit
+  let row := (nameValues cfg code.size).1[pc]!
+  let active := live[pc]?.getD false
+  let binding := cfg.effects[pc]!.bindSlot cfg.fixedInputs row active
+  let make := fun (i : Nat) ins => assign cfg.fixedInputs returns (nameValues cfg code.size).1[i]!
+    cfg.effects[i]! (live[i]?.getD false) (preserve i ins) ins
+  refine ⟨make pc (.step op y n),binding,active,?_,?_,rfl⟩
+  · change (code.mapIdx make)[pc]? = _
+    rw [Array.getElem?_mapIdx,hit]; rfl
+  intro r i
+  unfold binding SiteEffects.bindSlot
+  split <;> rfl
+
+theorem build_encodes (d : Proc) (code : Array Core.Instr) (calls : Signatures)
+    (retained : String → List Nat) : Encodes (build d code calls retained) code := by
+  unfold build
+  split
+  · rename_i empty
+    have eq : code = #[] := by simpa using empty
+    subst code
+    intro pc op y n hit
+    simp at hit
+  exact assemble_encodes
+
 private theorem assign_reads :
     ∃ r : ReadMap, (assign fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
   let site := assign fixed returns row info reachable snapshot ins
@@ -352,13 +385,15 @@ def CheckedProc.withCode (p : CheckedProc) (code : Array Instr)
 
 /-- Targets that do not execute ISA instructions take the unchanged refusal
     exit. Native optimization keeps the original opaque effect boundary. -/
+def CheckedProc.declineAssembly (proc : CheckedProc) : CheckedProc :=
+  match proc.decl.nativeLeaf with
+  | some (.assembly _) =>
+    let decl := {proc.decl with nativeLeaf := none}
+    let live := decl.args.zipIdx.foldl (fun mask (s,i) => if s.live then mask ||| (1 <<< i) else mask) (0 : Nat)
+    CheckedProc.ofCode decl #[.ret false] #[[]] #[live] proc.graph.calls
+  | _ => proc
+
 def Checked.declineAssembly (p : Checked) : Checked :=
-  {p with procs := p.procs.map fun proc =>
-    match proc.decl.nativeLeaf with
-    | some (.assembly _) =>
-      let decl := {proc.decl with nativeLeaf := none}
-      let live := decl.args.zipIdx.foldl (fun mask (s,i) => if s.live then mask ||| (1 <<< i) else mask) (0 : Nat)
-      CheckedProc.ofCode decl #[.ret false] #[[]] #[live] proc.graph.calls
-    | _ => proc}
+  {p with procs := p.procs.map CheckedProc.declineAssembly}
 
 end Vive.Core

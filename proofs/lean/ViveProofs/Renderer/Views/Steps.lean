@@ -1,0 +1,55 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Operands
+
+/-! Relate a Reference effect to the continuation, local values, and
+    shared allocation contents of a parsed C statement. -/
+namespace ViveProofs.Renderer.Views
+open Vive Vive.Core Reference Native
+open C.Views (Vars Block)
+variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots}
+
+def PossiblyWritten (m after : Memory) := Interleaving.Confined (fun _ _ => True) m after
+
+def Follows (b : Block) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no : Nat) (effect : Effect) :=
+  ∃ out, b.eval vars c m.regions =
+    some (.running ⟨C.label (if effect.ok then yes else no),out,effect.mem.regions⟩) ∧
+    Storage vars.length effect.mem effect.slots out ∧ PossiblyWritten m effect.mem
+
+private theorem assigned (h : Storage vars.length m s c) (dst : C.Views.word? vars target = some i)
+    (value : Workers.WordVal (C.Views.lookup vars c) expr x) :
+    Follows (.assign target expr (C.label yes)) vars m c yes no ⟨true,s.set! i (some (.word x)),m⟩ := by
+  refine ⟨_,?_,h.updated (word_bound dst) .word,.refl⟩
+  simp [Block.eval,integer value,h.target dst x]
+
+theorem assignments (h : Storage vars.length m s c) (source : ViewC.assignments vars target expr op)
+    (ran : runOp policy s m op = .ok effect) :
+    Follows (.assign target expr (C.label yes)) vars m c yes no effect := by
+  unfold ViewC.assignments at source
+  split at source
+  · obtain ⟨_,read,e⟩ := Result.bind_ok ran
+    cases e
+    exact assigned h source.1 (h.arg read source.2)
+  · obtain ⟨_,left,rest⟩ := Result.bind_ok ran
+    obtain ⟨_,right,e⟩ := Result.bind_ok rest
+    cases e
+    exact assigned h source.1 (h.binary source.2 left right)
+  · obtain ⟨_,read,e⟩ := Result.bind_ok ran
+    cases e
+    exact assigned h source.1 (h.extent read source.2)
+  · contradiction
+
+theorem branch (h : Storage vars.length m s c) (source : ViewC.binary vars (some (ViewC.compare f)) a b expr)
+    (ran : runOp policy s m (.cmp f a b) = .ok effect) :
+    Follows (.branch expr (C.label yes) (C.label no)) vars m c yes no effect := by
+  obtain ⟨x,left,rest⟩ := Result.bind_ok ran
+  obtain ⟨y,right,e⟩ := Result.bind_ok rest
+  cases e
+  refine ⟨_,?_,h,.refl⟩
+  simp [Block.eval,h.cmp source left right]
+  cases f.eval x y <;> rfl
+
+theorem cleared (h : Storage vars.length m s c) (i : Nat) :
+    Follows (.jump (C.label yes)) vars m c yes no ⟨true,s.set! i none,m⟩ :=
+  ⟨c,rfl,h.clear i,.refl⟩
+
+end ViveProofs.Renderer.Views

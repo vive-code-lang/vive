@@ -1,3 +1,5 @@
+import ../../../std/view_sort.vive
+
 record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
 
 proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok = out err =
@@ -105,3 +107,12 @@ fn visit_sample(data:mutbytes, index:word, mode:word) -> seen:word
   return visits
   declined:
   return visits + 2
+
+record Event repr C order page:u32 order line:u32 stamp:range<0,8000000000> derive copy forget
+type Row = Event
+
+fn order_rows(edit data:mutbytes, count:word) -> result:word
+  let rows:mutview<Row>
+  view.open rows data 0 count ?
+  view_sort_unstable(edit rows)?
+  return rows.len

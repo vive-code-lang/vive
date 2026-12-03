@@ -168,12 +168,18 @@ run_cmd
   let t ← IO.ofExcept (Surface.certify files "accumulate")
   let req : Exports.Request := {symbol := "vive_accumulate"}
   let issued := req.emit t.input "accumulate"
-  let c ← IO.ofExcept (Exports.Target.certify t.selected req false)
+  let c ← IO.ofExcept (Exports.Peeling.certify t.selected req)
   let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
-  let size := fun key => key == "__OPTIMIZE__" || key == "__OPTIMIZE_SIZE__"
-  for n in [0,1,2,3,11] do
-    let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
-    let expected := fold (fold (fold 1))
-    let .returned true out := Exports.Target.call size issued c.call.text c.call.image.definition.text [n] 0 caller 500
-      | throwError "missing size-profile loop result"
-    unless Exports.hostResult 0 true out == some expected do throwError "incorrect size-profile loop result"
+  for optimizeSize in [false,true] do
+    let macros := fun key => key == "__OPTIMIZE__" || (optimizeSize && key == "__OPTIMIZE_SIZE__")
+    for n in [0,1,2,3,11] do
+      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+      let expected := fold (fold (fold 1))
+      let .returned true out := Exports.Peeling.call c macros [n] 0 caller 500
+        | throwError "missing nested loop result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect nested loop result"
+  let raw ← IO.ofExcept issued
+  let wrong := raw.unit.definitions.map (·.replace "> UINT64_C(2)" "> UINT64_C(3)")
+  let edited := {raw with unit := {raw.unit with definitions := wrong}}
+  if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
