@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Foreign.Export
+import ViveProofs.Renderer.Shared.External.Wrapper
 import ViveProofs.Renderer.Control.Provider
 
 /-! At a public call the only difference between physical and
@@ -66,7 +66,7 @@ theorem public_ (wrapper worker : String) :
 
 abbrev physicalExport (u : Vive.C.Export) (provider : Foreign.Service σ) (args : List Int) (dst : Nat)
     (caller : Store) (fuel : Nat) (start : σ) :=
-  Foreign.runExport u provider args dst caller fuel start (Worker.physical u.unit.definitions)
+  Shared.External.runExport u provider args dst caller fuel start (Worker.physical u.unit.definitions)
 
 abbrev Same (a b : Status × σ) := Preserved a.1 b.1 ∧ a.2 = b.2
 
@@ -74,7 +74,7 @@ theorem exported (u : Vive.C.Export) (provider : Foreign.Service σ) (args : Lis
     (caller : Store) (fuel : Nat) (start : σ) :
     Same (Foreign.runExport u provider args dst caller fuel start) (physicalExport u provider args dst caller fuel start) := by
   let xs := u.unit.definitions
-  simp only [physicalExport,Foreign.runExport,resolved]
+  simp only [physicalExport,Renderer.Shared.External.export_eq,Foreign.runExport,resolved]
   cases u.unit.definitions.getLast?.bind Parser.parseAdapter with
   | none => exact ⟨.undefined,rfl⟩
   | some a =>

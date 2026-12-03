@@ -78,9 +78,30 @@ run_cmd
     throwError "incorrect prepared fault {reprStr report.fault}"
   let request : Vive.Compiler.Rendered.Request := {
     symbol := "vive_main", options := {optimizer := {debugInfo := some {stepping := true}}}}
-  let unit ← IO.ofExcept (request.emit g "main")
-  unless (unit.code.splitOn "\n").contains "#line 4 \"dep.vive\"" do
-    throwError "missing source position for the imported fault in the debug export"
+  let group ← IO.ofExcept (request.emit g "main")
+  let single ← IO.ofExcept (renderExport g "main" "vive_main" [] request.placement (options := request.options.optimizer))
+  for unit in [group,single] do
+    unless (unit.code.splitOn "\n").contains "#line 4 \"dep.vive\"" do
+      throwError "missing source position for the imported fault in the debug export"
+
+run_cmd
+  let header := "proc main in data:buffer<word> ok data err data"
+  let child := "private proc visit<T> in data:mutslice<T> ok data err data"
+  let finish := ["  return ok","end"]
+  -- Pair discovery runs before resident discovery. Within a pass,
+  -- the first failing row in source order supplies the diagnostic.
+  for (lines,row) in [
+      ([header,"  edit.call missing data 0 ?","  edit.call later data 1 ?"] ++ finish,2),
+      ([child,"  call missing data ?"] ++ finish,2),
+      ([child,"  split.call missing data 0 ?"] ++ finish,2),
+      ([header,"  edit.call earlier data 0 ?","  ranges.call missing data 0 1 2 3 ?"] ++ finish,3),
+      ([child] ++ finish ++ ["bind visit<word> missing"],4)] do
+    let text := String.intercalate "\n" lines
+    match Vive.Compiler.fromFiles {texts := [("slices.vive",text)]} with
+    | .ok _ => throwError "accepted a missing slice adapter target"
+    | .error msg =>
+      unless msg == s!"slices.vive:{row}: unknown procedure 'missing'" do
+        throwError "wrong failing slice adapter or location {msg}"
 
 run_cmd
   let dispatch ← Vive.Source.load "../../core/examples/dispatch.vive"
@@ -132,6 +153,11 @@ run_cmd
   let expected := (Diagnostics.Site.mk fail "fork.vive:4" "fail").message
   unless report.fault == some expected do
     throwError "expected {expected} after join, got {reprStr report.fault}"
+  let request : Vive.Compiler.Rendered.Request := {
+    symbol := "vive_main", options := {optimizer := {debugInfo := some {stepping := true}}}}
+  let single ← IO.ofExcept (renderExport proof.input "main" "vive_main" [] request.placement (options := request.options.optimizer))
+  unless (single.code.splitOn "\n").contains "#line 12 \"fork.vive\"" do
+    throwError "missing debugger marker at the parallel launch"
 
 run_cmd
   -- Preparation of a later procedure may fail while an earlier

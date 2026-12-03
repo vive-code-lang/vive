@@ -20,7 +20,7 @@ def linked (product : C.Export) (env : Environment) (header : String) (macros : 
 
 theorem host (product clang header macros fuel h heap profile) :
     run product clang header macros fuel h heap profile = run product clang header macros fuel h heap := by
-  simp only [run,call,invoke,Packed.execute profile]
+  simp only [run,call,invoke,C.Views.Program.launch,Packed.execute profile]
 
 variable {req : Compiler.Rendered.Request} {source : Checked} {root header : String} {env : Environment}
 variable {h : Caller} {m : Memory} {reply : Reply} {heap : Heap}
@@ -30,7 +30,7 @@ theorem linked_eq (contents : Active env h.bigEndian header) (product macros fue
   rw [linked,Packed.selected contents]
   exact host product env.clang header macros fuel h data contents.host
 
-theorem linked_source_iff (a : Artifact req source root) (rt : C.Views.Runtime.Checked env.clang header)
+theorem linked_source_iff (a : Artifact req source root origin profile) (rt : C.Views.Runtime.Checked env.clang header)
     (contents : Active env h.bigEndian header) (macros : C.Scalar.Helpers)
     (ok : Supplied a.header.wrapper h m) (policy : RunPolicy) :
     (∃ fuel, linked a.product env header macros fuel h m.regions = .returned reply heap) ↔

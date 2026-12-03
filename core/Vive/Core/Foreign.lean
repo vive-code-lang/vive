@@ -91,6 +91,15 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"
     throw s!"a {kind} must transfer on success and keep its entry occupancy on refusal"
 
+def assemblyNames (args : List Slot) :=
+  args.flatMap fun s => if assemblyView s.ty then [s.name, s.name ++ "_len"] else [s.name]
+
+def checkOperands (args : List Slot) (names : List String) (v : Assembly.Variant) : Result Unit := do
+  let some refs := v.references? | throw "unterminated named assembly operand"
+  if let some unknown := refs.find? (!names.contains ·) then throw s!"unknown assembly operand '{unknown}'"
+  if let some missing := args.find? (fun s => !s.live && !refs.contains s.name) then
+    throw s!"assembly output '{missing.name}' needs an operand"
+
 /-- Native instructions have no C symbol. Their operands and both
     exit shapes still form an interface with the calling procedure. -/
 def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
@@ -102,14 +111,10 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
         throw "empty assembly implementation"
     unless d.args.all (fun s => d.liveOnExit false s == s.live && (s.live || d.liveOnExit true s)) do
       throw "assembly refusal must preserve inputs and success must publish each fresh word"
-    let names := d.args.flatMap fun s => if assemblyView s.ty then [s.name, s.name ++ "_len"] else [s.name]
+    let names := assemblyNames d.args
     unless names.all (fun n => Vive.Identifier.valid n) && Vive.allDistinct names do
       throw "assembly operand names must be distinct register identifiers"
-    for v in variants do
-      let operands := v.instructions.toList.flatMap (fun line => Assembly.operands line.toList)
-      if let some unknown := operands.find? (!names.contains ·) then throw s!"unknown assembly operand '{unknown}'"
-      for s in d.args do
-        if !s.live && !operands.contains s.name then throw s!"assembly output '{s.name}' needs an operand"
+    variants.forM (checkOperands d.args names)
   else if let some (.ambient op) := d.nativeLeaf then
     let slots := d.args.map fun s => (s.ty, s.live, d.liveOnExit true s, d.liveOnExit false s)
     let outputs := (← op.outputs).map fun ty => (ty,false,true,false)

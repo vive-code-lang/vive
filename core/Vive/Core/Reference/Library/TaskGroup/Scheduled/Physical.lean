@@ -23,6 +23,8 @@ def writable (m : Memory) (pool : Nat) (i : UInt64) := Destination.claim? m.aren
 inductive Update : Memory → Store → Mark → Memory → Store → Prop
   | acquire {h : Store} (has : h.bank key_ = .ready ty (full jobs)) :
     Update m h (.acquired key_ jobs) m {h with bank := install h.bank key_ (.held ty)}
+  | malformed {h : Store} (has : h.bank key_ = .ready ty desc) (bad : readFull (some desc) = none) :
+    Update m h (.malformed key_) m {h with bank := install h.bank key_ (.held ty)}
   | unlock {h : Store} (has : h.bank key_ = .held ty) :
     Update m h (.returned key_ jobs) m {h with bank := install h.bank key_ (.ready ty (full jobs))}
   | retain : Update m h (.retain key_) m {h with shares := writeCount h.shares key_ (h.shares key_ + 1)}
@@ -95,12 +97,20 @@ private theorem fill (ran : Change policy decl s m (.destination (.fill view tic
   simp only [instruction,portable,Bool.false_eq_true,↓reduceIte,id_,pos,val]
   exact .step .fill .nil
 
+private theorem discard (ran : Change policy decl s m (.drop i) out) :
+    Effects m h (instruction (.drop i) s out) out.mem h := by
+  cases has : readArg s (.reg i) with
+  | ok w =>
+    obtain ⟨rfl,quiet_⟩ := dropWord has ran
+    rw [quiet_]; exact .nil
+  | error _ => simp only [instruction,portable,has]; exact .step .other .nil
+
 theorem effectOf (ran : Change policy decl s m op out) :
     Effects m h (instruction op s out) out.mem h := by
   by_cases data : portable op
   · simp only [instruction,data,↓reduceIte,pure_ data ran]
     exact .nil
-  cases op <;> first | contradiction | exact .step .other .nil | skip
+  cases op <;> first | contradiction | exact .step .other .nil | exact discard ran | skip
   · rename_i d; cases d <;> first | exact .step .other .nil | exact claim ran | exact fill ran
   · rw [gate ran]; exact .nil
 

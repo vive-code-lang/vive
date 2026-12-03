@@ -1,20 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Serial.Invocation
 import ViveProofs.Concurrency.Interference.Action
+import Vive.Core.Reference.Interleaving.Bridge.Sites
 
 /-! Replayable dispatch sites have two recognized calls. A mandatory
     fork has the same serial entry on both launch edges. -/
 namespace ViveProofs.Concurrency.Serial
 open Vive.Core Reference Machine
 
-def legal : CheckedProc → Nat → Bool := fun q pc =>
-  match q.code[pc]? with
-  | some (.step .joinStart y n) =>
-      (Parallel.site q pc).isOk && Interleaving.serialGate q.decl.body[pc]!.totalFork y n
-  | some (.step .choice ..) => false
-  | _ => true
-
-def replayable (p : Checked) := guarded p && p.procs.all fun q => (List.range q.code.size).all (legal q)
+export Vive.Core.Reference.Interleaving.Bridge.Sites (legal replayable)
 
 theorem replayable.site {q : CheckedProc} {pc : Nat} (ok : replayable p) (member : q ∈ p.procs) (hit : q.code[pc]? = some ins) :
     legal q pc :=

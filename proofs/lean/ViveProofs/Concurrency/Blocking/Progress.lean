@@ -54,17 +54,22 @@ theorem delivered (asked : e.inspect i t w = .ok (t,w,some r))
       · rw [External.Session.step,use_,got]
         rfl
 
+theorem internal (known : e.inspect i t w = .ok (u,v,none))
+    (local_ : Waiting.blocked e.cfg w.protocols t i = false) : Executes e driver i t w host := by
+  refine ⟨local_,?_⟩
+  have absent : Answers e driver i t w host := by intro r seen; cases known.symm.trans seen
+  refine ⟨absent,?_⟩
+  cases External.interaction known with
+  | local_ act =>
+    refine ⟨_,_,.step ?_ (act driver host) .empty⟩
+    intro _ _ _ seen _
+    cases known.symm.trans seen
+
 theorem Opportunity.executed (yes : Opportunity e env res i t w) (ok : Responsive e driver env res i t w host)
     (local_ : Waiting.blocked e.cfg w.protocols t i = false) : Executes e driver i t w host := by
   refine ⟨local_,?_⟩
   rcases yes with ⟨u,v,known⟩ | ⟨who,a,req,pick,here,asked,enabled⟩
-  · have absent : Answers e driver i t w host := by intro r seen; cases known.symm.trans seen
-    refine ⟨absent,?_⟩
-    cases External.interaction known with
-    | local_ act =>
-      refine ⟨_,_,.step ?_ (act driver host) .empty⟩
-      intro _ _ _ seen _
-      cases known.symm.trans seen
+  · exact (internal known local_).2
   · obtain ⟨out,after,got,allowed⟩ := ok req pick here enabled
     exact (delivered asked got allowed local_).2
 

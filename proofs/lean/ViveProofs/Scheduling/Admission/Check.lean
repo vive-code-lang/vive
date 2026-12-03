@@ -12,20 +12,20 @@ open Vive.Compiler.Correspondence.Lexical (Denials)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Program)
 open ViveProofs.Expressions
 
-abbrev Instance (c : Translation src compiled root target) (denials : Denials) (mask : Mask) :=
+abbrev Instance (c : Translation src compiled root target nominal) (denials : Denials) (mask : Mask) :=
   Lexical.Certificate (Origin.program c.front)
-    (mask.graph c.graph) root target denials
+    (mask.graph c.graph) root target denials nominal
 
 /-- Check one proposed correspondence between declined lexical
     observations and generated dispatch sites. The lexical
     interpretation still follows the full authored continuation. -/
-def certify (c : Translation src compiled root target) (denials : Denials) (mask : Mask) :
+def certify (c : Translation src compiled root target nominal) (denials : Denials) (mask : Mask) :
     Result (Instance c denials mask) := do
   let graph := mask.graph c.graph
-  let source ← Origin.check c.front graph c.names root target denials
+  let source ← Origin.check c.front graph c.names root target denials nominal .packet
   Lexical.connect source
 
-theorem Instance.worker {c : Translation src compiled root target} (h : Instance c ds mask) :
+theorem Instance.worker {c : Translation src compiled root target nominal} (h : Instance c ds mask) :
     h.proc = mask.proc c.lexical.entry.proc := by
   have selected := h.lexical.selected
   rw [Mask.lookup,c.lexical.selected] at selected

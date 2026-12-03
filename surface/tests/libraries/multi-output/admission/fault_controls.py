@@ -1,6 +1,8 @@
 """Separately authored manual adapters and a dimension-only native observer."""
 from importlib import import_module
 
+from surface.tests.cross_layer.fault_diagnostics import FaultDiagnostic
+
 observer = import_module('surface.tests.libraries.multi-output.admission.argument_observer')
 
 
@@ -28,15 +30,11 @@ def validate_fault_sites(family, sites, provider):
     assert actual == expected
 
 
-FAULT_DIAGNOSTIC = "fault in procedure"
+FAULT_DIAGNOSTIC = FaultDiagnostic.AUTHORED
 
 
 def recorded_diagnostic(report):
-    # The retained transcripts store the compiler diagnostic verbatim.
-    if "fault_diagnostic" not in report:
-        return "fault in value procedure"
-    assert report["fault_diagnostic"] == FAULT_DIAGNOSTIC
-    return FAULT_DIAGNOSTIC
+    return FaultDiagnostic.recorded(report, original=FaultDiagnostic.LEGACY_VALUE_WORKER)
 
 
 def reference_answer(case, provider, sites, diagnostic=FAULT_DIAGNOSTIC):
@@ -46,7 +44,7 @@ def reference_answer(case, provider, sites, diagnostic=FAULT_DIAGNOSTIC):
         location = provider + ':' + str(fault['line'])
         matching = [s for s in sites if (s['source_procedure'], s['location']) == (fault['procedure'], location)]
         assert len(matching) == 1
-        message = location + ": " + diagnostic + " '" + matching[0]['procedure'] + "'"
+        message = diagnostic.message(matching[0])
     return dict(inputs=case['inputs'], ok=case['ok'], words=case['words'], fault=message)
 
 

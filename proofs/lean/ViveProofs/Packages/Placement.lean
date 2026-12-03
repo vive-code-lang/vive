@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.BankRoots
 import ViveProofs.Packages.Workers
+import ViveProofs.Packages.Grants.Order
 
 /-! VC-012/017. Placement and calling convention of a native package,
     including the exported hosts, source workers and prebuilt objects. -/
@@ -51,7 +52,7 @@ structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String)
   parallel : abi.parallel = ((flags w).getD name 0).testBit 2
   workers : ∃ r, w.graph.callRestrictions [] .concurrent = .ok r ∧ abi.workerSafe = !r.blocked.contains name
   isolated : ∃ r, w.graph.callRestrictions [] .isolated = .ok r ∧ abi.isolated = !r.blocked.contains name
-  grants : abi.grants = grants.getD name []
+  grants : abi.grants = orderedGrants (grants.getD name [])
 
 structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : Links)
     (name : String) (fact : Boundary) : Prop where
@@ -242,6 +243,16 @@ theorem flags_exact : (l.facts.read n).flags.testBit bit ↔ Environment.Require
 
 /-- A separately compiled worker exposes precisely the transitive
     permissions and environment requirements of its selected body. -/
+theorem ordered {w : LinkedCall} (defined : l.workers.byName[n]!.decl.nativeLeaf = none)
+    (emit : (l.facts.read n).body.decl.nativeLeaf = some (.linked w)) : Grants.Ordered w.grants := by
+  obtain ⟨_,_,get⟩ := h.facts
+  obtain ⟨abi,auth,shape⟩ := (get n).defined defined
+  rw [shape] at emit
+  cases emit
+  change Grants.Ordered abi.grants
+  rw [auth.grants]
+  exact Grants.ordered _
+
 theorem linked (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
     ∃ abi, (l.facts.read n).body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
       (∀ k, k ∈ abi.grants ↔ Grants.Requires l.workers.graph n k) ∧ abi.grants ⊆ trusted ∧
@@ -250,11 +261,11 @@ theorem linked (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
   obtain ⟨table,read,get⟩ := h.facts
   obtain ⟨abi,auth,shape⟩ := (get n).defined defined
   refine ⟨abi,shape,auth.symbol,fun k => ?_,?_,?_,?_,auth.banks⟩
-  · rw [auth.grants,Grants.originGrants_iff read]
+  · rw [auth.grants,Grants.ordered_mem,Grants.originGrants_iff read]
   · obtain ⟨_,same,ok⟩ := Grants.authorized h.grants
     cases Except.ok.inj (same.symm.trans read)
     rw [auth.grants]
-    exact ok n
+    exact fun {_} hit => ok n ((Grants.ordered_mem _).mp hit)
   · rw [auth.fp,flags,Environment.environment_iff]
   · rw [auth.parallel,flags,Environment.environment_iff]
 

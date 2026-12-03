@@ -5,6 +5,7 @@ import ViveProofs.Specification
 import CensusBatch
 import CensusGrammar
 import CensusTasks
+import CensusKeys
 
 /-! Capture the original execution and source witnesses, including failures.
 Each query starts from the same inputs as the compiler's coverage command.
@@ -41,10 +42,10 @@ private def selected (cert : ViveProofs.Specification.Certificate t) : Value :=
     | none => "core"
   let providers := members.filterMap fun m =>
     if m.actual.decl.nativeLeaf.isSome then some m.chosen.decl.sourceName else none
-  object [("status",encode "certified"),("workers",encode members.length),("rootKind",encode kind),
+  object <| [("status",encode "certified"),("workers",encode members.length),("rootKind",encode kind),
     ("providers",encode providers),("storage",encode (storage cert)),
     ("usesSchedule",encode (t.graph.procs.any Capabilities.usesSchedule)),
-    ("parallelGates",encode (t.graph.procs.any Parallel.hasGate))]
+    ("parallelGates",encode (t.graph.procs.any Parallel.hasGate))] ++ keyClaims t.selection
 
 private def failure (why : String) : Value :=
   object [("status",encode "unsupported"),("error",encode why)]

@@ -30,19 +30,29 @@ def opening (s : String) : Option {d : Directive // d.line = s} :=
 
 def condition (fast : Bool) (s : String) := (opening s).map (fun d => d.val.takes fast)
 
-inductive Tree where
-  | empty
-  | line (text : String) (ordinary : text.startsWith "#" = false)
-  | append (a b : Tree)
-  | when (d : Directive) (body : Tree)
-  | choice (d : Directive) (yes no : Tree)
+/-- A balanced directive reader preserves exact opening lines. The
+    grammar determines which lines open a group and which are text. -/
+structure Grammar where
+  Key : Type
+  line : Key → String
+  special : String → Bool
+  opening : (s : String) → Option {d : Key // line d = s}
 
-def Tree.lines : Tree → List String
+abbrev simple : Grammar := ⟨Directive,Directive.line,(·.startsWith "#"),opening⟩
+
+inductive Tree (g : Grammar := simple) where
+  | empty
+  | line (text : String) (ordinary : g.special text = false)
+  | append (a b : Tree g)
+  | when (d : g.Key) (body : Tree g)
+  | choice (d : g.Key) (yes no : Tree g)
+
+def Tree.lines : Tree g → List String
   | .empty => []
   | .line s _ => [s]
   | .append a b => a.lines ++ b.lines
-  | .when d x => d.line :: (x.lines ++ ["#endif"])
-  | .choice d a b => d.line :: (a.lines ++ ["#else"] ++ b.lines ++ ["#endif"])
+  | .when d x => g.line d :: (x.lines ++ ["#endif"])
+  | .choice d a b => g.line d :: (a.lines ++ ["#else"] ++ b.lines ++ ["#endif"])
 
 def Tree.active (fast : Bool) : Tree → List String
   | .empty => []

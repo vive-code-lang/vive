@@ -16,7 +16,7 @@ def utf8? (p : Checked) (proc : CheckedProc) : Option Value := do
       let result := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
         ns ++ "exact_scan",ns ++ "scalar_iff",ns ++ "cause"]
         [meaning,"Byte counts are relative to the selected view. The descriptor and all memory are preserved"]
-        ["A backed byte view with length < 2^64 and vacant result slots"]
+        ["An empty or backed byte view with length < 2^64 and vacant result slots"]
       let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per input byte"
       return operation "VC-001" ("utf8." ++ q.name) (withField result "referenceInstructionBound" (encode cost))
   none

@@ -75,6 +75,23 @@ private def shadowedPayload (input body : String) : Bool := Id.run do
   "answer := match work { Ok(value) => value == target; Err(_) => false; }; return answer;"
 #guard shadowedPayload "Item" "if true { (value,) := work; return value == target; } return false;"
 
+/-- The first operand or annotated binding has type A even before the
+    receiver is known. That anchor fixes sink's type, selecting Read
+    as a procedure and supplying the missing input contract. -/
+private def anchoredProjection (parameter result body : String) (ty : Ty) : Bool := Id.run do
+  let text := "module values; domain A=0..15; record Item { field:A; } sum Report { Read(A), Empty }
+    sink(arg) { return arg; }
+    Read(value:" ++ parameter ++ ") -> A { return 1; }
+    drive(item) -> " ++ result ++ " { " ++ body ++ " }"
+  let .ok checked := check text | return false
+  let some sink := checked.functions.find? (·.decl.name.text == "sink") | return false
+  let some drive := checked.functions.find? (·.decl.name.text == "drive") | return false
+  return drive.params == #[("item",ty)] && sink.params == #[("arg",.named "A")] && sink.result == .named "A"
+
+#guard anchoredProjection "Item" "A" "return item.field + sink(Read(item));" (.named "Item")
+#guard anchoredProjection "Result[A,A]" "Result[A,A]"
+  "value:A := item?; one := sink(value); two := sink(Read(item)); return Ok(0);" (.result (.named "A") (.named "A"))
+
 /-- The comparison anchors a chain of replacements after the helper
     call. A separate setter waits for its caller's record type. Both
     helpers need their private signatures before ordinary checking. -/

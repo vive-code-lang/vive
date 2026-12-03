@@ -56,7 +56,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label)
       if h : s.ready then some ⟨.ref .count,fun x => count x h⟩ else none
     | _,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) :
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) :
     Cases (Request.spec (q := q)) Label Mark (Payload Mark State) p where
   all := [⟨false,false⟩,⟨false,true⟩,⟨true,false⟩,⟨true,true⟩]
   covers := by rintro ⟨_ | _,_ | _⟩ <;> decide

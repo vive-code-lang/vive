@@ -30,7 +30,7 @@ private theorem Runs.provider (source : prog.source name = none)
   cases eval with
   | external _ h => exact h
   | done signal | call signal _ _ | release signal _ | text signal _ _ =>
-    simp [Program.next,Program.plan,source] at signal
+    simp [Program.Next,Program.plan,source] at signal
 
 private theorem Family.supplies (family : Family prog g) (found : Machine.findProc g name = .ok q)
     (eval : Evaluation prog ctx name args [] m h ok out n k)
@@ -55,10 +55,15 @@ theorem Family.forwardAt (family : Family prog g) (run : Evaluation prog ctx nam
     obtain ⟨j,t,_,last,more⟩ := member.locate family.aligned past signal
     cases last with
     | ret fetch => exact ⟨[],t,more (.ret fetch),rfl⟩
-  | text signal _ _ _ =>
+  | text signal eq _ ih =>
     rw [seen] at signal
-    obtain ⟨j,t,_,last,_⟩ := member.locate family.aligned past signal
-    cases last
+    obtain ⟨j,t,here,last,more⟩ := member.locate family.aligned past signal
+    cases last with
+    | text fetch =>
+      have ran := Marked.compareTextRun (policy := ctx.policy) eq
+      obtain ⟨_,raw,next,output⟩ := ih member (here.step fetch ran)
+        (by simp [seen,Marked.effects,Marked.interactions,Marked.releases,Marked.releaseAt])
+      exact ⟨_,raw,more (.op fetch ran next),output⟩
   | release signal _ ih =>
     rw [seen] at signal
     obtain ⟨j,t,here,at_,more⟩ := member.locate family.aligned past signal

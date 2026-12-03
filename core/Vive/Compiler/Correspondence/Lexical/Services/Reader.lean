@@ -19,10 +19,12 @@ def Declarations.script (d : Declarations) (key : String) : Result Frame.Script 
   let some q := d.scope.procs.find? (·.name == key) | throw s!"missing declared provider '{key}'"
   Frame.scriptOf d.scope d.methods q q.origin
 
-def provider (calls : Calls) (caller : Surface.CheckedFunction) (script : Frame.Script) (types : Surface.TypeEnv) (sig : Surface.FunctionType)
+abbrev Answer := String → Frame.Script → Inputs → Return → Result Scalar
+
+def provider (answer : Answer) (key : String) (caller : Surface.CheckedFunction) (script : Frame.Script) (types : Surface.TypeEnv) (sig : Surface.FunctionType)
     (loans : List Loan) : Result Scalar := do
   let (args,_) ← inputs caller types sig (some (← order sig script.frame)) loans
-  interpret calls script args (packed types sig.result script.frame)
+  answer key script args (packed types sig.result script.frame)
 
 def target? (decl : Surface.Decl) : Option String :=
   match decl.value with
@@ -37,39 +39,53 @@ def targets (f : Surface.Frontend) := Id.run do
       if let some n := target? d then keys := keys.insert d.name.text n
   return keys
 
-def supplied (f : Surface.Frontend) (env : Declarations) : Contracts :=
+def components (f : Surface.Frontend) (find : Scripts) (answer : Answer) : Contracts :=
   let raw := targets f
-  let nested := fromScripts env.script env.scope.procs.length
   fun owner name loans => do
     let fn ← findFunction f.checked owner
     let key ← raw[name]?
     let sig ← f.checked.types.signatures[name]?
-    let script ← (env.script key).toOption
-    (provider nested fn script f.checked.types sig loans).toOption
+    let script ← (find key).toOption
+    (provider answer key fn script f.checked.types sig loans).toOption
+
+def supplied (f : Surface.Frontend) (env : Declarations) : Contracts :=
+  components f env.script (fun _ => interpret (fromScripts env.script env.scope.procs.length))
 
 private def framedScript (p : Core.Checked) (source : Frame.Source) (n : String) := do
   let proc ← p.procedure n
   Frame.readScript source p n proc.decl.origin
 
-private def script (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) (key : String) : Result Frame.Script := do
+def script (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) (key : String) : Result Frame.Script := do
   match ← c key with
   | some (.framed s) => framedScript p s key
   | none => env.get.script key
   | some (.value _) => throw "expected a declared service"
 
-def read (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) (owner name : String) (loans : List Loan) : Result Scalar := do
+def lookup (s : Expression.Source) (name : String) : Option String :=
+  match s.providers[name]? with
+  | some plan => some ((s.resolve plan.callee).getD plan.callee)
+  | none => s.names[name]?
+
+def component (c : Catalog) (find : Scripts) (answer : Answer) (owner name : String) (loans : List Loan) : Result Scalar := do
   let .value s ← c.retained owner | throw "expected a value caller"
   let some ty := s.types.signatures[name]? | throw s!"missing signature for '{name}'"
-  let nested := fromScripts (script c p env) p.procs.length
-  if let some plan := s.providers[name]? then
-    let key := (s.resolve plan.callee).getD plan.callee
-    return ← provider nested s.fn (← script c p env key) s.types ty loans
-  let some key := s.names[name]? | throw s!"missing local procedure '{name}'"
-  let .framed f ← c.retained key | throw "expected a framed implementation"
+  let some key := lookup s name | throw s!"missing local procedure '{name}'"
+  let body ← find key
+  if s.providers.contains name then
+    return ← provider answer key s.fn body s.types ty loans
   let (args,count) ← inputs s.fn s.types ty none loans
   let shape ← Shape.read s.types ty.result
-  let ret := projected shape (List.range' count shape.width)
-  interpret nested (← framedScript p f key) args ret
+  let layout := s.layouts[name]?.bind (Encoding.ofLayout · |>.toOption)
+  let ret := match layout with
+    | some (.split l) => fun ok =>
+      let edge := l.edge ok
+      .ok (publish shape edge.tag.toNat (edge.fields.map (fun k => slot (count+k))))
+    | _ => projected shape (List.range' count shape.width)
+  answer key body args ret
+
+def read (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) :=
+  let find := script c p env
+  component c find (fun _ => interpret (fromScripts find p.procs.length))
 
 def declared (c : Catalog) (p : Core.Checked) : Contracts :=
   let env := Thunk.mk fun _ => Declarations.ofProgram p

@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Tuple.Parser
-import Vive.C.Scalar.Program
+import Vive.C.Scalar.Shared.Entry
 import Vive.Core.ByteRanges
 
 /-!
 # Execution of a parsed public word wrapper
 
-Use disjoint stores for the worker's automatic variables and the
-caller's objects. Result pointers carry flat 64-bit byte addresses.
+The worker directly borrows the wrapper's staged results. The
+wrapper then publishes to the caller's objects. Result pointers carry flat 64-bit byte addresses.
 The caller supplies live writable objects at their declared addresses.
 The two runtime predicates use the matching ByteRanges equations.
 -/
@@ -81,7 +81,7 @@ def invoke (a : TupleAdapter) (w : Worker) (xs : List Int) (dst : Destinations) 
     | some false => a.refused caller
     | some true =>
       if a.ranges.all (·.passes dst) then
-        a.finish dst caller (Program.inUnit texts w fuel (w.storage xs))
+        a.finish dst caller (Shared.work texts w fuel (w.storage xs))
       else a.refused caller
   else .undefined
 

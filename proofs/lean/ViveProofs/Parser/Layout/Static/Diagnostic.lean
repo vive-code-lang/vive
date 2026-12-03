@@ -10,23 +10,7 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (region)
 
-def Result (path : String) : Except String α → Prop
-  | .ok _ => True
-  | .error msg => Total.Diagnostic path msg
-
-theorem Result.failure (ok : Result path a) (e : a = .error msg) : Total.Diagnostic path msg := by
-  rw [e] at ok
-  exact ok
-
-theorem Result.bind {p : Except String α} {k : α → Except String β}
-    (ok : Result path p) (after : ∀ a, p = .ok a → Result path (k a)) : Result path (p >>= k) := by
-  cases p with
-  | error msg => exact ok
-  | ok value => exact after value rfl
-
-private theorem failure (site : Site) (detail : String) :
-    Result path (failAt path site "S_SYNTAX" detail : Except String α) :=
-  ⟨site,"S_SYNTAX",detail,by simp [Total.Code],rfl⟩
+export Total (Result)
 
 /-- Both the optional negation and the selected flag token are inside
     the array, including when the header stops at the final marker. -/
@@ -57,14 +41,14 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
     split
     · trivial
     · trivial
-    · exact (failure _ _).bind (by intros; trivial)
+    · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
   · simp only [pure_bind]
     exact (family term).bind (by rintro ⟨_,_⟩ _; trivial)
 
 theorem checked_region (path ts anchor first) : Result path (region path ts anchor first) := by
   unfold region
   split
-  · exact (failure _ _).bind (by intros; trivial)
+  · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
   · trivial
 
 private theorem checked_fold (f : α → β → Except String α) (each : ∀ acc row, Result path (f acc row))
@@ -79,15 +63,5 @@ theorem checked_rows (f : α → β → Except String α) (each : ∀ acc row, R
     (rows : Array β) (acc) : Result path (rows.foldlM f acc) := by
   rw [←Array.foldlM_toList]
   exact checked_fold f each rows.toList acc
-
-open scoped Vive.Analysis.ResultOrder
-open Lean.Order
-
-theorem Result.defined {α : Type} {r : Except String α} (ok : Result path r) : r ≠ (⊥ : Except String α) := by
-  have low := bot_le (Except.error "" : Except String α)
-  change FlatOrder.rel (b:=Except.error "") (⊥ : Except String α) _ at low
-  intro bad
-  rw [←bad] at low
-  cases low <;> exact (ok.failure rfl).nonempty rfl
 
 end ViveProofs.Parser.Layout.Static

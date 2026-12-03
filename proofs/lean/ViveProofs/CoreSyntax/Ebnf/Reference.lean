@@ -4,6 +4,8 @@ import ViveProofs.CoreSyntax.Ebnf.Storage
 import ViveProofs.CoreSyntax.Ebnf.Instructions
 import ViveProofs.CoreSyntax.Ebnf.Slots
 import ViveProofs.CoreSyntax.Ebnf.ByteFields
+import ViveProofs.CoreSyntax.Ebnf.Methods
+import ViveProofs.CoreSyntax.Ebnf.Bindings
 import ViveProofs.CoreSyntax.Ebnf.Frame
 import ViveProofs.CoreSyntax.File.Source
 
@@ -23,6 +25,7 @@ structure Reference (markdown : String) where
   fields : Grammar.Supplies rules slots
   bytes : ByteRules rules
   frames : FrameRules rules
+  methods : MethodRules rules
 
 private def witness (part : String) (p : Prop) [Decidable p] : Except String (PLift p) :=
   if h : p then .ok ⟨h⟩ else .error ("unrecognized Core " ++ part)
@@ -40,7 +43,8 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let slots ← Grammar.supply rules slots
     let b ← witness "bytefields" (ByteRules rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down,schemas.down⟩
+    let methods ← witness "procedure headers and method bindings" (MethodRules rules)
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
@@ -84,6 +88,27 @@ def readFrames (r : Reference md) (source : String) (file : Option String := non
   | .ok out =>
     have ok := Schemas.frames_iff.mp h
     .ok ⟨out,m.val,m.property.1,ok,r.frames.conforms ok⟩
+
+/-- Certify the complete header of a parsed method declaration. -/
+def readMethod (r : Reference md) (d : Vive.Source.Declaration) :
+    Result {out : Vive.Source.Procedure × ProcedureName // MethodRules.Checked r.rules d.header.words out.1 out.2} := do
+  if start : methodStart d.header.words then
+    match read : d.parseProcedure with
+    | .error msg => throw msg
+    | .ok p =>
+      match name : declaredProc p.name with
+      | .error msg => throw msg
+      | .ok n => return ⟨(p,n),(r.methods.checked_iff d).mp ⟨(methodStart_iff _).mp start,read,name⟩⟩
+  else throw "expected a method header"
+
+/-- Resolve a binding and certify its original words, including the
+    method application, receiver positions and implementation parameters. -/
+def readBinding (r : Reference md) (scope : TypeScope) (path : String) (line : Line) :
+    Result {out : MethodBinding // Accepts r.rules (.ref "storage-binding") (line.words ++ ["\n"]) ∧
+      Physical.Bindings.Binding scope path line out} :=
+  match h : Vive.Frontend.readBinding scope.resolve path line with
+  | .error msg => .error msg
+  | .ok out => .ok ⟨out,(r.methods.binding_iff scope).mp h⟩
 
 end Reference
 end ViveProofs.CoreSyntax.Ebnf

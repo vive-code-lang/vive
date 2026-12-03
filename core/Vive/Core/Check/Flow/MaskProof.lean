@@ -74,6 +74,14 @@ structure Trace (c : Config) (out : Report) (inputs : Arrivals) : Prop where
     Analysis.Worklist.Run (visit c (summary c)) [initial c live] (empty c.code.size) history (.ok rows) ∧
     inputs = latest c history ∧ out = report c.scope.decl rows.2
 
+theorem Trace.establishes (trace : Trace c out inputs) (inv : IssueInvariant c valid)
+    (start : ∀ s, c.slots.mapM (entrySlot c.scope.decl) = .ok s → valid 0 s)
+    (at_ : inputs pc = some v) : valid pc v.live := by
+  obtain ⟨s,rows,history,hit,run,rfl,_⟩ := trace.run
+  have ready : valid 0 (initial c s).2.live := start s hit
+  obtain ⟨_,d,_,_,_,rfl⟩ := trace.configured
+  exact (confirmedWith inv ready (setup_layout d) (initial_carries d hit) run at_).2
+
 /-- The witness table stores the latest input, before retiring any
     outgoing window. Membership is exactly feasible graph reachability. -/
 structure Recorded (c : Config) (out : Report) (inputs : Arrivals) : Prop where

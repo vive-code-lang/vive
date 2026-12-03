@@ -1,0 +1,165 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.RecordSyntax
+import Vive.Core.Syntax.Variants
+import Vive.Frontend.Header
+
+/-! Resolve one nominal declaration under its module’s type scope. -/
+namespace Vive.Frontend
+open Vive.Core
+open Vive.SourceSlots (identifier)
+open Header (Resolve slot distinct)
+
+def RecordSource.typeName (name : String) : Result String := do
+  let name ← identifier name
+  if reservedTypeName name then throw s!"reserved type name '{name}'"
+  return name
+
+structure RecordSource where
+  location : String
+  origin : String
+  name : String
+  params : List String
+  fields : List String
+  isPrivate : Bool
+  isResource : Bool
+  isHostOwned : Bool
+  isHostView : Bool
+  isVariant : Bool
+  openCases : Bool
+  mobile : Bool
+
+def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := do
+  let (isPrivate,mobile,words) := Vive.Source.recordModifiers ln.words
+  let kind :: raw :: fields := words | throw "expected a record or resource declaration"
+  let isResource := kind == "resource"
+  let isHostOwned := kind == "opaque"
+  let (name, params) ← declaredName raw
+  let _ ← typeName name
+  if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
+    throw "an opaque host type is concrete and has no source fields"
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile⟩
+
+namespace RecordSource
+
+def vtableMember (resolve : Resolve) (location : String) (words : List String) : Result (String × List (Ty × Bool)) := do
+  let member :: args := words | throw "expected an interface member"
+  let slots ← args.mapM (slot resolve [] location)
+  return (← identifier member,slots.map fun s => (s.ty,s.live))
+
+def vtable (resolve : Resolve) (r : RecordSource) (methods : List String) : Result Record := do
+  unless r.params.isEmpty && !r.isResource && !r.isVariant && !r.isHostView && !r.mobile do
+    throw "an open interface descriptor is a concrete borrowed record"
+  let items ← (Syntax.Variants.alternatives methods).mapM (vtableMember resolve r.location)
+  return {name := r.name,origin := r.origin,isPrivate := r.isPrivate,fields := [],vtable := items}
+
+structure Attributes where
+  alignment : Option Nat
+  anchor : Option Ty
+  anchorField : Option String
+  pairedFields : Option (String × String)
+  derives : List ValueUse
+
+def readAlignment (text : String) : Result Nat := do
+  let some n := text.toNat? | throw "expected a power-of-two alignment"
+  unless n > 0 && (n &&& (n-1)) == 0 do throw "expected a power-of-two alignment"
+  return n
+
+def derivedUse : String → Result ValueUse
+  | "copy" => pure .duplicate
+  | "forget" => pure .forget
+  | "share" => pure .share
+  | n => throw s!"unknown derived use '{n}'"
+
+def readDerives (suffix : List String) : Result (List ValueUse) := do
+  let ops ← (suffix.drop 1).mapM derivedUse
+  if !suffix.isEmpty && (ops.isEmpty || !decide ops.Nodup) then
+    throw "expected distinct operations after derive"
+  return ops
+
+def attributes (resolve : Resolve) (r : RecordSource) (members : Vive.Source.RecordMembers) : Result Attributes := do
+  if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome || members.allocator.isSome) then
+    throw "layout declarations apply to ordinary records"
+  let alignment ← members.alignment.mapM readAlignment
+  let anchor ← members.anchor.mapM (resolve r.params)
+  let anchorField ← members.viaField.mapM identifier
+  let pairedFields ← members.paired.mapM fun (a,b) => do pure (← identifier a, ← identifier b)
+  let derives ← readDerives members.derives
+  return ⟨alignment,anchor,anchorField,pairedFields,derives⟩
+
+def common (r : RecordSource) (a : Attributes) (fields : List Field) : Record :=
+  {name := r.name,params := r.params,fields,origin := r.origin,isPrivate := r.isPrivate,
+   anchor := a.anchor,anchorField := a.anchorField,pairedFields := a.pairedFields,derives := a.derives}
+
+def readField (resolve : Resolve) (r : RecordSource) (token : String) : Result Slot := do
+  let s ← slot resolve r.params r.location token
+  if s.origins.isSome then throw "only borrowed results can declare a borrow source"
+  unless s.live do throw s!"record field '{s.name}' cannot be vacant"
+  return s
+
+def isMarker (s : String) := s == "read" || s == "order"
+
+def readFields (resolve : Resolve) (r : RecordSource) (tokens : List String) : Result (List Field × List String) := do
+  let (fields,readable) ← gather tokens [] #[] #[]
+  distinct "record field" (fields.map (·.name))
+  return (fields,readable)
+where
+  gather : List String → List String → Array Field → Array String → Result (List Field × List String)
+    | [], [], fields, readable => pure (fields.toList,readable.toList)
+    | [], mark :: _, _, _ => throw s!"'{mark}' must precede a field"
+    | token :: rest, markers, fields, readable => do
+      if isMarker token then
+        if markers.contains token then throw s!"'{token}' must precede a field"
+        return ← gather rest (token :: markers) fields readable
+      let s ← readField resolve r token
+      let fields := fields.push {s.toField with isOrderField := markers.contains "order"}
+      let readable := if markers.contains "read" then readable.push s.name else readable
+      gather rest [] fields readable
+
+def product (r : RecordSource) (m : Vive.Source.RecordMembers) (a : Attributes)
+    (fields : List Field) (readable : List String) : Record :=
+  {r.common a fields with
+    isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
+    allocator := m.allocator.map (fun (allocate,release) => {allocate,release}),
+    alignment := a.alignment, reprC := m.reprC, readableFields := readable, mobile := r.mobile}
+
+abbrev Arm := String × List Slot
+
+def readArm (resolve : Resolve) (r : RecordSource) (tags : Std.HashSet String) (words : List String) : Result Arm := do
+  let arm :: payload := words | throw "expected a named alternative"
+  let arm ← identifier arm
+  if tags.contains arm then throw s!"duplicate case '{arm}'"
+  let slots ← payload.mapM (slot resolve r.params r.location)
+  distinct "payload field" (slots.map (·.name))
+  unless slots.all (fun f => f.live && f.origins.isNone) do throw "a variant payload must be initialized"
+  return (arm,slots)
+
+def readArms (resolve : Resolve) (r : RecordSource) (tokens : List String) : Result (List Arm) :=
+  let tokens := if tokens.head? == some "=" then tokens.drop 1 else tokens
+  gather (Syntax.Variants.alternatives tokens) {} []
+where
+  gather : List (List String) → Std.HashSet String → List Arm → Result (List Arm)
+    | [], _, rev => pure rev.reverse
+    | words :: rest, tags, rev => do
+      let arm ← readArm resolve r tags words
+      gather rest (tags.insert arm.1) (arm::rev)
+
+def Arm.fields (arm : Arm) :=
+  arm.2.map fun f => {f.toField with name := arm.1 ++ "." ++ f.name}
+
+def variant (r : RecordSource) (a : Attributes) (arms : List Arm) : Record :=
+  {r.common a (arms.flatMap Arm.fields) with
+    cases := arms.map fun arm => (arm.1,arm.2.length), openCases := r.openCases}
+
+def declaration (resolve : Resolve) (r : RecordSource) : Result Record :=
+  match r.fields with
+  | "vtable" :: methods => vtable resolve r methods
+  | _ => do
+    let members := Vive.Source.recordMembers r.fields
+    let attrs ← attributes resolve r members
+    if r.isVariant then
+      return variant r attrs (← readArms resolve r members.fields)
+    let (fields,readable) ← readFields resolve r members.fields
+    return product r members attrs fields readable
+
+end RecordSource
+end Vive.Frontend

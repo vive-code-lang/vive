@@ -9,7 +9,7 @@ namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 variable {env : Methods} {policy : RunPolicy} {p q : Checked} {cfg : Runtime.Service.RunOptions}
 
-private abbrev Paired (env : Methods) (policy : RunPolicy) (base : Option Mask) (x y : Result (Task × World)) :=
+private abbrev Paired (env : Methods) (policy : RunPolicy) (base : Option String) (x y : Result (Task × World)) :=
   Couple env policy base x.toOption y.toOption
 
 private theorem wrap (pair : Paired env policy small x y) (left right : Task → Task)
@@ -21,6 +21,10 @@ private theorem wrap (pair : Paired env policy small x y) (left right : Task →
   · cases pair
   · cases pair with | tree h => exact .tree (run h)
 
+private theorem arrive (same : Siblings env original arms) (first : Fulfilled env (some arms.left.name) l ls)
+    (second : Fulfilled env (some arms.right.name) r rs) : original.continuation l r = arms.continuation l r :=
+  same.2.2 _ _ (first _ rfl).2 (second _ rfl).2
+
 theorem Tree.steady (fixed : env.fixed = true) (linked : Linked p q env) (tree : Tree env policy base source target) :
     Couple env policy base (tick p cfg policy i (some (source,w))) (tick q cfg policy i (some (target,w))) := by
   change Paired env policy base (visit (Scheduler.active p cfg policy) i w source) (visit (Scheduler.active q cfg policy) i w target)
@@ -30,23 +34,24 @@ theorem Tree.steady (fixed : env.fixed = true) (linked : Linked p q env) (tree :
     · exact one
     · cases fixed.symm.trans two.1
   | done same quiet => exact .tree (.done same quiet)
-  | @fork base _ a b pc full slots ls rs arms l l' r r' held cut _ path prior site binds left right il ir =>
+  | @fork base _ a b pc full slots ls rs arms original l l' r r' held cut _ path prior site binds same left right il ir =>
     have updateL := wrap (il (i := i/2))
-      (fun x => .joining (parked a pc slots held ls arms) arms cut x r)
+      (fun x => .joining (parked a pc slots held ls arms) original cut x r)
       (fun x => .joining (parked b pc slots held rs arms) arms cut x r')
-      (fun changed => .fork fixed path prior site binds changed right)
+      (fun changed => .fork fixed path prior site binds same changed right)
     have updateR := wrap (ir (i := i/2))
-      (fun y => .joining (parked a pc slots held ls arms) arms cut l y)
+      (fun y => .joining (parked a pc slots held ls arms) original cut l y)
       (fun y => .joining (parked b pc slots held rs arms) arms cut l' y)
-      (fun changed => .fork fixed path prior site binds left changed)
+      (fun changed => .fork fixed path prior site binds same left changed)
     rw [Scheduler.visit.eq_def,Scheduler.visit.eq_def]
     cases left <;> cases right <;> dsimp only
     case done.done =>
       cases rejoin cut _ _ with
       | error => exact .error
       | ok =>
+        rw [same.1.2,same.2.1.2,arrive same (by assumption) (by assumption)]
         apply Couple.tree
-        refine Tree.next path (prior.rejoin site binds ?_ ?_ ?_ ?_) <;> assumption
+        refine Tree.next path (prior.rejoin fixed site binds ?_ ?_ ?_ ?_) <;> assumption
     all_goals first | exact updateL | exact updateR | split <;> assumption
 
 open Interleaving.Schedule in

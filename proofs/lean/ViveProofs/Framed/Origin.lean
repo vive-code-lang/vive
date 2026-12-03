@@ -86,6 +86,8 @@ private theorem original (known : retained (some (.framed s)) = some s) : ¬Reta
   rintro ⟨b,none_,rfl⟩
   exact ((retained_iff _).mp known).2 b rfl none_
 
+variable {input : Checked}
+
 theorem file_source (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s))
     (logical : Retained.Logical s) : Located (InFile files input) named n s := by
   obtain ⟨inst,raw,where_,look,rfl⟩ := selection_source found

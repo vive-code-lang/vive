@@ -44,14 +44,27 @@ theorem Matched.parentName (h : Matched c g) (named : (c.slot i).origins = some 
   rw [h.slots,←indexedSlot,nameAt idx bound]
   simpa [Env.slot,h.indexed,here] using out.symm
 
-private theorem moved_eq : (Typing.result g s (.pack a ids) true).setIfInBounds a .vacant = moved s a ids := by
-  have take : Typing.takeState g s (.pack a ids) = .vacant := rfl
-  rw [Typing.result_edits (by rfl),Typing.changes_pack,take,Typing.apply_tail,Typing.group_apply]
-  unfold moved
+private theorem cleared (e : Typing.changes op (Typing.writeState g op) (Typing.takeState g s op) =
+      Typing.group ids (fun _ => .vacant) ++ [(a,Typing.writeState g op a)]) (regular : Typing.edits op) :
+    (Typing.result g s op true).setIfInBounds a .vacant = moveFields s a ids := by
+  rw [Typing.result_edits regular,e,Typing.apply_tail,Typing.group_apply]
+  unfold moveFields
   rw [fill_mark]
   change _ = Typing.fillGroup (s.setIfInBounds a .vacant) ids (fun _ => .vacant)
   rw [Typing.group_comm (w := fun _ => .vacant) (v := .vacant) (.inr rfl)]
   simp
+
+private theorem packed : (Typing.result g s (.pack a ids) true).setIfInBounds a .vacant = moveFields s a ids :=
+  cleared (by rw [Typing.changes_pack]; rfl) (by rfl)
+
+theorem injected : (Typing.result g s (.inject a tag ids) true).setIfInBounds a .vacant = moveFields s a ids :=
+  cleared (by rw [Typing.changes_inject]; rfl) (by rfl)
+
+theorem Matched.allows (h : Matched c g) (raw : (c.slot dst).origins = some ns)
+    (issued : declaredLoan c.decl ns = .ok src) (use_ : ScopedRecords.canPackMutable s c.slot dst src.first) :
+    ScopedRecords.canPackMutable s g.slot dst src.first := by
+  simp only [ScopedRecords.canPackMutable,h.live,h.ty,Slot.exactRoot?,h.origins,h.parentName raw issued] at use_
+  exact use_
 
 private theorem partition {a : Nat} (h : s[a]! matches .partitioned ..) : (s[a]? matches some (.partitioned ..)) := by
   cases eq : s[a]? <;> simp only [getElem!_def,eq] at h
@@ -74,8 +87,7 @@ theorem Matched.pack (h : Matched c g) (schema : Schema g)
   rcases use_ with ⟨home,p⟩ | use_
   · rw [h.places] at home
     exact False.elim (already ⟨home,partition p⟩)
-  rw [moved_eq]
-  simp only [ScopedRecords.canPackMutable,h.live,h.ty,Slot.exactRoot?,h.origins,h.parentName raw issued] at use_
-  exact use_
+  rw [packed]
+  exact h.allows raw issued use_
 
 end Vive.Core.Check.Flow.Product

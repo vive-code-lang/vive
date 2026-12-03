@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.HostedExport
 import ViveProofs.Exports.Call
-import ViveProofs.Renderer.Hosted.Replay
+import ViveProofs.Renderer.Shared.External.Wrapper
 
 /-! Reconstruct the initial state of a public C call from the
     definitions in its unit. A worker return publishes the promised
@@ -22,7 +22,11 @@ abbrev proc := c.call.image.proc
 abbrev entry (xs : List Int) := Program.start c.product.unit.definitions c.call.adapter.target ((worker c).storage xs)
 abbrev invoke (service : Service σ) (xs : List Int) (n : Nat) (st : σ) :=
   Vive.C.Scalar.Foreign.run c.product.unit.definitions service n (entry c xs,st)
-abbrev run (service : Service σ) := Vive.C.Scalar.Foreign.runExport c.product service
+abbrev run (service : Service σ) := Vive.C.Scalar.Shared.External.runExport c.product service
+
+theorem isolated (service : Service σ) : run c service xs dst caller n start =
+    Vive.C.Scalar.Foreign.runExport c.product service xs dst caller n start := by
+  rw [run,Renderer.Shared.External.export_eq]
 
 theorem resolves : Worker.resolve c.product.unit.definitions c.call.adapter.target = some (worker c) :=
   (Renderer.Groups.root_resolved (group c)).trans (congrArg some c.call.image.certificate.worker)
@@ -45,13 +49,13 @@ theorem initial (bound : Carriers c.call.inputs xs) :
 
 theorem refuses_input (bound : Carriers c.call.inputs xs) (bad : valid c.call.inputs xs = false) :
     run c service xs dst caller n start = (.returned false caller,start) := by
-  simp [run,Vive.C.Scalar.Foreign.runExport,c.call.last,c.call.parsed,resolves,Adapter.start,
+  simp [isolated,Vive.C.Scalar.Foreign.runExport,c.call.last,c.call.parsed,resolves,Adapter.start,
     if_pos c.call.called,preflight_correct c.call bound,bad]
 
 theorem accepts_input (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs) :
     run c service xs dst caller n start =
       (c.call.adapter.finish dst caller (invoke c service xs n start).1.view,(invoke c service xs n start).2) := by
-  simp [run,Vive.C.Scalar.Foreign.runExport,c.call.last,c.call.parsed,resolves,Adapter.start,
+  simp [isolated,Vive.C.Scalar.Foreign.runExport,c.call.last,c.call.parsed,resolves,Adapter.start,
     if_pos c.call.called,preflight_correct c.call bound,good,invoke,entry,Program.start]
 
 theorem finish (dstReady : Writable c.call.adapter.result dst caller) (pub : Published (group c) ok slots work) :

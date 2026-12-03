@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Worker.Blocks
+import Vive.C.Scalar.DefinitionIndex
+
+/-! A range-specialized worker forwards its parameters in order
+    through a conditional tail call. Both the test and the destination
+    are read from the original definition before the entry jump. -/
+namespace Vive.C.Views
+
+structure Tail where
+  condition : Scalar.Expr
+  target : String
+
+structure Callable where
+  worker : Worker
+  forward : Option Tail
+
+def Callable.name (f : Callable) := f.worker.name
+
+namespace Parser
+open Scalar (Tokens)
+
+private def identifier : Tokens → Option (String × Tokens)
+  | .name x :: rest => some (x,rest)
+  | _ => none
+
+private def prologue (vars : Vars) : Tokens → Option (Option Tail × Tokens)
+  | .name "if" :: .symbol "(" :: ts => do
+    let (cond_,.symbol ")" :: .name "return" :: rest) ← Scalar.Parser.expression {} ts | none
+    let (symbol,args,.symbol ";" :: rest) ← Scalar.Parser.callHeadWith identifier rest | none
+    guard (args == vars.map Variable.name)
+    return (some ⟨cond_,symbol⟩,rest)
+  | ts => some (none,ts)
+
+def callable (text : String) :=
+  (Scalar.Parser.parseWorkerParts declarations prologue labeled text Packed.tokens).map fun (w,tail) => Callable.mk w tail
+
+theorem references (read : callable text = some f) :
+    ∃ ts, Packed.tokens text = some ts ∧ f.worker.helpers = Scalar.WordHelper.references ts := by
+  obtain ⟨_,hit,rfl⟩ := Option.map_eq_some'.mp read
+  exact Scalar.Parser.helper_referencesParts hit
+end Parser
+
+namespace Program
+abbrev Resolver := String → Option Callable
+/-- The emitter stores a family of worker definitions together.
+    Every part of a family must parse as a complete C function. -/
+def collect (current : String) : List String → List String
+  | [] => [current]
+  | line::lines =>
+    if current.endsWith "\n" && line.startsWith "static inline" then current :: collect line lines
+    else collect (current ++ "\n" ++ line) lines
+
+def parts (text : String) : List String := Id.run do
+  unless (text.splitOn "\n\nstatic inline").length > 1 && (Parser.callable text).isNone do return [text]
+  let line::lines := text.splitOn "\n" | return []
+  let bodies := collect line lines
+  if bodies.all (fun s => (Parser.callable s).isSome) then return bodies else return []
+
+/-- A recognized whole function, including a preceding clone attribute,
+    contributes its original text directly to the definition index. -/
+theorem intact (parsed : Parser.callable text = some f) : parts text = [text] := by
+  simp [parts,parsed,Id.run]
+
+def sections (texts : List String) := texts.flatMap parts
+
+abbrev Index (texts) := Scalar.DefinitionIndex Parser.callable (sections texts)
+def index (texts : List String) : Index texts := Scalar.DefinitionIndex.prepare Parser.callable (sections texts)
+def resolve (texts : List String) : Resolver := (index texts).get Callable.name
+
+theorem resolved (t : Index texts) (sym : String) : t.get Callable.name sym = resolve texts sym := by
+  unfold resolve
+  rw [Scalar.DefinitionIndex.first,Scalar.DefinitionIndex.first]
+
+structure Definition (texts : List String) (symbol : String) where
+  text : String
+  func : Callable
+  member : text ∈ sections texts
+  parsed : Parser.callable text = some func
+  named : func.name = symbol
+  selected : resolve texts symbol = some func
+
+abbrev Definition.worker (d : Definition texts symbol) := d.func.worker
+
+def locate (idx : Index texts) (sym : String) : Option (Definition texts sym) :=
+  match hit : idx.find Callable.name sym with
+  | none => none
+  | some row =>
+    let pf := idx.selected hit
+    some ⟨row.1,row.2,pf.1,pf.2.1,pf.2.2,by rw [←resolved idx,Scalar.DefinitionIndex.get,hit]; rfl⟩
+
+def select (find : Resolver) (f : Callable) (args : Slots) : Option Worker := do
+  if let some t := f.forward then
+    if ← test (lookup f.worker.params args) t.condition then
+      let body ← find t.target
+      guard (body.forward.isNone && body.worker.params.map Variable.mode == f.worker.params.map Variable.mode)
+      return body.worker
+  return f.worker
+end Program
+end Vive.C.Views

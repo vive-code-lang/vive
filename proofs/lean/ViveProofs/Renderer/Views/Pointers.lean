@@ -15,12 +15,12 @@ structure Encodes (d : Descriptor) (v : ByteView) : Prop where
   location : d.data = some ⟨v.region,v.start⟩ ∨ d.data = none ∧ v.length = 0
 
 /-- An empty view may carry a null pointer with no live allocation. -/
-def Backed (m : Memory) (v : ByteView) := v.length = 0 ∨ valid m v
+abbrev Backed := Library.Bytes.Backed
 
 variable {d : Descriptor} {v u : ByteView} {i n : UInt64} {m : Memory}
 
 theorem Backed.live (backed : Backed m v) (hit : i.toNat < v.length) : valid m v :=
-  backed.resolve_left (by omega)
+  backed.nonempty hit
 
 def position (v : ByteView) (i : UInt64) : Location := ⟨v.region,v.start+i.toNat⟩
 

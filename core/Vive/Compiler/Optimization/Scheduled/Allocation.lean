@@ -18,18 +18,23 @@ private theorem size (i : Nat) : (Banks.issue ls i w s).1.size = ls.size := by
   unfold Banks.issue
   split <;> simp
 
-theorem allocation (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs)
-    (site₁ : a.proc.code[pc]? = some (.step (.alloc d x) y n)) (site₂ : b.proc.code[pc]? = some (.step (.alloc d z) y n))
+theorem allocation (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs)
+    (site₁ : a.proc.code[pc]? = some (.step op y n)) (site₂ : b.proc.code[pc]? = some (.step op' y n))
+    (lhs : Banks.Allocates a.proc.decl op d true) (rhs : Banks.Allocates b.proc.decl op' d true)
     (mark : Allocated (positions p a.proc b.proc pc) (positions p a.proc b.proc) d y n)
-    (local_ : Local (positions p a.proc b.proc pc) (positions p a.proc b.proc) (readings p a.proc pc) (.step (.alloc d x) y n) (.step (.alloc d z) y n)) :
-    Moves p q names cfg policy i a b pc s t held ls rs w := by
+    (local_ : Local (positions p a.proc b.proc pc) (positions p a.proc b.proc) (validated p names a.proc pc) (.step op y n) (.step op' y n))
+    (facts : Holds (validated p names a.proc pc) s) :
+    Moves p q names total cfg policy i a b pc s t held ls rs w := by
+  have may : MayDeny op := by cases lhs <;> constructor
+  have fall : op'.canTakeFailure := by cases rhs <;> rfl
   unfold Moves
-  rw [Banks.alloc_tick site₁,Banks.alloc_tick site₂,Banks.read_key live.banks]
+  rw [Banks.alloc_tick site₁ lhs,Banks.alloc_tick site₂ rhs,Banks.read_key live.banks]
   split
-  · exact .next path (live.keep (live.past.next (.denied site₁ .alloc) rfl) (live.here.taken site₂ rfl false)
+  · exact .next path (live.keep (live.past.next (.denied site₁ may)) (live.here.taken site₂ fall false)
       (live.agree.widen mark.1) rfl rfl)
-  have pair := local_.step (mem := w.memory) (policy := policy) live.past.holds live.agree
-  cases one : runOp policy s w.memory (.alloc d x) <;> cases two : runOp policy t w.memory (.alloc d z) <;>
+  simp only [↓reduceIte]
+  have pair := local_.step (mem := w.memory) (policy := policy) facts live.agree
+  cases one : runOp policy s w.memory op <;> cases two : runOp policy t w.memory op' <;>
     simp only [perform,one,two,Except.map] at pair
   · exact .error
   · cases pair
@@ -43,6 +48,6 @@ theorem allocation (path : Chain p policy names a b) (live : Live p policy a.pro
   have next := live.here.next site₂ (runOp_successor two)
   rw [←go] at next
   simp only [Except.toOption,Option.bind,←mem,←go,←labels.2]
-  exact .next path ⟨live.past.next (.op site₁ one) (run_size one),next,agree,(size d).trans live.width,labels.1⟩
+  exact .next path ⟨live.past.next (.op site₁ one),next,agree,(size d).trans live.width,labels.1⟩
 
 end Vive.Compiler.Optimization.Scheduled

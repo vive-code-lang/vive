@@ -4,6 +4,7 @@ import ViveProofs.Grammar.Read
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Layout.Emission.Update
+import ViveProofs.Parser.Family.Grammar.Declared
 
 /-! Replay the source, AST and EBNF certificates on logical expressions.
     The two uses of a double angle distinguish a type close from a shift. -/
@@ -28,6 +29,20 @@ run_cmd
   for invalid in ["out === 1","p.stamp += 1","xs[i] += 1"] do
     if (Grammar.recognize grammar "logical-line" "update" invalid .logical).isOk then
       throwError "recognized an unsupported compound assignment '{invalid}'"
+
+  discard <| IO.ofExcept (Parser.Family.Form.schema grammar)
+  let family := "codes Palette
+  Dark=7
+end
+fragment Write_dark(value)
+  out = value
+fragment Select(op, group, member)
+  expand Write_{op}({group}::{member})
+family Probe()
+  fn probe() -> out:word
+    expand Select(dark, Palette, Dark)
+instantiate Probe()"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
 
   let continued := "fn probe() -> out:word
   static for (x, y) in [(2,3),

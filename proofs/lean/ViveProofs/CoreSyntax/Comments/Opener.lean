@@ -14,7 +14,7 @@ inductive Opener : List Char → Prop where
   | here : Opener ('/' :: '*' :: after)
   | skip (h : Opener cs) : Opener (c :: cs)
 
-private def pair (s : String) (j : Nat) := byteAt s j == ascii '/' && byteAt s (j+1) == ascii '*'
+private abbrev pair := Vive.Surface.Lexer.opensBlock
 private def Bytes (s : String) (pos stop : Nat) := ∃ j, pos ≤ j ∧ j+1 < stop ∧ pair s j
 
 private theorem byte_search (pos : Nat) : mayOpenBlock s pos stop ↔ Bytes s pos stop := by
@@ -36,8 +36,8 @@ private theorem byte_search (pos : Nat) : mayOpenBlock s pos stop ↔ Bytes s po
     · rintro ⟨_,lo,hi,_⟩; omega
 termination_by stop-pos
 
-private theorem pair_at (h : Suffix s i (c :: cs)) : pair s i ↔ c = '/' ∧ cs.head? = some '*' := by
-  rw [pair,h.byte]
+theorem pair_at (h : Suffix s i (c :: cs)) : pair s i ↔ c = '/' ∧ cs.head? = some '*' := by
+  rw [pair,Vive.Surface.Lexer.opensBlock,h.byte]
   exact h.pair_eq (by decide) (by decide) (by decide)
 
 private theorem beyond (h : Suffix s i (c :: cs)) (later : i < j) (m : pair s j) : i+c.utf8Size ≤ j := by
@@ -82,5 +82,11 @@ private theorem present (h : Opener xs) (start : Suffix s i (xs ++ rest)) : Byte
 theorem mayOpenBlock_iff (h : Suffix s i (part ++ rest)) : mayOpenBlock s i (i + width part) ↔ Opener part := by
   rw [byte_search]
   exact ⟨detected h,fun m => present m h⟩
+
+theorem opener_iff (text : String) : mayOpenBlock text 0 text.utf8ByteSize ↔ Opener text.toList := by
+  have h : Suffix text 0 (text.toList ++ []) := by simpa using Suffix.start text
+  have := mayOpenBlock_iff h
+  rw [Nat.zero_add] at this
+  exact this
 
 end ViveProofs.CoreSyntax.Comments

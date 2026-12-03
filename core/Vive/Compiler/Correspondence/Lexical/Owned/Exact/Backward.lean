@@ -19,6 +19,11 @@ abbrev Evaluation (prog : Program) (ctx : Session g σ) := Runs prog (prog.envir
     p.history (r ++ [answer n args b raw]) = p.history r ++ [answer n args b (p.publicSlots n raw)] := by
   simp [history,project,responses,answer,publicSlots]
 
+@[simp] theorem Program.compared (p : Program) (r : List Exchange) :
+    p.history (r ++ [Exchange.textEq x y b]) = p.history r ++ [Exchange.textEq x y b] := by
+  simp only [history,List.map_append,List.map_cons,List.map_nil]
+  rfl
+
 @[simp] theorem Program.released (p : Program) (r : List Exchange) :
     p.history (r ++ [Exchange.release v]) = p.history r ++ [Exchange.release v] := by
   simp only [history,List.map_append,List.map_cons,List.map_nil]
@@ -55,7 +60,7 @@ theorem Family.backwardAt (family : Family prog g) (seen : Observes g ctx.policy
     (done : point = .returned ok out) (member : Member prog g name q) (past : Running ctx q args pc s m h prior) :
     Evaluation prog ctx name args (prog.history prior) m h ok (prog.publicSlots name out) n k := by
   induction seen generalizing ok out name args prior with
-  | release | request => contradiction
+  | release | request | text => contradiction
   | ret fetch => cases done; exact .done (member.finished family.aligned past fetch)
   | jump fetch _ ih => exact ih done member (past.jump fetch)
   | denied fetch pre _ _ =>
@@ -65,6 +70,10 @@ theorem Family.backwardAt (family : Family prog g) (seen : Observes g ctx.policy
   | op fetch ran _ ih =>
     cases member.instruction fetch with
     | call _ => contradiction
+    | text =>
+      obtain ⟨bit,_,same⟩ := Marked.comparedText ran
+      refine .text (member.compared family.aligned past fetch) bit ?_
+      simpa [Marked.effects,Marked.interactions,Marked.releases,Marked.releaseAt,same] using ih done member (past.step fetch ran)
     | primitive ok =>
       have next := ih done member (past.step fetch ran)
       cases changed (primitive ok) past.reached.words ran with

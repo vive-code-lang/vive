@@ -2,9 +2,26 @@
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Renderer.Floating.Group.Worker
+import ViveProofs.Renderer.Floating.Ambient.MXCSR
 
 /-!
 # VC-007 · IEEE instructions in emitted C
+
+`Ambient.file_leaf` certifies the C definitions of the single ambient
+instructions in a selected source program. `Ambient.run_iff` includes
+the ordered numerical request and the final environment state. The
+unsigned checks implement the exact signed and unsigned integer cast
+domains. Rejection preserves the output object and the environment.
+
+`Ambient.profiled_iff` applies the four-mode mathematical provider
+profile to the parsed C call. It specifies the exact arithmetic
+before rounding, allowed NaN encodings, the result-pointer write,
+and the five sticky exception flags. `Ambient.masked` establishes
+progress with the exceptions masked, including independent flushing
+of subnormal inputs and outputs. `Ambient.MXCSR.gate_iff` links the
+x86 strict gate to the all-masked gradual nearest profile.
+`Ambient.MXCSR.register_return` reconstructs the resulting state
+in a 32-bit register with the caller's controls preserved.
 
 `Group.issued_required` follows the private workers reached by
 ordinary calls, including their argument routing and result writes.

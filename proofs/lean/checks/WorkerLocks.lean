@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Concurrency.Blocking
+import ViveProofs.Concurrency.Locking.Cells
 
 /-! Both workers contend for one lock. The first acquisition makes
     the other worker wait. The release lets both finish. Replacing
@@ -113,9 +114,16 @@ run_cmd
   let raw ← IO.ofExcept (compile (circular.replace " deadlock_free" ""))
   let q ← IO.ofExcept (raw.procedure "run")
   unless (probe raw q (freeze? raw)).isSome do throwError "expected the double acquisition to strand both workers"
-  if (Blocking.certify raw "run").isOk then throwError "certified a permanently suspended lock pair"
+  if (Blocking.certify raw "run").isOk || (Locking.certify raw "run").isOk then throwError "certified a permanently suspended lock pair"
 
   for (file,name) in [("std/tests/sync/lock.vive","after_error"), ("std/tests/sync/stop.vive","cancel_join"),
       ("std/tests/sync/destinations.vive","contest"), ("bench/concurrency/owned-channel/join.vive","burst")] do
     let files ← Vive.Source.load ("../../core/" ++ file)
     discard <| IO.ofExcept (Blocking.certifyFiles files name)
+
+  -- The task group and the store invoke recursive workers. Lock
+  -- ownership returns through their ordinary call continuations.
+  for (file,name) in [("bench/concurrency/destinations/group.vive","group"), ("std/tests/sync/tasks.vive","grouped"),
+      ("std/tests/sync/store.vive","workers"), ("std/tests/sync/store.vive","run")] do
+    let files ← Vive.Source.load ("../../core/" ++ file)
+    discard <| IO.ofExcept (Locking.Cells.certifyFiles files name)

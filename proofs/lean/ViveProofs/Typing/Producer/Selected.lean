@@ -9,8 +9,8 @@ import ViveProofs.Typing.Producer.Programs
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
-theorem WorkerSource.instructions (origin : WorkerSource graph b) (form : Inspectable graph b plan) :
-    LocallyTyped (env graph b.decl plan) b := by
+theorem WorkerSource.recognized (origin : WorkerSource graph b) (form : Inspectable graph b plan) :
+    Recognized (env graph b.decl plan) b := by
   obtain ⟨p,a,made,old,body_,same,both⟩ := origin
   have context := both plan
   have real := context.inspectable same.symm form
@@ -18,7 +18,10 @@ theorem WorkerSource.instructions (origin : WorkerSource graph b) (form : Inspec
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [←code] at back
-  exact back.locallyTyped same (made.instructions old body_ real)
+  exact back.recognized same (made.recognized old body_ real)
+
+theorem WorkerSource.instructions (origin : WorkerSource graph b) (form : Inspectable graph b plan) :
+    LocallyTyped (env graph b.decl plan) b := (origin.recognized form).locallyTyped
 
 theorem specialized_instructions (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) (scope : AvailableScope graph names b) (form : Inspectable graph b plan) :
@@ -58,8 +61,7 @@ private theorem ready (fragment : Fragment p) (grants : Capabilities.Source p) (
     (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n := by
   apply fragment.1.implicit grants _ (CallFrame.inferred_valid p) nominal distinct ⟨q,findDecl?_named distinct mem,impl⟩
   intro b m h
-  obtain ⟨roots,form⟩ := fragment.2 b m h
-  exact ((source b m h).instructions form).recognized roots.locals
+  exact (source b m h).recognized (fragment.2 b m h)
 
 theorem specialized_implicit (src : Vive.Compiler.fromFiles files = .ok p)
     (sel : p.specializeRoots roots = .ok (graph,names)) (fragment : Selected graph names)

@@ -15,11 +15,12 @@ open Core Reference Marked
 structure Projection where
   first : Nat
   size : Nat
+  grants : List Nat
 
-def Projection.contains (p : Projection) (i : Nat) := decide (p.first ≤ i ∧ i < p.size)
+def Projection.contains (p : Projection) (i : Nat) := decide ((p.first ≤ i ∨ i ∈ p.grants) ∧ i < p.size)
 
 def Projection.project (p : Projection) (s : Slots) : Slots :=
-  (Array.range p.size).map fun i => if p.first ≤ i then s[i]! else none
+  (Array.range p.size).map fun i => if p.first ≤ i ∨ i ∈ p.grants then s[i]! else none
 
 @[simp] theorem Projection.length (p : Projection) : (p.project s).size = p.size := by simp [project]
 
@@ -31,7 +32,7 @@ theorem Projection.slot (p : Projection) {i : Nat} :
   · rw [getElem!_neg (p.project s) i (by simpa only [length] using bound)]
     simp [contains,bound]; rfl
 
-def entire (n : Nat) : Projection := ⟨0,n⟩
+def entire (n : Nat) : Projection := ⟨0,n,[]⟩
 
 @[simp] theorem entire_project (s : Slots) : (entire s.size).project s = s := by
   apply Array.ext (by simp [entire])

@@ -1,22 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Blocks
-import Vive.C.Scalar.DefinitionIndex
+import Vive.C.Views.Worker.Dispatch
 
 /-! Interpret calls in a supplied unit. Each activation owns its
     local words and descriptors. The heap is shared across the
     stack. A return restores the addressed caller objects before
     taking the status-dependent continuation. -/
 namespace Vive.C.Views.Program
-
-abbrev Resolver := String → Option Worker
-
-abbrev Index := Scalar.DefinitionIndex Parser.worker
-def index (texts : List String) : Index texts := Scalar.DefinitionIndex.prepare Parser.worker texts
-def resolve (texts : List String) : Resolver := (index texts).get (·.name)
-
-theorem resolved (t : Index texts) (sym : String) : t.get (·.name) sym = resolve texts sym := by
-  unfold resolve
-  rw [Scalar.DefinitionIndex.first,Scalar.DefinitionIndex.first]
 
 structure Saved where
   worker : Worker
@@ -37,9 +26,10 @@ def leave (ok : Bool) (slots : Slots) (heap : Heap) : List Saved → Next
 
 def enter (find : Resolver) (site : Call.Site) (caller : Worker) (s : Slots) (m : Heap) (stack : List Saved) : Option Next := do
   if ← site.rejected (lookup caller.vars s) then return .go caller ⟨site.refusal,s,m⟩ stack
-  let w ← find site.symbol
-  let routes ← site.routes caller.vars w.params
+  let target ← find site.symbol
+  let routes ← site.routes caller.vars target.worker.params
   let args ← Call.gather caller.vars s m routes
+  let w ← select find target args
   return .go w (initial w args m) (⟨caller,s,routes,site⟩::stack)
 
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
@@ -58,12 +48,16 @@ def execute (find : Resolver) (fuel : Nat) (w : Worker) (f : Frame) (stack : Lis
     | .stop ok s m => .returned ok s m
     | .undefined => .undefined
 
+def launch (find : Resolver) (target : Option Callable) (fuel : Nat) (args : Slots) (heap : Heap)
+    (host : ByteIO.Host := Packed.portable) : Status :=
+  match target.bind (select find · args) with
+  | some w => execute find fuel w (initial w args heap) [] host
+  | none => .undefined
+
 def invoke (texts : List String) (symbol : String) (fuel : Nat) (args : Slots) (heap : Heap)
     (host : ByteIO.Host := Packed.portable) : Status :=
   let idx := index texts
-  let find := idx.get (·.name)
-  match find symbol with
-  | some w => execute find fuel w (initial w args heap) [] host
-  | none => .undefined
+  let find := idx.get Callable.name
+  launch find (find symbol) fuel args heap host
 
 end Vive.C.Views.Program

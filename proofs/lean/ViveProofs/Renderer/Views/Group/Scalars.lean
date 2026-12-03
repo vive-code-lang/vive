@@ -12,11 +12,11 @@ open C.Views (Vars Block)
 open ScalarC.Workers (Formula)
 variable {vars : Vars} {pc : Nat} {s : Slots} {c : C.Views.Slots} {m : Memory}
 
-theorem helper {im : Image p root sym unit} (mem : f ∈ im.all)
+theorem helper {cfg : Fields p root} {im : Image p root sym unit cfg} (mem : f ∈ im.all)
     (use_ : WordHelpers.Uses f.definition.text name kind C.Views.Packed.tokens) :
     ∃ text ∈ unit.declarations, C.Scalar.WordHelper.Matches name kind text := by
   obtain ⟨ts,got,uses⟩ := use_
-  obtain ⟨source,src,eq⟩ := C.Scalar.Parser.helper_referencesIn f.definition.parsed
+  obtain ⟨source,src,eq⟩ := C.Views.Parser.references f.definition.parsed
   cases Option.some.inj (got.symm.trans src)
   apply (im.helpers f mem).find
   rw [eq,WordHelpers.references_iff]

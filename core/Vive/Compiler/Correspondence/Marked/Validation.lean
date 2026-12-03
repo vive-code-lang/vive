@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Marked.Ops
 import Vive.Compiler.Correspondence.Marked.Items
 import Vive.Compiler.Correspondence.Marked.Text
 import Vive.Compiler.Correspondence.Marked.Retention
+import Vive.Compiler.Correspondence.Marked.WordReturns
 import Vive.Compiler.Correspondence.Marked.Round
 import Vive.Compiler.Correspondence.Marked.Suggest
 
@@ -103,7 +104,7 @@ private theorem noObservation
     obtain ⟨rfl,rfl,rfl⟩ := IR.Instruction.step.inj (Option.some.inj (at_.symm.trans site))
     rw [noRelease check] at mark
     contradiction
-  | request | denied | call | native =>
+  | request | denied | call | native | text =>
     simp_all only [Option.some.injEq, IR.Instruction.step.injEq] <;> first
       | contradiction
       | rw [← site.1] at check; contradiction
@@ -146,6 +147,10 @@ private theorem Valid.text (site : q.code[pc]? = some (.step (.host (.textEq x y
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known _ path run
   cases run <;> simp_all only [Option.some.injEq,reduceCtorEq,IR.Instruction.step.injEq,false_and]
   case release => contradiction
+  case text =>
+    obtain ⟨oper, _⟩ := site
+    cases oper
+    exact .inl (.request ((agree.actuals [_,_]).fits inputs))
   case op fetch raw tail =>
     simp only [effects,interactions,releases,releaseAt,Option.map_none,Option.toList_none,List.nil_append,
       List.singleton_append] at tape ⊢
@@ -170,12 +175,14 @@ private theorem Valid.item (site : q.code[pc]? = some (.step (.exchange buf (.li
 
 private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types args []) yes no))
     (actuals : binds (Registers.actuals regs args) inputs)
-    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i (scope.retains name args.length)) facts (next bit)) :
+    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i (scope.retains name args.length))
+      (scope.informed name args.length i bit facts) (next bit)) :
     Valid turn scope q pc i regs facts (.call (.procedure name) inputs next) true := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known _ path run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
   case op fetch ran tail => simp [runOp, throw] at ran
   case release fetch mark live => contradiction
+  case text => simp_all
   case denied fetch pre tail => simp [prepare_empty] at pre
   case request fetch pre =>
     simp only [prepare_empty, Except.ok.injEq, Option.some.injEq, Prod.mk.injEq] at pre
@@ -193,7 +200,12 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
           first
           | exact Scope.preserved admitted (by assumption) (by assumption) (by simpa using retained)
           | rw [Scope.nativeUntracked admitted (by assumption) (by assumption)] at retained
-            contradiction)) known tail)
+            contradiction))
+        (Scope.replyFacts known reply (by
+          first
+          | exact Scope.limitNative admitted (by assumption) (by assumption)
+          | have info := Scope.limitLocal admitted (by assumption) (by assumption) (by assumption)
+            simpa using info)) tail)
 
 private theorem Valid.free : Valid turn scope q pc i regs facts .free fresh := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted _ _ _ _ _ _
@@ -228,7 +240,7 @@ private abbrev Visit (turn : Option Header) (scope : Scope) (q : CheckedProc) (f
   (pc index : Nat) → (regs : Registers) → (facts : Facts) → (goal : Protocol) → Check turn scope q pc index regs facts goal fresh
 
 /-- Validate exactly the successor obligations that remain possible. -/
-private def branches (possible : Bool → Bool) {P : Bool → Prop} (check : ∀ b, Result (PLift (P b))) :
+def branches (possible : Bool → Bool) {P : Bool → Prop} (check : ∀ b, Result (PLift (P b))) :
     Result (PLift (∀ b, possible b → P b)) := do
   let visit (b : Bool) : Result (PLift (possible b → P b)) := do
     if hit : possible b then
@@ -248,7 +260,7 @@ private def checkCall (visit : Visit turn scope q) (index : Nat) (regs : Registe
       if owned : binds (regs.actuals args) inputs then do
         let after := regs.resume args index (scope.retains name args.length)
         let valid ← branches (scope.possible name) fun b =>
-          visit (if b then yes else no) (index+1) after facts (next b)
+          visit (if b then yes else no) (index+1) after (scope.informed name args.length index b facts) (next b)
         return ⟨by subst expected; exact Valid.call site owned valid.down⟩
       else .error s!"PC {pc}: '{name}' receives a different value"
     else .error s!"PC {pc}: expected '{expected}', reached '{name}'"
@@ -265,7 +277,7 @@ private def checkRelease (visit : Visit turn scope q) (index : Nat) (regs : Regi
     else .error s!"PC {pc}: retiring a different nominal value"
   | _ => .error s!"PC {pc}: unexpected release at slot {slot}"
 
-private theorem permitted {hint : Option Bool} {bit : Bool} (found : ∀ v, hint = some v → bit = v) :
+theorem permitted {hint : Option Bool} {bit : Bool} (found : ∀ v, hint = some v → bit = v) :
     (hint.getD bit == bit) = true := by
   cases hint with
   | none => simp
@@ -399,7 +411,7 @@ private def enter (visit : (turn : Option Header) → Visit turn scope q true) (
   match goal with
   | .enter xs round =>
     if let some last := lastEdge q pc then some <| do
-      let (cs,ps) ← suggest q pc last regs facts xs
+      let (cs,ps) ← suggest q pc last regs facts xs scope
       match pinned : pin ps xs.values with
       | none => throw s!"PC {pc}: incomplete lexical placement"
       | some values =>

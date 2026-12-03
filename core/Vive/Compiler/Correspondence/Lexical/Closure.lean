@@ -29,6 +29,7 @@ private theorem backwards (runs : entails calls (actual b.graph policy oracle)) 
     cases same.onlyWords
     rw [callArgs_words]
     obtain ⟨s,ran,out⟩ := Offered.get imp answer.2
+    obtain ⟨_,_,_,rfl⟩ := ok.imported imp
     exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
     intro name sig args logical xs a stop z imported supplied_ same _ ran
@@ -96,6 +97,7 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
       obtain ⟨slots,ran,out⟩ := ih ⟨n,args,value⟩ mem resolved m a
       exact ⟨slots,.internal m.selected m.internal ran,out,Borrowed.returned_words args⟩
     · obtain ⟨s,ran,out⟩ := Offered.get imp seen
+      obtain ⟨_,_,_,rfl⟩ := ok.imported imp
       exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
     intro n sig args logical xs a stop z imported supplied_ same _ ran

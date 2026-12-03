@@ -10,16 +10,27 @@ open Rows (Row)
 
 def ProcedureBlock (d : Declaration) := d.words.head? = some "proc"
 
+def FrameBlock (d : Declaration) := ∃ n fields, d.words = "frame"::n::fields
+
+def NamedBlock (d : Declaration) := ProcedureBlock d ∨ FrameBlock d
+
+theorem FrameBlock.head (h : FrameBlock d) : d.words.head? = some "frame" := by
+  obtain ⟨_,_,eq⟩ := h
+  rw [eq]; rfl
+
+theorem NamedBlock.head (h : NamedBlock d) : d.words.head? = some "proc" ∨ d.words.head? = some "frame" := h.imp id FrameBlock.head
+
 def written (r : Row) := tokens r.slice.toString
 
 def lineAt (file : Option String) (r : Row) := located file r (written r)
 
 theorem Words.start (words : Words none r ws) : written r = ws := Unicode.tokens_iff _ |>.mpr words
 
-theorem Words.body (words : Words (some d) r ws) (proc : ProcedureBlock d) : written r = ws := by
-  change d.words.head? = some "proc" at proc
-  simp only [Words,ordinary,Option.any_some,proc] at words
-  exact (Unicode.tokens_iff _).mpr words
+theorem Words.named (words : Words (some d) r ws) (kind : NamedBlock d) : written r = ws := by
+  rcases kind.head with top | top <;>
+    simp only [Words,ordinary,Option.any_some,top] at words <;> exact (Unicode.tokens_iff _).mpr words
+
+theorem Words.body (words : Words (some d) r ws) (proc : ProcedureBlock d) : written r = ws := words.named (.inl proc)
 
 @[simp] theorem extended_isProc : ProcedureBlock (extended d line) ↔ ProcedureBlock d := by rfl
 
@@ -66,8 +77,8 @@ theorem Open.members (h : Open line s z) (mem : d ∈ z.module_.declarations.toL
     · unfold ProcedureBlock at proc
       cases e : (header line).words <;> simp_all
 
-theorem finish_members (h : Blocks.finishBlock m owner = .ok z)
-    (member : d ∈ z.declarations.toList) (proc : ProcedureBlock d) :
+theorem finish_named (h : Blocks.finishBlock m owner = .ok z)
+    (member : d ∈ z.declarations.toList) (kind : NamedBlock d) :
     d ∈ m.declarations.toList ∨ d = owner := by
   unfold Blocks.finishBlock at h
   split at h
@@ -77,8 +88,13 @@ theorem finish_members (h : Blocks.finishBlock m owner = .ok z)
     rcases member with (old | rfl) | rfl
     · exact .inl old
     all_goals
-      cases e : owner.isPrivate <;> simp [ProcedureBlock,Declaration.words,Line.words,Instruction.words,e] at proc
+      have head := kind.head
+      cases e : owner.isPrivate <;> simp [Declaration.words,Line.words,Instruction.words,e] at head
   · cases h
     simpa using member
+
+theorem finish_members (h : Blocks.finishBlock m owner = .ok z)
+    (member : d ∈ z.declarations.toList) (proc : ProcedureBlock d) : d ∈ m.declarations.toList ∨ d = owner :=
+  finish_named h member (.inl proc)
 
 end ViveProofs.CoreSyntax.File
