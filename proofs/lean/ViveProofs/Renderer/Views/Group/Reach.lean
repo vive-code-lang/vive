@@ -44,16 +44,10 @@ theorem concrete (im : Image p root sym unit) : Typed.Instantiated p root notes 
 
 theorem dispatch (im : Image p root sym unit) : Typed.Dispatch p root notes := by
   constructor
-  · intro q pc name ts xs ws y z target reach site found _
-    obtain ⟨f,member,rfl⟩ := reached im reach.reached
-    obtain ⟨child,_,rfl,_⟩ := callee im member site
-    cases Option.some.inj (child.found.symm.trans found)
-    exact child.body
-  · intro q pc y z reach site
-    obtain ⟨f,member,rfl⟩ := reached im reach
-    obtain ⟨_,_,rule⟩ := im.site member site
-    cases rule with
-    | plain h => have := atomic h; contradiction
-    | scalar h => cases h
+  intro q pc name ts xs ws y z target reach site found _
+  obtain ⟨f,member,rfl⟩ := reached im reach.reached
+  obtain ⟨child,_,rfl,_⟩ := callee im member site
+  cases Option.some.inj (child.found.symm.trans found)
+  exact child.body
 
 end ViveProofs.Renderer.Views.Group
