@@ -306,7 +306,8 @@ For an [inlined access](../Vive/Compiler/Optimization/Inlined.lean),
 the proof follows the resolved helper through its ordinary steps to
 the return instruction. The mapped access preserves the same value,
 refusal, caller arguments and memory. The proof checks every helper
-in a forwarding chain.
+in a forwarding chain and follows [private copies](../Vive/Compiler/Optimization/Staging.lean)
+that stage the index or the loaded value.
 
 [Load forwarding](../Vive/Compiler/Optimization/Cells.lean) remembers
 the index and value of each successful word access. A later load can

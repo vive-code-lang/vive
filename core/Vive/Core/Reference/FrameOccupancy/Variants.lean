@@ -5,7 +5,7 @@ import Vive.Core.Reference.FrameOccupancy.Moving
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
-private def borrowFields (src : Fact) (a : Facts) (ids : List Nat) (ts : List Ty) :=
+def borrowFields (src : Fact) (a : Facts) (ids : List Nat) (ts : List Ty) :=
   (ids.zip ts).foldl (fun row (i,t) => row.set! i (src.borrow (.reference t))) a
 
 private def borrowValues (s : Slots) (ids : List Nat) (vs : List Value) :=

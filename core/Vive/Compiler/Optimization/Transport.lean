@@ -47,12 +47,6 @@ theorem Mirrors.bytes (same : Mirrors args s t) (at_ : args[j]? = some i) (read 
   simp only [readByteView,same.live at_ seen,bind,Except.bind]
   exact tag
 
-theorem Mirrors.words (same : Mirrors args s t) (at_ : args[j]? = some i) (read : readWords s i = .ok v) :
-    readWords t j = .ok v := by
-  obtain ⟨v,seen,tag⟩ := Result.bind_ok read
-  simp only [readWords,same.live at_ seen,bind,Except.bind]
-  exact tag
-
 theorem Mirrors.restore (same : Mirrors args s t) : restoreArgs (moveArgs s args) args t = s := by
   apply Array.ext_getElem?
   intro i

@@ -34,8 +34,6 @@ theorem Payload.ofStored (present : v.isSome = b) (stored : b → ∃ x, v = som
   obtain ⟨_, eq, valid⟩ := stored present.symm
   exact Option.some.inj eq ▸ valid
 
-theorem byte_layout (bytes : Ty.isByteView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
-
 theorem Payload.view (p : Payload rs t b v) (live : b) (bytes : Ty.isByteView t) :
     ∃ view, v = some (.byteView view) := by
   obtain ⟨x, present, shape⟩ := p.get live

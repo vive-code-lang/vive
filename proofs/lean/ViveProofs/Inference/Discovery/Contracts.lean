@@ -125,12 +125,31 @@ theorem each_map (p : α → β → Prop) (xs : List α) (ys : List γ) (f : γ 
       simp only [Each, List.map_cons, List.zip_cons_cons, List.forall_mem_cons]
       exact and_congr_right fun _ => ih ys
 
+inductive BinaryKind where
+  | logic | comparison | shift | uniform
+
+def kind (op : String) : BinaryKind :=
+  if ["&&","||"].contains op then .logic
+  else if ["<","<=",">",">=","==","!="].contains op then .comparison
+  else if ["<<",">>"].contains op then .shift
+  else .uniform
+
+def BinaryKind.agrees : BinaryKind → Ty → Ty → Ty → Prop
+  | .logic, a, b, t => a = boolTy ∧ b = boolTy ∧ t = boolTy
+  | .comparison, a, b, t => a = b ∧ t = boolTy
+  | .shift, a, _, t => a = t
+  | .uniform, a, b, t => a = t ∧ b = t
+
 /-- Lexical type equalities before the ordinary body checks. Numbers
     are initially free, and each call agrees with its ground contract. -/
 inductive Value (hs : Contracts) (scope : Names) : Expr → Ty → Prop where
   | name (hit : scope t.text = some ty) : Value hs scope (.name t) ty
   | number : Value hs scope (.literal s n) ty
   | boolean : Value hs scope (.boolean s b) boolTy
+  | unary (arg : Value hs scope e ty) (bool : op.text = "!" → ty = boolTy) :
+      Value hs scope (.unary op e) ty
+  | binary (lhs : Value hs scope x a) (rhs : Value hs scope y b) (common : (kind op.text).agrees a b ty) :
+      Value hs scope (.binary op x y) ty
   | call (signature : hs name inputs result) (arity : args.size = inputs.length)
       (ordered : ∀ pair ∈ args.toList.zip inputs, Value hs scope pair.1 pair.2) :
       Value hs scope (.call name args) result
@@ -141,9 +160,19 @@ inductive Static (lang : Language) (keys : List String) : Expr → Prop where
   | name (visible : t.text ∈ keys) : Static lang keys (.name t)
   | number : Static lang keys (.literal s n)
   | boolean : Static lang keys (.boolean s b)
+  | unary (e : Static lang keys arg) : Static lang keys (.unary op arg)
+  | binary (x : Static lang keys lhs) (y : Static lang keys rhs) : Static lang keys (.binary op lhs rhs)
   | procedure (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.procedure f))
       (arity : args.size = f.params.size) (children : ∀ a ∈ args, Static lang keys a) :
       Static lang keys (.call t args)
+  | template (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.template f))
+      (arity : args.size = f.parameterTypes.size) (children : ∀ a ∈ args, Static lang keys a) :
+      Static lang keys (.call t args)
+  | record (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.record r))
+      (arity : args.size = (lang.calls.env.fields r).size) (children : ∀ a ∈ args, Static lang keys a) :
+      Static lang keys (.call t args)
+  | conversion (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.conversion r))
+      (arg : Static lang keys a) : Static lang keys (.call t #[a])
 
 def wanted (lang : Language) (q : Data) (e : Expr) (σ : Assignment) := Value (Contract lang σ) (named q σ) e
 
