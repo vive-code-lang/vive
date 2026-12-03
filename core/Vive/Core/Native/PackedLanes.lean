@@ -3,6 +3,7 @@ import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
 import Vive.Core.Native.SignedLanes
+import Vive.Core.Native.Scalar
 import Vive.C.Word
 import Vive.IEEE.Truncation
 import Vive.Core.CByteIO
@@ -87,6 +88,9 @@ private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value V
   | _ => none
 
 private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bin) (a b : Value) : Option String := do
+  -- Sign extension already lives in the signed32 representation.
+  if (op matches .ashr .u32) && (b matches .literal 0) && r == .signed32 then
+    return inWidth plan arg .unsigned32 a
   let supported : Bool := match op with | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true | _ => false
   guard supported
   let atWidth := inWidth plan arg
@@ -122,7 +126,7 @@ private def byteOrder (s : Span) (name : String) : Array String :=
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .read _ | .gather .. | .zeros .. | .truncWord .. => none
+  | .read _ | .gather .. | .zeros .. | .truncWord .. | .fromInt32 .. | .truncInt32 .. => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
@@ -176,6 +180,15 @@ private def maySetErrno : ScalarOp Value Value → Bool
 def truncLimit (p : IEEE.Precision) : String :=
   s!"UINT{p.width}_C({p.integerLimit 63})"
 
+/-- Raw-bit tests avoid raising an exception on an invalid encoding.
+    Keep both signed endpoints. Other accepted negative fractions replay. -/
+private def validTrunc32 (p : IEEE.Precision) (signed : Bool) (x : String) : String :=
+  let literal := fun (v : Nat) => s!"UINT{p.width}_C({v})"
+  if !signed then s!"({x} < {literal (p.integerLimit 32)})" else
+    let sign := 2^(p.width-1)
+    let limit := p.integerLimit 31
+    s!"((({x} & {literal (sign-1)}) < {literal limit}) | ({x} == {literal (sign+limit)}))"
+
 /-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
@@ -195,12 +208,32 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     unless used[i]! do continue
     let n := s!"lv{i}"
     let width := representation plan (.term i)
-    if let .truncWord p a := node then
-      let x := inWidth plan arg (bitWidth p) a
-      let valid := s!"({x} < {truncLimit p})"
+    if let .fromInt32 p signed a := node then
+      if plan.checkConversion node then
+        let x := inWidth plan arg .word a
+        let offset := if signed then signed32Offset x else x
+        body := body.push s!"      replay |= {convert s!"({offset} > UINT32_MAX)" "vv_ieee_lane_u32"};"
+        mayReplay := true
+      let raw := inWidth plan arg .unsigned32 a
+      let x := if signed then s!"((vv_ieee_lane_i32){raw})" else raw
+      let result := bits p (convert x (floatType p))
+      -- A synthesized unsigned vector conversion can produce -0 under
+      -- downward rounding. The scalar integer cast is always nonnegative.
+      let value := if signed then result else s!"({result} & UINT{p.width}_C({2^(p.width-1)-1}))"
+      body := body.push s!"      const {ctype width} {n} = {value};"
+      continue
+    let trunc? := match node with
+      | .truncInt32 p signed a =>
+        let x := inWidth plan arg (bitWidth p) a
+        some (p, x, validTrunc32 p signed x, if signed then "vv_ieee_lane_i32" else "vv_ieee_lane_u32")
+      | .truncWord p a =>
+        let x := inWidth plan arg (bitWidth p) a
+        some (p, x, s!"({x} < {truncLimit p})", "vv_ieee_lane_i64")
+      | _ => none
+    if let some (p,x,valid,ty) := trunc? then
       let safe := s!"(({floatType p})({valid} ? {x} : ({ctype (bitWidth p)})0))"
       body := body.push s!"      replay |= {convert ("!" ++ valid) "vv_ieee_lane_u32"};"
-      body := body.push s!"      const vv_ieee_lane_words {n} = (vv_ieee_lane_words){convert safe "vv_ieee_lane_i64"};"
+      body := body.push s!"      const {ctype width} {n} = ({ctype width}){convert safe ty};"
       mayReplay := true
       continue
     if let .zeros side x := node then

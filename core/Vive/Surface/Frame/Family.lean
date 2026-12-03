@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
@@ -8,66 +9,6 @@ import Vive.Source.Comments
 import ViveCodeLookup
 
 namespace Vive.Surface.Frame
-
-structure Family where
-  names : Array String
-  rows : Array (Array String)
-
-private def familyValue : Parse String := do
-  let t ← Surface.take
-  if t.text.startsWith "\"" then
-    if let .error e := Core.ByteLiterals.decode t.text then Surface.syntaxError t e
-    return t.text
-  if Identifier.valid t.text then
-    let mut symbol := t.text
-    while ← Surface.accept "." do symbol := symbol ++ "." ++ (← Surface.identifier).text
-    if ← Surface.accept ":" then
-      Surface.expect ":"
-      let member ← Surface.take
-      unless member.text == "*" || Identifier.valid member.text do
-        Surface.syntaxError member "expected a code member name or '*'"
-      symbol := symbol ++ "::" ++ member.text
-    return symbol
-  -- An enclosing static row may forward an already qualified code.
-  if t.text.front.isDigit || (Codes.qualified? t.text).isSome then return t.text
-  Surface.syntaxError t "expected a symbol, integer, or byte literal"
-
-private def parameters (tuple : Bool) : Parse (Array String) := do
-  let mut names := #[]
-  repeat
-    names := names.push (← Surface.identifier).text
-    if !tuple then break
-    unless ← Surface.accept "," do break
-  if tuple then Surface.expect ")"
-  unless Vive.allDistinct names.toList do Surface.syntaxError (← Surface.peek) "duplicate family parameter"
-  return names
-
-def familyHeader (scope : Option Codes) : Parse Family := do
-  Surface.expect "static"; Surface.expect "for"
-  let tuple ← Surface.accept "("
-  let names ← parameters tuple
-  Surface.expect "in"
-  if let some codes := scope then
-    unless (← Surface.peek).text == "[" do
-      let group ← Surface.identifier
-      if tuple then Surface.syntaxError group "a code family binds one name"
-      let some rows := codes.group? group.text
-        | Surface.syntaxError group s!"unknown code family '{group.text}'"
-      return ⟨names,rows.members.map fun (name,_) => #[name]⟩
-  Surface.expect "["
-  let mut rows := #[]
-  unless ← Surface.accept "]" do
-    repeat
-      if tuple then Surface.expect "("
-      let mut row := #[]
-      for i in [:names.size] do
-        if i > 0 then Surface.expect ","
-        row := row.push (← familyValue)
-      if tuple then Surface.expect ")"
-      rows := rows.push row
-      if ← Surface.accept "]" then break
-      Surface.expect ","
-  return ⟨names,rows⟩
 
 private def instantiate (row : String) (bindings : Std.HashMap String String) : String :=
   (Substitution.scan row bindings 0 0 ⟨"",{number := 0}⟩).text
@@ -213,7 +154,7 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
       Surface.expect (if statements then "fragment" else "family")
       let n ← Surface.identifier
       Surface.expect "("
-      let args ← if ← Surface.accept ")" then pure #[] else parameters true
+      let args ← if ← Surface.accept ")" then pure #[] else Family.parameters true
       Surface.expect "<eof>"
       return (n,args)
     let ((n,args),_) ← Pass.finish read {path,tokens := ← lexFrame path header i}
@@ -245,7 +186,7 @@ private def application (path line : String) (number : Nat) (families : Declarat
     let mut bindings := {}
     for i in [:family.parameters.size] do
       if i > 0 then Surface.expect ","
-      bindings := bindings.insert family.parameters[i]! (← familyValue)
+      bindings := bindings.insert family.parameters[i]! (← Family.value)
     Surface.expect ")"; Surface.expect "<eof>"
     return (name.text,family,bindings)
   return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1

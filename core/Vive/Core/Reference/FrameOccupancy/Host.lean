@@ -11,6 +11,12 @@ private def received (rs : List Record) (row : Facts) (d : Nat) (ty : Ty) (refus
     some (Edges.mk (row.set! d result) (if refusal then some row else none))
   else none
 
+@[simp] theorem received_some : (received rs row d ty refusal).isSome =
+    (disposable rs row[d]! && disposable rs (Fact.store (layout rs ty))) := by
+  unfold received
+  dsimp only
+  split <;> simp_all
+
 private theorem write (seen : Matches rs args row s) (checked : received rs row d ty refusal = some e)
     (value : Shaped rs (layout rs ty) v) : Handled rs args s m ⟨true,s.set! d (some v),m⟩ e := by
   simp only [received] at checked

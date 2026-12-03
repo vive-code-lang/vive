@@ -1,10 +1,12 @@
 """Stage generated C, its runtime and a relocatable CMake source list."""
 import argparse
 from importlib.metadata import distribution
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 
 import vive
 
@@ -28,7 +30,10 @@ def _literal(value: str) -> str:
     return f"[{fence}[{value}]{fence}]"
 
 
-def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None) -> list[Path]:
+def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None,
+          *, timings: Path | None = None) -> list[Path]:
+    if timings is not None:
+        start, cpu = time.perf_counter(), sum(os.times()[:4])
     wheel = distribution("vive-compiler")
     licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
     tools = vive.runtime.parent / "tools"
@@ -69,6 +74,14 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
     if depfile is not None:
         deps = " ".join(map(_dep, dependencies))
         publish_if_changed(depfile, f"{_dep(fragment)}: {deps}\n".encode())
+    if timings is not None:
+        elapsed = dict(wall_seconds=time.perf_counter() - start, cpu_seconds=sum(os.times()[:4]) - cpu,
+                       units=len(units))
+        if not symbols:
+            elapsed.update(checked=len(report["checked"]), planned=len(report["planned"]),
+                           rendered=len(report["optimized"]), check_seconds=report["check_seconds"],
+                           plan_seconds=report.get("plan_seconds", 0), render_seconds=report.get("render_seconds", 0))
+        timings.write_text(json.dumps(elapsed, indent=2) + "\n")
     return dependencies
 
 
@@ -78,6 +91,7 @@ def main() -> None:
     parser.add_argument("output", type=Path, help="directory for staged files")
     parser.add_argument("exports", nargs="*", metavar="PROC=SYMBOL")
     parser.add_argument("--depfile", type=Path, help="Ninja dependencies for sources.cmake")
+    parser.add_argument("--timings", type=Path, help="write staging times and work counts as JSON")
     parser.add_argument("--print-inputs", action="store_true", help="print one build input per line")
     args = parser.parse_args()
     symbols = {}
@@ -89,7 +103,7 @@ def main() -> None:
     if args.source.suffix == ".vive" and not symbols:
         parser.error("a source file requires at least one PROC=SYMBOL")
     try:
-        inputs = stage(args.source, args.output, symbols, args.depfile)
+        inputs = stage(args.source, args.output, symbols, args.depfile, timings=args.timings)
     except subprocess.CalledProcessError as err:
         parser.exit(err.returncode, err.stderr)
     if args.print_inputs:

@@ -202,6 +202,11 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       exact Nat.le_trans (Range.set_word_le _ _)
         (UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits v m off.toNat layout))
 
+/-- A bound learned without prior operand bounds holds on that edge. -/
+theorem learned_initial (raw : runOp policy s m op = .ok out)
+    (chosen : learned #[] op out.ok = some (slot,w)) : Range.word out.slots slot ≤ w :=
+  learned_sound (by intro i code h; simp at h) raw chosen
+
 private theorem forget_valid (slots : List Nat) (outside : ∀ i code, facts[i]? = some code →
     i ∉ slots → Range.word t i ≤ decode code) : Valid (forget facts slots) t := by
   induction slots generalizing facts with

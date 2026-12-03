@@ -3,24 +3,43 @@ import Vive.Core.IR.Declarations
 
 namespace Vive.Core
 
-/-- Collect parameter evidence from matching constructors in the checked slot types. -/
-private partial def collect (bindings : List (String × Ty)) (formal actual : Ty) :
-    Except (String × Ty × Ty) (List (String × Ty)) := do
-  match formal, actual with
-  | .var param, ty =>
-    let some previous := bindings.lookup param | return (param, ty) :: bindings
-    unless previous == ty do
-      throw (param, previous, ty)
-    return bindings
-  | .named f fs, .named a ts =>
-    if f != a || fs.length != ts.length then return bindings
-    (fs.zip ts).foldlM (fun bs (x,y) => collect bs x y) bindings
-  | .view u f, .view v a => if u == v then collect bindings f a else pure bindings
-  | .array m f, .array n a => if m == n then collect bindings f a else pure bindings
-  | .destinations f, .destinations a | .destination f, .destination a
-  | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
-  | .ref f, .ref a | .slice f, .slice a => collect bindings f a
-  | _, _ => return bindings
+namespace TypeBindings
+
+abbrev Env := List (String × Ty)
+abbrev Conflict := String × Ty × Ty
+
+@[inline] def bindParameter (bindings : Env) (param : String) (ty : Ty) : Except Conflict Env := do
+  let some previous := bindings.lookup param | return (param, ty) :: bindings
+  unless previous == ty do
+    throw (param, previous, ty)
+  return bindings
+
+mutual
+  /-- Collect parameter evidence from matching constructors in the checked slot types. -/
+  def collect (bindings : Env) (formal actual : Ty) : Except Conflict Env := do
+    match formal, actual with
+    | .var param, ty =>
+      bindParameter bindings param ty
+    | .named f fs, .named a ts =>
+      if f != a || fs.length != ts.length then return bindings
+      collectMany bindings fs ts
+    | .view u f, .view v a => if u == v then collect bindings f a else pure bindings
+    | .array m f, .array n a => if m == n then collect bindings f a else pure bindings
+    | .destinations f, .destinations a | .destination f, .destination a
+    | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
+    | .ref f, .ref a | .slice f, .slice a => collect bindings f a
+    | _, _ => return bindings
+
+  /-- Process nominal arguments or override types together, in declaration order. -/
+  def collectMany (bindings : Env) (fs ts : List Ty) : Except Conflict Env := do
+    match fs,ts with
+    | f :: fs, t :: ts => collectMany (← collect bindings f t) fs ts
+    | _, _ => return bindings
+end
+
+end TypeBindings
+
+open TypeBindings (collect collectMany)
 
 def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
     Result (List (String × Ty)) :=
@@ -36,7 +55,7 @@ def Ty.receiverBindings? (source receiver : Ty) : Option (List (String × Ty)) :
     must agree across the whole tuple, including inside nominal arguments. -/
 def ProcedureBindings.mayOverride (b : ProcedureBindings) (types : List Ty) : Bool :=
   b.targets.any fun (exact, _) =>
-    let fixed := (types.zip exact).foldlM (fun bs (pattern, value) => collect bs pattern value) []
+    let fixed := collectMany [] types exact
     fixed.toOption.any fun bs => types.map (·.subst bs) == exact
 
 /-- A receiver body is determined before specialization only when no exact tuple

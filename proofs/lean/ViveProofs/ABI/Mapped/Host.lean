@@ -21,19 +21,21 @@ open Vive.Compiler.Rendered (Request)
 open ViveProofs.HostEntry (Prepared Initial)
 variable {input : Checked} {name : String} {req : Request}
 
-structure Image (e : Export input name req) where
-  host : HostEntry
-  made : prepareHostEntry input name = .ok host
-  ordinary : host.program.procs.any Capabilities.usesSchedule = false
-  worker : Entry (inventory host.program e.binding e.product.unit.definitions) name e.wrapper
-  outputs : InOrder host.proc.decl e.wrapper.arity e.image.count
+abbrev Image (e : Export input name req) := Vive.Compiler.Rendered.Host.Image e
 
-def inspect (e : Export input name req) : Result (Image e) := do
-  let ⟨host,made⟩ ← ABI.Inputs.get (prepareHostEntry input name)
-  if h : host.program.procs.any Capabilities.usesSchedule = false ∧ InOrder host.proc.decl e.wrapper.arity e.image.count then
-    let worker ← attach (inventory host.program e.binding e.product.unit.definitions) name e.wrapper
-    return ⟨host,made,h.1,worker,h.2⟩
-  else throw "expected an ordinary host entry with ordered fresh word results"
+def inspect (e : Export input name req) : Result (Image e) :=
+  Vive.Compiler.Rendered.Host.inspect e
+
+structure Document (files : Vive.Source.Files) (name : String) (req : Request) where
+  captured : Mapped.Document files name req
+  image : Image captured.issued
+
+def document (files : Vive.Source.Files) (name : String) (req : Request) : Result (Document files name req) := do
+  let c ← Mapped.document files name req
+  return ⟨c,← inspect c.issued⟩
+
+def certifyGenerated (files : Vive.Source.Files) (name symbol : String) (style := false) :=
+  document files name {symbol, options := {valueRoots := if style then [symbol] else []}}
 
 structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
   captured : Mapped.Files files spec name symbol style

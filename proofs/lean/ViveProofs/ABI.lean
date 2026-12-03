@@ -40,4 +40,8 @@ application’s representation of its records, arrays and bytes.
 `Mapped.Host.certifyFiles` checks the same unit against the public
 Reference entry. `Host.witness?` relates physical input storage to
 `HostInput` values. `Host.packet_iff` proves the replies of the C
-wrapper and `runHostObserved` agree on those inputs. -/
+wrapper and `runHostObserved` agree on those inputs.
+`Mapped.Host.certifyGenerated` applies to the default C layout.
+`Export.declarations` locates each required member declaration in
+the unit and its public header, including recursively reached
+records. The coverage report uses `renderedHost`. -/

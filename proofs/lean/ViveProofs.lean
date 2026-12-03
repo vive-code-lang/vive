@@ -5,6 +5,8 @@ import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
+import ViveProofs.Concurrency.External
+import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
 import ViveProofs.Diagnostics
@@ -19,8 +21,10 @@ import ViveProofs.Grammar
 import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
-import ViveProofs.HostEntry.Schedules
 import ViveProofs.Concurrency.Communication.Service
+import ViveProofs.HostEntry.Confluence
+import ViveProofs.HostEntry.ObjectCodec
+import ViveProofs.HostEntry.Schedules
 import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Objects
@@ -34,9 +38,11 @@ import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Renderer.Boolean
 import ViveProofs.Renderer.ByteAccess
 import ViveProofs.Renderer.ByteIO
 import ViveProofs.Renderer.IntegerSource
+import ViveProofs.Renderer.Integers
 import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Operands

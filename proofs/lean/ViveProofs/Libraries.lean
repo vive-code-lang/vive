@@ -4,6 +4,9 @@ import ViveProofs.Libraries.Bytes
 import ViveProofs.Libraries.WordMap
 import ViveProofs.Libraries.WordVector
 import ViveProofs.Libraries.WordDeque
+import ViveProofs.Libraries.Endian
+import ViveProofs.Libraries.WordSpan
+import ViveProofs.Libraries.Order
 
 /-!
 # Functional specifications of authored libraries

@@ -97,23 +97,43 @@ class Images:
             self.units[pkg.key] = self.store.json("header", pkg.key)
         return self.units[pkg.key]
 
-    def unit(self, pkg, names=None, admission=False):
-        header = self.header(pkg)
-        required = set(admission_bodies(header)) if admission else None
-        members = []
-        for m in header["members"]:
-            d = m["signature"]
-            if names is not None and d["name"] not in names:
+    def members(self, pkg, names=None, required=None):
+        for m in self.header(pkg)["members"]:
+            name = m["signature"]["name"]
+            if names is not None and name not in names:
                 continue
-            item = {k: v for k, v in m.items() if k != "hasBody"}
-            keep = m["hasBody"] and (required is None or d["name"] in required)
-            item["body"] = self.store.json("body", encode([pkg.key, d["name"]])) if keep else None
-            members.append(item)
-        unit = dict(header, members=members)
+            item = dict(m)
+            keep = item.pop("hasBody") and (required is None or name in required)
+            yield item, encode([pkg.key, name]) if keep else None
+
+    def unit(self, pkg):
+        members = [dict(m, body=self.store.json("body", key) if key else None)
+                   for m, key in self.members(pkg)]
+        return dict(self.header(pkg), members=members)
+
+    def write_unit(self, path, pkg, *, names=None, admission=False, shared_files=None):
+        """Stream cached bodies in their original JSON encoding to Core."""
+        header = dict(self.header(pkg))
+        required = set(admission_bodies(header)) if admission else None
+        rows = list(self.members(pkg, names, required))
+        del header["members"]
         if admission or names is not None:
             for key in ("logical", "clientSignatures", "entryRanges"):
-                unit.pop(key, None)
-        return unit
+                header.pop(key, None)
+        if shared_files is not None:
+            header["headers"] = [h for h in header["headers"] if (h.get("file") or "") in shared_files]
+            if not rows and not any(header.values()):
+                return False
+        with path.open("w", encoding="utf-8") as out:
+            out.write('{"members":[')
+            for i, (member, key) in enumerate(rows):
+                if i:
+                    out.write(",")
+                out.write('{"body":')
+                out.write(self.store.get("body", key) if key else "null")
+                out.write("," + encode(member)[1:])
+            out.write("]," + encode(header)[1:])
+        return True
 
     def admission_path(self, pkg, full=False):
         key = (pkg.key, full)
@@ -121,7 +141,7 @@ class Images:
             if key not in self.paths:
                 path = self.work / f"dependency-{self.sequence}.json"
                 self.sequence += 1
-                path.write_text(encode(self.unit(pkg, admission=not full)))
+                self.write_unit(path, pkg, admission=not full)
                 self.paths[key] = str(path)
             return self.paths[key]
 
@@ -132,14 +152,11 @@ class Images:
         # Name resolution is complete. Linking consults source headers only
         # to check that repeated declarations in a diamond agree.
         files = Counter(h.get("file") or "" for p in packages for h in self.header(p)["headers"])
+        shared = {name for name, count in files.items() if count > 1}
         paths = []
         for i, pkg in enumerate(packages):
             path = self.work / f"link-{i}.json"
-            unit = self.unit(pkg, names=needed)
-            unit["headers"] = [h for h in unit["headers"] if files[h.get("file") or ""] > 1]
-            if not any(unit.values()):
-                continue
-            path.write_text(encode(unit))
-            paths.append(str(path))
+            if self.write_unit(path, pkg, names=needed, shared_files=shared):
+                paths.append(str(path))
         return paths
 

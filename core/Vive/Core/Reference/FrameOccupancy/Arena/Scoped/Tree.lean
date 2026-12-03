@@ -38,7 +38,7 @@ structure Reserved (p : Checked) (q : CheckedProc) (t : Task) (exterior : Counts
   ledger : Ledger tags m (plus (holdings p q t) exterior)
   tree : Tree p q t exterior
 
-private theorem Shift.prepend (h : Shift f g (plus room fixed)) : Shift (plus fixed f) (plus fixed g) room := by
+private theorem Shift.prepend {f g room fixed : Counts} (h : Shift f g (plus room fixed)) : Shift (plus fixed f) (plus fixed g) room := by
   rw [plus_comm fixed f,plus_comm fixed g]
   rw [plus_comm room fixed] at h
   exact h.extend

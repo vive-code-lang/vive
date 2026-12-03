@@ -12,6 +12,10 @@ inductive SlotState where
   | loan (origin : LoanOrigin Nat (Option Nat))
   deriving DecidableEq, Inhabited
 
+/-- Control-flow joins commonly see the same immutable loan on both edges. -/
+instance : BEq SlotState := ⟨fun a b =>
+  withPtrEq a b (fun _ => decide (a = b)) (by intro h; simp [h])⟩
+
 @[match_pattern] abbrev SlotState.borrowed (parent : Nat) (field : Option Nat := none) : SlotState :=
   .loan (.exact parent field)
 @[match_pattern] abbrev SlotState.alternatives (first second : Nat) (rest : List Nat) : SlotState :=

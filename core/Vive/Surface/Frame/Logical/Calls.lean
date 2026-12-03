@@ -24,9 +24,12 @@ decreasing_by simp_all; omega
 
 /-- A literal static list can span physical lines. Leave its rows
     intact for the family reader, including apparent calls in a row. -/
+@[inline] def literalPrefix (head next : Token) (binder bracket : Option Token) :=
+  head.text == "static" && next.text == "for" &&
+    (binder.any (·.text == "(") || bracket.any (·.text == "["))
+
 def literal (ts : Array Token) (i : Nat) :=
-  ts[i]!.text == "static" && ts[i+1]!.text == "for" &&
-    (ts[i+2]?.any (·.text == "(") || ts[i+4]?.any (·.text == "["))
+  literalPrefix ts[i]! ts[i+1]! ts[i+2]? ts[i+4]?
 
 def beforeClose (ts : Array Token) (i : Nat) := ts[i]!.text != "]"
 def sameLine (ts : Array Token) (i j : Nat) := ts[j]!.line == ts[i]!.line

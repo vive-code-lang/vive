@@ -21,6 +21,8 @@ fn update(x:Score, delta:Score) -> result:WideScore
   next = x + delta
   return WideScore(next)
 
+fn signed_less(x:i16, y:i16) -> result:bool = x < y
+fn flags_differ(x:bool, y:bool) -> result:bool = x ^ y
 fn wrapping(x:u16, y:u16) -> result:u16 = x *% y
 fn unsigned(x:u64, y:u64) -> result:u64 = x * y
 fn quotient(x:i64, y:i64) -> result:i64 = x / y

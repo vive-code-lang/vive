@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Boolean.Worker
 import ViveProofs.Renderer.Workers.Integer
 import ViveProofs.Renderer.Workers.Tables
 import ViveProofs.Renderer.Words.Step
@@ -80,6 +81,7 @@ theorem matched_point (typed : Typing.WellTyped graph root notes) (ready : Ready
   obtain ⟨_,_,hit,fetch,rule⟩ := point
   simp only [Worker.step,fetch]
   cases rule with
+  | boolean h => simpa only [Worker.step,fetch] using Boolean.matched typed ready h hit fetch sep live ran
   | division h => simpa only [Worker.step,fetch] using Words.Division.matched h hit fetch sep live ran
   | word h => simpa only [Worker.step,fetch] using Words.matched typed ready visit h hit fetch sep live ran
   | ret =>
