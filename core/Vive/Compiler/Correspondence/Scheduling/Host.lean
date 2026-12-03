@@ -20,7 +20,7 @@ abbrev Answers (rel : σ → τ → Prop) (s : Option Effect × σ) (t : Option 
 
 /-- Corresponding hosts agree on the result of each selected foreign
     procedure, including when it waits. A reply can update the host state. -/
-def Replies (c : Certificate p q root) (first : Driver σ) (second : Driver τ) (rel : σ → τ → Prop) :=
+def Replies (c : Certificate p q root pace) (first : Driver σ) (second : Driver τ) (rel : σ → τ → Prop) :=
   ∀ {name}, name ∈ c.names → ∀ {a b}, p.findProc? name = some a → q.findProc? name = some b →
     a.decl.nativeLeaf.isSome → ∀ xs m s t, rel s t →
       Results (Answers rel) (first a.decl xs m s) (second b.decl xs m t)
@@ -32,7 +32,7 @@ def byLeaf (d : NativeLeaf → Slots → Memory → σ → Result (Option Effect
     | some leaf => d leaf args mem host
     | none => .error "expected a foreign worker"
 
-theorem Replies.byLeaf (cert : Certificate p q root) (d : NativeLeaf → Slots → Memory → σ → Result (Option Effect × σ)) :
+theorem Replies.byLeaf (cert : Certificate p q root pace) (d : NativeLeaf → Slots → Memory → σ → Result (Option Effect × σ)) :
     Replies cert (byLeaf d) (byLeaf d) Eq := by
   intro n inside a b l r native args m s t eq
   subst t
@@ -103,28 +103,25 @@ private theorem dispatch {a : Activation} (ran : Scheduler.active p cfg policy a
     · rename_i absent
       exact (absent _ _ _ _ _ _ site).elim
 
-private theorem mapped {α β γ δ : Type} {A : α → β → Prop} {B : γ → δ → Prop}
-    {x : Result α} {y : Result β} {f : α → γ} {g : β → δ} (agree : Results A x y)
-    (keep : ∀ a b, A a b → B (f a) (g b)) : Results B (x.map f) (y.map g) := by
-  cases x <;> cases y <;> first | exact keep _ _ agree | contradiction | exact agree
+section
+variable {cert : Certificate p q root pace}
 
-variable {cert : Certificate p q root}
-
-private theorem call_reply (pair : Activations p cert.names a b)
+private theorem call_reply (pair : Activations p cert.scope a b)
     (hosts : rel s t) (replies : Replies cert first second rel)
     (missL : Scheduler.active p cfg policy a w = .error e)
     (missR : Scheduler.active q cfg policy b w = .error e)
     (one : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts args windows) y k))
     (two : b.frame.proc.code[b.frame.pc]? = some (.step (.call name ts args windows) z l))
-    (inside : name ∈ cert.names) (yes : Site p cert.names a.frame.proc b.frame.proc y z)
-    (no : Site p cert.names a.frame.proc b.frame.proc k l) :
-    Advance p cert.names (States rel) (Hosted.advance first p cfg policy a (w,s))
+    (inside : name ∈ cert.names) (yes : Site p cert.scope a.frame.proc b.frame.proc y z)
+    (no : cert.scope.refusal (.call name ts args windows) → Site p cert.scope a.frame.proc b.frame.proc k l) :
+    Advance p cert.scope (States rel) (Hosted.advance first p cfg policy a (w,s))
       (Hosted.advance second q cfg policy b (w,t)) := by
   obtain ⟨x,u,left,right,body⟩ := cert.lookup name inside
   rw [dispatch missL one left,dispatch missR two right,←pair.slots,←body.header.2.2.1]
   split
   · rename_i slots parents _ _ native
-    apply mapped (replies inside left right (by simp [native]) slots w.memory s t hosts)
+    have declined := no (cert.external left right native (body.header.2.2.1.symm.trans native))
+    apply Results.map (replies inside left right (by simp [native]) slots w.memory s t hosts)
     rintro ⟨result,s'⟩ ⟨other,t'⟩ ⟨same,hosts'⟩
     change result = other at same
     subst other
@@ -136,20 +133,20 @@ private theorem call_reply (pair : Activations p cert.names a b)
         unfold deliver Provider.resume
         dsimp only
         cases out.ok
-        · exact ⟨.active (.at_ no saved),rfl,hosts'⟩
+        · exact ⟨.active (.at_ declined saved),rfl,hosts'⟩
         · exact ⟨.active (.at_ yes saved),rfl,hosts'⟩
   · rfl
 
-private theorem retry (pair : Activations p cert.names a b) (hosts : rel s t)
+private theorem retry (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (hosts : rel s t)
     (replies : Replies cert first second rel)
     (missL : Scheduler.active p cfg policy a w = .error e)
     (missR : Scheduler.active q cfg policy b w = .error e) :
-    Advance p cert.names (States rel) (Hosted.advance first p cfg policy a (w,s))
+    Advance p cert.scope (States rel) (Hosted.advance first p cfg policy a (w,s))
       (Hosted.advance second q cfg policy b (w,t)) := by
   have simple (left : ordinary a.frame.proc.code[a.frame.pc]?) (right : ordinary b.frame.proc.code[b.frame.pc]?) :
-      Advance p cert.names (States rel) (Hosted.advance first p cfg policy a (w,s))
+      Advance p cert.scope (States rel) (Hosted.advance first p cfg policy a (w,s))
         (Hosted.advance second q cfg policy b (w,t)) := by rw [miss missL left, miss missR right]; rfl
-  cases pair.site.rule with
+  cases rule with
   | @work op _ _ _ _ l r _ attrs y n =>
     unfold Call at attrs
     split at attrs
@@ -158,14 +155,14 @@ private theorem retry (pair : Activations p cert.names a b) (hosts : rel s t)
   | jump l r _ | ret l r | fault l r | fork l r _ _ _ _ _ =>
     exact simple (by rw [l]; trivial) (by rw [r]; trivial)
 
-theorem advance (pair : Activations p cert.names a b) (hosts : rel s t)
+theorem advanceReady (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (hosts : rel s t)
     (replies : Replies cert first second rel) :
-    Advance p cert.names (States rel) (Hosted.advance first p cfg policy a (w,s))
+    Advance p cert.scope (States rel) (Hosted.advance first p cfg policy a (w,s))
       (Hosted.advance second q cfg policy b (w,t)) := by
-  have aligned := active (cfg := cfg) (policy := policy) (w := w) cert pair
+  have aligned := activeReady (cfg := cfg) (policy := policy) (w := w) cert pair rule
   cases left : Scheduler.active p cfg policy a w <;> cases right : Scheduler.active q cfg policy b w <;>
     rw [left,right] at aligned <;> try contradiction
-  · exact retry pair hosts replies left (by rw [right,aligned])
+  · exact retry pair rule hosts replies left (by rw [right,aligned])
   · rename_i x y
     obtain ⟨task,next⟩ := x
     obtain ⟨other,world⟩ := y
@@ -178,48 +175,52 @@ def conditional (a : Activation) :=
   (a.frame.proc.code[a.frame.pc]? matches some (.step .joinStart ..)) &&
     !(metadata a.frame.proc a.frame.pc).totalFork
 
-def Policies (cert : Certificate p q root) (left right : Activation → Bool) : Prop :=
-  ∀ a b, Activations p cert.names a b → conditional a → left a = right b
+def Policies (cert : Certificate p q root pace) (left right : Activation → Bool) : Prop :=
+  ∀ a b, Activations p cert.scope a b → conditional a → left a = right b
 
-private theorem conditional_eq (pair : Activations p names a b) : conditional a = conditional b := by
-  cases pair.site.rule with
+private theorem conditional_eq (rule : Ready p scope a b) : conditional a = conditional b := by
+  cases rule with
   | fork l r _ _ workers _ _ => simp [conditional,l,r,workers.2.2.2.2.2.2.1]
   | work l r notFork _ _ _ =>
     simp only [conditional,l,r]
     split <;> first | contradiction | split <;> simp_all
   | jump l r _ | ret l r | fault l r => simp [conditional,l,r]
 
-private theorem deny_eq (pair : Activations p cert.names a b) (admit : Policies cert f g) :
+private theorem deny_eq (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (admit : Policies cert f g) :
     (conditional a && !(f a)) = (conditional b && !(g b)) := by
-  rw [←conditional_eq pair]
+  rw [←conditional_eq rule]
   cases h : conditional a with
   | false => rfl
   | true => rw [admit a b pair h]
 
-theorem select (pair : Activations p cert.names a b) (hosts : rel s t)
+theorem selectReady (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (hosts : rel s t)
     (replies : Replies cert first second rel) (admit : Policies cert f g) :
-    Advance p cert.names (States rel) (Hosted.select first p cfg policy f a (w,s))
+    Advance p cert.scope (States rel) (Hosted.select first p cfg policy f a (w,s))
       (Hosted.select second q cfg policy g b (w,t)) := by
   simp only [Hosted.select,metadata_eq]
   change Advance _ _ _ (if conditional a && !(f a) then _ else _) (if conditional b && !(g b) then _ else _)
-  rw [deny_eq pair admit]
+  rw [deny_eq pair rule admit]
   split
-  · apply mapped (active cert pair)
+  · apply Results.map (activeReady cert pair rule)
     rintro ⟨_,_⟩ ⟨_,_⟩ ⟨trees,worlds⟩
     exact ⟨trees,worlds,hosts⟩
-  · exact advance pair hosts replies
+  · exact advanceReady pair rule hosts replies
 
-theorem hostedStep (pair : Tasks p cert.names a b) (hosts : rel s t)
+end
+
+variable {cert : Certificate p q root}
+
+theorem hostedStep (pair : Tasks p cert.scope a b) (hosts : rel s t)
     (replies : Replies cert first second rel) (admit : Policies cert f g) :
-    Advance p cert.names (States rel) (Hosted.step first p cfg policy tick (w,s) a f)
+    Advance p cert.scope (States rel) (Hosted.step first p cfg policy tick (w,s) a f)
       (Hosted.step second q cfg policy tick (w,t) b g) :=
-  pair.visit ⟨rfl,hosts⟩ (fun _ _ h => select h hosts replies admit)
+  pair.visit ⟨rfl,hosts⟩ (fun _ _ h => selectReady h h.site.rule hosts replies admit)
 
 /-- A common schedule preserves the entire task and world relation
     at every prefix. Both hosts may evolve through a provider wait. -/
-theorem hostedRun (pair : Tasks p cert.names a b) (hosts : rel s t)
+theorem hostedRun (pair : Tasks p cert.scope a b) (hosts : rel s t)
     (replies : Replies cert first second rel) (admit : ∀ tick, Policies cert (f tick) (g tick)) :
-    Advance p cert.names (States rel) (Hosted.run first p cfg policy a (w,s) ticks f)
+    Advance p cert.scope (States rel) (Hosted.run first p cfg policy a (w,s) ticks f)
       (Hosted.run second q cfg policy b (w,t) ticks g) := by
   induction ticks generalizing a b w s t with
   | nil => exact ⟨pair,rfl,hosts⟩
@@ -230,5 +231,11 @@ theorem hostedRun (pair : Tasks p cert.names a b) (hosts : rel s t)
     change w = v at same
     subst v
     exact ih trees hosts
+
+theorem selectedJump {launch : Activation → Bool} (hit : a.frame.proc.code[a.frame.pc]? = some (.jump dst)) :
+    Hosted.select first p cfg policy launch a (w,s) =
+      .ok (.active {a with frame := {a.frame with pc := dst}},w,s) := by
+  simp only [Hosted.select,hit,Bool.false_and,Bool.false_eq_true,if_false]
+  exact success (jump hit)
 
 end Vive.Compiler.Correspondence.Scheduling

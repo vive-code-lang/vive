@@ -46,12 +46,12 @@ private theorem simpleStep {a : Activation} (h : simple op)
   split <;> first | (rename_i eq; cases eq <;> contradiction) | skip
   split <;> first | rfl | (rename_i eq; cases eq <;> contradiction)
 
-theorem primitive {w : World} (s : Activations p names a b)
+theorem primitive {w : World} (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.step op i k))
     (right : b.frame.proc.code[b.frame.pc]? = some (.step op j l))
-    (yes : Site p names a.frame.proc b.frame.proc i j)
-    (no : Site p names a.frame.proc b.frame.proc k l) (isPlain : plain op) :
-    Advance p names Eq (Scheduler.advanceFrame p cfg policy a w) (Scheduler.advanceFrame q cfg policy b w) := by
+    (yes : Site p scope a.frame.proc b.frame.proc i j)
+    (no : Site p scope a.frame.proc b.frame.proc k l) (isPlain : plain op) :
+    Advance p scope Eq (Scheduler.advanceFrame p cfg policy a w) (Scheduler.advanceFrame q cfg policy b w) := by
   by_cases easy : simple op
   · rw [simpleStep easy left,simpleStep easy right]
     cases s with
@@ -72,7 +72,7 @@ theorem primitive {w : World} (s : Activations p names a b)
     all_goals try contradiction
     all_goals
       simp only [Scheduler.advanceFrame,hit left,hit right,Scheduler.allocation?,one,two,bind_assoc,pure_bind,
-        site.body.header.type]
+        site.header.type]
       try simp only [owner,Bool.false_eq_true,↓reduceIte]
       repeat' first
         | exact ⟨.active (.at_ no saved),rfl⟩

@@ -24,3 +24,9 @@ run_cmd
   IO.println s!"search_client.window: at most {cert.worker.steps} Reference instructions"
   if (Libraries.Search.certifyWindow window "window" .bounds [.parent,.last,.first,.key]).isOk then
     throwError "the window was certified with exchanged endpoints"
+
+run_cmd
+  let bytes ← Supplied.Snapshot.load "../../surface/std/bytes.vive" "../../core/std/byte_order.vive"
+  discard <| IO.ofExcept (Libraries.Bytes.certifyFill bytes)
+  discard <| IO.ofExcept (Libraries.Bytes.certifyReverse bytes)
+  IO.println "std.bytes.fill and reverse: certified exact byte contents"

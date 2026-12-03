@@ -15,16 +15,16 @@ theorem jump {a : Activation} (op : a.frame.proc.code[a.frame.pc]? = some (.jump
 private def unwind (m : Memory) (k : Machine.Continuation) :=
   k.caller.slots.foldr (fun slot m => slot.elim m (fun v => release v m)) m
 
-private theorem Stack.unwind_eq (s : Stack p names ks ls) (m : Memory) :
+private theorem Stack.unwind_eq (s : Stack p scope a b ks ls) (m : Memory) :
     ks.foldl unwind m = ls.foldl unwind m := by
   induction s generalizing m with
   | nil => rfl
   | push _ _ _ ih => exact ih _
 
-theorem fault (s : Activations p names a b)
+theorem fault (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some .fault)
     (right : b.frame.proc.code[b.frame.pc]? = some .fault) :
-    Advance p names Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
+    Advance p scope Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
   cases s with
   | @at_ _ _ _ _ ks ls _ _ _ _ _ saved =>
     dsimp only at left right
@@ -35,10 +35,10 @@ theorem fault (s : Activations p names a b)
     rw [saved.unwind_eq]
     rfl
 
-theorem ret (s : Activations p names a b)
+theorem ret (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.ret ok))
     (right : b.frame.proc.code[b.frame.pc]? = some (.ret ok)) :
-    Advance p names Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
+    Advance p scope Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
   cases s with
   | @at_ _ _ _ _ _ _ _ _ _ callers _ saved =>
     dsimp only at left right
@@ -54,16 +54,16 @@ theorem ret (s : Activations p names a b)
         apply Results.shared
         intro held
         cases ok
-        · exact ⟨.active (.at_ no tail),rfl⟩
+        · exact ⟨.active (.at_ (no ⟨_,_,left,right⟩) tail),rfl⟩
         · exact ⟨.active (.at_ yes tail),rfl⟩
 
-theorem call (cert : Certificate p q root) (s : Activations p cert.names a b)
+theorem call (cert : Certificate p q root pace) (s : Activations p cert.scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts args windows) i k))
     (right : b.frame.proc.code[b.frame.pc]? = some (.step (.call name ts args windows) j l))
-    (yes : Site p cert.names a.frame.proc b.frame.proc i j)
-    (no : Site p cert.names a.frame.proc b.frame.proc k l)
+    (yes : Site p cert.scope a.frame.proc b.frame.proc i j)
+    (no : cert.scope.refusal (.call name ts args windows) → Site p cert.scope a.frame.proc b.frame.proc k l)
     (attributes : Call cert.names a.frame.proc b.frame.proc a.frame.pc b.frame.pc (.call name ts args windows)) :
-    Advance p cert.names Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
+    Advance p cert.scope Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
   obtain ⟨member,grant,tail⟩ := attributes
   obtain ⟨c,d,x,y,body⟩ := cert.lookup name member
   have cut : Capabilities.callCut a.frame.proc a.frame.pc c.decl = Capabilities.callCut b.frame.proc b.frame.pc d.decl := by
@@ -85,7 +85,7 @@ theorem call (cert : Certificate p q root) (s : Activations p cert.names a b)
           · simp [prepare_empty] at prep
           · rfl
         simp only [bind,Except.bind,pure,Except.pure,window,Bool.not_false,beq_self_eq_true,Bool.true_and,if_true]
-        exact ⟨.active (.at_ no saved),rfl⟩
+        exact ⟨.active (.at_ (no (by cases windows <;> first | contradiction | rfl)) saved),rfl⟩
       | some pair =>
         obtain ⟨actual,parents⟩ := pair
         simp only [bind,Except.bind,pure,Except.pure]
@@ -98,7 +98,7 @@ theorem call (cert : Certificate p q root) (s : Activations p cert.names a b)
           simp only [pushed,Bool.and_false,Bool.false_eq_true,if_false]
           split
           · rfl
-          · exact ⟨.active (.at_ entered (.push yes no saved)),rfl⟩
+          · exact ⟨.active (.at_ entered (.push yes (fun r => no (cert.returning x y r)) saved)),rfl⟩
         · rfl
 
 end Vive.Compiler.Correspondence.Scheduling

@@ -43,8 +43,8 @@ theorem Tasks.visit (both : Tasks p ns left right) (worlds : rel w v)
          rw [parent.slots,parent.banks,joined.left,joined.right]
          exact ⟨.active (parent.restart (joined.resume _ _) _ held _),worlds⟩)
 
-theorem step (cert : Certificate p q root) (pair : Tasks p cert.names a b) :
-    Advance p cert.names Eq (Scheduler.step p cfg policy tick w a) (Scheduler.step q cfg policy tick w b) :=
+theorem step (cert : Certificate p q root) (pair : Tasks p cert.scope a b) :
+    Advance p cert.scope Eq (Scheduler.step p cfg policy tick w a) (Scheduler.step q cfg policy tick w b) :=
   pair.visit rfl (fun _ _ => active cert)
 
 end Vive.Compiler.Correspondence.Scheduling

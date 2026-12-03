@@ -208,16 +208,28 @@ private def whole {v : Selection.Validation src linked graph named root}
     ("core",encode core),("providers",encode foreign)])])
 
 private def schedule {v : Selection.Validation src linked graph named root}
-    (d : Proc) (cert : Whole.Certificate catalog v) : Value :=
-  match Scheduling.certify cert.meaning graph root with
-  | .error e => unsupported d e
-  | .ok _ => proved ["Scheduling.schedule","Scheduling.hosted","Scheduling.execute"]
-      ["After every common sequence of ticks, the expanded source and linked Core have the same worker tree, slot values, saved callers, grants, banks, protocol state and memory",
-       "A provider can suspend a call and update its state. Both runs have the same host state after each tick",
-       "The Reference runner returns the same outcome, slots, release receipts and memory at every instruction budget"]
-      ["Source expansion and selection as in sourceProgram. Common inputs, grants, run options and policy",
-       "Matching launch decisions and replies from corresponding native leaves, including waits",
-       "Observations erase program counters and fault messages"]
+    (d : Proc) (cert : Whole.Certificate catalog v) : List (String × Value) :=
+  let assumptions := ["Source expansion and selection as in sourceProgram. Common inputs, grants, run options and policy",
+    "Matching launch decisions and replies from corresponding native leaves, including waits",
+    "Observations erase program counters and fault messages"]
+  let replay := proved ["Scheduling.stock_equivalent","Scheduling.hosted_equivalent","Scheduling.recording_stock","Scheduling.recording_driven"]
+    ["Every finite Reference schedule in either graph has a schedule in the other with the same actions, worker paths and intermediate states",
+     "A tick can be repeated or omitted for unconditional jumps. The ticks of all other actions agree, including waits, cancellation polls and joins",
+     "The trace preserves memory, leases, grant and bank state, pending workers, provider state and the first failed visit"]
+    assumptions
+  let (clock,actions) := match Scheduling.certify cert.meaning graph root with
+    | .ok _ =>
+      let exact_ := proved ["Scheduling.stock_clock","Scheduling.hosted_clock","Scheduling.schedule","Scheduling.hosted","Scheduling.execute"]
+        ["At the same ticks, both graphs select the same worker actions, including forks, joins, provider waits and cancellation polls",
+         "The frame data, saved callers, memory, grants, banks, protocols and host state agree after each visit",
+         "At each fuel budget, the built-in Reference runner has the same result, including fuel exhaustion"] assumptions
+      (exact_,replay)
+    | .error e =>
+      let act := match Scheduling.certify cert.meaning graph root .actions with
+        | .error reason => unsupported d reason
+        | .ok _ => replay
+      (unsupported d e,act)
+  [("sourceSchedule",clock),("sourceInterleaving",actions)]
 
 structure Reader where
   packageInput : Bool
@@ -232,9 +244,9 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     let no := unsupported q.decl "requires a concrete local procedure"
     return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)]
   let scheduled := graph.procs.any (fun body => Parallel.hasGate body || Capabilities.usesSchedule body)
-  let report_ := fun link program all (extra : Option Value) =>
+  let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
-      (if scheduled then [("sourceSchedule",extra.getD program)] else []) ++
+      (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
       sourceClaims all (catalog.retained q.decl.name) input graph named q checks
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none

@@ -145,7 +145,7 @@ pub fn joined(edit left:mutbytes,edit right:mutbytes) {
 
 /-- Toggling total dispatch changes which workers start when admission
     refuses a conditional launch. The serial instruction graph is intact. -/
-private def launchPolicy : IO Unit := do
+private def scheduling : IO Unit := do
   let (files,p) ← unit providerJoin
   let root := "joined"
   let (g,named) ← IO.ofExcept (p.prepareRoots root)
@@ -160,6 +160,21 @@ private def launchPolicy : IO Unit := do
   discard <| IO.ofExcept (Alignment.certify cert.meaning changed root)
   if (Scheduling.certify cert.meaning changed root).isOk then
     throw (IO.userError "accepted a changed worker launch policy")
+
+  -- A finite jump to the relocated entry preserves the worker actions.
+  -- A cycle in front of that entry prevents the worker from running.
+  let gate ← IO.ofExcept (Parallel.site q pc)
+  let q ← IO.ofExcept (g.procedure gate.left.name)
+  let moved := fun dst =>
+    let decl := {q.decl with body := q.decl.body.push q.decl.body[0]!}
+    let code := (q.code.set! 0 (.jump dst)).push q.code[0]!
+    let after := CheckedProc.ofCode decl code (calls := SSA.signatures (g.procs.map (·.decl)))
+    {g with procs := g.procs.map fun x => if x.decl.name == q.decl.name then after else x}
+  let delayed := moved q.code.size
+  discard <| IO.ofExcept (Scheduling.certify cert.meaning delayed root .actions)
+  if (Scheduling.certify cert.meaning delayed root).isOk then throw (IO.userError "missed an inserted tick")
+  if (Scheduling.certify cert.meaning (moved 0) root .actions).isOk then
+    throw (IO.userError "accepted a worker spinning before a foreign call")
 
 /-- The two frames agree on either exit, so reversing the adapter's
     branches would pass an occupancy check and change the caller's status. -/
@@ -228,6 +243,6 @@ def main : IO Unit := do
   specialized
   packages
   forwarding
-  launchPolicy
+  scheduling
   skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

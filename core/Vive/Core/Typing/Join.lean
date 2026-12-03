@@ -11,12 +11,12 @@ open Analysis
 
 namespace States
 
-private def collect (n : Nat) (ps : List Nat) : SlotState :=
+def collect (n : Nat) (ps : List Nat) : SlotState :=
   match (List.range n).filter ps.contains with
   | [] => .vacant
   | p :: rest => .fromOrigins p rest
 
-private theorem parents_collect :
+theorem parents_collect :
     (collect n ps).parents = (List.range n).filter ps.contains := by
   unfold collect
   generalize (List.range n).filter ps.contains = xs
@@ -24,10 +24,10 @@ private theorem parents_collect :
   | nil => rfl
   | cons x rest => cases rest <;> rfl
 
-private theorem mem_collect : i ∈ (collect n ps).parents ↔ i < n ∧ i ∈ ps := by
+theorem mem_collect : i ∈ (collect n ps).parents ↔ i < n ∧ i ∈ ps := by
   simp [parents_collect]
 
-private theorem collect_eq (agree : ∀ i < n, i ∈ ps ↔ i ∈ qs) :
+theorem collect_eq (agree : ∀ i < n, i ∈ ps ↔ i ∈ qs) :
     collect n ps = collect n qs := by
   have eq : (List.range n).filter ps.contains = (List.range n).filter qs.contains :=
     List.filter_congr fun i hi => by simpa using agree i (List.mem_range.mp hi)
@@ -75,15 +75,15 @@ private theorem reader_collect (h : i ∈ (collect n ps).parents) : reader (coll
   | nil => contradiction
   | cons x rest => cases rest <;> rfl
 
-private def Plain (n : Nat) (s : SlotState) : Prop :=
+def Plain (n : Nat) (s : SlotState) : Prop :=
   reader s ∧ s = collect n s.parents
 
 private instance : Decidable (Plain n s) := by unfold Plain; infer_instance
 
-private theorem plain_collect (h : i ∈ (collect n ps).parents) : Plain n (collect n ps) :=
+theorem plain_collect (h : i ∈ (collect n ps).parents) : Plain n (collect n ps) :=
   ⟨reader_collect h, collect_eq fun _ lt => by simp [mem_collect,lt]⟩
 
-private theorem plain_bound (p : Plain n s) (h : i ∈ s.parents) : i < n := by
+theorem plain_bound (p : Plain n s) (h : i ∈ s.parents) : i < n := by
   rw [p.2] at h
   exact (mem_collect.mp h).1
 
@@ -172,10 +172,10 @@ theorem missing_growth (xs : List Nat) (h : ps ⊆ qs) :
       ih.elim (fun ok => by simp [agree ok]) Nat.le_of_lt
     by_cases a : i ∈ ps <;> by_cases b : i ∈ qs <;> simp_all [missing]; omega
 
-private def rank (n : Nat) (s : SlotState) : Nat :=
+def rank (n : Nat) (s : SlotState) : Nat :=
   if s = .maybeScalar then 0 else if Plain n s then 1 + missing (List.range n) s.parents else n + 2
 
-private theorem rank_bound (n : Nat) (a : SlotState) : rank n a ≤ n + 2 := by
+theorem rank_bound (n : Nat) (a : SlotState) : rank n a ≤ n + 2 := by
   have le := List.length_filter_le (fun i => !a.parents.contains i) (List.range n)
   unfold rank missing
   simp only [List.length_range] at le
@@ -200,19 +200,19 @@ private theorem growth (h : Below slot n a b) : a = b ∨ rank n b < rank n a :=
   simp [rank,ra,rb,p,old,missing,List.length_range] at *
   omega
 
-private def BoundedRead (n : Nat) (a : SlotState) : Prop :=
+def BoundedRead (n : Nat) (a : SlotState) : Prop :=
   reader a ∧ ∀ i ∈ a.parents, i < n
 
 private instance : Decidable (BoundedRead n a) := by unfold BoundedRead; infer_instance
 
-private theorem read_target (p : Plain n b) (h : Below slot n a b) :
+theorem read_target (p : Plain n b) (h : Below slot n a b) :
     BoundedRead n a ∧ a.parents ⊆ b.parents := by
   rcases h with rfl | ⟨_,rfl,_⟩ | ⟨read,_,_,sub⟩
   · exact ⟨⟨p.1,fun _ hi => plain_bound p hi⟩,fun _ hi => hi⟩
   · have := p.1; contradiction
   exact ⟨⟨read,fun _ hi => plain_bound p (sub hi)⟩,sub⟩
 
-private theorem upper (diff : a ≠ b) (left : Below slot n a u) (right : Below slot n b u) :
+theorem upper (diff : a ≠ b) (left : Below slot n a u) (right : Below slot n b u) :
     (forgettable slot ∧ u = .maybeScalar ∧ a.parents = [] ∧ b.parents = []) ∨ (slot.ty.isLoan ∧ Plain n u) := by
   have both (e : u = .maybeScalar) : a.parents = [] ∧ b.parents = [] :=
     ⟨(empty (weakens left)).mpr (by rw [e]; rfl),(empty (weakens right)).mpr (by rw [e]; rfl)⟩

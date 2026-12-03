@@ -18,8 +18,8 @@ open Vive.Compiler.Correspondence.Scheduling (observation output byLeaf admit)
 /-- Compare the interpretation and the selected graph from a file,
     client or package query. A new or removed jump can change how many
     ticks a worker needs to execute an operation. -/
-def check (s : Surface.Selected input src catalog root) :=
-  Scheduling.certify s.whole.meaning s.graph root
+def check (s : Surface.Selected input src catalog root) (pace : Scheduling.Pace := .clock) :=
+  Scheduling.certify s.whole.meaning s.graph root pace
 
 /-- Correspondence under every finite schedule, including the built-in
     schedule at every fuel budget. Outputs retain the world and each
@@ -70,5 +70,30 @@ theorem Agreement.callable (agrees : Agreement source graph a b)
   · cases eq; rfl
   · have h := congrArg (fun o => (o.outcome,o.memory)) (Except.ok.inj eq)
     exact congrArg Except.ok h
+
+/-- Under either pace the two graphs permit exactly the same finite
+    interleavings of worker actions. An event identifies the tick, path
+    through nested joins, operation, and all resulting tree and host
+    data. A failed visit keeps its preceding trace. -/
+structure Interleavings (source graph : Checked) (a b : CheckedProc) : Prop where
+  stock : ∀ args banks cfg policy w,
+    Scheduling.Equivalent (Scheduling.stockTrace source a args banks cfg policy w)
+      (Scheduling.stockTrace graph b args banks cfg policy w)
+  hosted : ∀ {σ : Type} driver allow args banks cfg policy w (s : σ),
+    Scheduling.Equivalent (Scheduling.hostedTrace (byLeaf driver) source a args banks cfg policy allow (w,s))
+      (Scheduling.hostedTrace (byLeaf driver) graph b args banks cfg policy allow (w,s))
+
+/-- At the action pace, each original tick gives a finite sequence of
+    the same tick in the other schedule. Only jumps are absorbed. A
+    provider wait and a visit to a ready join each retain their tick. -/
+theorem interleavings (s : Surface.Selected input src catalog root) (ran : (check s pace).isOk) :
+    ∃ a b, s.whole.meaning.findProc? root = some a ∧ s.graph.findProc? root = some b ∧
+      Interleavings s.whole.meaning s.graph a b := by
+  cases h : check s pace with
+  | error _ => rw [h] at ran; contradiction
+  | ok cert =>
+    obtain ⟨a,b,left,right,_⟩ := cert.lookup root cert.entry
+    exact ⟨a,b,left,right,fun _ _ _ _ _ => Scheduling.stock_equivalent cert left right,
+      fun driver _ _ _ _ _ _ _ => Scheduling.hosted_equivalent cert left right (Scheduling.Replies.byLeaf cert driver)⟩
 
 end ViveProofs.Scheduling

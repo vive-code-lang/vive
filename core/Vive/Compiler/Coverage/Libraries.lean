@@ -2,6 +2,8 @@
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.Search.Window.Adapter
+import Vive.Core.Reference.Library.Bytes.Fill
+import Vive.Core.Reference.Library.Bytes.Reverse
 
 namespace Vive.Compiler.Coverage
 open Core Reference.Library ProofReport
@@ -14,9 +16,11 @@ private def searchClaim : Search.Query → String
   | .find => "Tag 0 at the first match, or tag 1 with the insertion index"
   | .bounds => "Tag 1 with the half-open range of all matches, or tag 0 with two equal insertion indexes"
 
-private def report (rule name : String) (steps : Nat) (theorems claims assumptions : List String) :=
-  let result := counted (proved theorems claims assumptions) [("maxReferenceInstructions",encode steps)]
+private def operation (rule name : String) (result : Value) :=
   withField (withField result "rule" (encode rule)) "operation" (encode name)
+
+private def report (rule name : String) (steps : Nat) (theorems claims assumptions : List String) :=
+  operation rule name (counted (proved theorems claims assumptions) [("maxReferenceInstructions",encode steps)])
 
 private def search (p : Checked) (proc : CheckedProc) : Option Value := do
   let assumption := "A nondecreasing unsigned word span of length < 2^64 and a word key"
@@ -39,10 +43,26 @@ private def search (p : Checked) (proc : CheckedProc) : Option Value := do
   return report "S-LIBRARY-044" q.name d.steps [ns ++ "Direct.executes",ns ++ "member_iff"]
     (searchClaim q :: guarantees) [assumption,"Vacant output slots"]
 
+private def byteEdit (proc : CheckedProc) : Option Value := do
+  let ns := "Vive.Core.Reference.Library.Bytes."
+  let common := ["Returns the length of the selected view, preserving every byte outside it and all other memory state"]
+  let assumptions := ["Backed mutable byte view with length n < 2^64 and a vacant result slot"]
+  let claim := fun (name cost : String) (theorems claims : List String) =>
+    operation "S-LIBRARY-042" name <| withField
+      (proved (theorems.map (ns ++ ·)) (claims ++ common) assumptions) "referenceInstructionBound" (encode cost)
+  if (Bytes.Fill.certify? proc).isSome then
+    return claim "fill" "4*n + 8" ["Fill.Certificate.fills","Fill.Certificate.rejects"]
+      ["Every selected byte takes the given value in 0..255. A larger input word refuses before reading or changing any byte"]
+  if (Bytes.Reverse.certify? proc).isSome then
+    return claim "reverse" "13*ceil(n/2) + 6" ["Reverse.Certificate.reverses","Reverse.involution","Edited.unchanged"]
+      ["The byte at each index i comes from index n−1−i. A second reversal restores the entire original memory"]
+  none
+
 /-- Functional specifications are identified by their checked effect
     on the public parameters, independent of the worker's spelling. -/
 def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc
+  | some Ty.mutbytes => byteEdit proc
   | _ => none
 end Vive.Compiler.Coverage

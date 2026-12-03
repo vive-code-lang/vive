@@ -27,7 +27,7 @@ private theorem loop {α : Type} {a b : α} {R : α → α → Prop} {f g : Nat 
 
 private abbrev State := MProd (Option Outcome) (MProd Task World)
 
-private def TogetherLoop (p : Checked) (ns : List String) (s t : State) :=
+private def TogetherLoop (p : Checked) (ns : Scope) (s t : State) :=
   s.fst.map output = t.fst.map output ∧ Tasks p ns s.snd.fst t.snd.fst ∧ s.snd.snd = t.snd.snd
 
 private theorem runResults (cert : Certificate p q root)
@@ -36,12 +36,12 @@ private theorem runResults (cert : Certificate p q root)
       (Scheduler.execute q b args grants cfg policy fuel m) := by
   have site := cert.root one two
   unfold Scheduler.execute
-  rw [site.body.header.locals]
+  rw [site.header.locals]
   generalize Scheduler.privateBanks _ _ _ = initial
   obtain ⟨banks,world⟩ := initial
   dsimp only
   rw [Std.Range.forIn_eq_forIn_range',Std.Range.forIn_eq_forIn_range']
-  apply Results.bind (R := TogetherLoop p cert.names)
+  apply Results.bind (R := TogetherLoop p cert.scope)
   · apply loop
     · exact ⟨rfl,site.start _ _ _,rfl⟩
     · rintro i ⟨exit,worker,u⟩ ⟨out,other,v⟩ ⟨same,tasks,worlds⟩
