@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Scheduling.Host
+import Vive.Compiler.Correspondence.Scheduling.Recording
 import Vive.Compiler.Correspondence.Scheduling.Execute
 import Vive.Core.Reference.Interleaving.Execution
 
@@ -60,5 +60,56 @@ theorem hosted (cert : Certificate p q root)
   have both := hostedRun (w := w) (cfg := cfg) (policy := policy) (ticks := ticks)
     (start (args := args) (banks := banks) cert one two) (s := s) rfl replies (admitted cert policyOf)
   exact both.projection observation observation fun _ _ h => Prod.ext h.1.snapshot_eq (Prod.ext h.2.1 h.2.2)
+
+/-- Observe the state after every productive visit of the stock
+    scheduler. A repeated provider poll is a productive visit. -/
+def stockTrace (p : Checked) (q : CheckedProc) (args : Slots) (banks : Array System.Row)
+    (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (w : Scheduler.World) :=
+  recording (stock p cfg policy) (Execution.start q args banks) w
+
+def hostedTrace (d : Hosted.Driver σ) (p : Checked) (q : CheckedProc) (args : Slots) (banks : Array System.Row)
+    (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (allow : Nat → Worker → Bool)
+    (s : Scheduler.World × σ) :=
+  recording (driven d p cfg policy (admit allow)) (Execution.start q args banks) s
+
+variable {p q : Checked} {root : String}
+
+theorem stock_clock (c : Certificate p q root) (one : p.findProc? root = some a) (two : q.findProc? root = some b) :
+    stockTrace p a args banks cfg policy w ticks = stockTrace q b args banks cfg policy w ticks :=
+  ((start c one two).clock rfl (fun _ _ h => h) (stock_handlers c) ticks).observe (fun _ _ h => h)
+
+private theorem identical {σ : Type} (s t : Scheduler.World × σ) (h : States Eq s t) : id s = id t :=
+  Prod.ext h.1 h.2
+
+theorem hosted_clock (c : Certificate p q root) (one : p.findProc? root = some a) (two : q.findProc? root = some b)
+    (replies : Replies c first second Eq) :
+    hostedTrace first p a args banks cfg policy allow s ticks = hostedTrace second q b args banks cfg policy allow s ticks :=
+  ((start c one two).clock ⟨rfl,rfl⟩ identical (driven_handlers replies (admitted c allow)) ticks).observe identical
+
+private theorem stock_matches (c : Certificate p q root mode) (one : p.findProc? root = some a)
+    (two : q.findProc? root = some b) :
+    Replays (stockTrace p a args banks cfg policy w) (stockTrace q b args banks cfg policy w) :=
+  (start c one two).replay rfl (fun _ _ h => h) (stock_handlers c)
+
+/-- Retiming preserves the tick and the worker path of each action,
+    the observed results throughout the tree, and the final outcome. -/
+theorem stock_equivalent (c : Certificate p q root mode) (one : p.findProc? root = some a)
+    (two : q.findProc? root = some b) :
+    Equivalent (stockTrace p a args banks cfg policy w) (stockTrace q b args banks cfg policy w) :=
+  ⟨stock_matches c one two,stock_matches c.reverse two one⟩
+
+private theorem hosted_matches (c : Certificate p q root mode)
+    (one : p.findProc? root = some a) (two : q.findProc? root = some b)
+    (replies : Replies c first second Eq) :
+    Replays (hostedTrace first p a args banks cfg policy allow s) (hostedTrace second q b args banks cfg policy allow s) :=
+  (start c one two).replay ⟨rfl,rfl⟩ identical (driven_handlers replies (admitted c allow))
+
+/-- Provider waits, cancellation polls and both launch decisions
+    remain visible. Each intervening jump repeats or omits a tick. -/
+theorem hosted_equivalent (c : Certificate p q root mode)
+    (one : p.findProc? root = some a) (two : q.findProc? root = some b)
+    (replies : Replies c first second Eq) :
+    Equivalent (hostedTrace first p a args banks cfg policy allow s) (hostedTrace second q b args banks cfg policy allow s) :=
+  ⟨hosted_matches c one two replies, hosted_matches c.reverse two one replies.reverse⟩
 
 end Vive.Compiler.Correspondence.Scheduling
