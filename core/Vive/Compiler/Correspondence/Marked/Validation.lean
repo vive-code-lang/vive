@@ -38,6 +38,7 @@ private theorem Valid.jump (site : q.code[pc]? = some (.jump next)) (rest : Vali
   exact rest admitted tape agree known tail
 
 private theorem Valid.transfer (site : q.code[pc]? = some (.step op yes no))
+    (absent : releaseAt q op = none)
     (step : Marked.transfer regs op = some (bit, next))
     (rest : Valid turn scope q (if bit then yes else no) i next facts plan) :
     Valid turn scope q pc i regs facts plan := by
@@ -46,8 +47,12 @@ private theorem Valid.transfer (site : q.code[pc]? = some (.step op yes no))
   case op hit raw tail =>
     obtain ⟨same, transferred⟩ := agree.transfer step raw
     rw [same] at tail
+    simp only [releases, absent, Option.map_none, Option.toList_none, List.nil_append] at tape ⊢
     exact rest admitted tape transferred known tail
   all_goals rw [← site.1] at step; contradiction
+
+private theorem noRelease (check : inspect regs op = some pair) : releaseAt q op = none := by
+  cases op <;> first | rfl | contradiction
 
 private theorem Valid.branch (site : q.code[pc]? = some (.step op yes no))
     (check : inspect regs op = some (t, updated))
@@ -57,9 +62,11 @@ private theorem Valid.branch (site : q.code[pc]? = some (.step op yes no))
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
   case op fetch raw tail =>
+    simp only [releases, noRelease check, Option.map_none, Option.toList_none, List.nil_append] at tape ⊢
     obtain ⟨value, slots⟩ := agree.inspects check raw
     exact next _ (fun _ h => Option.some.inj (value.symm.trans (Test.known_sound known h)))
       admitted tape slots (known.add value) tail
+  case release at_ _ _ => rw [noRelease check] at at_; contradiction
   all_goals rw [← site.1] at check; contradiction
 
 /-- A failed final pattern has an unchanged frame and a self-edge.
@@ -77,6 +84,10 @@ private theorem noObservation
     simp only [bit, Bool.false_eq_true, if_false] at slots ih
     exact ih site slots
   | ret | jump => simp_all
+  | release at_ mark _ =>
+    obtain ⟨rfl,rfl,rfl⟩ := IR.Instruction.step.inj (Option.some.inj (at_.symm.trans site))
+    rw [noRelease check] at mark
+    contradiction
   | request | denied | call | native =>
     simp_all only [Option.some.injEq, IR.Instruction.step.injEq] <;> first
       | contradiction
@@ -96,13 +107,31 @@ private theorem tape_next {t : Tape} (cursor : t.calls.drop i = x :: xs) :
   · have h := congrArg List.tail cursor
     simpa using h
 
+private theorem Valid.release (site : q.code[pc]? = some (.step op yes no))
+    (recorded : releaseAt q op = some slot)
+    (actual : binds (Registers.actuals regs [slot]) inputs)
+    (rest : Valid turn scope q yes (i+1) (regs.set! slot .vacant) facts (next true)) :
+    Valid turn scope q pc i regs facts (.call .release inputs next) := by
+  intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
+  have eq := releaseAt_drop recorded
+  subst op
+  cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
+  case release fetch mark live =>
+    exact .inl (.request ((agree.actuals [_]).fits actual))
+  case op fetch raw tail =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
+    cases done
+    simp only [releases, recorded, Option.map_some, Option.toList_some, List.singleton_append] at tape ⊢
+    exact .call rfl ((agree.actuals [slot]).fits actual) (rest admitted (tape_next tape).2 (agree.clear slot) known tail)
+
 private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types args []) yes no))
     (actuals : binds (Registers.actuals regs args) inputs)
     (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i) facts (next bit)) :
-    Valid turn scope q pc i regs facts (.call name inputs next) := by
+    Valid turn scope q pc i regs facts (.call (.procedure name) inputs next) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
   case op fetch ran tail => simp [runOp, throw] at ran
+  case release fetch mark live => contradiction
   case denied fetch pre tail => simp [prepare_empty] at pre
   case request fetch pre =>
     simp only [prepare_empty, Except.ok.injEq, Option.some.injEq, Prod.mk.injEq] at pre
@@ -170,7 +199,7 @@ private def derive (turn : Option Header) (scope : Scope) (q : CheckedProc) (fue
       | some (.step (.call name _ args []) yes no) =>
         match goal with
         | .call expected inputs next => do
-          if target : expected = name then
+          if target : expected = .procedure name then
             if owned : binds (regs.actuals args) inputs then
               let regs := regs.resume args index
               let branch (bit : Bool) : Result (PLift (scope.possible name bit →
@@ -192,32 +221,42 @@ private def derive (turn : Option Header) (scope : Scope) (q : CheckedProc) (fue
           else throw s!"PC {pc}: expected '{expected}', reached '{name}'"
         | _ => throw s!"PC {pc}: unexpected call '{name}'"
       | some (.step op yes no) =>
-        match checked : inspect regs op with
-        | some (t,updated) =>
-          let failed (_ : Unit) : Result (PLift (Valid turn scope q no index regs ((t,false)::facts) goal)) :=
-            if fixed : no = pc then
-              pure ⟨by subst no; exact Valid.selfEdge site checked⟩
-            else derive turn scope q depth no index regs ((t,false)::facts) goal
-          match hit : t.known facts with
-          | none => do
-            let y ← derive turn scope q depth yes index updated ((t, true) :: facts) goal
-            let n ← failed ()
-            pure ⟨Valid.branch site checked (fun bit _ => by
-              cases bit
-              · exact n.down
-              · exact y.down)⟩
-          | some false => do
-            let n ← failed ()
-            pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact n.down)⟩
-          | some true => do
-            let y ← derive turn scope q depth yes index updated ((t,true)::facts) goal
-            pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact y.down)⟩
+        match hit : releaseAt q op with
+        | some slot =>
+          match goal with
+          | .call .release inputs next =>
+            if actual : binds (regs.actuals [slot]) inputs then do
+              let rest ← derive turn scope q depth yes (index+1) (regs.set! slot .vacant) facts (next true)
+              pure ⟨Valid.release site hit actual rest.down⟩
+            else throw s!"PC {pc}: retiring a different nominal value"
+          | _ => throw s!"PC {pc}: unexpected release at slot {slot}"
         | none =>
-          match move : transfer regs op with
-          | some (bit, after) => do
-            let tail ← derive turn scope q depth (if bit then yes else no) index after facts goal
-            pure ⟨Valid.transfer site move tail.down⟩
-          | none => throw s!"PC {pc}: unsupported marked operation {repr op}"
+          match checked : inspect regs op with
+          | some (t,updated) =>
+            let failed (_ : Unit) : Result (PLift (Valid turn scope q no index regs ((t,false)::facts) goal)) :=
+              if fixed : no = pc then
+                pure ⟨by subst no; exact Valid.selfEdge site checked⟩
+              else derive turn scope q depth no index regs ((t,false)::facts) goal
+            match hit : t.known facts with
+            | none => do
+              let y ← derive turn scope q depth yes index updated ((t, true) :: facts) goal
+              let n ← failed ()
+              pure ⟨Valid.branch site checked (fun bit _ => by
+                cases bit
+                · exact n.down
+                · exact y.down)⟩
+            | some false => do
+              let n ← failed ()
+              pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact n.down)⟩
+            | some true => do
+              let y ← derive turn scope q depth yes index updated ((t,true)::facts) goal
+              pure ⟨Valid.branch site checked (fun _ matched => by rw [matched _ hit]; exact y.down)⟩
+          | none =>
+            match move : transfer regs op with
+            | some (bit, after) => do
+              let tail ← derive turn scope q depth (if bit then yes else no) index after facts goal
+              pure ⟨Valid.transfer site hit move tail.down⟩
+            | none => throw s!"PC {pc}: unsupported marked operation {repr op}"
       | _ => throw s!"PC {pc}: missing instruction or Core fault")
     return ⟨Valid.reduce checked.down⟩
 

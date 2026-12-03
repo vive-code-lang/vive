@@ -63,7 +63,7 @@ structure Scalar where
   deriving Repr
 
 structure Finalizer where
-  name : String
+  name : Target
   input : Nat
   success : Scalar
   refusal : Scalar
@@ -76,6 +76,12 @@ structure Duty where
   finish : Finalizer
   policy : FailurePolicy
   deriving Repr
+
+/-- A resident has an intrinsic release at its lexical exit. It carries
+the current error over the release without a provider payload. -/
+def Duty.release (v : Atom) : Duty :=
+  let ok : Scalar := ⟨.singleton 0,.natural 0 0⟩
+  ⟨v,⟨.release,0,ok,ok⟩,.keep⟩
 
 def Duty.actual (d : Duty) : List Binding := [⟨d.finish.input, d.owner⟩]
 
