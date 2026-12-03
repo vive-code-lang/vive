@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Running
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Headers
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Rank
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Progress
 
 /-! The checked worker has a lexical protocol. At a return,
 call or release, its observation determines the next source action
@@ -50,7 +50,7 @@ structure Member (prog : Program) (g : Checked) (name : String) (q : CheckedProc
   authored : prog.plan name = some body
   valid : Marked.Validation q (completeRoles prog.contracts (prog.contracts name) [] body) (some g)
   executable : q.code.all (enabled g q)
-  distance : Rank g q
+  terminating : ∀ pc, Settled g q pc
 
 theorem Member.instruction (mem : Member prog g name q) {pc : Nat} (fetch : q.code[pc]? = some instr) :
     Instruction g q instr := Exact.instruction (Array.all_eq_true'.mp mem.executable _ (Array.mem_of_getElem? fetch))

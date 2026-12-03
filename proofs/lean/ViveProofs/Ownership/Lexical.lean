@@ -56,7 +56,11 @@ operand of every binding in the next visit. `Exact.captured` and
 for those values. Each round includes the current grants at its exits.
 
 `Certificate.equivalence` checks the stronger protocol for the whole
-family. A rank decreases on the intervening silent transitions.
+family. `Exact.progress` checks accessibility of the intervening
+silent transitions. At a loop head, `Exact.Progress.Counter.decreases`
+uses the strict upper-bound test and an exact increment at the
+backedge. The increment advances the index in natural numbers. A
+static rank decreases on every remaining silent edge.
 `Exact.exhaustive_passes` discharges the self-edge at a final variant
 test when every other tag was excluded on arrival. The active tag
 belongs to the declared alternatives by physical slot typing.
