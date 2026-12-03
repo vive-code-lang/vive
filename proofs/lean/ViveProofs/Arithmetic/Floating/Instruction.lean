@@ -129,6 +129,9 @@ inductive Instruction (word : W → UInt64 → Prop) (fp : (p : Precision) → S
   | fma (a : fp p i x) (b : fp p j y) (c : fp p k z) : Instruction word fp (.fma p i j k)
       (.rounded p (.known (((operand p x).mul (operand p y)).add (operand p z))))
 
+theorem Instruction.isFloating (input : Instruction word fp op pred) : floating op := by
+  cases input <;> rfl
+
 theorem Instruction.valid (input : Instruction word fp op pred) : pred.valid := by
   cases input <;> first
     | exact True.intro

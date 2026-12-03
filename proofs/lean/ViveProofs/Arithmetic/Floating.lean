@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Floating.Machine
+import ViveProofs.Arithmetic.Floating.Policy
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -27,4 +27,7 @@ midpoints. `sqrt_positive_normal` covers every positive finite operand.
 `advance_iff` characterizes the operands, reference result and full
 successor of each floating instruction. `refusal_iff` and
 `permitted_iff` specify raw bit limits and arithmetic NaN choices.
+`machine_permitted_iff` gives the corresponding transition under the
+language’s NaN rule. `Inputs.export_choice` tracks the selected
+payload to a later raw-bit export.
 -/
