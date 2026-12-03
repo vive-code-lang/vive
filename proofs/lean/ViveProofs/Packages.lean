@@ -12,7 +12,7 @@ import ViveProofs.Packages.Promises
 import ViveProofs.Packages.Replay
 import ViveProofs.Packages.Slice
 import ViveProofs.Packages.Receipts
-import ViveProofs.Packages.Reselection.Hosts
+import ViveProofs.Packages.Reselection.Projection
 import ViveProofs.Packages.Symbol
 import ViveProofs.Packages.Colocation
 
