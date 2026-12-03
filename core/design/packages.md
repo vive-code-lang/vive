@@ -171,7 +171,7 @@ Repeat a build with the same cache and inspect its JSON report. The default cach
 | Report fields | What caused work |
 | --- | --- |
 | `checked` and `reused` | Admission compares the resolved procedure, nominal origins and callee frame facts. New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
-| `planned` and `imported_bodies` | Planning groups workers into native units. A private helper with one caller can share its caller’s object. A scalar leaf called only by its C host entry shares the entry’s object in library builds. A second caller or export can require a separate symbol. Release builds can import a checked loop helper within a growth budget, which creates a dependency on the copied body. |
+| `planned` and `imported_bodies` | Planning groups workers into native units. A private helper with one caller can share its caller’s object. A scalar leaf called only by its C host entry shares the entry’s object in library builds. A second caller or export can require a separate symbol. Release builds can import a checked loop helper within a growth budget that discounts foldable local word expressions, which creates a dependency on the copied body. |
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
 

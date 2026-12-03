@@ -4,6 +4,28 @@ import Vive.Core.Optimize.Loops.Info
 namespace Vive.Compiler.Package
 open Core
 
+/-- Literal word expressions assigned to locals can be substituted at their
+    uses. Charge the consuming operations and any control transfer. -/
+def importPrice (p : CheckedProc) : Option Nat := Id.run do
+  if p.decl.nativeLeaf.isSome || p.decl.cold then return none
+  let args := p.decl.args.length
+  let mut folded : Std.HashSet Nat := {}
+  for h : pc in [:p.code.size] do
+    let .step op next _ := p.code[pc] | continue
+    if next != pc+1 then continue
+    let known : Arg → Bool
+      | .lit _ => true
+      | .reg i => match p.graph.valueAt? pc i with
+        | some (.literal _) => true
+        | some (.result atPc _ true) => folded.contains atPc
+        | _ => false
+    let constant := match op with
+      | .set d a | .countZeros _ d a => d >= args && known a
+      | .bin _ d a b => d >= args && known a && known b
+      | _ => false
+    if constant then folded := folded.insert pc
+  return some (p.code.size - folded.size)
+
 private structure Copies where
   localNames : Std.HashSet String := {}
   budget : Nat := 0
@@ -11,7 +33,7 @@ private structure Copies where
 /-- Price the whole owned part of an object. Calls across another object
     boundary can still use that worker's ordinary ABI. -/
 private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (boundaries : Std.HashSet String) (first : String) : StateM (Std.HashSet String) (Option Copies) := do
+    (price : String → Option Nat) (boundaries : Std.HashSet String) (first : String) : StateM (Std.HashSet String) (Option Copies) := do
   let mut state := s
   let mut pending := [first]
   while !pending.isEmpty do
@@ -20,8 +42,9 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
     if state.localNames.contains name then continue
     modify (·.insert name)
     let p := graph[name]!
-    if p.decl.nativeLeaf.isSome || p.decl.cold || p.code.size > state.budget then return none
-    state := ⟨state.localNames.insert name, state.budget - p.code.size⟩
+    let some cost := price name | return none
+    if cost > state.budget then return none
+    state := ⟨state.localNames.insert name, state.budget - cost⟩
     pending := (deps p).filter (!boundaries.contains ·) ++ pending
   return some state
 
@@ -29,7 +52,7 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
     unit. Visibility permits Clang to inline but never relocates evaluation
     or changes the checked effects. Bound growth by the original loop bodies. -/
 def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (boundaries : Std.HashSet String) (member : String) : StateM (Std.HashSet String) (Std.HashSet String) := do
+    (price : String → Option Nat) (boundaries : Std.HashSet String) (member : String) : StateM (Std.HashSet String) (Std.HashSet String) := do
   let mut state : Copies := {}
   let mut pending := [member]
   let mut hot := #[]
@@ -62,7 +85,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     modify (·.insert name)
     if p.decl.cold || p.decl.nativeLeaf.isSome then continue
     unless state.localNames.contains name do
-      let some next ← state.include? graph deps boundaries name | continue
+      let some next ← state.include? graph deps price boundaries name | continue
       state := next
     hot := hot ++ (deps p).toArray
   return state.localNames

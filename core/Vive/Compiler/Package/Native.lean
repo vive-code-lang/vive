@@ -234,7 +234,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
          providers := bindings.getD n [],
          privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone,
          scalarLeaf := scalarLeaf q,
-         price := if q.decl.cold || q.decl.nativeLeaf.isSome then none else some q.code.size,
+         price := importPrice q,
          saves := closed && saves q, calls := dependencies q : Node})
   let entries := match selection with
     | some s => s.boundaries.filter byName.contains
@@ -255,8 +255,10 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let fact := fun n => (facts.getD n (Thunk.mk fun _ => boundary n)).get
   let mut recipes := []
   let mut uses := []
+  let prices := Std.HashMap.ofList (nodes.map fun (n, node) => (n, node.price))
   for member in entries do
-    let (copies, examined) := if optimize then (loopBodies byName dependencies boundaries member).run {} else ({}, {})
+    let (copies, examined) := if optimize then
+      (loopBodies byName dependencies (prices.getD · none) boundaries member).run {} else ({}, {})
     let mut reads : Std.HashSet String := {}
     let mut contacts : Std.HashSet String := {}
     let mut seen := ({} : Std.HashSet String)
