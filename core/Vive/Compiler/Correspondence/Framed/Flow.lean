@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Statements
+import Vive.Compiler.Correspondence.Framed.Loops
 
 /-! Control syntax after layout. A statement keeps its complete operand
     phrase until lexical bindings are available. Branch alternatives are
@@ -13,6 +14,8 @@ inductive Flow where
   | scope (body : List Flow)
   | choose (site : Site) (test : Phrase) (yes no : List Flow)
   | loop (site : Site) (test : Phrase) (body : List Flow)
+  | each (site : Site) (header : Phrase) (body : List Flow)
+  | repeatBody (site : Site) (ending : Repetition) (body : List Flow)
   | retry (site : Site) (body : List Flow)
   | handler (site : Site) (body : List Flow)
   | recover (name : String)
@@ -47,6 +50,12 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
+    | "for", header => after.insert (.each site header body)
+    | "repeat", [] =>
+      let .atom (k :: test) :: rest ← after.complete | throw "missing repeat condition"
+      unless k.val.text == "until" do throw "missing repeat condition"
+      return ⟨none, .repeatBody site (.post test) body :: rest⟩
+    | "repeat", count => after.insert (.repeatBody site (.times count) body)
     | "retry", [] => after.insert (.retry site body)
     | "on", [word] =>
       unless word.val.text == "fail" do throw "expected a refusal handler"
@@ -92,9 +101,7 @@ private def repeating (site : Site) (test : Phrase) (body : Read Unit) : Read Un
   mark site again
   condition test next done_
   mark site next
-  nested do
-    modify fun s => {s with scope := {s.scope with loop := some (done_, again)}}
-    body
+  iteration again done_ body
   goto site again
   mark site done_
 
@@ -128,6 +135,8 @@ def interpret : List Flow → Read Unit
     | .choose site test yes no =>
       alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))
     | .loop site test body => repeating site test (interpret body)
+    | .each site header body => each site header (interpret body)
+    | .repeatBody site ending body => repeatBody site ending (interpret body)
     | .retry site body => retry site (interpret body)
     | .handler site body => handler site (interpret body)
     | .recover target => install target

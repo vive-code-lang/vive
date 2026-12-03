@@ -194,11 +194,9 @@ private def skippedCleanup : IO Unit := do
 
 /-- Compare the selected worker with a changed *authored* exit or guard.
     The fixture still resolves to a framed command program in either case. -/
-private def framedSyntax : IO Unit := do
-  let files ← Source.load "tests/integration/source_forms/frame_places.vive"
-  let p ← IO.ofExcept (Compiler.fromFiles files)
-  let catalog := fileCatalog files p
-  for (name, before, after) in [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")] do
+private def framedEdits (catalog : Catalog) (p : Checked)
+    (changes : List (String × String × String)) : IO Unit := do
+  for (name, before, after) in changes do
     let (g, names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
@@ -209,6 +207,20 @@ private def framedSyntax : IO Unit := do
     let commands ← IO.ofExcept (Framed.script wrong p name q.decl.origin)
     if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
+
+private def framedSyntax : IO Unit := do
+  let files ← Source.load "tests/integration/source_forms/frame_places.vive"
+  let p ← IO.ofExcept (Compiler.fromFiles files)
+  framedEdits (fileCatalog files p) p
+    [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")]
+  let (loops,q) ← unit "places: word
+fn count val first last -> n
+  n = 0
+  for i in first..last
+    if i == 9
+      break
+    n +%= i"
+  framedEdits (fileCatalog loops q) q [("count", "break", "continue"), ("count", "last", "first")]
 
 private def callSyntax := "places: word
 
@@ -225,14 +237,17 @@ fn result edit x -> low high ! low
   low, high = read_pair(edit x)?
 
 fn observed edit x -> out
-  out = x +% bump(edit x)?"
+  out = x +% bump(edit x)?
+
+fn tail edit x -> result
+  return bump(edit x)?"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  for name in ["result","observed"] do
+  for name in ["result","observed","tail"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
