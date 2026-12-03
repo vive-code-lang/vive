@@ -14,6 +14,7 @@ private def key (x y : Nat) := if x = 0 then y else x
 def Term.bucket : Term → Nat
   | .lit _ => 0
   | .input i => i+1
+  | .count _ x => x.bucket
   | .bin _ a b | .quotient _ a b | .select _ a b _ _ => key a.bucket b.bucket
 
 private abbrev Table := Std.HashMap Nat Tests

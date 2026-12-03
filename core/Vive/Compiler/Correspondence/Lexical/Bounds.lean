@@ -179,6 +179,7 @@ def select (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.select r
 def infer (facts : Facts) : (t : Term) → Limits facts t
   | .lit w => exact facts w
   | .input i => (word facts (.input i)).withFacts
+  | .count side x => (upper (x := .count side x) 64 (fun {v} _ => side.count_le (x.eval v))).withFacts
   | .bin op x y => (binary op (infer facts x) (infer facts y)).withFacts
   | .quotient b x _ => (divide b (infer facts x)).withFacts
   | .select _ _ _ x y => (select (infer facts x) (infer facts y)).withFacts

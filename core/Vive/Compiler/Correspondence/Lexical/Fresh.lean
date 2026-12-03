@@ -13,6 +13,7 @@ def Valuation.prepend (v : Valuation) (xs : Packet) : Valuation := ⟨v.words.pr
 def Term.shift (n : Nat) : Term → Term
   | .lit x => .lit x
   | .input i => .input (n+i)
+  | .count side x => .count side (x.shift n)
   | .bin op a b => .bin op (a.shift n) (b.shift n)
   | .quotient rem a b => .quotient rem (a.shift n) (b.shift n)
   | .select r a b x y => .select r (a.shift n) (b.shift n) (x.shift n) (y.shift n)
