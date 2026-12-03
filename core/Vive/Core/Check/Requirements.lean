@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Requirements.Obligations
+import Vive.Core.Requirements.Faults
 import Vive.Core.Check.Growth
 
 /-! Requirements are checked on the prepared safety graph. It keeps the
@@ -40,6 +40,16 @@ theorem Safety.plain (h : Safety unit safety visits) (off : specializes unit.che
   obtain ⟨_,_,src⟩ := h
   simp [off] at src
   exact src.1
+
+def Ordinary (p : Checked) := p.methods = [] ∧ p.needsLogicalInstances = false
+
+theorem Safety.ordinary (h : Safety unit s visits) (ordinary : Ordinary unit.checked) :
+    s = unit.checked ∧ visits = [] := by
+  obtain ⟨names,hit,src⟩ := h
+  have off : specializes unit.checked = false := by simp only [specializes,ordinary.1,ordinary.2]; rfl
+  simp only [off,Bool.false_eq_true,if_false] at src
+  simp only [Checked.methodInstances,ordinary.1,ordinary.2,List.isEmpty_nil,Bool.not_false,Bool.true_and,if_true] at hit
+  exact ⟨src.1,src.2.trans (Except.ok.inj hit).symm⟩
 
 theorem checked_inference (ok : checkBindings p mode finish imports memo excludes = .ok result)
     (chosen : prepareBindings p mode imports memo excludes = .ok unit) :
@@ -114,5 +124,20 @@ theorem check_authorized (ok : check source = .ok p) (off : Admission.specialize
   cases stage.plain off
   obtain ⟨table,_,proof⟩ := accepted
   exact ⟨v,table,proof trigger⟩
+
+theorem check_inference (ok : check source = .ok p) (plain : Admission.Ordinary p) (active : Requirements.needsInference p) :
+    ∃ table, Nonempty (Requirements.Inference p [] [] table) := by
+  obtain ⟨u,s,v,rfl,h,a⟩ := check_requirements ok
+  obtain ⟨rfl,rfl⟩ := h.ordinary plain
+  obtain ⟨t,read_,_⟩ := a
+  exact ⟨t,(Requirements.inference_iff active).mp read_⟩
+
+theorem KeyLower.ConcreteImage.recheck_inference {img : KeyLower.ConcreteImage} (ok : img.recheck = .ok p)
+    (plain : Admission.Ordinary p) (active : Requirements.needsInference p) :
+    ∃ table, Nonempty (Requirements.Inference p [] [] table) := by
+  obtain ⟨u,s,v,rfl,h,a⟩ := img.recheck_requirements ok
+  obtain ⟨rfl,rfl⟩ := h.ordinary plain
+  obtain ⟨t,read_,_⟩ := a
+  exact ⟨t,(Requirements.inference_iff active).mp read_⟩
 
 end Vive.Core

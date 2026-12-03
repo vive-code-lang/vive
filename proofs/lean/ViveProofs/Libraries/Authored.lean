@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Chunks
 
 /-!
 # Authored Core library contracts
@@ -68,6 +69,19 @@ and `Window.moves` gives its remaining length. `Handle.retain` and
 order of auxiliary releases. These laws use natural-number bounds when
 converting stored words to positions. The raw rules provide each exit
 frame even when a caller supplies invalid endpoints.
+
+For the two-ended chunk iterator, load `core/std/slice_chunks.vive`
+and call `ChunkFamily.certify` with its inventory, element type and
+exact-width flag. The result retains the source queries and proofs for
+both orientations and both step procedures. `Family.traversal` starts
+with the actual returned token. For any mix of front and back calls
+long enough to exhaust it, the emitted windows account for each
+position of the starting interval exactly once. `Chunks.remainder_exact`
+identifies the fixed excluded portion of an exact-width partition.
+`Rows.create_exact`, `row_exact` and `Grid.cover` describe indexed
+rows and their remainder. `Sliding.step_exact` identifies the window
+at each legal start of an overlapping traversal. The ranged mutable
+owner satisfies `Take.create_exact` and `Take.close_exact`.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

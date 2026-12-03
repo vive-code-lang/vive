@@ -19,8 +19,18 @@ def Metric.value (r : Input) : Metric → UInt64
   | .arg n => r.scalar n
   | .length s => (s.len r).toUInt64
   | .capacity s => (s.cap r).toUInt64
-abbrev Scalar := Formula Metric
-def evaluate (r : Input) (x : Scalar) := x.eval (Metric.value r)
+inductive Operator where
+  | quotient | remainder
+  | word (s : Source)
+  | byte (s : Source) (layout : ByteLayout)
+  deriving DecidableEq
+def Operator.execute (r : Input) (op : Operator) (a b : UInt64) := match op with
+  | .quotient => a / b | .remainder => a % b
+  | .word s => ((Store.words (r.store s))[a.toNat]?).getD 0
+  | .byte s layout => (Store.bytes (r.store s)).wordAt r.mem a.toNat layout
+abbrev Scalar := Formula Metric Operator
+def evaluate (r : Input) (x : Scalar) := x.evalWith (Metric.value r) (Operator.execute r)
+def compute (op : Operator) (a b : Scalar) := Formula.invoke op a b
 def index (r : Input) (x : Scalar) := (evaluate r x).toNat
 def length (s : Source) : Scalar := .var (.length s)
 def capacity (s : Source) : Scalar := .var (.capacity s)
@@ -31,12 +41,16 @@ inductive Object where
   | source (s : Source)
   | item (s : Source) (i : Scalar)
   | part (s : Source) (i n : Scalar)
+  | wordPart (s : Source) (i n : Scalar)
+  | bytePart (s : Source) (i n : Scalar)
   deriving DecidableEq
 def Object.value (r : Input) : Object → Value
   | .arg n => r.object n
   | .source s => s.encode r
   | .item s i => (s.get r (index r i)).getD default
   | .part s i n => Store.part (r.store s) (index r i) (index r n)
+  | .wordPart s i n => Store.wordPart (r.store s) (index r i) (index r n)
+  | .bytePart s i n => Store.bytePart (r.store s) (index r i) (index r n)
 abbrev Term := Payload Scalar Object
 def bits (v : Scalar) : Term := .word v.asNumber
 def object (id : String) : Term := .atom (.arg id)
@@ -55,12 +69,14 @@ inductive Question where
   | cmp (op : IR.Cmp) (a b : Scalar)
   | has (s : Source) (i : Scalar)
   | range (s : Source) (i n : Scalar)
+  | fits (s : Source) (i n : Scalar)
   | empty (s : Source)
   deriving DecidableEq
 def Question.test (r : Input) : Question → Bool
   | .cmp op a b => op.eval (evaluate r a) (evaluate r b)
   | .has s i => (s.get r (index r i)).isSome
   | .range s i n => Store.inside (r.store s) (index r i) (index r n)
+  | .fits s i n => decide (index r i + index r n ≤ s.len r)
   | .empty s => decide (s.len r = 0)
 
 inductive Action where

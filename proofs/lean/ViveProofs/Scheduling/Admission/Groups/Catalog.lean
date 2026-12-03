@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Groups.Chain
+import ViveProofs.Scheduling.Admission.Groups.Coverage
 
 namespace ViveProofs.Scheduling.Admission.Groups
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical (Denials resolveFiles)
+open Vive.Compiler.Correspondence.Lexical (Denials resolveFiles resolveText)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals)
 open Vive.Surface.Concurrency (checkedStatements scopes scope)
 
@@ -58,12 +58,15 @@ def check : Result (Catalog src compiled root target nominal) :=
   match known : listed c.front c.lexical.members with
   | .error why => .error why
   | .ok ks => do
-    let plan ← Order.validate c.graph
+    let allSites ← coverage c.graph
     let table ← assign c ks
     if h : ks = keys table ∧ covers table c.graph then
       let all ← variants c (subsets table)
-      return ⟨c,table,known.trans (congrArg Except.ok h.1),h.2,stable plan c.lexical.selected,all⟩
+      return ⟨c,table,known.trans (congrArg Except.ok h.1),h.2,allSites.stable c.lexical.selected,all⟩
     throw "the selected gate positions differ from the declared launch observations"
+
+def certifyText (text : String) (root : String) (target := root) (nominal := false) :=
+  translate (resolveText text) (Vive.Compiler.fromSource text) root target nominal >>= check
 
 def certifyFiles (files : Vive.Source.Files) (root : String) (target := root) (nominal := false) :=
   translate (resolveFiles files) (Vive.Compiler.fromFiles files) root target nominal >>= check

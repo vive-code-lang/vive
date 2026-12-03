@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Runtime.Model
+import Vive.C.Scalar.Header.Tokens
 
 /-! Read both complete helper definitions. Parse scalar expressions
 through the ordinary C reader. Each switch arm ends in a break and
@@ -12,16 +13,10 @@ private def expand : Token → Token
   | .name "UINT64_MAX" => .unsigned (2^64-1)
   | token => token
 
-private def consume (text : String) (tokens : Tokens) : Option Tokens := do
-  let shape ← Lexer.tokenize text
-  guard (tokens.take shape.length == shape)
-  return tokens.drop shape.length
+open Header (consume)
 
 private def function_ (header name params : String) : Option Tokens := do
-  let text ← Header.source (fun _ => none) header name "bool"
-  let tokens ← Lexer.tokenize text
-  let body ← consume ("static inline bool " ++ name ++ "(" ++ params ++ ") {") tokens
-  return body.map expand
+  return (← Header.functionTokens header name params).map expand
 
 private def expr := Scalar.Parser.expression {}
 

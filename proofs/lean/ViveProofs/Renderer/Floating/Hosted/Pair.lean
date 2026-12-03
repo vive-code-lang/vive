@@ -18,7 +18,6 @@ open Vive.Core Reference Machine
 open Native.FloatingC.Hosted (Site Image)
 open Native.FloatingC.Group (Member)
 open Native.FloatingC.Flow (Request request_spec)
-open Vive.IEEE.Ambient.Formula (Host)
 open Vive.C.Scalar (Store)
 open Vive.C.Floating.Program (State)
 open Group (Here Situated Active Stack)
@@ -34,20 +33,18 @@ inductive Related (img : Image p name sym u) (mem : Memory) (cost : Nat) : Next 
       Related img mem cost (.next src parents mem) target
 
 abbrev Agreement (img : Image p name sym u) (policy : RunPolicy) (platform : Vive.C.Floating.Platform)
-    (host : Host σ) (frame : Machine.Frame) (stack : List Continuation) (mem : Memory) (cost : Nat)
+    (host : Environment p σ) (frame : Machine.Frame) (stack : List Continuation) (mem : Memory) (cost : Nat)
     (target : State) (st : σ) :=
   Matched (Source p policy host frame stack mem st) (Target u platform host target st) (Related img mem cost)
 
 theorem paired_reply (valid : site.Valid) (fetch : f.request pc = some r)
     (active : Active img f old pc s store) (held : Stack img f old stack parents n)
-    (got : Response site host s mem start out stop) :
+    (reply : Returned site s mem out ret) :
     Related img mem (Group.budget img f pc+n) (.next (sourceReturn f r s out) stack out.mem)
-      (Group.state f (Native.FloatingC.Hosted.resume r out.ok) (delivered site store out) parents) := by
-  obtain ⟨xs,given⟩ := (enter valid fetch active.here).ready
-  have answer := Ambient.Leaves.response site.leaf given got
-  have persists := retain valid fetch given answer active.retained
-  have here := leave valid fetch active.here given answer
-  rw [Ambient.Leaves.returned_memory answer]
+      (Group.state f (Native.FloatingC.Hosted.resume r out.ok) (delivered site store ret) parents) := by
+  have persists := retain valid fetch reply active.retained
+  have here := leave valid fetch active.here reply
+  rw [reply.same]
   refine Related.more (.live ⟨active.member,here,persists⟩ held) ?_
   intro forward
   apply Nat.add_lt_add_right
@@ -59,12 +56,15 @@ theorem handler (valid : site.Valid) (fetch : f.request pc = some r)
     (active : Active img f old pc s store) (held : Stack img f old stack parents n) :
     Agreement img policy platform host (Group.Frame f pc s) stack mem (Group.budget img f pc+n)
       (Group.state f pc store parents) st := by
+  have call := session (env := host) (m := mem) (st := st) (enter valid fetch active.here).ready
   constructor
   · intro next final step
     obtain ⟨out,reply,rfl⟩ := (source_step site fetch).mp step
-    exact ⟨_,(target_step valid fetch active.here mem).mpr ⟨out,reply,rfl⟩,paired_reply valid fetch active held reply⟩
+    obtain ⟨ret,done,published⟩ := call.forward reply
+    exact ⟨_,(target_step valid fetch active.here host).mpr ⟨_,ret,done,rfl⟩,paired_reply valid fetch active held published⟩
   · intro next final step
-    obtain ⟨out,reply,rfl⟩ := (target_step valid fetch active.here mem).mp step
-    exact ⟨_,(source_step site fetch).mpr ⟨out,reply,rfl⟩,paired_reply valid fetch active held reply⟩
+    obtain ⟨ok,ret,ran,rfl⟩ := (target_step valid fetch active.here host).mp step
+    obtain ⟨out,reply,rfl,published⟩ := call.reverse ran
+    exact ⟨_,(source_step site fetch).mpr ⟨out,reply,rfl⟩,paired_reply valid fetch active held published⟩
 
 end ViveProofs.Renderer.Floating.Hosted

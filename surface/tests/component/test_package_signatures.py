@@ -80,6 +80,28 @@ class PackageSignatures(unittest.TestCase):
                     result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
                     self.assertEqual(result['result'], 1)
 
+    def test_repeated_forwarding_preserves_a_colliding_nominal_owner(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            modules = {
+                'a': 'pub domain N = 0..7; pub id(x:N)->N !{spawn} { return x; }',
+                'owner.a': 'pub domain N = 0..1;',
+                'relay': 'import a as q; pub pick = q.id();',
+                'next': 'import relay as q; pub again = q.pick();',
+            }
+            manifest = '[package]\nname="owner"\nversion="1"\n'
+            for name, source in modules.items():
+                manifest += f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n'
+                (pkg / f'{name}.vive').write_text(f'module {name}; {source}')
+            (pkg / 'vive.toml').write_text(manifest)
+            rows = {r['name']: r for r in self.invoke(folder, 'signature', pkg)['signatures']}
+            self.assertEqual(rows['relay.pick']['parameters'], rows['next.again']['parameters'])
+            self.assertEqual(rows['relay.pick']['success'], rows['next.again']['success'])
+            run = self.invoke(folder, 'run', pkg, '--entry', 'next.again', '--inputs', '5')
+            self.assertEqual(run['result'], 5)
+
     def test_import_alias_selects_its_owner_when_named_after_the_calling_module(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -98,6 +120,26 @@ class PackageSignatures(unittest.TestCase):
             self.assertEqual(result['result'], 1)
             relay.write_text(body + ' pub caller(x:Bool)->Bool { return pick(x); }')
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
+    def test_shared_prototype_checks_the_body_without_rebinding_its_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'api.vive').write_text('module lib; pub domain N = 0..7; pub domain Other = 0..7; '
+                                          'pub leaf(first:N,last:N)->N;')
+            (pkg / 'impl.vive').write_text('module lib; implements leaf(last,first) { return last; }')
+            proto = pkg / 'proto.vive'
+            for files in (['impl.vive', 'proto.vive'], ['proto.vive', 'impl.vive']):
+                with self.subTest(files=files):
+                    (pkg / 'vive.toml').write_text(
+                        '[package]\nname="prototypes"\nversion="1"\n'
+                        f'[[module]]\nname="lib"\ninterface="api.vive"\nsurface={json.dumps(files)}\n')
+                    proto.write_text('module lib; leaf(first:N,last:N)->N;')
+                    run = self.invoke(folder, 'run', pkg, '--entry', 'lib.leaf', '--inputs', '3', '5')
+                    self.assertEqual(run['result'], 3)
+                    proto.write_text('module lib; leaf(first:N,last:Other)->N;')
+                    self.assertIn('S_SIGNATURE', self.invoke(folder, 'check', pkg, expected=1))
 
     def test_shared_grant_survives_a_separately_typed_implementation(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -171,6 +213,33 @@ class PackageSignatures(unittest.TestCase):
             (pkg / 'client.vive').write_text('module client; import lib as q; pub fixed = q.leaf(first:3);')
             result = self.invoke(folder, 'run', pkg, '--entry', 'client.fixed', '--inputs', '5')
             self.assertEqual(result['result'], 3)
+
+    def test_paired_implementation_supplies_the_declared_nominal_contract(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="shared"\nversion="1"\n'
+                '[[module]]\nname="lib"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
+                '[[module]]\nname="other"\nsurface=["other.vive"]\n')
+            (pkg / 'other.vive').write_text('module other; pub id(x:Bool)->Bool { return x; }')
+            prefix = 'module lib; pub domain N = 0..7; pub domain Other = 0..7; pub leaf'
+            cases = [
+                ('(x:N)->N', 'leaf(x:Other)->N { return 3; }'),
+                ('(x:N)->N', 'leaf(x:N)->Other { return 3; }'),
+                ('(x:Bool)->Bool', 'import other as q; leaf = q.id(x:true);'),
+                ('(view x:Bytes)->Bool', 'leaf(edit x:Bytes)->Bool { x[0] = 1; return true; }'),
+            ]
+            for header, implementation in cases:
+                with self.subTest(header=header, implementation=implementation):
+                    (pkg / 'api.vive').write_text(prefix + header + ';')
+                    (pkg / 'impl.vive').write_text('module lib; ' + implementation)
+                    self.assertIn('S_SIGNATURE', self.invoke(folder, 'check', pkg, expected=1))
+
+            (pkg / 'api.vive').write_text(prefix + '(x:N,x:N)->N;')
+            (pkg / 'impl.vive').write_text('module lib; implements leaf(a,b) { return a; }')
+            self.assertIn('S_DUPLICATE', self.invoke(folder, 'check', pkg, expected=1))
 
     def test_Source_reports_declared_and_private_inferred_requirements(self):
         cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']

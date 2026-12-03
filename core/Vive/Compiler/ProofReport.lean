@@ -13,6 +13,7 @@ private def claim (status : String) (theorems claims assumptions : List String) 
 
 def proved := claim "proved"
 def conditional := claim "conditional"
+def refuted := claim "refuted"
 
 def withField (result : Value) (name : String) (extra : Value) : Value :=
   match result with

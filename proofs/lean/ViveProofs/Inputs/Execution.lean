@@ -10,7 +10,7 @@ import Vive.Core.ByteInputsProof
 namespace ViveProofs.Inputs
 open Vive.Core Reference
 
-private theorem ordinary {k : Kind} (permit : k.permits p i (.step op y n)) (run : runOp policy s m op = .ok out) :
+theorem Kind.primitive {k : Kind} (permit : k.permits p i (.step op y n)) (run : runOp policy s m op = .ok out) :
     out.slots[i]? = s[i]? := by
   by_cases call_ : ∃ name ts args ws, op = .call name ts args ws
   · obtain ⟨_,_,_,_,rfl⟩ := call_
@@ -61,7 +61,7 @@ private theorem holds (d : Distinct g) (path : Provider.History g policy (Preser
   induction path with
   | entry => exact fun _ _ _ _ _ => rfl
   | jump _ _ h | windowRefused _ _ _ h | denied _ _ _ h => exact h
-  | op _ ins raw ih => exact fun n i live origin ok => (ordinary (at_pc ok ins) raw).trans (ih n i live origin ok)
+  | op _ ins raw ih => exact fun n i live origin ok => (Kind.primitive (at_pc ok ins) raw).trans (ih n i live origin ok)
   | scheduled _ ins step ih => exact fun n i live origin ok => (observed (at_pc ok ins) step).trans (ih n i live origin ok)
   | call _ site prep found child ret ih ihChild =>
     intro n i live origin ok

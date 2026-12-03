@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.RecordForms.Check
 import Vive.Compiler.Correspondence.Lexical.Owned.Run
 import Vive.Core.Reference.Typing.Code
 
@@ -11,12 +12,6 @@ open FrameOccupancy.Composition (Inputs source_slot)
 private def ordinary : Instr → Bool
   | .step (.destination (.finish ..)) .. => false
   | _ => true
-
-private instance (r : Record) : Decidable r.Form :=
-  decidable_of_iff
-    ((r.isHostOwned → r.cases.isEmpty) ∧ (r.isHostView → r.isHostOwned = false ∧ r.cases.isEmpty) ∧
-     (r.reprC → r.isHostOwned = false ∧ r.cases.isEmpty))
-    ⟨fun h => ⟨h.1,h.2.1,h.2.2⟩,fun h => ⟨h.owned,h.view,h.foreign⟩⟩
 
 def Available (p : Checked) :=
   Typed.Monomorphic p ∧ Typed.MethodArity p ∧ RecordForms p.records ∧ Typed.WordTags p.records ∧
@@ -53,4 +48,3 @@ theorem Available.inert (available : Available p) (typed : Typing.WellTyped p na
   exact shaped active
 
 end Vive.Compiler.Correspondence.Lexical.Owned
-

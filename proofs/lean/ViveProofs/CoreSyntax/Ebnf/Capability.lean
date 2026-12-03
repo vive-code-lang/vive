@@ -15,18 +15,10 @@ open Vive.Std.Primitives (grantCut? grants)
 local infixr:50 " ∥ " => Rule.alt
 local infixr:60 " ⋅ " => Rule.seq
 
-theorem token_iff : Accepts g (token kind) ws ↔ ∃ w, ws = [w] ∧ vocabulary.token kind w := by
-  constructor
-  · intro h; cases h with | token ok => exact ⟨_,rfl,ok⟩
-  · rintro ⟨_,rfl,ok⟩; exact .token ok
-
-private theorem success (r : Except String α) : r.isOk ↔ ∃ x, r = .ok x := by
-  cases r <;> simp [Except.isOk,Except.toBool]
-
 private theorem state {label : α → String} {read : String → Except String α}
     (contract : ∀ w x, read w = .ok x ↔ w = label x) :
     (∃ w, ws = [w] ∧ (read w).isOk) ↔ ∃ x, ws = [label x] := by
-  simp only [success,contract]
+  simp only [isOk_iff,contract]
   exact ⟨fun ⟨_,eq,x,w⟩ => ⟨x,w ▸ eq⟩,fun ⟨x,h⟩ => ⟨_,h,x,rfl⟩⟩
 
 theorem publication_iff : Accepts g (token "PUBSTATE") ws ↔ ∃ p, ws = [publicationName p] :=
@@ -38,7 +30,7 @@ theorem transaction_iff : Accepts g (token "TXNSTATE") ws ↔ ∃ t, ws = [trans
 theorem side_iff : Accepts g (token "CUT-CAPABILITY") ws ↔ ∃ w, ws = [w] ∧ Protocol.CutWord w := by
   rw [token_iff]
   change (∃ w, ws = [w] ∧ (w.startsWith "@" && (grantCut? Library.all [w]).isOk)) ↔ _
-  simp only [Bool.and_eq_true,success,←Protocol.cut_atom]
+  simp only [Bool.and_eq_true,isOk_iff,←Protocol.cut_atom]
 
 def capability := literal "@tx" ∥ literal "@rx" ∥ literal "@pub:" ⋅ token "PUBSTATE" ∥ literal "@txn:" ⋅ token "TXNSTATE"
 
@@ -92,4 +84,3 @@ theorem resolved (r : Capability g) (worker : Linked.Worker v m d p) : Boundarie
 
 end Capability
 end ViveProofs.CoreSyntax.Ebnf
-

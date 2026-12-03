@@ -5,6 +5,7 @@ import Vive.Compiler.Coverage.Locators
 import Vive.Compiler.Coverage.Octets
 import Vive.Compiler.Coverage.ByteOrigin
 import Vive.Compiler.Coverage.ObjectCodec
+import Vive.Compiler.Coverage.WorkerService
 import Vive.Core.Reference.Interleaving.Partitions
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
@@ -313,7 +314,7 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
         ["Declared input arity, occupancy, descriptors, aggregate loan roots and recursive storage layouts",
          "An actual finite Reference schedule and, for the exit facts, an ordinary return"]
   return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup),("scheduledReturn",result),
-    ("parallelExecution",parallelExecution graph root scheduled.isOk checks)]
+    ("parallelExecution",parallelExecution graph root scheduled.isOk checks),("workerService",WorkerService.report graph root)]
 
 def executionReports (graph : Checked) (root : String) (checks : EntryChecks graph root) :
     List (String × Value) :=

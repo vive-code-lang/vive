@@ -16,19 +16,20 @@ namespace ViveProofs.Renderer.Floating.Hosted
 
 open Vive.Core Reference Machine
 open Native.FloatingC.Hosted (Image)
-open Vive.IEEE.Ambient.Formula (Host)
 open Vive.C.Floating.Program (State)
 open Group (Situated Here)
 
-abbrev Trace (u : Vive.C.TranslationUnit) (platform : Vive.C.Floating.Platform) (host : Host σ) :=
-  Vive.C.Floating.Hosted.Trace u.definitions platform host
-abbrev Execution (p : Checked) (policy : RunPolicy) (host : Host σ) :=
-  Provider.Execution p policy (Reference.Ambient.serve host)
+abbrev Trace (u : Vive.C.TranslationUnit) (platform : Vive.C.Floating.Platform) (host : Environment p σ) :=
+  Vive.C.Floating.Hosted.Trace u.definitions platform host.toServices
+abbrev Execution (p : Checked) (policy : RunPolicy) (host : Environment p σ) :=
+  Provider.Execution p policy host.serve
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} {img : Image p name sym u}
 
 def ReturnedAt (img : Image p name sym u) (ok : Bool) (args : Slots) (store : Vive.C.Scalar.Store) :=
   ∃ pc : Nat, img.proc.code[pc]? = some (.ret ok) ∧ Here img.root pc args store
+
+variable {host : Environment p σ}
 
 theorem finish_trace (h : Trace u platform host n (.returned ok store) before dest after) :
     n = 0 ∧ dest = .returned ok store ∧ before = after := by

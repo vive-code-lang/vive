@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Exports.Authority
 import ViveProofs.Exports.Executable
 import ViveProofs.Exports.Hosted
 import ViveProofs.Exports.Peeling
@@ -7,6 +8,7 @@ import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Exports.Floating.Integer
+import ViveProofs.Exports.Floating.Hosted.Source
 import ViveProofs.Exports.Floating.Typed
 import ViveProofs.Exports.Floating.Patterns
 import ViveProofs.Exports.Floating.Runtime
@@ -21,6 +23,13 @@ import ViveProofs.Exports.Target
     lexical interpreter of an original text or file graph.
     `Exports.Conversion.bfloat_widen` and `bfloat_narrow` give the exact
     caller store of public bfloat16 conversions on every input word.
+    `Exports.Floating.Hosted.source_iff` identifies the public C
+    outcomes of a mixed numerical caller and the selected source
+    execution. A single state threads through all numerical and
+    external services. External symbol prototypes come from the
+    emitted declarations. Failed preflight leaves both that state
+    and the caller store intact. Source refusal preserves the caller
+    store after effects, and success publishes the typed result.
     `Exports.Floating.linked_reference` gives source equivalence for
     a mixed scalar export and its nested call group linked to the
     reference IEEE primitives.

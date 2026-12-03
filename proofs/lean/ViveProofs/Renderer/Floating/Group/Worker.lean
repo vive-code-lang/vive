@@ -31,7 +31,7 @@ open Vive.C.Scalar (Status)
 variable {c : Image p name sym u}
 
 abbrev Arguments (c : Image p name sym u) := Flow.Arguments c.root.view
-abbrev AtRoot (c : Image p name sym u) := Here c.root
+abbrev AtRoot (c : Image p name sym u links) := Here c.root
 
 abbrev observe (c : Image p name sym u) (host : Platform) (args : Slots) (fuel : Nat) :=
   Vive.C.Floating.Program.worker (resolve u.definitions) host c.worker (initial c.worker args) fuel

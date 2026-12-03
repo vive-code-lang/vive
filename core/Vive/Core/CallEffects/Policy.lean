@@ -105,4 +105,38 @@ theorem allows_site {q : CheckedProc} (local_ : q.LocalBody) (prior : ProcFlow.V
     (site : q.code[pc]? = some ins) (valid : q.violation? policy types = .ok none) : allowed q policy ins :=
   (((satisfies_iff valid).mpr rfl).2 pc ins local_ prior site).1
 
+private theorem declaration_pc (hit : declarationIssue? policy native d = some issue) : issue.pc = none := by
+  simp only [declarationIssue?,Id.run,Id,pure,bind] at hit
+  repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
+
+private theorem instruction_pc (hit : instructionIssue? policy native q ins pc = some issue) : issue.pc = some pc := by
+  unfold instructionIssue? at hit
+  repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
+
+/-- A local refusal identifies a declaration issue or a feasible
+    instruction of the body, including the original policy reason. -/
+inductive Issue (policy : CallPolicy) (native : Std.HashSet String) (q : CheckedProc) (issue : PolicyViolation) : Prop where
+  | header (decl : policy.declarationIssue? native q.decl = some issue) (position : issue.pc = none)
+  | instruction (decl : policy.declarationIssue? native q.decl = none) (local_ : q.LocalBody)
+      (seen : ProcFlow.Visited q.code pc) (lookup : q.code[pc]? = some ins)
+      (cause : policy.instructionIssue? native q ins pc = some issue) (position : issue.pc = some pc)
+
+theorem issue_at {q : CheckedProc} (read : q.violation? policy native = .ok (some issue)) :
+    Issue policy native q issue := by
+  unfold CheckedProc.violation? at read
+  cases sig : declarationIssue? policy native q.decl with
+  | some v =>
+    rw [sig] at read
+    cases read
+    exact .header sig (declaration_pc sig)
+  | none =>
+    simp only [sig,pure_bind] at read
+    obtain ⟨rows,sites,done⟩ := Result.bind_ok read
+    cases rows with
+    | nil => cases done
+    | cons first rest =>
+      cases done
+      obtain ⟨pc,ins,local_,prior,found,bad⟩ := (members q sites).mp List.mem_cons_self
+      exact .instruction sig local_ prior found bad (instruction_pc bad)
+
 end Vive.Core.CallPolicy

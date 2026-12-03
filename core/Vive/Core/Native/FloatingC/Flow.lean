@@ -27,33 +27,61 @@ def assignment (dst : Variable) (e : Expr) (yes : Nat) : Block :=
 def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
   .control (some (compare cmp a b, C.label yes)) (C.label no)
 
+def transfer (take : Bool) (i j : Nat) : Op := if take then .move i j else .scalar j (.copy i)
+
+/-- Supported expressions whose exact word value depends only on the operands. -/
+abbrev Exact (w : Worker) (f : Formula) (e : Expr) :=
+  f.targetAt (layout w) = some e ∨ f.blendAt (layout w) = some e ∨ f.mask32At (layout w) = some e
+
 /-- The expression, target variable and successors of a single
     parsed C block implement the corresponding Core instruction. -/
 inductive Rule (w : Worker) : Instr → Block → Prop where
   | ret : Rule w (.ret ok) (.ret ok)
   | jump : Rule w (.jump pc) (.control none (C.label pc))
+  | clear : Rule w (.step (.clear i) yes no) (.control none (C.label yes))
+  | drop (place : w.vars[i]? = some v) : Rule w (.step (.drop i) yes no) (.control none (C.label yes))
+  | copy (take : Bool) (src : w.vars[i]? = some x) (dst : w.vars[j]? = some y) (carrier : y.ty = x.ty) :
+      Rule w (.step (transfer take i j) yes no) (assignment y (.load (.outer x.place)) yes)
   | reflexive : Rule w (.step (.cmp cmp x x) yes no) (.control none (C.label (if cmp.eval 0 0 then yes else no)))
   | test (left : (layout w).arg x = some a) (right : (layout w).arg y = some b) :
       Rule w (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
-  | assign {f : Formula} (target : f.targetAt (layout w) = some e)
+  | assign {f : Formula} (target : Exact w f e)
       (place : w.vars[dst]? = some out) (type_ : out.ty = .u64) :
       Rule w (.step (f.source dst) yes no) (assignment out e yes)
   | fp (floating : op.floating) (place : w.vars[dst]? = some out) (type_ : resultType op = some out.ty)
       (same : Match (layout w) dst op (C.label yes) (C.label no) statement) :
       Rule w (.step (.scalar dst op) yes no) (.transfer statement)
 
+private def assigned : Block → Option Expr
+  | .transfer ⟨_,_,.integer e,_⟩ => some e
+  | _ => none
+
 private def assign? (w : Worker) (f : Formula) (dst y z : Nat) (b : Block) :
     Option (PLift (Rule w (.step (f.source dst) y z) b)) := do
-  let ⟨e, target⟩ ← (f.targetAt (layout w)).attach
+  let e ← assigned b
   let ⟨v, place⟩ ← (w.vars[dst]?).attach
-  if same : v.ty = .u64 ∧ assignment v e y = b then
-    return ⟨same.2 ▸ Rule.assign target place same.1⟩
+  if same : Exact w f e ∧ v.ty = .u64 ∧ assignment v e y = b then
+    return ⟨same.2.2 ▸ Rule.assign same.1 place same.2.1⟩
+  else none
+
+private def copy? (w : Worker) (take : Bool) (i j y z : Nat) (b : Block) :
+    Option (PLift (Rule w (.step (transfer take i j) y z) b)) := do
+  let ⟨v, src⟩ ← (w.vars[i]?).attach
+  let ⟨u, dst⟩ ← (w.vars[j]?).attach
+  if h : u.ty = v.ty ∧ assignment u (.load (.outer v.place)) y = b then
+    return ⟨h.2 ▸ Rule.copy take src dst h.1⟩
   else none
 
 def checkRule (w : Worker) (i : Instr) (b : Block) : Option (PLift (Rule w i b)) :=
   match i, b with
   | .ret ok, b => if h : Block.ret ok = b then some ⟨h ▸ Rule.ret⟩ else none
   | .jump pc, b => if h : Block.control none (C.label pc) = b then some ⟨h ▸ Rule.jump⟩ else none
+  | .step (.clear _) y _, b => if h : Block.control none (C.label y) = b then some ⟨h ▸ Rule.clear⟩ else none
+  | .step (.drop i) y _, b => do
+    let ⟨_, place⟩ ← (w.vars[i]?).attach
+    if h : Block.control none (C.label y) = b then return ⟨h ▸ Rule.drop place⟩ else none
+  | .step (.move i j) y z, b => copy? w true i j y z b
+  | .step (.scalar j (.copy i)) y z, b => copy? w false i j y z b
   | .step (.cmp op x y) a z, b => do
     if h : x = y ∧ Block.control none (C.label (if op.eval 0 0 then a else z)) = b then
       return ⟨by cases h.1; cases h.2; exact .reflexive⟩

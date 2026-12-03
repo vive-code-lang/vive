@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing
+import Vive.Core.Typing.Visits
 import ViveProofs.Typing.Refinement
 
 /-! The meaning of a compiler mask can be specified using the entry and
@@ -27,6 +28,9 @@ theorem needsUnwind_of_weakens (h : Weakens (g.slot i) a b) (required : NeedsUnw
     successor constraints. Parent sets are compared by inclusion. -/
 def PrincipalAssignment (g : Env) (code : Array Instr) (a : Flow.AtPC) : Prop :=
   Flow.Solution g code a ∧ ∀ b, Flow.Solution g code b → Flow.Finer g code a b
+
+theorem PrincipalAssignment.visited (best : PrincipalAssignment g code a) (hi : pc < code.size) (active : a pc = some s) :
+    ProcFlow.Visited code pc := best.1.visited best.2 hi active
 
 theorem principal_assignment (h : Implicit p root plan n) (hq : q ∈ p.procs) (impl : body q) :
     PrincipalAssignment (env p q.decl plan) q.code (n.point q.decl.name) := by

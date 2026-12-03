@@ -73,7 +73,7 @@ private theorem reuse (src : Signatures p) (hit : sourceGraph? p all = .ok (some
   rw [same records_]
   exact src _ (members _ h).1 plan
 
-private theorem stages {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
+theorem stages {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
     g.procs = [] ∨ (∃ all, sourceGraph? p all = .ok (some g)) ∨
     ∃ root all wanted image checked, ConcreteImage.build p root all wanted = .ok image ∧
       image.recheck = .ok checked ∧ Pruned checked g := by

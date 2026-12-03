@@ -1,0 +1,63 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Lookup
+import ViveProofs.Parser.Family.Collection.Origin
+
+/-! The generated function is the ordinary declaration family
+    in the standard source, with four positional actuals. Each
+    emitted row follows its source-order substitution plan. -/
+namespace ViveProofs.Parser.Family
+open Vive
+open Vive.Surface.Frame.CodeLookup
+open Vive.Core.Result (bind_ok)
+open Grammar.Lexical (Name)
+namespace Lookup
+open Vive.Surface.Frame (DeclarationFamily declarationFamilies)
+open Vive.Surface.Frame.Substitution (environment)
+open Vive.Surface.Frame.Substitution renaming Bindings → Env
+open Diagnostics.Substitution (plan Segment)
+
+def actuals (op group : String) (longest mask : Nat) := #[op,group,toString longest,toString mask]
+
+def render (family : DeclarationFamily) (env : Env) (i : Nat) :=
+  String.mk ((plan family.body[i]! family.indent env "").flatMap Segment.output)
+
+def renderAll (family : DeclarationFamily) (op group : String) (longest mask : Nat) :=
+  let env := environment family.parameters (actuals op group longest mask)
+  (List.range family.body.size).map (render family env)
+
+def Library (family : DeclarationFamily) := Collection.Origin "std/code_lookup.vive" source "CodeLookup" family
+
+private theorem row_eq (family : DeclarationFamily) (env : Env) (i : Nat) :
+    (family.row i env).text = render family env i := by
+  unfold DeclarationFamily.row render
+  rw [Diagnostics.Substitution.instantiate_eq]
+  apply String.ext
+  exact Diagnostics.Substitution.fold_text _ _
+
+private theorem generate (read : declarationFamilies "std/code_lookup.vive" source = .ok fs)
+    (found : fs["CodeLookup"]? = some family) :
+    standard op group n m = .ok (renderAll family op group n m).toArray := by
+  unfold standard
+  rw [read]
+  simp only [bind,Except.bind,found,pure,Except.pure,Except.ok.injEq,row_eq]
+  unfold renderAll environment actuals
+  apply Array.toList_inj.mp
+  simp
+
+theorem standard_iff :
+    standard op group n m = .ok lines ↔ ∃ d, Library d ∧ lines.toList = renderAll d op group n m := by
+  constructor
+  · intro h
+    obtain ⟨fs,read,_⟩ := bind_ok h
+    cases found : fs["CodeLookup"]? with
+    | none => simp [standard,read,found,bind,Except.bind] at h
+    | some d =>
+      rw [generate read found] at h
+      cases h
+      exact ⟨d,(Collection.lookup_iff read).mp found,rfl⟩
+  · rintro ⟨d,⟨_,_,_,doc,hit⟩,eq⟩
+    rw [generate doc.run (doc.lookup.mpr hit),←eq]
+
+end Lookup
+
+end ViveProofs.Parser.Family

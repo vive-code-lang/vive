@@ -6,7 +6,7 @@ namespace ViveProofs.Scheduling.Admission.Order
 open Vive.Core Reference
 
 open Vive.Compiler.Correspondence.Tasks.History (Stamp)
-variable {plan : Plan p}
+variable {plan : Plan p watch}
 
 def denialKey : List Vote → Option String
   | [] => none

@@ -26,7 +26,7 @@ theorem Located.live (t : Located f i) (x : Given b) :
 
 inductive Measure where | len | cap | slen | scap
 def Measure.valid (k : Form) (shared : Bool) : Measure → Bool
-  | .len => k=.buffer || k=.compact || (k=.slice && !shared)
+  | .len => k=.buffer || k=.compact || k=.owner || ((k=.slice || k=.span || k=.bytes) && !shared)
   | .cap => k=.buffer
   | .slen | .scap => k=.sparse
 def Measure.term (s : Source) : Measure → Scalar

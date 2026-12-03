@@ -101,4 +101,12 @@ theorem found_value {xs : List α} {accept : α → Bool} {f : α → β} (hit :
   | none => exact False.elim (List.find?_eq_none.mp got a hit match_)
   | some v => exact congrArg some (same v (List.mem_of_find?_eq_some got) (List.find?_some got))
 
+theorem filterMap_agree {xs : List α} {f g : α → Option β} (same : ∀ x ∈ xs, f x = g x) :
+    xs.filterMap f = xs.filterMap g := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨hit,rest⟩ := List.forall_mem_cons.mp same
+    rw [List.filterMap_cons,List.filterMap_cons,hit,ih rest]
+
 end ViveProofs.Packages

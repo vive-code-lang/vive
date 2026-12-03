@@ -277,6 +277,32 @@ end"
 
 #guard stagedName.toOption == some true
 
+/-- Method dispatch copies each bound into a private input. The loan
+    for the left slice must still permit mutation of the right slice. -/
+private def disjointMethod : Result Bool := do
+  let p ← Vive.Compiler.fromSource "method visit_siblings<T> in left:mutslice<T> right:mutslice<T> ok = err =
+
+private proc view_and_swap in left:mutslice<word> right:mutslice<word> ok = err =
+  locals view:slice<word>
+  slice.view view left ?
+  slice.swap right 0 0 else refused
+  drop view
+  return ok
+refused:
+  drop view
+  return err
+end
+bind visit_siblings<word> view_and_swap
+
+proc main in root:buffer<word> cut:word ok = err =
+  split.call visit_siblings<word> root cut ?
+  return ok
+end"
+  let (g,_) ← p.prepareRoots "main"
+  return (Typing.certify g "main").isOk
+
+#guard disjointMethod.toOption == some true
+
 /-- Lowering signed comparison introduces a worker that extracts the
     operand bits into words. It must keep the signed source width. -/
 private def keyBits : Bool := Id.run do

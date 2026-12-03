@@ -99,21 +99,21 @@ def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overl
   match ctx.header s r s.privateTypes with
   | .ok h => return (s.privateTypes,h)
   | .error e =>
-    unless s.privateTypes.isEmpty && (r.slice.dropPrefix? "private fn ".toSubstring).isSome do throw e
+    unless s.privateTypes.isEmpty && RowHead.begins r.slice ["private","fn"] do throw e
     -- The first incomplete private header requests evidence from typed callers.
     let privateTypes ← PrivateTypes.infer ctx.path r.slice.str
     return (privateTypes,← ctx.header s r privateTypes)
 
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   -- An importer needs only the private procedure's name and location.
-  if ctx.exportedOnly && (r.slice.dropPrefix? "private fn ".toSubstring).isSome then
+  if ctx.exportedOnly && RowHead.begins r.slice ["private","fn"] then
     let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
     return ({s with calls := s.calls.hide (s.qualifier ++ tokens[2]!.text) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
   let h := {h with declaration := ctx.types.declaration h.declaration}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly
-  let calls := if (r.slice.dropPrefix? "extern ".toSubstring).isSome then calls.hide name (ctx.line r) else calls
+  let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
   return ({s with privateTypes,calls},if ctx.exportedOnly then .skip else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
@@ -123,34 +123,34 @@ def addTable (tables : Frame.Tables) : List String → Frame.Tables
 
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
   let slice := r.slice
-  let starts := fun (k : String) => (slice.dropPrefix? k.toSubstring).isSome
-  if starts "import proc " then
+  let starts := RowHead.begins slice
+  if starts ["import","proc"] then
     let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
-  if ["record ","mobile record ","variant ","mobile variant ","type ","host "].any starts then
+  if [["record"],["mobile","record"],["variant"],["mobile","variant"],["type"],["host"]].any starts then
     let d := ctx.types.declaration {header := ctx.line r}
     return {s with calls := s.calls.withAlias d,shapes := s.shapes.add d.words}
-  if starts "table " then return {s with tables := addTable s.tables (lineTokens slice)}
-  if starts "private table " && !ctx.exportedOnly then
+  if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}
+  if starts ["private","table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
   if isPlaceDeclaration slice then
     return {s with defaults := ← Frame.Logical.placeTypes ctx.path r.number slice.toString s.defaults}
-  if starts "signature " then
+  if starts ["signature"] then
     let (n,sig) ← Frame.Logical.signature ctx.path r.number slice.toString s.defaults
     if s.signatures.contains n then
       Surface.failAt ctx.path (Surface.Site.atPosition r.number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
     return {s with signatures := s.signatures.insert n sig}
-  if starts "private ambient " then
+  if starts ["private","ambient"] then
     let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | return s
     let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"
     let frame ← Signature.parse (← Ambient.signature op)
     let frame := {frame with logical := some ⟨[], [], op.outputNames, []⟩}
     let (n,c) ← Frame.Callable.ofProcedure (ctx.line r) ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
-  if ["proc ","private proc ","policy proc ","foreign ","private foreign ",
-      "method ","private method ","private asm proc "].any starts then
+  if [["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],
+      ["method"],["private","method"],["private","asm","proc"]].any starts then
     let header := ctx.line r
     let proc ← Declaration.parseProcedure {header}
     let d := ctx.types.declaration {header,procedure := some proc}
@@ -161,7 +161,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   let slice := r.slice
   if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
-  if (slice.dropPrefix? "codes ".toSubstring).isSome then
+  if RowHead.begins slice ["codes"] then
     let (stop,d) ← codeBody slice.str r.after {header := ctx.line r}
     let (next,ds) ← ctx.codes s d
     return (next,.group stop ds)

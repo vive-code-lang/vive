@@ -20,6 +20,11 @@ theorem invariant {f : Frame} : Status.keeps f.heap (step resolve base w f ks).v
       cases h : b.eval w.worker.vars f.slots f.heap base with
       | none => exact trivial
       | some v => exact Machine.keepsBlock b h
+    | local_ b =>
+      change Status.keeps f.heap (((b.eval w.worker.vars f.slots base f.heap).map (Next.go w · ks)).getD Next.undefined).visible
+      cases h : b.eval w.worker.vars f.slots base f.heap with
+      | none => exact trivial
+      | some v => exact congrArg extents (b.heap h)
     | call site =>
       change Status.keeps f.heap ((enter resolve w f.slots f.heap ks site).getD Next.undefined).visible
       cases called : enter resolve w f.slots f.heap ks site with

@@ -14,7 +14,7 @@ open Std (HashMap)
 
 def ctx (i : Inputs) (env : TypeEnv) (deps : Frame.Callables) (c : Claim) (u : ParsedModule) (fs : FileScope) :=
   let extra := fs.imports u env deps
-  linkContext i.scope c.owner c.file.disk (bundle u extra) (calls c.owner c.file.disk extra)
+  linkContext i.scope c.owner c.file.disk (bundle (Prototypes.bodies c.owner u) extra) (calls c.owner c.file.disk extra)
 
 def Issued (i : Inputs) (env : TypeEnv) (deps : Frame.Callables) (c : Claim) (r : Decl) :=
   c.file ∈ i.units ∧ i.scope.module? c.file.module = .ok c.owner ∧ ∃ u fs, c.file.parsed = some u ∧
@@ -52,7 +52,7 @@ theorem Issued.symbol (src : Issued i env deps c r) (lex : Lexical pkg i) (def_ 
   obtain ⟨eligible,name⟩ := resolved def_ pass
   have canon := (lex.owners _ mem _ owner).2.2.2
   have simple := (lex.labels _ mem u input).defined decl def_
-  exact Claims.symbol (call_names _ _ _ _) canon simple (Array.mem_append.mpr (.inl decl)) eligible name
+  exact Claims.symbol (call_names _ _ _ _) canon simple (Array.mem_append.mpr (.inl (Prototypes.filtered decl def_))) eligible name
 
 theorem Issued.address (x : Issued i env deps a r) (y : Issued i env deps b s)
     (lex : Lexical pkg i) (left : defines a.decl) (right : defines b.decl) (eq : r.name.text = s.name.text) :
@@ -78,11 +78,11 @@ theorem Issued.unique (lex : Lexical pkg i) (run : LocalUnits.load i env deps re
 
 theorem issued (ok : LocalUnits.load i env deps required = .ok out) (decl : Implements i c) :
     ∃ r, Present out.sources c.file.disk r ∧ Issued i env deps c r := by
-  obtain ⟨file,mod,u,parsed,item,_⟩ := decl
+  obtain ⟨file,mod,u,parsed,item,_,def_⟩ := decl
   obtain ⟨⟨p,m⟩,hit,disk,_,_,fs,in_,owner,scope_,pass⟩ := Preparation.selected ok file (by simp [parsed])
   cases Option.some.inj (parsed.symm.trans in_)
   cases Except.ok.inj (mod.symm.trans owner)
-  obtain ⟨r,mem,read⟩ := (Implementation.declarations pass).mem_left (Array.mem_append.mpr (.inl item))
+  obtain ⟨r,mem,read⟩ := (Implementation.declarations pass).mem_left (Array.mem_append.mpr (.inl (Prototypes.filtered item def_)))
   exact ⟨r,⟨m,(show p = c.file.disk from disk) ▸ hit,mem⟩,file,mod,u,fs,parsed,item,scope_,read⟩
 
 end ViveProofs.Effects.Package.Claims
