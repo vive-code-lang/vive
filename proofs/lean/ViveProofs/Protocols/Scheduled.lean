@@ -66,8 +66,11 @@ theorem task_group {a : Activation} {w : World}
   rw [←projected] at raw
   exact body.protocol.plan.output (raw.service valid (waiting paused)) initial outer frame memory replay
 
+def start (b : Body files root name kind) (args : Slots) (m : Memory) (seed : Nat) :=
+  Scheduler.boot b.proc args (Vive.Runtime.Service.Grants.ofEntry b.proc.decl.capabilities.entry.model) m seed
+
 def boot (body : Body files root name kind) (x : Input) (seed : Nat) :=
-  Scheduler.boot body.proc x.args (Vive.Runtime.Service.Grants.ofEntry body.proc.decl.capabilities.entry.model) x.memory seed
+  start body x.args x.memory seed
 
 theorem from_source
     (raw : Contract body.protocol.methods x (replies (context body.program cfg x.policy admit)
@@ -103,13 +106,32 @@ theorem repeatedGroup (b : Body files root name RepeatedGroup)
 
 end Repeated
 
+section Checksum
+open Vive.Core.Reference.Library.TaskGroup
+
+theorem checksum (b : Body files root name Library.Checksum) (n workers rounds : UInt64)
+    (raw : Checksum.Contract b.protocol (b.protocol.input n workers rounds m policy)
+      (replies (context b.program cfg policy admit) d load (start b (Checksum.args n workers rounds) m seed).1
+        ((start b (Checksum.args n workers rounds) m seed).2,h) ticks))
+    (paused : waits (context b.program cfg policy admit) d load (start b (Checksum.args n workers rounds) m seed).1
+      ((start b (Checksum.args n workers rounds) m seed).2,h) ticks)
+    (run : Interleaving.Hosted.run d b.program cfg policy (start b (Checksum.args n workers rounds) m seed).1
+      ((start b (Checksum.args n workers rounds) m seed).2,h) ticks admit = .ok (.returned (.returned ok out) grants banks,v,k)) :
+    let x := b.protocol.input n workers rounds m policy
+    Vive.Core.Reference.Library.Prefix (Checksum.slots x ok) out ∧ Checksum.storage x ok v.memory ∧ load k = load h := by
+  let e : Session σ := context b.program cfg policy admit
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) rfl rfl rfl rfl (observed_run (e := e) run)
+
+end Checksum
+
 section Cooperative
 open Vive.Core.Reference.Library.Cancellation (Registry)
 open Vive.Core.Reference.Library.TaskPair.Cooperative (inputs_ Receipt Certificate)
 variable {tokens : σ → Registry}
 
 def fork (b : Body files root name Certificate) (key left right : UInt64) (m : Memory) (seed : Nat) :=
-  Scheduler.boot b.proc (inputs_ key left right) (Vive.Runtime.Service.Grants.ofEntry b.proc.decl.capabilities.entry.model) m seed
+  start b (inputs_ key left right) m seed
 
 theorem pair (b : Body files root name Certificate)
     (raw : Vive.Core.Reference.Library.TaskPair.Contract b.program (replies (context b.program cfg policy admit)
@@ -127,7 +149,7 @@ theorem pair (b : Body files root name Certificate)
 open Vive.Core.Reference.Library.TaskPair
 
 def startClient (b : Body files root name Client.Plan) (input_ : UInt64) (m : Memory) (seed : Nat) :=
-  Scheduler.boot b.proc (Client.args input_) (Vive.Runtime.Service.Grants.ofEntry b.proc.decl.capabilities.entry.model) m seed
+  start b (Client.args input_) m seed
 
 theorem pairClient (b : Body files root name Client.Plan)
     (raw : Vive.Core.Reference.Library.TaskPair.Contract b.program (replies (context b.program cfg policy admit)
