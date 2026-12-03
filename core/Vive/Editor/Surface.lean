@@ -37,7 +37,7 @@ def declaration (d : Document) (raw : Decl) : Symbol :=
   let stop := match raw.bodySpan with
     | some (first,_) => d.start first
     | none => d.stop raw.span.2
-  let header := d.map.source.extract (d.map.lspPosToUtf8Pos (d.start raw.span.1)) (d.map.lspPosToUtf8Pos stop)
+  let header := d.map.source.extract (Document.offset d.map (d.start raw.span.1)) (Document.offset d.map stop)
   {d.symbol raw.name kind header.trim with range := d.span raw.span}
 
 /-- Use the frontend's declaration scope. Imported private names never enter
