@@ -27,7 +27,7 @@ private theorem preserved {w : Function} (hit : w.fetch label = some b) (fixed :
 private theorem write {s : Cells} (outside : i ≠ d) : put s d v i = s i := by simp [put,outside]
 
 theorem unchanged {w : Function} {s : Cells} {b : Block} (hit : w.fetch label = some b)
-    (move_ : b.execute m s = some pt) : Same w s pt.cells := by
+    (move_ : b.execute m s w.vars = some pt) : Same w s pt.cells := by
   intro i fixed
   have h := preserved hit fixed
   cases b with

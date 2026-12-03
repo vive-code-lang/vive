@@ -12,12 +12,16 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
   | drop (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
       Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
-  | assign (a : Assignment s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
+  | assign (a : Assignment w.worker.vars s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
       Local s w pc r (.step op y n) (.assign a.dst a.rhs (C.label y))
-  | discard (a : Assignment s r op) (at_ : w.next y (erase r a.dst)) :
+  | discard (a : Assignment w.worker.vars s r op) (at_ : w.next y (erase r a.dst)) :
       Local s w pc r (.step op y n) (.jump (C.label y))
   | test (h : Decides r op test) (yes : w.next y r) (no : w.next n r) :
       Local s w pc r (.step op y n) (.branch test (C.label y) (C.label n))
+  | folded (left : hasWord r x) (right : hasWord r z)
+      (seen : ScalarC.Branches.decision w.words.get pc f x z = some dir)
+      (at_ : w.next (if dir then y else n) r) :
+      Local s w pc r (.step (.cmp f x z) y n) (.jump (C.label (if dir then y else n)))
   | get (a : Access s r src i) (dst_ : w.valid d (.host a.kind.type))
       (yes : w.next y (emit r d (.host a.kind.type))) (no : w.next n r) :
       Local s w pc r (.step (.host (.get d src i)) y n) (.get d src a.physical i (C.label y) (C.label n))
@@ -25,13 +29,27 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
       (bound : w.bounds.get.pcs.contains pc) (yes : w.next y (emit r d (.host a.kind.type))) :
       Local s w pc r (.step (.host (.get d src i)) y n) (.assign d (.item src a.physical i) (C.label y))
 
-private def assignment (a : Assignment s r op) (w : Context) (y n : Nat) (b : Block) :
+private def assignment (w : Context) (a : Assignment w.worker.vars s r op) (y n : Nat) (b : Block) :
     Option (PLift (Local s w pc r (.step op y n) b)) :=
   if h : w.valid a.dst a.sort ∧ w.next y (emit r a.dst a.sort) ∧ b = .assign a.dst a.rhs (C.label y) then
     some ⟨h.2.2.symm ▸ .assign a h.1 h.2.1⟩
   else if h : w.next y (erase r a.dst) ∧ b = .jump (C.label y) then
     some ⟨h.2.symm ▸ .discard a h.1⟩
   else none
+
+private def folded (w : Context) (y n : Nat) (b : Block) :
+    (op : Op) → Option (PLift (Local s w pc r (.step op y n) b))
+  | .cmp f x z =>
+    if h : hasWord r x ∧ hasWord r z then
+      match seen : ScalarC.Branches.decision w.words.get pc f x z with
+      | none => none
+      | some dir =>
+        let dst := if dir then y else n
+        if yes : w.next dst r ∧ Block.jump (C.label dst) = b then
+          some ⟨yes.2 ▸ .folded h.1 h.2 seen yes.1⟩
+        else none
+    else none
+  | _ => none
 
 def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : Instr) → Option (PLift (Local s w pc r i b))
   | .jump l =>
@@ -51,7 +69,8 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
       some ⟨h.1.symm ▸ .elided a h.2.1 h.2.2.2 h.2.2.1⟩
     else none
   | .step op y n => do
-    if let some a := assignment? s r op then return ← assignment a w y n b
+    if let some a := assignment? w.worker.vars s r op then return ← assignment w a y n b
+    if b matches .jump .. then return ← folded w y n b op
     let ⟨test,rule⟩ ← condition? r op
     if h : w.next y r ∧ w.next n r ∧ b = .branch test (C.label y) (C.label n) then
       some ⟨h.2.2.symm ▸ .test rule h.1 h.2.1⟩

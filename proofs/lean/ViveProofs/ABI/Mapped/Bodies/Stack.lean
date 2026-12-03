@@ -71,7 +71,7 @@ private theorem done (parents : Stack g space mem policy w cells ks cs) (out : H
         (parents.update (Body.untouched worker _ _))
 
 private theorem jumped {body : Body.Function} {b : Body.Block}
-    (read : body.fetch label = some b) (ok : b.execute space cells = some pt) :
+    (read : body.fetch label = some b) (ok : b.execute space cells body.vars = some pt) :
     Body.step space defs body ⟨label,cells⟩ stack = .running body pt stack := by
   cases b <;> first | contradiction | simp [Body.step,read,ok]
 
