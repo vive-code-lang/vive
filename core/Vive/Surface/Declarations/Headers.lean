@@ -37,38 +37,46 @@ def parseDomain (n : Token) : Parse DeclValue := do
 
 def namesInParens := parens identifier
 
+/-- Each entry reader diagnoses a repeated name at its own source location. -/
+@[specialize] def members (commas : Bool) (item : Std.HashSet String → Parse (Token × α)) :
+    Parse (Array (Token × α)) := do
+  expect "{"
+  let mut xs := #[]
+  let mut names : Std.HashSet String := {}
+  while (← peek).text != "}" do
+    let x ← item names
+    names := names.insert x.1.text
+    xs := xs.push x
+    if commas then
+      unless ← accept "," do break
+  expect "}"
+  return xs
+
+def parseField (names : Std.HashSet String) : Parse (Token × TypeRef) := do
+  if (← peek).text == "pub" then parseError (← peek) "S_UNSUPPORTED" "explicit field visibility is outside this record profile"
+  let field ← identifier; expect ":"; let ty ← typeRef; expect ";"
+  if names.contains field.text then duplicate field s!"duplicate record field {field.text}"
+  return (field,ty)
+
 def parseRecord (name : Token) : Parse DeclValue := do
   if (← peek).text == "[" then parseError (← peek) "S_UNSUPPORTED" "scalar records require monomorphic declarations"
-  expect "{"
-  let mut fields := #[]
-  let mut names : Std.HashSet String := {}
-  while !(← accept "}") do
-    if (← peek).text == "pub" then parseError (← peek) "S_UNSUPPORTED" "explicit field visibility is outside this record profile"
-    let field ← identifier; expect ":"; let ty ← typeRef; expect ";"
-    if names.contains field.text then duplicate field s!"duplicate record field {field.text}"
-    names := names.insert field.text
-    fields := fields.push (field,ty)
+  let fields ← members false parseField
   if fields.isEmpty then parseError name "S_UNSUPPORTED" "empty scalar records are outside this slice"
   return .record fields
 
+def parseVariant (tags : Std.HashSet String) : Parse (Token × Array TypeRef) := do
+  let tag ← identifier
+  if tag.text == "_" then syntaxError tag "underscore is reserved for discarded pattern payloads"
+  if tags.contains tag.text then duplicate tag "duplicate outcome alternative"
+  unless ← accept "(" do return (tag,#[])
+  if (← peek).text == ")" then syntaxError (← peek) "nullary alternatives omit parentheses in declarations"
+  let payload ← commaList typeRef
+  expect ")"
+  return (tag,payload)
+
 def parseSum (name : Token) : Parse DeclValue := do
   if (← peek).text == "[" then parseError (← peek) "S_UNSUPPORTED" "generic sums are outside scalar-0"
-  expect "{"
-  let mut variants := #[]
-  let mut tags : Std.HashSet String := {}
-  while (← peek).text != "}" do
-    let tag ← identifier
-    if tag.text == "_" then syntaxError tag "underscore is reserved for discarded pattern payloads"
-    if tags.contains tag.text then duplicate tag "duplicate outcome alternative"
-    tags := tags.insert tag.text
-    let mut payload := #[]
-    if ← accept "(" then
-      if (← peek).text == ")" then syntaxError (← peek) "nullary alternatives omit parentheses in declarations"
-      payload ← commaList typeRef
-      expect ")"
-    variants := variants.push (tag,payload)
-    unless ← accept "," do break
-  expect "}"
+  let variants ← members true parseVariant
   if variants.isEmpty then parseError name "S_UNSUPPORTED" "empty sums are outside scalar-0"
   return .sum variants
 
