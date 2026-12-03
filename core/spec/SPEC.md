@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.354 / contract 367.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `81102ea666cd2ebdd3ca43965374cbdb1d22ddf7`.
+> **Paired edition 0.1-draft.355 / contract 368.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `eb189069af63f3a047626a602c51eb406a6bc30f`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2919,6 +2919,8 @@ policy selects one schedule from those allowed by the formal model.
 <a id="vc-018"></a>
 ### VC-018 - Errors retain the source cause
 
+The editor resolves a located diagnostic against indexed and open files. It chooses the longest known file name followed by a valid source address, including names with colons, spaces or digits. An open file supplies the URI, text and version used for its diagnostic. [Diagnostic publication](../../proofs/lean/ViveProofs/Diagnostics/Editor/Report.lean)
+
 Native [debug information](../design/debugging.md) maps selected instructions to their authored file and line through specialization. `--debug` retains worker frames except for explicit tail transfers. `--debug-info` permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.
 
 The [language server](../../editors/vive/README.md) resolves visible symbols through checked declarations. With `--project DIR` it uses the package's modules, features, selected implementations and archived contracts. Unsaved editor contents take precedence over disk. A versioned edit proposal does not write the file or buffer. An archive can supply a signature without a navigable definition.
@@ -3103,10 +3105,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/81102ea666cd2ebdd3ca43965374cbdb1d22ddf7/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/eb189069af63f3a047626a602c51eb406a6bc30f/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 81102ea666cd2ebdd3ca43965374cbdb1d22ddf7:core/Vive/Core/Check.lean
+git show eb189069af63f3a047626a602c51eb406a6bc30f:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
