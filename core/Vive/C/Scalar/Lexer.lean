@@ -49,7 +49,7 @@ private def reserved : List String := [
   "sizeof","static","struct","switch","typedef","union","unsigned","void","volatile","while",
   "_Alignas","_Alignof","_Atomic","_Bool","_Complex","_Generic","_Imaginary","_Noreturn",
   "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C","UINT16_MAX",
-  "vv_select","vv_word_min","vv_word_max"]
+  "vv_select","vv_word_min","vv_word_max","vv_clz64","vv_ctz64","vv_clz64_from32"]
 
 /-- Name tokens include C keywords. Only unreserved names name objects. -/
 def identifier (s : String) : Bool :=

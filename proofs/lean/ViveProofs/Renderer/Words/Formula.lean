@@ -28,6 +28,7 @@ theorem arg_value (live : Aligned w addr store slots) (typed : WordArg w x)
 
 def value (slots : Slots) : Formula → Result UInt64
   | .word x => readArg slots x
+  | .zeros side x => do return side.count (← readArg slots x)
   | .binary f x y => do return f.eval (← readArg slots x) (← readArg slots y)
   | .select op x y t n => do
     let a ← readArg slots x
@@ -42,6 +43,10 @@ theorem formula_advance (hit : q.code[pc]? = some (.step (f.source dst) yes no))
   | word x =>
     change readArg slots x = .ok n at got
     simp [advance,hit,Formula.source,runOp,got,bind,Except.bind,pure,Except.pure]
+  | zeros side x =>
+    obtain ⟨_,read,got⟩ := Result.bind_ok got
+    cases got
+    simp [advance,hit,Formula.source,runOp,read,bind,Except.bind,pure,Except.pure]
   | binary op x y =>
     obtain ⟨_,left,got⟩ := Result.bind_ok got
     obtain ⟨_,right,got⟩ := Result.bind_ok got
@@ -55,11 +60,28 @@ theorem formula_advance (hit : q.code[pc]? = some (.step (f.source dst) yes no))
     cases got
     cases test : op.eval a b <;> simp [advance,hit,Formula.source,runOp,left,right,u,v,test,bind,Except.bind,pure,Except.pure]
 
+private theorem zeros {get : Lookup} (side : Vive.BitEnd) (read : WordVal get term n) :
+    WordVal get (.wordCount (.full side) term) (side.count n) := by
+  unfold WordVal Eval at read ⊢
+  rw [Expr.eval,read]
+  simp [Helpers.specified,Counter.apply,Counter.side,Counter.parameter,u64_pattern,intWord_nat,Vive.BitCount.correct]
+
 theorem formula_eval (live : Aligned w addr store slots) (typed : f.typed w)
     (expr : f.target w = some e) (found : value slots f = .ok a) :
     ∃ t, Eval ((State.mk store temps).lookup addr) e t a.toNat := by
   cases f with
   | word x => exact ⟨.u64,arg_value live (typed x (.head _)) expr found⟩
+  | zeros side x =>
+    obtain ⟨word,got,eq⟩ := Result.bind_ok found
+    cases eq
+    cases x with
+    | lit v =>
+      cases got
+      cases Option.some.inj expr
+      exact ⟨.u64,eval_literal (word_range _)⟩
+    | reg i =>
+      obtain ⟨_,read,rfl⟩ := Option.map_eq_some'.mp expr
+      exact ⟨.u64,zeros side (arg_value live (typed _ (.head _)) read got)⟩
   | binary op x y =>
     obtain ⟨_,left,found⟩ := Result.bind_ok found
     obtain ⟨_,right,res⟩ := Result.bind_ok found

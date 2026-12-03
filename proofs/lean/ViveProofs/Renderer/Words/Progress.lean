@@ -41,6 +41,9 @@ theorem formula_reads (types : f.typed w) (reads : Typing.Reads g held (f.source
   cases f with
   | word x =>
     exact word_read live (types x (.head _)) (by rintro i rfl; exact ready i (reads.1 i (.head _)))
+  | zeros side x =>
+    obtain ⟨a,got⟩ := word_read live (types x (.head _)) (by rintro i rfl; exact ready i (reads.1 i (.head _)))
+    exact ⟨side.count a,by simp [value,got,bind,Except.bind,pure,Except.pure]⟩
   | binary op x y =>
     have both : Uses held x y := by cases x <;> cases y <;> exact reads.1
     obtain ⟨a,b,left,right⟩ := pair_reads (types x (.head _)) (types y (.tail _ (.head _))) both ready live
@@ -60,7 +63,7 @@ private theorem supplies_formula (h : Supplied held slots) :
     Supplied (Typing.result g (Typing.retire g held (f.source dst)) (f.source dst) true)
       (slots.set! dst (some v)) := by
   cases f with
-  | word x => cases x <;> exact h.write
+  | word x | zeros _ x => cases x <;> exact h.write
   | binary op x y => cases x <;> cases y <;> exact h.write
   | select op x y t n => cases x <;> cases y <;> cases t <;> cases n <;> exact h.write
 
