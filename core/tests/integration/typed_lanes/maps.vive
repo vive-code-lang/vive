@@ -212,6 +212,14 @@ fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
         shifted = (bias >> 16) & 0xffffffff
         dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by)
 
+fn count_prefix(src:bytes, edit dst:mutbytes)
+  for i in 0..(src.len >> 3)
+    x = src.u64le[i *% 8]
+    clz full x
+    x &= 0xffffffff
+    clz low x
+    dst.u16le[i *% 2] = full | (low <<% 8)
+
 family ResizeFields(name, source, dest, stride, step, offset)
   fn name(edit dst:mutbytes, stop:word)
     for i in 0..stop

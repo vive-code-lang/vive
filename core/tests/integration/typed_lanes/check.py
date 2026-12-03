@@ -79,6 +79,12 @@ def map_frames():
         for count in (67, 68):
             yield Frame(name, (), src, (count,), count == 67, bytes(after))
 
+    words = [0, *(1 << i for i in range(64)), 0xfedcba9887654321]
+    src = struct.pack(f"<{len(words)}Q", *words)
+    after = bytes(64 - part.bit_length() for x in words for part in (x, x & 0xffffffff))
+    yield Frame("count_prefix", (src,), bytes(len(after)), (), True, after)
+    yield Frame("count_prefix", (src,), bytes(len(after) - 1), (), False, after[:-2] + b"\0")
+
     words = [0x93f106ad8000ffc0 | k for k in range(65)]
     src = struct.pack(f"<{len(words)}Q", *words)
     for width, count in ((4, 15), (8, 63)):

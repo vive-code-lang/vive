@@ -290,7 +290,7 @@ def main():
         print('capacity constructors: 25 inserts without growth and oversize refusal passed', flush=True)
         for name, births in [('copy', 2), ('grow', 1), ('move-word', 0)]:
             assert check(root, name, (CORE/'bench/collections'/f'{name}.vive').read_text()) == births
-        print('set, displaced-group churn, bounded misses, collection drops, use-after-drop rejection, word shifts, '
+        print('set, displaced-group churn, bounded misses, collection drops, use-after-drop rejection, word shifts and bit counts, '
               'growth, overlapping copies and scalar moves passed', flush=True)
 
 
