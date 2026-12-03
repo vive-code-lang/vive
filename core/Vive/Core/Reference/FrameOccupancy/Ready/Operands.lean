@@ -36,4 +36,16 @@ theorem Matches.byteView (seen : Matches rs args a s) (typed : a[i]!.fits .bytes
   cases shape with
   | @bytes v => exact ⟨v,by simp [readByteView,held,bind,Except.bind,pure,Except.pure]⟩
 
+theorem traverseList (xs : List α) (s : β) {f : α → β → Result (ForInStep β)}
+    (take : ∀ x ∈ xs, ∀ s, ∃ y, f x s = .ok y) :
+    ∃ t, forIn xs s f = .ok t := by
+  induction xs generalizing s with
+  | nil => exact ⟨s,rfl⟩
+  | cons a rest ih =>
+    obtain ⟨b,one⟩ := take a List.mem_cons_self s
+    rw [List.forIn_cons,one]
+    cases b with
+    | done x => exact ⟨x,rfl⟩
+    | yield x => exact ih x (fun y hy => take y (.tail _ hy))
+
 end Vive.Core.Reference.FrameOccupancy.Composition
