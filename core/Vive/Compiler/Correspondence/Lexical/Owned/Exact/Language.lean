@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Signal
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Grants
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Scripts
 import Vive.Compiler.Correspondence.Lexical.Owned.Meaning
 
 /-!
@@ -18,13 +18,11 @@ open Core Reference Marked
 structure Program extends Owned.Program where
   contracts : Contracts
 
-def Program.plan (p : Program) (name : String) : Option Protocol := do
-  let decl ← p.source name
-  let frame ← (Body.interface decl).toOption
-  let roles := loans decl frame
-  let interpret := if roles.isEmpty then Body.Script.protocol else withGrants roles
-  let body ← (Body.read decl p.records .phases interpret).toOption
-  return interpret body.ports 0 body.script
+def Program.scripts (p : Program) (name : String) : Option Scripts := do
+  Scripts.read (← p.source name) p.records
+
+def Program.plan (p : Program) (name : String) : Option Protocol :=
+  (p.scripts name).map fun s => s.protocol (p.contracts name)
 
 def Program.Next (p : Program) (name : String) (args : Slots) (earlier : List Exchange) (point : Observation) :=
   ∃ body, p.plan name = some body ∧ asks p.contracts (p.contracts name) args body earlier point

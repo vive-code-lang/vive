@@ -15,16 +15,22 @@ def forms (g : Env) (op : Op) := decide (Applicable g op ∧ Check.Produces g op
 
 def FormedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  LinkedBody q ∧ MergeableFrame g.slots (entry g) ∧ Every q.code (forms g)
+  LinkedBody q ∧ MergeableFrame g.slots (entry g) ∧ Every q.code (forms g) ∧ AggregateBody g q.code
 
 theorem formed_plan (p : Checked) (q : CheckedProc) (a b : CallFrame.Plan) :
-    FormedBody p q a = FormedBody p q b := rfl
+    FormedBody p q a = FormedBody p q b := by
+  have same : localRegistry (env p q.decl a) = localRegistry (env p q.decl b) := rfl
+  simp only [FormedBody,AggregateBody,same]
+  rfl
 
 instance : Decidable (FormedBody p q plan) := by unfold FormedBody; infer_instance
 
 theorem FormedBody.instruction {pc : Nat} (h : FormedBody p q plan) (op_ : q.code[pc]? = some (.step op y n)) :
     Applicable (env p q.decl plan) op ∧ Check.Produces (env p q.decl plan) op :=
-  of_decide_eq_true (h.2.2 _ _ _ _ op_)
+  of_decide_eq_true (h.2.2.1 _ _ _ _ op_)
+
+theorem FormedBody.aggregate {pc : Nat} (h : FormedBody p q plan) (op_ : q.code[pc]? = some (.step op y n)) :
+    AggregateSite (env p q.decl plan) op := h.2.2.2.site op_
 
 private theorem home_mergeable (s : Slot) :
     Check.Mergeable (Admission.home s) n v ↔ Check.Mergeable s n v := by
@@ -80,7 +86,7 @@ private theorem FormedBody.uniform (ok : FormedBody p q plan) (sent : Issued q c
   · intro pc s op r y n at_ raw map
     exact links.feasible sent ok.1.2.1 best (uniform_fact at_) r raw map
   intro pc s op r y n row held a b _ _ map _ ran
-  exact ok.1.action sent links r map (ok.instruction map).1 s row ran
+  exact ok.1.action sent links r map (ok.instruction map).1 (ok.aggregate map) s row ran
 
 theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt.vacancy)
     (fetch : code[pc]? = some ins) (next : Next g pc pt ins k out) :

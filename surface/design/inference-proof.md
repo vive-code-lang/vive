@@ -622,12 +622,20 @@ ordinary body can spell `!{}` to promise that it contains no task
 scope and calls no function requiring spawn. Its callers still need
 the published grant. A separate implementation that declares spawn
 requires a shared signature authorizing it. `Implementation.shared_iff`
-characterizes this pairing. `linked_implementation` and
-`linked_implements` give both promises on the checked row when the
-linked unit enters the pipeline. `Honors.callers` covers every finite
-call path, including paths through a recursive component.
-[Linked bounds](../../proofs/lean/ViveProofs/Effects/Package/Implementation/Link.lean) ·
-[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+characterizes this pairing. `Honors.callers` covers every finite call
+path, including paths through a recursive component.
+`Claims.input_pairs` takes successful manifest loading and compilation
+with syntax retention. For each concrete public signature and matching
+separate statement body in the acquired files, it locates the actual
+checked row in the returned index. That row has the source file’s path,
+the body’s lexical task scopes, the header’s grant and the narrower
+implementation limit if present. `Claims.isolated` traces forwarding
+requests to their source declarations. The loader’s unique claim for
+the physical procedure prevents another request from replacing its
+body. The proof includes frame companions and archived numeric schemes.
+[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean) ·
+[Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
+[Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
 
 For each successfully collected package unit, `Collection.collected`
 identifies every new procedure header and forwarding request in source

@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Marked.Ops
 import Vive.Compiler.Correspondence.Marked.Items
 import Vive.Compiler.Correspondence.Marked.Text
 import Vive.Compiler.Correspondence.Marked.Retention
+import Vive.Compiler.Correspondence.Marked.WordReturns
 import Vive.Compiler.Correspondence.Marked.Round
 import Vive.Compiler.Correspondence.Marked.Suggest
 
@@ -174,7 +175,8 @@ private theorem Valid.item (site : q.code[pc]? = some (.step (.exchange buf (.li
 
 private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types args []) yes no))
     (actuals : binds (Registers.actuals regs args) inputs)
-    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i (scope.retains name args.length)) facts (next bit)) :
+    (rest : ∀ bit, scope.possible name bit → Valid turn scope q (if bit then yes else no) (i+1) (regs.resume args i (scope.retains name args.length))
+      (scope.informed name args.length i bit facts) (next bit)) :
     Valid turn scope q pc i regs facts (.call (.procedure name) inputs next) true := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known _ path run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, Operation.call.injEq]
@@ -198,7 +200,12 @@ private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types a
           first
           | exact Scope.preserved admitted (by assumption) (by assumption) (by simpa using retained)
           | rw [Scope.nativeUntracked admitted (by assumption) (by assumption)] at retained
-            contradiction)) known tail)
+            contradiction))
+        (Scope.replyFacts known reply (by
+          first
+          | exact Scope.limitNative admitted (by assumption) (by assumption)
+          | have info := Scope.limitLocal admitted (by assumption) (by assumption) (by assumption)
+            simpa using info)) tail)
 
 private theorem Valid.free : Valid turn scope q pc i regs facts .free fresh := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted _ _ _ _ _ _
@@ -253,7 +260,7 @@ private def checkCall (visit : Visit turn scope q) (index : Nat) (regs : Registe
       if owned : binds (regs.actuals args) inputs then do
         let after := regs.resume args index (scope.retains name args.length)
         let valid ← branches (scope.possible name) fun b =>
-          visit (if b then yes else no) (index+1) after facts (next b)
+          visit (if b then yes else no) (index+1) after (scope.informed name args.length index b facts) (next b)
         return ⟨by subst expected; exact Valid.call site owned valid.down⟩
       else .error s!"PC {pc}: '{name}' receives a different value"
     else .error s!"PC {pc}: expected '{expected}', reached '{name}'"

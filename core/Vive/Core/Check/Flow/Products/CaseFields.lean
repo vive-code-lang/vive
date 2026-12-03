@@ -53,7 +53,7 @@ theorem Schema.tagged (schema : Schema g) (bound : Bounded g dst ids)
   obtain ⟨f,member,eq⟩ := each_ i hit
   have pos := schema.scoped (bound.2 i hit) origins_ owns
   rw [←eq] at pos ⊢
-  exact Typing.Nominal.variantSingle schema.nominal schema.anchors mem flags host single member subst pos
+  exact Typing.Nominal.variantSingle schema.nominal mem flags host single member subst pos
 
 theorem Tagged.direct (tagged : Tagged g dst ids) (slot : g.roots i = some (.exact parent none)) :
     Typing.Position g s dst j i (.exact parent none) := by

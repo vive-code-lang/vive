@@ -76,7 +76,7 @@ theorem Family.backwardAt (family : Family prog g) (seen : Observes g ctx.policy
       simpa [Marked.effects,Marked.interactions,Marked.releases,Marked.releaseAt,same] using ih done member (past.step fetch ran)
     | primitive ok =>
       have next := ih done member (past.step fetch ran)
-      cases changed (primitive ok) past.reached.words ran with
+      cases changed (primitive ok) past.reached.inert ran with
       | silent _ no eq => simpa [no,eq] using next
       | release mark live events mem =>
         exact .release (member.dropped family.aligned past fetch mark live) (by simpa [events,mem] using next)

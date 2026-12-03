@@ -33,9 +33,13 @@ theorem Hidden.public {f : Member} {k : String} (h : Hidden names m out) (pub : 
   cases Catalog.Entry.member.inj eq
   cases (private_ _ mem).1.symm.trans pub
 
-private theorem registered (m : Interface) (name : String) :
-    Catalog.Extends m [] {m with privateFinalizers := m.privateFinalizers.push name} :=
-  Catalog.untouched rfl rfl (fun _ => rfl)
+private theorem registered (m : Interface) (name : String) (entry : ∃ f, m.members[name]? = some f ∧ f.public = false) :
+    Catalog.Extends m [] {m with privateFinalizers := m.privateFinalizers.push name} := by
+  refine Catalog.untouched rfl rfl (fun _ => rfl) (fun ok => ⟨ok.1,?_⟩)
+  intro n mem
+  rcases Array.mem_push.mp mem with old|eq
+  · exact ok.2 n old
+  · subst n; exact entry
 
 theorem added (read : addFinalizer names path m d = .ok out) : Hidden names m out := by
   unfold addFinalizer at read
@@ -51,7 +55,8 @@ theorem added (read : addFinalizer names path m d = .ok out) : Hidden names m ou
       have extent := Catalog.inserted ins
       have prior := (Signatures.Loading.inserted ins).2.2.2
       have requested : d.name.text ∈ names := Std.HashSet.mem_iff_contains.mpr (Bool.and_eq_true_iff.mp enabled).1
-      exact ⟨[f],extent.append (registered mid d.name.text),by simp [prior,f],by simp [f,requested]⟩
+      have hidden := registered mid d.name.text ⟨f,by simp [prior,f],rfl⟩
+      exact ⟨[f],extent.append hidden,by simp [prior,f],by simp [f,requested]⟩
     · cases read; exact .refl
   · cases read; exact .refl
 

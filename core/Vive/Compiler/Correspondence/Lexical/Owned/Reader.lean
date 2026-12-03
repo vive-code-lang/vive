@@ -91,7 +91,7 @@ theorem Certificate.backward (cert : Certificate catalog p named name)
     (inputs : Inputs p.records cert.worker.decl args) (provider : Provider.Supplies p oracle (Typed.Reply p.records))
     (run : Provider.Execution p policy oracle (Machine.frame cert.worker args) [] m h (.returned ok slots) n k) :
     Produces (program catalog named p.records) (External p policy oracle) name args m h ok slots n k :=
-  cert.checked.backward (cert.available.words cert.typed cert.selected inputs provider)
+  cert.checked.backward (cert.available.inert cert.typed cert.selected inputs provider)
     (by simp [-Checked.findProc?_eq,Machine.findProc,cert.selected]) cert.authored inputs.arity run
 
 end Vive.Compiler.Correspondence.Lexical.Owned

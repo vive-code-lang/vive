@@ -7,6 +7,9 @@ import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
+import ViveProofs.CoreSyntax.Protocol.Resolve
+import ViveProofs.CoreSyntax.Protocol.Profile
+import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -136,6 +139,21 @@ to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Protocol.lower_iff` gives the exact qualified spellings, operands
+and imports for all 16 standard channel, publication and transaction
+operations. `Protocol.resolve_iff` proves dispatch through the actual
+Core opcode reader, and `instruction_iff` includes the continuation
+and physical label targets.
+`Protocol.grants_iff` recognizes exactly the permutations of the
+canonical inspected grant list with the needed library imports.
+`roundtrip` and `exact_identity` connect the inspector to its reader.
+`Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
+and protocol sides, including the implicit left side. `capabilities_iff`
+characterizes all three boundaries of a physical signature. In a
+lexical header `Authority.success` and `refusal` recover exactly the
+input grants on inherited exits without extra markers. `Linked.Worker.authority`
+carries these judgments for the prepared source of each typed worker.
+
 `Layouts.Index.signatures_grounded` finds the declared slot or first
 non-vacant typed exit for every signature seed used by physical type
 inference. `Index.selected_iff` identifies the precise declaration
@@ -224,9 +242,9 @@ and `Ebnf.control_included` give derivations of the shown instruction
 forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
 `Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
 alternatives to their concrete representations. `Ebnf.source_type` and
-`Ebnf.typed_slot` derive every accepted angle-bracket spelling with
-whitespace removed. `Ebnf.rendered_type` covers all canonicalized
-types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
+`Ebnf.typed_slot` derive every accepted spelling with whitespace
+removed, including dotted slice constructors at any depth.
+`Ebnf.rendered_type` covers all canonicalized types. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
 
 `Physical.Nominal.header_iff` covers record, resource, variant, host
@@ -238,6 +256,15 @@ recovers the original words. `collection` gives source order and
 unique names for the complete linked inventory, and
 `Collection.member_iff` recovers the original module and declaration
 associated with a typed record.
+`declaration_iff` characterizes the complete typed declaration with
+ordered lexical fields, variant cases or interface members. Product
+fields are initialized and distinct. `Fields.origin` recovers the
+name and type of each field from its source token, and
+`Read.visible` gives the ordered readable subset. `Read.alignment`
+recovers a decimal power of two from the originating clause.
+`Read.variant` gives the nonempty, distinct tag sequence and its
+payloads. `linked_host` identifies the presence of a borrowed host
+record directly from the original headers.
 
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the
@@ -274,4 +301,12 @@ parameters, concrete arguments and open receiver positions. `collected`
 and `member_iff` relate the published binding list pointwise to its
 original module paths and headers. `Linked.RowKind.inventory` gives the
 source order of aliases, layout families, bytefields and bindings.
+`Ebnf.MethodRules.method_iff` and `.signature_iff` characterize
+acceptance by the physical method and signature readers through
+the linked storage EBNF. Each clause occupies one terminal group.
+`ProcedureLine.flatten` recovers the complete source words and newline.
+The grouping splits on the first standalone `ok` and subsequent `err`,
+and the method name must denote a declaration. `MethodRules.binding_iff`
+adds the EBNF derivation to the resolved binding. `Reference.readMethod`
+and `.readBinding` produce these certificates from the parsed headers.
 -/

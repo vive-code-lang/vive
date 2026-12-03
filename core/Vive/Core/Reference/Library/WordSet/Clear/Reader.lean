@@ -34,7 +34,7 @@ def env (b) (x : Input b) : Env Mark Data where
   memory _ := x.val.mem
   units := x.val.t.cap
 abbrev world (b) := World.structured (env b)
-private theorem value (x : Input b) : (cleared b).value (env b x) = (table x.val.t).owner := by
+theorem value (x : Input b) : (cleared b).value (env b x) = (table x.val.t).owner := by
   cases b
   · rfl
   · obtain ⟨s,d⟩ := skipped x.val.t x.val.valid (of_decide_eq_true x.property)
@@ -72,7 +72,7 @@ private theorem test (x : Input b) : IR.Cmp.eq.eval x.val.t.len.toUInt64 0 = b :
     apply Bool.eq_iff_iff.mpr
     simp only [IR.Cmp.eval,beq_iff_eq,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' fit,UInt64.toNat_zero,classify,decide_eq_true_eq]
   exact h.trans x.property
-private def paths [DecidableEq Instr] (p : Checked) : Cases spec Bool Mark Part p where
+def paths [DecidableEq Instr] (p : Checked) : Cases spec Bool Mark Part p where
   all := [true,false]
   covers := by decide
   world := world

@@ -16,14 +16,14 @@ open C.Views.Runtime (Environment Active)
 open ABI (Caller)
 variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 
-structure Certificate (s : Supplied.Snapshot o) (root : String) (req : Compiler.Rendered.Request) (fmt : Format) (op : Operation) where
+structure Certificate (s : Supplied.Snapshot o) (root : String) (req : Compiler.Rendered.Request) (fmt : Format) (op : Operation) (profile : Option Bool := none) where
   model : Libraries.Endian.Certificate s root fmt op
-  code : Code req model.entry
+  code : Code req model.entry profile
 
-def certify (s : Supplied.Snapshot o) (root : String) (req : Compiler.Rendered.Request) (fmt : Format) (op : Operation) :
-    Result (Certificate s root req fmt op) := do
+def certify (s : Supplied.Snapshot o) (root : String) (req : Compiler.Rendered.Request) (fmt : Format) (op : Operation)
+    (profile : Option Bool := none) : Result (Certificate s root req fmt op profile) := do
   let model ← Libraries.Endian.certify s root fmt op
-  return ⟨model,← Services.inspect req model.entry⟩
+  return ⟨model,← Services.inspect req model.entry profile⟩
 
 def kinds (op : Operation) : List C.Views.Kind := .bytes (op=.write) :: .word :: if op=.read then [] else [.word]
 
@@ -37,7 +37,7 @@ def updated (fmt : Format) (h : Caller) (m : Memory) := Library.Endian.written f
 def digits (fmt : Format) (h : Caller) (m : Memory) := contents fmt (view h) (data h).toNat (width h).toNat m
 
 namespace Certificate
-variable (c : Certificate s root req fmt op) {h : Caller} {m : Memory} {env : Environment}
+variable (c : Certificate s root req fmt op profile) {h : Caller} {m : Memory} {env : Environment}
 
 abbrev wrapper := c.code.header.wrapper
 
@@ -92,13 +92,13 @@ theorem short (ok : ABI.Supplied c.wrapper h m) (valid : good h) (small : ¬ roo
   c.publish rt active macros ok (c.model.short _ valid small)
 
 omit rt active in
-theorem wide (c : Certificate s root req fmt .write) (rt : C.Views.Runtime.Checked env.clang header)
+theorem wide (c : Certificate s root req fmt .write profile) (rt : C.Views.Runtime.Checked env.clang header)
     (active : Active env h.bigEndian header) (macros : C.Scalar.Helpers) (ok : ABI.Supplied c.wrapper h m)
     (valid : good h) (enough : room h) (large : ¬ fits h) : c.Publishes env header macros h m m 1 1 :=
   c.publish rt active macros ok (c.model.wide _ valid enough large)
 
 omit rt active in
-theorem read (c : Certificate s root req fmt .read) (rt : C.Views.Runtime.Checked env.clang header)
+theorem read (c : Certificate s root req fmt .read profile) (rt : C.Views.Runtime.Checked env.clang header)
     (active : Active env h.bigEndian header) (macros : C.Scalar.Helpers) (ok : ABI.Supplied c.wrapper h m)
     (valid : good h) (enough : room h) :
     c.Publishes env header macros h m m 0 (number fmt h m).toUInt64 ∧ number fmt h m < 2^64 := by
@@ -106,7 +106,7 @@ theorem read (c : Certificate s root req fmt .read) (rt : C.Views.Runtime.Checke
   exact ⟨c.publish rt active macros ok out,cap⟩
 
 omit rt active in
-theorem write (c : Certificate s root req fmt .write) (rt : C.Views.Runtime.Checked env.clang header)
+theorem write (c : Certificate s root req fmt .write profile) (rt : C.Views.Runtime.Checked env.clang header)
     (active : Active env h.bigEndian header) (macros : C.Scalar.Helpers) (ok : ABI.Supplied c.wrapper h m)
     (valid : good h) (enough : room h) (fit : fits h) :
     c.Publishes env header macros h m (updated fmt h m) 0 (width h) ∧

@@ -43,13 +43,13 @@ theorem payload (reply : Document.Delivery w a m out (some [tag,x]) answer heap)
 variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 variable {env : Environment} {h : Caller}
 
-private theorem first (c : Certificate s root req fmt op) :
+private theorem first (c : Certificate s root req fmt op profile) :
     C.Views.Region.view 0 (op=.write) ∈ c.wrapper.regions := by
   apply ABI.member
   rw [←List.getElem?_map,c.layout.1]
   rfl
 
-private theorem agrees (c : Certificate s root req fmt op) (ok : ABI.Supplied c.wrapper a m)
+private theorem agrees (c : Certificate s root req fmt op profile) (ok : ABI.Supplied c.wrapper a m)
     (reply : Document.Delivery c.wrapper a m out value answer heap)
     (second : ABI.Valid n (b.view 0)) (same : Reuses a heap b n) (enough : room a) :
     number fmt b n = number fmt a out := by
@@ -72,7 +72,7 @@ private theorem live (valid : ABI.Valid m (a.view 0)) (ok : good a) (enough : ro
   (backed valid).nonempty (Nat.lt_of_lt_of_le ok.1 enough)
 
 variable {readRoot writeRoot : String}
-variable (writer : Certificate s writeRoot writeReq fmt .write) (reader : Certificate s readRoot readReq fmt .read)
+variable (writer : Certificate s writeRoot writeReq fmt .write writeProfile) (reader : Certificate s readRoot readReq fmt .read readProfile)
 variable (rt : C.Views.Runtime.Checked env.clang header) (one : Active env a.bigEndian header)
 variable (two : Active env b.bigEndian header) (macros : C.Scalar.Helpers)
 include rt one two

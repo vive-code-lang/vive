@@ -53,16 +53,16 @@ private def reader [DecidableEq Instr] (p : Checked) (b : Bool) : Reader (env fa
         some ⟨true,f.set! i .vacant,1,fun x => release x f h⟩ else none
     | _,_ => none
 
-private def check [DecidableEq Instr] (p : Checked) : Flow.Check scheme p :=
-  ⟨[false,true],by intro s; cases s <;> decide,reader p,sound⟩
+private def check [DecidableEq Instr] (p : Checked) (keep : Bool) : Flow.Check (scheme keep) p :=
+  ⟨[false,true],by intro s; cases s <;> decide,reader p,sound keep⟩
 
-private theorem disposes (h : VacantLocals proc 2) (c : Flow.Proof scheme.invariant p proc) (r : Context) :
+private theorem disposes (h : VacantLocals proc 2) (c : Flow.Proof (scheme false).invariant p proc) (r : Context) :
     Returns p r.policy (c.rate*(releaseCost r.d+1)) (Machine.frame proc #[some r.d.owner]) r.mem true
       #[none] (releaseMem r) := by
   rw [Machine.frame,entry_vacant_locals h]
   exact c.runs ⟨_,choose r⟩
 
-private def summary (h : VacantLocals proc 2) (c : Flow.Proof scheme.invariant p proc) :
+private def summary (h : VacantLocals proc 2) (c : Flow.Proof (scheme false).invariant p proc) :
     Summary (env true b) p (entry (env true b) proc receive) 0 :=
   ⟨true,#[.vacant],1,⟨c.rate,c.rate⟩,false,fun x => by
     have run := disposes h c x.val
@@ -70,9 +70,20 @@ private def summary (h : VacantLocals proc 2) (c : Flow.Proof scheme.invariant p
 
 def disposal [DecidableEq Instr] (p : Checked) (b : Bool) : Summarize (env true b) p := fun proc f m => do
   if h : f = receive ∧ m = 0 ∧ VacantLocals proc 2 then
-    let c ← (check p).certify? proc
+    let c ← (check p false).certify? proc
     return h.1 ▸ h.2.1 ▸ summary h.2.2 c
   none
+
+private def recovers (h : VacantLocals proc 1) (c : Flow.Proof (scheme true).invariant p proc) :
+    Implementation closeAll p proc where
+  cost := ⟨c.rate,c.rate⟩
+  executes r := by
+    change Returns p r.policy (c.rate+c.rate*releaseCost r.d) (Machine.frame proc (Close.params r.d))
+      r.mem true (out true r) r.mem
+    rw [Machine.frame,entry_vacant_locals h,Nat.add_comm,←Nat.mul_succ]
+    exact c.runs ⟨_,choose r⟩
+def closeAll? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Implementation closeAll p proc) :=
+  if h : VacantLocals proc 1 then ((check p true).certify? proc).map (recovers h) else none
 
 end Dispose
 

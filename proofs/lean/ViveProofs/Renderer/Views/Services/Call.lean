@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Entry
 import ViveProofs.Renderer.Views.Document.Packets
-import ViveProofs.Renderer.Views.ABI.Linked
+import ViveProofs.Renderer.Views.ABI.Profile
 import Vive.Core.Reference.Fuel
 
 /-! A functional library certificate determines the complete reply
@@ -15,27 +15,38 @@ open Compiler.Rendered (Request)
 open Renderer.Optimization (Completed)
 variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 
-abbrev Code (req : Request) (e : Libraries.Entry s root) := Artifact req e.graph root e.translation.input.program
+abbrev Code (req : Request) (e : Libraries.Entry s root) (profile : Option Bool := none) :=
+  Artifact req e.graph root e.translation.input.program profile
 
-def inspect (req : Request) (e : Libraries.Entry s root) : Result (Code req e) :=
-  Views.inspect req e.graph root e.translation.input.program
+def inspect (req : Request) (e : Libraries.Entry s root) (profile : Option Bool := none) : Result (Code req e profile) :=
+  Views.inspect req e.graph root e.translation.input.program profile
 
-theorem original {e : Libraries.Entry s root} (a : Code req e) : a.original = e.proc :=
+theorem original {e : Libraries.Entry s root} (a : Code req e profile) : a.original = e.proc :=
   Option.some.inj (a.selected.symm.trans e.found)
 
-theorem issued {e : Libraries.Entry s root} (a : Code req e) : (s.compile.bind fun i => req.emit i.program root) = .ok a.product := by
+theorem issuedWith {e : Libraries.Entry s root} (a : Code req e profile) :
+    Compiler.Rendered.Views.Profile.output profile (s.compile.bind fun i => req.emit i.program root) = .ok a.product := by
   simp only [e.translation.compiled,Except.bind]
   exact a.generated
+
+theorem issued {e : Libraries.Entry s root} (a : Code req e) : (s.compile.bind fun i => req.emit i.program root) = .ok a.product :=
+  issuedWith a
 
 /-- There is a finite public result. Every completed invocation
     delivers the specified words and source memory, including
     the exact byte writes for pointer result publication. -/
-structure Delivered (a : Artifact req graph root origin) (env : Environment) (header : String) (macros : C.Scalar.Helpers)
-    (h : Caller) (m final : Memory) (answer : Option (List UInt64)) : Prop where
-  defined : ∀ fuel, ABI.linked a.product env header macros fuel h m.regions ≠ .undefined
-  completes : ∃ n reply heap, ∀ fuel ≥ n, ABI.linked a.product env header macros fuel h m.regions = .returned reply heap
-  replies : ∀ {fuel reply heap}, ABI.linked a.product env header macros fuel h m.regions = .returned reply heap →
-    Document.Delivery a.header.wrapper h m final answer reply heap
+structure Delivered (a : Artifact req graph root origin profile) (env : Environment) (header : String) (macros : C.Scalar.Helpers)
+    (h : Caller) (m final : Memory) (answer : Option (List UInt64))
+    (run : Nat → ABI.Result := fun fuel => ABI.linked a.product env header macros fuel h m.regions) : Prop where
+  defined : ∀ fuel, run fuel ≠ .undefined
+  completes : ∃ n reply heap, ∀ fuel ≥ n, run fuel = .returned reply heap
+  replies : ∀ {fuel reply heap}, run fuel = .returned reply heap → Document.Delivery a.header.wrapper h m final answer reply heap
+
+theorem Delivered.configured {a : Artifact req graph root origin (some fast)} (d : Delivered a env header macros h m final answer)
+    (rt : Active env h.bigEndian header) (matches_ : C.Preprocessor.Speed.enabled rt.source.macros = fast)
+    (original : req.emit origin root = .ok raw) :
+    Delivered a env header macros h m final answer (fun fuel => ABI.configured raw env header macros fuel h m.regions) := by
+  simpa only [ABI.configured_eq rt matches_ original a.toEmission] using d
 
 private theorem same (left : Completed g q pol xs m val after_) (right : Completed g q pol xs m out final) :
     val = out ∧ after_ = final := by
@@ -48,7 +59,7 @@ variable {env : Environment} {h : Caller} (rt : C.Views.Runtime.Checked env.clan
 variable (active : Active env h.bigEndian header) (macros : C.Scalar.Helpers)
 include rt active
 
-theorem completed (a : Artifact req graph root origin) (ok : ABI.Supplied a.header.wrapper h m)
+theorem completed (a : Artifact req graph root origin profile) (ok : ABI.Supplied a.header.wrapper h m)
     (done : Completed graph a.original policy (h.logical a.header.wrapper.outputs.length) m obs final) :
     Delivered a env header macros h m final (Document.packet a.header.wrapper obs) := by
   obtain ⟨n,r,y,run,_⟩ := ABI.returns a rt macros ok done
@@ -64,7 +75,7 @@ theorem completed (a : Artifact req graph root origin) (ok : ABI.Supplied a.head
   obtain ⟨rfl,rfl⟩ := same seen done
   exact Document.deliver effect ok.admitted
 
-theorem resultAt {e : Libraries.Entry s root} (a : Code req e)
+theorem resultAt {e : Libraries.Entry s root} (a : Code req e profile)
     (src : Libraries.ResultAt e policy cost args m status out final) (ok : ABI.Supplied a.header.wrapper h m)
     (slots : h.logical a.header.wrapper.outputs.length = args) (width : out.size = e.proc.decl.args.length) :
     Delivered a env header macros h m final (Document.packet a.header.wrapper (some (status,out.toList))) := by
