@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Peeling.Unit
-import Vive.C.Scalar.Header.SignedShift
+import Vive.C.Scalar.Header.WordHelper
 import ViveProofs.Renderer.Peeling.Required
 import ViveProofs.Renderer.Control.Program
 
@@ -20,8 +20,8 @@ theorem cells (p : Pair h c) : c.storage xs = h.storage xs := by
   unfold Worker.storage Worker.vars
   rw [p.params,p.locals]
 
-theorem helpers (p : Pair h c) (linked : SignedShift.Linked defs c.shifts) : SignedShift.Linked defs h.shifts :=
-  List.all_eq_true.mpr fun _ hit => List.all_eq_true.mp linked _ (p.shifts hit)
+theorem helpers (p : Pair h c) (linked : WordHelper.Linked defs c.helpers) : WordHelper.Linked defs h.helpers :=
+  List.all_eq_true.mpr fun _ hit => List.all_eq_true.mp linked _ (p.helpers hit)
 
 theorem resolver (link : Units hs cs) (sym : String) :
     Workers (Worker.resolve hs sym) (Worker.resolve cs sym) := by
