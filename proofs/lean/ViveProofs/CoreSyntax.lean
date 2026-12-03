@@ -223,6 +223,12 @@ grants of the worker passed to compiler configuration correspond exactly
 to the written markers and explicit exit inheritance. `AuthoredWorker.libraries` gives the exact imports and their leading
 position in declaration order. `AuthoredWorker.required` locates the
 source import of any protocol used at a worker boundary.
+`Call.Permissions.limit_iff` gives the exact effect, operand and field
+selection of every restricted call. `reparse` preserves the policy under
+any new operand names after canonical numeric rendering. `Ebnf.PermitRule.syntax_iff`
+and `Restricted.terminals_iff` identify the packed words of the maintained
+permit grammar, and `Reference.readLimit` resolves their operand paths.
+
 `Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
 and protocol sides, including the implicit left side. `capabilities_iff`
 characterizes all three boundaries of a physical signature. In a
