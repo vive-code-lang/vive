@@ -164,6 +164,8 @@ static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
 #undef LABEL
 ```
 
+Code names resolve after static row substitution. For example, inside `static for shade in [Red, Blue]`, `Color::{shade}` refers to each named color. One member name may combine several substitutions and literal text.
+
 ## Build two clients of one library
 
 The [application manifest](../tests/integration/packages/application/vive.toml) exports both the guarded and direct clients of `wire`. Build the archive and header together.

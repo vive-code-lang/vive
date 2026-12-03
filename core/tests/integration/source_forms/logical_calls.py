@@ -304,6 +304,23 @@ fn caller(x) -> low high original
         assert observe(fn, 7) == (7, 12, 7)
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """codes Op
+  compare_lt compare_le
+end
+codes Relation
+  LessEqual Less
+end
+places: word
+fn caller(tag) -> op relation strict
+  static for (suffix, kind, first) in [(lt, Less, Op::compare_lt), (le, LessEqual, Op::compare_lt)]
+    if tag == Op::compare_{suffix}
+      return tag, Relation::{kind}, tag == first
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (0, 1, 1)
+        assert observe(fn, 1) == (1, 0, 0)
+
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         (work / "family.vive").write_text("""family Check(name)
   fn name x:word -> y:word

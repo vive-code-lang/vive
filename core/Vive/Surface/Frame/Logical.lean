@@ -530,16 +530,18 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
-def Header.expressionBody (h : Header) (path : String) : Except String (Array Token) := do
+private def prepareBody (path : String) (tokens : Array Token) (codes : Codes) := do
+  let expanded ← expandStatic path (placeCalls tokens)
+  layout path (← codes.resolve path expanded)
+
+def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
     else #[s.token "return"] ++ h.expression
-  layout path (← expandStatic path (placeCalls (body.push (s.token "<eof>"))))
+  prepareBody path (body.push (s.token "<eof>")) codes
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (codes : Codes := {}) : Except String (Array Token) := do
-  if h.expression.isEmpty then do
-      let tokens ← codes.resolve path (← lexFrame path source firstLine)
-      layout path (← expandStatic path (placeCalls tokens))
-    else ({h with expression := ← codes.resolve path h.expression} : Header).expressionBody path
+  if h.expression.isEmpty then prepareBody path (← lexFrame path source firstLine) codes
+  else h.expressionBody path codes
 
 end Vive.Surface.Frame.Logical
