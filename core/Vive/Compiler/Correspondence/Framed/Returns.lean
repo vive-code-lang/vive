@@ -8,11 +8,6 @@ import Vive.Compiler.Correspondence.Framed.Tuples
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
 
-private def checkpoint (site : Site) : Read String := do
-  let tag ← label
-  mark site tag
-  return tag
-
 private structure Held where
   destination : String
   place : String
@@ -56,7 +51,7 @@ private def returned (site : Site) (ok : Bool) (es : List Expr) : Read (Returned
   let some exits := (← read).source.body.logical | throw "expected logical return"
   let out := exitNames exits ok
   let s ← get
-  let scope := ExitScope.mk s.scope.names s.types
+  let scope : ExitScope := ⟨s.scope.names,s.types⟩
   let values ← (← stage site out es).mapM (Held.publish site)
   if h : values.map ReturnedPlace.destination = out ∧ es.length = values.length ∧ scope.Agrees es values then
     let last ← label

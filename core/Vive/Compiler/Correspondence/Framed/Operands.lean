@@ -195,7 +195,7 @@ private def aliasesPlace : Expr → Bool
   | .call n _ => ["word", "Word"].contains n.text
   | _ => false
 
-private def scalarType? (place : String) : Read (Option String) := do
+def scalarType? (place : String) : Read (Option String) := do
   let some ty ← typeOf place | return none
   if ["word", "bool", "u8"].contains ty || (← fixed ty) || (← floating ty) then return some ty
   return none

@@ -10,6 +10,7 @@ import ViveProofs.Libraries.WordDeque.Reserve
 import ViveProofs.Libraries.WordDeque.Insert
 import ViveProofs.Libraries.WordDeque.Remove
 import ViveProofs.Libraries.WordDeque.Rotate
+import ViveProofs.Libraries.WordDeque.Contiguous
 import ViveProofs.Libraries.Module
 
 /-! Functional contracts for the declared word-deque interface. -/

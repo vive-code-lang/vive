@@ -53,3 +53,26 @@ The inputs can overlap. An entry in a standalone file, a package and a provider 
 A certificate witnesses the [combined contract](../README.md#what-a-certificate-guarantees) for that entry. Its resource conclusions require valid inputs and funding. The selected graph may also rely on a provider contract. The report lists these leaves and the runner's dispatch mode. Each optional compiler claim has its own applicability and status. An `unsupported` claim records where the reader stopped. A counterexample would require an observed execution that violates the stated property. Use `make proof` for the kernel and axiom audit.
 
 The [grammar query](CensusGrammar.lean) checks one sentence per admitted file or library client, using the corpus revision's [Surface grammar](../../../surface/spec/grammar.ebnf). The profile comes from the production header. The logical profile also contains physical Core files. We count local authored and raw Core bodies using the compiler's retained catalog, then record a separate outcome for logical inputs containing only raw Core and inputs without a body. The summary groups logical inputs containing both types of body separately. Recognition means the token stream has a derivation under the `program` rule. Per-entry certification additionally depends on typing, selection and execution evidence.
+
+## Search possible single-file providers
+
+A standalone file can require a provider that its test metadata leaves implicit. To find possible bindings, start with a completed archive that includes the standalone files and documented client contexts. Supply it to a compiler with the `Coverage.ProviderSource` API.
+
+```sh
+tool=proofs/lean/tools/census.py
+python3 "$tool" run /tmp/supplied.tar.xz --compiler /path/to/compiler --discover /tmp/before.tar.xz
+tar -xOf /tmp/supplied.tar.xz fixture/discovery/summary.json
+python3 "$tool" run /tmp/supplied-after.tar.xz --compiler /path/to/after --repeat /tmp/supplied.tar.xz
+```
+
+Each candidate client had a standalone admission diagnostic in the first archive and no successful context using that file as the entry source. Generated forwarding clients have their own entry text. The search uses the initial Git sources and applications. `--select` selects client paths. Each file from the initial standalone cohort is tried as a potential Core provider. The ordinary Surface loader first captures the client's lexical graph. The provider loader then admits each library and binds each captured client against it. This gives the complete set of successful single-file choices for those client captures and that provider path list. A binding can supply a module's dependencies through its imports. The `trial` context records the exact chosen provider. These are possible configurations, and several can supply one source. Provider contracts and any native leaves are specific to that choice. [Discovery reader](CensusProviders.lean)
+
+The result contains the ordinary per-entry and module proofs for every admitted pair. Under `fixture/discovery/`, `captures.json` gives each capture diagnostic or the module paths it loaded. `admission.jsonl` contains one record per provider. Its `results` is a string on provider failure, or an array in the order of `clients.json`. Each array element is the binding diagnostic or the admitted local procedure names, including an empty inventory. `summary.json` in that directory records both selection revisions and all denominators. The repeat invocation keeps this discovery evidence and runs the same admitted pairs through the later compiler. Run a new discovery to evaluate changes in admission itself.
+
+To compare grammar editions, pass `--grammar-revision REV` with a fixed compiler and `--repeat` archive. The recognizer reads `surface/spec/grammar.ebnf` from that revision. The archive records the grammar and source revisions separately and subsequent repeats use its recorded edition.
+
+## Additional provider contexts
+
+A `family` query supplies a module from a test suite with the provider used by that suite. Every row records the test driver, literal module and provider. A suite may also compose variants of its provider for specific cases. The family query uses the committed provider as written. For explicit metadata containing a copied provider packet, `binding` uses that packet's recorded path.
+
+A supplied client may import local modules with further public procedures. Run `python3 "$tool" run /tmp/imported.tar.xz --imports /tmp/after.tar.xz` to compile each distinct captured import directly with the provider of its importing client. The selector considers tracked paths with a previously unqueried provider pairing. It resolves a vendored copy to the original tracked file and records the importing client and logical label. Selecting the import as the top-level file exercises its own loading and entry selection. The output kind is `dependency`.
