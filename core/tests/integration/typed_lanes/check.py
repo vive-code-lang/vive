@@ -68,6 +68,10 @@ def map_frames():
     yield Frame("mark_rows", (), dst, (full, 2, 1, 0), True, dst)
 
     yield Frame("add_ratio", (), struct.pack("<9Q", *range(9)), (), True, struct.pack("<9Q", *range(2, 11)))
+    values = [0x80000000, 0x7fffffff, 0xffffffff] * 11
+    for limit in (1 << 32, 0x80000004):
+        expected = struct.pack("<II", min(values), min(max(values), limit))
+        yield Frame("extrema", (struct.pack("<33I", *values),), bytes(8), (limit,), True, expected)
     for name, read, write, offset in (("shrink", 4, 2, 0), ("shifted", 4, 2, 3), ("expand", 2, 4, 0)):
         src = bytes((i * 37) % 256 for i in range(4 * 67 + 1))
         after = bytearray(src)

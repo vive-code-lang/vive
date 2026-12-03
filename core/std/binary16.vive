@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+
+# Preserve the sign and payload of a NaN and set its quiet bit.
+fn f16_bits_to_quiet_f32_bits bits -> wide
+  sign = (bits & 0x8000) << 16
+  mag = bits & 0x7fff
+  if mag == 0 return sign
+  if mag < 0x400
+    # Align the leading one with bit 10. Its carry supplies one exponent bit.
+    clz zeros mag
+    shift = zeros - 53
+    return sign | (((112 - shift) << 23) + (mag << (shift + 13)))
+  if mag > 0x7c00 return sign | 0x7fc00000 | ((mag & 0x3ff) << 13)
+  if mag == 0x7c00 return sign | 0x7f800000
+  return sign | ((mag << 13) + 0x38000000)
+
+fn f16_bits_to_canonical_f32_bits bits -> wide
+  exact = f16_bits_to_quiet_f32_bits(bits)?
+  mag = bits & 0x7fff
+  select.lt wide 0x7c00 mag 0x7fc00000 exact
+
+# Round to nearest, ties to even. The two cutoffs are 65520 and 2^-25.
+fn f32_bits_to_f16_bits bits -> narrow
+  sign = (bits >> 16) & 0x8000
+  mag = bits & 0x7fffffff
+  if mag > 0x7f800000 return 0x7e00
+  if mag >= 0x477ff000 return sign | 0x7c00
+  if mag <= 0x33000000 return sign
+  if mag >= 0x38800000
+    odd = (mag >> 13) & 1
+    return sign | ((mag - 0x38000000 + 4095 + odd) >> 13)
+  # Express the significand in units of 2^-24 for a subnormal result.
+  shift = 126 - (mag >> 23)
+  sig = (mag & 0x7fffff) | 0x800000
+  odd = (sig >> shift) & 1
+  return sign | ((sig + (1 << (shift - 1)) - 1 + odd) >> shift)
