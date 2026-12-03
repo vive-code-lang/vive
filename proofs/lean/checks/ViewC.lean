@@ -47,6 +47,12 @@ run_cmd
   for op in Reference.Library.Endian.Operation.all do
     for mode in [false,true] do
       discard <| IO.ofExcept (Services.Endian.certify le op.name (request mode) .little op (some false))
+  let fast ← IO.ofExcept (Services.Endian.certify le "read" (request true) .little .read (some true))
+  -- A different stride corrupts the second and subsequent bytes.
+  let shifted := fast.code.product.unit.definitions.map (·.replace "+= UINT64_C(8);" "+= UINT64_C(7);")
+  let changed := {fast.code.product.unit with definitions := shifted}
+  if (Native.ViewC.Group.readGroup fast.code.graph "read" fast.code.header.wrapper.target changed).isOk then
+    throwError "accepted the wrong stride for a cached bit position"
   for wide in [false,true] do
     unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
   let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"

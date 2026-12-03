@@ -28,7 +28,7 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
   | zero =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
-    | next | writing => rfl
+    | next | inside | writing => rfl
   | succ n ih =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
@@ -36,6 +36,10 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
       exact ih follow
+    | inside cur stack edits track =>
+      obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
+      rw [fromSource_next step_]
+      exact ih (follow.follow (CountedLoop.interior track))
     | writing more follow =>
       rw [fromSource_next more]
       exact ih follow

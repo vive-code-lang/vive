@@ -87,7 +87,7 @@ theorem Block.successor (run_ : b.eval vars s heap = some (.running u)) :
     cases eq
     cases edge
     exact ⟨by cases t.takes k <;> simp [Block.targets],.same⟩
-  | call _ | product _ => cases run_
+  | call _ | counted _ | product _ => cases run_
   | ret _ => cases run_
   | jump l => cases run_; exact ⟨.head _,.same⟩
   | borrow p q l =>
