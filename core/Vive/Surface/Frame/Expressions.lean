@@ -391,14 +391,53 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
-private def indexedField? (e : Expr) : Compile (Option (Expr × List String × String)) := do
+private structure IndexedStep where
+  index : Expr
+  kind : String
+  elem : String
+  fields : List String
+
+private structure IndexedPath where
+  base : Expr
+  steps : Array IndexedStep
+  ty : String
+
+private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
   let (item,fields) := fieldPath e
-  let .index base .. := item | return none
-  let some ty ← fieldType? base | return none
+  let .index base _ index := item | return none
+  let path ← if let some ty ← fieldType? base then pure {base,steps := #[],ty : IndexedPath}
+    else do
+      let some path ← indexedPath? base | return none
+      pure path
   let shapes := (← get).shapes
-  let some (kind,elem) := shapes.indexed? ty | return none
-  unless kind == "view" || kind == "array" do return none
-  return some (item,fields,← liftM <| shapes.project elem fields)
+  let some (kind,elem) := shapes.indexed? path.ty | return none
+  if let some root := path.steps[0]? then
+    unless kind == "array" && (root.kind == "array" || root.kind == "view") do return none
+  else unless fields.isEmpty || kind == "array" || kind == "view" do return none
+  return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,
+                         ty := ← liftM <| shapes.project elem fields}
+
+/-- Borrow each fixed array along the path, or a singleton for a final
+    field. Core checks the enclosing representation before the projection. -/
+private def accessView (site : Site) (root target : String) (steps : Array IndexedStep)
+    (index : Nat → Expr → Compile String) (write : Bool) (value : String) : Compile Unit := do
+  let mut place := root
+  let mut idx := "0"
+  let mut loans := []
+  for h : i in [:steps.size] do
+    let step := steps[i]
+    idx ← index i step.index
+    let next := steps[i+1]?
+    if next.isSome || !step.fields.isEmpty then
+      let ty := (next.map (·.elem)).getD target
+      let view ← freshSlot ((if write then "mutview<" else "view<") ++ ty ++ ">")
+      emit site (["view.project",view,place,idx] ++ step.fields ++ ["?"])
+      loans := view :: loans
+      place := view
+      idx := "0"
+  if write then emit site ["view.write",place,idx,value,"?"]
+  else emit site ["view.read",value,place,idx,"?"]
+  for loan in loans do emit site ["drop",loan]
 
 private def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
   if kind == "view" || (kind == "slice" && elem == "bytes") then
@@ -425,11 +464,12 @@ partial def bindingType (e : Expr) : Compile String := do
     if n.isDecimal then return "f64"
     return (← placeType n.text).getD "word"
   | .field .. =>
-    if let some (_,_,ty) ← indexedField? e then return ty
+    if let some path ← indexedPath? e then return path.ty
     if let some ty ← fieldType? e then return ty
   | .index base .. =>
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
+    if let some path ← indexedPath? e then return path.ty
   | .binary op x y =>
     if (comparison? op.text).isNone then
       let ty ← bindingType x
@@ -604,6 +644,28 @@ mutual
     emit e.site ["bool-word",dst,result]
     return dst
 
+  private partial def readPath (e : Expr) (path : IndexedPath) (dest : Option String) : Compile String := do
+    let out ← match dest with | some d => pure d | none => freshSlot path.ty
+    -- An effectful inner index sees the already-read outer element. Do
+    -- not hold a loan across the effect or reload the row after it.
+    if path.steps[0]?.any (·.kind == "view") && !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) then
+      let place ← resolvePlace (e.site.token "[") path.base
+      let root := String.intercalate "." (place.root :: place.fields)
+      accessView e.site root path.ty path.steps (fun _ idx => word idx) false out
+    else
+      let (item,fields) := fieldPath e
+      if fields.isEmpty then
+        let .index base s idx := item | problem (e.site.token "[") "expected indexed place"
+        let (parent,names) := fieldPath base
+        let row ← word parent
+        readIndexed s "array" path.ty (String.intercalate "." (row :: names)) (← word idx) out
+        emit s ["clear",row]
+      else
+        let row ← word item
+        emit e.site (["read.place",out,row] ++ fields)
+        emit e.site ["clear",row]
+    return out
+
   private partial def intOperand (e other : Expr) (dest : Option String := none) : Compile String := do
     if decimalOnly e then
       if let some ty := (← dest.mapM floatType?).join then
@@ -685,12 +747,7 @@ mutual
       let (x,y) ← pair lhs rhs dest
       arithmetic op x y dest
     | .field base field => do
-      if let some (item,fields,ty) ← indexedField? e then
-        let row ← word item
-        let out ← match dest with | some d => pure d | none => freshSlot ty
-        emit field.toSite (["read.place",out,row] ++ fields)
-        emit field.toSite ["clear",row]
-        return out
+      if let some path ← indexedPath? e then return ← readPath e path dest
       let place ← resolvePlace field base
       if field.text == "bits" && place.fields.isEmpty && (← floatType? place.root).isSome then
         let r ← resultPlace dest
@@ -716,6 +773,7 @@ mutual
           let out ← match dest with | some d => pure d | none => freshSlot elem
           readIndexed s kind elem root (← word idx) out (root != place.root)
           return out
+      if let some path ← indexedPath? e then return ← readPath e path dest
       let r ← resultPlace dest
       match base with
       | .name t =>
@@ -1112,6 +1170,54 @@ def indexedStore : Compile Bool := do
       return ["u16","u24","u32","u48","u64"].contains field.text
   return (← peekAt i).text == "["
 
+/-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
+    from their current places and publish inside out, so refusal during
+    descent or a nested exchange never publishes a partial element. -/
+private def storeIndexed (t : Token) : Compile Unit := do
+  let root ← writablePlace t
+  -- An explicit ? on an index uses the same refusal edge as an implicit one.
+  let mut lhs := Expr.name t
+  repeat
+    lhs ← syntaxP (Surface.Parser.postfix lhs)
+    let .propagate _ inner := lhs | break
+    lhs := inner
+  let some path ← indexedPath? lhs | problem t "expected an indexed place"
+  let steps := path.steps
+  let target := path.ty
+  expect "="
+  let rhs ← syntaxP Surface.expression
+  let (indices,value) ← Observe.group do
+    let mut lastEdit := 0
+    for h : i in [:steps.size] do
+      if mayEdit steps[i].index then lastEdit := i
+    let mut indices := #[]
+    for step in steps do
+      let src ← word step.index
+      let idx ← if indices.size < lastEdit then hold step.index src true
+        else holdBefore step.index src rhs
+      indices := indices.push idx
+    let value ← freshSlot target
+    expressionTo value rhs
+    return (indices,value)
+  expect ";"
+  if steps[0]?.any (·.kind == "view") then
+    accessView t.toSite root target steps (fun i _ => pure indices[i]!) true value
+    emit t.toSite ["clear",value]
+    return
+  let mut place := root
+  let mut writes := []
+  for step in steps, idx in indices, i in [:steps.size] do
+    let whole := i + 1 == steps.size && step.fields.isEmpty
+    let tmp ← if whole then pure value else freshSlot step.elem
+    unless whole do readIndexed t.toSite step.kind step.elem place idx tmp
+    let op := step.kind ++ ".exchange"
+    writes := (op,place,idx,tmp) :: writes
+    place := String.intercalate "." (tmp :: step.fields)
+  publishResult t.toSite place value
+  for (op,dst,idx,tmp) in writes do
+    emit t.toSite [op,dst,idx,tmp,"?"]
+    emit t.toSite ["clear",tmp]
+
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
 def store : Compile Unit := do
@@ -1123,32 +1229,7 @@ def store : Compile Unit := do
     discard take
     t := {t with text := target}
   let ty := (← placeType t.text).getD "word"
-  if let some (kind,elem) := (← get).shapes.indexed? ty then
-    let root ← writablePlace t
-    expect "["
-    let index ← syntaxP Surface.expression
-    expect "]"; discard <| accept "?"
-    let mut fields := #[]
-    if kind == "view" || kind == "array" then
-      while ← accept "." do fields := fields.push (← name).text
-    expect "="
-    let rhs ← syntaxP Surface.expression
-    let (idx,tmp) ← Observe.group do
-      let idx ← holdBefore index (← word index) rhs
-      let tmp ← freshSlot elem
-      if fields.isEmpty then expressionTo tmp rhs
-      else
-        let value ← freshSlot (← liftM <| (← get).shapes.project elem fields.toList)
-        expressionTo value rhs
-        -- The right side may edit other fields of the same element.
-        readIndexed t.toSite kind elem root idx tmp
-        publishResult t.toSite (String.intercalate "." (tmp :: fields.toList)) value
-      return (idx,tmp)
-    expect ";"
-    let op := if kind == "view" then "view.write" else kind ++ ".exchange"
-    emit t.toSite [op,root,idx,tmp,"?"]
-    emit t.toSite ["clear",tmp]
-    return
+  if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t
   let (root,carrier) ← viewRoot t
   let layout ← if ← accept "." then some <$> name else pure none
   let endian ← if layout.isSome && (← accept "(") then do

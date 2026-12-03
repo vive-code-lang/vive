@@ -13,11 +13,34 @@ NATIVE = CORE / '.lake/build/bin/nativeC'
 SOURCE = HERE / 'access.vive'
 
 
+def byte_probe(dll, name, result_type, *inputs):
+    native = getattr(dll, 'vive_' + name)
+    native.argtypes = [c.c_void_p, c.c_size_t, *inputs, c.POINTER(result_type)]
+    native.restype = c.c_bool
+
+    def compare(data, args, result, updated, *, fault=False):
+        backing = (c.c_uint64 * (len(data) // 8)).from_buffer_copy(data)
+        out = result_type(71)
+        ok = native(backing, len(data), *args, c.byref(out))
+        assert (ok, out.value, bytes(backing)) == (
+            result is not None, 71 if result is None else result, updated), (name, args)
+        observed = subprocess.run([VIVE, 'opt', 'inspect', SOURCE, name,
+            '--emit', 'reference', '--', 'hex:' + data.hex(), *map(str, args)], capture_output=True)
+        if fault:
+            assert observed.returncode == 1 and b'fault in procedure' in observed.stderr
+        else:
+            observed.check_returncode()
+            ref = json.loads(observed.stdout)
+            assert (ref['result'], ref['mutableBytes']) == (result, [list(updated)]), (name, args)
+
+    return compare
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'copy_history')
+                 'visit_sample', 'nested_edit', 'copy_history')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -25,8 +48,7 @@ def main():
                         '-I', CORE / 'runtime', *sorted(root.glob('*.c')), '-o', library], check=True)
         dll = c.CDLL(str(library))
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
-        fn = dll.vive_replace
-        fn.argtypes, fn.restype = [ptr, size, word, word, short, c.POINTER(short)], c.c_bool
+        replace = byte_probe(dll, 'replace', short, word, word, short)
         row = bytes.fromhex('00 ab 01 00 02 00 fe ff')
         updated = bytes.fromhex('01 ab fd ff fd ff fd ff')
         for data, offset, count, value, success in [
@@ -34,37 +56,18 @@ def main():
             (row, 0, 2**64-1, -3, False), (row, 0, 0, -3, False),
             (bytes([2])+row[1:], 0, 1, -3, False), (row[:2]+b'\xff\x7f'+row[4:], 0, 1, -3, False),
         ]:
-            backing = (word * (len(data)//8)).from_buffer_copy(data)
-            out = short(71)
-            ok = fn(backing, len(data), offset, count, value, c.byref(out))
-            assert ok == success and out.value == (-2 if success else 71)
-            assert bytes(backing) == (updated if success else data)
-            ref = json.loads(subprocess.check_output([VIVE, 'opt', 'inspect', SOURCE, 'replace',
-                '--emit', 'reference', '--', 'hex:'+data.hex(), str(offset), str(count), str(value)]))
-            assert ref['result'] == (-2 if success else None) and ref['mutableBytes'] == [list(bytes(backing))]
-        fn = dll.vive_visit_sample
-        fn.argtypes, fn.restype = [ptr, size, word, word, c.POINTER(word)], c.c_bool
+            replace(data, (offset, count, value), -2 if success else None, updated if success else data)
+
+        visit_sample = byte_probe(dll, 'visit_sample', word, word, word)
         changed = bytes([1]) + row[1:]
         bad = bytes([2]) + row[1:]
         for data, index, mode, result, expected in [
             (row, 0, 0, 1, changed), (row, 0, 1, 3, changed), (row, 0, 2, None, row),
             (row, 1, 0, 2, row), (bad, 0, 0, 2, bad),
         ]:
-            backing = word.from_buffer_copy(data)
-            out = word(99)
-            ok = fn(c.byref(backing), len(data), index, mode, c.byref(out))
-            assert ok == (result is not None) and out.value == (result if ok else 99)
-            assert bytes(backing) == expected
-            observed = subprocess.run([VIVE, 'opt', 'inspect', SOURCE, 'visit_sample',
-                '--emit', 'reference', '--', 'hex:'+data.hex(), str(index), str(mode)], capture_output=True)
-            if mode == 2:
-                assert observed.returncode == 1 and b'fault in procedure' in observed.stderr
-                continue
-            observed.check_returncode()
-            ref = json.loads(observed.stdout)
-            assert ref['result'] == result and ref['mutableBytes'] == [list(expected)]
-        fn = dll.vive_copy_history
-        fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(short)], c.c_bool
+            visit_sample(data, (index, mode), result, expected, fault=(mode == 2))
+
+        copy_history = byte_probe(dll, 'copy_history', short, word)
         first = row + bytes(8)
         for last, index, expected in (
             (row, 1, row[:4] + row[6:] * 2),
@@ -73,16 +76,10 @@ def main():
             (row[:2] + b'\xff\x7f' + row[4:], 1, None),
         ):
             data = first + last + bytes(8)
-            backing = (word * 4).from_buffer_copy(data)
-            out = short(71)
-            ok = fn(backing, len(data), index, c.byref(out))
-            assert ok == (expected is not None) and out.value == (-2 if ok else 71)
-            assert bytes(backing) == (first + expected + bytes(8) if ok else data)
-            ref = json.loads(subprocess.check_output([VIVE, 'opt', 'inspect', SOURCE, 'copy_history',
-                '--emit', 'reference', '--', 'hex:'+data.hex(), str(index)]))
-            assert ref['result'] == (-2 if ok else None) and ref['mutableBytes'] == [list(bytes(backing))]
-        fn = dll.vive_field_edit
-        fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(word)], c.c_bool
+            changed = data if expected is None else first + expected + bytes(8)
+            copy_history(data, (index,), None if expected is None else -2, changed)
+
+        field_edit = byte_probe(dll, 'field_edit', word, word)
         entry = row + bytes(8)
         other = b'\x01' + entry[1:]
         edited = b'\x01' + row[1:] + (42).to_bytes(8, 'little')
@@ -93,14 +90,8 @@ def main():
             (invalid, 0, None, invalid + other), (entry, 2, None, entry + other),
             (marked, 0, None, b'\x01' + marked[1:] + other),
         ]:
-            backing = (word * 4).from_buffer_copy(first + other)
-            out = word(71)
-            assert fn(backing, 32, index, c.byref(out)) == (result is not None)
-            assert bytes(backing) == expected
-            assert out.value == (result if result is not None else 71)
-            ref = json.loads(subprocess.check_output([VIVE, 'opt', 'inspect', SOURCE, 'field_edit',
-                '--emit', 'reference', '--', 'hex:'+(first + other).hex(), str(index)]))
-            assert ref['result'] == result and ref['mutableBytes'] == [list(expected)]
+            field_edit(first + other, (index,), result, expected)
+
         fn = dll.vive_update_batch
         fn.argtypes, fn.restype = [ptr, word, c.POINTER(word)], c.c_bool
         batch = (word * 4).from_buffer_copy(marked + other)
@@ -109,6 +100,19 @@ def main():
         assert bytes(batch) == marked + other
         assert fn(batch, 0, c.byref(previous)) and previous.value == 7
         assert batch[1] == 8 and bytes(batch)[0] == 1 and bytes(batch)[16:] == other
+
+        nested_edit = byte_probe(dll, 'nested_edit', word, word, word)
+        changed = row[:4] + b'\x09\x00' + row[6:]
+        stamp = (17).to_bytes(8, 'little')
+        for data, outer, inner, result, expected in [
+            (entry * 2, 0, 0, 19, row + stamp + changed + bytes(8)),
+            (entry * 2, 0, 1, 19, entry + changed + stamp),
+            (entry * 2, 0, 2, None, entry + changed + bytes(8)),
+            (entry * 2, 1, 0, None, entry + changed + bytes(8)),
+            (entry + invalid, 0, 0, None, entry + invalid),
+        ]:
+            nested_edit(data, (outer, inner), result, expected)
+
         fn = dll.vive_increment
         fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(c.c_int32)], c.c_bool
         values = (c.c_int32 * 2)(10, 2**31-1)
@@ -124,10 +128,11 @@ def main():
         assert fn(None, 0, 0, 0, c.byref(n)) and n.value == 0
         invalid = root / 'invalid.vive'
         invalid.write_text('''proc invalid in data:mutbytes out?:u32 ok = out err =
-  locals view:mutview<u32> n:word
+  locals view:mutview<u32> child:mutview<u32> n:word
   view.open view data 0 1 ?
+  view.project child view 0 ?
   bytes.load n data 0 ?
-  view.read out view 0 ?
+  view.read out child 0 ?
   return ok
 end
 ''')

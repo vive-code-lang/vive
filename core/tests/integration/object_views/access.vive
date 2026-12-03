@@ -61,6 +61,26 @@ fn field_edit(data:mutbytes, val index:word) -> out:word
 
 record Batch repr C entries:array<Entry,2> derive copy forget
 
+private fn column(edit index:word, inner:word) -> n:word
+  n = inner
+  index = index +% 1
+
+private fn change(rows:mutview<Batch>, edit index:word) -> value:word
+  rows[0].entries[1].row.history[0] = 9
+  index = index +% 1
+  value = 42
+
+private fn rewrite(rows:mutview<Batch>, inner:word) -> column:word
+  rows[0].entries[inner].stamp = 17
+  return inner
+
+fn nested_edit(data:mutbytes, val index:word, inner:word) -> out:word
+  let rows:mutview<Batch>
+  view.open rows data 0 1 ?
+  rows[index].entries[column(edit index, inner)?].stamp = change(rows, edit index)?
+  guard rows[0].entries[rewrite(rows, inner)?].stamp == 42
+  out = index +% rows[0].entries[inner].stamp
+
 fn update_batch(edit batch:Batch, index:word) -> old:word
   original = batch.entries[index]
   item = original
