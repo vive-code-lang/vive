@@ -29,13 +29,17 @@ private theorem Covered.put (h : Covered ms entries) (key : String) (vs : List S
 
 theorem Coherent.add (h : Coherent s) (m : Interface) (local_ : Bool) : Coherent (s.add m local_) := by
   let ms := s.modules.insert m.origin m
-  let alias := (m.package.splitOn "@").head! ++ "." ++ m.name
-  let full := s.names.insert alias [m.origin]
+  let full := s.qualify m local_
   have present : m.origin ∈ ms := by simp [ms]
   have old : Covered ms s.names := by
     intro n k mem
     simp [ms,h.names n k mem]
-  have new_ : Covered ms full := old.put alias _ (by simp [present])
+  have new_ : Covered ms full := by
+    unfold full Scope.qualify
+    dsimp only
+    split
+    · exact old
+    · exact old.put _ _ (by simp [present])
   constructor
   · intro k mod hit
     change ms[k]? = some mod at hit

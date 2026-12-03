@@ -541,6 +541,14 @@ and a matching compact query over its published header.
 forwarding declaration’s effects. [Source collection](../../proofs/lean/ViveProofs/Effects/Package/Collection.lean) ·
 [Authored query](../../proofs/lean/ViveProofs/Effects/Package/Authored.lean)
 
+An exact local module name has priority over a generated package
+qualifier. In a package named `owner`, the declared modules `owner.a`
+and `a` keep their own names in either manifest order.
+`Package.local_module` proves this for any list of distinct local
+module names under one package identity. `local_closure` carries
+their registry entries and name ownership through public forwarding.
+[Local resolution](../../proofs/lean/ViveProofs/Effects/Package/Locals.lean)
+
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
 identify the full package, module and procedure names, including
