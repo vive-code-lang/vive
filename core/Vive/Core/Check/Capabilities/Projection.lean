@@ -20,7 +20,7 @@ private theorem profile (h : Rescoped a b) :
 private theorem events (h : Rescoped a b) (ok : Typing.Faults.Covers f a) : Typing.Faults.Covers f b := by
   induction h with
   | same => exact ok
-  | hide _ ih | expose _ _ _ ih => exact ⟨ih.linked,ih.callback,ih.events⟩
+  | hide _ ih => exact ⟨ih.linked,ih.callback,ih.events⟩
 
 private theorem remap (h : Rescoped a b) (ok : Protocols p a held faults) : Protocols p b held faults := by
   induction h <;> assumption
