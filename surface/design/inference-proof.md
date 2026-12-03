@@ -238,6 +238,18 @@ member. The physical name contains a length-prefixed, escaped
 consumer identity followed by the encoded worker. [Imported
 units](../../proofs/lean/ViveProofs/Inference/Package/Workers/Sources.lean) · [Pipeline](../../proofs/lean/ViveProofs/Inference/Templates/Pipeline.lean) · [Physical names](../../proofs/lean/ViveProofs/Inference/Package/Workers/Names.lean) · [Requested worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Required.lean)
 
+`Surface.Emission.primary` identifies the primary physical declaration
+of every successfully lowered statement body in an input unit. It
+retains the selected layout name and frame, the declaration position,
+the original parameter slot names and the exact instructions returned
+by body compilation. `Emission.sharing` proves helper coalescing
+preserves the primary position and suppresses a helper only when a
+definition in the same scope already has identical header and
+instruction words. `Workers.Requests.lowered` follows each solved
+template request into its primary declaration under the selected
+physical naming and visibility functions. [Helper sharing](../../proofs/lean/ViveProofs/Surface/Emission/Groups.lean) · [Primary
+procedure](../../proofs/lean/ViveProofs/Surface/Emission/Primary.lean) · [Source units](../../proofs/lean/ViveProofs/Surface/Emission/Pipeline.lean) · [Requested instance](../../proofs/lean/ViveProofs/Inference/Package/Workers/Generated.lean)
+
 `Package.Intervals.check_iff_domain` proves that after the isolated
 header, lexical and rigid body checks, the final admission condition
 is the existence of a legal signed or unsigned interval satisfying the
@@ -544,6 +556,19 @@ a coherent name table containing the input modules under their origins.
 modules with distinct origins in an existing coherent scope.
 [Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
 [Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
+
+Physical package forwarding resolves names after source linking.
+`Physical.possible_iff` characterizes the whole pass by target lookup
+and finite valid chains. The source table selects the last declaration
+under a local key. It admits an imported signature only at a fresh
+key. `Physical.expansion` identifies the immediate call, terminal
+definition and inherited annotation of each unshadowed forwarding
+request. `Physical.public_alias` follows it through the checked pipeline.
+`Physical.implementation` preserves both promises of an unshadowed
+direct implementation, including the task-scope judgment on its original
+syntax. `Physical.unit_at` retains the exact input file and array
+position when every name in the unit is outside the request set.
+[Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
 
 The logical package header stores an ordered effect array for each
 public member. `Transport.public_roundtrip` proves that a successful

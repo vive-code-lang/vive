@@ -1,17 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Program
-import Vive.C.Scalar.Foreign.Stage
+import Vive.C.Scalar.Foreign.Service
 
 /-! Execution in an open C unit. An ordinary invocation first resolves
     to a scalar worker. A call to a parsed foreign adapter offers one
     synchronous request to the host and resumes on the selected edge.
     One such transaction counts as a caller block. -/
 namespace Vive.C.Scalar.Foreign
-
-structure Query where
-  symbol : String
-  arguments : Words
-  resume : Reply → Program.State
 
 def commit (w : Worker) (site : Invocation) (store : Store) (stack : List Program.Saved)
     (params : Option Store) (ok : Bool) : Program.State :=
@@ -28,10 +22,6 @@ def offer (texts : List String) (w : Worker) (current : Exit) (stack : List Prog
   let req ← h.request params
   return ⟨req.symbol,req.arguments,fun r => commit w site current.store stack (req.release r) r.ok⟩
 
-inductive BlockEffect where
-  | pure (next : Program.State)
-  | query (q : Query)
-
 def effect (texts : List String) (w : Worker) (current : Exit) (stack : List Program.Saved)
     (helpers : Helpers := .specified) (read : Worker.Resolver := Worker.resolve texts) : BlockEffect :=
   match Program.step texts w current stack helpers read with
@@ -40,11 +30,6 @@ def effect (texts : List String) (w : Worker) (current : Exit) (stack : List Pro
     | none => .pure .undefined
     | some q => .query q
   | x => .pure x
-
-inductive Step (host : Host σ) (action : BlockEffect) (state : σ) : Program.State → σ → Prop where
-  | pure (ran : action = .pure next) : Step host action state next state
-  | query (req : action = .query q) (reply : host q.symbol q.arguments state r final) :
-      Step host action state (q.resume r) final
 
 inductive ExecutionWith (texts : List String) (host : Host σ) (read : Worker.Resolver) :
     Program.State → σ → Bool → Store → σ → Prop where
@@ -55,14 +40,9 @@ inductive ExecutionWith (texts : List String) (host : Host σ) (read : Worker.Re
 
 abbrev Execution (texts : List String) (host : Host σ) := ExecutionWith texts host (Worker.resolve texts)
 
-abbrev Service (σ : Type) := String → Words → σ → Reply × σ
-def responses (service : Service σ) : Host σ := fun sym args s r t => service sym args s = (r,t)
-
-def BlockEffect.run (provider : Service σ) (st : σ) : BlockEffect → Program.State × σ
-  | .pure next => (next,st)
-  | .query q =>
-    let (r,state) := provider q.symbol q.arguments st
-    (q.resume r,state)
+def dispatch (texts : List String) (read : Worker.Resolver := Worker.resolve texts) : Dispatch Program.State
+  | .running w cur stack => some (effect texts w cur stack .specified read)
+  | _ => none
 
 def run (texts : List String) (provider : Service σ) (fuel : Nat) (next : Program.State × σ)
     (read : Worker.Resolver := Worker.resolve texts) : Program.State × σ :=

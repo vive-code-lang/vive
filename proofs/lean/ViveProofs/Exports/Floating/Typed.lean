@@ -96,4 +96,11 @@ theorem public_direct (form : Verified source c.original (directForm p n expr)) 
   obtain ⟨raw,value,rfl⟩ := (expects_floats _).mp result
   exact ⟨ok,raw,value,pub⟩
 
+theorem source_direct (form : Verified source c.original (directForm p n expr)) (ws : List (Raw p)) (size : ws.length = n) :
+    Permitted source c.original policy mem c.call.arity (floats ws) answer ↔
+      ∃ raw, Arithmetic.Floating.Options expr.variableNaN p (expr.eval (patterns ws) p) raw ∧
+        answer = some (.fp p raw) := by
+  rw [permitted_formula_iff form (floats_legal form ws size), expects_floats]
+  simp only [Calculates.options]
+
 end ViveProofs.Exports.Floating

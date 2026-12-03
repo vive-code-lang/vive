@@ -23,13 +23,13 @@ variable {vars : Vive.Compiler.Correspondence.Lexical.Inputs} {tbl : Table} {slo
 variable {q : CheckedProc} {pc : Nat} {stack : List Machine.Continuation} {policy : RunPolicy}
 variable {m final : Memory} {ok : Bool} {out : Slots}
 
-def Satisfies (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (index : Nat) (tree : Tree) (ok : Bool) (out : Slots) :=
-  ∃ v, Publishes index v ok out ∧ Outcome vars tree v
+def Satisfies (round : Arithmetic.Floating.RoundingRule) (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (index : Nat) (tree : Tree) (ok : Bool) (out : Slots) :=
+  ∃ v, Publishes index v ok out ∧ Outcome round vars tree v
 
 theorem follows (path : Walk find index n q pc tbl parked_ tree)
     (lookup : ∀ name child, find name = some child → p.findProc? name = some child)
-    (model : Holds vars tbl slots) (pending : Suspended vars (Allows vars) parked_ stack)
-    (run : Run p policy ⟨q,pc,slots⟩ stack m ok out final) : final = m ∧ Satisfies vars index tree ok out := by
+    (model : Holds Root.permitted vars tbl slots) (pending : Suspended vars (Allows Root.permitted vars) parked_ stack)
+    (run : Run p policy ⟨q,pc,slots⟩ stack m ok out final) : final = m ∧ Satisfies Root.permitted vars index tree ok out := by
   induction path generalizing slots stack with
   | ok ret term =>
     cases pending
@@ -53,13 +53,8 @@ theorem follows (path : Walk find index n q pc tbl parked_ tree)
     refine ih ((model.clear _).install _ value) pending (after run site rfl ?_)
     simp [Machine.advance,site,runOp,found,pure,Except.pure,bind,Except.bind]
   | @call pc name child n tbl xs q y z ks t ts site found local_ _ ih =>
-    have prep : prepareCall slots xs [] = .ok (some (FrameOccupancy.Composition.gather slots xs, [])) := rfl
-    have got := lookup _ _ found
-    have noNative := Option.isNone_iff_eq_none.mp local_
-    refine ih (model.child ..) (.cons (pc := pc) (model.move _) pending) (after run site rfl ?_)
-    simp only [Machine.advance, site, prep, Machine.findProc, got, noNative,
-      Option.isSome_none, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
-    rfl
+    exact ih (model.child ..) (.cons (model.move _) pending)
+      (after run site rfl (enter_call site (lookup _ _ found) local_))
   | return_ site k _ ih =>
     cases pending with
     | cons head tail =>
@@ -85,7 +80,7 @@ theorem follows (path : Walk find index n q pc tbl parked_ tree)
 
 theorem program (code : Program p q index tree) (valid : FrameOccupancy.Composition.Inputs p.records q.decl args)
     (run : Run p policy (Machine.frame q args) [] m ok out final) :
-    final = m ∧ Satisfies (inputs args) index tree ok out :=
+    final = m ∧ Satisfies Root.permitted (inputs args) index tree ok out :=
   follows code.walk (fun _ _ h => h) (of_model (enter valid)) .nil run
 
 end ViveProofs.Arithmetic.Conversion.Permitted

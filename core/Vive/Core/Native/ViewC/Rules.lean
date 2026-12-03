@@ -13,6 +13,7 @@ open C.Views (Vars word? view?)
 def reads (vars : Vars) : Arg → Expr → Prop
   | .lit x,.literal ty n => ty = .u64 ∧ n = (x.toNat : Int)
   | .reg i,.load (.outer p) => word? vars p = some i
+  | .reg i,.cast ty (.load (.outer p)) => ty = .u64 ∧ C.Views.number? vars p = some i
   | _,_ => False
 instance : Decidable (reads vars arg e) := by unfold reads; split <;> infer_instance
 
@@ -47,7 +48,7 @@ def writeTest (bounds size : Bool) (room value : Expr) : Option Expr :=
 
 def byteWith (bounds size : Bool) (vars : Vars) (guard : Option Expr) (t : C.Views.Transfer) : Op → Prop
   | .byteLoad dst src index .u8 => match t.action with
-    | .load p => word? vars p = some dst ∧ view? vars t.view = some src ∧ reads vars index t.index ∧
+    | .load p => C.Views.number? vars p = some dst ∧ view? vars t.view = some src ∧ reads vars index t.index ∧
         guard = readTest bounds t.toOperands.room
     | _ => False
   | .byteStore dst index val .u8 => match t.action with
@@ -62,9 +63,12 @@ instance : Decidable (byteWith bounds size vars test t op) := by
 
 abbrev byte := byteWith true true
 
+abbrev destination (vars : Vars) (p : Place) (dst : Nat) (l : ByteLayout) :=
+  C.Views.number? vars p = some dst ∧ (C.Views.word32 vars dst → l.maxValue.toNat < 2^32)
+
 def field (bounds size : Bool) (vars : Vars) (t : C.Views.Packed) (no : Nat) : Op → Prop
   | .byteLoad dst src index l => match t.action with
-    | .load p => word? vars p = some dst ∧ view? vars t.view = some src ∧ reads vars index t.index ∧ t.layout = l ∧
+    | .load p => destination vars p dst l ∧ view? vars t.view = some src ∧ reads vars index t.index ∧ t.layout = l ∧
         t.refusal = Packed.branch (Packed.room bounds t.view index l) no
     | _ => False
   | .byteStore dst index val l => match t.action with

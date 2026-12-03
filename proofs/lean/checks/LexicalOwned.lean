@@ -50,3 +50,19 @@ run_cmd do
         throwError "accepted changed literal in a recursively interpreted helper"
       tested := true
     unless tested do throwError "missing original literal"
+
+  -- The converse reconstructs each request from public operands.
+  let outcomes := dir ++ "resources/finalizer-owned-results/provider.vive"
+  for (path,lib,name) in [
+      ("numeric/shifts/host.vive",host,"run"),
+      ("inference/private-resource-view-results/candidate/application.vive","../../core/std/vector_transfer.vive","is_empty"),
+      ("resources/finalizer-owned-results/copyable-nonzero-payload.vive",outcomes,"run")] do
+    let files ← Coverage.loadFile (dir ++ path) (some lib)
+    let .client cat := files.evidence | throwError "missing lexical catalogue"
+    let local_ ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat name)
+    let verified ← IO.ofExcept local_.equivalence
+    let wrong := {verified.source with contracts := fun n =>
+      let before := verified.source.contracts n
+      if n == name then {before with width := before.width + 1} else before}
+    if (Lexical.Owned.Exact.verify wrong local_.graph).isOk then
+      throwError "accepted an extra public result lane"

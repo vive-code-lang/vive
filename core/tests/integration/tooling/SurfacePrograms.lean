@@ -333,7 +333,15 @@ fn probe() -> out:word
       throw (IO.userError s!"accepted invalid static family header 'for {header}'")
   let table := (family.replace "k in Kind" "k in [\n    7,\n  ]").replace "invoke copy 7" "invoke copy k"
   let call := (family.replace "k in Kind" "(op,val_) in [(copy,7)]").replace "invoke copy 7" "invoke {op} {val_}"
-  for source in [family,table,call] do
+  let named := "fragment\tSet(v)
+  out = v
+family\tF(n,v)
+  fn n() -> out:word
+    expand\tSet(v)
+instantiate\tF(probe,7)"
+  let selected := "static\tfor(n,v) in [(probe,7)]
+  fn n() -> out:word = v"
+  for source in [family,table,call,named,selected] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls

@@ -16,30 +16,45 @@ private def parent? (cat : Catalog) (q : CheckedProc) : Option String := do
     let body ← checkedStatements s.fn
     if body.any (fun stmt => !(scopes stmt).isEmpty) then some s.fn.decl.name.text else none
 
-private def tasks (src : Result Vive.Surface.Frontend) (input : Checked) (name target : String) : Value :=
-  match ViveProofs.Expressions.Views.check src (.ok input) name target >>= Admission.catalog with
+private def verdict {α : Type} [Admission.Origin α] {src : Result α}
+    (cert : Result (Admission.Catalog src built root target)) : Value :=
+  match cert with
   | .error why => object [("status",encode "unsupported"),("firstUnsupported",encode why)]
-  | .ok cert =>
-    let free := cert.unrestricted
+  | .ok c =>
+    let free := c.unrestricted
     let assumptions := ["Arguments use the checked parent ABI"] ++
       (if free then [] else ["Editable input ranges are disjoint from other input ranges"])
-    let launches := cert.keys.map (fun (group,job) => object [("scope",encode group),("worker",encode job)])
+    let launches := c.keys.map (fun (group,job) => object [("scope",encode group),("worker",encode job)])
     object [("status",encode "proved"),("theorem",encode "ViveProofs.Scheduling.Admission.Catalog.results"),
       ("assumptions",encode assumptions),("unrestricted",encode free),("launches",encode launches)]
 
+private def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog)
+    (proof : String → String → Value) : List (String × Value) :=
+  let parents := p.procs.filterMap fun q => do
+    guard (owned q && Typing.body q)
+    let name ← parent? cat q
+    return (q.decl.name, proof name q.decl.name)
+  if parents.isEmpty then [] else [("sourceTasks",object parents)]
+
+private def retained (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog) :=
+  rows p owned cat (fun _ target => verdict (Admission.certifyRetained cat p target))
+
 /-- Scope parents are identified by the retained source body, so
     generated dispatchers and ordinary called workers stay out of
-    the denominator. A missing gate is a proof gap on the parent. -/
-def sourceTasks (input : Coverage.FileInput) : List (String × Value) := Id.run do
-  let .standalone (some files) := input.evidence | return []
-  let cat := fileCatalog files input.program
-  let mut parents := #[]
-  for q in input.program.procs do
-    if q.decl.origin != input.root || !Typing.body q then continue
-    if let some name := parent? cat q then parents := parents.push (q.decl.name,name)
-  if parents.isEmpty then return []
-  let src := Vive.Compiler.Correspondence.Lexical.resolveFiles files
-  let results := parents.toList.map fun (target,name) => (target,tasks src input.program name target)
-  return [("sourceTasks",object results)]
+    the denominator. A missing gate is a proof gap on the parent.
+    For a package `input.root` names its owning identity. -/
+def sourceTasks (input : Coverage.FileInput) : List (String × Value) :=
+  let p := input.program
+  let owned := fun (q : CheckedProc) => q.decl.origin == input.root
+  match input.evidence with
+  | .standalone (some files) =>
+    let src := Thunk.mk fun _ => Vive.Compiler.Correspondence.Lexical.resolveFiles files
+    rows p owned (fileCatalog files p) fun name target =>
+      verdict (ViveProofs.Expressions.Views.check src.get (.ok p) name target >>= Admission.catalog)
+  | .standalone none => []
+  | .client catalog => retained p owned catalog
+  | .package units sources =>
+    let here := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (input.root ++ "/")
+    retained p here (packageCatalog sources p units)
 
 end Census

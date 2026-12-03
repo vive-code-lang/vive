@@ -31,6 +31,7 @@ import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Objects
 import ViveProofs.Optimization
+import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
@@ -47,6 +48,7 @@ import ViveProofs.Renderer.IntegerSource
 import ViveProofs.Renderer.Integers
 import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
+import ViveProofs.Renderer.Objects
 import ViveProofs.Renderer.Operands
 import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
@@ -66,4 +68,5 @@ import ViveProofs.Traversal.Scheduled
 import ViveProofs.Traversal.Stores
 import ViveProofs.Turing
 import ViveProofs.Typing
+import ViveProofs.Typing.Producer.Products
 import ViveProofs.Wire

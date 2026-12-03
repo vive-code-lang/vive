@@ -17,6 +17,9 @@ def plain : Op → Bool
 private theorem noEvents (allow : plain op) : Marked.effects q op s out = [] := by
   cases op <;> first | rfl | contradiction | (rename_i h; cases h <;> first | rfl | contradiction)
 
+private theorem noRelease (allow : plain op) : Marked.releaseAt q op = none := by
+  cases op <;> first | rfl | contradiction
+
 private theorem noWrite (allow : plain op) (ran : runOp policy s m op = .ok out) : out.mem = m := by
   cases op <;> try contradiction
   case host => exact (host_frame ran).1
@@ -42,27 +45,47 @@ def prepared (q : CheckedProc) :=
     | .step op .. => allowed q op
     | _ => true
 
-theorem Effects.operation (allow : allowed q op) (words : Words q s) (ran : runOp policy s m op = .ok out)
-    (after_ : Effects p reply out.mem h rest n k) :
-    Effects p reply m h (Marked.effects q op s out ++ rest) n k := by
+/-- Primitive completion and its contribution to the invocation trace. -/
+inductive Change (q : CheckedProc) (s : Slots) (m : Memory) (out : Effect) : Op → Prop where
+  | silent (absent : Marked.releaseAt q op = none) (events : Marked.effects q op s out = []) (same : out.mem = m) :
+      Change q s m out op
+  | release (site : Marked.releaseAt q op = some i) (live : liveAt s i = .ok v)
+      (events : Marked.effects q op s out = [Marked.Exchange.release (some v)]) (mem : out.mem = Reference.release v m) :
+      Change q s m out op
+  | text (eq : Marked.equalText m s[x]! s[y]! = some out.ok) (same : out.mem = m) :
+      Change q s m out (.host (.textEq x y))
+
+theorem changed (allow : allowed q op) (words : Words q s) (ran : runOp policy s m op = .ok out) : Change q s m out op := by
   unfold allowed at allow
   split at allow
   · rename_i i
     cases mark : Marked.releaseAt q (.drop i) with
     | some j =>
-      obtain ⟨v,one,_,_,mem⟩ := Marked.release_effect mark ran
-      rw [mem] at after_
-      simpa [Marked.effects,one,Marked.interactions,Marked.items] using Effects.release after_
+      obtain ⟨v,one,live,_,mem⟩ := Marked.release_effect mark ran
+      exact .release mark live (by simp [Marked.effects,one,Marked.interactions,Marked.items]) mem
     | none =>
       have word : wordAt q i := by simpa [mark] using allow
       obtain ⟨v,read,done⟩ := Result.bind_ok ran
       obtain ⟨w,rfl⟩ := words _ _ word read
       cases done
-      simpa [Marked.effects,Marked.releases,Marked.interactions,Marked.items,mark,Reference.release] using after_
+      exact .silent mark (by simp [Marked.effects,Marked.releases,Marked.interactions,Marked.items,mark])
+        (by simp [Reference.release])
   · obtain ⟨eq,_,same⟩ := Marked.comparedText ran
+    exact .text eq same
+  · exact .silent (noRelease allow) (noEvents allow) (noWrite allow ran)
+
+theorem Effects.operation (allow : allowed q op) (words : Words q s) (ran : runOp policy s m op = .ok out)
+    (after_ : Effects p reply out.mem h rest n k) :
+    Effects p reply m h (Marked.effects q op s out ++ rest) n k := by
+  cases changed allow words ran with
+  | silent _ no same => simpa [no,same] using after_
+  | release _ _ hit mem =>
+    rw [mem] at after_
+    rw [hit]
+    exact .release after_
+  | text eq same =>
     rw [same] at after_
     exact .text eq after_
-  · simpa [noEvents allow,noWrite allow ran] using after_
 
 end Vive.Compiler.Correspondence.Lexical.Owned
 

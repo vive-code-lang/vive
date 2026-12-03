@@ -25,7 +25,7 @@ abbrev RoundingRule := (p : Precision) → Root → Raw p → Prop
 inductive Calculates (round : RoundingRule) (vars : Vive.Compiler.Correspondence.Lexical.Inputs) :
     (p : Precision) → FloatTerm → Raw p → Prop where
   | pattern : Calculates round vars p (.pattern t) (BitVec.ofNat p.width (t.eval vars).toNat)
-  | word (r : Rounded p false (t.eval vars).toNat 1 0 bits) : Calculates round vars p (.ofWord t) bits
+  | word (r : round p (.known (.rational false (t.eval vars).toNat 1 0)) bits) : Calculates round vars p (.ofWord t) bits
   | neg (arg : Calculates round vars p t a) : Calculates round vars p (.neg t) (encode p (unpack p a).negated)
   | convert (arg : Calculates round vars src t a) (r : round p (.known (operand src a)) bits) :
       Calculates round vars p (.convert src t) bits
@@ -64,14 +64,18 @@ theorem Calculates.fixed (h : Calculates Root.bits vars p t bits) : t.eval vars 
 theorem formula_iff {t : FloatTerm} : t.eval vars p = bits ↔ Calculates Root.bits vars p t bits :=
   ⟨fun eq => eq ▸ calculates t p vars, Calculates.fixed⟩
 
-theorem Calculates.allowed (h : Calculates Root.bits vars p t bits) : Calculates Root.permitted vars p t bits := by
+theorem Calculates.relax {rule other : RoundingRule} (h : Calculates rule vars p t bits)
+    (more : ∀ {p x b}, rule p x b → other p x b) : Calculates other vars p t bits := by
   induction h with
   | pattern => exact .pattern
-  | word r => exact .word r
+  | word r => exact .word (more r)
   | neg _ ih => exact .neg ih
-  | convert _ r ih => exact .convert ih (Root.allows r)
-  | sqrt _ r ih => exact .sqrt ih (Root.allows r)
-  | binary _ _ r ix iy => exact .binary ix iy (Root.allows r)
-  | fma _ _ _ r ix iy iz => exact .fma ix iy iz (Root.allows r)
+  | convert _ r ih => exact .convert ih (more r)
+  | sqrt _ r ih => exact .sqrt ih (more r)
+  | binary _ _ r ix iy => exact .binary ix iy (more r)
+  | fma _ _ _ r ix iy iz => exact .fma ix iy iz (more r)
+
+theorem Calculates.allowed (h : Calculates Root.bits vars p t bits) : Calculates Root.permitted vars p t bits :=
+  h.relax Root.allows
 
 end ViveProofs.Arithmetic.Floating

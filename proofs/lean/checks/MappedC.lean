@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Load
+import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Runtime
 
 namespace ViveChecks.Mapped
@@ -107,5 +109,18 @@ run_cmd
     let bad := entry.product.unit.definitions.map (·.replace token changed)
     if (Vive.Core.Native.MappedC.Bodies.inspect entry.graph entry.binding bad name
         entry.wrapper.call.target).isOk then throwError "accepted a changed arithmetic operand"
+
+run_cmd
+  let source ← Vive.Compiler.load "../../core/tests/integration/private_resource_headers/provider.vive"
+  let name := "hidden_roundtrip"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+  let code ← IO.ofExcept (ViveProofs.ABI.Aggregates.inspect graph l name)
+  for unit_ in [
+      {code.unit with declarations := code.unit.declarations.map (·.replace "uint64_t f0" "uint32_t f0")},
+      {code.unit with definitions := code.unit.definitions.map (·.replace ".f0" ".f1")}] do
+    let inventory := Vive.Core.Native.MappedC.Bodies.unitInventory graph unit_
+    if (Vive.Core.Native.MappedC.Bodies.group inventory (name,l.toModule.symbol name)).isOk then
+      throwError "accepted a changed automatic struct member"
 
 end ViveChecks.Mapped

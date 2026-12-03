@@ -87,6 +87,18 @@ def Recorded (w : WorkerPlan) (frame : SelectedFrame w.proc w.storedWords)
       readDirective (Blocks.marker e pc) = some (info.sourcePath path,n) ∧
         Worker.Located e code sites plans frame pc text
 
+theorem emitted {unit : Vive.C.TranslationUnit} {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
+    (rendered : l.definitions root tables prepared wrappers = .ok unit.definitions)
+    (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers) (enabled : l.debugInfo = some info) :
+    let plan := l.planWorkers (tables.words l.graph) prepared
+    ∃ sig sites, (w,sig) ∈ workerPrototypes plan.workers root ∧
+      (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
+      Emission.Output info w w.proc.decl.location w.proc.decl.body plan.read sig sites unit.render := by
+  obtain ⟨sig,sites,raw,text,name,regions,run,mem,visible⟩ := envelope member rendered
+  refine ⟨sig,sites,name,regions,?_⟩
+  have include_ : Includes text unit.render := (joined (List.mem_append_right _ mem) _).after _
+  exact Emission.output ((hasDebug member).trans enabled) (Renderer.Selection.available member) run (visible.trans include_)
+
 theorem final {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
     (made : l.render root tables prepared wrappers = .ok unit)
     (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers) (enabled : l.debugInfo = some info) :
@@ -100,10 +112,7 @@ theorem final {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
     obtain ⟨_,spec,made⟩ := Result.bind_ok made
     cases Except.ok.inj made
     exact spec
-  obtain ⟨sig,sites,raw,text,name,regions,run,mem,visible⟩ := envelope member rendered
-  refine ⟨sig,sites,name,regions,?_⟩
-  have include_ : Includes text unit.render := (joined (List.mem_append_right _ mem) _).after _
-  exact Emission.output ((hasDebug member).trans enabled) (Renderer.Selection.available member) run (visible.trans include_)
+  exact emitted rendered member enabled
 
 def Compiled (g : Checked) (info : DebugInfo) (plan : SelectedWorkers) (root : Option InlineRoot)
     (w : WorkerPlan) (text : String) :=
@@ -140,7 +149,7 @@ theorem procedure {l : Lowering} {tables : PreparedTables} {q : CheckedProc}
   obtain ⟨w,mem,rfl,_⟩ := Renderer.Selection.covered prep member
   exact ⟨w,mem,rfl,compiled prep made enabled mem⟩
 
-private theorem records {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords} {src : Proc}
+theorem records {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords} {src : Proc}
     (regions : (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites)
     (route : Emission.Output info w src.location src.body table sig sites text)
     (member : frame ∈ w.bodies) (ordinary : w.proc.decl.nativeLeaf = none) (step : info.stepping) :

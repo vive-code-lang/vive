@@ -3,16 +3,17 @@ import Vive.C.Mapped.Worker.Projection
 import Vive.C.Scalar.Worker
 import Vive.Core.IR.Word
 
-/-! Storage and control flow in the subset of C used by immutable
-record workers. Parameters use their declaration order and locals their numbered C names. A record
-value is a pointer and a restricted formal can itself point to a
-record-pointer variable. -/
+/-! Storage and control flow of C workers using borrowed records
+and automatic word products. Parameters use declaration order, and
+locals take the index given by their C names. A borrowed record is a
+pointer. An automatic product holds its fields in the worker frame. -/
 namespace Vive.C.Mapped.Body
 
 open Vive.Core.IR (Arg Cmp)
 
 inductive CType where
   | word | flag | text | sequence | object (name : String)
+  | product (alias : String) (width : Nat)
   deriving DecidableEq, Repr
 
 structure Variable where
@@ -60,7 +61,14 @@ structure Invocation where
   no : String
   deriving Repr, DecidableEq
 
+structure ProductMove where
+  pack : Bool
+  object : Nat
+  fields : List Nat
+  deriving DecidableEq, Repr
+
 inductive Block where
+  | product (op : ProductMove) (next : String)
   | ret (ok : Bool)
   | jump (target : String)
   | fragment (part : Scalar.Fragment)

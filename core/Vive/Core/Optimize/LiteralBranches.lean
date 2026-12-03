@@ -1,43 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 
-/-! Rejoin two constant assignments when the selected words differ in one bit.
-    Other incoming edges may still enter either source arm. -/
+/-! Find the two assignments that rejoin after a comparison. The
+    emitter selects one-bit literal differences. Validation can
+    start from operands that become literals in the calling context. -/
 namespace Vive.Core.LiteralBranches
+structure Form where
+  Input : Type
+  arg : Input → Arg
+  read : (a : Arg) → Option {v // arg v = a}
+
+abbrev Form.literals : Form where
+  Input := UInt64
+  arg := .lit
+  read
+    | .lit v => some ⟨v,rfl⟩
+    | .reg _ => none
+
+abbrev Form.operands : Form := ⟨Arg,id,fun a => some ⟨a,rfl⟩⟩
 
 inductive Hop (p : CheckedProc) : Nat → Nat → Prop where
   | stay : Hop p pc pc
   | jump (hit : p.code[pc]? = some (.jump dst)) : Hop p pc dst
 
-structure Arm (p : CheckedProc) (pc : Nat) where
+structure Arm (p : CheckedProc) (pc : Nat) (form : Form := .literals) where
   dst : Nat
-  value : UInt64
+  value : form.Input
   finish : Nat
-  source : ∃ next failed, p.code[pc]? = some (.step (.set dst (.lit value)) next failed) ∧ Hop p next finish
+  source : ∃ next failed, p.code[pc]? = some (.step (.set dst (form.arg value)) next failed) ∧ Hop p next finish
 
-private def arm? (p : CheckedProc) (pc : Nat) : Option (Arm p pc) :=
+@[specialize] private def arm? (form : Form) (p : CheckedProc) (pc : Nat) : Option (Arm p pc form) :=
   match write : p.code[pc]? with
-  | some (.step (.set dst (.lit value)) next failed) =>
+  | some (.step (.set dst a) next failed) => do
+    let ⟨value,eq⟩ ← form.read a
+    have found : p.code[pc]? = some (.step (.set dst (form.arg value)) next failed) := by rwa [eq]
     match exit : p.code[next]? with
-    | some (.jump finish) => some ⟨dst,value,finish,⟨next,failed,write,.jump exit⟩⟩
-    | _ => some ⟨dst,value,next,⟨next,failed,write,.stay⟩⟩
+    | some (.jump finish) => some ⟨dst,value,finish,⟨next,failed,found,.jump exit⟩⟩
+    | _ => some ⟨dst,value,next,⟨next,failed,found,.stay⟩⟩
   | _ => none
 
-structure Select (p : CheckedProc) (yes no : Nat) where
-  onTrue : Arm p yes
-  onFalse : Arm p no
+structure Select (p : CheckedProc) (yes no : Nat) (form : Form := .literals) where
+  onTrue : Arm p yes form
+  onFalse : Arm p no form
   sameSlot : onFalse.dst = onTrue.dst
   sameFinish : onFalse.finish = onTrue.finish
 
-def mask (onTrue onFalse : UInt64) := onTrue ^^^ onFalse
-
-def find? (p : CheckedProc) (yes no : Nat) : Option (Select p yes no) := do
-  let onTrue ← arm? p yes
-  let onFalse ← arm? p no
+@[specialize] private def pair? (form : Form) (test : form.Input → form.Input → Bool)
+    (p : CheckedProc) (yes no : Nat) : Option (Select p yes no form) := do
+  let onTrue ← arm? form p yes
+  let onFalse ← arm? form p no
   if same : onFalse.dst = onTrue.dst then
     if finish : onFalse.finish = onTrue.finish then
-      let bits := mask onTrue.value onFalse.value
-      guard (bits != 0 && bits &&& (bits - 1) == 0)
+      guard (test onTrue.value onFalse.value)
       return ⟨onTrue,onFalse,same,finish⟩
   none
+
+def assignments? (p : CheckedProc) (yes no : Nat) : Option (Select p yes no .operands) :=
+  pair? .operands (fun _ _ => true) p yes no
+
+def mask (onTrue onFalse : UInt64) := onTrue ^^^ onFalse
+
+def find? (p : CheckedProc) (yes no : Nat) : Option (Select p yes no) :=
+  pair? .literals (fun x y =>
+    let bits := mask x y
+    bits != 0 && bits &&& (bits - 1) == 0) p yes no
 
 end Vive.Core.LiteralBranches

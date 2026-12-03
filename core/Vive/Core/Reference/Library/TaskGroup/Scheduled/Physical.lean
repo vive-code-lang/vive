@@ -95,7 +95,7 @@ private theorem fill (ran : Change policy decl s m (.destination (.fill view tic
   simp only [instruction,portable,Bool.false_eq_true,↓reduceIte,id_,pos,val]
   exact .step .fill .nil
 
-private theorem instruction_ (ran : Change policy decl s m op out) :
+theorem effectOf (ran : Change policy decl s m op out) :
     Effects m h (instruction op s out) out.mem h := by
   by_cases data : portable op
   · simp only [instruction,data,↓reduceIte,pure_ data ran]
@@ -108,7 +108,7 @@ theorem effects {h : σ} {d : Driver σ} (provided : ProviderEffects d load) (ru
     Effects m (load h) xs n (load k) := by
   induction run_ with
   | nil => exact .nil
-  | op act tail ih => exact (instruction_ act).append ih
+  | op act tail ih => exact (effectOf act).append ih
   | wait _ _ reply _ ih => rwa [provided.wait reply] at ih
   | reply _ _ reply _ ih => exact (provided.reply reply).append ih
 

@@ -17,8 +17,8 @@ def Verifier.supply (p : Program) (v : Lexical.Verifier p) (impl : Contracts) :
   size := v.size
 
 def certifyContracts (c : Catalog) (impl : Contracts) (graph : Checked) (named : Selection.Names) (root : String)
-    (enabled := false) : Result (Certificate ((Program.catalog c).supply impl) graph root root [] enabled) :=
-  verify (Verifier.supply (Program.catalog c) (catalogVerifier c) impl) graph (physical named) root root [] enabled
+    (enabled := false) (nominal := false) : Result (Certificate ((Program.catalog c).supply impl) graph root root [] enabled nominal) :=
+  verify (Verifier.supply (Program.catalog c) (catalogVerifier c) impl) graph (physical named) root root [] enabled nominal
 
 def Program.linked (front : Surface.Frontend) (env : Services.Declarations) :=
   (Program.ofModule front.checked).supply (Services.supplied front env)
@@ -34,8 +34,8 @@ def Program.client (c : Catalog) (input : Checked) :=
   (Program.catalog c).supply (Services.declared c input)
 
 def certifyClient (c : Catalog) (input : Checked) (graph : Checked) (named : Selection.Names) (root : String)
-    (enabled := false) : Result (Certificate (Program.client c input) graph root root [] enabled) :=
-  certifyContracts c (Services.declared c input) graph named root enabled
+    (enabled := false) (nominal := false) : Result (Certificate (Program.client c input) graph root root [] enabled nominal) :=
+  certifyContracts c (Services.declared c input) graph named root enabled nominal
 
 end Borrowed
 

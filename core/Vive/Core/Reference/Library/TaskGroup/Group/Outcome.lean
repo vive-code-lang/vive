@@ -34,9 +34,13 @@ theorem Outcome.success (init : live x base clones flag) (h : Outcome act x base
     exact ⟨_,_,_,trace,done_,result_eq trace,rfl⟩
   | disabled _ | decline _ | denied _ _ _ => cases eq
 
-theorem Outcome.handles (h : Outcome act x base clones flag stop m last) :
+theorem Report.handles (h : Report work x base clones flag stop m last) :
     last.bank = base.bank ∧ last.shares = base.shares := by
   cases h <;> exact ⟨rfl,rfl⟩
+
+theorem Outcome.handles (h : Outcome act x base clones flag stop m last) :
+    last.bank = base.bank ∧ last.shares = base.shares :=
+  Report.handles h
 
 private theorem refused_request (no : (Reference.request policy m n).1 = false) :
     (Reference.request policy m n).2 = charged m false := by
@@ -48,7 +52,7 @@ private theorem refused_request (no : (Reference.request policy m n).1 = false) 
   change (decide (m.held+n ≤ policy.maxElements) && (policy.denyAttempt != some m.attempts)) = false at no
   simp [no,charged]
 
-theorem Outcome.failure (h : Outcome act x base clones flag (.returned false slots) m last) :
+theorem Report.failure (h : Report work x base clones flag (.returned false slots) m last) :
     slots = x.args ∧ last = base ∧ ∃ n, n ≤ 2 ∧ m = {x.memory with attempts := x.memory.attempts+n} := by
   generalize eq : Stop.returned false slots = out at h
   cases h with
@@ -64,7 +68,14 @@ theorem Outcome.failure (h : Outcome act x base clones flag (.returned false slo
     exact ⟨(Stop.returned.inj eq).2,rfl,2,by decide,rfl⟩
   | complete _ _ _ _ _ => cases eq
 
-theorem Outcome.returned (h : Outcome act x base clones flag stop m last) : ∃ ok slots, stop = .returned ok slots := by
+theorem Outcome.failure (h : Outcome act x base clones flag (.returned false slots) m last) :
+    slots = x.args ∧ last = base ∧ ∃ n, n ≤ 2 ∧ m = {x.memory with attempts := x.memory.attempts+n} :=
+  Report.failure h
+
+theorem Report.returned (h : Report work x base clones flag stop m last) : ∃ ok slots, stop = .returned ok slots := by
   cases h <;> exact ⟨_,_,rfl⟩
+
+theorem Outcome.returned (h : Outcome act x base clones flag stop m last) : ∃ ok slots, stop = .returned ok slots :=
+  Report.returned h
 
 end Vive.Core.Reference.Library.TaskGroup.Group
