@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Blocks
+import Vive.C.Service.Body.Parser.Forwarding
+import Vive.C.Service.Body.Parser.Fork
 
 /-! Read a complete function in the closed service's C profile. The
 outer declaration, labels, scalar fragments and owner accessors use
@@ -20,45 +22,30 @@ private def quoted : List String → Option Tokens
   | _ => none
 
 def lex (text : String) : Option Tokens := do
-  let src ← Scalar.Lexer.functionSource text
+  let hint := "#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif"
+  let src ← Scalar.Lexer.functionSource (text.replace hint "")
   let lines ← Service.Parser.preprocess src true
   quoted ((String.intercalate "\n" lines).splitOn "\"")
 
-structure Head where
-  name : String
-  params : Vars
-  signed : Bool
-  banked : Bool
+/-- Each parsed block ends with a transfer. An unlabelled block after
+    that transfer has no incoming edge, but its syntax is still consumed. -/
+private def labels (read : Parse Block) : Nat → Tokens → Option (List (String × Block))
+  | _,[.symbol "}"] => some []
+  | fuel+1,.name name :: .symbol ":" :: rest => do
+    guard (Scalar.Lexer.identifier name)
+    let (op,rest) ← read rest
+    return (name,op) :: (← labels read fuel rest)
+  | fuel+1,ts => do
+    let (_,rest) ← read ts
+    labels read fuel rest
+  | 0,_ => none
 
-private def banked : Tokens → Option (Bool × Tokens)
-  | .name "struct" :: .name "vive_row" :: .symbol "*" :: .name "const" :: .symbol "*" :: .name "banks" :: tail =>
-    match tail with
-    | .symbol "," :: rest => some (true,rest)
-    | .symbol ")" :: _ => some (true,.name "void" :: tail)
-    | _ => none
-  | ts => some (false,ts)
-
-def signature : Parse Head
-  | .name ret_ :: .name name :: .symbol "(" :: ts => do
-    guard (ret_ == "int" || ret_ == "bool")
-    let (bank,ts) ← banked ts
-    let (_,params,ts) ← (Mapped.Body.Parser.declarations {}).signature (.name "bool" :: .name name :: .symbol "(" :: ts)
-    return (⟨name,params,ret_ == "int",bank⟩,ts)
-  | _ => none
-
-def header : Parse Head
-  | .name "static" :: .name "inline" :: ts => signature ts
-  | _ => none
-
-def decls : Declarations Variable :=
-  { Mapped.Body.Parser.declarations {} with
-    signature := fun ts => do
-      let (h,tail) ← signature ts
-      return (h.name,h.params,tail) }
-
-private def worker (tokens : Tokens) : Option Function := do
+private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
   let (h,_) ← header tokens
-  let w ← Scalar.Parser.parseWorkerIn decls block "" (lex := fun _ => some tokens)
+  guard (!h.reserved)
+  let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
+  let read := fun vs ts => forkBlock helpers vs ts <|> block vs ts
+  let w ← Scalar.Parser.readFunction decls (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
   guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
   guard (w.vars.all (fun v => v.ty == .word || v.ty == .owner))
   return {symbol := w.name,proc := w,signed := h.signed,banked := h.banked}
@@ -70,25 +57,11 @@ private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × T
     let height := if tok == .symbol "{" then level+1 else if tok == .symbol "}" then level-1 else level
     first height (tok::seen) rest
 
-private def forwarding (w : Function) (ts : Tokens) : Option Function := do
-  let (h,.symbol "{" :: ts) ← header ts | none
-  guard (h.banked && w.banked && h.signed == w.signed && h.params == w.proc.params && h.name ++ "_body" == w.symbol)
-  let .name "struct" :: .name "vive_row" :: .name "locals" :: .symbol "[" :: .number n :: _ := ts | none
-  guard (n > 0)
-  let public_ := (List.range h.params.length).map fun i => s!"banks[{i}]"
-  let private_ := (List.range n).map fun i => s!"&locals[{i}]"
-  let frame := String.intercalate ", " (public_++private_)
-  let args := String.intercalate ", " ("frame" :: h.params.map Variable.name)
-  let target := s!"{w.symbol}({args})"
-  let required := s!"struct vive_row locals[{n}]" ++ " = {0};" ++ s!"vive_init_private(locals, {n});" ++
-    "struct vive_row *frame[] = {" ++ frame ++ "};" ++ s!"int status = {target};vive_dispose(locals, {n});" ++ "return status;}"
-  guard (ts == (← Scalar.Lexer.tokenize required))
-  return {w with symbol := h.name,privateRows := n}
-
 def parse (text : String) : Option Function := do
   let ts ← lex text
+  let (helpers,ts) ← trampolines ts.length ts
   let (fn,rest) ← first 0 [] ts
-  let w ← worker fn
+  let w ← worker helpers fn
   if rest.isEmpty then return w
   forwarding w rest
 
