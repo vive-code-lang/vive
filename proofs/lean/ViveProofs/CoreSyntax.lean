@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Frame.Groups.Plan
+import ViveProofs.CoreSyntax.Linked.PublicFields
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -114,7 +114,13 @@ ordinal and selected live bit. Group exits list exactly their live
 fields. `Groups.unspellable` excludes internal private bindings from
 the physical lexer, and `Expansion.requirement` follows each original
 read-only requirement to the same formal when expanded names are
-unique. `Schemas.inferred_iff` connects physical
+unique. `Linked.declarations_visible` traces any source-spellable
+branded parameter in a foreign ordinary worker to its exposed word
+field in the original frame. The final signature supplies uniqueness
+and resolves its word type in the worker’s own scope.
+`declarations_imported` derives the field-spelling premise from the
+physical reader with arbitrary nominal imports and an original cache.
+`Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
 `Layouts.Index.signatures_grounded` finds the declared slot or first
