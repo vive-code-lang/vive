@@ -1210,6 +1210,27 @@ through the actual inference and effect passes.
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
 
+`Layout.Contracts.checks_iff` connects the package ABI’s actual
+range-list producer to the consumer’s `WordContract.accepts` on
+the supplied words. On an environment with a certified layout,
+all the generated tests accept exactly the structural check for
+the requested type. `under` includes arbitrary enclosing tag
+guards. `selected_iff` proves a present tag selects one arm of
+a nonempty table with representable ordinals, with recursive
+checks for its payload and zero in every padding slot.
+`number_iff` identifies a present word with a mathematical
+integer in the written interval modulo 2⁶⁴, for ordered endpoints
+between −2⁶⁴ (inclusive) and 2⁶⁴ (exclusive). A full unsigned
+domain emits no comparison. Nominal provider carriers go through
+their separate contracts. `generated` and `unique` identify the
+precise metadata list in field and arm order, and
+`Certified.nesting` proves the producer’s recursive descent
+through fields and built-in results is well-founded.
+[Consumer checks](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Typed.lean) ·
+[Tag selection](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Selection.lean) ·
+[Numeric intervals](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Numbers.lean) ·
+[Range producer](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Production.lean)
+
 `Layout.Positions.record_at` and `arm_at` locate every field and
 variant at its declaration index. A record starts at offset zero.
 Each variant’s tag occupies word zero, and its fields start at
