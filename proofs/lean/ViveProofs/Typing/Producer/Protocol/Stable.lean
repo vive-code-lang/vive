@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.Protocol.Layout
+import ViveProofs.Typing.Producer.Protocol.Renaming
 import Vive.Core.Disposal.Issued
 import Vive.Core.KeyLower.Defaults
 
-/-! A concrete method-free call site survives the safety graph’s type instantiation. Its dispatch therefore inherits the validated gate of the safety graph. -/
+/-! The safety checker gives each concrete instance a fresh name. Equality of two worker calls after this rewrite reflects equality of both original type tuples. -/
 namespace ViveProofs.Typing.Producer.Protocol
 
 open Vive.Core
@@ -23,50 +23,92 @@ theorem unbound (no : p.methods.Unbound) (n : String) : Plain p n := by
     rw [h,value]
 
 def Stable (p : Checked) (q : CheckedProc) :=
-  ∀ {pc : Nat} {n ts args ws y z}, q.code[pc]? = some (.step (.call n ts args ws) y z) → ts = [] ∧ Plain p n
+  ∀ {pc : Nat} {n ts args ws y z}, q.code[pc]? = some (.step (.call n ts args ws) y z) →
+    (p.findProc? n).isSome ∧ Plain p n
 
-private theorem absent (n : String) (xs : List ProcInstance) :
-    (nameInstances p xs).lookup ⟨n,[]⟩ = none := by
-  cases h : (nameInstances p xs).lookup ⟨n,[]⟩ with
-  | none => rfl
-  | some key =>
-    obtain ⟨before,after,at_,_⟩ := List.lookup_eq_some_iff.mp h
-    have bad := Disposal.nameInstances_keys p xs
-    have has : (⟨n,[]⟩ : ProcInstance) ∈ (nameInstances p xs).map Prod.fst := by rw [at_]; simp
-    rw [bad] at has
-    have := (List.mem_filter.mp has).2
-    contradiction
+def namedAs (xs : List (ProcInstance × String)) (key : ProcInstance) :=
+  (xs.lookup key).elim key fun n => ⟨n,[]⟩
 
-private theorem call (plain : Plain p n) : AdmissionInstances.calls p.methods (nameInstances p xs) []
-    (.step (.call n [] args ws) y z) symbolic = .step (.call n [] args ws) y z := by
-  have missing := absent (p:=p) n xs
+private theorem hit {xs : List (ProcInstance × String)} (h : xs.lookup k = some n) : (k,n) ∈ xs := by
+  obtain ⟨left,right,eq,_⟩ := List.lookup_eq_some_iff.mp h
+  rw [eq]
+  simp
+
+private theorem owner {xs : List (ProcInstance × String)} (one : (i,n) ∈ xs) (two : (j,n) ∈ xs) (un : (xs.map Prod.snd).Nodup) : i = j := by
+  induction xs with
+  | nil => contradiction
+  | cons a rest ih =>
+    obtain ⟨apart,tail_⟩ := List.nodup_cons.mp un
+    rcases List.mem_cons.mp one with rfl|tail1 <;> rcases List.mem_cons.mp two with head_|tail2
+    · exact (Prod.mk.inj head_).1.symm
+    · exact (apart (List.mem_map.mpr ⟨_,tail2,rfl⟩)).elim
+    · subst a
+      exact (apart (List.mem_map.mpr ⟨(i,n),tail1,rfl⟩)).elim
+    · exact ih tail1 tail2 tail_
+
+theorem reflects {p : Checked} (hi : i.name ∈ p.procs.map (·.decl.name)) (hj : j.name ∈ p.procs.map (·.decl.name))
+    (eq : namedAs (nameInstances p all) i = namedAs (nameInstances p all) j) : i = j := by
+  obtain ⟨un,apart⟩ := Disposal.nameInstances_symbols p all
+  have fresh {k n} (ran : (nameInstances p all).lookup k = some n) := apart n (List.mem_map.mpr ⟨_,hit ran,rfl⟩)
+  unfold namedAs at eq
+  cases a : (nameInstances p all).lookup i <;> cases b : (nameInstances p all).lookup j <;> simp only [a,b,Option.elim] at eq
+  · exact eq
+  · subst i; exact (fresh b hi).elim
+  · subst j; exact (fresh a hj).elim
+  · cases (ProcInstance.mk.inj eq).1
+    exact owner (hit a) (hit b) un
+
+private theorem whole (stable : Stable p q) (used : WholeCall q i) : i.name ∈ p.procs.map (·.decl.name) := by
+  obtain ⟨pc,_,_,_,read_⟩ := used
+  unfold Parallel.callAt at read_
+  split at read_ <;> try contradiction
+  rename_i n ts args y z fetch
+  have name := (Prod.mk.inj (Except.ok.inj read_)).1
+  obtain ⟨d,at_⟩ := Option.isSome_iff_exists.mp (stable fetch).1
+  obtain ⟨member,named_⟩ := findDecl?_member at_
+  exact List.mem_map.mpr ⟨d,member,named_.trans name⟩
+
+theorem Stable.distinct (ok : Stable p q) (all : List ProcInstance) :
+    Distinct (namedAs (nameInstances p all)) q :=
+  fun one two eq => reflects (whole ok one) (whole ok two) eq
+
+private theorem family : (show ProcedureBindings from {hasDefault := false}).familyTarget? ts = none := by
+  cases ts <;> try rfl
+  rename_i t _
+  cases t <;> rfl
+
+private theorem receiver : (show ProcedureBindings from {hasDefault := false}).receiverTarget? ts = none := by
+  cases ts <;> rfl
+
+private theorem call (plain : Plain p n) : AdmissionInstances.calls p.methods xs []
+    (.step (.call n ts args ws) y z) symbolic = label (namedAs xs) (.step (.call n ts args ws) y z) := by
   rcases plain with none_ | empty_ <;>
     simp [AdmissionInstances.calls,AdmissionInstances.actualTypes,MethodTable.target?, *,ProcedureBindings.fixedReceiver?,
-      ProcedureBindings.receiverTarget?,ProcedureBindings.familyTarget?]
+      family,receiver,label,namedAs]
+  all_goals cases xs.lookup ⟨n,ts⟩ <;> rfl
 
 theorem Stable.bind (ok : Stable p q) (all : List ProcInstance) :
-    Layout q (bindCalls (dispatchFor p (nameInstances p all)) [] q) := by
-  let f := fun ins=>AdmissionInstances.calls p.methods (nameInstances p all) [] ins (!q.decl.params.isEmpty)
-  have invariant {pc : Nat} {ins} (hit : q.code[pc]? = some ins) : f ins = ins := by
+    Renamed (namedAs (nameInstances p all)) q (bindCalls (dispatchFor p (nameInstances p all)) [] q) := by
+  let f := fun ins => AdmissionInstances.calls p.methods (nameInstances p all) [] ins (!q.decl.params.isEmpty)
+  let g := label (namedAs (nameInstances p all))
+  have invariant {pc : Nat} {ins} (fetch : q.code[pc]? = some ins) : f ins = g ins := by
     cases ins <;> try rfl
     rename_i op y z
     cases op <;> try rfl
-    case call =>
-      obtain ⟨rfl,plain⟩ := ok hit
-      exact call plain
-  have unchanged : q.code.map f = q.code := by
+    case call => exact call (ok fetch).2
+  have agree : q.code.map f = q.code.map g := by
     apply Array.ext
     · simp
     intro i _ hi
-    rw [Array.getElem_map]
-    exact invariant (getElem?_pos q.code i hi)
+    rw [Array.getElem_map,Array.getElem_map]
+    exact invariant (getElem?_pos q.code i (by simpa using hi))
   have match_ : (dispatchFor p (nameInstances p all)).methods = p.methods ∧
       (dispatchFor p (nameInstances p all)).names = nameInstances p all := by
     unfold dispatchFor
     exact ⟨rfl,rfl⟩
   refine ⟨?_,rfl⟩
   unfold bindCalls
-  rw [match_.1,match_.2,unchanged]
+  rw [match_.1,match_.2,agree]
   exact Allocation.built _ _ _ _
 
 private def Reachable (p safety : Checked) :=
@@ -88,7 +130,7 @@ private theorem uses {p safe : Checked}
   have eq := (Prod.mk.inj (Except.ok.inj issued)).1
   rw [←eq]
   intro q mem no
-  exact ⟨_,List.mem_append_left _ (List.mem_map.mpr ⟨q,mem,rfl⟩),fun gates => (Stable.bind no instances).gates gates⟩
+  exact ⟨_,List.mem_append_left _ (List.mem_map.mpr ⟨q,mem,rfl⟩),fun gates => (Stable.bind no instances).gates (Stable.distinct no instances) gates⟩
 
 private theorem transported (ok : Admission.Safety unit safety visits) : Reachable unit.checked safety := by
   obtain ⟨xs,_,carry⟩ := ok

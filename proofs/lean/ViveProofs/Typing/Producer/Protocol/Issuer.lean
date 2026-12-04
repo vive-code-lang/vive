@@ -62,19 +62,25 @@ theorem admitted (run : Vive.Core.check source = .ok p) (ordinary : Admission.Or
 theorem fromImage {img : ConcreteImage} (run : img.recheck = .ok p) (ordinary : Admission.Ordinary p) : Receipt p :=
   (Issuer.rechecked run).direct (fun _ q mem => (rechecked_geometry run ordinary q mem).gates)
 
-theorem Issuer.exact (h : Issuer p) (mem : q ∈ p.procs) {pc : Nat} (fetch : q.code[pc]? = some (.step (.call n ts args ws) y z))
-    (target : p.findProc? n = some d) (mono : d.decl.params = []) : ts = [] := by
-  obtain ⟨_,_,_,_,src⟩ := h.issued
-  obtain ⟨f,hit,types,_⟩ := produced_arity src mem fetch
-  rw [target] at hit
-  cases hit
-  simpa [mono] using types
+theorem Issuer.stable (h : Issuer p) (mem : q ∈ p.procs) (plain : ∀ {pc : Nat} {n ts args ws y z},
+    q.code[pc]? = some (.step (.call n ts args ws) y z) → Plain p n) : Stable p q := by
+  obtain ⟨_,_,_,_,issued⟩ := h.issued
+  exact fun hit => ⟨produced_calls issued mem hit,plain hit⟩
 
-theorem Issuer.stable (h : Issuer p) (plain : p.methods.Unbound)
-    (mono : ∀ d ∈ p.procs, d.decl.params = []) (mem : q ∈ p.procs) : Stable p q := by
-  intro pc n ts args ws y z fetch
-  obtain ⟨_,_,_,_,src⟩ := h.issued
-  obtain ⟨d,hit,_⟩ := produced_arity src mem fetch
-  exact ⟨h.exact mem fetch hit (mono d (findDecl?_member hit).1),unbound plain n⟩
+theorem Issuer.unboundGates (h : Issuer p) (plain : p.methods.Unbound) (mem : q ∈ p.procs) : Gates q :=
+  h.gates _ mem (h.stable mem (fun _=>unbound plain _))
+
+theorem Issuer.unbound (h : Issuer p) (plain : p.methods.Unbound) : Receipt p :=
+  h.direct (fun _ _ mem => h.unboundGates plain mem)
+
+/-- A source declaration list without method implementations still supports
+    generic instances, open methods and joined dispatches. -/
+theorem noBindings (run : Vive.Core.check raw = .ok p) (none_ : raw.bindings = []) : Receipt p := by
+  apply (Issuer.admitted run).unbound
+  obtain ⟨_,ok,rfl⟩ := check_prepared run
+  exact Admission.prepared_unbound none_ ok
+
+theorem imageGrants (built : ConcreteImage.build p entry all requestedKeys = .ok img) (run : img.recheck = .ok g) : Receipt g :=
+  (Issuer.rechecked run).unbound (img.recheck_unbound built run)
 
 end ViveProofs.Typing.Producer.Protocol

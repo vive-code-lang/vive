@@ -67,7 +67,7 @@ theorem Printed.array (h : Printed scope elem) (positive : n > 0) : Printed scop
   have number := nat n
   let args := [elem.spelling,toString n]
   have shape : (Ty.array n elem).spelling = applied "array" args := by
-    rw [Ty.spelling]
+    rw [Ty.spelling,Ty.spell]
     simp [applied,args,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
   have parts_ : ∀ a ∈ args, Token a := by simpa [args] using And.intro h.token (Token.natural number)
   constructor <;> rw [shape]
@@ -81,8 +81,8 @@ private theorem full_label (r : IntRep) : (Ty.ofIntDomain (.full r)).spelling = 
   · rename_i h
     have rep := congrArg IntDomain.rep (eq_of_beq h)
     change r = _ at rep
-    rw [rep,Ty.spelling]; rfl
-  · simp [Ty.spelling,IntDomain.spelling,IntDomain.unrestricted,IntDomain.full]
+    rw [rep,Ty.spelling,Ty.spell]; rfl
+  · simp [Ty.spelling,Ty.spell,IntDomain.spelling,IntDomain.unrestricted,IntDomain.full]
 
 private theorem full_lookup (r : IntRep) : TypeExpr.builtinAtom r.spelling = some (Ty.ofIntDomain (.full r)) := by
   rcases r with ⟨s,w⟩
@@ -102,7 +102,9 @@ private theorem full (scope : TypeScope) (ok : Scope scope) (r : IntRep) : Print
 private theorem bounded (d : IntDomain) (h : ¬ d.unrestricted) :
     (Ty.ofIntDomain d).spelling = applied "range" [toString d.lo,toString d.hi,d.rep.spelling] := by
   have byte : d ≠ .octet := by rintro rfl; exact h (by decide)
-  rw [Ty.ofIntDomain,if_neg (mt eq_of_beq byte),Ty.spelling,IntDomain.spelling,if_neg h]
+  rw [Ty.ofIntDomain,if_neg (mt eq_of_beq byte),Ty.spelling,Ty.spell]
+  change d.spelling = _
+  rw [IntDomain.spelling,if_neg h]
   simp [applied,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
 
 theorem Printed.integer (ok : Scope scope) (valid : Arithmetic.Representable d) : Printed scope (.ofIntDomain d) := by

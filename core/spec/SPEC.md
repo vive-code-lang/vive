@@ -1952,6 +1952,11 @@ in each host language.
 | `x:ref<T>` | `const T *` | `&T` | Shared access to the caller’s object |
 | `edit x:T` | `T *` | `&mut T` | Exclusive access to the caller’s object |
 
+For an ordinary logical input, the exporter rejects a possible write
+to the by-value object, including one in a helper or on the refusal path.
+Use `edit x:T` to publish the write or `val x:T` to edit a detached copy.
+Explicit physical procedures keep their declared frame contract.
+
 Before entry, the wrapper checks pointer alignment, conflicting address ranges
 and field refinements. An edited object must be disjoint from every other
 borrowed input and each result pointer. The caller supplies a live object of
