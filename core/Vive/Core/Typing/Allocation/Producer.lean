@@ -6,27 +6,30 @@ import Vive.Core.Check.Origin
     read renaming. Local literal interning keeps those types intact. -/
 namespace Vive.Core.Admission
 
-private def types (d : Proc) := d.slots.map (fun s => s.ty)
+private theorem build_before (d : Proc) (code : Array Instr) (calls : SSA.Signatures) :
+    SSA.build (beforePromising d) code calls = SSA.build d code calls := by
+  have ty (s : Slot) : (unpool s).ty = s.ty := by unfold unpool; split <;> rfl
+  have live (s : Slot) : (unpool s).live = s.live := by unfold unpool; split <;> rfl
+  refine SSA.build_layout ?_ ?_ rfl ?_ rfl rfl
+  · funext i
+    have t (d : Proc) : ReadMap.typeAt d.slots.toArray i = (d.slots.map (·.ty))[i]? := by simp [ReadMap.typeAt]
+    rw [t,t]
+    simp only [beforePromising,Proc.slots,List.map_append,List.map_map,Function.comp_def,ty]
+  · simp [beforePromising,Proc.slots,List.map_toArray,Function.comp_def,live]
+  apply Thunk.ext
+  simp [SSA.Builder.cleanup,beforePromising,Proc.slots,ValueInputs.retained,List.zipIdx_append,List.zipIdx_map,
+    List.filterMap_map,Function.comp_def,ty]
 
-private theorem original (d : Proc) : types (beforePromising d) = types d := by
-  have eq (s : Slot) : (unpool s).ty = s.ty := by unfold unpool; split <;> rfl
-  simp only [types,beforePromising,Proc.slots,List.map_append,List.map_map,Function.comp_def,eq]
-
-private theorem typeAt (d : Proc) (i) : ReadMap.typeAt d.slots.toArray i = (types d)[i]? := by
-  simp [ReadMap.typeAt,types]
+/-- Literal pooling and inherited promises commute with SSA construction. -/
+theorem Origin.Frame.constructed {o : Origin} (f : o.Frame q b) : q.graph = SSA.build q.decl b.code o.batch.signatures := by
+  rw [f.graph,←build_before q.decl,f.decl,build_before]
 
 /-- Read homes in the allocated instructions have the types declared
     by the worker returned to the caller. -/
 theorem Origin.Frame.typed_reads {o : Origin} (f : o.Frame q b) (pc : Nat) :
     ∃ r : ReadMap, r.Typed q.decl.slots.toArray ∧ q.code[pc]? = b.code[pc]?.map r.instruction := by
-  have slots := congrArg types f.decl
-  simp only [original] at slots
-  rw [CheckedProc.code,f.graph]
-  obtain ⟨r,typed,actual⟩ := SSA.build_typed_reads _ _ _ _ pc
-  refine ⟨r,?_,actual⟩
-  constructor
-  · intro i; simpa only [typeAt,slots] using typed.places i
-  · intro i; simpa only [typeAt,slots] using typed.words i
+  rw [CheckedProc.code,f.constructed]
+  exact SSA.build_typed_reads _ _ _ _ pc
 
 end Vive.Core.Admission
 namespace Vive.Core

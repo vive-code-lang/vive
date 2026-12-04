@@ -1,125 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.SSA.Builder
 import Vive.Core.SSA.Homes
 import Vive.Core.SSA.Joins
 import Vive.Core.SSA.Substitution
-import Vive.Core.ValueInputs
-import Vive.ControlFlow
 
 namespace Vive.Core.SSA
 
-private inductive Definition where
-  | value (v : Value)
-  | copy (source : Nat)
-  deriving Inhabited
-
-private structure SiteEffects where
-  reads : List Nat := []
-  success : List (Nat × Definition) := []
-  refusal : List (Nat × Definition) := []
-  deriving Inhabited
-
-private def SiteEffects.read (s : SiteEffects) (i : Nat) :=
-  {s with reads := s.reads.insert i}
-
-private def SiteEffects.write (s : SiteEffects) (ok : Bool) (i : Nat) (v : Definition) :=
-  if ok then {s with success := (i,v) :: s.success} else {s with refusal := (i,v) :: s.refusal}
-
-private def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
-  match exit with
-  | .success => s.success.lookup i
-  | .refusal => s.refusal.lookup i
-  | .preflight => none
-
-private def footprint (pc : Nat) (ins : Core.Instr)
-    (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
-  let .step op .. := ins | return {reads := returns}
-  if let .bank .cleanup := op then
-    return {success := cleanup.get.map fun i => (i,.value .vacant)}
-  if let .call name _ args windows := op then
-    let formals := calls.get! name
-    let kept := retained name
-    let mut effects : SiteEffects := {}
-    for (i,j) in args.zipIdx do
-      let f := formals[j]!
-      if f.input then effects := effects.read i
-      unless f.sharedReference || kept.contains j do
-        for ok in [true,false] do
-          let live := f.occupied (if ok then .success else .refusal)
-          effects := effects.write ok i (.value (if live then .result pc i ok else .vacant))
-    for win in windows do
-      for a in [win.start,win.count] do
-        if let .reg i := a then effects := effects.read i
-    return effects
-  let value := fun i => match op with
-    | .set _ (.lit n) => Definition.value (.literal n)
-    | .scalar _ (.boolSet b) => Definition.value (.boolean b)
-    | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
-    | _ => .value (.result pc i true)
-  let slot := fun (s : SiteEffects) role i => match role with
-    | .read | .address => s.read i
-    | .write => s.write true i (value i)
-    | .update => (s.read i).write true i (value i)
-    | .take => (s.read i).write true i (.value .vacant)
-    | .clear => s.write true i (.value .vacant)
-    | .actual => unreachable!
-  let word := fun (s : SiteEffects) a => match a with
-    | .reg i => s.read i
-    | .lit _ => s
-  return op.foldOperands {} slot word
-
-
-private structure CFG where
-  entry : Array Bool
-  fixedInputs : Array Bool
-  effects : Array SiteEffects
-  predecessors : Array (List Edge)
-  sharedIncoming : Array Edge
-  heads : Array Nat
-  writes : Array (Array (Nat × Definition))
-
-/-- Index each straight-line definition once, in source order for its slot. -/
-private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array SiteEffects)
-    (preds : Array (List Edge)) : CFG := Id.run do
-  let mut heads := Array.range code.size
-  let mut writes := Array.replicate entry.size #[]
-  for pc in [1:code.size] do
-    let [.from prev .success] := preds[pc]! | continue
-    unless prev+1 == pc do continue
-    let .step op .. := code[prev]! | continue
-    if op.canTakeFailure then continue
-    let head := heads[prev]!
-    heads := heads.set! pc head
-    for (slot,defn) in effects[prev]!.success do
-      writes := writes.modify slot (·.push (prev,defn))
-  let mut fixed := entry
-  for e in effects do
-    for (i,_) in e.success do fixed := fixed.set! i false
-    for (i,_) in e.refusal do fixed := fixed.set! i false
-  -- Collapse maximal single-predecessor paths that contain no write on
-  -- either edge. A writable site stops the shortcut for every home.
-  let mut incoming := Array.replicate code.size Edge.entry
-  for h : pc in [:code.size] do
-    let [edge] := preds[pc]! | continue
-    let earlier := match edge with
-      | .from prev _ =>
-        if prev < pc && effects[prev]!.success.isEmpty && effects[prev]!.refusal.isEmpty &&
-            (preds[prev]! matches [_]) then incoming[prev]! else edge
-      | .entry => edge
-    incoming := incoming.set! pc earlier
-  return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
-
-/-- Find the last write before a use, within its own basic block. -/
-private def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) := Id.run do
-  let writes := cfg.writes[slot]!
-  let mut lo := 0
-  let mut hi := writes.size
-  while lo < hi do
-    let mid := (lo+hi)/2
-    if writes[mid]!.1 < pc then lo := mid+1 else hi := mid
-  if lo == 0 then return none
-  let previous := writes[lo-1]!
-  return if head ≤ previous.1 then some previous else none
+open Builder (SiteEffects Definition CFG footprint collect)
 
 private structure Renaming (s : Type) where
   cfg : CFG
@@ -186,7 +73,7 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
 
 -- The operand traversal specializes at each opcode. Keep reaching-definition
 -- lookups shared across its arms.
-@[noinline] private def SiteEffects.bindSlot (info : SiteEffects) (fixed : Array Bool)
+@[noinline] private def Builder.SiteEffects.bindSlot (info : SiteEffects) (fixed : Array Bool)
     (row : Std.TreeMap Nat Value) (reachable : Bool) (_role : IR.Role) (i : Nat) : Binding :=
   let atSlot := fun slot => (valueIn fixed row slot).getD .vacant
   let result := fun ok => (info.definition (if ok then .success else .refusal) i).map fun
@@ -196,15 +83,15 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
     .value i (if info.reads.contains i then some (atSlot i) else none) (result true) (result false)
   else .place ⟨i⟩
 
-private def SiteEffects.bindHome (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value)
+private def Builder.SiteEffects.bindHome (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value)
     (live : Bool) (permit : Naming) (role : IR.Role) (i : Nat) : Binding :=
   (info.bindSlot fixed row live role i).atHome permit role
 
-private theorem SiteEffects.original {info : SiteEffects} : (info.bindSlot fixed row live role i).home = i := by
+private theorem Builder.SiteEffects.original {info : SiteEffects} : (info.bindSlot fixed row live role i).home = i := by
   cases live <;> rfl
 
-private theorem SiteEffects.originalHome {info : SiteEffects} : (info.bindHome fixed row live perm role i).home = i :=
-  Binding.original.trans SiteEffects.original
+private theorem Builder.SiteEffects.originalHome {info : SiteEffects} : (info.bindHome fixed row live perm role i).home = i :=
+  Binding.original.trans Builder.SiteEffects.original
 
 private def nameValues (cfg : CFG) (size : Nat) : Values × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
@@ -292,28 +179,10 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     (retained : String → List Nat := fun _ => []) : Graph := Id.run do
   if code.isEmpty then return Graph.ofSites #[] #[] #[] #[] calls
   let slots := d.slots.toArray
-  let formals := d.args.zipIdx
-  let onExit := fun ok => Thunk.mk fun _ => formals.filterMap fun (s,i) =>
-    if d.liveOnExit ok s then some i else none
-  let onSuccess := onExit true
-  let onRefusal := onExit false
-  let returns : Core.Instr → List Nat := fun
-    | .ret true => onSuccess.get | .ret false => onRefusal.get | _ => []
-  let cleanup := Thunk.mk fun _ => slots.toList.zipIdx.filterMap fun (s,i) =>
-    if (s.ty == .word || s.ty == .owner) && !ValueInputs.retained d i then some i else none
-  let live := (Vive.ControlFlow.reachable code.size fun pc =>
-    (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
-  let cfg := Id.run do
-    let mut effects := #[]
-    let mut preds : Array (List Edge) := Array.replicate code.size []
-    for h : pc in [:code.size] do
-      let ins := code[pc]
-      if !(live[pc]?.getD false) then
-        effects := effects.push {}
-        continue
-      effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
-      for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
-    return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
+  let live := Builder.active code
+  let returns := Builder.returned d
+  let inventory := collect code live returns (Builder.cleanup d) calls retained
+  let cfg := CFG.index (slots.map (·.live)) code inventory.1 inventory.2
   return assemble slots (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
 
 private theorem signature_read (pc : Nat) (ins : Core.Instr) (a b : Signatures)
@@ -335,7 +204,7 @@ theorem build_frame_congr (a b : Signatures) (d : Proc) (code : Array Core.Instr
   have read (pc : Nat) (h : pc < code.size) (returns cleanup) :
       footprint pc code[pc] returns cleanup a retained = footprint pc code[pc] returns cleanup b retained :=
     signature_read _ _ _ _ fun _ _ _ _ _ _ hit => same pc _ _ _ _ _ _ (Array.getElem?_eq_some_iff.mpr ⟨h,hit⟩)
-  simp only [build,read]
+  simp only [build,collect,read]
   split <;> rfl
 
 /-- A source step encodes a register argument using its site's value
@@ -373,7 +242,7 @@ private theorem assemble_encodes : Encodes (assemble layout preserve cfg live re
   · change (code.mapIdx make)[pc]? = _
     rw [Array.getElem?_mapIdx,hit]; rfl
   intro r i
-  exact SiteEffects.originalHome
+  exact Builder.SiteEffects.originalHome
 
 theorem build_encodes (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     (retained : String → List Nat) : Encodes (build d code calls retained) code := by
@@ -416,7 +285,7 @@ private theorem assign_keys (ins : Core.Instr) :
     rfl
   all_goals intro _ _ found; exact (List.not_mem_nil found).elim
 
-private theorem SiteEffects.selects (info : SiteEffects) (site : Site) :
+private theorem Builder.SiteEffects.selects (info : SiteEffects) (site : Site) :
     Selects (keyAt fixed row) site.homes
       (fun i => site.lowerBinding .read (info.bindHome fixed row live (nameable layout site.homes) .read i)) := by
   intro i
@@ -442,11 +311,11 @@ private theorem assign_reads :
   let r : ReadMap := ⟨fun i => site.lowerBinding .read (binding .read i),wordHome site fixed row permit⟩
   have slots : (fun role i => site.lowerBinding role (binding role i)) = r.operand := by
     funext role i
-    cases role <;> first | rfl | exact SiteEffects.originalHome
+    cases role <;> first | rfl | exact Builder.SiteEffects.originalHome
   have words : site.lowerWord ∘ word = r.argument := word_lower _
   refine ⟨r,⟨⟨?_,words_type site⟩,assign_keys _,info.selects site,selects_word site⟩,?_⟩
   · intro i
-    exact (binding_type site _).trans (congrArg (ReadMap.typeAt layout) SiteEffects.original)
+    exact (binding_type site _).trans (congrArg (ReadMap.typeAt layout) Builder.SiteEffects.original)
   change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
   rw [Operation.mapOperands_comp,slots,words]
   rfl
@@ -592,6 +461,47 @@ theorem build_metadata (d : Proc) (body : Array Line)
     unfold preserveHome
     split <;> first | exact keys pc | rfl
   simp only [build,preserved]
+  rfl
+
+private theorem assign_congr {l r : Array Slot} (types : ReadMap.typeAt l = ReadMap.typeAt r) :
+    assign l = assign r := by
+  have allowed : nameable l = nameable r := by
+    funext homes i key
+    simp only [nameable,types]
+  have words (active) : selectWords active l = selectWords active r := by
+    funext homes i key
+    simp only [selectWords,allowed]
+  funext fixed rets row info reachable locked ins
+  simp only [assign,allowed,words]
+
+private theorem preserve_congr {l r : Array Slot} (types : ReadMap.typeAt l = ReadMap.typeAt r) :
+    preserveHome children body l = preserveHome children body r := by
+  have host (i : Nat) : l[i]?.any (fun s => s.ty.hostElement?.isSome) = r[i]?.any (fun s => s.ty.hostElement?.isSome) := by
+    have same := congrFun types i
+    unfold ReadMap.typeAt at same
+    cases a : l[i]? <;> cases b : r[i]? <;> simp_all
+  funext pc op
+  unfold preserveHome
+  split <;> first | rfl | exact host _
+
+/-- The graph depends on a slot's type and initial occupancy, and on the
+    declaration's return, cleanup and coordinate-preservation policy. -/
+theorem build_layout {d e : Proc}
+    (types : ReadMap.typeAt d.slots.toArray = ReadMap.typeAt e.slots.toArray)
+    (entry : d.slots.toArray.map (·.live) = e.slots.toArray.map (·.live))
+    (returns : Builder.returned d = Builder.returned e) (release : Builder.cleanup d = Builder.cleanup e)
+    (body : d.body = e.body) (children : d.childWindows = e.childWindows) :
+    build d code calls retained = build e code calls retained := by
+  simp only [build,assemble,body,children,preserve_congr types,assign_congr types,entry,returns,release]
+
+theorem build_fixed (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained)
+    (nonempty : 0 < code.size) :
+    (build d code calls retained).fixedInputs =
+      Builder.unchangedInputs (d.slots.toArray.map (·.live)) (Builder.collect code (Builder.active code) (Builder.returned d) (Builder.cleanup d) calls retained).1 := by
+  unfold build
+  split
+  · rename_i empty
+    simp_all
   rfl
 
 end Vive.Core.SSA
