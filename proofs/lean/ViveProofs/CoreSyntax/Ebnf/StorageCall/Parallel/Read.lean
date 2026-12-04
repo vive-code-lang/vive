@@ -17,7 +17,7 @@ private def read (resolve : Resolve) (params : List String) (ln : Line) (content
   let row := {ln with content}
   match content with
   | .invoke call => resolveCall resolve params row call.target
-  | .text _ => .ok row
+  | _ => .ok row
 
 private theorem read_iff : read resolve params ln ws = .ok row ↔ Resolved resolve params ln ws row := by
   unfold read Resolved

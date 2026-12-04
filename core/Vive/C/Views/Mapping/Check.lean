@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Mapping.Rows
 import Vive.C.Views.Mapping.Limits
+import Vive.C.Views.Mapping.Shape
 
 /-! Bind the variables and labels of the packed element loop to its
     scalar expansion. The two paths process the same helper arguments,
@@ -30,7 +31,7 @@ structure Check (find : Program.Resolver) (w : Worker) (p : Plan) where
   guard_ : limit w route p
   steps : lanes w route p
   finish : publication w route p
-  plain : p.faster = none
+  path : eligible method
   matched : Facts.compatible method route
 
 def check? (find : Program.Resolver) (w : Worker) (p : Plan) : Option (Check find w p) := do
@@ -39,12 +40,12 @@ def check? (find : Program.Resolver) (w : Worker) (p : Plan) : Option (Check fin
     let loc ← Copy.layout? w r.spec p.base
     if head_ : layout w r p ∧ initial w r p ∧ capture w r p then
       if call : invoke w r p ∧ limit w r p then
-        if rest : lanes w r p ∧ publication w r p ∧ p.faster = none then
+        if rest : lanes w r p ∧ publication w r p then
           if kernel : (Method.read find w p).isSome then
             let method := (Method.read find w p).get kernel
-            if compatible : Facts.compatible method r then
+            if ok : eligible method ∧ Facts.compatible method r then
               return ⟨r,(Option.some_get loop).symm,_,(Option.some_get kernel).symm,loc.down,head_.1,head_.2.1,
-                head_.2.2,call.1,call.2,rest.1,rest.2.1,rest.2.2,compatible⟩
+                head_.2.2,call.1,call.2,rest.1,rest.2,ok.1,ok.2⟩
   none
 
 end Vive.C.Views.Mapping

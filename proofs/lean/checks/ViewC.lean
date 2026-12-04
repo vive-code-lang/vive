@@ -511,3 +511,11 @@ run_cmd
   let inactive ← IO.ofExcept selected
   unless active.unit.definitions.any region && !inactive.unit.definitions.any region do
     throwError "incorrect region selection for the energy reduction"
+  let symbol := lower.toModule.symbol "add_energy"
+  let some e := Vive.C.Views.Region.locate active.unit symbol | throwError "missing active energy helper"
+  let d := e.kernel.data
+  unless d.expr == .binary .add (.input 0) (.binary .mul (.input 1) (.input 1)) do
+    throwError "incorrect energy expression"
+  let changed := active.unit.definitions.map (·.replace "preceding > v11 / UINT64_C(4)" "preceding > v11 / UINT64_C(3)")
+  if (Vive.C.Views.Region.locate {active.unit with definitions:=changed} symbol).isSome then
+    throwError "accepted a shape check built with a different stride"

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Mapping.Trace
+import ViveProofs.Renderer.Views.Mapping.Replay
 
 /-! The actual C guard either selects the scalar fallback or
     establishes the element count, capacity, initial cursors and

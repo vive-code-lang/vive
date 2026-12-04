@@ -20,7 +20,7 @@ def Form.words : Form → List String
 /-- Header guards share a typedef only for identical C member types,
     aliases, alignment and array counts. -/
 def Form.key (f : Form) (name : String) :=
-  String.join ((name :: f.words).map Identifier.component)
+  Identifier.sequence (name :: f.words)
 
 def Form.typedef (f : Form) (name : String) : String :=
   match f with

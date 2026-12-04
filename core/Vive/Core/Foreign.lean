@@ -81,7 +81,12 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
   else if d.foreignMode.borrowsBytes then
     unless declaration && (d.params.isEmpty || d.callback.isSome) do
       throw "noescape leaves must be non-generic declarations without a body"
-    let args := if d.callback.isSome || (d.nativeLeaf matches some (.indirect _)) then d.args.drop 1 else d.args
+    -- Assembly passes every formal as an operand. A C driver can
+    -- reserve the first formal for an indirect receiver or callback context.
+    let args := match d.nativeLeaf with
+      | some (.assembly _) => d.args
+      | some (.indirect _) => d.args.drop 1
+      | _ => if d.callback.isSome then d.args.drop 1 else d.args
     for s in args do
       if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
       discard <| checkedParam d s records

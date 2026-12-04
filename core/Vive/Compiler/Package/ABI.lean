@@ -33,7 +33,7 @@ def typeComponents (records : List Record) (t : Ty) := typeLabel t :: nominalIde
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
   let types := i.types.flatMap (typeComponents records)
-  workerPrefix ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
+  workerPrefix ++ Identifier.sequence (p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers))
 
 /-- Direct method bindings and selected callees of a typed worker. -/
 def providerSite (p : Checked) (procedures : Std.HashMap String CheckedProc)

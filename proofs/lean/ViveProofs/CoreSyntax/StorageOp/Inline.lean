@@ -8,17 +8,24 @@ namespace ViveProofs.CoreSyntax.StorageOp
 
 def Tagged (c : Section) (ws : List String) := ∃ key args, ws = key::args ∧ Active c key
 
-macro "inline_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
+theorem Cases.avoids {known : String → Prop} (h : known k) (no : ¬ known n) : k ≠ n :=
+  fun e => no (e ▸ h)
+
+macro "select_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
   `(tactic|
-    (rw [Active.ordinary $hyp]
-     expose_ordinary
+    (expose_ordinary
      delta $spec
      delta $cases
      dsimp only
      repeat' first
-       | rw [dif_neg (Active.avoids $hyp (by decide))]
+       | rw [dif_neg (Cases.avoids $hyp (by decide))]
        | (apply Cases.tag <;> intro c <;> try subst $k)
-     all_goals repeat' (apply Cases.args <;> try (intro hd rest))
+     all_goals repeat' (apply Cases.args <;> try (intro hd rest))))
+
+macro "inline_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
+  `(tactic|
+    (rw [Active.ordinary $hyp]
+     select_cases $spec via $cases with $hyp on $k
      all_goals try rw [Active.refused $hyp]))
 
 macro "opcode_cases " spec:ident " via " cases:ident " on " k:ident : tactic =>
