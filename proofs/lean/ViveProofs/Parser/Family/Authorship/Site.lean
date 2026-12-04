@@ -1,0 +1,74 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Lookup.Expand
+
+/-! An emitted row originates at a positive line of a named
+    input file. A rendered row carries its segment map in Unicode
+    scalar coordinates. Synthesized mode markers and lookup rows
+    point to the declaration that requested them. -/
+namespace ViveProofs.Parser.Family
+open Vive.Source (Files Texts)
+open Vive.Surface.Frame (RowOrigin ExpandedRow DeclarationFamily DeclarationFamilies FamilyBody)
+namespace Authorship
+open CoreSyntax.Comments (Input)
+open Vive.Surface.Frame.FamilyOutput (marker)
+open Diagnostics.Substitution (Segment sourceOffset)
+open Collection (Origin)
+
+def Field (src : String) (n : Nat) (text : String) := 0 < n ∧ (src.splitOn "\n")[n-1]? = some text
+
+def Site (src : String) (n : Nat) := ∃ raw, Field src n raw
+
+def Mapped (raw : String) (r : ExpandedRow) :=
+  ∃ row ps, raw.length = row.length ∧ Assembly.Mapping row {r.origin with changes:=[]} r ps
+
+def Generated (path src : String) (r : ExpandedRow) :=
+  (∃ mode, r = marker r.origin.number mode) ∨ ∃ lines rows, Input src lines ∧
+    Lookup.Expansion (Lookup.block path lines (r.origin.number-1)) rows ∧ r.text ∈ rows ∧ r.origin.file = none ∧ r.origin.changes = []
+
+def Original (texts : Texts) (file : String) (r : ExpandedRow) :=
+  ∃ src raw, (r.origin.file.getD file,src) ∈ texts ∧ Field src r.origin.number raw ∧ (Mapped raw r ∨ Generated file src r)
+
+def All (texts : Texts) (file : String) (rows : List ExpandedRow) := ∀ r ∈ rows, Original texts file r
+
+def Scope (texts : Texts) (fs : DeclarationFamilies) :=
+  ∀ (key : String) (d : DeclarationFamily), fs[key]? = some d → ∃ src, (d.file,src) ∈ texts ∧ Origin d.file src key d
+
+theorem All.append (a : All src file xs) (b : All src file ys) : All src file (xs++ys) := List.forall_mem_append.mpr ⟨a,b⟩
+
+theorem authored (h : Input src lines) (at_ : i < lines.size) :
+    ∃ raw, Field src (i+1) raw ∧ raw.length = lines[i].length := by
+  have eq := congrArg (fun xs : List Nat => xs[i]?) h.widths.symm
+  simp [at_] at eq
+  obtain ⟨s,hit,len⟩ := eq
+  exact ⟨s,⟨Nat.zero_lt_succ _,hit⟩,len⟩
+
+theorem located (site : Output.Located src template_ o r) (positive : 0 < o.number) (clear : o.changes = [])
+    (member : (o.file.getD path,src) ∈ files) : Original files path r := by
+  obtain ⟨raw,ps,hit,len,number,file_,map⟩ := site
+  have eq : {r.origin with changes:=[]} = o := by cases o; simp_all
+  refine ⟨src,raw,by rwa [file_],by rw [number]; exact ⟨positive,hit⟩,.inl ⟨template_,ps,len,?_⟩⟩
+  rwa [eq]
+
+theorem layers (h : Parser.Family.Scope.Layers file src deps fs) (home : (file,src) ∈ texts)
+    (imports : Scope texts deps) : Scope texts fs := by
+  intro k d hit
+  rcases h.lookup.mp hit with own | ⟨_,other⟩
+  · rw [own.parameters.1]; exact ⟨src,home,own⟩
+  · exact imports _ _ other
+
+theorem empty : Scope texts {} := by intro k d hit; simp at hit
+
+theorem imported {files : Files} (load : files.availableFamilies = .ok inventory) (path : String) :
+    Scope files.texts (files.importedFamilies inventory path) := by
+  intro k d hit
+  exact ((Parser.Family.Scope.imported_iff load).mp hit).source.2
+
+theorem changes (h : Generated path src r) : r.origin.changes = [] := by
+  rcases h with ⟨_,eq⟩ | ⟨_,_,_,_,_,_,result⟩
+  · rw [eq]; rfl
+  · exact result
+
+end Authorship
+
+end ViveProofs.Parser.Family
