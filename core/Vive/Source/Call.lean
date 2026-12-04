@@ -16,6 +16,11 @@ end Vive.Core.Check
 
 namespace Vive.Source
 
+/-- Direct call modes share the same physical binding and callee
+    type requirements. The body reader handles each mode's effects. -/
+def Call.direct (op : String) :=
+  ["call","tail","call.isolated"].contains op || op.startsWith "call.permit["
+
 /-- Recognize the explicit operand marker, the empty cut and grants.
     The elements can be single words or grouped scalar result bindings. -/
 @[inline] def Call.select {α : Type} [BEq α] (marker dash : α) (isGrant : α → Bool) (words : List α) :
