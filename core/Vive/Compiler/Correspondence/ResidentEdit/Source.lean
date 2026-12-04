@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.ResidentEdit.Caller
 import Vive.Compiler.Correspondence.Whole
 
 /-! Identify the handler requested by the original edit.call. The
-    wrapper and the selected handler share concrete type arguments.
+    wrapper's type arguments select the handler's concrete binding.
     Private names are resolved in the original declaration's module. -/
 namespace Vive.Compiler.Correspondence.ResidentEdit
 open Core
@@ -25,7 +25,7 @@ def represents (origin : ExclusiveSlices.EditOwner) (rep : Kind) (graph : Checke
   | .view,.view fmt => handler.decl.args.head?.any fun a => decide ((ObjectShape.ofType graph.records a.ty).toOption = some fmt)
   | _,_ => false
 
-structure Bound (p : Projection) (named : Selection.Names) (graph : Checked) (q : CheckedProc) where
+structure Bound (p : Projection) (input : Checked) (named : Selection.Names) (graph : Checked) (q : CheckedProc) where
   request : Request p.source p.worker.name
   marked : p.request? = some request
   name : String
@@ -34,9 +34,11 @@ structure Bound (p : Projection) (named : Selection.Names) (graph : Checked) (q 
   selected : Selection.instanceOf named q.decl.name = some invoked
   adapter : Selected graph q
   kind : represents request.kind adapter.kind graph q adapter.proof.call.handler = true
-  handler : Selection.instanceOf named adapter.proof.call.name = some ⟨name,invoked.types⟩
+  chosen : ProcInstance
+  binding : input.selectMethod (.ofCall name invoked.types []) = .ok chosen
+  handler : Selection.instanceOf named adapter.proof.call.name = some chosen
 
-def bindWorker (p : Projection) (named : Selection.Names) (g : Checked) (q : CheckedProc) : Result (Bound p named g q) :=
+def bindWorker (p : Projection) (input : Checked) (named : Selection.Names) (g : Checked) (q : CheckedProc) : Result (Bound p input named g q) :=
   match r : p.request?, f : Selection.instanceOf named q.decl.name with
   | some req,some inst =>
     match h : target p req with
@@ -46,16 +48,19 @@ def bindWorker (p : Projection) (named : Selection.Names) (g : Checked) (q : Che
       | none => .error s!"different resident adapter at {q.decl.sourceName}"
       | some s =>
         if same : represents req.kind s.kind g q s.proof.call.handler then
-          if want : Selection.instanceOf named s.proof.call.name == some (ProcInstance.mk name inst.types) then
-            .ok ⟨req,r,name,h,inst,f,s,same,eq_of_beq want⟩
-          else .error s!"different handler at {req.written}"
+          match resolve : input.selectMethod (.ofCall name inst.types []) with
+          | .error why => .error why
+          | .ok chosen =>
+            if want : Selection.instanceOf named s.proof.call.name == some chosen then
+              .ok ⟨req,r,name,h,inst,f,s,same,chosen,resolve,eq_of_beq want⟩
+            else .error s!"different handler at {req.written}"
         else .error s!"different owner representation at {req.written}"
   | _,_ => .error s!"missing resident declaration at {q.decl.sourceName}"
 
 variable {v : Selection.Validation src linked graph named root}
 
 def Covered (m : Whole.Member catalog v) :=
-  ∀ p, request? m.authored = some p → Nonempty (Bound p named graph m.actual)
+  ∀ p, request? m.authored = some p → Nonempty (Bound p linked named graph m.actual)
 
 private def members : (ms : List (Whole.Member catalog v)) → Result (PLift (∀ m ∈ ms, Covered m))
   | [] => .ok ⟨by simp⟩
@@ -64,7 +69,7 @@ private def members : (ms : List (Whole.Member catalog v)) → Result (PLift (�
     match h : request? m.authored with
     | none => return ⟨List.forall_mem_cons.mpr ⟨by simp [Covered,h],rest.down⟩⟩
     | some p =>
-      let proof ← bindWorker p named graph m.actual
+      let proof ← bindWorker p linked named graph m.actual
       return ⟨List.forall_mem_cons.mpr ⟨(by intro q eq; cases Option.some.inj (h.symm.trans eq); exact ⟨proof⟩),rest.down⟩⟩
 
 def Certified (c : Whole.Certificate catalog v) := ∀ m ∈ c.members, Covered m
@@ -72,7 +77,7 @@ def Certified (c : Whole.Certificate catalog v) := ∀ m ∈ c.members, Covered 
 def certify (c : Whole.Certificate catalog v) : Result (PLift (Certified c)) := members c.members
 
 theorem Certified.member {c : Whole.Certificate catalog v} (ok : Certified c)
-    (member : m ∈ c.members) (mark : request? m.authored = some p) : Nonempty (Bound p named graph m.actual) :=
+    (member : m ∈ c.members) (mark : request? m.authored = some p) : Nonempty (Bound p linked named graph m.actual) :=
   ok _ member _ mark
 
 end Vive.Compiler.Correspondence.ResidentEdit
