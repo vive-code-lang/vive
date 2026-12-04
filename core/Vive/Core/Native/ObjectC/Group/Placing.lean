@@ -4,7 +4,7 @@ import Vive.Core.Reference.WorkerExecution
 
 namespace Vive.Core.Native.ObjectC.Group
 open Reference
-variable {f g : Member p u} {inv : C.Objects.Group.Invocation} {xs : List Nat} {ws : List CallWindow} {needed : List Nat} {y n : Nat}
+variable {f g : Member p u} {inv : C.Objects.Group.Invocation} {xs : List Nat} {ws : List CallWindow} {needed : Machine.Requirements} {y n : Nat}
 variable (e : Edge f g needed inv xs ws y n) {s : Slots} {a : Argument} {j : Nat}
 
 theorem Edge.values (pos : e.plan[j]? = some a) (win : a.window = some (w,test))

@@ -8,19 +8,19 @@ namespace Vive.Core.Reference.Library.Collection
 namespace Mutation
 def space : Demand → Form
   | .fresh .owner _ => .owner | .fresh .sparse _ => .sparse | .fresh .buffer _ => .buffer
-  | .grow s _ | .shrink s _ => s.kind
-private theorem grows (data : Store f) (n : Nat) : form (Demand.grown data n)=some f := by
+  | .grow s _ | .shrink s _ => s.kind.erased
+private theorem grows (data : Store f) (n : Nat) : form (Demand.grown data n)=some f.erased := by
   unfold Demand.grown; split
   · exact raw data
   · cases f <;> rfl
-private theorem shrinks (data : Store f) (n : Nat) : form (Demand.trimmed data n)=some f := by cases f <;> rfl
+private theorem shrinks (data : Store f) (n : Nat) : form (Demand.trimmed data n)=some f.erased := by cases f <;> rfl
 theorem supply (r : Input) (d : Demand) (id : Nat) : form (d.build r id)=some (space d) := by
   cases d with
   | fresh k _ => cases k <;> rfl
   | grow _ _ => exact grows _ _
   | shrink _ _ => exact shrinks _ _
 def shape : Object → Option Form
-  | .source s => some s.kind
+  | .source s => some s.kind.erased
   | .acquired d _ => some (space d)
   | .revised _ s _ _ => shape s
   | _ => none

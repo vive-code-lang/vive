@@ -5,6 +5,8 @@ import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
 import ViveProofs.Libraries.Authored.Catalog.SliceSearch
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.ByteGuard
+import ViveProofs.Libraries.Authored.Catalog.TextViews
 import ViveProofs.Libraries.Authored.Catalog.Boundaries
 import ViveProofs.Libraries.Authored.Catalog.FixedRows
 import ViveProofs.Libraries.Authored.Catalog.DenseTransfer
@@ -19,6 +21,7 @@ import ViveProofs.Libraries.Authored.Catalog.LinkedRemoval
 import ViveProofs.Libraries.Authored.Catalog.Linked
 import ViveProofs.Libraries.Authored.Catalog.LinkedOwned
 import ViveProofs.Libraries.Authored.Catalog.VectorInto
+import ViveProofs.Libraries.Authored.Catalog.VectorDrain
 import ViveProofs.Libraries.Authored.Catalog.Capacity
 import ViveProofs.Libraries.Authored.Catalog.Allocation
 import ViveProofs.Libraries.Authored.Catalog.Partitions
@@ -41,6 +44,7 @@ private def families : List Registry :=
    Catalog.Partitions.registry,
    Catalog.Allocation.registry,
    Catalog.VectorInto.registry,
+   Catalog.VectorDrain.registry,
    Catalog.Capacity.registry,
    Catalog.LinkedRemoval.registry,
    Catalog.LinkedSequence.registry,
@@ -51,13 +55,23 @@ private def families : List Registry :=
    Catalog.Planes.registry,
    Catalog.DenseTransfer.registry,
    Catalog.FixedRows.registry,
-   Catalog.Boundaries.registry]
+   Catalog.Boundaries.registry,
+   Catalog.TextViews.registry]
 
 def declared (rs : List Record) : Registry := fun name types =>
   let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
     Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
   group.findSome? (fun family => family name types)
 def registry : Registry := declared []
-def Inventory.rules (lib : Inventory files) := declared lib.checked.records
+/-- Resolve overloaded names in the original module and retain renamed imports. -/
+def Inventory.rules (lib : Inventory files) : Registry :=
+  let own := lib.declarations.program.procs.filter (fun p => p.origin == lib.root)
+  let lookup := declared lib.checked.records
+  fun name types =>
+    match own.find? (·.sourceName == name) with
+    | none => lookup name types
+    | some p =>
+      let original := lib.spelling p
+      Catalog.bySignature original p types <|> lookup original types <|> lookup name types
 
 end ViveProofs.Libraries.Authored

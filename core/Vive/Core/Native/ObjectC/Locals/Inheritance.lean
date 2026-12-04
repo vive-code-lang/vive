@@ -31,6 +31,10 @@ theorem typed (h : Machine.Holds as base m k v d) : Machine.Holds as base m k v 
   | packed x y => exact .packed x y
   | empty z => exact .empty z
   | slice h live => exact .slice ⟨h.length,h.bound,h.fits,h.members⟩ live
+  | external live o z len fields => exact .external live o z len fields
+  | «section» live len fields => exact .section live len fields
+  | sectionEmpty nil => exact .sectionEmpty nil
+  | element a b c d f => exact .element a b c d f
   | loan w form => exact .loan w form
 
 theorem stored {count : Nat} (ok : Store n count ctx b m s c) : Store n count ctx b m s (inherit c) := by
@@ -51,7 +55,7 @@ theorem raised (hit : (inherit c)[i]?.join = some (.loan result)) :
 theorem initial : Frozen ctx (Machine.arguments s) outer ps := by
   intro i p hit
   have h := Option.join_eq_some.mp hit
-  rw [Machine.arguments,Array.getElem?_map] at h
+  rw [Machine.arguments,Array.getElem?_mapIdx] at h
   obtain ⟨_,_,h⟩ := Option.map_eq_some'.mp h
   obtain ⟨v,_,h⟩ := Option.bind_eq_some.mp h
   cases v <;> cases h

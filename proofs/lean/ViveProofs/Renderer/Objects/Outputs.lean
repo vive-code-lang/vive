@@ -11,16 +11,16 @@ open Reference.CallInventory (value_eq_join)
 def outputs (q : Proc) (ok : Bool) (s : Cells) : List (Option Datum) :=
   (List.range q.args.length).map fun i => if q.liveOnExit ok q.args[i]! then s[i]?.join else none
 
-def represent (xs : List (Option Value)) := xs.map (Option.bind · physical)
+def represent (xs : List (Option Value)) := (List.range xs.length).map fun i => xs[i]!.bind (physical i)
 
 theorem observed (ready : Typed.Parameters rs q (q.liveOnExit ok) s) (same : Match ctx base m s t) (pass : ctx.passable q.args.length) :
     outputs q ok t = represent ((List.range q.args.length).map fun i => s[i]!) := by
-  simp only [outputs,represent,List.map_map]
+  simp only [outputs,represent,List.length_map,List.length_range]
   apply List.map_congr_left
   intro i mem
   have lt := List.mem_range.mp mem
   have live := (ready i q.args[i]! (by rw [getElem?_pos q.args i lt,getElem!_pos q.args i lt])).1
-  rw [←live]
+  rw [getElem!_pos ((List.range q.args.length).map fun i => s[i]!) i (by simpa using lt),List.getElem_map,List.getElem_range,←live]
   simp only [Function.comp_apply,value_eq_join]
   cases found : s[i]? with
   | none => rfl

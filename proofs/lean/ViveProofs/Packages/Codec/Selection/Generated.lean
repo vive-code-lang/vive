@@ -17,13 +17,14 @@ private theorem mapM_rows (xs : List α) (pick_ : α → Result β) (f : β → 
     rw [List.mapM_cons,List.mapM_cons,ih]
     cases pick_ x <;> cases xs.mapM pick_ <;> rfl
 
-private theorem clones (tokens : Headers p) (named : List (ProcInstance × String)) :
-    (named.mapM fun (inst,symbol) => clone (graph p) named spare inst symbol key) =
-      (named.mapM fun (inst,symbol) => clone p named spare inst symbol key).map (List.map template) := by
+private theorem clones (tokens : Headers p) (named : List (ProcInstance × String)) (mode : ImageLayout) :
+    (named.mapM fun (inst,symbol) => clone (graph p) named spare inst symbol key (mode.clock (graph p) named)) =
+      (named.mapM fun (inst,symbol) => clone p named spare inst symbol key (mode.clock p named)).map (List.map template) := by
   rw [←mapM_rows]
   apply congrArg (fun read => named.mapM read)
   funext pair
   obtain ⟨inst,symbol⟩ := pair
+  rw [clock]
   exact cloned tokens inst
 
 private def data (i : ConcreteImage) := (i.recheck,i.named,i.keyName,i.privateNames)
@@ -69,7 +70,7 @@ private theorem prepared (i : ConcreteImage) : i.recheck = Admission.checkBindin
   simp only [ConcreteImage.recheck,Admission.checkBindings,Admission.prepareBindings,Admission.bindBodies,inputs]
 
 private theorem rebuilt (tokens : Headers p) (all : List ProcInstance) :
-    (ConcreteImage.build (graph p) entry all req).map data = (ConcreteImage.build p entry all req).map data := by
+    (ConcreteImage.build (graph p) entry all req imageLayout).map data = (ConcreteImage.build p entry all req imageLayout).map data := by
   simp only [ConcreteImage.build,clones tokens,types,excluded,then_map,map_then,after,data,prepared,
     List.foldl_map,List.map_map,Function.comp_def,List.map_append,installed]
   simp only [name,private_,leaf]
@@ -83,7 +84,7 @@ private theorem permitted (a b : Result ConcreteImage) (order : a.map data = b.m
 /-- Reconstruction supplies the same concrete program to the checker.
     It receives equal key requests, private names and resident edits. -/
 theorem generated (tokens : Headers p) (all : List ProcInstance) :
-    lowerInstances (graph p) entry all false rest = lowerInstances p entry all false rest := by
+    lowerInstances (graph p) entry all false rest imageLayout = lowerInstances p entry all false rest imageLayout := by
   simp only [lowerInstances,needed,method,Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind]
   congr 1
   funext req

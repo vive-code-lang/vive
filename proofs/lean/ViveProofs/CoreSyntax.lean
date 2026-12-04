@@ -278,6 +278,13 @@ relates these meanings to the top-level `slots.` resolver.
 frontend graph has a lexical name. `Sparse.frontend_iff` uses
 that result to obtain the live grammar under the slot-name premise.
 
+`StorageOp.WordOp.primitive_iff`, `Compact.checked_iff` and
+`Bytes.checked_iff` characterize the inline word, compaction,
+owner, span and byte commands. The window relation specifies
+the parent and child descriptors, permissions, interval and
+optional indexed series. The lexical proofs recover a `Form`
+under `Names`.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers

@@ -20,10 +20,12 @@ theorem Deferred.direct (h : Deferred k) : Direct k := by
   have all : ∀ k ∈ late, Direct k := by decide
   exact h.elim Container.direct (all _)
 
+macro "expose_ordinary" : tactic =>
+  `(tactic| (delta Vive.Core.Check.resolveOrdinaryOp; delta Vive.Core.Check.resolveOrdinaryOp.match_13))
+
 theorem Deferred.keys (h : Deferred k) :
     resolveOrdinaryOp p s (k::xs) = resolveKeyOrWordOp p s (k::xs) := by
-  delta resolveOrdinaryOp
-  delta resolveOrdinaryOp.match_13
+  expose_ordinary
   dsimp only
   repeat' rw [dif_neg (h.avoids (by decide))]
 

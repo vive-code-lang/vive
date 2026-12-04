@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Preservation.Index
+import Vive.Core.Preservation
 import ViveProofs.Cost.Worklist
 
 /-! The number of distinct demands and the total forwarding multiplicity are each bounded by the input’s call-argument count. -/
 namespace ViveProofs.Cost.Preservation
 
-open Vive.Core CallFrame
+open Vive.Core CallFrame Scheduling
 
 abbrev Rows := List (String × Array Instr)
 

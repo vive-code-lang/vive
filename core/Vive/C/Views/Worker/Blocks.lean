@@ -138,10 +138,12 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     if let some (b,tail) := Bounded.parse ts then return (.bounded b,tail)
-    let (f,tail) ← Scalar.Parser.fragment ts
-    if let some op := Counted.Statement.scalar f then return (op.block,tail)
-    if let some d := Calculation.read f then return (.calculation d,tail)
-    return (.product (← Product.read f),tail)
+    if let some (f,tail) := Scalar.Parser.fragment ts then
+      if let some op := Counted.Statement.scalar f then return (op.block,tail)
+      if let some d := Calculation.read f then return (.calculation d,tail)
+      if let some prod := Product.read f then return (.product prod,tail)
+    let (f,tail) ← Floating.Parser.fragment ts
+    return (.calculation (.numeric f),tail)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/
@@ -192,7 +194,7 @@ end Forever
 def contents (_ : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block Variable) :=
   (Forever.rows ts.length [] ts).map ([],·)
 
-def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text id Packed.tokens
+def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text Floating.Parser.expandLimits Packed.tokens
 end Parser
 
 abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker
@@ -250,6 +252,12 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
   match ← Packed.failure t.refusal (Packed.locals get offset arg) with
   | some label => return ⟨label,s,m⟩
   | none => t.apply profile vars s m offset arg
+def Numeric.form : Block → Option Floating.Fragment
+  | .assign dst e next => some ⟨none,dst,.integer e,next⟩
+  | .calculation (.guarded g) => some ⟨some (g.condition,g.refusal),g.dst,.integer g.expr,g.finish⟩
+  | .calculation (.numeric f) => some f
+  | _ => none
+
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩

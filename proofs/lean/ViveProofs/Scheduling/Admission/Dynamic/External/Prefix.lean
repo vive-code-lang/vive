@@ -28,6 +28,17 @@ def At (e : Session σ) (bits : Bits) (ticks : List Nat) (f : Frame) (stack : Li
 
 variable {e : Session σ} {poll : Poller σ} {f : Frame} {x y : Store σ}
 
+theorem from_snapshot (run : e.path bits ticks task s r) (same : snapshot task s r = current f ks x) :
+    At e bits ticks f ks x := by
+  obtain ⟨w,h⟩ := s
+  obtain ⟨base,val⟩ := Prod.mk.inj same
+  cases task with
+  | active a =>
+    obtain ⟨f1,stack⟩ := Thread.mk.inj (Job.live.inj base)
+    cases val
+    exact ⟨a,w,run,f1,stack,rfl⟩
+  | returned | joining => cases base
+
 theorem at_left (ok : Model e poll) :
     At e bits (List.replicate n 0) f ks x ↔ Steps (act e poll) (snapshot e.start e.initial bits) n (current f ks x) := by
   constructor
@@ -40,13 +51,7 @@ theorem at_left (ok : Model e poll) :
     exact route
   · intro path
     obtain ⟨task,⟨w,h⟩,r,run,same,_⟩ := ok.realize e.initial_seen path
-    obtain ⟨base,val⟩ := Prod.mk.inj same
-    cases task with
-    | active a =>
-      obtain ⟨f1,stack⟩ := Thread.mk.inj (Job.live.inj base)
-      cases val
-      exact ⟨a,w,run,f1,stack,rfl⟩
-    | returned | joining => cases base
+    exact from_snapshot run same
 
 variable (c : Workers src p name target nominal) (fit : aligned c.proc xs) (service : Supplies p c.names d poll)
   (yes : Runnable.Accepts p c.names d)

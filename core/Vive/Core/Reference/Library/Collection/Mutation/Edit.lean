@@ -55,7 +55,7 @@ theorem Edit.preserves (k : Edit) (v : Value) (i : Nat) (s : Value) :
     form (k.perform v i s).table=form v := by
   simp only [Edit.perform]
   split <;> (try split) <;> rfl
-@[simp] theorem raw {f : Form} (d : Store f) : form (Store.raw d)=some f := by cases f <;> rfl
+@[simp] theorem raw {f : Form} (d : Store f) : form (Store.raw d)=some f.erased := by cases f <;> rfl
 end Mutation
 
 end Vive.Core.Reference.Library.Collection

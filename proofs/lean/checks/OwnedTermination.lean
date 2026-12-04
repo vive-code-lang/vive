@@ -12,6 +12,7 @@ run_cmd do
   let bounded := "iteration/readonly-count-helpers/candidate/application.vive"
   for (file,lib,name) in [
       (host ++ "source.vive",tests ++ host ++ "provider.vive","run"),
+      ("records/field-scopes/source.vive","../../core/std/owned_vector.vive","keep"),
       (bounded,"../../core/std/vector_transfer.vive","prefix")] do
     let snap ← ViveProofs.Supplied.Snapshot.load (tests ++ file) lib
     let src ← IO.ofExcept ((Text.client (.capture snap)).read name)
@@ -20,8 +21,16 @@ run_cmd do
     let some q := src.suppliers.procs.head? | throwError "missing provider"
     if (acyclic (supplied src.suppliers) (q.withCode #[.jump 0])).isOk then
       throwError "accepted an infinite provider loop"
+  -- A successful provider pop shortens the collection restored by the client.
+  let reader := tests ++ "resources/resident-word-count/candidate/source.vive"
+  let snap ← ViveProofs.Supplied.Snapshot.load reader "../../core/std/vector_transfer.vive"
+  let src ← IO.ofExcept ((Text.client (.capture snap)).read "run")
+  let _ ← IO.ofExcept (check src "run")
+  let some q := src.suppliers.procs.find? (fun p => (pop? p).isSome) | throwError "missing pop"
+  if (pop? (q.withCode #[.step (.take 0 1) 1 1,.ret true])).isSome then
+    throwError "accepted a positive reply after a refused take"
   -- Re-entering the same source phase with identical bindings has no descent.
   let cyclic : Marked.Protocol := .enter ⟨[.literal 1],[]⟩ fun _ => .again [⟨0,.input 0⟩]
-  let ok : Lexical.Owned.Exact.Termination.Names (fun _ => True) := fun _ => .ok ⟨True.intro⟩
-  if (Lexical.Owned.Exact.Termination.worker Lexical.Owned.Exact.Termination.decideHeader ok cyclic).isOk then
+  let loop := {src.program with source := fun _ => none,operations := fun _ => some cyclic}
+  if (Lexical.Owned.Exact.Termination.intrinsic loop [] "run").isOk then
     throwError "accepted an infinite lexical loop"

@@ -1,0 +1,84 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Execution.Specialization.Scope
+import ViveProofs.Execution.Specialization.Issued
+import ViveProofs.Typing.Producer.Operands
+
+/-! The cloned body contains ordinary commands, with each surviving comparison referring to a declared word. -/
+namespace ViveProofs.Execution.Specialization
+open Vive.Core Check Result
+
+open KeyLower ValueInputs
+open Diagnostics.Clone (Blocks)
+open Diagnostics.Specialization (raw)
+open ViveProofs.Typing.Producer (produced_operands)
+open ViveProofs.Typing.Producer.Clones (concrete)
+
+def Reifiable (q : CheckedProc) := ∀ bs {pc : Nat} {ins}, q.code[pc]? = some ins →
+  (RetainsText ins → Ground (SpecializedWord q.decl bs) (raw q.decl.body[pc]!)) ∧
+  Ordered (SpecializedWord q.decl bs) (bodyScope q.decl) bs ins
+
+theorem reifiable {o : Admission.Origin} (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs) : Reifiable q := by
+  intro bs pc ins issued
+  constructor
+  · exact fun keep => (text ok mem issued keep).mono (fun _ h => h.specialized)
+  intro dst left right y n eq ty
+  subst ins
+  obtain ⟨_,_,made,types⟩ := produced_operands ok mem (localProc ok mem issued)
+  obtain t | bad := (made.allocated_types (types {})).1 issued
+  · have fit := t.2.1
+    operand_facts at fit
+    exact ordered fit.2.1 ty
+  contradiction
+
+def CommandsOf (w : String → Prop) (d : Proc) := ∀ line ∈ d.body, Ground w line.words
+def Grounded (d : Proc) := CommandsOf (Visible d) d
+def Draft (d : Proc) := d.nativeLeaf.isSome ∨ d.byteMap.isSome ∨ Grounded d
+
+private theorem appends (chain : Blocks src emit pending locals start final labels rows) : locals <+: final := by
+  induction chain with
+  | nil => exact ⟨[],by simp⟩
+  | cons _ _ ih => exact List.IsPrefix.trans ⟨_,rfl⟩ ih
+
+private theorem commands {q : CheckedProc} (source : Reifiable q) (reach : q.reachable = .ok live)
+    (chain : Blocks q.decl.body (reifyInstruction p named key (bodyScope q.decl) bs) live xs start ys labels rows)
+    (mem : line ∈ rows) : Ground (SpecializedWord q.decl bs) line.words := by
+  obtain ⟨i,hit⟩ := List.getElem?_of_mem mem
+  obtain ⟨ins,pc,site⟩ := chain.locate hit
+  have op := ((CheckedProc.reachable_iff reach).mp site.position.1).2.2
+  obtain ⟨_,_,_,_,_,_,_,_,_,run,inc⟩ := site
+  obtain ⟨tokens,cmp⟩ := source bs op
+  exact reified tokens cmp run (List.mem_of_getElem? inc)
+
+private theorem complete {d : Proc} {q : CheckedProc} (source : Reifiable q) (reach : q.reachable = .ok live)
+    (args : d.args = q.decl.args.map (concrete bs)) (values : d.valueInputs = q.decl.valueInputs)
+    (staged : d.stagedResults = q.decl.stagedResults)
+    (chain : Blocks q.decl.body (reifyInstruction p named key (bodyScope q.decl) bs) live
+      (q.decl.locals.map (concrete bs)) 0 d.locals labels d.body.toList) : Draft d := by
+  obtain ⟨rest,locals⟩ := appends chain
+  have holds := mapped_layout args locals.symm values staged
+  exact .inr (.inr (fun l mem => (commands source reach chain (Array.mem_toList.mpr mem)).mono (fun _ w => w.cloned holds)))
+
+theorem clone_ground (run : clone p named fallback inst symbol key = .ok v) (source : ∀ q ∈ p.procs, Reifiable q) : Draft v := by
+  unfold clone at run
+  obtain ⟨q,hit,run⟩ := bind_ok run
+  have prep := source q (procedure_member hit)
+  dsimp only at run
+  split at run
+  · obtain ⟨_,_,run⟩ := bind_ok run
+    cases run
+    exact .inl (by assumption)
+  simp only [pure_bind] at run
+  split at run
+  · cases run
+    exact .inr (.inl rfl)
+  obtain ⟨live,issued,run⟩ := bind_ok run
+  obtain ⟨⟨ls,labels,body⟩,visit_,run⟩ := bind_ok run
+  obtain ⟨_,_,_,rows,chain⟩ := Diagnostics.Clone.expand visit_
+  cases run
+  apply complete (bs:=q.decl.params.zip inst.types) (p:=p) (named:=named) (key:=key) prep issued
+  all_goals try rfl
+  change Blocks _ _ _ _ _ _ _ body.toList
+  rw [rows]
+  exact chain
+
+end ViveProofs.Execution.Specialization

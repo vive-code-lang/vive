@@ -35,7 +35,7 @@ private def fields (ordinal : Nat) : Tokens → Option (List Field × Tokens)
     return (⟨ty,alias⟩ :: fs,ts)
   | ts => some ([],ts)
 
-private def align : Tokens → Nat × Tokens
+def align : Tokens → Nat × Tokens
   | .name "__attribute__" :: .symbol "(" :: .symbol "(" :: .name "aligned" :: .symbol "(" ::
     .number n :: .symbol ")" :: .symbol ")" :: .symbol ")" :: rest => (n,rest)
   | ts => (1,ts)
