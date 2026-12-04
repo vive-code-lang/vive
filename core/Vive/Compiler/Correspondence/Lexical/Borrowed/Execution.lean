@@ -26,7 +26,7 @@ theorem Verified.observe {d : Declaration} (ok : Verified d q imp nominal encodi
   exact ⟨v,slots,trace,src,rep,out,given.returned (Initial.original views),eq⟩
 
 namespace Family.Closed
-variable {b : Family enabled} (ok : b.Closed) {oracle : Provider.Oracle σ}
+variable {b : Family enabled arbiter} (ok : b.Closed) {oracle : Provider.Oracle σ}
 
 include ok in
 theorem step {r : Behavior (World σ)} (host : b.admits oracle) (permit : b.program.agrees policy b.denials) (congr : congruent r) (offers : b.offers (b.bounded policy oracle r) r) :
@@ -74,12 +74,12 @@ theorem covers (host : b.admits oracle) (permit : b.program.agrees policy b.deni
 
 end Family.Closed
 
-theorem Member.host_forward {b : Family enabled} (m : Member b key plan) (ok : b.Closed) (host : b.admits oracle)
+theorem Member.host_forward {b : Family enabled arbiter} (m : Member b key plan) (ok : b.Closed) (host : b.admits oracle)
     (permit : b.program.agrees policy b.denials) (domains : m.profile.accepts xs) (h : (b.model oracle).produces key xs a value z) :
     m.realizes (actual b.graph policy oracle) xs a value z := by
   obtain ⟨n,r⟩ := h; exact ok.covers host permit n m domains r
 
-theorem Member.host_backward {b : Family enabled} (m : Member b key plan) (ok : b.Closed) (host : b.admits oracle)
+theorem Member.host_backward {b : Family enabled arbiter} (m : Member b key plan) (ok : b.Closed) (host : b.admits oracle)
     (permit : b.program.agrees policy b.denials) (domains : m.profile.accepts xs) (align : aligned m.proc xs)
     (ran : Provider.Execution b.graph policy oracle (m.frame xs) [] mem state stop final last) :
     m.explains (b.model oracle).produces xs (mem,state) stop (final,last) :=
@@ -136,7 +136,7 @@ theorem closed_executes_iff {encoding : Encoding} : executes p q policy Provider
   · rintro ⟨align,n,slots,h,holds⟩
     exact ⟨align,slots,Provider.Execution.of_exec h,holds⟩
 
-theorem Member.allowed_iff {b : Family enabled} (m : Member b key plan) (ok : b.Closed) (host : b.admits oracle)
+theorem Member.allowed_iff {b : Family enabled arbiter} (m : Member b key plan) (ok : b.Closed) (host : b.admits oracle)
     (permit : b.program.agrees policy b.denials) (domains : m.profile.accepts xs) :
     (b.model oracle).produces key xs a value z ↔ executes b.graph m.proc policy oracle xs a value z plan.encoding := by
   have width : resultWidth m.proc = m.profile.width := m.valid.abi.width
@@ -158,7 +158,7 @@ theorem Member.allowed_iff {b : Family enabled} (m : Member b key plan) (ok : b.
     rw [size valid] at out
     rwa [Encoding.unique out pub.1 flag]
 
-theorem Member.hosted_iff {b : Family enabled} (m : Member b key) (ok : b.Closed) (host : b.admits oracle)
+theorem Member.hosted_iff {b : Family enabled arbiter} (m : Member b key) (ok : b.Closed) (host : b.admits oracle)
     (permit : b.program.agrees policy b.denials) :
     (b.model oracle).produces key xs a value z ↔ executes b.graph m.proc policy oracle xs a value z :=
   m.allowed_iff ok host permit allowed

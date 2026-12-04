@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.Public
-import Vive.Compiler.Rendered.Callbacks.Binding
+import Vive.Compiler.Coverage.ProviderUnit
+import Vive.Compiler.Coverage.CallbackClients
 
 /-! Report each foreign adapter selected in a checked graph. The default query can inspect the lowered unit even when emitting a public export requires an explicit foreign-module grant. -/
 namespace Vive.Compiler.Coverage
@@ -29,22 +29,18 @@ private def adapters (graph : Checked) (rows : List CheckedProc) (m : Native.Mod
   let report := withField claim "stage" (encode (if external_ then "export" else "lowering"))
   return withField (counted report [("adapters",encode rows.length)]) "instances" (.array entries.reverse)
 
-def renderedCallbacks? (graph : Checked) (root : String) (units : Products) : Option Value := do
+def renderedCallbackReports (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   let rows := graph.procs.filter (·.decl.callback.isSome)
-  guard (!rows.isEmpty)
-  if let .ok export_ := units.external.get then
-    if let .ok call := publicRequest.prepare graph root then
-      return adapters graph rows call.lowering.toModule export_.unit true
-  match units.lowering.get with
-  | .error why => return unsupported graph root none why
-  | .ok l =>
-    match Rendered.Emitted.read l with
-    | .error why => return unsupported graph root none why
-    | .ok e =>
-      match Native.checkForeignSymbols l publicRequest.symbol with
-      | .error why => return unsupported graph root none why
-      | .ok ps =>
-        let headers := ps.map fun (sym,ty) => Native.foreignPrototype sym ty
-        return adapters graph rows l.toModule {e.unit with declarations := e.unit.declarations ++ headers} false
+  if rows.isEmpty then [] else
+  let (summary,client) := match providerUnit graph root units with
+    | .error why =>
+      let issue := unsupported graph root none why
+      (issue,issue)
+    | .ok (m,u,ext) =>
+      let client := match callbackClient graph.declineAssembly m u root with
+        | .ok ok => withField ok "stage" (encode (if ext then "export" else "lowering"))
+        | .error why => unsupported graph root none why
+      (adapters graph rows m u ext,client)
+  [("renderedCallbacks",summary),("renderedCallbackClient",client)]
 
 end Vive.Compiler.Coverage

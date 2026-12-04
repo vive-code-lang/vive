@@ -22,7 +22,7 @@ theorem arrival (fits : Compatible p grant) : ∃ initial, Provider.Arrival p po
     exact ⟨initial,.called arrived (before.history.transport fits) .current site prep (source _)⟩
 
 include cur in
-private theorem shape : f.proc.decl.slots.length ≤ start.size := by
+private theorem shape : start.size = f.proc.decl.slots.length := by
   rw [← cur.history.frame_size,cur.storage.width]
   have args := congrArg List.length f.layout.2.1
   have locals := congrArg List.length f.layout.2.2.1
@@ -35,14 +35,14 @@ private theorem byteStorage (h : readByteView s slot = .ok view) : Elision.Stora
   cases Except.ok.inj ok
   exact .bytes live
 
-private theorem incoming (ctx : Extents p root) (path : StagedPath p policy f.proc start pc s)
-    (used : ((ctx.incoming.rows.getD f.proc.decl.name []).lookup slot) = some n)
-    (view_ : readByteView s slot = .ok view) (frames : Stack im notes policy scope m f start ks ls) :
-    n ≤ view.length := by
-  have found : p.procs.find? (·.decl.name == root) = some im.proc := by simpa using im.found
-  have name : im.proc.decl.name = root := by simpa using List.find?_some found
+private theorem incoming {first q : CheckedProc} (ctx : Extents p root) (found : p.findProc? root = some first)
+    (saved : Provider.Arrival p policy (Staged p) first init q start)
+    (path : StagedPath p policy q start pc s)
+    (used : ((ctx.incoming.rows.getD q.decl.name []).lookup slot) = some n)
+    (view_ : readByteView s slot = .ok view) : n ≤ view.length := by
+  have used_ : p.procs.find? (·.decl.name == root) = some first := by simpa using found
+  have name : first.decl.name = root := by simpa using List.find?_some used_
   have kept := InputPlan.retained_at ctx.held ctx.preserves.agree
-  obtain ⟨_,saved⟩ := arrival (grant := Staged p) frames (fun _ _ _ _ h => h)
   obtain ⟨claims,valid⟩ := ctx.incoming.checked
   rw [valid,ctx.root.trans name.symm] at used
   rw [← Loops.Incoming.bytes_length view_]
@@ -53,35 +53,47 @@ private theorem someFact {opt : Option α} (h : opt.any test_) : ∃ x, opt = so
 
 variable (plan : AccessPlan p root f.proc)
 
-include cur stack in
-private theorem originalPosition (hit : plan.position pc op) : Positioned s op := by
+/-- Recover the position of a selected access from the invocation
+    path and the original frame width. This also applies to mixed
+    workers that constructed the incoming descriptor from an object. -/
+theorem positionOnPath {first q : CheckedProc} (plan : AccessPlan p root q) (found : p.findProc? root = some first)
+    (saved : Provider.Arrival p policy (Staged p) first init q start)
+    (path : StagedPath p policy q start pc s) (size : start.size = q.decl.slots.length)
+    (hit : plan.position pc op) : Positioned s op := by
   intro i idx width v x addr seen read
   simp only [AccessPlan.position,addr,Option.any_some,Bool.or_eq_true,Bool.and_eq_true] at hit
   have memory_ := byteStorage seen
-  rcases hit with (incoming_ | ⟨same,local_⟩) | gap
+  rcases hit with ((incoming_ | ⟨same,local_⟩) | gap) | grouped
   · obtain ⟨low,used,cap⟩ := someFact incoming_
     obtain ⟨top,bound_,ok⟩ := someFact cap
-    have large := incoming plan.context.get cur.history used seen stack
-    have small := plan.stored.get.upper_on_visit cur.history.toRaw bound_ read
+    have large := incoming plan.context.get found saved path used seen
+    have small := plan.stored.get.upper_on_visit path.toRaw bound_ read
     exact Nat.le_trans (Nat.add_le_add_right small width) (Nat.le_trans (of_decide_eq_true ok) large)
   · simp only [Elision.sameAddress,addr,Option.any_some,decide_eq_true_eq] at same
     obtain ⟨proof,fit⟩ := plan.localSites.get.checked _ _ local_ same
     have kept := InputPlan.retained_at plan.context.get.held plan.context.get.preserves.agree
-    exact proof.safe_at (proof.supplied ⟨kept,Elision.Frames.authorized⟩ cur.history (shape cur)) fit read memory_.extent
+    exact proof.safe_at (proof.supplied ⟨kept,Elision.Frames.authorized⟩ path (Nat.le_of_eq size.symm)) fit read memory_.extent
   · have length := memory_.length
     cases idx with
     | lit k =>
       cases read
       simpa [GapPlan.values,GapPlan.extent,length,Except.toOption] using
-        plan.gaps.get.gap_on_visit cur.history.toRaw (show plan.gaps.get.proveGap pc (.extent i) .zero (x.toNat + width) = true from gap)
+        plan.gaps.get.gap_on_visit path.toRaw (show plan.gaps.get.proveGap pc (.extent i) .zero (x.toNat + width) = true from gap)
     | reg j =>
       simpa [GapPlan.values,Range.seen read,GapPlan.extent,length,Except.toOption] using
-        plan.gaps.get.gap_on_visit cur.history.toRaw (show plan.gaps.get.proveGap pc (.extent i) (.word j) width = true from gap)
+        plan.gaps.get.gap_on_visit path.toRaw (show plan.gaps.get.proveGap pc (.extent i) (.word j) width = true from gap)
+  · cases idx with
+    | lit k => contradiction
+    | reg j =>
+      obtain ⟨field,_,valid⟩ := List.any_eq_true.mp grouped
+      have bound := field.bound_on_visit size path.toRaw valid read
+      simpa [memory_.header rfl] using bound
 
 include cur stack in
 theorem positioned (hit : plan.positionAt pc op (f.under loc)) : Positioned s op := by
   rcases Bool.or_eq_true_iff.mp hit with h | h
-  · exact originalPosition cur stack plan h
+  · obtain ⟨_,saved⟩ := arrival (grant := Staged p) stack (fun _ _ _ _ h => h)
+    exact positionOnPath plan im.found saved cur.history (shape cur) h
   intro i idx width v x addr seen read
   simp only [addr,Option.any_some,Bool.and_eq_true,beq_iff_eq] at h
   let ranges := plan.ranges.get
@@ -98,14 +110,17 @@ theorem positioned (hit : plan.positionAt pc op (f.under loc)) : Positioned s op
   rw [h.1,←size]
   exact inside
 
-include cur in
-theorem narrow (hit : plan.fits pc op) : Narrow s op := by
+theorem narrowOnPath {q : CheckedProc} (plan : AccessPlan p root q) (path : StagedPath p policy q start pc s)
+    (hit : plan.fits pc op) : Narrow s op := by
   unfold Narrow
   split
   · intro v read
     obtain ⟨_,seen,ok⟩ := someFact hit
-    exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (plan.stored.get.upper_on_visit cur.history.toRaw seen read) (of_decide_eq_true ok))
+    exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (plan.stored.get.upper_on_visit path.toRaw seen read) (of_decide_eq_true ok))
   · trivial
+
+include cur in
+theorem narrow (hit : plan.fits pc op) : Narrow s op := narrowOnPath plan cur.history hit
 
 include cur stack in
 theorem guarded (h : permitted plan pc f.worker.vars op y n cond_ t (f.under loc)) (ran : runOp policy s m op = .ok effect) :

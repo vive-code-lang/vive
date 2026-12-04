@@ -18,7 +18,7 @@ private theorem first (s : pulse act (current f stack m) v) : act ⟨f,stack⟩ 
 private theorem equal (s : pulse act x y) (r : pulse act x z) : y = z :=
   Prod.ext (s.unique r).1 (s.unique r).2
 
-private theorem resolve {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site) (start : enabled policy f)
+theorem arms_found {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site) (start : enabled policy f)
     (ran : Interference.advance p cfg policy ⟨f,stack⟩ m = .ok v) :
     ∃ lp rp, findProc p site.left.name = .ok lp ∧ findProc p site.right.name = .ok rp := by
   have pc := (ParallelReturn.site_calls _ _ _ gate).2.1
@@ -32,7 +32,7 @@ private theorem resolve {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site
     | error _ => simp [l,r,Except.map,pure,Except.pure] at ran
     | ok rp => exact ⟨lp,rp,rfl,rfl⟩
 
-private theorem native (closed : p.procs.all (·.decl.nativeLeaf.isNone)) (found : findProc p name = .ok q) :
+theorem local_worker (closed : p.procs.all (·.decl.nativeLeaf.isNone)) (found : findProc p name = .ok q) :
     q.decl.nativeLeaf.isSome = false := by
   have member := List.mem_of_find?_eq_some (Interleaving.procedure found)
   simpa using List.all_eq_true.mp closed q member
@@ -71,14 +71,14 @@ theorem reconstruct {p : Checked} (ok : replayable p) (closed : p.procs.all (·.
           refine ⟨k+1,by omega,?_⟩
           rw [exec,ParallelReturn.site_dispatch p policy f gate,no]
           exact last
-        · obtain ⟨lp,rp,lf,rf⟩ := resolve gate enabled_ go
+        · obtain ⟨lp,rp,lf,rf⟩ := arms_found gate enabled_ go
           rw [equal step (launch gate enabled_ lf rf)] at tail
           obtain ⟨i,j,k,l,r,ls,rs,m₁,m₂,size,left,right,rest⟩ := split tail
           obtain ⟨a,al,one⟩ := ih i (by omega) (Known.entry lf) left
           obtain ⟨b,bl,two⟩ := ih j (by omega) (Known.entry rf) right
           have known : Known p (resumed f site l r ls rs) stack := before
           obtain ⟨c,cl,last⟩ := ih k (by omega) known rest
-          have run := assemble gate lf (native closed lf) rf (native closed rf) one two last
+          have run := assemble gate lf (local_worker closed lf) rf (local_worker closed rf) one two last
           refine ⟨a+1+(b+1+c)+1,by omega,?_⟩
           rw [exec,ParallelReturn.site_dispatch p policy f gate,Interleaving.serial_start guard enabled_]
           exact run

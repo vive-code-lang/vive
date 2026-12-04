@@ -30,9 +30,9 @@ private theorem pipe (v : Option α) (k : α → Option β) (f : β → γ) :
 @[simp] theorem map_bytes (env : Inputs α) : (env.map f).bytes src stage = env.bytes src stage := by cases stage <;> rfl
 
 private theorem window_map (f : α → β) :
-    (window mem p v b off n w a y z).map (Exit.map f) = window mem p v b off n w a y z := by
+    (window mem p v b off n w a elem y z).map (Exit.map f) = window mem p v b off n w a elem y z := by
   simp only [window,bind,pure,pipe]
-  cases v.window b off n w a <;> rfl
+  cases v.opening b off n w a elem <;> rfl
 
 private theorem project_map (f : α → β) :
     (project mem p v i w tests off n y z).map (Exit.map f) = project mem p v i w tests off n y z := by

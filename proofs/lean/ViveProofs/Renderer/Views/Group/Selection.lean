@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Bounded
 import ViveProofs.Renderer.Views.Group.Paint
+import ViveProofs.Renderer.Views.Group.Scan
 import ViveProofs.Renderer.Views.Group.Capacity
 import ViveProofs.Renderer.Views.Tiling.Entry
 
@@ -33,11 +34,16 @@ private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Cur
   exact ⟨_,_,a,b⟩
 
 theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
-    (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some b) (h : Choice f ins b t) :
+    (stack : Stack im notes policy scope m f start ks ls) (site : f.proc.code[pc]? = some ins)
+    (fetch : f.worker.fetch loc = some b) (h : Choice root f ins b t) :
     ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ CountedLoop.Follows
       (ordinary get f.worker ⟨l,cs,m.regions⟩ ls) (advance get f.worker ⟨loc,cs,m.regions⟩ ls) := by
   simp only [advance,fetch]
   cases h with
+  | scan check =>
+    obtain ⟨_,_,a,b⟩ := operands typed cur site
+    obtain ⟨l,h,step⟩ := scan cur stack check a b
+    exact ⟨l,h,rfl,step⟩
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     exact ⟨_,.inl rfl,rfl,paint cur check a b⟩

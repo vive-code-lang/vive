@@ -67,8 +67,13 @@ private def intrinsic (name : String) : Option Layout := do
 
 abbrev Types := List (String × Layout)
 
+def initial (observed : Bool) : Types := if observed then [] else [("vv_owner",descriptor "vv_owner" .u64 false)]
+
+def Types.traced (ts : Types) := (ts.lookup "vv_owner").isNone
+
 def Types.layout (ts : Types) : Ty → Option Layout
   | .ptr target flag => some (.ptr target flag)
+  | .named "vv_owner" => ts.lookup "vv_owner" <|> intrinsic "vv_owner"
   | .named id => intrinsic id <|> ts.lookup id
 
 def Types.size (ts : Types) (t : Ty) := (ts.layout t).map Layout.size

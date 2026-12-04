@@ -62,7 +62,7 @@ theorem FormedBody.closedUnder (ok : FormedBody p q plan) (sent : Issued q c t) 
   apply sent.recorded.trace.includes (links.bounded sent) (checking ok sent links best holds base trans)
   intro s init
   obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
-  have aligned := sent.start ok.1.1 init (p:=p) (plan:=plan)
+  have aligned := sent.start links.origins init (p:=p) (plan:=plan)
   rw [aligned]
   exact ⟨⟨links.graph.entry,by simp [here],ok.2.1,.start⟩,holds.start⟩
 
@@ -99,7 +99,7 @@ theorem FormedBody.ordered (ok : FormedBody p q plan) (sent : Issued q c t) (lin
     exact ⟨h.width,h.legal.bound⟩
   · intro hi
     obtain ⟨r,here,fit⟩ := done.entry
-    have eq := sent.start ok.1.1 initial (p:=p) (plan:=plan)
+    have eq := sent.start links.origins initial (p:=p) (plan:=plan)
     change Order.LE _ seed r.live at fit
     rw [eq] at fit
     obtain ⟨v,hv,empty⟩ := best.1.entry hi
@@ -141,7 +141,7 @@ theorem FormedBody.principal_windows (ok : FormedBody p q plan) (sent : Issued q
 
 theorem FormedBody.agreement (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) : Agreement c (env p q.decl plan) q.code a :=
-  ok.1.agreeWith sent links best (ok.principal_windows sent links best) fun _ _ _ _ _ _ op => ⟨(ok.instruction op).1,ok.aggregate op⟩
+  ok.1.agreeWith sent links best (ok.principal_windows sent links best) fun _ _ _ _ _ _ op => ⟨links.applicable sent op,ok.aggregate sent links op⟩
 
 private theorem agreed (best : PrincipalFacts g code facts) (upper : PrincipalAssignment g code labels)
     (hi : pc < code.size) (at_ : labels pc = some v) : facts pc = some v.vacancy := by

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Libraries.Authored
+import ViveProofs.Libraries.Resident.Cached.Capture
 
 open ViveProofs.Libraries.Authored
 
@@ -17,12 +18,51 @@ run_cmd
   let cert ← IO.ofExcept (Catalog.utf8.certify req)
   IO.println s!"utf8_validate: {cert.proof.cost.rate} instructions per byte"
 
+  let lib ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/slice_natural_order.vive"))
+  let req ← IO.ofExcept (lib.query "slice_sort_unstable" [.word])
+  let worker ← IO.ofExcept (select req)
+  discard <| IO.ofExcept (Instances.certify worker)
+
   let src ← Vive.Source.load "../../core/std/owned_vector.vive"
   let lib ← IO.ofExcept (discover src)
   for name in ["vector_init","vector_get"] do
     let req ← IO.ofExcept (lib.query name [.word])
-    let some model := chooseRule registry req | throwError "missing model for {name}"
+    let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
+
+  for family in ["slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
+    let src ← Vive.Source.load ("../../core/std/"++family++".vive")
+    let lib ← IO.ofExcept (discover src)
+    let requests := Requests.withTypes lib fun e => e.val.proc.params.map (fun _ => .owner)
+    discard <| IO.ofExcept (certifyModule lib requests)
+
+  let src ← Vive.Source.load "../../core/bench/slice-bound-sort/owners.vive"
+  let client ← IO.ofExcept (discover src)
+  let root ← IO.ofExcept (Client.Root.capture client.checked "natural_residents")
+  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/slice_natural_order.vive")
+    | throwError "missing natural ordering module"
+  let natural := client.inModule origin
+  let row := Vive.Core.Ty.named "SortResident" []
+  let q ← IO.ofExcept (natural.query "slice_sort" [row])
+  discard <| IO.ofExcept (root.certify q (Catalog.ResidentSort.stable natural.checked.records row))
+
+  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/slice_stable_by.vive")
+    | throwError "missing policy ordering module"
+  let stable := client.inModule origin
+  let order := Vive.Core.Ty.named "ResidentOrder" []
+  let key := Vive.Core.Ty.named "MandatoryKey" []
+  let tuple := [order,row,key]
+  let sort ← IO.ofExcept (stable.query "slice_sort_by_cached_key_with_settlement" tuple)
+  let some a := root.lookup? sort | throwError "missing selected cached sort"
+  let some g := ViveProofs.Libraries.Resident.Cached.inspect stable.checked.records root.graph a.val.proc true
+    | throwError "unrecognized cached sort"
+  let project ← IO.ofExcept (stable.query "cache_key" tuple)
+  let some proj := root.link? project g.impl.collect.method_ | throwError "unresolved key projection"
+  discard <| IO.ofExcept (Client.Installed.execution proj.val)
+  let settle ← IO.ofExcept (stable.query "settle_cached_key" [order,key])
+  match g.impl.cleanup with
+  | .settle _ impl =>
+    let some _ := root.link? settle impl.method_ | throwError "unresolved key settlement"
 
   let nested := Vive.Core.Ty.buf .owner
   for (file,name,types) in [("slice","slice_split_at",[nested]),("slice_iter","slice_iter_nth_back",[nested]),
@@ -30,7 +70,7 @@ run_cmd
     let src ← Vive.Source.load ("../../core/std/"++file++".vive")
     let lib ← IO.ofExcept (discover src)
     let req ← IO.ofExcept (lib.query name types)
-    let some model := chooseRule registry req | throwError "missing model for {name}"
+    let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
     if name == "btree_init" then
       let s ← IO.ofExcept (select req)
@@ -61,10 +101,9 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/linked_list.vive"
   let lib ← IO.ofExcept (discover src)
-  discard <| IO.ofExcept (Linked.certify lib nested)
-  discard <| IO.ofExcept (Linked.mutating lib nested)
-  discard <| IO.ofExcept (Linked.lifecycle lib nested)
-  discard <| IO.ofExcept (Linked.filter lib nested)
+  let requests := Requests.withTypes lib fun e => [if e.val.proc.sourceName == "list_contains" then .owner else nested]
+  let module_ ← IO.ofExcept (certifyModule lib requests)
+  IO.println s!"linked_list: {module_.rows.length} public owning instances"
   let req ← IO.ofExcept (lib.query "list_pop_back" [nested])
   let s ← IO.ofExcept (select req)
   let cert ← IO.ofExcept (Closed.certify s)
@@ -78,4 +117,4 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/list_into_iter.vive"
   let lib ← IO.ofExcept (discover src)
-  discard <| IO.ofExcept (Linked.consuming lib nested)
+  discard <| IO.ofExcept (certifyModule lib (Requests.withTypes lib (fun _ => [nested])))

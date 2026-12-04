@@ -1,0 +1,39 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.StorageOp.Words
+import ViveProofs.CoreSyntax.Physical.Bytes.Layouts
+
+/-! Each argument occupies one physical word. Its role fixes the
+    lexical category, including the widths used for integer shifts,
+    packed lanes, and byte-order selection. -/
+namespace ViveProofs.CoreSyntax.StorageOp
+open Vive.Core (ByteLayout)
+open Header (Name)
+
+def Layout (s : String) := ∃ l : ByteLayout, s = l.spelling
+
+instance : Decidable (Layout s) := by
+  apply decidable_of_iff ((ByteLayout.parse s).isOk)
+  simp only [Layout,←Physical.Bytes.layout_iff]
+  cases ByteLayout.parse s <;> simp [Except.isOk,Except.toBool]
+
+def laneWidths := ["8","16","32"]
+def widths := ["8","16","32","64"]
+
+inductive Role where
+  | name | place | word | integer | width | lane | truth | member | layout
+  deriving DecidableEq, Repr
+
+def Role.valid : Role → String → Prop
+  | .name, s => Name s
+  | .word, s => Word s
+  | .place, s => Place s
+  | .integer, s => Word s ∨ Negative s
+  | .width, s => s ∈ widths ∨ Extent s
+  | .lane, s => s ∈ laneWidths ∨ Extent s
+  | .truth, s => s ∈ ["true","false"]
+  | .member, s => Member s
+  | .layout, s => Layout s
+
+instance : Decidable (Role.valid k s) := by cases k <;> simp only [Role.valid] <;> infer_instance
+
+end ViveProofs.CoreSyntax.StorageOp

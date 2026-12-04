@@ -39,8 +39,8 @@ theorem Occurs.typed (mem : Occurs a e) (h : Typed path w e t ds) : ∃ u us, Ty
   induction mem generalizing t ds with
   | self => exact ⟨_,_,h⟩
   | unary _ ih => cases h with | unary _ arg _ => exact ih arg
-  | left _ ih => cases h with | binary _ arg _ _ => exact ih arg
-  | right _ ih => cases h with | binary _ _ arg _ => exact ih arg
+  | left _ ih => cases h with | binary _ arg _ _ | predicate _ arg _ _ => exact ih arg
+  | right _ ih => cases h with | binary _ _ arg _ | predicate _ _ arg _ => exact ih arg
   | argument mem _ ih =>
     obtain ⟨k,hit⟩ := Array.mem_iff_getElem?.mp mem
     obtain ⟨_,_,_,use⟩ := h.argument hit

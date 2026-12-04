@@ -13,7 +13,7 @@ variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
 
 def atom : Op → Bool
   | .endLoans .. | .borrow .. | .scalar _ (.project ..) => true
-  | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
+  | .move .. | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 
 theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := by
@@ -58,6 +58,20 @@ theorem dispatch (im : ViewC.Image p root sym unit) : Typed.Dispatch p root note
 
 open Vive.Core.Typing Reference.FrameOccupancy.Composition Reference.Typed
 
+theorem readWordUse (typed : WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
+    (site : q.code[pc]? = some (.step op y n))
+    (use_ : (role,src) ∈ (Typing.operands op).1) (consumed : Typed.consumes role) (ty : (q.decl.slots[src]?).map (·.ty) = some .word) :
+    ∃ x, readArg s (.reg src) = .ok x := by
+  have req := (Typed.local_operands typed here.position.reached site).2
+  have refs := Typed.sources req (role,src) use_ consumed
+  obtain ⟨v,loc,form⟩ := Option.map_eq_some.mp ty
+  have hty : (Typing.env p q.decl notes.plan).ty src = .word := by
+    simp [Typing.Env.ty,Typing.Env.slot,Typing.env,loc,form]
+  apply (here.physical.retire op).forget.facts (args := #[]) |>.word
+  rw [hty] at refs
+  unfold WordOperand
+  simp [refs,layout,Typed.data_fits]
+
 private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands g op) (reads : Vive.Core.Typing.Reads g f op) :
     Ready g.records (row g f) op := by
   cases op <;> try contradiction
@@ -78,6 +92,8 @@ private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands 
     rfl
   case byteLoad => rw [refs, byte_layout shape.2]; exact ⟨data_fits, args⟩
   case len => exact storage_input refs (length_input sig types)
+  case lookup => simp [WordOperand,refs,shape,layout,data_fits]
+  case divmod => exact ⟨args.2,args.1⟩
   all_goals first
     | exact args
     | simp [args, refs, shape, Fact.present, Fact.kind, layout, StorageOperand, StorageRead.accepts, data_fits]

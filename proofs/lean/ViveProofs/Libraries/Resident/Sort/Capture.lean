@@ -37,7 +37,7 @@ def policy? (p : Checked) (q : CheckedProc) : Option (PolicyWorker p q) :=
   | _ => none
 
 def family : Family :=
-  ⟨⟨naturalName,NaturalWorker,natural?⟩,⟨policyName,fun _ => PolicyWorker,fun _ => policy?⟩⟩
+  { ordinary := ⟨naturalName,NaturalWorker,natural?⟩, supplied := ⟨policyName,fun _ => PolicyWorker,fun _ => policy?⟩ }
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified

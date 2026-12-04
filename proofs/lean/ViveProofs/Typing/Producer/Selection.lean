@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.KeyLower.Defaults
+import ViveProofs.Packages.Preparation.Calls
 import ViveProofs.Typing.Producer.Context
 
 /-! The frame of a selected worker comes from either the original
@@ -8,15 +8,6 @@ import ViveProofs.Typing.Producer.Context
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open KeyLower (unhide Pruned)
-
-def LinkedAt (p : Checked) (b : CheckedProc) :=
-  ∀ n, Mentions b.code n → (p.findProc? n).isSome ∧ ∀ m, p.methods.lookup n = some m → m.hasDefault = false
-
-theorem FormedBody.linkedAt (form : FormedBody p b plan) (defaults : p.methods.NoDefaults) : LinkedAt p b := by
-  rintro n ⟨pc,ts,args,ws,y,no,hit⟩
-  obtain ⟨_,callee,_⟩ := (form.instruction hit).1.2
-  obtain ⟨_,found,_⟩ := Option.map_eq_some'.mp callee
-  exact ⟨Option.isSome_iff_exists.mpr ⟨_,found⟩,fun _ read => defaults.lookup read⟩
 
 structure Selection (p q : Checked) : Prop where
   records : q.records = p.records
@@ -42,20 +33,19 @@ private theorem agreement (same : unhide a = unhide b) :
   have f := congrArg (fun v : CheckedProc => v.decl.fixedExit v.code) same
   exact ⟨d,f⟩
 
-theorem Selection.context (h : Selection p q) (ready : LinkedAt q b) (same : unhide a = unhide b) :
+theorem Selection.context (h : Selection p q) (targets : Packages.Preparation.Targets q)
+    (mem : b ∈ q.procs) (impl : body b) (same : unhide a = unhide b) :
     Context (env q b.decl plan) (env p a.decl plan) b.code := by
   have slots := congrArg (fun v : CheckedProc => v.decl.slots.toArray) same
   refine ⟨h.records,(agreement same).1.symm,slots.symm,rfl,?_⟩
-  intro n used
-  obtain ⟨target,method⟩ := ready n used
+  rintro n ⟨ts,used⟩
+  have local_ : b.LocalBody := by simpa [body,CheckedProc.LocalBody] using impl
+  obtain ⟨method,target⟩ := targets b mem local_ n ts used
   obtain ⟨d,found⟩ := Option.isSome_iff_exists.mp target
   obtain ⟨member,name⟩ := lookup found
   obtain ⟨x,original,eq⟩ := h.worker d member
   rw [name] at original
-  simp only [env,found,original,←h.methods,Option.map,Option.any,(agreement eq).1,(agreement eq).2,true_and]
-  cases hit : q.methods.lookup n
-  · rfl
-  simp [ProcedureBindings.fixedExits,method _ hit]
+  simp only [env,found,original,←h.methods,method,Option.map,Option.any,(agreement eq).1,(agreement eq).2,Option.all,and_self]
 
 /-- A closed preservation plan from a selected subgraph can be
     supplied to its original admission unit. Each claimed body is
@@ -88,10 +78,10 @@ def WorkerSource (graph : Checked) (b : CheckedProc) :=
   ∃ p a, Published p ∧ a ∈ p.procs ∧ body a ∧ unhide a = unhide b ∧
     (∀ plan, Portable graph plan → Portable p plan) ∧ ∀ plan, Context (env graph b.decl plan) (env p a.decl plan) b.code
 
-theorem Selection.source (h : Selection p q) (made : Published p) (mem : b ∈ q.procs)
-    (impl : body b) (ready : LinkedAt q b) : WorkerSource q b := by
+theorem Selection.source (h : Selection p q) (made : Published p) (targets : Packages.Preparation.Targets q)
+    (mem : b ∈ q.procs) (impl : body b) : WorkerSource q b := by
   obtain ⟨a,original,same⟩ := h.worker b mem
-  refine ⟨p,a,made,(lookup original).1,?_,same,fun _ => h.portable,fun _ => h.context ready same⟩
+  refine ⟨p,a,made,(lookup original).1,?_,same,fun _ => h.portable,fun _ => h.context targets mem impl same⟩
   change body (unhide a)
   rw [same]
   exact impl
@@ -107,21 +97,21 @@ theorem WorkerSource.inferred (h : WorkerSource q b) (form : FormedBody q b plan
   rw [←code] at back
   exact back.inferred same (made.inferred old body_ real)
 
-theorem Selection.inferred (h : Selection p q) (made : Published p) (mem : b ∈ q.procs)
-    (impl : body b) (ready : LinkedAt q b) (form : FormedBody q b plan) :
-    Inferred (env q b.decl plan) b := (h.source made mem impl ready).inferred form
+theorem Selection.inferred (h : Selection p q) (made : Published p) (targets : Packages.Preparation.Targets q)
+    (mem : b ∈ q.procs) (impl : body b) (form : FormedBody q b plan) :
+    Inferred (env q b.decl plan) b := (h.source made targets mem impl).inferred form
 
-theorem pruned_source {image : KeyLower.ConcreteImage} (built : KeyLower.ConcreteImage.build input entry_ all wants = .ok image)
-    (accepted : image.recheck = .ok p) (pruned : Pruned p q) (mem : b ∈ q.procs) (impl : body b)
-    (form : FormedBody q b plan) : WorkerSource q b := by
-  have selection := selection_pruned (image.recheck_unique accepted) pruned
-  have defaults : q.methods.NoDefaults := by rw [selection.methods]; exact image.recheck_noDefaults built accepted
-  exact selection.source (recheck_published accepted) mem impl (form.linkedAt defaults)
+theorem pruned_source {image : KeyLower.ConcreteImage} (accepted : image.recheck = .ok p)
+    (pruned : Pruned p q) (targets : Packages.Preparation.Targets q) (mem : b ∈ q.procs) (impl : body b) : WorkerSource q b :=
+  (selection_pruned (image.recheck_unique accepted) pruned).source (recheck_published accepted) targets mem impl
+
+theorem lowered_source (lower : lowerKeys input root = .ok p) (mem : q ∈ p.procs) (impl : body q) : WorkerSource p q := by
+  obtain ⟨_,_,_,_,_,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
+  exact pruned_source accepted pruned (Packages.Preparation.lowered_targets lower) mem impl
 
 theorem lowered_inferred (lower : lowerKeys input root = .ok p) (mem : q ∈ p.procs) (impl : body q)
-    (form : FormedBody p q plan) : Inferred (env p q.decl plan) q := by
-  obtain ⟨_,_,_,_,built,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
-  exact (pruned_source built accepted pruned mem impl form).inferred form
+    (form : FormedBody p q plan) : Inferred (env p q.decl plan) q :=
+  (lowered_source lower mem impl).inferred form
 
 def SelectedFrames (g : Env) (b : CheckedProc) :=
   ∃ a c rows, unhide a = unhide b ∧ Issued a c rows ∧ Synchronized g b rows
@@ -137,6 +127,6 @@ theorem WorkerSource.frames (origin : WorkerSource graph b) (form : FormedBody g
   rw [←code] at back
   refine ⟨a,cfg,rows,same,issued,tab,?_,back.report same report,eq⟩
   rw [←code]
-  exact back.table valid
+  exact back.table valid report.principal
 
 end ViveProofs.Typing.Producer

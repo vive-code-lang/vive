@@ -19,7 +19,7 @@ def Matches (ps : Ports) (required : Port → Bool) (s : Slots) (cells : Store) 
 abbrev Incoming (ps : Ports) := Matches ps Port.initial
 abbrev Outgoing (ps : Ports) (ok : Bool) := Matches ps (·.live ok)
 
-private theorem needed (h : some i ∈ positions ps) : ∃ port, ps[i]? = some port ∧ port.initial := by
+theorem needed (h : some i ∈ positions ps) : ∃ port, ps[i]? = some port ∧ port.initial := by
   obtain ⟨⟨port,j⟩,mem,some_⟩ := List.mem_map.mp h
   change (if port.initial then some j else none) = some i at some_
   split at some_

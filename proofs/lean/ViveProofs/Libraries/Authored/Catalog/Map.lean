@@ -73,7 +73,7 @@ def count (k : Iteration.Kind) := lifecycle (.count k) (scalar 1 true) "Returns 
 def drop (k : Iteration.Kind) := lifecycle (.release k) (scalar 1) "Disposes every remaining pair and the backing"
   release "remaining slots plus live pairs" cursor
 def cursorTask (q : Iteration.Task) (result refusal frame unit : String) : Rule :=
-  ⟨model "Iteration.Inspect.spec" result refusal frame unit cursor,_,Iteration.Inspect.spec q,
+  ⟨model "Iteration.Inspect.spec" result refusal frame unit cursor,_,.counted,Iteration.Inspect.spec q,
     fun p => (Iteration.Inspect.paths (Iteration.Inspect.reader p q)).certify?⟩
 def next (k : Iteration.Kind) := cursorTask (.next k) "Removes and returns the next key and value in bucket order"
   "Refuses an exhausted cursor" "Retains all remaining pairs and the backing. Preserves memory" "vacant slots scanned"
@@ -105,7 +105,7 @@ def closeProjection :=
 def closeAll : Rule :=
   let mode := Iteration.Discard.Mode.recover
   ⟨model "Iteration.Discard.Mode.spec" "Disposes every remaining pair and returns the empty table" always
-    "Transfers the map with capacity and memory retained" "remaining slots plus live pairs" cursor,_,mode.spec,mode.certify?⟩
+    "Transfers the map with capacity and memory retained" "remaining slots plus live pairs" cursor,_,.counted,mode.spec,mode.certify?⟩
 
 def method : String → Option Rule
   | "map_init" => some init

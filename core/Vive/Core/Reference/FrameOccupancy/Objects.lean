@@ -185,12 +185,13 @@ theorem objects_sound (seen : Matches rs args a s)
       obtain ⟨_,_,next⟩ := Result.bind_ok next
       obtain ⟨_,_,done⟩ := Result.bind_ok next
       dsimp only at done
-      split at done
-      · split at done <;> cases done
-        · exact .no seen
-        · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
-            key.replace (by simp [omitted key (seen.slot dst) clean])⟩
-      · cases done; exact .no seen
+      repeat' first
+        | solve | cases done; exact .no seen
+        | solve
+          | cases done
+            exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
+              key.replace (by simp [omitted key (seen.slot dst) clean])⟩
+        | split at done
     case project dst src idx pr =>
       split at check <;> cases check
       rename_i clean

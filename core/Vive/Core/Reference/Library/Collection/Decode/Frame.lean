@@ -28,6 +28,9 @@ mutual
 def term? : (t : Term) → (v : Value) → Option (Read t v)
   | .word (.lit n),.word v => if h : n=v then some (.pure (fun _ => congrArg Value.word h)) else none
   | .word (.ref (.var (.arg n))),.word v => some ((Evidence.one (.word n) v).map (fun _ h => congrArg Value.word h))
+  | .atom (.octet (.var (.arg n))),.octet b => some ((Evidence.one (.word n) b.toUInt64).map (fun r h => by
+    change Value.octet (get r (.word n)).toUInt8=Value.octet b
+    rw [h]; simp))
   | .atom (.arg n),v => some (Evidence.one (.object n) v)
   | .atom (.source s),v => do
     let ⟨x,h⟩ ← asStore? s.kind v

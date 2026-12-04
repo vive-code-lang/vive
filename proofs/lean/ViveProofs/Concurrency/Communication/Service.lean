@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Communication.Service.Static
+import ViveProofs.Concurrency.Communication.Service.Outcomes
 
 /-! # Service results under arbitrary worker orders
 

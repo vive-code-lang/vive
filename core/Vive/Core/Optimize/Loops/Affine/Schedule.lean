@@ -51,7 +51,7 @@ inductive Kind where
   deriving BEq, Repr, Inhabited
 
 def Kind.name : Kind → String
-  | .strip => "strip-mine"
+  | .strip => "ordered"
   | .interchange => "interchange"
   | .tile => "tile"
   | .fusion => "fusion"

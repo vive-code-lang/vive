@@ -71,13 +71,17 @@ theorem plan (selected : Integer.checkedPlan? op = some p)
   obtain ⟨_,_,guard_,step⟩ := selected_valid selected
   have x := casted p.src a
   have y := casted p.src b
-  have computation := guarded guard_ x y no (stage step x y uses no)
   have commit := Code.assign dst (temp.power 1) (by decide)
-  have body := (computation.concat (refinements p.dst uses no)).concat commit
-  have all_ := body.enclose p.dst.rep yes
   have good : plain uses (go yes) = jump yes := Statement.jump uses _
-  simpa only [Integer.CheckedPlan.render,Statement.append,Statement.text_append,Statement.append_text,
-    good,String.append_assoc,ScalarC.block] using all_
+  by_cases convert : p.checksSource
+  · have assign := Code.assign temp (x.power 1) (by decide)
+    have body := ((refinements x p.sourceDomain uses no).concat assign).concat commit
+    simpa only [Integer.CheckedPlan.render,ScalarC.block,if_pos convert,Statement.append,Statement.text,
+      Statement.text_append,Statement.append_text,good,String.append_assoc] using body.enclose p.dst.rep yes
+  · have computation := guarded guard_ x y no (stage step x y uses no)
+    have body := (computation.concat (refinements temp p.dst uses no)).concat commit
+    simpa only [Integer.CheckedPlan.render,ScalarC.block,if_neg convert,Statement.append,Statement.text_append,
+      Statement.append_text,good,String.append_assoc] using body.enclose p.dst.rep yes
 
 theorem rendered (selected : Integer.checkedPlan? op = some p) (e : Emitter) (x y : Arg) (dst yes no : Nat) :
     ∃ args, (ScalarC.homes e).operands x y dst = some args ∧ ∀ uses,

@@ -344,6 +344,34 @@ def matchesOp (facts : Facts) (a b : Op) : Bool :=
   | .fromWords d xs,.fromWords e ys => d == e && inputs facts xs ys
   | _,_ => matchesReads facts a b
 
+/-- Scalar redirection can affect the subscript, while its
+    enclosing descriptor and field path are retained. -/
+theorem projection {op : Op} (h : matchesOp facts (.object (.project dst src idx pr)) op = true) :
+    ∃ arg, op = .object (.project dst src arg pr) ∧ sameWord facts idx arg := by
+  have eq := read_match (a:=.object (.project dst src idx pr)) (b:=op) h
+  cases op <;> try contradiction
+  case host op | destination op => cases op <;> contradiction
+  case object value =>
+    cases value <;> try contradiction
+    rename_i out from_ i fmt
+    change Operation.object (ObjectOp.project dst src (original facts idx) pr) =
+      Operation.object (ObjectOp.project out from_ (original facts i) fmt) at eq
+    obtain ⟨rfl,rfl,same,rfl⟩ := ObjectOp.project.inj (Operation.object.inj eq)
+    exact ⟨i,rfl,by simp [sameWord,same]⟩
+
+theorem objectRead {op : Op} (h : matchesOp facts (.object (.read dst src idx pr)) op = true) :
+    ∃ arg, op = .object (.read dst src arg pr) ∧ sameWord facts idx arg := by
+  have eq := read_match (a:=.object (.read dst src idx pr)) (b:=op) h
+  cases op <;> try contradiction
+  case host op | destination op => cases op <;> contradiction
+  case object value =>
+    cases value <;> try contradiction
+    rename_i out from_ i fmt
+    change Operation.object (ObjectOp.read dst src (original facts idx) pr) =
+      Operation.object (ObjectOp.read out from_ (original facts i) fmt) at eq
+    obtain ⟨rfl,rfl,same,rfl⟩ := ObjectOp.read.inj (Operation.object.inj eq)
+    exact ⟨i,rfl,by simp [sameWord,same]⟩
+
 theorem same_effect (h : matchesOp facts a b = true) (holds : Holds facts s)
     (ran : runOp policy s m b = .ok out) : runOp policy s m a = .ok out := by
   unfold matchesOp at h

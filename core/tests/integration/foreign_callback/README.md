@@ -56,6 +56,14 @@ The Lean fixture certifies both line clients using the source, the complete publ
 
 The public proof checks the address guards against the supplied runtime header and follows the successful result through all eight bytes of its destination. It assumes valid C objects, synchronous scoped calls, 64-bit addresses and extents, and that the linked definitions, C toolchain and runtime implement the parsed C operations. [Public call and publication](../../../../proofs/lean/ViveProofs/Protocols/Callbacks/Client/Public.lean)
 
+## Proofs for borrowed records and slices
+
+`Weighted.equivalent` reads the two member initializers, the weight array, the count and the callback call from the supplied `call_weigh` definition. It proves that the checked Vive client and its C export return the bias plus the row key times the first weight, modulo 2⁶⁴. A zero count makes the callback refuse before it reads an element. Here the host supplies key 7 and first weight 3, so the result is the bias plus 21. [Weighted theorem](../../../../proofs/lean/ViveProofs/Protocols/Callbacks/Borrowed/Weighted.lean)
+
+`Image.equivalent` also covers providers that choose each callback from earlier replies. The source and C executions agree on the complete callback history and the host’s final result. The proof models each reference by the field the worker reads and each slice by its original array, offset and extent. The host supplies live, initialized and stable borrowed objects for the duration of each call. [Dialogue theorem](../../../../proofs/lean/ViveProofs/Protocols/Callbacks/Borrowed/Transcript.lean)
+
+For `visit_one`, each call of the generic `read` handler returns the shared cell’s value. The provider chooses the final word. The public wrapper checks the input object's alignment and its separation from the output before it invokes the provider. [Generic source](../objects/generic.vive), [public theorem](../../../../proofs/lean/ViveProofs/Protocols/Callbacks/Borrowed/Read.lean)
+
 ## Ownership at the provider boundary
 
 The [Lean fixture](Ownership.lean) runs the checked callback examples and the linked [key-value service](../../../../examples/durable-kv/README.md) in the reference interpreter. A scripted provider supplies OS responses and lock decisions. From the repository root, run `./dev check host` to build its proof dependencies and run the fixture with the host clients. After that build, rerun the Lean fixture alone from `core/`.

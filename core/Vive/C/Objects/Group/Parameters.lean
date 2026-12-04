@@ -86,7 +86,7 @@ private theorem routeAt (made : routes vs formals site = some rs) (at_ : site.ar
 /-- The actual read-only parameter enters the child at the same
     index with exactly the parent's allocation, start, and count.
     It receives no writeback route to that parent. -/
-theorem borrowed (made : routes vs formals site = some rs) (sent : gather s rs = some args)
+theorem borrowed (made : routes vs formals site = some rs) (sent : gather vs s rs = some args)
     (at_ : site.args[j]? = some (.borrow pointer p)) (view : Machine.get vs s p = some (.descriptor d)) :
     (Machine.inherit args)[j]? = some (some (.descriptor d)) ∧
       ∃ r, rs[j]? = some r ∧ index vs p = some r.slot ∧ r.pointer = false := by
@@ -96,6 +96,25 @@ theorem borrowed (made : routes vs formals site = some rs) (sent : gather s rs =
   obtain ⟨_,slot,copy⟩ := select transferred idx
   cases Option.some.inj (value.symm.trans copy)
   refine ⟨?_,r,idx,(bound route).2,ptr⟩
+  simp [Machine.inherit,slot,Machine.lift]
+
+/-- Read the descriptor delivered to a child from a parsed window
+    literal. Its bytes share the parent's allocation. The formal's
+    descriptor cell is a temporary with its own address. -/
+theorem delivered (made : routes vs formals site = some rs) (sent : gather vs s rs = some args)
+    (at_ : site.args[j]? = some (.child pointer edit w))
+    (view : Machine.descriptor vs s w.parent = some d)
+    (first : (Machine.env vs s (fun _ => 0)).word w.start = some i)
+    (count : (Machine.env vs s (fun _ => 0)).word w.count = some n) :
+    (Machine.inherit args)[j]? = some (some (.descriptor (childView d i n))) ∧
+      ∃ r, rs[j]? = some r ∧ index vs w.parent = some r.slot ∧ r.pointer = false := by
+  obtain ⟨v,r,idx,route⟩ := routeAt made at_
+  obtain ⟨els,transferred,rfl⟩ := Option.map_eq_some'.mp sent
+  obtain ⟨_,slot,copy⟩ := select transferred idx
+  have passed : r.pass vs s = some (some (.descriptor (childView d i n))) := by
+    simp [Route.pass,boundWindow route,child,view,first,count]
+  cases Option.some.inj (passed.symm.trans copy)
+  refine ⟨?_,r,idx,(bound route).2,(bound route).1.symm⟩
   simp [Machine.inherit,slot,Machine.lift]
 
 end Vive.C.Objects.Group

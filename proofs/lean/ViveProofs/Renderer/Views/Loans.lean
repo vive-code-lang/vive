@@ -35,20 +35,6 @@ private theorem value (h : Storage n m s c) (seen : liveAt s i = .ok (.reference
   cases pair
   exact ⟨_,_,rfl,entry⟩
 
-private theorem read (typed : WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
-    (site : q.code[pc]? = some (.step (.borrow dst src ⟨false,[]⟩) y n)) (ty : (q.decl.slots[src]?).map (·.ty) = some .word) :
-    ∃ x, readArg s (.reg src) = .ok x := by
-  have req := (Typed.local_operands typed here.position.reached site).2
-  have refs := Typed.sources req
-  operand_facts at refs
-  obtain ⟨v,loc,form⟩ := Option.map_eq_some.mp ty
-  have hty : (Typing.env p q.decl notes.plan).ty src = .word := by
-    simp [Typing.Env.ty,Typing.Env.slot,Typing.env,loc,form]
-  apply (here.physical.retire (.borrow dst src ⟨false,[]⟩)).forget.facts (args := #[]) |>.word
-  rw [hty] at refs
-  unfold WordOperand
-  simp [refs,layout,Typed.data_fits]
-
 private theorem refer (ran : runOp policy s m (.scalar dst (.project src ⟨true,[]⟩)) = .ok effect) :
     ∃ v, liveAt s src = .ok (.reference v) ∧ effect = ⟨true,s.set! dst (some v),m⟩ := by
   obtain ⟨_,ok,end_⟩ := Result.bind_ok ran
@@ -69,7 +55,7 @@ theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root no
   split at rule
   · rename_i dst src place a l
     obtain ⟨ty,to_,from_,rfl⟩ := rule
-    obtain ⟨x,get⟩ := read typed here site ty
+    obtain ⟨x,get⟩ := readWordUse typed here site (role := .address) (by operand_facts at ⊢) rfl ty
     have hit := state.word get
     obtain ⟨v,live,res⟩ := Result.bind_ok get
     cases v <;> cases res

@@ -10,18 +10,11 @@ namespace Vive.Core.Reference.Typed.Loans
 open Typing
 variable {g : Env} {f : Frame} {i j : Nat} {op : Op}
 
-/-- The operations whose proof consumes stored field ancestry. -/
-def payloads (g : Env) (op : Op) : List Nat := match op with
-  | .pack _ ids => if partitioned g op then ids else []
-  | .unpack _ ids | .caseOf _ _ ids false => ids
-  | _ => []
+def Independent (g : Env) (op : Op) :=
+  ∀ {i}, readType (g.ty i) → Issues op i ∨ Captures op i → partitioned g op = false
 
-def Direct (g : Env) (op : Op) := ∀ i ∈ payloads g op, readType (g.ty i) = false
-
-instance : Decidable (Direct g op) := by unfold Direct; infer_instance
-
-private theorem Direct.partition (d : Direct g op) (r : readType (g.ty i))
-    (acts : Issues op i ∨ Captures op i) : partitioned g op = false := by
+theorem Direct.independent (d : Direct g op) : Independent g op := by
+  intro i r acts
   cases op <;> try rfl
   case unpack a ids =>
     obtain ok | bad := acts
@@ -48,17 +41,17 @@ theorem Captures.port (h : Captures op i) : (.take,i) ∈ (operands op).1 := by
   cases op <;> try contradiction
   all_goals operand_facts at ⊢; simpa [Captures] using h
 
-theorem Rule.creation (rule : Rule g f op) (d : Direct g op) (kind : readType (g.ty i))
+theorem Rule.creation (rule : Rule g f op) (d : Independent g op) (kind : readType (g.ty i))
     (issue : Issues op i) : Available f i ∧ f[i]? = some .vacant := by
-  have normal := d.partition kind (.inl issue)
+  have normal := d kind (.inl issue)
   have read := (rule.reads.2.1 _ issue.port).1
   have fresh : restoresOctets op = false := by cases op <;> first | contradiction | rfl
   have required := rule.mandatory i (rule.types.2.1 _ issue.port) (read_loan kind)
   simpa only [Access,fresh,normal,required,Bool.false_eq_true,↓reduceIte,false_or,false_and,or_false,Holds] using read
 
-theorem Rule.available (rule : Rule g f op) (d : Direct g op) (kind : readType (g.ty i))
+theorem Rule.available (rule : Rule g f op) (d : Independent g op) (kind : readType (g.ty i))
     (acts : Issues op i ∨ Captures op i) : Available f i := by
-  have normal := d.partition kind acts
+  have normal := d kind acts
   obtain issue | cap := acts
   · exact (rule.creation d kind issue).1
   have read := (rule.reads.2.1 _ cap.port).1
@@ -76,7 +69,7 @@ theorem unavailable (member : j ∈ parents f i) (h : Available f j) : False := 
     obtain ⟨_,bad,_⟩ := h v hit (by simpa [parents,at_] using member)
     contradiction
 
-theorem Rule.parent (rule : Rule g f op) (d : Direct g op) (ran : runOp policy s m op = .ok out)
+theorem Rule.parent (rule : Rule g f op) (d : Independent g op) (ran : runOp policy s m op = .ok out)
     (kind : readType (g.ty j)) (old : j ∈ parents f i) (post : j ∈ parents (result g f op true) i) :
     out.slots[j]! = s[j]! := by
   rw [CallInventory.value_eq_join,CallInventory.value_eq_join]
@@ -104,7 +97,7 @@ theorem removed (shape : Shape g op) (h : Captures op i ∨ Closes op i)
   cases Except.ok.inj ran
   exact (Ownership.move_at s _ i).trans (if_pos close)
 
-theorem Links.inherited (links : Links g f s) (rule : Rule g f op) (d : Direct g op)
+theorem Links.inherited (links : Links g f s) (rule : Rule g f op) (d : Independent g op)
     (ran : runOp policy s m op = .ok out) (old : ¬Issues op i) : Link g (result g f op true) out.slots i := by
   intro kind present value hit base scope
   have unchanged : ¬Changes op i := by

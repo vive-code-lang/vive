@@ -27,7 +27,7 @@ private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f �
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ts = [] ∧ ((∃ child ∈ im.all, child.key.1 = name) ∨
       ∃ q, p.findProc? name = some q ∧ q.decl.nativeLeaf.isSome ∧ q.decl.callback.isNone) := by
-  rcases im.callWith caller hit with regular | given
+  rcases im.callWith caller hit with regular | ⟨_,given⟩
   · obtain ⟨_,_,rule⟩ := regular
     cases rule with
     | plain h => have := atomic h; contradiction

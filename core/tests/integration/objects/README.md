@@ -46,6 +46,13 @@ result's type from the resident, even when the handler is generic.
 
 ## Native objects
 
+When a constructor moves a record or variant straight into a fresh result,
+the C worker can build it in the result's storage. The two slots keep
+their own saved-word stacks until the move exchanges them. In
+[`saved_result`](../linked_calls/saved-result.vive), division by zero skips
+the move, so the caller recovers its saved 73. Successful construction
+replaces that stack with the empty one and the caller's `restore` refuses.
+
 `repr C` exposes a public product in declaration order. Fields may contain integers, booleans, IEEE bit carriers, inline arrays and other C products. The object profile uses naturally aligned integer widths. `align N` requests a minimum power-of-two alignment and also works on internal records. The C compiler checks size, alignment and each field offset. Internal calls and temporaries may use a different representation.
 
 A generic parameter used as a C field, typed view element or C callback argument acquires the `cObject` requirement. Declaration tools report the requirement and callers must satisfy it after substitution. A phantom parameter that contributes no field remains unconstrained. [Generic fixture](generic.vive)

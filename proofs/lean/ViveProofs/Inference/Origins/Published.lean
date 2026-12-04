@@ -13,7 +13,7 @@ open Persistence (signature)
 open ViveProofs.Effects (bodyView CheckedEffects)
 open ViveProofs.Effects.Generation (Derivation)
 
-private theorem emitted (read : Reads (Instances.emit plan ts row) q fn z) :
+theorem emitted (read : Reads (Instances.emit plan ts row) q fn z) :
     fn.decl = row.work.decl ∧ fn.path = row.work.path ∧ fn.origins = row.origins := by
   unfold Instances.emit at read
   obtain ⟨_,_,out,done⟩ := (reads_bind ..).mp read

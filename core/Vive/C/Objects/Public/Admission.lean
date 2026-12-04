@@ -17,10 +17,26 @@ def checked (ps : List Shape) (args : Arguments) (base : Bases) (i : Nat) :=
 def eligible (ps : List Shape) (i : Nat) :=
   (param ps i).input && (param ps i).stride > 0 && (param ps i).align > 0
 
+/-- A scalar wrapper with a single result pointer publishes to that
+    pointer under the caller's writable-storage contract. A signature
+    carrying a span checks all input and output ranges together. -/
+def intervals (ps : List Shape) :=
+  if (regions ps).length = 1 ∧ (positions ps Shape.input).isEmpty then [] else regions ps
+
+theorem pair {ps : List Shape} {a b : Views.Region} (left : a ∈ regions ps) (right : b ∈ regions ps)
+    (different : a ≠ b) : intervals ps = regions ps := by
+  unfold intervals
+  split
+  · rename_i h
+    obtain ⟨item,eq⟩ := List.length_eq_one_iff.mp h.1
+    rw [eq] at left right
+    exact (different ((List.mem_singleton.mp left).trans (List.mem_singleton.mp right).symm)).elim
+  · rfl
+
 def Covers (w : Wrapper) :=
   (∀ i ∈ w.geometry, eligible w.parameters i) ∧
   (∀ i ∈ positions w.parameters Shape.checked, i ∈ w.geometry) ∧
-  Views.Covers (regions w.parameters) w.tests
+  Views.Covers (intervals w.parameters) w.tests
 
 instance : Decidable (Covers w) := by unfold Covers; infer_instance
 
@@ -28,7 +44,7 @@ def preflight (w : Wrapper) (args : Arguments) (base : Bases) (h := Helpers.spec
   w.geometry.all (checked w.parameters args base) && Views.passed (addresses w.parameters args base) w.tests h
 
 def Admitted (ps : List Shape) (args : Arguments) (base : Bases) :=
-  (∀ i, (param ps i).input → safe ps args base i) ∧ Views.Admitted (addresses ps args base) (regions ps)
+  (∀ i, (param ps i).input → safe ps args base i) ∧ Views.Admitted (addresses ps args base) (intervals ps)
 
 private theorem division {n k : Nat} (h : 0 < k) : n ≤ (2^64-1) / k ↔ n*k < 2^64 := by
   rw [Nat.le_div_iff_mul_le h]

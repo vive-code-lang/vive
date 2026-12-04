@@ -32,20 +32,40 @@ structure RawProc where
   isMethod : Bool := false
   deriving Inhabited
 
-def RawProc.expandMap (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+/-- The source and destination still contain lexical layout operands here.
+    Domain resolution happens after gathering the module's layout sets. -/
+structure MapHeader where
+  name : String
+  src : String
+  dst : String
+  mapper : String
+  capture : Option MapCapture
+  reverseInput : Bool
+
+def MapHeader.readCapture : List String → Result (Option MapCapture)
+  | [] => pure none
+  | ["with", "word"] => pure (some .word)
+  | ["with", "bytes"] => pure (some .bytes)
+  | _ => throw "expected map option 'with word' or 'with bytes'"
+
+def MapHeader.parse (args : List String) : Result MapHeader := do
   let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
   let name :: layouts := args | throw message
   let reverseInput := layouts.head? == some "reverse"
   let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
-  let capture ← match opts with
-    | [] => pure none
-    | ["with", "word"] => pure (some MapCapture.word)
-    | ["with", "bytes"] => pure (some MapCapture.bytes)
-    | _ => throw "expected map option 'with word' or 'with bytes'"
+  let capture ← readCapture opts
   let mapper ← identifier mapper
-  return (← layoutInstances sets name src dst).map fun (name, input, separateOutput) =>
-    let spec := { input, separateOutput, mapper, capture, reverseInput : MapSpec }
-    { header := ln, name, sig := [], isPrivate, byteMap := some spec }
+  return {name, src, dst, mapper, capture, reverseInput}
+
+def MapHeader.worker (h : MapHeader) (ln : Line) (isPrivate : Bool)
+    (variant : String × ByteLayout × Option ByteLayout) : RawProc :=
+  let (name, input, separateOutput) := variant
+  let spec := { input, separateOutput, mapper := h.mapper, capture := h.capture, reverseInput := h.reverseInput : MapSpec }
+  { header := ln, name, sig := [], isPrivate, byteMap := some spec }
+
+def RawProc.expandMap (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+  let h ← MapHeader.parse args
+  return (← layoutInstances sets h.name h.src h.dst).map (h.worker ln isPrivate)
 
 def RawProc.pendingMap (ln : Line) (isPrivate : Bool) (args : List String) : RawProc :=
   { header := ln, name := "", sig := [], isPrivate, mapArgs := some args }
@@ -68,3 +88,4 @@ def RawProc.assembly (header : Line) (args : List String) (body : Array Line) : 
           nativeLeaf := some (.assembly variants.reverse)}
 
 end Vive.Core.Syntax
+

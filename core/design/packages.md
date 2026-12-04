@@ -204,6 +204,25 @@ fn event_for name:bytes -> code:word
   return Action_event[row]
 ```
 
+Use a tuple in a procedure to bind the member name and every column in
+declaration order. For example, this loop passes each exact label to
+`action` and sums the costs of matching rows.
+
+```text
+fn total_cost() -> total:word
+  sum = 0
+  static for (member, event, cost, text) in Action
+    if action(text)? == Action::{member}
+      sum = sum + cost
+  return sum
+```
+
+`static for member in Action` still binds just the name. Tuple parameters
+can have any distinct names. Unsigned values bind as word literals, floating
+values as their IEEE bit words, and byte values as quoted literals. Use
+`text` where a quoted byte literal is accepted, such as a call argument.
+The same bindings work through an imported package header.
+
 The optional `by label` selects a single `bytes` column for lookup.
 Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
 to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
@@ -538,6 +557,12 @@ An editor compares the normalized inputs in memory. The build cache stores
 the same inputs as text. If an edit leaves their encoding unchanged, the
 driver keeps the existing copy in the database. It tracks dependencies
 by procedure and type name. An unchanged build skips admission.
+
+When checking a package resolves generic calls, the compiler uses the
+same concrete call graph to publish worker permissions and effects.
+Refreshing an interface from an archive can reconstruct this graph from
+the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
+shows that both routes select the same procedures.
 
 Checked bodies record which slots are occupied at each instruction. When
 a mask needs more than 64 bits, the writer stores just the words that

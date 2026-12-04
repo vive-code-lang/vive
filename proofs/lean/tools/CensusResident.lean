@@ -14,24 +14,43 @@ private def resident (q : CheckedProc) : Value :=
   object [("operation",encode q.decl.sourceName),("worker",encode q.decl.name),
     ("signature",encode (q.decl.args.map fun s => s.ty.spelling))]
 
-private def verdict (rs : List Record) (graph : Checked) (family : Family) (field name : String)
-    (comparison := "A supplied comparator terminates, preserves memory and operands, and returns a consistent order code or refuses") : List (String × Value) :=
-  let items := graph.procs.filter family.applies
+private def report (items : List CheckedProc) (field : String) (theorems : List (String × String))
+    (assumptions : List String) (check : Unit → Except String α) : List (String × Value) :=
   if items.isEmpty then [] else
-    let results := match family.check rs graph with
+    let results := match check () with
       | .error why => [("status",encode "unsupported"),("firstUnsupported",encode why)]
       | .ok _ =>
-        [("status",encode "proved"),("theorem",encode ("ViveProofs.Libraries.Resident." ++ name ++ ".NaturalWorker.correct")),
-         ("policyTheorem",encode ("ViveProofs.Libraries.Resident." ++ name ++ ".byOrder")),
-         ("assumptions",encode ["The whole window is in bounds and its indices fit in words",
-           "The natural worker takes typed residents with word-sized lengths for owners in the key projection",
-           comparison])]
+        let proofs := theorems.map fun (role,name) => (role,encode ("ViveProofs.Libraries.Resident." ++ name))
+        [("status",encode "proved")] ++ proofs ++ [("assumptions",encode assumptions)]
     [(field,object (results ++ [("workers",encode (items.map resident))]))]
+
+private def verdict (rs : List Record) (graph : Checked) (family : Family) (field name : String)
+    (comparison := "A supplied comparator terminates, preserves memory and operands, and returns a consistent order code or refuses") :=
+  report (graph.procs.filter family.applies) field
+    [("theorem",name ++ ".NaturalWorker.correct"),("policyTheorem",name ++ ".byOrder")]
+    ["The whole window is in bounds and its indices fit in words",
+     "The natural worker takes typed residents with word-sized lengths for owners in the key projection",comparison]
+    (fun _ => family.check rs graph)
+
+private def vector (rs : List Record) (graph : Checked) :=
+  report (graph.procs.filter KeySort.applies) "vectorKeySort" [("theorem","KeySort.Header.correct")]
+    ["The resident vector and each owner in a projected key have word-sized lengths",
+     "Each key-value pair has a first field that satisfies the declared structural order"]
+    (fun _ => KeySort.check rs graph)
+
+private def cached (rs : List Record) (graph : Checked) :=
+  report (graph.procs.filter Cached.applies) "residentCachedSort"
+    [("theorem","Cached.Header.correct"),("wordForwarder","Cached.Forward.correct")]
+    ["The resident window is valid and its indices fit in words",
+     "The projection terminates, preserves the policy and resident, and returns a valid key or refuses",
+     "A settlement method terminates, preserves the policy and consumes its key on both exits"]
+    (fun _ => Cached.check rs graph)
 
 def residentClaims (_valid : Selection.Validation source input graph named root) : List (String × Value) :=
   verdict source.records graph Select.family "residentSelection" "Select" ++
     verdict source.records graph Unstable.family "residentSort" "Unstable" ++
     verdict source.records graph Stable.family "residentStableSort" "Stable"
-      "A supplied read-only comparator terminates with an exact three-way code or permitted refusal"
+      "A supplied read-only comparator terminates with an exact three-way code or permitted refusal" ++
+    vector source.records graph ++ cached source.records graph
 
 end Census

@@ -31,10 +31,13 @@ def continueWith (w : Worker) (parents : List Saved) : Status → State
   | .returned flag store => finish flag store parents
   | .undefined => .undefined
 
+abbrev enter (target : Option Worker) (site : WorkerCall) (w : Worker) (store : Store) (parents : List Saved) :=
+  enterWith target site.toInvocation w store parents site.supply
+
 def step (find : Resolver) (host : Platform) : State → State
   | .running w s parents =>
     match w.fetch s.label with
-    | some (.call site) => enterWith (find site.symbol) site w s.store parents
+    | some (.call site) => enter (find site.symbol) site w s.store parents
     | _ => continueWith w parents (Worker.step w host w.address s)
   | stopped => stopped
 

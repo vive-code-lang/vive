@@ -3,7 +3,9 @@ import ViveProofs.CoreSyntax.Ebnf.Reader
 import ViveProofs.CoreSyntax.Ebnf.Provider.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Tables.Shapes
+import ViveProofs.CoreSyntax.Ebnf.Maps.Shapes
 import ViveProofs.CoreSyntax.Ebnf.System
+import ViveProofs.CoreSyntax.Ebnf.StorageProc.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Cut
 import ViveProofs.CoreSyntax.Ebnf.Ordinary.Tokens
 import ViveProofs.CoreSyntax.Ebnf.Slots
@@ -26,6 +28,7 @@ structure Reference (markdown : String) where
   edges : Edges rules
   storage : Storage rules
   tables : Tables.Forms rules
+  maps : Maps.Forms rules
   assembly : Assembly.Forms rules
   providers : Grammar.Supplies rules Provider.shapes
   forms : Grammar.Supplies rules instructions
@@ -35,6 +38,8 @@ structure Reference (markdown : String) where
   records : Grammar.Supplies rules Nominal.shapes
   bytes : ByteRules rules
   system : SystemRules rules
+  values : StorageOp.Forms rules
+  procedures : StorageProc.Forms rules
   library : LibraryRule rules
   capability : Capability rules
   ordinary : OrdinaryRules rules
@@ -54,6 +59,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let e ← witness "continuation syntax" (Edges rules)
     let s ← witness "foreign mode or table width" (Storage rules)
     let tbl ← witness "literal tables" (Tables.Forms rules)
+    let maps ← witness "layout sets and map headers" (Maps.Forms rules)
     let asm ← witness "assembly blocks" (Assembly.Forms rules)
     let prov ← Grammar.supply rules Provider.shapes
     let f ← Grammar.supply rules instructions
@@ -63,6 +69,8 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let records ← Grammar.supply rules Nominal.shapes
     let b ← witness "bytefields" (ByteRules rules)
     let system ← witness "System operands" (SystemRules rules)
+    let values ← witness "typed value operands" (StorageOp.Forms rules)
+    let procedures ← witness "typed procedure bodies" (StorageProc.Forms rules)
     let library ← witness "qualified library operations" (LibraryRule rules)
     let capability ← witness "protocol capabilities" (Capability rules)
     let ordinary ← witness "ordinary procedure syntax" (OrdinaryRules rules)
@@ -70,7 +78,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let cut ← witness "named argument and capability cuts" (CutRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,tbl.down,asm.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,library.down,capability.down,ordinary.down,permit.down,cut.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,tbl.down,maps.down,asm.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,values.down,procedures.down,library.down,capability.down,ordinary.down,permit.down,cut.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
@@ -87,6 +95,14 @@ def readLimit (r : Reference md) (op : String) (args : List String) :
       .ok ⟨ps,Call.Permissions.limit_iff.mp ok,⟨_,lex,(Restricted.preserves _).symm⟩,
         ⟨_,Restricted.canonical r.permit ok,(Restricted.preserves _).symm⟩⟩
     else .error "expected a named operand or decimal permit index"
+
+def valueRules (r : Reference md) : StorageOp.Link r.rules := ⟨r.values,r.bytes⟩
+
+/-- Certify the typed value opcode and the exact roles of all its operands. -/
+def readStorageValue (r : Reference md) (ws : List String) :
+    Result (PLift (CoreSyntax.StorageOp.Form ws ∧ Accepts r.rules (.ref "storage-value") ws)) :=
+  if h : CoreSyntax.StorageOp.Form ws then .ok ⟨h,r.valueRules.form_iff.mpr h⟩ else
+    .error "expected a typed storage operation and its operands"
 
 /-- Recover the syntactic roles and checked meaning of a System operation. -/
 def readSystem (r : Reference md) (p : Program) (decl : Proc) (words : List String) :
@@ -183,4 +199,3 @@ def readGrants (r : Reference md) (libs : List Vive.Std.Library) (s : Vive.Sourc
 
 end Reference
 end ViveProofs.CoreSyntax.Ebnf
-

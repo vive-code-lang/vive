@@ -21,6 +21,27 @@ private theorem calleeName (g : Member p texts) : Machine.findProc p g.key.1 = .
   rw [Machine.findProc,g.found]
 
 include typed in
+theorem refusal {target : Endpoint p} (b : Bridge f target site xs ws y n)
+    (ins : f.proc.code[pc]? = some (.step (.call target.key.1 [] xs ws) y n))
+    (fetch : f.worker.fetch loc = some (.call site))
+    (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
+    (edits : Confined scope initial m) (reject : site.rejected (C.Views.lookup f.worker.vars c) = some true)
+    (no : prepareCall s xs ws = .ok none) :
+    ∃ src tgt, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
+      C.Views.Program.enter (C.Views.Program.resolve unit.definitions) site f.worker c m.regions ls = some tgt ∧
+      Related im notes policy scope initial src tgt := by
+  cases ws with
+  | nil => cases no
+  | cons w ws =>
+    have edge : site.refusal ∈ (C.Views.Block.call site).targets := by simp [C.Views.Block.targets]
+    let state : Current im notes policy scope m f start n s c site.refusal :=
+      ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
+    refine ⟨_,_,?_,?_,.next state stack edits⟩
+    · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
+    · simp [C.Views.Program.enter,reject]
+
+include typed in
 theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     (fetch : f.worker.fetch loc = some (.call site)) (member : g ∈ im.all)
     (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
@@ -31,16 +52,7 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   unfold Invocation at ins
   have ready := windows typed cur.typed ins
   rcases preflight b cur.storage ready with ⟨reject,no⟩ | ⟨accept,valid,parents,got⟩
-  · cases ws with
-    | nil => cases no
-    | cons w ws =>
-      have edge : site.refusal ∈ (C.Views.Block.call site).targets := by simp [C.Views.Block.targets]
-      let state : Current im notes policy scope m f start n s c site.refusal :=
-        ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
-          Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
-      refine ⟨_,_,?_,?_,.next state stack edits⟩
-      · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
-      · simp [C.Views.Program.enter,reject]
+  · exact refusal typed b ins fetch cur stack edits reject no
   · have inputs := cur.typed.arguments typed (concrete im) ins got (source g)
     obtain ⟨args,given,st,access_⟩ := gather b cur.pins inputs ready valid cur.storage
     obtain ⟨h,belongs,pick,form,test_⟩ := choice im member b.direct inputs st

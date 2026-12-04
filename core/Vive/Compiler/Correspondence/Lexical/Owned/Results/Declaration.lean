@@ -54,16 +54,27 @@ theorem size (run : Exact.Produces p supply name args m h bit out n k) :
     out.size = cert.proof.header.frame.ports.tag + cert.proof.header.schema.width :=
   cert.proof.width cert.width run
 
-theorem packet (copy : cert.copyable) (input : cert.proof.inputs θ args) (response : cert.requirements supply θ)
-    (run : Exact.Produces p supply name args m h true out n k) :
+theorem packet_of_payload (copy : cert.copyable) (good : cert.proof.accepts θ out)
+    (width : out.size = cert.proof.header.frame.ports.tag + cert.proof.header.schema.width) :
     ∃ ws, out.toList.drop (p.contracts name).first = ws.map wrapped ∧
       Lexical.Results.Holds (Lexical.Shape.read cert.proof.src.types cert.proof.src.fn.result) ws := by
   obtain ⟨free,ordinary,available⟩ := copy
   cases ann : Lexical.Shape.read cert.proof.src.types cert.proof.src.fn.result with
   | error _ => rw [ann] at available; contradiction
   | ok shape =>
-    obtain ⟨ws,eq,valid⟩ := cert.proof.packet (supply := supply) cert.width input (cert.supplied (supply := supply) response) run free ordinary ann
+    have same : cert.proof.header.schema = Schema.copy shape :=
+      Except.ok.inj (cert.proof.header.result.symm.trans (Schema.read_copy free ordinary ann))
+    unfold Certificate.accepts at good
+    rw [same] at good width
+    obtain ⟨ws,eq,valid⟩ := (Schema.copied _).mp good
+    rw [suffix out (len := shape.width) width] at eq
     exact ⟨ws,by rwa [cert.width.1],shape,rfl,valid⟩
+
+theorem packet (copy : cert.copyable) (input : cert.proof.inputs θ args) (response : cert.requirements supply θ)
+    (run : Exact.Produces p supply name args m h true out n k) :
+    ∃ ws, out.toList.drop (p.contracts name).first = ws.map wrapped ∧
+      Lexical.Results.Holds (Lexical.Shape.read cert.proof.src.types cert.proof.src.fn.result) ws :=
+  cert.packet_of_payload copy (cert.payload input response run) (cert.size run)
 
 theorem unconstrained (plain : cert.mode = .arbitrary) (open_ : cert.proof.typed = false)
     (run : Exact.Produces p supply name args m h true out n k) : cert.proof.accepts θ out := by

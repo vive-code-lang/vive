@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Ambient.Service
+import ViveProofs.Renderer.Floating.Ambient.Half
 import ViveProofs.Renderer.Floating.Ambient.Formula.Execution
 
 /-!
@@ -44,6 +45,7 @@ theorem formula_ready (r : Ready (.formulas a) args store xs) (eq : a.program = 
 
 def resumed (h : Handler) (store : Store) (out : Effect) :=
   match h with
+  | .cast a => Half.resumed a.method store out
   | .single a => Ambient.resumed a.operation store out
   | .formulas a => Formula.resumed a.program store out
 
@@ -55,6 +57,9 @@ theorem run_iff (c : Leaf p ts name sym) (host : Host σ) (mem : Memory)
   | single a =>
     simp only [Leaf.handler,Leaf.op,Handler.Run,resumed,Vive.Core.Reference.Ambient.single host a.operation]
     exact Ambient.run_iff a _ mem (single_ready ready)
+  | cast _ _ a =>
+    simp only [Leaf.handler,Leaf.op,Handler.Run,resumed,Vive.Core.Reference.Ambient.cast16 host a.operation]
+    exact Half.run_iff a mem ready.valid ready.logical ready.physical ready.writable
   | formulas absent a =>
     simp only [Leaf.handler,Leaf.op,Handler.Run,resumed,Vive.Core.Reference.Ambient.formulas host a.operation,a.body]
     exact Formula.run_iff a host (formula_ready ready a.body) mem
@@ -62,6 +67,7 @@ theorem run_iff (c : Leaf p ts name sym) (host : Host σ) (mem : Memory)
 theorem refused (h : Handler.Run handler host store before false next after) :
     next = store ∧ after = before := by
   cases handler with
+  | cast => exact Half.refusal h
   | single => exact Ambient.refusal h
   | formulas => exact Formula.refusal host h
 
@@ -72,6 +78,7 @@ theorem frame_effect (c : Leaf p ts name sym) (h : c.handler.Run host store befo
   | single a =>
     simp only [Leaf.handler,Handler.inputs,Handler.outputs,List.length_singleton] at other
     exact Ambient.frame_effect h (by omega)
+  | cast _ _ a => exact Half.outside ready.physical ready.writable h other
   | formulas _ a =>
     simp only [Leaf.handler,Handler.inputs,Handler.outputs,a.body] at other
     exact Formula.frame_effect a host (formula_ready ready a.body) h other
