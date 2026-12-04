@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.OperandTypes.Copies
+import Vive.Core.Check.OperandTypes.Immediate
 import Vive.Core.Check.Declared.HomeBodies
 import Vive.Core.Check.Signatures
 import ViveProofs.Diagnostics.Sites.Issued
@@ -35,7 +35,7 @@ theorem Path.groups (s : Path o) (ok : o.Produces p concrete excluded checked)
 
 theorem Path.field_operands (ok : o.Produces p concrete excluded checked) (made : o.Frame q s.candidate)
     (site : s.fromField i (pair (.step op y n) row)) :
-    (HasOperands (env checked q.decl plan) op ∧ OperandScope.Copies (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
+    (HasOperands (env checked q.decl plan) op ∧ OperandScope.Immediate (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
   obtain generated | lexical := Fields.Origin.operation site
   · refine .inl ⟨(s.groups ok made).operands generated,?_⟩
     obtain ⟨_,_,rfl|rfl⟩ := generated <;> trivial
