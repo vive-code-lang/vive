@@ -33,6 +33,11 @@ run_cmd
   let narrowed := hot.product.unit.definitions.map (·.replace "if (value > UINT64_C(255))" "if (value > UINT64_C(254))")
   if (Native.ViewC.Group.readGroup hot.graph "fallible" hot.header.wrapper.target {hot.product.unit with definitions := narrowed}).isOk then
     throwError "accepted an element map that refuses byte 255"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "lane2be")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "lane2be" (origin := source) (profile := some true))
+  let reversed := hot.product.unit.definitions.map (·.replace "const size_t lane = 1 - (a2 >> 3)" "const size_t lane = (a2 >> 3)")
+  if (Native.ViewC.Group.readGroup hot.graph "lane2be" hot.header.wrapper.target {hot.product.unit with definitions := reversed}).isOk then
+    throwError "accepted a little-endian lane index in a big-endian map"
 
 run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"

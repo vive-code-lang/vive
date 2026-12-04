@@ -31,10 +31,11 @@ structure Binding where
 inductive Shortcut where
   | memcpy
   | direct (src dst : ByteLayout)
+  | lane (width : Nat) (reverse : Bool)
   deriving DecidableEq, Repr
 
 structure Faster where
-  whenZero : Option String
+  guardWord : Option String
   op : Shortcut
   exit : String
   deriving DecidableEq, Repr
