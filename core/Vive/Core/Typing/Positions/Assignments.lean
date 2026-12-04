@@ -40,6 +40,7 @@ theorem Assignment.of_update (h : (i,v) ∈ updates g f op ok) : Assignment g f 
     cases eq
     exact .called member hit
   · contradiction
+  · contradiction
   · cases ok <;> try contradiction
     obtain ⟨j,m,eq⟩ := List.mem_map.mp h
     cases eq

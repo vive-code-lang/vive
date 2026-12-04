@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Memory
 import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.ArrayLoan
 
 namespace Vive.Core.Reference.Backing
 open Interleaving (valid)
@@ -247,8 +248,10 @@ private theorem change {m : Memory} (r : Nat) (same : data.size = m.regions[r]!.
     · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room,getElem?_neg m.regions r room]
   · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq]
 
-private theorem object (raw : runOp policy s m (.object op) = .ok out) : Extents m out.mem := by
-  cases op
+private theorem object (raw : runOp policy s m (.object op) = .ok out)
+    (allocated : (Operation.object op).lend? = none)
+    (retired : (Operation.object op).restore? = none) : Extents m out.mem := by
+  cases op <;> try contradiction
   case write =>
     obtain ⟨parent,_,next⟩ := Result.bind_ok raw
     obtain ⟨_,_,done⟩ := Result.bind_ok next
@@ -270,26 +273,41 @@ private theorem object (raw : runOp policy s m (.object op) = .ok out) : Extents
       | split
 
 theorem extents (raw : runOp policy s m op = .ok out)
-    (allocated : ∀ i src, op ≠ .lendOctets i src)
-    (retired : ∀ i src edit, op ≠ .returnOctets i src edit) : Extents m out.mem := by
+    (allocated : op.lend? = none) (retired : op.restore? = none) : Extents m out.mem := by
   by_cases merely : regular op
   · obtain ⟨data,vacant⟩ := untouched raw merely
     exact .ofRegions data vacant
   cases op <;> try exact (merely rfl).elim
   all_goals first
-    | exact object raw
-    | exact (allocated _ _ rfl).elim
-    | exact (retired _ _ _ rfl).elim
+    | exact object raw allocated retired
+    | contradiction
     | obtain ⟨_,_,confined⟩ := Interleaving.observed_store raw
       exact .ofWrites confined
 
-/-- This also covers typed object writes. Byte contents can change;
-    the only operation that can retire a live region is its loan return. -/
+theorem lent_kept (raw : runOp policy s m (.object (.lend i src count elem)) = .ok out)
+    (before : valid m view) : Unchanged m out.mem view := by
+  obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
+  exact push before
+
+theorem restored_kept (raw : runOp policy s m (.object (.restore src i count elem edit)) = .ok out)
+    (safe : ∀ target, readByteView s i = .ok target → target.region ≠ view.region)
+    (before : valid m view) : Unchanged m out.mem view := by
+  obtain ⟨_,ended,_⟩ := ArrayLoan.restored raw
+  exact endLoan ended safe before
+
+/-- A write preserves the extent of every region. Only a loan return
+    can retire the region that backs a live descriptor. -/
 theorem persists (raw : runOp policy s m op = .ok out)
-    (safe : ∀ i src edit target, op = .returnOctets i src edit → readByteView s i = .ok target → target.region ≠ view.region)
+    (safe : ∀ i src target, op.restore? = some (i,src) → readByteView s i = .ok target → target.region ≠ view.region)
     (before : valid m view) : valid out.mem view := by
   by_cases access : ∃ o, op = .object o
-  · obtain ⟨_,rfl⟩ := access; exact (object raw).backed before
-  exact kept raw (fun a eq => access ⟨a,eq⟩) safe before
+  · obtain ⟨o,rfl⟩ := access
+    cases o <;> first
+      | exact (lent_kept raw before).valid
+      | exact (restored_kept raw (fun v => safe _ _ v rfl) before).valid
+      | exact (object raw rfl rfl).backed before
+  apply kept raw (fun a eq => access ⟨a,eq⟩) _ before
+  rintro i src _ target rfl read
+  exact safe i src target rfl read
 
 end Vive.Core.Reference.Backing

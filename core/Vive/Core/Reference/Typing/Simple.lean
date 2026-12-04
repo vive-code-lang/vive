@@ -23,7 +23,7 @@ theorem byte_of_lends (ok : Ty.lendsOctets t loan) : loan.isByteView := by
   split at ok <;> first | contradiction | rfl
 
 def Fresh [Resources] (m : Memory) (op : Op) :=
-  ∀ dst src, op = .lendOctets dst src → Resources.bytes m.regions.size
+  ∀ dst src, op.lend? = some (dst,src) → Resources.bytes m.regions.size
 
 theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
     (ran : runOp policy s m op = .ok out) (success : out.ok)
@@ -31,7 +31,8 @@ theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Read
     Realizes g (result g f op true) out.slots := by
   have matched := simple_sound (st.facts (args := #[])) ran known ⟨by
     rintro w view rfl read
-    exact st.byteRegion (byte_layout (Ty.byteView_actual shape.2.1 shape.2.2)) read, fresh⟩
+    exact st.byteRegion (byte_layout (Ty.byteView_actual shape.2.1 shape.2.2)) read, by
+    rintro dst src rfl; exact fresh dst src rfl⟩
   simp only [Edges.observed, success, if_true] at matched
   apply Describes.realizes _ matched
   have base := st.describes

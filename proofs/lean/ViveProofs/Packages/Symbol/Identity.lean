@@ -5,6 +5,7 @@ import ViveProofs.Packages.Symbol.Descriptor
 /-! VC-012/017. Native object symbols encode the selected source
     origin, declaration name, type descriptors and provider identities. -/
 namespace ViveProofs.Packages.Symbol
+open Vive.Core.Native.Naming
 open Vive.Core Vive.Compiler.Package
 
 variable {records other : List Record} {p q : CheckedProc} {i j : ProcInstance} {a b : List String}

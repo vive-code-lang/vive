@@ -55,7 +55,7 @@ def interfaceDeclaration (name : String) (methods : List (String × List (Ty × 
   -- diagnose conflicting typedefs instead of silently reusing the first.
   let shape := String.join <| methods.map fun (member,slots) =>
     Identifier.component member ++ Identifier.component (String.join <| slots.map fun (t,live) =>
-      (if live then "i" else "o") ++ Identifier.component t.spelling)
+      (if live then "i" else "o") ++ Identifier.component (Naming.typeLabel t))
   let guard_ := "VV_INTERFACE_" ++ Identifier.component name ++ shape
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_,"typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct {", "  const void *state;", "  const " ++ table ++ " *vtable;",
@@ -109,13 +109,13 @@ private def paramKey (params : List Foreign.Param) : String :=
   String.join (params.map fun
     | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
     | .readBytes => "s" | .writeBytes => "S" | .recordOut _ => "R"
-    | .objectEdit t => "e" ++ Identifier.component t.spelling
-    | .objectIn t => "i" ++ Identifier.component t.spelling
-    | .objectOut t => "o" ++ Identifier.component t.spelling
-    | .objectRef t => "r" ++ Identifier.component t.spelling
-    | .objectSlice t => "v" ++ Identifier.component t.spelling
+    | .objectEdit t => "e" ++ Identifier.component (Naming.typeLabel t)
+    | .objectIn t => "i" ++ Identifier.component (Naming.typeLabel t)
+    | .objectOut t => "o" ++ Identifier.component (Naming.typeLabel t)
+    | .objectRef t => "r" ++ Identifier.component (Naming.typeLabel t)
+    | .objectSlice t => "v" ++ Identifier.component (Naming.typeLabel t)
     | .callback slots => "c" ++ Identifier.component (String.join <| slots.map fun (t,live) =>
-        (if live then "i" else "o") ++ Identifier.component t.spelling))
+        (if live then "i" else "o") ++ Identifier.component (Naming.typeLabel t)))
 
 /-- Shared providers appear in multiple root headers. As with record tags,
     guard equivalent declarations and let C diagnose incompatible shapes. -/

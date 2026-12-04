@@ -10,7 +10,8 @@ import Vive.Core.Reference.OctetLifetime.Schedule
 VC-005 permits a buffer, a shared buffer reference, or an octet slice to
 supply an ordinary byte argument. Core materializes a fresh whole region
 with `lendOctets`, prepares windows for the callee, and inserts returns
-at the last uses. `OctetLifetime.certify` checks the actual instruction
+at the last uses. An inline scalar array uses the same lifetime. Its
+descriptor counts elements and the region extent counts bytes. `OctetLifetime.certify` checks the actual instruction
 graph. Each edge carries precisely the outstanding loans after the
 instruction. A live loan retains its descriptor and its source slot.
 Calls and worker starts can transfer the descriptor to several formals.
@@ -31,7 +32,9 @@ region of the same length. `Session.prepared` gives the physical region
 and bounds at a selected call. `Session.retiring` identifies the lease
 consumed by a selected return. `Recovered.shared` preserves the parent
 value. `Recovered.exclusive` publishes all current bytes in order with
-the original capacity and length. `Reclaimed.contents` proves the
+the original capacity and length. `Session.retiringArray` recovers
+the array type, extent and updated values after an exclusive call, or
+the unchanged parent after a shared call. `Reclaimed.contents` proves the
 occupied bytes of every other region survive, including when out-of-order
 returns require trimming several vacant trailing regions.
 

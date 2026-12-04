@@ -20,21 +20,19 @@ theorem preserved_literal (ok : Builder.literal b d l n = .ok (c,key)) : Preserv
 theorem preserved_actual {b : Builder} (ok : PlaceOperands.actual rs d l b.toBuilder n f v = .ok (out,token)) :
     Preserves b {b with toBuilder := out} := ⟨⟨rfl,(Homes.actual ok).pref⟩,rfl⟩
 
-abbrev Loans := Std.HashMap Nat Nat
-
-structure Suffix (base now : Array Slot) (ls : Loans) : Prop where
+structure Suffix (base now : Array Slot) (ls : CallLoans) : Prop where
   temps : Homes.Temps base now ls
-  upper : ∀ (i j : Nat), ls[i]? = some j → j < now.size
+  upper : ∀ (i : LoanKey) (j : Nat), ls[i]? = some j → j < now.size
 
 theorem Suffix.initial (xs : Array Slot) : Suffix xs xs {} := ⟨.initial _,by simp⟩
 
-theorem Suffix.le (ok : Suffix base now m) (i : Nat) : m.getD i now.size ≤ now.size := by
+theorem Suffix.le (ok : Suffix base now m) (i : LoanKey) : m.getD i now.size ≤ now.size := by
   rw [Std.HashMap.getD_eq_getD_getElem?]
   cases eq : m[i]?
   · exact Nat.le_refl _
   · exact Nat.le_of_lt (ok.upper _ _ eq)
 
-theorem Suffix.record (ok : Suffix base now m) (input : Nat) (from_ : base.size ≤ i) (lt : i < now.size) :
+theorem Suffix.record (ok : Suffix base now m) (input : LoanKey) (from_ : base.size ≤ i) (lt : i < now.size) :
     Suffix base now (m.insert input i) := by
   refine ⟨ok.temps.record input from_,fun k j h => ?_⟩
   rw [Std.HashMap.getElem?_insert] at h
@@ -45,11 +43,11 @@ theorem Suffix.record (ok : Suffix base now m) (input : Nat) (from_ : base.size 
 theorem Suffix.push (ok : Suffix base now m) (s : Slot) (plain : s.placeHome = none) :
     Suffix base (now.push s) m := ⟨ok.temps.push _ plain,fun _ _ h => by have := ok.upper _ _ h; simp; omega⟩
 
-theorem Suffix.upgrade (ok : Suffix base now m) (i : Nat) :
+theorem Suffix.upgrade (ok : Suffix base now m) (i : LoanKey) :
     Suffix base (now.modify (m.getD i now.size) fun s => {s with ty := .mutbytes}) m :=
   ⟨ok.temps.upgrade _,fun _ _ h => by simpa using ok.upper _ _ h⟩
 
-abbrev Work := MProd (Array Actual) (MProd Builder (MProd Loans (MProd (Array Line) (Array String))))
+abbrev Work := MProd (Array Actual) (MProd Builder (MProd CallLoans (MProd (Array Line) (Array String))))
 
 abbrev Working (b : Builder) (st : Work) :=
   st.2.1.originalArity = b.originalArity ∧ st.2.1.calls = b.calls ∧ Suffix b.slots st.2.1.slots st.2.2.1

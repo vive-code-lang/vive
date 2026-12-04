@@ -16,17 +16,17 @@ def ended (p : Plan) (pc dest : Nat) (e : Edge) :=
 def endLine (p : Plan) (site : String) (loans : List Nat) : Line :=
   {location := site, content := "end loans" :: loans.map (p.slots[·]!.name)}
 
-def octetLine (p : Plan) (site : String) (i root : Nat) : Line :=
-  {location := site, content := ["return octets",p.slots[i]!.name,p.slots[root]!.name]}
+def returnLine (p : Plan) (site : String) (i root : Nat) : Line :=
+  {location := site, content := [restoreName p.slots[root]!.ty,p.slots[i]!.name,p.slots[root]!.name]}
 
-def octet (p : Plan) (site : String) (i : Nat) : Option Row :=
-  p.octets[i]?.map fun root => (.step (.returnOctets i root (p.slots[i]!.ty == .mutbytes)) 0 0,octetLine p site i root)
+def returned (p : Plan) (site : String) (i : Nat) : Option Row :=
+  p.lenders[i]?.map fun root => (.step (restore i root p.slots[root]!.ty p.slots[i]!.ty) 0 0,returnLine p site i root)
 
 def releases (p : Plan) (site : String) (mask : Nat) : List Row :=
   if mask == 0 then [] else
     let loans := p.locals.filter (mask.testBit ·)
     (.step (.endLoans loans) 0 0,endLine p site loans) ::
-      if p.octets.isEmpty then [] else loans.filterMap (octet p site)
+      if p.lenders.isEmpty then [] else loans.filterMap (returned p site)
 
 private theorem folded {f : (Nat × Body) → Nat → (Nat × Body)} (read_ : Nat → Option Row)
     (xs : List Nat) (a : Nat × Body) (aligned : a.2.1.size = a.2.2.size)
@@ -43,14 +43,14 @@ private theorem folded {f : (Nat × Body) → Nat → (Nat × Body)} (read_ : Na
 private theorem step {s : Nat × Body} (p : Plan) (site : String) (i : Nat)
     (aligned : s.2.1.size = s.2.2.size) :
     let (pc,ops,ls) := s
-    let next : Nat × Body := match p.octets[i]? with
+    let next : Nat × Body := match p.lenders[i]? with
       | none => (pc,ops,ls)
-      | some root => (ops.size,ops.push (.step (.returnOctets i root (p.slots[i]!.ty == Ty.mutbytes)) pc pc),
-                     ls.push (octetLine p site i root))
-    Added s.2 next.2 (octet p site i).toList := by
+      | some root => (ops.size,ops.push (.step (restore i root p.slots[root]!.ty p.slots[i]!.ty) pc pc),
+                     ls.push (returnLine p site i root))
+    Added s.2 next.2 (returned p site i).toList := by
   obtain ⟨start,ops,ls⟩ := s
-  dsimp only [octet]
-  cases p.octets[i]?
+  dsimp only [returned]
+  cases p.lenders[i]?
   · exact .refl aligned
   · exact pushed (a := (ops,ls)) aligned _ _
 
@@ -74,7 +74,7 @@ theorem edge {ops : Array Instr} {ls : Array Line} (p : Plan) (d : Proc) (pc dst
   split
   · exact first
   · apply first.then_
-    apply folded (octet p site) _ _ first.1
+    apply folded (returned p site) _ _ first.1
     exact fun s i h => step p site i h
 
 end ViveProofs.Diagnostics.Sites.Loans

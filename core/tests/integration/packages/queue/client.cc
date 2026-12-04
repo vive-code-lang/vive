@@ -1,7 +1,10 @@
+#define VIVE_CPP_SPANS
 #include "queue.h"
 #include <cassert>
 #include <initializer_list>
 #include <utility>
+#include <string_view>
+#include <type_traits>
 
 template <class Call>
 static void check_pair(Call &pair) {
@@ -64,6 +67,27 @@ int main(int argc, char **) {
     check_pair(pair);
     check_bytes(vive_copy_byte);
     check_bytes(copy);
+
+    {
+        namespace v = vive::borrowed;
+        static_assert(!std::is_invocable_v<decltype(&v::vive_copy_byte),
+                      std::string_view, std::string_view, vv_obj_Key*, uint64_t*>);
+        vv_obj_Key index{};
+        uint8_t bytes[] = {99};
+        uint64_t value = 99;
+        std::string_view input("a\0b", 3);
+        index.field_index = 1;
+        assert(v::vive_copy_byte(bytes, input, &index, &value) && bytes[0] == 0 && value == 0);
+        index.field_index = 2;
+        assert(v::vive_copy_byte(bytes, std::span(input), &index, &value) && bytes[0] == 'b');
+        assert(!v::vive_copy_byte(bytes, bytes, &index, &value) && bytes[0] == 'b');
+        assert(v::call(copy, bytes, input, &index, &value) && value == 'b');
+        assert(!v::call(copy, bytes, input.substr(0, 2), &index, &value) && value == 'b');
+        uint32_t word[] = {0x12345678};
+        auto raw = std::as_bytes(std::span(word));
+        assert(v::vive_copy_byte(bytes, raw, &index, &value) && bytes[0] == uint8_t(raw[2]));
+        assert(v::vive_copy_byte({}, {}, &index, &value) && value == 2);
+    }
 
     // Moving a warm site can make an otherwise unchanged range alias the site.
     vive::call_site<&vive_copy_byte> moved;

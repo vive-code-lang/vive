@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Typing.Objects
+import Vive.Core.Reference.ArrayLoan
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
@@ -134,7 +135,27 @@ theorem readObject_typed (ok : ObjectShape.describes rs obj ty) (read : readObje
     Shaped rs (layout rs ty) v :=
   read_shape (represents ok) read
 
+theorem readArray_typed (read : readObject (.array n (.scalar t)) bytes offset = some v) :
+    Shaped rs (layout rs (.array n t)) v := by
+  apply read_shape _ read
+  simp [layout,representation,List.all_eq_true]
+
+private theorem region_update (regions : out.mem = {m with regions := out.mem.regions, vacantRegions := out.mem.vacantRegions})
+    (same : ∀ a : Asset, a.frame out.slots = a.frame s) : Step s m out := by
+  unfold Step
+  rw [regions]
+  refine ⟨Nat.le_refl _,fun a => ?_⟩
+  simp only [same]
+  cases a <;> rfl
+
 def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
+  | .object (.lend dst ..) =>
+    if disposable rs a[dst]! then some {yes := a.set! dst .bytes} else none
+  | .object (.restore dst _ n t edit) =>
+    let target := Fact.store (layout rs (.array n t))
+    if !edit then some {yes := a}
+    else if disposable rs a[dst]! ∧ disposable rs target then some {yes := a.set! dst target}
+    else none
   | .object (.fill dst src n) => do
     let .product ts := typed dst | none
     if disposable rs a[dst]! ∧ disposable rs a[src]! ∧ n = ts.length ∧
@@ -158,6 +179,29 @@ theorem objects_sound (seen : Matches rs args a s)
   cases op <;> try contradiction
   case object op =>
     cases op <;> simp only [objects] at check
+    case lend dst _ _ _ =>
+      split at check <;> cases check
+      rename_i clean
+      obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
+      exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => region_update rfl fun key =>
+        key.replace (by simp [omitted key (seen.slot dst) clean])⟩
+    case restore dst i n t edit =>
+      obtain ⟨_,closed,pass,result⟩ := ArrayLoan.restored raw
+      have regions := (ArrayLoan.readonly closed).2
+      cases edit
+      · cases check
+        change out.slots = s at result
+        exact ⟨by simpa [Edges.observed,pass,result] using seen,
+          fun _ => region_update regions fun _ => by rw [result]⟩
+      simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at check
+      split at check <;> cases check
+      rename_i clean
+      obtain ⟨_,_,_,read,slots⟩ := result
+      have item := Fact.stored (args := args) (readArray_typed (rs := rs) read)
+      refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst item,fun _ => region_update regions ?_⟩
+      intro key
+      rw [slots]
+      exact key.replace ((omitted key (seen.slot dst) clean.1).trans (omitted key item clean.2).symm)
     case fill dst src n =>
       split at check <;> try contradiction
       rename_i ts kind

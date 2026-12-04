@@ -170,6 +170,10 @@ definition. Package implementations use their package binding environment.
 
 A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. An optional C macro exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
+A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. Dynamic lookups index spelling offsets by value, using a sorted key table when values have gaps. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
+
+A fixed array dimension written as a visible code member resolves to its assigned integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
+
 With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
@@ -588,7 +592,29 @@ Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed thro
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
-Call elaboration supplies the octet materialization and restoration instructions. A configured source program cannot insert them into a procedure body. Restoring a materialized region requires its live descriptor and the exact lender. Pass the buffer or its window to the byte-taking call so the compiler can issue both operations. [Source admission](../Vive/Core/Check/Declarations.lean) · [Lender rule](../Vive/Core/Check/SlotEffects.lean)
+A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
+`T` is a scalar admitting every bit pattern, the array can also supply
+`view<T>` or `mutview<T>`. An array of octets can supply `bytes` or
+`mutbytes`, including a checked byte window. A reference to the array
+or a shared record containing it permits only read access. An implicit
+slice borrows the same storage as `slice.open` over the full extent.
+
+For a live `slice<T>` formal, `data[first,count]` opens a temporary
+`slice.open` loan from any parent accepted by that operation. Both
+bounds count elements. Each argument gets its own descriptor. A range
+outside the parent takes the call's refusal edge before entering the
+callee. The temporary descriptor cannot anchor a result.
+[Shared slice windows](../tests/integration/object_providers/provider.vive)
+
+Distinct fields of an editable record can lend their arrays in the same
+call. The ordinary exclusivity and window checks still apply. An edit
+requires the actual array and cannot use a copy of a shared field. No
+result may name the temporary array view as its loan origin. On return
+or refusal the array retains all completed edits, including a prefix
+written before a later bounds failure.
+[Array call examples](../tests/integration/object_views/access.vive)
+
+Call elaboration supplies the view materialization and restoration instructions. A configured source program cannot insert them into a procedure body. Restoring a materialized region requires its live descriptor and the exact lender. Pass the storage or its byte window to the call so the compiler can issue both operations. [Source admission](../Vive/Core/Check/Declarations.lean) · [Lender rule](../Vive/Core/Check/SlotEffects.lean)
 
 `bytes.window child parent first count ?` checks the half-open range and initializes a local byte descriptor on success. A rooted result such as `child?:bytes@parent` can return it to a caller. A writable child requires writable access and excludes conflicting uses of its parent until the child ends. Empty windows keep the parent pointer. The check compares against the remaining length before forming an address. A child inherits exactly the requested length, so a successful four-byte window can feed a four-byte load at offset zero with one range check. Replacing the descriptor invalidates facts about its earlier extent.
 
@@ -607,7 +633,7 @@ requires a parent of at least 16 bytes.
 
 A typed call may narrow a byte-view actual with `view[offset,count]`, as in `call decode input[pos,n] output[0,n] written else refused`. Bounds are live word registers or unsigned 64-bit literals, read from the caller before any actual is transferred. Each window requires `offset <= parent.len` and `count <= parent.len - offset`. Every window is checked before the callee runs; a failure follows the ordinary refusal edge with the original arguments and no callee effects. An empty window at the end is valid, including on an empty null-backed parent. The callee sees only the window and may narrow it again; either normal return restores the caller's complete parent descriptor while retaining completed writes.
 
-A Surface logical caller can compute both window coordinates as expressions. It evaluates them before the Core call and supplies the resulting literals or word slots. Direct bounds can retain the same slot across adjacent windows, preserving Core's evidence for disjoint access.
+A Surface logical caller can compute both window coordinates as expressions, as in `shade(edit packet.tags[0,n])?`. It evaluates them before the Core call and supplies the resulting literals or word slots. Direct bounds can retain the same slot across adjacent windows, preserving Core's evidence for disjoint access.
 
 Multiple read-only byte formals may share one parent. If either formal writes, the caller can pass the whole parent and `view[offset,0]` in either argument order. The offset may equal the parent length. A larger offset refuses before the callee runs. A count held in a word does not supply this evidence even when its value is zero. The `empty_whole` procedure exercises both argument orders. [Core example](../bench/byte-windows/native.vive)
 

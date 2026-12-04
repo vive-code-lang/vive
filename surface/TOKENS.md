@@ -153,12 +153,21 @@ language feature could remove.
    build. If the code changes, measure the complete operation and check both
    success and refusal. Record compiler upgrades separately.
 
-Try [grouped fields and argument forwarding](SYNTAX.md) for repeated declarations.
-Use [code families](../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
-for repeated labels and [grouped exports](../core/design/packages.md#declare-dependencies-and-exports)
-for repeated host symbol names. When these changes save little, trace the
-operation across the host boundary. Look for an intermediate record that both
-sides construct, a duplicated decoder or a result the caller could fill directly.
+Start with the largest repeated operation. Identify what varies before choosing
+an abstraction.
+
+| What varies | What to share |
+| --- | --- |
+| Element type or comparison | Write one generic procedure. If callers need distinct exits or borrow different storage, keep those decisions with the caller. |
+| Concrete operations, widths or symbols | [Instantiate a family](../core/design/packages.md#share-a-private-helper-across-modules) over the supported combinations. Check the generated code size as well as the source size. |
+| Report keys or wire labels | [Reflect declared names](../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller). List the fields in the required output order. Keep explicit labels when renaming a field must preserve the wire format. |
+| A repeated set of inputs | Splice an input-only `signature` into the headers and [forward matching places](SYNTAX.md) at the call. Keep edit and failure obligations visible. |
+| Storage and the host interface | [Borrow fields and windows](SYNTAX.md#parameter-access-and-writeback) and [pass ranges from C++](../core/design/packages.md#pass-borrowed-ranges-from-c20). Check that the pointer still reaches the original storage. |
+
+Use [grouped exports](../core/design/packages.md#declare-dependencies-and-exports)
+for repeated host symbols. Report build-file savings separately. When two
+implementations still maintain the same state, trace a whole operation across
+the boundary and see which copy, decoder or wrapper the caller can delete.
 
 ### Runtime and compile-time guardrails
 

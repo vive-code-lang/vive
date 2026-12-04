@@ -27,7 +27,7 @@ def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e :
     else Applications.Qualified true child s e t
 
 def Atom (child : ExprRule) (body : BlockRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  ∃ base u, Head child body (keyword s) s base u ∧ Suffix child base u e t
+  ∃ base u, Head child body (keyword s) s base u ∧ Suffix true child base u e t
 
 theorem choose_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
     Lifts (Choose child) (Choose other) lo hi := by

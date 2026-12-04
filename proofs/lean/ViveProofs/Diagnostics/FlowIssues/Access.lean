@@ -11,7 +11,7 @@ def reads (op : Op) := op.foldOperands [] (fun xs role i => match role with
   | .read | .update | .address | .actual => i :: xs
   | _ => xs) (fun xs _ => xs)
 
-def guarded (c : Config) (op : Op) := c.mutableWindows && !(op matches .returnOctets ..)
+def guarded (c : Config) (op : Op) := c.mutableWindows && !(op matches .returnOctets .. | .object (.restore ..))
 
 def window (c : Config) (pc : Nat) (s : Live) (root : Nat) :=
   let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains root)

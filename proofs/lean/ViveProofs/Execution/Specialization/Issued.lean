@@ -36,7 +36,9 @@ private theorem transfer (slots : Array Slot) (loc : String) (op : Op) : Ground 
 
 private theorem release (made : Loans.Release plan site item) : Ground w (raw item.2) := by
   apply Ground.plain
-  cases made <;> simp [raw,Loans.endLine,Loans.octetLine,Line.words,Vive.Source.Instruction.words,heads]
+  cases made <;> simp [raw,Loans.endLine,Loans.returnLine,Line.words,Vive.Source.Instruction.words,heads]
+  unfold LoanLiveness.restoreName
+  split <;> simp
 
 private theorem placed (from_ : s.fromField idx item) (copy : RetainsText item.1) :
     Ground (WordSlot s.resolver.input.slots) (raw item.2) := by

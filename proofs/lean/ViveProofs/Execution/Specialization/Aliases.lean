@@ -81,6 +81,7 @@ theorem Visible.whole (h : Visible d n) (alias_ : Aliases d) : Whole d n := by
 theorem Whole.actual (h : Whole d token) :
     PlaceOperands.actual rs d line b token none snap = .ok (b,token) := by
   simp only [PlaceOperands.actual,Option.any_none,Bool.false_eq_true,↓reduceIte,pure_bind]
+  unfold PlaceOperands.fieldActual
   split <;> try rfl
   rename_i n fields hit
   obtain ⟨_,got,ok⟩ := Option.bind_eq_some.mp hit

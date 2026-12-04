@@ -129,7 +129,7 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" || !Identifier.valid n then return false
   return (← placeType n).isNone
 
-private def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
+def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
   let scope := (calls.aliasScope.bind fun s => s.get.toOption).getD {}
   (scope.resolve calls.parameters (ty.splitOn "@").head!).toOption
 

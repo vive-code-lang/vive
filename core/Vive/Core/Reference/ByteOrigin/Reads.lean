@@ -57,7 +57,7 @@ theorem Reads.objectView {layout : ObjectShape.Layout} (proof : Reads f m)
   simp [ObjectShape.Opening.parentStride] at upper
   have valid := proof.sources site (List.mem_singleton.mpr rfl) read
   have within : Within p (Objects.scale c layout.size) := ⟨region,lower,upper⟩
-  have effect := Reference.Backing.extents ran (by simp) (by simp)
+  have effect := Reference.Backing.extents ran rfl rfl
   exact .inr ⟨p,c,read,write,within,effect.backed (within.backed valid)⟩
 
 end Vive.Core.Reference.ByteOrigin
