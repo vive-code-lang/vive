@@ -154,6 +154,18 @@ run_cmd
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 
+-- This optional launch takes a different source continuation when
+-- creation fails. The paired reader covers both observed words.
+run_cmd
+  let files ← Vive.Source.load "../../core/spec/examples/storage-parallel.vive"
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let c ← IO.ofExcept (Vive.Compiler.Service.product p)
+  let paths := (Vive.Compiler.Service.Worker.Outcomes.Samples.pair 40).starts
+  let cap ← IO.ofExcept (Outcomes.certify c paths paths (how := .either))
+  let vals := (Outcomes.Independent.values cap {}).map (fun r => r.report.map (·.rows.map (·.word)))
+  unless vals.contains (some [some 18]) && vals.contains (some [some 20]) && vals.eraseDups.length == 2 do
+    throwError "incorrect result set for optional worker creation"
+
 run_cmd
   let files ← Vive.Source.load "../../core/spec/examples/utf8-octet-search.vive"
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)

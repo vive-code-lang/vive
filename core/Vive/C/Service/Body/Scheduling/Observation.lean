@@ -41,15 +41,18 @@ def Profile.secure (p : Profile) (defs : Definitions) (s : State) (started := tr
 def Profile.validCreation (p : Profile) (defs : Definitions) (s : State) (started : Bool) :=
   p.secure defs s started && Failure.check defs s started
 
-def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) (how : Starts := true) : Goal :=
+def Profile.observing (p : Profile) (defs : Definitions) (predicate : State → Bool) (how : Starts := true) : Goal :=
   match how with
-  | .fixed b => ⟨matching main expected,fun s => p.secure defs s b⟩
-  | .either => ⟨fun s => Failure.halted s || matching main expected s,
+  | .fixed b => ⟨predicate,fun s => p.secure defs s b⟩
+  | .either => ⟨fun s => Failure.halted s || predicate s,
       fun s => p.validCreation defs s true && p.validCreation defs s false⟩
 
-theorem Profile.creation {p : Profile} (ok : (p.goal defs main expected .either).always s) (b : Bool) :
+def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) (how : Starts := true) :=
+  p.observing defs (matching main expected) how
+
+theorem Profile.creation {p : Profile} (ok : (p.observing defs predicate .either).always s) (b : Bool) :
     p.secure defs s b ∧ Failure.Rule defs s b := by
-  have holds : p.validCreation defs s b := by cases b <;> simp_all [goal]
+  have holds : p.validCreation defs s b := by cases b <;> simp_all [observing]
   exact ⟨(Bool.and_eq_true_iff.mp holds).1,Failure.rule (Bool.and_eq_true_iff.mp holds).2⟩
 
 theorem Profile.storage {p : Profile} (wanted : p.separate) (safe : p.secure defs s b) :

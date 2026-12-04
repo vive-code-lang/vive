@@ -32,6 +32,7 @@ import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
 import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
+import ViveProofs.HostEntry.Compilation
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.ObjectCodec
 import ViveProofs.HostEntry.Schedules

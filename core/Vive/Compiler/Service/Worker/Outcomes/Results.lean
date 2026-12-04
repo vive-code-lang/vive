@@ -14,16 +14,20 @@ open Core Launch
 open C.Service (Response)
 open Runtime.Service (RunOptions)
 
-open C.Service.Body.Scheduling (Profile Recurrent Prompt Shield execution)
+open C.Service.Body.Scheduling (Profile Starts Recurrent Prompt Shield execution)
 open Reference Interleaving
 variable {c : Product p trusted opts} {model : Backend} {profile : Profile}
 
 namespace Certificate
 variable (a : Certificate c model profile)
 
-def target := native model a.body profile
+def target (a : Certificate c model profile how) := native model a.body profile
 
-def budget := Schedules.maximum a.evidence.explored.values
+def budget (a : Certificate c model profile how) := Schedules.maximum a.evidence.explored.values
+
+theorem included (a : Certificate c model profile how) (got : a.target.Permits cfg r how) :
+    a.source.Possible cfg r how :=
+  a.source.realizes ((a.evidence.works cfg).member got)
 
 theorem refines (got : a.target.Permits cfg r) : a.source.Permits cfg r :=
   a.source.realizes ((a.evidence.works cfg).member got)
