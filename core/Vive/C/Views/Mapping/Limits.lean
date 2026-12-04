@@ -39,6 +39,7 @@ def estimate (v : Tree) (vars : Vars) (s : Frame) : Known :=
   | .jump next => estimate next vars s
   | .assign p e next => estimate next vars (assign vars s p e)
   | .branch _ l r => (estimate l vars s).join (estimate r vars s)
+  | .fixed .. | .guard_ .. | .call .. => {}
 
 def initial (value : Known) (extra : Option Known) : Frame :=
   (0,value) :: extra.elim [] (fun x => [(1,x)])

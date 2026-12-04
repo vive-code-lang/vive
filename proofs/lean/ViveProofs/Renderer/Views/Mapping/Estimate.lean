@@ -54,6 +54,7 @@ theorem estimate_ok {tree : Tree} (live : Agrees frame slots) (done : (tree.appl
     split at done
     · contradiction
     · exact ih (live.assign_ (by assumption)) done
+  | fixed | guard_ | call => exact Core.SSA.WordFacts.unknown x
   | branch _ _ _ l r =>
     simp only [Tree.apply] at done
     split at done

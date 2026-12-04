@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Views.Mapping.Exchange
 import ViveProofs.Renderer.Views.Mapping.Kernel
 
 /-! The residual invocation enters the resolved function, follows
-    its checked acyclic path and restores addressed arguments to its
+    its checked finite path and restores addressed arguments to its
     caller on either return edge. -/
 namespace ViveProofs.Renderer.Views.Mapping
 open Vive C.Views C.Views.Mapping C.Views.Program
