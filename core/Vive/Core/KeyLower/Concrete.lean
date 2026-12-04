@@ -38,7 +38,8 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let named := all.mapIdx fun index inst =>
     (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
   let keyName := keySymbol entry requests
-  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName
+  let clock := concurrent p named
+  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName clock
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)
   -- Each cloned call already names its checked target. Its fresh concrete
   -- symbol must link even when its private implementation came from another
