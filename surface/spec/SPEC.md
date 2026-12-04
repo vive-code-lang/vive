@@ -431,6 +431,8 @@ Use `Color::Blue` in an indented procedure, a grouped match arm or a family argu
 
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
 
+A fixed array length can name a visible code member. With the declaration above, `array<u32,Color::Blue>` has the same type and layout as `array<u32,2>`. The assigned value must be positive. If you write `Color::count`, declare that member explicitly.
+
 Write `Name=value` with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
 
 ```text

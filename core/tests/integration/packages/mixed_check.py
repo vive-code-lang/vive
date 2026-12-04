@@ -280,7 +280,8 @@ codes(Labels) {
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
-    reporting = """private fn keys<T>(row:ref<Sizes<T>>) -> result:word
+    reporting = """private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
+private fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n = 0
   static for f in [Large, Small]
     n = 100 * n + kind_decode(nameof(row.f))?
@@ -296,7 +297,9 @@ fn reported() -> value:word
     guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
     sum = sum * 100 + wire
-  return sum
+  let row:array<word,33>
+  array.fill row sum
+  return reported_at_end(row)?
 """
     (tags/'lib.vive').write_text("""import getter.vive
 import labels.vive
@@ -340,7 +343,7 @@ fn sample(id:word) -> gain:word, delay:word
   x = Sample_gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
-""" + reporting.replace('fn reported', 'fn replay'))
+""" + reporting.replace('reported', 'replay'))
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
 #include <string.h>

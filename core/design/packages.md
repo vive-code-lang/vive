@@ -190,6 +190,8 @@ fn is_blue(tag:word) -> yes:word
 
 In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
 
+You can use a visible member as a fixed array length. For example, `array<u32,Color::Blue>` is exactly `array<u32,2>`. For a dense family starting at zero, placing a bare member named `count` last gives it the number of preceding members. In a sparse family, choose an explicit value that covers the indices you use.
+
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 
 ```text

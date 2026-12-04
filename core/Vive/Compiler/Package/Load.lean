@@ -74,8 +74,6 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
   let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
-  let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
-    (seed := dependencies) (symbol := symbol) (types := fun path => (logical[path]?).elim {} (·.2.typeNames))
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
   let mut tables : Surface.Frame.Tables := {}
@@ -87,6 +85,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
         for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
           tables := tables.insert column kind
   let imported := shapes.direct
+  let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+  let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
+    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes)
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
   let mut associated := files.publicCalls.associated

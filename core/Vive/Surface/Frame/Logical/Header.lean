@@ -6,8 +6,7 @@ namespace Vive.Surface.Frame.Logical
 
 abbrev Signatures := Std.HashMap String (Array Token)
 
-def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
-  let ts ← lexFrame path text line
+def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
@@ -16,6 +15,9 @@ def signature (path : String) (line : Nat) (text : String) (defaults : PlaceType
   let tokens := signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
   return (name.text,tokens.extract 2 (tokens.size-1))
+
+def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
+  signatureTokens path (← lexFrame path text line) defaults
 
 def expandNamed (path : String) (table : Signatures) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens

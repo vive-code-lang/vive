@@ -399,11 +399,58 @@ def Files.bindFileNames (files : Files) : Except String Files := do
       linked := {linked with names := linked.names.insert file names}
   return linked
 
+/-- A requested code can come from a later file. Only inspect the
+    corresponding vocabulary here. The normal header pass validates it. -/
+private def codeHeaders (file : String) (rows : Array Rows.Row) (needed : Std.HashSet String) : Surface.Frame.Codes := Id.run do
+  let hidden := Thunk.mk fun _ => Comments.hidden rows[0]!.slice.str
+  let mut codes : Surface.Frame.Codes := {}
+  for r in rows do
+    let words := lineTokens r.slice
+    let some name := words[1]? | continue
+    unless needed.contains name && !hidden.get.contains r.number do continue
+    let .ok (_,d) := Headers.codeBody r.slice.str r.after {header := ⟨r.number,words,file,1⟩} | continue
+    let .ok group := Surface.Frame.CodeGroup.read d.header (Surface.Frame.CodeColumns.vocabulary d).body | continue
+    codes := {codes with direct := codes.direct.insert name group}
+  return codes
+
+/-- Index only the code members named as dimensions. Ordinary signatures
+    can then use the same lexical type bindings as imported constructors. -/
+def Files.dimensions (files : Files) (external : Surface.Frame.Codes := {}) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
+  let mut providers := #[]
+  let mut requests := #[]
+  let mut families : Std.HashSet String := {}
+  for (file,src) in files.texts do
+    let dims := Headers.dimensions src
+    if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups)
+    if dims.names.isEmpty then continue
+    for (family,_) in dims.names do families := families.insert family
+    requests := requests.push (file,dims.names)
+  if requests.isEmpty then return {}
+  let mut headers := {}
+  let mut origins : CodeOrigins := {}
+  for (file,rows) in providers do
+    let provider := match files.declaredModule? file with
+      | some m => (FrameInterface.ofModule m true).toOption.getD {}
+      | none => {codes := codeHeaders file rows families}
+    headers := headers.insert file provider
+    origins := origins.addProvider file provider
+  let mut result := {}
+  for (file,dims) in requests do
+    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
+    let env := FrameInterface.importProviders {} (files.dependencies.getD file []) headers origins paths
+    let codes := env.codes.includeDirect (headers.getD file {}).codes
+    let mut names : Surface.Frame.TypeNames := {}
+    for (family,member) in dims do
+      let some group := codes.group? family <|> external.group? family | continue
+      if let some v := group.byName[member]? then names := names.insert (family ++ "::" ++ member) (toString v)
+    result := result.insert file names
+  return result
+
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
-    (types : String → Surface.Frame.TypeNames := fun _ => {}) :
+    (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {}) :
     Except String Files := do
   let files ← files.bindFileNames
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
@@ -411,6 +458,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
+  let dimensions := files.dimensions codes
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
@@ -423,7 +471,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
       provider ← FrameInterface.ofModule m true
     else
       let localTypes := (files.names[file]?.map (·.types)).getD {}
-      let nominals := localTypes.insertMany (types file)
+      let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
       let prepared ← prepareFrame src (some file) families (types := nominals)
       provider := prepared.scope
       preparedFrames := preparedFrames.insert file prepared
@@ -458,6 +506,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let reachable := if seed.own.isEmpty then some paths else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let calls := (files.names[file]?).elim calls (·.calls calls)
+    let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
     let env := if shapes.isEmpty || deps.isEmpty then env else
       {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths)}}

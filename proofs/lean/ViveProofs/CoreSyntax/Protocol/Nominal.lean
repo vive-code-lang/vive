@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Text.Join
 import ViveProofs.CoreSyntax.Protocol.Profile
 import ViveProofs.CoreSyntax.Linked.CapturedHeader
 
@@ -24,6 +25,11 @@ theorem mapSlot (resolve : String → String) : Stable (TypeNames.mapSlot resolv
       apply String.ext
       simpa [String.toList] using h.1
     rw [spelling,leading] at has
+    simpa [leading] using has
+  · rename_i key ty rest _ shape
+    have whole : String.intercalate ":" (w.splitOn ":") = w := Text.split_join w ':'
+    rw [shape,Text.intercalate_cons _ _ _ (by simp)] at whole
+    rw [←whole,leading] at has
     simpa [leading] using has
   · exact Bool.eq_false_iff.mpr has
 
