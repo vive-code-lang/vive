@@ -25,6 +25,16 @@ run_cmd
       throwError "accepted a cached offset that moves one byte short of the next plane"
 
 run_cmd
+  let src ← Vive.Compiler.load "../../core/std/byte_search.vive"
+  let (p,_) ← IO.ofExcept (src.prepareRoots "byte_find")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p "byte_find" (origin:=src) (profile := some true))
+  let u := hot.product.unit
+  -- The leading-byte test consumes one byte of the memchr range.
+  let wrong := u.definitions.map (·.replace ",count-1); if (hit)" ",count); if (hit)")
+  if (Native.ViewC.Group.readGroup hot.graph "byte_find" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a search reaching past the view"
+
+run_cmd
   -- A destination ahead of its source can read bytes from prior
   -- writes, so changing the helper's direction changes the result.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "proc copy in data:mutbytes src:word dst:word n:word out?:word ok = out err =

@@ -161,6 +161,15 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [reload](Views/Iteration/Reload.lean) equals the ordinary word
     or byte offset it replaces, including modular arithmetic.
 
+    A [byte-search prelude](Views/Group/Seeking.lean) may skip
+    a prefix of nonmatching bytes using `memchr` or an explicit
+    predicate. The [distance lemma](Views/Seeking/Library.lean)
+    characterizes the first match and full-width needle. Each
+    skipped byte follows the actual scalar labels to a backedge
+    where the remaining distance shrinks by one. The first
+    stopping byte and lengths beyond the view continue through
+    the ordinary loop.
+
     A [fitted copy](Views/Group/SpanCopy.lean) clamps the lane
     count to the loop bound and both available windows. Its
     [ordered helper](Views/SpanCopy/Link.lean) reads earlier

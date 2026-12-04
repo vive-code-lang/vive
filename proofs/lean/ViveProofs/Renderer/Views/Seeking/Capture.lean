@@ -1,0 +1,56 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Seeking.Library
+import ViveProofs.Renderer.Views.Seeking.State
+
+/-! A positive search has the same final writes as a single
+    accepted byte followed by the entire remaining search.
+    The first stopping byte stays in the scalar path. -/
+namespace ViveProofs.Renderer.Views.Seeking
+open Vive C.Views C.Views.Seeking
+variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len key : UInt64} {a : Descriptor} {heap : Heap}
+
+variable {k : Shape w p} (h : At k s a i end_ key)
+include h
+
+private theorem empty (live : Lanes.Readable a heap) (done_ : p.query.scan key a heap i (space i end_ a) = some 0) :
+    p.capture w.vars s heap = some (0,s) := by
+  simp [Plan.capture,h.descriptor,integer h.index,integer h.stopAt,integer h.argument,find_eq live,done_]
+
+private theorem more (live : Lanes.Readable a heap) (done_ : p.query.scan key a heap i (space i end_ a) = some (n+1))
+    (read : a.load? heap (i+n.toUInt64) = some x) :
+    p.capture w.vars s heap = some (n+1,written k s x (i+(n+1).toUInt64)) := by
+  simp only [Plan.capture,h.descriptor,integer h.index,integer h.stopAt,integer h.argument,find_eq live,done_,bind,Option.bind,read,h.commit]
+  rfl
+
+omit h in
+private theorem address (idx : UInt64) (n : Nat) : idx + (n+1).toUInt64 = idx+1+n.toUInt64 := by
+  exact (congrArg (fun x => Lanes.cursor idx x) (Nat.add_comm n 1)).trans (Lanes.cursor_add idx 1 n)
+
+theorem captured (live : Lanes.Readable a heap) :
+    p.capture w.vars s heap = some (0,s) ∨
+    ∃ n out x, i < end_ ∧ i < a.len ∧ a.load? heap i = some x ∧ p.query.permit key x = some true ∧
+      p.capture w.vars s heap = some (n+1,out) ∧
+      p.capture w.vars (written k s x (i+1)) heap = some (n,out) := by
+  have room := guarded (i:=i) (end_:=end_) (a:=a)
+  obtain ⟨amount,run_,ok⟩ := complete (key:=key) k.defined live room
+  cases amount with
+  | zero => exact .inl (empty h live run_)
+  | succ n =>
+    right
+    have fit := room (by omega)
+    obtain ⟨before_,inside_⟩ := Lanes.bound fit (by omega)
+    obtain ⟨x,read,accept,tail_⟩ := peel run_
+    have next := h.wrote x (i+1)
+    cases n with
+    | zero =>
+      have first := more h live run_ (x:=x) (by simpa using read)
+      exact ⟨0,_,x,before_,inside_,read,accept,first,empty next live tail_⟩
+    | succ n =>
+      obtain ⟨y,find⟩ := last live ok
+      have first := more h live run_ find
+      refine ⟨n+1,_,x,before_,inside_,read,accept,first,?_⟩
+      have second := more next live tail_ (x:=y) (by rw [←address]; exact find)
+      rw [h.replaced,←address] at second
+      exact second
+
+end ViveProofs.Renderer.Views.Seeking
