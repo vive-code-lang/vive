@@ -28,7 +28,13 @@ run_cmd
   if (Files.inspectPlan request inputs (Files.lines (changed::rs))).isOk then
     throwError "accepted a different worker with the same package header"
 
-#guard MemoFile.splitLines "α\n\r\n界\r" == #["α","","界\r"]
+-- A two-byte read splits both a code point and the first CR/LF pair.
+run_cmd
+  let rows ← IO.FS.withTempDir fun dir => do
+    let path := dir / "memo"
+    IO.FS.writeFile path "xα\r\n\n界\r"
+    IO.FS.withFile path .read fun h => MemoFile.readChunks (h.read 2)
+  unless rows == #["xα","","界\r"] do throwError "changed a memo line at a chunk boundary"
 
 -- Restore the library from the two-line memo and its previous body store.
 -- A stale worker with the right name must fail the omission check.
