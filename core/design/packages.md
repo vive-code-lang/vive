@@ -495,6 +495,41 @@ The [C++ queue client](../tests/integration/packages/queue/client.cc)
 passes two queues and a note store to one call, then reads each store
 through its own export.
 
+### Pass borrowed ranges from C++20
+
+Define `VIVE_CPP_SPANS` before including the generated header and put
+Vive’s runtime headers on the include path. Each ordinary export with
+a borrowed range has a function of the same name in `vive::borrowed`.
+For example, the [queue client](../tests/integration/packages/queue/client.cc)
+calls an export with mutable bytes, read-only bytes, a key and a result.
+
+```cpp
+#define VIVE_CPP_SPANS
+#include "queue.h"
+#include <string_view>
+
+namespace v = vive::borrowed;
+uint8_t dst[1];
+vv_obj_Key key{};
+uint64_t value;
+bool ok = v::vive_copy_byte(dst, std::string_view{"abc"}, &key, &value);
+```
+
+Typed inputs accept `std::span<const T>` or, for mutable storage,
+`std::span<T>`. Compatible arrays and vectors convert directly. Counts
+are in elements. Read-only byte inputs also accept character ranges such
+as `std::string_view` and `std::span<const char>`. The adapter passes the
+whole range, including embedded zeros. Use `std::string_view` for text
+without a terminating zero. To explicitly read the representation
+of a typed span, pass `std::as_bytes(span)`. Mutable bytes require writable `uint8_t`
+storage.
+
+Keep the storage alive for the call. The adapter passes its address and
+extent to the ordinary entry without copying or retaining the range.
+The same checks, writes and refusal rules apply. Qualified calls follow
+the header's inline selection. The C functions and call sites keep
+their existing signatures.
+
 ### Reuse range checks across C++ calls
 
 For repeated calls over the same storage, list the status exports in
@@ -514,6 +549,12 @@ vive::call_site<&vive_append_pair> append;
 uint64_t total;
 bool ok = append(0, left.get(), 10, notes.get(), right.get(), &total);
 ```
+
+When `VIVE_CPP_SPANS` is enabled, `vive::borrowed::call(site, …)` accepts
+the same ranges as the corresponding direct adapter. For example, with
+`vive::call_site<&vive_copy_byte> copy`, call
+`vive::borrowed::call(copy, dst, input, &key, &value)`. Both forms reuse
+the same site and its range checks.
 
 Keep a call site with the instance that owns the inputs. Its private
 storage records numeric addresses and counts. Each call checks that the

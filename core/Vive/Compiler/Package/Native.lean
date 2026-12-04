@@ -47,7 +47,7 @@ def NativeProduct.code (p : NativeProduct) := p.unit.render
 def NativeProduct.header (p : NativeProduct) := p.host?.map fun entry =>
   match p.inline? with
   | none => entry.publicHeader
-  | some h => entry.publicHeader ++ h.definition
+  | some h => entry.publicHeader ++ h.definition ++ h.wrapper.inlineBorrowed
 
 /-- Files written by the package driver for a single unit or a group
 of retained-state units. -/
