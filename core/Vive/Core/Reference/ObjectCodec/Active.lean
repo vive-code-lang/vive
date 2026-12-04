@@ -97,7 +97,7 @@ private theorem Current.formats : aligned s ∧ concrete s ∧ ObjectShape.descr
   simpa only [format, Bool.and_eq_true, and_assoc] using h
 
 include view in
-private theorem Current.occupied : valid m (Objects.scale v s.layout.size) := by
+theorem Current.occupied : valid m (Objects.scale v s.layout.size) := by
   have check := (Bool.and_eq_true_iff.mp (here.backed.body.dimensions site rfl)).1
   exact here.backed.region site (.tail _ (.head _)) view (beq_iff_eq.mp check)
 

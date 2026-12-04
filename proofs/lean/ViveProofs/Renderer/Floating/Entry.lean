@@ -32,11 +32,7 @@ def initial (w : Worker) (args : Reference.Slots) : Store :=
 abbrev Indexed (w : Worker) := ∀ (i : Nat) v, w.vars[i]? = some v → w.address v.place = i
 
 theorem indexed (defn : Definition unit symbol) : Indexed defn.worker := by
-  have unique : (defn.worker.vars.map Variable.name).Nodup := by
-    obtain ⟨_,read,eq⟩ := Option.map_eq_some'.mp defn.parsed
-    rw [← eq]
-    exact (of_decide_eq_true (Option.filter_eq_some.mp read).2).1
-  exact fun _ _ hit => Renderer.Workers.variable_index unique hit
+  exact fun _ _ hit => Renderer.Workers.variable_index (Vive.C.Floating.Parser.unique defn.parsed) hit
 
 theorem Indexed.separate (idx : Indexed w) (d : Nat) : Separate (layout w) w.address d := by
   intro i x y first second apart
@@ -45,7 +41,7 @@ theorem Indexed.separate (idx : Indexed w) (d : Nat) : Separate (layout w) w.add
   rwa [idx d a ha, idx i b hb]
 
 /-- Initialized numeric operands originate in the argument prefix. -/
-private theorem supplied (stored : (Reference.entrySlots q args)[i]? = some (some v))
+theorem supplied (stored : (Reference.entrySlots q args)[i]? = some (some v))
     (encoded : representation v = some n) : args[i]? = some (some v) := by
   unfold Reference.entrySlots at stored
   by_cases inArgs : i < args.size
@@ -64,7 +60,7 @@ private theorem declared_param (sig : Signature q w) (param : q.decl.args[i]? = 
   rw [Vive.C.Scalar.Worker.vars, List.getElem?_append_left (List.getElem?_eq_some_iff.mp here).1]
   exact here
 
-private theorem carrier_type (kind : storage ty = some t) (ok : Composition.Shaped rs (Composition.layout rs ty) v)
+theorem carrier_type (kind : storage ty = some t) (ok : Composition.Shaped rs (Composition.layout rs ty) v)
     (encoded : representation v = some n) : t = n.ty := by
   cases ty <;> try contradiction
   all_goals cases ok; cases kind; cases encoded; rfl

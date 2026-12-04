@@ -51,7 +51,7 @@ theorem leave (valid : site.Valid) (fetch : f.request pc = some r) (here : Here 
   have restored := Wiring.restore_supplied valid.1 (physical site here) reply.carries (Nat.le_of_eq (size valid reply))
     (by_value valid reply)
   exact ⟨(valid.label out.ok).2, Group.resumed_at site.leaf.selected fetch here (by simp [valid.2.1])
-    reply.typed, Group.objects restored.cells restored.size⟩
+    reply.typed, restored.cells⟩
 
 theorem retain (valid : site.Valid) (fetch : f.request pc = some r) (reply : Returned site s m out ret) (kept : Group.Kept retention f old s) :
     Group.Kept retention f old (restored s r.args out.slots) := by

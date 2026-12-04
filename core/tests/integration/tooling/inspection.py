@@ -122,6 +122,14 @@ def check():
     native, = query("coverage", "bench/foreign/writable-view/writes.vive", "joined")["exports"]
     assert all(native["proofs"][k]["status"] == "conditional"
                for k in ("hostedExecution", "byteAuthority", "workerSeparation", "scheduledBounds")), native
+    assert nested["proofs"]["workerService"]["status"] == "proved"
+    supplied = native["proofs"]["workerService"]
+    assert supplied["status"] == "conditional" and supplied["service"]["providers"] == ["zero"]
+    rows = query("coverage", "design/protocol-obligations/fifo-progress/stranded-join.vive", "--entries")["exports"]
+    stranded = next(row for row in rows if row["procedure"] == "main")
+    blocked = stranded["proofs"]["workerService"]
+    assert blocked["status"] == "refuted" and blocked["service"]["stockTurns"] == 9
+    assert [w["procedure"] for w in blocked["service"]["blockedWorkers"]] == ["receive"]
     for source, entry in (("place_values/values.vive", "nested_loan"), ("typed_modules/consumer.vive", "exercise")):
         scoped, = query("coverage", "tests/integration/" + source, entry)["exports"]
         assert all(scoped["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "byteAuthority")), scoped
@@ -135,12 +143,22 @@ def check():
     lane, = query("coverage", "std/tasks.vive", "task_lane")["exports"]
     assert lane["proofs"]["destinationWorker"]["status"] == "proved", lane
 
+    # The selected add worker has an unrelated method registration in its module.
+    add, = query("coverage", "std/tests/sync/lock.vive", "add")["exports"]
+    assert add["proofs"]["isolation"]["status"] == "proved"
+
     fork = "std/tests/sync/fallback.vive"
     independent, = query("coverage", fork, "plain")["exports"]
     mixed, = query("coverage", fork, "dispatch")["exports"]
     assert independent["proofs"]["isolation"]["status"] == "proved"
     assert mixed["proofs"]["workerSafety"]["status"] == "proved"
-    assert mixed["proofs"]["isolation"]["firstUnsupported"]["sourceName"] == "read_value"
+    isolation = mixed["proofs"]["isolation"]
+    assert isolation["status"] == "refuted"
+    issue = isolation["firstUnsupported"]
+    assert issue["sourceName"] == "read_value"
+    assert [(hop["sourceName"], hop["callee"]) for hop in issue["path"]] == [
+        ("dispatch", "external"), ("external", "read_value")
+    ]
 
     # The server's private recursive worker has an internal package name.
     # Query it as a root, including the generic store clients it dispatches.

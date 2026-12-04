@@ -9,6 +9,23 @@ def unit_key(project, symbol):
     return encode([project, symbol])
 
 
+def rendered(store, project, unit, previous):
+    """Another target can reuse these definitions while its saved revisions survive."""
+    prior, revision = previous
+    if project == prior:
+        return revision == unit["revision"]
+    members = revision if isinstance(revision, list) else [(unit["symbol"], revision)]
+    if [name for name, _ in members] != unit.get("members", [unit["symbol"]]):
+        return False
+    for name, generation in members:
+        key = unit_key(prior, name)
+        if store.expected("plan-unit", key) != generation:
+            return False
+        if store.get("plan-unit", key) != store.get("plan-unit", unit_key(project, name)):
+            return False
+    return True
+
+
 def read(path):
     """Keep the opaque recipe lines with this selection until refresh completes."""
     result = json.loads(path.read_bytes())
@@ -19,12 +36,25 @@ def read(path):
 
 def objects(link):
     """Keep planning and dependencies per entry, even for a shared disposer."""
+    owners, parents = {}, {}
+
+    def root(name):
+        while name in parents:
+            parent = parents[name]
+            parents[name] = parents.get(parent, parent)
+            name = parents[name]
+        return name
+
+    # One entry can connect otherwise separate groups of store users.
+    for name in link["order"]:
+        for state in link["units"][name]["states"]:
+            first = owners.setdefault(encode(state), name)
+            left, right = root(name), root(first)
+            if left != right:
+                parents[left] = right
     groups = {}
     for name in link["order"]:
-        unit = link["units"][name]
-        state = unit["state"]
-        key = ("state", encode(state)) if state is not None else ("unit", name)
-        groups.setdefault(key, []).append(unit)
+        groups.setdefault(root(name), []).append(link["units"][name])
     for group in groups.values():
         first = group[0]
         if len(group) == 1:

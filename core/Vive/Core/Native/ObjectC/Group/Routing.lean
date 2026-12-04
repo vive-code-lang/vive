@@ -1,13 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Group.Program
 import Vive.Core.Native.ObjectC.Machine.Image
-import Vive.Core.Native.Transfers.Retention
+import Vive.Core.Native.ObjectC.Machine.Declarations
+import Vive.Core.Native.ObjectC.Group.Protection
+import Vive.Core.Native.ObjectC.Partition.Plan
 
 namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
 open C.Objects.Machine (Code)
 open C.Objects.Group (Statement Route)
-open C.Scalar (Invocation)
+open C.Objects.Group (Invocation)
 open Analysis.Reachable
 
 abbrev Key := String × String
@@ -19,25 +21,29 @@ structure Member (p : Checked) (u : C.TranslationUnit) where
   worker : Code
   parsed : C.Objects.Machine.parse u key.2 = some worker
   layout : Machine.layout proc worker
+  types : Machine.Declared p.records proc worker
+  anchors : Plan
+  aliases : Partition.Plan
   body : Typing.body proc
   callback : proc.decl.callback.isNone
 
-def member (p : Checked) (u : C.TranslationUnit) (key : Key) : Result (Member p u) := do
-  match found : p.findProc? key.1, parsed : C.Objects.Machine.parse u key.2 with
+def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Index u) (key : Key) : Result (Member p u) := do
+  match found : p.findProc? key.1, parsed : table.resolve key.2 with
   | some q,some w =>
     if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
-      return ⟨key,q,found,w,parsed,ok.1,ok.2.1,ok.2.2⟩
+      let decl ← (Machine.types p.records q w).mapError (·.reason)
+      return ⟨key,q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q,Partition.discover q (Machine.scope q p.records w),ok.2.1,ok.2.2⟩
     else throw s!"{key.1}: C worker entry or local declarations differ"
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
 def Member.children (f : Member p u) :=
   f.proc.code.toList.zipIdx.filterMap fun (ins,pc) => do
     let .step (.call name ..) .. := ins | none
-    let .call site ← C.Objects.Group.lookup f.worker (C.label pc) | none
+    let .call site _ ← C.Objects.Group.lookup f.worker (C.label pc) | none
     return (name,site.symbol)
 
 def members (p : Checked) (u : C.TranslationUnit) (root : Key) := do
-  let get := member p u
+  let get := member p u (C.Objects.Machine.Index.prepare u)
   let keys ← reachableFromRoots [root] (fun k => (get k).map Member.children)
   keys.mapM get
 
@@ -76,22 +82,31 @@ structure Edge (site : Invocation) (xs : List Nat) (yes no : Nat) where
   retention : Transfers.Retention p (demands callee xs plan)
   routes : C.Objects.Group.routes caller.worker.worker.vars callee.worker.worker.params site = some (plan.map route)
   arity : xs.length = callee.proc.decl.args.length
+  propagates : callee.worker.signed → caller.worker.signed
   kinds : ∀ pair ∈ plan.zipIdx, fits caller callee required pair.2 pair.1
 
 def edge (site : Invocation) (xs : List Nat) (y n : Nat) : Result (Edge caller callee required site xs y n) := do
-  if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length then
+  if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length ∧
+      (callee.worker.signed → caller.worker.signed) then
     let source (i : Nat) := match caller.proc.decl.slots[i]? with | some s => .ok s.ty | _ => .error "missing slot"
     let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer then none else some i
     match made : arguments source values callee.proc.decl.args xs [] with
     | .error why => throw why
     | .ok plan =>
-      let arity := h.2.2.2
+      let arity := h.2.2.2.1
       if routed : C.Objects.Group.routes caller.worker.worker.vars callee.worker.worker.params site = some (plan.map route) ∧
           ∀ pair ∈ plan.zipIdx, fits caller callee required pair.2 pair.1 then
         match cert : reachableFromRoots (demands callee xs plan) (Transfers.children p) with
         | .error why => throw why
-        | .ok claims => return ⟨h.1,h.2.1,h.2.2.1,plan,(Transfers.layout made arity).1,⟨claims,cert⟩,routed.1,arity,routed.2⟩
+        | .ok claims => return ⟨h.1,h.2.1,h.2.2.1,plan,(Transfers.layout made arity).1,⟨claims,cert⟩,routed.1,arity,h.2.2.2.2,routed.2⟩
       else throw "different argument cells or passing modes"
   else throw "different callee, arity or return labels"
+
+def Edge.permits {f g : Member p u} {inv : C.Objects.Group.Invocation} (e : Edge f g req inv xs y n) (pc : Nat) :=
+  available (f.scope req) (guards f.anchors pc) e.plan ∧
+    (∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)) ∧ Partition.outside f.aliases pc y n
+
+instance {f g : Member p u} {inv : C.Objects.Group.Invocation} {e : Edge f g req inv xs y n} : Decidable (e.permits pc) := by
+  unfold Edge.permits; infer_instance
 
 end Vive.Core.Native.ObjectC.Group

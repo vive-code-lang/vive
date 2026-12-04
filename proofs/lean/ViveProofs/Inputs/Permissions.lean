@@ -53,7 +53,7 @@ theorem Distinct.find (h : Distinct g) : g.findProc? n = some q ↔ q ∈ g.proc
   · rintro ⟨m,rfl⟩
     exact findDecl?_named h m
 
-private theorem validates (ins : Instr) (xs) :
+theorem permits_iff (ins : Instr) (xs) :
     ScalarInputs.permits xs i ins ↔ Kind.word.permits (· ∈ xs) i ins := by
   unfold ScalarInputs.permits
   split
@@ -108,7 +108,7 @@ theorem verified (h : Distinct g) : ScalarInputs.buildPlan g = solve (Kind.word.
     obtain ⟨q,mem,n,⟨_,_,_,eligible⟩,code⟩ := Kind.word.allowed.mp yes
     have read := h.find.mpr ⟨mem,n⟩
     simp only [ScalarInputs.validates,read,Option.any_some,Bool.and_eq_true,eligible,true_and,←Array.all_toList,List.all_eq_true]
-    simpa only [validates,eq] using code
+    simpa only [permits_iff,eq] using code
   rw [ScalarInputs.checkedPlan]
   change (if xs.all (ScalarInputs.validates g xs) then plan else []) = plan
   rw [if_pos ok]

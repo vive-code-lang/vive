@@ -66,12 +66,6 @@ theorem Matched.allows (h : Matched c g) (raw : (c.slot dst).origins = some ns)
   simp only [ScopedRecords.canPackMutable,h.live,h.ty,Slot.exactRoot?,h.origins,h.parentName raw issued] at use_
   exact use_
 
-private theorem partition {a : Nat} (h : s[a]! matches .partitioned ..) : (s[a]? matches some (.partitioned ..)) := by
-  cases eq : s[a]? <;> simp only [getElem!_def,eq] at h
-  · contradiction
-  rename_i val
-  cases val <;> first | contradiction | rfl
-
 theorem Matched.pack (h : Matched c g) (schema : Schema g)
     (types : Typing.HasOperands g (.pack dst ids)) (ran : transfer c pc held s (.pack dst ids) = .ok out) :
     Typing.Obligations g s (.pack dst ids) := by
@@ -86,7 +80,7 @@ theorem Matched.pack (h : Matched c g) (schema : Schema g)
   have use_ := valid (by rw [h.ty,h.records.root]; exact eq_of_beq mutable_)
   rcases use_ with ⟨home,p⟩ | use_
   · rw [h.places] at home
-    exact False.elim (already ⟨home,partition p⟩)
+    exact False.elim (already ⟨home,Typing.partition_slot p⟩)
   rw [packed]
   exact h.allows raw issued use_
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Header.Assembly
 import ViveProofs.CoreSyntax.Embedded.Inventory
 import ViveProofs.CoreSyntax.Header.Dispatch
 
@@ -67,7 +68,11 @@ private theorem opened (read : Vive.Source.Blocks.State.header s types line = .o
     change (draft types line).procedure.isSome = true at procedure
     rw [start] at procedure
     contradiction
-  case h_5 | h_6 =>
+  case h_6 =>
+    obtain ⟨p,header,ok⟩ := bind_ok read
+    cases ok
+    exact ⟨p,Header.assembly_declared header,(Option.some.inj found).symm⟩
+  case h_5 =>
     cases read
     cases Option.some.inj found
     change (draft types line).procedure.isSome = true at procedure
@@ -124,10 +129,9 @@ theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.cu
     contradiction
   · exact .inl (by rwa [(logical event).2] at found)
   · exact .inl (by rwa [(declarations ctx _ event.1).2] at found)
-  · obtain ⟨rfl,_⟩ := event; exact .inl found
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
+  all_goals first
+    | obtain ⟨rfl,_⟩ := event; exact .inl found
+    | obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
 
 theorem Recorded.owner (record : Recorded text ctx rows index item i start) :
     ∃ j row state, i ≤ j ∧ rows[j]? = some row ∧ Written text ctx row state index item ∧

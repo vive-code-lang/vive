@@ -12,10 +12,12 @@ open Reference (VacantLocals)
 def declaration (ty : Ty) (name : String) := match ty with
   | .bytes | .view false _ => name == "vv_bytes"
   | .mutbytes | .view true _ => name == "vv_mutbytes"
+  | .array .. | .named .. | .ref .. => (C.Objects.Storage.named name).isNone
   | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some k)
 
-def writable (vars : C.Objects.Machine.Vars) (p : C.Scalar.Place) :=
-  ((C.Objects.Machine.index vars p).bind (vars[·]?)).any fun v => !v.constant
+def writable (vars : C.Objects.Machine.Vars) : C.Scalar.Place → Bool
+  | .field p _ => writable vars p
+  | p => ((C.Objects.Machine.index vars p).bind (vars[·]?)).any fun v => !v.constant
 
 def writes (vs : C.Objects.Machine.Vars) : Block → Bool
   | .ret .. | .jump .. | .branch .. => true
@@ -29,13 +31,13 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
 
 def declarations (q : CheckedProc) (c : Code) :=
   let vars := c.worker.vars
-  decide ((vars.map (·.name)).Nodup) && vars.length == q.decl.slots.length &&
+  decide ((vars.map (·.name)).Nodup) && (q.decl.slots.drop vars.length).all (·.placeHome.isSome) &&
     (q.decl.slots.zip vars).all (fun (s,v) => declaration s.ty v.ty) &&
     c.blocks.all (fun (_,b) => b.all (writes vars))
 
 def layout (q : CheckedProc) (c : Code) :=
   c.worker.entry = C.label 0 ∧ q.decl.args.length = c.worker.params.length ∧
-    VacantLocals q c.worker.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c
+    VacantLocals q q.decl.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c ∧ c.worker.locals.length ≤ q.decl.locals.length
 
 instance : Decidable (layout q c) := by unfold layout; infer_instance
 

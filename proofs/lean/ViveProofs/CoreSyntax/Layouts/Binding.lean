@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Layouts
 import ViveProofs.CoreSyntax.Body.Label
+import ViveProofs.CoreSyntax.Call.Mode
 
 /-! Group expansion changes call operands. Source labels, addresses
     and all other commands survive exactly, including faults. -/
@@ -10,10 +11,20 @@ open Vive.Frontend.Layouts (bindWords bindingLines)
 open Vive.Core (Result)
 open Body (Statement)
 
-def Calls := ["call","tail","fork","dispatch","taildispatch","parallel"]
+abbrev DirectCall := Call.Direct
+
+theorem directCall_iff : Vive.Source.Call.direct w ↔ DirectCall w := Call.direct_iff
+
+def Calling (op : String) := DirectCall op ∨ op ∈ ["fork","dispatch","taildispatch","parallel"]
+
+private theorem not_fault : ¬Calling "fault" := by
+  rintro ((h | ⟨_,e⟩) | h)
+  · simp at h
+  · cases e
+  · simp at h
 
 def Command (a b : List String) :=
-  b = a ∨ ∃ name, name ∈ Calls ∧ a.head? = some name ∧ b.head? = some name
+  b = a ∨ ∃ name, Calling name ∧ a.head? = some name ∧ b.head? = some name
 
 theorem Command.first (h : Command a b) : b.head? = a.head? := by
   rcases h with rfl | ⟨_,_,x,y⟩
@@ -29,8 +40,8 @@ theorem Command.fault (h : Command a b) : b = ["fault"] ↔ a = ["fault"] := by
   rcases h with rfl | ⟨_,known,x,y⟩
   · rfl
   · constructor
-    · rintro rfl; cases y; simp [Calls] at known
-    · rintro rfl; cases x; simp [Calls] at known
+    · rintro rfl; cases y; exact (not_fault known).elim
+    · rintro rfl; cases x; exact (not_fault known).elim
 
 theorem bind_command (h : bindWords frames names words = .ok out) : Command words out := by
   unfold bindWords at h
@@ -42,7 +53,7 @@ theorem bind_command (h : bindWords frames names words = .ok out) : Command word
     · rename_i known
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       cases h
-      exact .inr ⟨w,List.contains_iff_mem.mp known,rfl,rfl⟩
+      exact .inr ⟨w,by simpa [Calling,directCall_iff] using known,rfl,rfl⟩
     · cases h; exact .inl rfl
 
 def attach (label : Option String) (words : List String) := (label.map (· ++ ":")).toList ++ words
@@ -84,7 +95,7 @@ theorem binding (h : bindingLines frames names a = .ok b) : Authored a b := by
     refine ⟨rfl,rfl,rfl,?_,?_⟩
     all_goals
       simp only [Line.words,form,Vive.Source.Instruction.words,Body.statement_plain (w := "call") (by decide)]
-    exact .inr ⟨"call", by simp [Calls],rfl,rfl⟩
+    exact .inr ⟨"call", by simp [Calling,DirectCall,Call.Direct],rfl,rfl⟩
   | text =>
     simp only [form,pure_bind] at h
     cases src : statement a.words with

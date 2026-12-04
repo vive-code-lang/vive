@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Resident.Select.Contract
-import ViveProofs.Libraries.Resident.Sort.Contract
+import ViveProofs.Libraries.Resident.Directional
+import ViveProofs.Libraries.Resident.Stable.Contract
+import ViveProofs.Libraries.Resident.KeySort
+import ViveProofs.Libraries.Resident.Cached
 
 /-! # Sorting and selecting a rank in a mutable slice
 
@@ -30,5 +32,32 @@ workers. `Unstable.NaturalWorker.correct` proves a terminating,
 successful invocation and a sorted permutation. `Unstable.byOrder`
 includes partial progress on refusal. The proof follows the initial
 direction scan, sampling, reversal, limited insertion, introsort
-and heap fallback. These results start at the selected worker's call
-frame in the serial Reference engine. -/
+and heap fallback.
+
+The actual comparator call determines whether a refusal can reach
+a cleanup branch. A total call needs a total reply. `directional?`
+recognizes a configured comparison whose policy field selects the
+declared order or its reverse. `Directional.select` and `.sort`
+then discharge the comparator premise for every flag and typed key.
+
+`Stable.certify files root` checks the selected `slice_sort` and
+`slice_sort_by` specializations. `Stable.NaturalWorker.correct`
+proves successful termination and a sorted permutation whose ties
+keep their original order, for every allocation policy. It has the
+same typed window and key requirements as the unstable sort.
+`Stable.byOrder` uses an exact three-way read-only comparator;
+on a permitted refusal the complete residents still form a
+permutation with ties in their original order.
+
+The proof follows maximal natural runs, the two-run shortcut and
+bottom-up index planning. `Stable.Apply.correct` applies any
+destination-to-source permutation within `4 + 19n` Reference
+instructions including nested exchanges. The allocation-free
+`Stable.InPlace.worker` uses lower and upper bounds so rotations
+cross strictly unequal keys. The public worker takes this fallback
+for short mixed runs or a scratch allocation refusal. A comparator
+refusal on the planned path preserves the original array. The
+exact `Scratch.Path.after` accounts for each attempt, issued
+identity and release. Held capacity is restored on every return.
+
+These results start at the selected worker's serial Reference frame. -/

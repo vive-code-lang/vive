@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Shape
+import ViveProofs.Renderer.Views.Tiling.Span
 import ViveProofs.Renderer.Views.Group.Order
 
 /-! The current index plus the remaining trips equals the saved
@@ -39,6 +40,7 @@ structure At (c : Cursor) (w : C.Views.Worker) (f : Frame) (i j : Nat) (pos stop
   cache : c.word = c.loop.stride*pos
   index : readWord f.slots i = some (borrowed c.loop f.label pos)
   limit : readWord f.slots j = some stop
+  grid : Tile.Grid c.band c.lap c.laps pos
 
 abbrev Tracked (c : Cursor) (w : C.Views.Worker) (f : Frame) := ∃ i j pos stop, At c w f i j pos stop
 
@@ -56,7 +58,7 @@ theorem opening (shape : t.shape w i j) (left : readWord slots i = some x) (righ
     cases accept : t.gate.takes (n-x)
     · exact .inl (by simp [Loop.open?,val,accept])
     · right
-      refine ⟨⟨t,0,n-x,t.stride*x⟩,by simp [Loop.open?,val,accept,init],i,j,x,n,?_,?_,?_,?_,?_,?_,?_,?_⟩
+      refine ⟨⟨t,0,n-x,t.stride*x,none⟩,by simp [Loop.open?,val,accept,init],i,j,x,n,?_,?_,?_,?_,?_,?_,?_,?_,True.intro⟩
       · exact shape
       · exact shape.2.1
       · exact Nat.zero_le _
@@ -72,6 +74,31 @@ theorem opening (shape : t.shape w i j) (left : readWord slots i = some x) (righ
       have min_ := shape.1.2.2.2.2.1
       simp [Ordered.takes,UInt64.not_le.mpr min_]
     exact .inl (by simp [Loop.open?,val,reject])
+
+theorem At.live (h : At c w f i j x n) : c.active = decide (c.lap < c.laps) := h.grid.test
+
+private theorem putSame {vars : Vars} {s : Slots} (key : word? vars p_ = some i) (read : readWord s i = some x) :
+    putWord vars s p_ x = some s := by
+  have got : s[i]? = some (some (.word x)) := by unfold readWord at read; split at read <;> cases read; assumption
+  obtain ⟨bound,at_⟩ := Array.getElem?_eq_some_iff.mp got
+  simp [putWord,(wide key).1,(wide key).2,bound,convert,guard,←at_,Array.setIfInBounds]
+
+theorem At.assign (h : At c w f i j x n) : c.assign w.vars f = some f.slots := by
+  unfold Cursor.assign
+  by_cases top : f.label = c.loop.head <;> simp [top]
+  cases e : c.band
+  · simp
+  have band := h.grid
+  rw [e] at band
+  have eq := band.1
+  have got : readWord f.slots i = some c.lap := by simpa [borrowed,top,h.shape.2.2.1,eq] using h.index
+  have same := putSame h.shape.1.1 got
+  rw [h.live]
+  by_cases lt : c.lap < c.laps
+  · simpa [lt] using same
+  · rw [UInt64.lt_iff_toNat_lt] at lt
+    have eq := UInt64.toNat_inj.mp (Nat.le_antisymm h.room (Nat.le_of_not_gt lt))
+    simpa [eq] using same
 
 theorem At.position (h : At c w f i j x n) (done : c.loop.tail f.label = false) :
     WordVal (lookup w.vars f.slots) (operand c.loop.index) x :=

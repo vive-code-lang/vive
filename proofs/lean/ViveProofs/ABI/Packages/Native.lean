@@ -96,7 +96,7 @@ theorem rejected (calls : p.image.adapter.Calls worker)
     (bad : ¬c.schema.shape.legal w 0 ∨ ¬Tuple.DestinationsOK p.image.adapter dst) :
     p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel p.unit.definitions =
       .returned false none caller := by
-  unfold TupleAdapter.invoke
+  unfold TupleAdapter.invoke TupleAdapter.start
   rw [if_pos calls,p.admission]
   cases raw : (c.schema.shape.plan 0).run w with
   | false => exact Tuple.Shape.refused p.image.shape
@@ -116,7 +116,7 @@ theorem entered (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.lega
       p.image.adapter.finish dst caller (Program.inUnit p.unit.definitions worker fuel (worker.storage xs)) := by
   have good := (c.schema.shape.plan_iff c.schema.parameters.valid).mpr ok
   have pass := (Tuple.range_decision _ p.image.shape.ranges).mpr ranges
-  simp only [TupleAdapter.invoke,if_pos calls,p.admission,good,if_pos pass,Renderer.Shared.Tuple.work_eq calls]
+  simp only [TupleAdapter.invoke,TupleAdapter.start,if_pos calls,p.admission,good,if_pos pass,Renderer.Shared.Tuple.work_eq calls]
 
 /-- Once the worker returns successfully with every result word
 initialized, the caller observes those exact words in order. -/

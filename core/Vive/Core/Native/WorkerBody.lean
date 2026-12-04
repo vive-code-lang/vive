@@ -1,3 +1,4 @@
+import Vive.Core.BufferRepeat
 import Vive.Core.Native.Debug
 import Vive.Core.Native.LoopFma
 import Vive.Core.Native.LoopMemory
@@ -323,6 +324,25 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
   let prelude := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first]
   return e.sourceFunction declaration prelude (body.blocks ++ present body.auxiliary) exits
 
+-- Floating scalars are integer encodings. Inspect only initialized fields,
+-- never padding, and let the checked worker handle other representations.
+private partial def zeroProduct? (g : Checked) (t : Ty) (field : String) : Option String := do
+  if t.isScalar then return field ++ " == 0"
+  let .named name args := t | none
+  let r ← g.records.find? (·.name == name)
+  guard (!r.isHostOwned && !r.isHostView && r.cases.isEmpty && r.vtable.isEmpty)
+  let fields ← (r.fieldsAt args).zipIdx.mapM fun (f,i) =>
+    zeroProduct? g f.ty (field ++ ".f" ++ toString i)
+  guard (!fields.isEmpty)
+  return String.intercalate " && " fields
+
+private def Emitter.zeroRepeat? (e : Emitter) : Option String := do
+  let elem ← BufferRepeat.element? e.proc.decl
+  guard (!e.banked && !e.layout.layoutAllocator elem && !e.debugInfo.any (·.stepping))
+  let zero ← zeroProduct? e.graph elem (e.place 2)
+  return "  if (" ++ zero ++ ") return vv_buffer_zeroed(&" ++ e.place 0 ++ ", " ++
+    e.place 1 ++ e.layout.storeArgs elem ++ ");"
+
 def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (region : Option Region.Emission) : Result String := do
@@ -346,7 +366,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
       | .checked => w.prototype .checked "_checked" true
       | .full => w.prototype .full "_full"
       | .finite => w.prototype .finite "_finite"
-    let entry := region.toList.flatMap (fun r => r.dispatch frame) ++
+    let entry := frame.zeroRepeat?.toList ++ region.toList.flatMap (fun r => r.dispatch frame) ++
       (if body.variant == .ordinary then dispatch else [])
     let text ← frame.emitBody read code sites plans body signature entry
     definitions := definitions.push (if body.variant == .finite then
@@ -369,6 +389,8 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let root := e.place edit.root
   let index := e.place edit.index
   let (invalid,cell) ← match ← e.typeAt edit.root, edit.window with
+    | .array count elem, none =>
+      pure (index ++ " >= " ++ toString count, e.layout.typedCell elem root index)
     | .slots elem, none =>
       pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")",
         e.layout.typedCell elem root index)
@@ -388,19 +410,33 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   return some (prototype ++ " {\n  if (" ++ invalid ++
     ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
 
+private def Emitter.reserved? (e : Emitter) : Option String :=
+  let name := e.proc.decl.name
+  if e.frames.reserves name then
+    some ("static inline " ++ e.signature "_reserved" true)
+  else none
+
 /-- Private banks are owned by this activation. The body borrows their
     addresses, so ordinary returns and fault returns use the same disposal. -/
 private def Emitter.activation (e : Emitter) (prototype body : String) (count : Nat) : String :=
+  let reserved := e.reserved?
   let args := List.range e.argumentCount
   let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
-  let target := e.toModule.symbol e.proc.decl.name ++ "_body"
-  let call := target ++ "(" ++ String.intercalate ", " ("frame" :: args.map (e.slotName "a")) ++ ")"
+  let target := e.toModule.symbol e.proc.decl.name
+  let params := args.map (e.slotName "a")
+  let call := target ++ "_body(" ++ String.intercalate ", " ("frame" :: params) ++ ")"
   let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
+  let init := if reserved.isSome then s!"  vive_init_private_at(locals, {count}, first);"
+    else s!"  vive_init_private(locals, {count});"
   let lines := [
-    s!"  struct vive_row locals[{count}]" ++ " = {0};", s!"  vive_init_private(locals, {count});",
+    s!"  struct vive_row locals[{count}]" ++ " = {0};", init,
     "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
     s!"  int status = {call};"] ++ cleanup ++ ["  return status;"]
-  body ++ "\n\n" ++ e.sourceHelper (C.function prototype (lines.map Statement.text))
+  let activation := e.sourceHelper (C.function (reserved.getD prototype) (lines.map Statement.text))
+  let ordinary := if reserved.isNone then [] else
+    let actuals := String.intercalate ", " (s!"vive_reserve_private({count})" :: "banks" :: params)
+    [e.sourceHelper (C.function prototype [.text s!"  return {target}_reserved({actuals});"])]
+  body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 
 def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
@@ -441,7 +477,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     | some (.ambient op) => op.driverInline
     | _ => false
   let declarations := signatures.flatMap fun (e, prototype) =>
-    [prototype ++ ";"] ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
+    (prototype :: e.toEmitter.reserved?.toList).map (· ++ ";") ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)

@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
+import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
+import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -15,12 +18,69 @@ private def bodyWords (path : String) : IO (List (List String)) := return body (
 
 run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
+  let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
+  let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
+  discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
+  let tables ← source tableFile
+  for d in tables.declarations do discard <| IO.ofExcept (pair.storage.readTable d)
+  let sourceTemplate := "static for (name, bits, cell) in [
+  (small, 8, \"a b\"), (wide, 16, 4)
+]
+  table labels_{name} u{bits}
+    cell
+  end
+  private fn mask_{name}(edit sample)
+    sample &= 7
+  map apply_{name} u8 u16le mask_{name}"
+  discard <| IO.ofExcept (pair.read "tables" sourceTemplate)
+  unless @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" sourceTemplate) do
+    throwError "the emitted storage declarations must derive on the same trees as their templates"
+  let missing := sourceTemplate.replace "16, 4" "16, missing"
+  if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
+    throwError "the second substitution produces a table entry outside the Core grammar"
+  let sha := "../../core/std/native/sha256.vive"
+  let original ← IO.FS.readFile sha
+  discard <| IO.ofExcept (pair.read sha original)
+  let expanded ← IO.ofExcept (pair.prepare sha original)
+  if expanded.out.isNone then throwError "expected expansion of the round constants"
+  let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
+  if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
-  let lines ← bodyWords "../../core/examples/split-view.vive"
+  let orders := "../../core/std/byte_layouts.vive"
+  discard <| IO.ofExcept (pair.read orders (← IO.FS.readFile orders))
+  let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
+  let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
+  if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"
+  let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
+  let modules ← IO.ofExcept destination.modules
+  let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2
+  let some (op :: _ :: args) := operations.find? (fun ws => (ws.headD "").startsWith "call.permit[")
+    | throwError "missing destination policy"
+  discard <| IO.ofExcept (reference.readLimit op (args.takeWhile CoreSyntax.Decode.operand))
+  let split ← source "../../core/examples/split-view.vive"
+  let lines := body split
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
-  let service ← source "../../core/examples/service.vive"
+  let servicePath := "../../core/examples/service.vive"
+  let service ← source servicePath
+  discard <| IO.ofExcept (reference.readOriginal (← IO.FS.readFile servicePath))
+  let verbs := CoreSyntax.SystemOp.families.flatMap CoreSyntax.SystemOp.Family.verbs
+  let mut procedures := 0
+  let mut system := 0
+  for m in [split,service] do
+    for d in m.declarations do
+      if d.procedure.isSome then
+        discard <| IO.ofExcept (reference.readProcedure d)
+        procedures := procedures + 1
+    let ds ← IO.ofExcept (Vive.Frontend.declarations [m])
+    for p in ds.program.procs do
+      for line in p.body do
+        let args := line.words.takeWhile CoreSyntax.Decode.operand
+        if verbs.contains (args.headD "") then
+          discard <| IO.ofExcept (reference.readSystem ds.program p args)
+          system := system + 1
   for input in ← IO.ofExcept (Vive.Frontend.parseInputs [service]) do
     for proc in input.procs do
       if let some frame := proc.frame then discard <| IO.ofExcept (reference.readGrants input.imports frame)
@@ -42,8 +102,22 @@ run_cmd
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
-  let imported ← Vive.Source.load "../../core/tests/integration/place_values/policy.vive"
-  discard <| IO.ofExcept (reference.readSnapshot imported)
+  let file := "../../core/tests/integration/native_assembly/main.vive"
+  let asm ← source file
+  let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
+  let locate := Vive.Frontend.locatedLine file
+  discard <| IO.ofExcept (reference.readAssembly (locate d.header) (d.body.map locate))
+  let mut providers := 0
+  for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive"] do
+    let snapshot ← Vive.Source.load path
+    for unit in ← IO.ofExcept snapshot.modules do
+      for d in unit.declarations do
+        if d.words.head? == some "foreign" then
+          discard <| IO.ofExcept (reference.readProvider d.header)
+          providers := providers + 1
+  if providers == 0 then throwError "missing provider headers"
+  for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do
+    discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load path))
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
   discard <| IO.ofExcept (reference.readOriginal text)
@@ -53,4 +127,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, the destination effect policy, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

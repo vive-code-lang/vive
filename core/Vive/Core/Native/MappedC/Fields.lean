@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Projection
 import Vive.Core.Native.MappedC.Public
+import Vive.Core.Native.MappedC.Owners.Contents
 
 /-! Physical selectors derived from the application's member clauses
 and the ordinal field types of the selected Core record schema. -/
@@ -14,9 +15,16 @@ inductive Logical where
   | word
   | flag
   | host (kind : Vive.HostView.Kind)
+  | fullOwner
+  | owner (contents : Owners.Contents)
   deriving Repr, DecidableEq, Inhabited
 
+def Logical.forgettable : Logical → Bool
+  | .fullOwner | .owner _ => false
+  | _ => true
+
 def logical : Ty → Option Logical
+  | .owner => some .fullOwner
   | .named name [] => some (.product name)
   | .word => some .word
   | .boolean => some .flag

@@ -7,6 +7,16 @@ import sys
 import tarfile
 
 
+CAPTURED = {
+    'sourceTasks': 'sourceTaskChanges',
+    'sourceHost': 'sourceHostChanges',
+    'sourceCommand': 'sourceCommandChanges',
+    'sourceText': 'sourceTextChanges',
+    'sourceDomains': 'sourceDomainChanges',
+    'sourceDivergence': 'sourceDivergenceChanges',
+}
+
+
 def state(row):
     if 'failed' in row:
         return 'failed'
@@ -62,12 +72,26 @@ def summary(rows):
             continue
         if g := row.get('grammar'):
             group['grammar'][grammar_profile(g)][g['status']] += 1
-        for key, unit in [('sourceTasks', 'parents'), ('sourceHost', 'entries')]:
+        if composed := row.get('composition'):
+            original = group.setdefault('composition', defaultdict(Counter))
+            original[grammar_profile(row['grammar'])][composed['status']] += 1
+            if prepared := composed.get('prepared'):
+                revised = group.setdefault('compositionPrepared', Counter())
+                revised[prepared['status']] += 1
+                revised['rewritten'] += prepared.get('rewritten', False)
+                revised['compared'] += 'matchesCapturedText' in prepared
+                revised['matched'] += prepared.get('matchesCapturedText', False)
+        for key in CAPTURED:
+            unit = 'parents' if key == 'sourceTasks' else 'entries'
             for item in row.get(key, {}).values():
                 totals = group.setdefault(key, Counter())
                 totals[unit] += 1
                 totals[item['status']] += 1
-                totals['unrestricted'] += item.get('unrestricted', False)
+                if key in ('sourceText', 'sourceDomains', 'sourceDivergence'):
+                    if 'route' in item:
+                        group.setdefault(key + 'Routes', Counter())[item['route']] += 1
+                else:
+                    totals['unrestricted'] += item.get('unrestricted', False)
         if module := row.get('moduleCertificate'):
             group['modules'][module['status']] += 1
             if module.get('roots') == []:
@@ -152,7 +176,7 @@ def snapshot(path):
     contexts = {}
     syntax = {}
     modules = {}
-    captures = {'sourceTasks': {}, 'sourceHost': {}}
+    captures = {key: {} for key in ('composition', *CAPTURED)}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -166,6 +190,10 @@ def snapshot(path):
             if module := row.get('moduleCertificate'):
                 modules[ctx] = module
             for key, store in captures.items():
+                if key == 'composition':
+                    if key in row:
+                        store[ctx] = row[key]
+                    continue
                 for name, record in row.get(key, {}).items():
                     store[(*ctx, name)] = record
             direct = 'Specification.check' if row['input'].get('provider') else ''
@@ -203,10 +231,10 @@ def compare(before, after):
         before=a, after=b,
         pairedEntries=dict(Counter(k[0] for k in common)),
         contextChanges=differences(contexts, other),
+        compositionChanges=differences(captures['composition'], other_captures['composition']),
         grammarChanges=differences(syntax, other_syntax),
         moduleChanges=differences(modules, other_modules),
-        sourceTaskChanges=differences(captures['sourceTasks'], other_captures['sourceTasks']),
-        sourceHostChanges=differences(captures['sourceHost'], other_captures['sourceHost']),
+        **{label: differences(captures[key], other_captures[key]) for key, label in CAPTURED.items()},
         addedEntries=sorted(candidates.keys() - entries.keys()),
         removedEntries=sorted(entries.keys() - candidates.keys()),
         statusChanges=[dict(kind=k, claim=name, before=l, after=r, count=len(rows), entries=rows)

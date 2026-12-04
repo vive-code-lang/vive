@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import Vive.Compiler.Load
+import Vive.Core.KeyLower
+import Vive.Core.Optimize.Pipeline
+import ViveProofs.Optimization.WordFacts.Physical.Invocation
+
+open Vive.Core
+open ViveProofs.Optimization.WordFacts.Physical
+
+run_cmd
+  let p ← Vive.Compiler.load "../../core/bench/optimizer/constants/control.vive"
+  let args := fun n => if n == "adjust" then #[some (9 : UInt64)] else #[]
+  discard <| IO.ofExcept (check p "main" args)
+  if (check p "main" (fun n => if n == "adjust" then #[some 10] else #[])).isOk then
+    throwError "accepted a different argument at the call of adjust"
+
+  -- A branch chooses between shifts by 64 and 65, which have different
+  -- effects after the shift count is reduced modulo the machine width.
+  let main ← IO.ofExcept (p.procedure "main")
+  let c := SSA.WordFacts.contextOf main #[]
+  let altered := c.params.map fun _ param => param.rename fun v =>
+    if v == .literal 65 then .literal 64 else v
+  if (inspect (retention p .unrestricted) {c with params := altered}).isOk then
+    throwError "accepted an altered incoming shift count at the join"
+
+  -- The nested coefficient worker transforms four different constants
+  -- at four call sites. Its returns feed a later worker inside a loop.
+  let p ← Vive.Compiler.load "../../core/tests/fixtures/media/planar.vive"
+  let root := "planar_band"
+  let (chosen,_) ← IO.ofExcept (p.reachableNamed root)
+  let opt ← IO.ofExcept (Optimizer.run chosen root)
+  let args := (Optimizer.wordInputs opt.graph root opt.effects {}).arguments
+  discard <| IO.ofExcept (inspectProgram opt.graph root args true)
+  let altered := fun n => if n == "sws_yuv_rgb" then (args n).set! 5 (some 89831) else args n
+  if (inspectProgram opt.graph root altered true).isOk then
+    throwError "accepted a different coefficient after nested helper returns"

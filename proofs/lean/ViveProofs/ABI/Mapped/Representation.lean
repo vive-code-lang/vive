@@ -24,6 +24,10 @@ def bytes (m : Memory) (v : ByteView) := (m.regions[v.region]?).map fun b =>
   (b.extract v.start (v.start+v.length)).data
 
 inductive Rep (s : Schema) (m : Space) (h : Memory) : Logical → Option Datum → Option Value → Prop where
+  | fullOwner {id : Nat} {words : Array UInt64} (fits : words.size.toUInt64.toNat = words.size) :
+      Rep s m h .fullOwner (some (.owner ⟨some id,words.map some⟩)) (some (.owner id words))
+  | owner {id : Nat} (fits : Native.MappedC.Owners.Contents.Supplied init data words) :
+      Rep s m h (.owner init) (some (.owner ⟨some id,data⟩)) (some (.owner id words))
   | product (size : s.arity name = some words.length) :
       Rep s m h (.product name) (some (.product words)) (some (.record (words.map Value.word)))
   | word : Rep s m h .word (some (.word n)) (some (.word n))

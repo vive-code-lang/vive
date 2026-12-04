@@ -2,6 +2,23 @@
 
 Use `Vector<T>` for a contiguous sequence whose elements may own other allocations. Pushing transfers an element into the vector. Popping transfers the same element back to the caller. A shared lookup lends it in place. Import [owned_vector.vive](owned_vector.vive) to use these operations with a record of your own.
 
+## Start with a repeated value
+
+Use `buffer.repeat` to initialize a fresh buffer from one copyable value. The element type comes from the buffer. This example creates independently editable counters without a library import.
+
+```vive
+places: word
+record Counter value:word derive copy forget
+
+fn counters(n:word) -> rows:buffer<Counter>
+  seed = Counter(0)
+  buffer.repeat rows n seed ?
+```
+
+On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The seed remains live on both exits. Use `buffer.init` to reserve capacity with an empty live prefix.
+
+The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
+
 ## Follow one record through both exits
 
 After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.
@@ -58,6 +75,17 @@ A `slice<T>` borrows a half-open interval. You can hold overlapping windows and 
 | Filter or edit in place | `vector_retain` scans the whole vector. `vector_extract_if` selects an interval. Probe with a shared reference, or take an item and a visit. Refill or omit the item before advancing. `vector_retain_finish` recovers the prefix, retained items and unread suffix. | [Retention](vector_retain.vive) · [Extraction checks](../bench/vector-extract/README.md) |
 
 `vector_into_slice` and `vector_drain_slice` lend the unread interval through a shared iterator or drain view. After taking both ends of `[a, b, c, d]`, the slice contains `[b, c]`. It becomes empty after exhaustion. End the loan before advancing again. Native code opens the view over the existing storage. [Unread views](../bench/vector-cursor-slice/README.md)
+
+The consuming iterator has a checked contract for all seven operations.
+For any sequence of front and back requests, the front replies, remaining
+slice and reversed back replies reconstruct the original vector. Each
+request succeeds until exhaustion. Each subsequent request refuses with
+the iterator intact. At every prefix a caller can recover the remaining
+vector with its capacity, or try to release it. Release refunds the capacity
+when the iterator is empty and returns the iterator on refusal. From
+`proofs/lean`, run `lake env lean --run tools/CoreLibrary.lean ../../core/std/vector_into_iter.vive`
+to see the contracts for the selected library bodies.
+[Session theorem](../../proofs/lean/ViveProofs/Libraries/Authored/ConsumingVector.lean) · [Endpoint order](../Vive/Core/Reference/Library/VectorInto/Journal.lean)
 
 ## Storage, costs and evidence
 

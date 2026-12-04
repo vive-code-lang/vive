@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Services.Labels
+import Vive.Compiler.Correspondence.Lexical.Services.Bindings
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 
 /-! Link the authored caller to labelled supplied declarations. Both
@@ -55,6 +56,13 @@ private def extend (d : Program) (l : Library) : Program where
 
 def Program.includeLibrary (d : Program) (l : Library) := extend (d.supply l.contract) l
 
+theorem Program.includeLibrary_origin {p : Program} (visible : serviceName? n = none) (hit : p.includeLibrary l n = some d) :
+    ∃ fn, p n = some fn ∧ fn.decl.body.result = d.decl.body.result := by
+  simp only [includeLibrary,extend,visible] at hit
+  obtain ⟨_,found,rfl⟩ := Option.map_eq_some'.mp hit
+  obtain ⟨fn,declared,rfl⟩ := Program.supply_iff.mp found
+  exact ⟨fn,declared,rfl⟩
+
 private def extendVerifier (p : Program) (v : Lexical.Verifier p) (lib : Library) : Lexical.Verifier (extend p lib) where
   read := fun n => do
     match e : serviceName? n with
@@ -86,8 +94,9 @@ def certifyComponents (f : Surface.Frontend) (env : Services.Declarations) (grap
     (named : Selection.Names) (root target : String) (direct : Services.Direct := {}) (enabled := false) :
     Result (Certificate (Program.components f env direct) graph root target [] enabled) := do
   let p := Program.ofModule f.checked
-  let (v,sym) ← frontendVerifier f named direct
-  verify (Verifier.library p v (.supplied f env direct)) graph (symbols sym named) root target [] enabled
+  let (locals,providers) := Services.bindings f.graph.modules[0]!.path graph named
+  let (v,sym) ← frontendVerifier f locals direct
+  verify (Verifier.library p v (.supplied f env direct)) graph (symbols sym providers) root target [] enabled
 
 def Program.library (cat : Catalog) (input : Checked) := (Program.catalog cat).includeLibrary (.declared cat input)
 

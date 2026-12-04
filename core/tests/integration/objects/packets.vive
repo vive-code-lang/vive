@@ -101,3 +101,12 @@ failed:
   drop a
   return err
 end
+
+record PacketPair repr C rows:array<Packet,2> derive copy forget
+
+private fn stamp(edit p:Packet, index:word) -> sample:i16
+  p.serial = 91
+  return p.values[index]
+
+fn stamp_row(edit pair:PacketPair, row index:word) -> sample:i16
+  edit.call stamp pair.rows row index sample ?

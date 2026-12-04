@@ -11,21 +11,16 @@ def Driver.coherent (d : Driver σ) := ∀ q r leaf, q.nativeLeaf = some leaf �
 theorem Step.advance {d : Driver σ} (agree : d.coherent) (s : Step p policy d.oracle f ks m a next b) :
     d.advance p policy f ks m a = .ok ⟨(next,b),s⟩ := by
   cases s with
-  | ordinary ran =>
-    unfold Driver.advance
-    split <;> simp_all
-    rename_i _ eq
-    exact Except.ok.inj (eq.symm.trans ran)
+  | ordinary ran => rw [Driver.advance,Replay.instruction_ordinary ran]
   | foreign call =>
-    have none := call.no_ordinary policy
     cases call with
     | dispatch site prepared found native supplied =>
       obtain ⟨proc,leaf,r⟩ := supplied
       rw [agree _ _ _ leaf native] at r
-      unfold Driver.advance
-      repeat' first | rfl | contradiction | split | simp_all
-      rename_i bad
-      exact bad _ _ _ _ _ _ rfl rfl rfl rfl rfl rfl
+      let req : Replay.Request p f := ⟨_,_,_,_,_,_,_,_,_,_,site,prepared,found,native⟩
+      rw [Driver.advance,req.instruction]
+      simp only [req,Replay.Request.continue_]
+      split <;> simp_all
 
 theorem Execution.replay {d : Driver σ} (agree : d.coherent) (run : Execution p policy d.oracle f ks m a result mem last) :
     ∃ need, ∀ fuel, need ≤ fuel → d.run p policy fuel f ks m a = .ok ⟨(result,mem,last),run⟩ := by

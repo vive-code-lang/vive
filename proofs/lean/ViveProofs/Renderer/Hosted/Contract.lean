@@ -75,10 +75,10 @@ theorem commit_byValue : Vive.Compiler.Optimization.ByValue d args ok (Provider.
   cases read : d.args[i]? with
   | none => simp [read] at arg
   | some slot =>
-    have facts : slot.live = true ∧ slot.ty.isScalar ∧ d.liveOnExit true slot ∧ d.liveOnExit false slot := by
-      simpa [read,Bool.and_assoc] using arg
+    simp only [read,Option.any_some,Bool.and_assoc,Bool.and_eq_true] at arg
+    obtain ⟨_,live,_,yes,no⟩ := arg
     obtain ⟨ix,rfl⟩ := List.getElem?_eq_some_iff.mp read
-    cases ok <;> simp [Provider.commit,ix,facts.1,facts.2.2.1,facts.2.2.2]
+    cases ok <;> simp [Provider.commit,ix,live,yes,no]
 
 theorem supplies_values (cover : Covers registry p) (host : Supplies registry service) :
     Provider.Supplies p (oracle registry service) (Vive.Compiler.Optimization.Assumptions.byValue.grant p) := by

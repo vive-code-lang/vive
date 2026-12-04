@@ -368,3 +368,47 @@ private def stableFamilies (origin : String) : Bool :=
 
 #guard stableFamilies "other"
 #guard !(stableFamilies "family@f32")
+
+/-- A same-module policy can use a private frame's representation.
+    Its imported implementation must accept the actual branded slot. -/
+private def methodFrame : Bool := Id.run do
+  let use_ := "frame State val:word
+  state ready val
+end
+method policy<T> in val:T ok = err =
+bind policy<word> actual
+proc run in %State.ready ok = err =
+  call policy<word> val ?
+  return ok
+end
+"
+  let impl := "proc actual in val:word ok = err =
+  return ok
+end"
+  let .ok same := Vive.Compiler.fromSource (use_ ++ impl) | return false
+  let .ok caller := Vive.Source.parse use_ (some "caller.vive") | return false
+  let .ok target := Vive.Source.parse impl (some "target.vive") | return false
+  return (Typing.certify same "run").isOk && !(Vive.Compiler.check [caller,target]).isOk
+
+#guard methodFrame
+
+/-- A suppressed refusal can leave distinct types vacant at the
+    same time. Their reads must still refer to compatible homes. -/
+private def vacantHomes : Bool := Id.run do
+  let .ok p := Vive.Compiler.fromSource "proc quiet in - ok - err -
+  return ok
+end
+proc main in - ok - err -
+  locals cells:slots<word> index:word mask:word
+  call quiet -> done missing
+missing:
+  slots.mask mask cells index
+done:
+  return ok
+end" | return false
+  let some q := p.findProc? "main" | return false
+  return q.code.all fun ins => match ins with
+    | .step op .. => decide (Typing.HasOperands (Typing.env p q.decl {}) op)
+    | _ => true
+
+#guard vacantHomes

@@ -162,7 +162,7 @@ private def context (r : SourceRequest) (a : Admitted) (disk : String) : Option 
   let owner ← (sources.scope.module? m.name).toOption
   return ⟨sources.scope,owner,disk,{}⟩
 
-private def qualified (idx : Index) (ctx : Surface.Package.Names) (symbols : Symbols) : Index := Id.run do
+def qualified (idx : Index) (ctx : Surface.Package.Names) (symbols : Symbols) : Index := Id.run do
   let mut idx := idx
   let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: ctx.owner.imports.toList
   for (alias,key) in aliases do
@@ -184,9 +184,8 @@ private def qualified (idx : Index) (ctx : Surface.Package.Names) (symbols : Sym
       idx := idx.add target sym
   return idx
 
-private def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
-    (a : Admitted) : Index := Id.run do
-  let disk := doc.path.drop (spec.request.directory.length+1)
+def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
+    (a : Admitted) (disk : String) : Index := Id.run do
   let mut idx : Index := {doc}
   let mut symbols := {}
   let all := deps ++ [img]
@@ -208,7 +207,12 @@ private def index (doc : Document) (spec : PackageInput) (img : PackageImage) (d
     let p := body.decl
     guard (p.origin == label spec.request disk && p.sourceSlots.isEmpty)
     return {p with sourceName := short p.sourceName}
-  idx := idx.frames procs
+  return idx.frames procs
+
+def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
+    (a : Admitted) : Index := Id.run do
+  let disk := doc.path.drop (spec.request.directory.length+1)
+  let mut idx := frameIndex doc spec img deps a disk
   if let some info := a.sources.index? then
     if let some u := info.units.find? (·.disk == disk) then
       if let some parsed := u.parsed then

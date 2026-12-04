@@ -85,7 +85,7 @@ def Env.project (g : Env) (i : Nat) (path : PlacePath) : Option Ty := do
   let root := if path.indirect then base.ty.referent else base.ty
   path.fieldsRev.reverse.foldlM g.projectField root
 
-private def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
+def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
   if op.compares || op == .cast || op == .bits then
     match a,b with
     | .reg x,_ | _,.reg x => some (g.ty x)
@@ -172,10 +172,10 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .fill d a n => g.ty d = .array n (g.ty a)
   | .view d a .. => (g.ty d).isTypedView ∧ (g.ty a).isByteView ∧
       ((g.ty d).isExclusiveView → g.ty a = .mutbytes)
-  | .project d a _ pr => (g.ty d).isTypedView ∧ (g.ty a).isTypedView ∧
+  | .project d a _ pr => (g.ty d).isWindow ∧ (g.ty a).isTypedView ∧
       ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
-      (ObjectShape.projection g.records ((element (g.ty a)).getD .word)
-        ((element (g.ty d)).getD .word) pr.path).toOption = some pr
+      (ObjectShape.selectWindow g.records ((element (g.ty a)).getD .word)
+        (element (g.ty d)) pr.path).toOption = some pr
   | .read d a _ shape => (g.ty a).isTypedView ∧ element (g.ty a) = some (g.ty d) ∧
       shape.describes g.records (g.ty d)
   | .write a _ v shape => g.ty a = .view true (g.ty v) ∧ shape.describes g.records (g.ty v)
@@ -210,10 +210,10 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
   (∀ pair ∈ args.zip q.args, let actual := g.slot pair.1; let formal := pair.2
     (actual.brand = formal.brand ∨ (g.caller.origin = q.origin ∧
       ownedBrand q.origin actual ∧ ownedBrand q.origin formal)) ∧
-    (!formal.live ∧ formal.ty.isByteView → actual.ty = formal.ty)) ∧
+    (!formal.live ∧ actual.ty.isWindow → actual.ty = formal.ty.subst (q.params.zip ts))) ∧
   (∀ w ∈ windows, Found q.args[w.position]? fun root => root.live ∧
     ∀ s ∈ q.args, !s.ty.isByteView ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots) ∧
-  (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot = .mutbytes ∧ a.formal = .bytes)) ∧
+  (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot).sharedView? = some a.formal) ∧
     (a.window.isSome → a.formal.isByteView)) ∧
   (actuals q ts args windows).Pairwise (fun a b => a.compatible b)
 

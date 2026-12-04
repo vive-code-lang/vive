@@ -73,7 +73,7 @@ def inherits (before after_ : Mode) :=
 instance : Decidable (inherits a b) := by cases a <;> cases b <;> unfold inherits <;> infer_instance
 
 def edges (vs : Vars) (s : Mode) : Block → List (String × Mode)
-  | .ret .. | .fragment .. | .call .. | .product .. => []
+  | .owner .. | .ret .. | .fragment .. | .call .. | .product .. => []
   | .jump dst => [(dst,s)]
   | .assign d e dst => [(dst,Mode.store vs s d e)]
   | .get d v elem idx yes no => [(yes,Mode.store vs s d (.item v elem idx)),(no,s)]

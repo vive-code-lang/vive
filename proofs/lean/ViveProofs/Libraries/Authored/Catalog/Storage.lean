@@ -66,8 +66,6 @@ def sizes : String → Option Rule
   | "btree_projection_len" => some (anchored (tuple [Role.tree]))
   | "btree_set_iter_len" => some (observed (Role.length Handle.tree.wrapped.owner.ref (tuple [Role.tree])) "Role.length" "Returns the remaining count")
   | "btree_iter_mut_len" => some (keyed (tuple [object "tree",object "position",bits Role.last]))
-  | "list_iter_len" => some (anchored Role.list)
-  | "list_iter_mut_len" => some (keyed (tuple [object "list",Handle.word "front",Handle.word "back",bits Role.last]))
   | "set_iter_len" => some (anchored Role.set)
   | "map_iter_len" | "map_projection_len" => some (anchored Role.map)
   | "map_iter_mut_len" => some (keyed (tuple [tuple [object "cells",Handle.word "mask",Handle.word "pos",bits Role.last]]))

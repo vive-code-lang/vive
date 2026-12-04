@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Variables
+import Vive.C.Views.Worker.Bounded
 
 /-! Read a scoped loop-count test. The true edge enters the labeled
     copy inside the scope and the false edge falls through to the
@@ -16,6 +16,8 @@ structure Ordered where
   no : String
   deriving DecidableEq, Repr
 
+def Ordered.edges (t : Ordered) : Edges := ⟨t.yes,t.no⟩
+
 namespace Ordered
 
 def takes (g : Ordered) (n : UInt64) := decide (g.minimum ≤ n ∧ n ≤ g.maximum)
@@ -29,9 +31,12 @@ def constant : Tokens → Option (UInt64 × Tokens)
     if k < UInt64.size then some (k.toUInt64,rest) else none
   | _ => none
 
-def interval (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := do
-  let .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" ::
-    .name "if" :: .symbol "(" :: .symbol "(" :: .name "laps" :: .symbol "=" :: ts := tokens | none
+def start : Tokens → Option Tokens
+  | .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" :: .name "if" :: .symbol "(" :: ts => some ts
+  | _ => none
+
+def limits (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := do
+  let .symbol "(" :: .name "laps" :: .symbol "=" :: ts := tokens | none
   let (count,.symbol "," :: .name "true" :: .symbol ")" :: .symbol "&&" ::
     .name "laps" :: .symbol ">=" :: rest) ← Scalar.Parser.expression {} ts | none
   let (lo,rest) ← constant rest
@@ -40,6 +45,8 @@ def interval (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := 
     | rest => some (UInt64.size.pred.toUInt64,rest)
   return (count,lo,hi,rest)
 
+def interval (tokens : Tokens) := (start tokens).bind limits
+
 private def closing : Nat → Tokens → Option Tokens
   | _,[] => none
   | n,.symbol "{" :: rest => closing (n+1) rest
@@ -47,14 +54,18 @@ private def closing : Nat → Tokens → Option Tokens
   | n+1,.symbol "}" :: rest => closing n rest
   | n,_ :: rest => closing n rest
 
-def parse (ts : Tokens) : Option (Ordered × Tokens) := do
-  let (count,minimum,maximum,.symbol ")" :: .symbol "{" :: rest) ← interval ts | none
+def body (count : Expr) (minimum maximum : UInt64) (ts : Tokens) : Option (Ordered × Tokens) := do
+  let .symbol ")" :: .symbol "{" :: rest := ts | none
   let (yes,body) ← Scalar.Parser.jump rest
   let tail ← closing 0 body
   let .symbol "}" :: .symbol "}" :: .name no :: .symbol ":" :: _ := tail | none
   let inside := body.take (body.length - tail.length)
   guard (!inside.contains (.name "laps"))
   return (⟨count,minimum,maximum,yes,no⟩,inside ++ tail.drop 2)
+
+def parse (ts : Tokens) : Option (Ordered × Tokens) := do
+  let (count,lo,hi,rest) ← interval ts
+  body count lo hi rest
 
 end Ordered
 end Vive.C.Views

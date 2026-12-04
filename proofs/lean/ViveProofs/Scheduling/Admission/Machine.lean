@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Graph
-import Vive.Core.Reference.Scheduler
+import ViveProofs.Scheduling.Relabel
 
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
@@ -9,6 +9,8 @@ open Machine (Frame Continuation Next)
 open Scheduler (Activation Task)
 
 namespace Mask
+
+def relabel (ds : Mask) : Relabel := ⟨id,ds.proc,ds.declaration⟩
 
 def frame (ds : Mask) (f : Frame) := {f with proc := ds.proc f.proc}
 def caller (ds : Mask) (k : Continuation) := {k with caller := ds.frame k.caller}
@@ -20,10 +22,12 @@ def next (ds : Mask) : Next → Next
 
 def leaf (ds : Mask) (a : Activation) := {a with frame := ds.frame a.frame,stack := ds.stack a.stack}
 
-def task (ds : Mask) : Task → Task
-  | .active a => .active (ds.leaf a)
-  | .joining a site c l r => .joining (ds.leaf a) site c (ds.task l) (ds.task r)
-  | .returned o hs bs => .returned o hs bs
+abbrev task (ds : Mask) := ds.relabel.task
+
+@[simp] theorem active_eq (ds : Mask) : ds.task (.active a) = .active (ds.leaf a) := rfl
+@[simp] theorem joining_eq (ds : Mask) : ds.task (.joining a s c l r) =
+    .joining (ds.leaf a) s c (ds.task l) (ds.task r) := rfl
+@[simp] theorem returned_eq (ds : Mask) : ds.task (.returned o hs bs) = .returned o hs bs := rfl
 
 def pair (ds : Mask) (v : Task × σ) := (ds.task v.1,v.2)
 
@@ -52,36 +56,9 @@ theorem fetched (h : unchanged ds f) : (ds.proc f.proc).code[f.pc]! = f.proc.cod
 theorem machine (ds : Mask) (hit : unchanged ds f) :
     Machine.advance (ds.graph p) policy (ds.frame f) (ds.stack ks) mem =
       (Machine.advance p policy f ks mem).map ds.next := by
-  unfold Machine.advance
-  unfold frame
-  dsimp only
-  rw [hit]
-  cases f.proc.code[f.pc]? with
-  | none => rfl
-  | some instr =>
-    dsimp only
-    split
-    · simp [stack,caller,frame,List.foldl_map,Except.map,next]
-      rfl
-    · cases ks <;> rfl
-    · rfl
-    · rename_i name types args windows yes no
-      simp only [resolve,bind,Except.bind]
-      cases k : prepareCall f.slots args windows with
-      | error => rfl
-      | ok v =>
-        cases v with
-        | none => rfl
-        | some pair_ =>
-          obtain ⟨_,_⟩ := pair_
-          cases found : Machine.findProc p name with
-          | error => rfl
-          | ok q =>
-            simp [found,pure,Except.pure,Except.map,Machine.frame,next]
-            split <;> rfl
-    · rename_i op yes no _
-      simp
-      cases runOp policy f.slots mem op <;> rfl
+  apply ds.relabel.machine hit
+  unfold Relabel.Resolves
+  split <;> first | exact ds.resolve _ _ | trivial
 
 end Mask
 

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Core
 import Vive.Surface.Package.Files
+import Vive.Surface.Package.Prototypes
 
 /-! Link each local file under its owning module's visibility. Required
     definitions precede local definitions in the elaboration input. -/
@@ -35,6 +36,7 @@ structure LocalUnits where
   privateNames : Std.HashMap String (Std.HashMap String String) := {}
   targets : Std.HashMap String String := {}
   claims : Std.HashMap String String := {}
+  prototypes : Array Prototype := #[]
 
 namespace LocalUnits
 
@@ -75,12 +77,18 @@ structure Definitions where
   claims : Std.HashMap String String
   members : Array String := #[]
   hidden : Array String := #[]
+  declarations : Array Decl := #[]
+  prototypes : Array Prototype := #[]
 
 def defines (d : Decl) :=
   d.value matches .implements .. | .function {body := .statements ..,..} | .function {body := .framed ..,..} |
     .function {body := .forwarding ..,..} | .function {body := .provider ..,..}
 
 def record (m : Interface) (file : String) (defs : Definitions) (d : Decl) : Result Definitions := do
+  if let some fn := Prototype.candidate? m d then
+    let member ← declaredMember file d fn
+    return {defs with prototypes := defs.prototypes.push ⟨m,file,member⟩}
+  let defs := {defs with declarations := defs.declarations.push d}
   let some signature := m.members[d.name.text]? | return defs
   unless defines d do return defs
   let claims ← claim defs.claims m d.name.text file d.name.line
@@ -88,7 +96,7 @@ def record (m : Interface) (file : String) (defs : Definitions) (d : Decl) : Res
   -- A private finalizer of a public owner is callable by the consumer's
   -- generated cleanup, even though it is absent from source name lookup.
   let visible := signature.public || m.privateFinalizers.contains d.name.text
-  return {claims,members := defs.members.push id,hidden := if visible then defs.hidden else defs.hidden.push id}
+  return {defs with claims,members := defs.members.push id,hidden := if visible then defs.hidden else defs.hidden.push id}
 
 def bundle (parsed : ParsedModule) (imports : Array (Decl × String)) :=
   {parsed with declarations := parsed.declarations ++ imports.map Prod.fst}
@@ -99,14 +107,15 @@ def append (inputs : Inputs) (env : TypeEnv) (deps : Frame.Callables) (acc : Loc
   let ctx ← fileScope inputs m unit parsed
   let imports := ctx.imports parsed env deps
   let bound := bindings m unit.disk imports acc.targets
-  let resolved ← linked inputs.scope m unit.disk (bundle parsed imports) bound.calls
-  let defs ← parsed.declarations.foldlM (record m unit.disk) {claims := acc.claims}
+  let defs ← parsed.declarations.foldlM (record m unit.disk) {claims := acc.claims,prototypes := acc.prototypes}
+  let bodies := {parsed with declarations := defs.declarations}
+  let resolved ← linked inputs.scope m unit.disk (bundle bodies imports) bound.calls
   let info : SourceInfo := ⟨unit.disk,m.name,defs.members.toList,defs.hidden.toList,true,{}⟩
   return {
     sources := acc.sources.push (unit.disk,resolved)
     infos := acc.infos.push info
     privateNames := acc.privateNames.insert unit.disk ctx.names.privateNames
-    targets := bound.targets, claims := defs.claims
+    targets := bound.targets, claims := defs.claims, prototypes := defs.prototypes
   }
 
 def load (inputs : Inputs) (env : TypeEnv) (deps : Frame.Callables) (required : Array (String × ParsedModule)) : Result LocalUnits :=

@@ -6,10 +6,39 @@ import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Packages
 import ViveProofs.Expressions.Components
+import ViveProofs.Expressions.Resources
+import ViveProofs.Expressions.Results
+import ViveProofs.Expressions.Execution
+import ViveProofs.Expressions.Progress
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Execution.selected_iff` compares individual
+      lexical transitions with the results of the selected worker.
+      `Lexical.SmallStep.Tick` enters a callee, unfolds a loop or
+      continues a suspended expression. `SmallStep.finite` proves
+      agreement with the fuelled source evaluator at completion.
+      `SmallStep.Diverges` requires one infinite path of transitions.
+    * `Expressions.Results.Certificate.source` proves the declared
+      nominal result domain directly from the source program. The
+      lexical proof checks assignments, scopes, loop transfers,
+      propagated errors and joined values, and discharges recursive
+      callee assumptions by induction on source execution. Every
+      successful scalar lies in its signed or unsigned interval.
+      Products and tagged alternatives carry the declared fields and
+      canonical padding. `Certificate.compiled`, `Certificate.hosted`
+      and `Manifest.compiled` transfer the result through the selected
+      worker and the corresponding deployment assumptions.
+    * `Expressions.Resources.source_iff` and `files_iff` cover
+      ownership, grants and host records. `Text.program` interprets
+      typed declarations under their original names. For calls to
+      opaque helpers, `Text.read` obtains the framed supplier graph
+      through a separate compiler replay of the same documents and
+      imports using whole-program correspondence. A completed source
+      invocation and the selected worker agree on its return edge,
+      public values, final memory and host state. The initial frame
+      and native replies satisfy the deployed declaration types.
     * `Expressions.Components.source_iff` starts with client and
       provider text and their import bindings. `Components.files_iff`
       takes a standalone document, including a mixed module with
@@ -20,7 +49,12 @@ import ViveProofs.Expressions.Components
       includes stateful replies from the declared native leaves.
       `Lexical.Borrowed.ProviderProof.source_iff` exposes the complete
       word frame of a supplied procedure directly.
-    * `Expressions.Packages.source_iff` covers linked package values
+    * `Expressions.Packages.text_iff` starts with local source text,
+      the resolved manifest and imported dependency archives. It
+      uses the original typed values and public layouts before the
+      producer lowers them. `shared_manifest` compares two validated
+      deployments under the same dependencies and source documents.
+      `Expressions.Packages.source_iff` covers linked package values
       whose callers supply the declared parameter types. On a split
       exit the status identifies the constructor and its named output
       positions reconstruct the result packet. All other outputs are

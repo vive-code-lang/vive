@@ -275,6 +275,9 @@ static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
 #ifndef VV_MALLOC
 #define VV_MALLOC malloc
 #endif
+#if defined(VV_REALLOC) && !defined(VV_CALLOC)
+#define VV_BUFFER_ZERO_VIA_REALLOC
+#endif
 #ifndef VV_CALLOC
 #define VV_CALLOC calloc
 #endif
@@ -569,6 +572,12 @@ static inline bool vv_owner_overwrite(vv_owner *out, uint64_t words) {
     return vv_owner_allocate(out, words, true);
 }
 
+/* An in-bounds offset fits size_t. Keep the conversion in a function so
+   even an unreachable access with a huge word literal compiles in C. */
+static inline size_t vv_word_index(uint64_t offset) {
+    return (size_t)offset;
+}
+
 /* Copy all initializer words before publishing the owner. */
 static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
     uint64_t *data = NULL;
@@ -620,6 +629,24 @@ static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem
     if (!data) return false;
     buf->data = data;
     buf->cap = (size_t)count;
+    return true;
+}
+
+/* Called with a validated all-zero element using the ordinary buffer allocator. */
+static inline bool vv_buffer_zeroed(vv_buffer *out, uint64_t count, size_t stride) {
+    if (count > SIZE_MAX / stride) return false;
+    size_t n = (size_t)count;
+    void *data = NULL;
+    if (n) {
+#ifdef VV_BUFFER_ZERO_VIA_REALLOC
+        data = vv_allocation_result(VV_REALLOC(NULL, n * stride));
+        if (data) memset(data, 0, n * stride);
+#else
+        data = vv_allocation_result(VV_CALLOC(n, stride));
+#endif
+        if (!data) return false;
+    }
+    *out = (vv_buffer){data, n, n};
     return true;
 }
 
@@ -842,16 +869,26 @@ static inline uint64_t vv_runs_mask(const unsigned char *p,unsigned tag,
     return result;
 }
 
-static inline bool vv_slot_state_bind(vv_slot_state *state, void (*drop)(vv_slots *)) {
-    if (!state || state->failed || (state->drop && state->drop != drop)) return false;
-    state->drop = drop;
+typedef struct {
+    vv_slot_state *state;
+    void (*drop)(vv_slots *);
+} vv_slot_binding;
+
+/* The wrapper has checked the handle addresses and disjointness. A failed
+   admission must leave even a previously unbound handle untouched. */
+static inline bool vv_slot_states_bind(const vv_slot_binding *states, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        vv_slot_state *s = states[i].state;
+        if (s->failed || (s->drop && s->drop != states[i].drop)) return false;
+    }
+    for (size_t i = 0; i < count; ++i) states[i].state->drop = states[i].drop;
     return true;
 }
 
-static inline bool vv_slot_state_result(vv_slot_state *state, int status) {
+static inline bool vv_slot_states_result(const vv_slot_binding *states, size_t count, int status) {
     if (status < 0) {
         /* Fault unwinding has already dropped every live argument. */
-        *state = (vv_slot_state){.failed = true};
+        for (size_t i = 0; i < count; ++i) *states[i].state = (vv_slot_state){.failed = true};
     }
     return status == 1;
 }

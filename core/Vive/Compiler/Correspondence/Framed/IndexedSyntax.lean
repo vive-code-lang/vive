@@ -1,0 +1,53 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.WindowSyntax
+import Vive.Compiler.Correspondence.Framed.PlaceSyntax
+
+/-! The original indexed destination, its selectors at each depth
+    and the evaluation sites preceding the replacement. -/
+namespace Vive.Compiler.Correspondence.Framed
+
+def PlacePath.receiver : PlacePath → String
+  | .root key fields => ".".intercalate (key.text :: fields.reverse.map Surface.Token.text)
+  | .index parent .. => parent.receiver
+
+def PlacePath.selectors : PlacePath → List (List String)
+  | .root .. => []
+  | .index parent _ _ fields => parent.selectors ++ [fields.reverse.map Surface.Token.text]
+
+theorem PlacePath.lengths (p : PlacePath) : p.selectors.length = p.coordinates.length := by
+  induction p <;> simp_all [selectors,coordinates]
+
+namespace Indexed
+structure Store extends ResidentSource where
+  names : Names
+  coords : List Windows.Coordinate
+  written : coords.map Windows.Coordinate.expr = path.coordinates
+  kind : String
+  item : String
+  rhsFirst : String
+  rhsReady : String
+
+def Store.receiver (w : Store) := w.names.place w.path.receiver
+def Store.selectors (w : Store) := w.coords.zip w.path.selectors
+
+theorem Store.original (w : Store) :
+    w.path.rebuild = requested w.target ∧ w.coords.map Windows.Coordinate.expr = w.path.coordinates ∧
+      w.coords.length = w.path.selectors.length := by
+  refine ⟨w.toResidentSource.targetAt,w.written,?_⟩
+  rw [PlacePath.lengths,←w.written,List.length_map]
+
+namespace Views
+structure Query where
+  path : PlacePath
+  names : Names
+  coords : List Windows.Coordinate
+  written : coords.map Windows.Coordinate.expr = path.coordinates
+  output : String
+  ready : String
+
+def Query.receiver (w : Query) := w.names.place w.path.receiver
+def Query.selectors (w : Query) := w.coords.zip w.path.selectors
+end Views
+
+end Indexed
+end Vive.Compiler.Correspondence.Framed

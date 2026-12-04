@@ -20,6 +20,13 @@ structure PositionScope (g : Env) : Prop where
 def DescriptorHomes (g : Env) :=
   ∀ i src, (g.ty i).isLoan = false → g.roots i = some src → ∀ j ∈ src.roots, (g.slot j).placeHome = none
 
+instance : Decidable (DescriptorHomes g) :=
+  decidable_of_iff (∀ i ∈ List.range g.slots.size, (g.ty i).isLoan = false → ∀ src ∈ (g.roots i).toList,
+    ∀ j ∈ src.roots, (g.slot j).placeHome = none) (by
+      constructor
+      · exact fun h i src own hit => h i (List.mem_range.mpr (roots_bound hit)) own src (Option.mem_toList.mpr hit)
+      exact fun h i _ own src member => h i src own (Option.mem_toList.mp member))
+
 theorem occupied_parent (value : f[i]? = some (.loan src)) (root : j ∈ src.roots) : ¬Available f j := by
   intro free
   have assigned := Array.mem_of_getElem? value

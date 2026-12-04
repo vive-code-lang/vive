@@ -1,0 +1,88 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Composition.Rows
+
+/-! A column-zero physical header delimits an interval of original
+    rows. Immediate headers occupy one row, explicit blocks continue
+    through their first closing marker, and an indented template ends
+    at the next column-zero row of code after its table. Other rows form maximal
+    stretches interpreted by the Surface grammar. -/
+namespace ViveProofs.CoreSyntax.Composition
+
+inductive Kind where
+  | logical | immediate | assembly | table | frame | fragment | static_
+  deriving Repr, DecidableEq
+
+def classify (s : String) : Kind :=
+  if s.trimLeft ≠ s then .logical
+  else match words false s with
+    | "private"::"asm"::_ => .assembly
+    | "table"::_ | "private"::"table"::_ => .table
+    | "map"::_ | "private"::"map"::_ => .immediate
+    | "frame"::_ => .frame
+    | "fragment"::_ => .fragment
+    | "static"::"for"::_ => .static_
+    | "private"::"foreign"::"trusted"::_ | "foreign"::"trusted"::_ | "private"::"method"::_ | "method"::_
+    | "bind"::_ | "bytefields"::_ | "layouts"::_ | "host"::_ => .immediate
+    | _ => .logical
+
+def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]
+
+def width (kind : Kind) (rest : List String) :=
+  match kind with
+  | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
+  | .immediate => 0
+  | .assembly | .table | .frame => (rest.takeWhile fun s => words false s != ["end"]).length + 1
+  | .fragment | .static_ => (rest.takeWhile interior).length
+
+structure Part where
+  head : String
+  tail : List String
+  deriving Repr, DecidableEq
+
+def Part.source (p : Part) := p.head :: p.tail
+def Part.text (p : Part) := printRows p.source
+
+def partition : List String → List Part
+  | [] => []
+  | h::t =>
+    let n := width (classify h) t
+    ⟨h,t.take n⟩ :: partition (t.drop n)
+termination_by xs => xs.length
+
+theorem partition_rows (ls : List String) : (partition ls).flatMap Part.source = ls := by
+  fun_induction partition ls
+  · rw [partition]; rfl
+  · rename_i h t n ih
+    rw [partition,List.flatMap_cons,Part.source]
+    change h :: (t.take n ++ (partition (t.drop n)).flatMap Part.source) = h :: t
+    rw [ih,List.take_append_drop]
+
+theorem reconstruct (text : String) :
+    printRows ((partition (rows text)).flatMap Part.source) = text := by
+  rw [partition_rows,original_text]
+
+def offset (ps : List Part) (i : Nat) := ((ps.take i).flatMap Part.source).length
+
+private theorem enclosing {ps : List Part} (entry : ps[i]? = some p) :
+    ∃ rest, ps.flatMap Part.source = (ps.take i).flatMap Part.source ++ (p.source ++ rest) := by
+  induction ps generalizing i with
+  | nil => simp at entry
+  | cons head tail ih =>
+    cases i with
+    | zero => cases entry; exact ⟨tail.flatMap Part.source,by simp⟩
+    | succ j =>
+      obtain ⟨rest,h⟩ := ih (i := j) entry
+      exact ⟨rest,by simp [h]⟩
+
+theorem window (entry : (partition (rows text))[i]? = some p) :
+    ((rows text).drop (offset (partition (rows text)) i)).take p.source.length = p.source := by
+  have h := enclosing entry
+  obtain ⟨rest,e⟩ := h
+  let ps := partition (rows text)
+  let prior := (ps.take i).flatMap Part.source
+  have same : rows text = prior ++ (p.source ++ rest) := (partition_rows _).symm.trans e
+  change ((rows text).drop prior.length).take p.source.length = _
+  rw [same]
+  simp
+
+end ViveProofs.CoreSyntax.Composition

@@ -60,7 +60,7 @@ theorem argument (st : Match ctx base m s c) (kind : ctx.integer r x) (source : 
     obtain ⟨p,home,expr⟩ := Option.bind_eq_some.mp source
     cases expr
     obtain ⟨v,place,raw⟩ := Workers.raw_read read
-    obtain ⟨data,found,has⟩ := st.has place
+    obtain ⟨data,found,has⟩ := st.has (Scope.bound home) place
     rw [kind.1] at has
     cases has with
     | number item norm =>

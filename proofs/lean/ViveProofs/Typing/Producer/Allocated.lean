@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.Products.Transfer
 import ViveProofs.Typing.Producer.CallReads
 
 /-! Transfer the operand evidence at a resolved source instruction
@@ -164,7 +165,7 @@ theorem Backing.grouped (h : Backing c g op) (r : ReadMap) (one : grouped op) : 
 
 theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.operation op) → r.slot = id)
     (s : Ready f r.slot) (w : Ready f r.word)
-    (flat : Unplaced c) (roots : Backing c g op) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (places : MatchesHomes c g) (roots : Backing c g op) (reuse : Reuse c g) (width : f.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (apart : Separates g f (r.operation op))
     (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Reads g f (r.operation op) := by
@@ -181,7 +182,13 @@ theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.oper
     apply enough (checked _ ok)
     rw [duty prim r home]
     exact needed _ ok
-  · exact enough (grouped_queries group_ flat ok) (roots.grouped r group_)
+  · have needed := roots.grouped (f:=f) r group_
+    by_cases part : Typing.partitioned g op
+    · have same := Check.Flow.Product.locations r (Check.Flow.Product.of_partition part)
+      have coverage := roots.sources r ok
+      rw [same] at types guards apart needed coverage ⊢
+      exact partitioned_reads places part reuse width types needed coverage guards apart ok
+    exact enough (grouped_unpartitioned group_ (places.ordinary (Bool.eq_false_iff.mpr part)) ok) needed
   split at end_ <;> try contradiction
   rw [end_eq] at apart ⊢
   exact end_reads ok apart

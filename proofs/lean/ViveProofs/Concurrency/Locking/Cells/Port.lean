@@ -18,12 +18,7 @@ open Provider.Shared (port?)
 open Interleaving.Hosted (Request)
 variable {p : Checked}
 
-def ported (d : Proc) :=
-  match kind d with
-  | some .acquire | some .release => (port? d).isSome
-  | _ => true
-
-def covered (p : Checked) := p.procs.all (fun q => ported q.decl)
+export Vive.Core.Reference.Interleaving.WorkerService.Locks (ported covered)
 
 theorem port_valid (covers : covered p) (call : Request p a) : ported call.callee.decl :=
   List.all_eq_true.mp covers _ (List.mem_of_find?_eq_some (Provider.resolved call.found))

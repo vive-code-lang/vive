@@ -13,7 +13,9 @@ open Check.Flow (Config Inspection Confirmed IssueInvariant)
     can change value operands and preserves storage locations. -/
 def InspectedAt (g : Env) (c : Config) (pc : Nat) (pt : Point) : Instr → Prop
   | .step op y n => ∃ (raw : Op) (r : ReadMap), c.code[pc]? = some (.step raw y n) ∧ r.operation raw = op ∧
-      Inspection c pc pt.frame raw ∧ Check.transfer c.scope pc (SlotState.hasLoan pt.frame) pt.frame raw =
+      Check.Flow.Retirement.Ready g pt.frame op ∧
+      let before := retire g pt.frame op
+      Inspection c pc before raw ∧ Check.transfer c.scope pc (SlotState.hasLoan before) before raw =
         .ok ((advance g pt op true).frame,(advance g pt op false).frame)
   | _ => True
 
@@ -28,14 +30,15 @@ theorem FormedBody.inspectedAt (ok : FormedBody p q plan) (made : Issued q c t) 
   rename_i source next fail_
   obtain ⟨rfl,rfl,rfl⟩ := IR.Instruction.step.inj eq
   have cfg := made.recorded.trace.configured
-  have promoted := (ok.1.stationary fetch).promoted (row:=row) (y:=next) (n:=fail_) made
+  have ready := ok.ready formed fetch
+  have promoted := made.retired (y:=next) (n:=fail_) ready
   have checked := visit.inspection cfg located
   rw [promoted] at checked
-  refine ⟨source,r,located,rfl,checked,?_⟩
+  refine ⟨source,r,located,rfl,ready,checked,?_⟩
   obtain ⟨⟨a,b⟩,ran⟩ := checked.accepted
-  rw [legal_holders cfg (made.form_iff.mp formed.2.2)] at ran
+  rw [legal_holders cfg (made.form_iff.mp (ready.formed formed.legal))] at ran
   have action := ok.1.action made links r located fetch (ok.instruction fetch).1 (ok.aggregate fetch)
-    (view facts pc row.live) row formed.width (a:=a) (b:=b) (held:=SlotState.hasLoan row.live)
+    (view facts pc row.live) row ready formed.width (a:=a) (b:=b) (held:=SlotState.hasLoan (retire (env p q.decl plan) row.live (r.operation source)))
   rw [promoted] at action
   obtain ⟨yes,no⟩ := action ran
   rw [yes,no] at ran
@@ -64,12 +67,12 @@ theorem FormedBody.maintains (ok : FormedBody p q plan) (made : Issued q c t) (l
     have inspect := ok.inspectedAt made links here.1 ⟨carried,xs,sent⟩ fetch
     refine (ok.sendingWith made links best here.1 fetch sent _ order ?_).forward
     intro k next edge
-    exact ⟨ok.follows best here.1 fetch _ _ edge,rule.step here.1.2.2 here.1.view here.2 fetch inspect _ _ edge⟩
+    exact ⟨ok.follows best here.1 fetch _ _ edge,rule.step here.1.legal here.1.view here.2 fetch inspect _ _ edge⟩
   have start : ∀ s, c.slots.mapM (Check.entrySlot c.scope.decl) = .ok s → good 0 s := by
     intro s init
     obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
     rw [made.start ok.1.1 init (p:=p) (plan:=plan)]
-    exact ⟨⟨links.graph.entry,by simp [here],ok.2.1⟩,rule.start⟩
+    exact ⟨⟨links.graph.entry,by simp [here],ok.2.1,.start⟩,rule.start⟩
   exact (made.recorded.trace.establishes holds start hit).2
 
 end ViveProofs.Typing.Producer

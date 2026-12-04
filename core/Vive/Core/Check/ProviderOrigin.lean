@@ -12,6 +12,7 @@ inductive ProviderOrigin (d q : Proc) : Prop
   | body (shape : q = {d with body := q.body})
   | forward (native : d.nativeLeaf.isSome) (params : q.params = d.params)
       (args : q.args = d.args) (locals : q.locals = []) (kind : q.floatFamily = false)
+      (name : q.name.toList.head? = some '(')
 
 private def Originates (src : List Proc) (q : Proc) := ∃ d ∈ src, ProviderOrigin d q
 private def Sourced (src ds : List Proc) := ∀ q ∈ ds, Originates src q
@@ -78,12 +79,14 @@ theorem parallel_origin (done : parallelProviders p [] = .ok q) :
   obtain ⟨d, member, shape⟩ := selected _ _ _ found
   split at step
   · cases step; exact inv
-  obtain ⟨_,_,step⟩ := bind_ok step
   cases step
   apply pushed inv
-  refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl⟩
+  refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl ?_⟩
   · rw [shape] at native; exact native
   · have eq := congrArg Proc.params shape; exact eq
   · have eq := congrArg Proc.args shape; exact eq
+  · change (Identifier.fresh _ '_' _).toList.head? = _
+    rw [(Identifier.fresh_extends ..).choose_spec]
+    rfl
 
 end Vive.Core.Check

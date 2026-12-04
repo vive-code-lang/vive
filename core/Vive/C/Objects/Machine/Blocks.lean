@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Machine.Destructors
 import Vive.C.Objects.Machine.Scoped
 import Vive.C.Views.Transfer
 
@@ -35,17 +36,30 @@ def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Op
     if let some op := (infer reg w f).bind (compile · f) then return .object op
   parsePlain tokens
 
-structure Code where
+structure Support where
+  registry : Declarations.Registry
+  references : References
+  helpers : List Cleanup.Definition
+
+def support (ds : List String) : Support :=
+  let reg := Declarations.registry ds
+  ⟨reg,references ds,Cleanup.parse reg ds⟩
+
+structure Code extends Support where
+  signed : Bool
   worker : Worker
   blocks : List (String × Option Block)
 
 def Code.fetch (c : Code) (label : String) := (c.blocks.lookup label).join
 
-def build (reg : Declarations.Registry) (w : Worker) : Code :=
-  ⟨w,w.blocks.map (fun (l,tokens) => (l,parseBlock reg w tokens))⟩
+def build (ctx : Support) (signed : Bool) (w : Worker) : Code :=
+  ⟨ctx,signed,w,w.blocks.map (fun (l,tokens) => (l,parseBlock ctx.registry w tokens))⟩
+
+def parseWith (ctx : Support) (text : String) :=
+  (Parser.typedWorker text).map fun (signed,w) => build ctx signed w
 
 def parse (u : TranslationUnit) (name : String) :=
-  (locate u.definitions name).map (build (Declarations.registry u.declarations))
+  u.definitions.findSome? fun text => (parseWith (support u.declarations) text).filter (·.worker.name == name)
 
 def test (vars : Vars) (values : Slots) (e : Expr) :=
   (e.eval (lookup vars values)).map (fun n => n.val != 0)

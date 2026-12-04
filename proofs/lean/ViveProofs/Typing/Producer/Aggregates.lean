@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.OperandTypes.Aggregates
+import ViveProofs.Typing.Producer.Lifetimes
 import Vive.Core.Check.Flow.Products.Transfer
 import ViveProofs.Typing.Producer.Creation
 import ViveProofs.Typing.Producer.Products
@@ -57,13 +59,19 @@ theorem aggregate_of_resolved {pc : Nat} (typed : Resolved p root plan) (mem : q
   obtain ⟨_,local_⟩ := local_of_resolved typed mem impl principal atPC ins
   cases local_ with | step types _ => exact ⟨types_of_resolved typed mem,types⟩
 
+theorem stationary_composite (h : composite op) : Stationary d op := by
+  left
+  unfold composite at h
+  split at h <;> first | contradiction | rfl
+
 theorem Issued.compose (made : Issued q c t) (links : Links p q c) (names : Names q.decl) (r : ReadMap)
     (registry : AggregateTypes (env p q.decl plan)) (one : composite (r.operation op))
-    (types : HasOperands (env p q.decl plan) (r.operation op)) (stable : Stationary q.decl (r.operation op))
+    (types : HasOperands (env p q.decl plan) (r.operation op))
     (pt : Point) (row : Check.Flow.Payload)
     (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
     b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
+  have stable := stationary_composite (d:=q.decl) one
   rw [Check.Flow.Product.mapped] at one
   have local_ : Plain.localOp op := by unfold composite at one; split at one <;> first | contradiction | rfl
   rw [stable.promoted made] at ran

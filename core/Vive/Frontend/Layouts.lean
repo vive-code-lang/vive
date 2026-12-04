@@ -34,7 +34,7 @@ def bindArguments (frames : List FrameSyntax.Frame) (names : List (String × Str
 def bindWords (frames : List FrameSyntax.Frame) (names : List (String × String)) (words : List String) :
     Except String (List String) := do
   let op :: rest := words | return []
-  if ["call","tail","fork","dispatch","taildispatch","parallel"].contains op then
+  if Vive.Source.Call.direct op || ["fork","dispatch","taildispatch","parallel"].contains op then
     return op :: (← bindArguments frames names rest)
   return words
 
@@ -80,9 +80,14 @@ def expandDeclaration (schemas : List FrameSyntax.Frame) (file : String) (d : So
 def expandModule (schemas : List FrameSyntax.Frame) (m : Source.Module) : Except String Source.Module := do
   return {m with declarations := ← m.declarations.mapM (expandDeclaration schemas (m.file.getD ""))}
 
+/-- A frame reference requires resolution even in a program that
+    declares zero frames. -/
+def usesGroups (modules : List Source.Module) :=
+  modules.any fun m => m.declarations.any fun d => d.procedure.any fun p => grouped p.frame
+
 def resolve (modules : List Source.Module) : Except String (List Source.Module) := do
   let schemas ← frames modules
-  let expanded ← if schemas.isEmpty then pure modules else modules.mapM (expandModule schemas)
+  let expanded ← if schemas.isEmpty && !usesGroups modules then pure modules else modules.mapM (expandModule schemas)
   return infer expanded
 
 end Vive.Frontend.Layouts

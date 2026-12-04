@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows
 import Vive.Source.Procedure
-import Vive.Core.ByteLiterals
+import Vive.Source.TableOffsets
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Frame.Projection
 
@@ -13,17 +13,9 @@ namespace Vive.Source.Blocks
 /-- Offset zero begins the first row. Each endpoint counts elements of the
     declared width, including every decoded byte of a u8 string. -/
 def finishBlock (result : Module) (d : Declaration) : Except String Module := do
-  let ["table",name,width,"offsets",index,indexWidth] := d.words |
+  let ["table",name,width,"offsets",index,indexWidth] := TableOffsets.arguments d |
     return {result with declarations := result.declarations.push d}
-  let mut count := 0
-  let mut endpoints := #[{d.header with content := ["0"]}]
-  for row in d.body do
-    for item in row.words do
-      if width == "u8" && item.startsWith "\"" then
-        let bytes ← (Core.ByteLiterals.decode item).mapError fun msg => s!"{row.location}: {msg}"
-        count := count + bytes.size
-      else count := count + 1
-    endpoints := endpoints.push {row with content := [toString count]}
+  let endpoints ← TableOffsets.build width d
   let header := fun n w => {d.header with content := (if d.isPrivate then ["private"] else []) ++ ["table",n,w]}
   let tables := result.declarations.push {d with header := header name width}
   return {result with declarations := tables.push {header := header index indexWidth, body := endpoints}}
@@ -56,7 +48,10 @@ def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : E
   | "frame" :: name :: fields =>
     let places ← fields.mapM framePlace
     return {s with framePlaces := s.framePlaces.insert name places, current := some d}
-  | "table" :: _ | "asm" :: _ => return {s with current := some d}
+  | "table" :: _ => return {s with current := some d}
+  | "asm" :: _ =>
+    let d := {d with procedure := some (← d.parseAssembly)}
+    return {s with current := some (types.declaration d)}
   | _ => return s.publish d
 
 def State.add (s : State) (types : Surface.Frame.TypeNames) (line : Line) : Except String State := do
@@ -84,3 +79,4 @@ def State.finished (s : State) : Except String Module := do
   return s.result
 
 end Vive.Source.Blocks
+

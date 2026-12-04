@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WorkerExecution
-import ViveProofs.Renderer.Floating.Flow.Transfers
+import ViveProofs.Renderer.Floating.Flow.Division
 import ViveProofs.Renderer.Floating.Flow.Objects
 import ViveProofs.Arithmetic.Floating.Sequence
 
@@ -32,11 +32,19 @@ abbrev frameAt (c : Image p name symbol generated openCalls) (pc : Nat) (slots :
 structure Here (c : Image p name symbol generated openCalls) (pc : Nat) (slots : Slots) (store : Store) : Prop where
   listed : pc ∈ c.body.pcs
   physical : AtPhysicalFrame p name c.notes (frameAt c pc slots)
-  objects : Objects c.worker c.worker.address store slots
+  cells : Space c.places c.worker.address store slots
 
-theorem Here.inside (here : Here c pc slots store) (v : c.worker.vars[dst]? = some x) : dst < slots.size := by
-  rw [width here.physical, ← size c.body.signature]
-  exact (List.getElem?_eq_some_iff.mp v).1
+theorem Here.inside (here : Here c pc slots store) (v : c.places dst = some x) : dst < slots.size := by
+  rw [width here.physical]
+  exact FloatingC.Flow.within v
+
+theorem Here.objects {c : Image p name symbol generated} (here : Here c pc slots store) :
+    Objects c.worker c.worker.address store slots :=
+  here.cells.dense (indexed c.definition) c.body.signature (width here.physical)
+
+theorem Here.parameter {i : Nat} (here : Here c pc slots store) (hit : c.worker.params[i]? = some v) :
+    Carries v.ty slots[i]? (store i) :=
+  here.cells.parameter (indexed c.definition) c.body.shape.1 hit
 
 abbrev Deterministic (choose : Choose) := ∀ pred v, choose pred v → pred.reference v
 
@@ -82,6 +90,7 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
     Motion c policy choose m pc slots (c.worker.step platform c.worker.address ⟨Vive.C.label pc, store⟩) := by
   obtain ⟨i, b, fetch, target, rule, covered⟩ := point
   change c.worker.fetch _ = some b at target
+  have apart := separate (q := c.proc) (indexed c.definition)
   cases rule with
   | ret =>
     simp only [Worker.step, target]
@@ -89,19 +98,19 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
   | @jump dst =>
     simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none]
     have edge : dst ∈ Instr.successors (.jump dst) := List.mem_cons_self
-    refine .next fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, here.objects⟩
+    refine .next fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, here.cells⟩
     simp [Machine.advance, fetch, pure, Except.pure]
   | clear =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     obtain ⟨run,after⟩ := clearing c.typed here.physical fetch
-    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,vacate here.objects _⟩
-  | drop place =>
+    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,here.cells.vacate _⟩
+  | drop =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
-    obtain ⟨run,after⟩ := dropping c.typed here.physical c.body.signature place fetch
-    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,vacate here.objects _⟩
+    obtain ⟨run,after⟩ := dropping c.typed here.physical c.body.shape.1 fetch
+    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,here.cells.vacate _⟩
   | copy take src dst kind =>
-    obtain ⟨v,n,got,rep,same,run,after⟩ := passing c.typed here.physical c.body.signature src fetch
-    obtain ⟨_,done,obj⟩ := copied take (host := platform) here.objects (here.inside dst) src dst (kind.trans same.symm) got rep target
+    obtain ⟨v,n,got,rep,run,after⟩ := passing c.typed here.physical c.body.shape.1 fetch
+    obtain ⟨_,done,obj⟩ := copied take (host := platform) here.cells (apart _) src dst kind got rep target
     rw [done]
     exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
   | @reflexive op x ypc npc =>
@@ -111,24 +120,43 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
       split <;> first | exact on_yes | exact on_no rfl
     have same : op.eval 0 0 = op.eval u u := by cases op <;> simp [IR.Cmp.eval]
     simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none, same]
-    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨covered _ chosen, after, here.objects⟩
+    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨covered _ chosen, after, here.cells⟩
   | @test x a y b op ypc npc left right =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     have chosen : (if op.eval u v then ypc else npc) ∈ Instr.successors (.step (.cmp op x y) ypc npc) := by
       split <;> first | exact on_yes | exact on_no rfl
-    have tested := test (host := platform) here.objects left right lread rread target
+    have tested := test (host := platform) here.cells left right lread rread target
     rw [tested]
-    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread rread)) ⟨covered _ chosen, after, here.objects⟩
+    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread rread)) ⟨covered _ chosen, after, here.cells⟩
+  | ignore omitted =>
+    simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
+    obtain ⟨v,got,after⟩ := assignment c.typed here.physical fetch
+    exact .next fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes,after,here.cells.skip omitted _⟩
   | assign expr place type_ =>
     obtain ⟨v, got, after⟩ := assignment c.typed here.physical fetch
-    obtain ⟨final, run, obj⟩ := assign (host := platform) here.objects (here.inside place) place type_ expr got target
+    obtain ⟨final, run, obj⟩ := assign (host := platform) here.cells (apart _) place type_ expr got target
     rw [run]
     exact .next fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes, after, obj⟩
-  | fp floating place type_ matched =>
+  | @div x lhs_ y rhs_ q r yes no lx ry first second =>
+    obtain ⟨a,b,left,right,after⟩ := division c.typed here.physical fetch
+    have ran := Words.Division.advance_div (graph := p) (policy := policy) (m := m) fetch left right
+    have done := Words.Division.worker_eval_of (ok := Vive.C.label yes) (fail := Vive.C.label no)
+      (room here.cells first) (room here.cells second)
+      (Words.Division.compatible right) (outer here.cells lx left) (outer here.cells ry right)
+    simp only [Worker.step,target,done,Words.Division.effect]
+    by_cases z : b = 0
+    · simp only [if_pos z] at ran after ⊢
+      have edge := zero_divisor (x := x) (i := q) (j := r) (right.trans (congrArg Except.ok z))
+      exact .next fetch (on_no edge) (.ordinary ran) ⟨covered _ (on_no edge),after,here.cells⟩
+    · simp only [if_neg z] at ran after ⊢
+      have first_ := saving here.cells (apart _) first (a/b)
+      have second_ := saving first_ (apart _) second (a%b)
+      exact .next fetch on_yes (.ordinary ran) ⟨covered _ on_yes,after,second_⟩
+  | fp named floating place type_ matched =>
     obtain ⟨pred, _, input, _, _, preserves⟩ :=
       reachable_floating (policy := policy) (stack := []) (mem := m) c.typed here.physical fetch floating
     obtain ⟨v, choice, run⟩ :=
-      matched_exec matched model (here.objects.values.inputs input) (here.objects.ready place type_)
+      matched_exec matched model (here.cells.inputs input named) (here.cells.ready place type_)
     have permit := model.allows choice
     have after := preserves v permit
     have source : Move p policy choose m (frameAt c pc slots) (successor (frameAt c pc slots) _ _ _ v) :=
@@ -137,11 +165,11 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
     cases v with
     | none =>
       have refused := Arithmetic.Floating.Sequence.refused input permit
-      exact .next fetch (on_no refused) source ⟨covered _ (on_no refused), after, here.objects⟩
+      exact .next fetch (on_no refused) source ⟨covered _ (on_no refused), after, here.cells⟩
     | some val =>
       obtain ⟨_, _, repr, ty⟩ := produced (rs := p.records) (row := #[]) (args := #[]) input permit
       have same := Option.some.inj (type_.symm.trans ty)
-      have obj := here.objects.install place (here.inside place) same repr
+      have obj := here.cells.install (apart _) place same repr
       rw [Option.some.inj (matched.1.symm.trans (home place))]
       exact .next fetch on_yes source ⟨covered _ on_yes, after, obj⟩
 

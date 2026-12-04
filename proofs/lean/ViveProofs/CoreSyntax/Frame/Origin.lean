@@ -84,10 +84,9 @@ theorem physical_iff : frames ms = .ok [] ↔ Physical ms := by
     obtain ⟨m,mm,_,dd⟩ := authored.mp mem
     exact h m mm d dd
 
-theorem inferred_iff (src : Physical ms) (hole : Layouts.Rules.Hole ms a key f) (ok : Layouts.Rules.Consistent ms) :
+theorem inferred_iff (src : Physical ms) (plain : Vive.Frontend.Layouts.usesGroups ms = false) (hole : Layouts.Rules.Hole ms a key f) (ok : Layouts.Rules.Consistent ms) :
     (∃ ns, Vive.Frontend.Layouts.resolve ms = .ok ns ∧ Layouts.Rules.Parameter ns a key {f with type := some ty}) ↔
       Layouts.Rules.Deduces ms (key,ty) :=
-  Layouts.Rules.resolved_iff (physical_iff.mpr src) hole ok
+  Layouts.Rules.resolved_iff (physical_iff.mpr src) plain hole ok
 
 end ViveProofs.CoreSyntax.Schemas
-

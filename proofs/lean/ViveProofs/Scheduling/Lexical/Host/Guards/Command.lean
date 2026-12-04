@@ -7,15 +7,17 @@ namespace ViveProofs.Scheduling.Lexical.Host.Guards
 open Vive.Core
 open Vive.Compiler.Opt (ProbeABI)
 open Vive.Compiler.Package (runReference WordContract)
-open ViveProofs.Scheduling.Admission (Declarations)
+open ViveProofs.Scheduling.Admission (Origin)
 open ViveProofs.HostEntry.Budget (Exact exhausted)
 
 private def json (abi : ProbeABI) (out : RunReport × Array ByteArray) := (abi.observe out).map Lean.toJson
 
+variable {α : Type} [Origin α] [Layout.Interface α] {src : α}
+
 /-- Evaluate the declared package interface with the argument and
     result codecs of the public command. Invalid nominal inputs
     produce an ordinary refusal with the original mutable bytes. -/
-def interpret (src : Declarations) (name : String) (abi : ProbeABI) (n : Nat) : Option Lean.Json :=
+def interpret (src : α) (name : String) (abi : ProbeABI) (n : Nat) : Option Lean.Json :=
   if permits src name (inputs abi) then
     (Layout.interpret src name (inputs abi) n).bind fun out => (json abi out).toOption
   else some abi.refused

@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Position.Displayed
+import ViveProofs.Diagnostics.Editor.Navigation.Supply
+import ViveProofs.Inference.Origins.Published
+import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -14,6 +16,7 @@ import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.Policies
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Filesystem.Export
@@ -41,7 +44,34 @@ with a parseable address suffix. This rule resolves filenames that
 contain colons, spaces and numbers. `Editor.publication` recovers the
 URI, diagnostics and current open version from the outgoing payload.
 `Editor.Buffers.texts` identifies the exact text of each open buffer
-in the validation snapshot.
+in the validation snapshot. `Editor.State.notified` derives the
+precise file, client URI, version and edited text after a successful
+notification, including the files published again when an import
+changes. `State.Session.selected` identifies the same parsed document
+in the current overlay at every subsequent request. `Session.displayed`
+traces the highlighted range to this document.
+
+`Editor.State.serve_iff` characterizes a successful return of the
+stdio server by its complete transcript of consecutive reads and
+dispatches. `Transcript.resumes` describes resumption after any
+finite prefix. `State.served` establishes the open-document invariant
+at each exchange and determines the exit status from the shutdown
+request. `Observed.edit` distinguishes the validated replacement,
+its rejection, and a transport failure while sending the checked
+result. `Observed.stale` derives the exact error returned for a
+stale version. Protocol IO denotes the actual Lean stream operations.
+
+`Editor.Broadcast.emitted_update` derives the actual state and
+publication from a processed client notification in that transcript.
+`Delivery.version` identifies the outgoing diagnostics for a changed
+buffer, including its version for a unique client URI. `Delivery.each`
+traces every posted problem to the validation that rejected its owner
+against the live overlay, the exact error string and the addressed
+document. An open target supplies its parsed text. An unopened target
+uses a regular-file read with the editor’s empty fallback on unreadable
+or invalid UTF-8 input. `Round.inventory` accounts for deduplication
+using the editor’s JSON comparison. `Delivery.cleared` derives the
+empty notification after closure removes the last owner’s problem.
 
 `Editor.Position.fileMap` derives the editor’s byte offsets from the
 compiler’s physical row stream, including the sentinel at EOF.
@@ -53,6 +83,41 @@ published diagnostic for a known path and positive line.
 `Position.inside` proves that a column inside an indexed token
 highlights its full spelling. A supplementary scalar occupies
 two UTF-16 units.
+
+`Editor.Position.inverted` maps the LSP position of every scalar
+prefix back to its exact byte boundary. `Position.slices` also
+specifies offsets between surrogate units and beyond the end of the
+file. `Text.LineEndings.exact_` proves Lean’s CRLF normalization.
+`Position.changes_exact` interprets an entire batch of full and
+ranged changes on scalars in client order. `State.changed` derives
+the text, version and outgoing notification from an actual didChange.
+`State.inspected` and `State.splice` identify the exact source slice
+validated by a versioned body replacement.
+
+`Editor.Navigation.response_iff` specifies the definition response at
+each live cursor. `Navigation.definition` follows that response to
+the protocol stream, and `requested_index` recovers validation of
+the live index under its own URI and version. `selected_iff` identifies
+the complete source token under the cursor. An indexed use takes
+priority. Named lookup reads the maximal qualifier from the source,
+considers the last visible local and then globals, and follows the
+declared record fields of a place. `checked_definition` traces each
+typed use to the binding token and type in its actual checked worker.
+`Navigation.Supplies` identifies the direct module, the mixed value
+frontend, or the admitted project image and source member that supplied
+that worker. `Navigation.named` locates the full, single-line spelling
+of a selected frame name.
+
+`Inference.Origins.frontend_origin` traces every binding recorded
+in an admitted Surface worker to its actual input formals or its own
+statement syntax. `Origins.Expression` and `Origins.Block` resolve
+each reference to the nearest same-named declaration in that lexical
+scope. They include outcome patterns, loops, task launches, nested
+blocks and declarations preceding a use. `Origins.generated` derives
+the scope judgment from the production solver. `Generated.edges`
+carries it through specialization, effect publication and finishing.
+The initial scope consists of the parameter tokens of the signature
+selected for this inference run.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

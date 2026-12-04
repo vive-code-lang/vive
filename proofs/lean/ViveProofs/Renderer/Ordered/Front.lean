@@ -36,9 +36,9 @@ private theorem combine (x : Path a back ops s true t) (y : Path a back ys t fla
     Path a back (ops ++ ys) s flag u := by
   intro k; rw [execute_append,x,if_pos rfl,y]
 
-def Reached (r : Front) (view : Scoped.View) (keys : List Place) (n : Need) (body : List Action) (s : Store) :=
+def Reached (r : Front) (view : Scoped.View) (keys : List Place) (n : Need) (body : List Action) (s : Store) (extra : Store → Prop) :=
   ∃ t, view.cut t = view.cut s ∧ Ready keys n view.inner t ∧
-    (Path view.inner r.fallback body s false t ∨ Started r.clock view.inner t ∧ Path view.inner r.fallback body s true t)
+    (Path view.inner r.fallback body s false t ∨ Started r.clock view.inner t ∧ extra t ∧ Path view.inner r.fallback body s true t)
 
 private theorem run_count {seed bound : UInt64} (initial : s (view.inner r.clock.index) = some (cell seed))
     (stop_ : WordInput (get view.inner s) r.clock.limit bound) (k : Continuation) : execute view.inner r.count k (State.enter [] s) =
@@ -49,7 +49,7 @@ private theorem run_count {seed bound : UInt64} (initial : s (view.inner r.clock
     execute_count (k:=k) (addr:=view.inner) (s:=State.enter [] s) (a:=seed) (b:=bound) r.forward r.terms (place initial) stop_
 
 private theorem counted (ok : Permits r keys view.inner n) (hidden : Hidden view keys) (live : Ready keys n view.inner s) :
-    Reached r view keys n r.count s := by
+    Reached r view keys n r.count s (fun t => Same view.inner s t n.cells) := by
   obtain ⟨step,pos,free,idx,term,_⟩ := ok
   obtain ⟨seed,initial⟩ := live.2.inputs _ idx
   obtain ⟨bound,stop_⟩ := usable term live.2.inputs
@@ -71,25 +71,25 @@ private theorem counted (ok : Permits r keys view.inner n) (hidden : Hidden view
       fun p hp => stable p (List.mem_append_left _ (term.2 hp))
     have first : Started r.clock view.inner mem :=
       ⟨seed,bound,len,by rwa [size],by simp [mem,put],kept,(Motion.expression dependencies).trans stop_.2⟩
-    refine ⟨mem,Scoped.hidden _ _ (hidden _ pos),update live free len,.inr ⟨first,?_⟩⟩
+    refine ⟨mem,Scoped.hidden _ _ (hidden _ pos),update live free len,.inr ⟨first,stable,?_⟩⟩
     intro k; simp only [run,hit,written,Option.bind,↓reduceIte]
 
 theorem preflight (ok : Permits r keys view.inner n) (hidden : Hidden view keys) (live : Ready keys n view.inner s) :
-    Reached r view keys n r.tests s := by
+    Reached r view keys n r.tests s (Ready keys (n.assume r.guard.before) view.inner) := by
   obtain ⟨pre,post⟩ := ok.2.2.2.2.2
-  obtain ⟨pass,h⟩ := guard_checks pre live.2.inputs r.fallback
+  obtain ⟨pass,equations,h⟩ := guard_checks pre live.2.inputs r.fallback
   cases pass
   · exact ⟨s,rfl,live,.inl (stop h)⟩
   obtain ⟨t,eq,next,check⟩ := counted ok hidden live
   refine ⟨t,eq,next,?_⟩
-  rcases check with missed | ⟨start,go⟩
+  rcases check with missed | ⟨start,kept,go⟩
   · exact .inl (combine h (stop missed))
   have stage : Motion.Set view.inner t r.clock.laps := by
     obtain ⟨_,_,_,seed⟩ := start
     exact ⟨_,seed.laps⟩
-  obtain ⟨pass,tail⟩ := guard_checks post (List.forall_mem_cons.mpr ⟨stage,next.2.inputs⟩) r.fallback
+  obtain ⟨pass,_,tail⟩ := guard_checks post (List.forall_mem_cons.mpr ⟨stage,next.2.inputs⟩) r.fallback
   cases pass
   · exact .inl (combine h (combine go tail))
-  · exact .inr ⟨start,combine h (combine go tail)⟩
+  · exact .inr ⟨start,assume_ next kept (equations rfl),combine h (combine go tail)⟩
 
 end ViveProofs.Renderer.Ordered

@@ -19,6 +19,31 @@ theorem batch_item (make : Nat → α) (h : i < n) : (batch n make)[i]? = some (
   rw [getElem?_pos _ _ (by simp [h])]
   simp [batch]
 
+theorem batch_push (f : Nat → α) : (batch n f).push (f n) = batch (n+1) f := by
+  apply Array.ext_getElem?
+  intro i
+  rw [Array.getElem?_push,batch_size]
+  by_cases eq : i = n
+  · subst i
+    rw [if_pos rfl,batch_item _ (by omega)]
+  rw [if_neg eq]
+  by_cases lt : i < n
+  · rw [batch_item _ lt,batch_item _ (by omega)]
+  rw [Array.getElem?_eq_none (by rw [batch_size]; omega),Array.getElem?_eq_none (by rw [batch_size]; omega)]
+
+def sparse (n i : Nat) (f : Nat → α) := batch n (fun k => if k < i then none else some (f k))
+theorem cleared (f : Nat → α) : (sparse n i f).set! i none = sparse n (i+1) f := by
+  apply Array.ext_getElem?
+  intro k
+  by_cases fit : k < n
+  · rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
+    unfold sparse
+    simp only [batch_item _ fit,batch_size]
+    split <;> split <;> first | rfl | omega | (split <;> first | rfl | omega)
+  rw [Array.getElem?_eq_none (by simp [sparse]; omega),Array.getElem?_eq_none (by simp [sparse]; omega)]
+
+def oneBased (i : Nat) := (i+1).toUInt64
+
 def results (n : Nat) (make : Nat → Value) := batch n (fun i => some (Lane.outcome true (make i)))
 def full (x : Input) (make : Nat → Value) :=
   x.finish (.buffer x.capacity #[]) (some (.indexed x.jobs.size (results x.jobs.size make)))

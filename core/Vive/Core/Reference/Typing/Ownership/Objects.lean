@@ -65,8 +65,9 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
     exact (FrameOccupancy.Composition.objects_sound seen ran some_).cost enough
   cases op
   case write => exact basis rfl
-  case view | project =>
-    have dst := typed_view_layout (rs := g.records) types.1.1
+  case view d _ _ _ _ | project d _ _ _ =>
+    have dst : layout g.records (g.ty d) = .bytes := by
+      first | exact typed_view_layout types.1.1 | exact window_layout types.1.1
     apply basis
     simp only [FrameOccupancy.Composition.objects]
     split

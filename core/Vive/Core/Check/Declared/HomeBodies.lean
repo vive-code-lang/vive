@@ -9,7 +9,7 @@ open Elaboration Typing Result
 
 abbrev cells (d : Proc) := d.slots.map cell
 
-private theorem scope_cells (d : Proc) : frame (ValueInputs.bodyScope d).slots.toArray = cells d := by
+theorem scope_cells (d : Proc) : frame (ValueInputs.bodyScope d).slots.toArray = cells d := by
   have same := congrArg (List.map cell) (Admission.bodyScope_layout d)
   have single (s : Slot) : cell (Admission.home s) = cell s := by
     unfold Admission.home Admission.unpool
@@ -17,7 +17,7 @@ private theorem scope_cells (d : Proc) : frame (ValueInputs.bodyScope d).slots.t
   simp only [Admission.layout,List.map_map,Function.comp_def,single] at same
   exact same
 
-private theorem suffix (xs : List Slot) (ys : Array Slot) (h : xs.map cell <+: frame ys) :
+theorem suffix (xs : List Slot) (ys : Array Slot) (h : xs.map cell <+: frame ys) :
     (xs ++ (ys.extract xs.length ys.size).toList).map cell = frame ys := by
   have left := List.prefix_iff_eq_take.mp h
   simp only [List.length_map] at left
@@ -31,9 +31,9 @@ private theorem matches_ (m : Admission.MatchFrame d q) : Appends rs d.origin (c
   rw [show cells q = cells d ++ extra.map cell by simp [cells,Proc.slots,locals,args,List.append_assoc]]
   exact Appends.plain _ _ (List.forall_mem_map.mpr none_)
 
-private theorem prepared (src : Admission.MatchFrame before d) (orig : matchesV.originals d = before.locals)
+theorem prepared (src : Admission.MatchFrame before d) (orig : matchesV.originals d = before.locals)
     (ran : Elaboration.prepare p scope methods d matchesV = .ok built) :
-    Appends p.records before.origin (cells before) (cells built.decl) := by
+    Appends p.records before.origin (cells before) (cells built.decl) {} built.places := by
   have old := matches_ (rs := p.records) src
   unfold Elaboration.prepare at ran
   split at ran
@@ -47,7 +47,7 @@ private theorem prepared (src : Admission.MatchFrame before d) (orig : matchesV.
     rw [scope_cells,origin] at added
     have ready := old.trans added
     let xs := d.args ++ matchesV.originals d
-    change Appends _ _ _ ((d.args ++ (matchesV.originals d ++ (b.slots.extract xs.length b.slots.size).toList)).map cell)
+    change Appends _ _ _ ((d.args ++ (matchesV.originals d ++ (b.slots.extract xs.length b.slots.size).toList)).map cell) {} b.plan
     dsimp only [xs]
     rw [orig,args,←List.append_assoc]
     rw [show before.args ++ before.locals = before.slots from rfl,suffix _ _ ready.pref]
@@ -57,6 +57,19 @@ private theorem prepared (src : Admission.MatchFrame before d) (orig : matchesV.
 
 private theorem same (eq : Admission.frameContract a = Admission.frameContract b) : cells a = cells b :=
   by have h := congrArg cells eq; exact h
+
+theorem placed_cells (p : Program) (scope : ProcedureScope) (out : Elaboration.Body) (code : Array Instr) :
+    cells (PlaceOperands.lower out.places scope (Admission.resolution p scope out).decl code).1 =
+      cells out.decl := by
+  let expanded := expandRefusals out.decl
+  let resolved := {expanded with
+    args := expanded.args.map (Slot.resolveUses p.records)
+    locals := expanded.locals.map (Slot.resolveUses p.records)}
+  have uses : cells resolved = cells expanded := by
+    simp only [resolved,cells,Proc.slots,List.map_append,List.map_map,Function.comp_def]
+    rfl
+  change cells (PlaceOperands.lower out.places scope resolved code).1 = _
+  rw [same Admission.placed_frame,uses,same (Admission.expanded_frame (d := out.decl))]
 
 theorem resolve (hit : Admission.resolveBody p scope methods d = .ok b) :
     Appends p.records d.origin (cells d) (cells b.decl) := by
@@ -71,20 +84,13 @@ theorem resolve (hit : Admission.resolveBody p scope methods d = .ok b) :
   obtain ⟨out,ready,hit⟩ := bind_ok hit
   obtain ⟨code,_,hit⟩ := bind_ok hit
   obtain ⟨m,orig⟩ := Admission.matched_frame value
-  have done := prepared m orig ready
+  have done := (prepared m orig ready).frames
   have sent_ := Admission.dispatch_frame dispatched
   have origin : sent.origin = d.origin := by have h := congrArg Proc.origin sent_; exact h
   rw [origin,same sent_] at done
-  let expanded := expandRefusals out.decl
-  let resolved := {expanded with
-    args := expanded.args.map (Slot.resolveUses p.records)
-    locals := expanded.locals.map (Slot.resolveUses p.records)}
-  have uses : cells resolved = cells expanded := by
-    simp only [resolved,cells,Proc.slots,List.map_append,List.map_map,Function.comp_def]
-    rfl
   cases Except.ok.inj hit
-  change Appends _ _ _ (cells (PlaceOperands.lower out.places scope resolved code).1)
-  rw [same Admission.placed_frame,uses,same (Admission.expanded_frame (d := out.decl))]
+  change Appends _ _ _ (cells (PlaceOperands.lower out.places scope (Admission.resolution p scope out).decl code).1)
+  rw [placed_cells]
   exact done
 
 theorem Valid.transfer (look : SameLookup rs ts) (ok : Valid rs origin xs) : Valid ts origin xs := by
@@ -98,14 +104,25 @@ private theorem normalized (d : Proc) : cells (Signature.frame d) = cells d := b
   simp only [cells,Proc.slots,Signature.frame,List.map_append,List.map_map,Function.comp_def]
   rfl
 
+theorem retained {o : Admission.Origin} (made : o.Frame q (o.candidate b)) : cells q.decl = cells b.decl := by
+  simpa only [normalized] using congrArg cells made.signature_frame
+
+theorem Agrees.from_cells {g : Env} {rs : List Record} {origin : String} (lookup : SameLookup rs g.records)
+    (where_ : origin = g.caller.origin) (cells_ : xs = frame g.slots) : Agrees rs origin xs g := by
+  subst xs
+  refine ⟨lookup,where_,?_⟩
+  intro i c hit
+  simp only [frame,List.getElem?_map,Array.getElem?_toList] at hit
+  obtain ⟨v,present,rfl⟩ := Option.map_eq_some.mp hit
+  exact ⟨(Array.getElem?_eq_some_iff.mp present).1,by simp [Env.ty,Env.slot,present]⟩
+
 theorem produced {o : Admission.Origin} (ok : o.Produces program mode excluded p)
     (base : ∀ d ∈ o.source.procs, Valid o.source.records d.origin (cells d))
     (mem : q ∈ p.procs) : Signature.Homes (env p q.decl plan) := by
   obtain ⟨d,member,b,body,same⟩ := ok.frame mem
   have done := (resolve body).keeps (base d member)
   have shape := same.signature_frame
-  have frame_ := congrArg cells shape
-  rw [normalized,normalized] at frame_
+  have frame_ := retained same
   have header := congrArg Proc.origin (Admission.resolveBody_contract body)
   have orig : (Admission.declaredContract o.source.records d).origin = d.origin := by
     unfold Admission.declaredContract

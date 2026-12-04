@@ -72,6 +72,7 @@ theorem Linked.projection (b : Linked e u sym pc (.project dst src idx pr) y n)
     simultaneously in the semantic value, parsed C declaration
     and descriptor produced by the C step. -/
 theorem Linked.projected (b : Linked e u sym pc (.project dst src idx pr) y n)
+    (typed : ((types e).ty dst).isTypedView)
     (at_ : Addressed e env src idx v i) (region : Resident m v pr.parent.layout.size)
     (value : Reference.ObjectCodec.ValueAt pr.parent m (logical v) i.toNat root) :
     ∃ (d : Reference.ObjectCodec.Declaration (types e) dst src pr), ∃ loc child,
@@ -80,7 +81,27 @@ theorem Linked.projected (b : Linked e u sym pc (.project dst src idx pr) y n)
       ABI.labels (registry u.declarations) (e.layout.ctype d.outer) (pr.path.map ABI.alias) = some d.route.fields ∧
       ∀ j < pr.count, ∃ name, ABI.path (registry u.declarations) (e.layout.ctype d.outer) (d.route.indices j)
         = some (name,pr.offset+j*pr.layout.size) ∧ ABI.Physical (registry u.declarations) name d.element := by
-  obtain ⟨d,loc,child,placed,lens,ran⟩ := (b.emitted.certificate.projected at_ region).mpr value
+  obtain ⟨d,loc,child,placed,lens,ran⟩ := (b.emitted.certificate.projected typed at_ region).mpr value
   exact ⟨d,loc,child,placed,lens,(b.run m env).trans ran,b.names d,fun _ hit => b.projection d hit⟩
+
+/-- A byte descriptor uses the C field's exact offset and full extent. -/
+theorem Linked.projectedBytes (b : Linked e u sym pc (.project dst src idx pr) y n)
+    (bytes : ((types e).ty dst).isByteView)
+    (at_ : Addressed e env src idx v i) (region : Resident m v pr.parent.layout.size)
+    (value : Reference.ObjectCodec.ValueAt pr.parent m (logical v) i.toNat root) :
+    ∃ (d : Reference.ObjectCodec.ByteDeclaration (types e) dst src pr), ∃ loc child name,
+      (ScalarC.homes e).place dst = some loc ∧ logical child = Reference.ObjectCodec.projection pr (logical v) i.toNat ∧
+      C.Objects.step u sym (C.label pc) env m.regions = some (C.Objects.assign m.regions (C.label y) loc (.descriptor child)) ∧
+      ABI.labels (registry u.declarations) (e.layout.ctype d.outer) (pr.path.map ABI.alias) = some d.fields ∧
+      ABI.path (registry u.declarations) (e.layout.ctype d.outer) d.fields = some (name,pr.offset) ∧
+      ABI.Physical (registry u.declarations) name d.member := by
+  obtain ⟨d⟩ := Reference.ObjectCodec.byteDeclaration bytes b.emitted.certificate.typed
+  obtain ⟨loc,child,placed,window,ran⟩ := b.emitted.certificate.publishes at_ region value
+  have aliases := b.physical.aliases
+  simp only [ABI.Nominal,d.input] at aliases
+  have parent := b.physical.description.parent d.input
+  obtain ⟨name,path,physical⟩ := parent.route d.resolution.position
+  exact ⟨d,loc,child,name,placed,window,(b.run m env).trans ran,
+    aliases.trans (ABI.selectedNames d.resolution.names),path,physical⟩
 
 end Vive.Core.Native.ObjectC

@@ -11,7 +11,7 @@ open ViveProofs.Json (field?)
 open Signatures (qualified)
 open Transport (Agreement effects exported Reported)
 
-def Sent (logical : Lean.Json) (m : Interface) := ∃ env, field? logical m.origin = some (view env m).api
+def Sent (logical : Lean.Json) (m : Interface) := ∃ scope env, field? logical m.origin = some (view scope env m).api
 
 private theorem agreed (exposed : g = {f with params := g.params}) : Agreement f g := by
   rw [exposed]
@@ -24,9 +24,9 @@ theorem Sent.loaded (send : Sent logical m) (src : f ∈ exported m) (read : fie
     (ok : Interface.fromApi j = .ok out) :
     ∃ g, out.members[f.name.text]? = some g ∧ g ∈ exported out ∧ f.name.text ∉ out.privateFinalizers ∧
       key out g.name.text = key m f.name.text ∧ Agreement f g := by
-  obtain ⟨env,eq⟩ := send
+  obtain ⟨scope,env,eq⟩ := send
   cases Option.some.inj (eq.symm.trans read)
-  obtain ⟨row,mem,form⟩ := member (env := env) src
+  obtain ⟨row,mem,form⟩ := member (scope := scope) (env := env) src
   obtain ⟨g,hit,shown,vis,same,grant⟩ := Transport.public_roundtrip ok mem
   have h := agreed form
   rw [h.name] at hit vis same
@@ -35,7 +35,7 @@ theorem Sent.loaded (send : Sent logical m) (src : f ∈ exported m) (read : fie
 theorem Sent.origin (send : Sent logical m) (read : field? logical m.origin = some j)
     (ok : Interface.fromApi j = .ok out) (mem : Transport.Stored out g) :
     ∃ f ∈ exported m, Agreement f g := by
-  obtain ⟨_,eq⟩ := send
+  obtain ⟨_,_,eq⟩ := send
   cases Option.some.inj (eq.symm.trans read)
   obtain ⟨f,seen,grant⟩ := Transport.original ok mem
   obtain ⟨src,hit,form⟩ := original seen
@@ -45,11 +45,11 @@ theorem Sent.query (send : Sent logical m) (src : f ∈ exported m)
     (req : request = none ∨ request = some (qualified m f.name.text))
     (ok : callableSignatures m.package logical request = .ok result) :
     Reported result (qualified m f.name.text) (effects f) := by
-  obtain ⟨env,eq⟩ := send
-  obtain ⟨g,mem,form⟩ := member (env := env) src
+  obtain ⟨scope,env,eq⟩ := send
+  obtain ⟨g,mem,form⟩ := member (scope := scope) (env := env) src
   obtain ⟨name,_,bound⟩ := agreed form
   rw [←name] at req
-  have read := Transport.query (m := view env m) eq mem req ok
+  have read := Transport.query (m := view scope env m) eq mem req ok
   rw [name,bound] at read
   exact read
 

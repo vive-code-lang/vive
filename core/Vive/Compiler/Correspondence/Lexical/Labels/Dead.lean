@@ -27,11 +27,12 @@ private theorem impossible {w : Worker} {at_ : Position} {vars : Scope}
     obtain ⟨rfl,_⟩ := h
     exact proof.down _ _ _ _ visited
 
-theorem dead {w : Worker} {at_ : Position} : Implements w (destination absent? w at_ none).accept work post n := by
+theorem dead {work : Script block} {w : Worker} {at_ : Position} : Implements w (destination absent? w at_ none).accept work post n := by
   intro σ p policy oracle calls meaning roots ok
-  constructor
+  refine ⟨⟨?_,?_⟩,?_⟩
   · rintro ⟨x,a⟩ _ _ _ pre _; exact (impossible pre).elim
   · rintro ⟨x,a⟩ _ _ _ _ pre _ _; exact (impossible pre).elim
+  · intro _ _ _ _ pre; exact (impossible pre).elim
 
 end Labels
 

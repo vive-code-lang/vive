@@ -29,8 +29,8 @@ theorem Issued.disciplineWith (sent : Issued q c t)
   refine ⟨base.refl,fun h => h.1.width,?_⟩
   intro pc a b u left right join
   obtain ⟨formed,fit⟩ := base.merge left.1 right.1 join
-  have l := sent.form_iff.mp left.1.2.2
-  have r := sent.form_iff.mp right.1.2.2
+  have l := sent.form_iff.mp left.1.legal
+  have r := sent.form_iff.mp right.1.legal
   exact ⟨⟨formed,stable l r left.2 right.2 join⟩,fit⟩
 
 private def checking (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
@@ -64,7 +64,7 @@ theorem FormedBody.closedUnder (ok : FormedBody p q plan) (sent : Issued q c t) 
   obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
   have aligned := sent.start ok.1.1 init (p:=p) (plan:=plan)
   rw [aligned]
-  exact ⟨⟨links.graph.entry,by simp [here],ok.2.1⟩,holds.start⟩
+  exact ⟨⟨links.graph.entry,by simp [here],ok.2.1,.start⟩,holds.start⟩
 
 theorem FormedBody.closedWith (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (holds : Preserved (env p q.decl plan) c.slots q.code facts valid) :
@@ -96,7 +96,7 @@ theorem FormedBody.ordered (ok : FormedBody p q plan) (sent : Issued q c t) (lin
   · intro pc _ s mem
     obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp (Option.mem_toList.mp mem)
     have h := (valid pc row here).1
-    exact ⟨h.width,h.2.2.bound⟩
+    exact ⟨h.width,h.legal.bound⟩
   · intro hi
     obtain ⟨r,here,fit⟩ := done.entry
     have eq := sent.start ok.1.1 initial (p:=p) (plan:=plan)
@@ -125,9 +125,23 @@ theorem FormedBody.solution (ok : FormedBody p q plan) (sent : Issued q c t) (li
     Flow.Solution (env p q.decl plan) q.code (assignment facts t) :=
   (ok.ordered sent links best).solution
 
+theorem FormedBody.windows (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalFacts (env p q.decl plan) q.code facts) :
+    WindowsReady (env p q.decl plan) q.code (assignment facts t) := by
+  intro pc pt op y n hit fetch
+  obtain ⟨row,found,rfl⟩ := Option.map_eq_some'.mp hit
+  exact ok.ready ((ok.closed sent links best).1 pc row found) fetch
+
+theorem FormedBody.principal_windows (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalAssignment (env p q.decl plan) q.code a) : WindowsReady (env p q.decl plan) q.code a := by
+  intro pc pt op y n hit fetch
+  have facts := Vacancies.principal_facts best
+  obtain ⟨v,found,fit⟩ := best.2 _ (ok.solution sent links facts) pc (Array.getElem?_eq_some_iff.mp fetch).1 pt hit
+  exact (ok.windows sent links facts found fetch).narrow fit.1
+
 theorem FormedBody.agreement (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) : Agreement c (env p q.decl plan) q.code a :=
-  ok.1.agree sent links best fun _ _ _ _ _ _ op => ⟨(ok.instruction op).1,ok.aggregate op⟩
+  ok.1.agreeWith sent links best (ok.principal_windows sent links best) fun _ _ _ _ _ _ op => ⟨(ok.instruction op).1,ok.aggregate op⟩
 
 private theorem agreed (best : PrincipalFacts g code facts) (upper : PrincipalAssignment g code labels)
     (hi : pc < code.size) (at_ : labels pc = some v) : facts pc = some v.vacancy := by
@@ -136,7 +150,7 @@ private theorem agreed (best : PrincipalFacts g code facts) (upper : PrincipalAs
 private def beneath (g : Env) (labels : Flow.AtPC) (pc : Nat) (frame : Frame) :=
   ∃ v, labels pc = some v ∧ Order.LE g frame v.frame
 
-private theorem bounded (valid : LinkedBody q) (sent : Issued q c t) (entry_ : 0 < q.code.size)
+private theorem bounded (valid : WindowsReady (env p q.decl plan) q.code labels) (sent : Issued q c t) (entry_ : 0 < q.code.size)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (upper : PrincipalAssignment (env p q.decl plan) q.code labels)
     (solution : Order.Solution (env p q.decl plan) q.code labels) :
     Preserved (env p q.decl plan) c.slots q.code facts (beneath (env p q.decl plan) labels) := by
@@ -156,7 +170,7 @@ private theorem bounded (valid : LinkedBody q) (sent : Issued q c t) (entry_ : 0
   obtain ⟨v,here,lt⟩ := old
   have vacancy := Option.some.inj (fact.symm.trans (agreed best upper hi here))
   have le : Typing.Context.Below g pt v := ⟨lt,.inr vacancy⟩
-  obtain ⟨u,edge,new_⟩ := Order.next (Order.direct valid) fetch le ((Typing.Context.width le) ▸ width) next
+  obtain ⟨u,edge,new_⟩ := Order.next valid here fetch le ((Typing.Context.width le) ▸ width) next
   obtain ⟨_,w,active,more⟩ := solution.next _ _ _ here fetch _ _ edge
   exact ⟨w,active,((Typing.Context.domain g).trans new_ more).1⟩
 
@@ -164,7 +178,7 @@ private theorem earlier (ok : FormedBody p q plan) (sent : Issued q c t) (links 
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (upper : PrincipalAssignment (env p q.decl plan) q.code labels)
     (solution : Order.Solution (env p q.decl plan) q.code labels) :
     Order.Finer (env p q.decl plan) q.code (assignment facts t) labels := by
-  have compare := bounded ok.1 sent links.graph.entry best upper solution
+  have compare := bounded (ok.principal_windows sent links upper) sent links.graph.entry best upper solution
   have covered := (ok.closedWith sent links best compare).1
   intro pc hi where_ hit
   obtain ⟨row,at_,rfl⟩ := Option.map_eq_some'.mp hit
@@ -178,7 +192,7 @@ theorem FormedBody.table_exact (ok : FormedBody p q plan) (sent : Issued q c t) 
     (hi : pc < q.code.size) : Flow.lookup tab pc = assignment facts t pc := by
   obtain ⟨_,path,scope⟩ := Flow.solution_iff.mpr ⟨_,ok.solution sent links best⟩
   rw [←inferred.unique path] at scope
-  exact Order.same (Order.least (Order.direct ok.1) (ok.ordered sent links best) inferred)
+  exact Order.same (Order.least (ok.windows sent links best) (ok.ordered sent links best) inferred)
     (earlier ok sent links best (Flow.principal inferred scope) (Order.inferred_solution inferred scope)) hi
 
 theorem FormedBody.assignment_eq (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)

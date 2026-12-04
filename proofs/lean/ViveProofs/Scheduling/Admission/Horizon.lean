@@ -10,7 +10,7 @@ open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned Actuals)
 open Vive.Runtime.Service (RunOptions)
 open Interleaving
 
-private def latest (times : List (Option Nat)) := if times.all Option.isSome then (times.filterMap id).max? else none
+def latest (times : List (Option Nat)) := if times.all Option.isSome then (times.filterMap id).max? else none
 
 private theorem latest_iff {α : Type} (items : List α) (f : α → Option Nat) :
     latest (items.map f) = some n ↔ (∃ x ∈ items, f x = some n) ∧ ∀ x ∈ items, ∃ k ≤ n, f x = some k := by
@@ -37,6 +37,24 @@ private theorem latest_iff {α : Type} (items : List α) (f : α → Option Nat)
     cases eq.symm.trans yes
     exact le
 
+theorem limit_iff {κ : Type} {items : List κ} {f : κ → Option Nat} {time : κ → Nat → Prop}
+    (exact_ : ∀ j ∈ items, ∀ k, f j = some k ↔ time j k ∧ k ≤ cap) :
+    latest (items.map f) = some n ↔
+      ((∃ j ∈ items, time j n) ∧ ∀ j ∈ items, ∃ t ≤ n, time j t) ∧ n ≤ cap := by
+  rw [latest_iff]
+  constructor
+  · rintro ⟨⟨i,hit,clk⟩,all⟩
+    obtain ⟨time,le⟩ := (exact_ _ hit _).mp clk
+    refine ⟨⟨⟨i,hit,time⟩,?_⟩,le⟩
+    intro x mem_
+    obtain ⟨t,bound,read⟩ := all x mem_
+    exact ⟨t,bound,(exact_ _ mem_ _).mp read |>.1⟩
+  · rintro ⟨⟨⟨i,hit,time⟩,all⟩,size⟩
+    refine ⟨⟨i,hit,(exact_ _ hit _).mpr ⟨time,size⟩⟩,?_⟩
+    intro x member
+    obtain ⟨t,bound,span⟩ := all x member
+    exact ⟨t,bound,(exact_ _ member _).mpr ⟨span,Nat.le_trans bound size⟩⟩
+
 namespace Catalog
 variable (c : Catalog src compiled root target nominal)
 
@@ -47,20 +65,8 @@ def horizon (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals) (mem : Memory
   latest (c.choices.map (c.clock cfg policy xs mem ticks))
 
 theorem horizon_iff (args : aligned c.worker xs) (ok : c.assumptions xs mem) :
-    c.horizon cfg policy xs mem ticks = some n ↔ c.Maximum cfg policy xs mem n ∧ n ≤ ticks.length := by
-  rw [horizon,latest_iff]
-  constructor
-  · rintro ⟨⟨i,hit,clk⟩,all⟩
-    obtain ⟨time,le⟩ := (c.clock_iff hit args ok).mp clk
-    refine ⟨⟨⟨i,hit,time⟩,?_⟩,le⟩
-    intro x mem_
-    obtain ⟨t,bound,read⟩ := all x mem_
-    exact ⟨t,bound,(c.clock_iff mem_ args ok).mp read |>.1⟩
-  · rintro ⟨⟨⟨i,hit,time⟩,all⟩,size⟩
-    refine ⟨⟨i,hit,(c.clock_iff hit args ok).mpr ⟨time,size⟩⟩,?_⟩
-    intro x member
-    obtain ⟨t,bound,span⟩ := all x member
-    exact ⟨t,bound,(c.clock_iff member args ok).mpr ⟨span,Nat.le_trans bound size⟩⟩
+    c.horizon cfg policy xs mem ticks = some n ↔ c.Maximum cfg policy xs mem n ∧ n ≤ ticks.length :=
+  limit_iff (time := fun j m => c.Time j cfg policy xs mem m) fun _ member _ => c.clock_iff member args ok
 
 variable {driver : Hosted.Driver σ}
 

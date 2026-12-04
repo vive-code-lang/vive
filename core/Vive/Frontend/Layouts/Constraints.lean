@@ -43,10 +43,15 @@ def Caller.hints (c : Caller) (args : List String) : List Job :=
   hints.filterMap fun (name,ty) => if c.formals.contains name then some ((c.site,name),ty) else none
 
 def Caller.calls (c : Caller) : List String → List (String × Call)
-  | "call" :: name :: xs | "tail" :: name :: xs => [(name,Call.parse xs)]
   | "fork" :: left :: right :: "with" :: xs =>
     let first := Call.parse ("with" :: xs)
     [(left,first),(right,⟨some (c.formals.filter (!(first.operands.getD []).contains ·)),[]⟩)]
+  | op :: name :: xs =>
+    if Call.direct op then
+      match Call.parseInputs xs with
+      | .ok call => [(name,call)]
+      | .error _ => []
+    else []
   | _ => []
 
 abbrev Pair := SlotId × SlotId
@@ -106,4 +111,3 @@ def collectFacts (modules : List Module) : Facts :=
   c.graph.close c.initial
 
 end Vive.Frontend.Layouts
-

@@ -43,6 +43,8 @@ def records (es : List Event) := es.map Event.file
 
 def cells (es : List Event) := es.flatMap fun e => contributions true e.file.parsed
 
+def typeCells (es : List Event) := es.flatMap fun e => typeContributions e.file.parsed
+
 def locations (root : System.FilePath) (name canonical : String) := [(root / name).toString,canonical]
 
 def paths (root : System.FilePath) (es : List Event) := es.flatMap fun e => locations root e.file.disk e.path
@@ -55,11 +57,11 @@ variable {o : Observation M}
 theorem Step.incorporates (h : Step o r mode file a e b) : Incorporates true e.file.parsed a.catalog b.catalog := by
   rw [h.result]; exact h.checked.incorporates
 
-theorem Steps.catalog (h : Steps o r a slots_ es b) : Catalog.Extends a.catalog (cells es) b.catalog := by
+theorem Steps.catalog (h : Steps o r a slots_ es b) : Catalog.Extends a.catalog (cells es) b.catalog (typeCells es) := by
   induction h with
   | nil => exact .refl _
   | cons first _ ih =>
-    rw [cells,List.flatMap_cons]
+    rw [cells,typeCells,List.flatMap_cons,List.flatMap_cons]
     exact first.incorporates.catalog.append ih
 
 theorem Steps.includes (h : Steps o r a slots_ es b) (mem : e ∈ es) (src : e.file.parsed = some u) : Includes true u b.catalog := by

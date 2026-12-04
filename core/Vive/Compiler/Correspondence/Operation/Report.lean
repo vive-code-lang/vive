@@ -10,6 +10,9 @@ private def proved (retains both : Bool) : Value :=
   let extra := if both then
     ["Vive.Compiler.Correspondence.Operation.Execution.Certificate.emits_iff",
      "Vive.Compiler.Correspondence.Operation.Execution.Certificate.tree_iff",
+     "Vive.Compiler.Correspondence.Operation.Execution.Certificate.request_iff",
+     "Vive.Compiler.Correspondence.Operation.Execution.Certificate.interruptions",
+     "ViveProofs.Ownership.Divergence.operation_iff",
      "Vive.Compiler.Correspondence.Operation.Execution.original",
      "Vive.Compiler.Correspondence.Operation.Execution.roleSlots",
      "Vive.Compiler.Correspondence.Marked.Exchange.replace_of_run",
@@ -18,7 +21,10 @@ private def proved (retains both : Bool) : Value :=
     else []
   let claim := if both then
     ["A finite execution of the private role protocol exists exactly when the selected Reference worker returns the same outcome, full declared role vector, final memory and provider state",
-     "The ordered tree agrees at every response, including each nested private operation, public roles, memory and provider state"]
+     "The ordered tree agrees at every response, including each nested private operation, public roles, memory and provider state",
+     "A prepared request agrees on prior public replies, target, arguments and the state at the request",
+     "A blocked prefix agrees on its request and final states. Each explicit fault originates in an opaque local worker, preserves its diagnostic and host state and releases the saved caller frames in the exact order of the pending lexical calls",
+     "The lexical protocol admits an infinite execution exactly when the invocation has an infinite serial Reference instruction stream. Opaque local workers supply their own divergence at the prepared inputs"]
     else []
   let conditions := if both then ["Declared input shapes and occupancy and native responses meeting the declared payload contracts"] else []
   let report := ProofReport.proved

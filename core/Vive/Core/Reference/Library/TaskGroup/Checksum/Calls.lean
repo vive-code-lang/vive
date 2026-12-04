@@ -17,7 +17,7 @@ abbrev run (d : Driver σ) (load : σ → Store) (p : Checked) (q : CheckedProc)
   Runs (boundary p) q pt (cut d load p ctx.x.policy) ctx
 
 theorem Contract.move {raw : Provider.Oracle Store} {s : Plan src p q} (c : Contract s x raw) (same : y.group.buffer = x.group.buffer) :
-    Contract s y raw := ⟨c.ports,by rw [same]; exact c.create,by rw [same]; exact c.accepted,by rw [same]; exact c.refused⟩
+    Contract s y raw := c.rebind same
 
 theorem Terminal.result {t : Sample phase} (f : TokenMethod p .release) (provided : Ports p (projectedOracle d load) id j ty)
     (path : Terminal phase p q pt f.method.name n tag cells) (fresh : h.tokens t.x.key = none)

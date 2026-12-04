@@ -65,7 +65,7 @@ theorem WritesOK.perform (ok : WritesOK slots writes) (start : MergeableFrame sl
 private theorem released (h : Mergeable slot n a) : Mergeable slot n .vacant :=
   ⟨by intro i h; contradiction,fun can => ⟨(h.forget can).1,rfl⟩,by intros; contradiction⟩
 
-private theorem partition_at (hit : retainedPartition g (.unpack i fields) = some (j,r)) : i = j := by
+theorem partition_at (hit : retainedPartition g (.unpack i fields) = some (j,r)) : i = j := by
   simp only [retainedPartition] at hit
   obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
   split at hit <;> try contradiction

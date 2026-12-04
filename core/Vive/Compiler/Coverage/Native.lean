@@ -2,11 +2,14 @@
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Optimization.OwnerDefaults.Emission
+import Vive.Compiler.Coverage.Compaction
 import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Optimization.Scheduled
 import Vive.Compiler.Coverage.Selected
 import Vive.Compiler.Coverage.Rendered
+import Vive.Compiler.Coverage.RenderedCallbacks
 import Vive.Compiler.Coverage.RenderedObjects
 import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
@@ -237,6 +240,21 @@ private def cancellation (graph : Checked) (root : String) (units : Products) : 
        "The worker, callbacks and cleanup preserve the mask and use ordinary control transfers"]
   [("nativeCancellation",report)]
 
+private def ownerDefaults (l : Native.Lowering) : Option Value :=
+  match Optimization.OwnerDefaults.verify l with
+  | .error issue => some (unsupported l.graph issue.proposal.name issue.proposal.pc issue.reason)
+  | .ok 0 => none
+  | .ok n =>
+    let report := proved
+      ["Vive.Compiler.Optimization.OwnerDefaults.Producer.result","Vive.Compiler.Optimization.OwnerDefaults.Producer.provider_iff",
+       "ViveProofs.Renderer.Owners.statement","ViveProofs.Renderer.Owners.Parsed.writes",
+       "ViveProofs.Renderer.Owners.Parsed.acquired","ViveProofs.Renderer.Owners.Prepared.live"]
+      ["Applying every selected zero range to otherwise arbitrary fresh words preserves the exact Reference execution at all budgets and the completed executions with foreign replies in both directions",
+       "Each ordinary C allocation statement has the reviewed word count, bank preflight, default stores and branch labels. Its stores fit the granted byte extent and initialize exactly the indicated words"]
+      ["The allocation decisions and accounting are shared with the Reference policy",
+       "The byte model uses 8-bit bytes, live word storage and the specified size_t conversion. The 64-bit acquisition proof uses a header accepted by the owner runtime reader"]
+    some (counted report [("allocations",encode n)])
+
 private def tagDecisions (l : Native.Lowering) (root : String) : Option Value := Id.run do
   let n := l.workerFrames.foldl (init := 0) fun n f => f.caseDecisions.foldl (fun k t => k + t.isSome.toNat) n
   if n == 0 then return none
@@ -280,6 +298,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     (packet := Correspondence.Lexical.packetCheck catalog graph named root)
     (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
+    renderedCallbackReports graph root units ++
     (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
     cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
@@ -287,11 +306,15 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
       let pair := beforeLayout graph root checks links why
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
+      let (cursor,workers) := cursorWorkers graph l root
       let report := Native.Bounds.inspect l
       let pair := comparisons graph l.graph (Optimization.choices l) root checks links
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
-        ("renderedWorker",renderedWorker graph l root)] ++
+        ("renderedWorker",cursor.getD (renderedWorker graph l root))] ++
+        (ownerDefaults l).toList.map ("nativeOwnerDefaults", ·) ++
+        (cursorInstructions l).toList.map ("nativeCompaction", ·) ++
+        workers.toList.map ("renderedCompaction", ·) ++
         (tagDecisions l root).toList.map ("nativeTagDecisions", ·) ++
         (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
@@ -305,7 +328,7 @@ theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph
   split
   · rfl
   · repeat' apply missing_append
-    all_goals try simp only [valueReports,cancellation,Id.run]
+    all_goals try simp only [valueReports,cancellation,renderedCallbackReports,Id.run]
     all_goals repeat' first | rfl | apply missing_map; decide | split | apply missing_append
 
 end Vive.Compiler.Coverage

@@ -21,19 +21,18 @@ private theorem original_graph : Mask.graph [] p = p := by
 
 abbrev Votes := Nat → Activation → Bool
 
-namespace Catalog
-variable (c : Catalog src compiled root target nominal) {driver : Hosted.Driver σ}
-
-abbrev run (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (host : σ)
+abbrev hosted (c : Translation src compiled root target nominal selection) (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (host : σ)
     (xs : Actuals) (mem : Memory) (vote : Votes) (ticks : List Nat) :=
-  Hosted.run driver c.original.graph cfg policy (c.start xs mem).1 ((c.start xs mem).2,host) ticks vote
+  Hosted.run driver c.graph cfg policy (boot c xs mem).1 ((boot c xs mem).2,host) ticks vote
 
-/-- The zero-denial certificate checks the original workers.
-    Its progress proof is uniform over host admission functions. -/
-theorem live (align : aligned c.worker xs) :
-    Runnable.Progress c.original.graph cfg policy c.worker (Lexical.arguments c.worker xs) mem driver host vote := by
-  let cert : Instance c.original [] [] := c.instances none List.mem_cons_self
-  have same : cert.proc = c.worker := (Instance.worker cert).trans original_worker
+def trial (c : Translation src compiled root target nominal selection) (mask : Mask) (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals)
+    (mem : Memory) (ticks : List Nat) :=
+  Schedule.run (mask.graph c.graph) cfg policy (mask.task (boot c xs mem).1) (boot c xs mem).2 ticks
+
+theorem Instance.live {c : Translation src compiled root target nominal selection} {driver : Hosted.Driver σ}
+    (cert : Instance c [] []) (align : aligned c.lexical.entry.proc xs) :
+    Runnable.Progress c.graph cfg policy c.lexical.entry.proc (Lexical.arguments c.lexical.entry.proc xs) mem driver host vote := by
+  have same : cert.proc = c.lexical.entry.proc := (Instance.worker cert).trans original_worker
   have types := cert.typed (xs := xs) (by rwa [same])
   rw [←cert.same] at types
   obtain ⟨answers,accepts⟩ := Runnable.localProviders (driver := driver)
@@ -43,14 +42,26 @@ theorem live (align : aligned c.worker xs) :
   rw [cert.same,same,original_graph] at actual
   exact actual
 
+namespace Catalog
+variable (c : Catalog src compiled root target nominal) {driver : Hosted.Driver σ}
+
+abbrev run (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (host : σ)
+    (xs : Actuals) (mem : Memory) (vote : Votes) (ticks : List Nat) :=
+  hosted c.original driver cfg policy host xs mem vote ticks
+
+/-- The zero-denial certificate checks the original workers.
+    Its progress proof is uniform over host admission functions. -/
+theorem live (align : aligned c.worker xs) :
+    Runnable.Progress c.original.graph cfg policy c.worker (Lexical.arguments c.worker xs) mem driver host vote := by
+  exact Instance.live (c.instances none List.mem_cons_self) align
+
 theorem ready (align : aligned c.worker xs) :
     ∃ t v z, c.run driver cfg policy host xs mem vote ticks = .ok (t,v,z) :=
   Runnable.Throughout.run (c.live align) ticks
 
 def frozen (id : Option String) (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals)
     (mem : Memory) (ticks : List Nat) :=
-  let ds : Mask := id.toList
-  Schedule.run (ds.graph c.original.graph) cfg policy (ds.task (c.start xs mem).1) (c.start xs mem).2 ticks
+  trial c.original id.toList cfg policy xs mem ticks
 
 theorem replay (align : aligned c.worker xs) :
     ∃ id ∈ c.choices, ∃ t v,

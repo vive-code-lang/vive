@@ -249,12 +249,25 @@ def build(args, packages, store, work, compiler, compiler_id):
                 "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
                 "optimization": {n: m["effects"] for n, m in public.items()}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
+    # A logical member can move between physical sources without changing its ABI.
+    separate = {root.identity + "/" + path: [] for path in root.separate}
+    if separate:
+        for member in images.header(root)["members"]:
+            sig = member["signature"]
+            if sig["origin"] in separate:
+                separate[sig["origin"]].append(sig["name"])
+        for origin, names in separate.items():
+            if not names:
+                raise ValueError(f"{root.path}: unknown native.separate source {origin}")
+            names.sort()
     local = set(root.local)
     inline = set(root.inline)
-    for option, symbols in (("inline", inline), ("local", local)):
+    call_sites = set(root.call_sites)
+    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites)):
         if unknown := symbols.difference(root.exports.values()):
             raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
+                "callSite": not args.program and symbol in call_sites,
                 "headerInline": not args.program and symbol in inline,
                 "localBodies": not args.program and symbol in local}
                for name, symbol in sorted(entries.items())]
@@ -264,7 +277,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
-                    "entryRanges": [], "headerInline": False, "localBodies": False}
+                    "entryRanges": [], "callSite": False, "headerInline": False, "localBodies": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
@@ -289,7 +302,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
-    plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers]
+    plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers, separate]
     output_key = encode([root.key, native_config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])
     provider_stamps = file_stamps(args.provider_object)
     # Persist the exact reachable definitions from the preceding successful link.
@@ -328,7 +341,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                 scope["roots"] = roots
             needed = index.reachable(roots)
             req = dict(packages=images.link_inputs(packages, needed), exports=exports, selection=scope,
-                       trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
+                       separate=list(separate), trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
                        debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
             dest = work / "plan.json"
@@ -362,25 +375,21 @@ def build(args, packages, store, work, compiler, compiler_id):
         obj = work / f"unit{i}.o"
         objects.append(obj)
         stats["imported_bodies"][name] = unit["imports"]
-        reference = [plan_key, unit["revision"]]
         generation = previous.get("generation", 0)
         object_keys.append([key, generation])
         same_compiler = previous.get("compiler") == compiler_id
-        if same_compiler and previous["input"] == reference:
+        if same_compiler and planning.rendered(store, plan_key, unit, previous["input"]):
             continue
         if "members" in unit:
             recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
                                     for n in unit["members"]) + "]"
         else:
             recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
-        # Another target of this project may have rendered the same worker.
-        if same_compiler and store.get("rendered-input", key) == recipe:
-            continue
         obj.with_suffix(".input").write_text(recipe)
-        tasks.append((i, key, reference, recipe))
+        tasks.append(i)
 
-    def compile_unit(task):
-        i, key, _, _ = task
+    def compile_unit(i):
+        key, _ = object_keys[i]
         obj = objects[i]
         c = obj.with_suffix(".c")
         code = c.read_text()
@@ -392,25 +401,25 @@ def build(args, packages, store, work, compiler, compiler_id):
                 execute([cc, *flags, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
-        return task, code, Path(str(c) + ".remarks").read_text(), changed
+        return i, code, Path(str(c) + ".remarks").read_text(), changed
 
     # Render the changed recipes in one Core process before launching Clang.
     if tasks:
         paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
-                 for i, *_ in tasks]
+                 for i in tasks]
         boundaries = work / "inline-boundaries"
         started = time.perf_counter()
         compiler("emit-many", write(work / "emit-request", paths), boundaries)
         stats["render_seconds"] = time.perf_counter() - started
         sizes = dict(json.loads(boundaries.read_bytes()))
     with ThreadPoolExecutor() as pool:
-        for task, code, remarks, changed in pool.map(compile_unit, tasks):
-            i, key, reference, recipe = task
+        for i, code, remarks, changed in pool.map(compile_unit, tasks):
+            key, _ = object_keys[i]
+            reference = [plan_key, plan[i]["revision"]]
             name = plan[i]["symbol"]
             object_keys[i][1] += int(changed)
             store.save("recipe", key, encode(dict(input=reference, compiler=compiler_id,
                                                   generation=object_keys[i][1], declaration_bytes=sizes.get(name))))
-            store.save("rendered-input", key, recipe)
             store.save("remarks", key, remarks)
             stats["optimized"].append(name)
             if changed:
@@ -526,12 +535,14 @@ def build(args, packages, store, work, compiler, compiler_id):
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
+                public = [e["symbol"] for e in exports]
+                public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])
                 symbols = work / "exports"
                 if apple_target(args.target):
-                    symbols.write_text("".join("_" + e["symbol"] + "\n" for e in exports))
+                    symbols.write_text("".join("_" + name + "\n" for name in public))
                     linker_flags.extend(["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", str(symbols)])
                 elif platform.system() == "Linux" or args.target:
-                    symbols.write_text("{ global: " + " ".join(e["symbol"]+";" for e in exports) + " local: *; };\n")
+                    symbols.write_text("{ global: " + " ".join(name + ";" for name in public) + " local: *; };\n")
                     linker_flags.append("-Wl,--version-script=" + str(symbols))
             if args.kind == "shared":
                 linker_flags.append("-shared")

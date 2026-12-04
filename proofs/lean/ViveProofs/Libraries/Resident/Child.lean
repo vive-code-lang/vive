@@ -58,27 +58,31 @@ def Compares (p : Checked) (q : CheckedProc) (w : Window) :=
     Returns p pol fuel (Machine.frame q (w.cmpArgs xs i j none)) m r.isSome (w.cmpArgs xs i j r) m ∧
       Response w (w.read xs i) (w.read xs j) r
 
-theorem Layout.compares (g : Layout p q) (cmp : Policy p g.view_.cmp.proc w) : Compares p q w := by
+theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs)
+    (ran : Returns p pol fuel (Machine.frame g.shared.proc (w.sharedArgs xs i j none)) m
+      r.isSome (w.sharedArgs xs i j r) m) :
+    ∃ n, Returns p pol n (Machine.frame q (w.cmpArgs xs i j none)) m r.isSome (w.cmpArgs xs i j r) m := by
+  apply StructuralKeys.Owned.returns
+  let s := ((w.child xs Bank.empty).set 4 (reg i)).set 5 (reg j)
+  let body := g.body
+  refine Produces.start body (n := 10) (s := s) ?_ rfl
+  refine At.write (body.site 0) 8 i.toUInt64 rfl ?_
+  refine At.write (body.site 1) 9 j.toUInt64 rfl ?_
+  refine openSlice (body.site 2) valid rfl rfl rfl ?_
+  refine At.call g.shared (body.site 3) (·.set 6 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
+    (restore_set (by simp) rfl) ?_
+  cases r with
+  | none =>
+    refine dropSlice (body.site 6) w xs rfl ?_
+    exact At.finish (body.site 7) (w.cmpArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
+  | some r =>
+    refine dropSlice (body.site 4) w xs rfl ?_
+    exact At.finish (body.site 5) (w.cmpArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
+
+theorem Layout.compares (g : Layout p q) (cmp : Callable p g.view_.cmp.proc w g.view_.fallible) : Compares p q w := by
   intro pol m xs valid i j a b
   obtain ⟨fuel,r,ran,post⟩ := g.view_.compares cmp pol m xs valid i j a b
-  have result_ : ∃ n, Returns p pol n (Machine.frame q (w.cmpArgs xs i j none)) m r.isSome (w.cmpArgs xs i j r) m := by
-    apply StructuralKeys.Owned.returns
-    let s := ((w.child xs Bank.empty).set 4 (reg i)).set 5 (reg j)
-    let body := g.body
-    refine Produces.start body (n := 10) (s := s) ?_ rfl
-    refine At.write (body.site 0) 8 i.toUInt64 rfl ?_
-    refine At.write (body.site 1) 9 j.toUInt64 rfl ?_
-    refine openSlice (body.site 2) valid rfl rfl rfl ?_
-    refine At.call g.shared (body.site 3) (·.set 6 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
-      (restore_set (by simp) rfl) ?_
-    cases r with
-    | none =>
-      refine dropSlice (body.site 6) w xs rfl ?_
-      exact At.finish (body.site 7) (w.cmpArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
-    | some r =>
-      refine dropSlice (body.site 4) w xs rfl ?_
-      exact At.finish (body.site 5) (w.cmpArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
-  obtain ⟨n,out⟩ := result_
+  obtain ⟨n,out⟩ := g.reply valid ran
   exact ⟨n,r,out,post⟩
 
 end Child
