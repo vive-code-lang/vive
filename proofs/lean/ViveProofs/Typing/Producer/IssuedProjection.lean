@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Selected
+import ViveProofs.Packages.Resolution.Roles.Table
 import ViveProofs.Typing.Producer.PermissionProjection
 
 /-! Assemble declaration, permission and sharing evidence from the
@@ -107,20 +108,20 @@ structure Inputs (p : Checked) : Prop where
   initial : Requirements.External p
   rebuilt : ∀ name all wanted image g, ConcreteImage.build p name all wanted = .ok image → image.recheck = .ok g → Suppliers g
 
-def Reusable (p g : Checked) := ∀ all, sourceGraph? p all = .ok (some g) → Monomorphic p
+
 
 theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (inputs : Inputs p)
-    (run : p.specializeRoots roots = .ok (g,named)) (reused : Reusable p g)
+    (run : p.specializeRoots roots = .ok (g,named)) (reused : named = [] → Monomorphic p)
     (methods : g.methods = []) (cb : Requirements.Callbacks g) (reported : g.faultingProcs = .ok names)
     (mem : q ∈ g.procs) : Ready g names := by
   have known := Packages.WorkerLookup.specialized run
   have targets := Packages.Preparation.targets run
   have sig := (Images.specialized library accepted run).1
   have workers := (Packages.Instances.native run).workers
-  rcases Images.stages run with absent | ⟨all,keep⟩ | ⟨key,all,wanted,image,r,made,again,cut⟩
+  rcases Images.paths run with absent | ⟨all,unnumbered,keep⟩ | ⟨key,all,wanted,image,r,made,again,cut⟩
   · simp [absent] at mem
   · have pick := selection_reused keep
-    have src := checked accepted (reused all keep) (pick.methods.symm.trans methods) inputs.initial
+    have src := checked accepted (reused unnumbered) (pick.methods.symm.trans methods) inputs.initial
     exact src.project pick (project_reuse keep) targets known sig cb methods workers reported
   have distinct := image.recheck_unique again
   have pick := selection_pruned distinct cut
@@ -154,7 +155,7 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
   exact ⟨⟨_,cert.typed⟩,certify_iff.mpr ⟨_,cert⟩⟩
 
 theorem specialized (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Callback.Declared raw.procs)
-    (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p) (reused : Reusable p g) (methods : g.methods = [])
+    (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p) (reused : named = [] → Monomorphic p) (methods : g.methods = [])
     (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,reported,grants⟩ := Protocol.source accepted run
@@ -169,15 +170,23 @@ theorem inputs (meta : Protocol.Callback.Lexical p) : Inputs p := by
   have next_ := meta.rechecked mk run
   exact ⟨next_.external,fun _ m => next_.unlinked m⟩
 
+/-- Source loading and public selection, with a declaration restriction
+    on the unnumbered path. Generated graphs derive their method-free
+    table from the disjointness of lexical methods and providers. -/
 theorem prepared (library : Templates.Library) (loaded : Vive.Compiler.fromFiles files = .ok p)
-    (picked : p.prepareRoots root = .ok (g,named)) (reused : Reusable p g) (methods : g.methods = [])
+    (picked : p.prepareRoots root = .ok (g,named)) (ordinary : named = [] → Monomorphic p ∧ p.methods = [])
     (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,_,run⟩ := Result.bind_ok loaded
   obtain ⟨_,decl,run⟩ := Result.bind_ok run
   rw [Surface.RootSelection.cached_eq] at picked
-  exact specialized library run (Protocol.Callback.modules decl) ((Surface.RootSelection.singleton_iff p root).mpr picked)
-    (inputs (Protocol.Callback.Lexical.files loaded)) reused methods state entry impl
+  have sel := (Surface.RootSelection.singleton_iff p root).mpr picked
+  have methods : g.methods = [] := by
+    rcases Packages.Resolution.Roles.files_specialized loaded library sel with ⟨eq,same⟩|empty
+    · exact eq.trans (ordinary same).2
+    exact empty
+  exact specialized library run (Protocol.Callback.modules decl) sel
+    (inputs (Protocol.Callback.Lexical.files loaded)) (fun h => (ordinary h).1) methods state entry impl
 
 end IssuedProjection
 
