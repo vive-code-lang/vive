@@ -488,6 +488,44 @@ interval retain their old representations. Run the same finish example
 above to see the helper and its caller in one report.
 [Reader](../Vive/Compiler/Rendered/Compaction/Product.lean) · [Reference worker](../Vive/Core/Reference/Library/Compaction/Finish.lean) · [C interpreter](../Vive/C/Compaction/Worker.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Finish/Correspondence.lean)
 
+`renderedVectorInto` checks the complete consuming-vector operations
+in the emitted unit. Try
+`./dev coverage core/bench/vector-cursor-slice/workload.vive cursor_owner`
+to see each source name, type, native symbol and operation. The reader
+checks the wrapper's single cursor field, the pointer typedefs for a
+shared view, the full worker bodies and the linked finish helper.
+The input consists of initialized elements in a valid backing with
+capacity and byte extent representable in the target's `size_t`.
+
+| Operation | C blocks | Result |
+| --- | --- | --- |
+| `iter` | 3 | The cursor owns the input allocation with the read position at zero. |
+| `next`, `next_back` | 4 | Success transfers the first or last unread item. Exhaustion preserves the iterator and the result pointer's old contents. |
+| `len` | 4 | The count is the number of unread elements. |
+| `slice` | 6 | The shared view starts at the first unread element. An empty view has a null data pointer. |
+| `remaining` | 3 plus the finish cost above | The same backing and capacity hold the kept prefix followed by the unread suffix. |
+| `release_empty` | 6 on success, 5 on refusal | For a consuming iterator with no kept prefix, exhaustion frees its original backing exactly once. A premature call returns the live iterator. |
+
+These are the exact thresholds of the C interpreter, counting calls
+and returns. Each budget suffices for the same selected Reference
+operation. `C.Compaction.Header.inspect?` takes the runtime header
+and checks the descriptor declarations, length subtraction,
+slice construction and release. `helpers` connects the parsed
+functions to the model, including the byte offset with the element
+stride. The compiler, pointer validity, typed assignment, byte copy
+and allocator hook have the same host assumptions as for finish.
+[Source contract](../Vive/Core/Reference/Library/VectorInto/Model.lean) · [Product reader](../Vive/Compiler/Rendered/Compaction/Into/Product.lean) · [Runtime](../Vive/C/Compaction/Header/Execution.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Into.lean)
+
+For a unit with all seven methods at the same wrapper and element
+types, `Family.read?` returns their joint certificate. `Family.roundTrip`
+allows any sequence of front and back requests, with length and slice
+observations at every prefix. The original sequence equals the front
+deliveries followed by the recovered middle and the back deliveries
+in reverse. The native descriptor advances its read index by exactly
+the front count and lowers its length by exactly the back count.
+Both recovery and empty release have their stated outcomes at each
+prefix. [Session proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Into/Session.lean)
+
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload
 or take the refusal edge. The proof follows the set of possible tags through

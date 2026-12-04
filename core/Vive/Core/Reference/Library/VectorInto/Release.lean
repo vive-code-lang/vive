@@ -24,7 +24,9 @@ private theorem count (x : Consuming) :
   rw [beq_iff_eq,decide_eq_true_eq,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' x.property.2]
   rfl
 
-theorem Finalize.executes (h : Finalize q) (x : Consuming) : (release x).runs p q 6 := by
+def releaseSteps (x : Consuming) := if x.val.value.pending.size = 0 then 6 else 5
+
+theorem Finalize.counted (h : Finalize q) (x : Consuming) : (release x).runs p q (releaseSteps x) := by
   let r := x.val
   let d := some (iterator r.cap r.value)
   let c := some (Value.compact r.cap r.value)
@@ -37,9 +39,9 @@ theorem Finalize.executes (h : Finalize q) (x : Consuming) : (release x).runs p 
   have test : runOp r.policy u r.mem (.cmp .eq (.reg 4) (.lit 0)) =
       .ok ⟨decide (r.value.pending.size = 0),u,r.mem⟩ := by
     rw [←count x]; rfl
-  have measured : run p r.policy q r.mem 6 0 s = run p r.policy q r.mem 3 (if r.value.pending.size = 0 then 3 else 6) u := by
+  have measured (k : Nat) : run p r.policy q r.mem (k+3) 0 s = run p r.policy q r.mem k (if r.value.pending.size = 0 then 3 else 6) u := by
     simpa only [decide_eq_true_eq,↓reduceIte] using
-      (step (n := 5) (p := p) (h.site 0) split_).trans ((step (h.site 1) size).trans (step (h.site 2) test))
+      (step (n := k+2) (p := p) (h.site 0) split_).trans ((step (h.site 1) size).trans (step (h.site 2) test))
   unfold release
   dsimp only
   change Adapter.Call.runs (if r.value.pending.size = 0 then _ else _) _ _ _
@@ -52,17 +54,26 @@ theorem Finalize.executes (h : Finalize q) (x : Consuming) : (release x).runs p 
       simp only [bind,Except.bind,show r.value.close = some #[] from empty x done]
       rfl
     have free : runOp r.policy b r.mem (.releaseEmpty 2) = .ok ⟨true,out,{r.mem with held := r.mem.held - r.cap}⟩ := rfl
+    have measured := measured 3
     rw [if_pos done] at measured
+    rw [releaseSteps,if_pos done]
     dsimp only [Adapter.Call.runs]
     rw [frame,entry_vacant_locals h.vacant]
     exact ⟨out,measured.trans ((step (h.site 3) close).trans ((step (h.site 4) free).trans (ret (h.site 8)))),rfl⟩
   · rename_i pending
     let out := #[d,none,none,none,n]
     have pack : runOp r.policy u r.mem (.pack 0 [3]) = .ok ⟨true,out,r.mem⟩ := rfl
+    have measured := measured 2
     rw [if_neg pending] at measured
+    rw [releaseSteps,if_neg pending]
     dsimp only [Adapter.Call.runs]
     rw [frame,entry_vacant_locals h.vacant]
     exact ⟨out,measured.trans ((step (h.site 6) pack).trans (ret (h.site 7))),rfl⟩
+
+theorem Finalize.executes (h : Finalize q) (x : Consuming) : (release x).runs p q 6 := by
+  apply Returns.extend (h.counted x)
+  unfold releaseSteps
+  split <;> omega
 
 def release? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation release p q) := do
   let cert ← body? q releaseCode 4
