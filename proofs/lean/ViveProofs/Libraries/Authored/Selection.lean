@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Source
 import Vive.Core.KeyLower
+import Vive.Core.TypeGrowth.Native
 
 /-! Select a public Core entry directly, or specialize it via an
     ordinary forwarding call with concrete type arguments. The
@@ -32,22 +33,25 @@ def Query.caller (q : Query lib) : Proc :=
     body := #[{location := p.location,content := invoke,resolvedCall := some q.types,tailCall := true},
               {location := p.location,content := ["return","ok"]},{location := p.location,content := ["return","err"]}] }
 
+/-- Append clients to retain the original declaration order used when
+    assigning physical symbols to exclusive slice workers. -/
 def extended (lib : Inventory files) (qs : List (Query lib)) :=
   let p := lib.declarations.program
   let calls := qs.filterMap (fun q => if q.direct then none else some q.caller)
-  {p with procs := calls ++ p.procs}
+  {p with procs := p.procs ++ calls}
 structure Prepared (lib : Inventory files) where
   queries : List (Query lib)
   program : Checked
   valid : check (extended lib queries)=.ok program
-def ordinary (lib : Inventory files) : Prepared lib := ⟨[],lib.checked,lib.accepted⟩
+def ordinary (lib : Inventory files) : Prepared lib :=
+  ⟨[],lib.checked,by simpa [extended] using lib.accepted⟩
 def prepare (lib : Inventory files) (qs : List (Query lib)) : Result (Prepared lib) :=
   match h : check (extended lib qs) with
   | .ok p => .ok ⟨qs,p,h⟩
   | .error cause => .error cause
 
 theorem original (u : Prepared lib) (d : Entry lib) : d.val.proc∈(extended lib u.queries).procs :=
-  List.mem_append_right _ d.public_.1
+  List.mem_append_left _ d.public_.1
 
 def callTargets (proc : CheckedProc) := proc.code.toList.filterMap fun ins => match ins with
   | .step (.call name ..) .. => some name
@@ -55,10 +59,15 @@ def callTargets (proc : CheckedProc) := proc.code.toList.filterMap fun ins => ma
 
 /-- Exclusive slice lowering can replace a caller's logical identifier
     with a physical worker retaining its source name and origin. -/
-def Query.physical (q : Query lib) (p : Checked) :=
-  if (p.findProc? q.root).isSome then q.root else
-    let lowered := p.procs.find? (fun x => x.decl.sourceName == q.root && x.decl.origin == q.proc.origin)
-    (lowered.map (·.decl.name)).getD q.root
+private def physicalName (p : Checked) (name source origin : String) :=
+  if (p.findProc? name).isSome then name else
+    let lowered := p.procs.find? (fun x => x.decl.sourceName == source && x.decl.origin == origin)
+    (lowered.map (·.decl.name)).getD name
+
+def Query.physical (q : Query lib) (p : Checked) := physicalName p q.root q.root q.proc.origin
+
+def Query.request (q : Query lib) : ProcInstance :=
+  ⟨physicalName lib.checked q.proc.name q.proc.sourceName q.proc.origin,q.types⟩
 
 def target (q : Query lib) (actual : String) (g : Checked) : Result CheckedProc := do
   let root ← g.procedure actual
@@ -101,5 +110,18 @@ theorem Selected.forwarded (s : Selected q) (h : q.direct=false) :
   split at ok
   · exact ⟨c,_,k,by assumption,ok⟩
   · contradiction
+
+theorem Selected.lookup (s : Selected q) : s.graph.findProc? s.proc.decl.name = some s.proc := by
+  have hit : ∃ name, s.graph.procedure name = .ok s.proc := by
+    cases d : q.direct
+    · obtain ⟨_,name,_,_,found⟩ := s.forwarded d
+      exact ⟨name,found⟩
+    · obtain ⟨_,found,done⟩ := Result.bind_ok s.found
+      simp only [d,↓reduceIte,pure,Except.pure,Except.ok.injEq] at done
+      exact ⟨_,done ▸ found⟩
+  obtain ⟨_,found⟩ := hit
+  have raw := TypeGrowth.raw found
+  rw [(TypeGrowth.owner raw).2]
+  exact raw
 
 end ViveProofs.Libraries.Authored

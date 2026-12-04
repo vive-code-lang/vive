@@ -213,7 +213,46 @@ split, `Division.roundTrip` proves that appending the two pieces
 under the same policy succeeds and restores the original sequence
 with a empty donor and the same allocation ledger.
 
-The `specialization` field answers a compiler question. `Closed.infer`
+The `instanceExecution` field relates the requested source method
+to its selected Reference worker. For example, run the following
+command to inspect the natural-order slice sorts, including their
+exclusive workers and generated key comparisons.
+
+```sh
+lake env lean --run tools/CoreLibrary.lean ../../core/std/slice_natural_order.vive
+```
+
+`Instances.issued` retrieves the certificate for a proved row.
+In `Vive.Compiler.Correspondence.Selection.Instance`,
+`Certificate.resolves` identifies the implementation and its type
+arguments using the independently checked library’s binding table.
+`Certificate.implementation` identifies its named declaration,
+instantiated body and actual selected worker. The interpretation
+substitutes the concrete types, resolves calls, and checks the
+structural key library in isolation. Every participating worker
+comes from the admitted input or the generated key definitions.
+
+`Certificate.response_iff` gives both directions of finite invocation
+for every initial frame, memory, policy and provider. Both sides have
+the same ordinary exit, complete returned slots and post-memory.
+An explicit fault unwinds to the same memory. The provider starts and
+finishes in the same states, which may include a history of requests
+and replies. For a native entry the provider supplies the response
+directly. Termination, instruction budgets and fault text have
+separate proofs where available.
+
+The nested `namedExecution` verdict compares the original named
+procedure’s raw Reference instructions to the selected worker.
+`Instances.named_issued` gives the proof of `Named.response_iff`.
+In `lockstep` mode, `Link.Instances.Certificate.run` also equates
+serial results at each budget, including the text of an explicit
+fault. Errors agree in full when native callees retain their names.
+In `aligned` mode the interpretation accounts for control transfers
+that change the instruction count. Raw instructions that require
+type-directed lowering, such as generic key comparisons, can give
+an open nested verdict with a proved instance interpretation.
+
+The `specialization` field describes a closed formula. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
 and derives a candidate decision tree over its public inputs. Its leaves
 give the full output frame and ordered memory effects. Arithmetic in the
