@@ -22,7 +22,7 @@ private theorem includes (member : (name,params) ∈ providers) :
 
 theorem header {product : Vive.C.Export} (member : (name,params) ∈ product.providers) :
     Includes (foreignPrototype name params) product.interfaceHeader :=
-  ((includes member).before _).after _
+  (includes member).before _
 
 theorem translation (e : Exports.Emission r p g root entry product) (external_ : r.embedded = false)
     (member : (name,params) ∈ product.providers) :
