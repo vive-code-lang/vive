@@ -127,9 +127,9 @@ def State.workerName (s : State) (kind suffix : String) : WorkerName := Id.run d
 
 /-- Repeated uses of a lowered operation share one private declaration. -/
 def internWorker (kind suffix : String)
-    (make : WorkerName → State → Except String Source.Declaration) : Compile WorkerName := do
+    (make : WorkerName → State → Except String Source.Declaration) (identity := suffix) : Compile WorkerName := do
   let s ← get
-  let key := (kind,suffix)
+  let key := (kind,identity)
   if let some worker := s.generated[key]? then return worker
   let worker := s.workerName kind suffix
   let decl ← liftM <| make worker s

@@ -36,11 +36,7 @@ theorem rebound (h : Rebound p q t) (gate : Gate q pc yes no) : Gate t pc yes no
   rcases h with rfl | ⟨insts,_,rfl⟩
   · exact gate
   let d := dispatchFor p (nameInstances p insts)
-  let lift := fun i => calls d.methods d.names [] i (!q.decl.params.isEmpty)
-  obtain ⟨r,index⟩ := Vive.Core.SSA.build_reads q.decl (q.code.map lift) d.signatures (fun _ => []) pc
-  change (bindCalls d [] q).code[pc]? = _ at index
-  unfold Gate at gate
-  rw [Array.getElem?_map,gate] at index
+  obtain ⟨_,_,index⟩ := Vive.Core.AdmissionInstances.bindCalls_reads d [] q gate
   exact index
 
 structure Review (p : Checked) (q : CheckedProc) (pc yes no : Nat) where

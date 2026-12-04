@@ -28,6 +28,14 @@ run_cmd
   if (Files.inspectPlan request inputs (Files.lines (changed::rs))).isOk then
     throwError "accepted a different worker with the same package header"
 
+-- A two-byte read splits both a code point and the first CR/LF pair.
+run_cmd
+  let rows ← IO.FS.withTempDir fun dir => do
+    let path := dir / "memo"
+    IO.FS.writeFile path "xα\r\n\n界\r"
+    IO.FS.withFile path .read fun h => MemoFile.readChunks (h.read 2)
+  unless rows == #["xα","","界\r"] do throwError "changed a memo line at a chunk boundary"
+
 -- Restore the library from the two-line memo and its previous body store.
 -- A stale worker with the right name must fail the omission check.
 open ViveProofs.Packages.Codec in
@@ -37,7 +45,10 @@ run_cmd
     sources := ["lib.vive"], reuseBodies := some true}
   let cold ← admitSources r.toSourceRequest [] []
   let prior := Memo.publication cold.product {} true
-  let saved ← IO.ofExcept (Memo.certify cold.product.cache (Memo.lines prior).toArray)
+  let text := String.intercalate "\r\n" (Memo.lines prior)
+  let lines := MemoFile.splitLines text
+  let saved ← IO.ofExcept (Memo.certify cold.product.cache lines)
+  if (MemoFile.read lines.pop).isOk then throwError "accepted a frame without a key"
   let warm ← admitSources r.toSourceRequest [] saved.contents.previous.toList
   let rows := Memo.publication warm.product saved.contents true
   discard <| IO.ofExcept (Recovery.inspect r.toSourceRequest [] saved.contents warm true)

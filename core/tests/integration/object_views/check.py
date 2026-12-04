@@ -100,7 +100,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
+                 'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span', 'packet_edit', 'adjacent')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
@@ -182,6 +182,14 @@ def main():
             (entry + invalid, 0, 0, None, entry + invalid),
         ]:
             nested_edit(data, (outer, inner), result, expected)
+
+        accumulate = byte_probe(dll, 'accumulate', word, word, word)
+        updated = row[:6] + struct.pack('<hQ', -1, 49)
+        accumulate(marked + entry, (0, 0), 2, updated + changed + bytes(8))
+        accumulate(marked + entry, (0, 2), None, marked + entry)
+        full = row[:6] + struct.pack('<h', 32767)
+        accumulate(full + bytes(8) + entry, (0, 0), None,
+                   full + struct.pack('<Q', 42) + changed + bytes(8))
 
         fn = dll.vive_increment
         fn.argtypes, fn.restype = [ptr, size, word, c.POINTER(c.c_int32)], c.c_bool

@@ -7,6 +7,7 @@
 #include "vive_stamp_row.h"
 extern bool vive_chain(uint64_t, uint64_t *);
 extern bool vive_repeat_sample(uint64_t, uint64_t, uint64_t *);
+extern bool vive_resident_fields(uint64_t, uint64_t, uint64_t *);
 extern bool vive_edit_buffer(uint64_t *);
 extern bool vive_edit_entry(uint64_t *);
 extern bool vive_nested(uint64_t, uint64_t *);
@@ -42,6 +43,9 @@ int main(void) {
     assert(vive_repeat_sample(7, 0, &value) && value == 0);
     assert(vive_repeat_sample(9, 0x80000000, &value) && value == 0x80000000);
     assert(!vive_repeat_sample(UINT64_MAX, 0, &value) && value == 0x80000000);
+    assert(vive_resident_fields(0, 9, &value) && value == 3);
+    assert(vive_resident_fields(0, 0, &value) && value == 2);
+    assert(vive_resident_fields(1, 7, &value) && value == 0);
     assert(vive_edit_buffer(&value) && value == 0);
     assert(vive_edit_entry(&value) && value == 31);
     assert(vive_selected(1, &value) && value == 28);

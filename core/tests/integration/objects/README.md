@@ -44,6 +44,11 @@ buffer in cell 0. It passes the caller's `index` and `value` and names
 the handler's `old` result `previous`. A logical `fn` can infer a fresh
 result's type from the resident, even when the handler is generic.
 
+Use the ordinary function call when the handler edits fields of one item.
+In `write_at`, `insert` receives the owned buffer and the counter in a
+single slot. A vacant slot refuses before `insert` runs. Once it runs,
+both changes survive ordinary refusal and only success publishes the count.
+
 ## Native objects
 
 Choose the parameter mode when a procedure changes a record or array.

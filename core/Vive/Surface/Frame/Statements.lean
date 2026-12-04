@@ -474,7 +474,7 @@ private def dottedStore : Compile StoreForm := do
   match (← peekAt i).text with
   | "=" => return .field
   | "[" => return .indexed
-  | _ => return .other
+  | op => return if Logical.Layout.Line.updates.contains op && (← peekAt (i+1)).text == "=" then .field else .other
 
 mutual
   private partial def statement : Compile Unit := do
@@ -500,16 +500,10 @@ mutual
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
       assignLocals
-    else if logical.isSome && form == .field then
-      let mut target := (← take).text
-      while ← accept "." do target := target ++ "." ++ (← name).text
-      expect "="
-      let dst ← resolve target
-      expressionInto dst
-      expect ";"
+    else if logical.isSome && form == .field then store true
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
     else if next == "[" || form == .indexed then
-      store
+      store false
     else if logical.isSome && ["fail","return"].contains t.text then
       discard take; logicalExit t logical.get!
     else if t.text == "return" && next != "(" then

@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 import sys
 import threading
+import time
 
 from manifest import encode
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -37,6 +38,9 @@ class Store:
             else:
                 project, = row
             self.prefix = f"{project}/"
+            self.producer_path = directory / f"emit-{project}.lock"
+            self.producer = None
+            self.waited = None
         finally:
             fcntl.flock(self.writer, fcntl.LOCK_UN)
         self.db.execute("BEGIN")
@@ -44,6 +48,25 @@ class Store:
         self.pending.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
         self.reads = {}
         self.lock = threading.Lock()
+
+    def emitter(self, compiler):
+        """Only stages that miss the cache need to own this project's next C image."""
+        def invoke(*args):
+            with self.lock:
+                if self.producer is None:
+                    self.producer = self.producer_path.open("a")
+                    try:
+                        fcntl.flock(self.producer, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        # Reopen the read snapshot once the other writer commits.
+                        start = time.perf_counter()
+                        fcntl.flock(self.producer, fcntl.LOCK_SH)
+                        self.waited = time.perf_counter() - start
+                if self.waited is not None:
+                    raise CacheRace()
+            return compiler(*args)
+
+        return invoke
 
     def get(self, kind, key, default=None):
         key = self.prefix + key
@@ -123,6 +146,8 @@ class Store:
     def close(self):
         self.db.close()
         self.pending.close()
+        if self.producer is not None:
+            self.producer.close()
         self.writer.close()
 
 

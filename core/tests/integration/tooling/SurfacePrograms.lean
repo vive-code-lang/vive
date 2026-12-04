@@ -456,7 +456,9 @@ pub fn run(n:word) -> result:word {
   framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
   let input ← Source.load "tests/integration/object_views/access.vive"
   let views ← IO.ofExcept (Compiler.fromFiles input)
-  framedEdits (fileCatalog input views) views [("update_batch", "1", "0"), ("nested_edit", "inner", "0")]
+  framedEdits (fileCatalog input views) views
+    [("update_batch", "1", "0"), ("nested_edit", "inner", "0"),
+     ("accumulate", "inner", "0"), ("accumulate", "+", "+%")]
   let (editor, r) ← unit "module resident;
 record Cell { stamp:word; }
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {

@@ -58,12 +58,13 @@ structure WrittenStore where
   parser : SyntaxContext
   target : Expr
   value : Expr
-  parsed : Statement.parse parser header = .ok (.write target value)
+  update : Option Token
+  parsed : Statement.parse parser header = .ok (.write target value update)
 
 def WrittenStore.ofStatement (parser : SyntaxContext) (header : Phrase)
     (stmt : Statement) (h : Statement.parse parser header = .ok stmt) : Option WrittenStore :=
   match stmt with
-  | .write target value => some ⟨header,parser,target,value,h⟩
+  | .write target value op => some ⟨header,parser,target,value,op,h⟩
   | _ => none
 
 def requested : Expr → Expr

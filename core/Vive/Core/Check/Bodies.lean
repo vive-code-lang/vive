@@ -12,7 +12,7 @@ import Vive.Core.Check.Elaboration
 import Vive.Core.Methods
 
 /-! Resolve each body once. Collect the available callee exits before
-    checking bodies in declaration order. Optional package reuse operates
+    reporting bodies in declaration order. Optional package reuse operates
     on the same candidate and its projected call-preservation plan. -/
 
 namespace Vive.Core.Admission
@@ -144,10 +144,41 @@ def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Resul
   let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
   return ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
 
+/-- The order of results, including the first error, is the declaration order. -/
+private abbrev independent {α β : Type} (xs : List α) (_cold : Bool)
+    (_schedule : α → Bool) (f : α → Result β) : Result (List β) :=
+  xs.mapM f
+
+private def concurrent {α β : Type} (xs : List α) (cold : Bool)
+    (schedule : α → Bool) (f : α → Result β) : Result (List β) :=
+  if !cold || xs.tail.isEmpty || !xs.any schedule then xs.mapM f else
+    let jobs := xs.map fun x =>
+      if schedule x then Task.spawn (fun _ => f x) else Task.pure (f x)
+    jobs.mapM Task.get
+
+@[csimp] private theorem independent_eq : @independent = @concurrent := by
+  funext α β xs cold schedule f
+  unfold independent concurrent
+  split
+  · rfl
+  · rename_i h
+    clear h
+    dsimp only
+    induction xs with
+    | nil => rfl
+    | cons x xs ih => simp only [List.map_cons,List.mapM_cons,← ih]; split <;> rfl
+
+/-- Beyond a single word, flow tracks occupied slots with a set. Check
+    these larger frames in parallel and leave small ones on the caller. -/
+private def wideFrame : Result Body → Bool
+  | .error _ => false
+  | .ok b => b.scope.args.length + b.scope.locals.length > 64
+
 def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
     Result (List CheckedProc × List Row) := do
-  let some cache := memo | return (← c.resolved.mapM (c.inspect excluded), [])
-  let rows ← (locals.zip c.resolved).mapM fun (signature,result) => c.cached cache signature result
+  let some cache := memo | return (← independent c.resolved true wideFrame (c.inspect excluded), [])
+  let rows ← independent (locals.zip c.resolved) cache.cold (fun row => wideFrame row.2)
+    fun (signature,result) => c.cached cache signature result
   return (rows.map (·.member.checked),rows)
 
 end Vive.Core.Admission

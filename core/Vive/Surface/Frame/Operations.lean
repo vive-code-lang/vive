@@ -138,6 +138,12 @@ def rangeOperands? (op : String) (args : List String) : Option (String × String
   guard (Identifier.valid dst)
   return (dst,src)
 
+def Callables.residentType? (calls : Callables) (ty : String) : Option String := do
+  match ← calls.storageType? ty with
+  | .array _ elem | .buf elem | .slots elem | .view true elem | .named "mutslice" [elem] =>
+    return elem.spelling
+  | _ => none
+
 /-- The resident has no named actual. Use the store's element type to
     infer a generic output just as a regular input type would. -/
 def Callables.residentEvidence (calls : Callables) (callee : Callable)
@@ -145,11 +151,8 @@ def Callables.residentEvidence (calls : Callables) (callee : Callable)
   let some ty := store | return #[]
   if callee.typeParams.isEmpty then return #[]
   let some resident := callee.frame.formals.head? | return #[]
-  let some storage := calls.storageType? ty | return #[]
-  match storage with
-  | .array _ elem | .buf elem | .slots elem | .view true elem | .named "mutslice" [elem] =>
-    return #[(resident,elem.spelling)]
-  | _ => return #[]
+  let some elem := calls.residentType? ty | return #[]
+  return #[(resident,elem)]
 
 /-- Core infers the concrete call once the caller's slots are known. Surface
     only needs a substitution to declare a missing generic destination. -/

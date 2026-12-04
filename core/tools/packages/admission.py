@@ -116,7 +116,28 @@ def native_facts(image):
     return {m["signature"]["name"]: [m["abi"],m["effects"]] for m in image["members"]}
 
 
-def admit(packages, compiler, compiler_id, store, work, stats):
+def declaration_versions(index, old, revision):
+    """Keep record field locations for diagnostics and consumers."""
+    def declarations(api):
+        return {k: v for k, v in api.items() if not k.startswith(("proc/", "impl/"))}
+
+    def layout(record):
+        return dict(record, fields=[dict(f, location=None) for f in record["fields"]])
+
+    new, prior = declarations(index), declarations(old.get("index", {}))
+    if new.keys() != prior.keys():
+        return revision, revision
+    located = old.get("structure_version", 0)
+    native = old.get("layout_version", located)
+    for k, v in new.items():
+        if v != prior[k]:
+            if not k.startswith("type/") or layout(v) != layout(prior[k]):
+                return revision, revision
+            located = revision
+    return native, located
+
+
+def admit(packages, compiler, compiler_id, store, work, stats, *, located):
     images = Images(store, work)
     index_stamp = [stamp(__file__), stamp(dependencies.__file__)]
     indices, installed, body_versions, structure = {}, {}, {}, {}
@@ -175,7 +196,6 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             updated = old
             index = old["index"]
             versions = old["versions"]
-            structure_version = old["structure_version"]
         else:
             queries = uses.keys() | {"native/" + n for n in observed}
             deps = visibility.imports(scope, queries)
@@ -263,17 +283,15 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             old_summaries = old.get("summaries", {})
             versions = {n: revision if n in changed_procs or old_summaries.get(n) != v else old_versions[n]
                         for n, v in summaries.items()}
-            def declarations(api):
-                return {k: v for k, v in api.items() if not k.startswith(("proc/", "impl/"))}
-            structure_version = (old.get("structure_version", 0) if
-                                 declarations(index) == declarations(old.get("index", {})) else revision)
+            layout_version, structure_version = declaration_versions(index, old, revision)
             opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
             updated = dict(opened=opened, inputs=inputs, files=files, index=index,
-                         structure_version=structure_version, versions=versions, summaries=summaries,
+                         structure_version=structure_version, layout_version=layout_version,
+                         versions=versions, summaries=summaries,
                          uses=uses, native_uses=observed, edges=edges, revision=revision)
             store.save("admission", p.key, encode(updated))
         indices[p.key] = index
-        structure[p.key] = structure_version
+        structure[p.key] = updated["structure_version" if located else "layout_version"]
         body_versions.update({n: [p.key, v] for n, v in versions.items()})
         return checked, reused, admitted, refreshed, updated
 
@@ -289,6 +307,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
             for (idx, _), (checked, reused, admitted, refreshed, state) in zip(batch, list(results)):
                 visibility.publish(idx, state)
+                images.files.update(state["files"])
                 stats["checked"].extend(checked)
                 stats["reused"].extend(reused)
                 stats["admitted_packages"].extend(admitted)

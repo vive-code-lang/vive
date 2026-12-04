@@ -47,9 +47,17 @@ theorem parameters_end (tuple) : Ends (Frame.Family.parameters tuple) := by
   resolve Total.After.expect
 
 private theorem qualified (symbol : String) : Ends (Frame.Family.qualified symbol) := by
-  intro base _
+  intro base term
+  have indexed : Total.After base (Frame.Family.indices symbol) := by
+    unfold Frame.Family.indices
+    have tail (n : String) := Total.After.referenceFields (base := base) term n
+    have adv (n : String) : Advances (referenceFields n) := by
+      intro s x t h
+      obtain ⟨_,fields,_⟩ := referenceFields_iff.mp h
+      exact fields.span
+    resolve Total.After.repeatedEnd, tail, adv
   unfold Frame.Family.qualified
-  resolve Total.After.expect
+  resolve indexed
 
 private theorem value : Ends Frame.Family.value := by
   intro base term

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
+import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Observe
@@ -665,11 +666,75 @@ private def Destination.expectedType : Destination → Compile (Option String)
     let declared ← if lexical then pure none else placeType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
 
-private def inferResultStorage (t : Token) (c : Callable) (args : Std.HashMap String String)
+/-- The selected arguments share one resident and one preflight.
+    Capture its index at the first selection, before any later effects. -/
+private structure Resident where
+  store : String
+  coordinate : Option String
+  index : String
+  elem : String
+  paths : List (String × List String) := []
+
+private def Resident.select (previous : Option Resident) (eval : Expr → Compile String)
+    (t : Token) (f : Source.Formal) (root index : Expr) (fields : List String) : Compile Resident := do
+  let place ← resolvePlace t root
+  let store := String.intercalate "." (place.root :: place.fields)
+  let coord := match index with
+    | .name n => some n.text
+    | .literal _ n => some (toString n)
+    | _ => none
+  let r ← match previous with
+    | some r =>
+      unless r.store == store && coord.isSome && r.coordinate == coord do
+        problem t "indexed edits must share a store and one named or literal index"
+      pure r
+    | none =>
+      let calls := (← get).calls
+      let some elem := (← fieldType? root).bind calls.residentType?
+        | problem t "expected editable indexed storage"
+      captureUse place.root .edit
+      let value ← eval index
+      let saved ← freshWord
+      emit index.site ["set",saved,value]
+      pure {store,coordinate := coord,index := saved,elem : Resident}
+  return {r with paths := (f.name,fields) :: r.paths}
+
+/-- Delegate projection and overlap checks to an ordinary call inside
+    the resident editor. Both exits must retain every input. -/
+private def Resident.invoke (r : Resident) (t : Token) (callee : Callable)
+    (actuals : List String) : Compile Unit := do
+  let formals := callee.frame.formals
+  if !callee.logical || formals.any (fun f => callee.mode f == .take) ||
+      !callee.failureResults.isEmpty || (← get).localCalls.contains t.text then
+    problem t "indexed edits require a logical procedure with retained inputs and success-only results"
+  let kept := (formals.zip actuals).filter fun (f,_) => (r.paths.lookup f.name).isNone
+  let mut row := "resident"
+  while formals.any (·.name == row) do row := row ++ "_"
+  let args := formals.map fun f => match r.paths.lookup f.name with
+    | some path => String.intercalate "." (row :: path)
+    | none => f.name
+  let entry := Source.Field.slot {name := row, type := some r.elem, live := true} ::
+    kept.map fun (f,_) => Source.Field.slot {f with type := f.type <|> callee.frame.resultType f.name}
+  let sig : Source.Signature := {entry,ok := ⟨true,callee.successResults.map (·.name)⟩,err := ⟨true,[]⟩}
+  let identity := String.intercalate "\n" (t.text :: args ++ sig.formals.map (fun f => f.type.getD "word"))
+  let suffix := "call_" ++ toString (← get).helpers.size
+  let worker ← internWorker "exchange" suffix (identity := identity) fun name parent => do
+    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+    let body := #[{site with content := .invoke ⟨t.text,Source.Call.parse args,.propagate⟩},
+                  {site with content := .text ["return","ok"]}]
+    return Source.Declaration.worker site name.declaration sig body
+  emit t.toSite (["edit.call",worker.target,r.store,r.index] ++ kept.map Prod.snd ++ ["?"])
+
+private def inferResultStorage (resident : Option Resident) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
   if c.typeParams.isEmpty then return c
   let mut evidence := #[]
   for f in c.inputs do
+    if let some r := resident then
+      if let some fields := r.paths.lookup f.name then
+        let ty ← liftM <| (← get).shapes.project r.elem fields
+        evidence := evidence.push (f,ty)
+        continue
     let name := args.get! f.name
     if let some ty ← placeType name then evidence := evidence.push (f,ty)
     else if name.front.isDigit then evidence := evidence.push (f,"word")
@@ -1112,7 +1177,8 @@ mutual
     let mut fresh := #[]
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
-    let (names,windows) ← Observe.group do
+    let (names,windows,resident) ← Observe.group do
+      let mut resident := none
       let mut names : Std.HashMap String String := {}
       let mut windows : Std.HashMap String String := {}
       let mut saved : Std.HashMap String String := {}
@@ -1140,6 +1206,13 @@ mutual
           i := i+1
           continue
         if mayEdit a then saved := {}
+        if mode == "edit" then
+          if let (.index root _ index,fields) := fieldPath arg then
+            discard <| callInputPlace? t callee f a.site root mode
+            resident := some (← Resident.select resident (word ·) t f root index fields)
+            names := names.insert f.name f.name
+            i := i+1
+            continue
         let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg (callee.inputHint f) none else pure none
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
@@ -1164,9 +1237,9 @@ mutual
           else if mode.isEmpty then hold arg v (edits > 0) else pure v
         names := names.insert f.name value
         i := i+1
-      return (names,windows)
+      return (names,windows,resident)
     let mut names := names
-    let callee ← inferResultStorage t callee names dests expected
+    let callee ← inferResultStorage resident t callee names dests expected
     let formals := callee.frame.formals
     let success := callee.successResults
     let mut destinations := #[]
@@ -1195,7 +1268,8 @@ mutual
     let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
-    if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
+    if let some r := resident then r.invoke t callee actuals.toList
+    else if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
     else
       let ok ← freshLabel
       let err ← freshLabel
@@ -1414,13 +1488,29 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
   emit t.toSite ["clear",value]
   return true
 
+private def assignment (allowUpdate := true) : Compile (Option Token × Expr) := do
+  let op ← if allowUpdate && (← get).logical.isSome && Logical.Layout.Line.updates.contains (← peek).text
+    then some <$> take else pure none
+  expect "="
+  return (op,← syntaxP Surface.expression)
+
+/-- Read the old value at the coordinates already evaluated for the write.
+    Preserve field tokens and source sites, including the root's projections. -/
+private def selectedAt (indices : Array String) : Expr → Nat → Expr
+  | .field base f, n => .field (selectedAt indices base n) f
+  | .index base site i, n =>
+    let idx := if i matches .literal .. then i
+      else .name (i.site.token indices[n-1]!)
+    .index (selectedAt indices base (n-1)) site idx
+  | e, _ => e
+
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
     from their current places and publish inside out, so refusal during
     descent or a nested exchange never publishes a partial element. -/
-private def storeIndexed (t : Token) : Compile Unit := do
+private def storeIndexed (t : Token) (base : Expr) : Compile Unit := do
   let root ← writablePlace t
   -- An explicit ? on an index uses the same refusal edge as an implicit one.
-  let mut lhs := Expr.name t
+  let mut lhs := base
   repeat
     lhs ← syntaxP (Surface.Parser.postfix (← get).cursor.logicalFrame lhs)
     let .propagate _ inner := lhs | break
@@ -1428,8 +1518,7 @@ private def storeIndexed (t : Token) : Compile Unit := do
   let some path ← indexedPath? lhs | problem t "expected an indexed place"
   let steps := path.steps
   let target := path.ty
-  expect "="
-  let rhs ← syntaxP Surface.expression
+  let (op,rhs) ← assignment
   let (indices,value) ← Observe.group do
     let mut lastEdit := 0
     for h : i in [:steps.size] do
@@ -1441,7 +1530,10 @@ private def storeIndexed (t : Token) : Compile Unit := do
         else holdBefore step.index src rhs
       indices := indices.push idx
     let value ← freshSlot target
-    expressionTo value rhs
+    let expr := match op with
+      | none => rhs
+      | some o => .binary o (selectedAt indices lhs indices.size) rhs
+    expressionTo value expr
     return (indices,value)
   expect ";"
   if steps[0]?.any (·.kind == "view") then
@@ -1454,16 +1546,25 @@ private def storeIndexed (t : Token) : Compile Unit := do
 
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
-def store : Compile Unit := do
-  let mut t ← name
+def store (field : Bool) : Compile Unit := do
+  let first ← if field then take else name
+  let mut t := first
+  let mut base := Expr.name t
   while (← peek).text == "." do
     let target := t.text ++ "." ++ (← peekAt 1).text
-    if (← placeType target).isNone then break
+    if !field && (← placeType target).isNone then break
     discard take
-    discard take
-    t := {t with text := target}
+    let part ← name
+    base := .field base part
+    t := {t with text := t.text ++ "." ++ part.text}
+  if field then
+    let (op,rhs) ← assignment
+    let dst ← if op.isSome then writablePlace t else resolve t.text
+    expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
+    expect ";"
+    return
   let ty := (← placeType t.text).getD "word"
-  if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t
+  if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t base
   let (root,carrier) ← viewRoot t
   let layout ← if ← accept "." then some <$> name else pure none
   let endian ← if layout.isSome && (← accept "(") then do
@@ -1471,14 +1572,19 @@ def store : Compile Unit := do
     expect ")"
     pure (some order)
     else pure none
+  let at_ ← peek
   expect "["
   let index ← syntaxP Surface.expression
-  expect "]"; discard <| accept "?"; expect "="
-  let rhs ← syntaxP Surface.expression
+  expect "]"; discard <| accept "?"
+  let (op,rhs) ← assignment endian.isNone
   let (endian,idx,v) ← Observe.group do
     let endian ← endian.mapM fun order => do hold order (← word order) (mayEdit index || mayEdit rhs)
     let idx ← holdBefore index (← word index) rhs
-    return (endian,idx,← word rhs)
+    let mut expr := rhs
+    if let some o := op then
+      let base := layout.map (Expr.field (.name t)) |>.getD (.name t)
+      expr := .binary o (selectedAt #[idx] (.index base at_.toSite index) 1) rhs
+    return (endian,idx,← word expr)
   expect ";"
   match layout with
   | some fmt =>

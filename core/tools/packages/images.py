@@ -69,6 +69,7 @@ class Images:
         self.store = store
         self.work = work
         self.units = {}
+        self.files = set()
         self.paths = {}
         self.sequence = 0
         self.lock = Lock()

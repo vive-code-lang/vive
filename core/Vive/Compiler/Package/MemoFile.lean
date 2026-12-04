@@ -33,9 +33,36 @@ termination_by lines.size - i
 
 def read (lines : Array String) := readFrom lines 0 {}
 
+/-- Read long keys in bulk and keep the line boundaries of `IO.FS.lines`. -/
+def splitLines (text : String) : Array String :=
+  Source.Rows.collectWith text (fun row =>
+    let s := row.slice.toString
+    some (if row.slice.stopPos.byteIdx < text.utf8ByteSize && s.back == '\r' then
+      s.dropRight 1 else s)) {} #[]
+
+/-- End each batch at a newline so code points and CR/LF pairs stay intact. -/
+def readChunks (next : IO ByteArray) : IO (Array String) := do
+  let append := fun (rows : Array String) bytes => do
+    let some text := String.fromUTF8? bytes | throw (IO.userError "invalid UTF-8 in admission memo")
+    return rows ++ splitLines text
+  let mut pending := ByteArray.empty
+  let mut rows := #[]
+  repeat
+    let chunk ← next
+    if chunk.isEmpty then break
+    match chunk.findIdx? (· == '\n'.toNat.toUInt8) with
+    | none => pending := pending ++ chunk
+    | some i =>
+      rows ← append rows (chunk.copySlice 0 pending pending.size (i+1))
+      pending := chunk.extract (i+1) chunk.size
+  append rows pending
+
+def readLines (path : System.FilePath) : IO (Array String) :=
+  IO.FS.withFile path .read fun h => readChunks (h.read (1024*1024))
+
 def load (file : Option String) : IO Contents := do
   let some path := file | return {}
-  IO.ofExcept (read (← IO.FS.lines path))
+  IO.ofExcept (read (← readLines path))
 
 inductive Packet where
   | retained (line : String) (omitBody : Bool)

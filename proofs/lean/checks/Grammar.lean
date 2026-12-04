@@ -36,7 +36,9 @@ run_cmd
     tot{n} +%= 1
   out = total"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "alias" alias .logical)
-  for invalid in ["out === 1","p.stamp += 1","xs[i] += 1"] do
+  for source in ["p.stamp += 1","xs[i].counter +%= 1"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "update" source .logical)
+  for invalid in ["out === 1","xs[i] &&= true"] do
     if (Grammar.recognize grammar "logical-line" "update" invalid .logical).isOk then
       throwError "recognized an unsupported compound assignment '{invalid}'"
 

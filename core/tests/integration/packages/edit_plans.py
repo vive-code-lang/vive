@@ -1,5 +1,6 @@
 """Observe native edits with shared callees and a dormant loop import."""
 import ctypes
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -19,6 +20,33 @@ def value(lib, name, n):
     call.argtypes, call.restype = (word, ctypes.POINTER(word)), ctypes.c_bool
     out = word(99)
     return call(n, out), out.value
+
+
+def field_locations(work):
+    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
+                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    source = work / "lib.vive"
+    body = """places: word
+private fn helper(n) -> y
+  return n
+record Part repr C index:word derive copy forget
+fn first(n) -> y = helper(n)?
+fn other(p:ref<Part>) -> x = p.index
+"""
+    def emit(cache, *flags):
+        out = work / "out"
+        info = json.loads(subprocess.check_output(
+            [driver, "package", "emit", work, "--cache", work / cache, "-o", out, *flags]))
+        return info["planned"], {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+
+    source.write_text(body)
+    emit("warm")
+    emit("warm", "--debug-info")
+    source.write_text(body.replace("helper(n) -> y\n  return n", "helper(n base) -> y\n  v = n +% base\n  return v")
+                      .replace("helper(n)?", "helper(n, 5)?"))
+    planned, files = emit("warm")
+    assert planned == ["vive_first"] and files == emit("cold")[1]
+    assert emit("warm", "--debug-info")[1] == emit("cold", "--debug-info")[1]
 
 
 def shared(work):
@@ -142,12 +170,15 @@ def checkouts(work):
     (other / "vive.toml").write_text((work / "vive.toml").read_text())
     (other / "lib.vive").write_text((work / "lib.vive").read_text().replace("add out out 1", "add out out 2"))
 
-    def emit(project):
+    def emit(project, dest="generated"):
         return json.loads(subprocess.check_output([driver, "package", "emit", project,
-                          "--cache", work/"cache", "-o", project/"generated"]))
+                          "--cache", work/"cache", "-o", project/dest]))
 
-    for project in (work, other):
-        emit(project)
+    with ThreadPoolExecutor() as pool:
+        _, first, second = pool.map(emit, (work, other, other), ("generated", "generated", "copy"))
+    assert first["units"] == second["units"]
+    for path in [*first["units"], "package.h"]:
+        assert (other/"generated"/path).read_bytes() == (other/"copy"/path).read_bytes()
     for project in (work, other):
         assert not emit(project)["optimized"]
 
@@ -202,6 +233,8 @@ def shared_targets(work):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
+        field_locations(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))

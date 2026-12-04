@@ -31,21 +31,12 @@ private theorem unchanged (h : Noncall op) : calls m ys bs (.step op y z) sym = 
   cases op <;> try rfl
   exact (h _ _ _ _ rfl).elim
 
-private theorem at_pc (d : AdmissionInstances.Dispatch) (bs : List (String × Ty)) (q : CheckedProc)
-    (hit : q.code[(pc : Nat)]? = some ins) :
-    ∃ f : ReadMap, f.Typed q.decl.slots.toArray ∧ (bindCalls d bs q).code[pc]? =
-      some (f.instruction (calls d.methods d.names bs ins (!q.decl.params.isEmpty))) := by
-  let fn := fun ins => calls d.methods d.names bs ins (!q.decl.params.isEmpty)
-  obtain ⟨f,ty,read_⟩ := SSA.build_typed_reads q.decl (q.code.map fn) d.signatures (fun _=>[]) pc
-  rw [Array.getElem?_map,hit] at read_
-  exact ⟨f,ty,read_⟩
-
 private theorem at_visit (d : AdmissionInstances.Dispatch) (bs) (q : CheckedProc) (live : Visited q.code pc) :
     Visited (bindCalls d bs q).code pc := by
   induction live with
   | entry => exact .entry
   | edge _ hit next ih =>
-    obtain ⟨_,_,read_⟩ := at_pc d bs q hit
+    obtain ⟨_,_,read_⟩ := AdmissionInstances.bindCalls_reads d bs q hit
     exact .edge ih read_ (by rwa [Typing.Allocation.successors_eq,selected_edges])
 
 private theorem retyped {a b : Proc} (h : b.slots = a.slots.map (fun s => {s with ty := s.ty.subst bs})) (i : Nat) :
@@ -62,7 +53,7 @@ private theorem binding (q x : CheckedProc) (d : AdmissionInstances.Dispatch) (b
   refine ⟨loc,retyped types,fun pc l=>at_visit d bs x (same ▸ l),?_⟩
   intro pc op y z hit ok
   rw [same] at hit
-  obtain ⟨f,ty,got⟩ := at_pc d bs x hit
+  obtain ⟨f,ty,got⟩ := AdmissionInstances.bindCalls_reads d bs x hit
   rw [unchanged ok] at got
   exact ⟨f,ty,got⟩
 

@@ -251,12 +251,43 @@ fn edit_buffer() -> result:word
   if try edit.call(replace_at, holder, 0, 0, 0, old)
     drop holder
     fail
-  edit.call(replace_at, holder, 0, 0, 9, result) ?
+  result = replace_at(edit holder[0], 0, 9)?
   drop holder
   return
   refused:
   drop items
   drop holder
+  fail
+
+private record StoreRow values:buffer<word> edits:word
+
+private fn insert(edit values:buffer<word>, edit edits:word, value:word) -> count:word
+  edits += 1
+  item = value
+  buffer.put values item ?
+  guard value != 0
+  return values.len
+
+private fn write_at(edit store:slots<StoreRow>, index value:word) -> count:word
+  i = index
+  return insert(edit store[i].values, edit store[i].edits, step(edit i, index, value)?)?
+
+fn resident_fields(index value:word) -> result:word
+  let store:slots<StoreRow>, values:buffer<word>
+  slots.init store 2 ?
+  on fail drop(store)
+  buffer.init values 1 ?
+  row = StoreRow(move values, 0)
+  slots.put store 0 row else refused
+  accepted = 0
+  if try invoke write_at(store,index,value,count)
+    accepted = count
+  slots.take store 0 row ?
+  result = accepted +% row.edits +% row.values.len
+  drop row, store
+  return
+  refused:
+  drop row
   fail
 
 private record Sample index:word value:f32 derive copy forget

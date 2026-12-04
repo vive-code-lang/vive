@@ -340,7 +340,7 @@ def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
     let source := ResidentSource.mk origin path (by simp [path,PlacePath.coordinates]) parsed
     let store := Indexed.Inputs.mk source (term origin.value).toInput (term_written origin.value)
       (term target).coordinates.toList (path_coordinates parsed)
-    replaceCell site p store
+    replaceCell @value site p store
     return true
   | _ => return false
 

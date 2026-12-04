@@ -235,8 +235,9 @@ def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
+    located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     images, indices, installed, body_versions, structure = admit(
-        packages, compiler, compiler_id, store, work, stats)
+        packages, compiler, compiler_id, store, work, stats, located=located)
     if args.action == "contract":
         header = images.header(root)
         query = dict(image=header, logical=header.get("logical", {}), entry=args.entry)
@@ -332,7 +333,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     prior = store.json("plan-reads", plan_key, {})
     # Breakpoints, loop profiles and bounds remarks use physical sites.
     # Keep a separate receipt for reports that share the ordinary native plan.
-    report_sites = not args.debug_info and (args.action == "loops" or bool(args.emit_dir))
+    report_sites = located and not args.debug_info
 
     def reads(names, sites=args.debug_info):
         versions = {n: body_versions.get(n) for n in names}
@@ -498,9 +499,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         sources["runtime"] = []
 
     if emit_only:
-        inputs = {str(p.path) for p in packages}
+        inputs = images.files | {str(p.path) for p in packages}
         for p in packages:
-            inputs.update(store.json("admission", p.key)["files"])
             if p.contract:
                 inputs.add(str(p.path.parent / p.contract))
         if args.locked:
@@ -639,11 +639,13 @@ def targets(args, root):
 
 
 def compile_project(args, packages, binary, compiler, outputs):
+    waited = 0
     while True:
         store = Store(args.cache, packages[-1].path, binary)
         try:
+            invoke = store.emitter(compiler) if args.action == "emit" else compiler
             with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
-                result, product = build(args, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])
+                result, product = build(args, packages, store, Path(tmp), invoke, [str(binary), stamp(binary)])
             expected = {kind: store.expected(kind, product) for kind in outputs}
             store.commit()
             if outputs:
@@ -654,10 +656,13 @@ def compile_project(args, packages, binary, compiler, outputs):
                     result["header"] = str(args.header)
             break
         except CacheRace:
+            waited += store.waited or 0
             continue
         finally:
             store.close()
     if args.action == "emit":
+        result["wait_seconds"] = waited
+        result["check_seconds"] -= waited
         # Retire our old inline definitions when exports disappear.
         for path in [args.output / "package-decls.h", *(args.output / "inline").rglob("*.h")]:
             if path.relative_to(args.output).as_posix() not in product and path.is_file():

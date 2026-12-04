@@ -73,6 +73,17 @@ the names between any explicit arguments. In
 the store supplies the first place. The caller supplies `value` and
 receives `old` by name.
 
+To call a function on fields of one resident, pass the fields directly.
+For example, `insert(edit store[i].values, edit store[i].edits, value)?`
+edits two fields of the same item. Use `edit store[i]` for the whole item.
+Vive evaluates the index once, at the first indexed edit. If several
+arguments select fields, repeat the same index name or integer literal.
+The [storage example](../core/tests/integration/objects/storage.vive)
+shows how the caller recovers both edits even when the function refuses.
+In `vive coverage`, `sourceResidentEdit` checks the generated resident
+adapter. The independent `sourceFramed` reader still requires an explicit
+`edit.call` and a named handler to check this call against its source.
+
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
@@ -95,6 +106,12 @@ record Cursor repr C
 
 The [record sorting example](../core/tests/integration/object_views/access.vive)
 uses an `order` group followed by a separate field.
+
+A [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)
+can use the same algorithm on a record and an indexed row. For example,
+`expand Count(total)` and `expand Count(rows[i])` substitute the selected
+place wherever the fragment uses its parameter. Each use reads the
+current index.
 
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
@@ -119,9 +136,16 @@ Assigning to a scalar value parameter changes the helper's copy. The scalar brid
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
 
 An assignment can follow several record fields. For example, with `edit b:Box`,
-`b.left.len = b.left.len +% b.left.capacity` updates the length in the
+`b.left.len +%= b.left.capacity` updates the length in the
 caller's record. The [nested field example](../core/tests/integration/source_forms/frame_places.py)
 starts at 13 with capacity 2 and returns 15.
+
+In an indented procedure, `rows[i].counter += 1` uses the declared type of
+`counter` and the same arithmetic rules as `+`. The indices are evaluated
+once, left to right. The old value is read before the right operand, so an
+invalid index skips that operand. See the [nested update](../core/tests/integration/object_views/access.vive).
+The independent `sourceFramed` reader records the original index expressions
+and reuses their evaluated coordinates for the read and write.
 
 <!-- vive:run -->
 ```sh

@@ -736,6 +736,13 @@ If an opaque worker’s contract rules out ordinary refusal, the caller can skip
 
 ## What the compiler reuses
 
+To build the same sources with several native toolchains, use one manifest
+path, Vive installation and cache for `package emit` or `vive.stage`.
+Each client can have its own output directory. If one client is already
+generating C, another that needs the same project waits and reopens the
+cache. Clients with current inputs can read concurrently. Separate
+checkouts have independent cache entries.
+
 Repeat a build with the same cache and inspect its JSON report. The default cache is `$XDG_CACHE_HOME/vive/packages` or `~/.cache/vive/packages`. Use `--cache DIR` to choose another. For a no-op build the driver can validate the output with a file stat and report `cache_hit`.
 
 | Report fields | What caused work |
@@ -750,10 +757,19 @@ Vive still reads the changed package and compares its resolved inputs.
 An editor compares the normalized inputs in memory. The build cache stores
 the same inputs as text. If an edit leaves their encoding unchanged, the
 driver keeps the existing copy in the database. It tracks dependencies
-by procedure and type name. An unchanged build skips admission.
+by procedure and type name. Changing only the source line of a record field
+preserves the native plan while debug builds and reports use the new
+location. An unchanged build skips admission.
+
+A cold build can check procedures with wide occupancy masks in parallel.
+It still reports the first error in declaration order. An edit reuses
+the saved frame for each matching procedure, with no need to schedule it
+on another thread.
 
 When checking a package resolves generic calls, the compiler uses the
 same concrete call graph to publish worker permissions and effects.
+An original procedure keeps its SSA graph if dispatch preserves the
+target and frame of every call in its body.
 Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.

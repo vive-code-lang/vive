@@ -17,6 +17,7 @@ abbrev word := ref "code-name"
 abbrev cell := ref "family-constant"
 def symbol := word ⋅ many (literal "." ⋅ ident)
 def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member
+def selection := literal "[" ⋅ Rule.alt word (.token "INT") ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
 def head := ident ⋅ paren (optional (ref "family-names"))
@@ -29,7 +30,7 @@ def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
 def values : Rules := [
   ("code-name", ident), ("code-name", ref "reserved-word"),
-  ("family-symbol", symbol), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
+  ("family-symbol", symbol ⋅ many selection), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 

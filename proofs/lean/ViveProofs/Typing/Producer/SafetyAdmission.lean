@@ -17,9 +17,7 @@ private theorem binds_gate (found : Parallel.hasGate q) : Parallel.hasGate (bind
   obtain ⟨i,hi,gate⟩ := Array.any_eq_true.mp found
   split at gate <;> try contradiction
   rename_i y z hit
-  let f := fun ins => calls d.methods d.names [] ins (!q.decl.params.isEmpty)
-  obtain ⟨m,_,r⟩ := SSA.build_typed_reads q.decl (q.code.map f) d.signatures (fun _ => []) i
-  rw [Array.getElem?_map,getElem?_pos q.code i hi,hit] at r
+  obtain ⟨_,_,r⟩ := bindCalls_reads d [] q (Array.getElem?_eq_some_iff.mpr ⟨hi,hit⟩)
   change (bindCalls d [] q).code[i]? = some (.step .joinStart y z) at r
   obtain ⟨h,eq⟩ := Array.getElem?_eq_some_iff.mp r
   exact Array.any_eq_true.mpr ⟨i,h,by rw [eq]⟩
