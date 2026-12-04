@@ -32,11 +32,11 @@ private theorem occupied {g : Typing.Env} (kind : (g.ty i).isTypedView) : i < g.
 
 /-- No further layout assumption is needed to recover the field or
     array selected by the type checker. -/
-theorem declaration (ok : Typing.Object g (.project dst src idx pr)) : Nonempty (Declaration g dst src pr) := by
+theorem declaration (typed : (g.ty dst).isTypedView) (ok : Typing.Object g (.project dst src idx pr)) : Nonempty (Declaration g dst src pr) := by
   obtain ⟨output, input, permission, exact_⟩ := ok
-  have bound := occupied output
+  have bound := occupied typed
   obtain ⟨a, from_, ty⟩ := view input
-  obtain ⟨b, to_, ty'⟩ := view output
+  obtain ⟨b, to_, ty'⟩ := view typed
   rw [ty, ty'] at permission exact_
   change (ObjectShape.projection g.records from_ to_ pr.path).toOption = some pr at exact_
   have result (action : Result Projection) (hit : action.toOption = some pr) : action = .ok pr := by
@@ -45,6 +45,40 @@ theorem declaration (ok : Typing.Object g (.project dst src idx pr)) : Nonempty 
   have borrowed : b → a := by cases a <;> cases b <;> simp [Ty.isExclusiveView] at *
   obtain ⟨_, s, route, resolved⟩ := resolved made
   exact ⟨⟨from_, to_, b, a, ty, ty', borrowed, bound, s, route, resolved⟩⟩
+
+structure ByteDeclaration (g : Typing.Env) (dst src : Nat) (pr : Projection) where
+  outer : Ty
+  parentMutable : Bool
+  input : g.ty src = .view parentMutable outer
+  output : (g.ty dst).isByteView
+  permission : (g.ty dst).isExclusiveView → parentMutable
+  place : dst < g.slots.size
+  member : ObjectShape
+  fields : List Nat
+  ty : Ty
+  resolution : ByteResolution g.records outer pr member fields ty
+
+theorem byteDeclaration (bytes : (g.ty dst).isByteView) (ok : Typing.Object g (.project dst src idx pr)) :
+    Nonempty (ByteDeclaration g dst src pr) := by
+  obtain ⟨_,input,permission,made⟩ := ok
+  obtain ⟨a,outer,parent⟩ := view input
+  rw [parent] at made permission
+  have bound : dst < g.slots.size := by
+    by_cases inside : dst < g.slots.size
+    · exact inside
+    simp only [Typing.Env.ty, Typing.Env.slot, getElem?_neg g.slots dst inside, Option.getD_none] at bytes
+    contradiction
+  have result : (ObjectShape.selectWindow g.records outer none pr.path).toOption = some pr := by
+    cases t : g.ty dst <;> rw [t] at bytes made <;> first | contradiction | exact made
+  cases h : ObjectShape.selectWindow g.records outer none pr.path <;> rw [h] at result
+  · contradiction
+  cases result
+  obtain ⟨_,s,keys,ty,route⟩ := byteResolved h
+  have edit : (g.ty dst).isExclusiveView → a := by
+    intro writable
+    have h := permission writable
+    cases a <;> first | rfl | contradiction
+  exact ⟨⟨outer,a,parent,bytes,edit,bound,s,keys,ty,route⟩⟩
 
 theorem Declaration.same (member : Declaration g dst src pr) (shape : ObjectShape.describes g.records s member.target) :
     s = member.element := Except.ok.inj ((generated shape).symm.trans member.resolution.destination)

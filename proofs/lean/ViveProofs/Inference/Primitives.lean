@@ -112,6 +112,12 @@ private theorem track_run (site : Site) (q : Problem) : track site q = .ok () (t
   unfold track tracked
   split <;> rfl
 
+theorem track_stable (ready : Ready q) (site : Site) :
+    ∃ z, track site q = .ok () z ∧ Change q z [] ∧ z.store = q.store := by
+  refine ⟨tracked site q,track_run ..,?_⟩
+  unfold tracked
+  split <;> exact ⟨Change.quiet ready rfl rfl rfl,rfl⟩
+
 private theorem tracked_locals (site : Site) (q : Problem) : (tracked site q).locals = q.locals := by
   unfold tracked
   split <;> rfl

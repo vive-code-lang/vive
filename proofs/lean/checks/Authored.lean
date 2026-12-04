@@ -62,3 +62,20 @@ run_cmd
   let src ← Vive.Source.load "../../core/std/linked_list.vive"
   let lib ← IO.ofExcept (discover src)
   discard <| IO.ofExcept (Linked.certify lib nested)
+  discard <| IO.ofExcept (Linked.mutating lib nested)
+  discard <| IO.ofExcept (Linked.lifecycle lib nested)
+  discard <| IO.ofExcept (Linked.filter lib nested)
+  let req ← IO.ofExcept (lib.query "list_pop_back" [nested])
+  let s ← IO.ofExcept (select req)
+  let cert ← IO.ofExcept (Closed.certify s)
+  let item := Vive.Core.Reference.Value.buffer 1 #[.owner 33 #[17]]
+  let list := Vive.Core.Reference.Value.record
+    [.indexed 1 #[none,some item],.owner 7 #[0,0,0,0],.word 2,.word 2,.word 2,.word 1]
+  let some out := cert.evaluate? {} {} #[some list,none] | throwError "failed to decode the occupied list"
+  let #[some (.record [.indexed 0 #[none,none],.owner 7 #[0,0,0,1],.word 0,.word 0,.word 2,.word 2]),
+        some (.buffer 1 #[.owner 33 #[17]])] := out.val.slots
+    | throwError "incorrect free chain or transferred nested owner"
+
+  let src ← Vive.Source.load "../../core/std/list_into_iter.vive"
+  let lib ← IO.ofExcept (discover src)
+  discard <| IO.ofExcept (Linked.consuming lib nested)

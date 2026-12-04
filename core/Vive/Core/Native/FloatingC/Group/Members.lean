@@ -91,7 +91,7 @@ def resume (ok : Bool) := if ok then b.call.yes else b.call.no
 abbrev Source := b.caller.request b.pc = some b.call
 
 abbrev wiring : Wiring.Layout :=
-  ⟨b.caller.worker.vars,b.caller.worker.address,b.call.args,b.call.site,b.callee.worker.params,b.callee.proc.decl⟩
+  ⟨b.caller.view.places,b.caller.worker.address,b.call.args,b.call.site,b.callee.worker.params,b.callee.proc.decl⟩
 
 abbrev kept (claims : List Transfers.Formal) (j : Nat) := (b.callee.key.1,j) ∈ claims
 

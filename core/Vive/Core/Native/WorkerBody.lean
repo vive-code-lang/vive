@@ -1,3 +1,4 @@
+import Vive.Core.BufferRepeat
 import Vive.Core.Native.Debug
 import Vive.Core.Native.LoopFma
 import Vive.Core.Native.LoopMemory
@@ -323,6 +324,25 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
   let prelude := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first]
   return e.sourceFunction declaration prelude (body.blocks ++ present body.auxiliary) exits
 
+-- Floating scalars are integer encodings. Inspect only initialized fields,
+-- never padding, and let the checked worker handle other representations.
+private partial def zeroProduct? (g : Checked) (t : Ty) (field : String) : Option String := do
+  if t.isScalar then return field ++ " == 0"
+  let .named name args := t | none
+  let r ← g.records.find? (·.name == name)
+  guard (!r.isHostOwned && !r.isHostView && r.cases.isEmpty && r.vtable.isEmpty)
+  let fields ← (r.fieldsAt args).zipIdx.mapM fun (f,i) =>
+    zeroProduct? g f.ty (field ++ ".f" ++ toString i)
+  guard (!fields.isEmpty)
+  return String.intercalate " && " fields
+
+private def Emitter.zeroRepeat? (e : Emitter) : Option String := do
+  let elem ← BufferRepeat.element? e.proc.decl
+  guard (!e.banked && !e.layout.layoutAllocator elem && !e.debugInfo.any (·.stepping))
+  let zero ← zeroProduct? e.graph elem (e.place 2)
+  return "  if (" ++ zero ++ ") return vv_buffer_zeroed(&" ++ e.place 0 ++ ", " ++
+    e.place 1 ++ e.layout.storeArgs elem ++ ");"
+
 def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (region : Option Region.Emission) : Result String := do
@@ -346,7 +366,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
       | .checked => w.prototype .checked "_checked" true
       | .full => w.prototype .full "_full"
       | .finite => w.prototype .finite "_finite"
-    let entry := region.toList.flatMap (fun r => r.dispatch frame) ++
+    let entry := frame.zeroRepeat?.toList ++ region.toList.flatMap (fun r => r.dispatch frame) ++
       (if body.variant == .ordinary then dispatch else [])
     let text ← frame.emitBody read code sites plans body signature entry
     definitions := definitions.push (if body.variant == .finite then
@@ -369,6 +389,8 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let root := e.place edit.root
   let index := e.place edit.index
   let (invalid,cell) ← match ← e.typeAt edit.root, edit.window with
+    | .array count elem, none =>
+      pure (index ++ " >= " ++ toString count, e.layout.typedCell elem root index)
     | .slots elem, none =>
       pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")",
         e.layout.typedCell elem root index)

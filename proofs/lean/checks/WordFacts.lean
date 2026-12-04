@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
+import Vive.Core.Optimize.Pipeline
 import ViveProofs.Optimization.WordFacts.Physical.Invocation
 
 open Vive.Core
@@ -21,3 +23,15 @@ run_cmd
     if v == .literal 65 then .literal 64 else v
   if (inspect (retention p .unrestricted) {c with params := altered}).isOk then
     throwError "accepted an altered incoming shift count at the join"
+
+  -- The nested coefficient worker transforms four different constants
+  -- at four call sites. Its returns feed a later worker inside a loop.
+  let p ← Vive.Compiler.load "../../core/tests/fixtures/media/planar.vive"
+  let root := "planar_band"
+  let (chosen,_) ← IO.ofExcept (p.reachableNamed root)
+  let opt ← IO.ofExcept (Optimizer.run chosen root)
+  let args := (Optimizer.wordInputs opt.graph root opt.effects {}).arguments
+  discard <| IO.ofExcept (inspectProgram opt.graph root args true)
+  let altered := fun n => if n == "sws_yuv_rgb" then (args n).set! 5 (some 89831) else args n
+  if (inspectProgram opt.graph root altered true).isOk then
+    throwError "accepted a different coefficient after nested helper returns"

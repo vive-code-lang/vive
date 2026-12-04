@@ -54,7 +54,7 @@ theorem dependency (w : Workers) (q : CheckedProc) (n : String) : n ∈ Layout.d
   simp [Layout.deps,dependencies,Dependency,Environment.calls_iff]
 
 theorem child (h : Layout.Derived l p es trust summary objects archive closed selection) :
-    Contents.Child l o copies root n k ↔ ¬Contents.Cut l copies root n ∧ Dependency l.workers.graph (Contents.localBody l o n) k := by
+    Contents.Child l o copies root n k ↔ ¬Contents.Cut l o copies root n ∧ Dependency l.workers.graph (Contents.localBody l o root n) k := by
   rw [Contents.Child,h.deps,dependency]
 
 private theorem defined (h : Environment.Requires g n bit) : ∃ q ∈ g.procs, q.decl.name = n := by

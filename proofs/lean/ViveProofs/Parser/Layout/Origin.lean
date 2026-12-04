@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Calls.Preservation
-import ViveProofs.Grammar.Lexer.Scanning
+import ViveProofs.Grammar.Lexer.Silent
 import ViveProofs.Parser.Layout.Static.Sites
 import ViveProofs.Parser.Layout.Static.Levels
 import ViveProofs.Parser.Layout.Static.Total
@@ -25,7 +25,8 @@ inductive Input (h : Header) (path source : String) (firstLine : Nat) : Array To
   | physical (whole : h.expression.isEmpty = true) (tokens : Array Token)
       (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList)) :
       Input h path source firstLine tokens
-  | inline (whole : h.expression.isEmpty ≠ true) : Input h path source firstLine (inlineBody h).toArray
+  | inline (whole : h.expression.isEmpty ≠ true) (trivia : Grammar.Lexer.Silent true source.toList) :
+      Input h path source firstLine (inlineBody h).toArray
 
 theorem Input.marker (h : Input header path source firstLine raw) : EndMarker raw := by
   cases h with
@@ -87,11 +88,42 @@ theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result �
 def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Codes) (tokens : Array Token) :=
   ∃ raw, Input h path source firstLine raw ∧ Prepared path codes raw tokens
 
+theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
+    h.body path source firstLine codes = .ok out ↔ Grammar.Lexer.Silent true source.toList ∧
+      Prepared path codes (inlineBody h).toArray out := by
+  simp only [Frame.Logical.Header.body,if_neg ne,bind_result,←expression_iff]
+  constructor
+  · rintro ⟨ts,scan,body⟩
+    split at body
+    · contradiction
+    · rename_i few; exact ⟨Grammar.Lexer.silent_iff.mp ⟨ts,scan,by omega⟩,body⟩
+  · rintro ⟨silent_,body⟩
+    obtain ⟨ts,scan,few⟩ := (Grammar.Lexer.silent_iff (path:=path) (line:=firstLine)).mpr silent_
+    exact ⟨ts,scan,by simpa [Nat.not_lt.mpr few] using body⟩
+
+theorem extra_after_inline {source : String} (h : Header) (inline_ : h.expression.isEmpty ≠ true)
+    (scan : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok (x::y::rest))) :
+    Grammar.Lexer.Located true (.atPosition firstLine 1) source.toList x ∧
+      h.body path source firstLine codes = failAt path x.toSite "S_SYNTAX" "unexpected indented text after an inline body" := by
+  have loc := scan.locations
+  have found := (loc.tokens.2 x (by simp)).2
+  have read : lexFrame path source firstLine = .ok (x::y::rest).toArray := Grammar.Lexer.lexMixed_ok_iff.mpr scan
+  refine ⟨found,?_⟩
+  rw [Frame.Logical.Header.body,read]
+  simp [bind,Except.bind,inline_]
+
+theorem malformed_body {source : String} (h : Header)
+    (scan : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.error msg)) :
+    h.body path source firstLine codes = .error msg := by
+  have read : lexFrame path source firstLine = .error msg := Grammar.Lexer.lexMixed_error_iff.mpr scan
+  rw [Frame.Logical.Header.body,read]
+  rfl
+
 theorem body_iff (h : Header) : h.body path source firstLine codes = .ok result ↔
     Body h path source firstLine codes result := by
-  simp only [Frame.Logical.Header.body,Body]
+  unfold Body
   by_cases empty : h.expression.isEmpty = true
-  · simp only [if_pos empty,bind_result,lexFrame,Grammar.Lexer.lexMixed_ok_iff,prepare_iff]
+  · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,lexFrame,Grammar.Lexer.lexMixed_ok_iff,prepare_iff]
     constructor
     · rintro ⟨ts,read,prepared⟩
       exact ⟨ts,.physical empty ts read,prepared⟩
@@ -99,13 +131,13 @@ theorem body_iff (h : Header) : h.body path source firstLine codes = .ok result 
       cases read with
       | physical _ _ read => exact ⟨ts,read,prepared⟩
       | inline ne => contradiction
-  · simp only [if_neg empty,expression_iff]
+  · rw [inline_iff h empty]
     constructor
-    · intro done; exact ⟨_,.inline empty,done⟩
+    · rintro ⟨trivia,done⟩; exact ⟨_,.inline empty trivia,done⟩
     · rintro ⟨ts,read,prepared⟩
       cases read with
       | physical e _ _ => contradiction
-      | inline => exact prepared
+      | inline _ trivia => exact ⟨trivia,prepared⟩
 
 /-- Association of the logical output names with the declaration
     whose physical/inline body was selected. -/

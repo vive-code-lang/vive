@@ -42,7 +42,7 @@ def Tree.demands (query : Demand σ) : Tree σ → List (Demand σ)
       | _ => []
     calls ++ next.demands {query with before := m, state := h}
 
-private theorem itemName (eq : Exchange.replace i a b = some r) : r.name = .item i := by
+theorem itemName (eq : Exchange.replace i a b = some r) : r.name = .item i := by
   cases a with
   | none => contradiction
   | some val =>

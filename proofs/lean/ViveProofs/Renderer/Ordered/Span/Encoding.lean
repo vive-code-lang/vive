@@ -16,9 +16,7 @@ def arguments (s : Loops.Span) (base count extent : UInt64) : Arguments :=
 def encodable (s : Loops.Span) :=
   s.width < 2^64 ∧ s.scale.natAbs < 2^64 ∧ s.offset.natAbs < 2^64 ∧ s.step.natAbs < 2^64
 
-theorem restore (d : Int) (fits : d.natAbs < 2^64) : signed (d < 0) d.natAbs.toUInt64.toNat = d := by
-  rw [UInt64.toNat_ofNat_of_lt' fits,signed]
-  cases d <;> simp <;> omega
+export Runtime (restore)
 
 theorem describes (s : Loops.Span) (valid : encodable s) (base count extent : UInt64) :
     Describes (arguments s base count extent) s :=

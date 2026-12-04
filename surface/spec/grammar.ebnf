@@ -63,14 +63,14 @@ family-parameters = IDENT | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ family-constant, { ",", family-constant } ], ")" ;
-(* Brackets delimit a table. Its physical lines contribute NEWLINE,
-   and the first line after the table resumes the header's indentation. *)
-family-rows = "[", [ family-row, { ",", family-row } ], "]"
+(* Within a literal table, breaks after "[" and before "]" contribute
+   NEWLINE. Other breaks between items and their tokens are whitespace.
+   A declaration continues when "[" ends its opening physical line. *)
+family-rows = "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
-family-lines = family-line-row, { ",", [ NEWLINE ], family-line-row } ;
-family-line-row = family-constant | "(", family-constant, { ",", [ NEWLINE ], family-constant }, ")" ;
+family-lines = family-row, { ",", family-row } ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)

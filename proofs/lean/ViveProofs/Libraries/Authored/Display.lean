@@ -35,12 +35,28 @@ def demand : Demand → String
   | .fresh k n => "new "++kind k++"("++scalar n++")"
   | .grow s n => "reserve("++s.name++", "++scalar n++")"
   | .shrink s n => "shrink("++s.name++", "++scalar n++")"
+def edit : Mutation.Edit → String
+  | .write => "write" | .occupy => "fillSlot" | .vacate => "takeSlot"
+  | .push => "push" | .pop => "pop" | .replace => "replace" | .swap => "swap"
+def update (op : Mutation.Edit) (src : String) (i : Scalar) (v : String) :=
+  let fields := match op with
+    | .vacate => [src,scalar i] | .push => [src,v] | .pop => [src] | _ => [src,scalar i,v]
+  edit op ++ "(" ++ String.intercalate ", " fields ++ ")"
+mutual
 def item : Object → String
   | .arg name => "value("++name++")"
   | .source s => form s.kind++"("++s.name++")"
   | .item s i => s.name++"["++scalar i++"]"
   | .part s a n | .wordPart s a n | .bytePart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
   | .acquired d id => if d.creates=0 then demand d else demand d ++ s!" at owner(next+{id})"
+  | .bits n => scalar n
+  | .ref v => "&"++item v
+  | .record fs => "record("++String.intercalate ", " (fields_ fs)++")"
+  | .revised k src i v => (update k (item src) i (item v))++".table"
+  | .removed k src i v => (update k (item src) i (item v))++".item"
+def fields_ : Members → List String
+  | .nil => [] | .cons v vs => item v :: fields_ vs
+end
 mutual
 def token : Term → String
   | .word (.lit n) => toString n | .word (.ref n) => scalar n
@@ -60,6 +76,7 @@ def test : Question → String
   | .range s i n | .fits s i n => "inside("++s.name++", "++scalar i++", "++scalar n++")"
   | .has s i => "present("++s.name++", "++scalar i++")"
   | .empty s => "empty("++s.name++")"
+  | .edit d => (update d.edit (item d.table) d.position (item d.incoming))++".ok"
   | .admit past d => "allowed("++demand d++(if past.isEmpty then ")" else ", after ["++String.intercalate ", " (past.map action)++"])")
 def fields (xs : Fields) := Vive.JsonOutput.encode (xs.map (Option.map token))
 def result : Tree Outcome → Json

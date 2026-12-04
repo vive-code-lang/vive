@@ -59,8 +59,10 @@ def resolve (root : Path) (shape : Body) (scope : Scope) (p : Path) : Option Mem
 
 def Layout.width (l : Layout) (member : Member) : Option Nat := do
   if member.position == .root then return l.size
-  let .scalar atom := member.body | none
-  return atom.width
+  match member.body with
+  | .scalar atom => return atom.width
+  | .loop n stride _ => return n * stride
+  | .fields _ => none
 
 inductive Storage where
   | flag

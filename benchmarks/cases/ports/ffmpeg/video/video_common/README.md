@@ -4,7 +4,7 @@ The [C++](ranges.hpp) and [Rust](ranges.rs) helpers check the memory ranges pass
 
 ## QOI packets and expected pixels
 
-Each pair contains the first 12 rows of a 128 × 96 RGBA image. Stock FFmpeg 8.1.1 encoded those rows as a 128 × 12 QOI packet. The raw file holds the 6,144 bytes the decoder should return. [Original pixel generator](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/upstream/qoi_timing.py) · [Capture script at the frozen revision](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/cases/ports/ffmpeg/video/video_common/fixtures.py)
+Each pair contains the first 12 rows of a 128 × 96 RGBA image. Stock FFmpeg 8.1.1 encoded those rows as a 128 × 12 QOI packet. The raw file holds the 6,144 bytes the decoder should return. [Original pixel generator](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/upstream/qoi_timing.py) · [Capture script at the frozen revision](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/cases/ports/ffmpeg/video/video_common/fixtures.py)
 
 | Image | Encoded packet | Decoded pixels |
 | --- | --- | --- |

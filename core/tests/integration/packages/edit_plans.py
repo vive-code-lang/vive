@@ -185,10 +185,27 @@ end
     assert bounds() == {"sites@1/lib.vive:10"}
 
 
+def shared_targets(work):
+    (work / "vive.toml").write_text('[package]\nname="targets"\nversion="1"\n'
+                                    '[exports]\nanswer="vive_program"\n[bin]\nanswer="answer"\n')
+    source, binary = work / "lib.vive", work / "answer"
+    args = [work, "--cache", work / "cache"]
+    program = [driver, "build", *args, "--bin", "answer", "-o", binary]
+    source.write_text("fn answer() -> status:word = 27\n")
+    subprocess.check_output([driver, "build", *args, "--kind", "static", "-o", work / "lib.a"])
+    assert not json.loads(subprocess.check_output(program))["optimized"]
+    # Inspecting loops updates the library plan without rendering its new body.
+    source.write_text("fn answer() -> status:word = 37\n")
+    subprocess.check_output([driver, "package", "loops", *args])
+    subprocess.check_output(program)
+    assert subprocess.run([binary]).returncode == 37
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))
         checkouts(Path(tmp))
         report_sites(Path(tmp))
+        shared_targets(Path(tmp))
     print("Shared specialization, propagated refusal and changed loop imports passed.")

@@ -119,11 +119,12 @@ private theorem object {rs : List Record} (valid : Valid rs .object t) :
     cases h : rs.find? (·.name == n) <;> simp only [h] at made
     · contradiction
     rename_i r
-    by_cases repr_ : r.reprC
+    by_cases repr_ : r.isCProduct
     · simp only [repr_,if_true,pure_bind] at made
       obtain ⟨_,all,_⟩ := Result.bind_ok made
       refine ⟨(r.fieldsAt ts).map Field.ty,?_,?_⟩
-      · simp [Duty.children,findDecl?_eq,h,repr_,guard]
+      · have declared : r.reprC := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp repr_).1).1
+        simp [Duty.children,findDecl?_eq,h,declared,guard]
       intro u mem
       obtain ⟨f,hf,rfl⟩ := List.mem_map.mp mem
       obtain ⟨_,_,read_⟩ := mapM_member all hf

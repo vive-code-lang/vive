@@ -8,6 +8,25 @@ def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
   if actual != required && !(actual == .view .mutableBytes && required == .view .bytes) then
     atSite s "S_VIEW" "argument requires the declared view capability"
 
+def checkValue (arg : Expr) (required : Option Ty) (mode : ParamMode) : Solve Unit := do
+  match required with
+  | some ty =>
+    if (← get).env.isResource ty then
+      unless (arg matches .name _) || (mode == .take && (arg matches .call .. | .propagate ..)) do
+        atSite arg.site "S_RESOURCE" "a retained owner argument must name its binding"
+      if mode == .value then atSite arg.site "S_RESOURCE" "owner inputs require an explicit access mode"
+  | none =>
+    if let .call name _ := arg then
+      let q ← get
+      if let some callee := q.signatures[name.text]? then
+        if (← typeOf callee.result).any q.env.isOutcome then atSite arg.site "S_TYPE" "outcome arguments require a determined private parameter contract"
+    if let .name t := arg then
+      let loc ← lookup t
+      if let some ty ← typeOf loc.var then
+        if ty matches .host _ then atSite t.toSite "S_SIGNATURE" "host helper inputs require explicit annotations"
+        if ty matches .view _ | .hostSlice _ then atSite t.toSite "S_VIEW" "incoming views require an explicit parameter contract"
+        if (← get).env.isResource ty then atSite t.toSite "S_RESOURCE" "owner arguments require an explicit access mode"
+
 /-- Choose the argument's value or place elaboration from the formal parameter. -/
 @[inline] def argument (arg : Expr) (formal : Var) (mode : ParamMode)
     (value place : Solve Var) : Solve Unit := do
@@ -22,25 +41,35 @@ def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
     unless (← lookup t).parameter do atSite arg.site "S_VIEW" "captured host views cannot be helper actuals"
     if (← typeOf v).isNone then atSite arg.site "S_SIGNATURE" "host helper inputs require explicit host annotations"
     specify arg.site v (.host n)
-  | some ty =>
-    if (← get).env.isResource ty then
-      unless (arg matches .name _) || (mode == .take && (arg matches .call .. | .propagate ..)) do
-        atSite arg.site "S_RESOURCE" "a retained owner argument must name its binding"
-      if mode == .value then atSite arg.site "S_RESOURCE" "owner inputs require an explicit access mode"
+  | required =>
+    checkValue arg required mode
     discard value
     stored arg
-  | none =>
-    if let .call name _ := arg then
-      let q ← get
-      if let some callee := q.signatures[name.text]? then
-        if (← typeOf callee.result).any q.env.isOutcome then atSite arg.site "S_TYPE" "outcome arguments require a determined private parameter contract"
-    if let .name t := arg then
-      let loc ← lookup t
-      if let some ty ← typeOf loc.var then
-        if ty matches .host _ then atSite t.toSite "S_SIGNATURE" "host helper inputs require explicit annotations"
-        if ty matches .view _ | .hostSlice _ then atSite t.toSite "S_VIEW" "incoming views require an explicit parameter contract"
-        if (← get).env.isResource ty then atSite t.toSite "S_RESOURCE" "owner arguments require an explicit access mode"
-    discard value; stored arg
+
+abbrev Roots := Std.HashMap String Ty
+
+/-- Exclusive and word-span inputs must use different roots.
+    Read-only byte views may share an incoming root. -/
+def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : Solve Roots := do
+  let some ty := type? | return roots
+  unless ty matches .view _ | .host _ do return roots
+  let root := match arg with | .name n | .window (.name n) .. => some n | _ => none
+  let some name := root | return roots
+  if let some previous := roots[name.text]? then
+    unless ty == .view .bytes && previous == .view .bytes do
+      atSite call.toSite "S_VIEW" "exclusive or word-span arguments require distinct incoming roots"
+  return roots.insert name.text ty
+
+@[specialize] def procedure (t : Token) (args : Array Expr) (f : Signature)
+    (value : (a : Expr) → a ∈ args → Option Var → Solve Var)
+    (place : (a : Expr) → a ∈ args → Solve Var) : Solve Var := do
+  if f.params.size != args.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {f.params.size} arguments"
+  let mut roots : Std.HashMap String Ty := {}
+  for _mem : a in args, (_,p,mode) in f.params do
+    argument a p mode (value a _mem (some p)) (place a _mem)
+    roots ← reserve t a roots (← typeOf p)
+  modify fun st => {st with calls := st.calls.insert t.text}
+  note t.toSite f.result (some (.procedure t.text))
 
 /-- Each actual is read from this occurrence's argument list. The two
     readers differ on borrowed inputs and immediate byte projections. -/
@@ -113,20 +142,6 @@ def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
       if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"
       if ty?.any q.env.isOutcome then atSite t.toSite "S_TYPE" s!"{t.tagName} is not an alternative of the expected outcome"
     atSite t.toSite "S_NAME" s!"unknown function {t.text}"
-  | .procedure f =>
-    if f.params.size != args.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {f.params.size} arguments"
-    let mut roots : Std.HashMap String Ty := {}
-    for _mem : a in args, (_,p,mode) in f.params do
-      argument a p mode (value a _mem (some p)) (place a _mem)
-      if let some provided ← typeOf p then
-        if provided matches .view _ | .host _ then
-          let token? := match a with | .name n | .window (.name n) .. => some n | _ => none
-          if let some n := token? then
-            if let some previous := roots[n.text]? then
-              unless provided == .view .bytes && previous == .view .bytes do
-                atSite t.toSite "S_VIEW" "exclusive or word-span arguments require distinct incoming roots"
-            roots := roots.insert n.text provided
-    modify fun st => {st with calls := st.calls.insert t.text}
-    note t.toSite f.result (some (.procedure t.text))
+  | .procedure f => procedure t args f value place
 
 end Vive.Surface.Elaboration.Calls

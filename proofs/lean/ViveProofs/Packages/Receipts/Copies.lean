@@ -38,11 +38,15 @@ theorem Optimization.explicit (left : Layout.Derived l p es trusted sums obj pub
     (right : Layout.Derived r q es' trust' sums' obj' pub' closed' sel')
     (old : l.localImports root) (new : r.localImports root)
     (cost : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries → (Copyable l n ↔ Copyable r n))
-    (calls : o.inlineCalls → ∀ n ∈ u.bodies, substituted l n = substituted r n) : Optimization l r o root u := by
+    (sources : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries →
+      o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]! =
+        o.external r.workers.byName[root]!.decl.origin r.workers.byName[n]!)
+    (calls : o.inlineCalls → ∀ n ∈ u.bodies, substituted l o root n = substituted r o root n) : Optimization l r o root u := by
   by_cases on : o.optimize
   · refine ⟨fun _ => old.trans new.symm,fun n hit => ?_,?_,calls⟩
     · simp only [WorkerRecipe.copies,Placement.copies,old,new,on,Bool.true_and,↓reduceIte]
-      exact Bool.eq_iff_iff.mpr ((copyable left).trans ((cost n hit).trans (copyable right).symm))
+      have same := Bool.eq_iff_iff.mpr ((copyable left).trans ((cost n hit).trans (copyable right).symm))
+      rw [same,sources n hit]
     · simp [WorkerRecipe.examined,Placement.copies,old,new,on]
   · exact Optimization.plain (by simpa using on)
 

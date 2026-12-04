@@ -29,15 +29,20 @@ def lexical_imports(work):
     assert json.loads(restored) == {'status':'ok','result':83}
 
 
-def imported_state_names(work):
+def imported_marker_names(work):
     (work / 'provider.vive').write_text("""module provider;
 pub type fresh = word;
 pub type root = word;
+pub type vacant = word;
 """)
     app = work / 'carry.vive'
     app.write_text("""import provider.vive
 import publication
 import transaction
+record Row payload:vacant
+proc untouched in item:array<vacant,2> pending:vacant ok = pending:vacant err =
+  return ok
+end
 proc carry in x:fresh y:root @txn:fresh @pub:root ok x:fresh y:root @txn:fresh @pub:root err =
   return ok
 end
@@ -139,7 +144,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
         lexical_imports(work)
-        imported_state_names(work)
+        imported_marker_names(work)
         ordinary(work)
         iteration(work)
         consumed_anchors(work)

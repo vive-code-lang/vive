@@ -55,7 +55,7 @@ theorem row_grant (sig : FrameShape d ins outs) (args : Supplied ins xs) (fit : 
     | some slot =>
       simp [hit,Bool.and_assoc] at req
       obtain ⟨_,_,role⟩ := frame_slot sig hit
-      have lo : i < ins.length := of_decide_eq_true (role.entry.symm.trans req.1)
+      have lo : i < ins.length := of_decide_eq_true (role.entry.symm.trans (by simp_all))
       have n := frame_size args (show Fit outs none from fun _ bad => by contradiction)
       have hi : i < (packet ins outs xs none).size := by simp only [n,List.length_append]; omega
       rw [Ambient.Leaves.retained args lo,getElem?_pos (packet ins outs xs none) i hi,getElem!_pos (packet ins outs xs none) i hi]
@@ -80,3 +80,4 @@ theorem supplies_values (known : Native.FloatingC.Hosted.Source p) (env : Enviro
     exact row_grant (sh _ List.mem_cons_self) valid fit
 
 end ViveProofs.Renderer.Floating.Hosted
+

@@ -27,7 +27,7 @@ def Wrapper (l : Placement) (e : Export) := Header l e ∧ Storage l.workers.gra
 def Host (l : Placement) (o : RecipeOptions) (e : Export) :=
   if l.hostDefinition e then Worker l o (HostRecipe.root l e) else Wrapper l e
 
-private theorem storage (requests : ∀ b, b ∈ bs ↔ bodies b) :
+theorem storage (requests : ∀ b, b ∈ bs ↔ bodies b) :
     (∃ rs, recordsFor g (WorkerRecipe.types bs) = .ok rs) ↔ Storage g bodies := by
   have cond (ts : List Ty) : WorkerRecipe.types bs ⊆ ts ↔ ∀ b, bodies b → ∀ s ∈ b.decl.slots, s.ty ∈ ts := by
     constructor
@@ -48,19 +48,22 @@ private theorem after {source : Result α} {rest : α → Result β} (ran : sour
 
 variable {l : Placement} {o : RecipeOptions} {n : String} {e : Export}
 
+theorem stored (scan : l.gather o (WorkerRecipe.copies l o n) (WorkerRecipe.examined l o n) n = .ok d) :
+    ∀ b, b ∈ d.value.bodies.toList ↔ Stored l o n b := by
+  obtain ⟨order,needed,_,loaded⟩ := Contents.gathered scan
+  intro b
+  simp only [loaded.bodies,List.map_map,List.mem_map,needed.exact,Stored]
+  rfl
+
 theorem worker_iff : (∃ row, buildWorker l o n = .ok row) ↔ Worker l o n := by
   obtain ⟨d,scan⟩ := Contents.finishes l o (WorkerRecipe.copies l o n) (WorkerRecipe.examined l o n) n
-  obtain ⟨order,needed,_,loaded⟩ := Contents.gathered scan
-  have rows (b : Body) : b ∈ d.value.bodies.toList ↔ Stored l o n b := by
-    simp only [loaded.bodies,List.map_map,List.mem_map,needed.exact,Stored]
-    rfl
-  have choice := storage (g := l.workers.graph) rows
+  have choice := storage (g := l.workers.graph) (stored scan)
   unfold buildWorker
   unfold WorkerRecipe.copies WorkerRecipe.examined at scan
   rw [after scan,made]
   exact choice
 
-private theorem wrapped (ran : l.inlineBodies e = .ok bs) :
+theorem wrapped (ran : l.inlineBodies e = .ok bs) :
     ∀ b, b ∈ HostRecipe.wrapper l e :: bs ↔ Wrapped l e b := by
   have ok := HostRecipe.header_iff.mp ran
   intro b

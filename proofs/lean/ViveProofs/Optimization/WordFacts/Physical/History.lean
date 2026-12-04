@@ -30,7 +30,7 @@ private theorem scheduled {p : CheckedProc} {pc : Nat} (site : p.code[pc]? = som
 private theorem denial (h : MayDeny op) : ¬relevant op ∧ op.canTakeFailure := by
   cases h <;> exact ⟨by simp [relevant],rfl⟩
 
-private theorem localStep (step : CallFrame.Step plan q policy pc s dst t) : Step plan q pc s dst t := by
+theorem localStep (step : CallFrame.Step plan q policy pc s dst t) : Step plan q pc s dst t := by
   cases step with
   | jump atPC => exact jump atPC
   | op atPC raw => exact actual atPC raw

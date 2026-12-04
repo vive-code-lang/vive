@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Service.Product
+import Vive.Compiler.Service.Worker.Orders
 import ViveProofs.Surface.Frontend
 
 /-!
@@ -34,5 +34,25 @@ theorem Interpreted.reference {s : Surface.Selected p src catalog "main"} (cert 
     (selected : Vive.Compiler.Service.flags? p args = some flags) :
     Vive.Compiler.reference p args = (RunOptions.parse {} flags >>= fun cfg => run s.whole.meaning cfg) :=
   cert.built.source_reference cert.interpreted selected
+
+/-- A retained source report reaches the complete parsed C model
+through the linked graph selected by the public compiler. -/
+theorem Interpreted.worker {s : Surface.Selected p src catalog "main"} (cert : Interpreted s trusted opts)
+    {α : Type} {e : Vive.Compiler.Service.Worker.Engine α}
+    (native : Vive.Compiler.Service.Worker.Certificate cert.built e)
+    (ran : run s.whole.meaning cfg = .ok text) (env : native.body.environment = false ∨ environment = true) :
+    ∃ report, Vive.C.Service.Report.decode text = .ok report ∧
+      ∀ n ≥ Vive.Compiler.Service.Worker.fuel, native.execute environment cfg n = .ok (Vive.C.Service.Response.ordinary true report) :=
+  native.reported ((cert.interpreted cfg).symm.trans ran) env
+
+/-- The emitted service publishes the source report on every schedule
+covered by its native order certificate, at every budget from the
+first observed completion onward. -/
+theorem Interpreted.schedules {s : Surface.Selected p src catalog "main"} (cert : Interpreted s trusted opts)
+    (native : Vive.Compiler.Service.Worker.Orders cert.built) (chosen : native.Offered ticks)
+    (ran : run s.whole.meaning cfg = .ok text) (env : native.image.body.environment = false ∨ environment = true) :
+    ∃ report k, Vive.C.Service.Report.decode text = .ok report ∧
+      ∀ n ≥ k, native.execute ticks environment cfg n = .ok (Vive.C.Service.Response.ordinary true report) :=
+  native.reported chosen ((cert.interpreted cfg).symm.trans ran) env
 
 end ViveProofs.Optimization.Service

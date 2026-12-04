@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CLayout.Requirements
-import Vive.Core.Requirements.Permissions
+import Vive.Core.CLayout.HostObjects
 import Vive.Analysis.Postorder.Transport
 import Vive.HostView.Schema.Selection
 
@@ -26,30 +25,22 @@ theorem Resolved.part (h : Resolved p roots) (covered : ∀ x ∈ subset, Requir
   have v := reachableTypes_exact (reachableTypes_order.mpr ⟨_,ok⟩)
   exact ⟨ts,fun _ m => v.required.mpr (covered _ m),v.closed⟩
 
-private def step (rs : List Record) : Ty → Option ParamStep
-  | .array _ e => some (.element e)
-  | .named name args =>
-    match rs.find? (·.name == name) with
-    | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
-    | none => some (.done [])
-  | _ => some (.done [])
-
-private theorem branches (ok : ParamStep.children (step rs) t = .ok cs) :
-    ∃ ds, ParamStep.children (step (select rs keep)) t = .ok ds ∧ ds ⊆ cs := by
+private theorem branches (ok : ParamStep.children (inlineFields rs) t = .ok cs) :
+    ∃ ds, ParamStep.children (inlineFields (select rs keep)) t = .ok ds ∧ ds ⊆ cs := by
   cases t <;> try exact ⟨cs,ok,fun _ h => h⟩
   rename_i n args
   by_cases h : keep n
-  · have same : step (select rs keep) (.named n args) = step rs (.named n args) := by
-      simp [step,find_select h]
+  · have same : inlineFields (select rs keep) (.named n args) = inlineFields rs (.named n args) := by
+      simp [inlineFields,find_select h]
     exact ⟨cs,by simpa [ParamStep.children,same] using ok,fun _ h => h⟩
-  · exact ⟨[],by simp [ParamStep.children,step,find_omitted h],by simp⟩
+  · exact ⟨[],by simp [ParamStep.children,inlineFields,find_omitted h],by simp⟩
 
 private theorem plain (ok : Ty.embedsHostOwned rs t = false) : Ty.embedsHostOwned (select rs keep) t = false := by
-  change (t.collectParams (step rs)).isNone = false at ok
-  change (t.collectParams (step (select rs keep))).isNone = false
+  change (t.collectParams (inlineFields rs)).isNone = false at ok
+  change (t.collectParams (inlineFields (select rs keep))).isNone = false
   have some_ (v : Option (List String)) : v.isNone = false ↔ v.isSome = true := by cases v <;> simp
   have input := (some_ _).mp ok
-  have out : (t.collectParams (step (select rs keep))).isSome := by
+  have out : (t.collectParams (inlineFields (select rs keep))).isSome := by
     obtain ⟨ts,seed,closed⟩ := admits_iff_finite_solution.mp (Ty.collectParams_iff.mp input)
     refine Ty.collectParams_iff.mpr (admits_iff_finite_solution.mpr ⟨ts,seed,?_⟩)
     intro x h
@@ -69,7 +60,7 @@ theorem dependencies (ok : typeDependencies p t = .ok ts)
   obtain ⟨r,lookup,allowed⟩ := represented.mp ⟨ts,ok⟩
   have hit := (find_select (h n args rfl)).trans lookup
   cases own : r.isHostOwned
-  · simp only [own,Bool.false_eq_true,if_false,decide_eq_true_eq] at allowed
+  · simp only [own,Bool.false_eq_true,if_false] at allowed
     have old : (r.fieldsAt args).any (fun f => f.ty.embedsHostOwned p.records) = false :=
       List.any_eq_false.mpr fun _ m => Bool.eq_false_iff.mp (allowed _ m)
     have new_ : (r.fieldsAt args).any (fun f => f.ty.embedsHostOwned (select p.records keep)) = false :=

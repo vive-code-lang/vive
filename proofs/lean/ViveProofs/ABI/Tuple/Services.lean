@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Tuple.Services.Status
 import ViveProofs.Exports.Authority
-import ViveProofs.Exports.Hosted
+import ViveProofs.Exports.Hosted.Observation
 
 /-! The lexical meaning accepted by the surface reader and the
     exact public C request under an arbitrary sufficient grant list.
@@ -16,30 +16,18 @@ open Vive.Core.Native.ScalarC.Hosted (catalog Supplies)
 open Renderer.Optimization (Observation)
 variable {svc : Service σ} (s : Surface.Selected input text registry root)
 
-def project (len : Nat) (r : Option (Bool × Slots)) : Observation :=
-  r.map fun (b,slots) => (b,(List.range len).map fun i => slots[i]!)
+abbrev project := Exports.Hosted.project
 
-def Retained (n k : Nat) (policy : RunPolicy) (svc : Service σ) (w : Words) (m : Memory) (st : σ)
-    (obs : Observation) (out : Memory) (last : σ) :=
-  ∃ result, Specification.Completed s.whole.meaning root policy (Exports.Hosted.serviceOracle s.graph svc)
-      (entryArgs n (n+k) w) m st result out last ∧ project (n+k) result = obs
+abbrev Retained (n k : Nat) (policy : RunPolicy) (svc : Service σ) (w : Words) :=
+  Exports.Hosted.Observed s (n+k) policy svc (entryArgs n (n+k) w)
+
+theorem retained (found : s.graph.findProc? root = some q) (len : q.decl.args.length = n+k) :
+    Retained s n k policy svc w m st = Source s.graph root n k policy svc w m st :=
+  Exports.Hosted.retained_result s found len
 
 theorem original (c : Call s.graph tgt root n k style action) :
-    Retained s n k policy svc w m st = Source s.graph root n k policy svc w m st := by
-  funext obs out last
-  apply propext
-  simp only [Retained,Specification.completed_iff s.whole]
-  constructor
-  · rintro ⟨_,⟨q,stop,lookup,ran,rfl⟩,eq⟩
-    cases Option.some.inj (c.certified.chain.selected.symm.trans lookup)
-    refine ⟨_,_,lookup,ran,?_⟩
-    rw [c.original.1]
-    cases stop <;> exact eq
-  · rintro ⟨q,stop,lookup,ran,eq⟩
-    cases Option.some.inj (c.certified.chain.selected.symm.trans lookup)
-    refine ⟨_,⟨_,_,lookup,ran,rfl⟩,?_⟩
-    rw [c.original.1] at eq
-    cases stop <;> exact eq
+    Retained s n k policy svc w m st = Source s.graph root n k policy svc w m st :=
+  retained s c.certified.chain.selected c.original.1
 
 abbrev Correspondence (n k : Nat) (style : Bool) (policy : RunPolicy) (svc : Service σ) (w : Words) (m : Memory) (st : σ) :=
   Agreement (Retained s n k policy svc w m st) n k style m

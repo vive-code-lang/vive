@@ -55,6 +55,9 @@ def Procedure.bounds (p : Procedure) := p.elisions.data
 def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool :=
   p.elisions.at pc body
 
+def queried (p : CheckedProc) (inputs : Loops.Inputs) (bits : BitDemand.Plan) (shared : Bool) : Std.HashMap Nat Bool :=
+  if shared then bits.decisions else (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p (inputs.arguments p.decl.name))).run' {}
+
 private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : EffectPlan)
     (storageProofs : Thunk Loops.Storage.Prepared)
     (wordInputs : Loops.Inputs) (extents : Elision.Incoming graph inputs) (demands : Std.HashMap String BitDemand.Plan)
@@ -81,8 +84,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let storage := if joined then low else (WordDemand.analyze p storedWords).elim low fun c =>
     if low.all (WordDemand.narrow c.mask) then c.locals else low
   let bitDemand := demands.getD p.decl.name {}
-  let wordDecisions := if demands.contains p.decl.name || info.regions.isEmpty then bitDemand.decisions else
-    (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p (wordInputs.arguments p.decl.name))).run' {}
+  let wordDecisions := queried p wordInputs bitDemand (demands.contains p.decl.name || info.regions.isEmpty)
   let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) (fun pc => bounds[pc]!.ordinary) wordDecisions
   let verifier := evidence.withLoops gaps analysis.facts analysis.entryBounds
   let analysis := {analysis with entryBounds := verifier.entries.pcs}
@@ -157,6 +159,31 @@ def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options 
   let called ← calls specialized.graph root freshBanks
   return ⟨called,specialized.choices⟩
 
+private abbrev Workers (g : Checked) (inputs : InputPlan) :=
+  List (Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc g inputs)
+
+private def prepareBounds (g : Checked) (inputs : InputPlan) (effects : EffectPlan) (options : Options) : Workers g inputs :=
+  let lookup := CallFrame.bodies g
+  (CallBounds.plan g).map fun w =>
+    (⟨w, Loops.discover w.proc, Elision.start w.proc g inputs effects options.accesses ⟨lookup,rfl⟩⟩ :
+      Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc g inputs)
+
+private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (effects : EffectPlan) (options : Options)
+    (workers : Workers g inputs) : Loops.Inputs :=
+  let hasCalls := workers.length > 1
+  if workers.any (fun w => !w.2.1.regions.isEmpty || w.1.proc.code.any (fun
+    | .step (.byteLoad _ _ (.lit _) l) .. => l.bytes > 1 || (hasCalls && options.accesses)
+    | .step (.byteStore _ (.lit _) ..) .. => hasCalls && options.accesses
+    | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
+    | .step (.call _ _ _ (_ :: _)) .. => options.accesses
+    | _ => false))
+    then Loops.Inputs.build g root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) else {}
+
+/-- The incoming facts used by this concrete optimizer invocation. -/
+def wordInputs (g : Checked) (root : String) (effects : EffectPlan) (options : Options) :=
+  let inputs := InputPlan.analyze g
+  chooseInputs g root inputs effects options (prepareBounds g inputs effects options)
+
 /-- Optimize every concrete Core body at its original checked PCs. Frame and
     target choices consume this result after the interprocedural facts close. -/
 def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {})
@@ -164,18 +191,8 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let ⟨called,choices⟩ ← throughCalls graph root freshBanks options ctx
   let inputs := InputPlan.analyze called.graph
   let effects := EffectPlan.build called.graph inputs ctx
-  let lookup := CallFrame.bodies called.graph
-  let workers := (CallBounds.plan called.graph).map fun w =>
-    (⟨w, Loops.discover w.proc, Elision.start w.proc called.graph inputs effects options.accesses ⟨lookup,rfl⟩⟩ :
-      Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc called.graph inputs)
-  let hasCalls := workers.length > 1
-  let wordInputs := if workers.any (fun w => !w.2.1.regions.isEmpty || w.1.proc.code.any (fun
-    | .step (.byteLoad _ _ (.lit _) l) .. => l.bytes > 1 || (hasCalls && options.accesses)
-    | .step (.byteStore _ (.lit _) ..) .. => hasCalls && options.accesses
-    | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
-    | .step (.call _ _ _ (_ :: _)) .. => options.accesses
-    | _ => false))
-    then Loops.Inputs.build called.graph root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) else {}
+  let workers := prepareBounds called.graph inputs effects options
+  let wordInputs := chooseInputs called.graph root inputs effects options workers
   let demands := BitDemand.program called.graph root wordInputs.arguments
   let extents := Elision.incoming called.graph root inputs (if options.accesses then wordInputs.extents else {})
   let storage := Thunk.mk fun _ =>
@@ -198,10 +215,23 @@ theorem run_effects (ran : run graph root fresh policy options ctx = .ok result)
   cases done
   rfl
 
-private def PlanFacts (graph : Checked) (root : String) (inputs : InputPlan)
-    (summaries : EffectPlan) (options : Options) (w : Procedure) :=
-  w.toWorker ∈ CallBounds.plan graph ∧ w.elisions.Issued graph root inputs summaries ∧
-    w.caseDecisions = (if options.variants then Variants.decisions graph.records w.proc else #[])
+def WordPlan (graph : Checked) (root : String) (inputs : Loops.Inputs) (w : Procedure) :=
+  let demand := BitDemand.program graph root inputs.arguments
+  let basis := queried w.proc inputs w.bitDemand (demand.contains w.proc.decl.name || (Loops.discover w.proc).regions.isEmpty)
+  w.bitDemand = demand.getD w.proc.decl.name {} ∧ w.wordDecisions = w.loops.wordTests.fold (init := basis) (fun m pc => m.insert pc true)
+
+structure CursorPlan (graph : Checked) (w : Procedure) : Prop where
+  arity : Reference.incomingArity graph w.proc = false → w.cursors = []
+  vacancies : w.vacancies = CursorVacancy.select w.proc graph
+
+private structure PlanFacts (graph : Checked) (root : String) (inputs : InputPlan)
+    (summaries : EffectPlan) (options : Options) (w : Procedure) : Prop where
+  member : w.toWorker ∈ CallBounds.plan graph
+  bounds : w.elisions.Issued graph root inputs summaries
+  tags : w.caseDecisions = (if options.variants then Variants.decisions graph.records w.proc else #[])
+  words : WordPlan graph root (wordInputs graph root summaries options) w
+  compaction : CursorPlan graph w
+  fresh : w.freshOwners = Initialization.select (Thunk.mk fun _ => graph.proceduresByName) w.proc
 
 /-- Prove both policy branches over an arbitrary procedure list so the
     tactic need not substitute the entire optimization plan in each branch. -/
@@ -215,15 +245,26 @@ private theorem selected_data (choices : Std.HashMap String ContextCalls.Choice)
   dsimp only at member
   split at member
   · obtain ⟨q,h,rfl⟩ := List.mem_map.mp member
-    exact valid q h
+    obtain ⟨sel,b,v,words,cur,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,f⟩
   · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
     obtain ⟨q,h,rfl⟩ := List.mem_map.mp fromWorker
-    exact valid q h
+    obtain ⟨sel,b,v,words,cur,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,f⟩
 
 private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
+    let words := wordInputs graph extents.root summaries options
+    let demands := BitDemand.program graph extents.root words.arguments
     PlanFacts graph extents.root inputs summaries options
-      (plan graph byName inputs summaries storage words extents demands w info base options) :=
-  ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl⟩
+      (plan graph (Thunk.mk fun _ => graph.proceduresByName) inputs summaries storage words extents demands
+        w (Loops.discover w.proc) base options) :=
+  by
+    refine ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,⟨?_,rfl⟩,rfl⟩
+    intro bad
+    change Reference.incomingArity graph w.proc = false at bad
+    change (if _ && Reference.incomingArity graph w.proc then _ else []) = []
+    rw [bad,Bool.and_false]
+    rfl
 
 /-- Only the transformed graph supplies the facts consumed by its workers.
     Context and schedule selection preserve each worker's access table. -/
@@ -237,21 +278,52 @@ private theorem run_data (ran : run graph root fresh policy options ctx = .ok re
   intro q h
   obtain ⟨_,fromBase,rfl⟩ := List.mem_map.mp h
   obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
-  exact worker_properties selected
+  let inputs := InputPlan.analyze called.graph
+  let effects := EffectPlan.build called.graph inputs ctx
+  let args := wordInputs called.graph root effects options
+  let extents := Elision.incoming called.graph root inputs (if options.accesses then args.extents else {})
+  exact worker_properties (extents := extents) (summaries := effects) (options := options) selected
+
+private theorem original_proc :
+    (plan graph names inputs summaries storage operands extents demands w info base options).proc = w.proc := rfl
+
+/-- Every worker plan retains the source procedure at its position
+    in the transformed graph. Named lookup selects the same body. -/
+theorem run_procedures (ran : run graph root fresh policy options ctx = .ok result) :
+    result.procedures.map (·.proc) = result.graph.procs := by
+  obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
+  cases done
+  dsimp only
+  split <;> simp only [prepareBounds,List.map_map,Function.comp_def,original_proc]
+  all_goals exact CallBounds.plan_procedures _
 
 theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
     w.toWorker ∈ CallBounds.plan result.graph ∧
     w.elisions.Issued result.graph root (InputPlan.analyze result.graph)
       (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) := by
-  obtain ⟨h,v,_⟩ := run_data ran member
-  exact ⟨h,v⟩
+  have data := run_data ran member
+  exact ⟨data.member,data.bounds⟩
 
 /-- Every retained tag decision comes from the final graph and this worker's physical code. -/
 theorem run_variants (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
     w.caseDecisions = if options.variants then Variants.decisions result.graph.records w.proc else #[] :=
-  (run_data ran member).2.2
+  (run_data ran member).tags
+
+theorem run_words (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) : WordPlan result.graph root (wordInputs result.graph root result.effects options) w := by
+  rw [run_effects ran]
+  exact (run_data ran member).words
+
+theorem run_cursors (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) : CursorPlan result.graph w :=
+  (run_data ran member).compaction
+
+theorem run_fresh (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) :
+    w.freshOwners = Initialization.select (Thunk.mk fun _ => result.graph.proceduresByName) w.proc :=
+  (run_data ran member).fresh
 
 theorem run_issued (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :

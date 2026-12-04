@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Package.Manifest.Frame
+import ViveProofs.Effects.Package.Manifest.Issued
 
 /-! A successful ordinary or mixed file contributes exactly its
     collected procedure entries. Physical metadata keeps the same
@@ -49,9 +50,10 @@ structure Addition (base : Interface) (name text : String) (recv : Incoming) : P
   address : recv.unit.module = base.name
   contents : recv.unit.contents = text
   incorporates : Incorporates true recv.unit.parsed base recv.catalog
+  issued : RecordsSchemes recv.unit.parsed name text recv.catalog
 
 theorem core_file : Addition m file text (core m file text calls) :=
-  ⟨rfl,rfl,rfl,core_names ..⟩
+  ⟨rfl,rfl,rfl,core_names ..,.none⟩
 
 inductive Parsed (file path text : String) : Option ParsedModule → Option Frame.Pending → Prop
   | ordinary (role : ¬Frame.isModule text) (read : parseModule file text .implementation = .ok src) : Parsed file path text (some src) none
@@ -78,7 +80,8 @@ theorem frame_file (role : Frame.isModule text) (pass : mixed m file path text =
   simp only [pure_bind] at pass
   obtain ⟨env,_,pass⟩ := bind_ok pass
   cases pass
-  exact ⟨.mixed role parts,rfl,rfl,rfl,((more add).last (core_names before file env.calls)).last (frame_nominals _ _)⟩
+  have change_ := (core_names before file env.calls).append (frame_nominals _ f)
+  exact ⟨.mixed role parts,rfl,rfl,rfl,(more add).last change_,(optional_schemes add).later change_⟩
 
 theorem surface_file (ok : surface m file path text = .ok recv) :
     Parsed file path text recv.unit.parsed recv.unit.framed ∧ Addition m file text recv := by
@@ -90,6 +93,6 @@ theorem surface_file (ok : surface m file path text = .ok recv) :
   obtain ⟨parsed,src,ok⟩ := bind_ok ok
   obtain ⟨_,collect,ok⟩ := bind_ok ok
   cases ok
-  exact ⟨.ordinary role src,rfl,rfl,rfl,Collection.collected collect⟩
+  exact ⟨.ordinary role src,rfl,rfl,rfl,Collection.collected collect,collected_schemes collect⟩
 
 end ViveProofs.Effects.Package.Manifest

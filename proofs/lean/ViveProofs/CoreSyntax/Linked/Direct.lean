@@ -33,7 +33,7 @@ private theorem table (run : WordTable.procedure name file loc hidden width rows
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   split at run <;> cases run
   rintro ⟨r,mem,fault⟩
-  simp at mem
+  simp [WordTable.worker] at mem
   rcases mem with rfl | rfl | rfl
   · exact Body.different "table.lookup" (by decide) fault
   all_goals exact Body.different "return" (by decide) fault

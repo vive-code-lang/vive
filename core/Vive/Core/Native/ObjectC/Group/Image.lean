@@ -11,15 +11,17 @@ open C.Objects.Group (Statement)
 variable {p : Checked} {u : C.TranslationUnit}
 
 inductive Rule (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
+  | fault (status : f.worker.signed) : Rule all f pc .fault .fault
   | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
       (next : flow f.anchors pc (.step op y n)) : Rule all f pc (.step op y n) (.local_ b)
   | atom (next : flow f.anchors pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule all f pc i (.atom b)
-  | call {site : C.Scalar.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
-      Rule all f pc (.step (.call g.key.1 [] args []) y n) (.call site)
+  | call {site : C.Objects.Group.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
+      Rule all f pc (.step (.call g.key.1 [] args []) y n) (.call site g.worker.signed)
 
 private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
     (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule all f pc ins body)) :=
   match body,ins with
+  | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
   | .local_ b,.step op y n =>
     if next : flow f.anchors pc (.step op y n) then
       match Locals.inspect (f.scope (alignments all)) (C.label y) (C.label n) op b with
@@ -32,14 +34,16 @@ private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machi
       | some ok => .ok ⟨.atom next ok.down⟩
       | none => .error "C instruction differs from the source"
     else .error "missing local pointer provenance"
-  | .call site,.step (.call name [] args []) y n =>
+  | .call site mode,.step (.call name [] args []) y n =>
     match found : all.find? (·.key == (name,site.symbol)) with
     | none => .error s!"missing callee {site.symbol}"
     | some g => do
       let pass ← edge f g (alignments all) site args y n
       have eq : g.key = (name,site.symbol) := by simpa using List.find?_some found
       have id : g.key.1 = name := congrArg Prod.fst eq
-      if safe : pass.permits pc then return ⟨id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
+      if safe : pass.permits pc then
+        if sign : g.worker.signed = mode then return ⟨sign ▸ id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
+        else throw "missing or mismatched signed status handler"
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
 

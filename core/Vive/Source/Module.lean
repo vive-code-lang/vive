@@ -149,7 +149,8 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
   let interface := imports.includeProvider prepared.scope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
-   tables,codes := interface.codes,retain}
+   tables,codes := interface.codes,retain,
+   surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) :=
