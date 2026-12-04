@@ -36,7 +36,7 @@ theorem begin_ (method : im.input.kind = .begin_) (r : VectorInto.Start) (model 
   ⟨(im.body method).down.executes r,(im.implements method).start arg,
     C.Compaction.State.here _,by simpa using model.openAt (Nat.zero_le _)⟩
 
-private theorem projected (model : c.Models cap logical) (taken : VectorInto.pop back logical = some (x,next)) :
+theorem projected (model : c.Models cap logical) (taken : VectorInto.pop back logical = some (x,next)) :
     c.read < c.storage.len ∧ c.storage.data (positionAt c back) = some x ∧
       (advanced c back).Models cap next := by
   cases back
@@ -64,7 +64,7 @@ theorem take (method : im.input.kind = .query (.pop back)) (r : VectorInto.Reque
   · cases back <;> rfl
   · cases back <;> rfl
 
-private theorem empty (logical : Core.Compaction α) (none_ : VectorInto.pop back logical = none) :
+theorem empty (logical : Core.Compaction α) (none_ : VectorInto.pop back logical = none) :
     logical.unread = [] := by
   obtain ⟨k,h,xs,rfl⟩ := logical.as_mk
   cases back
@@ -134,7 +134,7 @@ theorem release (method : im.input.kind = .release) (x : VectorInto.Consuming)
   · rw [steps]; exact (im.body method).down.counted x
   · by_cases h : x.val.value.pending.size = 0 <;>
       simp only [VectorInto.release,dispose,count_,h,↓reduceIte] <;>
-      simp [released,retained,receipt,model.cap_eq,arg]
+      simp [released,retained,receipt,model.cap_eq,arg,C.Compaction.Exit.freed]
 
 /-- The runtime functions in the supplied C header implement the
 same measure, full borrowed descriptor and reclaimed allocation. -/
