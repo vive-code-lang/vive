@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Accounting
 import ViveProofs.Typing.Producer.Selected
-import ViveProofs.Typing.Producer.Images
+import ViveProofs.Execution.Specialization.Built
 
 /-! Collect the facts supplied by the production file compiler and
     root selector. The source fragment gives a declarative typing
