@@ -30,35 +30,28 @@ theorem Route.payload (r : Route s q i ln) :
   have actual : s.resolver.decl.body[r.preparedPC]? = some (Refusal.rewrite row) := (Refusal.expanded _).original index
   exact ⟨ops,clear,by rw [Option.some.inj (key.symm.trans actual),written],edge⟩
 
-/-- A continuation with a concrete final label that is distinct
-    from the single-token refusal suffix. -/
-def NamedExit : Continuation → Prop
-  | .target last | .otherwise last | .branch _ last => last ≠ "?"
-  | _ => False
+/-- Propagation is the single continuation expanded to a shared refusal block. -/
+def OrdinaryExit (edge : Continuation) := edge ≠ .propagate
 
-theorem NamedExit.sent {inv : Invocation} (safe : NamedExit inv.edge) (args) (cleanup) : NamedExit (Transport.sent inv args cleanup).edge := by
+theorem OrdinaryExit.sent {inv : Invocation} (safe : OrdinaryExit inv.edge) (args) (cleanup) : OrdinaryExit (Transport.sent inv args cleanup).edge := by
   obtain ⟨_,_,edge⟩ := inv
-  cases cleanup <;> cases edge <;> exact safe
+  cases cleanup <;> cases edge <;> first | exact safe | exact fun h => nomatch h
 
-theorem NamedExit.stable {inv : Invocation} (safe : NamedExit inv.edge) (src : Line) :
+theorem OrdinaryExit.stable {inv : Invocation} (safe : OrdinaryExit inv.edge) (src : Line) :
     Refusal.rewrite {src with content := .invoke inv} = {src with content := .invoke inv} := by
   have suffix : ¬Check.refusalRequest {src with content := .invoke inv} := by
     obtain ⟨name,binding,edge⟩ := inv
-    cases edge <;> try contradiction
-    all_goals
-      change ¬((("call" :: name :: binding.words) ++ _).getLast? == some "?")
-      rw [List.getLast?_append]
-      simpa [Continuation.words,NamedExit] using safe
+    cases edge <;> first | exact fun _ => safe rfl | exact fun h => Bool.noConfusion h
   rw [Refusal.rewrite,if_neg suffix]
 
-theorem Route.carried (r : Route s q i ln) (safe : NamedExit r.invocation.edge) :
+theorem Route.carried (r : Route s q i ln) (safe : OrdinaryExit r.invocation.edge) :
     ∃ operands cleanup, let v := Transport.sent r.invocation operands cleanup
       q.decl.body[r.pc]? = some {ln with content := .invoke v} ∧ r.edge = v.edge := by
   obtain ⟨args,cleanup,eq,edge⟩ := r.payload
   rw [(safe.sent _ _).stable] at eq
   exact ⟨args,cleanup,r.output.1.trans (congrArg some eq),edge⟩
 
-theorem Route.claims (r : Route s q i ln) (safe : NamedExit r.invocation.edge) :
+theorem Route.claims (r : Route s q i ln) (safe : OrdinaryExit r.invocation.edge) :
     requested q r.pc = r.invocation.binding.grants := by
   obtain ⟨args,cleanup,idx,_⟩ := r.carried safe
   rw [requested,idx]
@@ -70,7 +63,7 @@ theorem Route.request (r : Route s q i ln) (call_ : ln.content = .invoke inv) : 
   exact (Option.some.inj (Except.ok.inj eq)).symm
 
 theorem Published.worker {pc : Nat} (p : Published o g d) (site : d.body[pc]? = some ln)
-    (call_ : ln.content = .invoke inv) (edge : NamedExit inv.edge) :
+    (call_ : ln.content = .invoke inv) (edge : OrdinaryExit inv.edge) :
     ∃ r : Route p.path p.proc pc ln, r.invocation = inv ∧ requested p.proc r.pc = inv.binding.grants := by
   obtain ⟨r⟩ := p.route site (.call call_)
   have read := r.request call_

@@ -2,7 +2,7 @@
 import Vive.Source.Headers
 import ViveProofs.Parser.Headers.Origin
 
-/-! Each dimension replacement begins at a qualified code after
+/-! Each dimension replacement begins at a member reference or family length after
     a comma. All tokens preceding that comma survive verbatim.
     In particular, the initial declaration token and its position
     survive in headers with or without the visibility prefix. -/
@@ -14,11 +14,16 @@ namespace Dimensions
 open Vive.Surface.Frame.Codes (codeAt?)
 open Parser.Headers (Initial spelling)
 
-abbrev Use := Nat × Nat × String × String
+abbrev Use := Nat × Nat × String × Option String
+
+def Spelling (ts : Array Token) (i : Nat) (t : Token) (family : String) (k : Nat) : Option String → Prop
+  | some member => codeAt? t.text ts (i+1) = some (family,member,k)
+  | none => codeAt? t.text ts (i+1) = none ∧ family = t.text ∧ k = 2 ∧
+      ts[i+2]?.any (·.text == ".") ∧ ts[i+3]?.any (·.text == "len")
 
 def Candidate (ts : Array Token) (u : Use) : Prop :=
   ∃ i t k stop, ts[(i : Nat)]!.text = "," ∧ ts[i+1]? = some t ∧
-    codeAt? t.text ts (i+1) = some (u.2.2.1,u.2.2.2,k) ∧ ts[i+2+k]? = some stop ∧
+    Spelling ts i t u.2.2.1 k u.2.2.2 ∧ ts[i+2+k]? = some stop ∧
     stop.text.startsWith ">" ∧ u.1 = i+1 ∧ u.2.1 = i+2+k
 
 private def state : ForInStep α → α
@@ -39,7 +44,7 @@ private abbrev Collect := MProd (List Bool) (Array Use)
 private def Recorded (ts : Array Token) (s : Collect) := ∀ x ∈ s.2, Candidate ts x
 
 private theorem added (old : Recorded ts s) (comma : ts[i]!.text = ",") (start : ts[i+1]? = some x)
-    (code : codeAt? x.text ts (i+1) = some (family,member,k))
+    (code : Spelling ts i x family k member)
     (tail : ts[i+2+k]?.any (·.text.startsWith ">")) :
     Recorded ts ⟨s.1,s.2.push (i+1,i+2+k,family,member)⟩ := by
   intro u mem
@@ -49,6 +54,12 @@ private theorem added (old : Recorded ts s) (comma : ts[i]!.text = ",") (start :
   | none => simp [stop] at tail
   | some t => exact ⟨i,x,k,t,comma,start,code,stop,by simpa [stop] using tail,rfl,rfl⟩
 
+private theorem absent {ref : Option (String × String × Nat)} (no : ∀ f m n, ref ≠ some (f,m,n)) :
+    ref = none := by
+  cases ref with
+  | none => rfl
+  | some r => exact (no r.1 r.2.1 r.2.2 rfl).elim
+
 theorem candidates (ts : Array Token) : ∀ x ∈ dimensionUses ts, Candidate ts x := by
   simp only [dimensionUses,Std.Range.forIn_eq_forIn_range']
   apply loop (Recorded ts) (by simp [Recorded])
@@ -57,9 +68,15 @@ theorem candidates (ts : Array Token) : ∀ x ∈ dimensionUses ts, Candidate ts
   split <;> try exact h
   split <;> try exact h
   split <;> try exact h
-  split <;> try exact h
-  split <;> try exact h
-  exact added h (by assumption) (by assumption) (by assumption) (by assumption)
+  split
+  · split
+    · exact added h (by assumption) (by assumption) (by assumption) (by assumption)
+    · exact h
+  · split
+    · rename_i no yes
+      rw [Bool.and_eq_true,Bool.and_eq_true] at yes
+      exact added (k := 2) h (by assumption) (by assumption) ⟨absent no,rfl,rfl,yes.1⟩ yes.2
+    · exact h
 
 private abbrev Rewrite := MProd (Array Token) Nat
 private def Kept (i : Nat) (t : Token) (s : Rewrite) := s = ⟨#[],0⟩ ∨ s.1[i]? = some t
