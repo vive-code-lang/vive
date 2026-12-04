@@ -18,6 +18,7 @@ def count : Action → Nat | .request d ok => d.stamp ok | _ => 0
 def total (trace : List Action) := (trace.map count).sum
 theorem action (r : Input) (m : Memory) (v : Action) : (v.apply r m).owners=m.owners+count v := by
   cases v with
+  | write w => rfl
   | drop t => exact release _ _
   | free s => rfl
   | request d b => cases b <;> simp [Action.apply,Demand.paid,Demand.ask,requested,count,Demand.stamp]
