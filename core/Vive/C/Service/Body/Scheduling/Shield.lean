@@ -11,12 +11,12 @@ parked sibling's inputs and reachable storage.
 -/
 namespace Vive.C.Service.Body.Scheduling
 
-private def every (test : α → Bool) : Effect α → Bool
+def every (test : α → Bool) : Effect α → Bool
   | .fixed v => test v
   | .branch f | .channel f | .cancel f | .allocate _ f => test (f false) && test (f true)
   | .submit f => test (f false false) && test (f false true) && test (f true false) && test (f true true)
 
-private theorem run_ok (ok : every test e) : test (e.run cfg) := by
+theorem run_ok (ok : every test e) : test (e.run cfg) := by
   cases e <;> simp only [Effect.run,every,Bool.and_eq_true] at *
   case fixed => assumption
   case branch => cases cfg.branch <;> simp_all

@@ -86,9 +86,7 @@ theorem Included.protection (ok : x.Included vals n cfg) (sep : x.profile.separa
     Inventory.Separated s.2 s.1 ∧ Shield x.defs s := by
   obtain ⟨t,found,all⟩ := Examined.throughout ok ticks k
   cases Option.some.inj (found.symm.trans seen)
-  have h : Inventory.check s.2 s.1 ∧ guardPeers x.defs s := by
-    simpa [goal,Profile.goal,sep] using all.invariant
-  exact ⟨Inventory.sound h.1,shield h.2⟩
+  exact Profile.storage sep all.invariant
 
 end Native
 

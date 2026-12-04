@@ -140,6 +140,7 @@ run_cmd
   discard <| IO.ofExcept witness
   native files
   native recursive
+  native (← Vive.Source.load "../../core/bench/native/publication.vive")
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 
