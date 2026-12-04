@@ -17,19 +17,20 @@ theorem line (start : Locals p) (h : appendLine resolve records p seen ln = .ok 
     obtain ⟨_,_,h⟩ := bind_ok h
     cases h
     exact start
-  generalize Vive.Source.statement ln.words = pair at h
-  rcases pair with ⟨_ | k,words⟩
-  · obtain ⟨_,step,h⟩ := bind_ok h
-    cases h; exact statement start step
-  · obtain ⟨key,_,h⟩ := bind_ok h
-    generalize seen.containsThenInsert key = table at h
-    rcases table with ⟨present,labels⟩
-    cases present <;> try contradiction
-    simp only [Bool.false_eq_true,↓reduceIte,pure_bind] at h
-    split at h
-    · cases h; exact start
+  all_goals
+    generalize Vive.Source.statement ln.words = pair at h
+    rcases pair with ⟨_ | k,words⟩
     · obtain ⟨_,step,h⟩ := bind_ok h
-      cases h
-      exact statement (p := {p with labels := (key,p.body.size)::p.labels}) start step
+      cases h; exact statement start step
+    · obtain ⟨key,_,h⟩ := bind_ok h
+      generalize seen.containsThenInsert key = table at h
+      rcases table with ⟨present,labels⟩
+      cases present <;> try contradiction
+      simp only [Bool.false_eq_true,↓reduceIte,pure_bind] at h
+      split at h
+      · cases h; exact start
+      · obtain ⟨_,step,h⟩ := bind_ok h
+        cases h
+        exact statement (p := {p with labels := (key,p.body.size)::p.labels}) start step
 
 end ViveProofs.CoreSyntax.StorageOp.Authored
