@@ -13,16 +13,33 @@ abbrev Rows := Nat → Option Intervals.Row
 
 def blank : Rows := fun _ => none
 
-structure Incoming (p : Checked) (name : String) (q : CheckedProc) where
-  rows : Rows
-  correct : rows = Intervals.Program.facts p name .unrestricted q
+/-- Retain the program-wide table in the group, and one local
+    table per prepared worker. Each delayed table is forced only
+    when an instruction needs a contextual bound. -/
+structure Entries (p : Checked) (name : String) where
+  table : Thunk (Option Intervals.Table)
+  correct : table.get = Intervals.Program.inputs p name (preserved p .unrestricted)
 
-def incoming (p : Checked) (name : String) : (q : CheckedProc) → Incoming p name q :=
-  let plan := preserved p .unrestricted
-  let entries := Thunk.mk fun _ => Intervals.Program.inputs p name plan
-  fun q =>
-    let table := Thunk.mk fun _ => Intervals.Program.localTable p name plan q entries.get
-    ⟨fun pc => table.get.bind (Intervals.atPC · pc),rfl⟩
+def entries (p : Checked) (name : String) : Entries p name :=
+  ⟨Thunk.mk fun _ => Intervals.Program.inputs p name (preserved p .unrestricted),rfl⟩
+
+structure Incoming (p : Checked) (name : String) (q : CheckedProc) where
+  table : Thunk (Option (Option Intervals.Table))
+  computed : table.get = Intervals.Program.localTable p name (preserved p .unrestricted) q
+
+def Entries.forProc (e : Entries p name) (q : CheckedProc) : Incoming p name q :=
+  ⟨Thunk.mk fun _ => Intervals.Program.localTable p name (preserved p .unrestricted) q e.table.get,by
+    change Intervals.Program.localTable p name _ q e.table.get = _
+    rw [e.correct]⟩
+
+def incoming (p : Checked) (name : String) := (entries p name).forProc
+
+def Incoming.rows (w : Incoming p name q) (pc : Nat) := w.table.get.bind (Intervals.atPC · pc)
+
+theorem Incoming.correct (w : Incoming p name q) : w.rows = Intervals.Program.facts p name .unrestricted q := by
+  funext pc
+  rw [Incoming.rows,w.computed]
+  rfl
 
 def Accurate (rows : Rows) (p : Checked) (policy : RunPolicy) (q : CheckedProc) (start : Slots) :=
   ∀ {pc s fs}, StagedPath p policy q start pc s → rows pc = some fs → Intervals.Holds fs s

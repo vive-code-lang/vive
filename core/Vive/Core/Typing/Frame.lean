@@ -130,7 +130,7 @@ def partitioned (g : Env) : Op → Bool
   | .pack a ids | .unpack a ids => Check.partition g.slot a ids
   | _ => false
 
-def restoresOctets (op : Op) := op matches .returnOctets ..
+def restoresOctets (op : Op) := op matches .returnOctets .. | .object (.restore ..)
 
 def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   let live := Holds f i true
@@ -183,7 +183,7 @@ def cleanSlot (g : Env) (i : Nat) :=
 def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with
   | .host (.get _ a _) => if ty == .bytes then some (.exact a none) else none
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
-  | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
+  | .object (.lend _ a ..) | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)
@@ -229,7 +229,7 @@ def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState
   | .call name _ args _ =>
     let q := (g.callee name).getD default
     (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
-  | .returnOctets .. => []
+  | .returnOctets .. | .object (.restore ..) => []
   | .bank .cleanup => if ok then ((List.range f.size).filter (cleanSlot g)).map (·,.vacant) else []
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
     match role with
@@ -292,6 +292,7 @@ private theorem taken_eq (fit : Fits g a b) : takeState g a op = takeState g b o
 theorem Fits.writes (fit : Fits g a b) : updates g a op ok = updates g b op ok := by
   unfold updates
   split
+  · rfl
   · rfl
   · rfl
   · rw [fit.1,fit.2.1]

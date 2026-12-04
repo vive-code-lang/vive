@@ -15,6 +15,7 @@ abbrev Json := Vive.JsonOutput.Value
 def form : Form → String
   | .buffer => "buffer" | .sparse => "sparse" | .slice => "slice" | .compact => "compact"
   | .owner => "owner" | .span => "span" | .bytes => "bytes"
+  | .octetBuffer => "buffer<u8>" | .octetSlice => "slice<u8>"
 def metric : Metric → String
   | .arg n => n | .length s => "len("++s.name++")" | .capacity s => "capacity("++s.name++")"
 def bin : IR.Bin → String
@@ -30,6 +31,7 @@ def scalar : Scalar → String
   | .invoke .quotient a b => "("++scalar a++" / "++scalar b++")"
   | .invoke .remainder a b => "("++scalar a++" % "++scalar b++")"
   | .invoke (.word s) i _ => s.name++"["++scalar i++"]"
+  | .invoke (.octets s layout) i j => s!"load{layout.bytes*8}{if layout.bigEndian then "be" else "le"}({s.name}, {scalar i}+{scalar j})"
   | .invoke (.byte s layout) i _ => s!"load{layout.bytes*8}{if layout.bigEndian then "be" else "le"}({s.name}, {scalar i})"
 def kind : Reference.Library.Collection.Kind → String | .owner => "word owner" | .buffer => "buffer" | .sparse => "sparse"
 def demand : Demand → String
@@ -43,12 +45,18 @@ def update (op : Mutation.Edit) (src : String) (i : Scalar) (v : String) :=
   let fields := match op with
     | .vacate => [src,scalar i] | .push => [src,v] | .pop => [src] | _ => [src,scalar i,v]
   edit op ++ "(" ++ String.intercalate ", " fields ++ ")"
+def region : Region → String
+  | .source s => s.name
+  | .range s a n => "window("++region s++", "++scalar a++", "++scalar n++")"
+  | .row s a n pitch rows i =>
+    "row("++region s++", "++String.intercalate ", " ([a,n,pitch,rows,i].map scalar)++")"
 mutual
 def item : Object → String
   | .arg name => "value("++name++")"
   | .source s => form s.kind++"("++s.name++")"
   | .item s i => s.name++"["++scalar i++"]"
-  | .part s a n | .wordPart s a n | .bytePart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
+  | .region v => region v
+  | .part s a n | .wordPart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
   | .acquired d id => if d.creates=0 then demand d else demand d ++ s!" at owner(next+{id})"
   | .bits n => scalar n
   | .octet n => "u8("++scalar n++")"
@@ -77,8 +85,10 @@ def action : Action → String
   | .free s => "free("++s.name++")"
   | .request d status => demand d++(if status then " granted" else " refused")
 def test : Question → String
+  | .opens w => "fits("++region w++")"
   | .writable w => "fits(" ++ field w ++ ")"
   | .cmp f a b => scalar a++" "++op f++" "++scalar b
+  | .field i l n => s!"field({scalar i}, {l.bytes}, {scalar n})"
   | .range s i n | .fits s i n => "inside("++s.name++", "++scalar i++", "++scalar n++")"
   | .has s i => "present("++s.name++", "++scalar i++")"
   | .empty s => "empty("++s.name++")"

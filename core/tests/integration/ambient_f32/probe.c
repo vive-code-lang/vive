@@ -46,8 +46,12 @@ static bool reference(unsigned op, uint64_t a, uint32_t b, uint64_t *out) {
 }
 
 int main(void) {
-    /* Each lap must see the preceding store. The final word is 32.0f. */
     uint8_t row[33*4] = {0};
+    /* Disjoint halves allow one full group of staged results. */
+    assert(vive_row_shift(row, sizeof(row), 16*4, 16));
+    for (size_t i = 16; i < 32; ++i)
+        assert(memcmp(row + i*4, (uint8_t[]){0, 0, 0x80, 0x3f}, 4) == 0);
+    /* Each lap must see the preceding store. The final word is 32.0f. */
     assert(vive_row_shift(row, sizeof(row), 4, 32));
     assert(memcmp(row + 32*4, (uint8_t[]){0, 0, 0, 0x42}, 4) == 0);
     check_wide();

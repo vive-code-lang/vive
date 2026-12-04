@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers.Route
+
+/-! Resolve the original field names in an edit path against the
+    instantiated record declarations. The remaining subscripts in
+    a generated worker occupy successive argument positions. -/
+namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers
+open Core Reference
+open FrameOccupancy.Composition (layout)
+
+inductive Label where
+  | field (text : String)
+  | index (pos : Arg)
+
+def labels : List (Arg × List String) → List Label :=
+  List.flatMap fun (i,fields) => .index i :: fields.map Label.field
+
+def parameters (fs : List (List String)) := labels <| fs.zipIdx.map fun (xs,i) => ((.reg i : Arg),xs)
+def workerPath (s : ResidentSource) := match s.path.selectors with
+  | [] => []
+  | fs::rest => fs.map Label.field ++ parameters rest
+
+def arity (s : ResidentSource) := s.path.coordinates.length - 1
+
+inductive Spells (rs : List Record) (file : String) : Ty → List Label → Path → Ty → Prop where
+  | done : Spells rs file t [] [] t
+  | field (decl : FieldLoan.Declared rs file ty k i child) (prod : layout rs ty = .product ts) (pick : ts[i]? = some child)
+      (rest : Spells rs file child labels_ path leaf_) :
+      Spells rs file ty (.field k::labels_) (.field ts.length i::path) leaf_
+  | array (tail_ : Spells rs file child labels_ path leaf_) :
+      Spells rs file (.array n child) (.index arg::labels_) (.cell arg::path) leaf_
+  | buffer (tail_ : Spells rs file child labels_ path leaf_) :
+      Spells rs file (.buf child) (.index arg::labels_) (.cell arg::path) leaf_
+
+theorem Spells.shape (h : Spells rs file ty labels_ path leaf_) : Shape rs ty path leaf_ := by
+  induction h with
+  | done => exact .leaf
+  | field _ prod pick _ ih => exact .field prod pick ih
+  | array _ ih => exact .array ih
+  | buffer _ ih => exact .buffer ih
+
+def parse (rs : List Record) (file : String) (ty leaf : Ty) :
+    (xs : List Label) → Result {path // Spells rs file ty xs path leaf}
+  | [] => if ok : ty = leaf then .ok ⟨[],by cases ok; exact .done⟩ else .error "different replacement type"
+  | .field k :: rest =>
+    match h : FieldProjection.field rs file ty k, form : layout rs ty with
+    | .ok (i,child),.product fields => do
+      if pick : fields[i]? = some child then
+        let ps ← parse rs file child leaf rest
+        return ⟨.field fields.length i :: ps.val,.field (FieldLoan.Declared.of_lookup h) form pick ps.property⟩
+      else throw s!"different declaration for '{k}'"
+    | _,_ => .error s!"missing field '{k}' in indexed destination"
+  | .index pos :: rest =>
+    match ty with
+    | .array _ t => do
+      let ps ← parse rs file t leaf rest
+      return ⟨.cell pos::ps.val,.array ps.property⟩
+    | .buf t => do
+      let ps ← parse rs file t leaf rest
+      return ⟨.cell pos::ps.val,.buffer ps.property⟩
+    | _ => .error "missing mutable resident storage"
+
+end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers
+

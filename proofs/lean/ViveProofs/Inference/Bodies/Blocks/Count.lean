@@ -8,12 +8,12 @@ import ViveProofs.Inference.Bodies.Blocks.Index
 namespace ViveProofs.Inference.Bodies.Blocks
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-private def useCount (n : Token) (e : Expr) (xs : Array Stmt) (v : Var) := do
+def useCount (n : Token) (e : Expr) (xs : Array Stmt) (v : Var) := do
   require (.count n.toSite v)
   stored e
   repeatIndex n xs v
 
-private theorem action_eq (n : Token) (e : Expr) (xs : Array Stmt) (lead : Bool) :
+theorem count_method (n : Token) (e : Expr) (xs : Array Stmt) (lead : Bool) :
     action (.count n e xs) lead = (endpoint e >>= fun v => useCount n e xs v) := by
   cases e <;> simp only [action,Elaboration.statement,endpoint,useCount,repeatIndex,indexBody,Layer.region,
     bind_assoc,pure_bind,discard_then]
@@ -60,7 +60,7 @@ theorem count_iff (n : Token) (e : Expr) (xs : Array Stmt) :
 
 theorem counts (ctx : Entry allowed q) (form : Term allowed e) (ok : Checked allowed q.env xs) :
     Tracks q (world q) (step (config q) (.count n e xs)) (action (.count n e xs) lead) := by
-  rw [action_eq,count_iff]
+  rw [count_method,count_iff]
   refine after_value ctx.context.captures (read_end ctx.context form) ?_
   intro v z _ built
   have b := uses (n := n) (e := e) (ctx.after built.state) built.result (built.state.same.env.symm ▸ ok)

@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.HostContracts
+import ViveProofs.Expressions.Convergence
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
+import ViveProofs.Ownership.Termination
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Packages.Capture
 import ViveProofs.Expressions.Packages.Execution
@@ -12,7 +13,7 @@ import ViveProofs.Expressions.PublicDomains
 /-! Reinterpret local value bodies from the captured text. The program
     obtained from the census query is the deployment, including any
     configured grants or package selection. Each eligible authored value worker receives distinct verdicts for
-    finite results, possible divergence and declared result shapes.
+    finite results, possible divergence, termination and declared result shapes.
     A successful verdict identifies its theorem and assumptions. -/
 namespace Census.Text
 open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
@@ -97,13 +98,26 @@ structure Claims where
   finite : Claim
   divergence : Result Claim
   domains : Result Claim
+  termination : Result Claim
 
-private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) (declared := false) : Claims :=
+private def termination {meaning : α → Lexical.Borrowed.Program}
+    (w : Views.Translation meaning src built name key enabled nominal fmt) (finite : Claim) (declared : Bool) : Result Claim := do
+  let _ ← Convergence.certify (src.map meaning) name w.graph.procs.length
+  let source := [("sourceTheorem",encode "ViveProofs.Expressions.Convergence.Ranked.finite")]
+  let attrs := if enabled then source else ("budgetTheorem",encode "ViveProofs.Expressions.Convergence.stable")::source
+  let provider := if enabled then ["Native frames admit a reply at every request"] else []
+  return {finite with
+    result := if declared then "Convergence.hosted" else "Convergence.total"
+    assumptions := carriers :: finite.assumptions ++ provider
+    attributes := attrs}
+
+private def packet {meaning : α → Lexical.Borrowed.Program}
+    (w : Views.Translation meaning src built name key withHost nominal fmt) (finite : Claim) (statement : String) (shape : Result β) (declared := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
   let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
   let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
-    shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions})⟩
+    shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions}),termination w finite declared⟩
 
 private def nominal (worker : Resources.Certificate t compiled name target) (c : ViveProofs.Ownership.Results.ResultProof t name) : Claim :=
   let (mode,needed) := match c.selected.mode with
@@ -139,6 +153,11 @@ private def observations (c : Resources.Certificate text built name key) : Claim
        ("protocolInputs",encode "ViveProofs.Expressions.Resources.Text.accepts")] ++ exact_
   {resource with result := "Resources.Certificate.diverges_iff", attributes := attrs}
 
+private def resourceOrder (src : Resources.Meaning) (name : String) : Result Claim := do
+  let _ ← ViveProofs.Ownership.Termination.check src name
+  let theorem_ := "ViveProofs.Ownership.Termination.Normalized"
+  return {resource with result := theorem_ ++ ".deployed", attributes := [("sourceTheorem",encode (theorem_ ++ ".source"))]}
+
 private def owning (text : Resources.Text) : Probe p :=
   let syntax_ := text.declarations
   let read := text.interpreter syntax_
@@ -149,7 +168,7 @@ private def owning (text : Resources.Text) : Probe p :=
     let proof : Result (Resources.Certificate text (.ok p) name key) := s.resource (read name) name
     let worker ← proof
     let domains := profiles.bind fun r => r.check name
-    return ⟨resource,.ok (observations worker),domains.map (nominal worker)⟩
+    return ⟨resource,.ok (observations worker),domains.map (nominal worker),resourceOrder worker.meaning name⟩
 
 def probe (text : Resources.Text) : Probe p :=
   let plain := Thunk.mk fun _ => match text with
@@ -159,19 +178,19 @@ def probe (text : Resources.Text) : Probe p :=
   let supplied := Thunk.mk fun _ => owning (p := p) text
   fun key s name => do
     match s.components plain.get name with
-    | .ok _ => return packet components "Results.Certificate.compiled" (shape.get name)
+    | .ok cert => return packet cert components "Results.Certificate.compiled" (shape.get name)
     | .error why =>
       if s.graph.procs.any (·.decl.nativeLeaf.isSome) then
         if let .ok cert := s.components plain.get name true then
-          return packet hosted "Results.Certificate.hosted" (shape.get name) true (decide (HostContracts.Covers cert.front cert.graph))
+          return packet cert hosted "Results.Certificate.hosted" (shape.get name) (decide (HostContracts.Covers cert.front cert.graph))
       (supplied.get key s name).mapError fun e => why ++ " / " ++ e
 
 def package (src : Result Packages.Text) : Probe p :=
   let meanings := Thunk.mk fun _ => src.bind Packages.Text.read
   let profiles := Thunk.mk fun _ => ViveProofs.Expressions.Results.imported meanings.get
   fun _ s name => do
-    let _ ← s.manifest meanings.get name
-    return packet manifest "Results.Manifest.compiled" (profiles.get name)
+    let cert ← s.manifest meanings.get name
+    return packet cert manifest "Results.Manifest.compiled" (profiles.get name)
 
 private def report (result : Result Claim) (name : String) (direction := "equivalence") :=
   match result with
@@ -188,7 +207,7 @@ private def publicClaim (route family : String) (view : PublicDomains.Interface)
     result := "PublicDomains." ++ family ++ (if packet then ".packet" else ".published")
     assumptions := ["The public host runner returns a successful report"] ++
       (if nominal then ["Input words satisfy the declared parameter domains"] else [])
-    attributes := [("encoding",if packet then "packet" else "split"),("domainInputs",if nominal then "declared" else "host")]
+    attributes := [("encoding",encode (if packet then "packet" else "split")),("domainInputs",encode (if nominal then "declared" else "host"))]
   }
 
 def hosts (src : Resources.Text) : HostProbe p :=
@@ -210,6 +229,7 @@ def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog) (source : 
   let obtain_ := select p
   let mut results := #[]
   let mut divergence := #[]
+  let mut totals := #[]
   let mut domains := #[]
   let mut published := #[]
   for q in p.procs do
@@ -221,12 +241,13 @@ def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog) (source : 
     let verdict := (obtain_ target).bind fun selected => source target selected name
     results := results.push (target,report (verdict.map Claims.finite) name)
     divergence := divergence.push (target,report (verdict.bind Claims.divergence) name)
+    totals := totals.push (target,report (verdict.bind Claims.termination) name "termination")
     domains := domains.push (target,report (verdict.bind Claims.domains) name "preservation")
     if let .ok host := ViveProofs.Scheduling.Lexical.Host.prepare p target then
       published := published.push (target,report (public_ name target host) name "preservation")
   if results.isEmpty then return []
   return [("sourceText",object results.toList),("sourceDivergence",object divergence.toList),("sourceDomains",object domains.toList),
-    ("sourceHostDomains",object published.toList)]
+    ("sourceTermination",object totals.toList),("sourceHostDomains",object published.toList)]
 
 end Census.Text
 namespace Census

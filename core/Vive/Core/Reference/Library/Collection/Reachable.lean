@@ -37,13 +37,15 @@ def point (c : Contract) (r : Input) (ok : full (c.spec r)) : Domain c := ⟨r,b
   simp only [full,Contract.spec,interpret,List.size_toArray,List.length_map] at ok
   simp [choices,admitted,classify,Diagram.outcome]
   exact ⟨ok,coherent r⟩⟩
-def certify? (c : Contract) (encode : I → Input) (spec : I → Adapter.Call)
+def certifyTrips? (trips : Nat) (c : Contract) (encode : I → Input) (spec : I → Adapter.Call)
     (h : ∀ x,c.spec (encode x)=spec x) (width : ∀ x, full (spec x)) (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation spec p q) := do
-  let checked ← (family c p).certify? q
+  let f := family c p
+  let checked ← {f with reader:=fun b => {(f.reader b) with trips}}.certify? q
   return ⟨checked.cost,fun x => by
     rw [←h]
     exact checked.executes (point c (encode x) (by rw [h]; exact width x))⟩
+abbrev certify? {I : Type} := certifyTrips? (I:=I) 0
 end Reachable
 
 end Vive.Core.Reference.Library.Collection

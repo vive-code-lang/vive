@@ -11,18 +11,18 @@ namespace ViveProofs.CoreSyntax.Layouts.Rules
 open Vive.Frontend.Layouts
 open Vive.Source (Line Module)
 
-def Arguments (line : Line) (args : List String) :=
-  ∃ label ws rest, Body.Statement line.words label ws ∧ ws = args ++ rest ∧
+private def Textual (words : List String) (args : List String) :=
+  ∃ label ws rest, Body.Statement words label ws ∧ ws = args ++ rest ∧
     (∀ w ∈ args, Call.Argument w) ∧ ∀ x xs, rest = x :: xs → ¬Call.Argument x
 
 private def arg (w : String) := w != "else" && w != "->" && w != "?"
 private theorem arg_iff : arg w ↔ Call.Argument w := by simp [arg,Call.Argument,and_assoc,and_comm,and_left_comm]
 
-theorem arguments_iff : arguments line = args ↔ Arguments line args := by
+private theorem textual_iff : (Vive.Source.statement words).2.takeWhile arg = args ↔ Textual words args := by
   constructor
   · rintro rfl
-    let ws := (Vive.Source.statement line.words).2
-    have c : Cut arg ws (arguments line) (ws.dropWhile arg) := cut_iff.mp (span_eq ..)
+    let ws := (Vive.Source.statement words).2
+    have c : Cut arg ws (ws.takeWhile arg) (ws.dropWhile arg) := cut_iff.mp (span_eq ..)
     exact ⟨_,_,_,Body.statement_iff.mp rfl,c.source,fun w h => arg_iff.mp (c.items w h),
       fun x xs e ok => Bool.noConfusion ((c.stop x xs e).symm.trans (arg_iff.mpr ok))⟩
   · rintro ⟨mark,ws,rest,form,together,items,stop⟩
@@ -31,9 +31,16 @@ theorem arguments_iff : arguments line = args ↔ Arguments line args := by
       cases val : arg x
       · rfl
       · exact False.elim (stop x xs hit (arg_iff.mp val))⟩
-    unfold arguments
     rw [Body.statement_iff.mpr form]
     exact (Prod.mk.inj ((span_eq ..).symm.trans cut.read)).1
+
+def Arguments (line : Line) (args : List String) := match line.content with
+  | .supplied c => args = c.mode.word :: c.target :: c.inputs
+  | _ => Textual line.words args
+
+theorem arguments_iff : arguments line = args ↔ Arguments line args := by
+  unfold arguments Arguments
+  cases line.content <;> first | exact textual_iff | exact eq_comm
 
 def Row.site (r : Row) : Site := (r.file, Index.stem r.proc.name)
 def Row.names (r : Row) := r.proc.frame.formals.map (·.name)
@@ -66,4 +73,3 @@ theorem reads_iff : Edge (constraints ms).graph.elements x y ↔ Occurs ms ReadE
   split <;> simp_all [and_assoc]
 
 end ViveProofs.CoreSyntax.Layouts.Rules
-

@@ -23,7 +23,7 @@ theorem Body.Properties.serial_exchange {f : Machine.Frame} {b : Body s ctx g f.
   obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix width prefix_
   refine ⟨i,entry,before,issued,events,saved,now,?_⟩
   intro w member simple key
-  obtain ⟨a,ready,_,one⟩ := claims.stores prog program w member
+  obtain ⟨a,ready,_,one,_⟩ := claims.stores prog program w member
   obtain ⟨d,place⟩ := one simple
   cases Except.ok.inj (key.symm.trans ready.2.2.1)
   let at_ := Visit.mk f.pc f.slots events current host

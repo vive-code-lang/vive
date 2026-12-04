@@ -32,12 +32,12 @@ theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) 
     | split at done
   all_goals exact forM_ok ok hit
 
-theorem declaration_no_octet (done : checkDeclarations p locals false = .ok rs) (hit : d ∈ locals.getD p.procs) :
-    ∀ l ∈ d.body, l.octetAction = false := by
+theorem declaration_no_call_loan (done : checkDeclarations p locals false = .ok rs) (hit : d ∈ locals.getD p.procs) :
+    ∀ l ∈ d.body, l.callLoanAction = false := by
   obtain ⟨_,source,_⟩ := bind_ok (declaration_local done hit)
-  unfold checkOctetSource at source
-  have no : d.body.find? Line.octetAction = none := by
-    cases h : d.body.find? Line.octetAction
+  unfold checkCallLoanSource at source
+  have no : d.body.find? Line.callLoanAction = none := by
+    cases h : d.body.find? Line.callLoanAction
     · rfl
     simp [h] at source
   simpa using Array.find?_eq_none.mp no

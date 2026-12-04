@@ -825,6 +825,18 @@ def helper_objects(work):
     source.write_text(source.read_text().replace("add out n 3", "add out n 4"))
     assert observe(src, "local-rebuild", (15, 11)) == {"vive_compute", symbol["bump"]}
 
+    # Give a private caller its own local copies. An edit below that
+    # boundary rebuilds the caller and helper without rebuilding either host.
+    host = manifest.read_text()
+    manifest.write_text(host.replace('local=["vive_compute"]', 'local=["lib.vive#twice"]'))
+    observe(src, "private-local", (15, 11))
+    assert not observe(src, "private-warm", (15, 11))
+    body = source.read_text()
+    source.write_text(body.replace("add out n 4", "add out n 6"))
+    assert observe(src, "private-rebuild", (19, 13)) == {symbol["twice"], symbol["bump"]}
+    source.write_text(body)
+    manifest.write_text(host)
+
     # Keep one source's workers under their own C compilation flags.
     arithmetic = src/"arithmetic.vive"
     bump, others = source.read_text().split("private proc twice", 1)
@@ -1030,19 +1042,20 @@ def inline_exports(work):
 name = "ratios"
 version = "1"
 sources = ["lib.vive", "lanes.vive"]
-[exports]
+[[exports]]
+procedures = ["ratio", "typed", "mix", "lookup", "segment"]
+inline = true
+[exports.aliases]
 main = "vive_lanes"
-ratio = "vive_ratio"
-scale = "vive_scale"
-typed = "vive_typed"
 ambient_bits = "vive_ambient"
 accumulate = "vive_add"
 accumulate_at = "vive_add_at"
-mix = "vive_mix"
-lookup = "vive_lookup"
-segment = "vive_segment"
+[[exports]]
+prefix = "vive_math_"
+procedures = ["scale"]
+local = true
 [native]
-inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_add_at", "vive_mix", "vive_lookup", "vive_segment"]
+inline = ["vive_math_scale"]
 """
     src = app / "lib.vive"
     src.write_text("""places: word
@@ -1087,6 +1100,10 @@ fn ambient_bits a b -> bits
   z = plus(x, y)?
   return z.bits
 """)
+    for group, diagnostic in [('procedures = ["main"]', "duplicate exported procedure 'main'"),
+                              ('procedures = ["ratio"]\ninlined = true', "unknown option 'inlined'")]:
+        (app/"vive.toml").write_text(manifest + "[[exports]]\n" + group)
+        assert diagnostic in invoke(app, work/"cache", "build", success=False)
     ambient, assembly = "ratios@1/lib.vive", "asm:ratios@1/lanes.vive"
     for grant, missing in ((assembly, "foreign"), (ambient, "asm")):
         (app/"vive.toml").write_text(manifest + f'trust = ["{grant}"]\n')
@@ -1137,7 +1154,7 @@ int main(void) {
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL
     if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
-    if (scaled<VIVE_INLINE_FN(vive_scale)>(5) != 2 * EXPECT + 1) return 11;
+    if (scaled<VIVE_INLINE_FN(vive_math_scale)>(5) != 2 * EXPECT + 1) return 11;
 #endif
     volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
     uint32_t bits;

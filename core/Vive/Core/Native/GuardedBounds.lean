@@ -50,11 +50,8 @@ private theorem issued_descriptors (issued : w.elisions.Issued graph root inputs
     Elision.Authorized graph w.elisions.descriptors.get := by
   obtain ⟨e,claims,checked,rfl,_⟩ := issued
   rw [checked]
-  simp only [Elision.validate,Elision.descriptors,e.basic.bodies.property,Thunk.get,CallFrame.inferFrom]
-  unfold Elision.Authorized
-  split
-  · simp [CallFrame.closed]
-  · exact CallFrame.solve_closed
+  simp only [Elision.validate,Elision.descriptors,e.basic.bodies.property,Thunk.get]
+  exact CallFrame.inferredFrom_closed _ _
 
 open Elision.Stream (Event Step Segment frame)
 

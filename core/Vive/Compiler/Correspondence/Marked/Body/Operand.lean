@@ -95,8 +95,21 @@ def State.canPass (s : State) (args : List Operand) :=
   decide (identities args).Nodup && s.residents.all (parentSafe args) &&
     n ≤ keys.length && (keys.take n).all (fun k => !kept args k) && (keys.drop n).all (kept args)
 
+/-- Outstanding duties in stack order, followed by the retained editable
+    grants in reverse binding order. Exclude values passed to the callee. -/
+def State.reserved (s : State) (args : List Operand) : List Atom :=
+  let grants := s.names.filterMap fun (_,key) => do
+    let held ← s.grants[key]?
+    if held.borrowed then none else some held.value
+  let candidates := s.pending.map (·.2.owner) ++ grants
+  candidates.filter fun value => !args.any (fun arg => decide (arg.actual.value = value))
+
+private def State.offers (s : State) (args : List Operand) : List Binding :=
+  if s.capture then (s.reserved args).zipIdx.map fun (x,i) => ⟨i,x⟩
+  else args.map (·.actual)
+
 def ask (target : String) (args : List Operand) (keep copied : Option Nat := none) : Action (Nat × Bool) :=
-  ⟨fun s k => if !s.canPass args then .unsupported "invalid owner transfer" else .call target (args.map (·.actual)) fun ok =>
+  ⟨fun s k => if !s.canPass args then .unsupported "invalid owner transfer" else .call target (s.offers args) fun ok =>
     let ended := args.reverse.filterMap fun op =>
       if op.temporary && (!ok || keep != some op.actual.slot) then some (Atom.reply s.index op.actual.slot)
       else none

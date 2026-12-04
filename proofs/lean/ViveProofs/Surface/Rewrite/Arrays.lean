@@ -116,6 +116,13 @@ theorem Paired.extract (h : Paired r xs ys) (a b) : Paired r (xs.extract a b) (y
   simp only [Array.getElem_extract]
   exact h.2 _ _ _
 
+theorem Paired.map_eq {r : α → β → Prop} {xs : Array α} {ys : Array β} {f : α → γ} {g : β → γ}
+    (h : Paired r xs ys) (each : ∀ x y, r x y → f x = g y) : xs.map f = ys.map g := by
+  apply Array.ext (by simp [h.1])
+  intro i a b
+  simp only [Array.getElem_map]
+  exact each _ _ (h.2 i _ _)
+
 theorem Paired.mapM_eq {m : Type → Type} [Monad m] [LawfulMonad m] {α β γ : Type}
     {r : α → β → Prop} {xs : Array α} {ys : Array β} {f : α → m γ} {g : β → m γ} (pair : Paired r xs ys)
     (same : ∀ x y, r x y → f x = g y) : xs.mapM f = ys.mapM g := by

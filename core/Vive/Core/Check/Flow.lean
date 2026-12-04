@@ -159,7 +159,7 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
   if let some ps := c.places then d.atInstruction pc (checkPlaceAccess c.scope pc ps s loans op)
   -- Reference reconciles typed storage immediately before ending the
   -- whole loan group. Children in that group still retain the view.
-  if c.mutableWindows && !(op matches .returnOctets ..) then
+  if c.mutableWindows && !(op matches .returnOctets .. | .object (.restore ..)) then
     let inputs := op.foldOperands [] (fun xs role i => match role with
       | .read | .update | .address | .actual => i :: xs
       | _ => xs) (fun xs _ => xs)

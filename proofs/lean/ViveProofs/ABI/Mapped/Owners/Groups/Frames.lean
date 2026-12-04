@@ -53,7 +53,7 @@ theorem restore (parents : Stack g space mem policy w cells ks cs) (same : other
 theorem kept (fetch : w.worker.fetch label = some (.owner op)) :
     Body.Same w.worker cells (Body.put cells op.destination v) := by
   intro i fixed
-  have ne : i ≠ op.destination := bne_iff_ne.mp (Body.preserved fetch fixed)
+  have ne : i ≠ op.destination := bne_iff_ne.mp (Bool.and_eq_true_iff.mp (Body.preserved fetch fixed)).1
   simp [Body.put,ne]
 
 variable (c : Current g space policy w pc slots ks mem cells cs l)

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Progress.Reference
-import ViveProofs.Expressions.Requests
+import Vive.Compiler.Correspondence.Lexical.SmallStep.Interruption
 import Vive.Compiler.Correspondence.Lexical.SmallStep.Withheld
 
 /-! Every reachable physical instruction can advance or has a

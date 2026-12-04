@@ -10,18 +10,19 @@ abbrev Cells := C.Objects.Machine.Slots
 /-- The pointer denotes its live element extent in a representable
     allocation. Bases support the alignments required by this
     worker's syntactic window openings. -/
-structure Live (alignments : List Nat) (base : Bases) (m : Memory) (d : View) (stride : Nat) : Prop where
+structure Live (alignments : Requirements) (base : Bases) (m : Memory) (d : View) (stride : Nat) (readonly : Bool := false) : Prop where
   resident : Resident m d stride
   span : (base d.region).toNat + m.regions[d.region]!.size ≤ 2^64
-  alignment : ∀ n ∈ alignments, (base d.region).toNat % n = 0
+  alignment : ∀ n ∈ alignments.align, (base d.region).toNat % n = 0
+  protectedRegion : alignments.borrowed.contains d.region = readonly
 
-theorem Live.derived (h : Live alignments base m d stride) (same : next.region = d.region)
+theorem Live.derived (h : Live alignments base m d stride ro) (same : next.region = d.region)
     (valid : Interleaving.valid m (Interleaving.Objects.scale (logical next) width)) :
-    Live alignments base m next width :=
-  ⟨⟨valid,by rw [same]; exact h.resident.extent⟩,by rw [same]; exact h.span,by rw [same]; exact h.alignment⟩
+    Live alignments base m next width ro :=
+  ⟨⟨valid,by rw [same]; exact h.resident.extent⟩,by rw [same]; exact h.span,by rw [same]; exact h.alignment,by rw [same]; exact h.protectedRegion⟩
 
-theorem Live.after (h : Live alignments base m d stride) : Live alignments base (rewritten t m v i val) d stride :=
-  ⟨h.resident.edited,by rw [rewritten_extent (show d.region < m.regions.size from h.resident.valid.1)]; exact h.span,h.alignment⟩
+theorem Live.after (h : Live alignments base m d stride ro) : Live alignments base (rewritten t m v i val) d stride ro :=
+  ⟨h.resident.edited,by rw [rewritten_extent (show d.region < m.regions.size from h.resident.valid.1)]; exact h.span,h.alignment,h.protectedRegion⟩
 
 theorem word_cast (n : UInt64) : intWord n.toNat = n := by
   have := intWord_nat (n.toNat : Int)
@@ -43,20 +44,49 @@ theorem wide_word (x : UInt64) : Normal wide x := by
     nested ranges agree at each matching pair of indices. -/
 structure Segment (t : ObjectShape) (p : C.Objects.Machine.Loan) (xs : Subarray Value) : Prop where
   length : p.length = xs.size
+  bound : sized t p.length
   fits : p.off + p.length*t.layout.size ≤ p.captured.size
   members : ∀ i, i < p.length → ∃ val, xs[i]? = some val ∧ Packed p.captured t (p.off+i*t.layout.size) val
+
+/-- Descriptor forms of slices over an allocation in the caller's
+    table, and element pointers derived from them. The incoming
+    worker invariant also tracks their values in that allocation. -/
+inductive External : Value → Datum → Prop where
+  | range {xs : Subarray Value} (len : d.length.toNat = xs.size) :
+      External (.slice xs.array xs.start xs.stop) (.descriptor d)
+  | empty {xs : Subarray Value} (len : xs.size = 0) : External (.slice xs.array xs.start xs.stop) .emptySlice
+  | element (one : d.length = 1) : External (.reference v) (.descriptor d)
+
+theorem External.discard (h : External v x) : release v m = m := by cases h <;> simp [release]
 
 /-- Values represented in an actual C declaration. The physical
     integer is normalized to its declared signed or unsigned type.
     Descriptor strides are measured in bytes. -/
-inductive Holds (as : List Nat) (base : Bases) (m : Memory) : Kind → Value → Datum → Prop where
+inductive Holds (as : Requirements) (base : Bases) (m : Memory) : Kind → Value → Datum → Prop where
   | number (value : Carrier v bits) (stored : Normal k bits) : Holds as base m (.number k) v (.number bits)
   | view (live : Live as base m d stride) : Holds as base m (.view stride) (.byteView (logical d)) (.descriptor d)
 
+  | external {t : ObjectShape} {xs : Subarray Value} (live : Live as base m d t.layout.size true)
+      (origin : d.region = i) (start : d.start = 0) (length : d.length.toNat = xs.size)
+      (fields : ∀ j, j < xs.size → ∃ v, xs[j]? = some v ∧
+        Packed m.regions[d.region]! t (address t (logical d) j) v) :
+      Holds as base m (.external i t) (.slice xs.array xs.start xs.stop) (.descriptor d)
+  | «section» {t : ObjectShape} {xs : Subarray Value} (live : Live as base m d t.layout.size true)
+      (length : d.length.toNat = xs.size)
+      (fields : ∀ j, j < xs.size → ∃ v, xs[j]? = some v ∧
+        Packed m.regions[d.region]! t (address t (logical d) j) v) :
+      Holds as base m (.section t) (.slice xs.array xs.start xs.stop) (.descriptor d)
+  | sectionEmpty {xs : Subarray Value} (nil : xs.size = 0) :
+      Holds as base m (.section t) (.slice xs.array xs.start xs.stop) .emptySlice
+  | element {d : View} {t : ObjectShape} (protectedRegion : as.borrowed.contains d.region)
+      (region : m.regions[d.region]? = some data) (one : d.length = 1)
+      (fit : d.start.toNat+t.layout.size ≤ data.size) (fields : Packed data t d.start.toNat v) :
+      Holds as base m (.element t) (.reference v) (.descriptor d)
+  | incoming (e : External v d) : Holds as base m (.incoming shape ptr) v d
   | packed {t : ObjectShape} {data : ByteArray} (width : data.size = t.layout.size) (form : Packed data t 0 v) :
       Holds as base m (.object t) v (.inline data)
   | empty {xs : Subarray Value} (nil : xs.size = 0) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) .emptySlice
-  | slice (image : Segment t p xs) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) (.loan p)
+  | slice (image : Segment t p xs) (nonempty : p.length ≠ 0) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) (.loan p)
   | loan {t : ObjectShape} {l : C.Objects.Machine.Loan} (extent : l.off+t.layout.size ≤ l.captured.size) (form : Packed l.captured t l.off v) :
       Holds as base m (.reference t) (.reference v) (.loan l)
 
@@ -76,7 +106,10 @@ abbrev Match (ctx : Scope) := Store ctx.vars.length ctx.kinds.size ctx
 namespace Store
 variable {n i count : Nat} {ctx : Scope} {bases : Bases} {m : Memory} {c : Cells} {s : Slots}
 
-theorem after (h : Store n count ctx bases m s c) : Store n count ctx bases (rewritten t m v j x) s c := by
+theorem preserved (h : Store n count ctx bases m s c)
+    (live : ∀ {d w ro}, Live ctx.alignments bases m d w ro → Live ctx.alignments bases m' d w ro)
+    (fixed : ∀ {i}, ctx.alignments.borrowed.contains i → m'.regions[i]? = m.regions[i]?) :
+    Store n count ctx bases m' s c := by
   refine ⟨h.width,h.size,h.fits,?_⟩
   intro i item bound hit
   obtain ⟨u,loc,stored⟩ := h.has bound hit
@@ -84,11 +117,27 @@ theorem after (h : Store n count ctx bases m s c) : Store n count ctx bases (rew
   generalize ctx.kind i = k at stored ⊢
   cases stored with
   | number v w => exact .number v w
-  | view d => exact .view d.after
+  | view d => exact .view (live d)
+  | external d origin start length fields =>
+    apply Holds.external (live d) origin start length
+    simpa only [getElem!_def,fixed d.protectedRegion] using fields
+  | «section» d length fields =>
+    apply Holds.section (live d) length
+    simpa only [getElem!_def,fixed d.protectedRegion] using fields
+  | sectionEmpty z => exact .sectionEmpty z
+  | element held region one fit fields =>
+    exact .element held ((fixed held).trans region) one fit fields
+  | incoming e => exact .incoming e
   | packed width w => exact .packed width w
   | empty z => exact .empty z
-  | slice h => exact .slice h
+  | slice h live => exact .slice h live
   | loan extent w => exact .loan extent w
+
+theorem after (safe : ctx.alignments.borrowed.contains v.region = false) (h : Store n count ctx bases m s c) : Store n count ctx bases (rewritten t m v j x) s c := by
+  apply h.preserved (fun d => d.after)
+  intro k held
+  have ne : v.region ≠ k := fun eq => by rw [←eq,safe] at held; cases held
+  simp [rewritten,ne]
 
 theorem updated (h : Store n count ctx bases m s c) (bound : i < n) (item : Holds ctx.alignments bases m (ctx.kind i) x y) :
     Store n count ctx bases m (s.set! i (some x)) (c.set! i (some y)) := by
@@ -150,7 +199,8 @@ theorem release (h : Store n count ctx bases m s c) (bound : i < n) (present : l
   obtain ⟨_,_,holds⟩ := h.live bound present
   generalize ctx.kind i = k at holds
   cases holds with
-  | view | loan | slice | empty => simp [Reference.release]
+  | external | element | «section» | sectionEmpty | view | loan | slice | empty => simp [Reference.release]
+  | incoming e => exact e.discard
   | packed _ w => exact w.discard
   | number val _ => cases val <;> simp [Reference.release]
 

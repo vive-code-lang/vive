@@ -648,7 +648,7 @@ end
     resolves storage, selects workers or assigns instruction positions. -/
 def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false) : Except String State := do
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false) (codes : Codes := {}) : Except String State := do
   let proc := declaration.procedure.get!
   let calls := calls.enter proc.name
   let signature := proc.frame
@@ -659,7 +659,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome}
     procedure := proc.name
-    signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes
+    signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
   return s
 
@@ -667,8 +667,8 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Declaration) := do
-  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {}) : Except String (Array Source.Declaration) := do
+  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables (codes := codes)
   return #[s.procedureBody declaration] ++ s.helpers
 
 namespace Logical
@@ -684,7 +684,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables
+  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables codes
 
 end Logical
 end Vive.Surface.Frame

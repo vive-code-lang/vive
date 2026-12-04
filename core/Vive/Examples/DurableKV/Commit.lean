@@ -6,13 +6,12 @@ open Core Reference Provider Requires
 
 def journalCommit (pending sync : String) : List Instr := [
   .step (.borrow 3 0 first) 1 1,
-  .step (.call pending [] [3,1,4,5] []) 2 7, .step (.call sync [] [3,4,6,5] []) 3 9,
-  .step (.pack 2 [6]) 4 4, .jump 11, .ret true, .ret false,
-  .step (.endLoans [3]) 8 8, .jump 6, .step (.endLoans [3]) 10 10, .jump 6,
-  .step (.endLoans [3]) 12 12, .jump 5]
+  .step (.call pending [] [3,1,4,5] []) 2 6, .step (.call sync [] [3,4,6,5] []) 3 7,
+  .step (.pack 2 [6]) 8 8, .ret true, .ret false,
+  .step (.endLoans [3]) 5 5, .step (.endLoans [3]) 5 5, .step (.endLoans [3]) 4 4]
 
 /-- Resolve actual linked targets, including private generated names.
-    The proof is conditional on these specific checked control flows. -/
+    The proof uses a checked map from physical labels to protocol positions. -/
 structure Journal (p : Checked) (name : String) (writer sync : NativeLeaf) where
   pending : String
   issue : String
@@ -26,18 +25,20 @@ structure Journal (p : Checked) (name : String) (writer sync : NativeLeaf) where
   writeLeaf : Binding p writeRaw writer
   syncLeaf : Binding p syncRaw sync
 
-private def target? (p : Checked) (name : String) (pc : Nat) : Option String := do
+private def target? (p : Checked) (name : String) (which : Nat := 0) : Option String := do
   let proc ← p.findProc? name
-  let some (.step (.call target ..) ..) := proc.code[pc]? | none
-  return target
+  let calls := proc.code.toList.filterMap fun ins => match ins with
+    | .step (.call target ..) .. => some target
+    | _ => none
+  calls[which]?
 
 def journal? [DecidableEq Instr] (p : Checked) (name writer sync : String) :
     Option (Journal p name (.external writer) (.external sync)) := do
-  let pending ← target? p name 1
-  let issue ← target? p name 2
-  let full ← target? p pending 2
-  let writeRaw ← target? p full 5
-  let syncRaw ← target? p issue 2
+  let pending ← target? p name
+  let issue ← target? p name 1
+  let full ← target? p pending
+  let writeRaw ← target? p full
+  let syncRaw ← target? p issue
   return ⟨pending,issue,full,writeRaw,syncRaw,
     ← body? p name _ 4, ← body? p pending _ 2, ← body? p issue _ 1, ← body? p full _ 5,
     ← external? p writeRaw writer, ← external? p syncRaw sync⟩
@@ -57,15 +58,13 @@ def invariant (w sy : NativeLeaf) (store : Option Value) (v : ByteView) : Assert
       ∃ file, field store = .ok file ∧ s[3]! = some (.reference file)
   | 2 => s[0]! = store ∧ ∃ file, field store = .ok file ∧ s[3]! = some (.reference file) ∧
       WrittenAll w (some (.reference file)) v log
-  | 3 | 4 | 5 | 11 | 12 => s[0]! = store ∧ Committed w sy store v log
+  | 3 | 4 | 8 => s[0]! = store ∧ Committed w sy store v log
   | _ => True
 
 private theorem rules (j : Journal p name w sy) (fits : v.length < 2^64) :
     Rules p policy (BoundedCount w) (invariant w sy store v) 0 (journalCommit j.pending j.issue) := by
-  refine ⟨.op rfl ?_,.call ?_,.call ?_,.op rfl ?_,.jump (fun _ _ h => h),.ret,.ret,
-    .op rfl (by intros; split <;> trivial),.jump (by intros; trivial),
-    .op rfl (by intros; split <;> trivial),.jump (by intros; trivial),
-    .op rfl ?_,.jump (fun _ _ h => h),trivial⟩
+  refine ⟨.op rfl ?_,.call ?_,.call ?_,.op rfl ?_,.ret,.ret,
+    .op rfl (by intros; split <;> trivial),.op rfl (by intros; split <;> trivial),.op rfl ?_,trivial⟩
   · intro s log m out initial run
     obtain ⟨size,root,view,rfl⟩ := initial
     obtain ⟨x,read,frame⟩ := borrow run
@@ -104,7 +103,7 @@ theorem successful (j : Journal p name w sy) (found : p.findProc? name = some q)
   have initial : invariant w sy args[0]! v 0 (entrySlots j.commit.proc args) [] := by
     have space := j.commit.space
     exact ⟨by simp [entrySlots,size]; omega,entry_at _ _ (by omega),(entry_at _ _ (by omega)).trans packet,rfl⟩
-  exact j.commit.apply found result reports (rules j fits) initial (pc := 5) rfl
+  exact j.commit.apply found result reports (rules j fits) initial (pc := 4) rfl
 
 end Journal
 end Vive.Examples.DurableKV

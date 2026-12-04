@@ -45,6 +45,14 @@ theorem protects (room : profile.separate)
   obtain ⟨_,_,ready⟩ := cert.works cfg
   exact (ready.protection room seen).2
 
+/-- Each unprotected publication read follows a matching signal and
+    acquire. There is at most one read and one blocked waiter. -/
+theorem publication (cert : Certificate c model .fine) (cfg : RunOptions) (ticks : Nat → Nat) (k : Nat) :
+    ∃ es s, execution model.defs cfg cert.body ticks k .effect = some s ∧
+      C.Service.Body.Scheduling.Publishing.Recorded model.defs cert.body.input cfg ticks k es s := by
+  obtain ⟨_,_,ok⟩ := cert.works cfg
+  exact ok.publication ticks k
+
 /-- A finite worker return agrees with the public source response
     even for a selector that could starve a different computation. -/
 theorem completed (got : (orderAt profile.granularity ticks model.defs).worker cfg cert.body.input n = some worker) :

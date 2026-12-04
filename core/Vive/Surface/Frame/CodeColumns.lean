@@ -56,11 +56,75 @@ def Column.parseEncoding (site : Line) (ty : String) : Except String Encoding :=
     let w ← (Core.IR.WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
     pure (.unsigned w)
 
+/-- A family supplies unsigned column values without changing their storage type. -/
+def storage (ty : String) : String × Option String :=
+  match ty.splitOn "<" with
+  | [width,tail] =>
+    let family := tail.dropRight 1
+    if width.startsWith "u" && tail.endsWith ">" && Identifier.valid family then
+      (width,some family)
+    else (ty,none)
+  | _ => (ty,none)
+
 def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
   let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
   unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
-  let encoding ← Column.parseEncoding site ty
+  let encoding ← Column.parseEncoding site (storage ty).1
   return ⟨family ++ "_" ++ name,encoding⟩
+
+/-- Take one authored cell for each varying column. Preserve extra cells
+    and leave missing cells absent for the ordinary arity check. -/
+private def interleave : List (Option String) → List String → List String
+  | [], cells => cells
+  | some value :: rest, cells => value :: interleave rest cells
+  | none :: rest, x :: cells => x :: interleave rest cells
+  | none :: _, [] => []
+
+private def constants : List String → List (String × Option String)
+  | [] => []
+  | field :: "=" :: value :: rest => (field,some value) :: constants rest
+  | field :: rest =>
+    let name := field.takeWhile (· != '=')
+    let value := if name == field then none else some (field.drop (name.length + 1))
+    (name,value) :: constants rest
+
+/-- Restore a constant at its declared position before qualifier, width,
+    and lookup checks. Header and body retain their original sites. -/
+def complete (body : Array Line) : Array Line :=
+  match body[0]?.map (·.words) with
+  | some ("columns" :: fields) =>
+    if fields.any (·.contains '=') && fields.any (·.contains ':') then
+      let (schema,values) := (constants fields).unzip
+      body.mapIdx fun i row =>
+        if i == 0 then {row with content := .text ("columns" :: schema)}
+        else match row.words with
+          | name :: cells => {row with content := .text (name :: interleave values cells)}
+          | [] => row
+    else body
+  | _ => body
+
+/-- Expand a family annotation before collecting headers. The ordinary cell
+    resolver still checks visibility, member names and the storage width. -/
+def qualify (d : Declaration) (locate : Line → Line) : Except String Declaration := do
+  let d := {d with body := complete d.body}
+  let some fields := schema? d | return d
+  unless fields.any (·.contains '<') do return d
+  let site := locate d.body[0]!
+  let pairs ← fields.mapM fun field => do
+    let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
+    let (width,family) := storage ty
+    return (name ++ ":" ++ width, family)
+  let (names, scopes) := pairs.unzip
+  let families := scopes.toArray
+  let mut body := #[{d.body[0]! with content := .text ("columns" :: names)}]
+  for row in d.body.extract 1 d.body.size do
+    let name :: cells := row.words | (locate row).problem "missing code name"
+    let values ← cells.zipIdx.mapM fun (raw,i) => do
+      let some family := families[i]?.join | return raw
+      unless Identifier.valid raw do (locate row).problem s!"expected a member of '{family}', got '{raw}'"
+      return family ++ "::" ++ raw
+    body := body.push {row with content := .text (name :: values)}
+  return {d with body}
 
 def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
   let some fields := schema? d | return #[]

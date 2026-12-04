@@ -72,12 +72,22 @@ theorem Session.retiring (here : Session p post base f ks m) (site : f.proc.code
     (ran : runOp policy f.slots m (.returnOctets i src edit) = .ok out) : Recovered f.proc f.slots m i edit out := by
   obtain ⟨_,state,inv⟩ := here
   have law := (Bool.and_eq_true_iff.mp (state.1.body.edge site out.ok)).1
-  obtain ⟨source,_,member,_⟩ := of_decide_eq_true law
+  obtain ⟨kind,source,_,member,_⟩ := of_decide_eq_true law
   obtain ⟨_,local_⟩ := state.local inv
-  exact recovered source state.1.bindings (active_nodup ..) member local_ ran
+  exact recovered kind source state.1.bindings (active_nodup ..) member local_ ran
+
+theorem Session.retiringArray (here : Session p post base f ks m)
+    (site : f.proc.code[f.pc]? = some (.step (.object (.restore src i count elem edit)) y n))
+    (ran : runOp policy f.slots m (.object (.restore src i count elem edit)) = .ok out) :
+    array? f.proc i = some (count,elem) ∧ RecoveredArray f.proc f.slots m i count elem edit out := by
+  obtain ⟨_,state,inv⟩ := here
+  have law := (Bool.and_eq_true_iff.mp (state.1.body.edge site out.ok)).1
+  obtain ⟨kind,source,_,member,_⟩ := of_decide_eq_true law
+  obtain ⟨_,local_⟩ := state.local inv
+  exact ⟨kind,recoveredArray source state.1.bindings (active_nodup ..) member local_ ran⟩
 
 theorem Session.live (here : Session p post base f ks m) (member : i ∈ active f.proc f.pc) :
-    ∃ view parent original, Lent f.proc f.slots i view parent original ∧ Backed m view := by
+    ∃ view parent original, Lent f.proc f.slots i view parent original ∧ Backed m (physical f.proc i view) := by
   obtain ⟨_,state,inv⟩ := here
   obtain ⟨v,parent,data,binding⟩ := state.1.bindings i member
   obtain ⟨_,local_⟩ := state.local inv

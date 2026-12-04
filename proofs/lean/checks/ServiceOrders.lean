@@ -123,6 +123,8 @@ run_cmd
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
   let header ← IO.FS.readFile "../../core/runtime/runtime.h"
   let body ← IO.FS.readFile "../../core/runtime/runtime.c"
+  let owners ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  discard <| IO.ofExcept (Vive.C.Service.Runtime.Receipts.certify ⟨⟨header,body⟩,owners⟩)
   for mode in [false,true] do
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
     discard <| IO.ofExcept (Vive.C.Service.Runtime.Banking.certify ⟨header,body⟩ mode)
@@ -140,8 +142,29 @@ run_cmd
   discard <| IO.ofExcept witness
   native files
   native recursive
+  -- This blocking fork exits on creation failure. A single refusal
+  -- at its actual gate ends the parsed C process on that turn.
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles (← Vive.Source.load "../../core/bench/native/publication.vive"))
+  let c ← IO.ofExcept (Vive.Compiler.Service.product p)
+  let ok ← IO.ofExcept (Vive.Compiler.Service.Worker.Schedules.certify c (profile := .fine) (how := .either))
+  let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+  let run := fun n => Vive.C.Service.Body.Scheduling.Starting.run defs {} ok.body (fun i => (i,false)) n
+  unless (run ok.budget).any Vive.C.Service.Body.Scheduling.Failure.halted do
+    throwError "mandatory pthread failure did not end the process"
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
+
+-- This optional launch takes a different source continuation when
+-- creation fails. The paired reader covers both observed words.
+run_cmd
+  let files ← Vive.Source.load "../../core/spec/examples/storage-parallel.vive"
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let c ← IO.ofExcept (Vive.Compiler.Service.product p)
+  let paths := (Vive.Compiler.Service.Worker.Outcomes.Samples.pair 40).starts
+  let cap ← IO.ofExcept (Outcomes.certify c paths paths (how := .either))
+  let vals := (Outcomes.Independent.values cap {}).map (fun r => r.report.map (·.rows.map (·.word)))
+  unless vals.contains (some [some 18]) && vals.contains (some [some 20]) && vals.eraseDups.length == 2 do
+    throwError "incorrect result set for optional worker creation"
 
 run_cmd
   let files ← Vive.Source.load "../../core/spec/examples/utf8-octet-search.vive"

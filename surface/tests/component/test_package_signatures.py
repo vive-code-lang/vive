@@ -80,6 +80,40 @@ class PackageSignatures(unittest.TestCase):
                     result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
                     self.assertEqual(result['result'], 1)
 
+    def test_imported_template_paths_avoid_local_source_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            dep = folder / 'dep'
+            dep.mkdir()
+            (dep / 'vive.toml').write_text('[package]\nname="dep"\nversion="1"\n'
+                                           '[[module]]\nname="extrema"\nsurface=["source.vive"]\n')
+            (dep / 'source.vive').write_text('module extrema; pub maximum[T](a:T,b:T)->T {'
+                                             ' if a<b {return b;} return a; }')
+            paths = ['dep@1/extrema/maximum.vive', 'dep@1/extrema/maximum.import.vive']
+            (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n[dependencies]\ndep="dep"\n'
+                                               f'[[module]]\nname="client"\nsurface={json.dumps(paths)}\n')
+            (folder / paths[0]).parent.mkdir(parents=True)
+            (folder / paths[0]).write_text('module client; import dep.extrema as e; pub domain Byte=0..255; '
+                                            'pub run(x:Byte,y:Byte)->Byte {return e.maximum(x,y);}')
+            (folder / paths[1]).write_text('module client; pub local(x:Bool)->Bool {return x;}')
+            result = self.invoke(folder, 'run', folder, '--entry', 'client.run', '--inputs', '3', '7')
+            self.assertEqual(result['result'], 7)
+
+    def test_file_private_body_shadows_public_physical_worker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+                '[[module]]\nname="mixed"\nsurface=["source.vive"]\ncore=["physical.vive"]\n')
+            (folder / 'physical.vive').write_text('proc h in input:word output?:word ok input output err input\n'
+                                                  '  set output 13\n  return ok\nend\n')
+            (folder / 'source.vive').write_text('module mixed; pub domain Word=0..18446744073709551615;\n'
+                'h(input:Word)->Word {return input+1;}\n'
+                'pub run(x:Word)->Word {return h(x);}\n'
+                'pub via_core(x:Word)->Word {return mixed.h(x);}\n')
+            for entry, expected in [('mixed.run', 4), ('mixed.via_core', 13)]:
+                result = self.invoke(folder, 'run', folder, '--entry', entry, '--inputs', '3')
+                self.assertEqual(result['result'], expected)
+
     def test_file_local_helper_and_dependency_member_have_distinct_symbols(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

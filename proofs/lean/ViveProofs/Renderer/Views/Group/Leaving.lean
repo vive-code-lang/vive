@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Projection
+import ViveProofs.Renderer.Views.Projection.Return
 
 /-! The C caller regains each directly addressed object. The
     Reference restoration additionally copies retained values and
@@ -37,7 +38,7 @@ private theorem localSlot (bound : i < c.size) :
 
 variable (prep : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
 variable (keep : Transfers.Holds (Transfers.demands xs b.plan) (Transfers.enter s b.plan) out)
-variable (parent : FrameStore f.worker m s c) (child : Resident g.params.length g.vars m out dest)
+variable (parent : FrameStore f.worker m s c) (child : Projection.Shared g.params.length m out dest)
 
 include prep keep parent child in
 private theorem resolution (sl : i < s.size) :
@@ -67,12 +68,11 @@ private theorem resolution (sl : i < s.size) :
     change r.writes = a.writes at wr
     have link := List.find?_some found
     have dest_ : a.slot = i ∧ a.writes := by simpa [pointer,eq,wr] using link
-    have cl : i < c.size := by rw [parent.size,← dest_.1]; exact idx
+    have cl : i < c.size := parent.physical_bound (dest_.1 ▸ idx)
     rw [localSlot b cl,found]
     have arg : j < g.params.length := (size b) ▸ (List.getElem?_eq_some_iff.mp src).1
-    have inside' : j < g.vars.length := by simp [Endpoint.vars]; omega
-    have got := child.inside inside'
-    have val : j < dest.size := by rwa [child.size]
+    have got := Nat.lt_of_lt_of_le arg child.left
+    have val := Nat.lt_of_lt_of_le arg child.right
     refine ⟨j,arg,?_,by simp [val,getElem!_pos dest j val],?_⟩
     · have returned := b.layout.resultAt prep keep src (by rwa [dest_.1])
       simpa [restored,dest_.1,dest_.2,got,getElem!_pos out j got] using returned
@@ -81,23 +81,33 @@ private theorem resolution (sl : i < s.size) :
       simpa only [editable,C.Scalar.Worker.vars,List.getElem?_append_left arg] using valid
 
 include prep keep parent child in
-theorem regain (saved : Within (footprint f.worker.vars c) scope) (permitted : Within (footprint g.vars dest) scope) :
+theorem regainWith (saved : Within (footprint f.worker.vars c) scope) (permitted : Within (footprint g.vars dest) scope) :
     let after := C.Views.Call.restore c dest b.routes
     FrameStore f.worker m (restored s xs parents out) after ∧ Within (footprint f.worker.vars after) scope := by
   have source_size : (restored s xs parents out).size = s.size := by
     simp [restored,restoreArgs_size,moveArgs_size]
-  have target_size : (C.Views.Call.restore c dest b.routes).size = f.worker.vars.length := by
-    simp [C.Views.Call.restore,parent.size]
+  have target_size : f.worker.vars.length ≤ (C.Views.Call.restore c dest b.routes).size := by
+    simpa [C.Views.Call.restore] using parent.physical
   refine ⟨⟨by rw [source_size]; exact parent.width,target_size,?_⟩,?_⟩
   · intro i v found need
     have inside := source_size ▸ (Array.getElem?_eq_some_iff.mp found).1
     rcases resolution b prep keep parent child inside with ⟨a,d⟩ | ⟨_,param,a,d,_⟩
     · rw [a] at found; rw [d]; exact parent.paired found need
-    · rw [a] at found; rw [d]; exact child.has found (.inl param)
+    · rw [a] at found; rw [d]; exact child.has param found
   · rintro r k ⟨i,v,mode,hit,present⟩
-    have inside := parent.inside (target_size ▸ (Array.getElem?_eq_some_iff.mp hit).1)
+    have inside := parent.inside (by
+      obtain ⟨v,found,_⟩ := Option.map_eq_some'.mp mode
+      exact (List.getElem?_eq_some_iff.mp found).1)
     rcases resolution b prep keep parent child inside with ⟨_,d⟩ | ⟨j,_,_,d,valid⟩
     · exact saved _ _ ⟨i,v,mode,d.symm.trans hit,present⟩
     · exact permitted _ _ ⟨j,v,valid mode,d.symm.trans hit,present⟩
+
+variable (whole : Resident g.params.length g.vars m out dest)
+
+include prep keep parent whole in
+theorem regain (saved : Within (footprint f.worker.vars c) scope) (permitted : Within (footprint g.vars dest) scope) :
+    let after := C.Views.Call.restore c dest b.routes
+    FrameStore f.worker m (restored s xs parents out) after ∧ Within (footprint f.worker.vars after) scope :=
+  regainWith b prep keep parent (Projection.fromResident whole (by simp [Endpoint.vars])) saved permitted
 
 end ViveProofs.Renderer.Views.Group

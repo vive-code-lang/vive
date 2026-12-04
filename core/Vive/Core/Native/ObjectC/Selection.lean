@@ -19,6 +19,7 @@ abbrev Subview (pr : ObjectShape.Projection) :=
   pr.count < 2^64 ∧ pr.offset+pr.count*pr.layout.size ≤ pr.parent.layout.size
 
 def Inspectable : Op → Prop
+  | .lend .. | .restore .. => False
   | .fill .. => True
   | .view _ _ _ _ l => Geometric l.layout
   | .read _ _ _ s | .write _ _ _ s => Printable s
@@ -38,6 +39,7 @@ def declared (e : Emitter) (t : Ty) : Option C.Objects.Layout := do
 def context (e : Emitter) (op : Op) : Option Context := do
   let ty := (types e).ty
   match op with
+  | .lend .. | .restore .. => none
   | .fill .. => return .fill
   | .view dst .. =>
     let .view _ elem := ty dst | none
@@ -65,6 +67,7 @@ def copies (mode : LoadMode) (s : ObjectShape) : Copies :=
 
 def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) : Option Command := do
   match op with
+  | .lend .. | .restore .. => none
   | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
   | .view dst src off count l =>
     return .window (← h.place dst) (← h.place src) (← h.arg off) (← h.arg count) l.layout.size l.layout.alignment l.byElement yes no

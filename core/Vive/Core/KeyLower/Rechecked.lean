@@ -58,7 +58,7 @@ private theorem joined (input : Forward p.procs) (done : parallelProviders p [] 
     have mono := (input d hit).resolve_right (fun ⟨_, no⟩ => by rw [no] at native; contradiction)
     exact .inl (ps.trans mono)
 
-private theorem bound_params (initial : Headers p)
+theorem bound_params (initial : Headers p)
     (done : Admission.bindBodies p true {} none = .ok bound) :
     ∀ d ∈ bound.source.procs, d.params = [] := by
   obtain ⟨trace⟩ := Admission.scope_trace done

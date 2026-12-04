@@ -1,0 +1,141 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CodeColumns.Scope
+
+namespace ViveProofs.CodeColumns
+
+open Vive.Surface.Frame
+open Vive.Surface (Token)
+
+open Vive.Surface.Frame.CodeColumns
+open Vive.Source (Line Declaration)
+open Vive.Core.Result (bind_ok)
+
+namespace Scope
+
+private def pick (fields : List Field) (site : Line) (e : String × Nat) :=
+  item site ((fields.map Prod.snd).toArray[e.2]?.join) e.1
+
+private theorem pick_iff : pick fields site e = .ok text ↔ expand fields e text := by
+  rw [pick,item_iff,expand,position]
+  simp only [List.getElem?_toArray,List.getElem?_map]
+  cases fields[e.2]? <;> rfl
+
+private def insert (locate : Line → Line) (fields : List Field) (row : Line) (acc : Array Line) :
+    Except String (ForInStep (Array Line)) := do
+  let label :: vs := row.words | (locate row).problem "missing code name"
+  let cells ← vs.zipIdx.mapM (pick fields (locate row))
+  return .yield (acc.push (line row (label :: cells)))
+
+private theorem insert_iff : insert locate fields row acc = .ok out ↔
+    ∃ next, Row fields row next ∧ out = .yield (acc.push next) := by
+  unfold insert Row
+  cases row.words with
+  | nil => simp [Line.problem]
+  | cons label vs =>
+    have get {ys} : List.mapM (pick fields (locate row)) vs.zipIdx = .ok ys ↔ cells fields vs ys :=
+      map_iff (fun _ _ => pick_iff)
+    constructor
+    · intro h
+      obtain ⟨ys,read,last⟩ := bind_ok h
+      exact ⟨_,⟨label,vs,ys,rfl,get.mp read,rfl⟩,(Except.ok.inj last).symm⟩
+    · rintro ⟨next,⟨_,_,ys,eq,read,rfl⟩,rfl⟩
+      cases eq
+      dsimp only
+      rw [get.mpr read]
+      rfl
+
+private theorem rows_iff (xs : List Line) (init : Array Line) :
+    forIn xs init (insert locate fields) = .ok out ↔
+      ∃ ys, Each (Row fields) xs ys ∧ out.toList = init.toList ++ ys := by
+  induction xs generalizing init with
+  | nil =>
+    constructor
+    · intro h; cases Except.ok.inj h; exact ⟨[],.nil,by simp⟩
+    · rintro ⟨_,empty,eq⟩
+      cases empty
+      change Except.ok init = _
+      simp at eq; rw [eq]
+  | cons x xs ih =>
+    rw [List.forIn_cons]
+    constructor
+    · intro h
+      obtain ⟨_,first,tail⟩ := bind_ok h
+      obtain ⟨next,entry,rfl⟩ := insert_iff.mp first
+      obtain ⟨ys,vs,eq⟩ := (ih _).mp tail
+      exact ⟨_,.cons entry vs,by simpa using eq⟩
+    · rintro ⟨_,all_,eq⟩
+      cases all_ with
+      | cons entry vs =>
+        rw [insert_iff.mpr ⟨_,entry,rfl⟩]
+        exact (ih _).mpr ⟨_,vs,by simpa using eq⟩
+
+private def initial (d : Declaration) (names : List Field) :=
+  #[line d.body[0]! ("columns" :: names.map Prod.fst)]
+
+/-- Constant columns occupy their declared indexes during qualification. -/
+abbrev filled (d : Declaration) : Declaration := {d with body := complete d.body}
+
+theorem filled_size (d : Declaration) : (filled d).body.size = d.body.size := by
+  change (complete d.body).size = _
+  unfold complete
+  split
+  · split <;> simp
+  · rfl
+
+theorem filled_eq (schema : Schema d fields) (plain : fields.any (·.contains '=') = false) : filled d = d := by
+  obtain ⟨_,r,h,words,_⟩ := schema
+  simp [filled,complete,h,words,plain]
+
+private theorem actual (h : Schema (filled d) fields) (named : fields.any (·.contains '<')) :
+    qualify d locate = (do
+      let names ← fields.mapM (field (locate (filled d).body[0]!))
+      let ys ← forIn ((filled d).body.toList.drop 1) (initial (filled d) names) (insert locate names)
+      return {(filled d) with body := ys}) := by
+  have tail : ((filled d).body.extract 1 (filled d).body.size).toList = (filled d).body.toList.drop 1 := by
+    rw [Array.toList_extract,List.extract]
+    apply List.take_of_length_le
+    simp
+  unfold qualify
+  dsimp only
+  rw [(schema_iff _).mpr h]
+  dsimp only
+  rw [if_pos named]
+  rw [←tail]
+  simp only [Array.forIn_toList,List.unzip_eq_map]
+  rfl
+
+theorem unchanged (h : ∀ fields, Schema (filled d) fields → fields.any (·.contains '<') = false) : qualify d locate = .ok (filled d) := by
+  unfold qualify
+  dsimp only
+  cases s : schema? (filled d) with
+  | none => rfl
+  | some fields => simp [h _ ((schema_iff _).mp s)]; rfl
+
+/-- The exact output declaration, including every original row’s
+    location, follows from matching each column to its original index. -/
+theorem qualify_iff (h : Schema (filled d) fields) (named : fields.any (·.contains '<')) :
+    qualify d locate = .ok out ↔ Matrix (filled d) fields out := by
+  rw [actual h named]
+  have spec {names} : fields.mapM (field (locate (filled d).body[0]!)) = .ok names ↔ Each Assign fields names :=
+    map_iff (fun _ _ => field_iff)
+  constructor
+  · intro ok
+    obtain ⟨names,head_,rest⟩ := bind_ok ok
+    obtain ⟨all_,ok_,eq⟩ := bind_ok rest
+    obtain ⟨ys,values,data⟩ := (rows_iff ..).mp ok_
+    cases Except.ok.inj eq
+    have rows : all_ = (line (filled d).body[0]! ("columns" :: names.map Prod.fst) :: ys).toArray := by
+      simpa [initial] using congrArg List.toArray data
+    exact ⟨names,ys,spec.mp head_,values,by rw [rows]⟩
+  · rintro ⟨names,ys,read,entries,rfl⟩
+    rw [spec.mpr read]
+    simp only [bind,Except.bind]
+    let data := (line (filled d).body[0]! ("columns" :: names.map Prod.fst) :: ys).toArray
+    have full : forIn ((filled d).body.toList.drop 1) (initial (filled d) names) (insert locate names) = .ok data :=
+      (rows_iff ..).mpr ⟨ys,entries,rfl⟩
+    rw [full]
+    rfl
+
+end Scope
+
+end ViveProofs.CodeColumns

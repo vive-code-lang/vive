@@ -2,8 +2,16 @@
 import ViveProofs.Libraries.Authored.Client.Certificate
 import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
+import ViveProofs.Libraries.Authored.Boundaries
+import ViveProofs.Libraries.Authored.TextViews
+import ViveProofs.Libraries.Authored.TextConstruction
+import ViveProofs.Libraries.Authored.Characters
+import ViveProofs.Libraries.Authored.Unicode
+import ViveProofs.Libraries.Authored.FixedRows
+import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
+import ViveProofs.Libraries.Authored.DrainingVector
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned
@@ -288,6 +296,100 @@ digits. `ByteIO.accepted` gives the width and range checks.
 `Signed.sign` interprets a signed halfword as a full signed
 word. `ByteFields.Match.found` characterizes byte-pattern matches
 at a supplied offset, including the empty pattern at the end.
+
+`Cursors.certify` checks a byte cursor, fork, commit, length,
+front and back peeks, and consuming reads. `Cursors.Family.trial`
+proves that an arbitrary history of such reads on a forked cursor
+can be committed. Each endpoint moves by the sum of successful
+consuming widths at its end. `ByteCursor.Request.read_bytes`
+identifies every returned byte in the original view.
+Opening a bit cursor scales the byte extent by eight and checks
+representability before forming the interval.
+
+`BytePlane.Shape.valid_at` verifies the physical address of an
+indexed row for either sign of pitch. `Shape.project` identifies
+the exact logical or padded view after validation, for read-only
+and mutable planes. A zero-width readable row retains the backing
+pointer. When a zero logical width crops a positive readable
+width, it retains that row’s base.
+
+`Catalog.DenseTransfer.certify` selects vector append and split
+at any admitted element type. Splitting retains the prefix in
+the original allocation and acquires a buffer for the suffix.
+`Family.roundTrip` shows that rejoining the parts of a successful
+split restores the original vector and empties the suffix, with
+zero additional allocations or destruction. Both operations have
+instruction budgets linear in the number of transferred residents.
+
+`FixedRows.certify` checks construction, row validation, push,
+length, lookup and flattening at the requested width marker and
+resident type. `FixedRows.Family.session` identifies the table
+as the ordered sequence of rows accepted by the supplied policy.
+A refused push retains both input values and the held capacity.
+Lookup recovers the indexed row and flattening yields the
+concatenation of the rows, including when every row is empty.
+`Collection.Fixed.Width.exact` specifies both binary width
+constructors with their exact representability checks.
+
+`Unicode.Family.roundTrip` checks the scalar constructor,
+reader, UTF-8 encoder and whitespace predicate. The constructor
+admits exactly U+0000–U+10FFFF excluding surrogates. The
+left-aligned field is the shortest scalar encoding with zero
+padding, and its declared width and value decode exactly.
+`Unicode.Family.reencode` takes a scalar yielded from either
+end of the character iterator and recovers its original bytes
+and width through the selected encoder.
+
+`Characters.certify` checks the owner’s character iterator
+constructor and the indexed and unindexed methods in both
+directions. `UTF8.Characters.Spells` partitions the original
+view into unique Unicode scalars with absolute byte offsets
+and widths. `Characters.Family.iteration` gives a finite
+selected-worker execution at each step for every history
+of directions. The values taken from the front, the unread
+scalars, and the reversed values taken from the back
+reconstruct the original sequence. Successful indexed steps
+return the first byte’s offset relative to the initial view.
+After exhaustion, both directions retain the empty cursor.
+
+`TextViews.owned` checks the imported string constructor and
+the shared view interface together. `TextViews.Maker.created`
+establishes that construction succeeds exactly on a valid
+UTF-8 sequence of representable capacity whose allocation
+request is granted. The string carries the original bytes
+and costs the least backing capacity divisible by eight.
+The opened view can use the same scalar-boundary and substring
+theorems as borrowed bytes. `ByteCopy` also proves ordinary
+buffer copying, byte-vector copying and zero initialization,
+including the current `BufferRepeat.Zeroed` worker and its
+constant bound of 395 Reference instructions.
+
+`TextViews.borrowed` connects UTF-8 validation to the shared
+view returned from arbitrary bytes. `TextViews.certify` also
+checks the corresponding string views over owned octets.
+`TextViews.Family.access` gives the exact result of a boundary
+test, byte read, substring and split on any valid interval.
+`CheckedView.parts` identifies the accepted boundaries as
+precisely the cuts yielding two sequences of shortest Unicode
+scalar encodings. `CheckedView.child` composes checked
+substrings, including their shifted backing offsets.
+`UTF8.Views.transferred` gives validity of the exclusive substring
+acquired by `utf8_string_get_mut`. The collection reader tracks
+initialized octets in the active interval and proves packed
+reads against the original array after a subrange is opened.
+
+`Boundaries.certify` pairs the workers of `slice_chunk_by` and
+`slice_split_inclusive` with their respective predicate protocols.
+`Boundaries.Family.partition` proves that an arbitrary decision
+function on indices and observed residents gives a unique sequence
+of maximal groups in source order. Choices of end may vary on
+every turn. The trace gives each neighboring pair or single
+delimiter to the caller, includes its reply, and returns the
+original shared descriptor for each completed part. Probing a
+finished scan and publishing an unfinished scan both retain the
+role on refusal. `Collection.Boundary.Segments` states that the
+parts are nonempty, meet end to end and have cuts exactly at
+their boundaries.
 
 The `instanceExecution` field relates the requested source method
 to its selected Reference worker. For example, run the following

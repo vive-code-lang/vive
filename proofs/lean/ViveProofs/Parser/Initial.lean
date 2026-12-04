@@ -60,7 +60,7 @@ theorem initial_iff (value : s.logicalFrame = false) :
 /-- The first token selects a primary form. Suffixes apply before the
     enclosing level compares the next operator. -/
 def Term (child : ExprRule) (body : BlockRule) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
-  ∃ a u, Initial child body (keyword s) s a u ∧ Suffix child a u e t
+  ∃ a u, Initial child body (keyword s) s a u ∧ Suffix false child a u e t
 
 def Floors (child other : ExprRule) (lo hi : Cursor) :=
   ∀ n, 0 < n → n ≤ 12 → Lifts (child n) (other n) lo hi

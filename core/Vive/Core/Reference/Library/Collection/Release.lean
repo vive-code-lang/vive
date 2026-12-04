@@ -14,7 +14,7 @@ private theorem drop (x : Given b) {f : Frame} (slot : f.slot i=some t) (trace :
   rw [runOp,Adapter.Structured.live (symbols b x) slot,Adapter.Env.put,follow x trace]
   rw [show t.value (symbols b x)=value x.val t from valued ..]; rfl
 
-private def canFree (k : Form) := k=.buffer || k=.sparse
+private def canFree (k : Form) := k.erased=.buffer || k=.sparse
 private def freed (slots : Slots) (src : Nat) (m : Memory) (len cap : Nat) : Result Reference.Effect :=
   if len != 0 then .ok ⟨false,slots,m⟩ else .ok ⟨true,slots.set! src none,{m with held:=m.held-cap}⟩
 private theorem free {d : Store k} (ok : canFree k) (e : liveAt slots src=.ok (Store.raw d)) :
@@ -37,13 +37,14 @@ private theorem released (x : Given b) (l : Located f i) (h : l.shared=false ∧
   rw [free h.2 (owner x l h.1),z,Adapter.Env.put,follow x effect]; rfl
 
 private def scalarDrop (t : Term) : Bool := match t with
-  | .atom (.part ..) => true | .atom (.source s) => decide (s.kind=Form.slice) | _ => false
+  | .atom (.region ..) | .atom (.part ..) => true | .atom (.source s) => decide (s.kind=Form.slice) | _ => false
 private theorem loan (r : Input) (h : scalarDrop t) : Reference.release (value r t) m=m := by
   rcases t with _|(_|⟨k,id⟩|_|_|_|_|_)|_|_ <;> try contradiction
   · have eq : k=.slice := of_decide_eq_true h
     subst k
     simp only [value,Adapter.Payload.value,base,Object.value,Source.encode,Store.raw,Store.slice,Reference.release]
   · simp only [value,Adapter.Payload.value,base,Object.value,Store.part,Reference.release]
+  · simp only [value,Adapter.Payload.value,base,Object.value,Reference.release]
 
 private theorem forget (x : Given b) {f : Frame} (slot : f.slot i=some t) (h : scalarDrop t) :
     runOp policy ((world b x).slots f) m (.drop i)=.ok ⟨true,(world b x).slots (f.set! i .vacant),m⟩ := by

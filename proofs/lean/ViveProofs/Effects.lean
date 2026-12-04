@@ -3,10 +3,14 @@ import ViveProofs.Effects.Link.Signatures
 import ViveProofs.Effects.Link.Bodies
 import ViveProofs.Effects.Api.Frontend
 import ViveProofs.Effects.Api.Edits.Bound
-import ViveProofs.Effects.Api.Edits.Inputs
+import ViveProofs.Effects.Api.Edits.Changes.Query
+import ViveProofs.Effects.Api.Edits.Fragment
+import ViveProofs.Effects.Api.Edits.Outline.Query
 import ViveProofs.Effects.Api.Edits.Query
 import ViveProofs.Effects.Package
 import ViveProofs.Parser.Declarations.EffectDiagnostics
+import ViveProofs.Surface.Layout.Order.Declarations
+import ViveProofs.Surface.Layout.Order.Refusal
 
 /-! S-EFFECT-001, the production transitive spawn-authority check for
     resolved Surface value functions and its module-admission path. -/

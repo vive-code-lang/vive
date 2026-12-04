@@ -55,10 +55,16 @@ def arm : Parse (List String) := do
   return tag.text :: fields args
 
 def member : Parse (List String) := do
-  let flags ← Parser.takePrefix (fun t next => ["read","order"].contains t.text && next.text != ":")
+  let leading ← Parser.takePrefix fun t next =>
+    (Source.RecordMembers.isMarker t.text && next.text != ":") ||
+    (Identifier.valid t.text true && Identifier.valid next.text true)
   let field ← parseWord [";","}"]
+  unless field.contains ':' do syntaxError (← peek) "expected a type before the field terminator"
+  let words := leading.toList.map (·.text) ++ [field]
+  unless (Source.RecordMembers.expand [] [] words).isSome do
+    syntaxError (← peek) "expected a field group; type a leading reserved name directly"
   Surface.expect ";"
-  return flags.toList.map (·.text) ++ [field]
+  return words
 
 def dataWords (kind : String) (groups : List (List String)) :=
   if kind == "variant" && !groups.isEmpty then "=" :: List.intercalate ["|"] groups else groups.flatten

@@ -74,26 +74,32 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
   let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
-  let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
-    (seed := dependencies) (symbol := symbol) (types := fun path => (logical[path]?).elim {} (·.2.typeNames))
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
   let mut tables : Surface.Frame.Tables := {}
   for dep in deps do
     for file in dep.headers do
       for d in file.declarations do
-        shapes := shapes.add d.header.words
+        shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
         codes ← IO.ofExcept (Surface.Frame.CodeColumns.addHeader codes d)
         for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
           tables := tables.insert column kind
+  let imported := shapes.direct
+  let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+  let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
+    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes)
   for (_,p) in prepared.frames do
-    for d in p.unit.declarations do shapes := shapes.add d.header.words
+    for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
-  if !codes.direct.isEmpty then
-    frameImports := frameImports.map fun _ env =>
-      {env with codes := {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
-                tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
+  if !codes.direct.isEmpty || !imported.isEmpty then
+    frameImports := frameImports.map fun path env =>
+      {env with
+        codes := if codes.direct.isEmpty then env.codes else
+          {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
+        shapes := if imported.isEmpty || logical.contains path then env.shapes else
+          {env.shapes with direct := imported.insertMany env.shapes.direct.toList}
+        tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
       let calls := prepared.frameScope ctx files.publicCalls env.calls

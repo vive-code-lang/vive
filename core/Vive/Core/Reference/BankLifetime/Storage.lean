@@ -28,6 +28,7 @@ private theorem returned (ran : returnOctets ss m i root edit = .ok (value,mem))
 
 def structural : Op → Bool
   | .pack .. | .inject .. | .compactOpen .. | .compactClose .. | .compactKeep .. | .compactLast ..
+  | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice ..
   | .borrowCell .. | .returnOctets .. | .init .. | .put .. | .releaseEmpty .. | .sinit .. | .sput .. | .smove .. => true
   | _ => false
 

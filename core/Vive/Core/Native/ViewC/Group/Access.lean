@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Intervals
+import Vive.Core.Native.ViewC.Group.Routing
 import Vive.Core.RangeBounds
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Elision.Retention
@@ -40,7 +41,11 @@ def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q
     localSites := Thunk.mk fun _ =>
       let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
       let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
-      Elision.selectSites q frames {} {} sites.toArray
+      let regions := (Loops.discover q).regions
+      let hints := if regions.isEmpty then {} else
+        let defs := Loops.Definitions.build q
+        Elision.hintsOf (regions.map (defs.facts ·))
+      Elision.selectSites q frames {} hints sites.toArray
     groups := Thunk.mk fun _ => FixedGroups.Preflight.analyze q
     ranges := Thunk.mk fun _ => Range.select q
     gaps := Thunk.mk fun _ => GapPlan.planAccesses q }
@@ -74,15 +79,18 @@ end AccessPlan
 
 def bounds (t : C.Views.Transfer) := decide (t.checks.bounds = .checked)
 
-abbrev permitted (a : AccessPlan p root q) (pc : Nat) (vars : C.Views.Vars)
-    (op : Op) (yes no : Nat) (cond_ : Option C.Scalar.Expr) (t : C.Views.Transfer) (gates : List (Nat × Nat)) :=
-  byteWith (bounds t) t.checks.size vars cond_ t op ∧
-  t.success = C.label yes ∧ (cond_.isSome → t.failure = some (C.label no)) ∧
-  (bounds t = false → a.positionAt pc op gates) ∧ (t.checks.size = false → a.fits pc op)
+def Member.position (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String) (op : Op) :=
+  a.positionAt pc op (f.under loc) || Ordinal.proves f.ordinals.get loc pc op
 
-abbrev permittedField (a : AccessPlan p root q) (pc : Nat) (vars : C.Views.Vars)
-    (op : Op) (yes no : Nat) (t : C.Views.Packed) (gates : List (Nat × Nat)) :=
-  ∃ bounds size, packedWith bounds size vars yes no t op ∧
-    (bounds = false → a.positionAt pc op gates) ∧ (size = false → a.fits pc op)
+abbrev permitted (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String)
+    (op : Op) (yes no : Nat) (cond_ : Option C.Scalar.Expr) (t : C.Views.Transfer) :=
+  byteWith (bounds t) t.checks.size f.worker.vars cond_ t op ∧
+  t.success = C.label yes ∧ (cond_.isSome → t.failure = some (C.label no)) ∧
+  (bounds t = false → f.position a pc loc op) ∧ (t.checks.size = false → a.fits pc op)
+
+abbrev permittedField (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String)
+    (op : Op) (yes no : Nat) (t : C.Views.Packed) :=
+  ∃ bounds size, packedWith bounds size f.worker.vars yes no t op ∧
+    (bounds = false → f.position a pc loc op) ∧ (size = false → a.fits pc op)
 
 end Vive.Core.Native.ViewC.Group

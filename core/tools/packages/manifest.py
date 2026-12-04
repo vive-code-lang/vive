@@ -20,6 +20,44 @@ def manifest_path(path):
     return (path / "vive.toml" if path.is_dir() else path).resolve(strict=True)
 
 
+def export_groups(path, entries, native):
+    """Expand named procedures and aliases into the ordinary public symbol plan."""
+    placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites")}
+    if isinstance(entries, dict):
+        return entries, placement
+    if not isinstance(entries, list):
+        raise ValueError(f"{path}: expected [exports] or [[exports]]")
+    exports = {}
+    for i, group in enumerate(entries, 1):
+        where = f"{path}: [[exports]] group {i}"
+        if not isinstance(group, dict):
+            raise ValueError(f"{where} must be a table")
+        if unknown := group.keys() - {"prefix", "procedures", "aliases"} - placement.keys():
+            raise ValueError(f"{where}: unknown option {min(unknown)!r}")
+        prefix = group.get("prefix", "vive_")
+        names = group.get("procedures", [])
+        aliases = group.get("aliases", {})
+        if not isinstance(prefix, str):
+            raise ValueError(f"{where}: prefix must be a string")
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise ValueError(f"{where}: procedures must be a list of names")
+        if not isinstance(aliases, dict) or not all(isinstance(s, str) for s in aliases.values()):
+            raise ValueError(f"{where}: aliases must map procedures to C symbols")
+        if not names and not aliases:
+            raise ValueError(f"{where}: specify procedures or aliases")
+        batch = [(name, prefix + name) for name in names] + list(aliases.items())
+        for name, symbol in batch:
+            if name in exports:
+                raise ValueError(f"{where}: duplicate exported procedure {name!r}")
+            exports[name] = symbol
+        for key, symbols in placement.items():
+            if not isinstance(group.get(key, False), bool):
+                raise ValueError(f"{where}: {key} must be a boolean")
+            if group.get(key):
+                symbols.extend(symbol for _, symbol in batch)
+    return exports, placement
+
+
 @dataclass
 class Package:
     path: Path
@@ -87,11 +125,11 @@ def resolve(root, requested):
             sources.extend(configuration.get("sources", []))
             providers.update(configuration.get("providers", {}))
         native = data.get("native", {})
+        exports, placement = export_groups(path, data.get("exports", {}), native)
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
-                      data.get("exports", {}), native.get("trust", []), binary, modules,
+                      exports, native.get("trust", []), binary, modules,
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
-                      call_sites=native.get("call_sites", []),
-                      inline=native.get("inline", []), local=native.get("local", []),
+                      **placement,
                       separate=native.get("separate", []),
                       split_headers=native.get("split_headers", False))
         active.add(path)

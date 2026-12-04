@@ -60,6 +60,13 @@ theorem receipts (raw : runOp policy s m op = .ok out) : Appends m out.mem := by
       | split
   case' destination o => cases o
   case' object o => cases o
+  case object.lend =>
+    obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
+    exact .same rfl rfl
+  case object.restore =>
+    obtain ⟨_,closed,_⟩ := ArrayLoan.restored raw
+    rw [(ArrayLoan.readonly closed).2]
+    exact .same rfl rfl
   all_goals
     apply ensured raw
     simp only [runOp,objectOp,destinationOp,newOwner,lendOctets,returnOctets]

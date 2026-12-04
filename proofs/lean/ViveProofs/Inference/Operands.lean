@@ -64,12 +64,12 @@ def unaryRule (op : Token) (arg : Expr) : One :=
     if op.text = "!" then ty = boolTy ∧ result = ty ∧ ds = []
     else result = ty ∧ ds = [⟨path, op.toSite, negationKind arg, ty⟩]
 
-private def unaryAction (op : Token) (arg : Expr) (i : Var) : Solve Var := do
+def unaryAction (op : Token) (arg : Expr) (i : Var) : Solve Var := do
   if op.text == "!" then specify op.toSite i boolTy
   else require ((negationKind arg).test op.toSite i)
   note op.toSite i
 
-private theorem unary_equation (t : Token) (a : Expr) :
+theorem unary_equation (t : Token) (a : Expr) :
     expression (.unary t a) = expression a >>= unaryAction t a := by
   rw [expression_none, expressionCore.eq_def]
   unfold unaryAction
@@ -87,7 +87,7 @@ theorem demand_then_note (kind : Restriction) (site : Site) (ready : Ready q) (b
     (fun z _ old => note_var old.ready (Nat.lt_of_lt_of_le bound old.size) val site)
   exact rule.congr (by simp [Rule.prepend, Rule.value, and_comm, and_assoc])
 
-private theorem unary_action_generates (t : Token) (a : Expr) :
+theorem unary_action_generates (t : Token) (a : Expr) :
     GeneratesOne (unaryAction t a) (unaryRule t a) := by
   intro q i ready hi
   have scope : Captures q.store.size fun σ => σ i := fun _ _ eq => eq i hi

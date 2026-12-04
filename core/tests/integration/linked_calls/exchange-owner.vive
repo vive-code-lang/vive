@@ -1,0 +1,19 @@
+proc main in issued?:owner result?:word ok result err result
+  locals vec:buffer<owner>
+  set result 0
+  buffer.init vec 1 else refused
+  owner.from issued 11 else failed
+  buffer.put vec issued else both
+  owner.from issued 22 else failed
+  buffer.exchange vec 0 issued else both
+  owner.load result issued 0 else both
+  drop issued
+  drop vec
+  return ok
+both:
+  drop issued
+failed:
+  drop vec
+refused:
+  return err
+end

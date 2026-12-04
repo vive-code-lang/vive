@@ -50,6 +50,22 @@ end"
 
 #guard forgedPair
 
+/-- Callback metadata used to hide the first assembly operand from
+    admission, allowing an owner in the native register frame. -/
+private def assemblyOperand : Bool :=
+  let src := "private asm proc kernel in x:owner ok x err x
+  target x86_64
+  | nop
+end
+proc callback in - ok - err -
+  return ok
+end"
+  let configure (p : Program) := {p with procs := p.procs.map fun d =>
+    if d.name == "kernel" then {d with callback := some ("callback",[])} else d}
+  !(Vive.Compiler.fromFiles {texts := [("kernel.vive",src)]} (pure ∘ configure)).isOk
+
+#guard assemblyOperand
+
 /-- A recursive component preserves its argument on refusal. A write
     before success invalidates the promise for both callers on that exit. -/
 private def retained : Bool := Id.run do

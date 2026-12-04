@@ -80,19 +80,22 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
 
 private theorem indexing (start : (token s).text = "[") (expr : AngleSyntax g value (advance s) u)
     (stop : (token u).text = "]") : Series g suffix s (advance u) :=
-  Series.single ((AngleSyntax.literal start).seq (expr.seq (AngleSyntax.literal stop))).left.right.right
+  Series.single ((AngleSyntax.literal start).seq (expr.seq (AngleSyntax.absent.seq (AngleSyntax.literal stop)))).left.right.right
 
 private theorem selectors (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (h : Steps (Selector child) x s y t) : Span s t ∧ Series g suffix s t := by
+    (scope : Scope g body s) (h : Steps (Selector true child) x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
   | done stop =>
     cases stop with
     | stop _ => exact ⟨.refl,Series.empty⟩
-    | window start lo dots hi close =>
+    | window start lo comma hi close =>
       obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
       obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
+      have count := ((AngleSyntax.literal comma).seq (right.syntax forms)).present
+      have index : AngleSyntax g Shapes.index _ _ :=
+        (AngleSyntax.literal start).seq ((left.syntax forms).seq (count.seq (AngleSyntax.literal close)))
       exact ⟨(((Span.advance.trans a).trans .advance).trans b).trans .advance,
-        indexing start ((Chain.window forms left dots right).syntax forms) close⟩
+        Series.single index.left.right.right⟩
   | more step tail ih =>
     cases step with
     | field dot name =>

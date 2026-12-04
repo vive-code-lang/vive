@@ -40,7 +40,7 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   cases op
   case destination => exact st.destination types.1 ran pass store mint
   case scalar => simpa only [pass] using st.scalar types reads ran
-  case object => exact st.objects types.1 ran pass
+  case object => exact st.objects types.1 ran pass reads fresh
   case host => exact st.hostSlots forms types.1 ran pass
   case pack | unpack | inject | caseOf => exact st.aggregateSlots forms tags types reads ran pass rfl
   case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve | returnOctets =>

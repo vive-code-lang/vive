@@ -11,7 +11,7 @@ def Header (d : Proc) := d.params = [] ∨ (d.byteMap.isSome ∧ d.nativeLeaf = 
 
 def Headers (p : Program) := ∀ d ∈ p.procs, Header d
 
-theorem clone_header (done : clone p named fallback inst symbol key = .ok proc) : Header proc := by
+theorem clone_header (done : clone p named fallback inst symbol key clock = .ok proc) : Header proc := by
   unfold clone at done
   obtain ⟨worker, _, done⟩ := bind_ok done
   dsimp only at done
@@ -31,7 +31,7 @@ theorem clone_header (done : clone p named fallback inst symbol key = .ok proc) 
 
 /-- A declaration in the image is either an ordinary clone or one
     of the procedures emitted by the structural key library. -/
-theorem ConcreteImage.headers {requests : List (Keys.Kind × Ty)} (built : ConcreteImage.build p name all requests = .ok image) :
+theorem ConcreteImage.headers {requests : List (Keys.Kind × Ty)} (built : ConcreteImage.build p name all requests imageLayout = .ok image) :
     ∃ helpers, Keys.generate p.records requests (keySymbol name requests) (helperSymbol name) = .ok helpers ∧
       ∀ d ∈ image.program.procs, Header d ∨ d ∈ helpers := by
   obtain ⟨workers, each, rest⟩ := bind_ok built
@@ -46,7 +46,7 @@ theorem ConcreteImage.headers {requests : List (Keys.Kind × Ty)} (built : Concr
     split <;> exact .inl ready
   · exact .inr helper
 
-theorem ConcreteImage.plain_headers (built : ConcreteImage.build p name all [] = .ok image) : Headers image.program := by
+theorem ConcreteImage.plain_headers (built : ConcreteImage.build p name all [] imageLayout = .ok image) : Headers image.program := by
   obtain ⟨helpers, made, each⟩ := ConcreteImage.headers built
   change Except.ok [] = .ok helpers at made
   cases made

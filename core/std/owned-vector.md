@@ -100,13 +100,27 @@ when the iterator is empty and returns the iterator on refusal. From
 to see the contracts for the selected library bodies.
 [Session theorem](../../proofs/lean/ViveProofs/Libraries/Authored/ConsumingVector.lean) · [Endpoint order](../Vive/Core/Reference/Library/VectorInto/Journal.lean)
 
+The drain contract covers the seven operations for a selected element type.
+Opening [first, end) rotates its elements behind the surviving prefix and
+suffix. At any point, the front replies, borrowed interval and reversed
+back replies reconstruct the selected elements. The kept residents are
+exactly the original prefix followed by the suffix. Finishing an empty
+drain recovers those residents with their original capacity. Closing a
+drain of disposable elements also runs their releases in order from the
+unread front. The same library command checks the bounds, returned slots
+and memory effects in the selected Core bodies. Pass
+`../../core/std/rearrange.vive` to check reversal and rotation separately.
+[Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)
+
 ## Storage, costs and evidence
 
 `Vector<T>` is an alias for `buffer<T>`. The [library](owned_vector.vive) chooses growth from zero to four and doubles capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
 
 Ordered insertion validates the index before requesting growth. It carries the incoming item forward through the suffix with `buffer.exchange` and puts the last displaced item into spare space. Ordered removal opens a `compact<T>` at the index, transfers the requested item out and calls `compact_finish` to move unread owners forward into the gap. Both edits take O(n) worst-case time. A contiguous compaction cursor closes immediately. The current native emitter lowers these library loops. The [indexed edit study](../bench/vector-shifts/README.md) identifies the compiler used for its historical timings. [Compaction source](compaction.vive) · [Compaction checks](../bench/vector-compact/README.md)
 
-`buffer.exchange` and `buffer.swap` preserve length and capacity and perform no allocation or disposal. `buffer.copy_within vec first stop dest` copies the original half-open interval into the same exclusive buffer. Both extents must fit even for empty or identical ranges. Refusal preserves the buffer. Overlapping native copies preserve representation bits, including floating-point payloads. Reference charges one instruction. [Indexed resource traces](../bench/algorithms/indexed.vive) · [Copy fixtures](../bench/slice-range-transforms/README.md)
+`buffer.exchange` and `buffer.swap` preserve length and capacity and perform no allocation or disposal. An exchanged owner carries its issuing bank and epoch with its storage. When observation is enabled, dropping the owner records its original receipt. [Observed exchange](../tests/integration/linked_calls/exchange-owner.vive)
+
+`buffer.copy_within vec first stop dest` copies the original half-open interval into the same exclusive buffer. Both extents must fit even for empty or identical ranges. Refusal preserves the buffer. Overlapping native copies preserve representation bits, including floating-point payloads. Reference charges one instruction. [Indexed resource traces](../bench/algorithms/indexed.vive) · [Copy fixtures](../bench/slice-range-transforms/README.md)
 
 Core checks generic bodies with abstract element types and follows both exits. It rejects uses of moved slots, aliased ownership transfers, nominal type mismatches and abandoned owned locals. Records with identical fields have distinct nominal types. `pack` moves fields in and `unpack` moves them out. Recursive records can own children through buffers, sparse slots or compaction storage, including through generic wrappers. Inline layouts must be finite, and type arguments must reach a finite set of specializations. Native output contains reachable concrete procedures. Recursive disposal uses existing storage with stack usage independent of descendant count. [Recursive clients](../bench/owned-vector/recursive.vive) · [Typed references](../bench/read-ref/README.md) · [Other owning collections](owned-collections.md)
 

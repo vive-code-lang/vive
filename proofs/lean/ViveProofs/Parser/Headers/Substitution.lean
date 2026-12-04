@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Logical.Header
+import ViveProofs.Parser.Headers.InputGroups
 import ViveProofs.Parser.Headers.Procedure
 import ViveProofs.Parser.Headers.Arithmetic
 import ViveProofs.Parser.Declarations.Module
@@ -70,9 +70,9 @@ theorem qualified_iff : qualify ts i q = out ↔ Qualified ts i q out := by
     exact qualify_at.trans (h j).symm
 
 def Substituted (ts : Array Token) (table : Signatures) (q : String) (out : Array Token) :=
-  ∃ raw, Replaced table ts (nameIndex ts+1) raw ∧ Qualified raw (nameIndex ts) q out
+  ∃ raw, Replaced table ts (nameIndex ts+1) raw ∧ ∃ expanded, Grouped table raw expanded ∧ Qualified expanded (nameIndex ts) q out
 
 theorem substituted_iff : substitute path ts table q = .ok out ↔ Substituted ts table q out := by
-  simp only [substitute,except_bind_ok,pure,Except.pure,Except.ok.injEq,replaced_iff,qualified_iff,Substituted]
+  simp only [substitute,except_bind_ok,pure,Except.pure,Except.ok.injEq,replaced_iff,grouped_iff,qualified_iff,Substituted]
 
 end ViveProofs.Parser.Headers

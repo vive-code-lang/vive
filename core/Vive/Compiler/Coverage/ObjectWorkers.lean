@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.ObjectCopies
+import Vive.Compiler.Rendered.BufferFactories
+import Vive.Compiler.Rendered.ObjectArguments
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Coverage
@@ -11,12 +13,14 @@ inductive ObjectProfile where
   deriving BEq
 
 def copyMethods (names : List String) :=
-  (names ++ ["header","linked_gate","linked_prefix"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)
+  (names ++ ["header","linked_gate","linked_prefix","linked_fill"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)
 
-def ObjectProfile.assumptions (mode : ObjectProfile) :=
+def ObjectProfile.assumptions (mode : ObjectProfile) (borrowed : List Nat) :=
+  let slices := if borrowed.isEmpty then [] else
+    ["Each incoming slice occupies its own immutable allocation, indexed by its parameter position, starting at offset zero. Its initialized elements have their declared representations. Other views use separate allocations"]
   if mode == .copy then
-    ["The active range-copy helper implements the checked runtime header. Nonempty views have non-null pointers and the source and destination bytes agree with the modeled allocations"]
-  else []
+    slices ++ ["The active range helpers implement the checked runtime header. Nonempty views have non-null pointers, and storage and fill values have the modeled bytes"]
+  else slices
 
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mode : ObjectProfile) :=
   let methods := if mode == .copy then
@@ -32,17 +36,24 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
     ["Both speed settings execute the C labels selected by the incoming macro definitions. Cached words match their expressions through the inner loop and its worker calls"]
     else []
   let prefixes := if mode == .copy then
-    ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells except a private temporary match a reached scalar prefix, including after a complete range copy"]
+    ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells except private temporaries match a reached scalar prefix, including after a complete range copy or uniform fill"]
     else
     ["Every finite prefix has defined operations in the model. At its fuel limit the location, stack, live values and entire allocation table agree with the optimized reference continuation",
      "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object",
      "A source fault propagates through signed C handlers to a negative worker result with precisely the final source bytes. The emitted destructor chains on these paths terminate without changing the bytes",
      "Window calls preserve the parent allocation and pass the exact subrange. Both implementations of a packed transfer read and write the same bytes, and the reachable invocation justifies any omitted bounds or size check",
-     "At every block the object pointers in the active function resolve to the captured bytes in their own or a suspended activation. Selecting a field yields its declared value"]
-  let body := proved methods (extra ++ prefixes ++
+     "At every block the object pointers in the active function resolve to initialized bytes in their own activation, a suspended caller or an immutable input allocation. Selecting a field yields its declared value"]
+  let slices := c.link.image.all.any (fun f => f.proc.code.any (fun ins => ins matches .step (.openSlice ..) ..))
+  let sliceProofs := if slices then
+    ["ViveProofs.Renderer.Objects.Arrays.linked","Vive.Core.Native.ObjectC.Arrays.backing"] ++
+    (if c.link.image.scope.alignments.borrowed.isEmpty then [] else
+      ["ViveProofs.Renderer.Objects.Arrays.linkedDescriptor","Vive.Core.Native.ObjectC.Arrays.incomingWindow"])
+    else []
+  let sliceClaim := if slices then ["When the active header passes Vive.C.Objects.Arrays.Helper.checked, its vv_slice_open constructs the exact element interval. Empty slices have a null pointer. Each other slice still addresses the original allocation and represents every selected element, including through nested calls"] else []
+  let body := proved (methods ++ sliceProofs) (extra ++ sliceClaim ++ prefixes ++
     ["Each reached C worker parses from its named definition in the emitted translation unit. The declaration table determines the object layouts",
      "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses"])
-    (mode.assumptions ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
+    (mode.assumptions c.link.image.scope.alignments.borrowed ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
      "Region lengths fit size_t, addresses do not wrap, and region bases support the alignments of typed window openings in the worker",
      "LP64 little-endian C ABI, valid distinct argument slots and restrict pointers, active C layout assertions, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and headers",
      "The native C frontend, compilation, ABI realization and machine execution are trusted"])
@@ -50,6 +61,42 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
   let blocks := (members.map fun f => (Native.ObjectC.Group.positions f.proc).length).sum
   let entries := [("workers",encode members.length),("blocks",encode blocks),("optimized",encode true)]
   counted body (if mode != .plain then ("profiles",encode (2 : Nat)) :: entries else entries)
+
+def factoryReport (public_ : Bool) :=
+  let methods := ["Vive.Compiler.Rendered.BufferFactories.verifyWorker","ViveProofs.Renderer.Objects.Buffers.worker",
+    "ViveProofs.Renderer.Objects.Buffers.response","Vive.Core.Native.ObjectC.Buffers.returned",
+    "Vive.C.Resources.Growth.complete"]
+  let wrapper := if public_ then ["Vive.Compiler.Rendered.BufferFactories.verify",
+    "ViveProofs.Renderer.Objects.Buffers.publicCall","ViveProofs.Renderer.Objects.Buffers.issued"] else []
+  let output := if public_ then ["The parsed public wrapper publishes the capacity through its output pointer exactly when the worker accepts. Every other scalar in the caller's store keeps its value"] else []
+  proved (methods ++ wrapper) (output ++
+    ["The named workers and the linked container destructor parse from the emitted translation unit. The original selected reference graph and the C call terminate through the same byte-view guards and reservation",
+     "Every allocator response has a corresponding source policy. For a fixed policy the return flags and capacities agree under the stated allocator contract",
+     "A rejected guard bypasses the reservation. A reached nonzero representable request asks for exactly the element count times its actual C size in bytes. A size overflow refuses before the hook",
+     "Success returns the requested capacity and frees the delivered pointer exactly once, including a null release for a zero count. Refusal skips the release. The source restores all credits and counts each reached nonzero reservation"])
+    ["The active header satisfies the parsed growth and container-free contracts. The payload reserve and allocation-result hooks supply the modeled pointer or null",
+     "For a prescribed source policy, approved counts fit size_t in bytes and the nonempty representable hook returns a pointer exactly when the policy permits the reservation",
+     "LP64 C, valid caller-owned writable scalar, valid allocation and release hooks, active layout assertions and integer macros. The C frontend, native compilation and machine execution are trusted"]
+
+def incomingReport (public_ : Bool) :=
+  let methods := ["Vive.Compiler.Rendered.ObjectInputs.verify","ViveProofs.Renderer.Objects.Incoming.helper"] ++
+    ["execution","defined","prefix_","source_to_c","c_to_source","returns"].map ("ViveProofs.Renderer.Objects.Incoming." ++ ·)
+  let wrapper := if public_ then ["Vive.Compiler.Rendered.ObjectArguments.verify"] ++
+    ["preflight","entered","defined","completed","returns"].map ("ViveProofs.Renderer.Objects.Incoming.Public." ++ ·) else []
+  let output := if public_ then
+    ["The parsed C wrapper checks representable sizes, alignment of nonempty spans and disjointness of all ranges involving a writer. Preflight refusal returns before the worker with all original bytes. Each admitted worker gets the actual pointer/count pairs and scalar inputs",
+     "Preflight proves separation between every incoming slice and every writer. Only bytes within the caller's mutable spans can change, even when an admitted worker refuses"] else []
+  let contract_ := if public_ then [] else ["The initial protected byte set contains each immutable slice and is disjoint from every writable input"]
+  proved (methods ++ wrapper) (output ++
+    ["The named C worker parses from the emitted unit. At every finite instruction count it is defined and its label, live values and allocation bytes agree with the optimized reference execution",
+     "Each live slice and borrowed element pointer represents its logical value at the actual address in the current heap. Its full protected byte interval persists through every write, including for disjoint ranges of the same allocation",
+     "A checked vv_slice_open returns the requested element interval, using a null pointer for an empty range. A borrowed element load reads the current heap at its declared member offset",
+     "A source return exists exactly when a C return exists with the same status and final allocation table. Every live public slot represents its returned value from the selected source, including after a partial edit and refusal"])
+    (contract_ ++ ["Admitted arguments have their declared types and occupancy. The supplied live allocations represent the selected logical elements in their C layouts",
+     "Allocation sizes and addresses fit size_t and uintptr_t. LP64 little-endian C ABI, aligned typed pointers, checked header helpers, restrict contracts and active C layout assertions",
+     "The C frontend, native compilation and machine execution are trusted"])
+
+def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : Option Value := do
   guard (Native.ObjectC.applicable g)
@@ -59,6 +106,10 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : 
       return workerReport cert.baseline .motion
     let cert ← (Rendered.ObjectCopies.inspect g l root emitted.unit).toOption
     return workerReport cert.baseline .copy
+  if (g.findProc? root).any hasSlice && (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then
+    return incomingReport false
+  if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then
+    return factoryReport false
   let cert ← (Rendered.ObjectWorkers.inspect g l root emitted.unit).toOption
   return workerReport cert .plain
 
