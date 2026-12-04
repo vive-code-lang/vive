@@ -13,7 +13,7 @@ namespace Vive.Compiler.Service.Worker
 
 open C.Service.Body (Definitions)
 open C.Service.Body.Scheduling (State solo session solo_walk)
-variable {c : Product p trusted opts}
+variable {c : Product p trusted opts} {model : Backend}
 
 def order (ticks : Nat → Nat) : Engine State := fun defs => session defs ticks
 
@@ -28,15 +28,15 @@ theorem solo_target (ok : target (solo defs) main cfg n = .ok out) (ticks : Nat 
     rw [solo_walk hit ticks]
     exact ok
 
-theorem Certificate.only (checked : Certificate c solo) (ticks : Nat → Nat) (cfg) :
-    target (actual (order ticks) c.unit) checked.body cfg fuel = target (actual solo c.unit) checked.body cfg fuel := by
+theorem Certificate.only (checked : Certificate c solo model) (ticks : Nat → Nat) (cfg) :
+    target (order ticks model.defs) checked.body cfg fuel = target (solo model.defs) checked.body cfg fuel := by
   obtain ⟨_,_,same⟩ := checked.agrees cfg
   exact (solo_target same ticks).trans same.symm
 
-def Certificate.solo_order (checked : Certificate c solo) (ticks : Nat → Nat) : Certificate c (order ticks) := by
-  let test := fun e : Engine State => fun cfg => (source c.graph cfg,target (actual e c.unit) checked.body cfg fuel)
+def Certificate.solo_order (checked : Certificate c solo model) (ticks : Nat → Nat) : Certificate c (order ticks) model := by
+  let test := fun e : Engine State => fun cfg => (source c.graph cfg model.observe,target (e model.defs) checked.body cfg fuel)
   have eq : test (order ticks) = test solo :=
-    funext (fun cfg => congrArg (source c.graph cfg, ·) (checked.only ticks cfg))
+    funext (fun cfg => congrArg (source c.graph cfg model.observe, ·) (checked.only ticks cfg))
   refine ⟨checked.toImage,?_,?_⟩
   · change Launch.Profiles {} (test (order ticks)) []
     rw [eq]
