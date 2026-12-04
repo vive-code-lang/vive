@@ -555,3 +555,10 @@ run_cmd
   let terms := active.unit.definitions.map (·.replace "(v4 + (v5 * v5))" "(v4 + (v4 * v5))")
   if (verify {active.unit with definitions:=terms}).isOk then
     throwError "accepted the wrong operand in an active energy reduction"
+  let public_ := fun (unit : Vive.C.TranslationUnit) =>
+    Vive.Compiler.Rendered.Views.Region.read r p lower.graph name (.ok {active with unit})
+      (Vive.Compiler.Optimization.choices lower)
+  discard <| IO.ofExcept (public_ active.unit)
+  let ordinary := active.unit.definitions.map (·.replace "s9 + UINT64_C(1)" "s9 + UINT64_C(2)")
+  if (public_ {active.unit with definitions:=ordinary}).isOk then
+    throwError "accepted a skipped sample in the fallback after shape refusal"

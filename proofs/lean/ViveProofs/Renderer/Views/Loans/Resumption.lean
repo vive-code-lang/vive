@@ -60,7 +60,7 @@ theorem unmodified (placed : site.routes w.vars params = some rs) (keep : ¬touc
   · simp [Call.restore,hi,missing]
   · simp [Call.restore,Array.getElem?_eq_none (Nat.le_of_not_gt hi),hi]
 
-private theorem noLocal (pins : Pinned w l t) (i : Nat) (formal : i < w.params.length) :
+theorem noLocal (pins : Pinned w l t) (i : Nat) (formal : i < w.params.length) :
     t[i]! ≠ some (.loan (some home) x) := by
   intro present
   have got : t[i]? = some (some (.loan (some home) x)) := by
