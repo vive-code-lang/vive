@@ -259,7 +259,7 @@ private abbrev probe (s : ViveProofs.Supplied.Snapshot) (name : String) (args : 
   ⟨ViveProofs.Expressions.Clients.program s,name,supplier,policy,args,memory,0⟩
 
 private def finalPair (v : Dynamic.External.Output Nat) := (v.1,v.2.2)
-private def replies : List (Option (List UInt64) × Nat) := [(some [0,10],3),(some [0,11],3)]
+private def replies : List (List Bool × Option (List UInt64) × Nat) := [([false],some [0,10],3),([true],some [0,11],3)]
 
 private abbrev SessionAt (c : Client s name name) (args : Actuals) := c.workers.session (driver supplier) {} policy args memory 0
 
@@ -268,20 +268,30 @@ private def AllResults (s : ViveProofs.Supplied.Snapshot) (name : String) (args 
   ∀ v, v ∈ expected ↔ ∃ out n k, Occurs (ViveProofs.Expressions.Clients.compiled s) name (driver supplier) {} policy args memory 0 out n k ∧
     f (out,n,k) = v
 
+private structure Predictions (s : ViveProofs.Supplied.Snapshot) (name : String) (args : Actuals)
+    (f : Dynamic.External.Output Nat → α) (expected : List (List Bool × α)) : Prop where
+  results : AllResults s name args f (expected.map Prod.snd)
+  decisions : ∀ bs v, (bs,v) ∈ expected ↔
+    ∃ out, Dynamic.External.Reported (ViveProofs.Expressions.Clients.compiled s) name (driver supplier) {} policy args memory 0 bs out ∧ f out = v
+
 private def explore {α : Type} [DecidableEq α] (c : Client s name name) (args : Actuals)
     (cover : WordService.covers frames c.graph) (apart : c.workers.Separated args)
-    (f : Dynamic.External.Output Nat → α) (expected : List α) :
-    Result {n // AllResults s name args f expected ∧ Dynamic.Deadline.Budget (SessionAt c args) n} := do
+    (f : Dynamic.External.Output Nat → α) (expected : List (List Bool × α)) :
+    Result {n // Predictions s name args f expected ∧ Dynamic.Deadline.Budget (SessionAt c args) n} := do
   match table : (probe s name args).collect 3 100 with
   | none => throw "incomplete lexical outcomes"
   | some rows =>
-    if eq : rows.map (f ∘ Prod.snd) = expected then
+    if eq : rows.map (fun row => (row.1,f row.2)) = expected then
       have valid : c.workers.valid args := by intro h; cases h
       have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
-      have results : AllResults s name args f expected := by
-        intro v
-        rw [←eq]
-        exact Translation.observed c valid apart service table f
+      have results : Predictions s name args f expected := by
+        constructor
+        · intro v
+          rw [←eq,List.map_map]
+          exact Translation.observed c valid apart service table f
+        · intro bs v
+          rw [←eq]
+          exact Translation.projection c valid apart service table f
       match time : Dynamic.Deadline.measure (SessionAt c args) (rows.map Prod.fst) (List.range 300) with
       | some n => return ⟨n,results,((c.measure_iff valid apart service table).mp time).1⟩
       | none => throw "the scheduler probe has not reached the deadline"
@@ -292,10 +302,10 @@ private def Sleeping (s : ViveProofs.Supplied.Snapshot) :=
   Dynamic.External.Running (ViveProofs.Expressions.Clients.compiled s) "driven" (driver sleeper) {} policy [.word 0] memory 0
 
 private theorem sleeps (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph)
-    (apart : c.workers.Separated [.word 0]) (ranges : AllResults s "driven" [.word 0] finalPair replies) : Sleeping s := by
+    (apart : c.workers.Separated [.word 0]) (ranges : Predictions s "driven" [.word 0] finalPair replies) : Sleeping s := by
   have valid : c.workers.valid [.word 0] := by intro h; cases h
   have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
-  obtain ⟨v,n,k,seen,eq⟩ := (ranges (some [0,10],3)).mp List.mem_cons_self
+  obtain ⟨v,n,k,seen,eq⟩ := (ranges.results (some [0,10],3)).mp List.mem_cons_self
   obtain ⟨b,r,fuel,tries,log,done⟩ := (c.results valid apart service).mpr seen
   have host : k = 3 := (Prod.mk.inj eq).2
   exact Translation.parked (cfg := {}) (advance := Nat.succ) c valid apart cover done (by simp [host])
@@ -356,11 +366,11 @@ private abbrev Sample := Option (List UInt64) × Array UInt8 × Nat
 private def painted (out : Dynamic.External.Output Nat) : Sample :=
   (out.1,out.2.1.regions[0]!.data,out.2.2)
 
-private def allEdits : List Sample :=
-  [(some [1,0],#[0,0,0,0,0],3),
-   (some [1,0],#[1,1,0,0,0],3),
-   (some [1,0],#[1,1,2,2,0],3),
-   (some [0,233],#[1,1,2,2,3],3)]
+private def allEdits : List (List Bool × Sample) :=
+  [([false],some [1,0],#[0,0,0,0,0],3),
+   ([true,false],some [1,0],#[1,1,0,0,0],3),
+   ([true,true,false],some [1,0],#[1,1,2,2,0],3),
+   ([true,true,true],some [0,233],#[1,1,2,2,3],3)]
 
 run_cmd
   let path := "../../surface/tests/concurrency/scopes/partition.vive"
