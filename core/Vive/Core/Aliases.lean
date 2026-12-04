@@ -1,3 +1,4 @@
+import Vive.Analysis.ResultOrder
 import Vive.Core.TypeSyntax
 
 namespace Vive.Core
@@ -29,6 +30,9 @@ structure TypeScope where
   private hosts : Std.HashSet String := {}
   deriving Inhabited
 
+/-- The prepared symbolic body associated with an alias name. -/
+abbrev TypeScope.alias? (scope : TypeScope) (n : String) : Option (List String × Ty) := scope.aliases[n]?
+
 /-- Normalize after substitution. A scalar type variable can specialize to a
     host record, whose slice has a distinct checked representation. -/
 private def sliceType : Ty → Ty
@@ -36,7 +40,7 @@ private def sliceType : Ty → Ty
   | .host .text => .host (.slice .text)
   | other => .slice other
 
-private partial def instantiate (bindings : List (String × Ty)) : Ty → Ty
+def TypeScope.instantiate (bindings : List (String × Ty)) : Ty → Ty
   | .var n => (bindings.lookup n).getD (.var n)
   | .named n args => .named n (args.map (instantiate bindings))
   | .view w e => .view w (instantiate bindings e)
@@ -88,9 +92,11 @@ def TypeScope.resolve (scope : TypeScope) (params : List String) (source : Strin
 def parseTy (params : List String) (source : String) : Result Ty :=
   ({} : TypeScope).resolve params source
 
+open scoped Vive.Analysis.ResultOrder
+
 /-- Resolve definitions depth first, retaining completed symbolic bodies.
     Argument expressions are validated even for unused formals. -/
-private partial def TypeScope.bindAliases (scope : TypeScope) (aliases : List Alias) : Result TypeScope := do
+def TypeScope.bindAliases (scope : TypeScope) (aliases : List Alias) : Result TypeScope := do
   let mut declarations : Std.HashMap String Alias := {}
   for a in aliases do
     if declarations.contains a.name then throw s!"{a.location}: duplicate type alias '{a.name}'"
@@ -108,6 +114,7 @@ where
     let bound := a.params.map fun n => (n,Ty.var n)
     let (body, scope) ← bodyAt decls (active.insert a.name) bound a.rhs scope
     return {scope with aliases := scope.aliases.insert a.name (a.params,body)}
+  partial_fixpoint
   bodyAt (decls : Std.HashMap String Alias) (active : Std.HashSet String) (bound : List (String × Ty))
       (node : TypeExpr) (scope : TypeScope) : Result (Ty × TypeScope) := do
     if let .array n elem := node then
@@ -126,6 +133,8 @@ where
         arity n a.params.length ts.size
         scope ← visit decls active scope a
     return (← scope.resolveApp bound n ts.toList,scope)
+
+  partial_fixpoint
 
 /-- During header elaboration, nominal declarations are still open. Unfold
     aliases with the same substitution and binder rules as final admission. -/
