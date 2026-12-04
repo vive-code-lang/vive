@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Resources.Divergence
+import ViveProofs.Expressions.Resources.Protocol
 import ViveProofs.Expressions.Clients
 
 /-! Use captured source documents and import bindings to interpret an
     authored value function. Its source invocation and its deployed
     Reference worker have identical ordinary outputs, public grants,
-    final memory and host state, and equivalent divergence. The caller supplies the declared
-    inputs and a native oracle satisfying the declared reply types. -/
+    final memory and host state, and equivalent divergence. A protocol
+    certificate also matches faults and blocked calls under the input
+    roles and native contracts of the captured documents. -/
 namespace ViveProofs.Expressions.Resources
 open Vive.Core Vive.Compiler.Correspondence
 

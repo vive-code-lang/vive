@@ -100,7 +100,7 @@ def supply (header : String) : Option Supply := do
   let (nonempty,ts) ← expression (← consume "uint64_t *data = NULL; if (" (expand ts))
   let (limit,ts) ← check (← consume "){" ts)
   let (bytes,ts) ← expression (← consume "uint64_t bytes =" ts)
-  let (failed,ts) ← check (← consume "; data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));" ts)
+  let (failed,ts) ← check (← consume "; data = (uint64_t *)vv_allocation_result(vv_payload_alloc(bytes));" ts)
   let ts ← consume "vv_copy_disjoint_elements(data,words,count,sizeof *words); }" ts
   let (length,ts) ← expression (← consume "*out = (vv_owner){.data = data, .len =" ts)
   complete "}; return true; }" ts

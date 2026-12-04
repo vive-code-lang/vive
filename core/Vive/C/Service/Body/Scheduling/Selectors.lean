@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Scheduling.Routing
+import Vive.C.Service.Body.Scheduling.Peers
 
 /-!
 # Finite representatives for every thread selector
@@ -43,23 +43,28 @@ def Task.selectors : Task → List Nat
   | .joined _ l r => l.selectors.map (2*·) ++ r.selectors.map (2*·+1)
   | _ => [0]
 
-theorem representative (t : Task) (i : Nat) :
-    ∃ k ∈ t.selectors, visit defs k started w t = visit defs i started w t := by
+theorem representative_with_peers (t : Task) (i : Nat) :
+    ∃ k ∈ t.selectors, visit defs k started w t = visit defs i started w t ∧ t.peers k = t.peers i := by
   induction t generalizing i with
   | joined s l r left right =>
     cases chosen : s.pickLeft l r i
-    · obtain ⟨k,mem,eq⟩ := right (i/2)
+    · obtain ⟨k,mem,eq,kept⟩ := right (i/2)
       refine ⟨2*k+1,List.mem_append_right _ (List.mem_map.mpr ⟨k,mem,rfl⟩),?_⟩
       have pick : s.pickLeft l r (2*k+1) = false := by
         unfold Scope.pickLeft at *
         cases a : l.stopped <;> cases b : r.stopped <;> cases c : s.parallel <;> simp_all
-      simp only [visit,pick,chosen,Bool.false_eq_true,if_false,show (2*k+1)/2 = k by omega,eq]
-    · obtain ⟨k,mem,eq⟩ := left (i/2)
+      simp only [visit,Task.peers,pick,chosen,Bool.false_eq_true,if_false,show (2*k+1)/2 = k by omega,eq,kept,and_self]
+    · obtain ⟨k,mem,eq,kept⟩ := left (i/2)
       refine ⟨2*k,List.mem_append_left _ (List.mem_map.mpr ⟨k,mem,rfl⟩),?_⟩
       have pick : s.pickLeft l r (2*k) = true := by
         simp [Scope.pickLeft] at chosen ⊢
         exact chosen.1
-      simp only [visit,pick,chosen,if_true,show (2*k)/2 = k by omega,eq]
-  | queued | done | exit | active | part | blocked => exact ⟨0,by simp [Task.selectors],rfl⟩
+      simp only [visit,Task.peers,pick,chosen,if_true,show (2*k)/2 = k by omega,eq,kept,and_self]
+  | queued | done | exit | active | part | blocked => exact ⟨0,by simp [Task.selectors],rfl,rfl⟩
+
+theorem representative (t : Task) (i : Nat) :
+    ∃ k ∈ t.selectors, visit defs k started w t = visit defs i started w t := by
+  obtain ⟨k,mem,eq,_⟩ := representative_with_peers (defs := defs) (started := started) (w := w) t i
+  exact ⟨k,mem,eq⟩
 
 end Vive.C.Service.Body.Scheduling

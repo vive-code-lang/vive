@@ -51,21 +51,16 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
         calls := {calls with associated := calls.associated.insert key (.ordered (types.tail!.map Core.Ty.spelling))}
   return calls
 
-private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
-    IO (List Source.Module × List String × Surface.Package.Prepared) := do
-  let root ← IO.FS.realPath r.directory
+private structure PhysicalSources where
+  modules : List Source.Module
+  paths : List String
+  direct : Std.HashMap String Surface.Package.FramedText
+  lexical : Std.HashMap String Source.FrameInterface
+
+private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String))
+    (root : System.FilePath) (choices : Source.Implementations) (dependencies : Surface.Frame.Callables)
+    (prepared : Surface.Package.Prepared) : IO PhysicalSources := do
   let dir := root.toString ++ "/"
-  let mut choices := {}
-  for (a,b) in r.providers do
-    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
-  let specs := r.logicalModules.getD []
-  let dependencies ← IO.ofExcept (dependencyCalls deps)
-  let prepared ← if specs.isEmpty then pure {} else do
-    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
-    let provider ← if inputs.usesProvider then
-      pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
-    else pure none
-    IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let mut modules := #[]
   let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
   let mut logical : Std.HashMap String (Surface.Package.SourceInfo × Surface.Package.Names) := {}
@@ -88,7 +83,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     for file in dep.headers do
       for d in file.declarations do
         shapes := shapes.add d.header.words
-        codes ← IO.ofExcept (codes.add (Surface.Frame.CodeColumns.vocabulary d))
+        codes ← IO.ofExcept (Surface.Frame.CodeColumns.addHeader codes d)
         for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
           tables := tables.insert column kind
   for (_,p) in prepared.frames do
@@ -153,7 +148,25 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     unless seen.contains p do
       seen := seen.insert p
       distinct := distinct.push p
-  return (modules.toList,distinct.toList,{prepared with direct,lexical})
+  return ⟨modules.toList,distinct.toList,direct,lexical⟩
+
+private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
+    IO (List Source.Module × List String × Surface.Package.Prepared) := do
+  let root ← IO.FS.realPath r.directory
+  let dir := root.toString ++ "/"
+  let mut choices := {}
+  for (a,b) in r.providers do
+    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
+  let specs := r.logicalModules.getD []
+  let dependencies ← IO.ofExcept (dependencyCalls deps)
+  let prepared ← if specs.isEmpty then pure {} else do
+    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
+    let provider ← if inputs.usesProvider then
+      pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
+    else pure none
+    IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
+  let files ← loadPhysical r deps overlay root choices dependencies prepared
+  return (files.modules,files.paths,{prepared with direct := files.direct,lexical := files.lexical})
 
 structure Admitted where
   product : Product

@@ -90,22 +90,25 @@ def shift32 (x : Expr) (n : UInt64) : Expr :=
 def choice32 (op : Cmp) (x y yes no : Expr) : Expr :=
   .cond (compare op (small x) (small y)) (small yes) (small no)
 
-def Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (homes : Homes) : Option Expr := do
+def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes) : Option Expr := do
+  let fits := fun a => (upper a).any (· < 2^32)
   let read := homes.arg
   match f with
   | .zeros .high arg =>
-    guard (fits32 plan pc arg)
+    guard (fits arg)
     return .wordCount .from32 (← read arg)
   | .binary .shr arg (.lit k) =>
-    guard (fits32 plan pc arg)
+    guard (fits arg)
     return shift32 (← read arg) k
   | .binary .shr arg (.reg i) =>
-    guard (fits32 plan pc arg && (plan.upper? pc (.reg i)).any (· < 32))
+    guard (fits arg && (upper (.reg i)).any (· < 32))
     return .binary .shr (small (← read arg)) (small (← read (.reg i)))
   | .select cmp x y yes no =>
-    guard (f.args.all (fits32 plan pc))
+    guard (f.args.all fits)
     return choice32 cmp (← read x) (← read y) (← read yes) (← read no)
   | _ => none
+
+abbrev Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) := f.narrowWith (plan.upper? pc)
 
 abbrev Formula.narrow (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (w : Worker) :=
   f.narrowAt plan pc (layout w)

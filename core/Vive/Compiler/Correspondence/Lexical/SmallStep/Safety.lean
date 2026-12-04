@@ -21,9 +21,12 @@ inductive Safe (offers : Offers ι) (reply : Responses ι ω) : {α : Type} → 
       (next : ∀ {a m b z}, inv a m → Run reply (body a) m (.inl b) z → inv b z) :
       Safe offers reply (.loop body x) s
 
+def Children (send : Dispatch ι ω) (offers : Offers ι) (reply : Responses ι ω) :=
+  ∀ {env name args m body z}, offers env name args → send env name args m body z → Safe offers reply body z
+
 structure Handles (send : Dispatch ι ω) (offers : Offers ι) (reply : Responses ι ω) : Prop where
   ready : ∀ {env name args m}, offers env name args → ∃ body z, send env name args m body z
-  child : ∀ {env name args m body z}, offers env name args → send env name args m body z → Safe offers reply body z
+  child : Children send offers reply
   answers : Answers send reply
 
 namespace Safe
@@ -43,14 +46,16 @@ theorem live (safe : Safe offers reply x m) : Live send x m := by
     · exact .inr ⟨_,_,.enter ok⟩
   | loop => exact .inr ⟨_,_,.loop⟩
 
-theorem step (tick : Tick send x m y z) (safe : Safe offers reply x m) : Safe offers reply y z := by
+omit service in
+theorem preserve (child : Children send offers reply) (answers : Answers send reply)
+    (tick : Tick send x m y z) (safe : Safe offers reply x m) : Safe offers reply y z := by
   induction tick with
   | request run =>
     cases safe with
-    | request available k => exact .seq (service.child available run) (fun q => k (service.answers run q))
+    | request available k => exact .seq (child available run) (fun q => k (answers run q))
   | enter move ih =>
     cases safe with
-    | seq head rest => exact .seq (ih head) (fun run => rest (move.back (send := send) (reply := reply) service.answers run))
+    | seq head rest => exact .seq (ih head) (fun run => rest (move.back (send := send) (reply := reply) answers run))
   | resume =>
     cases safe with
     | seq _ k => exact k .done
@@ -63,11 +68,19 @@ theorem step (tick : Tick send x m y z) (safe : Safe offers reply x m) : Safe of
       · exact .loop inv (next init run) ready next
       · exact .done
 
+omit service in
+theorem reaches (child : Children send offers reply) (answers : Answers send reply)
+    (start : Safe offers reply x m) (run : Path send x m y z) : Safe offers reply y z := by
+  induction run with
+  | refl => exact start
+  | cons t _ ih => exact ih (preserve (send := send) child answers t start)
+
+theorem step (tick : Tick send x m y z) (safe : Safe offers reply x m) : Safe offers reply y z :=
+  preserve (send := send) service.child service.answers tick safe
+
 theorem progress (safe : Safe offers reply x m) : Progress send x m := by
   intro _ _ w
-  induction w with
-  | refl => exact safe.live service
-  | cons t _ ih => exact ih (safe.step service t)
+  exact (reaches (send := send) service.child service.answers safe w).live service
 
 end Safe
 

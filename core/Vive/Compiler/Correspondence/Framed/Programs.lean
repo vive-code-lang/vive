@@ -37,6 +37,8 @@ structure Program where
   exits : Array ReturnSite := #[]
   calls : Array InvocationPlan := #[]
   views : Array Indexed.Views.Query := #[]
+  fieldReads : Array Indexed.Fields.Query := #[]
+  residentReads : Array Indexed.Residents.Query := #[]
   lookups : Array Indexed.Cells.Query := #[]
   stores : Array Indexed.Store := #[]
   windows : Array Windows.Plan := #[]

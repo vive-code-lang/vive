@@ -12,8 +12,8 @@ abbrev Release := World → Location → Option World
 
 private def owner (ts : Types) (w : World) (p : Location) : Option World := do
   guard (ts.same p.ty (.named "vv_owner"))
-  let (w,h) ← dispose w (← Handle.unpack (← load ts w p))
-  store ts w p (← h.pack)
+  let (w,h) ← dispose w (← Handle.unpack ts (← load ts w p))
+  store ts w p (← h.pack ts)
 
 private def dataAt (ts : Types) (w : World) (p : Location) (ty : Ty) (index : Nat) : Option Location := do
   let data ← fieldValue ts w p "data"

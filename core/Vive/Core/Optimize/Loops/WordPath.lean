@@ -3,6 +3,13 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.Loops
 
+/-- Find the next instruction, declining cycles of unconditional jumps. -/
+def followJumps? (p : CheckedProc) (pc : Nat) : Option Nat := Id.run do
+  let mut next := pc
+  for _ in [:p.code.size] do
+    if let .jump i := p.code[next]! then next := i else return some next
+  return none
+
 inductive WordPath.Assignment where
   | set (dst : Nat) (a : Arg)
   | bin (f : IR.Bin) (dst : Nat) (a b : Arg)

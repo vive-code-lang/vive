@@ -42,7 +42,7 @@ theorem Preserved.step (h : Preserved n xs ys) (i) (lt : k < n) : Preserved n xs
 theorem Preserved.trans (h : Preserved n xs ys) (g : Preserved n ys zs) : Preserved n xs zs :=
   ⟨g.size.trans h.size,fun j low => (g.after j low).trans (h.after j low)⟩
 
-theorem loadIndex (source : liveAt s owner = .ok (.owner id_ xs)) (read : readArg s pos = .ok i.toUInt64)
+theorem loadTable {xs : Table} (source : readWords s owner = .ok xs.toSubarray) (read : readArg s pos = .ok i.toUInt64)
     (low : i < xs.size) (fit : i < UInt64.size) :
     runOp pol s m (.load dst owner pos) = .ok ⟨true,s.set! dst (reg (index xs i)),m⟩ := by
   have in_ : i < xs.toSubarray.size := by simpa [Array.toSubarray,Subarray.size] using low
@@ -51,7 +51,12 @@ theorem loadIndex (source : liveAt s owner = .ok (.owner id_ xs)) (read : readAr
     change some (xs.toSubarray.get ⟨i,in_⟩) = _
     simp [Subarray.get,Array.toSubarray]
   have value : (index xs i).toUInt64 = xs[i] := by simp [index,low]
-  simp [runOp,source,readWords,read,UInt64.toNat_ofNat_of_lt' fit,hit,reg,value,bind,pure,Except.bind,Except.pure]
+  simp [runOp,source,read,UInt64.toNat_ofNat_of_lt' fit,hit,reg,value,bind,pure,Except.bind,Except.pure]
+
+theorem loadIndex (source : liveAt s owner = .ok (.owner id_ xs)) (read : readArg s pos = .ok i.toUInt64)
+    (low : i < xs.size) (fit : i < UInt64.size) :
+    runOp pol s m (.load dst owner pos) = .ok ⟨true,s.set! dst (reg (index xs i)),m⟩ :=
+  loadTable (by simp [readWords,source,bind,Except.bind,pure,Except.pure]) read low fit
 
 theorem storeIndex (source : liveAt s owner = .ok (.owner id_ xs))
     (read : readArg s pos = .ok i.toUInt64) (val : readArg s item = .ok j.toUInt64)

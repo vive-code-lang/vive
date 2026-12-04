@@ -15,10 +15,12 @@ structure Reader where
 structure Family where
   ordinary : Reader
   supplied : Reader
+  extra : List Reader := []
 
 namespace Family
 
-def applies (r : Family) (q : CheckedProc) := q.decl.sourceName == r.ordinary.name || q.decl.sourceName == r.supplied.name
+def applies (r : Family) (q : CheckedProc) := q.decl.sourceName == r.ordinary.name || q.decl.sourceName == r.supplied.name ||
+  r.extra.any fun op => q.decl.sourceName == op.name
 
 abbrev Found (op : Reader) (rs : List Record) (p : Checked) (q : CheckedProc) :=
   q.decl.sourceName = op.name → Nonempty (op.Witness rs p q)
@@ -34,12 +36,26 @@ def find (op : Reader) (rs : List Record) (p : Checked) (q : CheckedProc) :
 structure Verified (r : Family) (rs : List Record) (p : Checked) (q : CheckedProc) : Prop where
   natural : Found r.ordinary rs p q
   byOrder : Found r.supplied rs p q
+  extra : ∀ op ∈ r.extra, Found op rs p q
+
+private def others (rs : List Record) (p : Checked) (q : CheckedProc) : (ops : List Reader) →
+    Except String (PLift (∀ op ∈ ops, Found op rs p q))
+  | [] => .ok ⟨by simp⟩
+  | op::tail => do
+    let one ← find op rs p q
+    let rest ← others rs p q tail
+    return ⟨by
+      intro which mem
+      rcases List.mem_cons.mp mem with rfl|more
+      · exact one.down
+      · exact rest.down _ more⟩
 
 private def one (r : Family) (rs : List Record) (p : Checked) (q : CheckedProc) :
     Except String (PLift (Verified r rs p q)) := do
   let natural ← find r.ordinary rs p q
   let policy ← find r.supplied rs p q
-  return ⟨⟨natural.down,policy.down⟩⟩
+  let extra ← others rs p q r.extra
+  return ⟨⟨natural.down,policy.down,extra.down⟩⟩
 
 private def each (r : Family) (rs : List Record) (p : Checked) : (qs : List CheckedProc) →
     Except String (PLift (∀ q ∈ qs, Verified r rs p q))

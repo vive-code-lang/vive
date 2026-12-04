@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.PlaceState
+import Vive.Core.ScalarInputs
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.ExactAccess
 import Vive.Core.Optimize.ReturnBounds
@@ -58,6 +60,21 @@ def CallSummary.unknown (arity : Nat) : CallSummary :=
   let all := bit arity - 1
   let e : Footprint := ⟨all,all,all,true,true,true,true,true⟩
   {success := some e, refusal := some e, during := e, mayFault := true, mayDiverge := true}
+
+/-- Remove descriptor changes for places whose value is preserved. Writes
+    through handles and all other effects of a provider remain observable. -/
+private def CallSummary.preserving (s : CallSummary) (mask : Nat) : CallSummary :=
+  if mask == 0 then s else
+    let keep := fun (e : Footprint) => {e with descriptors := e.descriptors ^^^ (e.descriptors &&& mask)}
+    {s with success := s.success.map keep, refusal := s.refusal.map keep, during := keep s.during}
+
+private def providerSummary (d : Proc) : CallSummary :=
+  -- The leading callback context or indirect receiver is passed as state.
+  let first := if d.callback.isSome || (d.nativeLeaf matches some (.indirect _)) then 1 else 0
+  let preserved := ((d.args.drop first).zipIdx first).foldl (fun mask (s,i) =>
+    if s.live && (s.ty matches .named .. | .array ..) && !Foreign.editsInput d s &&
+        d.liveOnExit true s && d.liveOnExit false s then mask ||| bit i else mask) 0
+  (CallSummary.unknown d.args.length).preserving preserved
 
 /-- Updates to existing payload cells leave the receiver descriptor intact.
     Other operands of an exchange, for example, can receive new descriptors. -/
@@ -264,8 +281,47 @@ private def ambientSummary (op : AmbientOp) : CallSummary :=
   let fp : Footprint := {fpEnvironment := true}
   {success := some fp, refusal := if fallible then some {} else none, during := fp, mayFault := true}
 
-private def summarize (p : CheckedProc) (inputs : InputPlan) (access : String → Option ExactAccess) (ctx : EffectContext) : CallSummary := Id.run do
+/-- Opening a product and rejoining its fields in place need not change
+    the caller's value. Look through those transfers to each field's home. -/
+private def unchangedPartitions (c : EffectCursor) (p : CheckedProc) (live : Array Nat)
+    (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : Nat) : Nat := Id.run do
+  unless candidates != 0 && c.slots.any (fun s => s.placeHome.any fun h => candidates.testBit h.1) do return 0
+  -- Parents precede children. Only the root matters here, even for deep paths.
+  let mut roots := Array.emptyWithCapacity c.slots.size
+  for s in c.slots do
+    let i := match s.placeHome with | some (parent,_) => roots[parent]! | none => roots.size
+    roots := roots.push i
+  let root := fun i : Nat => roots[i]!
+  let mut opened := 0
+  let mut changed := 0
+  for pc in live do
+    let .step op .. := p.code[pc]! | continue
+    match op with
+    | .pack dst fs | .unpack dst fs =>
+      if Check.partition (c.slots[·]!) dst fs then
+        let i := root dst
+        let s := c.slots[i]!
+        if candidates.testBit i && s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s then
+          opened := opened ||| bit i
+        continue
+    | .call name _ args _ =>
+      for (i,j) in args.zipIdx do
+        unless candidates.testBit (root i) do continue
+        let writes := if c.slots[i]!.ty.isScalar then
+          root i != i && !(c.inputs.getD name []).contains j && !keptScalar name j
+          else rows[pc]!.during.descriptors.testBit i
+        if writes then
+          changed := changed ||| bit (root i)
+      continue
+    | _ => pure ()
+    changed := op.foldOperands changed (fun m role i =>
+      if (role matches .write | .update | .take | .clear) && candidates.testBit (root i)
+        then m ||| bit (root i) else m) fun m _ => m
+  return opened ^^^ (opened &&& changed)
+
+private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (inputs : InputPlan) (access : String → Option ExactAccess) (ctx : EffectContext) : CallSummary := Id.run do
   if let some (.ambient op) := p.decl.nativeLeaf then return ambientSummary op
+  if p.decl.nativeLeaf matches some (.external _) | some (.indirect _) then return providerSummary p.decl
   if p.decl.nativeLeaf.isSome || p.code.isEmpty then return CallSummary.unknown p.decl.args.length
   let slots := p.decl.slots.toArray
   let cursor : EffectCursor := ⟨ctx,inputs,slots,p.graph.calls⟩
@@ -275,10 +331,16 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (access : String �
   let mut yes : Footprint := {}
   let mut no : Footprint := {}
   let mut result : CallSummary := {mayDiverge := cycle}
+  let arrays := p.decl.args.zipIdx.foldl (fun m (s,i) =>
+    if s.live && (s.ty matches .array ..) then m ||| bit i else m) 0
   for pc in live do
     let row := rows[pc]!
+    -- Direct array writes replace inline values without changing the array's
+    -- extent. Calls already distinguish these from writes to detached copies.
+    let during := if arrays == 0 || (p.code[pc]! matches .step (.call ..) ..) then row.during
+      else {row.during with descriptors := row.during.descriptors ||| (arrays &&& row.during.writes)}
     result := {result with
-      during := result.during.join row.during
+      during := result.during.join during
       mayFault := result.mayFault || row.mayFault
       mayDiverge := result.mayDiverge || row.mayDiverge}
     for (dst,e) in row.next do
@@ -286,10 +348,11 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (access : String �
       if ends[dst]!.testBit 1 then no := no.join e
   let roots := if result.during.reads == 0 && result.during.writes == 0 then #[] else inputRoots p slots inputs
   let formal := (exportFootprint · roots p.decl.args.length)
-  return {result with
+  let contract := {result with
     success := if ends[0]!.testBit 0 then some (formal yes) else none
     refusal := if ends[0]!.testBit 1 then some (formal no) else none
     during := formal result.during, exactAccess := access p.decl.name}
+  return contract.preserving (unchangedPartitions cursor p live rows keptScalar contract.during.descriptors)
 
 -- Delayed workers retain earlier components. Share unchanged subtrees
 -- between those snapshots when a new component enters the index.
@@ -298,7 +361,7 @@ private abbrev Summaries := Std.TreeMap String (Thunk CallSummary)
 
 /-- Returning paths and effects grow monotonically from the empty set. An
     intra-component call may diverge even before a returning path is known. -/
-private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
+private def recursiveSummaries (keptScalar : String → Nat → Bool) (members : List CheckedProc) (inputs : InputPlan)
     (access : String → Option ExactAccess) (outside : EffectContext) : Std.HashMap String CallSummary := Id.run do
   let mut rows := Std.HashMap.ofList (members.map fun p => (p.decl.name, {mayDiverge := true : CallSummary}))
   let bodies := members.toArray
@@ -313,7 +376,7 @@ private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
     pending := rest
     queued := queued.set! i false
     let p := bodies[i]!
-    let s := summarize p inputs access {outside with lookup := fun n k => (rows[n]?).getD (outside.lookup n k)}
+    let s := summarize keptScalar p inputs access {outside with lookup := fun n k => (rows[n]?).getD (outside.lookup n k)}
     let s := {s with mayDiverge := true}
     if rows[p.decl.name]! != s then
       rows := rows.insert p.decl.name s
@@ -337,7 +400,7 @@ private def components (graph : Checked) : List Component :=
 
 -- Capture the access table's thunk here. A lookup defined beside its
 -- constructor can inline the table construction into each name lookup.
-private def indexSummaries (order : List Component) (inputs : InputPlan)
+private def indexSummaries (keptScalar : String → Nat → Bool) (order : List Component) (inputs : InputPlan)
     (base : EffectContext) (accesses : Thunk Accesses) : Summaries := Id.run do
   let access := fun name => (accesses.get[name]?).bind (·.get)
   let mut known : Summaries := {}
@@ -350,10 +413,10 @@ private def indexSummaries (order : List Component) (inputs : InputPlan)
         known := known.insert name (Thunk.mk fun _ => base.lookup name p.decl.args.length)
         continue
       unless component.recursive do
-        known := known.insert name (Thunk.mk fun _ => summarize p inputs access ctx)
+        known := known.insert name (Thunk.mk fun _ => summarize keptScalar p inputs access ctx)
         continue
     let members := component.members
-    let fixed := Thunk.mk fun _ => recursiveSummaries members inputs access ctx
+    let fixed := Thunk.mk fun _ => recursiveSummaries keptScalar members inputs access ctx
     for p in members do
       let name := p.decl.name
       known := known.insert name (Thunk.mk fun _ => fixed.get[name]!)
@@ -389,7 +452,10 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
     (ctx : EffectContext := {}) : EffectPlan :=
   let order := Thunk.mk fun _ => components graph
   let accesses := Thunk.mk fun _ => indexAccesses order.get ctx
-  ⟨Thunk.mk (fun _ => graph.proceduresByName),accesses,Thunk.mk (fun _ => indexSummaries order.get inputs ctx accesses),
+  let procedures := Thunk.mk fun _ => graph.proceduresByName
+  let forwarding := ScalarInputs.Forwarding.indexed graph procedures
+  let keptScalar := fun n i => (forwarding.find? n).any (ScalarInputs.acceptsReadOnly graph · i forwarding)
+  ⟨procedures,accesses,Thunk.mk (fun _ => indexSummaries keptScalar order.get inputs ctx accesses),
     Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx⟩
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?

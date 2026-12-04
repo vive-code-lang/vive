@@ -125,7 +125,7 @@ theorem view (o : Original cert.context i raw a)
     (formal : (Check.slotAt raw.decl d).ty = .view edit elem)
     (changed : elem.subst (raw.decl.params.zip i.types) ≠ elem) :
     ∃ shape l r, ObjectShape.ofType src.records (elem.subst (raw.decl.params.zip i.types)) = .ok shape ∧
-      b.code[Alignment.head b j]? = some (.step (.object (.view d s x n shape.layout)) l r) ∧
+      b.code[Alignment.head b j]? = some (.step (.object (.view d s x n {placeholder with layout := shape.layout})) l r) ∧
       Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
       Alignment.Site cert.meaning graph cert.forward.names a b z r := by
   obtain ⟨act,picked,sequence⟩ := o.instruction hit site.live

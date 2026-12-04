@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.ProviderUnit
 import Vive.Compiler.Coverage.CallbackClients
 
 /-! Report each foreign adapter selected in a checked graph. The default query can inspect the lowered unit even when emitting a public export requires an explicit foreign-module grant. -/
@@ -29,19 +29,10 @@ private def adapters (graph : Checked) (rows : List CheckedProc) (m : Native.Mod
   let report := withField claim "stage" (encode (if external_ then "export" else "lowering"))
   return withField (counted report [("adapters",encode rows.length)]) "instances" (.array entries.reverse)
 
-private def callbackUnit (graph : Checked) (root : String) (units : Products) : Result (Native.Module × C.TranslationUnit × Bool) := do
-  if let .ok export_ := units.external.get then
-    if let .ok call := publicRequest.prepare graph root then return (call.lowering.toModule,export_.unit,true)
-  let l ← units.lowering.get
-  let e ← Rendered.Emitted.read l
-  let ps ← Native.checkForeignSymbols l publicRequest.symbol
-  let headers := ps.map fun (sym,ty) => Native.foreignPrototype sym ty
-  return (l.toModule,{e.unit with declarations := e.unit.declarations ++ headers},false)
-
 def renderedCallbackReports (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   let rows := graph.procs.filter (·.decl.callback.isSome)
   if rows.isEmpty then [] else
-  let (summary,client) := match callbackUnit graph root units with
+  let (summary,client) := match providerUnit graph root units with
     | .error why =>
       let issue := unsupported graph root none why
       (issue,issue)

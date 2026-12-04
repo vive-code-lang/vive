@@ -102,6 +102,27 @@ private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements 
   case dispose.named.some r => cases r.isResource <;> cases r.hostBinding <;> rfl
   all_goals split <;> simp_all
 
+theorem Valid.extend (valid : Valid rs k t) (kind : k ≠ .object)
+    (sub : ∀ u cs, k.children rs u = some cs → k.children ts u = some cs) : Valid ts k t := by
+  obtain ⟨a,old,read⟩ := implemented k kind rs
+  obtain ⟨b,target,fetch⟩ := implemented k kind ts
+  unfold Valid at valid ⊢
+  rw [old,Ty.collectParams_iff] at valid
+  rw [target,Ty.collectParams_iff]
+  obtain ⟨nodes,run⟩ := valid
+  refine ⟨nodes,reachableFromRoots_transport run ?_⟩
+  intro u _ cs hit
+  have same := sub u cs (by rw [←read,hit]; rfl)
+  rw [←fetch] at same
+  cases found : ParamStep.children b u <;> rw [found] at same
+  · contradiction
+  exact congrArg Except.ok (Option.some.inj same)
+
+theorem Valid.forget_extend (valid : Valid [] .forget t) : Valid rs .forget t := by
+  apply valid.extend (by decide)
+  intro u cs hit
+  cases u <;> first | exact hit | contradiction
+
 private theorem represented {rs : List Record} : Valid rs .object t ↔ ∃ obj, ObjectShape.ofType rs t = .ok obj := by
   unfold Valid Duty.property Property.parameters
   cases h : ObjectShape.ofType rs t <;> simp [h,Except.toOption]

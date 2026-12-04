@@ -133,7 +133,15 @@ private theorem unit_claims (ok : Visibility.expand provider opts u = .ok v) :
   cases Except.ok.inj eq
   exact ⟨(Effects.Visibility.expands_unit ok).name,projection_labels done_⟩
 
-theorem expanded_identifiers (restore_ : ModuleGraph.restore c docs = .ok g) (read : Visibility.Expansion g xs provider options) :
+/-- Every module has its own parse witness and the graph assigns distinct module names. -/
+structure Documents (g : ModuleGraph) : Prop where
+  names : (Capture.names g.modules).Nodup
+  syntax_ : ∀ u ∈ g.modules, ∃ frame, Modules.Document u.label u.source u.path u.parsed frame
+
+theorem restored_documents (restore_ : ModuleGraph.restore c docs = .ok g) : Documents g :=
+  ⟨(Capture.restore_provenance restore_).namesUnique, fun _ mem => ⟨_,(Capture.restore_document restore_ mem).2⟩⟩
+
+theorem Documents.expanded (docs : Documents g) (read : Visibility.Expansion g xs provider options) :
     Identifiers {g with modules := xs} := by
   have pair := (ViveProofs.Surface.Rewrite.mapM_ok ..).mp read
   have names : Capture.names xs = Capture.names g.modules := by
@@ -148,15 +156,19 @@ theorem expanded_identifiers (restore_ : ModuleGraph.restore c docs = .ok g) (re
     intro v hit
     obtain ⟨u,member,ok⟩ := pair.mem_right hit
     rw [(unit_claims ok).2]
-    have doc := (Capture.restore_document restore_ member).2
+    obtain ⟨_,doc⟩ := docs.syntax_ u member
     exact ⟨(List.nodup_cons.mp doc.distinct).2,document_labels doc⟩
   have plain (v) (hit : v ∈ xs) : Inference.Persistence.Plain v.parsed.name.text := by
     obtain ⟨u,member,ok⟩ := pair.mem_right hit
     rw [(unit_claims ok).1]
-    exact (restored_names restore_ member).path
-  refine ⟨names.symm ▸ (Capture.restore_provenance restore_).namesUnique,plain,fun v h => (claims v h).1,?_⟩
+    obtain ⟨_,doc⟩ := docs.syntax_ u member
+    exact (mixed_names doc).path
+  refine ⟨names.symm ▸ docs.names,plain,fun v h => (claims v h).1,?_⟩
   intro v h d hit
   exact (claims v h).2 _ (List.mem_map.mpr ⟨d,Array.mem_toList.mpr hit,rfl⟩)
+
+theorem expanded_identifiers (restore_ : ModuleGraph.restore c docs = .ok g) (read : Visibility.Expansion g xs provider options) :
+    Identifiers {g with modules := xs} := (restored_documents restore_).expanded read
 
 private theorem item_labels (seq : Items completeBodies path role s ds t) (ctx : Parser.Ordinary s)
     (plain : PlainNames s) (mark : Terminated s.tokens) (mem : d ∈ ds) : ∀ n ∈ namesOf d, Simple n := by

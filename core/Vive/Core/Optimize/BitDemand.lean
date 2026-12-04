@@ -30,20 +30,20 @@ structure Demand where
   masks : Std.HashMap SSA.Value Mask := {}
   pending : List SSA.Value := []
 
-private def Demand.add (d : Demand) (v : SSA.Value) (need : Mask) : Demand := Id.run do
+def Demand.add (d : Demand) (v : SSA.Value) (need : Mask) : Demand := Id.run do
   unless v matches .result .. | .param .. | .input .. do return d
   let old := d.masks.getD v 0
   let more := need ||| old
   if more == old then return d
   return ⟨d.masks.insert v more,if v matches .input .. then d.pending else v :: d.pending⟩
 
-private def Demand.word (d : Demand) (w : SSA.Word) (need : Mask) : Demand :=
+def Demand.word (d : Demand) (w : SSA.Word) (need : Mask) : Demand :=
   match w with | .use v => d.add v need | _ => d
 
-private def Demand.input (d : Demand) (b : SSA.Binding) (need : Mask) : Demand :=
+def Demand.input (d : Demand) (b : SSA.Binding) (need : Mask) : Demand :=
   match b with | .value _ (some v) .. => d.add v need | _ => d
 
-private def Demand.observe (d : Demand) (op : Operation SSA.Binding SSA.Word) : Demand :=
+def Demand.observe (d : Demand) (op : Operation SSA.Binding SSA.Word) : Demand :=
   op.foldOperands d (fun s role b => match role,b with
     | .write,_ | .clear,_ => s
     | _,.value _ (some v) .. => s.add v all
@@ -52,7 +52,7 @@ private def Demand.observe (d : Demand) (op : Operation SSA.Binding SSA.Word) : 
 abbrev Inputs := Std.HashMap String (Array Mask)
 abbrev Exits := Bool → Nat → Mask
 
-private def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.run do
+def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.run do
   let mut d := {}
   let slots := p.decl.slots.toArray
   for site in p.graph.sites do

@@ -65,7 +65,7 @@ theorem capacity (h : CapacityCheck f cap j) (read : readArg s (.reg j) = .ok n)
     (count : C.Views.value (C.Views.lookup f.worker.vars cs) cap.trip.count = some trips) :
     ∃ l, cap.choose (C.Views.lookup f.worker.vars cs) = some l ∧
       (l = cap.trip.yes ∨ l = cap.trip.no) ∧ Allowed (C.Views.offered f.worker.vars l (.capacity cap)) start := by
-  have arg := Views.cell h.bound (cur.storage.word read)
+  have arg := Views.cell h.bound (cur.storage.wideWord h.bound read)
   obtain ⟨flag,raw,ok⟩ := allTests cur h.tests h.safe arg (firstBound cur h.limit read) h.views
   have tests : C.Views.test (C.Views.lookup f.worker.vars cs) cap.guard_ = some flag := by rw [h.test_]; exact condition raw
   by_cases pass : cap.trip.takes trips ∧ flag

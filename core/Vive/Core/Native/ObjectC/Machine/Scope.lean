@@ -15,6 +15,7 @@ inductive Kind where
   | number (kind : Storage)
   | view (width : Nat)
   | object (shape : ObjectShape)
+  | slice (shape : ObjectShape)
   | reference (shape : ObjectShape)
   | other
   deriving DecidableEq, Repr
@@ -25,11 +26,16 @@ def kind (rs : List Record) (t : Ty) := match t with
     | .ok shape => .view shape.layout.size
     | _ => .other
   | .array .. | .named .. => ((ObjectShape.ofType rs t).toOption.map Kind.object).getD .other
+  | .slice elem => ((ObjectShape.ofType rs elem).toOption.map Kind.slice).getD .other
   | .ref elem => ((ObjectShape.ofType rs elem).toOption.map Kind.reference).getD .other
   | _ => ((stage (.scalar t)).map Kind.number).getD .other
 
 def Kind.flat : Kind → Bool
   | .view .. | .number .. => true
+  | _ => false
+
+def Kind.points : Kind → Bool
+  | .slice _ | .reference _ => true
   | _ => false
 
 def Kind.descriptor : Kind → Bool
@@ -42,7 +48,7 @@ structure Scope where
   alignments : List Nat
 
 def alignment : Instr → Option Nat
-  | .step (.object (.view _ _ _ _ l)) .. => some l.alignment
+  | .step (.object (.view _ _ _ _ l)) .. => if l.byElement then none else some l.layout.alignment
   | _ => none
 
 def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
@@ -106,8 +112,8 @@ def Scope.data (s : Scope) (i : Nat) : ObjectShape → Prop
 instance : Decidable (Scope.data s i t) := by unfold Scope.data; split <;> infer_instance
 
 def Scope.object (s : Scope) : ObjectC.Op → Prop
-  | .view d a o c l => s.kind a = .view 1 ∧ s.kind d = .view l.size ∧
-      s.word o ∧ s.word c ∧ l.alignment ∈ s.alignments
+  | .view d a o c l => s.kind a = .view l.parentStride ∧ s.kind d = .view l.layout.size ∧
+      s.word o ∧ s.word c ∧ (l.byElement = false → l.layout.alignment ∈ s.alignments)
   | .project d a idx pr => s.kind a = .view pr.parent.layout.size ∧ s.kind d = .view pr.layout.size ∧ s.word idx
   | .read d a i t => s.kind a = .view t.layout.size ∧ s.data d t ∧ s.word i
   | .write d i a t => s.kind d = .view t.layout.size ∧ s.data a t ∧ s.word i

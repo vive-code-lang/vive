@@ -278,6 +278,17 @@ projection and settlement workers. `Cached.Header.correct`
 uses their method contracts to establish the scratch ledger,
 projection history and settlement of the acquired keys.
 
+For `byte_io`, `ByteFields.certify` pairs each packed reader and
+writer. `Family.readback` recovers a representable word after
+writing it at any backed offset. `Family.restore` restores the
+full memory after reading and writing back the observed value.
+`Reference.Library.ByteIO.Field.decode` and `.edit` specify the
+actual bytes of all eleven primitive layouts by their base-256
+digits. `ByteIO.accepted` gives the width and range checks.
+`Signed.sign` interprets a signed halfword as a full signed
+word. `ByteFields.Match.found` characterizes byte-pattern matches
+at a supplied offset, including the empty pattern at the end.
+
 The `instanceExecution` field relates the requested source method
 to its selected Reference worker. For example, run the following
 command to inspect the natural-order slice sorts, including their

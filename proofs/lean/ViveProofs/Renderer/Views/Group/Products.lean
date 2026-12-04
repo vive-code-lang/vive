@@ -76,7 +76,7 @@ theorem multiplication (typed : Core.Typing.WellTyped p root notes)
   let bottom := a*b
   let half := write c pair.high top
   let out := write half pair.low bottom
-  have store : Storage f.worker.vars.length m (Product.write s pair.high top) half :=
+  have store : FrameStore f.worker m (Product.write s pair.high top) half :=
     cur.storage.updated (number_bound (wide hi).1) .word
   have first_ := cur.storage.target hi top
   have last_ := store.target lo bottom

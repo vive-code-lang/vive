@@ -92,6 +92,14 @@ private theorem visibility (hidden : Std.HashSet String) (r : Retained p used bo
   · exact r
   · exact r.map fun b => by (try dsimp); split <;> exact ⟨rfl,rfl,rfl,rfl⟩
 
+theorem prune_inventory {img : ConcreteImage} (h : img.prune checked entry others = .ok graph) :
+    ∃ roots, Workers graph roots := by
+  obtain ⟨used,found,rest⟩ := Result.bind_ok h
+  obtain ⟨bodies,lookups,done⟩ := Result.bind_ok rest
+  have visible := visibility img.privateNames (Retained.read lookups)
+  cases done
+  exact ⟨_,visible.workers found⟩
+
 private theorem pruned (image : ConcreteImage)
     (first : workerName image.named entry = entry)
     (available : ∀ n ∈ others, concrete n ∈ image.named.map Prod.fst)

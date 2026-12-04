@@ -39,11 +39,8 @@ inductive Shift (t : Token) : List Nat → List Token → List Nat → Prop
     opening line ends in a bracket. Within a body the reader takes
     the full token prefix, including across physical lines. -/
 def tableStart (head : Token) (rest : List Token) :=
-  match rest with
-  | [] => false
-  | t :: _ =>
-    Vive.Surface.Frame.Logical.Calls.literalPrefix head t rest[1]? rest[3]? &&
-      (head.column != 1 || (rest.takeWhile (fun (t : Token) => t.line == head.line)).getLast?.any (fun (t : Token) => t.text == "["))
+  Vive.Surface.Frame.Logical.Calls.literalHeader head rest &&
+    (head.column != 1 || (rest.takeWhile (fun (t : Token) => t.line == head.line)).getLast?.any (fun (t : Token) => t.text == "["))
 
 /-- Visible boundaries in a bracketed table determine whether
     the opening and closing rows are shared with the items. -/

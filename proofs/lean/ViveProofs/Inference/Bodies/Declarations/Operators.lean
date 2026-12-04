@@ -42,9 +42,28 @@ theorem typed_binary {op : Token} (ok : NumericOperator op.text) :
   constructor
   · rintro ⟨_,term⟩
     cases term with
+    | predicate bad _ _ _ => exact (Predicates.only bad ok).elim
     | binary _ a b rule => exact ⟨_,_,⟨_,a⟩,⟨_,b⟩,(binary ok).mp ⟨_,rule⟩⟩
   · rintro ⟨_,_,⟨_,x⟩,⟨_,y⟩,h⟩
     obtain ⟨_,rule⟩ := (binary (path := p) ok).mpr h
     exact ⟨_,.binary ok x y rule⟩
+
+theorem predicate {op : Token} (ok : Predicates.Operator op.text) :
+    (∃ ds, Predicates.rule op path (t,u) r ds) ↔ (Discovery.kind op.text).agrees t u r := by
+  simp [Predicates.Operator,Predicates.logical,Predicates.equality] at ok
+  rcases ok with (ok|ok)|(ok|ok) <;>
+    simp [Predicates.rule,Predicates.logical,Predicates.logicRule,Predicates.equalRule,Discovery.kind,ok,Discovery.BinaryKind.agrees]
+
+theorem typed_predicate {op : Token} (ok : Predicates.Operator op.text) :
+    (∃ ds, Bodies.Typed p w (.binary op a b) t ds) ↔ ∃ x y,
+      (∃ ds, Bodies.Typed p w a x ds) ∧ (∃ ds, Bodies.Typed p w b y ds) ∧ (Discovery.kind op.text).agrees x y t := by
+  constructor
+  · rintro ⟨_,term⟩
+    cases term with
+    | binary bad _ _ _ => exact (Predicates.only ok bad).elim
+    | predicate _ a b rule => exact ⟨_,_,⟨_,a⟩,⟨_,b⟩,(predicate ok).mp ⟨_,rule⟩⟩
+  · rintro ⟨_,_,⟨_,x⟩,⟨_,y⟩,h⟩
+    obtain ⟨_,rule⟩ := (predicate (path := p) ok).mpr h
+    exact ⟨_,.predicate ok x y rule⟩
 
 end ViveProofs.Inference.Bodies.Declarations

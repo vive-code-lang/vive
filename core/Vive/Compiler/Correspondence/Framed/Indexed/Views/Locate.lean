@@ -31,7 +31,7 @@ def locate (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (stop
       if inputs : from_ = src ∧ actual = point.arg ∧ pr.parent = shape then
         if order : point.ready < end_.ready ∧ (n ≤ point.ready ∨ end_.ready < n) ∧
             Increasing p point.ready end_.ready ∧ dst < q.decl.slots.length then
-          let keep ← between table.pcs point.ready end_.ready dst
+          let keep ← Frame.Order.throughout table.pcs point.ready end_.ready (transmits dst)
           match made : ObjectShape.ofType p.graph.records child with
           | .error e => throw e
           | .ok fmt =>

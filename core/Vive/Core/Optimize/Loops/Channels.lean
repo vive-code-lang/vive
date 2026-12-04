@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.WordPath
 import Vive.Core.Optimize.LiveOut
 
 namespace Vive.Core.Loops.Channels
@@ -32,16 +33,10 @@ theorem independent {a b x y width : Nat} (left : a < width) (right : b < width)
   simpa only [Nat.add_comm (x*width),Nat.add_comm (y*width),Nat.add_mul_mod_self_right,
     Nat.mod_eq_of_lt left,Nat.mod_eq_of_lt right] using h
 
-private def follow (p : CheckedProc) (pc : Nat) : Option Nat := Id.run do
-  let mut next := pc
-  for _ in [:p.code.size] do
-    if let .jump i := p.code[next]! then next := i else return some next
-  return none
-
 private def increment (p : CheckedProc) (start : Nat) (home : Nat) (amount : Arg) : Option Nat := do
-  let .step (.bin .add dst x y) next _ := p.code[← follow p start]! | none
+  let .step (.bin .add dst x y) next _ := p.code[← followJumps? p start]! | none
   guard (dst == home && ((x == .reg home && y == amount) || (y == .reg home && x == amount)))
-  follow p next
+  followJumps? p next
 
 private def bound (inputs : Nat → Nat) (terms : Array Nat) : Value → Nat
   | .literal n => n.toNat | .input i => inputs i | .term k => terms[k]!
@@ -106,7 +101,7 @@ private structure Nest where
 private def geometry (p : CheckedProc) (outer inner : Region) : Option Nest := do
   let #[latch] := outer.latches | none
   let .step (.cmp .lt (.reg channel) stride) first finish := p.code[latch]! | none
-  let start ← follow p first
+  let start ← followJumps? p first
   guard (start == outer.header && !outer.contains finish)
   let (test,idx,stop,step,next) ← inner.members.findSome? fun pc => match p.code[pc]! with
     | .step (.cmp .lt (.reg i) stop) step next =>
@@ -132,7 +127,7 @@ private def initializers (p : CheckedProc) (outer inner : Region) (nest : Nest) 
     else
       let .lit n := x | none
       seeds := (d,n) :: seeds
-    pc ← follow p to_
+    pc ← followJumps? p to_
   guard (entered && pc == inner.header)
   return seeds
 
@@ -152,7 +147,7 @@ private def point (effects : EffectPlan) (p : CheckedProc) (inner : Region) (nes
       | .byteLoad .. | .byteStore .. | .set .. | .bin .. | .select .. | .drop .. | .clear .. | .move .. =>
         lap.primitive (fun i => slots[i]!.ty) op
       | _ => none
-    pc ← follow p yes
+    pc ← followJumps? p yes
   guard (pc == nest.test && !lap.body.readsAfterStore && lap.body.windows.isEmpty)
   return lap
 

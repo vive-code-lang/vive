@@ -18,8 +18,12 @@ mutual
     | unary (op : Unary) (src : Term)
     | binary (op : Binary) (lhs rhs : Term)
     | logical (and_ : Bool) (lhs rhs : Term)
+    | conditional (test yes no : Term)
+    | assign (dst value : Term)
+    | then_ (first last : Term)
     | cast (ty : Ty) (src : Term)
     | size (ty : Ty)
+    | measure (value : Term)
     | offset (ty : Ty) (path : List String)
     | bump (value : Term) (increment after : Bool)
     | invoke (name : String) (args : Arguments)
@@ -52,8 +56,10 @@ structure Block where
 mutual
   def Term.calls (p : String → Bool) : Term → Bool
     | .invoke name args => p name || args.calls p
+    | .conditional test yes no => test.calls p || yes.calls p || no.calls p
+    | .measure _ => false
     | .initializer _ _ args => args.calls p
-    | .logical _ x y | .binary _ x y | .index x y => x.calls p || y.calls p
+    | .assign x y | .then_ x y | .logical _ x y | .binary _ x y | .index x y => x.calls p || y.calls p
     | .unary _ x | .deref x | .address x | .field x _ | .cast _ x | .bump x .. => x.calls p
     | .literal _ | .name _ | .null | .size _ | .offset .. => false
 

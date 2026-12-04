@@ -14,6 +14,18 @@ open Interleaving
 
 def Stops (run : Result (Scheduler.Task × σ)) := ∃ stop hs bs w, run = .ok (.returned stop hs bs,w)
 
+/-- A universal stopping threshold. Distinct timestamps allow
+    independent host decisions at successive visits. -/
+structure Threshold (holds : List Nat → Prop) (n : Nat) : Prop where
+  sufficient : ∀ ticks, n ≤ ticks.length → holds ticks
+  necessary : ∀ ticks, ticks.Nodup → holds ticks → n ≤ ticks.length
+
+theorem Threshold.unique (left : Threshold holds n) (right : Threshold holds k) : n = k := by
+  have l := left.necessary (List.range k) List.nodup_range (right.sufficient (List.range k) (by simp))
+  have r := right.necessary (List.range n) List.nodup_range (left.sufficient (List.range n) (by simp))
+  simp only [List.length_range] at l r
+  omega
+
 def Terminates (src : Result α) (root : String) (policy : RunPolicy)
     (missed : Denials) (args : Actuals) (mem : Memory) :=
   ∃ answer final, Produced src root policy missed args mem answer final

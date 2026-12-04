@@ -8,13 +8,11 @@ import ViveProofs.CoreSyntax.Protocol.Source
 namespace ViveProofs.CoreSyntax.Linked
 open Vive.Source (Files statement)
 open Diagnostics.Captured (Textual)
-open Schemas (marked)
 
 theorem fromFiles_policy {i : Nat} (done : Vive.Compiler.fromFiles files cfg = .ok checked)
     (file : (path,text) ∈ files.texts) (raw : Textual files path text) (unit : files.moduleAt path text = .ok m)
     (mem : d ∈ m.declarations.toList) (form : Physical d.header.words) (hit : d.body[i]? = some ln)
-    (words : (statement ln.words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
-    (named : ¬marked '%' target) :
+    (words : (statement ln.words).2 = op :: target :: args) (perm : op.startsWith "call.permit[") :
     ∃ ms out program v p, Surface.OrderedModules files ms ∧ m ∈ ms ∧ Vive.Frontend.declarations ms = .ok out ∧
       cfg out.program = .ok program ∧ Vive.Core.check program = .ok checked ∧ p ∈ out.program.procs ∧ p.origin = path ∧
       ∃ w : AuthoredWorker ms v m d p, Nonempty (PolicySite w i ln op target args) := by
@@ -22,6 +20,6 @@ theorem fromFiles_policy {i : Nat} (done : Vive.Compiler.fromFiles files cfg = .
   obtain ⟨_,present,e,find⟩ := all path text file raw
   cases Except.ok.inj (e.symm.trans unit)
   obtain ⟨p,worker,here,⟨w⟩,_⟩ := find d mem form
-  exact ⟨ms,out,program,v,p,order,present,decl,configured,ok,worker,here,w,w.policy hit words perm named⟩
+  exact ⟨ms,out,program,v,p,order,present,decl,configured,ok,worker,here,w,w.policy hit words perm⟩
 
 end ViveProofs.CoreSyntax.Linked

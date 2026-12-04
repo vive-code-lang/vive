@@ -504,3 +504,19 @@ def Checked.declineAssembly (p : Checked) : Checked :=
 
 end Vive.Core
 
+namespace Vive.Core.SSA
+
+/-- SSA construction inspects source rows only for the key-snapshot
+    home at a given PC. Other retained syntax can be re-expressed. -/
+theorem build_metadata (d : Proc) (body : Array Line)
+    (keys : ∀ pc : Nat, body[pc]?.any (·.keySnapshot) = d.body[pc]?.any (·.keySnapshot))
+    (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :
+    build {d with body} code calls retained = build d code calls retained := by
+  have preserved (children slots) : preserveHome children body slots = preserveHome children d.body slots := by
+    funext pc instr
+    unfold preserveHome
+    split <;> first | exact keys pc | rfl
+  simp only [build,preserved]
+  rfl
+
+end Vive.Core.SSA

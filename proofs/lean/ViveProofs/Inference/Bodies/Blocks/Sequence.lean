@@ -2,6 +2,11 @@
 import ViveProofs.Inference.Bodies.Blocks.Binding
 import ViveProofs.Inference.Bodies.Blocks.Returns
 import ViveProofs.Inference.Bodies.Blocks.Traversal
+import ViveProofs.Inference.Bodies.Blocks.Assign
+import ViveProofs.Inference.Bodies.Blocks.Branch
+import ViveProofs.Inference.Bodies.Blocks.Count
+import ViveProofs.Inference.Bodies.Blocks.Transfer
+import ViveProofs.Inference.Bodies.Blocks.While
 
 /-! The source proof composes across each lexical state
     transition and ends at exactly the production block result. -/
@@ -34,10 +39,18 @@ theorem block_of_each (start : Entry allowed q) (xs : Array Stmt)
   rw [body]
   exact scan_each (xs := xs.toList) (by simpa using every) start rfl top false
 
+private theorem arms (every : ∀ st ∈ xs, Verified allowed env st) : Checked allowed env xs :=
+  fun _ start eq => block_of_each start xs (eq.symm ▸ every)
+
 theorem Form.verifies (shape : Form allowed env s) : Verified allowed env s := by
-  cases shape with
+  induction shape with
   | ret value => exact fun _ _ ctx _ => returns value ctx
   | binding value note => exact fun _ _ ctx eq => binds value ctx.context (eq.symm ▸ note)
+  | assignment no value => exact fun _ _ ctx e => Assign.statement value ctx.context (e.symm ▸ no)
+  | branch test _ _ y n => exact fun _ _ ctx e => chooses ctx test (e.symm ▸ arms y) (e.symm ▸ arms n)
+  | loop test _ body => exact fun _ _ ctx e => loops ctx test (e.symm ▸ arms body)
+  | count test _ body => exact fun _ _ ctx e => counts ctx test (e.symm ▸ arms body)
+  | transfer => exact fun _ _ ctx _ => transfers ctx
 
 def Forms (allowed : Token → Prop) (env : TypeEnv) (xs : Array Stmt) := ∀ s ∈ xs, Form allowed env s
 
@@ -51,3 +64,4 @@ theorem block_iff (forms : Forms allowed q.env xs) (ctx : Entry allowed q) (init
   (generates forms ctx).forget.close_result init
 
 end ViveProofs.Inference.Bodies.Blocks
+

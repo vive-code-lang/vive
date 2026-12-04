@@ -36,7 +36,7 @@ def flow (table : Plan) (pc : Nat) : Instr → Prop
   | _ => True
 instance : Decidable (flow tab pc ins) := by unfold flow; split <;> infer_instance
 
-def pointer (ctx : Machine.Scope) (i : Nat) := ctx.kind i matches .reference _
+def pointer (ctx : Machine.Scope) (i : Nat) := (ctx.kind i).points
 
 def available (ctx : Machine.Scope) (pins : List Nat) (plan : List Argument) :=
   ∀ a ∈ plan, a.writes → a.slot ∉ pins ∧ pointer ctx a.slot = false

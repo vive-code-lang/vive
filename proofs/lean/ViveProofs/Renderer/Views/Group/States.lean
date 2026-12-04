@@ -50,7 +50,7 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   history : StagedPath p policy f.proc start pc s
   pins : Loans.Pinned f.worker loc c
   normalized : C.Views.Normalized f.worker.vars c
-  storage : Storage f.worker.vars.length m s c
+  storage : FrameStore f.worker m s c
   permits : Within (footprint f.worker.vars c) scope
 
 inductive Stack (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
@@ -84,7 +84,7 @@ inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
       (final : Related im notes policy scope initial next (C.Views.Program.last w f place lo dst ls)) :
       Related im notes policy scope initial (.next a ks m) (.writing w f place lo dst ls)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit ok) s)
-      (st : Storage im.definition.worker.vars.length m s c) (edits : Confined scope initial m) :
+      (st : FrameStore im.definition.worker m s c) (edits : Confined scope initial m) :
       Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
 
 variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} {m next : Memory} {scope : Addresses}
@@ -108,7 +108,7 @@ theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit 
   | push b site fetch before prep _ form ih => exact .push b site fetch (before.after edit) prep ih form
 
 theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.Group.layout q w) (st : Storage w.params.length m s c) :
-    Storage w.vars.length m (entrySlots q s) (c ++ Array.replicate w.locals.length none) := by
-  simpa [C.Scalar.Worker.vars] using st.enter shape.2.2.2.1
+    FrameStore w m (entrySlots q s) (c ++ Array.replicate w.locals.length none) := by
+  exact st.establish shape.2.2.2.1 (ViewC.Group.local_count shape)
 
 end ViveProofs.Renderer.Views.Group

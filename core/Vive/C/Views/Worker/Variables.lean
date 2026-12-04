@@ -17,7 +17,11 @@ def Variable.place (v : Variable) : Place :=
   if v.mode.pointer then .deref (.name v.name) else .name v.name
 
 abbrev Vars := List Variable
-def index? (vars : Vars) (p : Place) := (vars.map Variable.place).idxOf? p
+def namedAt (vars : Vars) (i : Nat) := vars[i]?.any fun v => !v.name.isEmpty
+
+def index? (vars : Vars) (p : Place) := ((vars.map Variable.place).idxOf? p).filter (namedAt vars)
+
+theorem named_index (hit : index? vars p = some i) : namedAt vars i := (Option.filter_eq_some.mp hit).2
 
 def word32 (vars : Vars) (i : Nat) := vars[i]?.any Variable.word32
 
@@ -35,6 +39,14 @@ def view? (vars : Vars) (p : Place) (store := false) : Option Nat :=
     match v.mode.kind with
     | .bytes edit => !store || edit
     | .word | .loan => false
+
+theorem named_number (h : number? vars p = some i) : namedAt vars i := by
+  unfold number? at h
+  split at h <;> try contradiction
+  exact named_index (Option.filter_eq_some.mp h).1
+
+theorem named_word (h : word? vars p = some i) : namedAt vars i :=
+  named_number (Option.filter_eq_some.mp h).1
 
 namespace Parser
 

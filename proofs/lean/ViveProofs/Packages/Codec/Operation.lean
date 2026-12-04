@@ -33,6 +33,14 @@ record_codec PlacePath
 record_codec ObjectShape.Layout
 record_codec ObjectShape.Projection
 
+instance : Roundtrip ObjectShape.Opening where
+  restored o := by
+    obtain ⟨layout,byElement⟩ := o
+    have same : (do return ObjectShape.Opening.mk (← fromJson? (toJson layout)) byElement) =
+        (.ok ⟨layout,byElement⟩ : Result ObjectShape.Opening) := by
+      rw [Roundtrip.restored]; rfl
+    cases byElement <;> exact same
+
 variable {α β : Type} [Lean.ToJson α] [Lean.ToJson β] [Lean.FromJson α] [Lean.FromJson β] [Roundtrip α] [Roundtrip β]
 variant_codec (Vive.Std.ProtocolOp α)
 variant_codec (Vive.HostView.Operation α β)

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Divergence.Matching
 import ViveProofs.Surface
+import Vive.Core.Reference.Provider.Interruption
+import ViveProofs.Diagnostics.Linking.Frames
 
 /-! VC-002, VC-015. In a live frame a missing provider reply or a
     reference operation with no defined transition can block execution.
@@ -141,5 +143,41 @@ theorem canBlock_iff {v : Selection.Validation src linked graph named root}
     CanBlock cert.meaning policy oracle (frame a args) [] m host ↔
       CanBlock graph policy oracle (frame b args) [] m host :=
   aligned_canBlock_iff cert.forward cert.backward v.local_ source selected
+
+private theorem stalledTrace :
+    Provider.Stalls p policy oracle a args mem host n k ↔
+      ∃ values stack trace pending, BlockedTrace p policy oracle (.next (frame a args) [] mem) host trace (.active values stack n) k pending := by
+  constructor
+  · rintro ⟨f,ks,run,stall⟩
+    obtain ⟨trace,path⟩ := (Surface.reaches_iff (last := .next f ks n)).mp run
+    exact ⟨_,_,trace,_,_,path,rfl,rfl,fun _ _ go => stall go⟩
+  · rintro ⟨_,_,_,_,last,path,same,stall⟩
+    cases last with
+    | stop => cases same
+    | next f ks m =>
+      cases same
+      exact ⟨f,ks,path.reached Provider.Prefix.begin,fun {_ _} go => stall.2 _ _ go⟩
+
+theorem aligned_stalls_iff (forward : Alignment.Certificate p q root) (backward : Alignment.Certificate q p root)
+    (local_ : (q.findProc? root).any (·.decl.nativeLeaf.isNone) = true)
+    (source : p.findProc? root = some a) (selected : q.findProc? root = some b) :
+    Provider.Stalls p policy oracle a args m h n k ↔ Provider.Stalls q policy oracle b args m h n k := by
+  simp only [stalledTrace,aligned_blocked_iff forward backward local_ source selected]
+
+theorem linked_stalls_iff (c : Link.Certificate p q rename root mode)
+    (one : p.findProc? root = some a) (two : q.findProc? (rename root) = some b) :
+    Provider.Stalls p policy oracle a args m h n k ↔ Provider.Stalls q policy oracle b args m h n k := by
+  have start := Diagnostics.Linking.begin c one two args
+  constructor <;> rintro ⟨_,_,pre,blocked⟩
+  · obtain ⟨_,_,run,cur,saved⟩ := Diagnostics.Linking.reached c.valid start pre
+    refine ⟨_,_,run,?_⟩
+    intro _ _ step
+    obtain ⟨_,go,_⟩ := Link.provider_back c.valid cur saved step
+    exact blocked go
+  · obtain ⟨_,_,run,cur,saved⟩ := Diagnostics.Linking.reached_back c.valid start pre
+    refine ⟨_,_,run,?_⟩
+    intro _ _ step
+    obtain ⟨_,go,_⟩ := Link.provider_step c.valid cur saved step
+    exact blocked go
 
 end ViveProofs.Divergence

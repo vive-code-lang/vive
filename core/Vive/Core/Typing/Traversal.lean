@@ -41,4 +41,26 @@ theorem packing : operands (.pack d ids) = (ids.reverse.map (.take,·) ++ [(.wri
 theorem unpacking : operands (.unpack d ids) = (ids.reverse.map (.write,·) ++ [(.take,d)],[]) := by
   simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
 
+def windowRegisters (w : CallWindow) := registers w.count ++ registers w.start
+
+private def recordWindow (w : CallWindow) : StateM Indices CallWindow := do
+  return ⟨w.position, ← recordArg w.start, ← recordArg w.count⟩
+
+private theorem window_regs (ws : List CallWindow) (s : Indices) :
+    (ws.mapM recordWindow).run s = (ws, (s.1, ws.reverse.flatMap windowRegisters ++ s.2)) := by
+  induction ws generalizing s with
+  | nil => rfl
+  | cons x rest ih =>
+    rw [List.mapM_cons]
+    simp only [StateT.run_bind, StateT.run_pure, ih]
+    simp [recordWindow, windowRegisters, recordArg_run, StateT.run_bind, StateT.run_pure]
+
+theorem calling : operands (.call name ts xs ws) = (xs.reverse.map (.actual,·), ws.reverse.flatMap windowRegisters) := by
+  rw [operands_eq]
+  change ((do
+      let slots ← xs.mapM (recordSlot .actual)
+      let windows ← ws.mapM recordWindow
+      pure (Op.call name ts slots windows) : StateM Indices Op).run ([], [])).2 = _
+  simp [StateT.run_bind, StateT.run_pure, slots_run, window_regs]
+
 end Vive.Core.Typing.Traversal

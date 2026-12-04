@@ -39,9 +39,9 @@ theorem Issued.prepared (good : Issued memo) (run : prepareBindings p mode suppl
   simp only [contracts,localHeaders,List.map_append,List.map_map]
   exact congrArg (· ++ _) (List.map_congr_left rows)
 
-theorem Issued.checked (ok : Issued memo) (run : checkPackage p supplied memo Publication.Snapshot.mk = .ok s) :
+theorem Issued.checked (ok : Issued memo) (run : checkPackage p supplied memo = .ok s) :
     Ordered p.records supplied s.rows s.checked := by
-  obtain ⟨unit,rows,h,rfl⟩ := prepared_output run
+  obtain ⟨unit,_,rows,h,rfl⟩ := prepared_output run
   exact (ok.prepared h).2
 
 private theorem name (d : Proc) : (declaredContract records d).name = d.name := by
