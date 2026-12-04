@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Navigation.Supply
-import ViveProofs.Inference.Origins.Published
+import ViveProofs.Diagnostics.Editor.Navigation.Solver
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -116,8 +115,13 @@ scope. They include outcome patterns, loops, task launches, nested
 blocks and declarations preceding a use. `Origins.generated` derives
 the scope judgment from the production solver. `Generated.edges`
 carries it through specialization, effect publication and finishing.
-The initial scope consists of the parameter tokens of the signature
-selected for this inference run.
+`Origins.frontend_worker` identifies the declaration providing the
+initial parameter tokens. Registration selects the last matching
+authored header. A freshly generated instance uses its own header.
+For any restored graph, `restored_origin` derives the complete lexical
+path starting from the checked declaration's own parameter tokens.
+`Navigation.lexical_definition` connects this judgment to the location
+returned in an actual definition reply using the scalar file reader.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive
