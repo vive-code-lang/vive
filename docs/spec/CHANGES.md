@@ -6748,3 +6748,5 @@ Interface review at `03f06a4d85037dba0bfcee9e1849f252949d3f54`: Reviewed the VC-
 Interface review at `4c09628f535ea90935012512457d56fd009f3fae`: Reviewed declared code families, placement of fresh aggregate results, independent source replay, and bound C++ calls with changing arguments.
 
 Interface review at `a99bd17d51b1a83eaee3a2e1c1cbe0f79f617b1f`: Reviewed direct allocation into the fresh tree and the ordered deletion and allocation obligations for map and set clear.
+
+Interface review at `9cfd692ef736ea0d05fda693a90dde1c476def72`: Reviewed deferred C++ range conversion. Fixed loans are described at bind time. Watched operands still compare their address and extent before dispatch.

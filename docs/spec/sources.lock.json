@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a99bd17d51b1a83eaee3a2e1c1cbe0f79f617b1f",
+  "reviewed_commit": "9cfd692ef736ea0d05fda693a90dde1c476def72",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed direct allocation into the fresh tree and the ordered deletion and allocation obligations for map and set clear."
+  "review_reason": "Reviewed deferred C++ range conversion. Fixed loans are described at bind time. Watched operands still compare their address and extent before dispatch."
 }
