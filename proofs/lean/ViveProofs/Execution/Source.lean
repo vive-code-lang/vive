@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Accounting
-import ViveProofs.Typing.Producer.Selected
+import ViveProofs.Typing.Producer.IssuedProjection
 import ViveProofs.Execution.Specialization.Selection
 
 /-! Collect the facts supplied by the production file compiler and
@@ -40,14 +40,23 @@ theorem Produced.checked (lib : Specialization.Library)
     (Typed.MethodArity.checked checked).selected sel,forms.perm (Checked.reachableNamed_records sel),
     Checked.reachableNamed_interned (check_interned checked) sel⟩
 
+/-- The source compiler establishes the declarative typing and
+    concrete code premises for every retained local root. -/
 theorem Produced.files {files : Vive.Source.Files} (lib : Specialization.Library)
     (src : Vive.Compiler.fromFiles files = .ok p) (sel : p.prepareRoots root = .ok (g,names))
-    (fragment : ViveProofs.Typing.Producer.Fragment g)
     (found : g.findProc? root = some q) (impl : Typing.body q) : ∃ n, Produced g root n := by
   have forms := Vive.Compiler.file_forms src
+  have inputs := ViveProofs.Typing.Producer.IssuedProjection.inputs src
   obtain ⟨_,_,src⟩ := Result.bind_ok src
-  obtain ⟨_,_,checked⟩ := Result.bind_ok src
-  exact Produced.checked lib checked forms sel fragment found impl
+  obtain ⟨_,decl,checked⟩ := Result.bind_ok src
+  rw [Surface.RootSelection.cached_eq] at sel
+  have many := (Surface.RootSelection.singleton_iff p root).mpr sel
+  have callback := ViveProofs.Typing.Producer.Protocol.Callback.modules decl
+  obtain ⟨n,typed⟩ := (ViveProofs.Typing.Producer.IssuedProjection.specialized lib.headers checked callback many inputs found impl).1
+  exact ⟨n,typed,ViveProofs.Typing.Producer.Images.specialized_monomorphic lib.headers many,
+    Specialization.specialized lib (.of_check checked) many,
+    (Typed.MethodArity.checked checked).selected sel,forms.perm (Checked.reachableNamed_records sel),
+    Checked.reachableNamed_interned (check_interned checked) sel⟩
 
 theorem forced_code (library : Specialization.Library) (source : Specialization.Source p)
     (lower : lowerKeys p root = .ok g) : Typed.Lowered g := by
