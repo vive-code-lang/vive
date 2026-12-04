@@ -1,0 +1,74 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Resident.Cached.Model.Reads
+import ViveProofs.Libraries.Resident.Shared
+
+namespace ViveProofs.Libraries.Resident.Cached
+
+open Vive.Core Reference Library IndexedSort
+
+namespace Project
+
+def code (method_ : String) : List Instr :=
+  [.step (.set 10 (.reg 3)) 1 1,
+   .step (.set 6 (.lit 0)) 2 2,
+   .step (.cmp .lt (.reg 6) (.reg 3)) 3 11,
+   .step (.borrowCell 7 0 (.reg 6)) 4 14,
+   .step (.call method_ [] [1, 7, 8] []) 5 13,
+   .step (.drop 7) 6 6,
+   .step (.pack 9 []) 7 7,
+   .step (.pack 5 [8, 9]) 8 8,
+   .step (.put 2 5) 9 16,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 10 10,
+   .jump 2,
+   .step (.set 4 (.lit 1)) 12 12,
+   .ret true,
+   .step (.drop 7) 14 14,
+   .step (.set 4 (.lit 0)) 15 15,
+   .ret true,
+   .ret false]
+
+structure Layout (p : Checked) (q : CheckedProc) where
+  method_ : Target p
+  body : Body q (code method_.name) 5
+
+def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
+  let t ← target p q 4
+  return ⟨t,(← body? q (code t.name) 5).down⟩
+
+def call (policy x : Value) (key : Option Value) := #[ref policy,ref x,key]
+
+def Instance (p : Checked) (q : CheckedProc) (pol : RunPolicy) (w : Window) (spec : KeySpec) :=
+  ∀ i, i < w.n → ∀ m, ∃ fuel key after,
+    let x := w.read w.initial i
+    Returns p pol fuel (Machine.frame q (call w.policy x none)) m key.isSome (call w.policy x key) after ∧ spec x m key after
+
+abbrev slot (w : Window) (xs : Storage) : Option Value := some (.buffer w.n xs)
+
+def flag (v : Option Bool) := v.map (fun ok => Value.word (if ok then 1 else 0))
+
+def args (w : Window) (xs : Storage) (complete : Option Bool) :=
+  #[w.slice w.initial,w.policyRef,slot w xs,reg w.n,flag complete,none]
+
+def base (w : Window) (xs : Storage) (s : Bank) :=
+  let view := (((s.set 0 (w.slice w.initial)).set 1 w.policyRef).set 2 (slot w xs)).set 3 (reg w.n)
+  (((view.set 4 none).set 5 none).set 7 none).set 8 none
+
+def state (w : Window) (xs : Storage) (s : Bank) := (base w xs s).set 6 (reg xs.size)
+
+def result (w : Window) (spec : KeySpec) (xs : Storage) (m : Memory) : Post := fun ok fields after =>
+  ∃ r ys, ok = true ∧ fields = args w ys (some r) ∧ Reads w spec xs m r ys after
+
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 11
+
+theorem insert (site : q.code[pc]? = some (.step (.put dst item) y z))
+    (source : liveAt (packed n s) dst = .ok (.buffer cap xs)) (value : liveAt (packed n s) item = .ok v)
+    (room : xs.size < cap)
+    (next : At p pol q n y m ((Bank.set s item none).set dst (some (.buffer cap (xs.push v)))) P) :
+    At p pol q n pc m s P := by
+  refine At.advance site (ok := true) ?_ next
+  simp [runOp,source,readBuffer,value,show ¬xs.size ≥ cap by omega,bind,pure,Except.bind,Except.pure,Keys.packed_set,
+    -Array.set!_eq_setIfInBounds]
+
+end Project
+
+end ViveProofs.Libraries.Resident.Cached

@@ -91,6 +91,7 @@ inductive Fragment where
   | read (dst : Place) (test : Guard) (localType : String) (copies : Series Move)
       (validation : Option (Validation Predicate)) (yes : String)
   | write (test : Guard) (temporary : Option (String × Place)) (copies : Series Move) (yes : String)
+  | readLocal (dst : Place) (test : Guard) (type_ : String) (copies : Series Move) (yes : String)
   deriving Repr
 
 end Vive.C.Objects

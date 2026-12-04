@@ -9,7 +9,7 @@ import Vive.Compiler.Correspondence.Lexical.Validator
 namespace Vive.Compiler.Correspondence.Lexical.Borrowed
 open Core Core.Reference
 
-private def member (b : Family enabled) (verify : Verifier b.program) (key : String) : Result (Member b key (b.plans key)) := do
+private def member (b : Family enabled arbiter) (verify : Verifier b.program) (key : String) : Result (Member b key (b.plans key)) := do
   let (⟨d,src⟩,hints) ← verify.read key
   let ⟨q,sym,internal⟩ ← Verifier.worker b.graph (b.symbol key)
   let plan := b.plans key
@@ -17,24 +17,24 @@ private def member (b : Family enabled) (verify : Verifier b.program) (key : Str
   if listed : key ∈ b.members then return ⟨listed,d,src,q,sym,internal,checked.down⟩
   throw s!"unknown family member '{key}'"
 
-structure Certificate (program : Program) (graph : Checked) (name target : String) (denials : Denials := []) (enabled := false) (nominal := false) (encoding := Encoding.packet) where
+structure Certificate (program : Program) (graph : Checked) (name target : String) (denials : Denials := []) (enabled := false) (nominal := false) (encoding := Encoding.packet) (arbiter : Option String := none) where
   symbol : String → String
   members : List String
   plans : Conventions
-  entry : Member (Family.mk (enabled := enabled) program graph symbol members denials plans) name ⟨nominal,encoding⟩
+  entry : Member (Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol members denials plans) name ⟨nominal,encoding⟩
   selected : graph.findProc? target = some entry.proc
-  closed : Family.Closed (Family.mk (enabled := enabled) program graph symbol members denials plans)
+  closed : Family.Closed (Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol members denials plans)
 
 def verify {program : Program} (reader : Verifier program) (graph : Checked) (symbol : String → String)
-    (name target : String) (denials : Denials := []) (enabled := false) (nominal := false) (encoding := Encoding.packet) :
-    Result (Certificate program graph name target denials enabled nominal encoding) := do
+    (name target : String) (denials : Denials := []) (enabled := false) (nominal := false) (encoding := Encoding.packet) (arbiter : Option String := none) :
+    Result (Certificate program graph name target denials enabled nominal encoding arbiter) := do
   let tail := reader.tail graph symbol name
   let names := name :: tail
   let root := Convention.mk nominal encoding
   let plans := fun k => if k = name then root else
     let plan := reader.plans k
     {plan with nominal := nominal || plan.nominal}
-  let b := Family.mk (enabled := enabled) program graph symbol names denials plans
+  let b := Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol names denials plans
   let ⟨first,closed⟩ ← Verifier.group (member b reader) name tail
   if mapped : symbol name = target then
     have matched : b.plans name = root := by simp [b,plans]

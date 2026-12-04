@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Optimization.WordFacts.Physical.Arguments
+import ViveProofs.Optimization.WordFacts.Physical.Sender
 import Vive.Core.Optimize.Loops.Inputs
 
 namespace ViveProofs.Optimization.WordFacts.Physical
@@ -16,7 +16,7 @@ def Calls (q : CheckedProc) (pc : Nat) (targets : List String) :=
     name ∈ targets
 
 def Closed (p : Checked) (plan : CallFrame.Plan) (seeds : Seeds) (name : String) (targets : List String) (peers := false) :=
-  ∀ q, p.findProc? name = some q → ∃ cert : Identity (usingFormals seeds q) plan (requiredWith seeds (usingFormals seeds q) peers),
+  ∀ q, p.findProc? name = some q → ∃ cert : Sender p plan (usingFormals seeds q) (requiredWith seeds (usingFormals seeds q) peers),
     ∀ pc ∈ cert.path.live, Calls q pc targets
 
 private def inspectWorker (p : Checked) (plan : CallFrame.Plan) (seeds : Seeds) (name : String) (peers : Bool) :
@@ -25,7 +25,7 @@ private def inspectWorker (p : Checked) (plan : CallFrame.Plan) (seeds : Seeds) 
   | none => return ⟨[],by intro _ get; rw [hit] at get; cases get⟩
   | some q =>
     let c := usingFormals seeds q
-    let cert ← (inspect plan c (requiredWith seeds c peers)).mapError (fun err => name ++ ": " ++ err)
+    let cert ← (sender p plan c (requiredWith seeds c peers)).mapError (fun err => name ++ ": " ++ err)
     return ⟨cert.path.live.filterMap (callee q),by
       intro q' get
       cases Option.some.inj (hit.symm.trans get)

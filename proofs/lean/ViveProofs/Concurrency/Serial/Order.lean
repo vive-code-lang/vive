@@ -7,21 +7,23 @@ import ViveProofs.Concurrency.Interference.Reachable
 namespace ViveProofs.Concurrency.Serial
 open Vive.Core Reference
 open Confluence (Job Thread)
-open Interference (State Move Chain Action)
+open Interference (Move Chain Action)
 open Vive.Runtime.Service (RunOptions)
 
-def current (f : Machine.Frame) (stack : List Machine.Continuation) (m : Memory) : State := (.live ⟨f,stack⟩,m)
-def final (result_ : Machine.Stop) (m : Memory) : State := (.done result_,m)
-def stop (tag : Bool) (slots : Slots) (m : Memory) : State := (.done (.returned tag slots),m)
+abbrev StateWith (σ : Type) := Job × σ
 
-def pulse (act : Action Memory) (x y : State) := Move act 0 x.1 x.2 y.1 y.2
-abbrev Steps (act : Action Memory) := Chain (pulse act)
+def current (f : Machine.Frame) (stack : List Machine.Continuation) (m : σ) : StateWith σ := (.live ⟨f,stack⟩,m)
+def final (result_ : Machine.Stop) (m : σ) : StateWith σ := (.done result_,m)
+def stop (tag : Bool) (slots : Slots) (m : σ) : StateWith σ := (.done (.returned tag slots),m)
+
+def pulse (act : Action σ) (x y : StateWith σ) := Move act 0 x.1 x.2 y.1 y.2
+abbrev Steps (act : Action σ) := Chain (pulse act)
 abbrev ordered (p : Checked) (cfg : RunOptions) (policy : RunPolicy) := Steps (Interference.advance p cfg policy)
 
-private def before (a : Thread) (site : Parallel.Site) (r : Thread) (x : State) : State :=
+private def before (a : Thread) (site : Parallel.Site) (r : Thread) (x : StateWith σ) : StateWith σ :=
   (.join a site x.1 (.live r),x.2)
 
-private def after (a : Thread) (site : Parallel.Site) (ok : Bool) (slots : Slots) (x : State) : State :=
+private def after (a : Thread) (site : Parallel.Site) (ok : Bool) (slots : Slots) (x : StateWith σ) : StateWith σ :=
   (.join a site (.done (.returned ok slots)) x.1,x.2)
 
 private theorem prefer (step : pulse act x y) : pulse act (before a site r x) (before a site r y) := by

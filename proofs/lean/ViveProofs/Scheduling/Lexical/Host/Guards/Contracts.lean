@@ -1,24 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Lexical.Host.Guards.Shape
-import Vive.Compiler.Package.Refinements
+import ViveProofs.Packages.Refinements.Contract
 
 namespace ViveProofs.Scheduling.Lexical.Host.Guards
 
 open Vive.Compiler.Package (WordContract)
 
-private theorem accepts (r : WordContract) (values : Array (Option UInt64)) :
-    r.accepts values ↔
-      ((∀ g ∈ r.guards, values[g.1]?.join = some g.2.toUInt64) →
-        ∃ v, values[r.slot]?.join = some v ∧ r.contains v.toNat v.toNat) := by
-  obtain ⟨edge,slot,low,high,wraps,gs⟩ := r
-  induction gs with
-  | nil =>
-    cases h : values[slot]?.bind id <;> simp [Id.run,WordContract.accepts,h,WordContract.contains]
-  | cons g gs ih =>
-    obtain ⟨j,t⟩ := g
-    by_cases h : values[j]?.bind id = some (UInt64.ofNat t)
-    · simpa [WordContract.accepts,List.forIn_cons,h,WordContract.contains] using ih
-    · simp [Id.run,WordContract.accepts,List.forIn_cons,h]
+open ViveProofs.Packages.Refinements (accepts_iff)
 
 private def enabled (slots : List Bool) (i : Nat) (v : Formula) := if slots[i]? = some true then v else .no
 
@@ -62,7 +50,7 @@ private def contract (slots : List Bool) (r : WordContract) :=
 
 private theorem contract_iff (r : WordContract) (xs : Raw) :
     (contract (mask xs) r).holds (word xs) ↔ r.accepts xs.toArray := by
-  simp only [contract,Formula.either_holds,Formula.neg_holds,Formula.all_holds,tag_iff,value_iff,accepts,List.getElem?_toArray]
+  simp only [contract,Formula.either_holds,Formula.neg_holds,Formula.all_holds,tag_iff,value_iff,accepts_iff,List.getElem?_toArray]
   classical
   constructor
   · exact fun h yes => h.resolve_left (· yes)

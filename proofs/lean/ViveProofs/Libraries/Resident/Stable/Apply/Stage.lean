@@ -21,12 +21,12 @@ def Stage.invariant (w : Window) (goal : Sequence Value) (ys : Storage) (xs : Ta
   | .inner i _ => Cycle goal w.n first i (index xs) (w.read ys)
 
 /-- A test and return at exhaustion, seven instructions per remaining
-    destination, and twelve per exchange including its callee. -/
-def Stage.cost (n first : Nat) (xs : Table) (stage : Stage) :=
+    destination, and the worker’s fee for each exchange. -/
+def Stage.cost (n first : Nat) (xs : Table) (stage : Stage) (fee := 12) :=
   let work := match stage with
     | .outer .. => 7*(n-first)
     | .inner .. => 5+7*(n-(first+1))
-  2 + work + 12*remaining (index xs) n
+  2 + work + fee*remaining (index xs) n
 
 structure Outcome (w : Window) (goal : Sequence Value) (ys zs : Storage) (xs ts : Table) : Prop where
   valid : w.Valid zs
@@ -45,18 +45,22 @@ theorem Outcome.step (end_ : Outcome w goal mid zs (normalize xs i) ts)
     (inside : i < w.n) (moved : Moves w.n (w.read ys) (w.read mid)) : Outcome w goal ys zs xs ts :=
   ⟨end_.valid,moved.trans end_.moves,end_.order,end_.fixed,(Preserved.ok.step i inside).trans end_.preserved⟩
 
-def Done (p : Checked) (pol : RunPolicy) (m : Memory) (fuel : Nat) (f : Machine.Frame) (w : Window)
+def Finished (p : Checked) (pol : RunPolicy) (m : Memory) (fuel : Nat) (f : Machine.Frame) (w : Window)
+    (goal : Sequence Value) (ys : Storage) (out : Storage → Table → Slots) (xs : Table) :=
+  ∃ zs ts, Returns p pol fuel f m true (out zs ts) m ∧ Outcome w goal ys zs xs ts
+
+abbrev Done (p : Checked) (pol : RunPolicy) (m : Memory) (fuel : Nat) (f : Machine.Frame) (w : Window)
     (goal : Sequence Value) (ys : Storage) (id_ : Nat) (xs : Table) :=
-  ∃ zs ts, Returns p pol fuel f m true (args w zs id_ ts) m ∧ Outcome w goal ys zs xs ts
+  Finished p pol m fuel f w goal ys (fun zs ts => args w zs id_ ts) xs
 
 theorem Reach.done (start : Reach p pol m f g cost) (covered : n+cost ≤ fuel)
-    (h : Done p pol m n g w goal ys id_ xs) : Done p pol m fuel f w goal ys id_ xs := by
+    (h : Finished p pol m n g w goal ys fields xs) : Finished p pol m fuel f w goal ys fields xs := by
   obtain ⟨zs,ts,out,result⟩ := h
   exact ⟨zs,ts,(start out).extend covered,result⟩
 
 theorem Reach.moved (start : Reach p pol m f g cost) (covered : n+cost ≤ fuel)
-    (h : Done p pol m n g w goal mid id_ (normalize xs i))
-    (inside : i < w.n) (moves : Moves w.n (w.read ys) (w.read mid)) : Done p pol m fuel f w goal ys id_ xs := by
+    (h : Finished p pol m n g w goal mid fields (normalize xs i))
+    (inside : i < w.n) (moves : Moves w.n (w.read ys) (w.read mid)) : Finished p pol m fuel f w goal ys fields xs := by
   obtain ⟨zs,ts,out,result⟩ := h
   exact ⟨zs,ts,(start out).extend covered,result.step inside moves⟩
 

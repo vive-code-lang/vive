@@ -30,15 +30,15 @@ theorem branch (h : Match ctx base m s c) (eq : ctx.comparison f a d = some v)
   simp only [Block.eval,C.Objects.Machine.test,term,Option.map_some']
   cases f.eval x z <;> rfl
 
-private theorem jump (h : Match ctx base m s c) (target : moves label (.step op y z))
+private theorem jump (h : Match ctx base m s c) (target : moves ctx label (.step op y z))
     (ran : runOp policy s m op = .ok out) :
     Follows ctx base m c (writesSlot op) out (C.label y) (C.label z) ((Block.jump label).eval ctx.vars c m.regions base) := by
   cases op <;> try contradiction
   case drop i =>
     obtain ⟨v,live,finish⟩ := Result.bind_ok ran
     cases finish
-    rw [h.release live]
-    cases target
+    obtain ⟨bound,rfl⟩ := target
+    rw [h.release bound live]
     exact ⟨_,rfl,h.clear i,id,.same⟩
   case clear i => cases ran; cases target; exact ⟨_,rfl,h.clear i,id,.same⟩
   case endLoans loans => cases ran; cases target; exact ⟨_,rfl,h.retire loans,id,.same⟩

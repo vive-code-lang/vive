@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Ordinary.Procedure
+import ViveProofs.CoreSyntax.Ebnf.Restricted
 import ViveProofs.Grammar.Search
 
 /-! Expand attached punctuation into the terminal vocabulary of
@@ -52,7 +53,7 @@ private theorem annotation_packs (w : String) : pack (annotated w) = w := by
 
 def splitWord (header : Bool) (w : String) := match w.toList with
   | '%' :: xs => "%" :: state (String.mk xs)
-  | _ => if header then annotated w else [w]
+  | _ => if header then annotated w else Restricted.terminals w
 
 theorem split_packs (header : Bool) (w : String) : pack (splitWord header w) = w := by
   unfold splitWord
@@ -63,7 +64,7 @@ theorem split_packs (header : Bool) (w : String) : pack (splitWord header w) = w
     exact congrArg String.mk eq.symm
   · split
     · exact annotation_packs w
-    · exact pack_one _
+    · exact Restricted.preserves w
 
 private theorem original (header : Bool) (ws : List String) : (ws.map (splitWord header)).map pack = ws := by
   simp [List.map_map,Function.comp_def,split_packs]

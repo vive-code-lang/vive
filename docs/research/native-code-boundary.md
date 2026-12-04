@@ -8,12 +8,12 @@ FFmpeg’s IRCAM reader shows why the order of the calls matters. An invalid sam
 
 | Step | What crosses the interface |
 | --- | --- |
-| 1. FFmpeg reads the header | The [C adapter](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/ircam/ircam_input.h) gets the byte order from the format marker and reads into a zero-initialized 12-byte buffer. It lends the buffer to `ircam_open` with the byte order and FFmpeg’s channel limit. |
-| 2. Vive validates the fields | The [Vive reader](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/ircam/demux.vive) decodes the rate, channel count and codec tag. It checks the rate’s binary32 encoding, rounds with the [calling thread’s rounding mode](../../core/std/ambient_f32.vive) and requires a positive integer result. It checks the channel count before requesting a codec. |
+| 1. FFmpeg reads the header | The [C adapter](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/ircam/ircam_input.h) gets the byte order from the format marker and reads into a zero-initialized 12-byte buffer. It lends the buffer to `ircam_open` with the byte order and FFmpeg’s channel limit. |
+| 2. Vive validates the fields | The [Vive reader](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/ircam/demux.vive) decodes the rate, channel count and codec tag. It checks the rate’s binary32 encoding, rounds with the [calling thread’s rounding mode](../../core/std/ambient_f32.vive) and requires a positive integer result. It checks the channel count before requesting a codec. |
 | 3. FFmpeg resolves the codec | The codec callback looks up the tag in FFmpeg’s table for the selected byte order. On success it returns the codec ID and bits per sample. Vive computes the block alignment in bytes from the sample width and channel count. |
 | 4. FFmpeg publishes the stream | Vive passes the validated fields to the publication callback. The adapter allocates an `AVStream`, fills its codec parameters, sets its time base and skips the header padding. If allocation fails, the adapter reports `AVERROR(ENOMEM)` to the caller. |
 
-The [IRCAM component guide](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/ircam/README.md) identifies the build option that registers this reader. The audit below records the earlier implementation and the evidence collected for it.
+The [IRCAM component guide](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/ircam/README.md) identifies the build option that registers this reader. The audit below records the earlier implementation and the evidence collected for it.
 
 ## Audit scope
 

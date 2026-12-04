@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Service.Worker.Invocation
+import Vive.Compiler.Service.Worker.Orders
 import ViveProofs.Surface.Frontend
 
 /-!
@@ -44,5 +44,15 @@ theorem Interpreted.worker {s : Surface.Selected p src catalog "main"} (cert : I
     ∃ report, Vive.C.Service.Report.decode text = .ok report ∧
       ∀ n ≥ Vive.Compiler.Service.Worker.fuel, native.execute environment cfg n = .ok (Vive.C.Service.Response.ordinary true report) :=
   native.reported ((cert.interpreted cfg).symm.trans ran) env
+
+/-- The emitted service publishes the source report on every schedule
+covered by its native order certificate, at every budget from the
+first observed completion onward. -/
+theorem Interpreted.schedules {s : Surface.Selected p src catalog "main"} (cert : Interpreted s trusted opts)
+    (native : Vive.Compiler.Service.Worker.Orders cert.built) (chosen : native.Offered ticks)
+    (ran : run s.whole.meaning cfg = .ok text) (env : native.image.body.environment = false ∨ environment = true) :
+    ∃ report k, Vive.C.Service.Report.decode text = .ok report ∧
+      ∀ n ≥ k, native.execute ticks environment cfg n = .ok (Vive.C.Service.Response.ordinary true report) :=
+  native.reported chosen ((cert.interpreted cfg).symm.trans ran) env
 
 end ViveProofs.Optimization.Service

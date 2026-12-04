@@ -52,7 +52,7 @@ theorem local_move (valid : Active img f old pc s store) (held : Stack img f old
 
 theorem call_step (fetch : b.Source) :
     next u host (state b.caller b.pc store parents) =
-      Vive.C.Scalar.Program.enterWith (resolve u.definitions b.call.site.symbol) b.call.site b.caller.worker store parents := by
+      Vive.C.Floating.Program.enter (resolve u.definitions b.call.site.symbol) b.call.site b.caller.worker store parents := by
   simp only [next, state, Vive.C.Floating.Program.step, target fetch]
 
 theorem advance {img : Native.FloatingC.Group.Image p name sym u} (now : Situated img cost frame stack current) (model : Compatible img host choose) :

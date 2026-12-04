@@ -18,7 +18,7 @@ theorem injective {a b : View} (h : logical a = logical b) : a = b := by
 
 theorem Store.resident (h : Match ctx base m slots c) (rep : ctx.kind slot = .view stride)
     (seen : slots[slot]? = some (some (.byteView (logical v)))) : Live ctx.alignments base m v stride := by
-  obtain ⟨_,_,held⟩ := h.has seen
+  obtain ⟨_,_,held⟩ := h.has (Scope.named rep) seen
   rw [rep] at held
   generalize eq : logical v = q at held
   cases held with
@@ -27,7 +27,7 @@ theorem Store.resident (h : Match ctx base m slots c) (rep : ctx.kind slot = .vi
 theorem Store.current (h : Match ctx base m slots c) (rep : ctx.kind slot = .view stride)
     (rd : readByteView slots slot = .ok v) : ∃ d, logical d = v ∧ Live ctx.alignments base m d stride := by
   obtain ⟨_,src,read⟩ := Result.bind_ok rd
-  obtain ⟨_,_,held⟩ := h.live src
+  obtain ⟨_,_,held⟩ := h.live (Scope.named rep) src
   rw [rep] at held
   cases held with
   | view ok => exact ⟨_,Except.ok.inj read,ok⟩
@@ -40,7 +40,7 @@ def Within (s : Slots) (dst src : Nat) (outWidth inWidth : Nat) (d : View) :=
 theorem Store.derived (h : Match ctx base m slots c) (bound : dst < ctx.vars.length)
     (old : ctx.kind src = .view s₁) (new : ctx.kind dst = .view s₂)
     (within : Within slots dst src s₂ s₁ child) : Live ctx.alignments base m child s₂ := by
-  have fit : dst < slots.size := h.width.symm ▸ bound
+  have fit : dst < slots.size := h.width.symm ▸ Nat.lt_of_lt_of_le bound h.fits
   rcases within with keep | ⟨p,v,src_,eq,region,_,limit⟩
   · apply h.resident new
     have same := congrArg (fun s : Slots => s[dst]?) keep.symm
