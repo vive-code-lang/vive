@@ -2,14 +2,14 @@ import ../../../std/view_sort.vive
 
 record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
 
-proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok = out err =
-  view.open out data first count ?
-  return ok
-end
+type Writable<T> = mutview<T>
+
+fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
+  view.open rows data first count ?
 
 fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
-  let rows:mutview<Sample>, old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>
-  invoke project<Sample> data offset count rows ?
+  let old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>
+  rows = project<Sample>(data, offset, count)?
   old = rows[0]
   int.cast reading x ?
   array.fill samples x

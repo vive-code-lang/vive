@@ -162,6 +162,8 @@ A logical procedure or named signature can list parameters after its name withou
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
 
+A result such as `rows:view<T>@data` ties the returned view to the actual input. An expression call can bind it directly, even when a type alias names the view. A caller that returns the view must still declare a compatible origin. [Typed view example](../../core/tests/integration/object_views/README.md)
+
 Ordinary concrete scalar inputs of a logical `fn` MUST satisfy the checked
 readonly effect contract. Explicit physical operations and calls obey the same
 `edit` requirement as expression assignment, including effects before ordinary

@@ -3,11 +3,15 @@
 Use `ref<T>` for one initialized object and `slice<T>` for a sequence of them. Use `view<T>` or `mutview<T>` when the caller owns bytes and you want to access them with [T’s native layout](../objects/README.md#native-objects). Opening a view borrows the region in place. The following helper returns a mutable view whose lifetime is tied to `data`. [Source](access.vive)
 
 ```vive
-proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok = out err =
-  view.open out data first count ?
-  return ok
-end
+type Writable<T> = mutview<T>
+
+fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
+  view.open rows data first count ?
 ```
+
+Use `rows = project<Sample>(data, offset, count)?` to bind the returned
+view. Its type comes from the specialized signature. The successful call
+ties `rows` to the actual input, including through a type alias.
 
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 

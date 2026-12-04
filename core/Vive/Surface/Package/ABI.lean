@@ -156,7 +156,7 @@ def implementationHeader (l : ProcedureLayout) (actuals : List String) (site : S
     names := names.insert s.name name
   for (s,n) in args.zip actuals do
     if s.byValue then words := words.push "val"
-    words := words.push (n ++ ":" ++ Frame.callPlaceType (s.type.getD "word") (fun root => names.getD root root))
+    words := words.push (n ++ ":" ++ Frame.reanchor (s.type.getD "word") (fun root => names.getD root root))
   let cols := fun (e : Source.Exit) => if e.fields.isEmpty then ["-"] else e.fields.map (fun n => names.get! n)
   return words.toList ++ ["ok"] ++ cols l.frame.ok ++ ["err"] ++ cols l.frame.err
 

@@ -1132,21 +1132,24 @@ mutual
     let success := callee.successResults
     let mut destinations := #[]
     let mut bound : Std.HashMap String String := {}
-    let typeOf := fun (f : Source.Formal) =>
-      callPlaceType ((f.type <|> callee.frame.resultType f.name).getD "word") fun n => names.getD n n
+    let calls := (← get).calls
+    let storage := fun (f : Source.Formal) =>
+      calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word") fun n => names.getD n n
     if let some ds := dests then
       unless ds.size == success.length do
         problem t s!"{t.text} returns {success.length} results but the caller binds {ds.size}"
       for (f,d) in success.toArray.zip ds do
-        let n ← d.locate (typeOf f)
+        let n ← d.locate (storage f).ty
         bound := bound.insert f.name n
         destinations := destinations.push n
     for f in formals do
       if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
       else
-        let ty := typeOf f
-        let dst := bound[f.name]?
-        let tmp ← if isBorrowedPlace ty && dst.isSome then pure dst.get! else freshSlot ty
+        let place := storage f
+        let dst := if place.direct then bound[f.name]? else none
+        let tmp ← match dst with
+          | some n => pure n
+          | none => freshSlot place.ty
         names := names.insert f.name tmp
         fresh := fresh.push (f,tmp)
         actuals := actuals.push tmp
