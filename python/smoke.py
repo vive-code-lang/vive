@@ -42,8 +42,10 @@ def exercise(work):
 
     queue = FIXTURES / "packages/queue"
     vive.build(queue, work / "queue.a", kind="static", cc=CC, cache=work / "cache", header=work / "queue.h")
-    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-I", work, "-I", vive.runtime,
-                    queue / "client.cc", work / "queue.a", "-o", work / "queue"], check=True)
+    vive.export_package(queue, work / "headers", cache=work / "cache")
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-I", work, "-I", work / "headers",
+                    "-I", vive.runtime, *sorted(queue.glob("*.cc")), work / "queue.a",
+                    "-o", work / "queue"], check=True)
     subprocess.run([work / "queue"], check=True)
 
     src = work / "index.vive"
