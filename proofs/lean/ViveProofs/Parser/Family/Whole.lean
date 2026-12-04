@@ -51,7 +51,7 @@ theorem Header.ends (h : Header none s f t) : Closing "]" t := by
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size
 
-private theorem end_check {p : Parse α} :
+theorem end_check {p : Parse α} :
     Pass.finish (p <* expect "<eof>") s = .ok (v,u) ↔
       ∃ t, Reads p s v t ∧ (token t).text = "<eof>" ∧ advance t = u := by
   rw [Parser.finish_iff]

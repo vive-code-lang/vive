@@ -54,3 +54,10 @@ done:
   sar out mask mode 32
   return ok
 end
+
+# The peak fits in a cell. The quotient can use all 64 bits.
+fn peak_quotient(data:bytes, seed mode:word) -> out:word
+  peak = 0
+  for i, value in data.u32le
+    select.lt peak peak value value peak
+  return (seed / mode) ^ peak
