@@ -93,6 +93,10 @@ def Cell.vec := Cell.collection vector Library.WordVector.Buffer.Valid Library.W
 def Cell.table := Cell.collection mapModel Library.WordMap.Table.Valid Library.WordMap.Table.owner (fun _ => Iff.rfl)
 def Cell.ring := Cell.collection ringModel Library.WordDeque.Ring.Valid Library.WordDeque.Ring.owner (fun _ => Iff.rfl)
 def Cell.keys := Cell.collection setModel Library.WordSet.Table.Valid Library.WordSet.Table.owner (fun _ => Iff.rfl)
+def Cell.ringIter := Cell.collection ringIterModel Library.WordDeque.Ring.Valid Library.WordDeque.Into.owned (fun _ => Iff.rfl)
+def Cell.ringDrain := Cell.collection ringDrainModel Library.WordDeque.Drain.Cursor.Valid Library.WordDeque.Drain.Cursor.owner (fun _ => Iff.rfl)
+def Cell.tableIter := Cell.collection tableIterModel Library.WordMap.Iteration.Cursor.Ready (fun c => Library.WordMap.Iteration.Cursor.value c .into) (fun _ => Iff.rfl)
+def Cell.tableDrain := Cell.collection tableDrainModel Library.WordMap.Iteration.Cursor.Ready (fun c => Library.WordMap.Iteration.Cursor.value c .drain) (fun _ => Iff.rfl)
 def Cell.viewMap := Cell.table.borrow (fun _ => rfl)
 def Cell.key := Cell.word.borrow (fun _ => rfl)
 
