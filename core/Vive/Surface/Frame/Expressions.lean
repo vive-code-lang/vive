@@ -1000,12 +1000,15 @@ mutual
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
     if let some t := ty then
-      -- Keep the array place visible to Core so a view or slice can borrow it.
+      -- Resolve both sides before choosing between a snapshot and a loan.
       if (e matches .field ..) && (placePath e).isSome &&
-          (t == "bytes" || t.startsWith "view<" || t.startsWith "slice<") then
+          ((← get).calls.storageType? t).any (fun dst => dst matches .bytes | .view false _ | .slice _) then
         let place ← resolvePlace (e.site.token "") e
         let path := String.intercalate "." (place.root :: place.fields)
-        if (← placeType path).any (·.startsWith "array<") then return path
+        let shapes := (← get).shapes
+        if ((← placeType path).bind shapes.indexed?).any (·.1 == "array") then
+          captureUse place.root .read
+          return path
       if (← isFloatType t) && decimalOnly e then
         return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))

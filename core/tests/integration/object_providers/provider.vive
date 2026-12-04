@@ -35,7 +35,8 @@ fn advance(edit p:Window, accept:word) -> out:word
   invoke adjust p tick accept sample ?
   return tick + sample
 
-record Row repr C items:array<u32,2> flags:array<u8,3> offsets:array<i64,4> derive copy forget
+type Offsets = array<i64,4>
+record Row repr C items:array<u32,2> flags:array<u8,3> offsets:Offsets derive copy forget
 
 extern c noescape inspect_row(items:slice<u32>, flags:bytes, offsets:slice<i64>) = inspect_fields
 
