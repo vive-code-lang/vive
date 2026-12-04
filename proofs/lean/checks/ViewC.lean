@@ -575,3 +575,25 @@ run_cmd
   let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
   if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
     throwError "accepted the wrong affine increment on a backedge"
+
+run_cmd
+  -- The nested shape check protects both the packed sample loads and
+  -- each write to the mutable result view. Inspect both byte orders.
+  let input ← Vive.Compiler.load "../../core/tests/integration/ambient_region/energy.vive"
+  let r := request false
+  for (name,order) in [("energy",false),("network_energy",true)] do
+    let (p,_) ← IO.ofExcept (input.prepareRoots name)
+    let prod := (← IO.ofExcept (Authority.inspect r input p name)).product
+    let lower := (← IO.ofExcept (r.prepare p name)).lowering
+    let active ← IO.ofExcept (Vive.Compiler.Rendered.Views.Arithmetic.emit true (some false) (.ok prod))
+    let verify := Native.ViewC.Region.Matrix.inspect p name (lower.toModule.symbol name)
+    let e ← IO.ofExcept (verify active.unit)
+    let k := e.entry.kernel
+    unless k.inputBig == order && k.outputBig == order do throwError "different matrix byte order"
+    unless k.shape.ready ⟨2,3,48,16⟩ && k.shape.ready ⟨2,0,0,16⟩ &&
+        !k.shape.ready ⟨2,3,47,16⟩ && !k.shape.ready ⟨2,3,48,15⟩ do
+      throwError "incorrect extent for the matrix energy loops"
+    let wrong := active.unit.definitions.map (·.replace "[e20] =" "[e11] =")
+    if (verify {active.unit with definitions := wrong}).isOk then
+      throwError "accepted the sample index as the output row"
+

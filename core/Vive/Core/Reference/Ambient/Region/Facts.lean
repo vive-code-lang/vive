@@ -23,7 +23,13 @@ inductive Atom where
   | vacant
   | index
   | advance
-  | offset (layout : ByteLayout)
+  | row
+  | rowNext
+  | base (g : Grid)
+  | pos (g : Grid)
+  | offset (s : Lane)
+  | resultOffset (width : UInt64)
+  | carrier
   | raw (s : Lane)
   | sample (s : Lane)
   | sum
@@ -42,7 +48,13 @@ def Atom.eval (ctx : Point d) : Atom → Option Value
   | .vacant => none
   | .index => some (.word ctx.i)
   | .advance => some (.word (ctx.i+1))
-  | .offset layout => some (.word (ctx.i * layout.bytes.toUInt64))
+  | .row => some (.word ctx.x.row)
+  | .rowNext => some (.word (ctx.x.row+1))
+  | .base g => some (.word (g.start ctx.x))
+  | .pos g => some (.word (g.start ctx.x+ctx.i))
+  | .offset s => some (.word (s.address ctx.x ctx.i * s.layout.bytes.toUInt64))
+  | .resultOffset w => some (.word (ctx.x.row*w))
+  | .carrier => some (.word (wordBits ctx.value))
   | .raw s => some (.word (s.word ctx.x ctx.i.toNat))
   | .sample s => some (.fp d.p (bits d.p (s.word ctx.x ctx.i.toNat)))
   | .sum => some (.fp d.p ctx.value)
@@ -57,7 +69,7 @@ def Holds (ctx : Point d) (s : Slots) (facts : Facts) := ∀ x ∈ facts, s[x.1]
 
 def PortKind.tag (k : PortKind) (i : Nat) : Atom :=
   match k with
-  | .view => .view i
+  | .view | .edit => .view i
   | .word => .word i
   | .scalar => .scalar i
   | .empty => .vacant
@@ -71,14 +83,18 @@ def Plan.arguments (d : Plan) (x : Input) : Slots :=
 
 def Plan.intro (d : Plan) : Facts := (d.next,Atom.vacant) :: d.ports
 
+def Plan.context (d : Plan) : Facts := d.ports ++ (d.row.map fun i => (i,Atom.row)).toList
+
+def Plan.bound (d : Plan) : Facts := (d.next,Atom.vacant) :: d.context
+
 def Plan.invariant (d : Plan) (counter := Atom.index) : Facts :=
-  (d.counter,counter) :: (d.accumulator,.sum) :: d.intro
+  (d.counter,counter) :: (d.accumulator,.sum) :: d.bound
 
 def Plan.observation (d : Plan) : Facts := d.ports.put (d.output,Atom.published)
 
 def Plan.pending (d : Plan) : Facts := d.lanes.map fun s => (s.value,.sample s)
 
-def Plan.kept (d : Plan) : Facts := (d.counter,Atom.index) :: d.pending ++ d.ports
+def Plan.kept (d : Plan) : Facts := (d.counter,Atom.index) :: d.pending ++ d.context
 
 def Plan.request (d : Plan) : Facts := (d.accumulator,Atom.sum) :: (d.next,Atom.vacant) :: d.kept
 

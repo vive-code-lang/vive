@@ -38,7 +38,7 @@ def Produces (k : Kernel) (platform : C.ByteIO.Host) (args : Args) (views : Nat 
   ∃ v, k.data.Runs platform args host st v last ∧
     out = ViveProofs.Arithmetic.Ambient.Region.result (recipe k.data) (logical args views m) v ∧ mem = m
 
-theorem equivalent (a : Accelerated src q k) (agree : k.Agrees) (same : Service a.code oracle host)
+theorem equivalent (a : Accelerated src q k) (agree : k.Agrees) (same : Service a.code.toCycle oracle host)
     (inputs : Inputs k.data args views m) (accept : k.shape.admits args) :
     Observes k src policy oracle q (logical args views m) st out mem last ↔
       Produces k ⟨some big,true⟩ args views m host st out mem last := by
@@ -53,7 +53,7 @@ theorem selected (s : Surface.Selected input text registry root) (preview : Prev
     (speed : C.Preprocessor.Speed.enabled rt.source.macros = fast)
     (made : emit true (some fast) (.ok preview.product) = .ok chosen)
     (e : Selection s.graph key symbol chosen.unit)
-    (same : Service e.reduction.code oracle host)
+    (same : Service e.reduction.code.toCycle oracle host)
     (supplied : Inputs e.entry.kernel.data args views m) (accepted : e.entry.kernel.shape.admits args) :
     configuredEmit env.settings rt.source.macros ((req.withGrants given).emit input root) = .ok chosen ∧
     (Observes e.entry.kernel s.graph policy oracle e.proc (logical args views m) st out mem last ↔

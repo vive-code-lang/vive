@@ -31,6 +31,7 @@ abbrev given (s : Slots) (c : C.Views.Slots) (m : Memory) :=
 
 def fieldKind (d : Plan) : PortKind → Ty × Bool
   | .view => (.bytes,true)
+  | .edit => (.mutbytes,true)
   | .word => (.word,true)
   | .scalar => (.fp d.p,true)
   | .empty => (if d.typed then .fp d.p else .word,false)
@@ -53,7 +54,7 @@ include align args shared
 
 private theorem each {i : Nat} {k : PortKind} (hit : d.args[i]? = some k) :
     s[i]? = some ((k.tag i).eval (d.start (given s c m))) ∧
-      (k = .view → Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i)) := by
+      (k = .view ∨ k = .edit → Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i)) := by
   obtain ⟨a,at_,pair⟩ := slot align hit
   have ty := congrArg Prod.fst pair
   have live := congrArg Prod.snd pair
@@ -72,8 +73,8 @@ private theorem each {i : Nat} {k : PortKind} (hit : d.args[i]? = some k) :
     simp [live,within] at vac
     refine ⟨?_,by simp⟩
     simp [within,vac,PortKind.tag,Reference.Ambient.Region.Atom.eval]
-  | view =>
-    change a.ty = .bytes at ty
+  | view | edit =>
+    simp only [fieldKind] at ty
     obtain ⟨v,source⟩ := args.views i a at_ live (by rw [ty];rfl)
     obtain ⟨read,_,physical,held⟩ := carried source
     cases held with
@@ -116,6 +117,9 @@ theorem received_args : s = d.arguments (given s c m) := by
   · rw [Array.getElem?_eq_none (by omega),Array.getElem?_eq_none (by simp;omega)]
 
 theorem descriptors (hit : d.args[i]? = some .view) :
-    Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i) := (each align args shared hit).2 rfl
+    Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i) := (each align args shared hit).2 (.inl rfl)
+
+theorem target_descriptor (hit : d.args[i]? = some .edit) :
+    Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i) := (each align args shared hit).2 (.inr rfl)
 
 end ViveProofs.Renderer.Views.Region

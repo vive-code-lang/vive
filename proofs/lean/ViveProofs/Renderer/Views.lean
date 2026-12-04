@@ -14,6 +14,7 @@ import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
 import ViveProofs.Renderer.Views.Region.Linked
+import ViveProofs.Renderer.Views.Region.Matrix.Semantics
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -185,3 +186,4 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     The [replay](../../checks/ViewC.lean) obtains the reader and
     writer certificates for std.be and both profiles of std.le
     in both publication modes. -/
+

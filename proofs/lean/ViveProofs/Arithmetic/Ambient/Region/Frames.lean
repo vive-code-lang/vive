@@ -43,6 +43,16 @@ theorem stable {pair : Nat × Atom} {a b : Point d} (same : a.x = b.x) (hit : pa
   rw [eq]
   cases k <;> simp [PortKind.tag,Atom.eval,same]
 
+theorem stable_context {pair : Nat × Atom} {a b : Point d} (same : a.x = b.x) (hit : pair ∈ d.context) : pair.2.eval a = pair.2.eval b := by
+  rcases List.mem_append.mp hit with port | row
+  · exact stable same port
+  cases found : d.row with
+  | none => simp [found] at row
+  | some j =>
+    have eq : pair = (j,Atom.row) := by simpa [found] using row
+    subst pair
+    simp [Atom.eval,same]
+
 theorem entered (a : d.aligned q) : State (d.start x) q (entrySlots q (d.arguments x)) d.intro := by
   have total : (entrySlots q (d.arguments x)).size = q.decl.slots.length := by
     simp [entrySlots,Proc.slots,arity a]
@@ -62,31 +72,38 @@ theorem entered (a : d.aligned q) : State (d.start x) q (entrySlots q (d.argumen
 
 def published (d : Plan) (x : Vive.Core.Reference.Ambient.Region.Input) (v : IEEE.Raw d.p) := (d.arguments x).set! d.output (some (d.outputs v))
 
-theorem observed (h : Holds pt s d.observation) (inside : i < d.args.length) :
-    s[i]? = (published d pt.x pt.value)[i]? := by
-  unfold published
-  by_cases dst : i = d.output
+def placed (pt : Point d) (dest : Nat) (tag : Atom) := (d.arguments pt.x).set! dest (tag.eval pt)
+
+private theorem positioned (h : Holds pt s (d.ports.put (dest,tag))) (inside : i < d.args.length) :
+    s[i]? = (placed pt dest tag)[i]? := by
+  unfold placed
+  by_cases dst : i = dest
   · subst i
-    have val := h (d.output,Atom.published) (.head _)
+    have val := h (dest,tag) (.head _)
     simpa [Atom.eval,inside] using val
   have which : d.args[i]? = some d.args[i] := getElem?_pos d.args i inside
   have mem := at_port which
-  have use_ : (i,d.args[i].tag i) ∈ d.observation := by
-    simp [Plan.observation,Facts.put,mem,dst]
+  have use_ : (i,d.args[i].tag i) ∈ (d.ports.put (dest,tag)) := by
+    simp [Facts.put,mem,dst]
   have val := h _ use_
   rw [stable (a := pt) (b := d.start pt.x) rfl mem] at val
   simp [Ne.symm dst,argument which,val]
 
-theorem exposed (h : Holds pt s d.observation) :
-    s.extract 0 d.args.length = published d pt.x pt.value := by
+theorem placement (h : Holds pt s (d.ports.put (dest,tag))) :
+    s.extract 0 d.args.length = placed pt dest tag := by
   apply Array.ext_getElem?
   intro i
   by_cases inside : i < d.args.length
-  · have hit := observed h inside
-    have placed : i < (published d pt.x pt.value).size := by simp [published,inside]
-    have lt : i < s.size := by rw [getElem?_pos (published d pt.x pt.value) i placed] at hit; exact (Array.getElem?_eq_some_iff.mp hit).1
+  · have hit := positioned h inside
+    have at_ : i < (placed pt dest tag).size := by simp [placed,inside]
+    have lt : i < s.size := by rw [getElem?_pos (placed pt dest tag) i at_] at hit; exact (Array.getElem?_eq_some_iff.mp hit).1
     rw [Array.getElem?_extract,if_pos (by omega),Nat.zero_add]
     exact hit
-  · rw [Array.getElem?_extract,if_neg (by omega),Array.getElem?_eq_none (by simp [published]; omega)]
+  · rw [Array.getElem?_extract,if_neg (by omega),Array.getElem?_eq_none (by simp [placed]; omega)]
+
+theorem observed (h : Holds pt s d.observation) (inside : i < d.args.length) :
+    s[i]? = (published d pt.x pt.value)[i]? := positioned h inside
+
+theorem exposed (h : Holds pt s d.observation) : s.extract 0 d.args.length = published d pt.x pt.value := placement h
 
 end ViveProofs.Arithmetic.Ambient.Region
