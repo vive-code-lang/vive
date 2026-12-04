@@ -5,14 +5,15 @@ import Vive.Source.Visibility
 
 namespace Vive.Surface.Frame
 
-/-- Lexical spellings of interface members, indexed by short name.
-    Only declared members participate in receiver lookup. -/
-abbrev MemberNames := Std.HashMap String (List String)
+/-- Index the first declared member at each spelling of an interface.
+    The rest of the interface is resolved through the same qualifier. -/
+abbrev MemberNames := Std.HashMap String (List (String × String))
 
-def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames :=
-  match c.frame.member with
-  | none => ns
-  | some id => ns.insert id.name (name :: ns.getD id.name [])
+def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
+  let some id := c.frame.member | return ns
+  if id.siblings.head? != some id.name then return ns
+  let stem := name.dropRight (id.name.length + 1)
+  return ns.insert id.protocol ((stem,id.name) :: ns.getD id.protocol [])
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -159,31 +160,40 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
       return flat ++ name.drop stem.length
   none
 
-/-- Use the same receiver associations as type inference. Source packages
-    and archives bind a method to its declaring file. Two spellings of
-    one declaration are harmless. Two distinct contracts require a name. -/
+private def spellings (s : Callables) (protocol : String) : List (String × String) :=
+  s.members.getD protocol [] ++ (s.package.map (fun p => p.members.get.getD protocol [])).getD []
+
+def firstMember? (s : Callables) (protocol : String) : Option Callable :=
+  (s.spellings (protocol.splitOn ".").getLast!).findSome? fun (label,first) => do
+    guard (label == protocol)
+    let c ← s.find? (label ++ "_" ++ first)
+    guard (c.frame.member.any (·.name == first))
+    return c
+
+/-- Look up a method among the receiver's implementations, through the
+    caller's imports. Aliases of the same declaration count once. -/
 def boundMember? (s : Callables) (ty method : String) : Except String (Option String) := do
   if s.associated.isEmpty then return none
   let some type := s.storageType? ty | return none
   let receiver := type.referent
   let exact := receiver.spelling
-  let family := match receiver with | .named n _ => n | _ => exact
-  let local_ := s.members.getD method []
-  let imported := s.package.map (fun p => p.members.get.getD method []) |>.getD []
+  let keys := match receiver with | .named n (_::_) => [exact,n] | _ => [exact]
   let mut found := none
-  for n in local_ ++ imported do
-    let some c := s.find? n | continue
-    let some id := c.frame.member | continue
-    if id.name != method then continue
-    let applies := fun r => s.associated.contains (c.memberKey r) ||
-      (s.package.isNone && s.associated.contains (.group id.protocol r))
-    unless applies exact || (exact != family && applies family) do continue
-    let key := c.memberKey exact
-    if let some (other,prior) := found then
-      if other != key then
-        throw s!"ambiguous method '{method}' on {ty}. Qualify the call with its interface"
-      if prior <= n then continue
-    found := some (key,n)
+  for r in keys do
+    for protocol in s.associated.protocols.getD r {} do
+      for (label,_) in s.spellings protocol do
+        let n := label ++ "_" ++ method
+        let some c := s.find? n | continue
+        let some id := c.frame.member | continue
+        if id.name != method || id.protocol != protocol then continue
+        unless s.associated.entries.contains (c.memberKey r) ||
+            (s.package.isNone && s.associated.entries.contains (.group id.protocol r)) do continue
+        let key := c.memberKey exact
+        if let some (other,prior) := found then
+          if other != key then
+            throw s!"ambiguous method '{method}' on {ty}. Qualify the call with its interface"
+          if prior <= n then continue
+        found := some (key,n)
   return found.map Prod.snd
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
@@ -218,7 +228,7 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     declaration site of a private procedure for failed lookups. -/
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
   let scope := {scope with aliases := declarations.aliases ++ scope.aliases,
-                            associated := declarations.associated.fold (fun m k v => m.insert k v) scope.associated}
+                            associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
@@ -232,7 +242,7 @@ def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
   let members := declarations.members.fold (fun (m : MemberNames) k ns => m.insert k (ns ++ m.getD k [])) s.members
   {s with own := declarations.own, bindings := declarations.bindings, members,
-          associated := declarations.associated.fold (fun m k v => m.insert k v) s.associated}
+          associated := s.associated.combine declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
   s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && (s.bindings.contains n || s.visible c)
