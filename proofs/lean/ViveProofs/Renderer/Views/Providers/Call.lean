@@ -31,7 +31,7 @@ def publicResult (w : Wrapper) (h : Caller) : C.Views.Program.Next → ABI.Resul
 def run (v : Protocol) (product : C.Export) (svc : v.Service σ) (h : Caller) (heap : Heap) (initial : σ) (fuel : Nat)
     (lib : Helpers := .specified) (target := C.Views.Packed.portable) : ABI.Result × σ := Id.run do
   let ds := product.unit.definitions
-  let some w := ds.getLast?.bind C.Views.Public.Parser.parse | return (.undefined,initial)
+  let some w := (C.Views.Public.lastDefinition ds).bind C.Views.Public.Parser.parse | return (.undefined,initial)
   unless C.Views.allowed h.addresses w.grouped w.tests lib do return (.returned (ABI.decline w) heap,initial)
   let some f := C.Views.Program.resolve ds w.target | return (.undefined,initial)
   unless f.worker.params.map C.Views.Variable.mode = w.modes do return (.undefined,initial)

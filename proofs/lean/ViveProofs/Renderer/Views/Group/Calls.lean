@@ -60,7 +60,7 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     let target := C.Views.inherit args ++ Array.replicate h.worker.locals.length none
     have norm : C.Views.Normalized h.worker.params args := by
       rw [form.params]
-      exact cur.normalized.gather b.placed given
+      exact C.Views.Normalized.gather cur.normalized b.placed given
     have held : Storage h.worker.params.length m (Transfers.enter s b.plan) args := by rwa [form.params]
     have ok : Current im notes policy scope m h (input b s) 0 (input b s) target h.worker.entry := by
       refine ⟨belongs,initialScope test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial norm.inherited held.inherit.size,?_,?_⟩
@@ -95,7 +95,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have typed_ := cur.typed
   have path := cur.history
   have storage := cur.published.prefix_
-  have child : C.Views.Normalized g.worker.params dest := by rw [←form.params]; exact cur.normalized.prefix_
+  have child : C.Views.Normalized g.worker.params dest := by rw [←form.params]; exact C.Views.Normalized.prefix_ cur.normalized
   have permits := cur.permits
   rw [form.proc] at typed_ path point ⊢
   rw [form.params] at storage

@@ -9,6 +9,26 @@ namespace Vive.C.Views
 namespace Public
 open Scalar (Tokens)
 
+/-- The closing IEEE pragma is a translation-unit boundary. The
+    preceding entry is the final function definition in that scope. -/
+def lastDefinition (texts : List String) : Option String :=
+  match texts.reverse with
+  | "VV_IEEE_STRICT_END" :: tail => tail.head?
+  | rest => rest.head?
+
+theorem member (h : lastDefinition texts = some text) : text ∈ texts := by
+  apply List.mem_reverse.mp
+  unfold lastDefinition at h
+  cases eq : texts.reverse with
+  | nil => simp [eq] at h
+  | cons a tail =>
+    rw [eq] at h
+    by_cases end_ : a = "VV_IEEE_STRICT_END"
+    · rw [end_] at h
+      cases tail <;> simp_all
+    · simp [end_] at h
+      simp [h]
+
 structure Wrapper where
   name : String
   target : String

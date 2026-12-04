@@ -58,7 +58,7 @@ private def adapter (idx : Index texts) (reg : Catalog) (ds : List String)
     else .error s!"{q.decl.name}: incompatible borrowed-byte provider adapter"
   | none => .error s!"{q.decl.name}: missing borrowed-byte provider adapter {sym}"
 
-private def binding (idx : Index texts) (reg : Catalog) (ds : List String) (f : Member p texts) (loc : String)
+def binding (idx : Index texts) (reg : Catalog) (ds : List String) (f : Member p texts) (loc : String)
     (q : CheckedProc) (selected : p.findProc? q.decl.name = some q) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
     Result (Binding reg ds f loc q xs ws y n) :=
   match found : f.worker.fetch loc with

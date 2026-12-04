@@ -62,7 +62,7 @@ def run (product : Export) (clang : Bool) (header : String) (macros : Scalar.Hel
     (fuel : Nat) (h : Caller) (heap : Heap)
     (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Result :=
   let texts := product.unit.definitions
-  match texts.getLast?.bind Public.Parser.parse,Views.Runtime.Parser.library clang header with
+  match (Public.lastDefinition texts).bind Public.Parser.parse,Views.Runtime.Parser.library clang header with
   | some w,some lib => call texts w (lib.link macros) fuel h heap host
   | _,_ => .undefined
 
