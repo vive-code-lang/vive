@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Client.Certificate
 import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
+import ViveProofs.Libraries.Authored.Boundaries
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -324,6 +325,19 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+`Boundaries.certify` pairs the workers of `slice_chunk_by` and
+`slice_split_inclusive` with their respective predicate protocols.
+`Boundaries.Family.partition` proves that an arbitrary decision
+function on indices and observed residents gives a unique sequence
+of maximal groups in source order. Choices of end may vary on
+every turn. The trace gives each neighboring pair or single
+delimiter to the caller, includes its reply, and returns the
+original shared descriptor for each completed part. Probing a
+finished scan and publishing an unfinished scan both retain the
+role on refusal. `Collection.Boundary.Segments` states that the
+parts are nonempty, meet end to end and have cuts exactly at
+their boundaries.
 
 The `instanceExecution` field relates the requested source method
 to its selected Reference worker. For example, run the following
