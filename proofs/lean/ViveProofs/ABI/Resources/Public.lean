@@ -67,14 +67,18 @@ section Provenance
 
 variable (f : File files root req ty law)
 
-theorem File.emission : Exports.Emission req f.source f.graph root f.entry f.product := by
-  obtain ⟨graph,_,entry,chosen,sent⟩ := Exports.emission f.issued
-  obtain ⟨_,hit⟩ := f.selected
+theorem emitted (hit : source.reachableNamed root = .ok (g,names)) (ready : req.prepare g root = .ok e)
+    (issued : req.emit source root = .ok product) : Exports.Emission req source g root e product := by
+  obtain ⟨graph,_,entry,chosen,sent⟩ := Exports.emission issued
   have same := (Prod.mk.inj (Except.ok.inj (chosen.symm.trans hit))).1
   subst graph
-  have value := Except.ok.inj (sent.prepared.symm.trans f.prepared)
+  have value := Except.ok.inj (sent.prepared.symm.trans ready)
   subst entry
   exact sent
+
+theorem File.emission : Exports.Emission req f.source f.graph root f.entry f.product := by
+  obtain ⟨_,hit⟩ := f.selected
+  exact emitted hit f.prepared f.issued
 
 def Declared (unit : Vive.C.TranslationUnit) (part : Vive.C.Scalar.Tokens) :=
   ∃ text, Exports.Occurs text unit.render ∧

@@ -89,8 +89,7 @@ private def objects? (r : Registry) (l : Native.Lowering) (name : String) :=
         ("element",encode p.element),("container",encode p.container.kind.cType)]))
     else none
 
-private def report (l : Native.Lowering) (name : String) (product : C.Export) : Value :=
-  let r := C.Resources.read product.unit.declarations
+def destructorReport (r : Registry) (l : Native.Lowering) (name : String) : Value :=
   if let some im := Native.Resources.Threaded.read r l.graph.records l.layout then
     let items := Rendered.Resources.inspectAllWith (law := Rendered.Resources.recursive) (l := l) (Native.Resources.Threaded.check im)
     withField (summary name items (some im.program)) "walker" (object [
@@ -108,6 +107,6 @@ def renderedDestruction (graph : Checked) (name : String) (units : Products) : O
   let product ← units.external.get.toOption
   let entry ← (publicRequest.prepare graph name).toOption
   guard (!(selection entry.lowering).isEmpty)
-  return report entry.lowering name product
+  return destructorReport (C.Resources.read product.unit.declarations) entry.lowering name
 
 end Vive.Compiler.Coverage

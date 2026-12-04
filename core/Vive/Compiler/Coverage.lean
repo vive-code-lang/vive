@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Host
-import Vive.Compiler.Coverage.Destruction
+import Vive.Compiler.Coverage.Releases
 import Vive.Compiler.Correspondence
 import Vive.Core.Typing
 import Vive.Core.Destination.Certificate
@@ -206,7 +206,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
     (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
-    (renderedDestruction graph name units).toList.map ("renderedDestruction", ·) ++
+    resourceReports graph name units ++
     (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
     links ++ protocolReports graph name ++
     waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)

@@ -14,7 +14,7 @@ structure Site where
   ty : Ty
   yes : Nat
   no : Nat
-  deriving Repr
+  deriving Repr,DecidableEq
 
 def eligible : Ty → Bool
   | .owner | .array .. | .named .. | .cell .. | .buf .. | .slots .. | .compact .. | .destinations .. | .destination .. => true

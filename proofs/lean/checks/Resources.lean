@@ -4,7 +4,7 @@ import ViveProofs.ABI.Resources.Threaded.Public
 import Vive.C.Compaction.Header.Reader
 import Vive.C.Exchange.Locator
 import ViveProofs.ABI.Resources.Aligned.Public
-import ViveProofs.ABI.Resources.Runs.Public
+import ViveProofs.ABI.Resources.Sites.Public
 
 open Vive Core
 open ViveProofs.ABI.Resources
@@ -64,3 +64,13 @@ run_cmd
       let linked := Compiler.Rendered.Resources.threaded wrong f.entry.lowering
       if (Compiler.Rendered.Resources.inspectWith linked ty).isOk then
         throwError "accepted an invalid continuation or backing pointer"
+
+run_cmd
+  let files ← Source.load "../../core/bench/scalar-inputs/borrowed.vive"
+  let f ← IO.ofExcept (Sites.verifyFiles files "capacity_write")
+  let unit := f.product.unit
+  let l := f.entry.lowering
+  for (before,after_) in [("vv_drop_1(","vv_drop_2("),("goto L3;","goto L2;")] do
+    let ds := unit.definitions.map (·.replace before after_)
+    if (Compiler.Rendered.Releases.validate l { unit with definitions := ds }).isOk then
+      throwError "accepted an altered destructor call or successor"
