@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Client.Certificate
 import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.Boxed
@@ -31,6 +31,32 @@ every declaration receives at least one query. The default examples use
 words for generic parameters, declared floating widths, or explicitly
 listed method bindings. A client can choose other types with
 `Inventory.query`.
+
+For a concrete client and its imported declarations, run
+the following command.
+
+```sh
+lake env lean --run tools/CoreLibrary.lean --client ../../core/bench/slice-bound-sort/owners.vive natural_residents
+```
+
+`Inventory.inModule` focuses the public inventory on one origin
+in the admitted file closure, retaining the entire program and
+its method bindings. `Client.Root.capture` selects the original
+caller with `prepareRoots`. `Client.Root.lookup?` finds a requested
+type tuple in that selection. `Installed.ordinary` identifies the
+original module, source name and type arguments. `Installed.dispatch`
+identifies the method-table result, which may be a client-private
+implementation. `Client.Root.rows` reports imported instances by
+the recorded type tuples. `Installed.exact` shows that a method
+row also has an explicit binding for that tuple or a matching
+request in a selected named caller. `Inventory.authored` identifies
+the spelling through the importing file's name table. `Client.Root.link?` relates an instruction reader’s
+callee to its public declaration and concrete method dispatch.
+`Client.issued` recovers the certificate for the reported worker.
+`Client.Certificate.returns` establishes a finite functional
+return in the original caller’s graph for any modeled input.
+The inventory describes workers available in that graph. Runtime
+branches determine which of them execute on a particular call.
 
 Use `certifyModule lib` to obtain all registered functional
 certificates for an entire inventory. `Requests.withTypes lib`
