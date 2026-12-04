@@ -54,7 +54,8 @@ include align args shared
 
 private theorem each {i : Nat} {k : PortKind} (hit : d.args[i]? = some k) :
     s[i]? = some ((k.tag i).eval (d.start (given s c m))) ∧
-      (k = .view ∨ k = .edit → Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i)) := by
+      (k = .view ∨ k = .edit → c[i]? = some (some (.view ((inputs c m.regions).views i))) ∧
+        Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i)) := by
   obtain ⟨a,at_,pair⟩ := slot align hit
   have ty := congrArg Prod.fst pair
   have live := congrArg Prod.snd pair
@@ -85,7 +86,7 @@ private theorem each {i : Nat} {k : PortKind} (hit : d.args[i]? = some k) :
         rw [same,read]
       · intro _
         simp only [same,inputs,C.Views.readView,physical,Option.getD_some]
-        exact ⟨rep,live⟩
+        exact ⟨True.intro,rep,live⟩
   | word =>
     change a.ty = .word at ty
     obtain ⟨v,source,fit⟩ := args.stored i a at_ live
@@ -117,9 +118,10 @@ theorem received_args : s = d.arguments (given s c m) := by
   · rw [Array.getElem?_eq_none (by omega),Array.getElem?_eq_none (by simp;omega)]
 
 theorem descriptors (hit : d.args[i]? = some .view) :
-    Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i) := (each align args shared hit).2 (.inl rfl)
+    Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i) := ((each align args shared hit).2 (.inl rfl)).2
 
 theorem target_descriptor (hit : d.args[i]? = some .edit) :
-    Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i) := (each align args shared hit).2 (.inr rfl)
+    c[i]? = some (some (.view ((inputs c m.regions).views i))) ∧
+      Encodes ((inputs c m.regions).views i) (views s i) ∧ Backed m (views s i) := (each align args shared hit).2 (.inr rfl)
 
 end ViveProofs.Renderer.Views.Region

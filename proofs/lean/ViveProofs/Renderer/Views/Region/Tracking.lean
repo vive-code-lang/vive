@@ -16,13 +16,13 @@ These facts let the enclosing group restore its suspended caller.
 namespace ViveProofs.Renderer.Views.Region
 
 open Vive Core Reference
-open Native.ViewC.Region (localOp Target)
+open Native.ViewC.Region (localOp CheckedBody cycle)
 open Native.ViewC.Group (StagedPath Member)
 open Provider (Step Execution)
 open Machine (Frame Next)
 open C.Views.Ambient (Services)
 variable {pc : Nat} {initial : Slots} {p : Checked} {q : CheckedProc} {policy : RunPolicy} {env : Services σ}
-variable {f : Member p ds} {e : C.Views.Region.Entry u f.worker.name} {registry : Native.ViewC.Foreign.Catalog}
+variable {f : Member p ds} {r : C.Views.Region.Routine} {registry : Native.ViewC.Foreign.Catalog}
 
 private theorem regular {op : Op} (good : localOp op) (ins : q.code[pc]? = some (.step op y n))
     (effect : runOp policy s m op = .ok out) :
@@ -52,7 +52,7 @@ def Tracks (P : Nat → Slots → Prop) (q : CheckedProc) : Next → Prop
   | .next frame_ ks _ => Located P q frame_ ks
   | .stop r _ => Returned P q r
 
-variable (t : Target f e) (typed : Core.Typing.WellTyped p root notes)
+variable (t : CheckedBody f r) (typed : Core.Typing.WellTyped p root notes)
   (control : Typed.Dispatch p root notes) (concrete : Typed.Instantiated p root notes)
 include t typed control concrete
 
@@ -86,7 +86,7 @@ private theorem tracks (cur : Position p root notes policy f.proc initial pc s)
     · obtain ⟨out,ran,act⟩ := activeStep (m := m) (local_atom primitive) typed control cur.typed hit
       rw [actual (regular primitive hit ran) h]
       exact ⟨_,_,rfl,rfl,act,.op cur.history hit ran⟩
-    let code := t.source.code
+    let code := cycle t.body
     have found : p.findProc? code.key = some code.callee := by
       have selected := code.resolved
       unfold Machine.findProc at selected

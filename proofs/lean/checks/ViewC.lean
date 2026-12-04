@@ -596,4 +596,7 @@ run_cmd
     let wrong := active.unit.definitions.map (·.replace "[e20] =" "[e11] =")
     if (verify {active.unit with definitions := wrong}).isOk then
       throwError "accepted the sample index as the output row"
+    for fast in [false,true] do
+      let chosen := Vive.Compiler.Rendered.Views.Arithmetic.emit true (some fast) (.ok prod)
+      let _ ← IO.ofExcept (Vive.Compiler.Rendered.Views.Region.read r p lower.graph name chosen (Vive.Compiler.Optimization.choices lower))
 

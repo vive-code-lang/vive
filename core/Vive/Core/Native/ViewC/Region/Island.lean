@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ViewC.Region.Binding
+import Vive.Core.Native.ViewC.Region.Body
 import Vive.Core.Native.ViewC.Providers.Protocol
 import Vive.C.Views.Region.Program
 
@@ -15,12 +15,12 @@ support composing its verified summary with the saved caller.
 
 namespace Vive.Core.Native.ViewC.Region
 
-open C.Views.Region (Kernel Entry)
+open C.Views.Region (Kernel Routine Routed)
 open ViewC.Group (Member)
 open Reference.Ambient.Region (Plan Code)
 
 def localOp : Op → Bool
-  | .set .. | .bin .. | .drop .. | .byteLoad .. | .scalar .. | .cmp .. => true
+  | .set .. | .bin .. | .drop .. | .byteLoad .. | .byteStore .. | .scalar .. | .cmp .. => true
   | _ => false
 
 def internal (key : String) (i : Instr) : Prop :=
@@ -49,31 +49,41 @@ def Ready (f : Member p ds) (k : Kernel) : Prop :=
 
 instance : Decidable (Ready f k) := by unfold Ready; infer_instance
 
-structure Target (f : Member p ds) (e : Entry u f.worker.name) where
-  source : Accelerated p f.proc e.kernel
-  original : e.binding.sections.ordinary = f.definition.text
+def homes (f : Member p ds) : Routine → Prop
+  | .reduce k => Ready f k
+  | .rows _ =>
+    C.Views.word32 f.worker.vars 4 = false ∧ (f.worker.vars[1]?).map (·.mode.kind) = some (.bytes true)
+
+instance : Decidable (homes f r) := by cases r <;> unfold homes <;> infer_instance
+
+structure CheckedBody (f : Member p ds) (r : Routine) where
+  body : Body p f.proc r
+  valid : r.valid
+  isolated : island f.proc (cycle body).key
+  declared : FloatingC.Hosted.Declared p (cycle body).callee.decl
+  slots : homes f r
+
+structure Target (f : Member p ds) (e : Routed u f.worker.name) extends CheckedBody f e.routine where
+  original : e.binding.ordinary = f.definition.text
   direct : f.definition.func.forward.isNone
   formals : e.binding.params = f.worker.params
-  isolated : island f.proc source.code.key
-  declared : FloatingC.Hosted.Declared p source.code.callee.decl
-  slots : Ready f e.kernel
 
-def target (f : Member p ds) (e : Entry u f.worker.name) : Result (Target f e) := do
-  let some a := validate p f.proc e.kernel | throw s!"{f.key.1}: different region recipe"
-  if origin : e.binding.sections.ordinary = f.definition.text ∧ f.definition.func.forward.isNone ∧ e.binding.params = f.worker.params then
-    if ok : island f.proc a.code.key ∧ FloatingC.Hosted.Declared p a.code.callee.decl ∧ Ready f e.kernel then
-      return ⟨a,origin.1,origin.2.1,origin.2.2,ok.1,ok.2.1,ok.2.2⟩
+def target (f : Member p ds) (e : Routed u f.worker.name) : Result (Target f e) := do
+  let some a := body? p f.proc e.routine | throw s!"{f.key.1}: different region recipe"
+  if origin : e.binding.ordinary = f.definition.text ∧ f.definition.func.forward.isNone ∧ e.binding.params = f.worker.params then
+    if ok : island f.proc (cycle a).key ∧ FloatingC.Hosted.Declared p (cycle a).callee.decl ∧ homes f e.routine then
+      return ⟨⟨a,e.binding.valid,ok.1,ok.2.1,ok.2.2⟩,origin.1,origin.2.1,origin.2.2⟩
     throw s!"{f.key.1}: unsupported reduction frame"
   throw s!"{f.key.1}: different ordinary region entry"
 
 abbrev All (u : C.TranslationUnit) (fs : List (Member p ds)) :=
-  ∀ f ∈ fs, ∀ e, C.Views.Region.locate u f.worker.name = some e → Nonempty (Target f e)
+  ∀ f ∈ fs, ∀ e, C.Views.Region.route u f.worker.name = some e → Nonempty (Target f e)
 
 def check (u : C.TranslationUnit) : (fs : List (Member p ds)) → Result (PLift (All u fs))
   | [] => .ok ⟨by simp [All]⟩
   | f::rest => do
     let after ← check u rest
-    match hit : C.Views.Region.locate u f.worker.name with
+    match hit : C.Views.Region.route u f.worker.name with
     | none =>
       return ⟨by
         rintro x used e pick
