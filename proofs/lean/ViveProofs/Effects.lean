@@ -8,7 +8,7 @@ import ViveProofs.Effects.Api.Edits.Fragment
 import ViveProofs.Effects.Api.Edits.Outline.Query
 import ViveProofs.Effects.Api.Edits.Query
 import ViveProofs.Effects.Package
-import ViveProofs.Effects.Package.Allocation.Checked
+import ViveProofs.Effects.Package.Allocation.Packet
 import ViveProofs.Parser.Declarations.EffectDiagnostics
 import ViveProofs.Surface.Layout.Order.Declarations
 import ViveProofs.Surface.Layout.Order.Refusal

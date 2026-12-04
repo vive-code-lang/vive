@@ -1240,6 +1240,23 @@ words whenever the output has the declared carrier width.
 [Contract bounds](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Bounds.lean) ·
 [Physical checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Checked.lean)
 
+For a member whose exits have the parser’s name coverage,
+`Allocation.member_packet` describes the exact assembled header.
+Entry checks start at successive carrier widths. A resident loan
+uses the provider contract, an ordinary result starts after the
+inputs, and a split result supplies both constructor projections,
+their live names, and separate checks. Each projected lane points
+to a formal with its assigned name and declared carrier.
+`Packet.position` bounds every check and guard by the final
+frame size given a complete source layout. `Packet.registered`
+equates Core’s validation predicate on the corresponding
+registered contract with the structural check for the selected
+entry or exit, including noncontiguous result groups.
+[Frame and registry](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Packet.lean) ·
+[Split projections](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Branch.lean) ·
+[Payload checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Payload.lean) ·
+[Parameter offsets](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Entry.lean)
+
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on
 the supplied words. On an environment with a certified layout,
