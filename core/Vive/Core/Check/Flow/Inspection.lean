@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.MaskProof
+import Vive.Core.Check.Flow.Places
 import Vive.Core.Typing.Frame
 import Vive.Core.Result.Lists
 
@@ -58,6 +59,7 @@ def held (c : Config) (s : Live) := if c.loanStates then SlotState.hasLoan s els
 structure Inspection (c : Config) (pc : Nat) (s : Live) (op : Op) : Prop where
   accepted : ∃ out, transfer c.scope pc (held c s) s op = .ok out
   exclusive : c.loanStates → restoresOctets op = false → Protected c s op
+  places : Disjoint c s op
 
 theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .ok (a,b)) :
     Inspection c pc v.live op := by
@@ -68,8 +70,8 @@ theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .o
     funext key
     exact (inv.indexed (by assumption)).scan
   rw [same] at ok
-  refine ⟨⟨_,ok⟩,fun enabled ordinary i hi unique pair mem examined parent => ?_⟩
   obtain ⟨_,read,_⟩ := Result.bind_ok out
+  refine ⟨⟨_,ok⟩,fun enabled ordinary i hi unique pair mem examined parent => ?_,disjoint read inv.indexed⟩
   have contains := (inv.indexed enabled).exclusive.mpr ⟨i,hi,unique,parent⟩
   have no := checked_inputs read ordinary _ (input op pair mem examined)
   rw [no] at contains

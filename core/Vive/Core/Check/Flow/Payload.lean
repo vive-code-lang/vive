@@ -14,7 +14,7 @@ structure Shaped (c : Config) (s : Live) : Prop where
 
 structure Carries (c : Config) (input : Payload) : Prop where
   shape : Shaped c input.live
-  indexed : c.loanStates → input.loans.Indexed c.slots input.live
+  indexed : c.loanStates → input.loans.Indexed c.places c.slots input.live
   occupied : Agrees false input.occupancy input.live
   cleanup : Agrees true input.cleanup input.live
 
@@ -84,7 +84,7 @@ theorem promote_bits (c : Config) (ins : Instr) (input : Payload) :
   all_goals exact ⟨rfl,rfl⟩
 
 private theorem indexed_promote (ok : Carries c input) (enabled : c.loanStates) :
-    (promote c ins input).loans.Indexed c.slots (promote c ins input).live := by
+    (promote c ins input).loans.Indexed c.places c.slots (promote c ins input).live := by
   unfold promote
   repeat' split
   all_goals first | exact ok.indexed enabled | exact PlaceLoans.ofState_indexed _ _ _
