@@ -44,13 +44,58 @@ abbrev Plan := Scalar.Motion.Plan
 
 def uses (w : Worker) := w.blocks.any fun (_,b) => b matches .calculation (.batch _) | .calculation (.saved _)
 
+private abbrev Table := Std.HashMap String (List Memo)
+private abbrev Graph := Std.HashMap String Block
+
+/-- Propagate the initial equations along control-flow edges. When
+    two arms update the same induction variable, each starts from
+    the equations at the branch. The latch must independently
+    reestablish the equations at its continuation. -/
+private def visit (vars : Vars) (rows : Graph) (scope : String) (initial : List Memo) :
+    Nat → String → List Memo → Table → Table
+  | 0,_,_,seen => seen
+  | fuel+1,label,saved,seen => Id.run do
+    unless label.startsWith (scope ++ "_motion_") && !seen.contains label do return seen
+    let some raw := rows[label]? | return seen
+    let next := match raw with
+      | .calculation (.batch _) => initial
+      | .assign .. => saved.map fun m => (Scalar.Motion.rebase? (address vars) {saved} (outline raw) m).getD m
+      | _ => saved
+    return raw.targets.foldl (fun t k => visit vars rows scope initial fuel k next t) (seen.insert label saved)
+
+private def locations (w : Worker) : Table := Id.run do
+  let index : Graph := .ofList w.blocks
+  let mut out : Table := {}
+  for (_,b) in w.blocks do
+    if let .calculation (.batch first) := b then
+      if first.start && first.target.startsWith (first.scope ++ "_motion_") then
+        let entries := first.writes.filterMap (Scalar.Motion.Memo.read ·.action)
+        out := visit w.vars index first.scope entries w.blocks.length first.target entries out
+  return out
+
+def empty : Plan := { keys := [], need := fun _ => {}, label := id }
+
 def propose (w : Worker) : Plan :=
   if uses w then
     let body := skeleton w
-    Scalar.Motion.propose body body
-  else { keys := [], need := fun _ => {}, label := id }
+    let p := Scalar.Motion.propose body body
+    let sites := locations w
+    { p with need := fun label =>
+        let prev := p.need label
+        match sites[label]? with
+        | some rows => {prev with saved := rows ++ prev.saved.filter Memo.direct}
+        | none => prev }
+  else empty
 
 abbrev ordinary (vars : Vars) (p : Place) := (word? vars p).isSome ∧ ordinal p = none
+
+def Fits (vars : Vars) : Scalar.Object → Prop
+  | .outer p => ordinary vars p
+  | .temp _ => False
+
+instance : Decidable (Fits vars o) := by cases o <;> unfold Fits <;> infer_instance
+
+abbrev Primary (vars : Vars) (term : Expr) := ∀ o ∈ Scalar.Scoped.references term, Fits vars o
 
 def produces (vars : Vars) (p : Place) : Block → Prop
   | .assign dst .. => dst = p ∧ ordinary vars p
@@ -59,9 +104,13 @@ def produces (vars : Vars) (p : Place) : Block → Prop
 
 instance : Decidable (produces vars p b) := by unfold produces; split <;> infer_instance
 
+abbrev Computable (vars : Vars) (n : Need) (p : Place) (e : Expr) :=
+  ordinary vars p ∧ p ∈ n.cells ∧ Primary vars e ∧ (Scalar.Motion.Formula.read e).isSome ∧
+    Scalar.Motion.sources e ⊆ n.cells
+
 def creates (vars : Vars) (n : Need) (m : Memo) : Block → Prop
   | .assign p e next =>
-    ordinary vars p ∧ Scalar.Action.assign (.outer p) e = Scalar.Motion.bump p ((Scalar.Motion.amount? (.assign (.outer p) e)).getD 0) ∧
+    Computable vars n p e ∧
       Scalar.Motion.Renews (address vars) (transfer p e next) n m
   | .calculation (.saved u) => ordinary vars u.dst ∧ (ordinal u.key).isSome ∧ m = Scalar.Motion.Memo.copy u.key u.dst
   | _ => False

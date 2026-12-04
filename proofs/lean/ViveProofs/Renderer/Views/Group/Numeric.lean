@@ -41,7 +41,8 @@ theorem numerical (typed : Core.Typing.WellTyped p root notes)
     | refuse check run =>
       have next : Current im notes policy scope m f start n s c (ViewC.Numeric.refusal form) :=
         ⟨cur.member, gates (edge.2 check), cur.received, no check, act, path,
-          Loans.stay fetch (edge.2 check) cur.pins, cur.normalized, cur.storage, cur.permits,cur.advanceOrdinal fetch (edge.2 check) simple (.op site raw)⟩
+          Loans.stay fetch (edge.2 check) cur.pins, cur.normalized, cur.storage, cur.permits,cur.advanceOrdinal fetch (edge.2 check) simple (.op site raw),
+          Numeric.record cur.memos f.motion.accepted fetch parsed run (edge.2 check) (Motion.stay _ _ _)⟩
       refine ⟨_,Library.advance_step site raw,?_⟩
       rw [Numeric.dispatch parsed fetch run]
       exact .next next stack edits
@@ -51,7 +52,8 @@ theorem numerical (typed : Core.Typing.WellTyped p root notes)
         Loans.update fetch edge.1 cur.pins (Numeric.touched parsed pos) (by simp)
       have next : Current im notes policy scope m f start y (s.set! d (some v)) out form.next :=
         ⟨cur.member,gates edge.1,cur.received,yes,act,path,pinned,C.Views.Normalized.put cur.normalized put,
-          cur.storage.updated (number_bound pos) enc,fun r i h => cur.permits r i ((Effects.assign (m:=m) d word).permits r i h),cur.advanceOrdinal fetch edge.1 simple (.op site raw)⟩
+          cur.storage.updated (number_bound pos) enc,fun r i h => cur.permits r i ((Effects.assign (m:=m) d word).permits r i h),cur.advanceOrdinal fetch edge.1 simple (.op site raw),
+          Numeric.record cur.memos f.motion.accepted fetch parsed run edge.1 (Motion.changed (Numeric.touched parsed pos))⟩
       refine ⟨_,Library.advance_step site raw,?_⟩
       rw [Numeric.dispatch parsed fetch run]
       exact .next next stack edits

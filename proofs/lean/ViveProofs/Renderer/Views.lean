@@ -148,6 +148,15 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     span check bounds the complete field. An early exit ends the
     captured path. Each re-entry captures fresh operands.
 
+    [Loop motion](Views/Group/Motion.lean) follows the private word
+    declarations of each physical traversal. A batch establishes
+    equations between cached words and ordinary objects. The proof
+    updates affine offsets when a base or its cache advances, and
+    carries equations through assignments and nested calls. Each
+    reload computes the source instruction's required expression.
+    The public wrapper proofs include these traversals under the
+    selected optimization profile.
+
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
     observations, accounting for publication into each word result
