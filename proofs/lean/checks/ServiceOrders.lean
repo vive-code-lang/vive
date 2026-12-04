@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Service.Worker.Schedules
+import Vive.C.Service.Runtime
 import ViveProofs.Concurrency.Communication.Service
 
 /-! A transaction waits for a word from a nested publisher. The
@@ -116,6 +117,12 @@ def witness : Result (PLift Disagreement) :=
       throw "unexpected nested allocation identities"
 
 end NativeBankOrder
+
+run_cmd
+  let channel ← IO.FS.readFile "../../core/runtime/channel.h"
+  let publication ← IO.FS.readFile "../../core/runtime/publication.h"
+  for mode in [false,true] do
+    discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
 
 private def native (files : Vive.Source.Files) : IO Unit := do
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
