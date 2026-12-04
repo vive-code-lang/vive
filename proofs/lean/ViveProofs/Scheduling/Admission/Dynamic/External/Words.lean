@@ -41,7 +41,7 @@ theorem issued (frames : Catalog) (service : Service σ) :
     | mk r state =>
       cases r <;> simp [delivered,commit,res,and_assoc,eq_comm,and_comm]
 
-private theorem ok (frames : Catalog) (service : Service σ) : (poll frames service leaf args m h).isOk := by
+theorem ok (frames : Catalog) (service : Service σ) : (poll frames service leaf args m h).isOk := by
   cases leaf <;> try rfl
   case external sym => simp only [poll]; cases frames sym <;> rfl
 
