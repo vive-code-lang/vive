@@ -40,6 +40,19 @@ structure Link (caller : Proc) (src out : Line) where
 theorem Link.direct (l : Link caller src out) (h : Direct src) : Direct out :=
   l.lowered.direct (l.renamed.direct h)
 
+theorem Link.original (l : Link caller src dst) (read : src.content.call? = .ok (some inv)) :
+    ∃ v, dst.content.call? = .ok (some v) ∧ v.edge = inv.edge ∧ v.binding.grants = inv.binding.grants := by
+  obtain ⟨pre,rel,step_⟩ := l
+  obtain ⟨pending,got,bound,edge⟩ := rel.forward read
+  have grants := congrArg Vive.Source.Call.grants bound
+  cases step_ with
+  | same => exact ⟨pending,got,edge.symm,grants.symm⟩
+  | @send _ _ key _ _ s =>
+    have e := Option.some.inj (Except.ok.inj (got.symm.trans s.read))
+    rw [e] at edge grants
+    have entered := congrArg Line.content s.issued
+    exact ⟨Children.rewrite s.inv key s.args,by rw [entered]; rfl,edge.symm,grants.symm⟩
+
 theorem Link.location (l : Link caller src out) : out.location = src.location := by
   have same := congrArg Line.location l.renamed.sameLine
   exact l.lowered.location.trans same

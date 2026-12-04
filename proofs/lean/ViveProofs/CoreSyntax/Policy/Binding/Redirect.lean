@@ -51,6 +51,37 @@ theorem Rekey.direct (r : Rekey a b) (plain : Direct a) : Direct b := by
 
 theorem Rekey.sameLine (r : Rekey a b) : metadata b = metadata a := by cases r <;> rfl
 
+theorem called (ok : ln.content.call? = .ok (some inv)) : Direct ln := by
+  cases h : ln.content with
+  | invoke c => exact .call h
+  | supplied _ => rw [h] at ok; cases Except.ok.inj ok
+  | text ws =>
+    rw [h] at ok
+    obtain ⟨_,shape,_⟩ := Call.call_iff.mp ok
+    exact .text (by rw [h,shape])
+
+private theorem application (ok : (Instruction.text ("call"::a::args)).call? = .ok (some inv)) (b) :
+    (Instruction.text ("call"::b::args)).call? = .ok (some {inv with target := b}) := by
+  obtain ⟨ws,shape,ok,bind_⟩ := Call.call_iff.mp ok
+  have tail_ := (List.cons.inj (List.cons.inj shape).2).2
+  exact Call.call_iff.mpr ⟨ws,by rw [tail_],ok,bind_⟩
+
+theorem Rekey.forward (r : Rekey a b) (read : a.content.call? = .ok (some c)) :
+    ∃ inv, b.content.call? = .ok (some inv) ∧ c.binding = inv.binding ∧ c.edge = inv.edge := by
+  cases r with
+  | same => exact ⟨c,read,rfl,rfl⟩
+  | @changed key => cases called read with
+    | @call sent eq =>
+      rw [eq] at read
+      cases Option.some.inj (Except.ok.inj read)
+      rw [structured eq]
+      exact ⟨{c with target := target key c.target},rfl,rfl,rfl⟩
+    | text eq =>
+      obtain ⟨name,place⟩ := text key eq
+      rw [eq] at read
+      rw [place]
+      exact ⟨{c with target := name},application read name,rfl,rfl⟩
+
 theorem Rekey.original (r : Rekey a b) (plain : Direct a) (got : b.content.call? = .ok (some inv)) :
     ∃ c, a.content.call? = .ok (some c) ∧ c.binding = inv.binding ∧ c.edge = inv.edge := by
   cases r with
@@ -63,10 +94,7 @@ theorem Rekey.original (r : Rekey a b) (plain : Direct a) (got : b.content.call?
     | @text name args eq =>
       obtain ⟨_,prior⟩ := text key eq
       rw [prior] at got
-      obtain ⟨ws,shape,ok,bind_⟩ := Call.call_iff.mp got
-      have tail_ := (List.cons.inj (List.cons.inj shape).2).2
-      refine ⟨{inv with target := name},?_,rfl,rfl⟩
       rw [eq]
-      exact Call.call_iff.mpr ⟨ws,by rw [tail_],ok,bind_⟩
+      exact ⟨{inv with target := name},application got name,rfl,rfl⟩
 
 end ViveProofs.CoreSyntax.Policy.Binding
