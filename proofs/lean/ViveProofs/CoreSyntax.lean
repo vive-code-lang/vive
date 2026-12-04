@@ -274,6 +274,13 @@ the parent and child descriptors, permissions, interval and
 optional indexed series. The lexical proofs recover a `Form`
 under `Names`.
 
+`StorageOp.Fields.route_iff` identifies the complete visibility-checked
+member path and its emitted ordinals. `StorageOp.Object.select_iff`
+relates the compiler’s projected window to matching paths in the
+nominal type and physical object layout. `Object.frontend_iff` derives
+the extent bound from accepted record declarations. `Object.admitted_law`
+gives the storage law for every object made in that environment.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
