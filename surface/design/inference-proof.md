@@ -917,6 +917,20 @@ domains, resources, records and sums. These facts eliminate possible
 collisions with the ordinary shared member.
 [Physical origin](../../proofs/lean/ViveProofs/Effects/Package/Grants/Origin.lean)
 
+`Grants.input_grants` proves that every checked body at a public
+shared symbol carries the logical header’s spawn permission.
+The symbol requires spawn transitively exactly when the header
+permits it. This covers arbitrary chains of public forwarding
+declarations, private implementations paired with a header, and
+the source stubs of external callees. The proof derives the table
+entry at each hop from the actual file and registry. All checked
+rows sharing a physical name have the same reported permission.
+`Grants.index_grants` gives the reported mask directly in the
+compiler’s retained source index.
+[Physical table](../../proofs/lean/ViveProofs/Effects/Package/Grants/Agreement.lean) ·
+[Checked permission](../../proofs/lean/ViveProofs/Effects/Package/Grants/Pipeline.lean) ·
+[Retained index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Index.lean)
+
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
 and `a` keep their own names in either manifest order.

@@ -47,7 +47,7 @@ theorem routes (found : (src.imports d).routes n = some q) : ((relink src dst).i
 theorem agrees (a : Agreement ((relink src dst).imports d) p policy oracle calls r env) :
     Agreement (src.imports d) p policy oracle calls r env := by
   have lookup := ok.service closed d
-  exact ⟨fun e => a.exits (lookup ▸ e),a.native,fun h => a.routes (ok.routes h),a.launch,a.access,a.runs,
+  exact ⟨fun e => a.exits (lookup ▸ e),a.native,fun h => a.routes (ok.routes h),a.launch,a.controller,a.access,a.runs,
     fun e => a.produce (lookup ▸ e),fun e => a.observe (lookup ▸ e)⟩
 
 theorem allows (d : Borrowed.Definition) : (src.imports d).Allows roots = ((relink src dst).imports d).Allows roots := by

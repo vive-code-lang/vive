@@ -35,7 +35,7 @@ private abbrev plain (p : Borrowed.Program) := p.on (.host false (Provider.close
 
 private theorem project (p : Borrowed.Program) :
     dispatch (plain p) i r args (x,()) c (y,()) ↔ dispatch p i r args x c y := by
-  cases r <;> simp [dispatch,replies,Borrowed.Program.reply,Borrowed.Program.on,plain,start,Borrowed.Channel.perform,Prod.ext_iff]
+  cases r <;> simp [dispatch,replies,Borrowed.Program.reply,Borrowed.Program.on,plain,start,Borrowed.Channel.perform,Launch.provider,Launch.direct,Prod.ext_iff]
 
 private theorem lift (p : Borrowed.Program) : Maps (dispatch p) (dispatch (plain p)) (fun x => (x,())) :=
   fun _ {_ _ _ _ _} ok => (project p).mpr ok
