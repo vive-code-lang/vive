@@ -25,6 +25,24 @@ def account (l : Ledger) (delta : Nat) (answer : Answer) : Ledger :=
     held := if answer.published.isSome then l.held+delta else l.held
     events := answer.request.elim l.events fun r => l.events.push (.resize r)}
 
+def credit (l : Ledger) (returned : Nat) := {l with held := l.held-returned}
+
+def shrink (api : Library) (alloc : Allocator) (book : Ledger) (cells : Cells)
+    (src : Nat) (floor : Vive.Core.IR.Arg) (yes no : String) : Option (Point × Ledger) := do
+  let b ← fetch cells src
+  let n ← Body.word cells floor
+  let size := Resources.Contraction.target b.storage n
+  let outcome ← api.shrink (provider alloc book size) b.storage n
+  let publish (s : Storage) := Point.mk yes (Body.put cells src (.vector {b with storage := s}))
+  match outcome with
+  | .retained => return (⟨yes,cells⟩,book)
+  | .cleared r a => return (publish r,Resources.freeStorage book a)
+  | .relocated answer =>
+    let charged := account book size answer
+    match answer.published with
+    | none => return (⟨no,cells⟩,charged)
+    | some r => return (publish r,credit charged b.storage.capacity)
+
 def finish (api : Library) (l : Ledger) (s : Cells) (src : Nat) (next : String) : Option (Point × Ledger) := do
   let (r,allocation) ← api.drop (← fetch s src).storage
   return (⟨next,Body.put s src (.vector ⟨r,#[]⟩)⟩,Resources.freeStorage l allocation)
@@ -38,6 +56,7 @@ def Operation.execute (api : Library) (alloc : Allocator) (l : Ledger) (s : Cell
     match answer.published with
     | none => return (⟨no,s⟩,book)
     | some r => return (⟨yes,Body.put s dst (.vector ⟨r,#[]⟩)⟩,book)
+  | .shrink dst n yes no => Vectors.shrink api alloc l s dst n yes no
   | .reserve dst count yes no => do
     let b ← fetch s dst
     let n ← Body.word s count

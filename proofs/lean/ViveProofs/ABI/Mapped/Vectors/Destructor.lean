@@ -40,7 +40,7 @@ theorem linked_drop (member : w ∈ im.selected.body.cert.workers)
     (Callee.mk "vv_buffer" (some symbol)).link im.product.unit.declarations header observe (payload b) book =
       some (payload ⟨b.storage.cleared,#[]⟩,freeStorage book b.storage.allocation) := by
   have body := issued_drop im member call
-  simp only [Callee.link,rt.owners.read,rt.frees.parsed,Header.links,Option.bind_eq_bind,Option.bind,Callee.invoke,Callee.plan,body]
+  simp only [Callee.link,rt.owners.read,rt.vectors.frees.parsed,Header.links,Option.bind_eq_bind,Option.bind,Callee.invoke,Callee.plan,body]
   exact destroys _ book b live
 
 end ViveProofs.ABI.Mapped.Vectors

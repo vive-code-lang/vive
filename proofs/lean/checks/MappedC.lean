@@ -235,6 +235,7 @@ run_cmd
       ("bench/resource/fault-stack/frame-occupancy.vive","observe_transfer"),
       ("tests/integration/checked_optimizer/accesses.vive","repainted"),
       ("design/read-span.vive","query"),
+      ("bench/buffer-shrink/budget.vive","budget"),
       ("bench/resource/fault-stack/returns.vive","main")] do
     let files ← Vive.Source.load ("../../core/" ++ file)
     let proof ← IO.ofExcept (Owners.Words.verifyFiles files name)

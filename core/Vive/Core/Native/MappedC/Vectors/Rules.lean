@@ -32,6 +32,9 @@ instance : Decidable (takes w pc i d y) := by unfold takes; infer_instance
 inductive Rule (w : Context) (pc : Nat) : Instr → Action → Prop where
   | init (arg : hasWord (w.row pc) x) (dest : gives w pc d y .vector) (fail : w.next n (w.row pc)) :
       Rule w pc (.step (.init d x) y n) (.init d x (C.label y) (C.label n))
+  | shrink (live : (d,.vector) ∈ w.row pc) (arg : hasWord (w.row pc) x)
+      (dest : gives w pc d y .vector) (fail : w.next n (w.row pc)) :
+      Rule w pc (.step (.shrinkTo d x) y n) (.shrink d x (C.label y) (C.label n))
   | reserve (live : (d,.vector) ∈ w.row pc) (arg : hasWord (w.row pc) x)
       (dest : gives w pc d y .vector) (fail : w.next n (w.row pc)) :
       Rule w pc (.step (.reserve d x) y n) (.reserve d x (C.label y) (C.label n))
@@ -52,6 +55,10 @@ def inspect (w : Context) (pc : Nat) (i : Instr) (op : Action) : Option (PLift (
     if h : op = .init d x (C.label y) (C.label n) ∧ hasWord (w.row pc) x ∧
         gives w pc d y .vector ∧ w.next n (w.row pc) then
       some ⟨h.1.symm ▸ .init h.2.1 h.2.2.1 h.2.2.2⟩ else none
+  | .step (.shrinkTo d x) y n =>
+    if h : op = .shrink d x (C.label y) (C.label n) ∧ (d,.vector) ∈ w.row pc ∧
+        hasWord (w.row pc) x ∧ gives w pc d y .vector ∧ w.next n (w.row pc) then
+      some ⟨h.1.symm ▸ .shrink h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩ else none
   | .step (.reserve d x) y n =>
     if h : op = .reserve d x (C.label y) (C.label n) ∧ (d,.vector) ∈ w.row pc ∧
         hasWord (w.row pc) x ∧ gives w pc d y .vector ∧ w.next n (w.row pc) then
