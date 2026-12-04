@@ -37,7 +37,8 @@ theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : Block} (
 theorem direct {get : C.Views.Program.Resolver} {w : Worker} (run_ : w.fetch l = some b) (h : plain b) :
     C.Views.Program.advance get w ⟨l,c,heap⟩ ls = C.Views.Program.ordinary get w ⟨l,c,heap⟩ ls := by
   rw [C.Views.Program.advance,run_]
-  cases b <;> first | rfl | contradiction
+  cases b <;> try {first | rfl | contradiction}
+  case calculation d => cases d <;> first | rfl | contradiction
 
 abbrev Advances (_cur : Current im notes policy scope m f start pc s c loc mode)
     (_stack : Stack im notes policy scope m f start ks ls)
@@ -65,7 +66,7 @@ theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBlock) (sa
   have pinned := Loans.changed fetch edge cur.pins (Member.anchors fetch) upd
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out physical mode :=
     ⟨cur.member,continueAt cur.gates fetch eval,cur.received,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h),
-      cur.advanceOrdinal fetch edge (Renderer.Views.Ordinal.primitive eval) edge_⟩
+      cur.advanceOrdinal fetch edge (Renderer.Views.Ordinal.primitive eval) edge_,cur.written fetch eval⟩
   refine ⟨_,go,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
