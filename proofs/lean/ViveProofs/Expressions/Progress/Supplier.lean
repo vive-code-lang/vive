@@ -49,7 +49,9 @@ noncomputable def single {oracle : Provider.Oracle σ} (fixed : Provider.Functio
   let ch := Channel.host enabled oracle
   let available (f : HostFrame) args m (v : Option Lexical.Packet × ch.carrier) := ch.external f args m v.1 v.2
   let choose f args m := if h : ∃ v, available f args m v then some h.choose else none
-  refine ⟨choose,?_⟩
+  refine {send := choose, propose := fun b x => some (Lexical.Task.answer b,x)
+          admitted := by simp [Channel.host,Lexical.Launch.provider,Lexical.Launch.direct,eq_comm]
+          received := ?_}
   intro f args m v z
   unfold choose
   split

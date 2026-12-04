@@ -34,7 +34,7 @@ theorem reply_keep :
   apply propext
   cases key with
   | foreign => simp [reply,Channel.host,Channel.closed,keepHost]
-  | launch => simp [reply,on,keepHost,and_assoc]
+  | launch => simp [reply,on,keepHost,Launch.provider,Launch.direct,and_assoc]
   | procedure =>
     constructor
     · rintro ⟨n,f,args,res,seen,ok,ls,run,e⟩
