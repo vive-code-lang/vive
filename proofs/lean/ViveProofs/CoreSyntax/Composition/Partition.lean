@@ -17,6 +17,7 @@ def classify (s : String) : Kind :=
   else match words false s with
     | "private"::"asm"::_ => .assembly
     | "table"::_ | "private"::"table"::_ => .table
+    | "map"::_ | "private"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ => .fragment
     | "static"::"for"::_ => .static_

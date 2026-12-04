@@ -3,6 +3,7 @@ import Vive.C.Objects.Group.Program
 import Vive.Core.Native.ObjectC.Machine.Image
 import Vive.Core.Native.ObjectC.Machine.Declarations
 import Vive.Core.Native.ObjectC.Group.Protection
+import Vive.Core.Native.ObjectC.Partition.Plan
 
 namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
@@ -22,6 +23,7 @@ structure Member (p : Checked) (u : C.TranslationUnit) where
   layout : Machine.layout proc worker
   types : Machine.Declared p.records proc worker
   anchors : Plan
+  aliases : Partition.Plan
   body : Typing.body proc
   callback : proc.decl.callback.isNone
 
@@ -30,7 +32,7 @@ def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Inde
   | some q,some w =>
     if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
       let decl ← (Machine.types p.records q w).mapError (·.reason)
-      return ⟨key,q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q,ok.2.1,ok.2.2⟩
+      return ⟨key,q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q,Partition.discover q (Machine.scope q p.records w),ok.2.1,ok.2.2⟩
     else throw s!"{key.1}: C worker entry or local declarations differ"
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
@@ -102,7 +104,7 @@ def edge (site : Invocation) (xs : List Nat) (y n : Nat) : Result (Edge caller c
 
 def Edge.permits {f g : Member p u} {inv : C.Objects.Group.Invocation} (e : Edge f g req inv xs y n) (pc : Nat) :=
   available (f.scope req) (guards f.anchors pc) e.plan ∧
-    ∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)
+    (∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)) ∧ Partition.outside f.aliases pc y n
 
 instance {f g : Member p u} {inv : C.Objects.Group.Invocation} {e : Edge f g req inv xs y n} : Decidable (e.permits pc) := by
   unfold Edge.permits; infer_instance

@@ -63,10 +63,6 @@ private def window (ts : Tokens) : Option (Window × Tokens) := do
 private def literal (pointer : Bool) (ts : Tokens) : Option (Operand × Tokens) := do
   let .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts := ts | none
   match ty with
-  | "uint64_t" =>
-    guard pointer
-    let (.load (.outer p), .symbol "}" :: tail) ← primary ts | none
-    return (.copy p,tail)
   | "vv_bytes" =>
     if let some (place,tail) := readOnly ts then return (.borrow pointer place,tail)
     let (w,tail) ← window ts
@@ -77,7 +73,8 @@ private def literal (pointer : Bool) (ts : Tokens) : Option (Operand × Tokens) 
   | _ => none
 
 def operand : Tokens → Option (Operand × Tokens)
-  | .name "vv_arg_address" :: .symbol "(" :: ts => do
+  | full@(.name "vv_arg_address" :: .symbol "(" :: ts) => do
+    if let some (.u64,p,tail) := Scalar.Parser.wordTemporary full then return (.copy p,tail)
     let (value, .symbol ")" :: rest) ← literal true ts | none
     return (value,rest)
   | ts => literal false ts <|> (Scalar.Parser.actual ts).map fun (var,tail) => (.actual var,tail)

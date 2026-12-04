@@ -637,6 +637,73 @@ on both sides of the permutation.
 [Written signatures](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Explicit.lean) ·
 [Permutation theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Order.lean)
 
+### The table returned by elaboration
+
+A successful `checkPrepared` publishes a unique assignment of types
+to the signature table in the ordinary profile. `Output.unique`
+characterizes all worlds that meet the initial source contracts and
+type every procedure. Such a world is exactly `Output.ofEnv out.types`,
+which reads the ordered input types and the result from each actual
+output signature. This equality includes inherited declarations.
+The returned functions correspond in order to the original source
+declarations and paths, with the same parameter labels. Each output
+position has a type exactly when the joint source judgment forces
+that type. `Output.Exact.body` gives a derivation of each returned
+body with its own parameters, its emitted result and the returned
+procedure table. The derivation's operand requirements are all
+permitted by the input type declarations.
+
+The proof establishes that the supported syntax generates zero
+specialization requests. The instance queue therefore stops at
+the input rows. Its subsequent emission and solver lookups preserve
+all models of the closed store, including across path compression.
+`Output.frontend` carries the signature and body result through
+effect admission and ownership annotations for a successful
+`Frontend.admit` on the ordinary path. Its profile is on the
+linked units and the environment entering `checkPrepared`. The
+success equivalence in `Setup.inferred_iff` ends at constraint
+closure. Finalization also reads the local site types, evaluates
+constants and applies the remaining program policies.
+[Read-only solver operations](../../proofs/lean/ViveProofs/Inference/Bodies/Output/ReadOnly.lean) ·
+[Specialization queue](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Requests.lean) ·
+[Emitted positions](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Emitted.lean) ·
+[Table uniqueness](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Table.lean) ·
+[Checked bodies](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Body.lean) ·
+[Frontend admission](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Frontend.lean)
+
+### Deriving private discovery from the ordinary body judgment
+
+`Declarations.Joint` chooses types for the source signature positions,
+requires the written annotations to hold, and types each body with
+those signatures. In the shared grammar, calls have unambiguous
+procedure heads. `Declarations.value` equates the lexical expression
+typing, with its operand requests erased, to the type equations used
+in private discovery. The block proof transports the lexical
+freshness, annotation validity and terminal return of a derivation
+to another family satisfying those equations. Given one joint
+typing, `Declarations.models` identifies the entire solution set
+of the private worklist's equations with the families from
+`Declarations.Joint`.
+
+`Declarations.discovery` characterizes each early answer as a written
+annotation or an eligible omitted input or result shared by every
+joint typing. `Declarations.conservative` proves that installing these
+answers preserves all joint typings and their demands. Consequently
+`Declarations.complete` obtains a successful shared solve and every
+principal position from legal headers and an admissible source typing.
+It derives the worklist's compatibility and recognition premises from
+that typing. The source profile requires distinct names, shared syntax,
+ordinary proposed types, copyable arguments and ready header policies.
+Given a compatible typing in this profile, `Declarations.frontend`
+identifies the table returned by a successful ordinary frontend using
+only the written signatures and the lexical body judgment.
+[Expression equivalence](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Value.lean) ·
+[Block transport](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Block.lean) ·
+[Joint families](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Source.lean) ·
+[Worklist model](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Derivation.lean) ·
+[Conservativity](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Conservative.lean) ·
+[Elaboration theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Inference.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
@@ -916,6 +983,20 @@ reserve their scheme names and the type supplement contains only
 domains, resources, records and sums. These facts eliminate possible
 collisions with the ordinary shared member.
 [Physical origin](../../proofs/lean/ViveProofs/Effects/Package/Grants/Origin.lean)
+
+`Grants.input_grants` proves that every checked body at a public
+shared symbol carries the logical header’s spawn permission.
+The symbol requires spawn transitively exactly when the header
+permits it. This covers arbitrary chains of public forwarding
+declarations, private implementations paired with a header, and
+the source stubs of external callees. The proof derives the table
+entry at each hop from the actual file and registry. All checked
+rows sharing a physical name have the same reported permission.
+`Grants.index_grants` gives the reported mask directly in the
+compiler’s retained source index.
+[Physical table](../../proofs/lean/ViveProofs/Effects/Package/Grants/Agreement.lean) ·
+[Checked permission](../../proofs/lean/ViveProofs/Effects/Package/Grants/Pipeline.lean) ·
+[Retained index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Index.lean)
 
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`

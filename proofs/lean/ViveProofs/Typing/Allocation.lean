@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Allocation.Producer
 import Vive.Core.SSA.Build
 import Vive.Core.Check.Refusals
 import Vive.Core.Typing.Frame
@@ -80,9 +81,7 @@ theorem canTakeFailure_eq (r : ReadMap) (op : Op) :
 
 theorem map_call (r : ReadMap) :
     r.operation (.call n ts args ws) = .call n ts args
-      (ws.map fun w => {w with start := r.argument w.start, count := r.argument w.count}) := by
-  simp [ReadMap.operation, ReadMap.operand, Operation.mapOperands, Operation.traverse, Id.run, List.mapM_id]
-  exact List.map_id _
+      (ws.map fun w => {w with start := r.argument w.start, count := r.argument w.count}) := r.call
 
 theorem mayRefuse_eq (d : Proc) (r : ReadMap) (op : Op) :
     d.mayRefuse quiet pc (r.operation op) = d.mayRefuse quiet pc op := by

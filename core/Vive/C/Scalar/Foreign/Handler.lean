@@ -56,12 +56,15 @@ def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Opti
 
 private def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
 
-def read (text : String) : Option Handler := do
+def readWith (signature : Tokens → Option (String × List V × Tokens))
+    (operands : List V → List Actual → Option (List Variable × List Actual))
+    (text : String) : Option (List V × Handler) := do
   let .name "static" :: .name "inline" :: ts ← Lexer.functionTokens (text.replace annotation " ") | none
-  let (name,params,.symbol "{" :: ts) ← Scalar.Parser.boolSignature .restricted ts | none
+  let (name,formals,.symbol "{" :: ts) ← signature ts | none
   let (locals,ts) := Scalar.Parser.localDecls ts
   let .name "bool" :: .name status :: .symbol "=" :: ts := ts | none
   let (symbol,args,.symbol ";" :: ts) ← Scalar.Parser.callHead ts | none
+  let (params,args) ← operands formals args
   let vars := params ++ locals
   guard (Lexer.identifier status && vars.all (·.ty == .u64))
   guard (status :: symbol :: vars.map Variable.name).Nodup
@@ -71,33 +74,40 @@ def read (text : String) : Option Handler := do
   let (yes,.name "else" :: ts) ← copies params args ts | none
   let (no,[.name "return",.name flag,.symbol ";",.symbol "}"]) ← copies params args ts | none
   guard (test == status && flag == status)
-  return ⟨name,params,symbol,actuals,yes,no⟩
+  return (formals,⟨name,params,symbol,actuals,yes,no⟩)
 
-private def mode : Tokens → Option (Bool × Tokens)
+def read (text : String) : Option Handler :=
+  (readWith (Scalar.Parser.boolSignature .restricted) (fun ps xs => some (ps,xs)) text).map Prod.snd
+
+def mode : Tokens → Option (Bool × Tokens)
   | .name "uint64_t" :: .symbol "*" :: ts => some (true,ts)
   | .name "uint64_t" :: ts => some (false,ts)
   | _ => none
 
-private def modes : Nat → Tokens → Option (List Bool)
+private def modes (item : Tokens → Option (α × Tokens)) : Nat → Tokens → Option (List α)
   | 0,_ => none
   | n+1,ts => do
-    let (ptr,tail) ← mode ts
+    let (ptr,tail) ← item ts
     match tail with
     | [.symbol ")",.symbol ";"] => return [ptr]
-    | .symbol "," :: ts => return ptr :: (← modes n ts)
+    | .symbol "," :: ts => return ptr :: (← modes item n ts)
     | _ => none
 
-def prototype (text symbol : String) : Option (List Bool) := do
+def prototypeWith (item : Tokens → Option (α × Tokens)) (text symbol : String) : Option (List α) := do
   let .name "extern" :: .name "bool" :: .name name :: .symbol "(" :: ts ← Lexer.tokenize text | none
   guard (symbol == name)
   if let [.name "void",.symbol ")",.symbol ";"] := ts then return []
-  modes ts.length ts
+  modes item ts.length ts
+
+def prototype := prototypeWith mode
 
 end Parser
 
-def declaration (texts : List String) (symbol : String) : Option (List Bool) :=
+def declarationWith (item : Tokens → Option (α × Tokens)) (texts : List String) (symbol : String) : Option (List α) :=
   texts.findSome? fun text => (text.splitOn "\n").findSome? fun line =>
-    if line.startsWith "extern bool " then Parser.prototype line symbol else none
+    if line.startsWith "extern bool " then Parser.prototypeWith item line symbol else none
+
+def declaration := declarationWith Parser.mode
 
 def resolve (texts : List String) (symbol : String) : Option Handler :=
   texts.findSome? fun text => (Parser.read text).filter (·.name == symbol)

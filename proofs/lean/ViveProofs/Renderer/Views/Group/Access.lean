@@ -23,11 +23,8 @@ theorem arrival (fits : Compatible p grant) : ∃ initial, Provider.Arrival p po
 
 include cur in
 private theorem shape : start.size = f.proc.decl.slots.length := by
-  rw [← cur.history.frame_size,cur.storage.width]
-  have args := congrArg List.length f.layout.2.1
-  have locals := congrArg List.length f.layout.2.2.1
-  simp only [List.length_map] at args locals
-  simp [Proc.slots,C.Scalar.Worker.vars,args,locals]
+  obtain ⟨args,ins,eq⟩ := cur.received
+  simp [eq,entrySlots,Proc.slots,ins.arity]
 
 private theorem byteStorage (h : readByteView s slot = .ok view) : Elision.Storage s slot .bytes view.length := by
   obtain ⟨v,live,ok⟩ := Result.bind_ok h
@@ -115,7 +112,7 @@ theorem narrow (hit : plan.fits pc op) : Narrow s op := by
 
 include cur stack in
 theorem guarded (h : permitted plan pc f.worker.vars op y n cond_ t (f.under loc)) (ran : runOp policy s m op = .ok effect) :
-    Follows (.byte cond_ t) f.worker.vars m c y n effect :=
+    Follows (.byte cond_ t) f.worker.vars m c y n effect (some ⟨f.worker.params.length,f.worker.vars⟩) :=
   testedByte cur.storage h.1 h.2.1 h.2.2.1 (fun omitted => positioned cur stack plan (h.2.2.2.1 omitted))
     (fun omitted => narrow cur plan (h.2.2.2.2 omitted)) ran
 
