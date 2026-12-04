@@ -487,6 +487,33 @@ shared workers keep their external ABI, even under `local`. Within the
 file, ordinary imports still apply. The setting governs generated C
 units. It does not change which workers go into an `inline` header.
 
+If scalar and vector workers need different compilation settings,
+share the list of operations and generate each group in its own
+source file. For example, put this declaration in `ops.vive`.
+
+```text
+family Declare(Table)
+  codes Table
+    columns amount:u8
+    Red 2
+    Blue 3
+  end
+```
+
+In the scalar source, write the following.
+
+```text
+import ops.vive
+instantiate Declare(ScalarOps)
+static for (member, step) in ScalarOps
+  fn add_{member}(x:word) -> out:word = x +% step
+```
+
+The vector source can instantiate `Declare(VectorOps)` and generate
+its workers from the same rows. List only the vector source in
+`separate`. The module that **instantiates** a family owns its
+workers. Renaming an import does not change that ownership.
+
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.
