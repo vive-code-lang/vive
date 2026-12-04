@@ -2213,6 +2213,14 @@ The durable key-value server uses anchors to enforce two different application r
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes`. Of these three, only a directly held exclusive buffer can lend `mutbytes`. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
 
+A synchronous call can also borrow an inline scalar array of the same
+element type as `view<T>` or `mutview<T>`. The elements must admit all bit
+patterns. For `array<u8,N>`, byte formals can take the array or a checked
+window. In `mark(edit packet.data, edit packet.tags, i)?` the two edits
+borrow distinct fields of one record. Refusal preserves any completed
+writes. A borrowed result cannot outlive this temporary view.
+[Core call rules](../../core/spec/SPEC.md#vc-005)
+
 For example, `change(data[0,1],data[1,size],x)` lends the first byte for reading and the following `size` bytes for writing. The example starts with `abcd`. With `size = 4`, the second window exceeds the buffer, so the call refuses before `change` runs and the middle bytes still read `bc`. With `size = 1`, both windows fit. The callee writes `e` and then refuses on a second write past the end of its window. The caller now reads `ec`. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive) · [Expected observations](../../core/std/tests/byte_buffer/check.py)
 
 Core also admits a whole mutable parent alongside `view[offset,0]` in either argument order. The literal count proves the window empty. A count supplied in a word requires its own evidence even when its runtime value is zero. An offset equal to the parent length is valid. A larger offset takes the refusal exit before the callee runs. [Core byte windows](../../core/spec/SPEC.md#vc-005)

@@ -32,10 +32,10 @@ private theorem pushed (source : Source base site) (start : All (Source base) ar
     All (Source base) (arr.push line) :=
   All.push.mpr ⟨start,source.new ⟨here,ordinary⟩⟩
 
-theorem actual (source : Source base site) (start : All (Source base) b.before)
-    (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :
+private theorem field (source : Source base site) (start : All (Source base) b.before)
+    (ok : PlaceOperands.fieldActual records d site b token formal copy = .ok pair) :
     All (Source base) pair.1.before := by
-  unfold PlaceOperands.actual at ok
+  unfold PlaceOperands.fieldActual at ok
   repeat' first
     | (cases Except.ok.inj ok
        first
@@ -46,5 +46,15 @@ theorem actual (source : Source base site) (start : All (Source base) b.before)
     | simp only [pure_bind] at ok
     | split at ok
     | contradiction
+
+theorem actual (source : Source base site) (start : All (Source base) b.before)
+    (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :
+    All (Source base) pair.1.before := by
+  unfold PlaceOperands.actual at ok
+  repeat' first
+    | exact field source start ok
+    | (cases Except.ok.inj ok
+       exact pushed source start rfl (by simp [Line.words,Vive.Source.Instruction.words]))
+    | split at ok
 
 end ViveProofs.Diagnostics.SourceRows

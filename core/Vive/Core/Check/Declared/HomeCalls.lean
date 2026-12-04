@@ -85,7 +85,7 @@ theorem updated (xs : Array Slot) (n) (v) :
 
 private theorem initialArg {b tmp : Builder} {d : Proc} (prior : Appends rs d.origin ys (frame b.slots) plan b.plan)
     (used : b.literal d site token = .ok (tmp,t))
-    (placed : PlaceOperands.actual rs d site tmp.toBuilder t formal copy = .ok (places,n)) :
+    (placed : PlaceOperands.actual rs d site tmp.toBuilder base formal copy = .ok (places,n)) :
     Appends rs d.origin ys (frame places.slots) plan places.plan :=
   prior.trans ((literal used).trans (actual placed))
 

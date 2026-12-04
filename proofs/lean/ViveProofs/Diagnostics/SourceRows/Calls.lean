@@ -11,7 +11,7 @@ open Elaboration ControlFlow
 
 private theorem argument (parent : Source d line) (ready : Ready d b)
     (lit : b.literal d line token = .ok (builder,t))
-    (resolved : PlaceOperands.actual rs d line builder.toBuilder t formal copy = .ok (places,n)) :
+    (resolved : PlaceOperands.actual rs d line builder.toBuilder root formal copy = .ok (places,n)) :
     Ready d {builder with toBuilder := places} := by
   have prior := literal ready lit
   exact prior.places (actual parent prior.1 resolved)

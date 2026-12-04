@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Container
+import Lean.Elab.Tactic.Conv.Delta
 
 /-! A command in either container namespace passes the scalar
     and word dispatchers and reaches the storage resolver. -/
@@ -10,14 +11,17 @@ theorem ordinary (h : Container k) :
     resolveOp p s (k::xs) = resolveOrdinaryOp p s (k::xs) := by
   cases xs <;> simp only [resolveOp,h.integer,h.lane,h.float,h.library,h.bank,List.headD_cons,Bool.and_false,Bool.false_eq_true,↓reduceIte,pure_bind]
 
+/-- Expose the outer matcher without depending on its generated name. -/
+local elab "unfold_head" : conv => do
+  let lhs ← Lean.Elab.Tactic.Conv.getLhs
+  Lean.Elab.Tactic.Conv.changeLhs (← Lean.Meta.deltaExpand lhs (fun name => lhs.getAppFn.isConstOf name))
+
 theorem memory (h : Container k) :
     resolveOrdinaryOp p s (k::xs) = resolveWordOp p s (k::xs) := by
-  delta resolveOrdinaryOp
-  delta resolveOrdinaryOp.match_13
+  conv => lhs; delta resolveOrdinaryOp; zeta; unfold_head
   dsimp only
   repeat' rw [dif_neg (h.avoids (by decide))]
-  delta resolveKeyOrWordOp
-  delta resolveKeyOrWordOp.match_1
+  conv => lhs; delta resolveKeyOrWordOp; zeta; unfold_head
   dsimp only
   repeat' rw [dif_neg (h.avoids (by decide))]
 

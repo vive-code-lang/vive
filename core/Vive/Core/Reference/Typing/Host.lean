@@ -69,9 +69,25 @@ theorem window_layout (h : Ty.isWindow t) : layout rs t = .bytes := by cases t <
 theorem typed_view_layout (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
 theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
-    (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) :
+    (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) (reads : Reads g f (.object op)) (fresh : Fresh m (.object op)) :
     Realizes g (result g f (.object op) true) out.slots := by
   cases op <;> reduce_writes
+  case lend i src n elem =>
+    obtain ⟨_,_,rfl⟩ := ArrayLoan.lent ran
+    apply st.write (writeState_occupied _ _ _)
+    rw [window_layout (Ty.arrayLoan_spec shape).2.1]
+    exact .bytes (fresh i src rfl)
+  case restore src i n elem edit =>
+    obtain ⟨_,_,_,saved⟩ := ArrayLoan.restored ran
+    cases edit
+    · rw [show out.slots = s from saved]; exact st
+    obtain ⟨_,_,_,read,slots⟩ := saved
+    rw [slots]
+    have held : Holds f src true := (reads.2.1 (.write,src) List.mem_cons_self).1
+    apply st.describes.realizes (args := #[])
+    apply st.facts.update (live_fact held)
+    rw [(Ty.arrayLoan_spec shape.1).1]
+    exact FrameOccupancy.Composition.readArray_typed read
   case fill d src n =>
     obtain ⟨v, held, done⟩ := Result.bind_ok ran
     cases done

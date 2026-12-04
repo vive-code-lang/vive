@@ -178,6 +178,13 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     unless (d.slot root).ty.lendsOctets (d.slot dst).ty do throw "incompatible octet loan"
     return if op == "lend octets" then .lendOctets dst root else .returnOctets dst root ((d.slot dst).ty == .mutbytes)
   | "end loans" :: loans => return .endLoans (← loans.mapM i)
+  | [op@"lend array", view, src] | [op@"return array", view, src] =>
+    let root ← i src
+    let dst ← i view
+    let ty := (d.slot dst).ty
+    let some (count,elem) := (d.slot root).ty.arrayLoan? ty | throw "incompatible array loan"
+    return .object (if op == "lend array" then .lend dst root count elem
+      else .restore root dst count elem ty.isExclusiveView)
   | ["clear", src] => return .clear (← i src)
   | ["dup", out, src] =>
     let source ← i src

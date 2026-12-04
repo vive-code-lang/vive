@@ -2,7 +2,7 @@
 import Vive.Core.Check.OperandTypes.Lifetimes
 import ViveProofs.Typing.Producer.Generated
 
-/-! The lifetime plan selects only local loan descriptors. Its octet
+/-! The lifetime plan selects only local loan descriptors. Its storage
     table associates a release with an actual lend in the lexical
     input. The slot layout survives placement and publication. -/
 namespace ViveProofs.Diagnostics.Sites
@@ -38,19 +38,20 @@ theorem Path.local_loan (made : o.Frame q s.candidate) (hit : i ∈ s.loanPlan.l
   simp only [Signature.frame,List.length_map] at args
   exact ⟨args.symm ▸ local_,(s.loans_width made) ▸ bound,(s.loans_type made i) ▸ loan⟩
 
-theorem Path.lender {i root : Nat} (hit : s.loanPlan.octets[i]? = some root) :
-    ∃ (pc y n : Nat), s.code[pc]? = some (.step (.lendOctets i root) y n) := by
-  obtain ⟨pc,y,n,found⟩ := LoanLiveness.lender hit
+theorem Path.lender {i root : Nat} (hit : s.loanPlan.lenders[i]? = some root) :
+    ∃ (pc y n : Nat) (op : Op), s.code[pc]? = some (.step op y n) ∧ op.lend? = some (i,root) := by
+  obtain ⟨pc,y,n,op,found,pair⟩ := LoanLiveness.lender hit
   have bound := (Array.getElem?_eq_some_iff.mp found).1
   have line := getElem?_pos s.placed.decl.body pc (s.placedWidth ▸ bound)
   have at_ := Fields.atIndex s.decoded.length (get found line)
   obtain ⟨_,_,bad|bad⟩ | located := Fields.Origin.operation at_
-  · contradiction
-  · contradiction
-  exact located
+  · subst op; contradiction
+  · subst op; contradiction
+  obtain ⟨k,y,n,found⟩ := located
+  exact ⟨k,y,n,op,found,pair⟩
 
 def Path.lenders (s : Path o) (g : Env) :=
-  ∀ {pc i root y n : Nat}, s.code[pc]? = some (.step (.lendOctets i root) y n) → HasOperands g (.lendOctets i root)
+  ∀ {pc i root y n : Nat} {op : Op}, s.code[pc]? = some (.step op y n) → op.lend? = some (i,root) → HasOperands g op
 
 private theorem Path.release_type (made : o.Frame q s.candidate) (typed : s.lenders (env p q.decl plan))
     (issued : Loans.Release s.loanPlan loc item) (action_ : item.1 = .step op 0 0) :
@@ -60,12 +61,14 @@ private theorem Path.release_type (made : o.Frame q s.candidate) (typed : s.lend
     cases (IR.Instruction.step.inj action_).1
     refine ⟨?_,True.intro⟩
     exact LoanLiveness.end_operands (fun _ mem => s.local_loan made (List.mem_filter.mp mem).1)
-  | octet i root found =>
+  | returned i root found =>
     cases (IR.Instruction.step.inj action_).1
-    refine ⟨?_,True.intro⟩
-    obtain ⟨pc,y,n,source_⟩ := s.lender found
-    rw [s.loans_type made i]
-    exact LoanLiveness.return_operands (typed source_)
+    refine ⟨?_,?_⟩
+    · obtain ⟨pc,y,n,_,source_,pair⟩ := s.lender found
+      rw [s.loans_type made i, s.loans_type made root]
+      exact LoanLiveness.return_operands pair (typed source_ pair)
+    · unfold LoanLiveness.restore
+      split <;> trivial
 
 theorem Route.generated (ok : o.Produces p concrete excluded checked) (made : o.Frame q s.candidate)
     (typed : s.lenders (env checked q.decl plan)) (path : Route s i (pair (.step op y n) row)) :

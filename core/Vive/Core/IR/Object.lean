@@ -144,4 +144,29 @@ def projection (records : List Record) (outer elem : Ty) (path : List String) : 
   selectWindow records outer (some elem) path
 
 end ObjectShape
+
+/-- An initialized array can lend its exact extent in elements. Only
+    octets have a byte view that also preserves the element type. -/
+def Ty.arrayLoan? (actual formal : Ty) : Option (Nat × Ty) := do
+  let .array n elem := actual | none
+  guard (ObjectShape.scalar elem).bytePlain
+  guard (formal == .view true elem || formal == .view false elem ||
+    (elem == .octet && formal.isByteView))
+  return (n,elem)
+
+theorem Ty.arrayLoan_spec {actual formal : Ty} (ok : actual.arrayLoan? formal = some (count,elem)) :
+    actual = Ty.array count elem ∧ formal.isWindow ∧ (ObjectShape.scalar elem).bytePlain := by
+  unfold Ty.arrayLoan? at ok
+  split at ok <;> try contradiction
+  simp [guard,Option.bind_eq_some] at ok
+  obtain ⟨plain,allowed,n,e⟩ := ok
+  rename_i cardinal type
+  subst count; subst elem
+  refine ⟨rfl,?_,plain⟩
+  by_cases a : formal = .view true type
+  · subst formal; rfl
+  by_cases b : formal = .view false type
+  · subst formal; rfl
+  simp [Ty.isWindow,(allowed a b).2]
+
 end Vive.Core

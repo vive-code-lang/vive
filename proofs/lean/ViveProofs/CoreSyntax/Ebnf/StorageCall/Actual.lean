@@ -12,7 +12,9 @@ open Vive.Core.Result (bind_ok)
 
 namespace Window
 
-def Suitable (d : Proc) (i : Nat) := (slotAt d i).ty.isByteView || (slotAt d i).ty.lendsOctets .bytes
+def Suitable (d : Proc) (i : Nat) :=
+  let ty := (slotAt d i).ty
+  ty.isByteView || ty.lendsOctets .bytes || (ty.arrayLoan? .bytes).isSome
 
 def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) :=
   slotIndex d w.owner = .ok index ∧ Suitable d index ∧ view.position = position ∧

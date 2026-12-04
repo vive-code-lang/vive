@@ -38,8 +38,12 @@ private def changed : Op → List Nat
 private theorem footprint (op : Op) (known : (written true op).isSome) :
     writes op ⊆ changed op := by
   cases op <;> first | exact fun _ x => x | contradiction | skip
-  case destination e | object e | host e | scalar _ e =>
+  case destination e | host e | scalar _ e =>
     cases e <;> first | exact fun _ x => x | contradiction | skip
+  case object e =>
+    cases e <;> first | exact fun _ x => x | contradiction | skip
+    case restore _ _ _ _ edit =>
+      cases edit <;> first | exact fun _ x => x | exact List.nil_subset _
   case borrow d a p =>
     obtain ⟨ind,fields⟩ := p
     cases ind <;> first | exact fun _ x => x | contradiction | skip

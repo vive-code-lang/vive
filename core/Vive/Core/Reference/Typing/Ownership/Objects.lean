@@ -65,9 +65,21 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
     exact (FrameOccupancy.Composition.objects_sound seen ran some_).cost enough
   cases op
   case write => exact basis rfl
-  case view d _ _ _ _ | project d _ _ _ =>
+  case restore d i n elem edit =>
+    apply basis
+    cases edit
+    · rfl
+    obtain ⟨root,_,plain⟩ := Ty.arrayLoan_spec types.1.1
+    have clean := plain_array (n := n) (rs := g.records) plain
+    have room := row_disposable (g := g) (i := d) (st.write_bound types (by write_port)) (by rw [root]; exact clean)
+    simp only [FrameOccupancy.Composition.objects,Bool.not_true,Bool.false_eq_true,↓reduceIte]
+    split
+    · rfl
+    rename_i no
+    exact (no ⟨room,clean⟩).elim
+  case lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
     have dst : layout g.records (g.ty d) = .bytes := by
-      first | exact typed_view_layout types.1.1 | exact window_layout types.1.1
+      first | exact typed_view_layout types.1.1 | exact window_layout types.1.1 | exact window_layout (Ty.arrayLoan_spec types.1).2.1
     apply basis
     simp only [FrameOccupancy.Composition.objects]
     split

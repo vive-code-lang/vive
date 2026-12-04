@@ -141,10 +141,11 @@ theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s
   have names : Names q.decl := (made.scopeNames ok s.member s.read).origins
   have impl := frame_body made
   have lenders : s.lenders (env p q.decl plan) := by
-    intro i target root yes no got
+    intro i target root yes no op got loan
     rcases (lexical ok made impl names got).resolved with done | pending
     · exact done
-    contradiction
+    unfold Operation.lend? at loan
+    split at loan <;> contradiction
   have row : pc < s.candidate.decl.body.size := by rw [←s.candidateWidth]; exact (Array.getElem?_eq_some_iff.mp hit).1
   have origin := s.route (get hit (getElem?_pos _ pc row))
   rcases origin.generated ok made lenders with valid | ⟨_,_,_,h⟩

@@ -588,7 +588,21 @@ Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed thro
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
-Call elaboration supplies the octet materialization and restoration instructions. A configured source program cannot insert them into a procedure body. Restoring a materialized region requires its live descriptor and the exact lender. Pass the buffer or its window to the byte-taking call so the compiler can issue both operations. [Source admission](../Vive/Core/Check/Declarations.lean) · [Lender rule](../Vive/Core/Check/SlotEffects.lean)
+A call may borrow a live inline array as a view of its elements. For
+`array<T,N>`, the formal must be `view<T>` or `mutview<T>` and the scalar
+`T` must admit every bit pattern. An array of octets can also supply
+`bytes` or `mutbytes`, including a byte window. The typed extent is
+`N` elements. For octets that is also `N` bytes.
+
+Distinct fields of an editable record can lend their arrays in the same
+call. The ordinary exclusivity and window checks still apply. An edit
+requires the actual array and cannot use a copy of a shared field. No
+result may name the temporary array view as its loan origin. On return
+or refusal the array retains all completed edits, including a prefix
+written before a later bounds failure.
+[Array call examples](../tests/integration/object_views/access.vive)
+
+Call elaboration supplies the view materialization and restoration instructions. A configured source program cannot insert them into a procedure body. Restoring a materialized region requires its live descriptor and the exact lender. Pass the storage or its byte window to the call so the compiler can issue both operations. [Source admission](../Vive/Core/Check/Declarations.lean) · [Lender rule](../Vive/Core/Check/SlotEffects.lean)
 
 `bytes.window child parent first count ?` checks the half-open range and initializes a local byte descriptor on success. A rooted result such as `child?:bytes@parent` can return it to a caller. A writable child requires writable access and excludes conflicting uses of its parent until the child ends. Empty windows keep the parent pointer. The check compares against the remaining length before forming an address. A child inherits exactly the requested length, so a successful four-byte window can feed a four-byte load at offset zero with one range check. Replacing the descriptor invalidates facts about its earlier extent.
 

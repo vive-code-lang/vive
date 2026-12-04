@@ -19,7 +19,7 @@ structure Builder extends PlaceOperands.Builder where
   byteLiterals : Array Slot := #[]
   wordLiterals : Std.HashSet UInt64 := {}
   discards : Bool := false
-  octets : Bool := false
+  viewInputs : Bool := false
   lines : Array Line := #[]
   calls : Std.TreeMap Nat (Op × Continuation) := {}
 
@@ -63,6 +63,10 @@ private def byteOutput : Operand × Slot → Option Nat
   | (.place _ i window,formal) => if freshByteResult formal window then some i else none
   | _ => none
 
+private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) : Ty :=
+  if types.isEmpty || !(src.ty matches .array ..) then formal.ty
+  else formal.ty.subst (callee.params.zip types)
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) : Result Builder := do
@@ -84,10 +88,12 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       boundNames := boundNames.push none
     else
       let (state,token) ← b.literal d line token
-      let (places,token) ← PlaceOperands.actual p.records d line state.toBuilder token (some formal)
+      -- Resolve a field before adding the window to its physical place.
+      let base := if token.contains '[' then token.takeWhile (· != '[') else token
+      let (places,place) ← PlaceOperands.actual p.records d line state.toBuilder base (some formal)
         (callee.valueInputs.contains formal.name)
       b := {state with toBuilder := places}
-      boundNames := boundNames.push (some token)
+      boundNames := boundNames.push (some (if base == token then place else place ++ token.drop base.length))
   let frame := b.frame visible
   let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (actual,pos) => do
     let some n := actual | return .discard
@@ -96,9 +102,11 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods
   let mut names := #[]
   let mut actuals := #[]
-  -- All byte actuals over one typed store share a descriptor. The normal
-  -- window check can then prove disjointness without losing the aliases.
-  let mut byteLoans : Std.HashMap Nat Nat := {}
+  -- Use one descriptor per backing slot. Repeated actuals retain their
+  -- identity when the call checker compares mutations and subwindows.
+  let roots := Thunk.mk fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
+    fun seen arg => arg.roots.foldl (·.insert ·) seen
+  let mut callLoans : Std.HashMap Nat Nat := {}
   let mut drops : Array Line := #[]
   let bound := (operands.zip callee.args).zipIdx
   let last := Thunk.mk fun _ => ResultSlots.latest byteOutput bound
@@ -106,6 +114,9 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   for ((operand,formal),pos) in bound do
     match operand with
     | .place n i w =>
+      let src := b.slots[i]!
+      let ty := loanType callee types src formal
+      let array := (src.ty.arrayLoan? ty).isSome
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!
@@ -113,14 +124,17 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
         names := names.push temp
         actuals := actuals.push (b.slots.size,none)
         b := {b with discards := true, slots := b.slots.push localSlot}
-      else if formal.live && b.slots[i]!.ty.lendsOctets formal.ty then
-        let j := byteLoans.getD i b.slots.size
+      else if formal.live && (array || src.ty.lendsOctets ty) then
+        if array && roots.get.contains formal.name then
+          throw s!"inline array loan to '{name}.{formal.name}' cannot escape the call"
+        let j := callLoans.getD i b.slots.size
         if j == b.slots.size then
-          let temp := s!"octet loan {j}"
-          let loan : Slot := {name := temp, ty := formal.ty, location := some line.location}
-          let opener : Line := {location := line.location, content := ["lend octets", temp, b.slots[i]!.name]}
-          b := {b with octets := true, slots := b.slots.push loan, before := b.before.push opener}
-          byteLoans := byteLoans.insert i j
+          let temp := if array then s!"array loan {j}" else s!"octet loan {j}"
+          let loan : Slot := {name := temp, ty, location := some line.location}
+          let action := if array then "lend array" else "lend octets"
+          let opener : Line := {location := line.location, content := [action,temp,src.name]}
+          b := {b with viewInputs := true, slots := b.slots.push loan, before := b.before.push opener}
+          callLoans := callLoans.insert i j
         else if formal.ty == .mutbytes then
           b := {b with slots := b.slots.modify j fun s => {s with ty := .mutbytes}}
         names := names.push (b.slots[j]!.name ++ (n.drop b.slots[i]!.name.length))
@@ -221,8 +235,8 @@ def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
     some "reserved call literal name in procedure"
   else if b.discards && reserved ("unused result ".isPrefixOf ·) then
     some "reserved discarded result name in procedure"
-  else if b.octets && reserved ("octet loan ".isPrefixOf ·) then
-    some "reserved octet loan name in procedure"
+  else if b.viewInputs && reserved (fun n => "octet loan ".isPrefixOf n || "array loan ".isPrefixOf n) then
+    some "reserved call loan name in procedure"
   else none
 
 def Builder.finish (b : Builder) (d : Proc) (originals : List Slot) (starts : Array Nat) : PlaceOperands.Expansion :=

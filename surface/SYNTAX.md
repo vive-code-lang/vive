@@ -93,6 +93,12 @@ to name the family once for a column of bare member names.
 
 ## Parameter access and writeback
 
+An editable record can keep its arrays inline and lend them to existing
+view-taking procedures. In [this example](../core/tests/integration/object_views/access.vive),
+`mark(edit packet.data, edit packet.tags, i)?` takes a `mutview<u32>` and
+`mutbytes`. Each view points into its own field. An out-of-bounds write
+to `tags` leaves an earlier successful edit to `data` visible.
+
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.

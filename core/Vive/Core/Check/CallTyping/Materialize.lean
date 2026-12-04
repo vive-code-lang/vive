@@ -65,7 +65,9 @@ theorem materialize (ok : Ready p scope ms d visible b)
       · cases h
         exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
       split at h
-      · let lease := descs.getD i work.slots.size
+      · split at h
+        · contradiction
+        let lease := descs.getD i work.slots.size
         have lower := u.temps.indices i work.slots.size u.temps.size
         have upper := u.le i
         split at h

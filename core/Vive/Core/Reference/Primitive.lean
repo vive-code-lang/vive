@@ -441,10 +441,33 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
 
+/-- The native descriptor points into the array. Reference keeps the same
+    contents in a temporary region, with the extent measured in elements. -/
+def lendArray (slots : Slots) (mem : Memory) (root count : Nat) (elem : Ty) : Result (ByteView × Memory) := do
+  let value ← liveAt slots root
+  let shape := ObjectShape.array count (.scalar elem)
+  let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value
+  return (⟨mem.regions.size, 0, count⟩, {mem with regions := mem.regions.push data})
+
+def returnArray (slots : Slots) (mem : Memory) (loan root count : Nat) (elem : Ty) (edit : Bool) :
+    Result (Value × Memory) := do
+  let (value,after) ← returnOctets slots mem loan root false
+  if !edit then return (value,after)
+  let view ← readByteView slots loan
+  let some updated := readObject (.array count (.scalar elem)) mem.regions[view.region]! 0
+    | throw "reference: invalid array loan contents"
+  return (updated,after)
+
 def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Effect := do
   let refused : Effect := ⟨false,slots,mem⟩
   let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
   match op with
+  | .lend view root count elem =>
+    let (v,updated) ← lendArray slots mem root count elem
+    return ⟨true,slots.set! view (some (.byteView v)),updated⟩
+  | .restore root view count elem edit =>
+    let (v,updated) ← returnArray slots mem view root count elem edit
+    return ⟨true,slots.set! root (some v),updated⟩
   | .fill dst src count =>
     return publish dst (.record (List.replicate count (← liveAt slots src)))
   | .view dst src off count opening =>

@@ -102,6 +102,8 @@ def ScalarOp.arithmetic : ScalarOp S W → Bool
 
 /-- A byte-backed typed view never exposes a typed pointer into its region. -/
 inductive ObjectOp (Slot Word : Type) where
+  | lend (view root : Slot) (count : Nat) (elem : Ty)
+  | restore (root view : Slot) (count : Nat) (elem : Ty) (edit : Bool)
   | fill (dst elem : Slot) (count : Nat)
   | view (dst src : Slot) (first count : Word) (layout : ObjectShape.Opening)
   | project (dst src : Slot) (index : Word) (projection : ObjectShape.Projection)
@@ -110,7 +112,7 @@ inductive ObjectOp (Slot Word : Type) where
   deriving Repr, Inhabited
 
 def ObjectOp.destination : ObjectOp S W → S
-  | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst .. => dst
+  | .lend dst .. | .restore dst .. | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst .. => dst
 
 /-- A reservation is an affine index bound to an exact view of an immovable arena. -/
 inductive DestinationOp (Slot Word : Type) where
@@ -212,7 +214,7 @@ def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
 /-- Operations that accept explicit refusal propagation, even if an operand rules it out. -/
 def Operation.mayFail : Op → Bool
   | .destination op => (op matches .prepare .. | .claim ..)
-  | .object op => !(op matches .fill ..)
+  | .object op => !(op matches .fill .. | .lend .. | .restore ..)
   | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail
   | .compactOpen _ _ (.lit n) => n != 0
@@ -280,5 +282,13 @@ end ScalarInstr
 namespace Op
 export Operation (mayFail canTakeFailure)
 end Op
+
+def Operation.lend? : Operation S W → Option (S × S)
+  | .lendOctets v s | .object (.lend v s ..) => some (v,s)
+  | _ => none
+
+def Operation.restore? : Operation S W → Option (S × S)
+  | .returnOctets v s _ | .object (.restore s v ..) => some (v,s)
+  | _ => none
 
 end Vive.Core

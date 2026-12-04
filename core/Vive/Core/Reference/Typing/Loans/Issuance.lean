@@ -67,7 +67,7 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case' caseOf _ _ _ b => cases b
   case' openWindow w => obtain ⟨_,_,_,_,series⟩ := w; cases series
   case' host h | object h | destination h => cases h
-  case' returnOctets _ _ edit => cases edit
+  case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
   all_goals
     operand_facts at write
     try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at write
@@ -81,6 +81,10 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case host.get _ _ x => rw [host_plain (host_get (x:=x) rule.types.1)] at read; contradiction
   case object.read => rw [object_plain shape.2.2] at read; contradiction
   case lendOctets => have h := byte_of_lends shape; rw [(nonbyte read).1] at h; contradiction
+  case object.lend =>
+    have view := (Ty.arrayLoan_spec shape).2.1
+    simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at view
+  case object.restore.true => rw [(Ty.arrayLoan_spec shape.1).1] at read; contradiction
   case object.view | object.project => simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at shape
   case openWindow.mk.none | openWindow.mk.some => simp [(nonbyte read).1] at shape
   case pack => rw [fields_own shape.2] at loan; contradiction

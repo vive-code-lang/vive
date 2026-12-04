@@ -81,7 +81,7 @@ theorem Position.primitive (h : Position p args outside f) (typed : Typed p f)
     this invocation, or one of its currently outstanding octet loans. -/
 def Origin (p : Checked) (args : Slots) (f : Frame) (v : ByteView) :=
   Literal p v ∨ (∃ i : Nat, Derived args[i]! v (stride p f.proc i)) ∨
-    ∃ i ∈ active f.proc f.pc, ∃ outer parent data, OctetLifetime.Lent f.proc f.slots i outer parent data ∧ Within outer v
+    ∃ i ∈ active f.proc f.pc, ∃ outer parent data, OctetLifetime.Lent f.proc f.slots i outer parent data ∧ Within (OctetLifetime.physical f.proc i outer) v
 
 theorem Position.origin (h : Position p args outside f) (typed : Typed p f)
     (site : f.proc.code[f.pc]? = some (.step op y n)) (member : i ∈ uses op) (item : Present f.slots[i]! v) :

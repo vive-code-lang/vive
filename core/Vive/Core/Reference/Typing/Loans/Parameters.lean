@@ -33,7 +33,7 @@ theorem consuming (sig : Signature g)
   case' caseOf _ _ _ b => cases b
   case' openWindow w => obtain ⟨_,_,_,_,series⟩ := w; cases series
   case' host h | object h | destination h => cases h
-  case' returnOctets _ _ edit => cases edit
+  case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
   all_goals
     operand_facts at hit
     try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at hit
@@ -137,7 +137,15 @@ theorem Input.avoids (given : Input g i) (sig : Signature g) (nom : ∀ r ∈ g.
   case write =>
     by_cases back : restoresOctets op
     · cases op <;> try contradiction
-      rename_i v src edit
+      · rename_i obj
+        cases obj <;> try contradiction
+        rename_i edit
+        cases edit <;> operand_facts at port
+        subst i
+        have loan := given.kind
+        rw [(Ty.arrayLoan_spec types.1.1).1] at loan
+        contradiction
+      rename_i edit
       cases edit <;> operand_facts at port
       subst i
       have loan := given.kind
