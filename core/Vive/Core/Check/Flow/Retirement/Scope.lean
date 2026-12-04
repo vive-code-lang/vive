@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Retirement.Updates
 import Vive.Core.Check.Join.Writes
+import Vive.Core.Check.Visible
 import Vive.Core.Check.PlaceLoans.Counts
 
-/-! Retirement preserves formation of the slot frame. When two
-    compatible frames rebase a window with a single surviving
-    parent, they write the same descriptor into that window. -/
+/-! Bounded source frames give bounded, canonical retired frames. -/
 namespace Vive.Core.Check.Flow.Retirement
 open Typing (Env)
 variable {g : Env} {f : Live} {i j : Nat} {op : Op}
-
-theorem Sole.mem (h : Sole xs i) : i ∈ xs := by obtain ⟨_,rfl,_⟩ := h.head; exact .head _
 
 private theorem fold (xs : List Nat) (init : Live) (hi : i < init.size) (get : Nat → SlotState) :
     (xs.foldl (fun f j => f.setIfInBounds j (get j)) init)[i]! = if i ∈ xs then get i else init[i]! := by
@@ -27,57 +24,75 @@ theorem slot (hi : i < f.size) :
   rw [logical]
   exact fold _ _ hi _
 
-theorem Ready.effects (h : Ready g b op) (fit : Typing.Fits g a b) (bound : i < g.slots.size) :
-    ((Typing.retire g a op)[i]! = a[i]! ∧ (Typing.retire g b op)[i]! = b[i]!) ∨
-    (Typing.retire g a op)[i]! = (Typing.retire g b op)[i]! := by
-  rw [slot (fit.1 ▸ bound),slot (fit.2.1 ▸ bound)]
-  split
-  · exact (h _ (by assumption)).effects fit
-  exact .inl ⟨rfl,rfl⟩
+theorem bound (h : MergeableFrame slots f) : WindowOrigins.Bounded f := by
+  intro i j hit
+  rw [WindowOrigins.parents,cell] at hit
+  by_cases valid : i < slots.size
+  · rw [h.1]; exact (h.2 i valid).bound j hit
+  rw [getElem!_neg f i (by rwa [h.1])] at hit
+  contradiction
 
-theorem Ready.cell (h : Ready g f op) (hi : i < f.size) :
-    (Typing.retire g f op)[i]! = f[i]! ∨ ∃ j k, Sole f[i]!.parents j ∧ Sole f[j]!.parents k ∧
-      (Typing.retire g f op)[i]! = .borrowed k := by
-  rw [slot hi]
+theorem ready (h : MergeableFrame (Typing.env p d plan).slots f) : Ready (Typing.env p d plan) f op := by
+  intro i mem _ j source
+  exact h.1 ▸ (bound h).sources source
+
+theorem Ready.effects (h : Ready g b op) (fit : Typing.Fits g a b) (hi : i < g.slots.size) :
+    ((Typing.retire g a op)[i]! = a[i]! ∧ (Typing.retire g b op)[i]! = b[i]!) ∨
+    Typing.States.Plain g.slots.size (Typing.retire g b op)[i]! := by
+  rw [slot (fit.1 ▸ hi),slot (fit.2.1 ▸ hi)]
   split
-  · rcases h i (by assumption) with off | ⟨j,k,end_,_,src,base⟩
-    · exact .inl (inactive off)
-    exact .inr ⟨j,k,src,base,end_ ▸ rebased src base⟩
-  exact .inl rfl
+  · rename_i mem
+    cases active : Active b (Typing.endingSlots op) i
+    · exact .inl ⟨inactive (inactive_of_fits fit active),inactive active⟩
+    exact .inr (h.canonical mem active)
+  exact .inl ⟨rfl,rfl⟩
 
 theorem Ready.formed (h : Ready g f op) (legal : MergeableFrame g.slots f) :
     MergeableFrame g.slots (Typing.retire g f op) := by
   refine ⟨?_,fun i hi => ?_⟩
   · exact ((Typing.Fits.refl legal.1).retired op).1
-  have original := legal.2 i hi
-  rcases h.cell (legal.1 ▸ hi) with same | ⟨j,k,src,base,at_⟩
-  · rwa [same]
-  rw [at_]
-  have parent := legal.2 j (original.bound _ src.mem)
-  have bounded := parent.bound k base.mem
-  refine ⟨?_,?_,?_⟩
-  · intro i hit
-    exact (List.mem_singleton.mp hit) ▸ bounded
-  · intro light
-    exact (src.1 (original.forget light).2).elim
+  have old := legal.2 i hi
+  rw [slot (legal.1 ▸ hi)]
+  split <;> try exact old
+  rename_i mem
+  cases active : Active f (Typing.endingSlots op) i
+  · rwa [inactive active]
+  obtain ⟨bare,parents⟩ := Typing.promoted active
+  refine ⟨fun j m => h _ mem active _ (parents ▸ m),?_,?_⟩
+  · intro can
+    simp only [Active,WindowOrigins.active,WindowOrigins.parents,cell,(old.forget can).2] at active
+    contradiction
   intro p u eq
-  cases eq
+  rw [eq] at bare
+  contradiction
+
+private theorem retained (h : MergeableFrame g.slots f) (hi : i < f.size) (path : WindowOrigins.Reach f ends i j) :
+    ∃ v ∈ f.toList, j ∈ v.parents := by
+  have any_ (k) (lim : k < f.size) : f[k]! ∈ f.toList := by simp [getElem!_pos f k lim]
+  cases path with
+  | root hit => exact ⟨_,any_ i hi,by simpa [WindowOrigins.parents,cell] using hit⟩
+  | @step k _ _ previous next member =>
+    have hk := (bound h).reached previous
+    cases Except.ok.inj next
+    unfold WindowOrigins.children at member
+    split at member <;> try contradiction
+    exact ⟨_,any_ k hk,by simpa [WindowOrigins.parents,cell] using member⟩
 
 theorem Ready.held (h : Ready g f op) (legal : MergeableFrame g.slots f) (input : v ∈ (Typing.retire g f op).toList)
     (parent : i ∈ v.parents) : ∃ old ∈ f.toList, i ∈ old.parents := by
   obtain ⟨k,hk,rfl⟩ := Array.mem_iff_getElem.mp (show v ∈ Typing.retire g f op by simpa using input)
   have size := (h.formed legal).1
-  have bound : k < g.slots.size := size ▸ hk
-  have within : k < f.size := legal.1 ▸ bound
-  have member : ∀ i < f.size, f[i]! ∈ f.toList := by
-    intro i hi
-    simp [getElem!_pos f i hi]
-  rw [←getElem!_pos _ k hk] at parent
-  rcases h.cell within with same | ⟨j,x,src,base,eq⟩
-  · exact ⟨_,member k within,by rwa [same] at parent⟩
-  rw [eq] at parent
-  have same : i = x := List.mem_singleton.mp parent
-  exact ⟨_,member j (legal.1 ▸ (legal.2 k bound).bound _ src.mem),same ▸ base.mem⟩
+  have bound_ : k < g.slots.size := size ▸ hk
+  have within : k < f.size := legal.1 ▸ bound_
+  have held_ : f[k]! ∈ f.toList := by simp [getElem!_pos f k within]
+  rw [←getElem!_pos _ k hk,slot within] at parent
+  split at parent <;> try exact ⟨_,held_,parent⟩
+  rename_i mem
+  cases active : Active f (Typing.endingSlots op) k
+  · rw [inactive active] at parent
+    exact ⟨_,held_,parent⟩
+  rw [(Typing.promoted active).2] at parent
+  exact retained legal within (WindowOrigins.source_iff.mp parent).1
 
 theorem Ready.separate (h : Ready g f op) (legal : MergeableFrame g.slots f) (ok : Typing.SeparatePlaces g f op) :
     Typing.SeparatePlaces g (Typing.retire g f op) op := by
@@ -92,16 +107,16 @@ theorem Ready.separate (h : Ready g f op) (legal : MergeableFrame g.slots f) (ok
   obtain ⟨old,seen,held_⟩ := h.held legal hv hj
   exact outside old seen j held_
 
-theorem Ready.live (h : Ready g f op) (before : f[i]! = .live) : (Typing.retire g f op)[i]! = .live := by
-  have bound : i < f.size := by
-    by_cases hi : i < f.size
-    · exact hi
-    rw [getElem!_neg f i hi] at before
+theorem Ready.live (_h : Ready g f op) (before : f[i]! = .live) : (Typing.retire g f op)[i]! = .live := by
+  have hi : i < f.size := by
+    by_cases h : i < f.size
+    · exact h
+    rw [getElem!_neg f i h] at before
     contradiction
-  rcases h.cell bound with eq | ⟨_,_,src,_⟩
-  · exact eq.trans before
-  rw [before] at src
-  exact (src.1 rfl).elim
+  rw [slot hi]
+  split <;> try exact before
+  rw [inactive, before]
+  simp [Active,WindowOrigins.active,WindowOrigins.parents,cell,before,SlotState.parents]
 
 theorem Ready.free (h : Ready g f op) (legal : MergeableFrame g.slots f) (free : SlotState.hasLoan f j = false) :
     SlotState.hasLoan (Typing.retire g f op) j = false := by

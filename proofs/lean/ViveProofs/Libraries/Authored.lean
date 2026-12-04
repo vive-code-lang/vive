@@ -9,6 +9,7 @@ import ViveProofs.Libraries.Authored.Characters
 import ViveProofs.Libraries.Authored.Unicode
 import ViveProofs.Libraries.Authored.UTF16
 import ViveProofs.Libraries.Authored.Compacting.Fill
+import ViveProofs.Libraries.Authored.Cloning
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -332,6 +333,13 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Copying.Family.build` gives the exact loan, result of appending a
+    caller-supplied clone, cancellation, and partial recovery at every
+    prefix after reservation. `Copying.Family.replacement` relates equal
+    source and destination offsets and restores the untouched residents
+    on close. The selected `Collection.Cloning.Repeat` loop concatenates
+    complete source windows after checking the product and allocation.
 
     `Editing.Retain.Family.session` and `Editing.Fill.Family.session` connect
     the selected methods to a scan over a half-open interval. Every settled

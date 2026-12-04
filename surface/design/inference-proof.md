@@ -1284,6 +1284,25 @@ through the actual inference and effect passes.
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
 
+`Layout.Positions.record_at` and `arm_at` locate every field and
+variant at its declaration index. A record starts at offset zero.
+Each variant’s tag occupies word zero, and its fields start at
+offset one. Field offsets add the widths of preceding fields,
+their intervals are disjoint, and every arm fits its carrier.
+`record_value` and `alternative_value` follow the constructor’s
+actual evaluations and build state in source order. Given the
+declared widths for those argument vectors, `record_encoded`
+and `alternative_encoded` prove the returned operands contain
+the entire payload and the variant’s declaration ordinal,
+followed by zero in each unused word. `projection` proves the
+registered record field selects its original operand vector.
+The constructor and projection results describe lowering before
+the emitted Core program executes.
+[Field positions](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Fields.lean) ·
+[Arm ordinals](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Arms.lean) ·
+[Constructors](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Constructors.lean) ·
+[Projection](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Projection.lean)
+
 `Layout.Representation.program` certifies the type table returned by
 the filesystem program loader for the ordinary procedure frontend.
 `loaded` allows supplied file overlays, and `restored` covers replay

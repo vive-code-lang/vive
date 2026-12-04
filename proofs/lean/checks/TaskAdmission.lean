@@ -448,4 +448,35 @@ run_cmd
     Lean.logInfo m!"Two simultaneous suppliers poll three and five times on every order that admits their fork. The sharp deadline is {all.val} turns."
   else throwError "unexpected shared supplier symbols"
 
+private def firstIssue (e : Dynamic.Session Nat) (order n : Nat) :=
+  ∃ t w, e.run (List.replicate n order) (fun _ _ => true) = .ok (t,w) ∧ e.step order w t (fun _ => true) = .error diagnostic
+
+private def onset (e : Dynamic.Session Nat) (order : Nat) : Option {n // firstIssue e order n} :=
+  (List.range 100).findSome? fun n =>
+    match past : e.run (List.replicate n order) (fun _ _ => true) with
+    | .ok (t,w) =>
+      match next : e.step order w t (fun _ => true) with
+      | .error msg => if h : msg = diagnostic then some ⟨n,t,w,past,h ▸ next⟩ else none
+      | .ok _ => none
+    | .error _ => none
+
+private theorem earlier (c : Client s "driven" "driven") (fit : aligned c.workers.proc [.word 0])
+    (hit : firstIssue (c.workers.session (driver timeout) {} policy [.word 0] memory 0) 0 n) : TimedOut s := by
+  obtain ⟨t,w,run,err⟩ := hit
+  obtain ⟨b,path⟩ := Dynamic.scripted run (fun _ => true)
+  refine ⟨_,b,c.origin,?_⟩
+  apply (c.workers.first_error (cfg := {}) (by intro h; cases h) silent fit).mpr
+  exact ⟨n,t,w,_,path,err⟩
+
+run_cmd
+  let s ← IO.ofExcept (files activeLib)
+  let c ← IO.ofExcept (client s "driven")
+  let session := c.workers.session (driver timeout) {} policy [.word 0] memory 0
+  let some l := onset session 0 | throwError "missing diagnostic from the left-priority worker"
+  let some r := onset session 1 | throwError "missing diagnostic from the right-priority worker"
+  if h : aligned c.workers.proc [.word 0] ∧ l.val < r.val then
+    have _ : TimedOut s := earlier c h.1 l.property
+    Lean.logInfo m!"The same supplier diagnostic follows {l.val} successful turns with left priority and {r.val} with right priority."
+  else throwError "unexpected timing for a diagnostic while a sibling runs"
+
 end Delayed
