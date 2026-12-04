@@ -2,6 +2,7 @@
 import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
 import Vive.C.Sync.Source.Comparison
+import Vive.C.Sync.Lock.Typed.Comparison
 
 /-! Check the atomic and cancellation wrappers present in the
     selected graph against their emitted worker and adapter paths. -/
@@ -29,13 +30,16 @@ private def synchronize (graph : Checked) (rows : List (CheckedProc × Role)) (m
   let report := withField claim "stage" (encode (if external_ then "export" else "lowering"))
   return withField (counted report [("workers",encode rows.length)]) "instances" (.array entries.reverse)
 
+private def prefixedUnit (graph : Checked) (root : String) (units : Products) :=
+  let lowering := Thunk.mk fun _ => (publicRequest.prepare graph root).map (·.lowering)
+  providerUnit graph root {units with lowering}
+
 private def handshake (graph : Checked) (root : String) (units : Products) : Option Value := do
   let p := graph.declineAssembly
   let r ← C.Sync.Source.reference p root
   let source ← C.Sync.Joined.certify? p r.body
   let timed := C.Sync.Source.select r.found source.config source.seed
-  let lowering := Thunk.mk fun _ => (publicRequest.prepare graph root).map (·.lowering)
-  match providerUnit graph root {units with lowering} with
+  match prefixedUnit graph root units with
   | .error why => return unsupported graph root none why
   | .ok (m,u,exported) =>
     let worker := m.symbol root
@@ -71,10 +75,32 @@ private def handshake (graph : Checked) (root : String) (units : Products) : Opt
             ("openingInstructions",encode t.plan.opened.length),("returnInstructions",encode t.plan.joined.route.length)]
       return withField more "stage" (encode (if exported then "export" else "lowering"))
 
+open C.Sync.Lock in
+private def mutexEdit (graph : Checked) (root : String) (units : Products) : Option Value := do
+  let p := graph.declineAssembly
+  let r ← Typed.reference p root
+  let c ← suggest p r.body
+  let _ ← Typed.select r.found c
+  match prefixedUnit graph root units with
+  | .error why => return unsupported graph root none why
+  | .ok (m,u,pub) =>
+    let worker := m.symbol root
+    unless Plan (program u) worker c do return unsupported graph root none "expected the same shared edit and recovery in the emitted worker"
+    if pub && target u publicRequest.symbol != some worker then return unsupported graph root none "expected the masked public caller"
+    let names := if pub then ["ViveProofs.Protocols.Sync.Locks.Issued.corresponding","ViveProofs.Protocols.Sync.Locks.Issued.realizes"] else []
+    let report := conditional (names ++ ["Vive.C.Sync.Lock.Typed.Checked.worker","Vive.C.Sync.Lock.Typed.Plan.returns","Vive.C.Sync.Lock.Plan.completes"])
+      [s!"After successful creation the source and emitted client both add the input to {c.initial}. If the second try-lock succeeds, they add {c.accepted} for inputs below {c.limit} and {c.refused} otherwise, modulo 2^64. A declined try-lock preserves the first sum, including edits made by the refusing callback",
+       "Each finite retry sequence has corresponding source and C executions with the same logical payload history and its physical descriptor operations. Captured source provider calls agree with the payload history, and both shared tables, buffer allocations and reservation credits return to their original values",
+       "Refusal by the buffer allocator, shared allocator or mutex initializer propagates through both callers. The public export publishes a result only on success"]
+      ["The supplied sync.c and vive_core.h satisfy the shared provider and dense buffer descriptions. Each successful allocation returns fresh disjoint storage, and the source budget and provider supply agree with the physical decisions at the reached calls",
+       "A finite number of errors before successful blocking acquisition and positive count observations before successful close. Valid caller storage, ordinary synchronous calls, successful mask and restore and the modeled C and pthread operations"]
+    return withField report "stage" (encode (if pub then "export" else "lowering"))
+
 def renderedSyncReports (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   let p := graph.declineAssembly
   let rows := p.procs.filterMap fun q => (Role.named q.decl.sourceName).map (q,·)
-  let join := (handshake graph root units).toList.map ("renderedHandshake",·)
+  let join := (handshake graph root units).toList.map ("renderedHandshake",·) ++
+    (mutexEdit graph root units).toList.map ("renderedMutexEdit",·)
   if rows.isEmpty then join else
   let claim := match providerUnit graph root units with
     | .error why => unsupported graph root none why

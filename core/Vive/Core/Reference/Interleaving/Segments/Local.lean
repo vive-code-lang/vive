@@ -10,13 +10,14 @@ variable {p : Checked} {W V I : Type} {env : Library.Adapter.World I W V} {a : A
 
 def simple : Op → Bool
   | .set .. | .cmp .. | .bin .. | .move .. | .drop .. | .pack .. | .unpack .. | .borrow .. | .clear ..
+  | .init .. | .put .. | .take .. | .releaseEmpty ..
   | .endLoans .. | .caseOf .. | .inject .. | .scalar .. => true
   | _ => false
 
 theorem local_ (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) (kind : simple op)
-    (effect : runOp policy a.frame.slots w.memory op = .ok ⟨b,slots,w.memory⟩) :
+    (effect : runOp policy a.frame.slots w.memory op = .ok ⟨b,slots,mem⟩) :
     ∃ bs, Scheduler.active p cfg policy a w =
-      .ok (.active {a with frame := {a.frame with pc := if b then y else n,slots},banks := bs},w) := by
+      .ok (.active {a with frame := {a.frame with pc := if b then y else n,slots},banks := bs},{w with memory := mem}) := by
   cases op <;> try contradiction
   all_goals simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,effect,bind,Except.bind,pure,Except.pure]
   split <;> exact ⟨_,rfl⟩
