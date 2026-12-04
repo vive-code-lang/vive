@@ -136,7 +136,7 @@ def packed_words(work):
 def declared_properties(work):
     path = work / 'fields.vive'
     path.write_text("""places: word
-record Pair len:word capacity:word spare:word
+record Pair len capacity spare:word
 record Box left:Pair
 fn obtain(take x:word) -> out:word
   out = move x
@@ -151,6 +151,22 @@ fn entry val n -> out
   return project(move b)
 """)
     run_cases(path, 'entry', work, [(13, 15), (2**64 - 1, 1)])
+
+    provider = work / 'triples.vive'
+    provider.write_text("""frame module triples;
+private record Triple derive copy forget { read x y:word; z:word; }
+fn pack(n:word) -> out:Triple { return Triple(n, 2, 1); }
+""")
+    client = """import triples.vive
+fn read_pair(n:word) -> out:word
+  row = pack(n)?
+  return row.x +% row.y
+"""
+    path.write_text(client)
+    run_cases(path, 'read_pair', work, [(13, 15)])
+    path.write_text(client.replace('row.y', 'row.z'))
+    hidden = subprocess.run([BIN/'vive', 'check', path], capture_output=True, text=True)
+    assert hidden.returncode and 'private' in hidden.stderr + hidden.stdout
 
 
 def forwarded_values(work):

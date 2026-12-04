@@ -345,6 +345,8 @@ In a logical expression, write a decimal with a fractional part or exponent, suc
 
 ### Open records and borrow their fields
 
+A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. Value records and variant payloads keep their existing syntax. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
+
 A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:ref<Packet>` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
 
 A public alias can refer to a record declared in a transitively imported file. Field lookup follows the alias to the defining record in the caller’s import closure. The package loader uses the same scope when replaying the retained declaration. [Import cases](../../core/tests/integration/packages/mixed_check.py)
@@ -886,7 +888,7 @@ permissions = "derive", CORE-NAME, { CORE-NAME } ;
 place-field = CORE-NAME, ":", place-type ;
 record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | "resource", place-name, record-layout, [ anchor ] ;
-record-field = ( [ "read" ], [ "order" ] | "order", "read" ), place-field ;
+record-field = ( [ "read" ], [ "order" ] | "order", "read" ), { CORE-NAME }, place-field ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     { record-field }, [ permissions ], NEWLINE

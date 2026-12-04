@@ -66,6 +66,16 @@ including result places. [Examples](../core/tests/integration/source_forms/frame
 
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
+Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
+can share one type. In `record Cursor repr C start count:word tag:u8`,
+the two words keep their names and positions in the C layout. A leading
+marker applies to the whole group. For example, `read x y:word z:word`
+makes only `x` and `y` readable outside a private record's module.
+
+For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
+`tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
+to name the family once for a column of bare member names.
+
 ## Parameter access and writeback
 
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.

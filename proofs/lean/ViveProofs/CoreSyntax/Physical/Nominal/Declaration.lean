@@ -12,11 +12,28 @@ open Vive.Frontend (RecordSource)
 open Vive.Source (recordMembers RecordMembers)
 open Header (bind_iff)
 
+/-- A shared annotation supplies each listed name in source order. The
+    markers repeat in their original order and end at the typed field. -/
+theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMembers.bare n)
+    (last : ¬RecordMembers.bare slot) (ordinary : ¬RecordMembers.isMarker slot)
+    (annotation : (slot.splitOn ":")[1]? = some ty) (tail : RecordMembers.expand [] [] rest = some ys) :
+    RecordMembers.expand flags pending (names ++ slot :: rest) =
+      some ((pending.reverse ++ names).flatMap (fun n => (n ++ ":" ++ ty) :: flags.reverse) ++ slot :: ys) := by
+  induction names generalizing pending with
+  | nil => simp [RecordMembers.expand,last,ordinary,annotation,tail]
+  | cons n ns ih =>
+    have name := bare n (.head _)
+    have plain : ¬RecordMembers.isMarker n := by
+      simp [RecordMembers.bare] at name
+      simp [RecordMembers.isMarker,name.2]
+    simp only [List.cons_append,RecordMembers.expand,if_neg plain,if_pos (bare n (.head _))]
+    simpa [List.append_assoc] using ih (fun x mem => bare x (.tail _ mem)) (pending := n::pending)
+
 inductive Layout (scope : TypeScope) (raw : RecordSource) (m : RecordMembers)
     (attrs : RecordSource.Attributes) : Record → Prop
   | variant (tagged : raw.isVariant) (cases_ : Cases scope raw m.fields arms) :
       Layout scope raw m attrs (raw.variant attrs arms)
-  | product (plain : ¬raw.isVariant) (items : Fields scope raw m.fields [] fs rs) (unique : (fs.map Field.name).Nodup) :
+  | product (plain : ¬raw.isVariant) (items : Fields scope raw m.productFields [] fs rs) (unique : (fs.map Field.name).Nodup) :
       Layout scope raw m attrs (raw.product m attrs fs rs)
 
 inductive Read (scope : TypeScope) (raw : RecordSource) (out : Record) : Prop

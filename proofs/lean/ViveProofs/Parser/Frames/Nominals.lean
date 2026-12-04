@@ -51,15 +51,17 @@ theorem Arm.span (h : Arm s words t) : Span s t := by
   · exact (Span.advance.trans payload.span).trans .advance
   · exact Span.advance.trans payload.span
 
-def flag (now next : Token) := ["read","order"].contains now.text && next.text != ":"
+def fieldPrefix (now next : Token) :=
+  (Vive.Source.RecordMembers.isMarker now.text && next.text != ":") ||
+  (Vive.Source.RecordMembers.bare now.text && Vive.Identifier.valid next.text true)
 
 def Member (s : Cursor) (words : List String) (t : Cursor) :=
-  ∃ flags u, TokenPrefix flag s flags u ∧ ∃ field v, Operand [";","}"] u field v ∧
-    (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ [field] = words
+  ∃ flags u, TokenPrefix fieldPrefix s flags u ∧ ∃ field v, Operand [";","}"] u field v ∧
+    field.contains ':' ∧ (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ [field] = words
 
 theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
-  unfold Member flag
-  simp [Nominal.member,takePrefix_iff,operand_iff,and_assoc,exists_and_left]
+  unfold Member fieldPrefix
+  simp [Nominal.member,reads_ite,takePrefix_iff,operand_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨fs,_,flags,rest⟩
     exact ⟨fs.toList,_,flags,rest⟩
@@ -67,7 +69,7 @@ theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
     exact ⟨fs.toArray,_,flags,rest⟩
 
 theorem Member.span (h : Member s words t) : Span s t := by
-  obtain ⟨_,_,flags,_,_,field,_,rfl,_⟩ := h
+  obtain ⟨_,_,flags,_,_,field,_,_,rfl,_⟩ := h
   exact (flags.span.trans field.span).trans .advance
 
 def Item (kind : String) := if kind = "variant" then Arm else Member

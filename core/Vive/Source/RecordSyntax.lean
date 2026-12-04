@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier
 
 /-! The physical syntax shared by nominal declaration admission
     and Surface field projection. -/
@@ -47,6 +48,31 @@ def origins : List String → Option String × Option String × Option (String �
   | "anchored" :: root :: rest => (some root, none, none, rest)
   | "paired" :: lhs :: rhs :: rest => (none, none, some (lhs,rhs), rest)
   | rest => (none, none, none, rest)
+
+/-- A bare field must be distinguishable from record metadata. The
+    explicit spelling still allows names such as read:word. -/
+def bare (x : String) : Bool :=
+  Identifier.valid x true &&
+    !["read","order","derive","repr","align","allocator","anchored","paired","vtable"].contains x
+
+def isMarker (x : String) := x == "read" || x == "order"
+
+/-- Keep the original markers before the first field and repeat them
+    before each subsequent field. Neither markers nor names cross a type. -/
+def expand (flags names : List String) : List String → Option (List String)
+  | [] => if names.isEmpty then some [] else none
+  | x :: xs =>
+    if isMarker x then
+      if names.isEmpty then (expand (x :: flags) [] xs).map (x :: ·) else none
+    else if bare x then expand flags (x :: names) xs
+    else do
+      let ty ← (x.splitOn ":")[1]?
+      let rest ← expand [] [] xs
+      let before := names.reverse.flatMap fun n => (n ++ ":" ++ ty) :: flags.reverse
+      return before ++ x :: rest
+
+def productFields (m : RecordMembers) : List String :=
+  if m.fields.any bare then (expand [] [] m.fields).getD m.fields else m.fields
 
 end RecordMembers
 
