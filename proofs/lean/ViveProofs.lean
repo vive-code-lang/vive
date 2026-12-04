@@ -32,6 +32,7 @@ import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
 import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
+import ViveProofs.HostEntry.Compilation
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.ObjectCodec
 import ViveProofs.HostEntry.Schedules
@@ -74,6 +75,8 @@ import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views
 import ViveProofs.Renderer.Views.Copy.Addresses
+import ViveProofs.Renderer.Views.Motion.Batch
+import ViveProofs.Renderer.Views.Motion.Record
 import ViveProofs.Renderer.Views.Packed.Memory
 import ViveProofs.Renderer.Words.Demand
 import ViveProofs.Renderer.Workers.Parameters

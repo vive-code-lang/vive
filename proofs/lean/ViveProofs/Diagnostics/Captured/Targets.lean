@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
 import ViveProofs.CoreSyntax.Body.Label
-import ViveProofs.CoreSyntax.Call.Mode
+import ViveProofs.CoreSyntax.Call.Supplied
 
 /-! Renaming a target retains the label, opcode, complete fault row and direct call arguments. -/
 namespace ViveProofs.Diagnostics.Captured
@@ -161,6 +161,11 @@ theorem instruction (ins : Instruction) (f : String → Id String) :
     Same ins.words ((mapInstruction ins f).run.words) := by
   cases ins with
   | text ws => exact application ws _
+  | supplied c =>
+    have no := (CoreSyntax.Call.Supplied.direct c.mode).different "fault" (by decide) (by decide)
+    simp only [mapInstruction,Instruction.words,Id.run,pure,bind,Id.instMonad]
+    constructor <;> simp [opcode,command,CoreSyntax.Call.Supplied.statement,CoreSyntax.Call.Supplied.body,no]
+    intros; exact .call
   | invoke c =>
     have read (xs : List String) := CoreSyntax.Body.statement_plain (ws := xs) (w := "call") (by decide)
     simp only [mapInstruction,Instruction.words,Id.run,pure,bind,Id.instMonad]

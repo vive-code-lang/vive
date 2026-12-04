@@ -15,7 +15,7 @@ theorem explicit (written : partitioned = true ∨ args ≠ []) :
   have use_ : (partitioned || !args.isEmpty) = true := by
     rcases written with rfl | h <;> simp_all
   rw [parallelCut,use_]
-  exact Dispatch.explicit args "" "" none
+  exact Call.explicit args
 
 theorem binding_iff (written : partitioned = true ∨ args ≠ []) :
     (parallelCut partitioned args).bind name locals arity = .ok xs ↔ xs.length = arity ∧ xs = Dispatch.operands args := by
@@ -25,7 +25,7 @@ theorem binding_iff (written : partitioned = true ∨ args ≠ []) :
 theorem grants_only (written : partitioned = true ∨ args ≠ []) (only : Call.places args = []) :
     (parallelCut partitioned args).bind name locals arity = .ok xs ↔ xs = [] ∧ arity = 0 := by
   rw [binding_iff written]
-  simp [Dispatch.operands,only]
+  simp [Dispatch.operands,Call.explicitSlots,only]
   constructor <;> rintro ⟨rfl,rfl⟩ <;> exact ⟨rfl,rfl⟩
 
 theorem omitted : (parallelCut false []).bind name locals arity = .ok xs ↔

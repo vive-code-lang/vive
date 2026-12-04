@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Mapping.Loop
+import Vive.C.Views.Mapping.Fast
 
 /-! The packed loop keeps its actual most recent sample and captured
     temporary, while the ordinary byte scratch is untouched. It sets
@@ -30,11 +30,15 @@ def Plan.complete (p : Plan) (j : Job) (w : Worker) (s : Slots) (end_ : Bool × 
   let .returned status slots heap := step w last | none
   return (status,{last with slots,heap})
 
+def Plan.endOf (p : Plan) (j : Job) (w : Worker) (s : Slots) (r : Timed (Bool × Payload)) : Timed (Bool × Frame) :=
+  ⟨r.steps,r.result.bind (p.complete j w s)⟩
+
 def Plan.finish (p : Plan) (find : Program.Resolver) (host : ByteIO.Host) (j : Job) (w : Worker) (f : Frame) : Timed (Bool × Frame) :=
-  match p.faster, propose p w, Method.read find w p with
-  | none, some r, some method =>
-    let end_ := method.walk host j r.limit.steps 0 (j.size p) ⟨f.heap,none⟩
-    ⟨end_.steps,end_.result.bind (p.complete j w f.slots)⟩
+  match propose p w, Method.read find w p, p.path? w.vars f.slots with
+  | some r, some method, some none =>
+    p.endOf j w f.slots (method.walk host j r.limit.steps 0 (j.size p) ⟨f.heap,none⟩)
+  | some r, some method, some (some faster) =>
+    {p with exit := faster.exit}.endOf j w f.slots (method.direct host j r faster.op f.heap)
   | _,_,_ => .invalid
 
 end Vive.C.Views.Mapping

@@ -49,6 +49,35 @@ theorem Produced.files {files : Vive.Source.Files} (lib : Specialization.Library
   obtain ⟨_,_,checked⟩ := Result.bind_ok src
   exact Produced.checked lib checked forms sel fragment found impl
 
+theorem forced_code (library : Specialization.Library) (source : Specialization.Source p)
+    (lower : lowerKeys p root = .ok g) : Typed.Lowered g := by
+  obtain ⟨_,_,_,_,made,again,cut⟩ := KeyLower.lowerKeys_build lower
+  refine ⟨?_,.specialized lower,Specialization.lowered library source lower⟩
+  intro q mem
+  obtain ⟨_,member,shape⟩ := cut.worker mem
+  exact shape.signature.1.trans (KeyLower.ConcreteImage.recheck_parameters _
+    (ViveProofs.Typing.Producer.Images.built_headers made (.inr library.headers)) again member)
+
+theorem localBody (h : Typed.Lowered g) (found : g.findProc? root = some q)
+    (leaf : q.decl.nativeLeaf = none) : Typing.body q := by
+  have mem := (findDecl?_member found).1
+  have params := h.mono _ mem
+  have bad := h.methods _ mem leaf
+  cases method : q.decl.isMethod <;> simp_all [Typing.body]
+
+/-- The interpreter's forced specialization has the same source
+    guarantees as the batch selector. -/
+theorem Produced.forced (lib : Specialization.Library) (source : Specialization.Source p) (forms : RecordForms p.records)
+    (lower : lowerKeys p root = .ok g) (fragment : ViveProofs.Typing.Producer.Fragment g)
+    (found : g.findProc? root = some q) (leaf : q.decl.nativeLeaf = none) : ∃ n, Produced g root n := by
+  have code := forced_code lib source lower
+  obtain ⟨mem,same⟩ := findDecl?_member found
+  have local_ := localBody code found leaf
+  obtain ⟨n,typed⟩ := ViveProofs.Typing.Producer.lowered_implicit lower
+    ⟨Packages.Preparation.lowered_names lib.headers lower,fragment⟩ mem local_
+  rw [same] at typed
+  exact ⟨n,typed.typed,code.mono,code.keys,code.methods,forms.perm (lowerKeys_records lower),lowerKeys_interned lower⟩
+
 theorem Produced.accounting (h : Produced g root n) (tags : Typed.WordTags g.records)
     (ordinary : Typed.Accounting.NoPools g root n) : Typed.Accounting.Program g root n :=
   ⟨h.typed,h.dispatch,h.instantiated,h.records,tags,ordinary⟩
@@ -61,6 +90,17 @@ theorem Produced.prefix_ (h : Produced g root n) (tags : Typed.WordTags g.record
     (run : Provider.Prefix g policy oracle q args initial host f saved final state) :
     ∃ t, Typed.Later r t ∧ Typed.Stores t g origin final ∧ ∃ start, @Typed.Active t g root n policy f.proc start f.pc f.slots :=
   Typed.prefix_stores h.typed h.dispatch h.instantiated h.records tags given input found slots run
+
+/-- At every prefix of an ordinary execution, the next instruction
+    advances, terminates or requests a typed provider reply. -/
+theorem Produced.progress (h : Produced g root n) (tags : Typed.WordTags g.records)
+    (ordinary : Typed.Unscheduled g) (given : Typed.Supplies g origin oracle)
+    (input : Typed.Stores r g origin initial) (found : g.findProc? root = some q) (slots : @Inputs r g.records q.decl args)
+    (run : Provider.Prefix g policy oracle q args initial host f saved final state) :
+    ∃ t, Typed.Later r t ∧ Typed.Stores t g origin final ∧ Typing.Reached g root n f.proc f.pc ∧
+      @Typed.Progress t g policy f saved final :=
+  Typed.progress_stores h.typed h.dispatch h.instantiated h.records tags (h.keys.sequential ordinary h.typed)
+    given input found slots run
 
 /-- The release, retention and ancestry obligations of a declaration
     can be used with the typed carrier schemas of the selected graph. -/

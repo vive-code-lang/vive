@@ -49,9 +49,9 @@ code-set = code-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], 
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
 code-column = code-name, ":", ( ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ]
-                              | "f32" | "f64" | "bytes" ) ;
+                              | "f32" | "f64" | "bytes" ), [ "=", code-attribute ] ;
 code-entries = code-entry, { code-entry } ;
-code-entry = code-member, code-attribute, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = code-member, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-attribute = code-number | code-name | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE

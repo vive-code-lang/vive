@@ -1,75 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Builder
+import Vive.Core.SSA.Renaming
 import Vive.Core.SSA.Homes
-import Vive.Core.SSA.Joins
-import Vive.Core.SSA.Substitution
 
 namespace Vive.Core.SSA
 
-open Builder (SiteEffects Definition CFG footprint collect)
-
-private structure Renaming (s : Type) where
-  cfg : CFG
-  values : ST.Ref s Values
-  parameters : ST.Ref s Parameter.Batch
-  edges : Array (List Edge × Nat)
-  order : edges = cfg.predecessors.map (fun es => (es.reverse,es.length))
-
-private theorem Renaming.plan (r : Renaming s) (pc : Nat) (rows : List (Edge × Value))
-    (read : rows.map Prod.fst = r.cfg.predecessors[pc]!.reverse) :
-    r.edges[pc]! = (rows.map Prod.fst,rows.length) := by
-  have length : r.cfg.predecessors[pc]!.length = rows.length := by simpa using (congrArg List.length read).symm
-  rw [read,←length,r.order]
-  simp only [getElem!_def,Array.getElem?_map]
-  cases r.cfg.predecessors[pc]? <;> rfl
-
-/-- Memoize demanded bindings in place. Install a join's provisional name
-    before following its backedges. Single predecessors forward directly. -/
-private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value := do
-  if r.cfg.fixedInputs[slot]! then return .input slot
-  if let some v := (← r.values.get)[pc]![slot]? then return v
-  let head := r.cfg.heads[pc]!
-  let fromEdge : Edge → ST s Value := fun first => do
-    let mut edge := first
-    repeat
-      match edge with
-      | .entry => return if r.cfg.entry[slot]! then .input slot else .vacant
-      | .from prev exit =>
-        match r.cfg.effects[prev]!.definition exit slot with
-        | some (.value v) => return v
-        | some (.copy src) => return ← Renaming.read r prev src
-        | none =>
-          -- An incoming operand can cross many unchanged edges. Only joins
-          -- and actual IR uses need a binding in the persistent SSA table.
-          let head := r.cfg.heads[prev]!
-          if let some v := (← r.values.get)[prev]![slot]? then return v
-          if head != prev then
-            match r.cfg.localWrite? head prev slot with
-            | some (_, .value v) => return v
-            | some (atPC, .copy src) => return ← Renaming.read r atPC src
-            | none => pure ()
-          match r.cfg.predecessors[head]! with
-          | [_] => edge := r.cfg.sharedIncoming[head]!
-          | _ => return ← Renaming.read r head slot
-    return .vacant
-  let v ← if head != pc then
-    match r.cfg.localWrite? head pc slot with
-    | some (_, .value v) => pure v
-    | some (atPC, .copy src) => Renaming.read r atPC src
-    | none => Renaming.read r head slot
-  else match order : r.cfg.predecessors[pc]! with
-    | [] => pure .vacant
-    | [edge] => fromEdge edge
-    | edges => do
-      let key := Value.param pc slot
-      r.values.modify (·.record pc slot key)
-      let incoming ← Parameter.rows fromEdge edges
-      let plan := r.edges[pc]!
-      have exact_ := r.plan pc incoming.val (by rw [order]; exact incoming.property)
-      r.parameters.modify (·.push key plan incoming.val exact_)
-      pure ((key.commonIncoming? (incoming.val.map Prod.snd)).getD key)
-  r.values.modify (·.record pc slot v)
-  return v
+open Builder (SiteEffects Definition CFG footprint collect nameValues)
 
 -- The operand traversal specializes at each opcode. Keep reaching-definition
 -- lookups shared across its arms.
@@ -92,32 +27,6 @@ private theorem Builder.SiteEffects.original {info : SiteEffects} : (info.bindSl
 
 private theorem Builder.SiteEffects.originalHome {info : SiteEffects} : (info.bindHome fixed row live perm role i).home = i :=
   Binding.original.trans Builder.SiteEffects.original
-
-private def nameValues (cfg : CFG) (size : Nat) : Values × Parameter.Batch := runST fun s => do
-  let effects := cfg.effects
-  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate size {}), ← ST.mkRef Parameter.Batch.empty,
-    cfg.predecessors.map (fun es => (es.reverse, es.length)),rfl⟩
-  -- Only copies and block parameters can acquire a different storage home.
-  -- Remember those uses in source order while their definitions are in hand.
-  let mut homeUses := #[]
-  for h : pc in [:effects.size] do
-    for i in effects[pc].reads do
-      let v ← names.read pc i
-      if (v matches .param ..) || v.home?.any (· != i) then
-        homeUses := homeUses.push (pc,i,v)
-  let parameters := (← names.parameters.get).val
-  let aliases := ({} : Substitution).simplify parameters
-  for (pc,i,v) in homeUses do
-    let value := if aliases.isEmpty then v else aliases.resolve v
-    if let some other := value.home? then
-      if i != other then discard <| names.read pc other
-  let allParams ← names.parameters.get
-  let aliases := if allParams.val.size == parameters.size then aliases else ({} : Substitution).simplify allParams.val
-  let norm := aliases.resolve
-  let raw ← names.values.get
-  let values := if aliases.isEmpty then raw else raw.map fun row => row.map fun _ v => norm v
-  let params := if aliases.isEmpty then allParams else allParams.rename aliases.contains norm
-  return (values, params)
 
 private def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : SiteEffects) (snapshot : Bool) :=
   let lookup := valueIn fixed row
@@ -169,8 +78,8 @@ private def assemble (layout : Array Slot) (preserve : Nat → Core.Instr → Bo
     (code : Array Core.Instr) (calls : Signatures) : Graph :=
   let named := nameValues cfg code.size
   let sites := code.mapIdx fun pc ins =>
-    assign layout cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
-  Graph.ofSites sites cfg.heads named.2.val named.1 calls cfg.fixedInputs
+    assign layout cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
+  Graph.ofSites sites cfg.heads named.2.val named.1.val calls cfg.fixedInputs
 
 /-- Name slot contents independently of their storage. An address operand
     observes those contents in its original home. A declined preflight keeps
@@ -181,8 +90,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   let slots := d.slots.toArray
   let live := Builder.active code
   let returns := Builder.returned d
-  let inventory := collect code live returns (Builder.cleanup d) calls retained
-  let cfg := CFG.index (slots.map (·.live)) code inventory.1 inventory.2
+  let cfg := Builder.configure slots code live returns (Builder.cleanup d) calls retained
   return assemble slots (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
 
 private theorem signature_read (pc : Nat) (ins : Core.Instr) (a b : Signatures)
@@ -204,7 +112,7 @@ theorem build_frame_congr (a b : Signatures) (d : Proc) (code : Array Core.Instr
   have read (pc : Nat) (h : pc < code.size) (returns cleanup) :
       footprint pc code[pc] returns cleanup a retained = footprint pc code[pc] returns cleanup b retained :=
     signature_read _ _ _ _ fun _ _ _ _ _ _ hit => same pc _ _ _ _ _ _ (Array.getElem?_eq_some_iff.mpr ⟨h,hit⟩)
-  simp only [build,collect,read]
+  simp only [build,Builder.configure,collect,read]
   split <;> rfl
 
 /-- A source step encodes a register argument using its site's value
@@ -230,9 +138,9 @@ theorem generated (d : Proc) (code : Array Core.Instr) (calls : Signatures) (ret
 
 private theorem assemble_encodes : Encodes (assemble layout preserve cfg live returns code calls) code := by
   intro pc op y n hit
-  let row := (nameValues cfg code.size).1[pc]!
+  let row := (nameValues cfg code.size).1.val[pc]!
   let active := live[pc]?.getD false
-  let make := fun (i : Nat) ins => assign layout cfg.fixedInputs returns (nameValues cfg code.size).1[i]!
+  let make := fun (i : Nat) ins => assign layout cfg.fixedInputs returns (nameValues cfg code.size).1.val[i]!
     cfg.effects[i]! (live[i]?.getD false) (preserve i ins) ins
   let lock := preserve pc (.step op y n)
   let homes := assignedHomes cfg.fixedInputs row cfg.effects[pc]! lock
@@ -323,8 +231,8 @@ private theorem assign_reads :
 private theorem assemble_selects : (assemble layout preserve cfg live returns code calls).Selects layout code := by
   intro pc
   let named := nameValues cfg code.size
-  let key := keyAt cfg.fixedInputs named.1[pc]!
-  let make := fun (pc : Nat) ins => assign layout cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false)
+  let key := keyAt cfg.fixedInputs named.1.val[pc]!
+  let make := fun (pc : Nat) ins => assign layout cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false)
     (preserve pc ins) ins
   change ∃ r : ReadMap, Selection layout key (((code.mapIdx make)[pc]?.map (·.homes)).getD []) r ∧
     ((code.mapIdx make).map Site.lower)[pc]? = _
@@ -393,7 +301,7 @@ private theorem assemble_child {pc : Nat} (hit : code[pc]? = some (.step (.openS
     (assemble slots (preserveHome true body slots) cfg live returns code calls).frame[pc]? =
       some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n) := by
   let named := nameValues cfg code.size
-  let make := fun pc ins => assign slots cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false)
+  let make := fun pc ins => assign slots cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false)
     (preserveHome true body slots pc ins) ins
   change ((code.mapIdx make).map Site.lower)[pc]? = _
   rw [Array.getElem?_map,Array.getElem?_mapIdx,hit]
@@ -492,7 +400,11 @@ theorem build_layout {d e : Proc}
     (returns : Builder.returned d = Builder.returned e) (release : Builder.cleanup d = Builder.cleanup e)
     (body : d.body = e.body) (children : d.childWindows = e.childWindows) :
     build d code calls retained = build e code calls retained := by
-  simp only [build,assemble,body,children,preserve_congr types,assign_congr types,entry,returns,release]
+  have same : Builder.configure d.slots.toArray = Builder.configure e.slots.toArray := by
+    funext code live ret clean calls kept
+    simp only [Builder.configure,entry]
+  simp only [build,same,body,children,preserve_congr types,returns,release]
+  simp only [assemble,assign_congr types]
 
 theorem build_fixed (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained)
     (nonempty : 0 < code.size) :
@@ -503,5 +415,22 @@ theorem build_fixed (d : Proc) (code : Array Core.Instr) (calls : Signatures) (r
   · rename_i empty
     simp_all
   rfl
+
+private theorem assembly_origins : Builder.Origins cfg (assemble layout preserve cfg live returns code calls).values :=
+  (Builder.nameValues cfg code.size).1.property
+
+/-- Every sparse name in the emitted table comes from an entry, a
+    reaching definition or a provisional join, followed by one shared
+    substitution of joins whose incoming edges have the same derivation. -/
+theorem build_origins (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained) :
+    Builder.Origins (Builder.configuration d code calls retained) (build d code calls retained).values := by
+  unfold build
+  split
+  · refine ⟨.empty,?_⟩
+    intro pc i v lookup
+    change (#[] : Values)[pc]![i]? = some v at lookup
+    rw [Builder.row_lookup] at lookup
+    simp [Values.lookup] at lookup
+  exact assembly_origins
 
 end Vive.Core.SSA

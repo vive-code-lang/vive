@@ -46,7 +46,7 @@ theorem copying (stack : Stack im notes policy scope m f start ks ls)
   let c := ok.route
   let job : Job := ⟨d,e,count⟩
   have columns : ByteCopy.Inputs f.worker cs job :=
-    ⟨src,dst,size,by rw [cur.storage.size]; exact c.layout.space⟩
+    ⟨src,dst,size,cur.storage.physical_bound c.layout.space⟩
   rw [openCopy,accepts c columns rd wr]
   by_cases h : takes p_ r w job
   · rw [if_pos h]

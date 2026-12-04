@@ -49,7 +49,7 @@ private theorem group (given : Bare d) (done : lowerProc records scope ids edits
     simp only [Group.members,List.mem_singleton,forall_eq]
     rcases given with h|h
     · exact .inl h
-    · rw [h] at rows; cases rows; exact .inr rfl
+    · rw [h.1] at rows; cases rows; exact .inr ⟨rfl,h.2⟩
   · have h := Bool.eq_false_iff.mpr empty
     unfold lowerProc at done
     dsimp only at done

@@ -22,8 +22,8 @@ def parseRequest (op : String) (obj : Json) : IO Json := do
   let path ← Driver.stringField obj "path"
   match op with
   | "authoring-fragment" =>
-    IO.ofExcept <| fragment path (← Driver.stringField obj "source")
-    return Json.null
+    let openLine ← IO.ofExcept <| fragmentBoundary path (← Driver.stringField obj "source")
+    return if (obj.getObjValAs? Bool "reportBoundary").toOption.getD false then .bool openLine else Json.null
   | "authoring-parse" =>
     return outline (← IO.ofExcept <| parseModule path (← Driver.stringField obj "source"))
   | "authoring-graph" =>

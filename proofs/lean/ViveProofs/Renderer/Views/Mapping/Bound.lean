@@ -60,7 +60,7 @@ theorem ceiling (method : Method find w p) (fit : x ≤ p.source.maxValue) (shap
   · exact (Facts.estimate_ok (limits fit shape bound) r first_).upper
   · exact fit
 
-private theorem below {limit : Option UInt64} (le : x ≤ y) (fit : fits limit y) : fits limit x := by
+theorem below {limit : Option UInt64} (le : x ≤ y) (fit : fits limit y) : fits limit x := by
   cases limit with
   | none => rfl
   | some v => exact decide_eq_true (UInt64.le_trans le (of_decide_eq_true fit))

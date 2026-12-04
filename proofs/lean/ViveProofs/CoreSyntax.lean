@@ -15,7 +15,7 @@ import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
-import ViveProofs.CoreSyntax.Policy.Admission
+import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -30,6 +30,7 @@ import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.StorageOp
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
+import ViveProofs.CoreSyntax.Call.GroupTransfer
 import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
@@ -302,6 +303,28 @@ reference operations. `ReferenceOp.read_iff` distinguishes copying
 a declared place from measuring a built-in descriptor. `apart`
 proves these readings disjoint for the same receiver and path.
 
+`StorageOp.Data.checked_iff` specifies every direct data command.
+`Data.fields_iff` and `Data.variant_iff` identify the declaration,
+concrete types, case ordinal, visibility, loan mode and assignment
+of distinct slots. `Data.host_iff` gives the declared field and both
+typed slots for a host accessor. `nominalNames` supplies all required
+product, variant and host names from frontend declaration admission.
+
+`StorageOp.Resolver.resolve_iff` is the complete characterization of
+`Vive.Core.Check.resolveOp` on every word list. `Resolver.Meaning`
+contains typed values, generated loans and joins, imported protocol
+operations, and bank commands. It specifies the exact instruction
+from the record table and operand scope. `Resolver.refused_iff` gives
+the complementary failure result. `Resolver.Value.lexical` derives
+the physical value grammar from every checked value under valid slot
+and declaration names.
+
+`StorageOp.Resolver.line_iff` covers every source line, prepared
+call, control instruction, literal lookup and continuation. `code_iff`
+lifts the specification to `Admission.Resolution.code` at every
+position in a prepared body. `Resolver.Projection.blame_iff` names
+the last prohibited write, update or take of a projected argument.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -370,6 +393,11 @@ preserves the exact operand index of a record field, `direct_clash` rejects
 its collision with a layout name, and `call_line` recovers these operations
 in the presence of source labels.
 
+`Call.Supplied.members_iff` specifies each expanded frame member
+and the separately retained source introducer and suffix.
+`installed` and `inference` recover the structured cut and its
+use in physical type inference. `ordinary_iff` gives the exact
+invocation emitted for a frame cut without scalar writebacks.
 `Call.Forwarding.policy_iff` relates a restricted call to its source
 bindings, including each `input => result` at one position. `positions`
 shows that the cut selects the same bindings after introducing the
@@ -381,7 +409,8 @@ and the actual emitted instruction. `Linked.fromFiles_policy` yields the
 assigned PC in the worker supplied to configuration. Its `PolicySite`
 records the same source address and each operand after frame expansion,
 byte-layout resolution, and scalar staging. `PolicySite.read` and
-`policy_eq` tie the selected limit to the metadata at that PC.
+`policy_eq` tie the selected limit to the metadata at that PC. `bound`
+proves that the invocation read there binds the expected target and slots.
 `Linked.fromFiles_physical` pairs each worker with its original declaration.
 `FileWorker.tokens` recovers the Unicode sentence at its physical row,
 `target` and `initial` preserve every direct-call argument across imports,
@@ -396,6 +425,18 @@ and ordered, typed field projections. The call either has a safe isolation
 verdict or every event in its inferred flow matches a permit with the
 same effect and input, at the named field path or a descendant. The
 claim concerns the checker’s inferred effects.
+
+`Policy.Origin.fromFiles_iff` and `fromSource_iff` describe a
+proof-side reader that retains the frontend declarations during
+compilation. It checks the ordered restricted calls in each caller
+against the checked instructions, including the location, target,
+permits and every selected argument. Their PCs may differ.
+`Origin.files` and `CoveredWorker.physical` give a `Witness` for
+each restricted row in an original physical procedure when the
+reader succeeds. `Witness.selected` identifies the argument slot in
+the checked call corresponding to each lexical permit after staging.
+`Witness.resources` gives the concrete safety review for that same
+policy when the caller has no type parameters.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under

@@ -31,7 +31,7 @@ private theorem resolved (given : Form d) (made : resolveBody p scope methods d 
   refine ⟨?_,fmt.trans given.resolved⟩
   cases at_ : d.nativeLeaf
   · exact .inl (leaf.trans at_)
-  have empty : d.body = #[] := by rcases given.foreign with no | empty; rw [no] at at_; contradiction; exact empty
+  have empty : d.body = #[] ∧ d.isMethod = false := by rcases given.foreign with no | empty; rw [no] at at_; contradiction; exact empty
   simp only [resolveBody,at_,Option.isSome_some,Bool.true_or,↓reduceIte] at made
   repeat' split at made
   all_goals cases Except.ok.inj made; exact .inr empty

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Declarations
+import Vive.Core.Typing.Objects
 
 namespace Vive.C.Objects
 namespace Declarations
@@ -9,6 +10,8 @@ structure Group where
   typedef : List String
   cpp : List String
   c : List String
+
+def Group.branch (g : Group) (cpp : Bool) := if cpp then g.cpp else g.c
 
 def Group.lines (g : Group) := ["#ifndef VV_OBJECT_" ++ g.key, "#define VV_OBJECT_" ++ g.key] ++ g.typedef ++
   ["#endif","#ifdef __cplusplus"] ++ g.cpp ++ ["#else"] ++ g.c ++ ["#endif"]
@@ -96,7 +99,8 @@ def read (g : Group) : Option Declaration := do
   let tokens ← Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef)
   let (f,name) ← Parser.form tokens
   guard (f.key name == g.key)
-  return ⟨name,f,← Parser.geometry name false g.c⟩
+  let layout ← Parser.geometry name false g.c
+  if Parser.geometry name true g.cpp = some layout then return ⟨name,f,layout⟩ else none
 
 def level (line : String) (depth : Nat) :=
   let s := line.trim
@@ -140,8 +144,8 @@ private theorem collected (got : d ∈ collect xs n) :
 
 /-- Every declaration, including a later declaration of the same
     name, has one contiguous group at preprocessor depth zero in
-    an original header. The stored lines contain both assertion
-    sections and the C branch determines the registered geometry. -/
+    an original header. Both assertion sections in the original
+    header give the registered geometry. -/
 theorem occurrence (got : d ∈ registry headers) :
     ∃ s : Written headers d, s.before.foldl (fun n line => level line n) 0 = 0 ∧
       group (s.body.lines ++ s.after_) = some (s.body,s.after_) := by
@@ -155,19 +159,26 @@ theorem written (got : lookup (registry headers) name = some d) : Nonempty (Writ
 
 private theorem definition {g : Group} (p : read g = some d) :
     (∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef) = some ts ∧ Parser.form ts = some (d.form,d.name)) ∧
-    g.key = d.form.key d.name ∧ Parser.geometry d.name false g.c = some d.geometry := by
+    g.key = d.form.key d.name ∧ ∀ cpp, Parser.geometry d.name cpp (g.branch cpp) = some d.geometry := by
   unfold read at p
   obtain ⟨ts,lexed,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨⟨f,name⟩,decl,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨_,key,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨layout,hit,eq⟩ := Option.bind_eq_some.mp p
+  split at eq
+  case isFalse => cases eq
+  rename_i hpp
   have same : ⟨name,f,layout⟩ = d := Option.some.inj eq
   rw [←same]
   have right : f.key name = g.key := by
     unfold guard at key; split at key
     · exact eq_of_beq ‹_›
     · contradiction
-  exact ⟨⟨ts,lexed,decl⟩,right.symm,hit⟩
+  refine ⟨⟨ts,lexed,decl⟩,right.symm,?_⟩
+  intro cpp
+  cases cpp with
+  | false => exact hit
+  | true => exact hpp
 
 theorem Written.typedef (g : Written headers d) :
     ∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.body.typedef) = some ts ∧
@@ -177,12 +188,13 @@ theorem Written.typedef (g : Written headers d) :
 theorem Written.key (g : Written headers d) : g.body.key = d.form.key d.name :=
   (definition g.parsed).2.1
 
-theorem Written.assertions (g : Written headers d) : Parser.geometry d.name false g.body.c = some d.geometry :=
-  (definition g.parsed).2.2
+theorem Written.assertions (g : Written headers d) (cpp : Bool) :
+    Parser.geometry d.name cpp (g.body.branch cpp) = some d.geometry :=
+  (definition g.parsed).2.2 cpp
 
-theorem Written.tests (g : Written headers d) :
-    g.body.c.mapM (Parser.assertion d.name false) = some (Parser.metrics d.geometry) :=
-  Parser.geometry_spec g.assertions
+theorem Written.tests (g : Written headers d) (cpp : Bool) :
+    (g.body.branch cpp).mapM (Parser.assertion d.name cpp) = some (Parser.metrics d.geometry) :=
+  Parser.geometry_spec (g.assertions cpp)
 
 end Declarations
 

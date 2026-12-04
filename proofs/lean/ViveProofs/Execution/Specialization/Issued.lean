@@ -85,7 +85,9 @@ private theorem output (route : Route s idx (pair (.step op y n) line)) (rows : 
     obtain ⟨ln,row,_⟩ := (Diagnostics.Resolution.code_result _ s.resolved).2 _ _ site
     exact plain_iff.mp (grounded site row (rows _ (Array.mem_of_getElem? row)))
   | lifetime _ _ _ _ _ _ _ _ _ h =>
-    cases h <;> rfl
+    cases h <;> try rfl
+    unfold LoanLiveness.restore
+    split <;> rfl
 
 theorem allocated (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs)
     (all : ∀ s : Path o, o.Frame q s.candidate → Ready s) : KeyLower.Keyless q := by

@@ -246,4 +246,12 @@ run_cmd
       if (Vive.Compiler.Rendered.Owners.inspect inv (name,im.public_.adapter.target)).isOk then
         throwError "accepted changed owner data written through a callee"
 
+  let files ← Vive.Source.load "../../core/bench/scalar-inputs/borrowed.vive"
+  let vec ← IO.ofExcept (Owners.Words.verifyFiles files "capacity_write")
+  let original := vec.image.product.unit
+  let wrong := original.declarations.map (·.replace "vv_buffer_free(p)" "vv_slots_free(p)")
+  let inv := Vive.Core.Native.MappedC.Bodies.unitInventory vec.image.selected.target {original with declarations := wrong}
+  if (Vive.Compiler.Rendered.Owners.inspect inv ("capacity_write",vec.image.public_.adapter.target)).isOk then
+    throwError "accepted an incorrect vector destructor in the linked unit"
+
 end ViveChecks.Mapped

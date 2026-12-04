@@ -13,6 +13,19 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- The post-test permits one last two-byte read across the
+  -- nominal stop. Its second span must cover the extra byte.
+  let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  let root := "posttested"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := source) (profile := some true))
+  let missing := hot.product.unit.definitions.map (·.replace
+    "UINT64_C(1), false, UINT64_C(1), false, UINT64_C(2))"
+    "UINT64_C(1), false, UINT64_C(0), false, UINT64_C(2))")
+  if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := missing}).isOk then
+    throwError "accepted a post-tested loop with its second span shifted to the first byte"
+
+run_cmd
   -- The helper rejects a marker and can publish every other selected byte.
   let source ← Vive.Compiler.load "../../core/bench/packed-lanes/selection.vive"
   let (graph,_) ← IO.ofExcept (source.prepareRoots "fallible")
@@ -20,6 +33,11 @@ run_cmd
   let narrowed := hot.product.unit.definitions.map (·.replace "if (value > UINT64_C(255))" "if (value > UINT64_C(254))")
   if (Native.ViewC.Group.readGroup hot.graph "fallible" hot.header.wrapper.target {hot.product.unit with definitions := narrowed}).isOk then
     throwError "accepted an element map that refuses byte 255"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "lane2be")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "lane2be" (origin := source) (profile := some true))
+  let reversed := hot.product.unit.definitions.map (·.replace "const size_t lane = 1 - (a2 >> 3)" "const size_t lane = (a2 >> 3)")
+  if (Native.ViewC.Group.readGroup hot.graph "lane2be" hot.header.wrapper.target {hot.product.unit with definitions := reversed}).isOk then
+    throwError "accepted a little-endian lane index in a big-endian map"
 
 run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
@@ -511,3 +529,29 @@ run_cmd
   let inactive ← IO.ofExcept selected
   unless active.unit.definitions.any region && !inactive.unit.definitions.any region do
     throwError "incorrect region selection for the energy reduction"
+  let symbol := lower.toModule.symbol "add_energy"
+  let some e := Vive.C.Views.Region.locate active.unit symbol | throwError "missing active energy helper"
+  let d := e.kernel.data
+  unless d.expr == .binary .add (.input 0) (.binary .mul (.input 1) (.input 1)) do
+    throwError "incorrect energy expression"
+  let changed := active.unit.definitions.map (·.replace "preceding > v11 / UINT64_C(4)" "preceding > v11 / UINT64_C(3)")
+  if (Vive.C.Views.Region.locate {active.unit with definitions:=changed} symbol).isSome then
+    throwError "accepted a shape check built with a different stride"
+
+run_cmd
+  -- The innermost traversal reuses two outer induction variables
+  -- and their sum while reading and writing overlapping byte ranges.
+  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
+  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a cached index with the wrong induction variable"
+
+  -- Either branch increments the same base before the latch.
+  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
+  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted the wrong affine increment on a backedge"

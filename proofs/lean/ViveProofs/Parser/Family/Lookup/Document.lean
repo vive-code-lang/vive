@@ -51,15 +51,31 @@ theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
 
 def block (path : String) (lines : Array String) (pos : Nat) : Source.Declaration :=
   {header:=⟨pos+1,.text (Source.tokens lines[pos]!),some path,1⟩,
-   body:=(rows path (lines.toList.drop (pos+1)) (pos+2)).toArray}
+   body:=Vive.Surface.Frame.CodeColumns.complete (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray}
 
 theorem capture_eq : capture path lines pos (Source.tokens lines[pos]!) = block path lines pos := by
   unfold capture block
-  congr 1
+  congr 2
   exact congrArg List.toArray (members_eq path lines (pos+1) #[])
 
+private theorem complete_filled {src : Array Source.Line}
+    (all : ∀ row ∈ src.toList, row.words ≠ [])
+    (hit : row ∈ (Vive.Surface.Frame.CodeColumns.complete src).toList) : row.words ≠ [] := by
+  unfold Vive.Surface.Frame.CodeColumns.complete at hit
+  split at hit <;> try exact all row hit
+  split at hit <;> try exact all row hit
+  dsimp only at hit
+  obtain ⟨i,at_⟩ := List.getElem?_of_mem hit
+  rw [Array.getElem?_toList,Array.getElem?_mapIdx] at at_
+  obtain ⟨original,read,rfl⟩ := Option.map_eq_some'.mp at_
+  split
+  · exact List.cons_ne_nil _ _
+  · split
+    · exact List.cons_ne_nil _ _
+    · exact all _ (List.mem_of_getElem? (by simpa using read))
+
 theorem block_filled (hit : row ∈ (block path lines pos).body.toList) : row.words ≠ [] :=
-  rows_filled hit
+  complete_filled (fun _ mem => rows_filled mem) hit
 
 theorem document_eq (live : pos < (text.splitOn "\n").length) :
     block path (text.splitOn "\n").toArray pos = Codes.Lookup.document path text pos := by

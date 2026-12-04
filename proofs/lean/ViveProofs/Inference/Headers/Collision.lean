@@ -18,7 +18,7 @@ private theorem submitted_names (read : Reads (sequence registerWork xs) q () z)
     obtain ⟨f,put⟩ := register_insert run
     rw [ih ok,put,Std.HashMap.mem_insert]
     simp only [beq_iff_eq,List.map_cons,List.mem_cons,workKey]
-    grind
+    simp only [eq_comm,or_comm,or_left_comm,or_assoc]
 
 private theorem ready {xs : List Work} (h : LegalHeaders xs.toArray env ext) :
     ∃ z, Reads (sequence registerWork xs) (start env ext ts) () z := by

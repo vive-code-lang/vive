@@ -938,6 +938,34 @@ the signature table and every source report by declaration.
 [Restored frontend](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Frontend.lean) ·
 [Permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Order.lean)
 
+### Numeric conversion operands
+
+`Bodies.Conversions.infer_iff` characterizes the result of the complete
+value reader and constraint solver for the ordinary expression grammar with
+numeric conversions. A call head selects either a copyable monomorphic
+procedure or a declared numeric target. Both kinds of call can occur at
+arbitrary depth, including inside logical operands and procedure arguments.
+`infer_ascribed_iff` includes a written result type. The initial context
+has a valid ordinary solver state, allocated procedure slots and a fresh
+body. Each procedure call shares its declaration's input and result types.
+
+The independent lexical judgment `Value` records a pair of types for each
+conversion, in evaluation order. In `N(e)` the expression has type `N`,
+and the operand contributes its own type and a numeric requirement. An
+operand with one type across **all** raw ground typings keeps that type.
+At each remaining position `Selects` requires the operand type to equal
+its conversion target. The reader succeeds precisely when this selected
+family has a single result and demand list, and every demand is permitted.
+`unique` shows that any selected typings agree on every converted operand.
+`rejects` covers two differently targeted conversions whose shared input
+varies across the raw typings.
+
+`Records.interprets` connects the actual partial list of defaults to the
+full source list. `Issued.alternatives` identifies the raw lexical hint
+vectors with the images of the equality solver's models.
+`Issued.extends_` realizes each selected source derivation in a model after
+defaulting, retaining the assignment to the initial cells.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1091,6 +1119,33 @@ agree. It recovers the optional grant by decoding the nested field.
 [Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
 [Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
 
+`Edits.Outline.graph_request` covers the native authoring query using
+the caller’s entry text and the actual graph loader. `parse_request`
+covers a single parse. Each statement function has a unique outline
+row under its authored name. The row’s body tokens delimit the source
+from the statement block’s opening brace through its closing brace,
+including all intervening Unicode text and comments. `Cut.selected`
+and `Cut.replaced` identify the exact source interval under the
+editor’s line and column formula. `Cut.retained` places the full
+effect annotation before that interval, including the closing brace
+of `!{}` or `!{spawn}`. The interval proof models Python’s half-open
+slicing of the decoded text.
+[Request and response](../../proofs/lean/ViveProofs/Effects/Api/Edits/Outline/Query.lean) ·
+[Source interval](../../proofs/lean/ViveProofs/Effects/Api/Edits/Outline/Cut.lean) ·
+[Parser positions](../../proofs/lean/ViveProofs/Parser/Declarations/BodyRange.lean)
+
+`Edits.fragment_read` identifies the editor’s validation and every syntax
+diagnostic with ordinary lexing followed by the one-block parser.
+`Edits.fragment_shape` characterizes acceptance by the braced statement
+grammar, an immediately following end token and the exact classification
+of the final lexical span. `Boundary.dangling` identifies
+a trailing `//` comment without a final newline, and `Scan.separate`
+proves a newline resumes scanning at the suffix after that comment.
+The Python and language-server tests exercise the actual splice with
+another public function on the same line.
+[Fragment validation](../../proofs/lean/ViveProofs/Effects/Api/Edits/Fragment.lean) ·
+[Lexical boundary](../../proofs/lean/ViveProofs/Grammar/Lexer/Boundary.lean)
+
 `Edits.Changes.named_query` applies directly to body edits in
 the parsed source. Its `Edit` relation compares module names,
 imports and declarations by position. It reads each name,
@@ -1154,6 +1209,36 @@ through the actual inference and effect passes.
 [Linked input query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inputs.lean) ·
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
+
+`Layout.Order.acyclic_iff` specifies the layout pass for distinct
+record and sum names. It accepts exactly when every field or payload
+leaf has a legal type and there is no by-value path from any name
+back to itself. `finite_walk` proves termination, `Closure.visited`
+identifies exactly the well-founded nodes reached even when other
+types form a cycle, and `refused_iff` identifies the first invalid
+leaf or the first unresolved name leading to a cycle. On success,
+`ordered` gives an actual queue trace that visits every declared
+aggregate exactly once after its dependencies. `restored_ordered`
+derives distinct names from the source parser and linker for a
+restored ordinary frontend, including provider-backed programs.
+[Acceptance and cycles](../../proofs/lean/ViveProofs/Surface/Layout/Order/Cycles.lean) ·
+[Diagnostics](../../proofs/lean/ViveProofs/Surface/Layout/Order/Refusal.lean) ·
+[Source name derivation](../../proofs/lean/ViveProofs/Surface/Layout/Order/Declarations.lean)
+
+`Layout.Order.frontend_cache` proves that the procedure frontend’s
+checked type environment contains exactly the layout table obtained
+by rerunning the production dependency traversal on its retained
+declarations. `pipeline_cache` includes arbitrary provider and
+import tables. `index_model` counts every occurrence of a child in
+the forward and reverse dependency lists, and `layout_iff`
+characterizes success by a finite sequence of queue visits. The
+cache domain is exactly the set of record and sum names, even
+those unused by any procedure. `Constructed.width` consequently
+gives the word count of every type in the checked environment
+from its stored layouts.
+[Frontend cache](../../proofs/lean/ViveProofs/Surface/Layout/Order/Frontend.lean) ·
+[Dependency index](../../proofs/lean/ViveProofs/Surface/Layout/Order/Index.lean) ·
+[Queue traversal](../../proofs/lean/ViveProofs/Surface/Layout/Order/Walk.lean)
 
 The type layout in that contract uses the production word count.
 `Layout.measure_iff` characterizes this recursive read by a finite

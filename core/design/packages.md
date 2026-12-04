@@ -280,6 +280,12 @@ values as their IEEE bit words, and byte values as quoted literals. Use
 `text` where a quoted byte literal is accepted, such as a call argument.
 The same bindings work through an imported package header.
 
+To repeat a value in every row, write it once in the schema. For
+example, `columns event:u8<Event> = Start cost:u16 label:bytes`
+takes rows such as `Begin 40 "begin stream"`. Each row includes
+`Event::Start` in the same position in the indexed table, static loop,
+C macro and package header.
+
 The optional `by label` selects a single `bytes` column for lookup.
 Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
 to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
@@ -412,6 +418,24 @@ the caller's header.
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.
+
+To specialize several paths behind one public dispatcher, put the local
+request on each worker. For example, suppose `decode` chooses between
+two private procedures in `read.vive`.
+
+```toml
+[exports]
+decode = "vive_decode"
+
+[native]
+local = ["read.vive#compact", "read.vive#extended"]
+```
+
+Each package-relative path and procedure name selects a concrete worker.
+When reachable, it gets a separate unit with the same import policy as a
+local export. No C entry is added. Leave the dispatcher out of `local` to
+avoid requesting another copy of both paths in its unit. As with other
+workers, the usual small-body optimizations can still apply at call sites.
 
 ### Inline an export in a C or C++ caller
 
@@ -547,9 +571,10 @@ Typed inputs accept `std::span<const T>` or, for mutable storage,
 are in elements. Read-only byte inputs also accept character ranges such
 as `std::string_view` and `std::span<const char>`. The adapter passes the
 whole range, including embedded zeros. Use `std::string_view` for text
-without a terminating zero. To explicitly read the representation
-of a typed span, pass `std::as_bytes(span)`. Mutable bytes require writable `uint8_t`
-storage.
+without a terminating zero. To read the representation of a typed span,
+pass `std::as_bytes(span)`. For edits to that storage, pass
+`std::as_writable_bytes(span)`. The source span must be writable and its
+elements must remain valid after the writes.
 
 Keep the storage alive for the call. The adapter passes its address and
 extent to the ordinary entry without copying or retaining the range.
