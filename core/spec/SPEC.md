@@ -1070,9 +1070,12 @@ byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
 storage-bytefields = "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
 byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
-storage-map = [ "private" ], "map", NAME,
-              ( byte-layout, byte-layout | "inplace", byte-layout ),
-              NAME, [ "with", "word" ], NL ;
+layout-entry = NAME, ":", byte-layout ;
+storage-layouts = "layouts", NAME, layout-entry, { layout-entry }, NL ;
+layout-use = byte-layout | NAME | NAME, ":", NAME ;
+storage-map = [ "private" ], "map", LAYOUT-NAME, [ "reverse" ],
+              ( layout-use, layout-use | "inplace", layout-use ),
+              NAME, [ "with", ( "word" | "bytes" ) ], NL ;
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
@@ -2791,7 +2794,7 @@ Without `reverse`, source elements are visited in increasing order. With `revers
 
 #### Expanding a family of layouts
 
-`layouts Name tag:layout ...` declares a nonempty finite set of concrete byte layouts. Tags are unique within a set. Set names are unique across the linked modules. A map binds a layout parameter with `I:Name` and can use `I` again for the same choice. Independent parameters expand over every combination. In the procedure name, `{I}` expands to the selected tag. Each expanded name must pass ordinary identifier, scope and uniqueness checks.
+`layouts Name tag:layout ...` declares a nonempty finite set of concrete byte layouts. Tags are unique within a set. Set names are unique across the linked modules. A map binds a layout parameter with `I:Name` and can use `I` again for the same choice. Independent parameters expand over every combination in binding order, with the last parameter varying fastest. `LAYOUT-NAME` uses identifier characters and balanced `{…}` groups. The first position of the name and of each group requires an identifier initial or another group. A group counts as one position in its containing name. Expansion substitutes the selected tags for `{I}` and other bound parameters from last to first. Each expanded name must pass ordinary identifier, scope and uniqueness checks.
 
 For example, `map reorder_{I}_{O} I:U16Order O:U16Order increment` imports the two 16-bit byte orders from `std/byte_layouts.vive`. It declares four ordinary procedures. Each has concrete byte layouts and uses the same checked mapper and map ABI as an individually declared map. The reference and native examples exercise all four with an increment that distinguishes the input order, output order and carry. [Layout-family example](examples/storage-layout-family.vive)
 

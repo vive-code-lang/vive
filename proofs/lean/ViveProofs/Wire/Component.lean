@@ -9,7 +9,7 @@ open Vive.Identifier
 
 private def digit (c : Char) := if c.isDigit then c.toNat - '0'.toNat else c.toNat - 'a'.toNat + 10
 
-private theorem spelling (d : Nat) (m : d < 16) : digit d.digitChar = d ∧ d.digitChar ≠ '_' := by
+private theorem spelling (d : Nat) (m : d < 16) : digit d.digitChar = d ∧ d.digitChar.isAlphanum := by
   have cases : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨ d = 5 ∨ d = 6 ∨ d = 7 ∨ d = 8 ∨ d = 9 ∨ d = 10 ∨ d = 11 ∨ d = 12 ∨ d = 13 ∨ d = 14 ∨ d = 15 := by omega
   rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
@@ -33,19 +33,24 @@ private theorem decode (fuel n : Nat) (acc : List Char) (bound : n < fuel) (base
       have lt : n / b < fuel := by rcases base with rfl|rfl <;> omega
       rw [ih _ _ lt,List.foldl_cons,step,digit_,sum]
 
-private theorem clean (fuel n : Nat) (acc : List Char) (h : '_' ∉ acc) (base : b = 10 ∨ b = 16) :
-    '_' ∉ Nat.toDigitsCore b fuel n acc := by
+private def Alpha (cs : List Char) := ∀ c ∈ cs, c.isAlphanum = true
+
+private theorem clean (fuel n : Nat) (acc : List Char) (h : Alpha acc) (base : b = 10 ∨ b = 16) :
+    Alpha (Nat.toDigitsCore b fuel n acc) := by
   induction fuel generalizing n acc with
   | zero => exact h
   | succ fuel ih =>
     have bound : n % b < 16 := by rcases base with rfl|rfl <;> omega
-    have next : '_' ∉ Nat.digitChar (n % b) :: acc := by simp [(spelling _ bound).2.symm,h]
+    have next : Alpha (Nat.digitChar (n % b) :: acc) := List.forall_mem_cons.mpr ⟨(spelling _ bound).2,h⟩
     rw [Nat.toDigitsCore]
     split
     · exact next
     · exact ih _ _ next
 
-theorem delimiter (base : b = 10 ∨ b = 16) (n : Nat) : '_' ∉ Nat.toDigits b n := clean _ _ _ (by simp) base
+private theorem digits (base : b = 10 ∨ b = 16) (n : Nat) : Alpha (Nat.toDigits b n) := clean _ _ _ (by simp [Alpha]) base
+
+theorem delimiter (base : b = 10 ∨ b = 16) (n : Nat) : '_' ∉ Nat.toDigits b n :=
+  fun h => Bool.noConfusion (digits base n '_' h)
 
 theorem digits_unique (base : b = 10 ∨ b = 16) (same : Nat.toDigits b n = Nat.toDigits b m) : n = m := by
   have read (a : Nat) : (Nat.toDigits b a).foldl (step b) 0 = a := decode _ _ _ (by omega) base
@@ -127,6 +132,30 @@ theorem encoded (s : String) :
   change (Nat.toDigits 10 raw.toList.length ++ ['_']) ++ raw.toList = _
   rw [body,List.append_assoc]; rfl
 
+def NameChar (c : Char) := c.isAlphanum ∨ c = '_'
+
+private theorem escaped (mem : c ∈ part x) : NameChar c := by
+  unfold part at mem
+  split at mem
+  · rename_i valid
+    rw [List.mem_singleton.mp mem]
+    simp only [plain,Bool.and_eq_true] at valid
+    exact .inl valid.1
+  simp only [List.mem_cons,List.mem_append,List.not_mem_nil,or_false] at mem
+  rcases mem with (rfl|m)|rfl
+  · exact .inr rfl
+  · exact .inl (digits (.inr rfl) _ _ m)
+  · exact .inr rfl
+
+/-- Every scalar of the completed component belongs to the C identifier alphabet. -/
+theorem alphabet (mem : c ∈ (component s).toList) : NameChar c := by
+  rw [encoded,List.mem_append,List.mem_cons] at mem
+  rcases mem with len|rfl|body
+  · exact .inl (digits (.inl rfl) _ _ len)
+  · exact .inr rfl
+  obtain ⟨_,_,m⟩ := List.mem_flatMap.mp body
+  exact escaped m
+
 theorem boundary {s t : String} (eq : (component s).toList ++ xs = (component t).toList ++ ys) : s = t ∧ xs = ys := by
   simp only [encoded,List.append_assoc,List.cons_append] at eq
   obtain ⟨len,wire⟩ := terminated (delimiter (.inl rfl) _) (delimiter (.inl rfl) _) eq
@@ -155,6 +184,12 @@ private theorem join (xs : List String) : (String.join xs).toList = xs.flatMap S
   have aux (xs : List String) (s : String) : (xs.foldl (· ++ ·) s).toList = s.toList ++ xs.flatMap String.toList := by
     induction xs generalizing s <;> simp_all [List.append_assoc]
   exact aux _ _
+
+theorem joined_alphabet {xs : List String} (mem : c ∈ (String.join (xs.map component)).toList) : NameChar c := by
+  rw [join] at mem
+  obtain ⟨_,item,hit⟩ := List.mem_flatMap.mp mem
+  obtain ⟨_,_,rfl⟩ := List.mem_map.mp item
+  exact alphabet hit
 
 theorem sequence {xs ys : List String} : String.join (xs.map component) = String.join (ys.map component) ↔ xs = ys := by
   refine ⟨fun eq => parts _ _ ?_,fun eq => by rw [eq]⟩
