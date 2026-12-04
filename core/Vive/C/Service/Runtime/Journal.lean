@@ -102,4 +102,12 @@ theorem Journal.exhausted (ok : Journal.Valid j) (cant : ¬j.room alloc) (v : UI
       · exact (cant (.inr ⟨by omega,rfl⟩)).elim
     simp [no]
 
+theorem Journal.valid_record (ok : Journal.Valid j) (hit : j.record alloc v = .ok z) : z.Valid := by
+  by_cases space : j.room alloc
+  · obtain ⟨_,run,valid,_⟩ := Journal.push ok space v
+    cases Except.ok.inj (run.symm.trans hit)
+    exact valid
+  · rw [Journal.exhausted ok space] at hit
+    cases hit
+
 end Vive.C.Service.Runtime
