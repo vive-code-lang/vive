@@ -50,7 +50,7 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   have local_ : q.LocalBody := by simpa [Typing.body,CheckedProc.LocalBody] using impl
   have origins := Names.produced made mem
   refine ⟨o.config raw,t,sent,graph,origins,ExitNames.produced made mem,Retained.produced made mem,
-    fun _ => Check.Join.Source.produced made mem local_,fun _ => candidate_operands made decl resolved frame impl origins,?_,?_,?_,made.binds,
+    fun _ => Check.Join.Source.produced made mem local_,fun _ => candidate_operands made decl resolved frame,?_,?_,?_,made.binds,
     fun _ mem => Check.declaration_args_distinct made.declarations mem,fun _ mem => Check.declaration_origins made.declarations mem,?_⟩
   · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
     exact Check.declaration_lookup made.declarations
@@ -74,7 +74,7 @@ theorem Links.initial (links : Links p q c) :
 
 theorem Links.produces {pc : Nat} (links : Links p q c) (made : Issued q c t)
     (fetch : q.code[pc]? = some (.step op y n)) : Check.Produces (env p q.decl plan) op :=
-  (links.scope plan).produces (made.resolved (links.operands plan) fetch)
+  (links.scope plan).produces (made.resolved (links.operands plan) fetch).resolved
 
 theorem check_published (hit : check program = .ok q) : Published q := by
   obtain ⟨_,made⟩ := check_bodies hit

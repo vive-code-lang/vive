@@ -42,7 +42,7 @@ theorem AggregateBody.site (ok : AggregateBody g code) {pc : Nat} (hit : code[pc
   · have bad := no _ _ _ _ hit
     simp [grouped] at bad
   refine ⟨types,?_⟩
-  rcases known hit with operands_ | pending
+  rcases (known hit).resolved with operands_ | pending
   · exact operands_
   unfold composite at grouped
   split at grouped <;> contradiction

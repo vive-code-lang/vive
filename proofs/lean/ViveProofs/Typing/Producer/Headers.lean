@@ -12,15 +12,6 @@ open Vive.Core Vive.Core.Typing
 
 private def external_ (d : Proc) := d.nativeLeaf.isSome || d.isMethod
 
-private theorem status {o : Admission.Origin} (ran : Admission.resolveBody p scope methods d = .ok b)
-    (shape : o.Frame q (o.candidate b)) : external_ q.decl = external_ d := by
-  have left := congrArg external_ shape.signature_frame
-  have right := congrArg external_ (Admission.resolveBody_contract ran)
-  change external_ q.decl = external_ b.decl at left
-  rw [left]
-  unfold Admission.declaredContract at right
-  split at right <;> exact right
-
 private theorem empty {o : Admission.Origin} (run : Admission.resolveBody p scope methods d = .ok b)
     (leaf : external_ d) : (o.candidate b).code = #[] := by
   unfold external_ at leaf
@@ -42,7 +33,8 @@ theorem produced_code {o : Admission.Origin} (admit : o.Produces p mode except g
   rename_i header
   obtain ⟨d,_,b,run,shape⟩ := admit.frame hit
   have special : external_ d := by
-    rw [←status run shape]
+    have same : external_ q.decl = external_ d := shape.external run
+    rw [←same]
     unfold external_ body at *
     cases h : q.decl.nativeLeaf <;> cases k : q.decl.isMethod <;> simp [h,k] at *
   simp only [Array.isEmpty,ControlFlow.same_count shape,empty run special]
