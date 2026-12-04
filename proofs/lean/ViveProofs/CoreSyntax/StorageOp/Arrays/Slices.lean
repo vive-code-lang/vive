@@ -11,13 +11,8 @@ open Check (resolveOrdinaryOp)
 open SystemOp (typed_iff word_iff)
 open Header (bind_iff)
 
-private theorem range_iff (t : Ty) (msg : String) (next : Ty → Result Op) :
-    (do
-      let elem ← match t with
-        | .array _ t | .ref (.array _ t) | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => pure t
-        | _ => throw msg
-      next elem) = .ok op ↔ ∃ elem, Range t elem ∧ next elem = .ok op := by
-  cases t <;> simp [Range,Ty.referent,bind,Except.bind,throw,pure,Except.pure]
+theorem range_iff (t : Ty) : t.sliceElement? = some elem ↔ Range t elem := by
+  cases t <;> simp [Ty.sliceElement?,Range,Ty.referent]
   rename_i inner
   cases inner <;> simp
 
@@ -25,13 +20,16 @@ theorem slice_open_iff : resolveOrdinaryOp p s ["slice.open",a,b,start,n] = .ok 
   constructor
   · intro h
     obtain ⟨j,src,more⟩ := bind_iff.mp h
-    obtain ⟨t,permit,more⟩ := (range_iff (s.slot j).ty _ _).mp more
+    split at more <;> try contradiction
+    rename_i t found
+    have permit := (range_iff _).mp found
     obtain ⟨i,dst,more⟩ := bind_iff.mp more
     obtain ⟨x,first,more⟩ := bind_iff.mp more
     obtain ⟨y,count,eq⟩ := bind_iff.mp more
     exact ⟨j,t,src,permit,i,x,y,loan_iff.mp dst,word_iff.mp first,word_iff.mp count,Except.ok.inj eq⟩
   · rintro ⟨j,t,src,permit,i,x,y,dst,first,count,rfl⟩
-    refine bind_iff.mpr ⟨j,src,(range_iff (s.slot j).ty _ _).mpr ⟨t,permit,?_⟩⟩
+    refine bind_iff.mpr ⟨j,src,?_⟩
+    rw [(range_iff _).mpr permit]
     exact bind_iff.mpr ⟨i,loan_iff.mpr dst,bind_iff.mpr ⟨x,word_iff.mpr first,bind_iff.mpr ⟨y,word_iff.mpr count,rfl⟩⟩⟩
 
 theorem slice_get_iff : resolveOrdinaryOp p s ["slice.get",a,b,n] = .ok op ↔ SliceGet s a b n op := by
