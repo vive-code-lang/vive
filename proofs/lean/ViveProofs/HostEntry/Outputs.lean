@@ -36,7 +36,7 @@ theorem Reported.fault_iff (h : Reported g d stop final report regions) :
   cases report
   cases h.status <;> simp
 
-private theorem scalar_result {s : Slot} {d : Proc} (entry : d.hostEntryResults (byteSlices := true) = .ok outputs)
+theorem scalar_result {s : Slot} {d : Proc} (entry : d.hostEntryResults (byteSlices := true) = .ok outputs)
     (hit : s ∈ d.args) (vacant : s.live = false) : s.ty.intDomain?.isSome ∨ s.ty = .boolean := by
   unfold Proc.hostEntryResults at entry
   obtain ⟨_, _, entry⟩ := Result.bind_ok entry
@@ -103,3 +103,4 @@ theorem report_ready {d : Proc} (header : d.hostEntryResults (byteSlices := true
       exact (Status.success read).report _ _
 
 end ViveProofs.HostEntry
+

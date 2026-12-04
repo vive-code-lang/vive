@@ -6,6 +6,7 @@ import ViveProofs.Libraries.BTree.Shared.Header
 import ViveProofs.Libraries.BTree.Relations.Header
 import ViveProofs.Libraries.BTree.Algebra.Header
 import ViveProofs.Libraries.BTree.Entry.Header
+import ViveProofs.Libraries.BTree.Mutable.Header
 
 namespace ViveProofs.Libraries.BTree
 
@@ -18,7 +19,7 @@ def Op.reader (op : Op) : Reader :=
 
 def family : Family := ⟨Op.pair.reader,Op.value.reader,[Op.member.reader,Op.bound.reader,Op.setBound.reader,
   Edge.reader false false,Edge.reader false true,Edge.reader true false,Edge.reader true true] ++ Cursor.methods.map Cursor.reader ++
-    (Range.methods.map Range.reader ++ (Shared.ops.map Shared.reader ++ (Relations.methods.map Relations.reader ++ (Algebra.methods.map Algebra.reader ++ Entry.methods.map Entry.reader))))⟩
+    (Range.methods.map Range.reader ++ (Shared.ops.map Shared.reader ++ (Relations.methods.map Relations.reader ++ (Algebra.methods.map Algebra.reader ++ (Entry.methods.map Entry.reader ++ Mutable.methods.map Mutable.reader)))))⟩
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified
@@ -61,6 +62,10 @@ theorem Verified.algebra (g : Verified rs p q) (op : Algebra.Method) (name : q.d
 
 theorem Verified.ticket (g : Verified rs p q) (op : Entry.Method) (name : q.decl.sourceName = op.name) :
     Nonempty (Entry.Header rs p q op) :=
-  g.extra (Entry.reader op) (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨op,op.listed,rfl⟩)))))) name
+  g.extra (Entry.reader op) (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨op,op.listed,rfl⟩))))))) name
+
+theorem Verified.mutable (g : Verified rs p q) (op : Mutable.Method) (name : q.decl.sourceName = op.name) :
+    Nonempty (Mutable.Header rs p q op) :=
+  g.extra (Mutable.reader op) (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨op,op.listed,rfl⟩))))))) name
 
 end ViveProofs.Libraries.BTree
