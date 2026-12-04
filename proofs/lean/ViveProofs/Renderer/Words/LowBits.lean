@@ -21,10 +21,8 @@ theorem cast (val : Eval get x ty a.toNat) : Reads get (small x) a := by
   rw [Expr.eval,val]
   simp [converted,number,convert]
 
-private theorem fit (a : UInt32) : CType.u32.Fits a.toNat := by
-  have := a.toNat_lt
-  change 0 ≤ (a.toNat : Int) ∧ (a.toNat : Int) ≤ 4294967295
-  omega
+private theorem fit (a : UInt32) : CType.u32.Fits a.toNat :=
+  unsigned_fits .u32 rfl a.toNat_lt
 
 private theorem exact32 (a : UInt32) : CType.u32.convert a.toNat = a.toNat := convert_id (fit a)
 

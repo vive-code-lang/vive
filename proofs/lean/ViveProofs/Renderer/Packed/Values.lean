@@ -30,9 +30,8 @@ theorem bound (h : i < size w) : i * w.bits < 64 ∧ (i+1)*w.bits ≤ 64 := by
 
 theorem byte (w : LaneWidth) : 0 < w.bits ∧ w.bits ≤ 32 := by cases w <;> decide
 
-theorem upper (h : n < 2^64) : CType.u64.Fits n := by
-  change 0 ≤ (n : Int) ∧ (n : Int) ≤ 18446744073709551615
-  omega
+theorem upper (h : n < 2^64) : CType.u64.Fits n :=
+  unsigned_fits .u64 rfl h
 
 theorem wrap (n : Nat) : CType.u64.convert n = (n % 2^64 : Nat) := by
   change (n : Int) % 2^64 = _

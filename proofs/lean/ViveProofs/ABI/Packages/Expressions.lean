@@ -55,9 +55,8 @@ theorem invalid_iff (r : WordContract) : invalid w r = false ↔ holds w r := by
 
 variable {n : Nat} {get : Lookup} {w : Vive.Compiler.ValueABI.Words}
 
-private theorem fits (k : Nat) (ok : k < 2^64) : CType.u64.Fits k := by
-  change 0 ≤ (k : Int) ∧ (k : Int) ≤ 2^64-1
-  omega
+private theorem fits (k : Nat) (ok : k < 2^64) : CType.u64.Fits k :=
+  Renderer.unsigned_fits .u64 rfl ok
 
 private theorem eval_compare (input : Incoming get w n) (slot : i < n) (lim : k < 2^64) :
     (compare op i k).eval get = binary op ⟨.u64,(w i).toNat⟩ ⟨.u64,k⟩ :=

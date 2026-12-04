@@ -95,12 +95,23 @@ theorem u64_convert (n : Int) : CType.u64.convert n = (intWord n).toNat := by
 
 theorem u64_pattern (n : Int) : CType.u64.pattern n = (intWord n).toNat := (encode_nat n).symm
 
+theorem unsigned_fits (t : CType) (unsigned : t.signed = false) {n : Nat} (lt : n < 2^t.bits) : t.Fits n := by
+  have bound := Int.ofNat_lt.mpr lt
+  rw [Int.natCast_pow] at bound
+  change (n : Int) < 2^t.bits at bound
+  simp only [CType.Fits, CType.lower, CType.upper, unsigned, Bool.false_eq_true, if_false]
+  omega
+
+theorem pattern_of_lt (t : CType) {n : Nat} (lt : n < 2^t.bits) : t.pattern n = n := by
+  unfold CType.pattern
+  rw [show (2 : Int)^t.bits = ↑(2^t.bits : Nat) from (Int.natCast_pow 2 _).symm]
+  exact Nat.mod_eq_of_lt lt
+
 theorem int_literal {k : Nat} (h : k ≤ 64) : 0 ≤ (k : Int) ∧ (k : Int) ≤ CType.int.upper := by
   have upper : CType.int.upper = 2147483647 := rfl
   omega
 
-theorem u64_literal {k : Nat} (h : k ≤ 64) : CType.u64.Fits k := by
-  change (0 : Int) ≤ k ∧ (k : Int) ≤ 18446744073709551615
-  omega
+theorem u64_literal {k : Nat} (h : k ≤ 64) : CType.u64.Fits k :=
+  unsigned_fits .u64 rfl (by change k < 2^64; omega)
 
 end ViveProofs.Renderer

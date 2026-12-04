@@ -15,18 +15,15 @@ def num (t : CType) (n : Nat) : Number := ⟨t,n⟩
 abbrev u (n : Nat) := num .u64 n
 abbrev i (n : Nat) := num .int n
 
-theorem uFit (hn : n < 2^64) : CType.u64.Fits n := by
-  change 0 ≤ (n : Int) ∧ (n : Int) ≤ 18446744073709551615
-  omega
+theorem uFit (hn : n < 2^64) : CType.u64.Fits n :=
+  unsigned_fits .u64 rfl hn
 
 theorem conv (hn : n < 2^64) : CType.u64.convert n = n := convert_id (uFit hn)
 
 theorem uc (hn : n < 2^64) : converted .u64 n = u n := by simp [converted,conv hn,u,num]
 
-theorem pat (hn : n < 2^64) : CType.u64.pattern n = n := by
-  change (CType.u64.convert n).toNat = _
-  rw [conv hn]
-  rfl
+theorem pat (hn : n < 2^64) : CType.u64.pattern n = n :=
+  pattern_of_lt .u64 hn
 
 theorem inWord (x : Int) : converted .u64 x = u (CType.u64.pattern x) := by
   simp [converted,u,num,u64_convert,u64_pattern]

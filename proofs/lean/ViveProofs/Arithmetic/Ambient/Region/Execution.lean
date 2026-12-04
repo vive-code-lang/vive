@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Ambient.Region.Boundary
+import ViveProofs.Arithmetic.Representation
 
 /-!
 # Core execution of a guarded arithmetic reduction
@@ -19,11 +20,6 @@ open IEEE.Ambient.Reduction (fold)
 variable {d : Plan} {p : Checked} {q : CheckedProc} {x : Vive.Core.Reference.Ambient.Region.Input}
 variable {policy : RunPolicy} {oracle : Provider.Oracle σ} {host : IEEE.Ambient.Formula.Host σ}
 variable (code : Code d p q) (provides : Service code.toCycle oracle host) (safe : Ready d x)
-
-private theorem advance {i end_ : UInt64} (before : i < end_) : (i+1).toNat = i.toNat+1 := by
-  have lt := UInt64.lt_iff_toNat_lt.mp before
-  have hi := UInt64.toNat_lt end_
-  rw [UInt64.toNat_add,UInt64.toNat_one,Nat.mod_eq_of_lt (by omega)]
 
 def result (d : Plan) (x : Vive.Core.Reference.Ambient.Region.Input) (v : IEEE.Raw d.p) :=
   Machine.Stop.returned true (published d x v)
@@ -46,7 +42,7 @@ theorem cycleRun (code : Cycle d p q) (provides : Service code oracle host)
     · rintro ⟨_,_,⟨rfl,rfl⟩,done⟩; exact done
   | succ n ih =>
     have lt : i < x.words d.limit := by rw [UInt64.lt_iff_toNat_lt]; omega
-    have plus := advance lt
+    have plus := increment_below lt
     have more : (x.words d.limit).toNat - (i+1).toNat = n := by omega
     have ge : x.word d.initial ≤ i+1 := by rw [UInt64.le_iff_toNat_le] at entered_ ⊢; omega
     let pt : Point d := ⟨x,i,acc⟩

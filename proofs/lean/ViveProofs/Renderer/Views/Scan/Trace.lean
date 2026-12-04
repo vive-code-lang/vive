@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Representation
 import Vive.C.Views.Scan.Cursor
 
 /-! A bounded cursor run computes precisely the sign of the
@@ -40,10 +41,8 @@ private theorem cycle (lt : i < j.stop) :
       · by_cases shared : j.plan.edges.less = j.plan.edges.greater <;>
           simp [Cursor.run,Cursor.next,Cursor.stage,Job.pair,lt,l,r,next,e,shared]
 
-theorem advanced (hit : i.toNat < (hi:UInt64).toNat) : (i+1).toNat = i.toNat+1 := by
-  rw [UInt64.toNat_add,show (1:UInt64).toNat = 1 by rfl]
-  have := hi.toNat_lt
-  exact Nat.mod_eq_of_lt (by omega)
+theorem advanced (hit : i.toNat < (hi:UInt64).toNat) : (i+1).toNat = i.toNat+1 :=
+  Arithmetic.increment_below (UInt64.lt_iff_toNat_lt.mpr hit)
 
 theorem visits (eq : i.toNat + n = j.stop.toNat) :
     Cursor.run m (6*n+1) (.more ⟨j,i,.test⟩) = (j.prefix m i n).map Step.done := by

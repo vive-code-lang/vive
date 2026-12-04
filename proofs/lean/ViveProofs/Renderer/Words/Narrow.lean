@@ -12,10 +12,8 @@ open Renderer.Workers ScalarC.Workers
 open WordNarrow (Fits)
 variable {get : Lookup} {x y yes no : Expr} {a b c d : UInt64}
 
-private theorem fit32 (h : Fits a) : CType.u32.Fits a.toNat := by
-  change 0 ≤ (a.toNat : Int) ∧ (a.toNat : Int) ≤ 4294967295
-  change a.toNat < 4294967296 at h
-  omega
+private theorem fit32 (h : Fits a) : CType.u32.Fits a.toNat :=
+  unsigned_fits .u32 rfl h
 
 private theorem convert32 (h : Fits a) : CType.u32.convert a.toNat = a.toNat := convert_id (fit32 h)
 

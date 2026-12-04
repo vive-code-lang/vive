@@ -16,10 +16,8 @@ variable {policy : RunPolicy} {oracle : Provider.Oracle σ} {host : IEEE.Ambient
 variable (code : Prefix d p q)
 variable (provides : Service code.cycle oracle host)
 
-theorem advance {row bound : UInt64} (h : row < bound) : (row+1).toNat = row.toNat+1 := by
-  have a := UInt64.lt_iff_toNat_lt.mp h
-  have b := UInt64.toNat_lt bound
-  rw [UInt64.toNat_add,UInt64.toNat_one,Nat.mod_eq_of_lt (by omega)]
+theorem advance {row bound : UInt64} (h : row < bound) : (row+1).toNat = row.toNat+1 :=
+  increment_below h
 
 include provides in
 theorem through (after_ : Memory → σ → Prop) (n : Nat) (safe : Ready d x) (remaining : (x.words 2).toNat - x.row.toNat = n)

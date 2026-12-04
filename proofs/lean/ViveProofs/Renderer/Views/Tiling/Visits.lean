@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Representation
 import Vive.C.Views.Counted.Run
 
 /-! Enumerate the physical column positions when the body reaches
@@ -7,11 +8,8 @@ import Vive.C.Views.Counted.Run
 namespace ViveProofs.Renderer.Views.Tile
 open Vive.C.Views.Counted
 
-theorem plusOne {x n : UInt64} (h : x.toNat < n.toNat) : (x+1).toNat = x.toNat+1 := by
-  have bound := UInt64.toNat_lt n
-  rw [UInt64.toNat_add]
-  change (x.toNat + 1) % 2^64 = _
-  exact Nat.mod_eq_of_lt (by omega)
+theorem plusOne {x n : UInt64} (h : x.toNat < n.toNat) : (x+1).toNat = x.toNat+1 :=
+  Arithmetic.increment_below (UInt64.lt_iff_toNat_lt.mpr h)
 
 def columns : Nat → Cursor → List Nat
   | 0,_ => []

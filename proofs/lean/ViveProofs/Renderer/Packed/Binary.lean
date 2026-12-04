@@ -53,9 +53,7 @@ theorem select (h : Test get c flag) (l : Val get x t a) (r : U get y b)
   cases flag <;> simpa only [Bool.false_eq_true,↓reduceIte,exact64 left,exact64 right] using result
 
 private theorem pattern (fit : n < 2^64) : CType.u64.pattern (CType.u64.convert n) = n := by
-  change (CType.u64.convert (CType.u64.convert n)).toNat = _
-  rw [exact64 fit,exact64 fit]
-  rfl
+  rw [exact64 fit, pattern_of_lt .u64 fit]
 
 private theorem bitwise (f : Nat → Nat → Nat) (left : a < 2^64) (right : b < 2^64) (bound : f a b < 2^64) :
     converted .u64 (f (CType.u64.pattern (CType.u64.convert a)) (CType.u64.pattern (CType.u64.convert b))) =

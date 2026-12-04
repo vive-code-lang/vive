@@ -43,11 +43,7 @@ def rawAt (h : Homes) (get : Lookup) (p : Precision) (i : Nat) (bits : Raw p) :=
 abbrev Inputs (h : Homes) (get : Lookup) := Instruction (wordAt h get) (rawAt h get)
 
 theorem fits_carrier (p : Precision) {n : Nat} (lt : n < 2 ^ p.width) : (carrier p).Fits (n : Int) := by
-  have lower : (carrier p).lower = 0 := by cases p <;> decide
-  have upper : (carrier p).upper = (↑(2 ^ p.width : Nat) : Int) - 1 := by cases p <;> decide
-  unfold CType.Fits
-  rw [lower, upper]
-  omega
+  cases p <;> exact unsigned_fits _ rfl lt
 
 theorem representation_fits (h : representation v = some n) : n.ty.Fits n.val := by
   cases v <;> try contradiction
@@ -91,16 +87,12 @@ private theorem raw_xor (p : Precision) (x : Raw p) :
   change x.toNat ^^^ (signWeight p % 2 ^ p.width) = _
   rw [Nat.mod_eq_of_lt (sign_small p)]
 
-private theorem pattern_value {n : Nat} (h : n < 2 ^ 64) : CType.u64.pattern (n : Int) = n := by
-  change (((n : Int) % 2 ^ 64).toNat) = n
-  omega
-
 private theorem xor_result (p : Precision) (x : Raw p) :
     binary .xor ⟨carrier p, x.toNat⟩ ⟨.u64, signWeight p⟩ = some ⟨.u64, (Vive.IEEE.negate p x).toNat⟩ := by
   have ty : (carrier p).common .u64 = .u64 := by cases p <;> decide
   have hx := wide x
   have hm := sign_wide p
-  simp only [binary, ty, convert_id (fits_wide hx), convert_id (fits_wide hm), pattern_value hx, pattern_value hm,
+  simp only [binary, ty, convert_id (fits_wide hx), convert_id (fits_wide hm), pattern_of_lt .u64 hx, pattern_of_lt .u64 hm,
     ← raw_xor, converted, convert_id (fits_wide (wide (Vive.IEEE.negate p x)))]
 
 theorem eval_sign (eval : Eval get e (carrier p) bits.toNat) :

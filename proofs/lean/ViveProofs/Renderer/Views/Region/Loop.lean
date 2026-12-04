@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Representation
 import ViveProofs.Renderer.Views.Region.Inputs
 
 /-!
@@ -18,10 +19,8 @@ open IEEE.Ambient (bits wordBits)
 open IEEE.Ambient.Reduction (fold operation)
 open C.Views.Region
 
-theorem increment {i l : UInt64} (before : i < l) : (i+1).toNat = i.toNat+1 := by
-  have hi := UInt64.toNat_lt l
-  rw [UInt64.lt_iff_toNat_lt] at before
-  rw [UInt64.toNat_add,UInt64.toNat_one,Nat.mod_eq_of_lt (by omega)]
+theorem increment {i l : UInt64} (before : i < l) : (i+1).toNat = i.toNat+1 :=
+  Arithmetic.increment_below before
 
 variable {k : Kernel} {args : Args} {views : Nat → ByteView} {m : Memory} {p : Bool}
 variable {host : IEEE.Ambient.Formula.Host σ} {out : IEEE.Raw k.data.p} {last : σ}

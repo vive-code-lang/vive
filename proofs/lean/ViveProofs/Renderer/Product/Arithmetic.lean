@@ -10,9 +10,8 @@ variable {s : Bindings} {x y : Expr} {a b : Nat} {ty : CType}
 abbrev word (n : Nat) : Number := ⟨.u64,n⟩
 abbrev Val (s : Bindings) (x : Expr) (n : Nat) := Eval (environment s) x .u64 n
 
-theorem fits (lt : a < 2^64) : CType.u64.Fits a := by
-  change 0 ≤ (a : Int) ∧ (a : Int) ≤ 2^64-1
-  omega
+theorem fits (lt : a < 2^64) : CType.u64.Fits a :=
+  unsigned_fits .u64 rfl lt
 
 private theorem cast (lt : a < 2^64) : CType.u64.convert (a : Int) = a := convert_id (fits lt)
 
@@ -63,14 +62,10 @@ private theorem left (got : Val s x a) : Val s (.binary .shl x (.literal .int 32
     omega
   simp only [converted,val]
 
-private theorem pattern (n : Nat) (fit : n < 2^64) : CType.u64.pattern (n : Int) = n := by
-  change n % 2^64 = n
-  exact Nat.mod_eq_of_lt fit
-
 private theorem unite (ha : a < 2^64) (hb : b < 2^64) (fit : a ||| b < 2^64) :
     binary .bor (word a) ⟨.u32,b⟩ = some (word (a ||| b)) := by
   change some (converted .u64 (CType.u64.pattern (CType.u64.convert a) ||| CType.u64.pattern (CType.u64.convert b))) = _
-  simp only [cast ha,cast hb,pattern _ ha,pattern _ hb,converted,cast fit]
+  simp only [cast ha,cast hb,pattern_of_lt .u64 ha,pattern_of_lt .u64 hb,converted,cast fit]
 
 theorem finalLow (upper : Val s (load "carry") (Limbs.carry a b)) (base : Val s (load "ll") (ll a b)) :
     Val s Header.Product.low (Limbs.low a b) := by

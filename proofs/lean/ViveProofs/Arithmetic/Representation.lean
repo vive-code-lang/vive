@@ -102,4 +102,10 @@ theorem represent_xor (r : IntRep) (a b : Int) :
       represent r (Int.ofNat (pattern r a ^^^ pattern r b)) := by
   rw [UInt64.toNat_xor, represent_truncated, Nat.xor_mod_two_pow, pattern_encode, pattern_encode]
 
+/-- Advancing a cursor below a representable exclusive bound cannot wrap. -/
+theorem increment_below {i bound : UInt64} (h : i < bound) : (i+1).toNat = i.toNat+1 := by
+  have lt := UInt64.lt_iff_toNat_lt.mp h
+  have hi := UInt64.toNat_lt bound
+  rw [UInt64.toNat_add, UInt64.toNat_one, Nat.mod_eq_of_lt (by omega)]
+
 end ViveProofs.Arithmetic
