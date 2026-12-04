@@ -8,6 +8,7 @@ namespace ViveProofs.Diagnostics.Captured
 open Vive.Core
 
 open Vive.Source (Declaration Module FileNames)
+open ViveProofs.CoreSyntax.Layouts (Matches)
 open CoreSyntax.Linked (Physical)
 
 private theorem plain (w : String) (ws : List String) :
@@ -50,26 +51,33 @@ structure Row (initial linked : Vive.Source.Line) : Prop where
   file : linked.file = initial.file
   kept : Same initial.words linked.words
 
-theorem Row.refl (l : Vive.Source.Line) : Row l l := ⟨rfl,rfl,rfl,rfl,fun _ => rfl⟩
+theorem Row.refl (l : Vive.Source.Line) : Row l l := ⟨rfl,rfl,.refl _⟩
+
+theorem Row.trans (a : Row src mid) (b : Row mid dst) : Row src dst :=
+  ⟨b.number.trans a.number,b.file.trans a.file,a.kept.trans b.kept⟩
 
 structure Body (before after_ : Declaration) : Prop where
   form : after_.procedure.isSome → Physical after_.header.words → Physical before.header.words
   header : after_.header.number = before.header.number
   file : after_.header.file = before.header.file
-  rows : ∀ (i : Nat) row, after_.body[i]? = some row → ∃ raw, before.body[i]? = some raw ∧ Row raw row
+  lines : Matches Row before.body.toList after_.body.toList
   name : SameName before after_
   frame : after_.procedure.map (·.frame) = before.procedure.map (·.frame)
 
-theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,fun _ _ h => ⟨_,h,.refl _⟩,fun h => h,rfl⟩
+theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,.refl Row.refl _,fun h => h,rfl⟩
+
+theorem Body.rows (h : Body before after_) (i : Nat) (row : Vive.Source.Line) (hit : after_.body[i]? = some row) :
+    ∃ raw, before.body[i]? = some raw ∧ Row raw row := by
+  obtain ⟨r,pos,s⟩ := h.lines.index (i := i) (by simpa using hit)
+  exact ⟨r,by simpa using pos,s⟩
 
 private def rename (names : FileNames) (l : Vive.Source.Line) :=
   {l with content := Id.run (Vive.Source.Targets.mapInstruction l.content (pure ∘ names.symbol))}
 
-private theorem renamedRows {rows : Array Vive.Source.Line} (names : FileNames) (i : Nat) (row : Vive.Source.Line)
-    (hit : (rows.map (rename names))[i]? = some row) : ∃ raw, rows[i]? = some raw ∧ Row raw row := by
-  rw [Array.getElem?_map] at hit
-  obtain ⟨raw,at_,rfl⟩ := Option.map_eq_some'.mp hit
-  exact ⟨raw,at_,rfl,rfl,instruction raw.content _⟩
+private theorem renamedRows {rows : Array Vive.Source.Line} (names : FileNames) :
+    Matches Row rows.toList (rows.map (rename names)).toList := by
+  rw [Array.toList_map]
+  exact Matches.map (fun l => ⟨rfl,rfl,instruction l.content _⟩) _
 
 structure Linked (before after_ : Module) : Prop where
   file : after_.file = before.file
@@ -84,7 +92,7 @@ theorem link (names : FileNames) (unit : Module) : Linked unit (names.link unit)
   obtain ⟨raw,mem,rfl⟩ := List.mem_map.mp m
   refine ⟨raw,mem,?_⟩
   split
-  · refine ⟨?_,rfl,rfl,(Body.refl raw).rows,fun h => h,rfl⟩
+  · refine ⟨?_,rfl,rfl,(Body.refl raw).lines,fun h => h,rfl⟩
     intro _ imp
     have bad := (plain "import" _).mp imp
     simp at bad
