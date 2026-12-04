@@ -6,6 +6,7 @@ import ViveProofs.Libraries.Authored.Boundaries
 import ViveProofs.Libraries.Authored.TextViews
 import ViveProofs.Libraries.Authored.TextConstruction
 import ViveProofs.Libraries.Authored.Characters
+import ViveProofs.Libraries.Authored.Unicode
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -328,6 +329,15 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+`Unicode.Family.roundTrip` checks the scalar constructor,
+reader, UTF-8 encoder and whitespace predicate. The constructor
+admits exactly U+0000–U+10FFFF excluding surrogates. The
+left-aligned field is the shortest scalar encoding with zero
+padding, and its declared width and value decode exactly.
+`Unicode.Family.reencode` takes a scalar yielded from either
+end of the character iterator and recovers its original bytes
+and width through the selected encoder.
 
 `Characters.certify` checks the owner’s character iterator
 constructor and the indexed and unindexed methods in both
