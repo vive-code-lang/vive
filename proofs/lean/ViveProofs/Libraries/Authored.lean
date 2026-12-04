@@ -5,6 +5,7 @@ import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Boundaries
 import ViveProofs.Libraries.Authored.TextViews
 import ViveProofs.Libraries.Authored.TextConstruction
+import ViveProofs.Libraries.Authored.Characters
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -327,6 +328,18 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+`Characters.certify` checks the owner’s character iterator
+constructor and the indexed and unindexed methods in both
+directions. `UTF8.Characters.Spells` partitions the original
+view into unique Unicode scalars with absolute byte offsets
+and widths. `Characters.Family.iteration` gives a finite
+selected-worker execution at each step for every history
+of directions. The values taken from the front, the unread
+scalars, and the reversed values taken from the back
+reconstruct the original sequence. Successful indexed steps
+return the first byte’s offset relative to the initial view.
+After exhaustion, both directions retain the empty cursor.
 
 `TextViews.owned` checks the imported string constructor and
 the shared view interface together. `TextViews.Maker.created`
