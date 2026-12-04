@@ -40,16 +40,17 @@ theorem Certificate.forward {pc : Nat} (member : q ∈ p.procs) (known : Account
   intro d used key
   have hit := c.calls d used q member _ (Array.mem_toList.mpr (Array.mem_of_getElem? site))
   have edge : meets c.claims q.decl.name d args ws := hit ((lookup found).1.trans key.symm)
-  obtain ⟨i,j,cases_⟩ := edge
-  have l := List.getElem?_eq_getElem i
-  have r := List.getElem?_eq_getElem j
-  rw [←getElem!_pos args _ i] at l
-  rw [←getElem!_pos args _ j] at r
-  have next : Separate actual d.source d.target := by
-    rcases cases_ with origins | ⟨same,split⟩
-    · exact (known _ origins rfl).call prepared l r
-    · exact split.call same prepared
-  exact next.entry ((prepare_size prepared).symm ▸ i) ((prepare_size prepared).symm ▸ j)
+  unfold meets at edge
+  split at edge
+  next a b l r =>
+    have i := (List.getElem?_eq_some_iff.mp l).1
+    have j := (List.getElem?_eq_some_iff.mp r).1
+    have next : Separate actual d.source d.target := by
+      rcases edge with origins | ⟨same,split⟩
+      · exact (known _ origins rfl).call prepared l r
+      · exact split.call (by simp [l,r,same]) prepared
+    exact next.entry ((prepare_size prepared).symm ▸ i) ((prepare_size prepared).symm ▸ j)
+  next => contradiction
 
 theorem Certificate.origin (found : p.findProc? name = some root) (input : Supplied root.decl args) :
     Accounts c.claims root args := by
