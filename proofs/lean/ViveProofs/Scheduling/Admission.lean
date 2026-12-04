@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Authority
+import ViveProofs.Scheduling.Admission.Dynamic.External.Protocol
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
 import ViveProofs.Scheduling.Admission.Dynamic.Enumeration.Correctness
 import ViveProofs.Scheduling.Admission.Dynamic.Deadline.Horizon
@@ -116,4 +116,12 @@ import ViveProofs.Scheduling.Admission.Memory
     worst-case turn count on the original worker graph for
     all independently varying requests. `measured_iff` proves
     this succeeds at some source budget iff the timed probe
-    reaches the universal deadline and inputs are aligned. -/
+    reaches the universal deadline and inputs are aligned.
+
+    `Dynamic.External.source` keeps a supplier’s state and
+    a launch stream independently. `result_iff` preserves both
+    across lexical and selected serial returns. `pending_iff`
+    pairs exact requests before the provider answers, including
+    their prepared frames, memory and prior supplier state.
+    `blocked_iff` and `infinite_iff` distinguish unanswerable
+    requests from infinite sequences of successful transitions. -/
