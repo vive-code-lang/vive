@@ -16,6 +16,7 @@ private def request (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := 
   let .name "if" :: .symbol "(" :: .name helper :: ts := ts | none
   let ctor ← match helper with
     | "vv_buffer_init" => some Operation.init
+    | "vv_buffer_shrink_to" => some Operation.shrink
     | "vv_buffer_reserve" => some Operation.reserve
     | _ => none
   let ts ← consume "(&" ts

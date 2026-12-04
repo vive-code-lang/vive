@@ -42,13 +42,13 @@ inductive After (p : Plan) (w : Worker) (s : Slots) (ks : List Saved) (j : Job) 
       After p w s ks j src dst i (some (true,st)) (running p w s ks u m.regions)
 
 include a b span at_ more in
-private theorem store_ (last : Option Value) (v : Reply) (fit : fits c.route.limit.bound v.value) :
+private theorem store_ (last : Option Value) (v : Reply) (held : Retained c (receive (item p src m i t last) v) v.value) (fit : fits c.route.limit.bound v.value) :
     let u := receive (item p src m i t last) v
     ∃ t', Cursor p t' (i+1) ∧ Passage find Packed.portable (4*p.target.bytes+1)
       (point w s ks (c.route.label (c.route.writeLane p 0)) u m.regions)
       (running p w s ks t' (written p dst m i v.value).regions) := by
   let u := receive (item p src m i t last) v
-  obtain ⟨q,path⟩ := writeField (ks:=ks) c a u fit span.dest span.output (x:=v.value) (b.fitsWrite more) rfl at_.written
+  obtain ⟨q,path⟩ := writeField (ks:=ks) c a u held fit span.dest span.output (x:=v.value) (b.fitsWrite more) rfl at_.written
   rw [←b.nextWrite] at path
   let result := committing u (hi p (i+1)) q
   refine ⟨result,⟨rfl,rfl⟩,?_⟩
@@ -61,7 +61,7 @@ def result (c : Check find w p) (host : C.ByteIO.Host) (j : Job) (m : Memory) (i
 variable (allow : bounded p j.cap)
 
 include a b span at_ more allow in
-theorem commit (host : C.ByteIO.Host) (last : Option Value) (got : (answer c j src m i).result = some v) :
+theorem commit (host : C.ByteIO.Host) (last : Option Value) (kept : coincides p.source.bytes (wordAt p src m i) last) (got : (answer c j src m i).result = some v) :
     ∃ dst_, Passage find Packed.portable (result c host j m i v).steps
       (arrived c s ks (item p src m i t last) m.regions v) dst_ ∧
       After p w s ks j src dst (i+1) (result c host j m i v).result dst_ := by
@@ -78,7 +78,11 @@ theorem commit (host : C.ByteIO.Host) (last : Option Value) (got : (answer c j s
     unfold checked at guard_
     by_cases fit : fits c.route.limit.bound v.value
     · rw [if_pos fit] at guard_ ⊢
-      obtain ⟨t',at',path⟩ := store_ (ks:=ks) c a b span at_ more last v fit
+      have held : Retained c u v.value := by
+        intro pointer width
+        rw [byValue c v got pointer]
+        exact kept width
+      obtain ⟨t',at',path⟩ := store_ (ks:=ks) c a b span at_ more last v held fit
       rw [output b span more]
       exact ⟨_,guard_.then_ path,.success span' at' rfl (show_ cap_)⟩
     · rw [if_neg fit] at guard_ ⊢
@@ -90,7 +94,7 @@ def elem (c : Check find w p) (host : C.ByteIO.Host) (j : Job) (m : Memory) (i :
 include a b span at_ more allow in
 theorem iteration (host : C.ByteIO.Host) : ∃ dst_, Passage find Packed.portable (elem c host j m i).steps
     (running p w s ks t m.regions) dst_ ∧ After p w s ks j src dst (i+1) (elem c host j m i).result dst_ := by
-  obtain ⟨last,called_⟩ := called (ks:=ks) c a b span at_ more
+  obtain ⟨last,kept,called_⟩ := called (ks:=ks) c a b span at_ more
   have eq : elem c host j m i = ((answer c j src m i).bind (result c host j m i)).charge (p.call+1) := by
     unfold elem Method.element
     rw [input b span more]
@@ -98,7 +102,7 @@ theorem iteration (host : C.ByteIO.Host) : ∃ dst_, Passage find Packed.portabl
   rw [eq]
   cases h : (answer c j src m i).result <;> simp only [Timed.bind,Timed.charge,h,Option.elim_none,Option.elim_some] at called_ ⊢
   · exact ⟨_,called_,.undefined⟩
-  · obtain ⟨next,path,post⟩ := commit (ks:=ks) c a b span at_ more allow host last h
+  · obtain ⟨next,path,post⟩ := commit (ks:=ks) c a b span at_ more allow host last kept h
     rw [Nat.add_assoc]
     exact ⟨_,called_.then_ path,post⟩
 

@@ -88,16 +88,6 @@ private def parts (op : String) (args : List String) : Read (List String) := do
       if let some ty := c.calls.rangeType? (← typeOf src) then
         discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
     return args
-  if op == "edit.call" then
-    let handler :: store :: index :: written := args | throw "missing resident edit arguments"
-    let c ← read
-    unless c.source.body.logical.isSome || written.contains ".." do return args
-    let some callee ← liftM (c.calls.lookup (resolveTarget c handler))
-      | if written.contains ".." then throw s!"unknown signature for {handler}" else return args
-    let fields := (callee.frame.formals.drop 1).map (·.name)
-    let actual ← liftM (forwarded written fields id)
-    if c.source.body.logical.isSome then freshResults callee actual (some store)
-    return handler :: store :: index :: actual
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
   let some ty ← typeOf root | return args
@@ -121,6 +111,34 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
 def invokes (c : Context) (op : Operation) :=
   !(op.policy matches .infer) || (c.source.body.logical.isSome && c.calls.contains (Source.Targets.name (resolveTarget c op.target)))
 
+private def editorArgs (c : Context) (target store : String) (written : List String) :
+    Read (EditCall.Extra written) := do
+  let signature ← if c.source.body.logical.isSome || written.contains ".." then liftM (c.calls.lookup target) else pure none
+  if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
+  let fields := signature.elim [] (fun t => (t.frame.formals.drop 1).map (·.name))
+  match h : forwarded written fields id with
+  | .error why => throw why
+  | .ok actual =>
+    if c.source.body.logical.isSome then
+      if let some callee := signature then freshResults callee actual (some store)
+    return ⟨fields,actual,forwarded_iff.mp h⟩
+
+private def editorPlan (c : Context) (site : Site) (op : Operation) :
+    Read {p : EditCall.Plan // p.site = site ∧ p.op = op ∧ p.target = resolveTarget c p.handler} := do
+  match h : op.operands with
+  | handler :: store :: index :: state =>
+    let target := resolveTarget c handler
+    let args ← editorArgs c target store state
+    let names := (← get).scope.names
+    let key ← checkpoint site
+    return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key⟩,rfl,rfl,rfl⟩
+  | _ => throw "missing resident edit arguments"
+
+private def issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+  let plan ← editorPlan c site op
+  effect site "edit.call" plan.val.request edge
+  modify fun s => {s with program := {s.program with editors := s.program.editors.push plan.val}}
+
 private def issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
   match args : op.operands with
   | [dst,n,seed] =>
@@ -134,6 +152,7 @@ private def performIn (c : Context) (site : Site) (op : Operation) (edge : Conti
   let target := resolveTarget c op.target
   let logical := c.source.body.logical.isSome
   if invokes c op then return ← invoke site op target edge
+  if target = "edit.call" then return ← issueEditor c site op edge
   if target = "buffer.repeat" then return ← issueRepeat site (← get).scope.names op edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
@@ -147,6 +166,19 @@ private def performIn (c : Context) (site : Site) (op : Operation) (edge : Conti
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   performIn (← read) site op edge
 
+theorem editor_recorded {op : Operation} {ctx : Context}
+    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "edit.call")
+    (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
+    ∃ p ∈ done.program.editors.toList, p.site = site ∧ p.op = op ∧ p.target = resolveTarget ctx p.handler := by
+  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at run
+  unfold performIn at run
+  simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
+  change ((issueEditor ctx site op edge).run ctx).run s = .ok ((),done) at run
+  obtain ⟨⟨plan,_⟩,_,more⟩ := Core.Result.bind_ok run
+  obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
+  cases last
+  exact ⟨plan.val,by simp,plan.property⟩
+
 theorem repeat_recorded {op : Operation} {ctx : Context}
     (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "buffer.repeat")
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
@@ -154,6 +186,7 @@ theorem repeat_recorded {op : Operation} {ctx : Context}
   change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at run
   unfold performIn at run
   simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
+  simp only [if_neg (by decide : "buffer.repeat" ≠ "edit.call")] at run
   change ((issueRepeat site s.scope.names op edge).run ctx).run s = .ok ((),done) at run
   unfold issueRepeat at run
   split at run

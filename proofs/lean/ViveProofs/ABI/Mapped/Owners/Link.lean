@@ -26,14 +26,11 @@ abbrev Bits := Vive.C.Scalar.Header.Counters.Profile
 structure Runtime (profile : Profile) (bits : Bits) (observe : Bool) (text : String) where
   borrowed : Host.Runtime profile bits text
   owners : Vive.C.Mapped.Owners.Runtime.Checked observe text
-  sizes : Vive.C.Resources.Growth.checked text
-  frees : Vive.C.Resources.Header.Checked text
+  vectors : Vectors.Headers text
 
 def runtime? (profile : Profile) (bits : Bits) (observe : Bool) (text : String) :
     Option (Runtime profile bits observe text) := do
-  if h : Vive.C.Resources.Growth.checked text then
-    return ⟨← Host.runtime? profile bits text,← Vive.C.Mapped.Owners.Runtime.inspect? observe text,h,← Vive.C.Resources.Header.inspect? text⟩
-  else none
+  return ⟨← Host.runtime? profile bits text,← Vive.C.Mapped.Owners.Runtime.inspect? observe text,← Vectors.headers? text⟩
 
 def linked (e : Export input name req issued_) (profile : Profile) (bits : Bits) (observe : Bool) (text : String)
     (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (alloc : Allocator) (fuel : Nat) :
@@ -48,7 +45,7 @@ theorem linked_eq {hints : Vive.C.Scalar.Helpers} (rt : Runtime profile bits obs
     linked e profile bits observe text hints heap space caller alloc fuel =
       run e.product e.image.args text profile.clang hints heap space caller alloc fuel := by
   have values := Renderer.Header.runtime_link rt.borrowed.choices rt.borrowed.scans (Nat.le_refl 64) hints.known
-  simp [linked,rt.borrowed.choices.parsed,rt.borrowed.scans.parsed,rt.owners.read,Vectors.Library.linked rt.sizes rt.frees,Header.linked rt.owners,values]
+  simp [linked,rt.borrowed.choices.parsed,rt.borrowed.scans.parsed,rt.owners.read,Vectors.Library.linked rt.vectors,Header.linked rt.owners,values]
   rfl
 
 theorem linked_packet_iff (rt : Runtime profile bits observe text) (hints : Vive.C.Scalar.Helpers)

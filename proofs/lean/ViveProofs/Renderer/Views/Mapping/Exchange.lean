@@ -47,7 +47,7 @@ private theorem restoreAt (v : Slots) (live : i < v.size) :
     List.find?,first,second,and_false,false_and,true_and]
   all_goals by_cases a : i=n+5 ∧ lhs <;> by_cases b : i=n+8 ∧ rhs <;> simp [a,b]
 
-theorem restore {k : Kernel} (h : t.sample = atom x) (result : (k.invoke x cap).result = some (ok,child)) :
+theorem restore {k : Kernel find} (h : t.sample = atom x) (result : (k.invoke x cap).result = some (ok,child)) :
     Call.restore (cells n s (prepare t cap)) child (routes n lhs rhs cap.isSome) =
       cells n s (receive t (exchange lhs rhs x cap (ok,child))) := by
   apply Array.ext (by simp [Call.restore])
