@@ -55,7 +55,7 @@ private theorem injected (src : Declared p) (trace : ScopeTrace p true {} none b
   rw [trace.rechecked.1] at hit
   obtain ⟨prior,seen,how⟩ := Check.parallel_origin trace.providers v hit
   cases how with
-  | forward _ _ _ _ fmt _ _ native => exact fun _ => ⟨native,fmt⟩
+  | forward _ _ _ _ fmt _ _ _ _ native => exact fun _ => ⟨native,fmt⟩
   | body eq =>
     rw [eq]
     obtain ⟨source,inside,ok⟩ := mapM_produced trace.expand seen
