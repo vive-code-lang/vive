@@ -51,10 +51,10 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
       exact ih (follow.follow (Paint.advance track))
-    | delayed cur stack edits trail =>
+    | delayed cur stack edits trail finish =>
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
-      exact ih (follow.defer trail.rest)
+      exact ih (follow.hold trail.rest finish)
     | writing more follow =>
       rw [fromSource_next more]
       exact ih follow
@@ -66,7 +66,7 @@ theorem executionWith (typed : Core.Typing.WellTyped p root notes) (cur : Curren
   exact fromRelated typed (.next cur stack edits) fuel
 
 theorem beginAt {rule : ExternalRule p unit.definitions} (im : Image p root sym unit cfg rule)
-    (typed : Core.Typing.WellTyped p root notes) (inputs : Inputs p.records im.proc.decl s)
+    (typed : Core.Typing.WellTyped p root notes) (ranges : im.ranges s) (inputs : Inputs p.records im.proc.decl s)
     (st : Storage im.definition.worker.params.length m s c) :
     ∃ w, C.Views.Program.select (C.Views.Program.resolve unit.definitions) im.definition.func c = some w ∧
       Related im notes policy (footprint im.definition.worker.params c) m (.next (Machine.frame im.proc s) [] m)
@@ -77,19 +77,20 @@ theorem beginAt {rule : ExternalRule p unit.definitions} (im : Image p root sym 
   have storage : Storage f.worker.params.length m s c := by rwa [form.params]
   rw [←form.proc] at allowed
   let start := entrySlots f.proc s
+  have wide : C.Views.Wide f.worker.params := by rw [form.params]; exact im.params
   have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (C.Views.inherit c ++ Array.replicate f.worker.locals.length none) f.worker.entry :=
-    ⟨member,initialScope allowed,⟨_,valid,rfl⟩,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial f.params storage.inherit.size,
-      frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h)⟩
+    ⟨member,initialScope allowed,⟨_,valid,rfl⟩,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial (C.Views.Normalized.wide wide) storage.inherit.size,
+      frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h),Renderer.Views.Ordinal.Running.begin_ _ _ _ _,Motion.entry f.motion valid storage⟩
   have rel : Related im notes policy (footprint f.worker.params c) m (.next (Machine.frame f.proc s) [] m)
-      (.go f.worker (C.Views.initial f.worker c m.regions) []) := .next cur (.root form) .refl
+      (.go f.worker (C.Views.initial f.worker c m.regions) []) := .next cur (.root form (by dsimp only [start]; rw [form.proc]; exact ranges)) .refl
   rw [form.proc,form.params] at rel
   exact ⟨_,pick,rel⟩
 
 theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.WellTyped p root notes)
-    (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
+    (ranges : im.ranges s) (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
     Outcome p im.proc im.definition.worker m (footprint im.definition.worker.params c)
       (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame im.proc s) [] m) (C.Views.Program.invoke unit.definitions sym fuel c m.regions) := by
-  obtain ⟨w,pick,rel⟩ := beginAt (policy := policy) im typed inputs st
+  obtain ⟨w,pick,rel⟩ := beginAt (policy := policy) im typed ranges inputs st
   unfold C.Views.Program.resolve at pick
   simp only [C.Views.Program.invoke,C.Views.Program.launch,C.Views.Program.resolved,im.resolved,Option.some_bind,pick]
   exact fromRelated typed rel fuel
@@ -101,9 +102,9 @@ theorem execution {im : Image p root sym unit} (typed : Core.Typing.WellTyped p 
   simpa only [Fields.read,ViveProofs.Optimization.BitDemand.exec_whole] using executionWith typed cur stack edits fuel
 
 theorem validated (im : Image p root sym unit) (typed : Core.Typing.WellTyped p root notes)
-    (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
+    (ranges : im.ranges s) (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
     Outcome p im.proc im.definition.worker m (footprint im.definition.worker.params c)
       (Machine.exec p policy fuel (Machine.frame im.proc s) [] m) (C.Views.Program.invoke unit.definitions sym fuel c m.regions) := by
-  simpa only [Fields.read,ViveProofs.Optimization.BitDemand.exec_whole] using validatedWith im typed inputs st fuel
+  simpa only [Fields.read,ViveProofs.Optimization.BitDemand.exec_whole] using validatedWith im typed ranges inputs st fuel
 
 end ViveProofs.Renderer.Views.Group

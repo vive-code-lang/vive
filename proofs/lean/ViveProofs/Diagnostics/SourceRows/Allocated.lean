@@ -26,7 +26,7 @@ private theorem transfer (slots : Array Slot) (site : String) (op : Op) :
 
 private theorem release (made : Loans.Release plan site item) : Generated site item.2 := by
   refine ⟨made.location,?_⟩
-  cases made <;> simp [Loans.endLine,Loans.octetLine,Line.words,Vive.Source.Instruction.words]
+  cases made <;> simp [Loans.endLine,Loans.returnLine,Line.words,Vive.Source.Instruction.words]
 
 private theorem field (assignment : Fields.Origin plan scope d code i item) : Source d item.2 := by
   cases assignment with

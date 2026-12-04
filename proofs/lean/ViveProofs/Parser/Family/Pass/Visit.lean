@@ -10,7 +10,7 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
 
 namespace Pass
-open Vive.Surface.Frame.FamilyOutput (named selected)
+open Vive.Surface.Frame.FamilyOutput (named selected dispatch composed)
 
 theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     (h : Step path lines mask fs s e t) : visit path lines hidden fs s = .ok t := by
@@ -27,11 +27,15 @@ theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (
     rw [at_]; dsimp only
     rw [Declared.application_iff.mpr call]
     simp only [bind,Except.bind,made]; rfl
-  | selection at_ block emit state =>
+  | selection at_ block plain emit state =>
     have made := Output.selected_iff.mpr ⟨_,emit,state⟩
     rw [at_]; dsimp only
     rw [(Block.read_iff live).mpr block]
-    simp only [bind,Except.bind,made]; rfl
+    simp only [bind,Except.bind,dispatch,masked_eq ok,if_neg plain,made]; rfl
+  | instances at_ block nested made =>
+    rw [at_]; dsimp only
+    rw [(Block.read_iff live).mpr block]
+    simp only [bind,Except.bind,dispatch,masked_eq ok,if_pos nested,made]; rfl
   | literal at_ state => rw [at_,←Output.flow_iff.mpr state]; rfl
 
 theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size) :
@@ -63,9 +67,14 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
   case selection =>
     obtain ⟨u,call,pass⟩ := bind_ok h
     obtain ⟨buf,emit,end_⟩ := bind_ok pass
-    obtain ⟨rs,plan,flow⟩ := Output.selected_iff.mp emit
     cases end_
-    exact ⟨_,.selection at_ ((Block.read_iff live).mp call) plan flow⟩
+    rw [masked_eq ok, dispatch] at emit
+    split at emit
+    · obtain ⟨rows,made,eq⟩ := bind_ok emit
+      cases eq
+      exact ⟨_,.instances at_ ((Block.read_iff live).mp call) (by assumption) made⟩
+    · obtain ⟨rs,plan,flow⟩ := Output.selected_iff.mp emit
+      exact ⟨_,.selection at_ ((Block.read_iff live).mp call) (by assumption) plan flow⟩
   case literal =>
     cases h
     exact ⟨_,.literal at_ (Output.flow_iff.mp rfl)⟩

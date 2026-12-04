@@ -23,7 +23,7 @@ def selected (m : Memory) (i : Nat) : Task → Query
 /-- A tick's configuration query determines the entire scheduler step,
 including a diagnostic or a wait. -/
 theorem step_same {w : World} (eq : restrict (selected w.memory i t) c = restrict (selected w.memory i t) d) :
-    Scheduler.step p c (policy c) i w t = Scheduler.step p d (policy d) i w t := by
+    Scheduler.step p c (policy c admitted) i w t = Scheduler.step p d (policy d admitted) i w t := by
   induction t generalizing i with
   | active => exact active eq
   | returned => rfl

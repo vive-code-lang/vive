@@ -23,7 +23,7 @@ theorem checked (h : check source_ = .ok p) : Valid p.records :=
 theorem rechecked {img : KeyLower.ConcreteImage} (h : img.recheck = .ok p) : Valid p.records :=
   ⟨img.recheck_nominals h,img.recheck_records_distinct h⟩
 
-theorem selection {p : Checked} (done : p.specializeRoots ns = .ok (g,named)) :
+theorem selection {p : Checked} (done : p.specializeRoots ns imageLayout = .ok (g,named)) :
     (g.records = p.records ∧ named = []) ∨ Valid g.records := by
   cases ns with
   | nil => cases done; exact .inl ⟨rfl,rfl⟩
@@ -46,7 +46,7 @@ theorem selection {p : Checked} (done : p.specializeRoots ns = .ok (g,named)) :
       have good := rechecked checked
       exact good
 
-theorem selected {p : Checked} (ok : Valid p.records) (done : p.specializeRoots ns = .ok (g,named)) :
+theorem selected {p : Checked} (ok : Valid p.records) (done : p.specializeRoots ns imageLayout = .ok (g,named)) :
     Valid g.records := by
   rcases selection done with ⟨same,_⟩|h
   · rw [same]; exact ok

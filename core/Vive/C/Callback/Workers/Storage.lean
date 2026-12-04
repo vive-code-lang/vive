@@ -8,12 +8,19 @@ namespace Vive.C.Callback.Workers
 
 open Scalar (Place Tokens)
 
+inductive Part where
+  | word | buffer
+  deriving Repr, DecidableEq
+
+def Part.width : Part → Nat | .word => 1 | .buffer => 3
+
 structure Layout where
   products : List (String × Nat)
   drops : List (String × String)
   references : Objects.Machine.References
   leadingWord : List String
   boxed : List (String × String)
+  aggregates : Option (List (String × List Part)) := none
   deriving Repr, DecidableEq
 
 private def product (lines : List String) : Option (String × Nat) := do
@@ -54,7 +61,7 @@ def layout (ds : List String) : Layout :=
     | _ => none
   let products := blocks.flatMap (entries product)
   let wraps := (blocks.flatMap (entries boxed)).filter fun (_,inner) => products.lookup inner == some 1
-  ⟨products,blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading,wraps⟩
+  ⟨products,blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading,wraps,none⟩
 
 /-- Supported referent observations. For a record, only its first
     uint64_t member is read. A separate opaque item is passed but
@@ -74,6 +81,8 @@ inductive Shape where
   | word
   | bytes
   | record (alias : String) (members : Nat)
+  | buffer
+  | aggregate (alias : String) (parts : List Part)
   | box (alias inner : String)
   | ref (alias : String) (target : Target)
   | slice
@@ -84,10 +93,14 @@ def Layout.shape (l : Layout) : String → Option Shape
   | "uint64_t" => some .word
   | "vv_bytes" => some .bytes
   | "vv_slice" => some .slice
+  | "vv_buffer" => if l.aggregates.isSome then some .buffer else none
   | alias => (l.products.lookup alias).map (.record alias) <|> (l.boxed.lookup alias).map (.box alias) <|>
+      ((l.aggregates.getD []).lookup alias).map (.aggregate alias) <|>
       (l.references.lookup alias).map fun t => .ref alias (l.target t)
 
 def Shape.width : Shape → Nat
+  | .buffer => 3
+  | .aggregate _ fields => (fields.map Part.width).sum
   | .slice => 2
   | .record _ n => max 1 n
   | _ => 1
@@ -104,6 +117,13 @@ def Object.member (obj : Object) (id : String) : Option Object := do
   if let .box _ inner := obj.shape then
     guard (id == "f0")
     return {obj with shape := .record inner 1}
+  if let .aggregate _ fields := obj.shape then
+    let k ← (id.drop 1).toNat?
+    guard (id == Mapped.Body.memberName k)
+    let part ← fields[k]?
+    let offset := ((fields.take k).map Part.width).sum
+    let shape := if part == .buffer then Shape.buffer else .word
+    return ⟨shape,obj.start+offset,obj.mutable_⟩
   let .record _ n := obj.shape | none
   if n == 0 && id == "unused" then return {obj with shape := .unused}
   let i ← (id.drop 1).toNat?

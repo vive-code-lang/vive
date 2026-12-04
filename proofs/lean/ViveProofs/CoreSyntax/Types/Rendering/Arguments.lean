@@ -116,7 +116,7 @@ theorem application (h : Header.Name n) (args : ∀ x ∈ xs, Token x) : Applica
 
 /-- Delimited applications can be recovered even when their outer tag is
     an internal encoding rather than a source identifier. -/
-private theorem headName {name_ : String} (h : '<' ∉ name_.toList) :
+theorem headName {name_ : String} (h : '<' ∉ name_.toList) :
     (Types.applied name_ xs).toList.takeWhile (· != '<') = name_.toList := by
   have keep : ∀ c ∈ name_.toList, c != '<' := by
     intro c mem; simp; rintro rfl; exact h mem

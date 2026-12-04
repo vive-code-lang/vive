@@ -5,11 +5,13 @@ import Vive.Core.Native.ViewC.Projection.Body
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
 import Vive.Core.Native.ViewC.Group.Division
+import Vive.Core.Native.ViewC.Numeric
 import Vive.Core.Native.ViewC.Group.Product
 import Vive.Core.Native.ViewC.Group.Table
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Workers
+import Vive.Core.Native.ViewC.Motion.Source
 
 /-! Read the ordinary workers reachable from the actual public call
     by pairs of source and C names. Recursive edges require one
@@ -21,6 +23,14 @@ variable {p : Checked} {texts : List String}
 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
   | primitive (plan : AccessPlan p name f.proc) (h : Primitive false f plan pc loc ins b) : Rule name members f pc loc ins b
+  | reload (cert : Motion.Source f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u) :
+      Rule name members f pc loc (.step op y n) (.calculation (.saved u))
+  | numericCopy (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
+      Rule name members f pc loc (.step (.scalar d (.copy i)) y n) (.assign z (.load (.outer x)) (C.label y))
+  | numericMove (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
+      Rule name members f pc loc (.step (.move i d) y n) (.assign z (.load (.outer x)) (C.label y))
+  | numeric (h : Numeric.site f.worker loc d op y n) :
+      Rule name members f pc loc (.step (.scalar d op) y n) b
   | division (spec : Divides f.worker q r x y yes no t) :
       Rule name members f pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
   | table (spec : Indexes f.worker i t yes no g) :
@@ -31,6 +41,19 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
   | loan (h : loan f.proc f.worker.vars y op b) : Rule name members f pc loc (.step op y n) b
   | call (child : Member p texts) (known : child ∈ members) (path : Bridge f child site xs ws y n) :
       Rule name members f pc loc (.step (.call child.key.1 [] xs ws) y n) (.call site)
+
+private def numerical (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
+    Option (PLift (Rule root all f pc loc ins b)) :=
+  match ins,b with
+  | .step (.scalar d (.copy i)) y _, .assign z (.load (.outer x)) l => do
+    let ⟨_,h⟩ ← Numeric.readTransfer f.proc f.worker.vars i d x z
+    if ok : C.label y = l then return ⟨ok ▸ Rule.numericCopy h.down⟩ else none
+  | .step (.move i d) y _, .assign z (.load (.outer x)) l => do
+    let ⟨_,h⟩ ← Numeric.readTransfer f.proc f.worker.vars i d x z
+    if ok : C.label y = l then return ⟨ok ▸ Rule.numericMove h.down⟩ else none
+  | .step (.scalar d op) y n,_ =>
+    if h : Numeric.site f.worker loc d op y n then some ⟨.numeric h⟩ else none
+  | _,_ => none
 
 private def check (all : List (Member p texts)) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
     Result (PLift (Rule root all f pc loc ins b)) :=
@@ -43,6 +66,10 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
       have key : child.version = ((name,site.symbol),[]) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg (·.1.1) key
       return ⟨named ▸ Rule.call child (List.mem_of_find?_eq_some found) route⟩
+  | .step op y n,.calculation (.saved u) =>
+    match Motion.read f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u with
+    | some val => .ok ⟨.reload val⟩
+    | none => .error "different cached word"
   | .step (.divmod q r x y) yes no,.calculation (.division t) =>
     if h : Divides f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
   | .step (.lookup i t) yes no,.calculation (.guarded g) =>
@@ -53,6 +80,7 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
     | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
   | ins,b =>
     if let some h := checkPrimitive false f plan pc loc ins b then .ok ⟨.primitive plan h.down⟩
+    else if let some h := numerical all f pc loc ins b then .ok h
     else match ins,b with
       | .step ..,.byte .. => .error "unproved byte access"
       | .step ..,.packed _ => .error "unproved packed access"
@@ -97,9 +125,12 @@ def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) 
 
 inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
   | projected (cert : Projection.Body cfg f)
+  | prepared (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
+      (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (label : C.Views.Control.Attached f.worker x.target pc)
+      (step : At cfg all f pc ins x.target)
   | direct (run : At cfg all f pc ins loc)
   | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
-      (count : Choice root f ins b t)
+      (count : Choice root f pc ins b t)
       (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
       (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
 
@@ -116,8 +147,13 @@ private def ordinaryAt (cfg : Fields p root) (all : List (Member p texts)) (f : 
 private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts)
     (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
   match get : f.worker.fetch loc with
+  | some (.calculation (.batch x)) => do
+    if ok : f.proc.decl.slots.length ≤ f.worker.vars.length ∧ C.Views.Control.Attached f.worker x.target pc then
+      let step ← ordinaryAt cfg all f plan pc ins x.target
+      return ⟨.prepared get ok.1 ok.2 step.down⟩
+    throw s!"{f.key.1}:{pc}: different motion frame or label"
   | some b => do
-    if let some ⟨t,valid⟩ := choice? root f ins b then
+    if let some ⟨t,valid⟩ := choice? root f pc ins b then
       if ok : C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
         let y ← ordinaryAt cfg all f plan pc ins t.yes
         let n ← ordinaryAt cfg all f plan pc ins t.no
@@ -159,8 +195,10 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   first : top ∈ all
   key : top.key = (name,symbol)
   direct : top.gates = []
+  params : C.Views.Wide top.worker.params
   choices : ∀ f ∈ all, Dispatches all f
   aliases : ∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker
+  separation : Transfers.Separation.Certificate p name (copyPairs all)
   helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
   proofs : ∀ f ∈ all, ∀ loc ∈ locations f, PointWith rule cfg all f loc
 
@@ -176,9 +214,10 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
     let rules ← ScalarC.Workers.each (fun f =>
       let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words f.proc)
       procedure read cfg all f plan) all
-    if links : (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
+    if links : C.Views.Wide top.worker.params ∧ (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
-      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,choices.down,links.1,links.2,rules.down⟩
+      let separation ← Transfers.Separation.inspect p name (copyPairs all)
+      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,links.1,choices.down,links.2.1,separation,links.2.2,rules.down⟩
     throw "missing or unproved C word helper"
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
@@ -196,6 +235,9 @@ def readGroup (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : 
 variable {unit : C.TranslationUnit} {cfg : Fields p name} {rule : ExternalRule p unit.definitions} (im : Image p name symbol unit cfg rule)
 
 abbrev Image.proc := im.top.proc
+
+def Image.ranges (s : Reference.Slots) := Transfers.Separation.Accounts im.separation.claims im.proc (Reference.entrySlots im.proc s)
+
 abbrev Image.definition := im.top.definition
 
 theorem Image.found : p.findProc? name = some im.proc := by simpa [im.key] using im.top.found
@@ -234,7 +276,7 @@ theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
   · left
     cases ordinary with
     | projected c => have bad := c.width site; cases bad
-    | direct h => exact someRule h
+    | prepared _ _ _ h | direct h => exact someRule h
     | choose _ _ _ _ _ h _ => exact someRule h
   · exact .inr ⟨loc,given⟩
 

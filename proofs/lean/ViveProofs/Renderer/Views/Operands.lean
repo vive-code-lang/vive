@@ -99,7 +99,7 @@ theorem Storage.binding (h : Storage n m s c homes) (view : readByteView s i = .
 
 theorem Storage.boundedTarget (h : Storage vars.length m s c homes) (which : C.Views.number? vars p = some i)
     (fits : C.Views.Fits vars i w) : putWord vars c p w = some (c.set! i (some (.word w))) := by
-  simp [putWord,which,fits.exact,h.size,number_bound which,guard]
+  simp [putWord,which,fits.exact,h.physical_bound (number_bound which),guard]
 
 theorem Storage.octetTarget (h : Storage vars.length m s c homes) (which : C.Views.number? vars p = some i) (x : UInt8) :
     putWord vars c p x.toUInt64 = some (c.set! i (some (.word x.toUInt64))) := by

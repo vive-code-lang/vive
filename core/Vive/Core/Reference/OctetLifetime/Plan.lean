@@ -7,13 +7,22 @@ open Interleaving
 
 variable {p : Checked} {q : CheckedProc} {pc : Nat}
 
-def uses (q : CheckedProc) := q.code.any fun ins => ins matches .step (.lendOctets ..) .. | .step (.returnOctets ..) ..
+def uses (q : CheckedProc) := q.code.any fun ins => match ins with
+  | .step op .. => op.lend?.isSome || op.restore?.isSome
+  | _ => false
 
 /-- Recover the association between each materialized view and the
     source slot. Every issuance and return in the body checks it. -/
 def source (q : CheckedProc) (i : Nat) := (q.code.toList.findSome? fun
-  | .step (.lendOctets dst src) .. => if i = dst then some src else none
+  | .step (.lendOctets dst src) .. | .step (.object (.lend dst src ..)) .. => if i = dst then some src else none
   | _ => none).getD i
+
+def array? (q : CheckedProc) (i : Nat) :=
+  q.decl.slots[source q i]!.ty.arrayLoan? q.decl.slots[i]!.ty
+
+/-- Count a temporary in bytes even when its descriptor counts elements. -/
+def physical (q : CheckedProc) (i : Nat) (v : ByteView) : ByteView :=
+  {v with length := (array? q i).elim v.length (fun a => v.length * (ObjectShape.scalar a.2).layout.size)}
 
 /-- A lease is outstanding before a reachable return and after its
     issuance. The plan checks the proposed set on every edge. -/
@@ -23,8 +32,8 @@ def table (q : CheckedProc) : Array (List Nat) :=
       let op := q.code[pc]!
       let mask := op.successors.foldl (fun b i => b ||| state[i]!) 0
       match op with
-      | .step (.lendOctets i _) .. => mask ^^^ (mask &&& (1 <<< i))
-      | .step (.returnOctets i ..) .. => mask ||| (1 <<< i)
+      | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. => mask ^^^ (mask &&& (1 <<< i))
+      | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => mask ||| (1 <<< i)
       | _ => mask
     let indices := List.range q.decl.slots.length
     masks.map (fun mask => if mask == 0 then [] else indices.filter mask.testBit)
@@ -52,14 +61,18 @@ def entering (q : CheckedProc) (before after : List Nat) (i root : Nat) :=
 instance (q b a i root) : Decidable (entering q b a i root) := by unfold entering; infer_instance
 
 def retiring (q : CheckedProc) (before after : List Nat) (i root : Nat) (edit : Bool) :=
-  source q i = root ∧ edit = (q.decl.slots[i]!.ty == Ty.mutbytes) ∧ i ∈ before ∧ after = before.filter (· != i)
+  source q i = root ∧ edit = q.decl.slots[i]!.ty.isExclusiveView ∧ i ∈ before ∧ after = before.filter (· != i)
 instance (q b a i root edit) : Decidable (retiring q b a i root edit) := by unfold retiring; infer_instance
 
 def transfer (p : Checked) (q : CheckedProc) (before after : List Nat) (op : Op) (y n : Nat) : Bool :=
   let site : Instr := .step op y n
   match op with
-  | .lendOctets i root => decide (entering q before after i root) && stable p q before site
-  | .returnOctets i root edit => decide (retiring q before after i root edit) && stable p q after site
+  | .lendOctets i root => decide (array? q i = none ∧ entering q before after i root) && stable p q before site
+  | .returnOctets i root edit => decide (array? q i = none ∧ retiring q before after i root edit) && stable p q after site
+  | .object (.lend i root count elem) =>
+    decide (array? q i = some (count,elem) ∧ entering q before after i root) && stable p q before site
+  | .object (.restore root i count elem edit) =>
+    decide (array? q i = some (count,elem) ∧ retiring q before after i root edit) && stable p q after site
   | _ => before == after && stable p q before site
 
 def arm (p : Checked) (q : CheckedProc) (live : List Nat) (c : Parallel.Arm) :=
@@ -131,7 +144,7 @@ theorem Body.arity (h : Body p q) (site : q.code[pc]? = some (.step (.call name 
   simpa only [dispatch,Hosted.found called,Option.any_some,beq_iff_eq] using h.route site
 
 def staticStep : Op → Bool
-  | .lendOctets .. | .returnOctets .. => false
+  | .lendOctets .. | .returnOctets .. | .object (.lend ..) | .object (.restore ..) => false
   | _ => true
 
 theorem steady (same : staticStep op) (law : transfer p q before after op y n) :

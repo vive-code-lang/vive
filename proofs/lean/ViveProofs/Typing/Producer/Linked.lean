@@ -70,7 +70,7 @@ theorem Links.action {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
 def WindowsReady (g : Env) (code : Array Instr) (at_ : Flow.AtPC) :=
   ∀ {pc : Nat} {pt op y n}, at_ pc = some pt → code[pc]? = some (.step op y n) → Check.Flow.Retirement.Ready g pt.frame op
 
-theorem LinkedBody.agreeWith (h : LinkedBody q (supported p q plan) windows) (sent : Issued q c t) (links : Links p q c)
+theorem FramePolicy.agreeWith (h : FramePolicy p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a)
     (ready : WindowsReady (env p q.decl plan) q.code a)
     (valid : ∀ pc s op y n, a pc = some s → q.code[pc]? = some (.step op y n) →
@@ -80,9 +80,17 @@ theorem LinkedBody.agreeWith (h : LinkedBody q (supported p q plan) windows) (se
   · intro s hit
     exact sent.start links.origins hit
   · intro pc s op r y n hit raw map
-    exact links.branch sent h.1 best hit r raw map
+    exact links.branch sent h best hit r raw map
   intro pc s op r y n row held a b hit raw map fit ran
   exact links.action sent r raw map (valid _ _ _ _ _ hit map) s row ((ready hit map).narrow fit) fit.1 ran
+
+theorem LinkedBody.agreeWith (h : LinkedBody q (supported p q plan) windows) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalAssignment (env p q.decl plan) q.code a)
+    (ready : WindowsReady (env p q.decl plan) q.code a)
+    (valid : ∀ pc s op y n, a pc = some s → q.code[pc]? = some (.step op y n) →
+      AggregateSite (env p q.decl plan) op) :
+    Agreement c (env p q.decl plan) q.code a :=
+  FramePolicy.agreeWith (.inl h.1) sent links best ready valid
 
 theorem LinkedBody.agree (h : LinkedBody q (supported p q plan)) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a)

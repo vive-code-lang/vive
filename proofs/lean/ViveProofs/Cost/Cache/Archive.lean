@@ -54,7 +54,7 @@ theorem binding (ok : Request.prepare r = .ok j) (prev f) :
 theorem unique (ok : Request.prepare r = .ok j) : (j.bound.locals.map Proc.name).Nodup :=
   distinct (binding ok [] plain)
 
-private theorem supplied (ran : checkPackage p env memo = .ok s) :
+theorem prepared_rows (ran : checkPackage p env memo = .ok s) :
     ∃ b, bindBodies p false env (some memo) = .ok b ∧ rows (b.batch env) b.locals memo = .ok s.rows := by
   obtain ⟨t,_,_,ready,rfl⟩ := prepared_output ran
   obtain ⟨b,bound,checked⟩ := Result.bind_ok ready
@@ -73,7 +73,7 @@ theorem written (done : Request.produce r prev f = .ok product) :
   obtain ⟨⟨source_,headers⟩,parsed,more⟩ := Result.bind_ok more
   obtain ⟨env,imports,more⟩ := Result.bind_ok more
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
-  obtain ⟨b,bound,values⟩ := supplied safe
+  obtain ⟨b,bound,values⟩ := prepared_rows safe
   let prog := admissionProgram source_.program r.origins r.edits
   let j : Job := ⟨r.identity,prog,env,b⟩
   have ready : r.prepare = .ok j := by
@@ -119,11 +119,16 @@ private theorem recorded (valid : Eligible r prev) (keep : Keeps f) (done : r.pr
   cases Except.ok.inj (source_.symm.trans ready)
   exact Cache.complete (valid _ ready) keep run save
 
+/-- Persistence replaces a delayed logical key with its printed bytes. -/
+def onDisk (p : String × Vive.Compiler.Package.Previous) : String × Vive.Compiler.Package.Previous :=
+  (p.1,⟨p.2.toSavedFrame,.stored p.2.key.encode⟩)
+
 /-- The effective batch stays fixed. A successful run may replace the
     cache and entries may be retained in any order, including repeats. -/
 inductive History : Request → Archive → Prop where
   | transport (before : History r prev) (same : Carries r q) : History q prev
   | empty : History r []
+  | save (before : History r prev) : History r (prev.map onDisk)
   | certified (valid : Eligible r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
   | publish (before : History r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
   | retain (before : History r prev) (sub : ∀ pair ∈ kept, pair ∈ prev) : History r kept
@@ -134,6 +139,10 @@ theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Comp
     obtain ⟨prior,init,eq⟩ := same j ready
     exact eq.change (ih init)
   | empty => simp [Complete]
+  | save _ ih =>
+    intro pair hit
+    obtain ⟨x,seen,rfl⟩ := List.mem_map.mp hit
+    exact ih ready x seen
   | retain _ sub ih => exact (ih ready).subset sub
   | certified val keep ok => exact recorded val keep ok ready
   | publish _ keep done ih => exact recorded (fun _ h => (ih h).authentic (unique h)) keep done ready

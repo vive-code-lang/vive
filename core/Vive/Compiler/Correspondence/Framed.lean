@@ -11,4 +11,6 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Views.Samples
 import Vive.Compiler.Correspondence.Framed.Indexed.Residents.Serial
 import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Serial
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Serial
+import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested.Serial
+import Vive.Compiler.Correspondence.Framed.Repeat.Serial
 import Vive.Compiler.Correspondence.Framed.ConditionRuns

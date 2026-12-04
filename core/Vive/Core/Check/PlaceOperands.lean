@@ -82,15 +82,16 @@ private def unboundPath? (d : Proc) (token : String) : Option (String × List St
   guard (!d.slots.any (·.name == token))
   return path
 
-def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
+/-- A read-only view or element reference keeps the original sequence as its lender. -/
+private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
+  (ty matches .array .. | .buf _) && match formal with
+    | some f => f.live && (f.ty matches .bytes | .view false _ | .slice _)
+    | none => match site.words with
+      | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "array.get")
+      | _ => false
+
+def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
-  if formal.any (fun s => s.live && (s.ty matches .ref _)) then
-    if let some slot := b.slots.find? (·.name == token) then
-      if !(slot.ty matches .ref _) then
-        let temp := s!"borrow {token} at {b.slots.size}"
-        let loan : Slot := {name := temp, ty := .ref slot.ty, location := some site.location}
-        let line : Line := {location := site.location, content := ["ref.local",temp,token]}
-        return ({b with slots := b.slots.push loan, before := b.before.push line},temp)
   let some (name,fields) := unboundPath? d token | return (b,token)
   let some base := b.slots.find? (·.name == name) | return (b,token)
   unless (base.ty matches .named .. | .ref (.named ..)) do return (b,token)
@@ -108,14 +109,27 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.origin ty fields
   let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
-  if wantsRef then
+  if wantsRef || readsSequence site token formal t then
     let slot : Slot := {name := temp, ty := .ref t, location := some site.location}
     let op := {site with content := ["borrow.place",temp,name] ++ fields}
     return ({b with slots := b.slots.push slot, before := b.before.push op}, temp)
+  if (t matches .array ..) && formal.any (fun f => f.ty.isExclusiveView) then
+    throw s!"cannot edit the inline array '{token}' through a shared place"
   unless (t.useParams records .duplicate).isSome do throw s!"'{token}' cannot be copied from a shared place"
   let slot : Slot := {name := temp, ty := t, location := some site.location}
   let op := {site with content := ["read.place",temp,name] ++ fields}
   return ({b with slots := b.slots.push slot, before := b.before.push op},temp)
+
+def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
+    (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
+  if formal.any (fun s => s.live && (s.ty matches .ref _)) then
+    if let some slot := b.slots.find? (·.name == token) then
+      if !(slot.ty matches .ref _) then
+        let temp := s!"borrow {token} at {b.slots.size}"
+        let loan : Slot := {name := temp, ty := .ref slot.ty, location := some site.location}
+        let line : Line := {location := site.location, content := ["ref.local",temp,token]}
+        return ({b with slots := b.slots.push loan, before := b.before.push line},temp)
+  fieldActual records d site b token formal byValue
 
 def relevant (d : Proc) (line : Line) : Bool := match line.words with
   | "read.place" :: dst :: _ | "borrow.place" :: dst :: _ => (unboundPath? d dst).isSome

@@ -307,15 +307,17 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
       let pair := beforeLayout graph root checks links why
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
-      let (cursor,workers) := cursorWorkers graph l root
+      let cursor := cursorWorkers graph l root
       let report := Native.Bounds.inspect l
       let pair := comparisons graph l.graph (Optimization.choices l) root checks links
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
-        ("renderedWorker",cursor.getD (renderedWorker graph l root))] ++
+        ("renderedWorker",cursor.worker.getD (renderedWorker graph l root))] ++
         (ownerDefaults l).toList.map ("nativeOwnerDefaults", ·) ++
         (cursorInstructions l).toList.map ("nativeCompaction", ·) ++
-        workers.toList.map ("renderedCompaction", ·) ++
+        cursor.finish.toList.map ("renderedCompaction", ·) ++
+        cursor.consuming.toList.map ("renderedVectorInto", ·) ++
+        cursor.drain.toList.map ("renderedVectorDrain", ·) ++
         (tagDecisions l root).toList.map ("nativeTagDecisions", ·) ++
         (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)

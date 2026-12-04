@@ -12,6 +12,7 @@ open Vive Vive.Core Reference Interleaving
 open C.Views (Vars)
 
 inductive Holds (m : Reference.Memory) : Reference.Value → C.Views.Value → Prop where
+  | fp : Holds m (.fp p bits) (.word bits.toNat.toUInt64)
   | loan : Holds m (.reference (.word x)) (.loan home x)
   | word : Holds m (.word x) (.word x)
   | view (encoded : Encodes d v) (backed : Backed m v) : Holds m (.byteView v) (.view d)
@@ -48,7 +49,7 @@ instance : Named (some ⟨n,vars⟩) vars := ⟨fun _ h => .inr h⟩
 structure Storage (n : Nat) (m : Reference.Memory) (s : Reference.Slots) (c : C.Views.Slots)
     (homes : Locations := none) : Prop where
   width : Extent homes n s.size
-  size : c.size = n
+  size : Extent homes n c.size
   paired : ∀ {i : Nat} {v}, s[i]? = some (some v) → Required homes i v → ∃ u, c[i]? = some (some u) ∧ Holds m v u
 
 abbrev Resident (n : Nat) (vars : Vars) (m : Reference.Memory) (s : Reference.Slots) (c : C.Views.Slots) :=
@@ -60,6 +61,14 @@ namespace Storage
 variable {i n : Nat} {s : Reference.Slots} {c : C.Views.Slots} {m : Reference.Memory}
 
 variable {homes : Locations}
+
+theorem physical (h : Storage n m s c homes) : n ≤ c.size := by
+  have size := h.size
+  cases homes
+  · exact Nat.le_of_eq size.symm
+  · exact size
+
+theorem physical_bound (h : Storage n m s c homes) (bound : i < n) : i < c.size := Nat.lt_of_lt_of_le bound h.physical
 
 theorem covers (h : Storage n m s c homes) : n ≤ s.size := by
   have width := h.width
@@ -79,6 +88,12 @@ theorem atWord (h : Storage n m s c homes) (held : s[i]? = some (some (.word x))
   obtain ⟨_,c,eq⟩ := h.has held visible
   cases eq
   exact c
+
+theorem atFP (h : Storage n m s c homes) (hit : s[i]? = some (some (.fp p bits))) :
+    c[i]? = some (some (.word bits.toNat.toUInt64)) := by
+  obtain ⟨_,cell,match_⟩ := h.paired hit (by intro _; simp)
+  cases match_
+  exact cell
 
 theorem word (h : Storage n m s c homes) (read : readArg s (.reg i) = .ok x)
     (visible : Present homes i := by trivial) : C.Views.readWord c i = some x := by
@@ -100,6 +115,7 @@ theorem length {len : Nat} (h : Storage n m s c homes) (read : readLength s i = 
   obtain ⟨_,c,eq⟩ := h.paired (Workers.live_cell live) (by intro w eq; subst value; contradiction)
   cases eq with
   | word => contradiction
+  | fp => contradiction
   | loan => contradiction
   | @view d v enc backed =>
     cases e
@@ -127,6 +143,7 @@ theorem inherit (h : Storage n m s c homes) : Storage n m s (C.Views.inherit c) 
   obtain ⟨u,held,align⟩ := h.paired got need
   refine ⟨u.inherit,by simp [C.Views.inherit,held],?_⟩
   cases align with
+  | fp => exact .fp
   | loan => exact .loan
   | word => exact .word
   | view enc back => exact .view enc back
@@ -139,7 +156,7 @@ theorem updated (h : Storage n m s c homes) (bound : i < n) (eq : Holds m v u) :
   · subst j
     simp [h.inside bound] at found
     subst w
-    exact ⟨_,by simp [bound,h.size],eq⟩
+    exact ⟨_,by simp [h.physical_bound bound],eq⟩
   · simp only [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] at found ⊢
     exact h.paired found need
 
@@ -149,6 +166,7 @@ theorem after (h : Storage n m s c homes) (edit : Confined range m m') : Storage
   obtain ⟨u,pos,cell⟩ := h.paired at_ need
   refine ⟨u,pos,?_⟩
   cases cell with
+  | fp => exact .fp
   | loan => exact .loan
   | word => exact .word
   | view enc bound => exact .view enc (bound.imp_right edit.valid)
@@ -182,7 +200,7 @@ theorem establish (h : Storage params.length m s c) (vac : VacantLocals q k) (sh
     Resident params.length (params ++ locals) m (entrySlots q s) (c ++ Array.replicate locals.length none) := by
   have w : s.size = params.length := h.width
   rw [entry_vacant_locals vac]
-  refine ⟨?_,by simp [h.size],?_⟩
+  refine ⟨?_,by simp [Extent,h.size],?_⟩
   · simpa [Extent,w] using short
   intro i val hit _
   by_cases left : i < params.length

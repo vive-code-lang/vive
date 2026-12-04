@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.Preparation.Calls
+import ViveProofs.Typing.Producer.PlanSelection
 import ViveProofs.Typing.Producer.Context
 
 /-! The frame of a selected worker comes from either the original
@@ -8,11 +8,6 @@ import ViveProofs.Typing.Producer.Context
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open KeyLower (unhide Pruned)
-
-structure Selection (p q : Checked) : Prop where
-  records : q.records = p.records
-  methods : q.methods = p.methods
-  worker : ∀ b ∈ q.procs, ∃ a, p.findProc? b.decl.name = some a ∧ unhide a = unhide b
 
 theorem selection_pruned (unique : (p.procs.map (·.decl.name)).Nodup) (pruned : Pruned p q) :
     Selection p q := by
@@ -76,12 +71,14 @@ theorem Selection.portable (h : Selection p q) (proved : Portable q plan) : Port
     same physical frame and the same relevant call signatures. -/
 def WorkerSource (graph : Checked) (b : CheckedProc) :=
   ∃ p a, Published p ∧ a ∈ p.procs ∧ body a ∧ unhide a = unhide b ∧
-    (∀ plan, Portable graph plan → Portable p plan) ∧ ∀ plan, Context (env graph b.decl plan) (env p a.decl plan) b.code
+    (∀ plan, FramePolicy graph b plan → FramePolicy p a plan) ∧ ∀ plan, Context (env graph b.decl plan) (env p a.decl plan) b.code
 
 theorem Selection.source (h : Selection p q) (made : Published p) (targets : Packages.Preparation.Targets q)
     (mem : b ∈ q.procs) (impl : body b) : WorkerSource q b := by
   obtain ⟨a,original,same⟩ := h.worker b mem
-  refine ⟨p,a,made,(lookup original).1,?_,same,fun _ => h.portable,fun _ => h.context targets mem impl same⟩
+  have local_ : b.LocalBody := by simpa [body,CheckedProc.LocalBody] using impl
+  have match_ := h.inferred_plan targets mem local_
+  refine ⟨p,a,made,(lookup original).1,?_,same,fun _ policy => policy.transfer same.symm h.portable match_,fun _ => h.context targets mem impl same⟩
   change body (unhide a)
   rw [same]
   exact impl

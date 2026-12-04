@@ -18,7 +18,7 @@ def familyHead (s : Substring) :=
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
   RowHead.begins row ["codes"] ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
+  logicalHead row || Headers.indentedHead row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -67,6 +67,18 @@ def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : Lis
     {env with codes := {env.codes with indirect := some indirect}}
   else env
 
+/-- The same record fields are visible through source and archived headers.
+    An opaque anchored record still carries its type and loan origin. -/
+def FrameInterface.importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
+    Except String Surface.Frame.RecordShapes := do
+  if d.isPrivate || d.words.head? == some "resource" then
+    if let "record" :: raw :: fields := d.words then
+      if (recordMembers fields).anchor.isSome then
+        let (name,parameters) ← Core.declaredName raw
+        return shapes.insert name {parameters,fields := [],anchored := true}
+    return shapes
+  return shapes.add d.words
+
 /-- Already parsed module headers supply the same lexical information as the
     line-oriented declaration pass, including forward references. -/
 def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String FrameInterface := do
@@ -75,8 +87,9 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut tables := {}
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
+    let mut d := d
     if d.header.words.head? == some "codes" then
-      let d ← Surface.Frame.CodeColumns.qualify d id
+      d ← Surface.Frame.CodeColumns.qualify d id
       let (updated,group) ← Surface.Frame.CodeColumns.declare codes d
       let _ ← Surface.Frame.CodeColumns.header group d id
       codes := updated
@@ -84,13 +97,10 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c exportedOnly
-    if exportedOnly && (d.isPrivate || d.words.head? == some "resource") then
-      if let "record" :: raw :: fields := d.words then
-        if (recordMembers fields).anchor.isSome then
-          let (name,parameters) ← Core.declaredName raw
-          shapes := shapes.insert name {parameters,fields := [],anchored := true}
-      continue
-    shapes := Surface.Frame.RecordShapes.add shapes d.words
+    if exportedOnly then
+      shapes ← FrameInterface.importShape shapes d
+      if d.isPrivate then continue
+    else shapes := shapes.add d.words
     for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
     if let ["table",n,_] := d.words then
       unless tables.contains n do tables := tables.insert n .word
@@ -249,11 +259,9 @@ def isSurface (text : String) := Surface.Preamble.value text
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
-    logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
+    logicalHead row || Headers.indentedHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
     Bodies.isPlaceDeclaration row ||
-    [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-     ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
-     ["frame"],["method"],["private","method"],["import","proc"]].any (RowHead.begins row))
+    Headers.physicalHeads.any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
   (← Surface.Frontend.admit graph).lowerLinked
@@ -392,11 +400,58 @@ def Files.bindFileNames (files : Files) : Except String Files := do
       linked := {linked with names := linked.names.insert file names}
   return linked
 
+/-- A requested code can come from a later file. Only inspect the
+    corresponding vocabulary here. The normal header pass validates it. -/
+private def codeHeaders (file : String) (rows : Array Rows.Row) (needed : Std.HashSet String) : Surface.Frame.Codes := Id.run do
+  let hidden := Thunk.mk fun _ => Comments.hidden rows[0]!.slice.str
+  let mut codes : Surface.Frame.Codes := {}
+  for r in rows do
+    let words := lineTokens r.slice
+    let some name := words[1]? | continue
+    unless needed.contains name && !hidden.get.contains r.number do continue
+    let .ok (_,d) := Headers.codeBody r.slice.str r.after {header := ⟨r.number,words,file,1⟩} | continue
+    let .ok group := Surface.Frame.CodeGroup.read d.header (Surface.Frame.CodeColumns.vocabulary d).body | continue
+    codes := {codes with direct := codes.direct.insert name group}
+  return codes
+
+/-- Index only the code members named as dimensions. Ordinary signatures
+    can then use the same lexical type bindings as imported constructors. -/
+def Files.dimensions (files : Files) (external : Surface.Frame.Codes := {}) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
+  let mut providers := #[]
+  let mut requests := #[]
+  let mut families : Std.HashSet String := {}
+  for (file,src) in files.texts do
+    let dims := Headers.dimensions src
+    if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups)
+    if dims.names.isEmpty then continue
+    for (family,_) in dims.names do families := families.insert family
+    requests := requests.push (file,dims.names)
+  if requests.isEmpty then return {}
+  let mut headers := {}
+  let mut origins : CodeOrigins := {}
+  for (file,rows) in providers do
+    let provider := match files.declaredModule? file with
+      | some m => (FrameInterface.ofModule m true).toOption.getD {}
+      | none => {codes := codeHeaders file rows families}
+    headers := headers.insert file provider
+    origins := origins.addProvider file provider
+  let mut result := {}
+  for (file,dims) in requests do
+    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
+    let env := FrameInterface.importProviders {} (files.dependencies.getD file []) headers origins paths
+    let codes := env.codes.includeDirect (headers.getD file {}).codes
+    let mut names : Surface.Frame.TypeNames := {}
+    for (family,member) in dims do
+      let some group := codes.group? family <|> external.group? family | continue
+      if let some v := group.byName[member]? then names := names.insert (family ++ "::" ++ member) (toString v)
+    result := result.insert file names
+  return result
+
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
-    (types : String → Surface.Frame.TypeNames := fun _ => {}) :
+    (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {}) :
     Except String Files := do
   let files ← files.bindFileNames
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
@@ -404,6 +459,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
+  let dimensions := files.dimensions codes
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
@@ -416,7 +472,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
       provider ← FrameInterface.ofModule m true
     else
       let localTypes := (files.names[file]?.map (·.types)).getD {}
-      let nominals := localTypes.insertMany (types file)
+      let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
       let prepared ← prepareFrame src (some file) families (types := nominals)
       provider := prepared.scope
       preparedFrames := preparedFrames.insert file prepared
@@ -451,6 +507,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let reachable := if seed.own.isEmpty then some paths else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let calls := (files.names[file]?).elim calls (·.calls calls)
+    let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
     let env := if shapes.isEmpty || deps.isEmpty then env else
       {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths)}}

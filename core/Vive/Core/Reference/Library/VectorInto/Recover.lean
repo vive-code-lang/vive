@@ -19,7 +19,7 @@ def Recovery.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option 
   let body ← body? q (recoverCode finish.name) 1
   return ⟨finish,body.down⟩
 
-theorem Recovery.executes (h : Recovery p q) (r : Request) : (remaining r).runs p q (7 + 2*r.value.unread.length) := by
+theorem Recovery.counted (h : Recovery p q) (r : Request) : (remaining r).runs p q (Core.Compaction.Finish.cost r.value + 3) := by
   let cost := Core.Compaction.Finish.cost r.value
   let values := Library.Compaction.Finish.args r.cap r.value
   let out := Library.Compaction.Finish.output r.cap r.value.finish
@@ -32,11 +32,14 @@ theorem Recovery.executes (h : Recovery p q) (r : Request) : (remaining r).runs 
   have middle : Returns p r.policy (cost+1+1) ⟨q,1,s⟩ r.mem true (remaining r).out r.mem :=
     h.finish.call (h.body.site 1) rfl called (by change 2 ≤ 3; decide) rfl rest
   have all := middle.before (step (h.body.site 0) (unpack (cap := r.cap) (c := r.value)))
-  have enough : (cost+1+1)+1 ≤ 7 + 2*r.value.unread.length := by
-    simp only [cost,Core.Compaction.Finish.cost,Core.Compaction.pending_size]; split <;> omega
   dsimp only [Adapter.Call.runs,remaining]
   rw [frame,entry_vacant_locals h.body.vacant]
-  exact all.extend enough
+  exact all
+
+theorem Recovery.executes (h : Recovery p q) (r : Request) : (remaining r).runs p q (7 + 2*r.value.unread.length) := by
+  apply Returns.extend (h.counted r)
+  simp only [Core.Compaction.Finish.cost,Core.Compaction.pending_size]
+  split <;> omega
 
 def recover? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation remaining p q) := do
   let cert ← Recovery.read? p q

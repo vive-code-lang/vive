@@ -18,8 +18,10 @@ abbrev LogicalHeader := Vive.Surface.Frame.Logical.Header
 def isPrivate (r : Row) := Vive.Source.RowHead.begins r.slice ["private","fn"]
 
 def Authored (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : LogicalHeader) :=
-  header ctx.path ctx.file r.number r.slice.toString s.signatures
-    (privateDefaults s.defaults overlay r.number) s.qualifier = .ok h
+  (do
+    let tokens ← ctx.tokens r
+    Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file tokens s.signatures
+      (privateDefaults s.defaults overlay r.number) s.qualifier) = .ok h
 
 def Read (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : LogicalHeader) :=
   Authored ctx s r overlay h ∧ (s.privateTypes = overlay ∨

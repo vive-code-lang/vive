@@ -20,7 +20,7 @@ def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array 
   let h := headerAt ctx r
   ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) ctx.codes ts ∧
     Frame.lower ctx.path ctx.file h.declaration ts (some exits) s.blocks.shapes ctx.calls
-      (Layout.groups h s.blocks.framePlaces) s.defaults ctx.tables = .ok group
+      (Layout.groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes = .ok group
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
   ∃ code stop group, Capture text row code stop ∧ Body ctx s row code group ∧
@@ -63,7 +63,7 @@ theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path ctx.codes raw ts ∧ ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
         Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts (some exits) s.blocks.shapes ctx.calls
-          (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables = .ok group := by
+          (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables ctx.codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
   cases input with
   | physical _ _ scan => exact ⟨_,_,scan,pre,exits,decl,lower⟩

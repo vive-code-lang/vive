@@ -16,8 +16,8 @@ abbrev Product := Checked × Replay.Names
 def selected (s : Product) : Product := if s.2.isEmpty then (graph s.1,[]) else s
 
 private theorem emitted (none_ : sourceGraph? p all = .ok none) :
-    (lowerInstances p n all false others).map selected = lowerInstances p n all false others := by
-  cases h : lowerInstances p n all false others with
+    (lowerInstances p n all false others imageLayout).map selected = lowerInstances p n all false others imageLayout := by
+  cases h : lowerInstances p n all false others imageLayout with
   | error _ => rfl
   | ok s =>
     rcases lowerInstances_prune h with ⟨bad,_⟩ | ⟨_,img,_,_,made,_,eq,_⟩
@@ -32,12 +32,12 @@ private theorem emitted (none_ : sourceGraph? p all = .ok none) :
       cases Except.ok.inj none_
     simp [selected,named,Except.map]
 
-private def choose (p : Checked) (entry : String) (rest : List String) (all : List ProcInstance) : Result Product := do
+private def choose (p : Checked) (entry : String) (rest : List String) (mode : ImageLayout) (all : List ProcInstance) : Result Product := do
   if let some g ← sourceGraph? p all then return (g,[])
-  lowerInstances p entry all false rest
+  lowerInstances p entry all false rest mode
 
 private theorem chosen (tokens : Headers p) (all : List ProcInstance) :
-    choose (graph p) entry rest all = (choose p entry rest all).map selected := by
+    choose (graph p) entry rest imageLayout all = (choose p entry rest imageLayout all).map selected := by
   simp only [choose,reuse,generated tokens]
   cases hit : sourceGraph? p all with
   | error => rfl
@@ -48,8 +48,8 @@ private theorem chosen (tokens : Headers p) (all : List ProcInstance) :
 
 theorem reachable_named (tokens : Headers p) (entry : String) :
     (graph p).reachableNamed entry = (p.reachableNamed entry).map selected := by
-  change (concreteInstances (graph p) entry >>= choose (graph p) entry []) =
-    (concreteInstances p entry >>= choose p entry []).map selected
+  change (concreteInstances (graph p) entry >>= choose (graph p) entry [] .entry) =
+    (concreteInstances p entry >>= choose p entry [] .entry).map selected
   rw [concrete,map_then]
   exact congrArg (fun k => concreteInstances p entry >>= k) (funext (chosen tokens))
 
@@ -59,7 +59,7 @@ theorem prepared_roots (tokens : Headers p) (entry : String) :
   exact reachable_named tokens entry
 
 theorem specialize_roots (tokens : Headers p) (roots : List String) :
-    (graph p).specializeRoots roots = (p.specializeRoots roots).map selected := by
+    (graph p).specializeRoots roots imageLayout = (p.specializeRoots roots imageLayout).map selected := by
   cases roots with
   | nil => rfl
   | cons first rest =>

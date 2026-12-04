@@ -177,6 +177,14 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
   return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []))
 
+/-- Keep text after the replaced block outside any trailing line comment. -/
+def Document.replacement (doc : Document) (range : Lean.Lsp.Range) (text : String) (openLine : Bool) : String :=
+  if openLine then
+    let stop := doc.map.positions[range.end.line + 1]?.getD doc.map.source.endPos
+    let rest := doc.map.source.extract (Document.offset doc.map range.end) stop
+    if rest.trim.isEmpty then text else text ++ "\n"
+  else text
+
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
 def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
@@ -185,7 +193,8 @@ def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let text ← IO.ofExcept (params.getObjValAs? String "text")
   let some range := f.index.bodies[name]? | throw (IO.userError s!"no editable body for '{name}'")
   let doc := f.index.doc
-  IO.ofExcept (Surface.Authoring.fragment doc.path text)
+  let openLine ← IO.ofExcept (Surface.Authoring.fragmentBoundary doc.path text)
+  let text := doc.replacement range text openLine
   let map := Document.applyChange doc.map (.rangeChange range text)
   let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))

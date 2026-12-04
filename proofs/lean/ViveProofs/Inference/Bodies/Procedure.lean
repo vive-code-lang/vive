@@ -24,7 +24,7 @@ theorem sized (eq : args.size = f.params.size) : invoke t args f =
   | none => rfl
   | some pair => obtain ⟨⟨k,i,m⟩,s⟩ := pair; rfl
 
-private theorem mismatched (ne : args.size ≠ f.params.size) (q : Problem) :
+theorem mismatched (ne : args.size ≠ f.params.size) (q : Problem) :
     ∃ e z, invoke t args f q = .error e z := by
   unfold invoke Calls.procedure
   simp [Ne.symm ne]
@@ -41,10 +41,10 @@ theorem lookup_contract {t : Token} (known : q.signatures[t.text]? = some f) (σ
     (world q σ).procedures t.text = some (contract σ f) := by
   simp [world,known]
 
-private def inputs (q : Problem) (f : Signature) (σ : Assignment) := (world q σ, contract σ f)
+def contractAt (q : Problem) (f : Signature) (σ : Assignment) := (world q σ, contract σ f)
 
-private theorem captures {t : Token} (ctx : Context allowed q) (found : q.signatures[t.text]? = some f) :
-    Captures q.store.size (inputs q f) := by
+theorem captureContract {t : Token} (ctx : Context allowed q) (found : q.signatures[t.text]? = some f) :
+    Captures q.store.size (contractAt q f) := by
   intro σ τ eq
   have same := ctx.captures _ _ eq
   refine Prod.ext same ?_
@@ -61,16 +61,16 @@ theorem invokes {t : Token} {f : Signature} (ctx : Context allowed q) (found : q
     have safe : Inputs q f.params.toList :=
       fun slot h => ⟨params _ (Array.mem_toList.mp h),plain _ (Array.mem_toList.mp h)⟩
     let first : Rule (World × Contract) Unit := fun g _ ds => Args q.path g.1 args.toList g.2.inputs ds
-    have old : Defines (ignored Calls.Roots) q (inputs q f) first (Traversal.foldPairsM (actual t) {} args f.params q) :=
+    have old : Defines (ignored Calls.Roots) q (contractAt q f) first (Traversal.foldPairsM (actual t) {} args f.params q) :=
       (arguments args f.params eq ctx safe recur).congr fun _ _ _ => Iff.rfl
     let pick := fun g : (World × Contract) × Unit => g.1.2.result
-    have all := Defines.bind (next := fun _ => mark t f.result) (after := Rule.value pick) (captures ctx found)
+    have all := Defines.bind (next := fun _ => mark t f.result) (after := Rule.value pick) (captureContract ctx found)
       old (fun _ _ _ h => mark_defines t h.state.ready (Nat.lt_of_lt_of_le bound h.state.size) (fun _ => rfl))
     refine all.congr ?_
     intro σ v ds
     unfold typing
     rw [procedure_iff (lookup_contract found σ)]
-    simp [Rule.then,first,Rule.value,pick,inputs,and_assoc]
+    simp [Rule.then,first,Rule.value,pick,contractAt,and_assoc]
     exact and_comm
   obtain ⟨msg,z,err⟩ := mismatched (t := t) eq q
   rw [err]
@@ -78,8 +78,8 @@ theorem invokes {t : Token} {f : Signature} (ctx : Context allowed q) (found : q
   have h := (procedure_iff (lookup_contract found σ)).mp typed
   exact eq (by simpa [contract] using h.2.length)
 
-private theorem dispatch (start : Ready q) (head : Calls.Named (scope q) t (.procedure f)) (hint : Option Var) :
-    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧
+theorem invocation (start : Ready q) (head : Calls.Named (scope q) t (.procedure f)) (hint : Option Var) :
+    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧ z = {q with store := z.store} ∧
       expressionCore (.call t args) hint q = invoke t args f z := by
   rw [expressionCore]
   unfold Calls.generate
@@ -87,13 +87,13 @@ private theorem dispatch (start : Ready q) (head : Calls.Named (scope q) t (.pro
       (Calls.Scope.select ⟨q.env,q.binder?,q.templates,q.signatures⟩ ty? t).val = .procedure f := selected head ok
   cases hint with
   | none =>
-    refine ⟨q,Change.quiet start rfl rfl rfl,fun _ h => h,?_⟩
+    refine ⟨q,Change.quiet start rfl rfl rfl,fun _ h => h,rfl,?_⟩
     dsimp only [Bind.bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,pure,EStateM.pure]
     rw [choose none (by simp)]
     rfl
   | some i =>
     obtain ⟨ty,z,eq,step,model,ordinary⟩ := typeOf_stable start i
-    refine ⟨z,step,model,?_⟩
+    refine ⟨z,step,model,by cases eq; rfl,?_⟩
     dsimp only [Bind.bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get]
     simp only [eq,choose ty ordinary]
     rfl
@@ -102,7 +102,7 @@ theorem procedure_core (ctx : Context allowed q) (available : allowed t) (expect
     (recur : ∀ a ∈ args, InContext a (typing a) (basis allowed)) :
     Defines variableRead q (world q) (typing (.call t args) q.path) (expressionCore (.call t args) expected q) := by
   obtain ⟨f,target,params⟩ := ctx.calls t available
-  obtain ⟨z,step,preserve,run⟩ := dispatch (args := args) ctx.ready target expected
+  obtain ⟨z,step,preserve,_,run⟩ := invocation (args := args) ctx.ready target expected
   have found : z.signatures[t.text]? = some f := by rw [step.same.signatures]; exact target.2.2
   have done := invokes (ctx.after step) found (fun x hit => (params x hit).after step) recur
   rw [same_world step.same,step.same.path] at done

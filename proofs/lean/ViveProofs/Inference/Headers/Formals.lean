@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Inference.Headers.Accept
+import ViveProofs.Inference.Headers.Registration
 import ViveProofs.Inference.Headers.Legal
 
 /-! A header can allocate its signature exactly when its parameter
@@ -77,10 +77,7 @@ theorem import_can (name : String) (f : FunctionType) (q : Problem) : Can (regis
   · rw [can_final _ _ _ (by intro _ _; exact can_modify ..)]
     exact imported_can ..
 
-theorem registerWork_iff (w : Work) (q : Problem) : Can (registerWork w) q ↔ Legal q.env q.externalNames w := by
-  unfold registerWork
-  change Can (Elaboration.formals w >>= fun sig =>
-    modify fun s => {s with signatures := s.signatures.insert w.decl.name.text sig}) {q with path := w.path} ↔ _
-  rw [can_final _ _ _ (by intro _ _; exact can_modify ..), formals_iff]
+theorem registerWork_iff (w : Work) (q : Problem) : Can (registerWork w) q ↔ Unclaimed q w ∧ Legal q.env q.externalNames w := by
+  rw [register_can, formals_iff]
 
 end ViveProofs.Inference.Headers

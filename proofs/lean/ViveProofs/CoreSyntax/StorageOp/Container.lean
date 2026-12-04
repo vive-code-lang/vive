@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Resolve
-import ViveProofs.Text.Prefix
-import ViveProofs.Text.Split
+import ViveProofs.CoreSyntax.StorageOp.Direct
 
 /-! Buffer and sparse-slot commands have their own opcode
     namespaces. Their first component distinguishes them from
@@ -35,26 +33,6 @@ theorem root (h : Container k) : (k.splitOn ".").head! = "buffer" ∨ (k.splitOn
   · obtain ⟨_,eq⟩ := s.parts
     rw [eq] at start; exact .inr start
 
-theorem integer (h : Container k) : IntFn.parse? k = none := by
-  unfold IntFn.parse?
-  split <;> first | rfl | (exfalso; revert h; decide)
-
-theorem lane (h : Container k) : IR.LaneOp.parse? k = none := by
-  cases found : IR.LaneOp.parse? k with
-  | none => rfl
-  | some op =>
-    rw [(IR.LaneOp.parse?_iff ..).mp found] at h
-    exfalso; cases op <;> revert h <;> decide
-
-theorem float (h : Container k) : k.startsWith "fp." = false := by
-  apply Bool.eq_false_iff.mpr
-  intro pre
-  have start := Text.splitOn_head k '.'
-  obtain ⟨_,eq⟩ := (Text.startsWith_iff ..).mp pre
-  rw [eq] at start
-  have e : (k.splitOn ".").head! = "fp" := start
-  rcases h.root with a | a <;> rw [e] at a <;> contradiction
-
 theorem library (h : Container k) : (Vive.Std.Library.resolve (k.splitOn ".").head!).isOk = false := by
   rcases h.root with a|a <;> rw [a] <;> rfl
 
@@ -64,6 +42,19 @@ theorem bank (h : Container k) : ["save","restore","copy","views","cleanup"].con
   have e := List.contains_iff_mem.mp hit
   simp only [List.mem_cons,List.not_mem_nil,or_false] at e
   rcases e with rfl|rfl|rfl|rfl|rfl <;> revert h <;> decide
+
+theorem direct (c : Container key) : Direct key := by
+  have h := c.root
+  rw [root_iff] at h
+  unfold Direct
+  rcases h with e | e <;> rw [e] <;>
+    exact ⟨by decide,by decide,by decide,rfl,fun hit => Bool.eq_false_iff.mp c.bank (List.contains_iff_mem.mpr hit)⟩
+
+theorem integer (h : Container k) : IntFn.parse? k = none := h.direct.integer
+
+theorem lane (h : Container k) : IR.LaneOp.parse? k = none := h.direct.lane
+
+theorem float (h : Container k) : k.startsWith "fp." = false := h.direct.float
 
 theorem binary (h : Container k) : wordBin k = none := by
   unfold wordBin; split

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Packed.Memory
+import ViveProofs.Renderer.Views.Mapping.Host
 import Vive.C.Views.Worker.Program
 import Vive.C.Views.Runtime.Active
 
@@ -10,23 +10,6 @@ open Vive.Core
 open Vive
 open C.Views (Packed)
 variable (host : C.ByteIO.Host)
-
-private theorem location (p : C.Views.Location) (m : C.Views.Heap) (l : ByteLayout) :
-    (C.ByteIO.layout l).read host (fun k => m[p.region]![p.offset + k]!) =
-      (C.ByteIO.layout l).read Packed.portable (fun k => m[p.region]![p.offset + k]!) := by
-  let v : Reference.ByteView := ⟨p.region,p.offset,l.bytes⟩
-  let mem : Reference.Memory := {regions := m}
-  exact (ByteIO.read_eq l host v mem 0).trans (ByteIO.read_eq l Packed.portable v mem 0).symm
-
-theorem reads (d m i skip l) : C.Views.Packed.load host d m i skip l = C.Views.Packed.load Packed.portable d m i skip l := by
-  unfold C.Views.Packed.load
-  cases C.Views.Packed.position d m i skip l with
-  | none => rfl
-  | some p => exact congrArg some (location host p m l)
-
-theorem writes (d m i skip l v) :
-    C.Views.Packed.store host d m i skip l v = C.Views.Packed.store Packed.portable d m i skip l v := by
-  simp only [C.Views.Packed.store,ByteIO.write_eq]
 
 private theorem applies (t : Packed) (vars c m i v) :
     t.apply host vars c m i v = t.apply Packed.portable vars c m i v := by
@@ -75,7 +58,7 @@ theorem inside (w f c ks) : C.Views.Program.inside w f c ks host = C.Views.Progr
   simp only [C.Views.Program.inside,C.Views.Counted.Cursor.step,eval host]
 
 theorem advance (find w f ks) : C.Views.Program.advance find w f ks host = C.Views.Program.advance find w f ks := by
-  simp only [C.Views.Program.advance,C.Views.Program.decideBranch,C.Views.Program.openRelocation,C.Views.Program.openScan,C.Views.Program.scan,C.Views.Program.openPaint,C.Views.Program.startLoop,C.Views.Program.ordinary,step host,inside host]
+  simp only [C.Views.Program.advance,C.Views.Program.openBatch,C.Views.Program.decideBranch,C.Views.Program.openMove,C.Views.Program.openRelocation,C.Views.Program.openScan,C.Views.Program.scan,C.Views.Program.openCopy,C.Views.Program.openMap,Mapping.independent host,C.Views.Program.openPaint,C.Views.Program.startLoop,C.Views.Program.ordinary,step host,inside host]
 
 theorem runFrom (find n st) (prelude : C.Views.Worker → C.Views.Frame → Option C.Views.Frame := fun _ f => some f) :
     C.Views.Program.runFrom find host n st prelude = C.Views.Program.runFrom find C.Views.Packed.portable n st prelude := by

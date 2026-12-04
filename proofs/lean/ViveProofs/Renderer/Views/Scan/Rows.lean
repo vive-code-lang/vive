@@ -28,7 +28,7 @@ private theorem loaded (addr : view? w.vars view = some j) (dst : word? w.vars d
     (v : readView target j = some desc) :
     (C.Views.Scan.load view c.job.plan.region.index d label_).block.eval w.vars target m =
       (desc.load? m c.pos).map (fun b => .running ⟨label_,Paint.slot target i b.toUInt64,m⟩) := by
-  have size : i < target.size := by rw [h.width]; exact word_bound dst
+  have size : i < target.size := Nat.lt_of_lt_of_le (word_bound dst) h.width
   have ix : value (lookup w.vars target) (operand c.job.plan.region.index) = some c.pos :=
     integer (cell h.shape.vars.1 h.index)
   cases read : desc.load? m c.pos <;>

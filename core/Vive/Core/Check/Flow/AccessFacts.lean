@@ -65,7 +65,7 @@ theorem word {u : Unit} (h : readWord d slot s w = .ok u) : Word s w := by
     exact required h
 
 def simple : Op → Bool
-  | .returnOctets .. | .endLoans .. | .bank .cleanup
+  | .returnOctets .. | .object (.restore ..) | .endLoans .. | .bank .cleanup
   | .take .. | .stake .. | .compactNext .. | .compactNextBack .. | .reverseRange ..
   | .fromWords .. | .caseOf .. | .pack .. | .unpack .. | .inject .. | .call .. => false
   | _ => true

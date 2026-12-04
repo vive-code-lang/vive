@@ -63,11 +63,12 @@ private theorem maps (m p u) :
   by_cases proc : Procedure d
   · obtain ⟨fn,eq⟩ := proc
     simp only [eq,↓reduceIte]
-    split
-    · rename_i shared
-      have has : Own m d.name.text := by simpa [Own,HashMap.mem_iff_contains,or_assoc] using shared
-      exact ⟨table,rfl,id,fun _ => id,fun _ => .inl has⟩
-    · exact ⟨_,rfl,fun h => h.insert _,fun k h => by simp [h],fun _ => .inr (by simp)⟩
+    split <;> split
+    all_goals first
+      | (refine ⟨table,rfl,id,fun _ => id,fun _ => .inl ?_⟩
+         simp only [Own,HashMap.mem_iff_contains]
+         grind)
+      | exact ⟨_,rfl,fun h => h.insert _,fun k h => by simp [h],fun _ => .inr (by simp)⟩
   · have notfn : (d.value matches .function ..) = false := by
       cases eq : d.value <;> try rfl
       exact (proc ⟨_,eq⟩).elim

@@ -115,7 +115,10 @@ fn visit_sample(data:mutbytes, index:word, mode:word) -> seen:word
   declined:
   return visits + 2
 
-record Event repr C order page:u32 order line:u32 stamp:range<0,8000000000> derive copy forget
+record Event repr C
+  order page line:u32
+  stamp:range<0,8000000000>
+  derive copy forget
 type Row = Event
 
 fn order_rows(edit data:mutbytes, count:word) -> result:word
@@ -180,3 +183,44 @@ fn fill_pairs(dst:mutview<Pair>, first stop:word)
   item = Pair(0xabababab,0xabababab)
   for i in first..stop
     dst[i] = item
+
+record Packet repr C data:array<u32,3> tags:array<u8,2> id:u16 derive copy forget
+
+private fn mark(edit data:mutview<u32>, edit tags:mutbytes, i:word)
+  data[i] = u32(0x87654321)
+  tags[i] = 9
+
+private fn marked(data:view<u32>, tags:bytes, i:word)
+  guard data[i] == 0x87654321, tags[i] == 9
+
+private fn shade(edit tags:mutbytes)
+  for j in 0..tags.len
+    tags[j] = 7
+
+private fn mark_packet(edit packet:Packet, i n:word)
+  mark(edit packet.data, edit packet.tags, i)?
+  marked(packet.data, packet.tags, i)?
+  shade(edit packet.tags[0,n])?
+
+fn packet_edit(edit raw:mutbytes, i n:word) -> result:word
+  let packets:mutview<Packet>
+  view.open packets raw 0 1 ?
+  packet = packets[0]
+  if try mark_packet(packet, i, n)
+    packets[0] = packet
+    return 1
+  packets[0] = packet
+  return 0
+
+private fn advance_cut(edit cut:word) -> count:word
+  cut = cut + 1
+  return 1
+
+private fn copy_first(before:word, left:bytes, edit right:mutbytes)
+  guard left.len == before
+  right[0] = left[0]
+
+fn adjacent(edit data:mutbytes, n:word) -> next:word
+  cut = n
+  copy_first(cut, data[0,cut], edit data[cut,advance_cut(edit cut)?])?
+  return cut

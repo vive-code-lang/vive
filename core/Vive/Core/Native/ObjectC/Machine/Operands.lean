@@ -84,7 +84,7 @@ theorem Store.length (st : Match ctx bases m slots c) (slot : readLength slots i
   have valid := expr.1
   generalize ctx.kind i = k at val valid
   cases val with
-  | number | packed | loan | slice | empty => contradiction
+  | number | packed | loan | slice | empty | external | «section» | sectionEmpty | element | incoming => contradiction
   | view ok =>
     cases eq
     obtain ⟨p,home,rfl⟩ := Option.map_eq_some'.mp expr.2

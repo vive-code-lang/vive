@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Codes.Rewrite
+import ViveProofs.Codes.Subset
+import ViveProofs.CodeColumns.Scope.Source
 import ViveProofs.Codes.Archive
 import ViveProofs.Codes.Lookup
 import ViveProofs.Codes.CHeader
@@ -10,16 +11,6 @@ open Vive.Surface.Frame
 open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Token)
-
-private theorem unjoined {s : String} (name : Grammar.Lexical.Name s) : Codes.qualified? s = none := by
-  have noColon : ':' ∉ s.toList := name.excludes (by
-    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
-    decide)
-  have plain : s.contains ':' = false := by
-    cases hit : s.contains ':' with
-    | false => rfl
-    | true => exact (noColon ((Text.contains_iff ..).mp hit)).elim
-  simp [Codes.qualified?,plain,guard]
 
 private theorem written {d : Vive.Source.Declaration} {family sep colon item : Token}
     (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)

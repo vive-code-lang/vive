@@ -5,7 +5,7 @@ from pathlib import Path
 
 from surface.tools.authored_source import Graph, Module
 from surface.tools.json_wire import encode
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.native_frontend import Diagnostic
 from surface.tools.edit import PROFILE
 from surface.tools import edit, provider_snapshot
 
@@ -107,7 +107,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
     if core_query not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
     path = Path(path)
-    request('authoring-fragment', path='', source=body, experimental_failure_scopes=True)
+    replacement = edit.BodyReplacement.parse(body, experimental_failure_scopes=True)
     with edit.edit_lock():
         data, info = edit.read_source(path)
         graph, root = edit.source_graph(path, data)
@@ -115,7 +115,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
         captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
         if bound_revision(graph, root, captured) != expected:
             raise edit.EditError('E_STALE', 'Surface or Core source changed; inspect again')
-        updated = (root.text[:start] + body + root.text[end:]).encode('utf-8')
+        updated = replacement.splice(root.text, start, end)
         new_graph = Graph(path, data, source=updated.decode('utf-8'))
         new_root = new_graph.root
         checked = new_graph.selection(entry, captured)

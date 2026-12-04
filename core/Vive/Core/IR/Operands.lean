@@ -45,6 +45,10 @@ namespace Vive.Core
   | .destination (.fill a d e) => return .destination (.fill (← s .address a) (← s .take d) (← s .take e))
   | .destination (.cancel a d) => return .destination (.cancel (← s .address a) (← s .take d))
   | .destination (.finish d a) => return .destination (.finish (← s .write d) (← s .take a))
+  | .object (.lend v a n t) => return .object (.lend (← s .write v) (← s .address a) n t)
+  | .object (.restore a v n t edit) => do
+    let loan ← s .read v
+    return .object (.restore (← s (if edit then .write else .read) a) loan n t edit)
   | .object (.fill d e n) => return .object (.fill (← s .write d) (← s .read e) n)
   | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .address a) (← w i) (← w n) shape)
   | .object (.project d a i shape) => return .object (.project (← s .write d) (← s .address a) (← w i) shape)

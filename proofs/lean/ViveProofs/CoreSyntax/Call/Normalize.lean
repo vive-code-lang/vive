@@ -34,8 +34,15 @@ private theorem ofWords_text (h : Instruction.ofWords ws = .text preserved) : pr
     rfl
   · cases h; rfl
 
+private theorem ofWords_bare (ws c) : Instruction.ofWords ws ≠ .supplied c := by
+  unfold Instruction.ofWords
+  split
+  · split <;> intro h <;> cases h
+  · intro h; cases h
+
 theorem call_normalize (ws : List String) : (Instruction.ofWords ws).call? = (Instruction.text ws).call? := by
   cases h : Instruction.ofWords ws with
+  | supplied c => exact (ofWords_bare ws c h).elim
   | text text => rw [ofWords_text h]
   | invoke inv =>
     obtain ⟨_,parsed⟩ := ofWords_iff.mp h
@@ -47,6 +54,7 @@ theorem call_normalize (ws : List String) : (Instruction.ofWords ws).call? = (In
 theorem words_normalize (ws : List String) :
     (Instruction.text (Instruction.ofWords ws).words).call? = (Instruction.text ws).call? := by
   cases h : Instruction.ofWords ws with
+  | supplied c => exact (ofWords_bare ws c h).elim
   | text text => rw [ofWords_text h]; rfl
   | invoke inv =>
     obtain ⟨_,parsed⟩ := ofWords_iff.mp h
@@ -55,6 +63,7 @@ theorem words_normalize (ws : List String) :
 theorem normalize_idempotent (ws : List String) :
     Instruction.ofWords (Instruction.ofWords ws).words = Instruction.ofWords ws := by
   cases h : Instruction.ofWords ws with
+  | supplied c => exact (ofWords_bare ws c h).elim
   | text text =>
     have eq := ofWords_text h
     subst text

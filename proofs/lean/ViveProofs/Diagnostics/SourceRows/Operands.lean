@@ -9,7 +9,7 @@ open PlaceOperands
 
 private abbrev State := Builder × List String
 
-private def resolveArg (rs : List Record) (d : Proc) (site : Line) (cmd : String)
+def resolveArg (rs : List Record) (d : Proc) (site : Line) (cmd : String)
     (s : State) (item : String × Nat) : Result State := do
   let snapshot := (cmd == "set" || cmd == "dup") && item.2 == 1
   let (b,n) ← PlaceOperands.actual rs d site s.1 item.1 none snapshot

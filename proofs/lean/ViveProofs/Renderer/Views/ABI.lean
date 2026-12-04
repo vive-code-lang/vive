@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.ABI.Loans
 import ViveProofs.Renderer.Views.ABI.Response
 import ViveProofs.Renderer.Views.Group.Fuel
 
@@ -62,7 +63,7 @@ include rt ok
 theorem returns (source_ : Completed source a.original policy (h.logical a.header.wrapper.outputs.length) m obs final) :
     ∃ fuel reply heap, run a.product clang header macros fuel h m.regions = .returned reply heap ∧
       Effect a.header.wrapper h m obs final reply heap := by
-  obtain ⟨fuel,b,slots,ran,body,edits⟩ := a.source_to_c ok.args.entry source_
+  obtain ⟨fuel,b,slots,ran,body,edits⟩ := a.source_to_c (ok.args.entry ok.admitted) source_
   obtain ⟨reply,heap,done,effect⟩ := exposure a ok body edits
   exact ⟨fuel,reply,heap,by rw [entered a rt macros ok.admitted,ran]; exact done,effect⟩
 
@@ -81,7 +82,7 @@ theorem reflects (policy : RunPolicy) (ret : run a.product clang header macros f
   rw [entered a rt macros ok.admitted] at ret
   cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions <;>
     rw [ran] at ret <;> try contradiction
-  obtain ⟨result,final,src,rfl,body,edits⟩ := a.c_to_source ok.args.entry policy ran
+  obtain ⟨result,final,src,rfl,body,edits⟩ := a.c_to_source (ok.args.entry ok.admitted) policy ran
   obtain ⟨out,after,done,effect⟩ := exposure a ok body edits
   cases done.symm.trans ret
   exact ⟨result,final,src,effect⟩
@@ -103,9 +104,9 @@ theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.region
   rw [entered a rt macros ok.admitted]
   cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions with
   | running _ => simp [finish]
-  | undefined => exact (a.defined ok.args.entry policy fuel ran).elim
+  | undefined => exact (a.defined (ok.args.entry ok.admitted) policy fuel ran).elim
   | returned _ _ _ =>
-    obtain ⟨obs,final,_,rfl,body,edits⟩ := a.c_to_source ok.args.entry policy ran
+    obtain ⟨obs,final,_,rfl,body,edits⟩ := a.c_to_source (ok.args.entry ok.admitted) policy ran
     obtain ⟨_,_,done,_⟩ := exposure a ok body edits
     rw [done]
     simp

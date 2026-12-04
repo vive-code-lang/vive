@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Tiling.Run
-import Vive.C.Views.Relocate.Program
+import Vive.C.Views.Relocate.WholeMove
+import Vive.C.Views.Copy.Model
+import Vive.C.Views.Mapping.Result
 import Vive.C.Views.Paint.Cursor
 
 /-! Interpret calls in a supplied unit. Each activation owns its
@@ -20,7 +22,7 @@ inductive Next where
   | go (worker : Worker) (f : Frame) (stack : List Saved)
   | inside (worker : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved)
   | comparing (worker : Worker) (f : Frame) (scan : Option Scan.Cursor) (stack : List Saved)
-  | delayed (worker : Worker) (f : Frame) (stack : List Saved) (tail : Nat)
+  | delayed (f : Frame) (resume : Next) (tail : Nat)
   | painting (worker : Worker) (f : Frame) (c : Paint.Cursor) (stack : List Saved)
   | writing (worker : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved)
   | stop (ok : Bool) (slots : Slots) (heap : Heap)
@@ -86,9 +88,42 @@ def paint (w : Worker) (f : Frame) (c : Paint.Cursor) (ks : List Saved) : Next :
 
 /-- Charge a fused branch the cost of its corresponding labeled
     instructions. The result is resumed when the budget covers them. -/
-def delay (w : Worker) (f : Frame) (ks : List Saved) : Nat → Next
-  | 0 => .go w f ks
-  | n+1 => .delayed w f ks n
+def pause (f : Frame) (resume : Next) : Nat → Next
+  | 0 => resume
+  | n+1 => .delayed f resume n
+
+def delay (w : Worker) (f : Frame) (ks : List Saved) := pause f (.go w f ks)
+
+def openMap (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Mapping.Plan) : Next :=
+  match p.open? w.vars f.slots with
+  | none => .undefined
+  | some none => ordinary find w {f with label := p.fallback} stack host
+  | some (some job) =>
+    let ended := p.finish find host job w f
+    match ended.result with
+    | none => pause f .undefined (ended.steps-1)
+    | some (ok,target) => pause target (leave ok target.slots target.heap stack) (ended.steps-1)
+
+def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Copy.Plan) : Next :=
+  match p.open? w.vars f.slots with
+  | none => .undefined
+  | some none => ordinary find w {f with label := p.fallback} stack host
+  | some (some job) =>
+    match p.finish job w f with
+    | none => .undefined
+    | some target => pause target (leave true target.slots target.heap stack) (job.count.toNat*14+2)
+
+def openMove (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Whole) : Next :=
+  match test (lookup w.vars f.slots) p.guard_ with
+  | none => .undefined
+  | some false => ordinary find w {f with label := p.direct} stack host
+  | some true =>
+    match p.project.capture w.vars f.slots with
+    | none => .undefined
+    | some j =>
+      match p.finish j w f.slots f.heap with
+      | none => .undefined
+      | some target => delay w target stack (7*j.laps.toNat)
 
 def openRelocation (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Plan) : Next :=
   match p.capture w.vars f.slots with
@@ -131,16 +166,26 @@ def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved)
   | none => .undefined
   | some label => ordinary find w {f with label} stack host
 
+def openBatch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (b : Motion.Batch) :=
+  match b.run w.vars f.slots with
+  | some out => ordinary find w ⟨b.target,out,f.heap⟩ stack host
+  | none => Next.undefined
+
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.calculation (.batch p)) => openBatch find w f stack host p
   | some (.scan p) => openScan find w f stack host p
+  | some (.copying p) => openCopy find w f stack host p
+  | some (.mapping p) => openMap find w f stack host p
   | some (.fill p) => openPaint find w f stack host p
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
   | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
+  | some (.memmove r) => openMove find w f stack host r
   | some (.relocate r) => openRelocation find w f stack host r
+  | some (.preheader g) => decideBranch find w f stack host (g.choose (lookup w.vars f.slots))
   | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))
   | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host
@@ -152,13 +197,13 @@ def runFrom (find : Resolver) (host : ByteIO.Host) (fuel : Nat) (current : Next)
   match fuel,current with
   | _,.stop ok s m => .returned ok s m
   | _,.undefined => .undefined
-  | 0,.go _ f _ | 0,.inside _ f .. | 0,.comparing _ f .. | 0,.delayed _ f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
+  | 0,.go _ f _ | 0,.inside _ f .. | 0,.comparing _ f .. | 0,.delayed f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
   | n+1,.go w f stack => match prelude w f with
     | none => .undefined
     | some staged => runFrom find host n (advance find w staged stack host) prelude
   | n+1,.inside w f c stack => runFrom find host n (inside w f c stack host) prelude
   | n+1,.comparing w f c stack => runFrom find host n (scan w f c stack host) prelude
-  | n+1,.delayed w f ks k => runFrom find host n (delay w f ks k) prelude
+  | n+1,.delayed f next k => runFrom find host n (pause f next k) prelude
   | n+1,.painting w f c stack => runFrom find host n (paint w f c stack) prelude
   | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack) prelude
 
