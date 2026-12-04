@@ -150,12 +150,31 @@ private theorem checked_exit (sent : Issued q c t) (at_ : t pc = some row) (fetc
   cases send
   assumption
 
-theorem FormedBody.returns (form : FormedBody p q plan) (links : Links p q c) (sent : Issued q c t)
+theorem Links.returned (links : Links p q c) (sent : Issued q c t)
+    (here : t pc = some row) (fetch : q.code[pc]? = some (.ret ok)) :
+    Returns (env p q.decl plan) row.live ok := by
+  have width := (sent.masks (Array.getElem?_eq_some_iff.mp fetch).1 here).width
+  exact sent.returns links.origins links.exits links.initial width (checked_exit sent here fetch)
+
+theorem Links.returns (links : Links p q c) (sent : Issued q c t)
     (hit : assignment facts t pc = some point) (fetch : q.code[pc]? = some (.ret ok)) :
     Returns (env p q.decl plan) point.frame ok := by
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
-  have width := (sent.masks (Array.getElem?_eq_some_iff.mp fetch).1 here).width
-  exact sent.returns links.origins links.exits form.2.1 width (checked_exit sent here fetch)
+  exact links.returned sent here fetch
+
+/-- All transitions are legal inputs to the frame join. A structurally
+    reachable operand has been resolved, each operand reached by the
+    producer has been typed, and each reached exit meets its signature. -/
+structure SiteContract (g : Env) (code : Array Instr) (c : Check.Flow.Config) (t : Check.Flow.Arrivals) : Prop where
+  initial : Check.MergeableFrame g.slots (entry g)
+  writes : ∀ {pc op y n}, ProcFlow.Visited code pc → code[pc]? = some (.step op y n) → Check.Produces g op
+  resolved : ∀ {pc op y n}, ProcFlow.Visited code pc → code[pc]? = some (.step op y n) → Check.OperandScope.Resolved g op
+  operands : ∀ {pc op y n}, Check.Flow.Reaches c pc → code[pc]? = some (.step op y n) → HasOperands g op
+  returns : ∀ {pc row ok}, t pc = some row → code[pc]? = some (.ret ok) → Returns g row.live ok
+
+theorem Links.contract (h : Links p q c) (sent : Issued q c t) : SiteContract (env p q.decl plan) q.code c t := by
+  obtain ⟨known,typed⟩ := sent.allocated_types (h.operands plan)
+  exact ⟨h.initial,fun _ => h.produces sent,fun _ => known,typed,h.returned sent⟩
 
 def ReturnsAt (g : Env) (q : CheckedProc) (a : Flow.AtPC) :=
   ∀ pc point ok, a pc = some point → q.code[pc]? = some (.ret ok) → Returns g point.frame ok
@@ -165,7 +184,7 @@ theorem Published.returns (made : Published p) (mem : q ∈ p.procs) (impl : bod
   obtain ⟨_,_,sent,links⟩ := made q mem impl
   obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
   have valid : FormedBody p q plan := form
-  exact ⟨_,valid.reports sent links best,fun _ _ _ hit ret => valid.returns links sent hit ret⟩
+  exact ⟨_,valid.reports sent links best,fun _ _ _ hit ret => links.returns sent hit ret⟩
 
 theorem files_returns (src : Vive.Compiler.fromFiles files configure = .ok p) (mem : q ∈ p.procs)
     (impl : body q) (form : FormedBody p q plan) :
