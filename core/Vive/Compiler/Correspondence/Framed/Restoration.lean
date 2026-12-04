@@ -41,7 +41,7 @@ def InvocationPlan.Reassembled (plan : InvocationPlan) (p : Frame.Order.Program)
     (policy : RunPolicy) (reply : Slots) (pc : Nat) (state : Slots) (log : List Frame.Order.Event)
     (last : Nat) (out : Slots) (events : List Frame.Order.Event) (ok : Bool) :=
   ∀ (k : Nat) expr base keys, plan.arguments.expanded[k]? = some expr →
-    Address.direct plan.arguments.scope expr = some (base,keys) → keys ≠ [] →
+    Address.Direct plan k expr (base,keys) → keys ≠ [] →
     ∃ f pos owner leaf j, plan.arguments.formals[k]? = some f ∧ inv.Argument plan.signature f.name pos leaf ∧
       Address.Stored p (base,keys) owner leaf ∧ Address.Last inv.args leaf j ∧
       let h := Address.track p q owner keys leaf
@@ -58,7 +58,7 @@ theorem InvocationPlan.Valid.reassembled (valid : plan.Valid src p q)
     plan.Reassembled p q inv policy result (if status then y else f) (after slots inv.args result) before last out events ok := by
   intro k expr base keys arg source active
   obtain ⟨x,a,input,formal,same⟩ := plan.arguments.atOperand arg
-  obtain ⟨addresses,protect⟩ := valid.protection located
+  obtain ⟨addresses,protect,_⟩ := valid.protection located
   obtain ⟨x',pos,leaf,hit,_,actual,⟨owner,stored⟩,bound,_⟩ := addresses.place arg source
   cases Option.some.inj (hit.symm.trans input)
   rw [same] at actual
@@ -74,7 +74,7 @@ theorem InvocationPlan.Valid.reassembled (valid : plan.Valid src p q)
     rw [inv.restored used.1 (by rwa [size]) used.2, contents]
     rfl
   have width : (after slots inv.args result).size = q.decl.slots.length := by simp [after,moveArgs_size,restoreArgs_size,size]
-  have position := protect expr (List.mem_of_getElem? arg) base keys source active owner leaf stored
+  have position := protect expr (List.mem_of_getElem? arg) base keys source.1 active owner leaf stored
   exact position.returned call pass (FieldLoan.Opened.traced stored.2) held width tail_ ret publish
 
 /-- If the caller publishes the enclosing owner on its selected

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Verify
-import Vive.C.Service.Body.Scheduling.Solo
+import Vive.C.Service.Body.Scheduling.Solo.Creation
 
 /-!
 # Worker certificates for launches that never select between two children
@@ -19,33 +19,51 @@ def orderAt (g : Granularity) (ticks : Nat → Nat) : Engine State := fun defs =
 
 def order (ticks : Nat → Nat) : Engine State := orderAt .label ticks
 
-theorem solo_target (ok : target (soloAt g defs) main cfg n = .ok out) (ticks : Nat → Nat) :
-    target (orderAt g ticks defs) main cfg n = .ok out := by
+def startingAt (g : Granularity) (pick : Nat → Nat × Bool) : Engine State :=
+  fun defs => C.Service.Body.Scheduling.driver defs pick g
+
+theorem solo_creates (ok : target (soloAt g defs) main cfg n = .ok out) (pick : Nat → Nat × Bool) :
+    target (startingAt g pick defs) main cfg n = .ok out := by
   unfold target at ok
   cases hit : (soloAt g defs).walk cfg 0 n ((soloAt g defs).start main.input) with
   | none => simp [hit,publish] at ok
   | some s =>
     rw [hit] at ok
-    change publish main _ ((session defs ticks g).walk cfg 0 n ((soloAt g defs).start main.input)) = _
-    rw [solo_walk hit ticks]
-    exact ok
+    obtain ⟨z,path,equal⟩ := C.Service.Body.Scheduling.Solo.result_eq (pick := pick) hit
+    let d := startingAt g pick defs
+    have steps : d.walk cfg 0 n (d.start main.input) = some z := path
+    have view : d.result main.input.slots.length z = (soloAt g defs).result main.input.slots.length s :=
+      (equal _).symm
+    change publish main d (d.walk cfg 0 n (d.start main.input)) = _
+    simpa only [steps,publish,view] using ok
 
-theorem Certificate.only (checked : Certificate c (soloAt g) model) (ticks : Nat → Nat) (cfg) :
-    target (orderAt g ticks model.defs) checked.body cfg fuel = target (soloAt g model.defs) checked.body cfg fuel := by
+theorem Certificate.varies (checked : Certificate c (soloAt g) model) (ticks : Nat → Nat × Bool) (cfg) :
+    target (startingAt g ticks model.defs) checked.body cfg fuel = target (soloAt g model.defs) checked.body cfg fuel := by
   obtain ⟨_,_,same⟩ := checked.agrees cfg
-  exact (solo_target same ticks).trans same.symm
+  exact (solo_creates same ticks).trans same.symm
 
-def Certificate.solo_order (checked : Certificate c (soloAt g) model) (ticks : Nat → Nat) : Certificate c (orderAt g ticks) model := by
+def Certificate.starting (checked : Certificate c (soloAt g) model) (ticks : Nat → Nat × Bool) : Certificate c (startingAt g ticks) model := by
   let test := fun e : Engine State => fun cfg => (source c.graph cfg model.observe,target (e model.defs) checked.body cfg fuel)
-  have eq : test (orderAt g ticks) = test (soloAt g) :=
-    funext (fun cfg => congrArg (source c.graph cfg model.observe, ·) (checked.only ticks cfg))
+  have eq : test (startingAt g ticks) = test (soloAt g) :=
+    funext (fun cfg => congrArg (source c.graph cfg model.observe, ·) (checked.varies ticks cfg))
   refine ⟨checked.toImage,?_,?_⟩
-  · change Launch.Profiles {} (test (orderAt g ticks)) []
+  · change Launch.Profiles {} (test (startingAt g ticks)) []
     rw [eq]
     exact checked.launches
-  · change ∀ cfg, Equal (test (orderAt g ticks) cfg)
+  · change ∀ cfg, Equal (test (startingAt g ticks) cfg)
     rw [eq]
     exact checked.agrees
+
+theorem solo_target (ok : target (soloAt g defs) main cfg n = .ok out) (ticks : Nat → Nat) :
+    target (orderAt g ticks defs) main cfg n = .ok out :=
+  solo_creates ok (fun i => (ticks i,true))
+
+theorem Certificate.only (checked : Certificate c (soloAt g) model) (ticks : Nat → Nat) (cfg) :
+    target (orderAt g ticks model.defs) checked.body cfg fuel = target (soloAt g model.defs) checked.body cfg fuel :=
+  checked.varies (fun i => (ticks i,true)) cfg
+
+def Certificate.solo_order (checked : Certificate c (soloAt g) model) (ticks : Nat → Nat) : Certificate c (orderAt g ticks) model :=
+  checked.starting (fun i => (ticks i,true))
 
 /-- All prefixes strictly within the tested budget execute alone, including
     prefixes of services that are still pending at that budget. -/

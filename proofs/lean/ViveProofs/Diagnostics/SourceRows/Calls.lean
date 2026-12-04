@@ -12,10 +12,14 @@ variable {holds : Line → Prop} {d : Proc} {line site : Line}
 
 private theorem argument (parent : Accepts holds line.location) (intro_ : Accepts holds d.location) (ready : Ready d b holds)
     (lit : b.literal d line token = .ok (builder,t))
-    (resolved : PlaceOperands.actual rs d line builder.toBuilder t formal copy = .ok (places,n)) :
+    (resolved : PlaceOperands.actual rs d line builder.toBuilder root formal copy = .ok (places,n)) :
     Ready d {builder with toBuilder := places} holds := by
   have prior := literalRows intro_ ready lit
   exact prior.places (actualRows parent prior.1 resolved)
+
+private theorem loanRow (array : Bool) :
+    (if array then "lend array" else "lend octets") ∈ introduced := by
+  cases array <;> decide
 
 local macro "complete " parent:term : tactic => `(tactic|
   simp only [Yields,Ready,Builder.addLine,All.empty,All.push,All.append] <;>
@@ -24,7 +28,7 @@ local macro "complete " parent:term : tactic => `(tactic|
       | exact True.intro
       | apply And.intro
       | apply CallsOnly.insert
-      | exact $parent _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words]))
+      | exact $parent _ rfl (by first | exact loanRow _ | simp [introduced,Line.words,Vive.Source.Instruction.words]))
 
 theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds d.location) (ready : Ready d b holds)
     (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out holds := by

@@ -67,23 +67,32 @@ private theorem returnsVector (h : Finishes p q) (r : Request) (empty : r.value.
   exact h.recover.call site pass callee (by change 2 ≤ 2; decide) ready tail
 
 private theorem refuse (h : Finishes p q) (r : Request) :
-    Returns p r.policy 7 ⟨q,5,staged r (countOf r)⟩ r.mem false (pair r.cap r.value) r.mem := by
+    Returns p r.policy 2 ⟨q,5,staged r (countOf r)⟩ r.mem false (pair r.cap r.value) r.mem := by
   let n := countOf r
   have save : runOp r.policy (staged r n) r.mem (.pack 0 [3]) = .ok ⟨true,queued r n,r.mem⟩ := rfl
   exact ⟨_,(step (h.body.site 5) save).trans (ret (h.body.site 6)),rfl⟩
 
-theorem Finishes.executes (h : Finishes p q) (x : Sized) : (finish x).runs p q 14 := by
+def finishSteps (r : Sized) := if r.val.value.pending.size = 0 then 14 else 9
+
+theorem Finishes.counted (h : Finishes p q) (x : Sized) : (finish x).runs p q (finishSteps x) := by
   let r := x.val
   let empty := r.value.pending.size == 0
-  have end_ : Returns p r.policy 7 ⟨q,if empty then 3 else 5,staged r (countOf r)⟩ r.mem empty
+  let n := if empty then 7 else 2
+  have end_ : Returns p r.policy n ⟨q,if empty then 3 else 5,staged r (countOf r)⟩ r.mem empty
       (if empty then restored r.cap r.value.kept else pair r.cap r.value) r.mem := by
+    unfold n
     cases e : empty
     · exact refuse h r
     · exact returnsVector h r (beq_iff_eq.mp e)
-  have branch : Returns p r.policy 8 ⟨q,2,staged r (countOf r)⟩ r.mem empty
+  have branch : Returns p r.policy (n+1) ⟨q,2,staged r (countOf r)⟩ r.mem empty
       (if empty then restored r.cap r.value.kept else pair r.cap r.value) r.mem :=
     end_.before (step (h.body.site 2) (check r x.property))
+  have cost : finishSteps x = 4+1+(n+1)+1 := by simp only [finishSteps,n,empty,beq_iff_eq,r]; split <;> rfl
+  rw [cost]
   exact measured h r branch
+
+theorem Finishes.executes (h : Finishes p q) (x : Sized) : (finish x).runs p q 14 := by
+  exact (h.counted x).extend (by unfold finishSteps; split <;> omega)
 
 theorem Finishes.empty (h : Finishes p q) (r : Request) (noItems : r.value.pending.size = 0) :
     Returns p r.policy 14 (frame q (pair r.cap r.value)) r.mem true (restored r.cap r.value.kept) r.mem := by

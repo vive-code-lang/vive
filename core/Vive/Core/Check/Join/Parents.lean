@@ -86,6 +86,7 @@ private theorem immediate (types : HasOperands g op) (write : (.write,i) ∈ (op
   all_goals first
     | exact typed_loan shape.1
     | exact window_loan shape.1
+    | exact window_loan (Ty.arrayLoan_spec shape).2.1
     | exact byte_loan shape.2.1
     | exact octets shape
     | exact slice_loan shape.2

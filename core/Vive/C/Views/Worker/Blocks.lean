@@ -1,12 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
+import Vive.C.Views.Iteration.Parser
 import Vive.C.Views.Relocate.Projection
 import Vive.C.Views.Copy.Syntax
+import Vive.C.Views.Mapping.Parser
 import Vive.C.Views.Paint.Syntax
 import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
 import Vive.C.Views.Tiling.Syntax
 import Vive.C.Views.Worker.Calculation
+import Vive.C.Views.Motion.Syntax
+import Vive.C.Views.Lanes.Syntax
 import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
@@ -18,11 +22,16 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 inductive Block where
+  | lanes (p : Lanes.Plan)
   | scan (p : Scan.Plan)
   | copying (p : Copy.Plan)
+  | mapping (p : Mapping.Plan)
   | fill (p : Paint.Plan)
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
+  | opening (o : Iteration.Opening)
+  | increment (i : Iteration.Increment)
+  | preheader (p : Preheader.Dispatch)
   | capacity (c : Capacity)
   | relocate (p : Relocate.Plan)
   | memmove (p : Relocate.Whole)
@@ -120,6 +129,12 @@ private def relocation (ts : Tokens) : Option (Block × Tokens) :=
   | .name "if" :: _ => (Relocate.Whole.parse ts).map fun (p,rest) => (.memmove p,rest)
   | _ => none
 
+private def transfer (ts : Tokens) : Option (Block × Tokens) := do
+  let simple := Copy.parse ts
+  if let some (p,rest) := Mapping.Parser.parse ts then
+    if simple.isNone || p.binding.captured.isSome then return (.mapping p,rest)
+  simple.map fun (p,rest) => (.copying p,rest)
+
 private def block : Tokens → Option (Block × Tokens)
   | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
     let (target,rest) ← Scalar.Parser.jump ts
@@ -130,10 +145,12 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
     if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
     if let some code := relocation ts then return code
+    if let some (t,tail) := Preheader.Dispatch.parse ts then return (.preheader t,tail)
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
+    if let some (p,tail) := Lanes.read ts then return (.lanes p,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
-    if let some (p,tail) := Copy.parse ts then return (.copying p,tail)
+    if let some code := transfer ts then return code
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
@@ -158,6 +175,67 @@ def labeled (ts : Tokens) : Option (Block × Tokens) := do
   let (b,rest) ← block ts
   return (b,unlabeled rest.length rest)
 
+namespace Motion
+
+private def consumption (scope : String) (len : Nat) : Block → Block
+  | b@(.assign dst (.load (.outer key)) next) =>
+    if Views.Motion.declared scope len key then .calculation (.saved ⟨dst,key,next⟩) else b
+  | b => b
+
+private def body (scope : String) (len : Nat) : Nat → Tokens → Option (List (String × Block) × Tokens)
+  | fuel+1,.name label :: .symbol ":" :: ts => do
+    if label == scope ++ "_motion_advance" then
+      let .symbol ";" :: tail := ts | none
+      let (batch,.symbol "}" :: after_) ← Views.Motion.increment scope len tail | none
+      return ([(label,.calculation (.batch batch))],after_)
+    guard (label.startsWith (scope ++ "_motion_lap_") && Scalar.Lexer.identifier label)
+    let (b,rest) ← labeled ts
+    let (tail,after_) ← body scope len fuel rest
+    return ((label,consumption scope len b)::tail,after_)
+  | _,_ => none
+
+def region (label : String) : Tokens → Option (List (String × Block) × Tokens)
+  | .symbol "{" :: source => do
+    let (head,.name init :: .symbol ":" :: .symbol ";" :: ts) ← labeled source | none
+    let scope := (label.splitOn "_").headD ""
+    guard (label == scope ++ "_entry" && init == scope ++ "_motion_init")
+    let (batch,rest) ← Views.Motion.initial scope ts
+    let (rows,tail) ← body scope batch.count rest.length rest
+    return ((label,head) :: (init,.calculation (.batch batch)) :: rows,tail)
+  | _ => none
+
+end Motion
+
+namespace Iteration
+
+private def expression (names : List String) : Expr → Expr
+  | x@(.load (.outer (.name k))) => (names.idxOf? k).elim x Views.Iteration.place
+  | x => x
+
+private def bind_ (names : List String) : Block → Block
+  | .assign p x l => .assign p (expression names x) l
+  | .packed t => .packed {t with index := expression names t.index}
+  | .byte check t => .byte check {t with index := expression names t.index}
+  | b => b
+
+private def inside (t : Views.Iteration.Body Block) (label : String) (b : Block) : Option (String × Block) := do
+  if label == t.init.gate.yes then
+    let .jump target := b | none
+    return (label,.branch Views.Iteration.clock target t.exit)
+  if let .jump dst := b then
+    if dst == t.next then return (label,.increment ⟨Views.Iteration.steps t.init.locals,t.init.gate.yes⟩)
+  return (label,bind_ (Views.Iteration.names t.init.locals) b)
+
+def region (label : String) : Tokens → Option (List (String × Block) × Tokens)
+  | ts@(.symbol "{" :: .name "uint64_t" :: _) => do
+    let (body,rest) ← Views.Iteration.parse labeled ts
+    if (Counted.Loop.parse ts).isSome then none
+    else
+      let rows ← body.rows.mapM fun (l,b) => inside body l b
+      return ((label,.opening body.init)::rows,rest)
+  | _ => none
+end Iteration
+
 namespace Forever
 
 def skip (ts : Tokens) := unlabeled ts.length ts
@@ -180,13 +258,16 @@ def rows : Nat → List String → Tokens → Option (List (String × Block))
   | n+1,_::outer,.symbol "}" :: rest => rows n outer (skip rest)
   | n+1,scope,.name l :: .symbol ":" :: ts => do
     guard (Scalar.Lexer.identifier l)
-    match Scalar.Parser.loopHeader? ts with
-    | some body =>
-      let (b,tail) ← transfer (l::scope) body
-      return (l,header b) :: (← rows n (l::scope) tail)
+    match Motion.region l ts <|> Iteration.region l ts with
+    | some (region,tail) => return region ++ (← rows n scope (skip tail))
     | none =>
-      let (b,tail) ← transfer scope ts
-      return (l,b) :: (← rows n scope tail)
+      match Scalar.Parser.loopHeader? ts with
+      | some body =>
+        let (b,tail) ← transfer (l::scope) body
+        return (l,header b) :: (← rows n (l::scope) tail)
+      | none =>
+        let (b,tail) ← transfer scope ts
+        return (l,b) :: (← rows n scope tail)
   | _,_,_ => none
 
 end Forever
@@ -261,7 +342,7 @@ def Numeric.form : Block → Option Floating.Fragment
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .scan _ | .copying _ | .fill _ | .capacity _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .lanes _ | .scan _ | .copying _ | .mapping _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

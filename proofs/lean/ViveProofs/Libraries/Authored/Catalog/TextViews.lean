@@ -49,6 +49,9 @@ def shared (f : Form) : String → Option Rule
   | "get" => some (sub f)
   | "split_at_checked" => some (split f)
   | _ => none
+def encoder := make Plan.encode16 "encode16" "opens a UTF-16 encoder with no pending surrogate"
+def clone := make Plan.clone16 "clone16" "copies the unread bounds and pending surrogate"
+def characters := make Plan.chars "chars" "opens the character iterator at the view’s original base and endpoints"
 def method : String → Option Rule
   | "utf8_from_bytes" => some create
   | "utf8_as_str" => some asView
@@ -67,11 +70,11 @@ def method : String → Option Rule
   | "utf8_mut_str_finish" => some release
   | "utf8_bytes_next" => some (advance false)
   | "utf8_bytes_next_back" => some (advance true)
-  | "utf8_str_chars" => some (make Plan.chars "chars" "opens the character iterator at the view’s original base and endpoints")
+  | "utf8_str_chars" => some characters
   | "utf8_str_bytes" | "utf8_str_lines" | "utf8_str_lines_any" | "utf8_lines_clone"
   | "utf8_str_split_whitespace" | "utf8_whitespace_clone" => some (make Plan.pair "pair" "returns an iterator with the same unread interval")
-  | "utf8_str_encode_utf16" => some (make Plan.encode16 "encode16" "opens a UTF-16 encoder with no pending surrogate")
-  | "utf16_encode_clone" => some (make Plan.clone16 "clone16" "copies the unread bounds and pending surrogate")
+  | "utf8_str_encode_utf16" => some encoder
+  | "utf16_encode_clone" => some clone
   | "utf8_str_split_ascii_whitespace" => some (make Plan.words "words" "opens an ASCII whitespace iterator with empty caches")
   | n => if n.startsWith (familyName .borrowed) then shared .borrowed (n.drop 12)
     else if n.startsWith (familyName .string) then shared .string (n.drop 9)

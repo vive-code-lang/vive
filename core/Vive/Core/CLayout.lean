@@ -1,3 +1,4 @@
+import Vive.C.Objects.Form
 import Vive.Core.Requirements.Structural
 import Vive.Core.CLayout.Recursive
 import Vive.Core.Native.CSignatures
@@ -9,29 +10,25 @@ namespace Vive.Core.Native
     source member names under the field_ prefix. -/
 def objectDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
   let name := l.ctype t
+  let public_ := l.isPublicObject t
+  let render (f : C.Objects.Declarations.Form) := f.declaration name public_
   let decl ← match t with
-    | .array n e => pure ("typedef struct { " ++ l.ctype e ++ s!" data[{n}]; " ++ "} " ++ name ++ ";")
+    | .array n e => pure (render (.array (l.ctype e) n))
     | .named n args => do
       let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
       if !r.vtable.isEmpty then return interfaceDeclaration name r.vtable
-      let fields := (r.fieldsAt args).zipIdx.map fun (f,i) =>
-        let ty := l.ctype f.ty
-        let label := if Identifier.valid f.name then f.name else Identifier.component f.name
-        "  union { " ++ ty ++ s!" f{i}; {ty} field_{label}; " ++ "};"
-      let align := r.alignment.elim "" (fun a => s!"__attribute__((aligned({a}))) ")
-      pure ("typedef struct " ++ align ++ "{\n" ++ String.intercalate "\n"
-        (if fields.isEmpty then ["  unsigned char unused;"] else fields) ++ "\n} " ++ name ++ ";")
+      let fields : List C.Objects.Declarations.Field := (r.fieldsAt args).map fun f =>
+        ⟨l.ctype f.ty, "field_" ++ Naming.exposed f.name⟩
+      pure (render (.record (r.alignment.getD 1) fields))
     | _ => throw "expected a C product or array"
-  unless l.isPublicObject t do return decl
+  unless public_ do return decl
   let shape ← ObjectShape.ofType p.records t
   let size := shape.layout
-  let guardName := "VV_OBJECT_" ++ name
   let checks (assertion alignment : String) : List String :=
     ([s!"sizeof({name}) == {size.size}", s!"{alignment}({name}) == {size.alignment}"] ++
       (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, f{i}) == {offset}")).map
       fun test => s!"{assertion}({test}, \"Vive C object layout\");"
-  return String.intercalate "\n" (["#ifndef " ++ guardName, "#define " ++ guardName, decl, "#endif"] ++
-    ["#ifdef __cplusplus"] ++ checks "static_assert" "alignof" ++
+  return String.intercalate "\n" ([decl,"#ifdef __cplusplus"] ++ checks "static_assert" "alignof" ++
     ["#else"] ++ checks "_Static_assert" "_Alignof" ++ ["#endif"])
 
 private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do

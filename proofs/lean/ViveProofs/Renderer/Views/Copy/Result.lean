@@ -11,7 +11,7 @@ open Program (Passage Saved Resolver PrefixEq leave)
 variable {find : Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job} {ks : List Saved}
 variable (c : Check find w p) (a : Inputs w s j)
 
-def origin (n : Nat) (s : Slots) : Locals := ⟨0,0,s[n+5]!,s[n+6]!⟩
+def origin (n : Nat) (s : Slots) : Locals := ⟨0,0,s[n+5]!,s[n+6]!,s[n+8]?.join⟩
 
 private theorem at_word (h : readWord s i = some x) : s[i]? = some (atom x) := by
   unfold readWord at h
@@ -30,6 +30,8 @@ theorem initial (rd : readWord s (n+3) = some 0) (wr : readWord s (n+4) = some 0
   · subst i; exact getElem!_pos s _ live
   split
   · subst i; exact getElem!_pos s _ live
+  split
+  · subst i; simp [live]
   rfl
 
 theorem scratch : scratch? p w = some c.route.scratch := by

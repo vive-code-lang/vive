@@ -50,6 +50,22 @@ end"
 
 #guard forgedPair
 
+/-- Callback metadata used to hide the first assembly operand from
+    admission, allowing an owner in the native register frame. -/
+private def assemblyOperand : Bool :=
+  let src := "private asm proc kernel in x:owner ok x err x
+  target x86_64
+  | nop
+end
+proc callback in - ok - err -
+  return ok
+end"
+  let configure (p : Program) := {p with procs := p.procs.map fun d =>
+    if d.name == "kernel" then {d with callback := some ("callback",[])} else d}
+  !(Vive.Compiler.fromFiles {texts := [("kernel.vive",src)]} (pure ∘ configure)).isOk
+
+#guard assemblyOperand
+
 /-- A recursive component preserves its argument on refusal. A write
     before success invalidates the promise for both callers on that exit. -/
 private def retained : Bool := Id.run do
@@ -88,6 +104,36 @@ end"
   return (Typing.certify graph "main").isOk
 
 #guard preservedTable.toOption == some true
+
+/-- At the join, each window can depend on the other. Both
+    paths still identify the same lender when the local group ends. -/
+private def nestedWindows : Result Bool := do
+  let p ← Vive.Compiler.fromSource "proc main in bit:word base:bytes other:mutbytes result?:bytes@base|other ok = result err =
+  locals a:bytes b:bytes x:word y:word
+  eq bit 0 -> left right
+left:
+  bytes.window a base 0 1 ?
+  bytes.window b a 0 1 ?
+  bytes.window result b 0 1 -> read bad
+right:
+  bytes.window b base 0 1 ?
+  bytes.window a b 0 1 ?
+  bytes.window result a 0 1 -> read bad
+read:
+  bytes.read x a 0 u8 -> next next
+next:
+  bytes.read y b 0 u8 -> done done
+done:
+  bytes.write other 0 u8 5 -> return return
+return:
+  return ok
+bad:
+  return err
+end"
+  let (g,_) ← p.prepareRoots "main"
+  return (Typing.certify g "main").isOk
+
+#guard nestedWindows.toOption == some true
 
 private def loop := "proc loop in n:word ok = err =
   locals scratch:word

@@ -1,0 +1,76 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Grants.Requests
+
+/-! Identify how each granted argument is supplied in the actual
+    call. A lexical descriptor may pass directly. A borrowed one
+    has a checked route from its named storage and field path. -/
+namespace Vive.Compiler.Correspondence.Framed.Grants
+open Core
+
+inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) : Option Method → Prop where
+  | same (held : slot = dst) (root : path = {}) : Carrier g q slot path dst none
+  | issued (r : Route) (held : r.slot = slot) (root : r.path = path) (borrowed : r.target = dst)
+      (flow : r.Valid g q) : Carrier g q slot path dst (some r.method)
+
+private def source? (dst : Nat) : Instr → Option (Nat × Method)
+  | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.array n t) else none
+  | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
+  | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
+  | _ => none
+
+private def carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) :
+    Option {m // Carrier g q slot path dst m} :=
+  if same : slot = dst ∧ path = {} then some ⟨none,.same same.1 same.2⟩
+  else q.code.toList.findSome? fun ins => do
+    let (src,kind) ← source? dst ins
+    let r : Route := ⟨⟨slot,path,src⟩,dst,kind⟩
+    let ok ← r.check g q
+    return ⟨some kind,.issued r rfl rfl rfl ok.down⟩
+
+structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) (x : NamedInput) where
+  slot : Nat
+  path : Core.PlacePath
+  method : Option Method
+  pos : Nat
+  descriptor : Nat
+  window : Option Bounds
+  named : Lexical plan.arguments.scope e x.actual
+  origin : Addressed p x.actual slot path
+  actual : inv.Argument plan.signature x.formal pos descriptor
+  route : Carrier p.graph q slot path descriptor method
+  request : Requested p q inv.pc (range? e) window
+  form : accepts method window pos inv
+
+def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc)
+    (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
+  let ⟨⟨slot,path⟩,source⟩ ← locate p x.actual
+  let ⟨window,req⟩ ← bounds p q inv.pc e request
+  match h : inv.argument plan.signature x.formal with
+  | .error why => throw why
+  | .ok (pos,dst) =>
+    let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
+    if form : Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then
+      return ⟨slot,path,method,pos,dst,window,form.1,source,Invocation.position h,issued,req,form.2⟩
+    throw s!"different grant to '{x.formal}'"
+
+def Granted (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (x : Surface.Expr × NamedInput) :=
+  x.2.grant?.isSome = true → Nonempty (Bound plan inv p q x.1 x.2)
+
+def inputs (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
+    (xs : List (Surface.Expr × NamedInput)) → Result (PLift (∀ x ∈ xs, Granted plan inv p q x))
+  | [] => .ok ⟨by simp⟩
+  | x::xs => do
+    let tail_ ← inputs plan inv p q xs
+    match h : x.2.grant? with
+    | none => return ⟨List.forall_mem_cons.mpr ⟨(by simp [Granted,h]),tail_.down⟩⟩
+    | some w =>
+      let ok ← bind plan inv p q _ _ w
+      return ⟨List.forall_mem_cons.mpr ⟨fun _ => ⟨ok⟩,tail_.down⟩⟩
+
+abbrev All (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
+  ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs, Granted plan inv p q pair
+
+def check (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
+    Result (PLift (All plan inv p q)) := inputs plan inv p q _
+
+end Vive.Compiler.Correspondence.Framed.Grants

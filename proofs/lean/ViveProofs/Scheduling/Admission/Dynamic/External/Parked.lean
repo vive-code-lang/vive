@@ -26,7 +26,7 @@ end WordService
 namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
-  (c : Translation meaning src compiled name target nominal) (ok : c.workers.valid xs) (separated : independent c.graph)
+  (c : Translation meaning src compiled name target nominal) (ok : c.workers.valid xs) (separated : c.workers.Separated xs)
 include c ok separated
 
 /-- A terminating lexical probe that changed its supplier state
@@ -39,7 +39,7 @@ theorem parked (coverage : WordService.covers layouts c.graph) {advance : σ →
   have run := c.reads.mp ⟨_,_,_,r⟩
   have fit := shaped c.workers.toSequential run
   have signal_ := first_request (WordService.paused advance layouts) run changed
-  apply (c.word_unbounded ok separated fit coverage _).mp
+  apply (c.word_unbounded ok fit separated coverage _).mp
   exact ⟨_,x.2.1,c.origin,.inr signal_⟩
 
 end Translation

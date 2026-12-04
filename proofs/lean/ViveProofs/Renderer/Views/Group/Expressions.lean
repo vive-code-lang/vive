@@ -85,7 +85,7 @@ theorem assignedAs (state : Storage vars.length m s c locs) (dst : C.Views.numbe
     (read : C.Views.value (C.Views.lookup vars c) e = some value_) :
     Follows (.assign target e (C.label yes)) vars m c yes no
       ⟨true,s.set! i (some (.word (C.Views.convert (C.Views.word32 vars i) value_))),m⟩ locs := by
-  have ok : i < c.size := by rw [state.size]; exact number_bound dst
+  have ok : i < c.size := state.physical_bound (number_bound dst)
   refine ⟨_,?_,state.updated (number_bound dst) .word,.assign _ _⟩
   simp [Block.eval,read,C.Views.putWord,dst,ok,guard]
 

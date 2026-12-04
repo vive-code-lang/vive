@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Trace
+import Vive.C.Service.Body.Scheduling.Creation
 import Vive.C.Service.Report
 
 /-!
@@ -22,6 +23,12 @@ structure Samples where
   budget : Nat
 
 def Samples.pair (n : Nat) : Samples := ⟨[id,fun _ => 0,fun _ => 1],n⟩
+
+/-- Try each candidate order with both creation outcomes. The consumer
+    verifies the resulting set against every possible schedule. -/
+def Samples.starts (xs : Samples) : Samples :=
+  let route := fun sel b i => C.Service.Body.Scheduling.packed (sel i,b)
+  {xs with routes := xs.routes.flatMap fun sel => [route sel true,route sel false]}
 
 abbrev Reader := Route → RunOptions → Option Response
 

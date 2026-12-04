@@ -44,6 +44,14 @@ Pass the previous register to `crc32_ieee_update` for each borrowed buffer. The 
 
 ## Work with strided rows
 
+Import [`byte_views`](byte_views.vive) to borrow whole native objects.
+`rows = byte_view<Row>(data)?` opens immutable rows.
+`byte_view_mut<Row>(data)?` opens writable rows on mutable bytes.
+Both check alignment and refuse a partial final row. An empty input
+gives zero rows. The compiler supplies the padded size of `Row` as
+`rows.stride`. Reads validate restricted fields as usual.
+[Mutable example](../tests/integration/object_views/README.md)
+
 `byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/prores/dsp/pixels.vive)
 
 For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](../bench/strided-range/check.c)

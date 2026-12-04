@@ -8,9 +8,9 @@ import ViveProofs.Inference.Bodies.Replacements.Put
 namespace ViveProofs.Inference.Bodies.Replacements
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-theorem branches (form : Term allowed e) (yes : Block allowed ys) (no : Block allowed ns) :
-    Step allowed (.branch e ys ns) := by
-  intro old q w v c i σ ds flag ctx typed
+theorem branches (form : Term plan.allowed e) (yes : Block plan ys) (no : Block plan ns) :
+    Step plan (.branch e ys ns) := by
+  intro old q w v c i σ ks ds flag ctx typed
   cases typed with
   | branch test left right =>
     let one := (asType q e boolTy).2
@@ -24,19 +24,19 @@ theorem branches (form : Term allowed e) (yes : Block allowed ys) (no : Block al
     obtain ⟨_,k,after⟩ := a.build
     have second := first.next a.progress k after
     obtain ⟨b,b_eq⟩ := enters no second.toStart second.inner right
-    change Trace allowed q z σ _ (StepLaw q z _ _ c i _ _)
+    change Trace plan q z σ _ (StepLaw plan q z _ _ c i _ _)
     refine (p.then m (a.then k b)).congr ?_
-    rintro τ ⟨⟨⟨_,t⟩,eq⟩,⟨_,_,l⟩,⟨_,_,r⟩⟩
+    rintro τ ⟨⟨⟨_,_,t⟩,eq⟩,⟨_,_,_,l⟩,⟨_,_,_,r⟩⟩
     rw [eq] at t
     rw [s.same] at l
     rw [a_eq,s.same] at r
     unfold StepLaw property
     have end_ : view z = view q := b_eq.trans (a_eq.trans s.same)
     rw [end_]
-    exact ⟨_,.branch t l r⟩
+    exact ⟨_,_,.branch t l r⟩
 
-theorem loop (form : Term allowed e) (go : Block allowed xs) : Step allowed (.loop e xs) := by
-  intro old q w v c i σ ds flag ctx typed
+theorem loop (form : Term plan.allowed e) (go : Block plan xs) : Step plan (.loop e xs) := by
+  intro old q w v c i σ ks ds flag ctx typed
   cases typed with
   | loop test body =>
     let one := (asType q e boolTy).2
@@ -46,14 +46,14 @@ theorem loop (form : Term allowed e) (go : Block allowed xs) : Step allowed (.lo
     obtain ⟨_,m,after⟩ := a.build
     have first := ctx.next a.progress m after
     obtain ⟨b,b_eq⟩ := enters go first.toStart first.deeper.inner body
-    change Trace allowed q z σ _ (StepLaw q z _ _ c i _ _)
+    change Trace plan q z σ _ (StepLaw plan q z _ _ c i _ _)
     refine (a.then m b).congr ?_
-    rintro τ ⟨⟨⟨_,t⟩,eq⟩,_,_,h⟩
+    rintro τ ⟨⟨⟨_,_,t⟩,eq⟩,_,_,_,h⟩
     rw [eq] at t
     rw [s.same] at h
     unfold StepLaw property
     have end_ : view z = view q := b_eq.trans s.same
     rw [end_]
-    exact ⟨_,.loop t h⟩
+    exact ⟨_,_,.loop t h⟩
 
 end ViveProofs.Inference.Bodies.Replacements

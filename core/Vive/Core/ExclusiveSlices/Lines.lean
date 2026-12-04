@@ -1,4 +1,6 @@
 import Vive.Core.SourceScope
+import Vive.Core.ValueInputs
+import Vive.Source.Call
 import Vive.Core.Aliases
 import Vive.Core.FieldProjection
 
@@ -52,6 +54,36 @@ def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
   | some (Ty.view true _) => .view
   | _ => .child
 
+/-- A leading child becomes part of one backing owner and a pair of
+    bounds. None of those arguments denotes the child itself. Each
+    ordinary formal moves past the owner and the extra bound per child. -/
+def physicalPermit? (count : Nat) (p : Effects.Permit) : Result (Option Effects.Permit) := do
+  if p.slot < count then
+    unless p.fields.isEmpty do throw s!"invalid resource path '{p.spelling}'"
+    return none
+  return some {p with slot := p.slot + count + 1}
+
+/-- Expand a call between child workers after binding its lexical
+    operands. The continuation and grants belong to the same call. -/
+def forward (get : String → Result Child) (root target : String) (caller callee : Proc)
+    (line : Line) : Result Line := do
+  let some inv ← line.content.call? | throw "expected a call to an exclusive child worker"
+  let cs := children callee
+  let args ← inv.binding.bind inv.target (ValueInputs.bindings caller) callee.args.length
+  let lowered ← match cs, args with
+    | [_], actual :: tail => do
+      let c ← get actual
+      pure (root :: c.first :: c.count :: tail)
+    | [_,_], left :: right :: tail => do
+      let a ← get left
+      let b ← get right
+      if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
+      pure (root :: a.first :: a.count :: b.first :: b.count :: tail)
+    | _, _ => throw s!"exclusive children of '{inv.target}' must come from one split or a live child parameter"
+  let effectLimit ← line.effectLimit.mapM fun ps => ps.filterMapM (physicalPermit? cs.length)
+  let binding := {inv.binding with operands := some lowered}
+  return {line with content := .invoke {inv with target, binding}, effectLimit}
+
 def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
   match line.words with
@@ -97,14 +129,7 @@ where
       if command != "call" then throw s!"'{name}' must take two exclusive children"
       return line
     match command, children callee, args with
-    | "call", [_], actual :: tail =>
-      let c ← get actual
-      return {line with content := ["call",calleeName target internal,n.root,c.first,c.count] ++ tail}
-    | "call", [_,_], left :: right :: tail =>
-      let a ← get left
-      let b ← get right
-      if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
-      return {line with content := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail}
+    | "call", _, _ => forward get n.root (calleeName target internal) d callee line
     | "split.call", [_,_], root :: cut :: tail =>
       if let some c := spans.find? (·.name == root) then
         return {line with content := ["call",calleeName target (internal++"_split_child"),

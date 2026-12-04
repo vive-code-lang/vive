@@ -26,6 +26,11 @@ def transfer (s : Script) : Op → Bool
     fields.zipIdx.all (fun (f,i) => s.frame.slots[f]?.bind (·.placeHome) == some (parent,i))
   | .endLoans is => is.all fun i =>
     i ≥ s.frame.args.length && s.frame.slots[i]?.any fun a => a.ty.isLoan && a.byteSource.isNone
+  | .object (.restore root view count elem edit) =>
+    s.frame.slots[view]?.any (fun a => a.ty.isExclusiveView == edit) &&
+    s.forms.any fun stmt => match stmt with
+      | .effect (.object (.lend v r n t)) _ => v == view && r == root && n == count && t == elem
+      | _ => false
   | .returnOctets dst src edit =>
     s.frame.slots[dst]?.any (fun a => (a.ty == .mutbytes) == edit) &&
     s.forms.any fun stmt => match stmt with

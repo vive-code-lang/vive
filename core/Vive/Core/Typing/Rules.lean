@@ -136,7 +136,7 @@ inductive Local (g : Env) (s : Point) : Instr → Prop
   | jump : Local g s (.jump k)
   | fault : Local g s .fault
   | ret : Returns g s.frame ok → Local g s (.ret ok)
-  | step : HasOperands g op → Reads g (retire g s.frame op) op → Local g s (.step op y n)
+  | step : HasOperands g op → Reads g (retire g s.frame op) op → Retirable g s.frame op → Local g s (.step op y n)
 
 def Site (g : Env) (notes : Notes) (q : CheckedProc) (pc : Nat) (s : Point) : Prop :=
   Recorded g q pc s ∧ ∃ ins, q.code[pc]? = some ins ∧ Permitted g notes q pc ins ∧ Local g s ins ∧

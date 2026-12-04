@@ -276,6 +276,20 @@ theorem step_of_reads {bounds : StoredWord.Plan p} {mask : Mask}
     rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
     exact ⟨⟨true,(project mask s).set! dst (some (.word (side.count x))),mem⟩,
       by simp [runOp,arg,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
+  case divmod q r a b =>
+    obtain ⟨x,left,more⟩ := Result.bind_ok run
+    obtain ⟨y,right,done⟩ := Result.bind_ok more
+    have eq : [(a,Need.full),(b,.full)] = uses := by simpa [reads] using found
+    subst uses
+    have ra := project_read mask left
+    have rb := project_read mask right
+    rw [operand_on_visit bounds (need := .full) reach left (ok _ (by simp)) trivial] at ra
+    rw [operand_on_visit bounds (need := .full) reach right (ok _ (by simp)) trivial] at rb
+    simp only [runOp,ra,rb,bind,pure,Except.bind,Except.pure]
+    dsimp only at done
+    split at done <;> rename_i edge <;> cases done <;> simp only [edge,↓reduceIte]
+    · exact ⟨_,rfl,rfl,rfl,project_twice ..⟩
+    · exact ⟨_,rfl,rfl,rfl,by simp only [project_set,project_twice]⟩
   case cmp f a b =>
     obtain ⟨x,left,more⟩ := Result.bind_ok run
     obtain ⟨y,right,done⟩ := Result.bind_ok more

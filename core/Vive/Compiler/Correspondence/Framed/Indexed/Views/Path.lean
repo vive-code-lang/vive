@@ -18,6 +18,7 @@ def key (x : Index) : Key := ⟨x.value.ready,x.value.value⟩
 def Part.next (x : Part Key) (stop : Nat) : Key := x.index?.getD ⟨stop,.lit 0⟩
 
 def quiet : Op → Bool
+  | .object (.lend ..) | .object (.restore ..)
   | .object (.write ..) | .byteStore .. | .returnOctets .. | .call .. => false
   | _ => true
 

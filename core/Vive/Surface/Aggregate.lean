@@ -55,7 +55,7 @@ partial def guardValue (guardScalar : Site → Ty → String → Emit Unit) (s :
 /-- A copyable constructor is a tuple of word operands. Evaluating an expression
     cannot replace an enclosing scalar binding. The eventual assignment snapshots
     overlapping places once, after all potentially failing arguments have run. -/
-private def arguments (eval : Expr → Emit Value) (args : Array Expr) : Emit (Array String) := do
+def arguments (eval : Expr → Emit Value) (args : Array Expr) : Emit (Array String) := do
   let mut out := #[]
   for a in args do out := out ++ (← eval a).operands
   return out
@@ -72,9 +72,13 @@ def assignWords (s : Site) (dest src : Array String) : Emit Unit := do
   let values ← if overlap then snapshot s src else pure src
   for d in dest, v in values do moveTo s d v
 
+/-- The tag precedes the active payload. Every unused word is zero. -/
+def taggedWords (width ordinal : Nat) (payload : Array String) :=
+  #[toString ordinal] ++ payload ++ Array.replicate (width-1-payload.size) "0"
+
 private def tagged (ty : Ty) (ordinal : Nat) (payload : Array String) : Emit Value := do
   let width := (← env).width ty
-  return ← words ty (#[toString ordinal] ++ payload ++ Array.replicate (width-1-payload.size) "0")
+  return ← words ty (taggedWords width ordinal payload)
 
 def recordValue (eval : Expr → Emit Value) (ty : Ty) (args : Array Expr) : Emit Value := do
   words ty (← arguments eval args)

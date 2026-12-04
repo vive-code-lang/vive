@@ -37,18 +37,71 @@ def byte_probe(dll, name, result_type, *inputs):
     return compare
 
 
+def inline_arrays(dll, root):
+    edit = byte_probe(dll, 'packet_edit', c.c_uint64, c.c_uint64, c.c_uint64)
+    before = bytes(range(16))
+    for index, size in ((0, 0), (1, 1), (0, 2), (1, 3), (2, 2), (3, 0), (2**64 - 1, 2)):
+        after = bytearray(before)
+        if index < 3:
+            struct.pack_into('<I', after, 4 * index, 0x87654321)
+        if index < 2:
+            after[12 + index] = 9
+        ok = index < 2 and size <= 2
+        if ok:
+            after[12:12+size] = bytes([7]) * size
+        edit(before, (index, size), int(ok), bytes(after))
+
+    adjacent = byte_probe(dll, 'adjacent', c.c_uint64, c.c_uint64)
+    adjacent(before, (2,), 3, before[:2] + before[:1] + before[3:])
+    adjacent(before, (16,), None, before)
+
+    fields = """record Row repr C x:array<u32,2> y:array<u32,2> derive copy forget
+private fn update(edit a:mutview<u32>, edit b:mutview<u32>)
+  a[0] = 3
+  b[0] = 4
+fn both(edit row:Row)
+  update(edit row.x, edit row.y)?
+"""
+    escape = """proc borrow in data:mutbytes child?:bytes@data ok = child err =
+  bytes.window child data 0 1 ?
+  return ok
+end
+fn length(edit data:mutbytes) -> n:word
+  let child:bytes
+  invoke borrow data child ?
+  return child.len
+"""
+    window = '''private fn change(edit view:mutbytes)
+  view[0] = 9
+fn caller(edit data:mutbytes)
+  change(edit data[0,1])?
+'''
+    probe = root / 'loans.vive'
+    for text, accepted in ((fields, True), (escape, True), (window, True),
+                           (window.replace('edit data[', 'data['), False),
+                           (window.replace('0,1', '0..1'), False),
+                           (fields.replace('row.y', 'row.x'), False),
+                           (fields.replace('edit row:Row', 'row:ref<Row>'), False),
+                           (fields.replace('y:array<u32', 'y:array<u16'), False),
+                           (escape.replace('edit data:mutbytes', 'edit data:array<u8,2>'), False)):
+        probe.write_text(text)
+        chk = subprocess.run([VIVE, 'check', probe], capture_output=True, text=True)
+        assert chk.returncode == (0 if accepted else 1), (text, chk.stderr)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
-                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span')
+                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span', 'packet_edit', 'adjacent')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
         subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
                         '-I', CORE / 'runtime', *sorted(root.glob('*.c')), '-o', library], check=True)
         dll = c.CDLL(str(library))
+        inline_arrays(dll, root)
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
         sort = byte_probe(dll, 'order_rows', word, word)
         records = [(2**32 - 1, 0, 7)] + [(1, n, n) for n in reversed(range(13))]
@@ -138,7 +191,10 @@ def main():
         assert fn(None, 0, 0, 0, c.byref(n)) and n.value == 0
         snapshot = byte_probe(dll, 'snapshot', short, word)
         frame = struct.pack("<BBhhh", 7, 0xab, 6, -4, 12)
-        snapshot(frame, (0,), -4, frame[:4] + struct.pack("<h", 9) + frame[6:])
+        edited_frame = frame[:4] + struct.pack("<h", 9) + frame[6:]
+        snapshot(frame, (0,), -4, edited_frame)
+        snapshot(frame * 2, (1,), -4, frame + edited_frame)
+        snapshot(frame + b"!", (0,), None, frame + b"!")
         snapshot(frame, (1,), None, frame)
         copy = dll.vive_copy_frames
         copy.argtypes, copy.restype = [ptr, size, ptr, size, word, word, word], c.c_bool

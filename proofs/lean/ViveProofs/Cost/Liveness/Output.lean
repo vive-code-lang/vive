@@ -92,6 +92,7 @@ def Emitted (a : Input) (dst : Nat) (op : Op) := ∃ src, Discharged a dst src �
 theorem Emitted.group (hit : Emitted a dst (.endLoans xs)) : Safe a dst xs ∧ xs ≠ [] := by
   obtain ⟨op,safe,r,eq⟩ := hit
   cases op <;> try contradiction
+  case object access => cases access <;> contradiction
   case endLoans ls =>
     rw [unchanged] at eq
     cases Operation.endLoans.inj eq

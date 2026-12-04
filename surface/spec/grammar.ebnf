@@ -19,7 +19,7 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
@@ -30,6 +30,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                     | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
+(* A logical declaration can itself be a family instance or another static header with its body. *)
 template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
                      | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE ;
 (* Each name takes the next integer starting from zero unless the author
@@ -37,19 +38,28 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
    one name and its attributes per row. "end" occupies its own line. *)
 code-declaration = "codes", code-name, [ "c", code-name ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                    ( code-rows | code-attributes ), "end", NEWLINE ;
+static-code-declaration = "static", "codes", code-name, [ "c", code-name ],
+                          [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
+                          INDENT, "columns", code-column, { code-column }, NEWLINE,
+                          [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
+projected-rows = projected-row, { projected-row } ;
+projected-row = ( code-member | family-name ), { code-attribute | family-symbol }, NEWLINE
+              | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
+                NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", INT ] ;
 code-name = IDENT | reserved-word ;
 code-value = code-name, ":", ":", ( code-name | family-name ) ;
 code-number = INT | code-value ;
+(* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
 code-set = code-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
 code-column = code-name, ":", ( ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ]
-                              | "f32" | "f64" | "bytes" ) ;
+                              | "f32" | "f64" | "bytes" ), [ "=", code-attribute ] ;
 code-entries = code-entry, { code-entry } ;
-code-entry = code-member, code-attribute, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = code-member, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-attribute = code-number | code-name | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
@@ -200,15 +210,19 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
                     [ "[", ( "checked" | "wrapping" ), "]" ],
-                    ( logical-signature | logical-frame-states | ":", CORE-NAME ),
+                    ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ), [ "via", frame-word ] ;
+                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ), [ "via", frame-word ] ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
+grouped-signature = "(", named-input, { ",", named-input }, ")",
+                    [ "->", logical-group, { ",", logical-group } ],
+                    [ "!", logical-error, { [ "," ], logical-error } ] ;
+named-input = logical-group | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
@@ -233,7 +247,7 @@ logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", cod
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
-               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, "]" | "?" } ;
+               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, [ ",", logical-value ], "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | ".." ;
 frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | "if", logical-value, "then", logical-value, "else", logical-value
@@ -260,7 +274,7 @@ logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( lexical-head | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
-                    | "for", CORE-NAME, "in", logical-value
+                    | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value
                     | "static", "for", family-parameters, "in", family-body-rows
                     | "static", "for", family-parameters, "in", code-name
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
@@ -335,7 +349,7 @@ logical-statement = logical-cleanup, ";" | "with", "ambient", frame-block
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
                   | "with", ( "move" | "edit" ), place-path, [ "as", logical-field-bindings ], frame-block
-                  | "retry", frame-block | "for", CORE-NAME, "in", logical-value, frame-block
+                  | "retry", frame-block | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, frame-block
                   | frame-assignment, ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;

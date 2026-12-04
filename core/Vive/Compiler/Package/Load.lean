@@ -74,26 +74,32 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
   let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
-  let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
-    (seed := dependencies) (symbol := symbol) (types := fun path => (logical[path]?).elim {} (·.2.typeNames))
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
   let mut tables : Surface.Frame.Tables := {}
   for dep in deps do
     for file in dep.headers do
       for d in file.declarations do
-        shapes := shapes.add d.header.words
+        shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
         codes ← IO.ofExcept (Surface.Frame.CodeColumns.addHeader codes d)
         for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
           tables := tables.insert column kind
+  let imported := shapes.direct
+  let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+  let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
+    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes)
   for (_,p) in prepared.frames do
-    for d in p.unit.declarations do shapes := shapes.add d.header.words
+    for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
-  if !codes.direct.isEmpty then
-    frameImports := frameImports.map fun _ env =>
-      {env with codes := {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
-                tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
+  if !codes.direct.isEmpty || !imported.isEmpty then
+    frameImports := frameImports.map fun path env =>
+      {env with
+        codes := if codes.direct.isEmpty then env.codes else
+          {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
+        shapes := if imported.isEmpty || logical.contains path then env.shapes else
+          {env.shapes with direct := imported.insertMany env.shapes.direct.toList}
+        tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
       let calls := prepared.frameScope ctx files.publicCalls env.calls
@@ -150,6 +156,21 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       distinct := distinct.push p
   return ⟨modules.toList,distinct.toList,direct,lexical⟩
 
+def SourceRequest.logicalFiles (r : SourceRequest) :=
+  (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
+
+/-- A relative manifest spelling can itself start with the package's
+    identity. Distinguish it from a later package-qualified Core label
+    when returning a logical source failure to an overlay client. -/
+def SourceRequest.logicalIssue (r : SourceRequest) (root : System.FilePath) (overlay : Bool) (e : IO.Error) : IO.Error :=
+  match e with
+  | .userError message =>
+    if overlay && message.startsWith (r.identity ++ "/") &&
+        r.logicalFiles.any (fun file => !(System.FilePath.mk file).isAbsolute && message.startsWith (file ++ ":")) then
+      .userError (root.toString ++ "/" ++ message)
+    else e
+  | _ => e
+
 private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
     IO (List Source.Module × List String × Surface.Package.Prepared) := do
   let root ← IO.FS.realPath r.directory
@@ -159,12 +180,13 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
   let specs := r.logicalModules.getD []
   let dependencies ← IO.ofExcept (dependencyCalls deps)
-  let prepared ← if specs.isEmpty then pure {} else do
-    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
-    let provider ← if inputs.usesProvider then
-      pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
-    else pure none
-    IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
+  let prepared ← if specs.isEmpty then pure {} else
+    EStateM.adaptExcept (r.logicalIssue root overlay.isSome) do
+      let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
+      let provider ← if inputs.usesProvider then
+        pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
+      else pure none
+      IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared
   return (files.modules,files.paths,{prepared with direct := files.direct,lexical := files.lexical})
 

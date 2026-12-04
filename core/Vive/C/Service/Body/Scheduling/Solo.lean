@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Scheduling.Routing
+import Vive.C.Service.Body.Scheduling.Creation
 import Vive.C.Service.Body.Scheduling.Separation
 
 /-!
@@ -15,18 +15,18 @@ namespace Vive.C.Service.Body.Scheduling
 open Vive.C.Service.Banks (Pair)
 open Vive.C.Service.Banks.Calling (Start)
 
-def session (defs : Definitions) (ticks : Nat → Nat) (g : Granularity := .label) :=
-  driver defs (fun i => (ticks i,true)) g
+def session (defs : Definitions) (ticks : Nat → Nat) (g : Granularity := .label) (how : Starts := true) :=
+  driver defs (fun i => how.select (ticks i)) g
 
-theorem seeded (defs : Definitions) (ticks : Nat → Nat) (g : Granularity) (cfg i k s) :
-    (session defs ticks g).walk cfg i k s = (session defs ticks).walk cfg i k s := by
+theorem seeded (defs : Definitions) (ticks : Nat → Nat) (g : Granularity) (cfg i k s) {how : Starts} :
+    (session defs ticks g how).walk cfg i k s = (session defs ticks .label how).walk cfg i k s := by
   induction k generalizing i s with
   | zero => rfl
   | succ k ih =>
     cases s with
     | none => rfl
     | some x =>
-      have eq : (session defs ticks g).next i x = (session defs ticks).next i x := rfl
+      have eq : (session defs ticks g how).next i x = (session defs ticks .label how).next i x := rfl
       simp only [Driver.walk,eq]
       split <;> first | rfl | exact ih _ _
 
@@ -84,7 +84,7 @@ def Task.Alone : Task → Prop
 theorem Task.Alone.separated (alone : Task.Alone t) : Inventory.Separated w t := by
   cases t <;> trivial
 
-private theorem new_scope (seen : (soloAt g defs).walk cfg i (n+1) (some s) = some t) : s.1.Alone := by
+theorem new_scope (seen : (soloAt g defs).walk cfg i (n+1) (some s) = some t) : s.1.Alone := by
   rcases s with ⟨task,w⟩
   cases task <;> try trivial
   simp only [Driver.walk,soloAt,Effect.run,nil] at seen

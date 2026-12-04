@@ -5,6 +5,7 @@ import Vive.Source.Syntax
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Tables
+import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame
 
@@ -107,6 +108,7 @@ structure State where
   cleanups : Std.HashMap (List String) String := {}
   cleanupBodies : Array (String × List OpenRecord × String) := #[]
   serial : Nat := 0
+  codes : Codes := {}
 
 abbrev Compile := Pass State
 

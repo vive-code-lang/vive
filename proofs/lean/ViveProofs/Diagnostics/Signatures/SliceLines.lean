@@ -13,10 +13,20 @@ private theorem retained (same : target.location = source.location) (shape : mul
     SourceRows.Follows source target :=
   .new ⟨same,by intro e; simp [e,multiple] at shape⟩
 
+private theorem childForward (ok : ExclusiveSlices.forward fetch root target caller callee line = .ok out) :
+    SourceRows.Follows line out := by
+  unfold ExclusiveSlices.forward at ok
+  repeat' first
+    | cases Except.ok.inj ok; exact retained rfl rfl
+    | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+    | split at ok
+    | contradiction
+
 theorem loweredLine (ok : lowerLine records scope ids edits n d spans line = .ok out) :
     SourceRows.Follows line out := by
   unfold lowerLine lowerLine.lowerCall at ok
   repeat' first
+    | exact childForward ok
     | (cases Except.ok.inj ok; first | exact .refl _ | exact retained rfl rfl)
     | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     | simp only [pure_bind] at ok

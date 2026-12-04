@@ -43,24 +43,29 @@ def Task.selectors : Task → List Nat
   | .joined _ l r => l.selectors.map (2*·) ++ r.selectors.map (2*·+1)
   | _ => [0]
 
-theorem representative_with_peers (t : Task) (i : Nat) :
-    ∃ k ∈ t.selectors, visit defs k started w t = visit defs i started w t ∧ t.peers k = t.peers i := by
+theorem representative_path (t : Task) (i : Nat) :
+    ∃ k ∈ t.selectors, visit defs k started w t = visit defs i started w t ∧ t.peers k = t.peers i ∧ t.route k = t.route i := by
   induction t generalizing i with
   | joined s l r left right =>
     cases chosen : s.pickLeft l r i
-    · obtain ⟨k,mem,eq,kept⟩ := right (i/2)
+    · obtain ⟨k,mem,eq,kept,path⟩ := right (i/2)
       refine ⟨2*k+1,List.mem_append_right _ (List.mem_map.mpr ⟨k,mem,rfl⟩),?_⟩
       have pick : s.pickLeft l r (2*k+1) = false := by
         unfold Scope.pickLeft at *
         cases a : l.stopped <;> cases b : r.stopped <;> cases c : s.parallel <;> simp_all
-      simp only [visit,Task.peers,pick,chosen,Bool.false_eq_true,if_false,show (2*k+1)/2 = k by omega,eq,kept,and_self]
-    · obtain ⟨k,mem,eq,kept⟩ := left (i/2)
+      simp only [visit,Task.peers,Task.route,pick,chosen,Bool.false_eq_true,if_false,show (2*k+1)/2 = k by omega,eq,kept,path,and_self]
+    · obtain ⟨k,mem,eq,kept,path⟩ := left (i/2)
       refine ⟨2*k,List.mem_append_left _ (List.mem_map.mpr ⟨k,mem,rfl⟩),?_⟩
       have pick : s.pickLeft l r (2*k) = true := by
         simp [Scope.pickLeft] at chosen ⊢
         exact chosen.1
-      simp only [visit,Task.peers,pick,chosen,if_true,show (2*k)/2 = k by omega,eq,kept,and_self]
-  | queued | done | exit | active | part | blocked => exact ⟨0,by simp [Task.selectors],rfl,rfl⟩
+      simp only [visit,Task.peers,Task.route,pick,chosen,if_true,show (2*k)/2 = k by omega,eq,kept,path,and_self]
+  | queued | done | exit | active | part | blocked => exact ⟨0,by simp [Task.selectors],rfl,rfl,rfl⟩
+
+theorem representative_with_peers (t : Task) (i : Nat) :
+    ∃ k ∈ t.selectors, visit defs k started w t = visit defs i started w t ∧ t.peers k = t.peers i := by
+  obtain ⟨k,mem,eq,kept,_⟩ := representative_path (defs := defs) (started := started) (w := w) t i
+  exact ⟨k,mem,eq,kept⟩
 
 theorem representative (t : Task) (i : Nat) :
     ∃ k ∈ t.selectors, visit defs k started w t = visit defs i started w t := by

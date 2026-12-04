@@ -39,7 +39,7 @@ private theorem availability (h : restrict (question a m) c = restrict (question
   · rfl
 
 theorem agrees (h : restrict (question a w.memory) c = restrict (question a w.memory) d) :
-    productive p c (policy c) a w = productive p d (policy d) a w := by
+    productive p c (policy c admitted) a w = productive p d (policy d admitted) a w := by
   simp only [productive,availability h,active h]
 
 end ViveProofs.Concurrency.Communication.Service

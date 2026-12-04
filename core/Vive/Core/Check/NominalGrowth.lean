@@ -104,7 +104,7 @@ theorem recursive (names : Named rs ns) (ok : TypeGrowth.check (edges rs ns) = .
 
 def ids (rs : List Record) := Std.HashMap.ofList ((rs.map Record.name).zipIdx)
 
-private theorem position {rs : List Record} {r : Record} {i : Nat} (unique : (rs.map Record.name).Nodup) (hit : rs[i]? = some r) :
+theorem position {rs : List Record} {r : Record} {i : Nat} (unique : (rs.map Record.name).Nodup) (hit : rs[i]? = some r) :
     (ids rs)[r.name]? = some i := by
   apply Std.HashMap.getElem?_ofList_of_mem (beq_self_eq_true _)
   · have h : (((rs.map Record.name).zipIdx).map Prod.fst).Nodup := by simpa using unique

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Monotone
+import Vive.Core.Typing.Positions.Surviving
 
 /-!
 # Instruction typing before a join
@@ -22,16 +22,34 @@ open Vive.Core Vive.Core.Typing
     its exact field is absent from the context after a join. -/
 inductive SupportedBy (f : Frame) (roots : List Nat) : Nat → Prop
   | named (mem : i ∈ roots) : SupportedBy f roots i
-  | derived (slot : f[i]? = some s) (live : occupied s) (parents : s.parents ≠ [])
+  | derived (slot : f[i]? = some s) (live : occupied s) (parents : ¬States.terminal s)
       (all : ∀ j ∈ s.parents, SupportedBy f roots j) : SupportedBy f roots i
+
+/-- On a reached typed frame, a supported loan has a finite path to
+    a named root even if the frame joins several possible parents. -/
+theorem SupportedBy.reaches (h : SupportedBy f roots i) (known : Sourced f) :
+    ∃ j ∈ roots, Vive.Analysis.Reachable.Reach [i] (fun k => .ok (WindowOrigins.parents f k)) j := by
+  let path := Vive.Analysis.Reachable.Reach [i] (fun k => .ok (WindowOrigins.parents f k))
+  have aux {k} (supported : SupportedBy f roots k) : path k → ∃ j ∈ roots, path j := by
+    induction supported with
+    | named m => exact fun first => ⟨_,m,first⟩
+    | @derived k s slot _ has _ ih =>
+      intro first
+      have nonempty : s.parents ≠ [] := fun eq => has ⟨eq,fun lost => known k (lost ▸ slot)⟩
+      cases ps : s.parents with
+      | nil => contradiction
+      | cons j js =>
+        have next : j ∈ s.parents := ps ▸ List.mem_cons_self
+        exact ih j next (first.step rfl (by simpa [WindowOrigins.parents,slot] using next))
+  exact aux h (.root List.mem_cons_self)
 
 theorem supported_of_covered (h : CoveredBy via f roots i) : SupportedBy f roots i := by
   induction h with
   | named mem => exact .named mem
   | projection _ slot _ ih =>
-    exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots])
+    exact .derived slot rfl (by simp [States.terminal, SlotState.parents, LoanOrigin.roots])
       (by simpa [SlotState.parents, LoanOrigin.roots] using ih)
-  | choices _ slot _ ih => exact .derived slot rfl (by simp [SlotState.parents, LoanOrigin.roots]) ih
+  | choices _ slot _ ih => exact .derived slot rfl (by simp [States.terminal, SlotState.parents, LoanOrigin.roots]) ih
 
 theorem slot_of_fits (fit : Fits g a b) (h : b[i]? = some target) :
     ∃ s, a[i]? = some s ∧ Weakens (g.slot i) s target := by
@@ -73,7 +91,7 @@ theorem supported_of_fits (fit : Fits g a b) (h : SupportedBy b roots i) : Suppo
   | named mem => exact .named mem
   | derived slot held parents _ ih =>
     obtain ⟨s, actual, weak⟩ := slot_of_fits fit slot
-    exact .derived actual (occupied_of_weakens weak held) (mt (States.empty weak).mp parents)
+    exact .derived actual (occupied_of_weakens weak held) (mt (States.terminal_widens weak) parents)
       (fun j hj => ih j (States.parents weak hj))
 
 theorem available_of_fits (fit : Fits g a b) (h : Available b i w) : Available a i w := by
@@ -148,7 +166,7 @@ def FitsOrigin (g : Env) (f : Frame) (i : Nat) (src : Roots) : Prop :=
 theorem FitsOrigin.supported (h : FitsOrigin g f i src) : SupportedBy f src.roots i := by
   obtain ⟨_, slot, weak⟩ := h
   refine .derived slot (occupied_of_weakens weak rfl) ?_ (fun _ hj => .named (States.parents weak hj))
-  exact mt (States.empty weak).mp (by cases src <;> simp [SlotState.parents, LoanOrigin.roots])
+  exact mt (States.terminal_widens weak) (by cases src <;> simp [States.terminal, SlotState.parents, LoanOrigin.roots])
 
 theorem FitsOrigin.exact (h : FitsOrigin g f i src) (fixed : (g.ty i).isLoan = false) :
     f[i]? = some (.loan src) := by

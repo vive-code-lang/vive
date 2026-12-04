@@ -3,9 +3,11 @@ import Vive.C.Views.Worker.Program
 import Vive.C.Views.Worker.Control
 import Vive.C.Views.Worker.Loans
 import Vive.C.Views.Worker.Regions
+import Vive.Core.Native.ViewC.Ordinal.Region
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Typing.Rules
+import Vive.Core.Native.ViewC.Motion.Frame
 
 /-! A call connects the source procedure selected by its declared
     name to the C worker selected by the actual call symbol. The
@@ -46,6 +48,8 @@ structure Member (p : Checked) (texts : List String) where
   found : p.findProc? key.1 = some proc
   definition : C.Views.Program.Definition texts key.2
   layout : Group.layout proc definition.worker
+  motion : Motion.Frame proc definition.worker
+  ordinals : Thunk (List (Ordinal.Region proc definition.worker))
   areas : C.Views.Regions definition.worker
   body : Typing.body proc
   callback : proc.decl.callback.isNone
@@ -67,8 +71,9 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
   match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
   | some q,some d =>
     if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
-        Widths q d.worker ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
-      .ok ⟨key,gates,q,h,d,good.1,C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
+        Widths q d.worker ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then do
+      let cert ← Motion.frame q d.worker
+      return ⟨key,gates,q,h,d,good.1,cert,Thunk.mk (fun _ => Ordinal.regions q d.worker),C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"

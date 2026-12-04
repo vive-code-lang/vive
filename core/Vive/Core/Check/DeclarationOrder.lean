@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth
+import Vive.Core.Check.Inline
 import Vive.ControlFlow.Levels
 
 /-! Order original nominal declarations by their dependency levels.
@@ -17,47 +18,6 @@ def dependencyLevels (records : List Record) : Option (Array Nat) :=
   let rows := records.toArray
   let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
   ControlFlow.Levels.solve (fun i => rows[i]!.fields.flatMap (fun f => recordDeps f.ty)) (fun n => ids[n]?) rows.size
-
-/-- Size dependencies of one field. An inline generic record needs the size
-    only of the arguments it actually stores inline. -/
-private partial def inlineParams (known : Std.HashMap String (List Bool)) : Ty → Except String (List String)
-  | .var n => pure [n]
-  | .named name args => do
-    let some needed := known[name]? | throw name
-    return (← (needed.zip args).mapM fun (uses,arg) => if uses then inlineParams known arg else pure []).flatten
-  | .array _ e | .ref e | .slice e => inlineParams known e
-  | _ => pure []
-
-/-- A layout suspends on its first unresolved inline prerequisite. Providers
-    wake only their waiting declarations, at the next dependency level. -/
-private def inlineLevels (records : List Record) : Result (Array Nat) := do
-  let rows := records.toArray
-  let mut pending := Array.range rows.size
-  let mut known : Std.HashMap String (List Bool) := {}
-  let mut waiting : Std.HashMap String (List Nat) := {}
-  let mut rank := Array.replicate rows.size 0
-  let mut level := 0
-  while !pending.isEmpty do
-    let mut ready := #[]
-    for i in pending do
-      let r := rows[i]!
-      match r.fields.mapM (inlineParams known ·.ty) with
-      | .error name => waiting := waiting.alter name fun ws => some (i :: ws.getD [])
-      | .ok fields =>
-        let used := Std.HashSet.ofList fields.flatten
-        rank := rank.set! i level
-        ready := ready.push (r.name,r.params.map used.contains)
-    let mut next := #[]
-    for (name,shape) in ready do
-      known := known.insert name shape
-      for i in waiting.getD name [] do next := next.push i
-      waiting := waiting.erase name
-    pending := next
-    level := level+1
-  unless known.size == rows.size do
-    let blocked := records.filter fun r => !known.contains r.name
-    throw s!"cyclic record layout: {String.intercalate ", " (blocked.map (·.name))}"
-  return rank
 
 def fieldInstances (records : Std.HashMap String Record) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
   | .named name args =>
@@ -125,7 +85,7 @@ private theorem byLevel_perm (records : List Record) (rank : Array Nat) :
 ownership cycle also requires bounded layout and specialization growth. -/
 def orderRecords (records : List Record) (names : Std.HashMap String Record) : Result (List Record) := do
   let rank ← if let some rank := dependencyLevels records then pure rank else do
-    let rank ← inlineLevels records
+    let rank ← Inline.levels records
     let edges := records.foldl (fun acc r =>
       r.fields.foldl (fun acc f => fieldInstances names r.name acc f.ty) acc) []
     TypeGrowth.check edges

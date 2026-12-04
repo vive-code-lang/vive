@@ -10,6 +10,9 @@ inductive SlotState where
   | partitioned (roots : List Nat) (resource : Bool)
   | child (owner first : Nat)
   | loan (origin : LoanOrigin Nat (Option Nat))
+  /-- The empty set of possible lenders in the frame lattice. A
+      checked release establishes a nonempty set for each rebase. -/
+  | unresolved
   deriving DecidableEq, Inhabited
 
 /-- Control-flow joins commonly see the same immutable loan on both edges. -/
@@ -46,7 +49,7 @@ def SlotState.fromOrigins (first : Nat) (others : List Nat) (field : Option Nat 
   .loan (.choices first others field)
 
 private def SlotState.isRead : SlotState → Bool
-  | .borrowed .. | .child .. | .alternatives .. => true
+  | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
   | _ => false
 
 private theorem SlotState.mem_parents (state : SlotState) :
@@ -124,7 +127,8 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
       | none => simp [reaches, same, edge] at h
       | some state =>
         cases state with
-        | vacant | live | maybeScalar | child _ _ | partitioned _ _ => simp [reaches, same, edge] at h
+        | vacant | live | maybeScalar
+  | unresolved | child _ _ | partitioned _ _ => simp [reaches, same, edge] at h
         | loan origin => cases origin with
           | alternatives _ _ _ | product _ _ => simp [reaches, same, edge] at h
           | exact parent field =>

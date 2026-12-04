@@ -16,9 +16,9 @@ def main(project):
     def doc(name):
         return {"uri": (project / (name + ".vive")).as_uri()}
 
-    def open_file(name, text=None):
+    def open_file(name, text=None, version=1):
         text = text or (project / (name + ".vive")).read_text()
-        return message("textDocument/didOpen", {"textDocument": {**doc(name), "languageId": "vive", "text": text, "version": 1}})
+        return message("textDocument/didOpen", {"textDocument": {**doc(name), "languageId": "vive", "text": text, "version": version}})
 
     def ask(id, request, file, line, column):
         return message("textDocument/" + request, {"textDocument": doc(file), "position": at(line, column)}, id)
@@ -101,6 +101,84 @@ def main(project):
             server.stdin.close()
             list(responses)
         assert server.wait() == 0
+
+    # The raw Surface filename also names the Core reader once the
+    # package identity is prepended. Their errors belong to distinct
+    # open buffers, including when the manifest uses a symlink.
+    core = "reader:7: α"
+    (project / "reader.vive").rename(project / (core + ".vive"))
+    logical = "packets@1/" + core + ".vive"
+    (project / logical).parent.mkdir()
+    alias.rename(project / logical)
+    manifest = project / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("reader.vive", core + ".vive").replace("policy.vive", logical))
+    invalid = "\n" * 7 + second.read_text().replace("read(input", "read(unknown")
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+        open_file("second", invalid, 18),
+        message("textDocument/didClose", {"textDocument": doc("second")}),
+        open_file(core, reader.replace("input index u32le", "input missing u32le"), 19),
+        message("shutdown", id=2), message("exit"),
+    ]
+    proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    reports = [m["params"] for m in replies(BytesIO(proc.stdout)) if m.get("params", {}).get("diagnostics")]
+    assert len(reports) == 2, reports
+    user, physical = reports
+    assert user["uri"] == second.as_uri() and user["version"] == 18, user
+    issue = user["diagnostics"][0]
+    assert issue["range"] == {"start": at(9, 15), "end": at(9, 22)}, issue
+    assert issue["code"] == "S_NAME" and "unknown" in issue["message"], issue
+    assert physical["uri"] == doc(core)["uri"] and physical["version"] == 19, physical
+    assert "missing" in physical["diagnostics"][0]["message"], physical
+
+    # File-private helpers also take precedence after another file
+    # publishes a procedure with the same spelling.
+    (project / "vive.toml").write_text("""[package]
+name = "helpers"
+version = "1"
+
+[[module]]
+name = "helpers"
+core = ["alias.vive", "right.vive"]
+surface = ["logical.vive"]
+""")
+    helper = """private proc h in arg:word out?:word ok = out err =
+  set out {value}
+  return ok
+end
+proc {name} in arg:word out?:word ok = out err =
+  call h arg out ?
+  return ok
+end
+"""
+    (project / "left.vive").write_text(helper.format(name="left", value=4))
+    (project / "alias.vive").symlink_to("left.vive")
+    right = helper.format(name="right", value=13)
+    (project / "right.vive").write_text(right)
+    logical = "module helpers;\nh(x:Bool)->Bool {return x;}\npub logical(x:Bool)->Bool {return h(x);}\n"
+    (project / "logical.vive").write_text(logical)
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+        open_file("left"), open_file("right"), open_file("logical"),
+        ask(2, "definition", "left", 5, 7),
+        ask(3, "definition", "right", 5, 7),
+        ask(4, "definition", "logical", 2, logical.splitlines()[2].index("h(")),
+        message("textDocument/didChange", {
+            "textDocument": {**doc("right"), "version": 2},
+            "contentChanges": [{"text": right.removeprefix("private ")}],
+        }),
+        ask(5, "definition", "left", 5, 7),
+        ask(6, "definition", "right", 5, 7),
+        message("shutdown", id=7), message("exit"),
+    ]
+    proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
+    for id, name, line, column in [(2, "left", 0, 13), (3, "right", 0, 13), (4, "logical", 1, 0),
+                                   (5, "left", 0, 13), (6, "right", 0, 5)]:
+        expected_range = {"start": at(line, column), "end": at(line, column + 1)}
+        assert values[id] == {"uri": doc(name)["uri"], "range": expected_range}, values[id]
 
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 

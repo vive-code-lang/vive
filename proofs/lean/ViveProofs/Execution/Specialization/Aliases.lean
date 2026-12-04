@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Declared.Working.Inputs
 import ViveProofs.Execution.Specialization.Scope
 
 /-! A private input or staged result retains its public binding. Compiler-private names are outside field-path syntax. -/
@@ -8,7 +9,7 @@ open Vive.Core Check Result
 open ValueInputs
 variable {d : Proc}
 
-def Aliases (d : Proc) := d.valueInputs ++ d.stagedResults ⊆ d.args.map (·.name)
+abbrev Aliases := Working.Registered
 
 private theorem initial {name : String} (h : name.toList.head? = some '(') : name.front = '(' := by
   obtain ⟨xs,eq⟩ := List.head?_eq_some_iff.mp h
@@ -80,6 +81,7 @@ theorem Visible.whole (h : Visible d n) (alias_ : Aliases d) : Whole d n := by
 theorem Whole.actual (h : Whole d token) :
     PlaceOperands.actual rs d line b token none snap = .ok (b,token) := by
   simp only [PlaceOperands.actual,Option.any_none,Bool.false_eq_true,↓reduceIte,pure_bind]
+  unfold PlaceOperands.fieldActual
   split <;> try rfl
   rename_i n fields hit
   obtain ⟨_,got,ok⟩ := Option.bind_eq_some.mp hit

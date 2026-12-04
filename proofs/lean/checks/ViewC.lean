@@ -13,6 +13,73 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- The fast worker stores an address in each eight-byte plane.
+  -- Its private word replaces the source's shifted index.
+  let source ← Vive.Compiler.load "../../benchmarks/studies/avutil/subjects/samplefmt/format.vive"
+  let root := "sample_fill"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  for mode in [false,true] do
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) graph root (origin := source) (profile := some true))
+    let wrong := hot.product.unit.definitions.map (·.replace " += UINT64_C(8);" " += UINT64_C(7);")
+    if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
+      throwError "accepted a cached offset that moves one byte short of the next plane"
+
+run_cmd
+  -- A short view can refuse after several complete groups. An
+  -- earlier high byte ends the scalar loop before that refusal.
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "fn prefix data:bytes first stop:word -> count:word
+  i = first
+  head:
+  guard i < stop else done
+  guard data[i] < 133 else done
+  i +%= 1
+  goto head
+  done:
+  count = i")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "prefix" (profile := some true))
+  let u := hot.product.unit
+  let wrong := u.definitions.map (·.replace "(lv0) < (uint8_t)" "(lv0) <= (uint8_t)")
+  if (Native.ViewC.Group.readGroup hot.graph "prefix" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a speculative group that would skip a stopping byte"
+
+run_cmd
+  let source ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "sum_range" (profile := some true))
+  let u := hot.product.unit
+  -- The original batch of maximal bytes exactly fills its uint32_t
+  -- accumulator. The next lane would discard a carry on assignment.
+  let wrong := u.definitions.map (·.replace "UINT64_C(16843009)" "UINT64_C(16843010)")
+  if (Native.ViewC.Group.readGroup hot.graph "sum_range" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a partial byte sum that could lose the high bit"
+
+run_cmd
+  -- The post-test permits one last two-byte read across the
+  -- nominal stop. Its second span must cover the extra byte.
+  let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  let root := "posttested"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := source) (profile := some true))
+  let missing := hot.product.unit.definitions.map (·.replace
+    "UINT64_C(1), false, UINT64_C(1), false, UINT64_C(2))"
+    "UINT64_C(1), false, UINT64_C(0), false, UINT64_C(2))")
+  if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := missing}).isOk then
+    throwError "accepted a post-tested loop with its second span shifted to the first byte"
+
+run_cmd
+  -- The helper rejects a marker and can publish every other selected byte.
+  let source ← Vive.Compiler.load "../../core/bench/packed-lanes/selection.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "fallible")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "fallible" (origin := source) (profile := some true))
+  let narrowed := hot.product.unit.definitions.map (·.replace "if (value > UINT64_C(255))" "if (value > UINT64_C(254))")
+  if (Native.ViewC.Group.readGroup hot.graph "fallible" hot.header.wrapper.target {hot.product.unit with definitions := narrowed}).isOk then
+    throwError "accepted an element map that refuses byte 255"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "lane2be")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "lane2be" (origin := source) (profile := some true))
+  let reversed := hot.product.unit.definitions.map (·.replace "const size_t lane = 1 - (a2 >> 3)" "const size_t lane = (a2 >> 3)")
+  if (Native.ViewC.Group.readGroup hot.graph "lane2be" hot.header.wrapper.target {hot.product.unit with definitions := reversed}).isOk then
+    throwError "accepted a little-endian lane index in a big-endian map"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}
@@ -479,6 +546,24 @@ run_cmd
   if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
     throwError "accepted the wrong operand in the numerical provider"
 
+run_cmd
+  -- The innermost traversal reuses two outer induction variables
+  -- and their sum while reading and writing overlapping byte ranges.
+  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
+  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a cached index with the wrong induction variable"
+
+  -- Either branch increments the same base before the latch.
+  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
+  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted the wrong affine increment on a backedge"
+
 open Vive.C.Views in
 run_cmd do
   let some ts := Vive.C.Scalar.Lexer.tokenize "vv_arg_address(VV_LITERAL(uint32_t){ (*a0) })" | throwError "missing word literal tokens"
@@ -487,3 +572,38 @@ run_cmd do
   let some r := arg.route [v] v | throwError "unresolved initial word"
   unless r.slot == 0 && !r.writes do throwError "unexpected writeback into the temporary source"
   if (arg.route [v] {v with word32:=false}).isSome then throwError "accepted a temporary with the wrong formal width"
+
+run_cmd
+  let input ← Vive.Compiler.load "../../core/tests/integration/ambient_region/energy.vive"
+  let name := "seeded_energy"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let r := request false
+  let prod := (← IO.ofExcept (Authority.inspect r input p name)).product
+  let lower := (← IO.ofExcept (r.prepare p name)).lowering
+  let selected := Vive.Compiler.Rendered.Views.Arithmetic.emit false (some false) (.ok prod)
+  let _ ← IO.ofExcept (Vive.Compiler.Rendered.Views.Providers.read r p lower.graph name selected (Vive.Compiler.Optimization.choices lower) .ambient)
+  let region := fun (t : String) => (t.splitOn "_region_data(").length > 1
+  let active ← IO.ofExcept (Vive.Compiler.Rendered.Views.Arithmetic.emit true (some false) (.ok prod))
+  let inactive ← IO.ofExcept selected
+  unless active.unit.definitions.any region && !inactive.unit.definitions.any region do
+    throwError "incorrect region selection for the energy reduction"
+  let symbol := lower.toModule.symbol "add_energy"
+  let some e := Vive.C.Views.Region.locate active.unit symbol | throwError "missing active energy helper"
+  let d := e.kernel.data
+  unless d.expr == .binary .add (.input 0) (.binary .mul (.input 1) (.input 1)) do
+    throwError "incorrect energy expression"
+  let changed := active.unit.definitions.map (·.replace "preceding > v11 / UINT64_C(4)" "preceding > v11 / UINT64_C(3)")
+  if (Vive.C.Views.Region.locate {active.unit with definitions:=changed} symbol).isSome then
+    throwError "accepted a shape check built with a different stride"
+  let verify := fun (unit : Vive.C.TranslationUnit) => Native.ViewC.Region.inspect p "add_energy" symbol unit
+  discard <| IO.ofExcept (verify active.unit)
+  let terms := active.unit.definitions.map (·.replace "(v4 + (v5 * v5))" "(v4 + (v4 * v5))")
+  if (verify {active.unit with definitions:=terms}).isOk then
+    throwError "accepted the wrong operand in an active energy reduction"
+  let public_ := fun (unit : Vive.C.TranslationUnit) =>
+    Vive.Compiler.Rendered.Views.Region.read r p lower.graph name (.ok {active with unit})
+      (Vive.Compiler.Optimization.choices lower)
+  discard <| IO.ofExcept (public_ active.unit)
+  let ordinary := active.unit.definitions.map (·.replace "s9 + UINT64_C(1)" "s9 + UINT64_C(2)")
+  if (public_ {active.unit with definitions:=ordinary}).isOk then
+    throwError "accepted a skipped sample in the fallback after shape refusal"

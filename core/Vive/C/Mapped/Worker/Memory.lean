@@ -91,6 +91,7 @@ inductive Datum where
   | object (p : UInt64)
   | text (v : Span)
   | sequence (v : Span)
+  | vector (v : Vectors.Dense)
   | owner (buffer : Owners.Buffer)
   deriving Repr, DecidableEq, Inhabited
 
@@ -102,6 +103,7 @@ def datum : Argument → Datum
   | .bytes _ p n => .text ⟨p,n⟩
 
 def Datum.length : Datum → Option UInt64
+  | .vector b => some b.storage.len.toUInt64
   | .owner b => some b.data.size.toUInt64
   | .text v | .sequence v => some v.count
   | _ => none

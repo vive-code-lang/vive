@@ -6,7 +6,7 @@ open Lean
 
 open SyntaxJson (token span)
 
-private def functionDecl (decl : Decl) : Option Json := Id.run do
+def functionDecl (decl : Decl) : Option Json := Id.run do
   let fn ← match decl.value with
     | .function f => pure f
     | .implements .. => pure ({ bodySpan := decl.bodySpan } : FunctionDecl)
@@ -20,9 +20,17 @@ def outline (m : ParsedModule) : Json := Json.mkObj [
   ("imports", Json.arr <| m.imports.map fun i => Json.arr #[token i.path, token i.alias]),
   ("functions", Json.arr <| m.declarations.filterMap functionDecl)]
 
+/-- Parse one complete block and report whether its last lexical span is
+    a line comment that would continue into a same-line suffix. -/
+def fragmentBoundary (path source : String) : Except String Bool := do
+  let finish := fun last tokens => (tokens,Lexer.lineComment source false last (Lexer.byteAt source last))
+  let (tokens,comment) ← Lexer.scanWith source path false finish 0 1 1 #[]
+  let p : Parse Unit := do discard block; expect "<eof>"
+  discard <| Pass.finish p {path, tokens, recordHeads := true}
+  return comment
+
 /-- An editor replacement must be exactly one syntactically complete body. -/
 def fragment (path source : String) : Except String Unit := do
-  let p : Parse Unit := do discard block; expect "<eof>"
-  discard <| Pass.finish p {path, tokens := ← lex path source 1, recordHeads := true}
+  discard <| fragmentBoundary path source
 
 end Vive.Surface.Authoring

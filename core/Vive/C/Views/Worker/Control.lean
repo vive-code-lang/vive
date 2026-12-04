@@ -11,7 +11,9 @@ def name (l : String) : String :=
   if !l.contains '_' then l else
     match l.splitOn "_" with
     | [head,"@move"] | [head,"@compare"] | [head,"@fallback"] | [head,"entry"] => head
-    | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
+    | [head,"motion","init"] => "L" ++ toString (((head.drop 1).toNat?).getD 0 + 1)
+    | [head,"motion","advance"] => head
+    | [_,"motion","lap",pc] | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
     | [head,"bounded",_] | [head,"lap",_] => head
     | _ => l
 
@@ -27,9 +29,14 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .lanes p => .lanes p
   | .scan p => .scan p
   | .copying p => .copying p
+  | .mapping p => .mapping p
   | .fill p => .fill p
+  | .opening o => .opening o
+  | .increment i => .increment i
+  | .preheader p => .preheader p
   | .capacity c => .capacity c
   | .memmove p => .memmove p
   | .relocate p => .relocate p

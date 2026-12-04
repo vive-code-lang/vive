@@ -69,7 +69,7 @@ theorem resume (post : Renderer.Floating.Hosted.Published (route b.adapter.leaf)
   let parent : Current im notes policy scope m f start (if out.ok then y else z)
       (Group.restored s xs parents out.slots) (C.Views.Call.restore c phys b.plan.routes) (b.site.toInvocation.exit out.ok) :=
     ⟨cur.member,Group.carryExtent cur.gates b.found edge rfl,cur.received,by cases out.ok <;> first | exact b.plan.yes | exact b.plan.no,
-      act,hist,Loans.restore_of cur.pins remote b.plan.placed b.found edge,C.Views.Normalized.restore cur.normalized b.plan.placed normalized,st,area⟩
+      act,hist,Loans.restore_of cur.pins remote b.plan.placed b.found edge,C.Views.Normalized.restore cur.normalized b.plan.placed normalized,st,area,cur.calledOrdinal b.found edge b.plan.placed (.call site _ _),cur.resume b.found edge b.plan.placed⟩
   simp only [Hosted.received,post.same]
   exact .next parent stack bounds
 

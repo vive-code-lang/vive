@@ -44,13 +44,13 @@ theorem tracked {e : Session σ} {f : Notice σ} (go : AtTurn e f ticks vote) : 
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : independent p) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (law : c.Separated xs) (fit : aligned c.proc xs)
 
-include c ok service yes law fit
+include c ok service law fit
 
 theorem register {x : Store σ} (f : Notice σ) (found : seeks (source src pol (settled poll)) (during poll (watch f)).intent name xs x) :
     ∃ k, ∀ ticks : List Nat, ticks.Nodup → ticks.length = k → ∃ voter, AtTurn (c.session d cfg pol xs x.1 x.2.2) f ticks voter := by
-  obtain ⟨k,all⟩ := (c.positions (cfg := cfg) ok service yes law fit (watch f)).mp found
+  obtain ⟨k,all⟩ := (c.positions (cfg := cfg) ok service law fit (watch f)).mp found
   exact ⟨k,fun _ fresh time => at_turn fresh (all _ time)⟩
 
 /-- Lexically reachable native polls, including the current
@@ -61,17 +61,17 @@ theorem issued (f : Notice σ) :
       Occurred (c.session d cfg pol xs m h) f := by
   constructor
   · rintro ⟨b,seen_⟩
-    obtain ⟨i,every⟩ := c.register (cfg := cfg) ok service yes law fit f seen_
+    obtain ⟨i,every⟩ := c.register (cfg := cfg) ok service law fit f seen_
     obtain ⟨vote,hit⟩ := every (List.range i) List.nodup_range (by simp)
     exact ⟨_,vote,hit.selected⟩
   · rintro ⟨ticks,vote,t,w,h',i,a,go,chosen,q,hit⟩
     let e := c.session d cfg pol xs m h
     have saw : e.Seen t (w,h') := ⟨ticks,vote,go⟩
-    have root := outside.root (independent.outside law) (c.visits fit service.replies saw) chosen q
+    have root := outside.root (c.solo law) (c.visits fit service.replies saw) chosen q
     subst t
     have past : AtTurn e f ticks vote := ⟨a,w,h',go,q,hit⟩
     obtain ⟨b,run⟩ := tracked past
-    exact ⟨b,(c.probe_iff (x := (m,b,h)) (cfg := cfg) ok service yes law fit _).mpr ⟨ticks,run⟩⟩
+    exact ⟨b,(c.probe_iff (x := (m,b,h)) (cfg := cfg) ok service law fit _).mpr ⟨ticks,run⟩⟩
 
 end Workers
 

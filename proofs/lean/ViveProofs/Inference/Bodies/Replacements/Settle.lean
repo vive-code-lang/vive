@@ -10,7 +10,7 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open PrivateInputs (Snapshot watchReplacements settleReplacements learn)
 open Discovery.Replacement (Edge)
 
-structure Batch (allowed : Token → Prop) (q z : Snapshot old) (σ : Assignment) : Prop where
+structure Batch (allowed : Conversions.Heads) (q z : Snapshot old) (σ : Assignment) : Prop where
   progress : Progress allowed q z
   satisfies : Satisfied z σ
   deferred : z.deferred = q.deferred

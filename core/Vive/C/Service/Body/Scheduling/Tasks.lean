@@ -78,4 +78,13 @@ def Scope.resume (s : Scope) (left : Int) (ls : Local) (right : Int) (rs : Local
   let seen := if !s.parallel || s.site.channel then rs else ls
   {s.parent with seen,frame := {s.parent.frame with next := dst}}
 
+def Scope.finish (s : Scope) : Task → Task → Option Task
+  | .exit code,_ | _,.exit code => some (.exit code)
+  | .done x ls,.done y rs => some (.active (s.resume x ls y rs) s.granularity)
+  | _,_ => none
+
+def Task.pending : Task → Bool
+  | .queued => true
+  | _ => false
+
 end Vive.C.Service.Body.Scheduling

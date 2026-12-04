@@ -14,10 +14,34 @@ private fn first src:bytes -> n
 private fn head edit src:mutbytes -> out:mutbytes@src
   bytes.window out src 0 1 ?
 
+mobile record Chunk payload:buffer<u8>
+mobile record Packet chunk:Chunk
+
+private fn compare(a b:bytes, items:slice<u8>)
+  guard a[1] == b[0]
+  byte = first(items)?
+  guard byte == a[1]
+
+private fn probe(p:ref<Packet>, size:word)
+  compare(p.chunk.payload, p.chunk.payload[1,size], p.chunk.payload[1,1])?
+
 fn run val size -> answer
   let data:buffer<u8>, part:slice<u8>
   invoke byte_buffer_copy "abcd" data ?
+  let c:Chunk, p:Packet
+  pack c data
+  pack p c
+  if try probe(p,size)
+    accepted = 1
+  else
+    accepted = 0
+  unpack p c
+  unpack c data
   on fail drop(data)
+  if size > 0 && size <= 3
+    guard accepted == 1
+  else
+    guard accepted == 0
   if try invoke change(data[0,1],data[1,size],x)
     guard x == 97
   slice.open part data 1 2 ?

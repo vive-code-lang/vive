@@ -9,7 +9,7 @@ open CoreSyntax
 open Vive.Frontend (Vocabulary Inputs)
 open Vive.Compiler.Package (admissionProgram)
 
-def Bare (d : Proc) := d.nativeLeaf = none ∨ d.body = #[]
+def Bare (d : Proc) := d.nativeLeaf = none ∨ (d.body = #[] ∧ d.isMethod = false)
 def Parsed (p : Program) := ∀ d ∈ p.procs, Bare d
 
 private theorem table (run : WordTable.procedure name file loc hidden width rows = .ok p) : Bare p := by
@@ -28,15 +28,16 @@ theorem procedure_shape (run : Linked.read v f raw = .ok p) : Bare p := by
   obtain ⟨q,head,run⟩ := Result.bind_ok run
   obtain ⟨_,frame⟩ := Resolved.read_iff.mp (Linked.problem_iff.mp head)
   have empty : q.body = #[] := congrArg Proc.body frame.result
+  have ordinary : q.isMethod = false := congrArg Proc.isMethod frame.result
   have plain : q.nativeLeaf = none := congrArg Proc.nativeLeaf frame.result
   cases meth : raw.isMethod <;> simp only [meth,Bool.false_eq_true,if_true,if_false,pure_bind] at run
-  case true => cases run; exact .inr empty
+  case true => cases run; exact .inl plain
   cases leaf : raw.nativeLeaf <;> simp only [leaf,pure_bind] at run
   · have h := (Body.finished run).header
     exact .inl ((congrArg Proc.nativeLeaf h).trans plain)
   · obtain ⟨_,_,run⟩ := Result.bind_ok run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
-    cases run; exact .inr empty
+    cases run; exact .inr ⟨empty,ordinary⟩
 
 theorem linked (ok : Vive.Frontend.parseLinked modules = .ok source) : Parsed source.program := by
   obtain ⟨_,_,plan⟩ := Linked.parseLinked_iff.mp ok

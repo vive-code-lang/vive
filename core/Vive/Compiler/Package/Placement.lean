@@ -119,10 +119,10 @@ def describe (workers : Workers) (deps : CheckedProc → List String) (flags : S
     scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
-/-- Host-only entries start with empty banks. Archive entries can receive
+/-- Local workers introduce no external callers. Archive entries can receive
     saved words from their callers. -/
 def hostOnly (closed : Bool) (exports : List Export) (archive : Std.HashSet String) :=
-  closed || (exports.all (·.host) && archive.isEmpty)
+  closed || ((exports.all fun e => e.host || e.localBodies) && archive.isEmpty)
 
 def bankSeeds (nodes : List (String × Node)) (external : Std.HashSet String) :=
   nodes.filterMap fun (n, node) =>
@@ -252,7 +252,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let entries := candidates workers convention deps exports objects closed selection
   -- An incremental request can name hosts outside the selected graph.
   let localRoots := exports.filterMap fun e =>
-    if e.host && e.localBodies then workers.index.concrete[e.name]? else none
+    if e.localBodies then workers.index.concrete[e.name]? else none
   let boundaries := Std.HashSet.ofList entries
   let prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price))
   -- Gather visits reachable bodies only. Share the eligible set across all

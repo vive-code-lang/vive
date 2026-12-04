@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.OctetLifetime.Plan
+import Vive.Core.Reference.ObjectCodec.Layout
 import Vive.Core.Reference.OctetLifetime.Steady
 
 namespace Vive.Core.Reference.OctetLifetime
@@ -7,22 +8,22 @@ open Counts
 open Interleaving.Hosted (SameSlots)
 variable {q : CheckedProc} {s t : Slots} {live : List Nat} {i : Nat} {v : ByteView}
 
-def claim : Option Value → Counts
-  | some (.byteView view) => ticket view.region view.length
+def claim (q : CheckedProc) (i : Nat) : Option Value → Counts
+  | some (.byteView view) => ticket view.region (physical q i view).length
   | _ => empty
 
-def locals (s : Slots) : List Nat → Counts
+def locals (q : CheckedProc) (s : Slots) : List Nat → Counts
   | [] => empty
-  | i :: rest => add (claim s[i]!) (locals s rest)
+  | i :: rest => add (claim q i s[i]!) (locals q s rest)
 
-theorem locals_eq (same : ∀ i ∈ live, t[i]! = s[i]!) : locals t live = locals s live := by
+theorem locals_eq (same : ∀ i ∈ live, t[i]! = s[i]!) : locals q t live = locals q s live := by
   induction live with
   | nil => rfl
   | cons i rest ih =>
     rw [locals,locals,same i (by simp),ih (fun j member => same j (by simp [member]))]
 
 theorem apart (unique : live.Nodup) (member : i ∈ live) :
-    locals s live = add (claim s[i]!) (locals s (live.filter (· != i))) := by
+    locals q s live = add (claim q i s[i]!) (locals q s (live.filter (· != i))) := by
   induction live with
   | nil => contradiction
   | cons j rest ih =>
@@ -55,8 +56,15 @@ theorem Same.input (h : Same q live s t) : SameSlots q s t := by
     exact (List.getElem?_eq_some_iff.mp entry).1
   exact h i (by simp [watched,inside,seen])
 
-theorem Same.locals (h : Same q live s t) : locals t live = OctetLifetime.locals s live :=
+theorem Same.locals (h : Same q live s t) : locals q t live = OctetLifetime.locals q s live :=
   locals_eq h.slot
+
+def Snapshot (q : CheckedProc) (i : Nat) (parent : Value) (original : ByteArray) : Prop :=
+  match array? q i with
+    | none => Contents parent original
+    | some (n,t) =>
+      let shape := ObjectShape.array n (.scalar t)
+      original = writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 parent.referent
 
 /-- The full pre-edit snapshot is associated with the buffer or
     subarray still held in its original slot. The region itself can
@@ -64,9 +72,9 @@ theorem Same.locals (h : Same q live s t) : locals t live = OctetLifetime.locals
 structure Lent (q : CheckedProc) (s : Slots) (i : Nat) (view : ByteView) (parent : Value) (original : ByteArray) : Prop where
   descriptor : s[i]! = some (.byteView view)
   source : s[OctetLifetime.source q i]! = some parent
-  snapshot : Contents parent original
+  snapshot : Snapshot q i parent original
   start : view.start = 0
-  length : original.size = view.length
+  length : original.size = (physical q i view).length
 
 def Holds (q : CheckedProc) (s : Slots) (live : List Nat) :=
   ∀ i ∈ live, ∃ v parent original, Lent q s i v parent original
@@ -91,10 +99,21 @@ theorem Backed.valid (backed : Backed m v) (origin : v.start = 0) : Interleaving
   obtain ⟨data,read,eq⟩ := backed
   exact valid_iff.mpr ⟨data,read,by omega⟩
 
-theorem Lent.backed (h : Lent q s i v parent original) (inv : Inventory base m (locals s live))
-    (unique : live.Nodup) (member : i ∈ live) : Backed m v := by
+theorem physical_ge : v.length ≤ (physical q i v).length := by
+  unfold physical
+  cases array? q i with
+  | none => exact Nat.le_refl _
+  | some a =>
+    have pos := (ObjectCodec.geometry (shape := .scalar a.2) (by simp [ObjectCodec.aligned])).1
+    have same : (ObjectShape.scalar a.2).layout.alignment = (ObjectShape.scalar a.2).layout.size := by
+      rw [ObjectShape.layout.eq_def]
+    rw [same] at pos
+    exact Nat.le_mul_of_pos_right _ pos
+
+theorem Lent.backed (h : Lent q s i v parent original) (inv : Inventory base m (locals q s live))
+    (unique : live.Nodup) (member : i ∈ live) : Backed m (physical q i v) := by
   rw [apart unique member,h.descriptor] at inv
-  have found : (store m).extent v.region = some v.length := inv.claim (by simp [add,claim,ticket]; omega)
+  have found : (store m).extent v.region = some (physical q i v).length := inv.claim (by simp [add,claim,ticket]; omega)
   exact Option.map_eq_some.mp found
 
 end Vive.Core.Reference.OctetLifetime

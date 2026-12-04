@@ -17,7 +17,7 @@ def Recoverable : Packet → Prop
   | .retained .. => True
   | .fresh h => (decode (toJson h).compress).map descriptor = .ok (descriptor h)
 
-private def sameFrame (x y : SavedFrame) : Decidable (x = y) := by
+def sameFrame (x y : SavedFrame) : Decidable (x = y) := by
   letI := Text.Json.equal (toJson x) (toJson y)
   apply decidable_of_iff (toJson x = toJson y)
   constructor
@@ -27,7 +27,7 @@ private def sameFrame (x y : SavedFrame) : Decidable (x = y) := by
     exact Except.ok.inj got
   · intro eq;rw [eq]
 
-private def accepted {α : Type} [DecidableEq α] (r : Result α) (expected : α) : Decidable (r = .ok expected) := by
+def accepted {α : Type} [DecidableEq α] (r : Result α) (expected : α) : Decidable (r = .ok expected) := by
   cases r with
   | error _ => exact isFalse (fun bad => by contradiction)
   | ok x => exact decidable_of_iff (x = expected) (by simp)
@@ -113,5 +113,18 @@ theorem skipped (ok : (prepare result c inc p m).omitBody) :
       · contradiction
     · contradiction
   · contradiction
+
+theorem earlier (skip : (prepare result c inc p m).omitBody) :
+    ∃ details, c.encoded[p.1]? = some ((prepare result c inc p m).text,details) := by
+  unfold prepare packet at *
+  dsimp only at skip ⊢
+  split
+  · rename_i line info got
+    obtain ⟨previous,_⟩ := Option.filter_eq_some.mp got
+    split at previous
+    · exact ⟨info,previous⟩
+    · contradiction
+  · rename_i got
+    rw [got] at skip;contradiction
 
 end ViveProofs.Packages.Codec.Memo

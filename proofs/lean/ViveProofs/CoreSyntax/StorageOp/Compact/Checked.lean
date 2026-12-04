@@ -29,12 +29,16 @@ theorem checked_iff (h : Active bufferOps k) :
 theorem tagged (h : Meaning s ws op) : Tagged bufferOps ws := by
   prove_tagged Meaning via Meaning.match_1 with h on ws
 
-theorem lexical (names : Names s) : Meaning s ws op → Form ws := by
+theorem lexical_on (names : NamesOn s ws) : Meaning s ws op → Form ws := by
   form_cases Meaning via Meaning.match_1 on ws as h
   all_goals simp only [Open,Visit,Args.one,Args.two] at h
   all_goals repeat' rcases h with ⟨_,h⟩
   all_goals repeat' apply And.intro
   all_goals try rfl
-  all_goals solve_by_elim [names.typed,names.word,names.visible,names.ref]
+  all_goals expose_names names
+  all_goals solve_by_elim [Named.typed,Named.word,Named.visible,Named.ref]
+
+theorem lexical (names : Names s) : Meaning s ws op → Form ws :=
+  lexical_on (names.on _)
 
 end ViveProofs.CoreSyntax.StorageOp.Compact

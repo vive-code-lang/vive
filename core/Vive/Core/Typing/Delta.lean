@@ -28,7 +28,7 @@ theorem changes_roles (op : Op) (w : Nat → SlotState) (t : SlotState) :
   intro arg x y eq
   cases arg <;> exact eq
 
-def edits (op : Op) := !(op matches .call .. | .returnOctets .. | .bank .cleanup)
+def edits (op : Op) := !(op matches .call .. | .returnOctets .. | .object (.restore ..) | .bank .cleanup)
 
 theorem updates_roles (regular : edits op) :
     updates g f op ok = if ok then changes op (writeState g op) (takeState g f op) else [] := by
@@ -144,6 +144,7 @@ macro "delta_facts" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
 theorem changes_remap (map : ReadMap) (op : Op) : changes (map.operation op) w t = changes op w t := by
   cases op
   case' destination o | object o | host o | protocol o | bank o | returnOctets _ _ o => cases o
+  case object.restore _ _ _ _ edit => cases edit <;> rfl
   case borrow _ _ path => obtain ⟨edit,_⟩ := path; cases edit <;> rfl
   case' openWindow win => cases win; rename_i d src first size extra; cases extra
   case' caseOf _ _ _ loan => cases loan

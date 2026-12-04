@@ -28,9 +28,13 @@ theorem Stack.accounted (stack : Stack im notes policy scope m f start ks ls) : 
     rw [form.proc]
     exact im.separation.forward (List.mem_of_find?_eq_some (source _)) (current (im:=im) before.history ih) site prep (source _)
 
+theorem pairIf (cur : Current im notes policy scope m f start pc s cs loc) (stack : Stack im notes policy scope m f start ks ls)
+    (hit : f.worker.fetch loc = some b) (use_ : transfers b) : Separate s 0 1 :=
+  current (im:=im) cur.history stack.accounted _ (im.separation.seed _ (transfer_mem cur.member hit use_)) rfl
+
 theorem pairAt (cur : Current im notes policy scope m f start pc s cs loc) (stack : Stack im notes policy scope m f start ks ls)
     (hit : f.worker.fetch loc = some (.copying t)) : Separate s 0 1 :=
-  current (im:=im) cur.history stack.accounted _ (im.separation.seed _ (copyPair_mem cur.member hit)) rfl
+  pairIf cur stack hit rfl
 
 theorem disjoint (job : C.Views.Copy.Job) (src : Encodes job.input x) (dst : Encodes job.output y)
     (in_ : job.count ≤ job.input.len) (out : job.count ≤ job.output.len) (safe : Transfers.Separation.Apart x y) : job.disjoint := by

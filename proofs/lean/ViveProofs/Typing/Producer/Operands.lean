@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Allocated
 import Vive.Core.Check.OperandTypes.Resolve
-import Vive.Core.Check.OperandTypes.CopySites
+import Vive.Core.Check.OperandTypes.Permissions
 import ViveProofs.Typing.Producer.Entry
 import ViveProofs.Typing.Producer.Calls
 import Vive.Core.Check.Flow.Inspection
@@ -17,10 +17,12 @@ variable {o : Admission.Origin} {s : Path o} {g : Env}
 
 structure Qualified (g : Env) (op : Op) : Prop where
   resolved : Resolved g op
-  copies : OperandScope.Copies g op
+  immediate : OperandScope.Immediate g op
+
+theorem Qualified.copies (h : Qualified g op) : OperandScope.Copies g op := h.immediate.copies
 
 theorem Qualified.remap {r : ReadMap} (h : Qualified g op) (ty : r.Typed g.slots) : Qualified g (r.operation op) :=
-  ⟨h.resolved.remap ty,h.copies.remap r⟩
+  ⟨h.resolved.remap ty,h.immediate.remap ty⟩
 
 private theorem slot_layout (made : o.Frame q s.candidate) :
     Admission.layout q.decl = Admission.layout s.resolver.input := made.layout s.read
@@ -100,9 +102,9 @@ private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Fram
   cases table
   · have lookup : SameLookup o.source.records p.records := by rw [ok.records]; exact ok.lookup
     have source := m.resolve (p := o.source) (words := words) (tickets made impl names) (width made) (caller made impl) lookup
-    have copies := m.copies (p:=o.source) (words:=words) lookup
-    unfold Result.Ensures at source copies
-    exact ⟨source _ hit,copies _ hit⟩
+    have direct := m.immediate (p:=o.source) (words:=words) lookup
+    unfold Result.Ensures at source direct
+    exact ⟨source _ hit,direct _ hit⟩
   obtain ⟨_,_,_,_,picked,rfl⟩ := hit
   obtain ⟨bound,ty⟩ := m.typed picked
   exact ⟨.inl (OperandScope.operands ty ⟨True.intro,bound⟩),True.intro⟩
@@ -141,10 +143,11 @@ theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s
   have names : Names q.decl := (made.scopeNames ok s.member s.read).origins
   have impl := frame_body made
   have lenders : s.lenders (env p q.decl plan) := by
-    intro i target root yes no got
+    intro i target root yes no op got loan
     rcases (lexical ok made impl names got).resolved with done | pending
     · exact done
-    contradiction
+    unfold Operation.lend? at loan
+    split at loan <;> contradiction
   have row : pc < s.candidate.decl.body.size := by rw [←s.candidateWidth]; exact (Array.getElem?_eq_some_iff.mp hit).1
   have origin := s.route (get hit (getElem?_pos _ pc row))
   rcases origin.generated ok made lenders with valid | ⟨_,_,_,h⟩
@@ -153,7 +156,7 @@ theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s
 
 /-- The production source check supplies a typing derivation or
     a deferred operation with its actual operand bounds at every PC.
-    All value copies and projections have the duplicate permission. -/
+    Immediate copy, comparison and bulk permissions hold everywhere. -/
 def ResolvedCode (g : Env) (code : Array Instr) := ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → Qualified g op
 
 theorem candidate_operands (ok : o.Produces input mode excluded p) (member : d ∈ o.source.procs)
@@ -196,6 +199,11 @@ theorem produced_operator (ok : o.Produces input mode excluded p) (member : q �
   obtain ⟨s,made⟩ := path ok member hit
   obtain ⟨c,t,sent,known⟩ := produced_operands ok member (frame_body made)
   exact sent.resolved (known plan) hit
+
+theorem produced_permissions (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) {pc : Nat}
+    (hit : q.code[pc]? = some (.step op y n)) (plain : OperandScope.delayed op = false)
+    (claim : k ∈ usedBy (env p q.decl plan) op) : Requirements.Valid p.records k.1 k.2 :=
+  (produced_operator (plan:=plan) ok member hit).immediate.used plain claim
 
 theorem Issued.checked_operand {pc : Nat} (made : Issued q c t) (known : ResolvedCode (env p q.decl plan) c.code)
     (source : c.code[pc]? = some (.step raw y n)) (target : q.code[pc]? = some (.step op y n))
