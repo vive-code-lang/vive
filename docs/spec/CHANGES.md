@@ -6781,3 +6781,5 @@ Interface review at `081c84fbe95ada6e0598f5170545e4eb3a371667`: Reviewed VC-013 
 Interface review at `76932136af1809e96f363a704c6e49bdf00aac6f`: Reviewed VC-004, VC-007 and VC-013. Range expansion preserves explicit operands and supplies the declared middle fields in order. Each field still requires its usual type and transfer checks. Native readers keep constant result widths in their range checks.
 
 Interface review at `4436a634c8e2ea8a22f7bc4a4b77903af9b8af10`: Reviewed VC-013 across variable-size loans and fixed-size outputs, edited records and stored handles. Both native entry forms check every nested view against every writable range.
+
+Interface review at `58232f6b7ce6ea51a213b29e3f30abc251accdf0`: Reviewed VC-013 for native calls with nested byte rows and variable-size writes. Empty rows cover no bytes. Every nonempty row, including a final unpaired row, is still checked against each write before entry.
