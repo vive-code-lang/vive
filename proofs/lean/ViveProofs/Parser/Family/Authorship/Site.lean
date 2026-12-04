@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Output.Source
-import ViveProofs.Parser.Family.Lookup.Expand
+import ViveProofs.Parser.Family.Projection.Origin
 
 /-! An emitted row originates at a positive line of a named
     input file. A rendered row carries its segment map in Unicode
@@ -23,8 +23,10 @@ def Mapped (raw : String) (r : ExpandedRow) :=
   ∃ row ps, raw.length = row.length ∧ Assembly.Mapping row {r.origin with changes:=[]} r ps
 
 def Generated (path src : String) (r : ExpandedRow) :=
-  (∃ mode, r = marker r.origin.number mode) ∨ ∃ lines rows, Input src lines ∧
-    Lookup.Expansion (Lookup.block path lines (r.origin.number-1)) rows ∧ r.text ∈ rows ∧ r.origin.file = none ∧ r.origin.changes = []
+  (∃ mode, r = marker r.origin.number mode) ∨ (∃ lines rows, Input src lines ∧
+    Lookup.Expansion (Lookup.block path lines (r.origin.number-1)) rows ∧ r.text ∈ rows ∧ r.origin.file = none ∧ r.origin.changes = []) ∨
+    (r.origin.changes = [] ∧ ∃ lines start prev books index stop ys, Input src lines ∧
+      Projection.Expansion path lines start prev books index stop ys ∧ r ∈ ys)
 
 def Original (texts : Texts) (file : String) (r : ExpandedRow) :=
   ∃ src raw, (r.origin.file.getD file,src) ∈ texts ∧ Field src r.origin.number raw ∧ (Mapped raw r ∨ Generated file src r)
@@ -65,9 +67,10 @@ theorem imported {files : Files} (load : files.availableFamilies = .ok inventory
   exact ((Parser.Family.Scope.imported_iff load).mp hit).source.2
 
 theorem changes (h : Generated path src r) : r.origin.changes = [] := by
-  rcases h with ⟨_,eq⟩ | ⟨_,_,_,_,_,_,result⟩
+  rcases h with ⟨_,eq⟩ | ⟨_,_,_,_,_,_,result⟩ | ⟨ok,_⟩
   · rw [eq]; rfl
   · exact result
+  · exact ok
 
 end Authorship
 

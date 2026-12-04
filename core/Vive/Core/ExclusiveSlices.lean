@@ -14,6 +14,11 @@ namespace Vive.Core.ExclusiveSlices
 private def slot (name : String) (ty : Ty) : Slot := {name,ty,live := true}
 private def loc (d : Proc) (words : List String) : Line := {location := d.location, content := .text words}
 
+/-- Generated adapters already know the complete operand list and
+    exits. Keep them separate even for formals named `with` or `else`. -/
+def wrapperCall (d : Proc) (target : String) (args : List String) (edge : Check.Continuation) : Line :=
+  {location := d.location, content := .invoke ⟨target,⟨some args,[]⟩,edge⟩, resolvedCall := some (d.params.map Ty.var)}
+
 private def childWorker (name operation : String) (args locals : List Slot)
     (steps : Array (List String)) : Proc :=
   let site := s!"<mutslice.{operation}>"
@@ -66,8 +71,7 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
   let args := owner ++ slot n.cut .word :: extra
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
-  let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
-    resolvedCall := some (d.params.map Ty.var)}
+  let invoke := wrapperCall d sourceName (item.name :: extra.map (·.name)) (.branch "keep_yes" "keep_no")
   -- The original callback has no children and remains independently checked.
   -- Its exact first actual is the moved resident on both call continuations;
   -- discharge only that request here, never requests on ordinary extra inputs.
@@ -191,9 +195,7 @@ private def rangeWrappers (d template : Proc) (n : Names) (name : String) (root 
   let outer := root :: endpoints
   let pass := n.first++"_pass"
   let other := n.first++"_other"
-  let tail := ordinary.map (·.name) ++ ["else",n.refusal]
-  let invoke := fun (target : String) (args : List String) =>
-    {loc d (["call",target] ++ args ++ tail) with resolvedCall := some (d.params.map Ty.var)}
+  let invoke := fun target args => wrapperCall d target (args ++ ordinary.map (·.name)) (.otherwise n.refusal)
   let bounds := #[loc d ["le",a,b,"else",n.refusal], loc d ["le",c,e,"else",n.refusal],
     loc d ["le",b,n.count,"else",n.refusal], loc d ["le",e,n.count,"else",n.refusal],
     loc d ["le",b,c,"->",pass,other]]
@@ -270,8 +272,8 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
   let worker := {worker with childWindows := windows}
   if cs.length == 1 then return ⟨worker, []⟩
   let splitHead := [root,slot n.cut .word]
-  let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
-    resolvedCall := some (d.params.map Ty.var)}
+  let invoke := fun args => wrapperCall d name (args ++ ordinary.map (·.name)) (.otherwise n.refusal)
+  let call := invoke [n.root,"0",n.cut,n.cut,n.right]
   let wrapper := {d with
     name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
     requiredReadOnly := d.requiredReadOnlyFor (splitHead++ordinary)
@@ -285,8 +287,6 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
   if !pairs.nestedSplits.contains linked.name then return ⟨worker, wrapper :: ranges⟩
   let rangeHead := [root,slot n.first .word,slot n.count .word,slot n.cut .word]
   let boundary := n.first++"_end"
-  let tail := ordinary.map (·.name) ++ ["else",n.refusal]
-  let invoke := {call with content := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++ tail}
   let reborrow := {wrapper with
     name := name++"_split_child", args := rangeHead++ordinary
     requiredReadOnly := wrapper.requiredReadOnlyFor (rangeHead++ordinary)
@@ -294,7 +294,7 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
     locals := [{name := boundary, ty := .word},{name := n.right, ty := .word}]
     yes := outputs rangeHead d.yes, no := outputs rangeHead d.no
     body := #[loc d ["le",n.cut,n.count,"else",n.refusal],loc d ["add",boundary,n.first,n.cut],
-      loc d ["sub",n.right,n.count,n.cut],invoke,loc d ["return","ok"],loc d ["return","err"]]}
+      loc d ["sub",n.right,n.count,n.cut],invoke [n.root,n.first,n.cut,boundary,n.right],loc d ["return","ok"],loc d ["return","err"]]}
   return ⟨worker, wrapper :: reborrow :: ranges⟩
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do

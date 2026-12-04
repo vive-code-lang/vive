@@ -21,7 +21,7 @@ def reads : Op → Option (List (Arg × Need))
       | .shl => some [(a, .result dst)]
       | .shr | .ashr _ => some [(a, .full)]
       | _ => some [(a, .full), (b, .full)]
-  | .cmp _ a b => some [(a, .full), (b, .full)]
+  | .divmod _ _ a b | .cmp _ a b => some [(a, .full), (b, .full)]
   | .select _ dst a b yes no => some [(a, .full), (b, .full), (yes, .result dst), (no, .result dst)]
   | .byteLoad _ _ index _ | .octetLoad _ _ index _ => some [(index, .full)]
   | .byteStore _ index value _ => some [(index, .full), (value, .full)]
@@ -77,9 +77,9 @@ private def Graph.close : Nat → Graph → Option Mask
         Graph.close more next
 
 private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mask := do
-  guard (p.code.any fun
-    | .step (.bin .shl ..) .. | .step (.bin .shr ..) .. => true
-    | _ => false)
+  -- A full read needs a range proof. A low-bit consumer supplies its
+  -- own evidence. Neither depends on how the loop count was computed.
+  guard (bounds.isSome || LowWord.hasLowRead p)
   let size := p.decl.slots.length
   let mut g : Graph := ⟨Array.replicate size false, [], Array.replicate size []⟩
   for i in [0:p.decl.args.length] do g := g.keep i

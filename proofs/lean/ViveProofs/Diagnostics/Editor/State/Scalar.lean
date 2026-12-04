@@ -10,14 +10,20 @@ open Vive.Editor
 
 def review (idx : Index) := (idx.doc,idx.error)
 
-@[simp] theorem locals_review (idx : Index) : review (idx.scalarLocals fs) = review idx := by
+private def columns (idx : Index) := (review idx,idx.globals)
+
+private theorem indexed (idx : Index) : columns (idx.scalarLocals fs) = columns idx := by
   unfold Index.scalarLocals; index_loops
-  apply fixed review
+  apply fixed columns
   intro f i
-  apply fixed review
+  apply fixed columns
   rintro ⟨⟨l,c⟩,o⟩ j
   simp only [Id.run]
   repeat' first | rfl | split
+
+@[simp] theorem locals_review (idx : Index) : review (idx.scalarLocals fs) = review idx := congrArg Prod.fst (indexed idx)
+
+@[simp] theorem locals_globals (idx : Index) : (idx.scalarLocals fs).globals = idx.globals := congrArg Prod.snd (indexed idx)
 
 @[simp] theorem locals (idx : Index) : (idx.scalarLocals fs).doc = idx.doc :=
   congrArg Prod.fst (locals_review idx)

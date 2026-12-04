@@ -28,16 +28,40 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
     (do
       if let [k] := ks then
         if let some use := storageProperty (s.slot i).ty k then return use (← s.typed dst .word) i
-      next) = .ok op ↔ Query s dst i ks op ∨ Copy rs s dst i ks op := by
+        if k == "stride" then
+          if let .view _ elem := (s.slot i).ty then
+            let size := (← ObjectShape.ofType rs elem).layout.size
+            unless size < UInt64.size do throw "view stride exceeds a word"
+            return .set (← s.typed dst .word) (.lit size.toUInt64)
+      next) = .ok op ↔ Query s dst i ks op ∨ Stride rs s dst i ks op ∨ Copy rs s dst i ks op := by
   rcases ks with _ | ⟨k, _ | ⟨_,_⟩⟩
-  · simp [Query,done]
+  · simp [Query,Stride,done]
   · cases found : storageProperty (s.slot i).ty k with
-    | none => simp [Query,←measure_iff,found,done]
+    | none =>
+      by_cases named : k = "stride"
+      · subst k
+        simp only [found,beq_self_eq_true,if_true]
+        split
+        · rename_i w t ty
+          have no : ¬ Copy rs s dst i ["stride"] op := by
+            rintro ⟨path,_,r,_⟩
+            rw [ty] at r
+            cases Fields.route_iff.mpr r
+          cases w <;> simp [Query,←measure_iff,ty,storageProperty,Stride,no,bind_iff,typed_iff,Args.one,pure,Except.pure]
+          all_goals
+            apply exists_congr; intro obj
+            by_cases fits : obj.layout.size < UInt64.size <;> simp [fits,bind_iff,typed_iff,throw,throwThe]
+        · rename_i notView
+          have absent : ¬ Stride rs s dst i ["stride"] op := by
+            rintro ⟨_,w,t,_,ty,_⟩; exact notView w t ty
+          simp [Query,←measure_iff,found,absent,done]
+      · simp [Query,←measure_iff,found,Stride,done,named]
     | some f =>
       have no : ¬ Copy rs s dst i [k] op := by
         rintro ⟨_,_,r,_⟩; exact (measure_iff.mp found).apart r
-      simp [Query,←measure_iff,found,no,bind_iff,typed_iff,Args.one,pure,Except.pure]
-  · simp [Query,done]
+      have other : k ≠ "stride" := by rintro rfl; simp [storageProperty] at found
+      simp [Query,Stride,other,←measure_iff,found,no,bind_iff,typed_iff,Args.one,pure,Except.pure]
+  · simp [Query,Stride,done]
 
 theorem read_iff : resolveOrdinaryOp p s ("read.place"::dst::src::keys) = .ok op ↔
     Read p.records s dst src keys op := by

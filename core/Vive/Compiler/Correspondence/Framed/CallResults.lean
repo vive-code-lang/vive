@@ -56,18 +56,19 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
 
 private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List Destination)) : Read CallFrame := do
   let callee ← instanceFor sig inputs (outs.getD [])
-  let type := fun (f : Source.Formal) =>
-    Surface.Frame.callPlaceType ((f.type <|> callee.frame.resultType f.name).getD "word")
+  let calls := (← read).calls
+  let storage := fun (f : Source.Formal) =>
+    calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word")
       (fun n => (inputs.lookup n).getD n)
   let destinations ← outs.mapM fun places => do
     unless places.length = callee.successResults.length do throw "result binding arity"
     (callee.successResults.zip places).mapM fun (f, d) => do
-      return (f.name, ← d.allocate (type f))
+      return (f.name, ← d.allocate (storage f).ty)
   let vacants := callee.frame.formals.filter (!·.live)
   let fresh ← vacants.mapM fun f => do
-    let ty := type f
-    let dst := if Surface.Frame.isBorrowedPlace ty then (destinations.bind (·.lookup f.name)) else none
-    return (f.name, ← result dst ty)
+    let place := storage f
+    let dst := if place.direct then (destinations.bind (·.lookup f.name)) else none
+    return (f.name, ← result dst place.ty)
   return ⟨callee, inputs, fresh, destinations⟩
 
 inductive Transfer where
@@ -121,11 +122,13 @@ private structure Routes where
   span : String × String
   failure? : Option CallOutputs
 
-private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) : Read Routes := do
+private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List NamedInput) : Read Routes := do
   let site := t.toSite
   let call : Core.Check.Continuation → Read (String × String) := fun route => do
     let first ← checkpoint site
-    effect site "call" (t.text :: cs.row) route
+    let ranges := inputs.filterMap fun x => x.bounds?.map (x.formal,·)
+    let row := cs.signature.frame.formals.map fun arg => (ranges.lookup arg.name).getD (cs.slot arg)
+    effect site "call" (t.text :: row) route
     let last ← checkpoint site
     return (first,last)
   let failed := cs.failure
@@ -169,7 +172,7 @@ def Callee.symbol (callee : Callee) (ctx : Context) :=
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination)) : Read (List String) := do
   let supplied ← callee.evaluate given
   let frame ← prepare callee.signature supplied.val.row dest
-  let span ← frame.invoke callee.target
+  let span ← frame.invoke callee.target supplied.val.inputs
   let results ← frame.accepted callee.target.toSite
   unless results.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do

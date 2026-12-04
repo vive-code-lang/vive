@@ -27,16 +27,22 @@ theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List
   apply fixed anchors
   intro f i; simp only [Id.run]; split <;> rfl
 
-@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds) = anchors idx := by
+private def marks (i : Index) := (anchors i,i.globals)
+
+private theorem indexed (idx : Index) : marks (idx.frameSlots p bounds) = marks idx := by
   unfold Index.frameSlots; index_loops
-  apply retaining_anchors
+  apply retaining marks
   · rintro ⟨name,pc⟩ i
     simp only [Id.run]
     split <;> rfl
-  · apply retaining_anchors
+  · apply retaining marks
     · intro n i; simp only [Id.run]; split <;> rfl
-    · apply fixed anchors
+    · apply fixed marks
       intro s i; simp only [Id.run]; split <;> rfl
+
+@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds) = anchors idx := congrArg Prod.fst (indexed idx)
+
+@[simp] theorem slots_globals (idx : Index) : (idx.frameSlots p bounds).globals = idx.globals := congrArg Prod.snd (indexed idx)
 
 theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))} {xs : List α}
     (stay : ∀ a s, (f a s).run.value.1.doc = s.1.doc) :

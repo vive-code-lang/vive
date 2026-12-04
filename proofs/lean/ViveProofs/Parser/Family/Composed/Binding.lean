@@ -18,12 +18,12 @@ def fields (b : StaticBlock) (parent : ScopeMap) (row : Array String) :=
 def extend (b : StaticBlock) (parent : ScopeMap) (row : Array String) :=
   parent.insertMany (fields b parent row)
 
-private theorem array (xs : Array (String × String)) (env : ScopeMap) : env.insertMany xs = env.insertMany xs.toList := by
+theorem insert_array (xs : Array (String × String)) (env : ScopeMap) : env.insertMany xs = env.insertMany xs.toList := by
   simp only [HashMap.insertMany,Std.DHashMap.Const.insertMany,Std.DHashMap.Internal.Raw₀.Const.insertMany,Array.forIn_toList]
 
 theorem extend_eq (b : StaticBlock) (parent : ScopeMap) (row : Array String) :
     parent.insertMany (b.family.names.zip (row.map fun v => parent.getD v v)) = extend b parent row := by
-  rw [array,Array.toList_zip,Array.toList_map]
+  rw [insert_array,Array.toList_zip,Array.toList_map]
   simp [extend,fields,HashMap.getD_eq_getD_getElem?]
 
 private theorem many (env : ScopeMap) (xs : List (String × String)) :

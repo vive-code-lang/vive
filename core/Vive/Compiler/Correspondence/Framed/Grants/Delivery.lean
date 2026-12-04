@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Grants.Image
+import Vive.Compiler.Correspondence.Framed.CallHistory
+
+/-! At a reached invocation every represented grant has an origin
+    in the present source place. Both coordinates come from ordered
+    visits in this same evaluation. -/
+namespace Vive.Compiler.Correspondence.Framed.Grants
+open Core Reference
+open Frame.Order (Actual Event Visit Reached)
+variable {q : CheckedProc} {p : Frame.Order.Program} {pc : Nat} {policy : RunPolicy} {start s : Slots} {log : List Event}
+
+def Contains (s : Slots) (log : List Event) (slot : Nat) (path : Core.PlacePath) (dst : Nat) : Option Method → Prop
+  | none => readPlace s slot path = liveAt s dst
+  | some m => Published m s slot path dst log
+
+theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q slot path dst method) (size : start.size = q.decl.slots.length)
+    (path_ : Actual g q policy start pc s log) (call : q.code[pc]? = some (.step (.call name_ ts args ws) a b))
+    (use_ : dst ∈ args) : Contains s log slot path dst method := by
+  cases h with
+  | same e route =>
+    simp only [Contains,e,route,Custody.read_select]
+    cases liveAt s dst <;> rfl
+  | issued r e route target cert =>
+    subst slot; subst path; subst dst
+    exact (cert.issued size path_ call use_).image size cert.1
+
+def Samples (p : Frame.Order.Program) (q : CheckedProc) (policy : RunPolicy) (start s : Slots) (log : List Event)
+    (seen : Nat → Visit) (b : Bounds) :=
+  b.first.Reads p q policy start s log seen ∧ b.count.Reads p q policy start s log seen ∧
+    (seen b.first.ready).events <+: (seen b.count.first).events
+
+theorem Requested.read {b : Bounds} (ok : Requested p q pc terms (some b)) (size : start.size = q.decl.slots.length)
+    (pts : Capture.Record p q policy start s log pc seen) : Samples p q policy start s log seen b := by
+  cases ok with
+  | subrange i n order => exact ⟨i.value.read size pts,n.value.read size pts,i.value.ordered n.value pts order⟩
+
+structure Presented (x : Bound plan inv p q e input) (policy : RunPolicy) (start s : Slots) (log : List Event)
+    (seen : Nat → Visit) : Prop where
+  image : Contains s log x.slot x.path x.descriptor x.method
+  bounds : ∀ b, x.window = some b → Samples p q policy start s log seen b
+
+end Vive.Compiler.Correspondence.Framed.Grants
+
+namespace Vive.Compiler.Correspondence.Framed
+open Core Reference
+open Frame.Order (Actual Reached)
+
+theorem Body.Properties.grants_at {b : Body src ctx graph q} {pc : Nat} {start : Slots}
+    (props : b.Properties) (h : readProgram src q.decl.origin = .ok prog)
+    (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots log)
+    (call : q.code[pc]? = some (.step (.call n ts args ws) y no)) :
+    ∃ i seen, Reached (Frame.Expansion.source b) q i pc ∧
+      Capture.Record (Frame.Expansion.source b) q policy start slots log i seen ∧
+      ∀ plan ∈ prog.calls.toList, ∀ inv, plan.call b.script = .ok inv → inv.pc = i →
+        inv.Applied ctx slots n ts args ws ∧
+        ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs, pair.2.grant?.isSome = true →
+          ∃ x : Grants.Bound plan inv (Frame.Expansion.source b) q pair.1 pair.2,
+            Grants.Presented x policy start slots log seen := by
+  obtain ⟨i,reached,projected,all⟩ := b.applied size visit call
+  obtain ⟨seen,pts⟩ := projected.points
+  rw [size] at pts
+  refine ⟨i,seen,reached,pts,?_⟩
+  intro plan member inv hit key
+  subst i
+  have applied := all inv (Invocation.between_form hit) rfl
+  refine ⟨applied,?_⟩
+  intro pair mem marked
+  obtain ⟨x⟩ := ((props.calls prog h _ member).protection hit).2.2 pair mem marked
+  have here : x.descriptor ∈ args := by
+    obtain ⟨_,_,_,_,use_⟩ := x.actual
+    rw [←applied.2.2.1]
+    exact List.mem_of_getElem? use_
+  refine ⟨x,x.route.image size visit call here,?_⟩
+  intro bounds e
+  have ok := x.request
+  rw [e] at ok
+  exact ok.read size pts
+
+end Vive.Compiler.Correspondence.Framed

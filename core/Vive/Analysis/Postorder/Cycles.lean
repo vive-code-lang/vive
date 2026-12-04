@@ -12,6 +12,21 @@ inductive Path (next : α → Except String (List α)) (x : α) : α → Prop wh
   | edge (h : Edge next x y) : Path next x y
   | step (before : Path next x y) (h : Edge next y z) : Path next x z
 
+private theorem unequal {r : α → α → Prop} (acc : Acc r x) (back : r x x) : False := by
+  induction acc with | intro x _ ih => exact ih x back back
+
+theorem acyclic (a : Acc (fun child parent => Edge next parent child) x) (back : Path next x x) : False := by
+  have reachable : Acc (fun y x => Path next x y) x := by
+    clear back
+    induction a with
+    | intro x _ ih =>
+      refine .intro _ ?_
+      intro y h
+      induction h with
+      | edge e => exact ih _ e
+      | step _ e h => exact h.inv (.edge e)
+  exact unequal reachable back
+
 def Cycle (roots : List α) (next : α → Except String (List α)) :=
   ∃ x, Reach roots next x ∧ Path next x x
 

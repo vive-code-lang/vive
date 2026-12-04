@@ -23,8 +23,12 @@ def Copy (rs : List Record) (s : OperandScope) (out : String) (i : Nat) (keys : 
 def Query (s : OperandScope) (out : String) (i : Nat) (keys : List String) (op : Op) :=
   ∃ k use, keys = [k] ∧ Measure (s.slot i).ty k use ∧ Args.one (use · i) (Typed s out .word) op
 
+def Stride (rs : List Record) (s : OperandScope) (out : String) (i : Nat) (keys : List String) (op : Op) :=
+  keys = ["stride"] ∧ ∃ w t obj, (s.slot i).ty = Ty.view w t ∧ ObjectShape.ofType rs t = .ok obj ∧
+    obj.layout.size < UInt64.size ∧ Args.one (fun j => .set j (.lit obj.layout.size.toUInt64)) (Typed s out .word) op
+
 def Read (rs : List Record) (s : OperandScope) (dst src : String) (keys : List String) (op : Op) :=
-  ∃ i, SystemOp.Place s src i ∧ (Query s dst i keys op ∨ Copy rs s dst i keys op)
+  ∃ i, SystemOp.Place s src i ∧ (Query s dst i keys op ∨ Stride rs s dst i keys op ∨ Copy rs s dst i keys op)
 
 def Field (rs : List Record) (s : OperandScope) (dst src key : String) (op : Op) :=
   ∃ i base n ty, Typed s src (.ref base) i ∧ FieldLoan.Declared rs s.decl.origin base key n ty ∧

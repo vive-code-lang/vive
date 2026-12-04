@@ -1,5 +1,6 @@
 import Vive.Compiler.Load
 import Vive.Core.Run
+import Vive.Core.WordDemand
 
 open Vive.Core
 
@@ -14,6 +15,10 @@ private def readBytes (text : String) : IO ByteArray := do
 def main (args : List String) : IO Unit := do
   let [source,cases] := args | throw (IO.userError "expected a program and cases")
   let p ← Vive.Compiler.load source
+  let some q := p.procs.find? (·.decl.name == "peak_quotient") | throw (IO.userError "missing peak loop")
+  let some plan := WordDemand.analyze q (StoredWord.analyze q) | throw (IO.userError "missing width plan")
+  unless plan.locals.any (fun i => q.decl.slots[i]!.name == "peak") do
+    throw (IO.userError "the cell maximum needs only 32 bits")
   let mut count := 0
   for row in (← IO.FS.readFile cases).splitOn "\n" do
     if row.isEmpty then continue
