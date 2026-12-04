@@ -29,7 +29,7 @@ theorem empty (c : Choice p scope methods d ln inv) (window : d.childWindows ≠
 theorem invocation (ok : Check.Elaboration.prepareCall p scope methods d visible b ln pc inv matches_ = .ok out)
     (window : d.childWindows ≠ []) (omitted : inv.binding.operands = none) :
     ∃ c : Choice p scope methods d ln inv, c.decl.args = [] ∧
-      Transport.Issued (Transport.stream b) (Transport.stream out) ln (.call c.target.name c.types [] []) := by
+      Transport.Issued (Transport.stream b) (Transport.stream out) {ln with content := .invoke inv} (.call c.target.name c.types [] []) := by
   obtain ⟨c,issued⟩ := Transport.invocation ok
   obtain ⟨_,formals,z⟩ := empty c window omitted
   rw [Choice.op,z] at issued

@@ -32,13 +32,13 @@ private theorem count {f : α → Result β} {xs : List α} (ok : xs.mapM f = .o
 theorem Extends.line (b : Builder) (line) : Extends (stream b) (stream (b.addLine line)) :=
   ((stream b).appending b.before).trans (((stream b).append b.before).pushing line)
 
-private theorem put (b : Builder) (site : Line) (h : site.content.call? = .ok (some request))
+private theorem put (b : Builder) (site : Line) (same : metadata site = metadata original) (h : original.content.call? = .ok (some request))
     (operands) (cleanup : Bool) (op : Op) :
     let inv := sent request operands cleanup
     Issued (stream b) (stream {(b.addLine {site with content := .invoke inv}) with
-      calls := b.calls.insert (b.lines.size + b.before.size) (op,inv.edge)}) site op := by
+      calls := b.calls.insert (b.lines.size + b.before.size) (op,inv.edge)}) original op := by
   let inv := sent request operands cleanup
-  have payload : Written site {site with content:=.invoke inv} inv.edge := ⟨rfl,request,operands,cleanup,h,rfl,rfl⟩
+  have payload : Written original {site with content:=.invoke inv} inv.edge := ⟨same,request,operands,cleanup,h,rfl,rfl⟩
   simpa only [stream,Stream.add,Stream.append,Array.size_append,Builder.addLine] using
     added (stream b) b.before op payload
 
@@ -64,8 +64,8 @@ private theorem cleaned (ok : cleaning base drop rows dest jump loc = .ok out) :
   cases Except.ok.inj ok
   exact append_.trans (.line more _)
 
-theorem invocation (orig_ : (ln : Line).content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ = .ok out) :
-    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) ln c.op := by
+theorem invocation_as (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ = .ok out) :
+    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
   unfold prepareCall at ok
   obtain ⟨spec,src,edge⟩ := inv
   obtain ⟨key,ts,word,rest⟩ := named ok
@@ -114,9 +114,15 @@ theorem invocation (orig_ : (ln : Line).content.call? = .ok (some inv)) (ok : pr
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
   refine ⟨⟨key,ts,callee,inputs,inferred,actuals.toList,target,tys,word,lookup,bound,⟨_,_,types⟩,length,selected,_,chosen⟩,?_⟩
-  change Issued (stream b) (stream out) ln (operation target tys actuals.toList)
+  change Issued (stream b) (stream out) original (operation target tys actuals.toList)
   rw [←last]
   have extra := cleaned done
-  exact (put final ln orig_ _ _ _).appended extra
+  exact (put final ln same orig_ _ _ _).appended extra
+
+/-- A caller can supply its invocation separately from the source
+    row used for diagnostics. The prepared row represents that input. -/
+theorem invocation (ok : prepareCall p scope methods d visible b ln pc inv matches_ = .ok out) :
+    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) {ln with content := .invoke inv} c.op :=
+  invocation_as (original:={ln with content := .invoke inv}) rfl rfl ok
 
 end ViveProofs.CoreSyntax.Policy.Transport
