@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Packed
+import Vive.Core.Native.ObjectC.Machine.Mixed
+import Vive.Core.CopyBytes.Fields
 import Vive.Core.Native.ObjectC.Machine.Publication
 import ViveProofs.Renderer.Views.Packed.Host
 import ViveProofs.Renderer.Views.Packed.Guards
@@ -33,14 +35,13 @@ private theorem resident (d : C.Objects.View) (live : Live ctx.alignments base m
   subst v
   exact ⟨⟨rfl,.inl rfl⟩,by simpa [Interleaving.Objects.scale] using live.resident.valid⟩
 
-private theorem staged (name : ctx.words.arg a = some expr) (ev : Workers.WordVal get_ expr x) :
+private theorem staged (name : ctx.mixedWords.arg a = some expr) (ev : Workers.WordVal get_ expr x) :
     Workers.WordVal (C.Views.Packed.locals get_ i v) expr x := by
   cases a with
   | lit n => cases name; exact ev
   | reg k =>
     obtain ⟨_,_,end_⟩ := Option.bind_eq_some.mp name
-    cases end_
-    exact ev
+    split at end_ <;> cases end_ <;> exact ev
 
 private theorem length (view : C.Objects.Machine.descriptor vars c p = some d) :
     Workers.WordVal (C.Objects.Machine.lookup vars c) (.load (.outer (.field p "len"))) d.length := by
@@ -77,8 +78,8 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
     simp [runOp,get,read,fail,bind,Except.bind,pure,Except.pure] at ran
     cases ran
     have loaded := Renderer.Views.Packed.load (i := x) (skip := 0) (l := l) enc (.inr valid) (by omega) profile
-    have saved := st.put dest (v.wordAt m x.toNat l)
-    refine ⟨_,?_,st.assigned dest (v.wordAt m x.toNat l),id,.set trivial⟩
+    obtain ⟨saved,assigned⟩ := st.field dest (CopyBytes.value_fits v m x.toNat l)
+    refine ⟨_,?_,assigned,id,.set trivial⟩
     simp [packed,val,C.Views.Packed.arg,←action,test_,fail,view,layout,skip,loaded,shift,next,saved]
   · rename_i dst idx rhs l
     obtain ⟨layout,kind,name,editable,index,operand,guard_⟩ := shape
@@ -89,7 +90,7 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
     obtain ⟨d,same,live,view⟩ := st.view get kind name
     obtain ⟨enc,valid⟩ := resident d live same
     have val := integer (st.arg read index)
-    have rhs_ := integer (staged (i := x) (v := none) source (st.arg read_ source))
+    have rhs_ := integer (staged (i := x) (v := none) source (st.wordArg read_ source))
     have len : d.length.toNat = v.length := enc.length
     have enough : bounds = false → x.toNat + l.bytes ≤ d.length.toNat := fun no =>
       len.symm ▸ pos no (width := l.bytes) rfl get read

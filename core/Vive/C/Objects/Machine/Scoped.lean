@@ -61,15 +61,21 @@ theorem restored : restore s (project vs s) = s := by
     simp only [restore,Array.getElem_mapIdx]
     exact external_project vs s i ok
 
-theorem replaced (i : Nat) (t : CType) (n : Int) :
-    restore s (Scalar.put (project vs s) i ⟨t,some n,true⟩) = s.set! i (some (.number (intWord n))) := by
+theorem inserted (store : Scalar.Store) (i : Nat) (t : CType) (n : Int) :
+    restore s (Scalar.put store i ⟨t,some n,true⟩) = (restore s store).set! i (some (.number (intWord n))) := by
   apply Array.ext
   · simp [restore]
   · intro j _ bound
-    have h : j < s.size := by simpa using bound
+    have h : j < s.size := by simpa [restore] using bound
     by_cases eq : i = j
     · subst i
       simp [restore,Scalar.put,h,external]
-    · simpa [restore,Scalar.put,eq,Array.getElem_setIfInBounds h] using external_project vs s j h
+    · have hj : j < (restore s store).size := by simp [restore,h]
+      simp only [Array.set!_eq_setIfInBounds,Array.getElem_setIfInBounds hj]
+      simp [restore,Scalar.put,eq]
+
+theorem replaced (i : Nat) (t : CType) (n : Int) :
+    restore s (Scalar.put (project vs s) i ⟨t,some n,true⟩) = s.set! i (some (.number (intWord n))) := by
+  rw [inserted,restored]
 
 end Vive.C.Objects.Machine

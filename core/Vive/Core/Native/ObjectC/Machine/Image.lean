@@ -14,7 +14,7 @@ def declaration (ty : Ty) (name : String) := match ty with
   | .mutbytes | .view true _ => name == "vv_mutbytes"
   | .slice _ => name == "vv_slice"
   | .array .. | .named .. | .ref .. => (C.Objects.Storage.named name).isNone
-  | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some k)
+  | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some (representedAs k name))
 
 def writable (vars : C.Objects.Machine.Vars) : C.Scalar.Place → Bool
   | .field p _ => writable vars p

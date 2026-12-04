@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Group.Division
 import Vive.Core.Native.ObjectC.Group.Routing
 import Vive.Core.Native.ObjectC.Group.Packed
 import Vive.Core.Native.ObjectC.Arrays.Rule
@@ -16,11 +17,15 @@ variable {p : Checked} {u : C.TranslationUnit}
 abbrev retains (all : List (Member p u)) (f : Member p u) (pc : Nat) (i : Instr) :=
   flow f.anchors pc i ∧ Partition.retains (f.scope (alignments all)) f.aliases pc i
 
-abbrev sibling (f : Member p u) (pc : Nat) (op : Core.Op) :=
-  Locals.free (guards f.anchors pc) (Arrays.second op) ∧
-  (Partition.phase f.aliases pc).all (fun r => Arrays.second op != some r.owner)
+abbrev freeAt (f : Member p u) (pc : Nat) (i : Option Nat) :=
+  Locals.free (guards f.anchors pc) i ∧ (Partition.phase f.aliases pc).all (fun r => i != some r.owner)
+
+abbrev sibling (f : Member p u) (pc : Nat) (op : Core.Op) := freeAt f pc (Arrays.second op)
 
 inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
+  | divides (form : Divides (f.scope (alignments all)) q r a b y n frag)
+      (next : retains all f pc (.step (.divmod q r a b) y n)) (quot : freeAt f pc (some q)) (rem : freeAt f pc (some r)) :
+      Rule root all f pc (.step (.divmod q r a b) y n) (.atom (.fragment frag))
   | field (part : Partition.Rule (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) op y stmt)
       (keep : guards f.anchors pc ⊆ guards f.anchors y) : Rule root all f pc (.step op y n) stmt
   | packed (plan : ViewC.Group.AccessPlan p root f.proc) (ok : permitted plan (f.scope (alignments all)) pc t y n op)
@@ -39,6 +44,12 @@ private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Mach
     (plan : ViewC.Group.AccessPlan p root f.proc)
     (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule root all f pc ins body)) :=
   match body,ins with
+  | .atom (.fragment frag),.step (.divmod q r a b) y n =>
+    if h : retains all f pc (.step (.divmod q r a b) y n) ∧ freeAt f pc (some q) ∧ freeAt f pc (some r) then
+      match division (f.scope (alignments all)) q r a b y n frag with
+      | some valid => .ok ⟨.divides valid.down h.1 h.2.1 h.2.2⟩
+      | none => .error "different division outputs or operands"
+    else .error "division could overwrite a borrowed home"
   | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
   | .local_ (.sequence t),.step op y n =>
     if h : retains all f pc (.step op y n) ∧ sibling f pc op then
