@@ -14,9 +14,18 @@ def Captures (op : Op) (i : Nat) : Prop := match op with
   | .pack _ fields | .inject _ _ fields => i ∈ fields
   | _ => False
 
-theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)
-    (loan : (g.ty i).isLoan) (types : HasOperands g op) (ran : runOp policy s m op = .ok out)
-    (hit : (.take,i) ∈ (operands op).1 ∨ (.update,i) ∈ (operands op).1 ∧ mutates op .update) : Captures op i := by
+def depends (rs : List Record) (t : Ty) := t.isLoan || ((t matches .named ..) && (t.scopedRoots? rs).isSome)
+
+private theorem independent (ty : Formed (findDecl? rs Record.name) ps false t) : depends rs t = false := by
+  simp [depends,ty.noLoan,ty.unscoped]
+
+def Transfers (op : Op) (i : Nat) := match op with
+  | .move src _ | .unpack src _ | .caseOf src _ _ false | .exchangeField _ _ _ src => i = src
+  | _ => False
+
+theorem consuming (sig : Signature g)
+    (loan : depends g.records (g.ty i)) (types : HasOperands g op) (ran : runOp policy s m op = .ok out)
+    (hit : (.take,i) ∈ (operands op).1 ∨ (.update,i) ∈ (operands op).1 ∧ mutates op .update) : Captures op i ∨ Transfers op i := by
   have bounds := types.2.1
   have shape := types.1
   cases op <;> try contradiction
@@ -32,11 +41,9 @@ theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.recor
     operand_facts at bounds
     simp only [Shape,Destination] at shape
     try subst i
-  case pack | inject => exact hit
-  case drop => rfl
-  case move => rw [loan_borrowed loan] at shape; simp at shape
-  case unpack => rw [fields_own shape.2] at loan; contradiction
-  case caseOf.false => rw [payload_owns shape.2] at loan; contradiction
+  case pack | inject => exact .inl hit
+  case drop => exact .inl rfl
+  case move | unpack | caseOf.false => exact .inr rfl
   case compactClose =>
     obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp shape.2
     rw [←eq] at loan
@@ -47,8 +54,7 @@ theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.recor
     all_goals try rw [←same] at loan
   case' exchangeField =>
     rcases hit with e | e <;> subst i
-    · rw [exchange_field sig nom bounds.2 types.1] at loan
-      contradiction
+    · exact .inr rfl
     · replace shape := shape.2.1
       split at shape <;> first | contradiction | rename_i eq; rw [eq] at loan; contradiction
   case' destination.finish | destination.cancel | copyFromSlice | appendSlice | compactOpen =>
@@ -71,8 +77,25 @@ theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.recor
       rw [shape] at ty
       cases ty
       rename_i child
-      rw [child.noLoan] at loan
+      rw [independent child] at loan
       contradiction
+
+theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)
+    (loan : (g.ty i).isLoan) (types : HasOperands g op) (ran : runOp policy s m op = .ok out)
+    (hit : (.take,i) ∈ (operands op).1 ∨ (.update,i) ∈ (operands op).1 ∧ mutates op .update) : Captures op i := by
+  obtain found | transfer := consuming sig (Bool.or_eq_true_iff.mpr (.inl loan)) types ran hit
+  · exact found
+  have bounds := types.2.1
+  have shape := types.1
+  unfold Transfers at transfer
+  split at transfer <;> try contradiction
+  all_goals subst i; simp only [Shape] at shape
+  · rw [loan_borrowed loan] at shape; simp at shape
+  · rw [fields_own shape.2] at loan; contradiction
+  · rw [payload_owns shape.2] at loan; contradiction
+  · operand_facts at bounds
+    rw [exchange_field sig nom bounds.2 types.1] at loan
+    contradiction
 
 private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.records r)
     (given : Input g i) (orig : f[i]? = some .live) (types : HasOperands g op) (reads : Reads g f op)

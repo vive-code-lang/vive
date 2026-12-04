@@ -536,6 +536,28 @@ static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) 
     vv_copy_disjoint_elements(dst, src, n, 1);
 }
 
+/* Bounds count elements of the same, fully initialized plain type.
+   Leave a short or overlapping range for the original ordered loop. */
+static inline bool vv_try_copy_range(void *target, size_t dn, const void *input, size_t sn,
+                                     uint64_t first, uint64_t stop, size_t width) {
+    if (first >= stop || stop > dn || stop > sn || stop > SIZE_MAX / width) return false;
+    size_t offset = first * width, bytes = (stop - first) * width;
+    uint8_t *dst = (uint8_t *)target + offset;
+    const uint8_t *src = (const uint8_t *)input + offset;
+    if (vv_byte_ranges_overlap(dst, bytes, src, bytes)) return false;
+    vv_copy_disjoint(dst, src, bytes);
+    return true;
+}
+
+static inline bool vv_try_fill_range(void *target, size_t dn, const void *value,
+                                     uint64_t first, uint64_t stop, size_t width) {
+    if (first >= stop || stop > dn || stop > SIZE_MAX / width) return false;
+    int byte = vv_fill_byte(value, width);
+    if (byte < 0) return false;
+    (memset)((uint8_t *)target + first * width, byte, (stop - first) * width);
+    return true;
+}
+
 /* A fitted sequence of equal-width loads and stores in execution order. */
 static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
                                    size_t width, bool reverse) {

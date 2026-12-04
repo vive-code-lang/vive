@@ -18,13 +18,13 @@ private theorem location (p : C.Views.Location) (m : C.Views.Heap) (l : ByteLayo
   let mem : Reference.Memory := {regions := m}
   exact (ByteIO.read_eq l host v mem 0).trans (ByteIO.read_eq l Packed.portable v mem 0).symm
 
-private theorem reads (d m i skip l) : C.Views.Packed.load host d m i skip l = C.Views.Packed.load Packed.portable d m i skip l := by
+theorem reads (d m i skip l) : C.Views.Packed.load host d m i skip l = C.Views.Packed.load Packed.portable d m i skip l := by
   unfold C.Views.Packed.load
   cases C.Views.Packed.position d m i skip l with
   | none => rfl
   | some p => exact congrArg some (location host p m l)
 
-private theorem writes (d m i skip l v) :
+theorem writes (d m i skip l v) :
     C.Views.Packed.store host d m i skip l v = C.Views.Packed.store Packed.portable d m i skip l v := by
   simp only [C.Views.Packed.store,ByteIO.write_eq]
 

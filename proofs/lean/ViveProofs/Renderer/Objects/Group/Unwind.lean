@@ -12,7 +12,7 @@ variable {root sym : String} {p : Checked} {u : C.TranslationUnit} {im : Image p
     resolve to emitted functions and preserve the byte table. -/
 theorem faultSite (im : Image p root sym u) (present : f ∈ im.all) (taken : ProcFlow.Visited f.proc.code pc)
     (at_ : f.proc.code[pc]? = some .fault) : C.Objects.Group.Exits f.worker (C.label pc) .fault := by
-  obtain ⟨_,found,match_⟩ := im.site present taken at_
+  obtain ⟨_,found,match_⟩ := im.site present taken at_ (by intro h; cases h)
   cases match_ with
   | fault _ => exact C.Objects.Group.exits found
   | atom _ h =>

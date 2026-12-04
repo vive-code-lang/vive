@@ -38,6 +38,11 @@ theorem performed {f : Frame} {resolver : String → Option W} :
       cases called : invoke code resolver w f.slots f.heap ks site handles with
       | none => exact trivial
       | some v =>
+        obtain ⟨flag,_,called⟩ := Option.bind_eq_some.mp called
+        cases flag
+        case true => cases called; rfl
+        dsimp only at called
+        simp only [Bool.false_eq_true,↓reduceIte,bind,Option.bind,pure] at called
         obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp called
         obtain ⟨_,_,args⟩ := Option.bind_eq_some.mp tail
         obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp args

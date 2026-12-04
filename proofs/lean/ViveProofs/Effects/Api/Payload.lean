@@ -25,6 +25,7 @@ private theorem contents {i : Interface} (ok : i.contract entry = .ok doc) :
   unfold Interface.contract at ok
   obtain ⟨⟨fs,ss⟩,select,ok⟩ := bind_ok ok
   refine ⟨fs,ss,select,?_⟩
+  unfold Interface.describeApi at ok
   dsimp only at ok
   cases split_ : i.definitions fs with | mk defs native =>
     rw [split_] at ok

@@ -61,13 +61,7 @@ theorem input_registry (read : Manifest.runtime.Returns (inputFiles dir pkg ordi
 theorem index_registry (read : Manifest.runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay) i)
     (ok : prepare i provider true deps = .ok out) : ∃ idx, out.index? = some idx ∧ Registry i.scope idx.types := by
   obtain ⟨t,run,reg⟩ := input_registry read ok
-  have built := run.materialize
-  rw [run.index]
-  cases hit : t.checked.pipeline <;> rw [hit] at built
-  · simp [materialize,pure,Except.pure] at built
-    rw [←built]
-    exact ⟨_,rfl,reg⟩
-  obtain ⟨idx,have_,_,env,_⟩ := Inference.Package.Workers.retained built
-  exact ⟨idx,have_,env.symm ▸ reg⟩
+  obtain ⟨idx,some_,_,env,_⟩ := retained run
+  exact ⟨idx,some_,env.symm ▸ reg⟩
 
 end ViveProofs.Effects.Package.Grants

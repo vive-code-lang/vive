@@ -27,6 +27,11 @@ for i in 0..count
   output[i] = input[i]
 ```
 
+Run `vive coverage access.vive copy_pairs` to see which parts of the
+generated C are verified. When the worker has two build configurations,
+`renderedObjects` checks the reached object statements in both. See
+`renderedWorker` and `renderedExport` for control flow and public entry.
+
 A read-only helper can accept the whole view. For example, `touch` passes
 its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
 [access.vive](access.vive). The call lends the existing bytes and element

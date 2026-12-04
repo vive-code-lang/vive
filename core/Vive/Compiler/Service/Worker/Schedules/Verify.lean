@@ -39,11 +39,11 @@ def samples (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode 
           rw [test,ref]
           exact congrArg (Except.ok answer, ·) (done cfg ok))) []
 
-def maximum : List (Sample Tested) → Nat
+def maximum : List (Sample (α × Option Nat)) → Nat
   | [] => 0
   | (_,_,limit)::rest => max (limit.getD 0) (maximum rest)
 
-private theorem room (mem : x ∈ xs) : x.2.2.getD 0 ≤ maximum xs := by
+theorem room {x : Sample (α × Option Nat)} (mem : x ∈ xs) : x.2.2.getD 0 ≤ maximum xs := by
   induction xs with
   | nil => contradiction
   | cons a rest ih =>

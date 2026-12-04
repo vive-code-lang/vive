@@ -53,7 +53,7 @@ private theorem loaded {q : Snapshot old} (ins : Inputs lang keys q) (ps : List 
     rw [List.foldl_cons, ← introduce_named]
     exact names σ
 
-private theorem started {q : Snapshot old} (ins : Inputs lang [] q) (blank : q.locals = {})
+theorem started {q : Snapshot old} (ins : Inputs lang [] q) (blank : q.locals = {})
     (slots : HeaderSlots (width q) f) :
     let z := (parameters f q).2
     Inputs lang (paramKeys f) z ∧ named z = formals f ∧ z.forest = q.forest ∧ z.pending = q.pending ∧ z.deferred = q.deferred := by

@@ -60,6 +60,26 @@ theorem Links.bounded (h : Links p q c) (sent : Issued q c t) : Check.Flow.InRan
     rw [mapWithin,sent.graph.size] at ok
     rwa [getElem!_pos c.code _ bound]
 
+theorem Links.visited (h : Links p q c) (sent : Issued q c t) (path : Reaches c pc) : ProcFlow.Visited q.code pc := by
+  induction path with
+  | entry => exact .entry
+  | @step i k prev edge seen =>
+    have bound := h.bounded sent prev
+    obtain ⟨r,eq⟩ := sent.graph i
+    rw [getElem?_pos c.code _ bound] at eq
+    simp only [Option.map] at eq
+    apply seen.edge eq
+    rw [Allocation.successors_eq]
+    simp only [Check.Flow.targets,getElem!_pos c.code i bound] at edge
+    have possible : ∀ op, c.possible i op → op.canTakeFailure := by
+      intro op can
+      obtain ⟨pre,ok,_⟩ := h.policy
+      rw [ok] at can
+      have yes := (Bool.and_eq_true_iff.mp can).1
+      unfold Proc.mayRefuse at yes
+      split at yes <;> first | rfl | assumption
+    exact List.mem_reverse.mp ((Check.Flow.enabled_targets c i _ possible).subset edge)
+
 theorem Links.targets (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
     (best : PrincipalFacts (env p q.decl plan) q.code a) (hit : a pc = some f) (bound : pc < q.code.size) :
     k ∈ Check.Flow.targets c pc ↔ ∃ t, (k,t) ∈ Flat.edges (Vacancies.transfer (env p q.decl plan)) q.code pc f := by

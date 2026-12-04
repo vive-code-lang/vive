@@ -1,0 +1,69 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Inference.Persistence.Written.Contract
+import ViveProofs.Inference.Persistence.Frontend
+import ViveProofs.Inference.Persistence.Table
+
+/-! The assembled signature table of a restored source graph
+    exposes its written contracts, including the argument
+    labels, declared parameter types and result. -/
+namespace ViveProofs.Inference.Persistence.Written
+open Vive.Surface Vive.Surface.Elaboration Unification
+
+open Effects (SameBodies bodyView)
+open Effects.Link (DistinctNames workNames)
+
+theorem transfer (h : Matches env w (contract f)) (eq : bodyView f = bodyView g) : Matches env w (contract g) := by
+  have shape := congrArg contract eq
+  change contract f = contract g at shape
+  rwa [←shape]
+
+theorem transferred_row (ok : checkPrepared units env ext pub = .ok raw) (views : SameBodies raw out)
+    (unique : Headers.UniqueNames (workList units)) (mem : w ∈ workList units) (orig : Original w.decl.name.text)
+    (row : f ∈ out.functions) (name : f.decl.name.text = w.decl.name.text) : Matches env w (contract f) := by
+  obtain ⟨g,hit,eq⟩ := views.symm.member row
+  have label : g.decl.name.text = w.decl.name.text := by rw [(Effects.body_fields eq).1,name]
+  exact transfer (checkPrepared_row ok unique mem orig hit label) eq
+
+structure Registry (units : Array (String × ParsedModule)) (env : TypeEnv) (out : CheckedModule) : Prop where
+  row : ∀ w ∈ workList units, ∀ f ∈ out.functions, f.decl.name.text = w.decl.name.text → Matches env w (contract f)
+  table : ∀ w ∈ workList units, ∃ sig, out.types.signatures[w.decl.name.text]? = some sig ∧ Matches env w (publishedType sig)
+
+theorem Registry.header (h : Registry units env out) (mem : w ∈ workList units) (wrote : Explicit w.function) :
+    out.types.signatures[w.decl.name.text]?.map publishedType = resolve env w.function := by
+  obtain ⟨sig,hit,labels⟩ := h.table _ mem
+  rw [labels.exact wrote,hit]; rfl
+
+theorem claimed (prep : checkPrepared units env ext pub = .ok raw) (views : SameBodies raw out)
+    (names : DistinctNames (workNames (workList units)))
+    (listed : ∀ f ∈ out.functions, ∀ fn, f.decl.value = .function fn → Listed out.types f) :
+    Registry units env out := by
+  have nodup : Bodies.Setup.Distinct (workList units) := names.unique
+  have orig {w} (h : w ∈ workList units) : Original w.decl.name.text :=
+    original_of_name (names.plain _ (List.mem_map.mpr ⟨w,Array.mem_toList.mpr h,rfl⟩))
+  have row {w f} (mem : w ∈ workList units) (hit : f ∈ out.functions) (eq : f.decl.name.text = w.decl.name.text) :=
+    transferred_row prep views nodup.unique mem (orig mem) hit eq
+  refine ⟨fun _ mem _ hit => row mem hit,?_⟩
+  intro w mem
+  obtain ⟨f,hit,decl,_⟩ := checkPrepared_emitted prep mem
+  obtain ⟨g,seen,same⟩ := views.member hit
+  have label : g.decl = w.decl := (Effects.body_fields same).1.trans decl
+  have fn := ((Effects.Generation.work_iff ..).mp mem).function
+  obtain ⟨sig,got,a,b⟩ := listed g seen w.function (label.symm ▸ fn)
+  refine ⟨sig,label ▸ got,?_⟩
+  have body := row mem seen (congrArg (fun d => d.name.text) label)
+  have cast : publishedType sig = contract g := by simp [publishedType,contract,a,b]
+  rwa [cast]
+
+theorem restored (load : ModuleGraph.restore c docs = .ok graph) (ok : Frontend.admit graph provider opts = .ok front)
+    (ordinary : front.operations = none) :
+    ∃ env raw, checkPrepared front.linked.units env {} front.linked.publicDeclarations = .ok raw ∧
+      Registry front.linked.units env front.checked := by
+  obtain ⟨_,_,expanded,linked,_,units,_⟩ := Effects.prepared_units ok ordinary
+  have names := Effects.Link.linked_distinct (Effects.Link.expanded_identifiers load expanded) linked
+  rw [←units] at names
+  have checked := Effects.ordinary_frontend ok ordinary
+  have listed {f fn} (mem : f ∈ front.checked.functions) (h : f.decl.value = .function fn) := admitted_listed checked mem h
+  obtain ⟨env,raw,_,prep,eff,_,same⟩ := checked
+  exact ⟨env,raw,prep,claimed prep ((Effects.admitted_bodies eff).trans same.bodies) names (fun _ mem _ h => listed mem h)⟩
+
+end ViveProofs.Inference.Persistence.Written

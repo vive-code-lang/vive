@@ -18,6 +18,13 @@ structure Header (d : Proc) : Prop where
   no : d.no.Nodup
   exits : ∀ n ∈ d.yes ++ d.no, n ∈ d.args.map (·.name)
 
+/-- Slot types and declared origins follow from source validation,
+    independently of the physical place annotations. -/
+def Claims (g : Env) :=
+  (∀ s ∈ g.caller.slots, SlotType g.records g.caller.params s.ty ∧ RootsMatch g s) ∧
+  (∀ s ∈ g.caller.args, ∀ n ∈ s.roots, n ∈ g.caller.args.map (·.name)) ∧
+  (∀ s ∈ g.caller.locals, s.ty.scopedRoots? g.records = none → s.origins = none)
+
 def Homes (g : Env) : Prop :=
   ∀ a ∈ g.slots.toList.zipIdx, ∀ parent ∈ a.1.placeHome.toList, parent.1 < a.2 ∧
     g.project parent.1 ⟨false,[parent.2]⟩ == some a.1.ty
@@ -89,6 +96,7 @@ private theorem growth (ok : checkIssued p d xs = .ok ()) :
     simp [empty]
   simp only [pure_bind] at ok
   obtain ⟨_,names,ok⟩ := Result.bind_ok ok
+  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,positions,ok⟩ := Result.bind_ok ok
   obtain ⟨_,locals,ok⟩ := Result.bind_ok ok
   refine ⟨.inr ((unique_iff _).mp names),fun s mem => ?_⟩
@@ -123,6 +131,34 @@ private theorem retained_roots (xs : List Slot) (h : RootsMatch (declarationEnv 
     obtain ⟨ns,get,left,right⟩ := h
     exact ⟨ns,get,shared ns.1 l left,shared ns.2 r right⟩
 
+theorem claims_append (checked : checkDeclarations p ds mode = .ok out.records)
+    (member : d ∈ ds.getD p.procs) (xs : List Slot)
+    (ok : checkIssued p {d with locals := d.locals ++ xs} xs = .ok ()) :
+    Signature.Claims (env out {d with locals := d.locals ++ xs} plan) := by
+  let e := {d with locals := d.locals ++ xs}
+  have old := decl_slots (local_decl (declaration_local checked member)).1
+  have added := (growth ok).2
+  have lookup := declaration_lookup checked
+  refine ⟨?_,?_,?_⟩
+  · intro s exists_
+    change s ∈ e.slots at exists_
+    have in_ : s ∈ d.slots ∨ s ∈ xs := by simpa [e,Proc.slots,or_assoc] using exists_
+    change SlotType out.records d.params s.ty ∧ RootsMatch (env out e plan) s
+    rw [←lookup.slot,←roots_eq (g := declarationEnv p e) (h := env out e plan) lookup rfl]
+    rcases in_ with before|after
+    · exact ⟨declaration_type checked member before,retained_roots xs (roots_match old before)⟩
+    obtain ⟨typed,roots,_⟩ := added s after
+    exact ⟨typed,roots⟩
+  · intro s arg n root
+    obtain ⟨target,mem,name,_⟩ := (formal_roots old arg).2.1 n root
+    exact List.mem_map.mpr ⟨target,mem,name⟩
+  intro s in_ plain
+  change s.ty.scopedRoots? out.records = none at plain
+  rw [←lookup.roots] at plain
+  rcases List.mem_append.mp in_ with before|after
+  · exact (initial_locals old s before).origin plain
+  exact (added s after).2.2.origin plain
+
 theorem signature_append (checked : checkDeclarations p ds mode = .ok out.records)
     (member : d ∈ ds.getD p.procs) (xs : List Slot)
     (ok : checkIssued p {d with locals := d.locals ++ xs} xs = .ok ())
@@ -133,24 +169,15 @@ theorem signature_append (checked : checkDeclarations p ds mode = .ok out.record
   obtain ⟨ps,ks,scope,y,n,exits⟩ := decl_header valid
   have old := decl_slots valid
   obtain ⟨names,added⟩ := growth ok
-  have lookup := declaration_lookup checked
   have distinct : (e.slots.map (·.name)).Nodup := by
     rcases names with rfl|ok
     · simpa [e] using declaration_slots_distinct checked member
     · exact ok
-  have slots : ∀ s ∈ e.slots, SlotType p.records d.params s.ty ∧ RootsMatch (declarationEnv p e) s := by
-    intro s exists_
-    have in_ : s ∈ d.slots ∨ s ∈ xs := by simpa [e,Proc.slots,or_assoc] using exists_
-    rcases in_ with before|after
-    · exact ⟨declaration_type checked member before,retained_roots xs (roots_match old before)⟩
-    · obtain ⟨typed,roots,_⟩ := added s after
-      exact ⟨typed,roots⟩
+  have slots := (claims_append (plan:=plan) checked member xs ok).1
   refine ⟨ps,distinct,ks,scope,y,n,exits,?_⟩
   rintro ⟨s,i⟩ idx
   have found : e.slots[i]? = some s := List.mem_zipIdx_iff_getElem?.mp idx
   obtain ⟨typed,roots⟩ := slots _ (List.mem_of_getElem? found)
-  rw [lookup.slot] at typed
-  rw [roots_eq (g := declarationEnv p e) (h := env out e plan) lookup rfl] at roots
   refine ⟨typed,roots,homes _ idx,?_⟩
   dsimp only [env]
   by_cases first : i < d.args.length

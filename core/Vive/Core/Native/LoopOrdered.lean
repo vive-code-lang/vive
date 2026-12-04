@@ -144,32 +144,25 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
   return Statement.join "\n" (if b.complete then fitted else
     guarded "laps > 1" (Statement.text "const uint64_t skip = laps - 1;" :: fitted))
 
-/-- Form addresses only after the whole nonempty range fits. Otherwise
-    the checked loop still performs every write up to the first refusal. -/
-private def transferObjects (e : Emitter) (c : ObjectTransfer) (minimum : Nat) : Result Statement := do
+/-- The runtime checks a whole range once and sizes its short transfers in
+    bytes. A refused offer falls through to the original checked loop. -/
+private def transferObjects (e : Emitter) (c : ObjectTransfer) : Result Statement := do
   let i := e.place c.index
   let limit := e.arg c.limit
   let dst := e.place c.destination
-  let width := word c.shape.layout.size
-  let fit := s!"{i} < {limit} && {limit} <= {dst}.len && {limit} <= SIZE_MAX / {width}"
-  let minTest := if minimum ≤ 1 then "" else s!" && {limit} - {i} >= {word minimum}"
+  let args := s!"{i}, {limit}, {word c.shape.layout.size}"
   let finish := [Statement.text s!"{i} = {limit};", go c.finish]
-  let (inputFit,action) ← match c.input with
-    | .copy src =>
-      let src := e.place src
-      let code := Statement.text s!"const uint8_t *src = (const uint8_t *){src}.data + offset;" ::
-        guarded s!"!vv_byte_ranges_overlap(src, count * {width}, dst, count * {width})"
-          (Statement.text s!"vv_copy_disjoint(dst, src, count * {width});" :: finish)
-      pure (s!" && {limit} <= {src}.len",code)
-    | .fill item =>
-      let ty := e.layout.ctype (← e.typeAt item)
-      let code := [Statement.text s!"const {ty} value = {e.place item};",
-          Statement.text "int byte = vv_fill_byte(&value, sizeof value);"] ++
-        guarded "byte >= 0" (Statement.text s!"memset(dst, byte, count * {width});" :: finish)
-      pure ("",code)
-  return Statement.join "\n" (guarded (fit ++ inputFit ++ minTest) ([
-    Statement.text s!"size_t count = (size_t)({limit} - {i}), offset = (size_t)({i} * {width});",
-    Statement.text s!"uint8_t *dst = {dst}.data + offset;"] ++ action))
+  let target := s!"{dst}.data, {dst}.len"
+  match c.input with
+  | .copy source =>
+    let src := e.place source
+    let test := s!"vv_try_copy_range({target}, {src}.data, {src}.len, {args})"
+    return Statement.join "\n" (guarded test finish)
+  | .fill item =>
+    let ty := e.layout.ctype (← e.typeAt item)
+    let test := s!"vv_try_fill_range({target}, &value, {args})"
+    return Statement.join "\n" ([Statement.text ("{ const " ++ ty ++ s!" value = {e.place item};")] ++
+      guarded test finish ++ [Statement.text "}"])
 
 private def windowGuard (e : Emitter) (limit : Arg) (w : Ordered.Window) : String := Id.run do
   let len := e.place w.view ++ ".len"
@@ -322,7 +315,7 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   match plan with
   | .shared region c => pure (preflight e c (GuardedAccess.spanFlag region.header) minimum)
   | .motion region scratch => emitMotion e cleanup mode region scratch
-  | .objects _ transfer _ => transferObjects e transfer minimum
+  | .objects _ transfer _ => transferObjects e transfer
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do
     let code ← variants.toList.zipIdx.mapM fun (c,i) =>

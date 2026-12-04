@@ -19,6 +19,7 @@ structure Inventory (files : Files) where
   projected : Declarations.ofProgram declarations.program=.ok interface_
   checked : Checked
   accepted : check declarations.program=.ok checked
+  root : String := files.texts.head!.1
 
 def discover (files : Files) : Result (Inventory files) :=
   match p : parse files with
@@ -27,7 +28,7 @@ def discover (files : Files) : Result (Inventory files) :=
     | .error e => .error e
     | .ok api => match a : check raw.program with
       | .error e => .error e
-      | .ok checked => .ok ⟨raw,p,api,j,checked,a⟩
+      | .ok checked => .ok ⟨raw,p,api,j,checked,a,files.texts.head!.1⟩
 
 theorem Inventory.admitted (i : Inventory files) : Vive.Compiler.fromFiles files = .ok i.checked := by
   have s := i.parsed
@@ -40,7 +41,26 @@ structure Declaration where
   proc : Proc
   signature : Declarations.Procedure
 
-def Inventory.root (_i : Inventory files) := files.texts.head!.1
+/-- Inspect the exports of an imported module in the same checked environment. -/
+def Inventory.inModule (i : Inventory files) (origin : String) := {i with root:=origin}
+def Inventory.aliases (_i : Inventory files) (file : String) :=
+  (files.names[file]?.toList.flatMap (fun names => names.procedures.toList))
+def Inventory.spelling (i : Inventory files) (proc : Proc) :=
+  let hit := (i.aliases proc.origin).find? (fun p => p.2 == proc.sourceName)
+  (hit.map Prod.fst).getD proc.sourceName
+theorem Inventory.authored (i : Inventory files) (proc : Proc) :
+    i.spelling proc = proc.sourceName ∨ (i.spelling proc,proc.sourceName)∈i.aliases proc.origin := by
+  unfold spelling
+  cases h : (i.aliases proc.origin).find? (fun p => p.2 == proc.sourceName) with
+  | none => exact .inl rfl
+  | some name =>
+    have ok := List.find?_some h
+    have matched : name.2=proc.sourceName := eq_of_beq ok
+    right
+    change (name.1,proc.sourceName)∈i.aliases proc.origin
+    rw [←matched]
+    exact List.mem_of_find?_eq_some h
+
 def Inventory.signature (i : Inventory files) (q : Proc) := i.interface_.procedures.find? (·.name == q.name)
 def Inventory.exports (i : Inventory files) :=
   i.declarations.program.procs.filterMap fun q =>

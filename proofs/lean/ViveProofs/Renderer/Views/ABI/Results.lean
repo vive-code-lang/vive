@@ -37,7 +37,7 @@ private theorem receivedWord {s : Slots} {i : Nat} (live : Typed.Payload rs .wor
     cases found : s[i]? <;> simp [found] at eq
     rw [eq]
 
-private theorem output (sig : Signature q.decl w) (body : WorkerReceipt g q width true c (some (true,raw)) m)
+private theorem output (sig : Signature q.decl w) (body : WorkerReceipt g q vars true c (some (true,raw)) m)
     (valid : j < w.outputs.length) :
     let i := w.inputs.length+j
     raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i) := by
@@ -53,9 +53,9 @@ private theorem output (sig : Signature q.decl w) (body : WorkerReceipt g q widt
     rw [←(Prod.mk.inj (Option.some.inj seen)).2]
     simp [inside,out]
   change raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i)
-  simp [got,field,C.Views.readWord,h.atWord value]
+  simp [got,field,C.Views.readWord,h.atWord value (.inl inside)]
 
-theorem fields_of (sig : Signature q.decl w) (body : WorkerReceipt g q width true c (some (true,raw)) m) :
+theorem fields_of (sig : Signature q.decl w) (body : WorkerReceipt g q vars true c (some (true,raw)) m) :
     Complete w raw ∧ staged w c = some (fields w raw) :=
   ⟨fun _ v => (output sig body v).1,mapValues (fun _ v => (output sig body (List.mem_range.mp v)).2)⟩
 

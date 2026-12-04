@@ -11,17 +11,17 @@ open C.Objects.Group (Saved)
 variable {p : Checked} {u : C.TranslationUnit}
 section
 variable {notes : Core.Typing.Notes} {f g : Member p u} {site : C.Objects.Group.Invocation}
-variable {xs req : List Nat} {y n pc : Nat} (e : Edge f g req site xs y n)
+variable {xs req : List Nat} {ws : List CallWindow} {y n pc : Nat} (e : Edge f g req site xs ws y n)
 
-abbrev invocation (_e : Edge f g req site xs y n) (pc : Nat) :=
-  f.proc.code[pc]? = some (.step (.call g.key.1 [] xs []) y n)
+abbrev invocation (_e : Edge f g req site xs ws y n) (pc : Nat) :=
+  f.proc.code[pc]? = some (.step (.call g.key.1 [] xs ws) y n)
 
-def parent (_e : Edge f g req site xs y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
+def parent (_e : Edge f g req site xs ws y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
   ⟨⟨f.proc,pc,moveArgs s xs⟩,xs,parents,y,n⟩
 
-def saved (e : Edge f g req site xs y n) (c : Cells) : Saved := ⟨f.worker,c,e.plan.map route,site,g.worker.signed⟩
+def saved (e : Edge f g req site xs ws y n) (c : Cells) : Saved := ⟨f.worker,c,e.destinations,site,g.worker.signed⟩
 
-def child (e : Edge f g req site xs y n) (s : Slots) := entrySlots g.proc (Transfers.enter s e.plan)
+def child (e : Edge f g req site xs ws y n) (s : Slots) := entrySlots g.proc (Transfers.enter s e.plan)
 
 end
 
@@ -40,9 +40,9 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
 inductive Stack (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases) (m : Memory) :
     Member p u → Slots → List Machine.Continuation → List Saved → Prop where
   | root : Stack im notes policy base m im.top start [] []
-  | push (e : Edge f g (alignments im.all) inv xs y n) (at_ : invocation e pc) (permitted : e.permits pc)
+  | push (e : Edge f g (alignments im.all) inv xs ws y n) (at_ : invocation e pc) (permitted : e.permits pc)
       (before : Current im notes policy base m f start pc s c ls)
-      (open_ : prepareCall s xs [] = .ok (some (Transfers.enter s e.plan,parents)))
+      (open_ : prepareCall s xs ws = .ok (some (Transfers.enter s e.plan,parents)))
       (prev : Stack im notes policy base m f start ks ls) :
       Stack im notes policy base m g (child e s) (parent e pc s parents :: ks) (saved e c :: ls)
 

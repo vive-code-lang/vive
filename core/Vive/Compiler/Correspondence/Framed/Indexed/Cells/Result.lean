@@ -50,9 +50,10 @@ private theorem held {s : Slots} (h : readByteView s src = .ok v) : liveAt s src
   split at h <;> cases h
   exact get
 
-private theorem borrowed (ran : runOp policy slots m (.borrowCell d l.src arg) = .ok out) :
-    ∃ root n, liveAt slots l.src = .ok root ∧ readArg slots arg = .ok n ∧
-      Reads (.resident d) l m root n.toNat slots out := by
+theorem borrowed (ran : runOp policy slots m (.borrowCell d src arg) = .ok out) :
+    ∃ root n, liveAt slots src = .ok root ∧ readArg slots arg = .ok n ∧
+      ((∃ v, resident root n.toNat = some v ∧ out = ⟨true,slots.set! d (some (.reference v)),m⟩) ∨
+        ((¬∃ v, resident root n.toNat = some v) ∧ out = ⟨false,slots,m⟩)) := by
   obtain ⟨n,pos,h⟩ := Result.bind_ok ran
   obtain ⟨r,src,h⟩ := Result.bind_ok h
   have select : (match resident r n.toNat with
@@ -64,8 +65,8 @@ private theorem borrowed (ran : runOp policy slots m (.borrowCell d l.src arg) =
     all_goals split <;> simp_all only [Except.ok.injEq]
   refine ⟨r,n,src,pos,?_⟩
   cases at_ : resident r n.toNat with
-  | some v => rw [at_] at select; exact .inl ⟨v,at_,select.symm⟩
-  | none => rw [at_] at select; exact .inr ⟨by simp [Found,Selects,at_],select.symm⟩
+  | some v => rw [at_] at select; exact .inl ⟨v,rfl,select.symm⟩
+  | none => rw [at_] at select; exact .inr ⟨by simp,select.symm⟩
 
 private theorem descriptor (ok : Composition.HostOperands rs row (.get l.dst l.src arg))
     (state : Composition.Matches rs args row slots) (ran : runOp policy slots m (.host (.get l.dst l.src arg)) = .ok out) :

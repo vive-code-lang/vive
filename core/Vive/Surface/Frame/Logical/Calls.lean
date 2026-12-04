@@ -21,14 +21,34 @@ theorem forward (limit : Nat) (take : Nat → Bool) (i : Nat) : i ≤ through li
 termination_by limit-i
 decreasing_by simp_all; omega
 
-/-- A literal static list can span physical lines. Leave its rows
-    intact for the family reader, including apparent calls in a row. -/
-@[inline] def literalPrefix (head next : Token) (binder bracket : Option Token) :=
-  head.text == "static" && next.text == "for" &&
-    (binder.any (·.text == "(") || bracket.any (·.text == "["))
+@[inline] def loopHead (head : Token) (next : Option Token) :=
+  head.text == "static" && next.any (·.text == "for")
+
+@[inline] def literalSource (marker source : Option Token) :=
+  marker.any (·.text == "in") && source.any (·.text == "[")
+
+def afterBinder (rest : List Token) :=
+  let tail := rest.drop 2
+  if rest[1]?.any (fun (t : Token) => t.text == "(") then
+    (tail.dropWhile (·.text != ")")).drop 1
+  else tail
+
+/-- The declaration source follows a scalar binder or the closing tuple
+    delimiter. Only a bracketed source can continue over physical rows. -/
+def literalHeader (head : Token) (rest : List Token) :=
+  loopHead head rest[0]? &&
+    let tail := afterBinder rest
+    literalSource tail[0]? tail[1]?
+
+def afterBinderAt (ts : Array Token) (i : Nat) :=
+  if ts[i+2]?.any (fun (t : Token) => t.text == "(") then
+    through ts.size (fun j => ts[j]!.text != ")") (i+3) + 1
+  else i+3
 
 def literal (ts : Array Token) (i : Nat) :=
-  literalPrefix ts[i]! ts[i+1]! ts[i+2]? ts[i+4]?
+  loopHead ts[i]! ts[i+1]? &&
+    let j := afterBinderAt ts i
+    literalSource ts[j]? ts[j+1]?
 
 def beforeClose (ts : Array Token) (i : Nat) := ts[i]!.text != "]"
 def sameLine (ts : Array Token) (i j : Nat) := ts[j]!.line == ts[i]!.line

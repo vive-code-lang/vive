@@ -8,6 +8,7 @@ open C.Objects.Machine (Code)
 def RealType (w : Code) (name : String) : Kind → Prop
   | .number k => C.Objects.Storage.named name = some k
   | .view _ => name = "vv_bytes" ∨ name = "vv_mutbytes"
+  | .slice _ => name = "vv_slice"
   | .object s => ABI.Physical w.registry name s
   | .reference s => ∃ ty, w.references.lookup name = some ty ∧ ABI.Physical w.registry ty s
   | .other => False
@@ -15,6 +16,7 @@ def RealType (w : Code) (name : String) : Kind → Prop
 def readType (w : Code) (name : String) : (k : Kind) → Option (PLift (RealType w name k))
   | .number k => if h : C.Objects.Storage.named name = some k then some ⟨h⟩ else none
   | .view _ => if h : name = "vv_bytes" ∨ name = "vv_mutbytes" then some ⟨h⟩ else none
+  | .slice _ => if h : name = "vv_slice" then some ⟨h⟩ else none
   | .object s => ABI.physical w.registry name s
   | .reference s => match h : w.references.lookup name with
     | none => none

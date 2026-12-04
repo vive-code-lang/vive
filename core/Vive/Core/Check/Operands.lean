@@ -122,6 +122,39 @@ def Check.typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat :=
     expectTy slot ty
     return i
 
+/-- The typed lookup tests the type of the same first slot selected by
+    the ordinary lookup, even if another slot has the same name. -/
+theorem Check.typedSlot_iff (d : Proc) (name : String) (ty : Ty) (i : Nat) :
+    typedSlot d name ty = .ok i ↔ slotIndex d name = .ok i ∧ (slotAt d i).ty = ty := by
+  let missing := fun _ : Nat => (throw s!"unknown slot '{name}'" : Result Nat)
+  let check := fun (k : Nat) (slot : Slot) => do expectTy slot ty; return k
+  let get := fun (k : Nat) (_ : Slot) => (pure k : Result Nat)
+  have found (xs : List Slot) (k : Nat) (eq : d.slots.drop k = xs) :
+      withNamedSlot.search name check xs k missing = .ok i ↔
+        withNamedSlot.search name get xs k missing = .ok i ∧ (slotAt d i).ty = ty := by
+    induction xs generalizing k with
+    | nil => simp [withNamedSlot.search,missing,throw]
+    | cons s xs ih =>
+      by_cases same : s.name == name
+      · have at_ : d.slots[k]? = some s := by
+          have z := congrArg (fun (ys : List Slot) => ys[0]?) eq
+          simpa using z
+        have selected : slotAt d k = s := by simp [slotAt_spec,getElem!_def,at_]
+        simp only [withNamedSlot.search,same,↓reduceIte,check,get]
+        by_cases typed : s.ty = ty
+        · simp [expectTy,typed,pure,Except.pure,bind,Except.bind]
+          rintro rfl
+          rw [selected,typed]
+        · simp [expectTy,typed,pure,Except.pure,bind,Except.bind,throw]
+          rintro rfl
+          rw [selected]
+          exact typed
+      · have tail_ : d.slots.drop (k+1) = xs := by rw [←List.drop_drop,eq]; rfl
+        simpa only [withNamedSlot.search,if_neg same] using ih (k+1) tail_
+  unfold typedSlot slotIndex withNamedSlot
+  rw [search_append,search_append]
+  exact found d.slots 0 (by simp)
+
 theorem Check.typedSlot_found (ok : typedSlot d name ty = .ok i) : ∃ s, d.slots[i]? = some s ∧ s.ty = ty := by
   obtain ⟨j,s,cell,read⟩ := named_found ok
   simp only [expectTy] at read

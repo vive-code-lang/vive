@@ -1,7 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Catalog.ResidentSort
+import ViveProofs.Libraries.Authored.Catalog.ViewSort
+import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
 import ViveProofs.Libraries.Authored.Catalog.SliceSearch
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.ByteFields
 import ViveProofs.Libraries.Authored.LinkedKeys.Loop
 import ViveProofs.Libraries.Authored.Catalog.LinkedTransfer
 import ViveProofs.Libraries.Authored.Catalog.LinkedExtract
@@ -36,10 +40,12 @@ private def families : List Registry :=
    Catalog.LinkedRemoval.registry,
    Catalog.LinkedSequence.registry,
    Catalog.LinkedExtract.registry,
-   Catalog.LinkedTransfer.registry]
+   Catalog.LinkedTransfer.registry,
+   Catalog.ByteFields.registry]
 
 def declared (rs : List Record) : Registry := fun name types =>
-  let group := Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
+  let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
+    Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
   group.findSome? (fun family => family name types)
 def registry : Registry := declared []
 def Inventory.rules (lib : Inventory files) := declared lib.checked.records

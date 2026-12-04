@@ -49,6 +49,16 @@ theorem Available.next (ready : Available d p cfg policy t s) (step : take d p c
   have ne : j ≠ k := fun h => unused (h ▸ mem)
   simp [f,ne]
 
+theorem Available.all (ready : Available d p cfg policy t s) (ticks : List Nat) (vote : Nat → Activation → Bool) :
+    ∃ u v, Hosted.run d p cfg policy t s ticks vote = .ok (u,v) := by
+  induction ticks generalizing t s with
+  | nil => exact ⟨_,_,rfl⟩
+  | cons i ts ih =>
+    obtain ⟨u,v,one⟩ := ready.now i (record i t (vote i) (fun _ => true))
+    obtain ⟨x,y,more⟩ := ih (ready.next one)
+    rw [recorded] at one
+    exact ⟨x,y,by rw [Hosted.run,one]; exact more⟩
+
 /-- Per-turn progress under every ordinary host policy implies
     progress under a stream of grants even if the schedule
     revisits both the timestamp and the identical activation. -/

@@ -175,6 +175,7 @@ run_cmd do
   let provider := dir ++ "resources/count-iteration/preserved/provider.vive"
   let snap ← ViveProofs.Supplied.Snapshot.load path provider
   let cert ← IO.ofExcept (Resources.certify snap "run")
+  let _ ← IO.ofExcept cert.protocol
   let source := Clients.Text.capture snap
   let changed := source.library.texts.map fun (p,t) => (p,t.replace "vloop_close" "other_close")
   let replacement : Resources.Text := .client {source with library.texts := changed}

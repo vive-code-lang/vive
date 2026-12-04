@@ -17,7 +17,7 @@ def Written (g : Rules) (form : Rule) (words : List String) :=
 
 namespace Written
 
-private theorem join (h : Each Spells xs ts) (k : Each Spells ys us) : Each Spells (xs ++ ys) (ts ++ us) := by
+theorem join (h : Each Spells xs ts) (k : Each Spells ys us) : Each Spells (xs ++ ys) (ts ++ us) := by
   induction h with
   | nil => exact k
   | cons x _ ih => exact .cons x ih

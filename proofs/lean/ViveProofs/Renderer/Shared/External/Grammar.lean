@@ -93,8 +93,8 @@ private theorem together (ports : args.mapM (Foreign.Parser.operand params local
     · exact stage ports (last _ member).2
     · exact stage ports (first _ member).2
 
-theorem parsed (read : Foreign.Parser.read text = some h) : Shape h := by
-  unfold Foreign.Parser.read at read
+theorem parsedWith (read : Foreign.Parser.readWith head decode text = some (params,h)) : Shape h := by
+  unfold Foreign.Parser.readWith at read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   split at read <;> try contradiction
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
@@ -103,6 +103,7 @@ theorem parsed (read : Foreign.Parser.read text = some h) : Shape h := by
   split at read <;> try contradiction
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   split at read <;> try contradiction
+  obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
@@ -115,6 +116,10 @@ theorem parsed (read : Foreign.Parser.read text = some h) : Shape h := by
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   cases read
   exact together ports good bad
+
+theorem parsed (read : Foreign.Parser.read text = some h) : Shape h := by
+  obtain ⟨⟨params,body⟩,parsed,rfl⟩ := Option.map_eq_some'.mp read
+  exact parsedWith parsed
 
 theorem resolved (read : Foreign.resolve texts name = some h) : Shape h := by
   obtain ⟨_,_,read⟩ := List.exists_of_findSome?_eq_some read

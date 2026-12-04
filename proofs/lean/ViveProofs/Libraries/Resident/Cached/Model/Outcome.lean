@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Resident.Cached.Strategy
 import ViveProofs.Libraries.Resident.Cached.Model.Replies
 import ViveProofs.Libraries.Resident.Cached.Installing.Code
 
@@ -7,6 +8,7 @@ namespace ViveProofs.Libraries.Resident.Cached
 open Vive.Core Reference Library IndexedSort
 
 structure Hooks where
+  strategy : Planner.Kind
   projection : StructuralKeys.Plan
   method_ : KeySpec
   settle : SettleSpec
@@ -42,11 +44,11 @@ inductive Outcome (w : Window) (h : Hooks) (settlement : Bool) (pol : RunPolicy)
       Outcome w h settlement pol m false w.initial (Stable.Scratch.deny m)
   | projection (input : Scanned w h pol m false keys t) (clean : Retired settlement h w.n keys t ok next_) :
       Outcome w h settlement pol m false w.initial next_
-  | planning (input : Scanned w h pol m true keys t) (plan : Plan.Calculation input.rows pol t none u)
+  | planning (input : Scanned w h pol m true keys t) (plan : Planner.Computed h.strategy input.rows pol t none u)
       (clean : Retired settlement h w.n keys u ok next_) : Outcome w h settlement pol m false w.initial next_
-  | declined (input : Scanned w h pol m true keys t) (plan : Plan.Calculation input.rows pol t (some p) u)
+  | declined (input : Scanned w h pol m true keys t) (plan : Planner.Computed h.strategy input.rows pol t (some p) u)
       (clean : Retired settlement h w.n keys u false next_) : Outcome w h settlement pol m false w.initial (p.retire next_)
-  | sorted (input : Scanned w h pol m true keys t) (plan : Plan.Calculation input.rows pol t (some p) u)
+  | sorted (input : Scanned w h pol m true keys t) (plan : Planner.Computed h.strategy input.rows pol t (some p) u)
       (clean : Retired settlement h w.n keys u true next_) (order : Installing.placed w ys p) :
       Outcome w h settlement pol m true ys (p.retire next_)
 

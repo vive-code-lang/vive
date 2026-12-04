@@ -7,7 +7,7 @@ import ViveProofs.Renderer.Views.Active
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Call (Site Route)
-variable {p : Checked} {texts : List String} {f g : Member p texts}
+variable {p : Checked} {texts : List String} {f : Member p texts} {g : Endpoint p}
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {yes no : Nat}
 variable {s : Reference.Slots} {w : CallWindow} {j : Nat}
 
@@ -22,10 +22,7 @@ theorem windows (typed : Core.Typing.WellTyped p root notes) (state : Typed.Acti
 
 variable (b : Bridge f g site xs ws yes no)
 
-theorem size : b.plan.length = g.worker.params.length := by
-  have hs := congrArg List.length g.layout.2.1
-  rw [List.length_map,List.length_map] at hs
-  exact b.layout.size.trans (b.arity.trans hs)
+theorem size : b.plan.length = g.params.length := b.layout.size.trans (b.arity.trans g.arity)
 
 theorem indexed (a : b.plan[j]? = some x) (r : b.routes[j]? = some t) :
     (b.plan.zip b.routes)[j]? = some (x,t) := by
