@@ -46,6 +46,14 @@ theorem backing (path : Sequence j 0 j.count.toNat m heap) : Holds j m := by
     simpa using visited path (Nat.zero_le k.toNat) (by simpa using inside)
   exact ⟨fun k h => (seen k h).1,fun k h => (seen k h).2⟩
 
+theorem copied (bytes : j.copy m = some payload) (separate : j.disjoint) (code : C.Copying.Checked header) (initial : Mirror bases m flat) :
+    ∃ updated, (C.Copying.read header).map (·.bytes (2^64-1) j.count.toNat (j.input.address bases).toNat (j.output.address bases).toNat flat) =
+      some updated ∧ Mirror bases payload.heap updated := by
+  have apart : Apart j := by intro a b x y; simpa only [Job.disjoint,x,y] using separate
+  obtain ⟨state,updated,copy,library,mirror⟩ := linked code initial (backing (Job.transferred bytes)) apart
+  cases Option.some.inj (bytes.symm.trans copy)
+  exact ⟨updated,library,mirror⟩
+
 theorem native (ran : p.perform j w f = some out) (code : C.Copying.Checked header) (initial : Mirror bases f.heap flat) :
     ∃ updated, (C.Copying.read header).map (·.bytes (2^64-1) j.count.toNat (j.input.address bases).toNat (j.output.address bases).toNat flat) =
       some updated ∧ Mirror bases out.heap updated := by
@@ -54,9 +62,6 @@ theorem native (ran : p.perform j w f = some out) (code : C.Copying.Checked head
   obtain ⟨slots,_,eq⟩ := Option.bind_eq_some.mp rest
   cases Option.some.inj eq
   have separate : j.disjoint := by unfold guard at ok; split at ok <;> first | assumption | contradiction
-  have apart : Apart j := by intro a b x y; simpa only [Job.disjoint,x,y] using separate
-  obtain ⟨state,updated,copy,library,mirror⟩ := linked code initial (backing (Job.transferred bytes)) apart
-  cases Option.some.inj (bytes.symm.trans copy)
-  exact ⟨updated,library,mirror⟩
+  exact copied bytes separate code initial
 
 end ViveProofs.Renderer.Views.ByteCopy

@@ -13,6 +13,9 @@ def prepare (t : Locals) (cap : Option UInt64) := {t with capture := cap.elim t.
 
 def receive (t : Locals) (v : Reply) := {prepare t v.captured with sample := atom v.value}
 
+def bounded (p : Plan) (cap : Option UInt64) :=
+  p.guard_.bound.all (fun (_,bound) => cap.any (· ≤ bound))
+
 def Access (p : Plan) (v : Option UInt64) := p.binding.captured.isSome = v.isSome
 
 include a in

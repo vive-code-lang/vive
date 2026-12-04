@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Copying.Ordered
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Views.Positions
-import ViveProofs.Renderer.Views.Copy.Native
+import ViveProofs.Renderer.Views.Mapping.Native
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
@@ -91,6 +91,12 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     establishes the input count and output capacity. The scalar
     labels produce the same bytes in either byte order, including
     writes that precede a helper or value-range refusal.
+    [Known word facts](Views/Mapping/Bound.lean) propagate the
+    field width and preheader constraints through the actual C
+    helper to justify omitted result checks and narrow shifts.
+    A zero XOR mask makes the helper an identity. The selected
+    [shortcut](Views/Mapping/Replay.lean) converts each element to
+    the destination byte order or copies a disjoint byte range.
     A helper can also [compare two ranges](Views/Scan/Order.lean)
     with `memcmp`. Its first unequal unsigned byte pair determines
     the sign, and the enclosing caller receives the same parameter
