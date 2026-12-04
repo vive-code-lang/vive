@@ -125,6 +125,12 @@ private def relocation (ts : Tokens) : Option (Block × Tokens) :=
   | .name "if" :: _ => (Relocate.Whole.parse ts).map fun (p,rest) => (.memmove p,rest)
   | _ => none
 
+private def transfer (ts : Tokens) : Option (Block × Tokens) := do
+  let simple := Copy.parse ts
+  if let some (p,rest) := Mapping.Parser.parse ts then
+    if simple.isNone || p.binding.captured.isSome then return (.mapping p,rest)
+  simple.map fun (p,rest) => (.copying p,rest)
+
 private def block : Tokens → Option (Block × Tokens)
   | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
     let (target,rest) ← Scalar.Parser.jump ts
@@ -139,8 +145,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
-    if let some (p,tail) := Copy.parse ts then return (.copying p,tail)
-    if let some (p,tail) := Mapping.Parser.parse ts then return (.mapping p,tail)
+    if let some code := transfer ts then return code
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)

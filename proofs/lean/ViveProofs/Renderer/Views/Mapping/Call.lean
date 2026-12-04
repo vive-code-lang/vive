@@ -70,4 +70,8 @@ theorem present {v : Reply} (got : (c.method.apply x j.cap).result = some v) : A
   obtain ⟨r,_,rfl⟩ := Option.map_eq_some'.mp got
   simpa [Access,exchange] using accesses a
 
+theorem byValue (v : Reply) (got : (c.method.apply x j.cap).result = some v) (plain : c.method.first=false) : v.value = x := by
+  obtain ⟨r,_,rfl⟩ := Option.map_eq_some'.mp got
+  simp [exchange,returned,plain]
+
 end ViveProofs.Renderer.Views.Mapping
