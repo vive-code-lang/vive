@@ -18,6 +18,7 @@ structure Export where
   host : Bool := true
   entryRanges : List WordContract := []
   callSite : Bool := false
+  boundCall : Bool := false
   headerInline : Bool := false
   localBodies : Bool := false
   deriving ToJson, FromJson

@@ -163,7 +163,7 @@ def local_workers(root, images, selectors):
         if key in found or sig["params"] or sig["isMethod"] or sig["nativeLeaf"]:
             raise ValueError(f"{root.path}: native.local needs one concrete procedure for {key}")
         found[key] = dict(name=sig["name"], symbol=member["abi"]["symbol"], host=False,
-                          entryRanges=[], callSite=False, headerInline=False, localBodies=True)
+                          entryRanges=[], callSite=False, boundCall=False, headerInline=False, localBodies=True)
     if missing := selectors - found.keys():
         raise ValueError(f"{root.path}: unknown native.local worker {min(missing)}")
     return [found[key] for key in sorted(found)]
@@ -286,11 +286,13 @@ def build(args, packages, store, work, compiler, compiler_id):
     worker_roots = [] if args.program or args.action == "pack" else local_workers(root, images, workers)
     inline = set(root.inline)
     call_sites = set(root.call_sites)
-    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites)):
+    bound_calls = set(root.bound_calls)
+    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites), ("bound_calls", bound_calls)):
         if unknown := symbols.difference(root.exports.values()):
             raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
                 "callSite": not args.program and symbol in call_sites,
+                "boundCall": not args.program and symbol in bound_calls,
                 "headerInline": not args.program and symbol in inline,
                 "localBodies": not args.program and symbol in local}
                for name, symbol in sorted(entries.items())]
@@ -300,7 +302,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
-                    "entryRanges": [], "callSite": False, "headerInline": False, "localBodies": False}
+                    "entryRanges": [], "callSite": False, "boundCall": False, "headerInline": False, "localBodies": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
@@ -563,6 +565,8 @@ def build(args, packages, store, work, compiler, compiler_id):
             if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
                 public = [e["symbol"] for e in exports]
                 public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])
+                public.extend(prefix + e["symbol"] for e in exports if e["boundCall"]
+                              for prefix in ("vv_bind_", "vv_run_"))
                 symbols = work / "exports"
                 if apple_target(args.target):
                     symbols.write_text("".join("_" + name + "\n" for name in public))

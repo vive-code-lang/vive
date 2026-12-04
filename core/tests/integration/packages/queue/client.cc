@@ -60,6 +60,41 @@ static void check_bytes(Call &copy) {
     assert(read(8) && out == 11 && bytes[8] == 11);
 }
 
+static void check_bound_calls() {
+    vive::slot_state left, right, notes;
+    vive::bound_call<&vive_append_pair> append;
+    uint64_t out = 0;
+    assert(append.bind(left.get(), notes.get(), right.get(), &out));
+    assert(append(0, 10) && out == 21);
+    uint64_t note;
+    assert(vive_take_note(notes.get(), &note) && note == 10);
+    right.reset();
+    assert(!vive_take_note(right.get(), &out));
+    assert(!append(0, 7) && out == 21);
+    right.reset();
+    assert(append(0, 7) && out == 15);
+
+    uint8_t dst[1], src[8] = {7, 8};
+    vv_obj_Key key{};
+    vive::bound_call<&vive_copy_byte> copy;
+    assert(vive::borrowed::bind(copy, dst, src, &key, &out));
+    assert(copy() && dst[0] == 7);
+    auto relocated = copy;
+    assert(!relocated());
+    key.field_index = 6;
+    assert(!copy() && out == 7 && dst[0] == 7);
+    key.field_index = 1;
+    src[1] = 9;
+    assert(copy() && dst[0] == 9);
+    assert(!copy.bind(src, 1, src, 2, &key, &out));
+    assert(!copy() && out == 9);
+    assert(copy.bind(dst, 1, src, 1, &key, &out) && !copy());
+    key.field_index = 0;
+    assert(copy() && out == 7);
+    copy.reset();
+    assert(!copy());
+}
+
 int main(int argc, char **) {
     vive::call_site<&vive_append_pair> pair;
     vive::call_site<&vive_copy_byte> copy;
@@ -67,6 +102,7 @@ int main(int argc, char **) {
     check_pair(pair);
     check_bytes(vive_copy_byte);
     check_bytes(copy);
+    check_bound_calls();
 
     {
         namespace v = vive::borrowed;

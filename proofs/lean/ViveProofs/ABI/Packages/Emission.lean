@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
+import Vive.Core.Requirements.Closure
 import ViveProofs.Exports.Emission
 
 /-! Recover the complete public definition from a rendered host recipe. -/
@@ -18,16 +19,10 @@ structure HostEmission (r : Recipe) (product : NativeProduct)
   code : product.host?.map (·.code) = some w.code
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? = .ok product.inline?
-  companion : r.callSite → ∃ code header,
-    Native.HostABI.callSite l.toModule q r.roots.head!.2 (Native.Mask.required g)
+  companion : ∀ {form}, form ∈ r.companions → ∃ code header,
+    Native.HostABI.companion form l.toModule q r.roots.head!.2 (Native.Mask.required g)
         (r.entryRanges.map WordContract.invalidInput) = .ok (code,header) ∧
       code ∈ product.unit.definitions
-
-private theorem produced {action : Result α} (done : (some <$> action) = .ok out) :
-    ∃ value, action = .ok value ∧ out = some value := by
-  cases action with
-  | error => contradiction
-  | ok value => cases done; exact ⟨value,rfl,rfl⟩
 
 theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product) :
     ∃ g l q w, HostEmission r product g l q w := by
@@ -41,19 +36,18 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
     obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
-    split at emitted
-    case' isTrue =>
-      obtain ⟨_,made,emitted⟩ := Result.bind_ok emitted
-      obtain ⟨⟨code,header⟩,companion,rfl⟩ := produced made
-  all_goals
+    obtain ⟨extra,made,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
     have present := Exports.wrapper_included l rendered _ (List.mem_cons_self ..)
     refine ⟨g,l,q,w,prepared,selected,built,rfl,present,embedded,?_⟩
-    intro requested
-    first | contradiction | exact ⟨code,header,companion,Exports.wrapper_included l rendered code (by simp)⟩
+    intro form requested
+    obtain ⟨⟨code,header⟩,member,companion⟩ := Requirements.mapM_member made requested
+    have included : code ∈ w.code :: extra.map Prod.fst :=
+      List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,member,rfl⟩)
+    exact ⟨code,header,companion,Exports.wrapper_included l rendered code included⟩
 
 /-- A successful host emission includes the external wrapper as one
 definition of the exact unit used to render the returned text. -/

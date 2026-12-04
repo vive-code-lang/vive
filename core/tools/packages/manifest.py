@@ -22,7 +22,7 @@ def manifest_path(path):
 
 def export_groups(path, entries, native):
     """Expand named procedures and aliases into the ordinary public symbol plan."""
-    placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites")}
+    placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites", "bound_calls")}
     if isinstance(entries, dict):
         return entries, placement
     if not isinstance(entries, list):
@@ -75,6 +75,7 @@ class Package:
     tests: dict = field(default_factory=dict)
     contract: str | None = None
     call_sites: list = field(default_factory=list)
+    bound_calls: list = field(default_factory=list)
     inline: list = field(default_factory=list)
     local: list = field(default_factory=list)
     separate: list = field(default_factory=list)

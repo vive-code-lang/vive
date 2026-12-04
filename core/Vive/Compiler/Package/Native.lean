@@ -86,6 +86,9 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   let unit ← l.render (wrappers := [wrapper.code])
   return some ⟨symbol,l.fpEnvironment,wrapper,unit⟩
 
+def Recipe.companions (recipe : Recipe) : List Native.HostABI.Form :=
+  (if recipe.callSite then [.site] else []) ++ (if recipe.boundCall then [.bound] else [])
+
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) : Result NativeProduct := do
   let (root, symbol) := recipe.roots.head!
@@ -100,12 +103,12 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let invalid := recipe.entryRanges.map WordContract.invalidInput
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
       (invalidInputs := invalid)
-    let site ← if recipe.callSite then
-      some <$> Native.HostABI.callSite l.toModule q symbol concurrent invalid
-      else pure none
-    let typedHeader := site.elim wrapper.typedHeader fun (_,h) => some (wrapper.publicHeader ++ "\n" ++ h)
+    let extra ← recipe.companions.mapM fun form =>
+      Native.HostABI.companion form l.toModule q symbol concurrent invalid
+    let typedHeader := if extra.isEmpty then wrapper.typedHeader
+      else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost?
-    pure (wrapper.code :: (site.map Prod.fst).toList, some {wrapper with typedHeader}, embedded)
+    pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none, none)

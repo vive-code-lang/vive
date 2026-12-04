@@ -1,0 +1,107 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.CSignatures
+
+namespace Vive.Core.Native.HostABI
+
+/-- The C prototype and its optional C++ adapter share the same ordered
+    parameters. A range is a pointer and a count in units of its element. -/
+inductive Parameter where
+  | single (ty name : String)
+  | pointer (ty name : String)
+  | range (elem : String) (index : Nat) (bytes : Bool := false)
+
+def Parameter.c : Parameter → List String
+  | .single ty name | .pointer ty name => [ty ++ name]
+  | .range t i _ => [s!"{t} *p{i}", s!"size_t n{i}"]
+
+private def Parameter.cpp : Parameter → String
+  | .single ty name | .pointer ty name => ty ++ name
+  | .range t i bytes => (if bytes then "detail::bytes" else "std::span") ++ s!"<{t}> p{i}"
+
+private def Parameter.args : Parameter → List String
+  | .single _ name | .pointer _ name => [name]
+  | .range _ i _ => [s!"p{i}.data()", s!"p{i}.size()"]
+
+inductive Form where
+  | ordinary | site | bound
+  deriving BEq
+
+def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (form : Form) :=
+  let formals := params.map Parameter.cpp
+  let (guardName,name,target,formals) := match form with
+    | .bound =>
+      ("VV_BOUND_SPANS_" ++ symbol, "bind", "site.bind", s!"::vive::bound_call<&::{symbol}> &site" :: formals)
+    | .site =>
+      ("VV_SITE_SPANS_" ++ symbol, "call", "site", s!"::vive::call_site<&::{symbol}> &site" :: formals)
+    | .ordinary =>
+      ((if embedded then "VV_INLINE_SPANS_" else "VV_SPANS_") ++ symbol, symbol, "::" ++ symbol, formals)
+  String.intercalate "\n" [
+    s!"#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L && !defined({guardName})",
+    "#define " ++ guardName, "extern \"C++\" {", "#include \"vive_borrowed.h\"",
+    "namespace vive::borrowed {",
+    "VV_BORROWED_INLINE " ++ ret ++ " " ++ name ++ "(" ++ cParameters formals ++ ") {",
+    "  return " ++ target ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.args) ++ ");",
+    "}","} }","#endif",""]
+
+private def Parameter.raw : Parameter → List String
+  | .single _ n | .pointer _ n => [n]
+  | .range _ i _ => [s!"p{i}", s!"n{i}"]
+
+/-- Stable loans and output addresses are separated from by-value operands.
+    A range lives in the frame as the same descriptor the worker accepts. -/
+structure BoundFrame where
+  symbol : String
+  fixed : List Parameter
+  values : List Parameter
+  fields : List String
+  save : List String
+  load : List String
+
+def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : Nat → String) : BoundFrame :=
+  let (values,fixed) := abi.partition (· matches .single ..)
+  let fields := fixed.map fun
+    | .range _ i _ => (s!"{descriptor i} x{i}", s!"x{i}")
+    | .pointer ty n | .single ty n => (ty ++ n, n)
+  { symbol, fixed, values,
+    fields := fields.map fun (decl,_) => decl ++ ";",
+    save := fields.map fun (_,n) => s!"  frame->{n} = {n};",
+    load := fixed.filterMap fun
+      | .pointer ty n => some s!"  {ty}{n} = frame->{n};"
+      | _ => none }
+
+namespace BoundFrame
+
+def tag (b : BoundFrame) := "vv_bound_" ++ b.symbol
+
+def storage (b : BoundFrame) :=
+  "struct " ++ b.tag ++ " { uintptr_t owner; " ++ String.intercalate " " b.fields ++ " };"
+
+def bindSignature (b : BoundFrame) :=
+  "bool vv_bind_" ++ b.symbol ++ "(" ++
+    cParameters (("struct " ++ b.tag ++ " *frame") :: b.fixed.flatMap Parameter.c) ++ ")"
+
+def runSignature (b : BoundFrame) :=
+  "bool vv_run_" ++ b.symbol ++ "(" ++
+    cParameters (("const struct " ++ b.tag ++ " *frame") :: b.values.flatMap Parameter.c) ++ ")"
+
+def header (b : BoundFrame) :=
+  let method := fun (name symbol : String) (params : List Parameter) =>
+    "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ") noexcept {\n" ++
+    "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
+  let ranges := if b.fixed.any (· matches .range ..) then borrowed b.symbol "bool" b.fixed false .bound else ""
+  String.intercalate "\n" [
+    s!"#if defined(__cplusplus) && !defined(VV_BOUND_CALL_{b.symbol})",
+    s!"#define VV_BOUND_CALL_{b.symbol}", "#include \"vive_core.h\"",
+    "extern \"C++\" { namespace vive {",
+    "template<auto Entry> class bound_call;",
+    "namespace detail {", b.storage, "extern \"C\" " ++ b.bindSignature ++ ";",
+    "extern \"C\" " ++ b.runSignature ++ ";", "}",
+    "template<> class bound_call<&" ++ b.symbol ++ "> {",
+    "    detail::" ++ b.tag ++ " frame_{};",
+    "public:", "    void reset() noexcept { frame_.owner = 0; }",
+    method "bind" ("vv_bind_" ++ b.symbol) b.fixed,
+    method "operator()" ("vv_run_" ++ b.symbol) b.values,
+    "};", "} }", "#endif", ranges]
+
+end BoundFrame
+end Vive.Core.Native.HostABI

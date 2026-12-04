@@ -97,7 +97,7 @@ and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
 are complete symbols. A group can contain both procedures and
 aliases. Each procedure and each C symbol must occur only once.
 
-The optional booleans `local`, `inline` and `call_sites` apply to every
+The optional booleans `local`, `inline`, `call_sites` and `bound_calls` apply to every
 symbol in their group, including aliases. The corresponding `[native]`
 symbol lists remain additive. Source placement and authority still come
 from `[native].separate` and `[native].trust`. Group order has no effect
@@ -693,10 +693,49 @@ This option supports flat views, C objects and persistent stores.
 Copied owners, nested host views and arrays of byte descriptors use the
 ordinary API. Measure both forms when addresses change frequently.
 
+### Bind stable storage once
+
+If you control the storage lifetime and the addresses and lengths stay
+fixed for many calls, you can leave them out of the repeated invocation.
+Request a bound call for the same kinds of status exports as a call site.
+
+```toml
+[native]
+bound_calls = ["vive_append_pair"]
+```
+
+```cpp
+vive::slot_state left, right, notes;
+uint64_t total;
+vive::bound_call<&vive_append_pair> append;
+if (!append.bind(left.get(), notes.get(), right.get(), &total)) return false;
+bool ok = append(0, 10);
+```
+
+Read the C signature in two passes. Give `bind` every pointer, including
+output addresses, and each range's element count. Pass the remaining
+by-value inputs to `operator()`. Preserve the original order in each
+group. With `VIVE_CPP_SPANS`, you can pass ranges directly, as in
+`vive::borrowed::bind(copy, dst, input, &key, &value)` followed by
+`copy()`. See the [queue client](../tests/integration/packages/queue/client.cc).
+
+**Keep every bound address and extent valid.** Binding checks ranges,
+including alignment, minimum lengths and separation from the frame.
+It stores the pointers and range descriptors without allocating or
+copying the data. Each call reads current data, checks input values and
+handle state, and uses the ordinary worker and publication rules.
+
+Call `reset()` before releasing or resizing the storage and bind again
+before the next call. The frame cannot detect a moved or resized buffer.
+It refuses calls after a failed bind, after a reset, or at a different
+address. Give each concurrent invocation its own frame and exclusive
+access to its writable storage. If the ranges change often, use
+`call_site` or the ordinary entry.
+
 Lean proves [why shrinking ranges preserves separation](../Vive/Core/ByteRanges/AddressWord.lean)
-and [where both entries enclose the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)
-when the worker requires a cancellation scope. Executing the generated
-C and C++ still depends on the native toolchain and the caller's storage lifetimes.
+and [where each requested entry encloses the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)
+when the worker requires a cancellation scope. These proofs assume
+live host storage and correct execution by the native toolchain.
 
 ## Pin a public promise
 

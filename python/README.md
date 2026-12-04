@@ -201,6 +201,9 @@ runs the wheel's generator during configuration. The default reads the
 source list from a staged directory. Both paths compile the Vive units
 as C11 and link them into the C++ client.
 
+For repeated calls, the same header can [reuse range checks or bind
+stable storage once](../core/design/packages.md#reuse-range-checks-across-c-calls).
+
 ```cmake
 cmake_minimum_required(VERSION 3.19)
 project(packet_client LANGUAGES C CXX)

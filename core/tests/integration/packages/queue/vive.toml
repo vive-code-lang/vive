@@ -15,3 +15,4 @@ copy_byte = "vive_copy_byte"
 
 [native]
 call_sites = ["vive_append_pair", "vive_copy_byte"]
+bound_calls = ["vive_append_pair", "vive_copy_byte"]
