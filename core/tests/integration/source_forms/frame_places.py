@@ -153,6 +153,23 @@ fn entry val n -> out
     run_cases(path, 'entry', work, [(13, 15), (2**64 - 1, 1)])
 
 
+def forwarded_values(work):
+    path = work / 'forward.vive'
+    path.write_text("""places: word
+record Item x:word derive copy forget
+fn add_to(edit total, addend, extra)
+  total = total +% addend +% extra
+fn increment(val x) -> out = x +% 1
+fn combined(val n) -> out
+  total = 4
+  field = Item(7)
+  add_to(.., word(n), field.x)?
+  add_to(.., increment(n)? +% 1, 0)?
+  return total
+""")
+    run_cases(path, 'combined', work, [(1, 15), (2**64 - 1, 11)])
+
+
 def edit_origins(work):
     provider = work / 'counter.vive'
     provider.write_text('fn bump(edit cursor:word) -> next:word\n'
@@ -324,6 +341,7 @@ def main():
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
         edit_origins(work)
+        forwarded_values(work)
         declared_properties(work)
         imported_split(work)
         embedded_markers(work)

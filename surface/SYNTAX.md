@@ -58,6 +58,12 @@ fn pair(?low, val x, ?high) -> low high ! low high
 
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls.py) reads both outputs on each exit.
 
+A standalone logical call such as `add_to(.., word(n), field.x)?`
+forwards matching input names, including their declared modes, then
+evaluates the supplied arguments. A conversion, arithmetic expression or
+nested call selects this form. Use `invoke` to forward a physical frame
+including result places. [Examples](../core/tests/integration/source_forms/frame_places.py)
+
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
 ## Parameter access and writeback
