@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Package.Recipes
+import ViveProofs.Cost.Materialization.Templates
 import ViveProofs.Examples
 import ViveProofs.Expressions
 import ViveProofs.Grammar
@@ -10,6 +11,8 @@ import ViveProofs.Parser.Declarations.Source
     certificates for these snapshots. The kernel checks the theorems
     about every snapshot for which a reader returns a certificate. -/
 open ViveProofs
+
+run_cmd discard <| IO.ofExcept Cost.Materialization.Library.certify
 
 private def grammarCases : IO (Array System.FilePath) := do
   let root : System.FilePath := "../.."
