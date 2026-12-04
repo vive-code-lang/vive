@@ -14,6 +14,7 @@ import ViveProofs.Libraries.Authored.Within
 import ViveProofs.Libraries.Authored.Joining
 import ViveProofs.Libraries.Authored.Decision
 import ViveProofs.Libraries.Authored.Separator
+import ViveProofs.Libraries.Authored.MutableRing
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -337,6 +338,13 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `MutableRing.Family.session` connects each old element and its
+    replacement through the unique vacant bucket of a deque. The final
+    ring preserves its capacity, head, length and all untouched residents.
+    `Collection.Ring.State.bounded` gives the number and uniqueness of
+    visited indexes under arbitrary choices of ends. `State.fixed`
+    preserves both physical run lengths for indexed edits.
 
     `Splitting.Family.session` proves that every returned part is a loan
     of its exact interval between delimiters. The uncapped sequence is
