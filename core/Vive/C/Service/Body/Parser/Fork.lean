@@ -49,9 +49,13 @@ private def capture (t : Trampoline) (vs : Vars) : Parse (Arm × Nat) := fun ts 
   let call : Call := {symbol := t.worker,rows,args,yes := "",no := ""}
   return ((⟨call,t.start⟩,count),tail)
 
+def createCode (name : String) := "pthread_create(&thread, NULL, " ++ name ++ ", &frame)"
+
+def waitCode := "if (pthread_join(thread, NULL)) abort();"
+
 private def creation (name : String) : Parse LaunchMode := fun ts => do
   let some ts := consume "pthread_t thread;" ts | return (.direct,ts)
-  let create := "pthread_create(&thread, NULL, " ++ name ++ ", &frame)"
+  let create := createCode name
   if let some ts := consume ("bool started = !" ++ create ++ ";") ts then return (.fallback,ts)
   let ts ← consume ("if (" ++ create ++ ")") ts
   if let some ts := consume "_Exit(70);" ts then return (.required,ts)
@@ -60,7 +64,7 @@ private def creation (name : String) : Parse LaunchMode := fun ts => do
 
 private def sync (vs : Vars) (mode : LaunchMode) (channel : Bool) (right : Arm) (ts : Tokens) : Option Tokens := do
   let inherit := if channel then "vive_channel_local = frame.channel;" else ""
-  let wait := "if (pthread_join(thread, NULL)) abort();" ++ inherit
+  let wait := waitCode ++ inherit
   let tail ← match mode with
     | .direct => some ts
     | .fallback => consume ("if (started) {" ++ wait ++ "} else {") ts
@@ -75,17 +79,29 @@ private def edges (ts : Tokens) : Option ((String × String) × Tokens) := do
   let (no,ts) ← jump ts
   return ((yes,no),ts)
 
-def forkBlock (helpers : List Trampoline) (vs : Vars) : Parse Block := fun ts => do
+structure ForkParts where
+  site : Fork
+  trampoline : Trampoline
+  declaring : Tokens
+  waiting : Tokens
+
+def forkParts (helpers : List Trampoline) (vs : Vars) : Parse ForkParts := fun ts => do
   let .symbol "{" :: .name frame :: ts := ts | none
   let t ← helpers.find? (·.frame == frame)
   let ((right,pending),ts) ← capture t vs ts
+  let declaring := ts
   let (mode,ts) ← creation t.name ts
   let (left,ts) ← arm vs (← consume "bool left_ok =" ts)
   guard (t.pair == (left.start != .direct))
+  let waiting := ts
   let ts ← sync vs mode t.channel right ts
   let ((both,leftOnly),ts) ← edges (← consume "if (left_ok) {" ts)
   let ((rightOnly,neither),ts) ← edges (← consume "}" ts)
-  let last := Last.fork {left,right,mode,pending,channel := t.channel,both,leftOnly,rightOnly,neither}
-  return (⟨[],last⟩,← consume "}" ts)
+  let site : Fork := {left,right,mode,pending,channel := t.channel,both,leftOnly,rightOnly,neither}
+  return (⟨site,t,declaring,waiting⟩,← consume "}" ts)
+
+def forkBlock (helpers : List Trampoline) (vs : Vars) : Parse Block := fun ts => do
+  let (parts,rest) ← forkParts helpers vs ts
+  return (⟨[],.fork parts.site⟩,rest)
 
 end Vive.C.Service.Body.Parser

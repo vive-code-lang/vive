@@ -72,18 +72,18 @@ private def worker (typed : Bool) (helpers : List Trampoline) (tokens : Tokens) 
   guard (w.vars.all (fun v => Types.supports v.ty))
   return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 
-private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
+def firstFunction (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
   | [] => none
   | tok::rest =>
     if tok == .symbol "}" && level == 1 then some ((tok::seen).reverse,rest) else
     let height := if tok == .symbol "{" then level+1 else if tok == .symbol "}" then level-1 else level
-    first height (tok::seen) rest
+    firstFunction height (tok::seen) rest
 
 private def members (typed : Bool) (catalog : Storage.Catalog) : Nat → Tokens → Option (List Function)
   | 0,_ => none
   | n+1,ts => do
     let (helpers,ts) ← trampolines ts.length ts
-    let (fn,rest) ← first 0 [] ts
+    let (fn,rest) ← firstFunction 0 [] ts
     let w := { (← worker typed helpers fn) with catalog }
     if rest.isEmpty then return [w]
     if let some f := forwarding w rest then return [f]
