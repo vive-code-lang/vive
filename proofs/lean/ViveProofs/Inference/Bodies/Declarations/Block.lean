@@ -26,6 +26,7 @@ theorem restoring (shape : Shared allowed a) : Restores allowed a := by
         have val := accept (cfg ▸ note) eq
         rw [←cfg] at val
         exact ⟨_,_,.binding t val (by rw [same.1]; exact fresh_),same.install ..,rfl,install_locals ..⟩
+  | assignment impossible _ => exact impossible.elim
   | transfer =>
     intro c w stop z ds lang hs ty v ns step cfg same map model
     cases model

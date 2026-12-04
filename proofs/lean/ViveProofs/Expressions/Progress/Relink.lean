@@ -93,6 +93,6 @@ end Extends
 
 def transfer (c : Borrowed.Certificate p g name target denials false nominal format) (ok : Extends g dst) :
     Borrowed.Certificate p dst name target denials false nominal format :=
-  ⟨c.symbol,c.members,c.plans,ok.member c.closed c.entry,select_iff.mp (ok.retains (select_iff.mpr c.selected) c.entry.internal),ok.family c.closed⟩
+  ⟨c.symbol,c.members,c.plans,c.reserved,ok.member c.closed c.entry,select_iff.mp (ok.retains (select_iff.mpr c.selected) c.entry.internal),ok.family c.closed⟩
 
 end ViveProofs.Expressions.Progress

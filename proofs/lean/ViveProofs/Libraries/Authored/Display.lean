@@ -69,11 +69,15 @@ def members : Reference.Library.Adapter.Fields Scalar Object → List String
   | .nil => [] | .cons t ts => token t :: members ts
 end
 
+def field (w : FieldWrite) :=
+  s!"write{w.layout.bytes*8}{if w.layout.bigEndian then "be" else "le"}({w.target.name}, {scalar w.offset}, {scalar w.word})"
 def action : Action → String
+  | .write w => field w
   | .drop x => "release("++token x++")"
   | .free s => "free("++s.name++")"
   | .request d status => demand d++(if status then " granted" else " refused")
 def test : Question → String
+  | .writable w => "fits(" ++ field w ++ ")"
   | .cmp f a b => scalar a++" "++op f++" "++scalar b
   | .range s i n | .fits s i n => "inside("++s.name++", "++scalar i++", "++scalar n++")"
   | .has s i => "present("++s.name++", "++scalar i++")"

@@ -1,14 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-family LaneProbe(instruction, wide)
+fragment MaskRegisters()
+  clobber k1
+
+family LaneProbe(instruction, wide, registers)
   private asm proc lanes in width?:word ok = width err =
     target x86_64 cpu.avx512f cpu.avx512cd
-    clobber k1
+    expand registers()
     |> {instruction} ${wide}, %[width]
     target x86_64 cpu.avx2
     | movq $8, %[width]
   end
 
-instantiate LaneProbe(movq, 16)
+instantiate LaneProbe(movq, 16, MaskRegisters)
 
 # A target-only declaration probes the same alternatives without executing asm.
 private asm proc supported in - ok - err -

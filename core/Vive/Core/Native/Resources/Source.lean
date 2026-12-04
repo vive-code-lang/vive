@@ -9,11 +9,6 @@ namespace Vive.Core.Native.Resources
 
 open Vive.C.Resources (Shape Shapes Registry)
 
-def members (records : List Record) (name : String) (args : List Ty) : Option (List Ty) := do
-  let d ← records.find? (·.name == name)
-  guard (d.cases.isEmpty && !d.isHostOwned && d.params.length == args.length)
-  return (d.fieldsAt args).map (·.ty)
-
 private def store (kind : C.Resources.Kind) (name : String) (elem : Shape) :=
   Shape.store kind name (decide (elem ≠ .word)) elem
 
@@ -25,8 +20,12 @@ def describe (rs : List Record) (ctype : Ty → String) : Nat → Ty → Option 
   | n+1,.slots elem => (describe rs ctype n elem).map (store .slots (ctype elem))
   | n+1,.compact elem => (describe rs ctype n elem).map (store .compact (ctype elem))
   | n+1,.named name args => do
-    let types ← members rs name args
-    return .product (.ofList (← types.mapM (describe rs ctype n)))
+    let d ← rs.find? (·.name == name)
+    guard (!d.isHostOwned && d.params.length == args.length)
+    let row := fun (ts : List Ty) => (ts.mapM (describe rs ctype n)).map (Shape.product ∘ Shapes.ofList)
+    if d.cases.isEmpty then row ((d.fieldsAt args).map (·.ty)) else
+      let cases_ ← (List.range d.cases.length).mapM fun t => row ((d.caseFields args t).map (·.1.ty))
+      return .tagged (.ofList cases_)
   | _,_ => none
 
 structure Checked (r : Registry) (records : List Record) (l : Layout) (ty : Ty) where

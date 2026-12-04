@@ -48,6 +48,12 @@ def Plan.runBy (free : Retire) : Plan → Payload → Option (Payload × Trace)
     let xs ← v.unpack
     let (w,log) ← p.runBy free (← xs[i]?)
     return (Payload.pack (xs.set i w),log)
+  | .branch t offset_ hit miss,v@(.tagged tag start fields) => do
+    if t != tag then return ← miss.runBy free v
+    guard (offset_ = start)
+    let (.aggregate next,log) ← hit.runBy free (.aggregate fields) | none
+    return (.tagged tag start next,log)
+  | .branch ..,_ => none
   | .array n p,v => do
     let xs ← v.unpack
     guard (xs.length = n)

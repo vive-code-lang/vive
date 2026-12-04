@@ -67,12 +67,12 @@ theorem FormedBody.maintains (ok : FormedBody p q plan) (made : Issued q c t) (l
     have inspect := ok.inspectedAt made links here.1 ⟨carried,xs,sent⟩ fetch
     refine (ok.sendingWith made links best here.1 fetch sent _ order ?_).forward
     intro k next edge
-    exact ⟨ok.follows best here.1 fetch _ _ edge,rule.step here.1.legal here.1.view here.2 fetch inspect _ _ edge⟩
+    exact ⟨ok.follows made links best here.1 fetch _ _ edge,rule.step here.1.legal here.1.view here.2 fetch inspect _ _ edge⟩
   have start : ∀ s, c.slots.mapM (Check.entrySlot c.scope.decl) = .ok s → good 0 s := by
     intro s init
     obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
     rw [made.start links.origins init (p:=p) (plan:=plan)]
-    exact ⟨⟨links.graph.entry,by simp [here],ok.2.1,.start⟩,rule.start⟩
+    exact ⟨⟨links.graph.entry,by simp [here],links.initial,.start⟩,rule.start⟩
   exact (made.recorded.trace.establishes holds start hit).2
 
 end ViveProofs.Typing.Producer

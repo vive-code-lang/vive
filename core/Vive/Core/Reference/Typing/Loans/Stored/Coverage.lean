@@ -7,7 +7,7 @@ import Vive.Core.Reference.Typing.Loans.Stored.Parameters
     those slots; other workers can be traversed without it. -/
 namespace Vive.Core.Reference.Typed.Loans.Stored
 open Typing
-open FrameOccupancy.Composition (Inputs)
+open FrameOccupancy.Composition (Inputs layout plain)
 
 def Uses (names : List String) (d : Proc) := ∃ slot ∈ d.slots, tracks names slot.ty
 instance : Decidable (Uses names d) := by unfold Uses; infer_instance
@@ -28,7 +28,8 @@ theorem Needs.empty (h : Needs [] d) : NamedResult d := by
   contradiction
 
 def Sites (names : List String) (p : Checked) (root : String) (n : Notes) (q : CheckedProc) :=
-  ∀ {pc op y z}, Reached p root n q pc → q.code[pc]? = some (.step op y z) → Step names (env p q.decl n.plan) op
+  ∀ {pc op y z}, Reached p root n q pc → q.code[pc]? = some (.step op y z) →
+    ∀ {policy s m out}, runOp policy s m op = .ok out → Step names (env p q.decl n.plan) op
 
 def Valid (names : List String) (p : Checked) (root : String) (n : Notes) := ∀ q, Needs names q.decl → Sites names p root n q
 
@@ -47,7 +48,7 @@ def Code (names : List String) (p : Checked) := ∀ q ∈ p.procs, Needs names q
 instance : Decidable (Code names p) := by unfold Code; infer_instance
 
 theorem Body.sites (all : Body names p q) : Sites names p root n q := by
-  intro pc op y z _ hit
+  intro pc op y z _ hit _ _ _ _ _
   exact all _ (List.mem_of_getElem? (i:=pc) (by simpa using hit))
 
 theorem Code.valid (all : Code names p) (typed : WellTyped p root n) : Valid names p root n :=
@@ -64,9 +65,10 @@ theorem NoInput.bound [Resources] (no : NoInput names d) (inputs : Inputs rs d a
   rw [←CallInventory.value_eq_join,held,no dst (List.mem_of_getElem? formal) mark] at state
   contradiction
 
-/-- Use a family of declared records with direct reader fields
-    when the graph consumes a stored reader. -/
-def candidates (p : Checked) := (p.records.filter fun r => r.fields.any (fun f => readType f.ty)).map Record.name
+/-- Single-anchor records whose layout can store a reader. Inspect
+    nested fields as well as the direct members of a variant. -/
+def candidates (p : Checked) :=
+  (p.records.filter fun r => r.anchor.isSome && !plain p.records (layout p.records (.named r.name (r.params.map Ty.var)))).map Record.name
 
 def family (p : Checked) := if DirectCode p then [] else candidates p
 

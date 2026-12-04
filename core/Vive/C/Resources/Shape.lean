@@ -10,6 +10,7 @@ inductive Shape where
   | word
   | owner
   | product (members : Shapes)
+  | tagged (cases : Shapes)
   | array (count : Nat) (elem : Shape)
   | store (kind : Kind) (elemType : String) (visited : Bool) (elem : Shape)
   deriving Repr,DecidableEq,Inhabited
@@ -30,5 +31,16 @@ def Shapes.ofList : List Shape → Shapes
 
 @[simp] theorem Shapes.roundtrip (xs : List Shape) : (Shapes.ofList xs).toList = xs := by
   induction xs <;> simp_all [ofList,toList]
+
+def Shape.width : Shape → Nat
+  | .product fields => fields.toList.length
+  | _ => 0
+
+def offset (before : List Shape) := (before.map Shape.width).sum
+
+def discriminant (types : Shapes) :=
+  if types.toList.length ≤ 256 then "uint8_t"
+  else if types.toList.length ≤ 65536 then "uint16_t"
+  else "size_t"
 
 end Vive.C.Resources

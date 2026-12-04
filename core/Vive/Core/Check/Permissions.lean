@@ -22,9 +22,28 @@ namespace Admission
 
 def Retains (rs : List Record) (s : Slot) := s.derivedForget.isSome → Requirements.Valid rs .forget s.ty
 
-private theorem resolved (rs : List Record) (s : Slot) : Retains rs (s.resolveUses rs) := by
-  simp only [Retains,Slot.resolveUses]
-  split <;> intro h <;> first | exact h | contradiction
+/-- A local slot stores precisely the structural permission for
+    its resolved type. Scalars use the built-in classification. -/
+def Normalized (rs : List Record) (s : Slot) := s.derivedForget = (s.resolveUses rs).derivedForget
+
+theorem Normalized.retains (h : Normalized rs s) : Retains rs s := by
+  unfold Retains
+  rw [h,Slot.resolveUses]
+  split <;> intro known <;> first | exact known | contradiction
+
+theorem Normalized.forget (h : Normalized rs s) (can : s.canForget) : Requirements.Valid rs .forget s.ty := by
+  rcases Bool.or_eq_true_iff.mp can with derived | ordinary
+  · exact h.retains derived
+  exact Requirements.Valid.forget_extend ordinary
+
+theorem Normalized.forgettable (h : Normalized rs s) (can : s.canForget) : Typing.forgettable s := by
+  have allowed : (s.ty.useParams rs .forget).isSome := h.forget can
+  unfold Typing.forgettable
+  rw [h,Slot.resolveUses]
+  cases ty : s.ty <;> rw [ty] at allowed <;> first | contradiction | rfl | simp [ty,allowed]
+
+theorem Normalized.reorder (h : Check.SameLookup rs ts) (r : Normalized rs s) : Normalized ts s := by
+  simpa only [Normalized,Slot.resolveUses,h.uses] using r
 
 theorem Retains.reorder (h : Check.SameLookup rs ts) (r : Retains rs s) : Retains ts s := by
   intro present
@@ -32,17 +51,17 @@ theorem Retains.reorder (h : Check.SameLookup rs ts) (r : Retains rs s) : Retain
   rw [←h.uses]
   exact r present
 
-private theorem retained_unpool (s : Slot) : Retains rs (unpool s) = Retains rs s := by
+private theorem normalized_unpool (s : Slot) : Normalized rs (unpool s) = Normalized rs s := by
   unfold unpool
   split <;> rfl
 
 private theorem before (d : Proc) :
-    (∀ s ∈ (beforePromising d).slots, Retains rs s) ↔ ∀ s ∈ d.slots, Retains rs s := by
-  simp only [beforePromising,Proc.slots,List.forall_mem_append,List.forall_mem_map,retained_unpool]
+    (∀ s ∈ (beforePromising d).slots, Normalized rs s) ↔ ∀ s ∈ d.slots, Normalized rs s := by
+  simp only [beforePromising,Proc.slots,List.forall_mem_append,List.forall_mem_map,normalized_unpool]
 
 private theorem local_frame {d : Proc} (body_ : d.nativeLeaf = none ∧ d.isMethod = false)
     (h : contract d = declaredContract rs e) (stored : d.locals = declaredLocals rs e) :
-    ∀ s ∈ d.slots, Retains rs s := by
+    ∀ s ∈ d.slots, Normalized rs s := by
   by_cases ext : e.nativeLeaf.isSome || e.isMethod
   · simp only [declaredContract,ext,if_true] at h
     have leaf := congrArg Proc.nativeLeaf h
@@ -53,7 +72,7 @@ private theorem local_frame {d : Proc} (body_ : d.nativeLeaf = none ∧ d.isMeth
   simp only [declaredContract,declaredLocals,if_neg ext] at h stored
   have args : d.args = e.args.map (Slot.resolveUses rs) := congrArg Proc.args h
   simp only [Proc.slots,args,stored,List.forall_mem_append,List.forall_mem_map]
-  exact ⟨fun s _ => resolved rs s,fun s _ => resolved rs s⟩
+  exact ⟨fun _ _ => rfl,fun _ _ => rfl⟩
 
 theorem Origin.Produces.excluded {o : Origin} (ok : o.Produces p c seen checked) (h : q ∈ checked.procs) :
     q.excludesExplicitFault = seen.contains q.decl.name := by
@@ -69,8 +88,8 @@ theorem Origin.Produces.excluded {o : Origin} (ok : o.Produces p c seen checked)
   change q.decl.name = raw.decl.name at name
   rw [leaf,name,rel,←Except.ok.inj out]
 
-theorem Origin.Produces.retains {o : Origin} (ok : o.Produces p c seen checked) (member : q ∈ checked.procs) (body_ : q.LocalBody) :
-    ∀ s ∈ q.decl.slots, Retains checked.records s := by
+theorem Origin.Produces.normalized {o : Origin} (ok : o.Produces p c seen checked) (member : q ∈ checked.procs) (body_ : q.LocalBody) :
+    ∀ s ∈ q.decl.slots, Normalized checked.records s := by
   obtain ⟨_,_,b,hit,f⟩ := ok.frame member
   obtain ⟨initial,_,_,_,_,args,locals⟩ := resolveBody_issued hit
   have keep : frameContract (o.candidate b).decl = frameContract b.decl := Body.elaborate_frame b
@@ -84,7 +103,10 @@ theorem Origin.Produces.retains {o : Origin} (ok : o.Produces p c seen checked) 
   have lookup := Check.declaration_lookup ok.declarations
   have eq : checked.records = o.raw.records := by rw [ok.image,Methods.inherit_records,ByteLiterals.intern_records]
   rw [eq]
-  exact fun s has => Retains.reorder lookup ((before q.decl).mp normalized s has)
+  exact fun s has => Normalized.reorder lookup ((before q.decl).mp normalized s has)
+
+theorem Origin.Produces.retains {o : Origin} (ok : o.Produces p c seen checked) (member : q ∈ checked.procs) (body_ : q.LocalBody) :
+    ∀ s ∈ q.decl.slots, Retains checked.records s := fun s mem => (ok.normalized member body_ s mem).retains
 end Admission
 namespace Requirements
 open Typing

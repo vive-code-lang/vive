@@ -63,7 +63,7 @@ theorem monitor (closed : b.Closed) (service : b.admits oracle)
     rw [Intent.direct (by trivial)]
     cases enabled
     · cases hit
-    · obtain ⟨q,chosen,info⟩ := HostFrame.selected hit
+    · obtain ⟨q,chosen,info⟩ := HostFrame.selected (HostFrame.public_service hit).1
       exact (raised_foreign chosen (HostFrame.leaf info)).symm
   launch := by
     intro g name w

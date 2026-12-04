@@ -52,6 +52,6 @@ theorem leaving (valid : b.Valid r.claims) (fetch : b.Source) (parent : Here b.c
     (ret : b.callee.proc.code[k]? = some (.ret ok)) :
     Here b.caller (b.resume ok) (afterSlots b s out) (returned b store result) :=
   ⟨(valid.after ok (Member.returns_at child.listed ret)).2, resumed valid fetch parent ret (child.outputs ret),
-    restored_objects valid parent child kept⟩
+    restored_objects valid parent child kept, returnedBounds fetch parent⟩
 
 end ViveProofs.Renderer.Floating.Group

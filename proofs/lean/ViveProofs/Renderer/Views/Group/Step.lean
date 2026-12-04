@@ -67,7 +67,7 @@ private theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBl
     (act : Typed.Active p root notes policy f.proc start (if e.ok then y else n) e.slots)
     (history : StagedPath p policy f.proc start (if e.ok then y else n) e.slots)
     (go : src = .ok (Machine.Next.next ⟨f.proc,if e.ok then y else n,e.slots⟩ ks e.mem))
-    (follow : Follows b f.worker.vars m c y n e) : Ordinary cur stack edits src := by
+    (follow : Follows b f.worker.vars m c y n e (some ⟨f.worker.params.length,f.worker.vars⟩)) : Ordinary cur stack edits src := by
   obtain ⟨out,run_,st,change_⟩ := follow
   rw [←same] at run_
   obtain ⟨physical,eval,mark⟩ := Targets.running run_
@@ -82,7 +82,7 @@ private theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBl
 
 include typed in
 private theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
-    (good : atom op) (known : ∀ out, runOp policy s m op = .ok out → Follows b f.worker.vars m c y n out) :
+    (good : atom op) (known : ∀ out, runOp policy s m op = .ok out → Follows b f.worker.vars m c y n out (some ⟨f.worker.params.length,f.worker.vars⟩)) :
     Ordinary cur stack edits := by
   obtain ⟨e,raw,act⟩ := activeStep (m := m) good typed (dispatch im) cur.typed ins
   exact continuing cur stack edits fetch same act (cur.history.op ins raw) (Library.advance_step ins raw) (known e raw)

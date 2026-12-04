@@ -14,7 +14,7 @@ abbrev label := token "NAME" ⋅ literal ":"
 abbrev op := ref "storage-instruction"
 abbrev tail_ := Rule.optional (ref "edges")
 abbrev primitive := ref "storage-value" ⋅ tail_
-abbrev instruction := alt (ref "instruction") (alt (ref "storage-call") (alt (literal "fault") primitive))
+abbrev instruction := alt (ref "instruction") (alt (ref "storage-call") primitive)
 abbrev row := Rule.optional label ⋅ Rule.optional op ⋅ nl
 
 abbrev visible := Rule.optional (alt (literal "private") (literal "policy"))

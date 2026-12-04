@@ -37,10 +37,9 @@ private theorem pair_names {s : Slot} (known : s.productRoots? = some (a,b)) : s
   cases o <;> cases shape
   exact read
 
-theorem Signature.parent (sig : Signature g) (layout : g.slots = g.caller.slots.toArray) (bound : i < g.slots.size)
+theorem RootsMatch.parent (roots : RootsMatch g (g.slot i)) (layout : g.slots = g.caller.slots.toArray)
     (data_ : (g.ty i).isLoan = false) (source : g.roots i = some src) (parent : j ∈ src.roots) :
     j < g.slots.size ∧ (g.ty j).isLoan := by
-  have roots := (sig.declared bound).2
   unfold RootsMatch at roots
   split at roots
   · obtain ⟨⟨a,b⟩,origin,left,right⟩ := roots
@@ -59,6 +58,11 @@ theorem Signature.parent (sig : Signature g) (layout : g.slots = g.caller.slots.
   · have some_ : (g.slot i).origins.isSome := by
       cases named : (g.slot i).origins <;> first | rfl | simp [Env.roots,origins,named] at source
     exact Bool.noConfusion (data_.symm.trans (roots some_).1)
+
+theorem Signature.parent (sig : Signature g) (layout : g.slots = g.caller.slots.toArray) (bound : i < g.slots.size)
+    (data_ : (g.ty i).isLoan = false) (source : g.roots i = some src) (parent : j ∈ src.roots) :
+    j < g.slots.size ∧ (g.ty j).isLoan :=
+  (sig.declared bound).2.parent layout data_ source parent
 
 /-- The source recorded for a live position is its nominal source.
     Both descriptors of a live paired position remain live. -/
@@ -88,6 +92,21 @@ theorem origin_indices {names : List String} {actual : Nat → Nat} (hit : origi
 
 theorem roots_indices (hit : g.roots i = some src) :
     src.roots = (g.slot i).roots.map (g.caller.slots.map (·.name)).idxOf := origin_indices hit
+
+theorem RootsMatch.bound (roots : RootsMatch g (g.slot i)) (layout : g.slots = g.caller.slots.toArray)
+    (source : g.roots i = some src) (parent : j ∈ src.roots) : j < g.slots.size := by
+  by_cases data_ : (g.ty i).isLoan = false
+  · exact (roots.parent layout data_ source parent).1
+  have unscoped : (g.slot i).ty.scopedRoots? g.records = none := by
+    change ¬(g.slot i).ty.isLoan = false at data_
+    cases ty : (g.slot i).ty <;> rw [ty] at data_ <;> first | contradiction | rfl
+  rw [roots_indices source] at parent
+  obtain ⟨name,member,rfl⟩ := List.mem_map.mp parent
+  rw [RootsMatch,unscoped] at roots
+  have some_ : (g.slot i).origins.isSome := by simpa [Env.roots,origins] using show (g.roots i).isSome from by rw [source]; rfl
+  obtain ⟨p,read,_⟩ := (roots some_).2.2.2.2 _ member
+  have all_ : g.caller.slots.find? (·.name == name) = some p := by simp [Proc.slots,List.find?_append,read]
+  simpa [layout] using (List.getElem?_eq_some_iff.mp (byName all_)).1
 
 private theorem occupied_image (v : Option Roots) : occupied (v.elim .live .loan) := by cases v <;> rfl
 

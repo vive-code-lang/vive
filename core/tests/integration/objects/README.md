@@ -46,6 +46,13 @@ result's type from the resident, even when the handler is generic.
 
 ## Native objects
 
+Choose the parameter mode when a procedure changes a record or array.
+In [`mark`](packets.vive), `edit p:Packet` writes to the caller's packet.
+With `val p:Packet`, the procedure would update a private copy. If you
+omit the mode, the native exporter rejects writes that the caller could
+lose. Rebuild object-only dependencies to include inline array writes
+in their published effect summaries.
+
 When a constructor moves a record or variant straight into a fresh result,
 the C worker can build it in the result's storage. The two slots keep
 their own saved-word stacks until the move exchanges them. In

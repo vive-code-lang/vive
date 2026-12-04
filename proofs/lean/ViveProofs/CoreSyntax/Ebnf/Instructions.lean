@@ -17,22 +17,23 @@ private abbrev step := ref "primitive" ⋅ Rule.optional (ref "edges")
 private abbrev views := literal "views" ⋅ name ⋅ ref "view-program"
 private abbrev jump := literal "jump" ⋅ name
 private abbrev branch := literal "branch" ⋅ name ⋅ name
+private abbrev trap := literal "fault"
 private abbrev ret := literal "return" ⋅ Rule.alt (literal "ok") (literal "err")
 
 def instructions : Rules := [("primitive",views),("primitive",ref "system-op"),("primitive",ref "library-op"),("instruction",step),
-  ("instruction",jump),("instruction",branch),("instruction",ret)]
+  ("instruction",jump),("instruction",branch),("instruction",ret),("instruction",trap)]
 
 private theorem word (s : String) : Accepts g (literal s) [s] := literal_iff.mpr rfl
 
 private theorem id_ (ok : Header.Name n) : Accepts g name [n] := name_iff.mpr ⟨_,rfl,ok⟩
 
 theorem control_included (forms : Supplies g instructions)
-    (src : Decode.Control (fun text _ => Header.Name text) ws ins) (shown : ins ≠ .fault) :
+    (src : Decode.Control (fun text _ => Header.Name text) ws ins) :
     Accepts g (ref "instruction") ws := by
   cases src with
   | ok => exact forms "instruction" ret (by simp [instructions]) vocabulary (.seq (word _) (.left (word _)))
   | err => exact forms "instruction" ret (by simp [instructions]) vocabulary (.seq (word _) (.right (word _)))
-  | fault => contradiction
+  | fault => exact forms "instruction" trap (by simp [instructions]) vocabulary (word _)
   | jump ok =>
     exact forms "instruction" jump (by simp [instructions]) vocabulary (.seq (word _) (id_ ok))
   | branch l r =>

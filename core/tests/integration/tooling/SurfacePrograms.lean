@@ -337,6 +337,8 @@ fn probe() -> out:word
       throw (IO.userError s!"accepted invalid static family header 'for {header}'")
   let table := (family.replace "k in Kind" "k in [\n    7,\n  ]").replace "invoke copy 7" "invoke copy k"
   let call := (family.replace "k in Kind" "(op,val_) in [(copy,7)]").replace "invoke copy 7" "invoke {op} {val_}"
+  let columns := ((family.replace "  Red" "  columns value:u8\n  Red 7").replace "k in Kind" "(k,value) in Kind").replace
+    "invoke copy 7" "invoke copy value"
   let named := "fragment\tSet(v)
   out = v
 family\tF(n,v)
@@ -355,7 +357,7 @@ import missing.vive
     */
 // value from the table
     out = v"
-  for source in [family,table,call,named,selected] do
+  for source in [family,table,call,columns,named,selected] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls

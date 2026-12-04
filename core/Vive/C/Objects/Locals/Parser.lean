@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Locals.Pieces
+import Vive.C.Objects.Arrays.Syntax
 
 namespace Vive.C.Objects.Locals
 open Machine (Code)
 open Scalar (Tokens Expr)
 
 inductive Block where
+  | sequence (action : Arrays.Action)
   | flagField (owner offset : Nat) (value : Bool) (next : String)
   | flag (dst : Nat) (v : Bool) (yes : String)
   | build (dst width : Nat) (pieces : List Piece) (yes : String)
@@ -19,6 +21,8 @@ def Block.needs : Block → Option Nat
   | _ => none
 
 def Block.gives (ok : Bool) : Block → Option Nat
+  | .sequence (.window dst ..) | .sequence (.item dst ..) => if ok then some dst else none
+  | .sequence (.exchange ..) => none
   | .copy .. | .build .. | .flag .. | .flagField .. => none
   | .borrow dst .. => some dst
   | .cell dst .. => if ok then some dst else none
@@ -44,18 +48,9 @@ private def assign (c : Code) (ts : Tokens) : Option Block := do
   return .copy dst loc width numeric yes
 
 private def indexed (c : Code) (ts : Tokens) : Option Block := do
-  let .name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: ts := ts | none
-  let (idx,.symbol "<" :: .number limit :: .symbol ")" :: .symbol ")" :: ts) ← operand ts | none
-  let (no,ts) ← Scalar.Parser.jump ts
-  let (dst,.symbol "=" :: .symbol "&" :: .symbol "(" :: .symbol "(" :: .name "const" ::
-      .name ty :: .symbol "*" :: .symbol ")" :: ts) ← exterior ts | none
-  let (base,.symbol ")" :: .symbol "[" :: ts) ← Objects.Parser.field "data" ts | none
-  let (actual,.symbol "]" :: .symbol ";" :: ts) ← operand ts | none
-  let from_ ← source c base
-  let decl ← Declarations.lookup c.registry from_.ty
-  let .array elem n := decl.form | none
-  guard (ty == elem && limit == n && decide (actual = idx))
-  return .cell (← put c dst ty true) from_ idx n (← measure c ty) (← jump ts) no
+  match ← Arrays.Parser.action c ts with
+  | .item dst {source,count := some n,width,..} idx yes no => return .cell dst source idx n width yes no
+  | op => return .sequence op
 
 private def contributor (c : Code) (dst : Nat) (p : Scalar.Place) (t : String) (offset : Nat) : Option Piece := do
   let (slot,v) ← home c p

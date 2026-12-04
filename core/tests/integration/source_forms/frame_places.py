@@ -140,14 +140,17 @@ record Pair len:word capacity:word spare:word
 record Box left:Pair
 fn obtain(take x:word) -> out:word
   out = move x
+fn extend(edit b:Box)
+  b.left.len = b.left.len +% b.left.capacity
 fn project(take b:Box) -> out:word
+  extend(edit b)
   spare = obtain(move b.left.spare)
-  return b.left.len +% b.left.capacity
+  return b.left.len
 fn entry val n -> out
   b = Box(Pair(n,2,9))
   return project(move b)
 """)
-    run_cases(path, 'entry', work, [(13, 15)])
+    run_cases(path, 'entry', work, [(13, 15), (2**64 - 1, 1)])
 
 
 def edit_origins(work):
