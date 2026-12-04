@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Navigation.Document
+import ViveProofs.Diagnostics.Editor.Navigation.Client
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -126,6 +126,13 @@ projection expansion, import renaming and forwarder synthesis.
 `Navigation.source_definition` connects that original syntax tree,
 parsed from the exact client buffer, to the location returned in an
 actual definition reply using the scalar file reader.
+`Navigation.buffer_definition` gives this guarantee for every checked
+variable selected in a standalone protocol transcript, including
+mixed graphs and finite prefixes of a live session. The initial state
+can include a Core provider. `Origins.Mixed.original` proves the
+module's extended names are distinct after physical frame projection,
+and traces the binding back to the original declaration. The reader
+retains each physical companion from its own parse.
 `Bound.separate` excludes synthetic parameters attached to the
 callable’s own site. Forwarding parameters use generated ordinals.
 `Origins.forward` and `Origins.frame_signature` characterize the sites
