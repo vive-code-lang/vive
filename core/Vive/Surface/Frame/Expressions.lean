@@ -599,24 +599,30 @@ structure ResolvedCall where
 
 /-- Method syntax supplies the receiver as the first argument to an ordinary
     procedure. Resolve it before choosing a result context. -/
+def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
+  unless (← get).logical.isSome do return none
+  let [receiver,method] := t.text.splitOn "." | return none
+  let some ty ← placeType receiver | return none
+  if ty == "mutbytes" && method == "write" then return none
+  let bindReceiver := fun target => do
+    let token := {t with text := target}
+    let recv := Expr.name {t with text := receiver}
+    return (← lookupCall token).map fun c => ResolvedCall.mk token (#[recv] ++ args) c
+  let app ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
+  let mut receivers := [app]
+  if let ("ref",[pointee]) := app then
+    receivers := receivers ++ [← liftM (Core.typeApplication pointee)]
+  for (name,_) in receivers do
+    let target ← callTarget (name ++ "_" ++ method)
+    if ← hasCall target then return ← bindReceiver target
+  let calls := (← get).calls
+  let some target ← liftM (calls.boundMember? ty method) | return none
+  bindReceiver target
+
 def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
-  if (← get).logical.isSome then
-    if let [receiver,method] := t.text.splitOn "." then
-      if let some ty ← placeType receiver then
-        if ty == "mutbytes" && method == "write" then return none
-        let (carrier,params) ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
-        let mut receivers := [(carrier,params)]
-        if let ("ref",[pointee]) := (carrier,params) then
-          receivers := receivers ++ [← liftM (Core.typeApplication pointee)]
-        for (name,ps) in receivers do
-          let name ← callTarget (name ++ "_" ++ method)
-          if (← hasCall name) then
-            let target := if ps.isEmpty then name else name ++ "<" ++ String.intercalate "," ps ++ ">"
-            let token := {t with text := target}
-            if let some c ← lookupCall token then
-              let recv := Expr.name {t with text := receiver}
-              return some ⟨token, #[recv] ++ args, c⟩
   let token := {t with text := ← callTarget t.text}
+  if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
+    if let some c ← receiverCall? t args then return some c
   return (← lookupCall token).map fun c => ⟨token, args, c⟩
 
 def expressionCall? : Expr → Compile (Option ResolvedCall)

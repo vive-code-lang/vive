@@ -4,3 +4,8 @@ import "decoder.vive";
 pub fn run(reader:ref<Decoder>, input:bytes) -> value:word {
     return measure(reader, input)?;
 }
+
+pub fn verify(reader:ref<Decoder>, input:bytes, val expected:word) {
+    let weight = reader.weight(input)?;
+    value.eq(weight, expected)?;
+}

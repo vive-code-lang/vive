@@ -46,6 +46,7 @@ name = "host"
 surface = ["host.vive"]
 [exports]
 "host.run" = "vive_run"
+"host.verify" = "vive_verify"
 [native]
 trust = ["contract@1/decoder.vive"]
 """)
@@ -58,7 +59,7 @@ trust = ["contract@1/decoder.vive"]
 def main(work):
     cc = [os.getenv("CC", "cc"), "-std=c11", "-O2", "-I", CORE / "runtime", "-I", work]
     emit = [NATIVE, "export-many", "--interface", work / "interface.json"]
-    host = [*emit, HOST, work, "run", "vive_run"]
+    host = [*emit, HOST, work, "run", "vive_run", "verify", "vive_verify"]
     reject(host, "trust")
     subprocess.run([*host, "--trust-foreign-module", VIEW], check=True)
     subprocess.run([*emit, PLUGIN, work, "direct", "vive_direct"], check=True)
@@ -70,8 +71,8 @@ def main(work):
     client = work / "runner"
     subprocess.run([*cc, "-shared", "-fPIC", work / "vive_scale.c", "-o", plugin], check=True)
     dl = ["-ldl"] if sys.platform.startswith("linux") else []
-    for worker in [work / "vive_run.c", package_host(work)]:
-        subprocess.run([*cc, HERE / "host.c", worker, work / "vive_direct.c", *dl, "-o", client], check=True)
+    for workers in [[work / "vive_run.c", work / "vive_verify.c"], [package_host(work)]]:
+        subprocess.run([*cc, HERE / "host.c", *workers, work / "vive_direct.c", *dl, "-o", client], check=True)
         subprocess.run([client, plugin], check=True)
 
     # A stale interface can have the same nominal name but a different

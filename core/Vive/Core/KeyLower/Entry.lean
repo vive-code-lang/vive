@@ -189,13 +189,9 @@ private theorem expand_after (shape : CloneShape root source d) (plain : (Exclus
       exact map_public spec _ _ _ _
   exact public_inputs (of_mapError made) original
 
-private def mark (s : _root_.Std.HashSet String) (d : Proc) :=
-  if d.isPrivate && (d.nativeLeaf.isNone || d.nativeLeaf matches some (.linked _)) then
-    s.insert d.name else s
-
 private theorem marked (ds : List Proc) (s : _root_.Std.HashSet String) (d : Proc)
     (priv : d.isPrivate) (here : d.nativeLeaf = none) (mem : s.contains d.name ∨ d ∈ ds) :
-    (ds.foldl mark s).contains d.name := by
+    (ds.foldl markPrivate s).contains d.name := by
   induction ds generalizing s with
   | nil => simpa using mem
   | cons p ps ih =>
@@ -203,14 +199,14 @@ private theorem marked (ds : List Proc) (s : _root_.Std.HashSet String) (d : Pro
     apply ih
     rcases mem with got | mem
     · left
-      unfold mark
+      unfold markPrivate
       split <;> split <;> first | exact got | exact _root_.Std.HashSet.mem_insert.mpr (.inr got)
     rcases List.mem_cons.mp mem with rfl | mem
-    · left; simp [mark,priv,here]
+    · left; simp [markPrivate,priv,here]
     · right; exact mem
 
 private theorem published (ds : List Proc) (d : Proc) (mem : d ∈ ds) (leaf : d.nativeLeaf = none) :
-    (if (ds.foldl mark {}).contains d.name then { d with isPrivate := false } else d) =
+    (if (ds.foldl markPrivate {}).contains d.name then { d with isPrivate := false } else d) =
       { d with isPrivate := false } := by
   cases h : d.isPrivate
   · split

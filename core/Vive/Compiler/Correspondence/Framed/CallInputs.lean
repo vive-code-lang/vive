@@ -18,23 +18,25 @@ private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
   let [key, method] := t.text.splitOn "." | return none
   let some ty ← typeOf key | return none
+  if ty == "mutbytes" && method == "write" then return none
   let app ← liftM (Core.typeApplication (ty.splitOn "@").head!)
   let choices ← match app with
     | ("ref", [p]) => do pure [app, ← liftM (Core.typeApplication p)]
     | _ => pure [app]
-  for (record, params) in choices do
-    let member := resolveTarget ctx (record ++ "_" ++ method)
-    let target := if params.isEmpty then member else member ++ "<" ++ ",".intercalate params ++ ">"
-    if let some signature ← liftM (ctx.calls.lookup target) then
+  for (record, _) in choices do
+    let target := resolveTarget ctx (record ++ "_" ++ method)
+    if let some signature := ctx.calls.find? target then
       return some ⟨t,{t with text := target}, signature, some key⟩
-  return none
+  let some target ← liftM (ctx.calls.boundMember? ty method) | return none
+  let signature ← liftM (ctx.calls.lookup target)
+  return signature.map fun c => ⟨t,{t with text := target},c,some key⟩
 
 def callee? (t : Token) : Read (Option Callee) := do
   let ctx ← read
-  if let some member ← member? ctx t then return some member
   let name := resolveTarget ctx t.text
   let signature ← liftM (ctx.calls.lookup name)
-  return signature.map fun c => ⟨t,{t with text := name}, c, none⟩
+  if let some c := signature then return some ⟨t,{t with text := name},c,none⟩
+  member? ctx t
 
 structure Application where
   produce : Option String → Read String

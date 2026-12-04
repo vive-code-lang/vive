@@ -2847,6 +2847,10 @@ For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item
 
 A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
 
+Write `reader.weight(input)?` to pass the place `reader` as the first argument. An explicitly qualified procedure or interface member takes priority. Otherwise Vive looks for a procedure on the receiver type, such as `Decoder_weight`, then for a visible interface that binds this method on the receiver. It infers type arguments from the call, including the receiver, just as for an ordinary procedure.
+
+Use parentheses for a receiver call in statement position. If two interfaces match or the receiver is an unconstrained type parameter, name the interface. An edit or transfer of the receiver still requires a qualified call with an explicit `edit` or `move` argument. [Imported methods and returned loans](../../core/tests/integration/callable/client.vive)
+
 #### Choosing a dynamic implementation
 
 **Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.

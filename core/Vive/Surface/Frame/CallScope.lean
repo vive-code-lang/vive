@@ -5,11 +5,21 @@ import Vive.Source.Visibility
 
 namespace Vive.Surface.Frame
 
-/-- Scope updates share this pair of package lookups. A function field
+/-- Lexical spellings of interface members, indexed by short name.
+    Only declared members participate in receiver lookup. -/
+abbrev MemberNames := Std.HashMap String (List String)
+
+def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames :=
+  match c.frame.member with
+  | none => ns
+  | some id => ns.insert id.name (name :: ns.getD id.name [])
+
+/-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
 structure PackageResolver where
   resolve : String → Option Callable
   hidden : String → Option Source.Line
+  members : Thunk MemberNames
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -23,6 +33,7 @@ structure Callables where
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   package : Option PackageResolver := none
+  members : MemberNames := {}
   associated : Associations := {}
   aliases : List Source.Line := []
   aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
@@ -98,10 +109,6 @@ def resultPlace (s : Callables) (ty : String) (actual : String → String := id)
   else if (s.storageType? ty).any Core.Ty.isLoan then ⟨(ty.splitOn "@").head!, true⟩
   else ⟨reanchor ty actual, false⟩
 
-def withResolver (s : Callables) (resolver : String → Option Callable)
-    (hiddenResolver : String → Option Source.Line := fun _ => none) :=
-  {s with package := some ⟨resolver,hiddenResolver⟩}
-
 private def visible (s : Callables) (c : Callable) : Bool :=
   match s.reachable, c.modulePath with
   | some paths, some path => s.directImports.contains path || paths.get.contains path
@@ -152,13 +159,40 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
       return flat ++ name.drop stem.length
   none
 
+/-- Use the same receiver associations as type inference. Source packages
+    and archives bind a method to its declaring file. Two spellings of
+    one declaration are harmless. Two distinct contracts require a name. -/
+def boundMember? (s : Callables) (ty method : String) : Except String (Option String) := do
+  if s.associated.isEmpty then return none
+  let some type := s.storageType? ty | return none
+  let receiver := type.referent
+  let exact := receiver.spelling
+  let family := match receiver with | .named n _ => n | _ => exact
+  let local_ := s.members.getD method []
+  let imported := s.package.map (fun p => p.members.get.getD method []) |>.getD []
+  let mut found := none
+  for n in local_ ++ imported do
+    let some c := s.find? n | continue
+    let some id := c.frame.member | continue
+    if id.name != method then continue
+    let applies := fun r => s.associated.contains (c.memberKey r) ||
+      (s.package.isNone && s.associated.contains (.group id.protocol r))
+    unless applies exact || (exact != family && applies family) do continue
+    let key := c.memberKey exact
+    if let some (other,prior) := found then
+      if other != key then
+        throw s!"ambiguous method '{method}' on {ty}. Qualify the call with its interface"
+      if prior <= n then continue
+    found := some (key,n)
+  return found.map Prod.snd
+
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
   let (name,args) ← qualifiedApplication target
   (s.find? name).mapM fun c => c.specialize args
 
 def insert (s : Callables) (name : String) (c : Callable) :=
-  {s with own := s.own.insert name c}
+  {s with own := s.own.insert name c, members := s.members.add name c}
 
 def hide (s : Callables) (name : String) (line : Source.Line) :=
   {s with hidden := s.hidden.insert name line}
@@ -188,11 +222,16 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
-    else {s with shared := s.shared.insert (symbol n) c}) scope
+    else
+      let target := symbol n
+      let members := if c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
+        then s.members.add target c else s.members
+      {s with shared := s.shared.insert target c, members}) scope
 
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
-  {s with own := declarations.own, bindings := declarations.bindings,
+  let members := declarations.members.fold (fun (m : MemberNames) k ns => m.insert k (ns ++ m.getD k [])) s.members
+  {s with own := declarations.own, bindings := declarations.bindings, members,
           associated := declarations.associated.fold (fun m k v => m.insert k v) s.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
