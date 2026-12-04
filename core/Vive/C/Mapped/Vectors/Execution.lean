@@ -38,6 +38,17 @@ def Operation.execute (api : Library) (alloc : Allocator) (l : Ledger) (s : Cell
     match answer.published with
     | none => return (⟨no,s⟩,book)
     | some r => return (⟨yes,Body.put s dst (.vector ⟨r,#[]⟩)⟩,book)
+  | .reserve dst count yes no => do
+    let b ← fetch s dst
+    let n ← Body.word s count
+    let delta := n.toNat-b.storage.capacity
+    let answer ← api.reserve (provider alloc l delta) b.storage n
+    let book := account l delta answer
+    match answer.published with
+    | none => return (⟨no,s⟩,book)
+    | some r =>
+      let cells := if answer.request.isSome then Body.put s dst (.vector {b with storage := r}) else s
+      return (⟨yes,cells⟩,book)
   | .capacity dst src next => do
     let b ← fetch s src
     return (⟨next,Body.put s dst (.word b.storage.capacity.toUInt64)⟩,l)

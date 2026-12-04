@@ -21,7 +21,7 @@ def payload (b : Dense) : Payload := .storage b.storage (.ofList (b.values.toLis
 theorem destroys (api : Helpers) (book : Ledger) (b : Dense) (live : b.Valid) :
     (Plan.store .buffer none .done).execute api (payload b) book =
       some (payload ⟨b.storage.cleared,#[]⟩,freeStorage book b.storage.allocation) := by
-  have kind : b.storage.kind = .buffer := by simp [Storage.kind,live.1,Phase.kind]
+  have kind : b.storage.kind = .buffer := by simp [Storage.kind,live.phase,Phase.kind]
   simp [Plan.execute,Plan.follow,payload,kind,Storage.dispose,retire,Storage.atFree,
     Trace.replay,Release.record,Payloads.ofList,guard]
 

@@ -25,6 +25,8 @@ def Echo (cells : Cells) : Option LastWrite → Prop
     b.data[e.index.toNat]? = some (some v) ∧ Body.value cells e.value = some (.word v)
 
 def Needed (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (s : Cells) : Option Block → Prop
+  | some (.owner (.vector (.reserve i size ..))) => ∀ b n, Vive.C.Mapped.Vectors.fetch s i = some b →
+      Body.word s size = some n → Extends policy alloc l b.storage.capacity n
   | some (.owner (.vector (.init _ size ..))) => ∀ n, Body.word s size = some n →
       Agrees policy alloc l .reallocate n
   | some (.owner (.allocate mode _ size ..)) => ∀ n, Body.word s size = some n →
@@ -51,6 +53,7 @@ theorem controlled (fits : Realizable policy) : Compatible policy (policyAllocat
     refine ⟨?_,ih⟩
     unfold Needed
     split
+    · exact fun _ _ _ _ => policy_extends fits
     · exact fun _ _ => policy_agrees fits
     · exact fun _ _ => policy_agrees fits
     · exact policy_agrees fits

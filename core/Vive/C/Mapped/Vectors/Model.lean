@@ -1,50 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Resources.Growth.Results
+import Vive.C.Mapped.Vectors.Storage
 import Vive.C.Resources.Header
 
-/-! A dense word vector records its current allocation, live length, and
-initialized cells. An access outside the live prefix is undefined. -/
+/-! Link the word-vector helper semantics to the selected runtime header. -/
 namespace Vive.C.Mapped.Vectors
 
 open Resources
-
-structure Dense where
-  storage : Storage
-  values : Array UInt64
-  deriving Repr, DecidableEq, Inhabited
-
-def Dense.Valid (b : Dense) :=
-  b.storage.phase = .buffer ∧ b.storage.len = b.values.size ∧ b.storage.readable b.values.size
-
-theorem Dense.Valid.bound {b : Dense} (h : b.Valid) : b.storage.capacity < 2^64 := by
-  obtain ⟨_,_,h⟩ := h
-  simp only [Storage.readable,Bool.and_eq_true,decide_eq_true_eq] at h
-  exact h.1.1.2
-
-theorem Dense.Valid.capacity {b : Dense} (h : b.Valid) : b.storage.len ≤ b.storage.capacity := by
-  obtain ⟨_,_,h⟩ := h
-  simp only [Storage.readable,Bool.and_eq_true,decide_eq_true_eq] at h
-  exact h.1.1.1
-
-theorem Dense.Valid.length {b : Dense} (h : b.Valid) : b.storage.len.toUInt64.toNat = b.values.size :=
-  (Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt h.capacity h.bound)).trans h.2.1
-
-def Dense.push (b : Dense) (value : UInt64) : Dense :=
-  ⟨{b.storage with len := b.storage.len+1},b.values.push value⟩
-
-def Dense.pop (b : Dense) : Dense :=
-  ⟨{b.storage with len := b.storage.len-1},b.values.pop⟩
-
-theorem Dense.Valid.push {b : Dense} (h : b.Valid) (space : b.storage.len < b.storage.capacity) :
-    (b.push x).Valid := by
-  obtain ⟨phase,len,rd⟩ := h
-  simp [Dense.Valid,Dense.push,Storage.readable,phase,len] at *
-  grind
-
-theorem Dense.Valid.pop {b : Dense} (h : b.Valid) : b.pop.Valid := by
-  obtain ⟨phase,len,rd⟩ := h
-  simp [Dense.Valid,Dense.pop,Storage.readable,phase,len] at *
-  grind
 
 structure Library where
   reserve : Growth.Reallocator → Storage → UInt64 → Option Growth.Answer
