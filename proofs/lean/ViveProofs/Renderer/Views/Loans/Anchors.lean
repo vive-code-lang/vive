@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Loans
+import ViveProofs.Renderer.Views.Operands
 
 /-! A local loan retains its original automatic word throughout the physical call frame. Its captured value is read by the caller and by its immutable callees. -/
 namespace ViveProofs.Renderer.Views.Loans
@@ -31,6 +32,7 @@ theorem frozen (ok : stable w k start) : Frozen w k start := by
 structure Bound (w : Worker) (label : String) (s : Slots) (slot home : Nat) (x : UInt64) : Prop where
   local_ : w.params.length ≤ slot
   owns : w.params.length ≤ home
+  primary : home < w.vars.length
   live : readWord s home = some x
   held : Frozen w home label
 
@@ -76,7 +78,7 @@ theorem carry (old : Bound w label s i home x) (same : ¬touched w.vars b home �
     Bound w dst t i home x := by
   obtain ⟨region,where_,frozen⟩ := old.held
   obtain ⟨safe,edge⟩ := frozen label where_ b fetch
-  refine ⟨old.local_,old.owns,?_,⟨region,edge dst next,frozen⟩⟩
+  refine ⟨old.local_,old.owns,old.primary,?_,⟨region,edge dst next,frozen⟩⟩
   simpa [readWord,same safe] using old.live
 
 theorem stay (pins : Pinned w label s) : Pinned w dst s :=
@@ -117,6 +119,6 @@ theorem changed (pins : Pinned w label s) (safe : anchored w b) (action : Update
     obtain ⟨⟨⟨a,c⟩,diff⟩,lock⟩ := safe
     have goal := frozen lock
     simp only [Block.targets,List.mem_singleton] at next
-    exact ⟨a,c,by simpa [readWord,diff] using v,next.symm ▸ goal⟩
+    exact ⟨a,c,word_bound src,by simpa [readWord,diff] using v,next.symm ▸ goal⟩
 
 end ViveProofs.Renderer.Views.Loans

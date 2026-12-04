@@ -500,3 +500,13 @@ run_cmd
   let wrong := prod.unit.definitions.map (·.replace "x1 * x1" "x0 * x1")
   if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
     throwError "accepted the wrong operand in the numerical provider"
+
+run_cmd
+  -- The innermost traversal reuses two outer induction variables
+  -- and their sum while reading and writing overlapping byte ranges.
+  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
+  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a cached index with the wrong induction variable"
