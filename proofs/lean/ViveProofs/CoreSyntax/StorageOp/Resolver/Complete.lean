@@ -18,8 +18,11 @@ def Value (rs : List Record) (s : OperandScope) (words : List String) (op : Op) 
 
 theorem Value.read (h : Value p.records s ws op) : resolveOp p s ws = .ok op := h.elim Numeric.read Physical.read
 
+theorem Value.lexical_on (names : NamesOn s ws) (env : NominalNames rs) (v : Value rs s ws op) : Form ws :=
+  v.elim (Numeric.lexical_on names) (Physical.lexical_on names env)
+
 theorem Value.lexical (names : Names s) (env : NominalNames rs) (v : Value rs s ws op) : Form ws :=
-  v.elim (Numeric.lexical names) (Physical.lexical names env)
+  Value.lexical_on (names.on _) env v
 
 def Meaning (rs : List Record) (s : OperandScope) (words : List String) (op : Op) :=
   Value rs s words op ∨ Generated.Meaning s words op ∨ Imported s words op ∨ Bank s words op

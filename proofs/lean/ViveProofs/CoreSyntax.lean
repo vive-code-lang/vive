@@ -324,6 +324,11 @@ lifts the specification to `Admission.Resolution.code` at every
 position in a prepared body. `Resolver.Projection.blame_iff` names
 the last prohibited write, update or take of a projected argument.
 
+`StorageOp.Resolver.Value.lexical_on` needs lexical names only for
+registers occurring in the input word list. Compiler-created slots
+can share that scope. The `NamesOn` predicate records this restriction
+and `Names.on` obtains it from global name validity.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers

@@ -18,16 +18,20 @@ private theorem roles (fn : IntFn) : Fixed integerOps (spelling fn)
     (if fn.unary then [.place,.integer] else [.place,.integer,.integer]) := by
   cases fn <;> decide
 
-theorem lexical (names : Names s) (read : Meaning s fn out args op) :
+theorem lexical_on (names : NamesOn s (spelling fn::out::args)) (read : Meaning s fn out args op) :
     integerOps.accepts (spelling fn::out::args) := by
   obtain ⟨i,_,_,_,target,_,_,_,_,shape⟩ := read
   apply (roles fn).accepts
   unfold Arguments at shape
   split at shape <;> rename_i arity <;> simp only [arity,Bool.false_eq_true,↓reduceIte]
   · obtain ⟨_,rfl,_,x,_⟩ := shape
-    exact ⟨names _ i target,Input.valid names x,rfl⟩
+    exact ⟨(names.get out) i target,Input.valid_on (names.get _) x,rfl⟩
   · obtain ⟨_,_,rfl,_,_,x,y,_⟩ := shape
-    exact ⟨names _ i target,Input.valid names x,Input.valid names y,rfl⟩
+    exact ⟨(names.get out) i target,Input.valid_on (names.get _) x,Input.valid_on (names.get _) y,rfl⟩
+
+theorem lexical (names : Names s) (read : Meaning s fn out args op) :
+    integerOps.accepts (spelling fn::out::args) :=
+  lexical_on (names.on _) read
 
 theorem syntax_iff (r : Ebnf.StorageOp.Link g) (names : Names s) (fn : IntFn) :
     resolveOp p s (spelling fn::out::args) = .ok op ↔

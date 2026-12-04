@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.StorageOp.Cases
     vocabulary when selected slots have physical place names. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Sparse
 
-theorem lexical (s : Names scope) (data : FieldsNamed rs) : Meaning rs scope ws op → slotOps.accepts ws := by
+theorem lexical_on (s : NamesOn scope ws) (data : FieldsNamed rs) : Meaning rs scope ws op → slotOps.accepts ws := by
   rcases ws with _ | ⟨key,t⟩
   · exact False.elim
   delta Meaning
@@ -18,11 +18,18 @@ theorem lexical (s : Names scope) (data : FieldsNamed rs) : Meaning rs scope ws 
   all_goals simp [Section.accepts,Section.families,slotOps,family,Family.accepts,Family.verbs,
     Fits,Role.valid,Args.one,Args.two,Args.three,Args.four,Ticket,Item,Pair,and_imp]
   all_goals intros
-  all_goals try {apply Exchange.roles (names := s) (data := data); assumption}
+  all_goals try {apply Exchange.roles_on (names := s) (data := data); assumption}
+  all_goals expose_names s
   all_goals repeat' apply And.intro
-  all_goals solve_by_elim [s.typed,s.word,s.visible,s.owned,s.readable,s.ref]
+  all_goals named_operand
+
+theorem lexical (s : Names scope) (data : FieldsNamed rs) : Meaning rs scope ws op → slotOps.accepts ws :=
+  lexical_on (s.on _) data
+
+theorem form_on (names : NamesOn scope ws) (data : FieldsNamed rs) (h : Meaning rs scope ws op) : Form ws :=
+  ⟨slotOps,by simp [sections,moreOps],lexical_on names data h⟩
 
 theorem form (names : Names scope) (data : FieldsNamed rs) (h : Meaning rs scope ws op) : Form ws :=
-  ⟨slotOps,by simp [sections,moreOps],lexical names data h⟩
+  form_on (names.on _) data h
 
 end ViveProofs.CoreSyntax.StorageOp.Sparse
