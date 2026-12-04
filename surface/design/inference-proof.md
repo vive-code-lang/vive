@@ -1227,6 +1227,19 @@ to checking the gathered logical group, given in-bounds indices.
 [Parameter labels](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Primary.lean) ·
 [Shared positions](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Positions.lean)
 
+For ordinary programs, `Representation.source_program` derives
+positive word widths from the actual filesystem load, parsed
+nonempty declarations, and well-founded field dependencies.
+`Contracts.carrier_bounds` then proves that each check has the
+requested edge, representable interval endpoints, and a position
+inside the carrier. Its enclosing tags occur in strictly
+increasing order before that position. `Allocation.placed_checked`
+uses those facts to prove structural acceptance on the gathered
+words whenever the output has the declared carrier width.
+[Source widths](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Positive.lean) ·
+[Contract bounds](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Bounds.lean) ·
+[Physical checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Checked.lean)
+
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on
 the supplied words. On an environment with a certified layout,
