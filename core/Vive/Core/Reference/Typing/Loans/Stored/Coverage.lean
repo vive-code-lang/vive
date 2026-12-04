@@ -66,7 +66,9 @@ theorem NoInput.bound [Resources] (no : NoInput names d) (inputs : Inputs rs d a
 
 /-- Use a family of declared records with direct reader fields
     when the graph consumes a stored reader. -/
-def candidates (p : Checked) := (p.records.filter fun r => r.fields.any (fun f => readType f.ty)).map Record.name
+def readerNames (rs : List Record) := (rs.filter fun r => r.fields.any (fun f => readType f.ty)).map Record.name
+
+abbrev candidates (p : Checked) := readerNames p.records
 
 def family (p : Checked) := if DirectCode p then [] else candidates p
 
