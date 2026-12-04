@@ -20,27 +20,28 @@ class Origin (α : Type) where
   parents : α → List String → List String := fun _ members => members
   scopeKey : α → String → Vive.Surface.Token → String := fun _ _ t => t.text
   parent : α → String → Result Vive.Surface.CheckedFunction
-  check (src : α) (p : Checked) (names : Vive.Compiler.Correspondence.Selection.Names)
+  reader (src : α) (linked : Checked) (names : Vive.Compiler.Correspondence.Selection.Names) :
+    Result (Verifier (program src) × (String → String))
+
+def Origin.check [Origin α] (src : α) (p : Checked) (names : Vive.Compiler.Correspondence.Selection.Names)
     (name target : String) (denials : Denials) (nominal : Bool) (layout : Encoding) (linked : Checked := p) :
-      Result (Borrowed.Certificate (program src) p name target denials false nominal layout)
+    Result (Borrowed.Certificate (Origin.program src) p name target denials false nominal layout) := do
+  let (reader,symbol) ← Origin.reader src linked names
+  Borrowed.verify reader p symbol name target denials false nominal layout
 
 instance : Origin Frontend where
   program := fun f => Borrowed.Program.ofModule f.checked
   parent f name := match f.checked.functions.find? (·.decl.name.text == name) with
     | some fn => .ok fn
     | none => .error s!"missing scope parent '{name}'"
-  check f graph names key target denials nominal layout _ := do
-    let (read,symbol) ← Borrowed.frontendVerifier f names
-    Borrowed.verify read graph symbol key target denials false nominal layout
+  reader f _ names := Borrowed.frontendVerifier f names
 
 instance : Origin Declarations where
   program := Borrowed.Program.catalog
   parent cat name := do
     let some (.value value) ← cat name | throw s!"missing lexical scope parent '{name}'"
     return value.fn
-  check cat graph names key target denials nominal layout _ := Borrowed.verify
-    (Borrowed.catalogVerifier cat) graph
-    (Vive.Compiler.Correspondence.Lexical.physical names) key target denials false nominal layout
+  reader cat _ names := .ok (Borrowed.catalogVerifier cat,physical names)
 
 variable {α : Type} [Origin α]
 

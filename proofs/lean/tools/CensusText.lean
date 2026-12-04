@@ -31,7 +31,7 @@ def Selection.components (s : Selection p k) (read : Result Clients.Sources) (na
   | .error why => throw why
   | .ok front =>
     let cert ← Lexical.Borrowed.certifyComponents front.client front.library s.graph s.names name k front.direct hosted
-    return ⟨front,rfl,p,rfl,s.graph,s.names,s.selected,cert⟩
+    return ⟨⟨front,rfl,p,rfl,s.graph,s.names,s.selected⟩,cert⟩
 
 def Selection.resource (s : Selection p k) (src : Result Resources.Meaning) (name : String) :
     Result (Resources.Translation src (.ok p) name k) := do
@@ -47,7 +47,7 @@ def Selection.manifest (s : Selection p k) (src : Result Packages.Meaning) (name
   | .error why => throw why
   | .ok m =>
     let cert ← m.verify p s.graph s.names name k
-    return ⟨m,rfl,p,rfl,s.graph,s.names,s.selected,cert⟩
+    return ⟨⟨m,rfl,p,rfl,s.graph,s.names,s.selected⟩,cert⟩
 
 structure Claim where
   route : String
