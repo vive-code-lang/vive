@@ -7,7 +7,7 @@ open Vive.Core SSA SSA.Builder
 def initial (cfg : CFG) (tag : Value → α) (i : Nat) := tag (if cfg.entry[i]! then .input i else .vacant)
 
 structure Advances (cfg : CFG) (tag : Value → α) (pc : Nat) (side : Exit) (old new_ : Store α) : Prop where
-  put : ∀ i v, (i,.value v) ∈ changes cfg.effects[pc]! side → new_ i = tag v
+  put : ∀ i v, Selected cfg pc side i v → new_ i = tag v
   copy : ∀ i j, (i,.copy j) ∈ changes cfg.effects[pc]! side → new_ i = old j
   keep : ∀ i, (i < cfg.entry.size → Keeps i (changes cfg.effects[pc]! side)) → new_ i = old i
 
@@ -27,7 +27,7 @@ theorem Gives.declares {path : Routes cfg} {r : Ranked path} (agrees : Agrees r 
   case store write =>
     cases eq
     cases h with | transfer _ update =>
-      rw [ground (r.ordinary write),update.put _ _ write]
+      rw [ground (r.ordinary write.1),update.put _ _ write]
   case copy hit src _ =>
     cases eq
     cases h with | transfer at_ update =>

@@ -1,0 +1,95 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Optimization.Naming.Availability.Paint
+
+/-! Every primitive footprint records an occupied input or the exact status at its successful exit. -/
+namespace ViveProofs.Optimization.Naming.Availability
+open Vive.Core SSA SSA.Builder
+open Vive.Core.Typing
+
+def eval (labels : Value → Bool) (before : Dynamic.Store Bool) : Definition → Bool
+  | .value v => labels v
+  | .copy i => before i
+
+/-- These are the only labels an ordinary instruction can produce. -/
+structure Ordinary (labels : Value → Bool) (pc : Nat) : Prop where
+  vacancy : labels .vacant = false
+  literal : ∀ n, labels (.literal n) = true
+  boolean : ∀ b, labels (.boolean b) = true
+  result : ∀ i, labels (.result pc i true) = true
+
+private def provide (pc : Nat) (op : Vive.Core.Op) (i : Nat) : Definition :=
+  match op with
+  | .set _ (.lit n) => .value (.literal n)
+  | .scalar _ (.boolSet b) => .value (.boolean b)
+  | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
+  | _ => .value (.result pc i true)
+
+private theorem provided (color : Ordinary labels pc) (need : Needs f op) :
+    eval labels (mark f) (provide pc op i) = true := by
+  unfold provide
+  split <;> first | exact color.literal _ | exact color.boolean _ | exact color.result _ | skip
+  · exact (present _).mpr (need.2 _ List.mem_cons_self)
+  · exact (present _).mpr (need.1 _ (List.mem_cons_of_mem _ List.mem_cons_self) trivial)
+  exact (present _).mpr (need.1 _ List.mem_cons_self trivial)
+
+def ReadsOf (e : SiteEffects) (s : Dynamic.Store Bool) := ∀ i ∈ e.reads, s i = true
+
+structure Evidence (labels : Value → Bool) (a b : Dynamic.Store Bool) (e : SiteEffects) : Prop where
+  reads : ReadsOf e a
+  stores : ∀ i v, (i,v) ∈ e.success → b i = eval labels a v
+  refusal : e.refusal = []
+
+private theorem Evidence.read (h : Evidence labels a b e) (yes : a i) : Evidence labels a b (e.read i) :=
+  ⟨fun j mem => (List.mem_insert_iff.mp mem).elim (fun eq => eq ▸ yes) (h.reads j),h.stores,h.refusal⟩
+
+private theorem Evidence.write (h : Evidence labels a b e) (yes : b i = eval labels a d) :
+    Evidence labels a b (e.write true i d) := by
+  refine ⟨h.reads,?_,h.refusal⟩
+  intro j v mem
+  rcases List.mem_cons.mp mem with eq | tail
+  · cases eq; exact yes
+  exact h.stores _ _ tail
+
+private def Sub (op : Vive.Core.Op) (ps : Traversal.Indices) :=
+  ps.1 ⊆ (operands op).1 ∧ ps.2 ⊆ (operands op).2
+
+private theorem slot (s : Sub op ((role,i)::ps.1,ps.2)) : Sub op ps ∧ (role,i) ∈ (operands op).1 :=
+  ⟨⟨fun _ mem => s.1 (List.mem_cons_of_mem _ mem),s.2⟩,s.1 List.mem_cons_self⟩
+
+private theorem register (s : Sub op (ps.1,i::ps.2)) : Sub op ps ∧ i ∈ (operands op).2 :=
+  ⟨⟨s.1,fun _ mem => s.2 (List.mem_cons_of_mem _ mem)⟩,s.2 List.mem_cons_self⟩
+
+theorem evidence (prim : Primitive op) (color : Ordinary labels pc) (ty : HasOperands g op)
+    (width : f.size = g.slots.size) (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (r : ReadMap) :
+    Evidence labels (mark f) (mark (result g f (r.operation op) true)) (footprint pc (.step op y n) rets clean calls keep) := by
+  let holds := Evidence labels (mark f) (mark (result g f (r.operation op) true))
+  have need := checked ok
+  have puts i (h : Gains op i) : mark (result g f (r.operation op) true) i = eval labels (mark f) (provide pc op i) :=
+    (gained prim ty width ok r h).trans (provided color need).symm
+  have takes i (h : Loses op i) : mark (result g f (r.operation op) true) i = eval labels (mark f) (.value .vacant) :=
+    (lost prim ty width r h).trans color.vacancy.symm
+  suffices sub : Sub op (operands op) → holds (footprint pc (.step op y n) rets clean calls keep) from
+    sub ⟨fun _ => id,fun _ => id⟩
+  simp only [footprint,Id.run,Id.bind_eq,Id.pure_eq]
+  split <;> try contradiction
+  split <;> try contradiction
+  apply Operation.foldOperands_rel op (fun (e : SiteEffects) (ps : Traversal.Indices) => Sub op ps → holds e)
+  · exact fun _ => ⟨by simp [ReadsOf],by simp,rfl⟩
+  · intro role i e ps ih h
+    obtain ⟨sub,mem⟩ := slot h
+    have prev := ih sub
+    have read (yes : Requested role) := (present _).mpr (need.1 _ mem yes)
+    cases role
+    case actual => exact (Primitive.local_ op prim i mem).elim
+    case read | address => exact prev.read (read trivial)
+    case write => exact prev.write (puts _ (.inl mem))
+    case update => exact (prev.read (read trivial)).write (puts _ (.inr mem))
+    case take => exact (prev.read (read trivial)).write (takes _ (.inl mem))
+    case clear => exact prev.write (takes _ (.inr mem))
+  intro arg e ps ih h
+  cases arg
+  · exact ih h
+  obtain ⟨sub,mem⟩ := register h
+  exact (ih sub).read ((present _).mpr (need.2 _ mem))
+
+end ViveProofs.Optimization.Naming.Availability
