@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Navigation.Client
+import ViveProofs.Diagnostics.Editor.Navigation.GoTo
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -133,6 +133,15 @@ can include a Core provider. `Origins.Mixed.original` proves the
 module's extended names are distinct after physical frame projection,
 and traces the binding back to the original declaration. The reader
 retains each physical companion from its own parse.
+`Navigation.go_to_definition` takes the actual cursor and typed index
+lookup in a standalone client transcript. It identifies both the
+selected token and its binder as maximal, same-spelled identifiers
+from the identical input lexer stream. The reply writes the document
+URI and the full binder range measured in UTF-16 units. Source
+membership follows from `Origins.Tokens.document_pair` over the
+complete original syntax. `Position.Scanned.identifier` relates the
+editor’s token selection to the parser’s occurrence at that position,
+including rows recovered after a lexical failure.
 `Bound.separate` excludes synthetic parameters attached to the
 callable’s own site. Forwarding parameters use generated ordinals.
 `Origins.forward` and `Origins.frame_signature` characterize the sites
