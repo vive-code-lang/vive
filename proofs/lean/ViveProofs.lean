@@ -39,6 +39,7 @@ import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.Lexical
+import ViveProofs.Execution.Domains.Host
 import ViveProofs.HostEntry.ObjectCodec
 import ViveProofs.HostEntry.Schedules
 import ViveProofs.Inference

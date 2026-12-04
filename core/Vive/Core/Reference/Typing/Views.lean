@@ -22,7 +22,7 @@ theorem cell_type (valid : Shape g (.borrowCell dst src i)) :
     refine ⟨t, (Option.some.inj item).symm, ?_⟩
     simp [residentOf, elements, layout, Fact.kind]
 
-private theorem slice_type (valid : Shape g (.openSlice dst src i n)) :
+theorem slice_type (valid : Shape g (.openSlice dst src i n)) :
     ∃ t, g.ty dst = .slice t ∧ residentOf g.records (.data (layout g.records (g.ty src))) t := by
   simp only [Shape] at valid
   generalize g.ty src = container at valid ⊢

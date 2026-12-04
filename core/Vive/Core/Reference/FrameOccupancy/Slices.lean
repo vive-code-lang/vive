@@ -52,11 +52,11 @@ private theorem Matches.backed (seen : Matches rs args a slots) (valid : Composi
   case reference item => exact Composition.backed item valid hit
   all_goals apply Composition.backed _ valid hit; constructor <;> assumption
 
-private theorem base_array (xs : Array Value) (lo hi : Nat) :
+theorem base_array (xs : Array Value) (lo hi : Nat) :
     (xs.toSubarray lo hi).array = xs := by
   unfold Array.toSubarray; split <;> split <;> rfl
 
-private theorem selected_array (project : Span.project src i n = some v) : v.array = src.array := by
+theorem selected_array (project : Span.project src i n = some v) : v.array = src.array := by
   unfold Span.project at project
   split at project <;> cases project
   rfl
