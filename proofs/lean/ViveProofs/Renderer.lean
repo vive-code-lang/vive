@@ -9,6 +9,7 @@ import ViveProofs.Renderer.Words.Decisions
 import ViveProofs.Renderer.Copying.Words
 import ViveProofs.Renderer.Owners.Runtime
 import ViveProofs.Renderer.Compaction.Statements
+import ViveProofs.Renderer.Compaction.Finish.Correspondence
 import ViveProofs.Renderer.Variants
 import ViveProofs.Renderer.Packed
 import ViveProofs.Renderer.Slots

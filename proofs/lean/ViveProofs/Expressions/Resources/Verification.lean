@@ -43,7 +43,7 @@ structure Verified (s : Meaning) (g : Checked) (name target : String) where
   entry : labels.workers.findProc? name = some lexical
   link : Link.Certificate labels.workers g labels.target name false
   linked : Link.certify labels.workers g labels.target name false = .ok link
-  providers : Agrees s.suppliers labels.workers
+  coupled : Coupled s.suppliers labels.workers
   original : Declared s name
   family : Exact.Family s.program labels.workers
   notes : Typing.Notes
@@ -62,7 +62,7 @@ private def verifyAt (s : Meaning) (g : Checked) (labels : Labels) (records : la
         let family ← Exact.verify s.program labels.workers
         if ready : Available labels.workers then
           let typed ← (Typing.certify labels.workers name).mapError (·.reason)
-          let same ← agree s.suppliers labels.workers name
+          let same ← align s.suppliers labels.workers name
           return ⟨worker,b,labels,records,h,source,a,link,l,same.down,o,family.down,typed.val,typed.property,ready⟩
         else throw "unavailable provider context"
     | _,_ => throw s!"missing worker for '{name}'"
@@ -74,22 +74,32 @@ def verify (m : Meaning) (g : Checked) (names : Selection.Names) (name target : 
 namespace Verified
 variable (c : Verified src g name target)
 
-private theorem deployed : g.findProc? (c.labels.target name) = some c.worker := by
+theorem deployed : g.findProc? (c.labels.target name) = some c.worker := by
   rw [c.found]; exact c.selected
+
+theorem providers : Agrees src.suppliers c.labels.workers := c.coupled.agrees
+
+include c in
+theorem included : (src.program.source name).isSome := by rw [c.original.selected]; rfl
+
+def session (policy : RunPolicy) {oracle : Provider.Oracle σ}
+    (inputs : Inputs g.records c.worker.decl args) (supplies : Provider.Supplies g oracle (Typed.Reply g.records))
+    (m : Memory) (h : σ) : Exact.Session c.labels.workers σ := by
+  have typed : Inputs c.labels.workers.records c.lexical.decl args := by
+    rw [c.records]
+    exact (c.link.frame c.entry c.deployed).inputs inputs
+  exact ⟨policy,oracle,name,c.notes,c.lexical,c.entry,c.available,c.typed,
+    args,typed,Link.supplies c.linked c.records supplies,m,h⟩
 
 theorem emits_iff (inputs : Inputs g.records c.worker.decl args) (supplies : Provider.Supplies g oracle (Typed.Reply g.records)) :
     src.produces policy oracle name args m h ok values out z ↔
       Exact.Emits src.program name g policy oracle c.worker args m h ok values out z := by
-  have typed : Inputs c.labels.workers.records c.lexical.decl args := by
-    rw [c.records]
-    exact (c.link.frame c.entry c.deployed).inputs inputs
-  let ctx : Exact.Session c.labels.workers _ := ⟨policy,oracle,name,c.notes,c.lexical,c.entry,c.available,c.typed,
-    args,typed,Link.supplies c.linked c.records supplies,m,h⟩
+  let ctx := c.session policy inputs supplies m h
   calc
     _ ↔ Exact.Emits src.program name c.labels.workers policy oracle c.lexical args m h ok values out z := by
       unfold Meaning.produces Meaning.supply
       rw [c.providers _ policy oracle]
-      exact c.family.emits_iff ctx (by change (src.program.source name).isSome; rw [c.original.selected]; rfl)
+      exact c.family.emits_iff ctx c.included
     _ ↔ _ := by
       exact exists_congr (fun _ => and_congr (c.link.returned c.entry c.deployed) Iff.rfl)
 

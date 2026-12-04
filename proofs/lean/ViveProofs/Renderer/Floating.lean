@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Ambient.Half.Feature
 import ViveProofs.Renderer.Floating.Adoption
 import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Conversion.Signed
@@ -26,6 +27,15 @@ contraction, short-circuit predicates, and staged aggregate
 results. `Ambient.Formula.fpLiteral_denotes` establishes exact
 transport for every encoding emitted as a constant.
 
+Ambient binary16 casts carry the direction and strict or driver
+policy. The reader checks both emitted feature branches and the
+surrounding policy markers. `Ambient.Half.run_iff` links the cast
+and its host post-state to the declared source provider. A binding
+through `ieee.h` and `ieee_half.h` inspects the active feature,
+pragmas, size assertion, and representation-copy macros.
+`Ambient.Half.denied` characterizes a refusal by the capability
+and widening domain, with the caller store and host state preserved.
+
 `Ambient.profiled_iff` applies the four-mode mathematical provider
 profile to the parsed C call. It specifies the exact arithmetic
 before rounding, allowed NaN encodings, the result-pointer write,
@@ -41,6 +51,12 @@ ordinary calls, including their argument routing and result writes.
 `Group.Paired.terminates` bounds the entire execution, including
 nested calls, using the checked costs at each site. Cyclic control
 flow is covered by the prefix and completed-result theorems.
+
+The mixed worker parser recognizes `vv_arg_address(VV_LITERAL(T){x})`
+for either 32-bit or 64-bit unsigned carriers. Its physical model
+loads `x` into a private cell for one reference argument. The
+retention proof covers that input in the child, and the caller's
+slot is outside the writeback map of these temporaries.
 
 The mixed call proof relates each surviving C object to its logical
 slot, including workers with omitted temporaries. A dead arithmetic

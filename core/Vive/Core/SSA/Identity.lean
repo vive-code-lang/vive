@@ -74,10 +74,10 @@ private theorem moved (h : dst i = i ∨ permit (dst i)) : dst i = move permit d
   unfold move
   split <;> first | rfl | exact h.resolve_right (by assumption)
 
-private def project (site : Site) (s : IR.Role → Nat → Binding) (fixed : Array Bool) (row : Row) (live : Bool)
+private def project (site : Site) (s : IR.Role → Nat → Binding) (fixed : Array Bool) (row : Row) (live : Naming)
     (a b : Nat → Bool) : ReadMap :=
   ⟨move a (fun i => site.lowerBinding .read (s .read i)),
-    move b (fun i => if live then site.homeOf ((valueIn fixed row i).getD .vacant) else i)⟩
+    move b (fun i => if live i ((valueIn fixed row i).getD .vacant) then site.homeOf ((valueIn fixed row i).getD .vacant) else i)⟩
 
 private theorem mapped_slot {s : IR.Role → Nat → Binding} (home : ∀ role i, (s role i).home = i)
     (ok : slot site a role (s role i) = some j) : j = (project site s fixed row live a b).operand role i := by
@@ -96,14 +96,14 @@ private theorem mapped_word {s : IR.Role → Nat → Binding} (ok : word site ro
   cases x with
   | lit v => rfl
   | reg i =>
-    cases live
-    · simp [bindWord,Site.lowerWord,project,ReadMap.argument,move]
-    simp only [bindWord,if_true,word] at ok
+    cases h : live i ((valueIn fixed row i).getD .vacant)
+    · simp [bindWord,Site.lowerWord,project,ReadMap.argument,move,h]
+    simp only [bindWord,h,if_true,word] at ok
     split at ok <;> try contradiction
     rename_i valid
     let dst := fun j => site.homeOf ((valueIn fixed row j).getD .vacant)
     have ready : dst i = i ∨ b (dst i) := (Bool.or_eq_true_iff.mp valid).imp_left unique
-    exact congrArg (fun k => (.reg k : Arg)) (moved ready)
+    simpa [bindWord,Site.lowerWord,project,ReadMap.argument,move,h,dst] using congrArg (fun k => (.reg k : Arg)) (moved ready)
 
 /-- Recover the original instruction up to a mapping of value
     reads to the expressly permitted homes. -/

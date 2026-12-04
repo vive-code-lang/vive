@@ -53,7 +53,7 @@ theorem Store.incoming (h : Match ctx base m slots c) (shape : ctx.scalar a ty)
 theorem Store.aggregate (h : Match ctx base m slots c) (k : ctx.kind a = .object t)
     (read : liveAt slots a = .ok x) :
     ∃ data, c[a]? = some (some (.inline data)) ∧ data.size = t.layout.size ∧ Packed data t 0 x := by
-  obtain ⟨val,where_,item⟩ := h.live read
+  obtain ⟨val,where_,item⟩ := h.live (Scope.named k) read
   rw [k] at item
   cases item with | packed width val => exact ⟨_,where_,width,val⟩
 

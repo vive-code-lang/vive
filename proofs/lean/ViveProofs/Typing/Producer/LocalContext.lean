@@ -38,12 +38,6 @@ private theorem focused_reads (g : Env) (op : Op) :
 private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .choice := by
   simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
-private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op = InspectedOp g op := by
-  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ↔
-      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
-    rw [focused_operands]; rfl
-  simp only [InspectedOp,same]
-
 private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op) op = CalleeSignature g op := by
   unfold CalleeSignature
   split <;> try rfl
@@ -122,17 +116,13 @@ private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
-  obtain ⟨form,exits,window,orig,ops⟩ := ok
+  obtain ⟨form,exits,window,orig⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [←public_exits,same,public_exits] at exits
   rw [c.homes same] at orig
-  refine ⟨c.formed same carry form,exits,?_,orig,?_⟩
-  · rwa [c.tracking,code] at window
-  intro pc op y n hit
-  rw [←code] at hit
-  rw [←focused_test,←c.focus hit,focused_test]
-  exact ops _ _ _ _ hit
+  refine ⟨c.formed same carry form,exits,?_,orig⟩
+  rwa [c.tracking,code] at window
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : Inspectable p a plan) : Inspectable q b plan := by

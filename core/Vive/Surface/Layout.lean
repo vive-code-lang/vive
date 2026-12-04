@@ -101,7 +101,7 @@ private def leaves : Ty → Array Ty
 /-- A product stores every field. An alternative needs only the selected
     payload, padded to the largest arm. Linear aggregates use a single Core
     place. Check cycles before expanding any by-value type. -/
-private def layoutValues (types : TypeEnv) (info : Declarations) : Except String TypeEnv := do
+private def layoutValues (types : TypeEnv) (info : Declarations) : Except String (Std.HashMap String ValueLayout) := do
   let mut pending : Std.HashMap String Nat := {}
   let mut parents : Std.HashMap String (List String) := {}
   let mut ready := #[]
@@ -137,7 +137,7 @@ private def layoutValues (types : TypeEnv) (info : Declarations) : Except String
     next := next + 1
   for (n,_) in pending do
     unless env.layouts.contains n do diagnostic info n "S_TYPE" "cyclic by-value fields have no finite layout"
-  return env
+  return env.layouts
 
 private def validateOutcome (env : TypeEnv) (info : Declarations)
     (source : String) (exposed : Bool) (ty : Ty) : Except String Unit := do
@@ -160,7 +160,8 @@ private def validateOutcome (env : TypeEnv) (info : Declarations)
     supply canonical names and retain their own visibility and module identities. -/
 def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except String TypeEnv := do
   let info := declarationInfo sources
-  let env ← layoutValues env info
+  let layouts ← layoutValues env info
+  let env := {env with layouts}
   for (n,fields) in env.records do
     if info.exported.contains n then
       for f in fields.flatMap (leaves ·.2) do

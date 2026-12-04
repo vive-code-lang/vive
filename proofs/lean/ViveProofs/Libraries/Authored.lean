@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
@@ -7,6 +8,7 @@ import ViveProofs.Libraries.Authored.LinkedOwned
 import ViveProofs.Libraries.Authored.LinkedRemoval
 import ViveProofs.Libraries.Authored.LinkedSequence
 import ViveProofs.Libraries.Authored.LinkedExtract
+import ViveProofs.Libraries.Authored.LinkedTransfer
 
 /-!
 # Authored Core library contracts
@@ -30,6 +32,15 @@ words for generic parameters, declared floating widths, or explicitly
 listed method bindings. A client can choose other types with
 `Inventory.query`.
 
+Use `certifyModule lib` to obtain all registered functional
+certificates for an entire inventory. `Requests.withTypes lib`
+accepts a function choosing one type tuple per declaration.
+`Module.instances` gives the exact requests in their original
+order. `Module.every` associates each public declaration with
+a certified row, and `CheckedRow.issued` identifies its rule in
+`lib.rules` and the ordinary selected worker from the batch.
+An unsupported model or a failed admission retains its diagnostic.
+
 An ordinary root uses the original checked program. For a generic
 instance, `prepare` adds a caller with the instantiated parameter types
 and the declaration’s two exit frames, then checks the augmented
@@ -42,10 +53,16 @@ on the selected instance.
 
 | Status | Meaning |
 | --- | --- |
-| `proved` | The rule gives its input domain, success, refusal and frame effects. `issued` obtains the actual certificate. `Certificate.executed` gives the model’s exact result and memory within `fixed + rate × units` serial Reference instructions. |
+| `proved` | The rule gives its input domain, success, refusal and frame effects. `issued` obtains the actual certificate. `Certificate.returns` proves a finite serial Reference return satisfying the model’s postcondition. A `counted` guarantee gives the exact result and memory within `fixed + rate × units` instructions via `Certificate.executed`. |
 | `open` | Selection succeeded. The inventory retains the signature and worker identity, with the independent model still open. |
 | `selectionError` | The request retains the diagnostic from checking its caller or selecting its graph. A generic method can require an implementation from the consuming package. |
 | `mismatch` | A registered model exists. Its reader could not establish the contract on the selected worker. |
+
+A `postcondition` guarantee specifies the input and a predicate on
+the ordinary exit, output slots and final memory. The proof produces
+a successful finite execution satisfying that predicate. Its report
+omits the fixed and per-unit instruction counts. `Inventory.rules`
+uses the actual declaration table for source-dependent contracts.
 
 `Authored/Catalog` contains the model registrations. Use `Rule.certify`
 with a query from `Inventory.query` to retrieve a typed certificate for a
@@ -115,6 +132,14 @@ actual input and output frames of successful boxing, a shared
 view and a transfer back to a vector, with the same items and
 capacity trimmed to length.
 
+For `list_contains`, `Membership.rule` uses the source record table
+and the selected key type. `Membership.completes` checks the
+list traversal, its link reader and the generated comparator.
+On a represented list with operands ready for the declared key
+plan, the returned bit is one exactly when some logical item
+has the query’s key stream. The caller receives its list, query
+and memory intact.
+
 For endpoint operations, `Linked.lifecycle` checks the constructor
 and the public push, pop, reserve and clear procedures at a chosen
 element type. `Lifecycle.session` follows any finite command
@@ -176,6 +201,16 @@ untouched suffix, while the history records each removed item in
 order. `complete` identifies the final surviving sequence.
 `suspended` allows early recovery with an edited current item
 through `list_visit_close` and `list_cursor_close`.
+
+For transfers between lists, `Linked.division` checks
+`list_append` and `list_split_off`. `Append.concatenates` gives
+both surviving sequences on either exit, and `Split.parts`
+identifies the prefix and suffix on success. The selected helpers
+reserve capacity before moving items. Their instruction budgets
+are linear in the shorter input or partition. After a successful
+split, `Division.roundTrip` proves that appending the two pieces
+under the same policy succeeds and restores the original sequence
+with a empty donor and the same allocation ledger.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

@@ -11,14 +11,22 @@ def One (s : Profile) := s.inputs.map Input.view = [true] ∧ s.raw = [⟨"uint8
 
 instance : Decidable (One s) := by unfold One; infer_instance
 
-structure Linked (text : String) (unit : TranslationUnit) (symbol : String) (outer inner : Profile) where
-  host : Provider text symbol
+structure Port (unit : TranslationUnit) (symbol : String) (outer inner : Profile) where
   image : Image unit symbol outer inner
   sent : One outer
   got : One inner
 
-def link (text : String) (i : Image u sym s t) : Option (Linked text u sym s t) :=
-  if h : One s ∧ One t then (capture text sym).map fun host => ⟨host,i,h.1,h.2⟩ else none
+def port (i : Image u sym s t) : Option (Port u sym s t) :=
+  if h : One s ∧ One t then some ⟨i,h.1,h.2⟩ else none
+
+structure Linked (text : String) (unit : TranslationUnit) (symbol : String) (outer inner : Profile)
+    extends Port unit symbol outer inner where
+  host : Provider text symbol
+
+def Port.link (p : Port u sym s t) (text : String) : Option (Linked text u sym s t) :=
+  (capture text sym).map (⟨p,·⟩)
+
+def link (text : String) (i : Image u sym s t) := (port i).bind (·.link text)
 
 variable (l : Linked text u sym s t)
 

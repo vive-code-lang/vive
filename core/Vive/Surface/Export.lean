@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
-import Vive.Surface.Export.Body
+import Vive.Surface.Export.Retained
+import Vive.Surface.Export.Symbols
 import Vive.Surface.Export.Estimate
 import Lean.Data.Json.FromToJson
 
@@ -85,20 +86,8 @@ def buildGraph (input : Input) : Except String Graph := do
   let source := if input.calls.isEmpty then physical else CallPlan.analyze input.calls input.entry
   return ⟨index.declarations,physical,source,root⟩
 
-private def symbolMap (input : Input) (entry : String) (order : List String) : Std.HashMap String String := Id.run do
-  let mut names := ({} : Std.HashMap String String).insert input.entry entry
-  let mut occupied := input.imported.insert entry
-  for name in order do
-    if input.authored.any (!·.contains name) then occupied := occupied.insert name
-  let mut i := 1
-  for name in order do
-    if name == input.entry || input.authored.any (!·.contains name) then continue
-    while occupied.contains s!"surface_fn_{i}" do i := i+1
-    let symbol := s!"surface_fn_{i}"
-    names := names.insert name symbol
-    occupied := occupied.insert symbol
-    i := i+1
-  return names
+def symbolMap (input : Input) (entry : String) (order : List String) :=
+  (Symbols.number (Symbols.verbatim input.authored entry) input.imported input.entry entry order).names
 
 /-- Estimate the frame and code duplicated by a full expansion. Reusing
     temporary words and skipping callee entry checks can reduce the actual
@@ -143,41 +132,26 @@ def inlineCandidates (input : Input) (g : Graph) (mode : CallPlan.Mode) (foldLea
   Std.HashSet.ofList (order.filter fun n => n != input.entry && input.authored.all (·.contains n) &&
     (mode == .inline || (foldLeaves && g.source.foldLeaf n && g.physical.foldLeaf n)))
 
-/-- Rebuild each retained frame once. A selected helper can still be reached by a
-    slice argument or a parallel dispatch; keep that callee until its final use
-    disappears from the resulting Core call graph. -/
+def context (input : Input) (g : Graph) (mode : CallPlan.Mode) (foldLeaves : Bool)
+    (order : List String) : Inlining.Context :=
+  ⟨g.decls,inlineCandidates input g mode foldLeaves order,{},input.entryChecks⟩
+
+def publish (input : Input) (named : Bool) (frames : Retained.Frames) (names : Names) (name : String) :=
+  let workerOnly := frames.workers.contains name && !frames.called.contains name
+  let hidden := name != input.entry && (named || workerOnly || input.authored.any (!·.contains name))
+  let d := frames.bodies.get! name
+  definition d names hidden (Inlining.renamed d names)
+
+def declarations (input : Input) (entry : String) (named : Bool) (frames : Retained.Frames) (order : List String) :=
+  let names := symbolMap input entry order
+  order.foldl (fun ds name => ds.push (publish input named frames names name)) input.preamble
+
+/-- Rebuild each required frame once, then assign names in declaration order. -/
 def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool) (mode : CallPlan.Mode)
     (foldLeaves : Bool) : Except String (Array Declaration) := do
   let order := emissionOrder input g
-  let selected := inlineCandidates input g mode foldLeaves order
-  -- Number only emitted definitions. Full inlining can leave some frames as explicit
-  -- callees, so discover these calls before assigning their final names.
-  let mut required := ({} : Std.HashSet String).insert input.entry
-  let mut pending := [input.entry]
-  let mut bodies : Std.HashMap String Declaration := {}
-  let mut workers : Std.HashSet String := {}
-  let mut called : Std.HashSet String := {}
-  while !pending.isEmpty do
-    let name := pending.head!
-    pending := pending.tail!
-    let d ← rebuild (g.decls.get! name) {} g.decls selected (name != input.entry && named) input.entryChecks
-    bodies := bodies.insert name d
-    for ln in d.body do
-      let (_,ins) := Source.statement ln.words
-      let dispatched := ["parallel","fork"].contains (ins.headD "")
-      for child in Source.Targets.names ins do
-        if dispatched then workers := workers.insert child else called := called.insert child
-        if g.decls.contains child && !required.contains child then
-          required := required.insert child; pending := child :: pending
-  let order := order.filter required.contains
-  let names := symbolMap input entry order
-  let mut ds := input.preamble
-  for name in order do
-    let d := bodies.get! name
-    let workerOnly := workers.contains name && !called.contains name
-    let hidden := name != input.entry && (named || workerOnly || input.authored.any (!·.contains name))
-    ds := ds.push (← rebuild d names {} {} hidden)
-  return ds
+  let frames ← Retained.discover (context input g mode foldLeaves order) input.entry named
+  return declarations input entry named frames (order.filter frames.required.contains)
 
 def outputName (input : Input) (g : Graph) (symbol : Option String) : Except String String :=
   let entry := symbol.getD "surface_export"

@@ -441,6 +441,30 @@ using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
 
+`Physical.Maps.set_iff` gives each layout set’s nonempty ordered
+members and distinct tags. `grid_iff` and `grid_length` characterize
+the Cartesian product, taking one tag per bound parameter. The
+expanded name replaces each matching marker in assignment order.
+`render_iff` gives its exact UTF-8 substitution and
+`Renders.spelling` preserves the balanced template name class.
+
+`Physical.Maps.expand_iff` characterizes the complete map header,
+resolved source and destination, visibility, reversal and context.
+`linked` obtains the actual set inventory and every generated
+worker from successful frontend declaration admission.
+`Published.count` gives the product size and locates each of its
+instances. `formals` describes the worker’s slots and both exits.
+`mapper_iff` and `checked` give its contract at Core declaration
+checking, including the separate destination required for reversal.
+
+`Ebnf.Maps.Rules.entry_iff` and `operand_iff` characterize packed
+layout tags and operands in the reference grammar. `layouts_iff`
+covers a whole layout set. `expand_iff` derives each original
+symbolic header from production expansion under declared sets.
+`program` supplies these proofs for every layout set and map
+in a successful frontend input. `Reference.readMap` certifies
+syntax before name resolution and `readMaps` links the graph.
+
 `Ebnf.Tables.Rules.table_iff` identifies the literal table header,
 optional offsets clause, rows and closing marker in the linked
 grammar. `Rules.typed` and `Rules.offsets` derive the grammar from

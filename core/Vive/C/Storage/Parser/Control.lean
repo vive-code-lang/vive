@@ -22,23 +22,32 @@ private def declarators (ty : Ty) (ro : Bool) : Nat → Read (Statement α)
         let (v,rest) ← expression rest
         some (some v,rest)
       | ts => some (none,ts)
-    let decl := Statement.declare ⟨id,ty,value,ro⟩
+    let decl := Statement.declare ⟨id,ty,value,ro,none⟩
     match ts with
     | .symbol ";" :: rest => return (decl,rest)
     | .symbol "," :: rest =>
-      let .named _ := ty | none
+      let rest ← match ty,rest with
+        | .named _,rs => some rs
+        | .ptr ..,.symbol "*" :: rs => some rs
+        | _,_ => none
       let (tail,rest) ← declarators ty ro k rest
       return (.seq decl tail,rest)
     | _ => none
   | _,_ => none
 
 private def declaration : Read (Statement α) := fun ts => do
+  if let some (scope,rest) := Scalar.Parser.staticTable ts then
+    if let [(name,table)] := scope.tables then
+      guard (some table.ty == Scalar.CType.parse? "uint8_t")
+      let data := table.elements.map (fun n => n.toNat.toUInt8)
+      return (.declare ⟨name,.ptr .u8 true,none,true,some data⟩,rest)
   let (t,tail) ← ctype ts
   let ro := ts.head? == some (.name "const") && (t matches .named _)
   declarators t ro tail.length tail
 
 private def simple : Read (Statement α)
   | .symbol ";" :: rest => some (.nil,rest)
+  | .name "return" :: .symbol ";" :: rest => some (.finish (.result 0),rest)
   | .name "break" :: .symbol ";" :: rest => some (.leave false,rest)
   | .name "continue" :: .symbol ";" :: rest => some (.leave true,rest)
   | ts => do
@@ -81,6 +90,10 @@ mutual
         let (no,tail) ← statement native k ts
         return (.choose c yes no,tail)
       return (.choose c yes .nil,ts)
+    | k+1,.name "switch" :: .symbol "(" :: ts => do
+      let (selector,.symbol ")" :: .symbol "{" :: .name "case" :: .number 0 :: .symbol ":" :: ts) ← expression ts | none
+      let (body,rest) ← statements native k ts
+      return (.choose (.binary .eq selector (.literal ⟨.int,0⟩)) body .nil,rest)
     | k+1,.name "while" :: .symbol "(" :: ts => do
       let (c,.symbol ")" :: ts) ← expression ts | none
       let (body,rest) ← statement native k ts

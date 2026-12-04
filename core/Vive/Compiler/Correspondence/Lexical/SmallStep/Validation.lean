@@ -11,14 +11,20 @@ open Core Reference
 open Borrowed (aligned)
 variable {enabled nominal : Bool}
 
-def Inputs (c : Borrowed.Certificate p g name target denials enabled nominal format) (xs : Borrowed.Actuals) :=
+def Inputs (c : Borrowed.Certificate p g name target denials enabled nominal format arbiter) (xs : Borrowed.Actuals) :=
   aligned c.entry.proc xs ∧ (nominal → c.entry.defn.decl.accepts xs)
 
-theorem Inputs.fits {c : Borrowed.Certificate p g name target denials enabled nominal format} (h : Inputs c xs) :
+theorem Inputs.fits {c : Borrowed.Certificate p g name target denials enabled nominal format arbiter} (h : Inputs c xs) :
     c.entry.profile.accepts xs := by
   cases nominal
   · exact Borrowed.allowed
   · exact Borrowed.Declaration.accepts_iff.mpr (h.2 rfl)
+
+theorem controlled_ready (c : Borrowed.Certificate p g name target denials enabled nominal format arbiter)
+    (h : Inputs c xs) (host : Launch.supplies g arbiter (enabled → HostFrame.conforms g oracle))
+    (native : enabled → Responsive g oracle) (choose : Launch.Responsive oracle arbiter) :
+    Ready ((p.serial policy denials).on (.host enabled oracle arbiter)) name xs world :=
+  controlled_member choose (c.closed.serial policy) (c.entry.serial policy) host native rfl h.fits h.1
 
 theorem hosted_ready (c : Borrowed.Certificate p g name target denials enabled nominal format)
     (h : Inputs c xs) (host : enabled → HostFrame.conforms g oracle) (native : enabled → Responsive g oracle) :

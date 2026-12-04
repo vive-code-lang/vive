@@ -65,14 +65,20 @@ theorem allocated (h : Allowance ctx root names rate) (intervals : Intervals ctx
 
 abbrev maxRows := rowLimit - 5
 
-theorem Uniform.rebuild (h : Uniform i g rate) (matched : ctx.declarations = g.decls)
+theorem Bill.rebuild (h : Bill ctx i g rate)
     (intervals : Intervals ctx) (member : name ∈ g.physical.order.toList) (row : ctx.declarations[name]? = some d)
     (made : Surface.Export.rebuild d ctx.symbols ctx.declarations ctx.selected hidden ctx.entryChecks = .ok out) :
     ∃ cells, Materialized ctx d out.body cells ∧ formals d (name == i.entry) + cells ≤ frameSlots ∧ out.body.size ≤ maxRows := by
   obtain ⟨n,got⟩ := materialized made
-  obtain ⟨width,lines⟩ := allocated (h.allowed ctx matched) intervals member row got
+  obtain ⟨width,lines⟩ := allocated h.allowed intervals member row got
   obtain ⟨cap_,bound⟩ := h.within name member
   exact ⟨n,got,Nat.le_trans width cap_,by unfold maxRows; omega⟩
+
+theorem Uniform.rebuild (h : Uniform i g rate) (matched : ctx.declarations = g.decls)
+    (intervals : Intervals ctx) (member : name ∈ g.physical.order.toList) (row : ctx.declarations[name]? = some d)
+    (made : Surface.Export.rebuild d ctx.symbols ctx.declarations ctx.selected hidden ctx.entryChecks = .ok out) :
+    ∃ cells, Materialized ctx d out.body cells ∧ formals d (name == i.entry) + cells ≤ frameSlots ∧ out.body.size ≤ maxRows :=
+  (Bill.mk (h.allowed ctx matched) h.within).rebuild intervals member row made
 
 theorem rebuilt (p : Export.Prepared i g) (idx : Export.Indexed i.frameIndex) (bare : Export.Bare i.frameIndex)
     (inline_ : (choose g i.entry mode).selected = .inline) (matched : ctx.declarations = g.decls)
@@ -87,6 +93,6 @@ theorem renamed_size (ok : rebuild d symbols decls {} hidden intervals = .ok e) 
   cases Except.ok.inj out
   simp [emit,pure,Except.pure] at copied
   cases copied
-  simp [renamed]
+  simp [definition,renamed]
 
 end ViveProofs.Cost.Inlining

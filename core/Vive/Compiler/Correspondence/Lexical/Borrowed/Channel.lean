@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Admission
 import Vive.Compiler.Correspondence.Lexical.Hosted.Reply
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Permissions
 
@@ -14,12 +15,13 @@ structure Channel where
   memory : carrier → Memory
   replace : carrier → Memory → carrier
   external : HostFrame → Packet → carrier → Option Packet → carrier → Prop
+  launch : Launch.Relation carrier := Launch.direct
 
-abbrev Channel.closed : Channel := ⟨Memory,id,fun _ x => x,fun _ _ _ _ _ => False⟩
+abbrev Channel.closed : Channel := ⟨Memory,id,fun _ x => x,fun _ _ _ _ _ => False,Launch.direct⟩
 
-abbrev Channel.host (enabled : Bool) (oracle : Provider.Oracle σ) : Channel :=
+abbrev Channel.host (enabled : Bool) (oracle : Provider.Oracle σ) (arbiter : Option String := none) : Channel :=
   ⟨Region.Reference.World σ,Prod.fst,fun a m => (m,a.2),
-    fun f args a val b => enabled ∧ f.response oracle args a val b⟩
+    fun f args a val b => enabled ∧ f.response oracle args a val b,Launch.provider oracle arbiter⟩
 
 def Channel.perform (c : Channel) (k : Access) (d : Borrow) (state : c.carrier) (args : Packet) :=
   let result := k.apply d (c.memory state) args
@@ -28,7 +30,7 @@ def Channel.perform (c : Channel) (k : Access) (d : Borrow) (state : c.carrier) 
 @[simp] theorem Channel.closed_perform : Channel.closed.perform k d m args = k.apply d m args := rfl
 
 @[simp] theorem Channel.host_perform {oracle : Provider.Oracle σ} :
-    (Channel.host enabled oracle).perform k d (m,x) args = (v,(s,z)) ↔ k.apply d m args = (v,s) ∧ z = x := by
+    (Channel.host enabled oracle arbiter).perform k d (m,x) args = (v,(s,z)) ↔ k.apply d m args = (v,s) ∧ z = x := by
   change ((k.apply d m args).1, ( (k.apply d m args).2, x)) = (v,(s,z)) ↔ _
   cases k.apply d m args
   simp only [Prod.mk.injEq]

@@ -11,11 +11,12 @@ open C.Scalar (Expr)
 def Scope.comparison (s : Scope) (cmp : Cmp) (x y : Arg) : Option Expr := do
   return ScalarC.Workers.compare cmp (← s.words.arg x) (← s.words.arg y)
 
-def moves (label : String) : Instr → Prop
-  | .jump pc | .step (.drop _) pc _ | .step (.clear _) pc _ | .step (.endLoans _) pc _ => label = C.label pc
+def moves (scope : Scope) (label : String) : Instr → Prop
+  | .step (.drop i) pc _ => i < scope.vars.length ∧ label = C.label pc
+  | .jump pc | .step (.clear _) pc _ | .step (.endLoans _) pc _ => label = C.label pc
   | _ => False
 
-instance : Decidable (moves l i) := by unfold moves; split <;> infer_instance
+instance : Decidable (moves s l i) := by unfold moves; split <;> infer_instance
 
 def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
   (s.kind a).descriptor ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
@@ -24,7 +25,7 @@ instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
 
 def plain (s : Scope) : Instr → Block → Prop
   | .ret x,.ret y => x = y
-  | ins,.jump l => moves l ins
+  | ins,.jump l => moves s l ins
   | .step (.len d a) y _,.assign p x l => s.address d = some p ∧ s.len a x ∧ l = C.label y
   | .step (.cmp f a b) y n,.branch x yes no => s.comparison f a b = some x ∧ yes = C.label y ∧ no = C.label n
   | _,_ => False
