@@ -49,7 +49,7 @@ theorem resume (writes : Writes (profile b) reply) :
   have next : Current im notes policy scope m f start (if reply.ok then y else z) (edits b s reply)
       (updated b c store) (b.site.toInvocation.exit reply.ok) :=
     ⟨cur.member,Group.carryExtent cur.gates b.found edge rfl,cur.received,by cases reply.ok <;> first | exact b.yes | exact b.no,
-      act,hist,Loans.restore_of cur.pins (no_loan b) b.placed b.found edge,C.Views.Normalized.restore cur.normalized b.placed,
+      act,hist,Loans.restore_of cur.pins (no_loan b) b.placed b.found edge,C.Views.Normalized.restore cur.normalized b.placed (.wide (by simp [C.Views.Wide,C.Views.Provider.parameters])),
       restored b cur.storage out,(confined b c).trans cur.permits⟩
   exact .next next stack bounds
 

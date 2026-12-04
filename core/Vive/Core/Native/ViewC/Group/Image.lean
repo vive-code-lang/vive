@@ -159,6 +159,7 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   first : top ∈ all
   key : top.key = (name,symbol)
   direct : top.gates = []
+  params : C.Views.Wide top.worker.params
   choices : ∀ f ∈ all, Dispatches all f
   aliases : ∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker
   helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
@@ -176,9 +177,9 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
     let rules ← ScalarC.Workers.each (fun f =>
       let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words.forProc f.proc)
       procedure read cfg all f plan) all
-    if links : (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
+    if links : C.Views.Wide top.worker.params ∧ (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
-      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,choices.down,links.1,links.2,rules.down⟩
+      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,links.1,choices.down,links.2.1,links.2.2,rules.down⟩
     throw "missing or unproved C word helper"
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do

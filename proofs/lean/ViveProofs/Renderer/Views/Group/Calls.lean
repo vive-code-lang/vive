@@ -58,9 +58,12 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     obtain ⟨args,given,st,access_⟩ := gather b cur.pins inputs ready valid cur.storage
     obtain ⟨h,belongs,pick,form,test_⟩ := choice im member b.direct inputs st
     let target := C.Views.inherit args ++ Array.replicate h.worker.locals.length none
+    have norm : C.Views.Normalized h.worker.params args := by
+      rw [form.params]
+      exact cur.normalized.gather b.placed given
     have held : Storage h.worker.params.length m (Transfers.enter s b.plan) args := by rwa [form.params]
     have ok : Current im notes policy scope m h (input b s) 0 (input b s) target h.worker.entry := by
-      refine ⟨belongs,initialScope test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial h.params held.inherit.size,?_,?_⟩
+      refine ⟨belongs,initialScope test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial norm.inherited held.inherit.size,?_,?_⟩
       · rw [form.proc]
         exact ⟨_,inputs,rfl⟩
       · rw [form.proc]
@@ -91,7 +94,8 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     (by unfold Typed.Literals; intros; trivial)
   have typed_ := cur.typed
   have path := cur.history
-  have storage := Projection.shared h.params cur.exitStore
+  have storage := cur.published.prefix_
+  have child : C.Views.Normalized g.worker.params dest := by rw [←form.params]; exact cur.normalized.prefix_
   have permits := cur.permits
   rw [form.proc] at typed_ path point ⊢
   rw [form.params] at storage
@@ -105,7 +109,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have pinned := Loans.restore before.pins cur.pins count b.placed fetch edge
   let parent : Current im notes policy scope m f start (if ok then y else n) (restored s xs parents out)
       (C.Views.Call.restore c dest b.routes) (site.toInvocation.exit ok) :=
-    ⟨before.member,carryExtent before.gates fetch edge rfl,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed,st,use_⟩
+    ⟨before.member,carryExtent before.gates fetch edge rfl,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed child,st,use_⟩
   simp only [C.Views.Program.leave,saved]
   refine ⟨_,?_,.next parent earlier edits⟩
   simp [Machine.advance,point,parked,restored,pure,Except.pure]
