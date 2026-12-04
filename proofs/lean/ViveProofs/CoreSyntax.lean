@@ -19,6 +19,7 @@ import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Checked
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Policy.Children.Wrappers
+import ViveProofs.CoreSyntax.Policy.Children.Implicit
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -462,6 +463,14 @@ proves each projected permit selects the same actual operand and
 declared formal across the shift. `Children.frames` gives that
 formal correspondence for every lowered worker. `Children.provider`
 proves no native leaf has an exclusive child in an accepted lowering.
+`Children.layouts` supplies the child window count of its physical
+worker. `Children.Implicit.invocation` covers any call prepared
+inside a worker with such a window. An omitted cut can succeed
+only with zero callee formals and zero actuals. `Implicit.checked`
+shows that its final allocated call has no slot operands. Calls
+between child declarations bind before expansion and supply the
+owner and the selected bounds explicitly.
+
 `Children.Wrappers.adapters` identifies the invocation in every
 generated split and range wrapper, including its PC, callee and
 coordinates followed by the authored ordinary formals. `editor`
