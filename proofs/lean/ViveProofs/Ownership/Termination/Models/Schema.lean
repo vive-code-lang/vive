@@ -2,6 +2,11 @@
 import ViveProofs.Ownership.Termination.Models.Claims
 import Vive.Core.Reference.Library.WordVector.Model
 import Vive.Core.Reference.Library.WordMap.Model
+import Vive.Core.Reference.Library.WordDeque.Model
+import Vive.Core.Reference.Library.WordDeque.Into.Model
+import Vive.Core.Reference.Library.WordDeque.Drain.Model
+import Vive.Core.Reference.Library.WordMap.Iteration.Model
+import Vive.Core.Reference.Library.WordSet.Model
 
 /-!
 # Named collection representations and public positions
@@ -25,15 +30,32 @@ variable {src : Meaning} {owner : Nominal}
 open Library.WordVector (Buffer)
 
 def vector := "std.vector.Vector"
+def ringModel := "std.deque.Deque"
+def setModel := "std.hashset.Set"
 def mapModel := "std.hashmap.Map"
+
+def ringIterModel := "std.deque.IntoIter"
+def ringDrainModel := "std.deque.Drain"
+def tableIterModel := "std.hashmap.MapInto"
+def tableDrainModel := "std.hashmap.Drain"
 
 def wordVector (v : Value) := ∃ b : Buffer, b.Valid ∧ v = b.owner
 
 def wordMap (v : Value) := ∃ t : Library.WordMap.Table, t.Valid ∧ v = t.owner
 
+def wordDeque (v : Value) := ∃ t : Library.WordDeque.Ring, t.Valid ∧ v = t.owner
+
+def wordSet (v : Value) := ∃ t : Library.WordSet.Table, t.Valid ∧ v = t.owner
+
 def represented : Nominal
   | .named "std.vector.Vector",v => wordVector v
+  | .named "std.deque.Deque",v => wordDeque v
+  | .named "std.hashset.Set",v => wordSet v
   | .named "std.hashmap.Map",v => wordMap v
+  | .named "std.deque.IntoIter",v => ∃ c : Library.WordDeque.Ring, c.Valid ∧ v = Library.WordDeque.Into.owned c
+  | .named "std.deque.Drain",v => ∃ c : Library.WordDeque.Drain.Cursor, c.Valid ∧ v = Library.WordDeque.Drain.Cursor.owner c
+  | .named "std.hashmap.MapInto",v => ∃ c : Library.WordMap.Iteration.Cursor, c.Ready ∧ v = (fun c => Library.WordMap.Iteration.Cursor.value c .into) c
+  | .named "std.hashmap.Drain",v => ∃ c : Library.WordMap.Iteration.Cursor, c.Ready ∧ v = (fun c => Library.WordMap.Iteration.Cursor.value c .drain) c
   | _,_ => False
 
 structure Requirement where
