@@ -6746,3 +6746,5 @@ Interface review at `c0dbfb9d411cdd7244c8e3f77b915fef54b79972`: Reviewed VC-013 
 Interface review at `03f06a4d85037dba0bfcee9e1849f252949d3f54`: Reviewed the VC-013 owner reader against the zero-filled payload request in the C runtime and checked the grouped proof imports.
 
 Interface review at `4c09628f535ea90935012512457d56fd009f3fae`: Reviewed declared code families, placement of fresh aggregate results, independent source replay, and bound C++ calls with changing arguments.
+
+Interface review at `a99bd17d51b1a83eaee3a2e1c1cbe0f79f617b1f`: Reviewed direct allocation into the fresh tree and the ordered deletion and allocation obligations for map and set clear.

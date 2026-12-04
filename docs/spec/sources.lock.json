@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4c09628f535ea90935012512457d56fd009f3fae",
+  "reviewed_commit": "a99bd17d51b1a83eaee3a2e1c1cbe0f79f617b1f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed declared code families, placement of fresh aggregate results, independent source replay, and bound C++ calls with changing arguments."
+  "review_reason": "Reviewed direct allocation into the fresh tree and the ordered deletion and allocation obligations for map and set clear."
 }
