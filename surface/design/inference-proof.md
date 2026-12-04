@@ -1144,6 +1144,31 @@ the solver already knows that exact type when it looks up the
 field. Thus an absent member or an incompatible nominal context
 makes the production read fail.
 
+### Private record parameters and local aliases
+
+`Records.computes_guarded` composes private-input discovery with
+the lexical decision for a group of procedures. Discovery uses
+`Headers.Guarded.Covered`, which supplies the guarded equations,
+their compatibility and the determination of each projection
+receiver. The position answer consists of the written types and
+the eligible types common to all ground discovery typings.
+`Records.Total.fixed` derives agreement of the whole entering
+procedure table when these answers cover every signature position.
+
+For the record profile, legal headers and one permitted principal
+demand list for the joint lexical judgment characterize success
+through preparation, private-input installation and ordinary body
+solving. `Records.computes_iff` accepts any proof of the position
+answers, so it also applies to explicitly typed constructors when
+using the corresponding header proof. The body profile uses
+straight-line bindings and returns. Each local has either an
+annotation or a grounded initializer. Aliases can carry complete
+records through a chain of bindings. Calls use ordered positional
+contracts, and field reads follow the current lexical scope.
+`Records.Source` also requires distinct procedure names, ordinary
+slot answers, and satisfaction of the header policies. This
+decision ends before constant folding, publication and lowering.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted

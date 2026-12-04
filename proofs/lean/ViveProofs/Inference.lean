@@ -14,6 +14,7 @@ import ViveProofs.Inference.Bodies.Conversions.Permutation.Order
 import ViveProofs.Inference.Bodies.Conversions.Annotations.Order
 import ViveProofs.Inference.Bodies.Rigid.Archive
 import ViveProofs.Inference.Bodies.Records.Term
+import ViveProofs.Inference.Bodies.Records.Decision
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples

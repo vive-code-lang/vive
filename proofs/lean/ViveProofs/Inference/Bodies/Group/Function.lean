@@ -47,7 +47,7 @@ private theorem checked {w : Work} {sig : Signature} (ctx : Blocks.Entry allowed
     · rintro ⟨out,v,typed,pass⟩; exact ⟨v,typed,out,pass⟩
     · rintro ⟨v,typed,out,pass⟩; exact ⟨out,v,typed,pass⟩)
 
-private theorem emitted {pass : Solve Unit} (capture : Captures q.store.size ctx)
+theorem emitted {pass : Solve Unit} (capture : Captures q.store.size ctx)
     (first : Defines (unchanged Unit) q ctx rule (pass q) .block) (w : Work) :
     Defines (ignored Inferred) q ctx rule ((pass >>= fun _ => w.snapshot <$> get) q) .block := by
   have all := Defines.bind (next := fun _ => w.snapshot <$> get) (right := ignored Inferred)
