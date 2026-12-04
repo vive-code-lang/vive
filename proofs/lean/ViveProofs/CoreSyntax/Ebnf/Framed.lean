@@ -11,22 +11,6 @@ open Grammar.Rule (ref)
 open Types (Each)
 open Vive.Source (Signature)
 
-def atoms (words : List String) := words.map fun w => [w]
-
-theorem Written.whole (p : Packed g shape s) : Written g shape [s] := by
-  obtain ⟨ws,h,text⟩ := p
-  exact ⟨[ws],.cons (.inl text.symm) .nil,by simpa using h⟩
-
-theorem atoms_spec (xs : List String) : Each Spells xs (atoms xs) ∧ (atoms xs).flatten = xs := by
-  induction xs with
-  | nil => exact ⟨.nil,rfl⟩
-  | cons x xs ih =>
-    exact ⟨.cons (.inl (pack_one _)) ih.1,congrArg (x :: ·) ih.2⟩
-
-theorem Written.ofWords (a : Accepts g shape words) : Written g shape words := by
-  obtain ⟨spell,original⟩ := atoms_spec words
-  exact ⟨_,spell,original.symm ▸ a⟩
-
 private theorem lexical (h : vocabulary.token k w) : clauses.token k [w] := by
   by_cases a : k = "TYPED-SLOTS"; · subst k; contradiction
   by_cases b : k = "LIVE-NAMES"; · subst k; contradiction

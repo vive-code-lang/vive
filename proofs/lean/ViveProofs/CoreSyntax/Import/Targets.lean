@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Library
 import Vive.Frontend.Inputs
 import ViveProofs.CoreSyntax.Import.Grammar
 import ViveProofs.CoreSyntax.Header.Names
@@ -26,15 +27,8 @@ theorem dotted_iff : (w.splitOn ".").all (Vive.Identifier.valid · true) ↔ Dot
   simp only [Dotted,←split_]
   simp [Name,Grammar.Lexical.name_iff]
 
-theorem builtin_iff : Library.resolve n = .ok l ↔ n = l.name := by
-  constructor
-  · unfold Library.resolve
-    intro h
-    cases e : Library.all.find? (fun l => l.name == n) <;> simp [e] at h
-    subst l
-    have selected := List.find?_some e
-    exact (eq_of_beq selected).symm
-  · rintro rfl; cases l <;> rfl
+theorem builtin_iff : Library.resolve n = .ok l ↔ n = l.name :=
+  library_resolve_iff
 
 private theorem library (l : Library) : ¬Path l.name := by
   rintro (⟨s,eq⟩ | slash)

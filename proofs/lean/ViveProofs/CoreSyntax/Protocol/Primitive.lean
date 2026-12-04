@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Library
 import Vive.Std.Primitives
 import ViveProofs.CoreSyntax.Argument
 import ViveProofs.CoreSyntax.Protocol.State
@@ -74,18 +75,8 @@ theorem Primitive.library (h : Primitive slots lib words op) : op.library = lib 
   case channel one => cases one <;> rfl
   all_goals rfl
 
-theorem library_iff : Library.resolve w = .ok lib ↔ w = lib.name := by
-  constructor
-  · intro ok
-    unfold Library.resolve at ok
-    cases search : Library.all.find? (·.name == w) with
-    | none => simp [search] at ok
-    | some x =>
-      simp [search] at ok
-      subst lib
-      exact (eq_of_beq (List.find?_some (p := fun lib : Library => lib.name == w) search)).symm
-  · rintro rfl
-    cases lib <;> rfl
+theorem library_iff : Library.resolve w = .ok lib ↔ w = lib.name :=
+  library_resolve_iff
 
 end ViveProofs.CoreSyntax.Protocol
 
