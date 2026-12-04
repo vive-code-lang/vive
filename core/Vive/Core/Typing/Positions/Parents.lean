@@ -49,9 +49,8 @@ theorem Product.opened (fields : Product g f w ids false) (ok : g.roots w = none
   simp only [data_,Bool.false_eq_true,↓reduceIte] at place
   exact (place (by simp [at_])).1.live at_ (fun k hit => (requires k hit).1) parent
 
-private theorem targetIndex (sig : Signature g) (layout : g.slots = g.caller.slots.toArray)
+private theorem targetIndex (names : (g.caller.slots.map (·.name)).Nodup) (layout : g.slots = g.caller.slots.toArray)
     (inside : j < g.slots.size) : (g.caller.slots.map (·.name)).idxOf (g.slot j).name = j := by
-  have names : (g.caller.slots.map (·.name)).Nodup := by simpa [layout] using sig.2.1
   have hit : g.caller.slots[j]? = some (g.slot j) := by
     have pos : j < g.caller.slots.length := by simpa [layout] using inside
     simp [Env.slot,layout,pos]
@@ -60,14 +59,18 @@ private theorem targetIndex (sig : Signature g) (layout : g.slots = g.caller.slo
   apply List.getElem?_inj (by simpa [layout] using inside) names
   simp [hit,second]
 
-theorem Ticket.parent (ticket : Ticket g i view) (sig : Signature g) (layout : g.slots = g.caller.slots.toArray)
-    (bound : view < g.slots.size) : g.roots i = some (.exact view none) := by
+theorem Ticket.located (ticket : Ticket g i view) (names : (g.caller.slots.map (·.name)).Nodup)
+    (layout : g.slots = g.caller.slots.toArray) (bound : view < g.slots.size) : g.roots i = some (.exact view none) := by
   obtain ⟨o,named,exact_⟩ := Option.bind_eq_some.mp ticket.2.1
   cases o <;> cases exact_
   unfold Env.roots origins
   rw [named]
   change some (.exact ((g.caller.slots.map (·.name)).idxOf (g.slot view).name) none : Roots) = _
-  rw [targetIndex sig layout bound]
+  rw [targetIndex names layout bound]
+
+theorem Ticket.parent (ticket : Ticket g i view) (sig : Signature g) (layout : g.slots = g.caller.slots.toArray)
+    (bound : view < g.slots.size) : g.roots i = some (.exact view none) :=
+  ticket.located (by simpa [layout] using sig.2.1) layout bound
 
 theorem Positioned.move (old : Positioned g f) (sig : Signature g) (bound : a < g.slots.size)
     (same : g.ty i = g.ty a) (data_ : (g.ty i).isLoan = false) (at_ : g.roots i = some src)
