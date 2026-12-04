@@ -10,12 +10,12 @@ import Vive.Core.FloatFamilyProof
 namespace Vive.Core.KeyLower
 open Check Result
 
-private theorem staged (h : StagedResults.expand d = .ok r) : r.params = d.params := by
+private theorem staged (h : StagedResults.expand d = .ok r) : (r.name,r.params) = (d.name,d.params) := by
   simp only [StagedResults.expand, pure_bind] at h
   repeat' first | split at h | contradiction | obtain ⟨_, _, h⟩ := bind_ok h
   all_goals cases h; rfl
 
-private theorem value (h : ValueInputs.expand d = .ok r) : r.params = d.params := by
+private theorem value (h : ValueInputs.expand d = .ok r) : (r.name,r.params) = (d.name,d.params) := by
   obtain ⟨source, expanded, h⟩ := bind_ok h
   rw [← staged expanded]
   simp only [pure_bind] at h
@@ -29,9 +29,15 @@ private theorem value (h : ValueInputs.expand d = .ok r) : r.params = d.params :
   cases h
   rfl
 
-private theorem recheck (h : ValueInputs.recheck d = .ok r) : r.params = d.params := by
+private theorem recheck (h : ValueInputs.recheck d = .ok r) : (r.name,r.params) = (d.name,d.params) := by
   unfold ValueInputs.recheck at h
   split at h <;> first | exact staged h | exact value h
+
+theorem rechecking_name (done : Admission.expandInput true d = .ok out) : out.name = d.name := by
+  simp only [Admission.expandInput,↓reduceIte] at done
+  split at done
+  · split at done <;> cases done <;> rfl
+  exact (Prod.mk.inj (recheck (Result.of_mapError done))).1
 
 private def Pending (d : Proc) := d.params = [] ∨ (d.floatFamily ∧ d.nativeLeaf = none)
 private def Forward (ds : List Proc) := ∀ d ∈ ds, Pending d
@@ -70,7 +76,7 @@ private theorem bound_params (initial : Headers p)
     · rename_i missing
       cases expanded : ValueInputs.recheck d <;> simp [atSource, Except.mapError, expanded] at made
       cases made
-      exact .inl ((recheck expanded).trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
+      exact .inl ((Prod.mk.inj (recheck expanded)).2.trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
         cases eq : d.byteMap <;> simp [eq] at *)))
   have start := trace.bind
   rw [trace.rechecked.1] at start

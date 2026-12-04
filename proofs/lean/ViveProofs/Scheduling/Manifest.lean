@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Packages.Execution
-import ViveProofs.Scheduling.Admission.Files
+import ViveProofs.Scheduling.Admission.Dynamic.Certificate
 import ViveProofs.Scheduling.Admission.Memory
 import ViveProofs.Scheduling.Lexical.Host.Layout.Retained
 
@@ -10,7 +10,6 @@ import ViveProofs.Scheduling.Lexical.Host.Layout.Retained
 namespace ViveProofs.Scheduling.Manifest
 open Vive.Core (Checked Result HostInput RunPolicy runHostObserved)
 open ViveProofs.Expressions.Packages (Text Meaning)
-open Vive.Compiler.Correspondence.Lexical.Borrowed (verify)
 open Vive.Compiler.Package (link)
 open Admission (Origin HostResult SourceResult)
 open Lexical.Host (accepted)
@@ -18,8 +17,7 @@ open Lexical.Host (accepted)
 instance : Origin Meaning where
   program := Meaning.program
   parent m name := Origin.parent m.catalog name
-  check m graph names key target ds nominal layout linked :=
-    verify m.verifier graph (m.symbols linked names) key target ds false nominal layout
+  reader m linked names := .ok (m.verifier,m.symbols linked names)
 
 instance : Lexical.Host.Layout.Interface Meaning := ⟨Meaning.catalog⟩
 
@@ -47,6 +45,25 @@ theorem shared (a : Tasks t units name target) (b : Tasks t libs name other)
     (input : t.accepts name xs) (l : a.memory xs m) (r : b.memory xs m) :
     HostResult (link units) target policy first cfg h xs m v final ↔ HostResult (link libs) other policy second options s xs m v final :=
   (scheduled a input l).symm.trans (scheduled b input r)
+
+abbrev Streams (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String) (target := name) :=
+  Admission.Dynamic.Certificate t.read (link units) name target true
+
+def streams (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String) (target := name) : Result (Streams t units name target) :=
+  Admission.Dynamic.certify t.read (link units) name target true
+
+theorem Streams.valid (c : Streams t units name target) (input : t.accepts name xs) (memory : c.workers.memory xs m) :
+    c.assumptions xs m := by
+  have src : t.program = .ok c.front.program := by simp [Text.program,c.resolved,Except.map]
+  have body : c.front.program name = some c.workers.lexical.entry.defn := c.workers.lexical.entry.body
+  refine ⟨fun _ => ?_,memory⟩
+  simpa [Text.accepts,src,body] using input
+
+/-- Every invocation reads its next grant from the stream,
+    even at repeated visits to one lexical call. -/
+theorem successive (c : Streams t units name target) (input : t.accepts name xs) (memory : c.workers.memory xs m) :
+    Admission.Dynamic.Produces t.read name policy xs m v final ↔ HostResult (link units) target policy driver cfg host xs m v final :=
+  c.results (Streams.valid c input memory)
 
 def interpret (t : Text) (name : String) (args : List HostInput) (policy : RunPolicy) (fuel : Nat) :=
   t.read.toOption.bind (fun m => Lexical.Host.Layout.interpret m name args fuel policy)

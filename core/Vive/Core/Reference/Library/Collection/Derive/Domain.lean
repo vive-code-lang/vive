@@ -26,6 +26,7 @@ private def shape (r : Names) (env : Params) : Ty → Recipe
   | .slots _ => view .sparse
   | .slice _ => view .slice
   | .compact _ => view .compact
+  | .octet => octet ∘ arg
   | .word | .integer _ | .boolean => bits ∘ arg
   | _ => object
 private def shapes (r : Names) (env : Params) : List Ty → List Recipe

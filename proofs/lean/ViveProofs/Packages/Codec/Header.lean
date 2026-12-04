@@ -1,0 +1,102 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Codec.Worker
+import ViveProofs.Packages.Codec.Normalize
+import ViveProofs.CoreSyntax.Call.Normalize
+
+namespace ViveProofs.Packages.Codec
+open Lean (fromJson? toJson Json)
+open Vive.Source
+
+record_codec Formal
+variant_codec Field
+record_codec Exit
+record_codec LogicalCall
+payload_codec LogicalCall
+record_codec Signature
+record_codec Procedure
+payload_codec Procedure
+variant_codec WordArithmetic
+payload_codec WordArithmetic
+
+def line (ln : Line) : Line := { ln with content := .text ln.words }
+def declaration (d : Declaration) : Declaration :=
+  { d with header := line d.header, body := d.body.map line }
+def header (m : Module) : Module := { m with declarations := m.declarations.map declaration }
+
+theorem read_line : Reconstruct line := by intro x; unfold line; restore_fields
+private theorem lines (xs : Array Line) : fromJson? (toJson xs) = .ok (xs.map line) := read_line.array xs
+private theorem firstLine (x : Line) : fromJson? (toJson x) = .ok (line x) := read_line x
+
+attribute [local simp] lines firstLine lookup_optional optional_default List.lookup_append
+theorem read_declaration : Reconstruct declaration := by intro x; unfold declaration; restore_fields
+private theorem declarations (xs : Array Declaration) : fromJson? (toJson xs) = .ok (xs.map declaration) := read_declaration.array xs
+
+attribute [local simp] declarations
+theorem read_header : Reconstruct header := by intro x; unfold header; restore_fields
+
+theorem line_stable (ln : Line) : line (line ln) = line ln := rfl
+theorem declaration_stable (d : Declaration) : declaration (declaration d) = declaration d := by
+  simp [declaration,Array.map_map,Function.comp_def,line_stable]
+theorem header_stable (m : Module) : header (header m) = header m := by
+  simp [header,Array.map_map,Function.comp_def,declaration_stable]
+
+def Textual (ln : Line) := ∃ ws, ln.content = .text ws
+theorem line_exact (ln : Line) : line ln = ln ↔ Textual ln := by
+  constructor
+  · intro eq
+    exact ⟨_,(congrArg Line.content eq).symm⟩
+  · obtain ⟨n,c,f,k⟩ := ln
+    rintro ⟨ws,rfl⟩; rfl
+
+theorem line_call {x : Line} (h : x.content = Instruction.ofWords ws) : (line x).content.call? = x.content.call? := by
+  unfold line Line.words; rw [h]
+  exact (CoreSyntax.Call.words_normalize ws).trans (CoreSyntax.Call.call_normalize ws).symm
+
+private theorem flag (b : Bool) (key : String) :
+    (if b then [("keySnapshot",toJson true)] else []).reverse.lookup key =
+      if key = "keySnapshot" then if b then some (toJson true) else none else none := by
+  have eq : (if b then [("keySnapshot",toJson true)] else []) = Json.opt "keySnapshot" (if b then some true else none) := by
+    cases b <;> rfl
+  rw [eq,lookup_optional]; cases b <;> simp
+
+attribute [local simp] lookup_optional optional_default List.lookup_append flag
+
+def text (x : Vive.Core.Line) : Vive.Core.Line := { x with content := .text x.words }
+theorem read_text : Reconstruct text := by
+  intro x
+  unfold text
+  restore_fields
+  cases h : x.keySnapshot <;> simp [read_optional,h] <;> rfl
+
+theorem text_stable (x : Vive.Core.Line) : text (text x) = text x := rfl
+theorem text_call {x : Vive.Core.Line} (h : x.content = Vive.Source.Instruction.ofWords ws) :
+    (text x).content.call? = x.content.call? := by
+  unfold text Vive.Core.Line.words; rw [h]
+  exact (CoreSyntax.Call.words_normalize ws).trans (CoreSyntax.Call.call_normalize ws).symm
+
+theorem line_fixed : Fixed line := by
+  intro j x ok
+  unpack_read ok
+  rfl
+
+theorem declaration_fixed : Fixed declaration := by
+  intro j x ok
+  unpack_read ok
+  unfold declaration
+  congr 1
+  · apply Fixed.field line_fixed; assumption
+  · apply Fixed.field line_fixed.array; assumption
+
+theorem header_fixed : Fixed header := by
+  intro j x ok
+  unpack_read ok
+  unfold header
+  congr 1
+  apply Fixed.field declaration_fixed.array; assumption
+
+theorem text_fixed : Fixed text := by
+  intro j x ok
+  unpack_read ok
+  rfl
+
+end ViveProofs.Packages.Codec

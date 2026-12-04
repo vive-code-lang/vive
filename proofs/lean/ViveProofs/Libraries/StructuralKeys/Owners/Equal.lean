@@ -74,12 +74,12 @@ private theorem scan (body : Body q code 5) (left : Position xs i as) (right : P
         have diff : a::as ≠ b::bs := fun eq => ne (List.cons.inj eq).1
         exact At.rebase (different body diff) rfl
 
-theorem related (body : Body q code 5) : Related .equality p q .owner := by
+theorem fromInitial (body : Body q code 5) (initial : UInt64) : RelatedFrom initial .equality p q .owner := by
   rintro pol m _ _ ⟨u,xs,rfl,lfit⟩ ⟨v,ys,rfl,rfit⟩
   let x := Value.owner u xs
   let y := Value.owner v ys
-  have out : Produces p pol (Machine.frame q (pair x y 1)) m (post x y xs.toList ys.toList m) := by
-    refine Produces.start body (s := Words.bank x y 1) (n := 8) ?_ rfl
+  have out : Produces p pol (Machine.frame q (pair x y initial)) m (post x y xs.toList ys.toList m) := by
+    refine Produces.start body (s := Words.bank x y initial) (n := 8) ?_ rfl
     refine At.write (body.site 0) 3 xs.size.toUInt64 rfl ?_
     refine At.write (body.site 1) 4 ys.size.toUInt64 rfl ?_
     refine cmp (body.site 2) xs.size.toUInt64 ys.size.toUInt64 rfl ?_ ?_
@@ -93,6 +93,8 @@ theorem related (body : Body q code 5) : Related .equality p q .owner := by
       exact At.rebase (different body diff) rfl
   obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
   exact ⟨fuel,_,ran,rfl⟩
+
+theorem related (body : Body q code 5) : Related .equality p q .owner := fromInitial body 1
 
 end Owner.Equal
 

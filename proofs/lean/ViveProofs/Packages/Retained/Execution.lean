@@ -25,7 +25,7 @@ theorem admitted (refines : Memo.Refines refine_)
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
-        (packageMemo identity (.ofList previous) refine_) Publication.Snapshot.mk = .ok s ∧
+        (packageMemo identity (.ofList previous) refine_) = .ok s ∧
       Publication.Published s graph [combined] hidden product.image.members ∧
       Distinct graph ∧ Published graph product.image.members := by
   obtain ⟨u,s,h,lib,snap,g,a,b,_,c,d,_,_,_,names,pub,_⟩ := Memo.admitted refines ran

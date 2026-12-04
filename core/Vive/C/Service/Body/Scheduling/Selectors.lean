@@ -60,6 +60,6 @@ theorem representative (t : Task) (i : Nat) :
         simp [Scope.pickLeft] at chosen ⊢
         exact chosen.1
       simp only [visit,pick,chosen,if_true,show (2*k)/2 = k by omega,eq]
-  | queued | done | exit | active | blocked => exact ⟨0,by simp [Task.selectors],rfl⟩
+  | queued | done | exit | active | part | blocked => exact ⟨0,by simp [Task.selectors],rfl⟩
 
 end Vive.C.Service.Body.Scheduling

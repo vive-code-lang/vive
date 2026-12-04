@@ -13,7 +13,7 @@ private theorem which (ok : accepts a (fun _ => bounded)) : a.eligible ∨ accep
   cases h : a.frame.proc.code[a.frame.pc]? <;> simp [Thread.eligible,accepts,h,bounded] at ok ⊢
   exact ok
 
-private theorem size {a : Thread} (ok : accepts a (fun _ => bounded)) (ran : advance p cfg policy a m = .ok (u,z)) :
+theorem bounded.size {a : Thread} (ok : accepts a (fun _ => bounded)) (ran : advance p cfg policy a m = .ok (u,z)) :
     z.regions.size = m.regions.size := by
   rcases which ok with fields | reader
   · rw [vary fields ran]
@@ -27,7 +27,7 @@ private theorem extent (eff : Confluence.Effects p cfg policy w xs z) (ok : ∀ 
   | next ran _ ih =>
     have fit := ok _ List.mem_cons_self
     have used := active (Confluence.accepts.mono fit (fun _ _ => bounded.supported)) ran
-    exact (ih (fun x h => ok x (List.mem_cons_of_mem _ h))).trans (size fit used)
+    exact (ih (fun x h => ok x (List.mem_cons_of_mem _ h))).trans (bounded.size fit used)
 
 theorem partitioned {scope : Hosted.Certificate src p name} (profile : inventory p (fun _ => bounded)) (whole : gates p true)
     (grants : Hosted.permissions p scope.frame.names) (plan : Hosted.Partitions p scope.frame.names)

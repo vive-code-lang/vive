@@ -14,15 +14,15 @@ namespace Vive.C.Service.Body.Scheduling
 open Vive.C.Service.Banks (Pair)
 open Vive.C.Service.Banks.Calling (Start)
 
-def launch (a : Active) (s : Fork) (started : Bool) : Option State := do
+def launch (a : Active) (s : Fork) (started : Bool) (g : Granularity) : Option State := do
   let right ← capture a s.right.call
   if !started then
     match s.mode with
-    | .conditional dst => return boot {a with frame := {a.frame with next := dst}}
+    | .conditional dst => return bootAt g {a with frame := {a.frame with next := dst}}
     | .required => return (.exit 70,a.world)
     | _ => pure ()
   let parallel := started && s.mode != .direct
-  let scope := Scope.mk a.toThread s (if parallel then some right else none) ⟨s.pending,0⟩
+  let scope := Scope.mk a.toThread s (if parallel then some right else none) ⟨s.pending,0⟩ g
   return (.joined scope .queued .queued,a.world)
 
 private def localFor (s : Scope) (right : Bool) (other : Task) : Option Local := do

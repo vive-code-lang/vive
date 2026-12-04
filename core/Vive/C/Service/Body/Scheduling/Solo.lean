@@ -14,7 +14,20 @@ namespace Vive.C.Service.Body.Scheduling
 open Vive.C.Service.Banks (Pair)
 open Vive.C.Service.Banks.Calling (Start)
 
-def session (defs : Definitions) (ticks : Nat → Nat) := driver defs (fun i => (ticks i,true))
+def session (defs : Definitions) (ticks : Nat → Nat) (g : Granularity := .label) :=
+  driver defs (fun i => (ticks i,true)) g
+
+theorem seeded (defs : Definitions) (ticks : Nat → Nat) (g : Granularity) (cfg i k s) :
+    (session defs ticks g).walk cfg i k s = (session defs ticks).walk cfg i k s := by
+  induction k generalizing i s with
+  | zero => rfl
+  | succ k ih =>
+    cases s with
+    | none => rfl
+    | some x =>
+      have eq : (session defs ticks g).next i x = (session defs ticks).next i x := rfl
+      simp only [Driver.walk,eq]
+      split <;> first | rfl | exact ih _ _
 
 def solo (defs : Definitions) : Driver State where
   start := (stock defs).start

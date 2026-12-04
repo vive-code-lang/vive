@@ -17,16 +17,29 @@ structure CheckedEffects (units : Array (String × ParsedModule)) (exports : Nam
   limits : ∀ f ∈ m.functions, Limited f → ¬UsesSpawn m.types m f
   bounds : ∀ f ∈ m.functions, Bounded exports f → ("spawn" ∈ f.effects ↔ Declared f)
 
+theorem requirement (made : Elaboration.checkPrepared units env ext pub = .ok raw)
+    (checked : Vive.Surface.Effects.check raw pub = .ok done_) (views : Same done_ out) (n : String) :
+    SourceRequired env raw n ↔ NeedsSpawn out n := by
+  have graph := (admitted_bodies checked).trans views.bodies
+  have same (name : String) (apart : Absent out name) : env.signatures[name]? = out.types.signatures[name]? := by
+    have missing := graph.symm.absent apart
+    rw [←views.signatures,reported_external checked missing,incoming made missing]
+  exact graph.required.trans (external_agreement env out.types out same)
+
+theorem Admits.signature_required (h : Admits units ext pub out) (slot : out.types.signatures[n]? = some sig) :
+    "spawn" ∈ sig.effects ↔ NeedsSpawn out n := by
+  obtain ⟨_,_,_,made,checked,_,view⟩ := h
+  rw [←view.signatures] at slot
+  rw [signature checked slot,required_lexical made]
+  exact requirement made checked view n
+
 theorem Admits.source (a : Admits units ext pub out) : CheckedEffects units pub out := by
   have bounds (f : CheckedFunction) (h : f ∈ out.functions) (b : Bounded pub f) := a.bound h b
   obtain ⟨env,raw,_,made,checked,_,views⟩ := a
   have graph := (admitted_bodies checked).trans views.bodies
-  have same (n : String) (apart : Absent out n) : env.signatures[n]? = out.types.signatures[n]? := by
-    have missing := graph.symm.absent apart
-    rw [←views.signatures,reported_external checked missing,incoming made missing]
   have group := (Generation.check_prepared made).1
   have path (n) : SourceRequired env raw n ↔ SourceRequired out.types out n :=
-    graph.required.trans (external_agreement env out.types out same)
+    requirement made checked views n
   refine ⟨?_,?_,?_,?_,?_,bounds⟩
   · unfold Generation.InOrder
     rw [←graph.locations]

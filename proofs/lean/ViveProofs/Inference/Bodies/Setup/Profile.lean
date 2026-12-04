@@ -26,6 +26,11 @@ structure Profile (s : Headers.Schema) (work : Array Work) (answer : Answer) : P
   headers : ∀ w ∈ work, ∃ ty, Persistence.ReadyWith s.env answer w ty
   bodies : ∀ w ∈ work, ∃ xs, w.function.body = .statements xs ∧ Blocks.Forms (Available s answer) s.env xs
 
+theorem labels {q : Problem} {w : Work} (layout : Headers.layout q.store f = Headers.source env w) :
+    Group.labels f.params.toList = Group.names w := by
+  have slots := congrArg (fun plan : Headers.Plan => plan.inputs.map (·.1.text)) layout
+  simpa [Group.labels,Group.names,Headers.layout,Headers.describe,Headers.source,Headers.sourceParameter,Function.comp_def] using slots
+
 variable {checker : BodyChecker} {work : Array Work} {ts : Headers.Templates}
   {env : TypeEnv} {ext : Std.HashSet String} {z : Problem} {answer : Answer}
 variable (prep : prepare work env ext ts = .ok checker) (ins : Installation checker.problem z) (ans : Known z = answer)
@@ -52,9 +57,7 @@ theorem callable {n : Token} (can : Available (Headers.specification work env ts
 theorem active {w : Work} (uniq : Headers.UniqueNames work) (mem : w ∈ work)
     (rule : Persistence.ReadyWith env answer w t) : ∃ sig, Group.Header z w sig t := by
   obtain ⟨sig,found,layout⟩ := Headers.prepared_row prep uniq mem
-  have slots := congrArg (fun plan : Headers.Plan => plan.inputs.map (·.1.text)) layout
-  have labels : Group.labels sig.params.toList = Group.names w := by
-    simpa [Group.labels,Group.names,Headers.layout,Headers.describe,Headers.source,Headers.sourceParameter,Function.comp_def] using slots
+  have labels := labels layout
   have size : sig.params.size = w.function.params.size := by
     simpa [Group.labels,Group.names] using congrArg List.length labels
   have key : z.signatures[w.decl.name.text]? = some sig := by rw [ins.signatures,found]
