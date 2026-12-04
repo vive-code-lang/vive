@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.ResidentSort
+import ViveProofs.Libraries.Authored.Catalog.Ordered
 import ViveProofs.Libraries.Authored.Catalog.ViewSort
 import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
@@ -61,7 +62,7 @@ private def families : List Registry :=
 def declared (rs : List Record) : Registry := fun name types =>
   let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
     Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
-  group.findSome? (fun family => family name types)
+  Catalog.Ordered.registry rs name types <|> group.findSome? (fun family => family name types)
 def registry : Registry := declared []
 /-- Resolve overloaded names in the original module and retain renamed imports. -/
 def Inventory.rules (lib : Inventory files) : Registry :=
