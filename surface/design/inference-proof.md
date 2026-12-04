@@ -871,6 +871,31 @@ criterion reads the site cells produced during constraint generation.
 [Constant conditions](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Conditions.lean) ·
 [Full elaboration](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Program.lean)
 
+### Lexical occurrence types
+
+`Occurrences.Value` and `Arguments` describe the type and selected
+callee at each expression site, the binding type at each local
+reference and the stored-value markers on call arguments. The
+marks compose in source order, including when two occurrences
+share a key. `Occurrences.typed` produces the marks of every
+lexical typing. `Value.agreement` proves they are uniquely
+determined by the procedure contracts, the result type and the
+ordered operand types. Control statements extend the same
+occurrence relation through `Command` and `Script`.
+
+`Occurrences.expression_marks` recovers the lexical typing and
+its marks from the actual expression reader in every model.
+`Occurrences.realization` extends each source typing to a model
+of a successful read that records those exact marks and demands.
+Both hold with an optional allocated context for the expected
+type. They cover local names, literals, unary operators,
+arithmetic, comparisons, Boolean logic and calls with recursively
+typed arguments. The application proof accounts for the extra
+local lookup that precedes an argument with an open formal type.
+[Occurrence rules](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Syntax.lean) ·
+[Determination](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Unique.lean) ·
+[Expression correspondence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Correspondence.lean)
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted

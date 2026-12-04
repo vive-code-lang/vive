@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
 import Vive.Compiler.Package.Load
+import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
 import Vive.JsonInput
 import Vive.Surface.Package.Signature
@@ -68,39 +69,35 @@ def emit (input output : String) : IO (Option (String × Nat)) := do
   writeNative output product
   return boundary
 
-private structure AdmissionRequest extends SourceRequest where
+structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
   deriving FromJson
 
-/-- Two JSON lines per procedure. Only the name, frame and source metadata
-    need decoding. The next line holds the complete admission key. -/
-private abbrev MemoHeader := String × SavedFrame × Option Json
+def Admitted.metadata (result : Admitted) : Json := Id.run do
+  let ⟨result,modules,paths,prepared,_⟩ := result
+  let clients := clientSignatures result.image
+  let ranges := entryRanges clients prepared.rules
+  let mut missingCalls : Std.HashSet String := {}
+  let mut moduleNames : Std.HashSet String := {}
+  for info in prepared.infos do
+    for (_,name) in info.aliases do moduleNames := moduleNames.insert name
+  for m in modules do
+    for d in m.declarations do
+      if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
+      for name in d.missingCalls?.getD [] do
+        missingCalls := missingCalls.insert name
+  return Json.mkObj [("files",toJson paths),("logical",prepared.logical),
+    ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
+    ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),("clientSignatures",Json.mkObj clients)]
 
-/-- The persistent driver already holds the body from each matching row.
-    Ordinary admission always returns a self-contained image. -/
-private def publishAdmission (output : String) (result : Product)
-    (encoded : Std.HashMap String (String × Option Json)) (incremental : Bool) : IO Json := do
-  let hits := Std.HashSet.ofList result.reused
-  let report := result.toAdmissionReport
-  let cache := result.cache
-  IO.FS.withFile (output ++ ".memo") .write fun h => do
-    let mut members := #[]
-    let mut cached := #[]
-    for (name,prev) in cache, m in report.image.members do
-      let details := if incremental then m.body.bind Body.details? else none
-      let old := if hits.contains name then encoded[name]? else none
-      let same := old.filter (·.2 == details)
-      h.putStrLn <| match same with
-        | some (line,_) => line
-        | none => (toJson ((name,prev.toSavedFrame,details) : MemoHeader)).compress
-      h.putStrLn prev.key.encode
-      if same.isSome && details.isSome then
-        cached := cached.push name
-        members := members.push {m with body := none}
-      else
-        members := members.push m
-    let data := toJson {report with image := {report.image with members := members.toList}}
-    return if incremental then data.setObjVal! "cachedBodies" (toJson cached) else data
+def admitRequest (input output : String) : IO Json := do
+  let request : AdmissionRequest ← read input
+  let r := request.toSourceRequest
+  let deps ← r.imports.mapM (fun f => read (α := Unit) f)
+  let old ← MemoFile.load r.previous
+  let admitted ← admitSources r deps old.previous.toList
+  let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
+  return data.mergeObj admitted.metadata
 
 def Recipe.summary (r : Recipe) : Json := Id.run do
   let mut calls : Std.HashSet String := {}
@@ -124,36 +121,7 @@ def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
 
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
-    | "admit" => do
-      let request : AdmissionRequest ← read input
-      let r := request.toSourceRequest
-      let deps ← r.imports.mapM (fun f => read (α := Unit) f)
-      let mut old := #[]
-      let mut encoded : Std.HashMap String (String × Option Json) := {}
-      if let some f := r.previous then
-        let lines ← IO.FS.lines f
-        for h : i in [:lines.size:2] do
-          let line := lines[i]
-          let (name,frame,details) ← IO.ofExcept (JsonInput.parse line >>= fromJson? (α := MemoHeader))
-          let some key := lines[i+1]? | throw (IO.userError s!"missing admission key for {name}")
-          old := old.push (name,⟨frame,.stored key⟩)
-          encoded := encoded.insert name (line,details)
-      let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old.toList
-      let clients := clientSignatures result.image
-      let ranges := entryRanges clients prepared.rules
-      let mut missingCalls : Std.HashSet String := {}
-      let mut moduleNames : Std.HashSet String := {}
-      for info in prepared.infos do
-        for (_,name) in info.aliases do moduleNames := moduleNames.insert name
-      for m in modules do
-        for d in m.declarations do
-          if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
-          for name in d.missingCalls?.getD [] do
-            missingCalls := missingCalls.insert name
-      let data ← publishAdmission output result encoded (request.reuseBodies.getD false)
-      pure <| data.mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
-        ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
-        ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),("clientSignatures",Json.mkObj clients)])
+    | "admit" => admitRequest input output
     | "contract" => do
       let j ← JsonInput.readFile input
       let image ← IO.ofExcept (j.getObjValAs? Unit "image")

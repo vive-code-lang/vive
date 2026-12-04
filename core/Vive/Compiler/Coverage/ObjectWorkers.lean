@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.ObjectCopies
+import Vive.Compiler.Rendered.BufferFactories
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Coverage
@@ -60,6 +61,22 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
   let entries := [("workers",encode members.length),("blocks",encode blocks),("optimized",encode true)]
   counted body (if mode != .plain then ("profiles",encode (2 : Nat)) :: entries else entries)
 
+def factoryReport (public_ : Bool) :=
+  let methods := ["Vive.Compiler.Rendered.BufferFactories.verifyWorker","ViveProofs.Renderer.Objects.Buffers.worker",
+    "ViveProofs.Renderer.Objects.Buffers.response","Vive.Core.Native.ObjectC.Buffers.returned",
+    "Vive.C.Resources.Growth.complete"]
+  let wrapper := if public_ then ["Vive.Compiler.Rendered.BufferFactories.verify",
+    "ViveProofs.Renderer.Objects.Buffers.publicCall","ViveProofs.Renderer.Objects.Buffers.issued"] else []
+  let output := if public_ then ["The parsed public wrapper publishes the capacity through its output pointer exactly when the worker accepts. Every other scalar in the caller's store keeps its value"] else []
+  proved (methods ++ wrapper) (output ++
+    ["The named workers and the linked container destructor parse from the emitted translation unit. The original selected reference graph and the C call terminate through the same byte-view guards and reservation",
+     "Every allocator response has a corresponding source policy. For a fixed policy the return flags and capacities agree under the stated allocator contract",
+     "A rejected guard bypasses the reservation. A reached nonzero representable request asks for exactly the element count times its actual C size in bytes. A size overflow refuses before the hook",
+     "Success returns the requested capacity and frees the delivered pointer exactly once, including a null release for a zero count. Refusal skips the release. The source restores all credits and counts each reached nonzero reservation"])
+    ["The active header satisfies the parsed growth and container-free contracts. The payload reserve and allocation-result hooks supply the modeled pointer or null",
+     "For a prescribed source policy, approved counts fit size_t in bytes and the nonempty representable hook returns a pointer exactly when the policy permits the reservation",
+     "LP64 C, valid caller-owned writable scalar, valid allocation and release hooks, active layout assertions and integer macros. The C frontend, native compilation and machine execution are trusted"]
+
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : Option Value := do
   guard (Native.ObjectC.applicable g)
   let emitted ← (Rendered.Emitted.read l).toOption
@@ -68,6 +85,8 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : 
       return workerReport cert.baseline .motion
     let cert ← (Rendered.ObjectCopies.inspect g l root emitted.unit).toOption
     return workerReport cert.baseline .copy
+  if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then
+    return factoryReport false
   let cert ← (Rendered.ObjectWorkers.inspect g l root emitted.unit).toOption
   return workerReport cert .plain
 

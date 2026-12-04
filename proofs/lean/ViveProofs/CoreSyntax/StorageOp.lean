@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.StorageOp.Buffer.Checked
 import ViveProofs.CoreSyntax.StorageOp.Floating.Checked
 import ViveProofs.CoreSyntax.StorageOp.Integer.Checked
+import ViveProofs.CoreSyntax.StorageOp.Key.Checked
 import ViveProofs.CoreSyntax.StorageOp.Lane
 import ViveProofs.CoreSyntax.StorageOp.Sparse.Checked
 

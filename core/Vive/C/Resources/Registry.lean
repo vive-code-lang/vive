@@ -63,10 +63,22 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
       | none => return .store k none .done
       | some call => return .store k (some call.cast) (← r.resolve n call.cast call.callee)
     match ← r.types.lookup ty with
+    | .cell _ =>
+      guard (f.parameter = "p")
+      let [.cell call] := f.body | none
+      match call with
+      | none => return .cell none .done
+      | some c => return .cell (some c.cast) (← r.resolve n c.cast c.callee)
     | .product fields =>
       f.body.foldlM (fun (plan : Plan) item => do
         let .field call := item | none
         return plan.followedBy (← memberPlan (r.resolve n) fields 0 f.parameter call)) .done
+    | .nullable fields =>
+      let [.nullable path tag calls] := f.body | none
+      guard (f.parameter = "p")
+      let active ← calls.foldlM (fun (head : Plan) call =>
+        (memberPlan (r.resolve n) fields 0 "p" call).map head.followedBy) .done
+      return .nullable path tag active
     | .tagged _ arms =>
       if f.body.isEmpty then return .done
       let [.cases clauses] := f.body | none

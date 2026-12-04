@@ -23,7 +23,7 @@ private theorem arity_max (code : Array Instr) (plan : Plan) (i : Nat) (x : Nat 
     degree (edges code plan i) x ≤ 2 := by
   change (advance code plan i x.1 x.2).length ≤ 2
   unfold advance
-  split <;> simp
+  repeat' first | split | simp
 
 private theorem support (code : Array Instr) (plan : Plan) (i : Nat) :
     Worklist.Supported (edges code plan i) (points code.size) := by
@@ -66,12 +66,8 @@ theorem body_cost (code : Array Instr) (plan : Plan) (i : Nat) :
 
 abbrev Test := Plan × Claim
 
-/-- Allow one predicate invocation per pop, including stale pops. The
-    final full scan tests the remaining claims under the final plan. -/
-def tests (hs : History) (out : Plan) : List Test :=
-  hs.map (fun v=>(v.plan,v.key)) ++ out.toList.map (out,·)
-
-theorem tests_count (hs : History) (out : Plan) : (tests hs out).length = hs.length + out.size := by simp [tests]
+/-- Allow one predicate invocation per pop, including stale pops. -/
+def tests (hs : History) : List Test := hs.map fun v=>(v.plan,v.key)
 
 def membership (lookup : Bodies) (t : Test) :=
   (lookup t.2.1).elim 0 fun code => probes code t.1 t.2.2.1
@@ -98,9 +94,8 @@ theorem Input.inspect (s : Input lookup names rows) (t : Test) :
     have limit := within (s.inventory _ _ hit)
     omega
 
-theorem Input.overall (s : Input lookup names rows) (hs : History) (out : Plan) :
-    weight (membership lookup) (tests hs out) ≤ (hs.length + out.size) * (1+4*longest rows) := by
-  rw [←tests_count]
-  exact Worklist.weight_le _ _ (fun x _=>s.inspect x)
+theorem Input.overall (s : Input lookup names rows) (hs : History) :
+    weight (membership lookup) (tests hs) ≤ hs.length * (1+4*longest rows) := by
+  simpa [tests] using Worklist.weight_le _ (tests hs) (fun x _=>s.inspect x)
 
 end ViveProofs.Cost.Preservation

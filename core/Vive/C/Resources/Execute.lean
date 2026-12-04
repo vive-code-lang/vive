@@ -52,6 +52,13 @@ def Plan.follow (free : Retire) (go : Handler) : Plan → Payload → Option (Pa
     let xs ← v.unpack
     let (w,log) ← p.follow free go (← xs[i]?)
     return (Payload.pack (xs.set i w),log)
+  | .nullable path _ child,old@(.niche key members) => do
+    guard (path = key)
+    let ptr ← (Payload.aggregate members).address? path
+    if ptr.isNone then return (old,[])
+    let (.aggregate next,log) ← child.follow free go (.aggregate members) | none
+    return (.niche key next,log)
+  | .nullable ..,_ => none
   | .branch t offset_ hit miss,v@(.tagged tag start fields) => do
     if t != tag then return ← miss.follow free go v
     guard (offset_ = start)
@@ -63,6 +70,11 @@ def Plan.follow (free : Retire) (go : Handler) : Plan → Payload → Option (Pa
     guard (xs.length = n)
     let (out,log) ← reverse (fun x => p.follow free go x) xs
     return (Payload.pack out,log)
+  | .cell cast child,.cell ptr x => do
+    let (item,log) ← if cast.isSome then child.follow free go x else some (x,[])
+    let (_,alloc) ← free ⟨some ptr,1,1,.buffer⟩
+    return (.vacant,log ++ [.storage alloc [item]])
+  | .cell ..,_ => none
   | .store kind cast elem,.storage s data => do
     guard (s.kind = kind)
     let visit := cast.map fun _ x => elem.follow free go x

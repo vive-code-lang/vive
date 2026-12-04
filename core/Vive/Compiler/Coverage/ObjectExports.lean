@@ -58,6 +58,7 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
       match Rendered.ObjectCopies.readArtifact g callable.lowering name "vive_entry" raw with
       | .ok both => return exportReport both.base .copy
       | .error _ => missing why
+  else if (Rendered.BufferFactories.readArtifact g name "vive_entry" raw).isSome then return factoryReport true
   else match Rendered.ObjectExports.readArtifact g callable.lowering name "vive_entry" raw with
   | .error why => missing why
   | .ok e => return exportReport e .plain

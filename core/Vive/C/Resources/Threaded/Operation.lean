@@ -52,7 +52,14 @@ private def arm (m : Mode) (ts : Tokens) : Option (Clause × Tokens) := do
   let (parts,ts) := Destructors.actions (act m) ts.length ts
   return (.tagged elem path tag parts,← consume "}" ts)
 
+private def optional (m : Mode) (ts : Tokens) : Option (Clause × Tokens) := do
+  let (elem,path,ts) ← field (← consume "if ((unsigned)(((" ts)
+  let (tag,ts) ← polarity ts
+  let ts ← consume ("== " ++ toString tag ++ ") {") ts
+  let (parts,ts) := Destructors.actions (act m) ts.length ts
+  return (.nullable elem path tag parts,← consume "}" ts)
+
 def clause (m : Mode) (ts : Tokens) :=
-  arm m ts <|> (act m ts).map (fun (a,rest) => (Clause.plain a,rest))
+  optional m ts <|> arm m ts <|> (act m ts).map (fun (a,rest) => (Clause.plain a,rest))
 
 end Vive.C.Resources.Threaded

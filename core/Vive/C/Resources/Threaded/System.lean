@@ -11,7 +11,10 @@ structure Stage where
   elem : String
   instructions : Plan
 
-def Stage.plan (body : Stage) := Plan.store body.loop.mode.kind (some body.elem) body.instructions
+def Stage.vector (body : Stage) := Plan.store body.loop.mode.kind (some body.elem) body.instructions
+
+def Stage.box (body : Stage) := Plan.cell (some body.elem) body.instructions
+def Stage.plan (s : Stage) := if s.loop.mode.isCell then s.box else s.vector
 
 structure System where
   name : String
@@ -41,6 +44,10 @@ theorem System.source {s : System} (hit : s.target k = some t) : s.stages[t.inde
   obtain ⟨stage,body,eq⟩ := Option.bind_eq_some.mp got
   cases Option.some.inj eq
   exact ⟨body,where_⟩
+
+theorem System.safe {s : System} (ok : s.program.closed) (hit : s.target k = some t) : t.stage.loop.safe := by
+  apply Program.safe ok
+  exact List.mem_map.mpr ⟨_,List.mem_of_getElem? (s.source hit).1,rfl⟩
 
 theorem System.same {s : System} (types : s.realizes shapes) (hit : s.target k = some t) :
     ∃ shape, s.family shapes k = some shape ∧ shape.plan = t.stage.plan := by

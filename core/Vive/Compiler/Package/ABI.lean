@@ -9,13 +9,21 @@ import Vive.Compiler.Package.Dependencies
 
 namespace Vive.Compiler.Package
 open Core
+
+/-- A plain nominal descriptor contributes its declaring origin. Frame
+    every other descriptor with its field count so nested declarations
+    retain their own host and allocator identities. -/
+def identityGroup (fields : List String) : List String :=
+  let plain := match fields with | [name] => !name.startsWith "!" | _ => false
+  if plain then fields else ("!" ++ toString fields.length) :: fields
+
 def nominalIdentities (records : List Record) : Ty → List String
   | .named n ts =>
     let record := records.find? (·.name == n)
     let provider := (record.bind (·.hostBinding)).toList.flatMap fun h =>
       [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]
     let pool := (record.bind (·.allocator)).toList.flatMap fun a => [a.allocate, a.release]
-    (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (fun ty => nominalIdentities records ty)
+    identityGroup ((record.map (·.origin)).toList ++ provider ++ pool) ++ ts.flatMap (fun ty => nominalIdentities records ty)
   | .array _ t | .view _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
   | _ => []
 termination_by t => sizeOf t

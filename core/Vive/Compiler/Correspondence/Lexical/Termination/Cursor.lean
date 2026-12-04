@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Termination.Closure
-import Vive.Compiler.Correspondence.Lexical.Termination.Regions
+import Vive.Compiler.Correspondence.Lexical.Termination.Operands
 
 /-! Continuing a counted loop consumes one unit of its saved cursor's
     remaining unsigned range. The nested body restores the cursor.
@@ -32,50 +32,12 @@ theorem increased {v : UInt64} (ok : operation false "+" x 1 = some v) : v.toNat
   obtain ⟨fits,rfl⟩ := ok
   simpa using Nat.mod_eq_of_lt fits
 
-def getWord (s : Scope) (n : Binding) := (s.lookup n).bind Packet.one
-
-private theorem atom (a : Option UInt64) : (Packet.atom a).bind Packet.one = a := by cases a <;> rfl
-
-private theorem result (h : (Computation.done x).Run log y) : x = y := by cases h; rfl
-
-private theorem apply_ (f : UInt64 → UInt64 → Option UInt64) (x : Option Packet) (r : UInt64) :
-    ((Computation.done x).asWord.thenSome fun a =>
-      (Computation.done (some [r])).asWord.thenSome fun b => .done (Packet.atom (f a b))).asWord =
-    .done ((x.bind Packet.one).bind (fun a => f a r)) := by
-  simp only [Computation.asWord,Computation.bind,Computation.thenSome]
-  cases c : x.bind Packet.one
-  · rfl
-  · rename_i a
-    exact congrArg Computation.done (atom (f a r))
-
-theorem formula (op : String) (signed : Bool) (n : Binding) (s : Scope) (r : UInt64) :
-    (Scalar.binary op (.var n) (.lit r) signed).eval s = .done ((getWord s n).bind fun x => operation signed op x r) := by
-  rw [Scalar.eval,Scalar.value,Scalar.value,Scalar.value]
-  exact apply_ (operation signed op) (s.lookup n) r
-
-theorem adds (ok : ((Scalar.binary op (.var n) (.lit r) signed).eval s).Run log (some v)) :
-    ∃ x, getWord s n = some x ∧ operation signed op x r = some v := by
-  rw [formula] at ok
-  have agree := result ok
-  cases c : getWord s n with
-  | none => rw [c] at agree; contradiction
-  | some x => rw [c] at agree; exact ⟨x,rfl,agree⟩
-
 private theorem increment (ok : (Count.increment.eval s).Run log (some v)) :
     ∃ x, getWord s .cursor = some x ∧ v.toNat = x.toNat+1 := by
-  obtain ⟨x,found,advance⟩ := adds ok
-  exact ⟨x,found,increased advance⟩
-
-private theorem known {s : Scope} (hit : s.lookup name = some v) (w : Packet) :
-    (s.assign name w).lookup name = some w := by
-  induction s with
-  | nil => cases hit
-  | cons x xs ih =>
-    obtain ⟨n,_⟩ := x
-    by_cases eq : name = n
-    · subst n; simp [Scope.assign,List.lookup]
-    · simp [Scope.assign,List.lookup,eq,beq_eq_false_iff_ne.mpr eq] at *
-      exact ih hit
+  obtain ⟨_,run⟩ := packet ok
+  obtain ⟨x,y,hit,advance,eq⟩ := affine (e := Count.increment) rfl rfl rfl run
+  cases (List.cons.inj eq).1
+  exact ⟨x,by rw [getWord,hit]; rfl,increased advance⟩
 
 private def distance (s : Scope) := 2^64 - ((getWord (frame s) .cursor).getD 0).toNat
 

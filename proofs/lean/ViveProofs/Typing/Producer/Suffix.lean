@@ -109,9 +109,8 @@ theorem Keeps.retain (h : Keeps src dst op op') :
   funext v
   exact h _ _
 
-theorem Keeps.effect (r : ReadMap) (h : Keeps src dst op (r.operation op)) :
-    VacantSuffix.effect f ok op src.plan = VacantSuffix.effect f ok (r.operation op) dst.plan := by
-  have keep := h.retain (f := f) (ok := ok)
+theorem effect_of_retain (r : ReadMap) (keep : VacantSuffix.retain f a ok op = VacantSuffix.retain f b ok (r.operation op)) :
+    VacantSuffix.effect f ok op a = VacantSuffix.effect f ok (r.operation op) b := by
   cases op <;> try exact congrArg some keep
   case destination o | object o | host o | protocol o | bank o | sinit _ o =>
     cases o <;> first | rfl | exact congrArg some keep
@@ -122,6 +121,10 @@ theorem Keeps.effect (r : ReadMap) (h : Keeps src dst op (r.operation op)) :
       | none => some t
     change choose (put? f op) _ = choose (put? f (r.operation op)) _
     rw [put_eq,keep]
+
+theorem Keeps.effect (r : ReadMap) (h : Keeps src dst op (r.operation op)) :
+    VacantSuffix.effect f ok op src.plan = VacantSuffix.effect f ok (r.operation op) dst.plan :=
+  effect_of_retain r h.retain
 
 theorem Compatible.edges (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
     (seed : UsesFacts after) (pc : Nat) (f : Option VacantSuffix.Fact) :

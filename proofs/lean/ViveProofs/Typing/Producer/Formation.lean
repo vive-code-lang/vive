@@ -14,19 +14,34 @@ open Vive.Core Vive.Core.Typing Vive.Analysis
 open Check (MergeableFrame)
 open Vacancies (PrincipalFacts)
 
+instance : Decidable (FramePolicy p q plan) := by unfold FramePolicy; infer_instance
+
 abbrev Linked (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan) :=
-  LinkedBody q (supported p q plan) (WindowPlan (env p q.decl plan) q.code)
+  FramePolicy p q plan ∧ WindowPlan (env p q.decl plan) q.code
 
 instance : Decidable (Linked p q plan) := by unfold Linked; infer_instance
 
 def FormedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   Linked p q plan ∧ AggregateBody (env p q.decl plan) q.code
 
-theorem FormedBody.any (f : FormedBody p q) : FormedBody p q plan := by
-  obtain ⟨linked,fields⟩ := f
-  unfold Linked at linked
-  rw [supported_empty] at linked
-  refine ⟨linked.more Supply.Includes.empty,?_⟩
+theorem FormedBody.any (f : FormedBody p q) (mem : q ∈ p.procs) (valid : CallFrame.validates p plan) : FormedBody p q plan := by
+  obtain ⟨⟨policy,windows⟩,fields⟩ := f
+  refine ⟨⟨?_,windows⟩,?_⟩
+  · rcases policy with old | known
+    · rw [supported_empty] at old
+      exact .inl (old.more Supply.Includes.empty)
+    right
+    apply Tables.matching
+    intro pc name ts args ws y n i j side active site used pair
+    have no := known.get (side:=side) active site used pair
+    have requested : CallFrame.formal (name,j,side) ∈ CallFrame.demands q.code := Tables.forwarded used site pair
+    apply Bool.eq_iff_iff.mpr
+    constructor
+    · intro claim
+      rw [no] at claim
+      simp at claim
+    intro yes
+    exact Std.HashSet.mem_iff_contains.mp ((CallFrame.infer_iff mem requested).mpr ⟨plan,valid,Std.HashSet.mem_iff_contains.mpr yes⟩)
   have same : localRegistry (env p q.decl {}) = localRegistry (env p q.decl plan) := rfl
   simp only [AggregateBody,same] at fields
   exact fields
@@ -96,7 +111,7 @@ private theorem FormedBody.here (ok : FormedBody p q plan) (sent : Issued q c t)
   · intro s hit; exact sent.start links.origins hit
   · intro k s op r y n at_ raw map
     obtain ⟨rfl,rfl⟩ := current at_
-    exact links.feasible sent ok.1.1 best valid.view r raw map
+    exact links.frame_policy sent ok.1.1 best valid.view r raw map
   intro k s op r y n row held a b at_ raw map fit ran
   obtain ⟨rfl,rfl⟩ := current at_
   exact links.action sent r raw map (ok.aggregate sent links map) _ row
