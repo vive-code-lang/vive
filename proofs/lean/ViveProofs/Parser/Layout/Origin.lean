@@ -162,7 +162,7 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
 theorem lower_iff :
     Frame.Logical.lower path file h source firstLine shapes calls places defaults arithmetic tables scopeName codes = .ok ds ↔
       ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine codes tokens ∧
-        Frame.lower path file h.declaration tokens (some exits) shapes calls (groups h places) defaults tables = .ok ds := by
+        Frame.lower path file h.declaration tokens (some exits) shapes calls (groups h places) defaults tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]
   constructor
   · rintro ⟨x,a,t,b,c⟩; exact ⟨x,t,a,b,c⟩

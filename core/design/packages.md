@@ -204,6 +204,20 @@ fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 
 `known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
+Use `nameof(Event, tag)` in a logical procedure to read the exact spelling as immutable bytes. For example, 255 selects `"Stop"`, while 35 refuses. This works with imported families and requires no C macro or `lookup` declaration.
+
+```text
+fn event_length tag:word -> count:word
+  text = nameof(Event, tag)
+  return text.len
+```
+
+If record fields double as external keys, use `nameof(row.field)` for the
+immutable byte spelling. In `static for field in [low, high]`, the call
+`emit(nameof(row.field), row.field)?` visits those fields in the written
+order. Only the second argument reads the field value. The spelling must
+name a visible field even when the record comes from an archive.
+
 Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
 
 ```text

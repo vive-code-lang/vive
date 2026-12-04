@@ -429,6 +429,8 @@ The header starts at the left margin. Give one or more names on each member line
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
+In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
+
 Write `Name=value` with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
 
 ```text
@@ -488,6 +490,27 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 ### Expand declarations at compile time
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
+
+In an indented logical procedure, `nameof(row.field)` supplies the exact
+field spelling as an immutable byte literal. The argument must be a named
+record place followed by one or more visible fields. For example,
+`nameof(row.stats.mean)` supplies `"mean"` after checking the whole path
+against the declared types. No value is read. An explicit callable or
+record constructor named `nameof` takes precedence. A static loop can
+supply the field name in an authored order.
+
+```text
+record Limits<T> low:T high:T derive copy forget
+codes Label lookup label_id
+  low high
+end
+
+fn labels<T>(limits:ref<Limits<T>>) -> result:word
+  n = 0
+  static for field in [high, low]
+    n = n * 10 + label_id(nameof(limits.field))?
+  return n
+```
 
 A static loop can bind tuple rows, as in `static for (width, layout) in [(2,u16le), (4,u32le)]`. Each row substitutes its literal or symbol into the body at compile time. Each instance keeps its own lexical scope. For a multiline declaration family, end the first line with the opening bracket and start the final line with the closing bracket. Quoted row values use ordinary UTF-8 and byte escapes.
 

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Observe
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
@@ -434,6 +435,21 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
+private def intrinsicName (t : Token) : Compile Bool := do
+  if t.text != "nameof" then return false
+  let s ← get
+  return s.logical.isSome && !(← hasCall t.text) &&
+    (s.shapes.lookup? (s.calls.nominals.resolve t.text)).isNone
+
+/-- Resolve names against the lexical types without loading or capturing the place. -/
+private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
+  let .field _ last := arg | problem site "nameof expects a declared record field"
+  let some (root,fields) := placePath arg | problem site "nameof expects a named record place"
+  let s ← get
+  let some ty := s.types[s.bindings.getD root.text root.text]? | problem root "unknown record place"
+  if let .error why := s.shapes.project ty fields then problem last why
+  return "\"" ++ last.text ++ "\""
+
 private structure IndexedStep where
   index : Expr
   kind : String
@@ -550,8 +566,9 @@ partial def bindingType (e : Expr) : Compile String := do
       if ← isFixedInteger other then return other
       if ty == "f32" || other == "f32" then return "f32"
       if ty == "f64" || other == "f64" then return "f64"
-  | .call t _ =>
+  | .call t args =>
     let target ← callTarget t.text
+    if args.size == 2 && (← intrinsicName {t with text := target}) then return "bytes"
     if ← integerConstructor target then return target
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
@@ -935,6 +952,11 @@ mutual
               let (pos,src) ← pair offset source
               return ← writeBytes t root pos src dest
       let t := {t with text := ← callTarget t.text}
+      if ← intrinsicName t then
+        if args.size == 1 then return ← assignSlot t.toSite dest (← fieldSpelling t args[0]!)
+        if args.size == 2 then
+          let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"
+          return ← codeSpelling t book (← word args[1]!) dest
       let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
         (Core.IR.LaneOp.parse? t.text).isSome
       if (← get).logical.isSome && builtin && !(← hasCall t.text) then

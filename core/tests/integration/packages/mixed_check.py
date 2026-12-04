@@ -247,6 +247,8 @@ def package_codes(tmp):
     app.mkdir()
     (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
     (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
+                                  'record Sizes<T> Small:T Large:T derive copy forget\n'
+                                  'private record Hidden Large:word derive copy forget\n'
                                   'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
@@ -278,12 +280,20 @@ codes(Labels) {
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
-    reporting = """fn reported() -> value:word
+    reporting = """private fn keys<T>(row:ref<Sizes<T>>) -> result:word
+  n = 0
+  static for f in [Large, Small]
+    n = 100 * n + kind_decode(nameof(row.f))?
+  return n
+fn reported() -> value:word
+  sizes = Sizes<word>(0,0)
+  guard keys<word>(&sizes)? == 3433
   sum = 0
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal
     guard channel(text)? == Channel::{member}
   static for (member,wire,text) in Channel
+    guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
     sum = sum * 100 + wire
   return sum
@@ -297,7 +307,7 @@ instantiate Select(selected)
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -311,6 +321,9 @@ fn subset tag:word -> yes:word
   if tag in Kind::[] || tag in Kind::[Large, ITEM, Large]
     return 1
   return 0
+fn spell tag:word -> value:word
+  text = nameof(Kind, tag)
+  return kind_decode(text)?
 fn rank tag:word -> position:word
   i = 0
   static for member in Kind
@@ -320,6 +333,8 @@ fn rank tag:word -> position:word
   fail
 fn route name:bytes -> kind:word
   id = channel(name)?
+  member = nameof(Channel, id)
+  guard member.len == 5 + id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
   x = Sample_gain[id]
@@ -360,6 +375,10 @@ int main(void) {
     if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
+    #define ROUNDTRIP(name, id) if (!vive_spell(id, &n) || n != id) return 1;
+    VIVE_CODES_KIND(ROUNDTRIP)
+    n = 17;
+    if (vive_spell(32, &n) || vive_spell(UINT64_MAX, &n) || n != 17) return 1;
     uint64_t index = 0;
     #define RANK(name, id) if (!vive_rank(id, &n) || n != index++) return 1;
     VIVE_CODES_KIND(RANK)
@@ -382,6 +401,10 @@ int main(void) {
                            ('Missing::[]', "unknown code family 'Missing'")):
         source.write_text(valid.replace('Kind::[]', invalid))
         command('check', app, cache, error=error)
+    source.write_text(valid.replace('nameof(row.f)', 'nameof(row.Missing)'))
+    command('check', app, cache, error="unknown field 'Missing'")
+    source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word = kind_decode(nameof(r.Large))?\n')
+    command('check', app, cache, error="unknown record 'Hidden'")
     source.write_text(valid)
 
     getter = tags/'getter.vive'

@@ -67,6 +67,18 @@ def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : Lis
     {env with codes := {env.codes with indirect := some indirect}}
   else env
 
+/-- The same record fields are visible through source and archived headers.
+    An opaque anchored record still carries its type and loan origin. -/
+def FrameInterface.importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
+    Except String Surface.Frame.RecordShapes := do
+  if d.isPrivate || d.words.head? == some "resource" then
+    if let "record" :: raw :: fields := d.words then
+      if (recordMembers fields).anchor.isSome then
+        let (name,parameters) ← Core.declaredName raw
+        return shapes.insert name {parameters,fields := [],anchored := true}
+    return shapes
+  return shapes.add d.words
+
 /-- Already parsed module headers supply the same lexical information as the
     line-oriented declaration pass, including forward references. -/
 def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String FrameInterface := do
@@ -84,13 +96,10 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c exportedOnly
-    if exportedOnly && (d.isPrivate || d.words.head? == some "resource") then
-      if let "record" :: raw :: fields := d.words then
-        if (recordMembers fields).anchor.isSome then
-          let (name,parameters) ← Core.declaredName raw
-          shapes := shapes.insert name {parameters,fields := [],anchored := true}
-      continue
-    shapes := Surface.Frame.RecordShapes.add shapes d.words
+    if exportedOnly then
+      shapes ← FrameInterface.importShape shapes d
+      if d.isPrivate then continue
+    else shapes := shapes.add d.words
     for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
     if let ["table",n,_] := d.words then
       unless tables.contains n do tables := tables.insert n .word
