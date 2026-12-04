@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.ObjectCopies
 import Vive.Compiler.Rendered.BufferFactories
+import Vive.Compiler.Rendered.ObjectArguments
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Coverage
@@ -77,6 +78,26 @@ def factoryReport (public_ : Bool) :=
      "For a prescribed source policy, approved counts fit size_t in bytes and the nonempty representable hook returns a pointer exactly when the policy permits the reservation",
      "LP64 C, valid caller-owned writable scalar, valid allocation and release hooks, active layout assertions and integer macros. The C frontend, native compilation and machine execution are trusted"]
 
+def incomingReport (public_ : Bool) :=
+  let methods := ["Vive.Compiler.Rendered.ObjectInputs.verify","ViveProofs.Renderer.Objects.Incoming.helper"] ++
+    ["execution","defined","prefix_","source_to_c","c_to_source","returns"].map ("ViveProofs.Renderer.Objects.Incoming." ++ ·)
+  let wrapper := if public_ then ["Vive.Compiler.Rendered.ObjectArguments.verify"] ++
+    ["preflight","entered","defined","completed","returns"].map ("ViveProofs.Renderer.Objects.Incoming.Public." ++ ·) else []
+  let output := if public_ then
+    ["The parsed C wrapper checks representable sizes, alignment of nonempty spans and disjointness of all ranges involving a writer. Preflight refusal returns before the worker with all original bytes. Each admitted worker gets the actual pointer/count pairs and scalar inputs",
+     "Preflight proves separation between every incoming slice and every writer. Only bytes within the caller's mutable spans can change, even when an admitted worker refuses"] else []
+  let contract_ := if public_ then [] else ["The initial protected byte set contains each immutable slice and is disjoint from every writable input"]
+  proved (methods ++ wrapper) (output ++
+    ["The named C worker parses from the emitted unit. At every finite instruction count it is defined and its label, live values and allocation bytes agree with the optimized reference execution",
+     "Each live slice and borrowed element pointer represents its logical value at the actual address in the current heap. Its full protected byte interval persists through every write, including for disjoint ranges of the same allocation",
+     "A checked vv_slice_open returns the requested element interval, using a null pointer for an empty range. A borrowed element load reads the current heap at its declared member offset",
+     "A source return exists exactly when a C return exists with the same status and final allocation table. Every live public slot represents its returned value from the selected source, including after a partial edit and refusal"])
+    (contract_ ++ ["Admitted arguments have their declared types and occupancy. The supplied live allocations represent the selected logical elements in their C layouts",
+     "Allocation sizes and addresses fit size_t and uintptr_t. LP64 little-endian C ABI, aligned typed pointers, checked header helpers, restrict contracts and active C layout assertions",
+     "The C frontend, native compilation and machine execution are trusted"])
+
+def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
+
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : Option Value := do
   guard (Native.ObjectC.applicable g)
   let emitted ← (Rendered.Emitted.read l).toOption
@@ -85,6 +106,8 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : 
       return workerReport cert.baseline .motion
     let cert ← (Rendered.ObjectCopies.inspect g l root emitted.unit).toOption
     return workerReport cert.baseline .copy
+  if (g.findProc? root).any hasSlice && (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then
+    return incomingReport false
   if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then
     return factoryReport false
   let cert ← (Rendered.ObjectWorkers.inspect g l root emitted.unit).toOption

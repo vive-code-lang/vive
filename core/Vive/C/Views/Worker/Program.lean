@@ -166,10 +166,16 @@ def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved)
   | none => .undefined
   | some label => ordinary find w {f with label} stack host
 
+def openBatch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (b : Motion.Batch) :=
+  match b.run w.vars f.slots with
+  | some out => ordinary find w ⟨b.target,out,f.heap⟩ stack host
+  | none => Next.undefined
+
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.calculation (.batch p)) => openBatch find w f stack host p
   | some (.scan p) => openScan find w f stack host p
   | some (.copying p) => openCopy find w f stack host p
   | some (.mapping p) => openMap find w f stack host p

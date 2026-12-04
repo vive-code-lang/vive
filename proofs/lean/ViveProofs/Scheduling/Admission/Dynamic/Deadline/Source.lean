@@ -29,8 +29,8 @@ theorem inventory : Inventory (c.engine d cfg pol host xs m) (cases_ rows) where
     intro pre at_
     obtain ⟨⟨_,v,n⟩,mem,rfl⟩ := List.mem_map.mp at_
     have produce := History.supplies_iff.mp ((Enumeration.listed read).mp mem)
-    obtain ⟨_,k,slots,time,_⟩ := (c.exact_iff (d := d) (cfg := cfg) (h := host) ok).mp produce
-    exact ⟨k,_,n,time⟩
+    obtain ⟨fit,k,slots,time,_⟩ := (c.exact_iff (d := d) (cfg := cfg) (h := host) ok).mp produce
+    exact ⟨k,of_exact (c.workers.model fit) time⟩
   covers := by
     intro bits
     obtain ⟨pre,rest,eq,output,mem⟩ := Enumeration.compact.mp (Enumeration.checked read).cover bits
@@ -46,12 +46,13 @@ theorem complete_iff : Enumeration.Complete src name pol xs m ↔
     have ok_ := inventory (d := d) (cfg := cfg) (host := host) c ok read
     obtain ⟨k,cap⟩ := ok_.exists_
     have fit := fits c ok read
-    exact ⟨fit,k,sharp (c.workers.stable fit ok.2 c.one) ok_.covers cap⟩
+    exact ⟨fit,k,sharp ok_.covers cap⟩
   · rintro ⟨fit,n,bound⟩
     apply Enumeration.complete_iff.mpr
     intro b
     have all := bound.sufficient (List.range n) (by simp)
-    obtain ⟨_,_,_,done⟩ := required (c.workers.model fit) List.nodup_range all b
+    obtain ⟨_,_,_,run,no⟩ := required (available bound.sufficient) List.nodup_range all b
+    obtain ⟨_,done⟩ := (c.workers.model fit).stopped run no
     obtain ⟨v,_,src_,_⟩ := c.completed fit ok done
     exact ⟨v,_,_,src_⟩
 

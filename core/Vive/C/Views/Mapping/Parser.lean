@@ -3,7 +3,8 @@ import Vive.C.Views.Mapping.Element
 
 /-! The optional direct path either copies the same representation
     or transfers each element through a different byte order. Its
-    guard can specialize the captured word at zero. -/
+    guard can specialize the captured word at zero. An aligned
+    shift can also select a single source lane. -/
 namespace Vive.C.Views.Mapping.Parser
 open Scalar (Tokens)
 open Scalar.Header (consume)
@@ -21,6 +22,16 @@ private def direct (g : Range) (ts : Tokens) : Option (Shortcut × Tokens) := do
   let (dst,[]) ← element true g.target g.ow rest | none
   return (.direct src dst,tail)
 
+private def lane (g : Range) (ts : Tokens) : Option (Faster × Tokens) := do
+  let (key,ts) ← name (← consume "if ((" ts)
+  let rest ← consume s!"& 7) == 0 && {key} < {g.iw*8})" ts
+  let rest ← consume "{ const size_t lane =" rest
+  let reversed := consume s!"{g.iw-1} -" rest
+  let rest ← consume s!"({key} >> 3);" (reversed.getD rest)
+  let rest ← consume s!"{g.target}.data[i] = {g.source}.data[i * {g.iw} + lane];" (← start rest)
+  let (exit,rest) ← output g rest
+  return (⟨some key,.lane g.iw reversed.isSome,exit⟩,rest)
+
 private def select (g : Range) (ts : Tokens) : Option (Faster × Tokens) := do
   let when_ := zeroCapture ts
   let (op,rest) ← direct g (← consume "{" ((when_.map Prod.snd).getD ts))
@@ -29,7 +40,7 @@ private def select (g : Range) (ts : Tokens) : Option (Faster × Tokens) := do
 
 def parse (ts : Tokens) : Option (Plan × Tokens) := do
   let (g,rest) ← guard_ ts
-  let short := select g rest
+  let short := lane g rest <|> select g rest
   let (src,dst,b,tail) ← loop g ((short.map Prod.snd).getD rest)
   let (exit,tail) ← output g tail
   let .name fallback :: .symbol ":" :: _ := tail | none

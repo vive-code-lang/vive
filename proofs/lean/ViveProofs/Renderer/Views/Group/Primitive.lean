@@ -110,7 +110,7 @@ theorem primitiveStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fet
     have next : Current im notes policy scope m f start k s c l mode :=
       ⟨cur.member,continueAt cur.gates fetch ran,cur.received,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
         Loans.stay fetch (Block.successor ran).1 cur.pins,cur.normalized,cur.storage,cur.permits,
-        cur.advanceOrdinal fetch (Block.successor ran).1 (Renderer.Views.Ordinal.primitive ran) (.jump site)⟩
+        cur.advanceOrdinal fetch (Block.successor ran).1 (Renderer.Views.Ordinal.primitive ran) (.jump site),cur.written fetch ran⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     rw [advanced fetch ran]
     exact .next next stack edits

@@ -65,9 +65,9 @@ private theorem carry (k : Kernel) (x cap) :
 def Passes (f : Method find w p) (cap : Option UInt64) :=
   ∀ x, f.apply x cap = ⟨(f.apply 0 cap).steps,some (unedited x cap)⟩
 
-theorem preserved {f : Method find w p} (static : reversible faster f) (gate : faster.whenZero.isSome → cap = some 0) :
+theorem preserved {f : Method find w p} {when_ : Bool} (static : C.Views.Mapping.same f.kernel when_) (gate : when_ → cap = some 0) :
     Passes f cap := by
-  obtain ⟨n,h⟩ := identical static.2.2.2.2 gate
+  obtain ⟨n,h⟩ := identical static gate
   intro x
   simp [Method.apply,h,carry]
 

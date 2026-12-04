@@ -825,6 +825,18 @@ def helper_objects(work):
     source.write_text(source.read_text().replace("add out n 3", "add out n 4"))
     assert observe(src, "local-rebuild", (15, 11)) == {"vive_compute", symbol["bump"]}
 
+    # Give a private caller its own local copies. An edit below that
+    # boundary rebuilds the caller and helper without rebuilding either host.
+    host = manifest.read_text()
+    manifest.write_text(host.replace('local=["vive_compute"]', 'local=["lib.vive#twice"]'))
+    observe(src, "private-local", (15, 11))
+    assert not observe(src, "private-warm", (15, 11))
+    body = source.read_text()
+    source.write_text(body.replace("add out n 4", "add out n 6"))
+    assert observe(src, "private-rebuild", (19, 13)) == {symbol["twice"], symbol["bump"]}
+    source.write_text(body)
+    manifest.write_text(host)
+
     # Keep one source's workers under their own C compilation flags.
     arithmetic = src/"arithmetic.vive"
     bump, others = source.read_text().split("private proc twice", 1)

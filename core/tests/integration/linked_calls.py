@@ -176,6 +176,7 @@ def main():
         service(FIXTURES / "aggregate.vive",
                 [([], "ok", [None, None, 4]), (["--deny", "0", "0"], "err", [None, None, 0])],
                 receipts=[(1, [0]), (0, []), (0, [])])
+        service(FIXTURES / "exchange-owner.vive", [([], "ok", [None, 11])], receipts=[(2, [1, 0]), (0, [])])
         exchanges = [([], "ok", [8]), (["--channel-io-error"], "err", [0]), (["--allocation-fails"], "err", [0])]
         service(FIXTURES / "service.vive", exchanges)
         (work / "workers.vive").write_text((FIXTURES / "workers.vive").read_text())

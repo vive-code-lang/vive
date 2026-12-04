@@ -15,15 +15,17 @@ inductive Logical where
   | word
   | flag
   | host (kind : Vive.HostView.Kind)
+  | vector
   | fullOwner
   | owner (contents : Owners.Contents)
   deriving Repr, DecidableEq, Inhabited
 
 def Logical.forgettable : Logical → Bool
-  | .fullOwner | .owner _ => false
+  | .vector | .fullOwner | .owner _ => false
   | _ => true
 
 def logical : Ty → Option Logical
+  | .buf .word => some .vector
   | .owner => some .fullOwner
   | .named name [] => some (.product name)
   | .word => some .word

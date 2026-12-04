@@ -15,7 +15,7 @@ private theorem staged_leaf (made : StagedResults.expand d = .ok r) : r.nativeLe
 private theorem staged (good : Bare d) (made : StagedResults.expand d = .ok r) : Bare r := by
   rcases good with ordinary | empty
   · exact .inl ((staged_leaf made).trans ordinary)
-  · simp [StagedResults.expand,empty,pure,Except.pure] at made
+  · simp [StagedResults.expand,empty.1,pure,Except.pure] at made
     cases made; exact .inr empty
 
 private theorem copied (made : ValueInputs.copyInputs d names = .ok r) : r.nativeLeaf = d.nativeLeaf := by
@@ -80,7 +80,7 @@ theorem parallel (input : Parsed p) (done : Check.parallelProviders p hs = .ok q
   have plain : d.nativeLeaf = none := by
     rcases input d hit with yes|empty
     · exact yes
-    · simp [empty] at active
+    · simp [empty.1] at active
   obtain ⟨⟨_,_,_⟩,body,step⟩ := bind_ok step
   cases step
   refine ⟨pushed inv.1 (.inl plain),?_⟩

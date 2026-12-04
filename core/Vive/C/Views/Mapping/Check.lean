@@ -11,7 +11,7 @@ namespace Vive.C.Views.Mapping
 def layout (w : Worker) (r : Route) (p : Plan) :=
   r.label 0 = p.fallback ∧ p.source.bytes = p.guard_.iw ∧ p.target.bytes = p.guard_.ow ∧
   r.sample = .name p.binding.sample ∧ p.guard_.bound.all (fun (key,_) => p.binding.captured.any (fun (_,c) => c == key)) ∧
-  w.vars.all (fun v => v.name != "i" && v.name != "value")
+  w.vars.all (fun v => v.name != "i" && v.name != "value" && v.name != "lane")
 instance : Decidable (layout w r p) := by unfold layout; infer_instance
 
 def lanes (w : Worker) (r : Route) (p : Plan) :=

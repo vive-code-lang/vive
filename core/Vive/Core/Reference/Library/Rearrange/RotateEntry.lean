@@ -55,32 +55,45 @@ private theorem inspect (h : Certificate p q) :
   rw [step (h.body.site 0) measure,if_pos rfl,step (h.body.site 1) left]
   simp
 
-theorem Certificate.refuses (h : Certificate p q) (bound : xs.length < UInt64.size) (invalid : ¬ r.ordered xs.length) :
-    Returns p policy 5 (frame q (r.args xs)) m false (r.args xs) m := by
+def refusal (i k j : Nat) := if i ≤ k then (if k ≤ j then 5 else 4) else 3
+
+theorem Certificate.rejects (h : Certificate p q) (bound : xs.length < UInt64.size) (invalid : ¬ r.ordered xs.length) :
+    Returns p policy (refusal r.first.toNat r.middle.toNat r.stop.toNat) (frame q (r.args xs)) m false (r.args xs) m := by
   refine ⟨r.inspected xs,?_,rfl⟩
-  rw [inspect h]
+  unfold refusal
   by_cases first : r.first.toNat ≤ r.middle.toNat
-  · rw [if_pos first,step (h.body.site 2) right]
+  · rw [if_pos first]
     by_cases last : r.middle.toNat ≤ r.stop.toNat
     · have bad : ¬r.stop.toNat ≤ xs.length := fun fits => invalid ⟨first,last,fits⟩
-      rw [if_pos (decide_eq_true last),step (h.body.site 3) (fits bound),if_neg (by simpa using bad),ret (h.body.site 10)]
-    · rw [if_neg (by simpa using last),ret (h.body.site 10)]
-  · rw [if_neg first,ret (h.body.site 10)]
+      rw [if_pos last,inspect h,if_pos first,step (h.body.site 2) right,if_pos (decide_eq_true last),
+          step (h.body.site 3) (fits bound),if_neg (by simpa using bad),ret (h.body.site 10)]
+    · rw [if_neg last,inspect h,if_pos first,step (h.body.site 2) right,if_neg (by simpa using last),ret (h.body.site 10)]
+  · rw [if_neg first,inspect h,if_neg first,ret (h.body.site 10)]
+
+theorem Certificate.refuses (h : Certificate p q) (bound : xs.length < UInt64.size) (invalid : ¬ r.ordered xs.length) :
+    Returns p policy 5 (frame q (r.args xs)) m false (r.args xs) m := by
+  exact (h.rejects bound invalid).extend (by unfold refusal; split <;> first | omega | split <;> omega)
 
 private theorem accept (h : Certificate p q) (bound : xs.length < UInt64.size) (order : r.ordered xs.length) :
     exec p policy (n+4) (frame q (r.args xs)) [] m = run p policy q m n 4 (r.inspected xs) := by
   rw [inspect h,if_pos order.1,step (h.body.site 2) right,if_pos (decide_eq_true order.2.1),
       step (h.body.site 3) (fits bound),if_pos (decide_eq_true order.2.2)]
 
+theorem Certificate.skips (h : Certificate p q) (bound : xs.length < UInt64.size)
+    (order : r.ordered xs.length) (empty : r.empty) :
+    Returns p policy (if r.first.toNat = r.middle.toNat then 6 else 7) (frame q (r.args xs)) m true (r.args xs) m := by
+  refine ⟨r.inspected xs,?_,rfl⟩
+  by_cases first : r.first = r.middle
+  · rw [if_pos (congrArg UInt64.toNat first),accept h bound order,step (h.body.site 4) boundaryLeft,
+        if_pos (by simp [first]),ret (h.body.site 9)]
+  · have end_ := empty.resolve_left first
+    rw [if_neg (mt UInt64.toNat_inj.mp first),accept h bound order,step (h.body.site 4) boundaryLeft,
+        if_neg (by simpa using first),step (h.body.site 5) boundaryRight,if_pos (by simp [end_]),ret (h.body.site 9)]
+
 theorem Certificate.skip (h : Certificate p q) (bound : xs.length < UInt64.size)
     (order : r.ordered xs.length) (empty : r.empty) :
     Returns p policy 7 (frame q (r.args xs)) m true (r.args xs) m := by
-  refine ⟨r.inspected xs,?_,rfl⟩
-  rw [accept h bound order,step (h.body.site 4) boundaryLeft]
-  by_cases first : r.first = r.middle
-  · rw [if_pos (by simp [first]),ret (h.body.site 9)]
-  · have end_ := empty.resolve_left first
-    rw [if_neg (by simpa using first),step (h.body.site 5) boundaryRight,if_pos (by simp [end_]),ret (h.body.site 9)]
+  exact (h.skips bound order empty).extend (by split <;> omega)
 
 theorem Certificate.enter (h : Certificate p q) (bound : xs.length < UInt64.size)
     (order : r.ordered xs.length) (visit : ¬r.empty) :

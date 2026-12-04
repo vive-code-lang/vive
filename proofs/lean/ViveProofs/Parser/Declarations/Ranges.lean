@@ -15,7 +15,7 @@ def Statements (f : FunctionDecl) := ∃ xs, f.body = .statements xs
 def Braced (v : DeclValue) := ∃ f, v = .function f ∧ Statements f
 def Closes (t : Cursor) := ∃ s, (token s).text = "}" ∧ t = advance s
 
-private theorem done {driver : ReadRule α} (h : Steps (Parser.Item driver) xs s ys t) : Closes t := by
+theorem block_closes {driver : ReadRule α} (h : Steps (Parser.Item driver) xs s ys t) : Closes t := by
   induction h with
   | done last => cases last with | done cl => exact ⟨_,cl,rfl⟩
   | more _ _ ih => exact ih
@@ -32,7 +32,7 @@ private theorem end_call (call : Call completeBodies pub idx role s f t) (h : St
   | value body =>
     obtain ⟨_,_,_,sig,ending⟩ := body
     cases ending with
-    | statements _ _ block => exact done block.2
+    | statements _ _ block => exact block_closes block.2
     | terminator _ => cases sig; simp [Statements] at h
     | provider => simp [Statements] at h
 
@@ -44,7 +44,7 @@ private theorem end_body (body : Body completeBodies path role pub idx s v t) (h
   | frame _ decl => cases decl; simp [Braced,Frames.project,Statements] at h
   | callable _ _ read => exact end_call read (by simpa [Braced] using h)
 
-private theorem physical (h : Terminated s.tokens) (real : (token s).text ≠ "<eof>") :
+theorem physical_token (h : Terminated s.tokens) (real : (token s).text ≠ "<eof>") :
     s.tokens[s.pos]? = some (token s) := by
   unfold token at *
   simp only [Nat.add_zero] at *
@@ -56,10 +56,10 @@ private theorem physical (h : Terminated s.tokens) (real : (token s).text ≠ "<
     have tail : s.tokens.back! = last := by rw [Array.back!,getElem!_pos s.tokens _ bound,val]
     simp [hit,tail,word] at real
 
-private theorem endpoint (h : Closes t) (term : Terminated t.tokens) :
+theorem Closes.endpoint (h : Closes t) (term : Terminated t.tokens) :
     t.tokens[t.pos-1]? = some t.tokens[t.pos-1]! ∧ t.tokens[t.pos-1]!.text = "}" := by
   obtain ⟨s,word,rfl⟩ := h
-  have first := physical (s := s) term (by simp [word])
+  have first := physical_token (s := s) term (by simp [word])
   obtain ⟨b,e⟩ := Array.getElem?_eq_some_iff.mp first
   change s.tokens[s.pos]? = some s.tokens[s.pos]! ∧ s.tokens[s.pos]!.text = "}"
   rw [getElem!_pos s.tokens _ b,e,word]
@@ -84,8 +84,8 @@ theorem Item.range (h : Item completeBodies path role s d t) (ctx : Parser.Ordin
   have span := h.completeSpan ctx mark
   obtain ⟨word,lt⟩ := starts ((item_complete ctx mark).mpr h) pub stmt
   obtain ⟨vis,body⟩ := h
-  have start := physical mark (by simp [word])
-  obtain ⟨e,last⟩ := endpoint (end_body body stmt) (by rw [span.tokens];exact mark)
+  have start := physical_token mark (by simp [word])
+  obtain ⟨e,last⟩ := (end_body body stmt).endpoint (by rw [span.tokens];exact mark)
   rw [span.tokens] at e last
   have first : s.tokens[s.pos]! = token s := by
     obtain ⟨b,eq⟩ := Array.getElem?_eq_some_iff.mp start

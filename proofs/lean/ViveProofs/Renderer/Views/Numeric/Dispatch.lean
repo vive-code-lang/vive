@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Numeric
+import ViveProofs.Renderer.Views.Motion.Transitions
 import Vive.C.Views.Worker.Program
 import Vive.C.Views.Worker.Loans
 import Vive.Core.Native.ViewC.Group.Routing
@@ -35,6 +36,17 @@ private theorem assigned (p : C.Scalar.Place) (e : C.Scalar.Expr)
   obtain ⟨_,saved,eq⟩ := Option.bind_eq_some.mp eq
   cases Option.some.inj eq
   simp [Block.eval,C.Views.value,put,saved]
+
+theorem record {w : Worker} (known : Motion.Recorded p w loc c) (safe : C.Views.Motion.Valid p w)
+    (fetch : w.fetch loc = some b) (read : form b = some f) (ran : compute f reference w.vars c = some (l,s))
+    (edge : l ∈ b.targets) (change : Motion.Stable w.vars b c s) : Motion.Recorded p w l s := by
+  cases b <;> try contradiction
+  case assign x e k =>
+    cases Option.some.inj read
+    exact known.primitive safe fetch (assigned (m:=#[]) x e ran)
+  case calculation t =>
+    apply known.keep safe fetch edge _ change
+    cases t <;> first | rfl | contradiction
 
 private theorem calculation (same : form (.calculation t) = some f) : compute f reference vars c = t.step vars c := by
   cases t with

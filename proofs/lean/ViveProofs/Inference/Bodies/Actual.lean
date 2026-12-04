@@ -68,7 +68,7 @@ theorem argument (check : InContext a (typing a) (basis allowed)) (ctx : Context
 
 def ignored (α : Type) : Reading α Unit := ⟨fun _ _ => (),fun _ _ => True,fun _ _ _ _ => rfl⟩
 
-private theorem reserve (ready : Ready q) :
+theorem reserve_arguments (ready : Ready q) :
     Defines (ignored Calls.Roots) q ctx (Rule.value fun _ => ()) ((typeOf p >>= Calls.reserve call a roots) q) := by
   obtain ⟨req,z,eq,step,preserve,known⟩ := typeOf_stable ready p
   have quiet := defines_value (ctx := ctx) (decoder := ignored Calls.Roots) (x := roots) (select := fun _ => ())
@@ -92,7 +92,7 @@ theorem actual_defines (check : InContext a (typing a) (basis allowed)) (ctx : C
   let tail := typeOf f.2.1 >>= Calls.reserve t a roots
   have h := Defines.bind (next := fun _ => tail) (after := Rule.value fun _ => ())
     ((basis allowed).captureType ctx slot) (argument check ctx slot ordinary f.2.2 (place a))
-    (fun _ _ _ first => reserve first.state.ready)
+    (fun _ _ _ first => reserve_arguments first.state.ready)
   exact h.congr (by simp [Rule.then,Rule.value,Required,Basis.withType,basis,against])
 
 end ViveProofs.Inference.Bodies

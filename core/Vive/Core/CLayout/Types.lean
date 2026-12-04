@@ -234,7 +234,6 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
     let fields ← changed.mapM fun (f,i) =>
       l.exchange p f.ty ("(" ++ left ++ ").f" ++ toString i) ("(" ++ right ++ ").f" ++ toString i)
     return String.intercalate " " fields
-  | .owner => return fields [("data", "uint64_t *"), ("len", "size_t")]
   | .buf _ => return fields [("data", "void *"), ("len", "size_t"), ("cap", "size_t")]
   | .slots _ => return fields [("data", "void *"), ("used", "unsigned char *"), ("len", "size_t"), ("cap", "size_t")]
   | .span => return fields [("data", "const uint64_t *"), ("len", "size_t")]

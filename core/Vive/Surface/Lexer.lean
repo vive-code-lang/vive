@@ -163,6 +163,9 @@ inductive Leading (pos : Nat) where
   | visible (byte : UInt8)
   | unfinished
 
+@[inline] def lineComment (source : String) (physical : Bool) (pos : Nat) (byte : UInt8) :=
+  (physical && byte == ascii '#') || (byte == ascii '/' && byteAt source (pos+1) == ascii '/')
+
 @[inline] def leading (source : String) (physical : Bool) (pos line column : Nat)
     (h : pos < source.utf8ByteSize) : Leading pos :=
   let b := source.getUtf8Byte pos h
@@ -170,7 +173,7 @@ inductive Leading (pos : Nat) where
   if b == ascii '\n' then .skip next (line+1) 1
   else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then
     .skip next line (column+1)
-  else if (physical && b == ascii '#') || (b == ascii '/' && byteAt source next.val == ascii '/') then
+  else if lineComment source physical pos b then
     let (i,col) := lineEnd source next (column+1)
     .skip i line col
   else if b == ascii '/' && byteAt source next.val == ascii '*' then
@@ -201,16 +204,28 @@ inductive Leading (pos : Nat) where
       if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
       else continueAt i line (column+(i.val-pos)) (some spelling)
 
-def scanTokens (source path : String) (physical : Bool)
-    (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
-  let site := Site.atPosition line column
-  if h : pos < source.utf8ByteSize then
-    scanStep source path physical pos line column h fun i l c spelling =>
-      let out := match spelling with | some s => out.push (site.token s) | none => out
-      scanTokens source path physical i.val l c out
-  else .ok (out.push (site.token "<eof>"))
+@[specialize] def scanMore (source path : String) (physical : Bool) (finish : Nat → Array Token → α)
+    (pos line column : Nat) (live : pos < source.utf8ByteSize) (out : Array Token) : Except String α :=
+  scanStep source path physical pos line column live fun i l c spelling =>
+    let site := Site.atPosition line column
+    let out := match spelling with | some s => out.push (site.token s) | none => out
+    if more : i.val < source.utf8ByteSize then
+      scanMore source path physical finish i.val l c more out
+    else .ok (finish pos (out.push ((Site.atPosition l c).token "<eof>")))
 termination_by source.utf8ByteSize - pos
 decreasing_by have := i.property; omega
+
+/-- At EOF the caller can inspect the start of the last lexical span,
+    including a line comment that reaches the end of a fragment. -/
+@[inline] def scanWith (source path : String) (physical : Bool) (finish : Nat → Array Token → α)
+    (pos line column : Nat) (out : Array Token) : Except String α :=
+  if live : pos < source.utf8ByteSize then
+    scanMore source path physical finish pos line column live out
+  else .ok (finish pos (out.push ((Site.atPosition line column).token "<eof>")))
+
+def scanTokens (source path : String) (physical : Bool)
+    (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
+  scanWith source path physical (fun _ ts => ts) pos line column out
 
 end Lexer
 

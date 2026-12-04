@@ -259,39 +259,56 @@ private abbrev probe (s : ViveProofs.Supplied.Snapshot) (name : String) (args : 
   ⟨ViveProofs.Expressions.Clients.program s,name,supplier,policy,args,memory,0⟩
 
 private def finalPair (v : Dynamic.External.Output Nat) := (v.1,v.2.2)
-private def replies : List (Option (List UInt64) × Nat) := [(some [0,10],3),(some [0,11],3)]
+private def replies : List (List Bool × Option (List UInt64) × Nat) := [([false],some [0,10],3),([true],some [0,11],3)]
 
-private def Possible (s : ViveProofs.Supplied.Snapshot) := ∀ v k,
-  (v,k) ∈ replies ↔ ∃ n, Occurs (ViveProofs.Expressions.Clients.compiled s) "driven" (driver supplier) {} policy [.word 0] memory 0 v n k
+private abbrev SessionAt (c : Client s name name) (args : Actuals) := c.workers.session (driver supplier) {} policy args memory 0
+
+private def AllResults (s : ViveProofs.Supplied.Snapshot) (name : String) (args : Actuals)
+    (f : Dynamic.External.Output Nat → α) (expected : List α) :=
+  ∀ v, v ∈ expected ↔ ∃ out n k, Occurs (ViveProofs.Expressions.Clients.compiled s) name (driver supplier) {} policy args memory 0 out n k ∧
+    f (out,n,k) = v
+
+private structure Predictions (s : ViveProofs.Supplied.Snapshot) (name : String) (args : Actuals)
+    (f : Dynamic.External.Output Nat → α) (expected : List (List Bool × α)) : Prop where
+  results : AllResults s name args f (expected.map Prod.snd)
+  decisions : ∀ bs v, (bs,v) ∈ expected ↔
+    ∃ out, Dynamic.External.Reported (ViveProofs.Expressions.Clients.compiled s) name (driver supplier) {} policy args memory 0 bs out ∧ f out = v
+
+private def explore {α : Type} [DecidableEq α] (c : Client s name name) (args : Actuals)
+    (cover : WordService.covers frames c.graph) (apart : c.workers.Separated args)
+    (f : Dynamic.External.Output Nat → α) (expected : List (List Bool × α)) :
+    Result {n // Predictions s name args f expected ∧ Dynamic.Deadline.Budget (SessionAt c args) n} := do
+  match table : (probe s name args).collect 3 100 with
+  | none => throw "incomplete lexical outcomes"
+  | some rows =>
+    if eq : rows.map (fun row => (row.1,f row.2)) = expected then
+      have valid : c.workers.valid args := by intro h; cases h
+      have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
+      have results : Predictions s name args f expected := by
+        constructor
+        · intro v
+          rw [←eq,List.map_map]
+          exact Translation.observed c valid apart service table f
+        · intro bs v
+          rw [←eq]
+          exact Translation.projection c valid apart service table f
+      match time : Dynamic.Deadline.measure (SessionAt c args) (rows.map Prod.fst) (List.range 300) with
+      | some n => return ⟨n,results,((c.measure_iff valid apart service table).mp time).1⟩
+      | none => throw "the scheduler probe has not reached the deadline"
+    throw "unexpected final values or memory"
 
 private abbrev sleeper := WordService.build frames (WordService.parked Nat.succ)
-
 private def Sleeping (s : ViveProofs.Supplied.Snapshot) :=
   Dynamic.External.Running (ViveProofs.Expressions.Clients.compiled s) "driven" (driver sleeper) {} policy [.word 0] memory 0
 
-private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph)
-    (apart : c.workers.Separated [.word 0]) : Result (PLift (Possible s ∧ Sleeping s)) := do
-  match table : (probe s "driven" [.word 0]).collect 3 100 with
-  | none => throw "the delayed request did not receive its reply"
-  | some rows =>
-    if eq : rows.map (finalPair ∘ Prod.snd) = replies then
-      have valid : c.workers.valid [.word 0] := by intro h; cases h
-      have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
-      have results : Possible s := by
-        intro v k
-        rw [←eq,Translation.observed (cfg := {}) c valid apart service table]
-        simp only [finalPair,Prod.mk.injEq]
-        constructor
-        · rintro ⟨_,n,_,out,rfl,rfl⟩
-          exact ⟨n,out⟩
-        · rintro ⟨n,out⟩
-          exact ⟨v,n,k,out,rfl,rfl⟩
-      have wait : Sleeping s := by
-        obtain ⟨n,occurs_⟩ := (results (some [0,10]) 3).mp List.mem_cons_self
-        obtain ⟨b,r,fuel,tries,log,done⟩ := (Translation.results c valid apart service).mpr occurs_
-        exact Translation.parked (cfg := {}) (advance := Nat.succ) c valid apart cover done (by simp)
-      return ⟨results,wait⟩
-    throw "unexpected value or number of provider polls"
+private theorem sleeps (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph)
+    (apart : c.workers.Separated [.word 0]) (ranges : Predictions s "driven" [.word 0] finalPair replies) : Sleeping s := by
+  have valid : c.workers.valid [.word 0] := by intro h; cases h
+  have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
+  obtain ⟨v,n,k,seen,eq⟩ := (ranges.results (some [0,10],3)).mp List.mem_cons_self
+  obtain ⟨b,r,fuel,tries,log,done⟩ := (c.results valid apart service).mpr seen
+  have host : k = 3 := (Prod.mk.inj eq).2
+  exact Translation.parked (cfg := {}) (advance := Nat.succ) c valid apart cover done (by simp [host])
 
 private def diagnostic := "task_probe timed out"
 
@@ -324,8 +341,9 @@ run_cmd
   let s ← IO.ofExcept files
   let c ← IO.ofExcept (client s "driven")
   if ok : WordService.covers frames c.graph ∧ c.workers.unrestricted then
-    let _ ← IO.ofExcept (check c ok.1 (c.workers.any_input ok.2))
-    Lean.logInfo "After a task scope, two waiting polls and a reply, the complete set of hosted results is 10 and 11, both with supplier state 3."
+    let all ← IO.ofExcept (explore c [.word 0] ok.1 (c.workers.any_input ok.2) finalPair replies)
+    have _ : Sleeping s := sleeps c ok.1 (c.workers.any_input ok.2) all.property.1
+    Lean.logInfo m!"Two waits then a reply yield exactly 10 or 11 with supplier state 3. The sharp deadline is {all.val} turns."
     Lean.logInfo "An indefinitely waiting probe yields an infinite hosted execution of the same linked task caller."
     if fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0] then
       let _ ← IO.ofExcept (confirmTimeout c (c.workers.any_input ok.2) fit)
@@ -343,27 +361,16 @@ pub sample(edit data:Bytes,low:Number,high:Number)->Result[Number,Failure] !{spa
 "
 
 private def params : Actuals := [.view (.bytes ⟨0,0,5⟩),.word 2,.word 4]
-private def entryState : Store Nat := (memory,(fun _ => true),0)
+private abbrev Sample := Option (List UInt64) × Array UInt8 × Nat
 
-private def Painted (s : ViveProofs.Supplied.Snapshot) :=
-  ∃ z : Store Nat, z.1.regions[0]!.data = #[1,1,2,2,3] ∧ z.2.2 = 3 ∧
-    Dynamic.External.Execution (ViveProofs.Expressions.Clients.compiled s) "sample" (driver supplier) {} policy params entryState
-      (.returned (some [0,233]) z)
+private def painted (out : Dynamic.External.Output Nat) : Sample :=
+  (out.1,out.2.1.regions[0]!.data,out.2.2)
 
-private def paint (c : Client s "sample" "sample") (cover : WordService.covers frames c.graph)
-    (law : c.workers.Separated params) : Result (PLift (Painted s)) := do
-  match read : interpret (ViveProofs.Expressions.Clients.program s) policy supplier 100 3 "sample" params entryState with
-  | some (_,v,z) =>
-    if ok : v = some [0,233] ∧ z.1.regions[0]!.data = #[1,1,2,2,3] ∧ z.2.2 = 3 then
-      have done := c.reads.mp ⟨_,_,_,read⟩
-      have fit := shaped c.workers.toSequential done
-      return ⟨z,ok.2.1,ok.2.2,by
-        rw [Dynamic.External.Execution,c.at_root]
-        apply (c.workers.describes_iff (by intro h; cases h) (WordService.realizes cover sender) law fit).mp
-        rw [←ok.1]
-        exact done⟩
-    throw "unexpected partition bytes or supplier response"
-  | none => throw "incomplete lexical partition probe"
+private def allEdits : List (List Bool × Sample) :=
+  [([false],some [1,0],#[0,0,0,0,0],3),
+   ([true,false],some [1,0],#[1,1,0,0,0],3),
+   ([true,true,false],some [1,0],#[1,1,2,2,0],3),
+   ([true,true,true],some [0,233],#[1,1,2,2,3],3)]
 
 run_cmd
   let path := "../../surface/tests/concurrency/scopes/partition.vive"
@@ -372,8 +379,8 @@ run_cmd
   let s : ViveProofs.Supplied.Snapshot := .ofGraph {texts := [("library.vive",lib)]} source
   let c ← IO.ofExcept (client s "sample")
   if h : c.workers.unrestricted ∧ WordService.covers frames c.graph then
-    let _ ← IO.ofExcept (paint c h.2 (c.workers.any_input h.1))
-    Lean.logInfo "The supplier and three editing workers yield 233, bytes [1,1,2,2,3] and host state 3 on every order with all grants."
+    let all ← IO.ofExcept (explore c params h.2 (c.workers.any_input h.1) painted allEdits)
+    Lean.logInfo m!"Three editing workers and a delayed reply have exactly four outcomes and a sharp deadline of {all.val} turns."
   else throwError "incompatible worker or native declarations"
 
 end Delayed
