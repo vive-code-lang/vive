@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
@@ -107,6 +108,9 @@ run_cmd
   let mut examples := [split,service]
   for path in ["examples/dispatch.vive","examples/dispatch-miss.vive","examples/handoff.vive","bench/native/callback.vive"] do
     examples := (← ordinary ("../../core/" ++ path)) :: examples
+  for path in ["examples/dispatch.vive","examples/dispatch-miss.vive","bench/native/callback.vive"] do
+    let files ← Vive.Source.load ("../../core/" ++ path)
+    discard <| IO.ofExcept (CoreSyntax.Dispatch.Selection.fromFiles files)
   let tail := "proc pass in a:word ok a:word err -\n  tail finish with a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
   discard <| IO.ofExcept (Vive.Compiler.fromSource tail)
   discard <| IO.ofExcept (reference.readDocument tail)
