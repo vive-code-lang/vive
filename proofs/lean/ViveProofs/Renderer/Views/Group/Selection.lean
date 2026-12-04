@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Views.Group.Bounded
 import ViveProofs.Renderer.Views.Group.Paint
 import ViveProofs.Renderer.Views.Group.Scan
 import ViveProofs.Renderer.Views.Group.Capacity
+import ViveProofs.Renderer.Views.Group.Relocate
 import ViveProofs.Renderer.Views.Tiling.Entry
 
 /-! First instruction at a scoped dispatch. Both ordinary and
@@ -64,6 +65,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
       (Tile.opening match_ shape (cur.storage.wideWord shape.1.1 a) (cur.storage.wideWord shape.1.2.1 b) fun item mem => lengthAvailable cur (view item mem))
     exact ⟨l,edge,rfl,.standard ok⟩
+  | relocate check => exact ⟨_,.inl rfl,rfl,relocate typed cur site check⟩
   | capacity ready spec =>
     obtain ⟨n,count⟩ := estimateRead typed (dispatch im) cur.typed site cur.storage ready
     obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site

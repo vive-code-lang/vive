@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
+import Vive.C.Views.Relocate.Syntax
 import Vive.C.Views.Paint.Syntax
 import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
@@ -21,6 +22,7 @@ inductive Block where
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
   | capacity (c : Capacity)
+  | relocate (p : Relocate.Plan)
   | bounded (b : Bounded)
   | gate (t : Ordered)
   | calculation (d : Calculation)
@@ -115,6 +117,7 @@ private def block : Tokens → Option (Block × Tokens)
   | ts => do
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
     if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
+    if let some (r,tail) := Relocate.parse ts then return (.relocate r,tail)
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
@@ -237,7 +240,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .scan _ | .fill _ | .capacity _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .scan _ | .fill _ | .capacity _ | .relocate _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩
