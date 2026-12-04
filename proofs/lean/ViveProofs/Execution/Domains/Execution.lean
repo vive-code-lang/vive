@@ -2,94 +2,108 @@
 import ViveProofs.Execution.Domains.Transfer
 import ViveProofs.Execution.Domains.Application
 import ViveProofs.Execution.Domains.Frame
-import Vive.Core.Reference.Typing.Active
+import Vive.Core.Reference.Typing.Stores
 
-/-! The declarative types of reached operands govern their mathematical values across calls, returns and provider prefixes. -/
+/-! Every present scalar in a reached activation or its nested storage satisfies the declared mathematical refinement. A foreign reply must retain this contract for the arguments and store it receives. -/
 namespace ViveProofs.Execution.Domains
 open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
-def Instruction (params : Array Slot) : Instr → Prop
-  | .step op .. => Enabled params op
-  | _ => True
-instance (params ins) : Decidable (Instruction params ins) := by unfold Instruction; split <;> infer_instance
+open FrameOccupancy.Composition (Inputs)
+variable {r : Resources}
 
-def Program (p : Checked) := ∀ q ∈ p.procs, ∀ ins ∈ q.code.toList, Instruction q.decl.slots.toArray ins
-instance (p) : Decidable (Program p) := by unfold Program; infer_instance
+structure Stores (r : Resources) (p : Checked) (source mem : Memory) : Prop where
+  typed : Typed.Stores r p source mem
+  pools : Pools r p.records mem
 
-def AtSites (p : Checked) (root : String) (n : Notes) :=
-  ∀ {q pc op y z}, Reached p root n q pc → q.code[pc]? = some (.step op y z) → Enabled q.decl.slots.toArray op
+def Parameters [Resources] (rs : List Record) (d : Proc) (ok : Bool) (s : Slots) :=
+  Typed.Parameters rs d (d.liveOnExit ok) s ∧ Values rs d.args.toArray s
 
-theorem Program.sites (all : Program p) (typed : WellTyped p root n) : AtSites p root n := by
-  intro q pc op y z reach fetch
-  exact all q (reachable_typed typed reach).1 _ (List.mem_of_getElem? (i:=pc) (by simpa using fetch))
+def Supplies (p : Checked) (source : Memory) (oracle : Provider.Oracle σ) :=
+  ∀ name target leaf, Machine.findProc p name = .ok target → target.decl.nativeLeaf = some leaf →
+    ∀ args mem host out next r, Stores r p source mem → @Inputs r p.records target.decl args →
+      Values p.records target.decl.args.toArray args → oracle leaf args mem host out next →
+      ∃ t, Typed.Later r t ∧ Stores t p source out.mem ∧ Typed.PromisedExit target.decl args out.ok out.slots ∧
+        @Parameters t p.records target.decl out.ok out.slots
 
-/-- Provider implementations supply the declared status and preserve
-    refinements for arguments satisfying those refinements. -/
-def Reply : Provider.Supply := fun d args ok slots =>
-  Values d.args.toArray args → Typed.PromisedExit d args ok slots ∧ Values d.args.toArray slots
+theorem closed_supply (p : Checked) (source : Memory) : Supplies p source (@Provider.closed σ) := by
+  unfold Supplies
+  intros; contradiction
 
-structure Active (p : Checked) (root : String) (n : Notes) (policy : RunPolicy)
+structure Active [Resources] (p : Checked) (root : String) (n : Notes) (policy : RunPolicy)
     (q : CheckedProc) (input : Slots) (pc : Nat) (s : Slots) : Prop where
-  atPC : Typed.Position p root n policy q input pc s
-  width : s.size = q.decl.slots.length
-  values : Values q.decl.slots.toArray s
+  typed : Typed.Active p root n policy q input pc s
+  values : Values p.records q.decl.slots.toArray s
 
-private theorem enter (typed : WellTyped p root n) (pos : Typed.Position p root n policy q (entrySlots q args) 0 (entrySlots q args))
-    (arity : args.size = q.decl.args.length) (valid : Values q.decl.args.toArray args) :
-    Active p root n policy q (entrySlots q args) 0 (entrySlots q args) :=
-  ⟨pos,by simp [entrySlots,arity,Proc.slots],valid.enter arity (typed.atProc q (reachable_typed typed pos.reached).1).1.1⟩
+theorem Active.state (h : Active p root n policy q input pc s) : State (env p q.decl n.plan) s :=
+  ⟨h.values,h.typed.physical.size.trans h.typed.physical.width⟩
 
-private theorem application (h : Active p root n policy q input pc s) (typed : WellTyped p root n)
+def world (p : Checked) (root : String) (n : Notes) (policy : RunPolicy) (source : Memory) :=
+  {Typed.world p root n policy source with valid := fun r => Stores r p source, holds := fun r => @Active r p root n policy}
+
+private theorem enter (typed : WellTyped p root n)
+    (pos : @Typed.Active r p root n policy q (entrySlots q args) 0 (entrySlots q args))
+    (arity : args.size = q.decl.args.length) (valid : Values p.records q.decl.args.toArray args) :
+    @Active r p root n policy q (entrySlots q args) 0 (entrySlots q args) :=
+  ⟨pos,valid.enter arity (typed.atProc q (reachable_typed typed pos.position.reached).1).1.1⟩
+
+private theorem application (h : @Active r p root n policy q input pc s) (typed : WellTyped p root n)
     (concrete : Typed.Instantiated p root n) (site : q.code[pc]? = some (.step (.call name ts xs ws) y z))
     (prep : prepareCall s xs ws = .ok (some (args,views))) (found : p.procs.find? (·.decl.name == name) = some target) :
-    args.size = target.decl.args.length ∧ Values target.decl.args.toArray args ∧
-      ∀ slots, Values target.decl.args.toArray slots → Values q.decl.slots.toArray (restoreArgs (moveArgs s xs) xs (restoreParents views slots)) := by
-  cases concrete h.atPC.toVisited site
-  obtain ⟨which,app,_⟩ := Typed.call_operands typed h.atPC.reached site found
-  have width : s.size = (env p q.decl n.plan).slots.size := by simpa [env] using h.width
-  exact ⟨(prepare_size prep).trans app.2.1,h.values.arguments width app prep,fun _ values => h.values.resume width which app prep values⟩
+    Values p.records target.decl.args.toArray args ∧
+      ∀ slots, Values p.records target.decl.args.toArray slots →
+        Values p.records q.decl.slots.toArray (restoreArgs (moveArgs s xs) xs (restoreParents views slots)) := by
+  cases concrete h.typed.position.toVisited site
+  obtain ⟨which,app,_⟩ := Typed.call_operands typed h.typed.position.reached site found
+  have width := h.state.width
+  exact ⟨h.values.arguments width app prep,fun _ values => h.values.resume width which app prep values⟩
 
-theorem simulation (typed : WellTyped p root n) (dispatch : Typed.Dispatch p root n)
-    (concrete : Typed.Instantiated p root n) (sites : AtSites p root n) :
-    Provider.Simulation p policy Reply (Active p root n policy) := by
-  let base := Typed.simulation (policy:=policy) typed dispatch
-  exact {
-    jump := fun h site => ⟨base.jump h.atPC site,h.width,h.values⟩
-    preflight := fun h site prep => ⟨base.preflight h.atPC site prep,h.width,h.values⟩
-    op := fun h site ran => by
-      have reach := h.atPC.reached
-      exact ⟨base.op h.atPC site ran,(Reference.run_size ran).trans h.width,
-        h.values.advance (Typed.local_operands typed reach site).1 (sites reach site) ran⟩
-    call := fun h site prep found ordinary => by
-      obtain ⟨child,saved⟩ := base.call h.atPC site prep found ordinary
-      obtain ⟨arity,args,resume⟩ := application h typed concrete site prep found
-      refine ⟨enter typed child arity args,?_⟩
-      rintro ok slots ⟨pc,active,ret⟩
-      exact ⟨saved ok slots ⟨pc,active.atPC,ret⟩,by simpa [restoreArgs_size,moveArgs_size] using h.width,resume slots active.values.formals⟩
-    foreign := fun h site prep found native answer => by
-      obtain ⟨_,args,resume⟩ := application h typed concrete site prep found
-      obtain ⟨promise,valid⟩ := answer args
-      exact ⟨base.foreign h.atPC site prep found native promise,by simpa [restoreArgs_size,moveArgs_size] using h.width,resume _ valid⟩ }
+theorem rules (typed : WellTyped p root n) (dispatch : Typed.Dispatch p root n)
+    (concrete : Typed.Instantiated p root n) (forms : RecordForms p.records) (tags : Typed.WordTags p.records)
+    (supplied : Supplies p source oracle) : (world p root n policy source).Rules p policy oracle where
+  jump h site := ⟨h.typed.jump typed dispatch site,h.values⟩
+  preflight h site no := ⟨h.typed.preflight typed dispatch site no,h.values⟩
+  op h site stores ran := by
+    have types := (Typed.local_operands typed h.typed.position.reached site).1
+    have backing := Stores.pools stores
+    have values := h.state.advance forms tags types (backing.backing stores.typed.pools h.typed.physical) ran
+    have pools := backing.advance h.typed.physical h.state types.1 ran
+    obtain ⟨t,later,valid,active⟩ := Typed.Stores.step stores.typed typed dispatch forms tags h.typed site ran
+    exact ⟨t,later,⟨valid,pools.extend later.1⟩,⟨active,values⟩⟩
+  call h site prep found ordinary stores := by
+    obtain ⟨child,restore⟩ := h.typed.call typed dispatch concrete site prep found ordinary
+      (Typed.Stores.literals stores.typed _ (List.mem_of_find?_eq_some found))
+    obtain ⟨vals,resume⟩ := application h typed concrete site prep found
+    refine ⟨enter typed child (h.typed.arguments typed concrete site prep found).arity vals,?_⟩
+    rintro t weak ok slots ⟨pc,active,ret⟩
+    exact ⟨restore t weak.1 ok slots ⟨pc,active.typed,ret⟩,resume slots active.values.formals⟩
+  foreign h site prep found native stores answer := by
+    have hit := Provider.resolved found
+    have caller := h.typed
+    have args := h.typed.arguments typed concrete site prep hit
+    obtain ⟨values,resume⟩ := application h typed concrete site prep hit
+    obtain ⟨t,later,valid,ok,slots,refines⟩ := supplied _ _ _ found native _ _ _ _ _ _ stores args values answer
+    exact ⟨t,later,valid,⟨(caller.extend later.1).foreign typed dispatch concrete site prep hit native ok slots,resume _ refines⟩⟩
 
-/-- At every reached program counter, the mathematical value of each
-    occupied refined slot satisfies its declaration. -/
+/-- At every reached program counter, each stored integer represents a
+    mathematical value in its declared interval and each Boolean is a bit. -/
 theorem prefix_values (typed : WellTyped p root n) (dispatch : Typed.Dispatch p root n)
-    (concrete : Typed.Instantiated p root n) (sites : AtSites p root n) (supplied : Provider.Supplies p oracle Reply)
-    (lookup : p.findProc? root = some q) (arity : args.size = q.decl.args.length) (valid : Values q.decl.args.toArray args)
-    (run : Provider.Prefix p policy oracle q args m host f stack final state) :
-    Values f.proc.decl.slots.toArray f.slots := by
-  obtain ⟨_,active⟩ := (simulation typed dispatch concrete sites).prefix_ supplied
-    (enter typed (.enter typed (.enter lookup)) arity valid) run
-  exact active.values
+    (concrete : Typed.Instantiated p root n) (forms : RecordForms p.records) (tags : Typed.WordTags p.records)
+    (supplied : Supplies p source oracle) (stores : Stores r p source m)
+    (lookup : p.findProc? root = some q) (args : Inputs p.records q.decl values) (valid : Values p.records q.decl.args.toArray values)
+    (run : Provider.Prefix p policy oracle q values m host f stack final state) :
+    ∃ t, Typed.Later r t ∧ Stores t p source final ∧ ∃ input, @Active t p root n policy f.proc input f.pc f.slots :=
+  (rules typed dispatch concrete forms tags supplied).prefix_ stores
+    (enter typed (stores.typed.enter typed lookup args) args.arity valid) run
 
 theorem returned (typed : WellTyped p root n) (dispatch : Typed.Dispatch p root n)
-    (concrete : Typed.Instantiated p root n) (sites : AtSites p root n) (supplied : Provider.Supplies p oracle Reply)
-    (lookup : p.findProc? root = some q) (arity : args.size = q.decl.args.length) (valid : Values q.decl.args.toArray args)
-    (run : Provider.Execution p policy oracle (Machine.frame q args) [] m host (.returned ok slots) final state) :
-    Values q.decl.args.toArray slots := by
-  obtain ⟨_,active,_⟩ := (simulation typed dispatch concrete sites).returned supplied
-    (enter typed (.enter typed (.enter lookup)) arity valid) run
-  exact active.values.formals
+    (concrete : Typed.Instantiated p root n) (forms : RecordForms p.records) (tags : Typed.WordTags p.records)
+    (supplied : Supplies p source oracle) (stores : Stores r p source m)
+    (lookup : p.findProc? root = some q) (args : Inputs p.records q.decl values) (valid : Values p.records q.decl.args.toArray values)
+    (run : Provider.Execution p policy oracle (Machine.frame q values) [] m host (.returned ok slots) final state) :
+    ∃ t, Typed.Later r t ∧ Stores t p source final ∧ @Parameters t p.records q.decl ok slots := by
+  obtain ⟨t,ext,store,_,done,ret⟩ := (rules typed dispatch concrete forms tags supplied).returned stores
+    (enter typed (stores.typed.enter typed lookup args) args.arity valid) run
+  exact ⟨t,ext,store,done.typed.outputs typed ret,done.values.formals⟩
 
 end ViveProofs.Execution.Domains

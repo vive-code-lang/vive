@@ -11,24 +11,31 @@ open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 open ViveProofs.HostEntry
 
 private theorem publish (status : Status d stop ok xs msg)
-    (done : ∀ slots, stop = .returned true slots → Values d.args.toArray slots) (success : ok = true) :
+    (done : ∀ slots, stop = .returned true slots → ∃ r, @Domains.Parameters r rs d true slots) (success : ok = true) :
     Results d xs := by
   cases status with
-  | success outputs => exact (done _ rfl).outputs outputs
+  | success outputs =>
+    obtain ⟨r,typed,values⟩ := done _ rfl
+    exact values.outputs typed outputs
   | refusal | fault => contradiction
 
 theorem report (proc : Prepared p name g q) (produced : Produced g name n) (ordinary : Typed.Unscheduled g)
-    (code_ : AtSites g name n) (seen : runHostObserved p name xs fuel policy = .ok (out,regions)) (success : out.ok) :
+    (tags : Typed.WordTags g.records) (seen : runHostObserved p name xs fuel policy = .ok (out,regions)) (success : out.ok) :
     Results q.decl out.outputs := by
   obtain ⟨args,m,stop,final,initial,ran,reported⟩ := proc.invokes.mp seen
-  obtain ⟨size,valid⟩ := bound initial
-  apply publish reported.status _ success
+  have forms := host_products produced.records
+  have inputs := initial.inputs forms produced.typed proc.resolved
+  have valid := (bound initial forms produced.typed proc.resolved).2
+  have stores : Stores (ViveProofs.HostEntry.context (table g xs)) g m m :=
+    ⟨initial.stores proc.interned,Pools.empty (by rw [initial.memory]; rfl)⟩
+  apply publish (rs:=g.records) reported.status _ success
   rintro slots rfl
   unfold Typed.Unscheduled at ordinary
   have raw : Machine.exec g policy fuel (Machine.frame q args) [] m = .ok (.returned true slots,final) := by
     simpa [Scheduler.callable,ordinary] using ran
-  exact returned produced.typed produced.dispatch produced.instantiated code_ (Provider.closed_supplies g Reply)
-    proc.resolved size valid (Provider.Execution.of_exec (host:=()) raw)
+  obtain ⟨t,_,_,result⟩ := returned produced.typed produced.dispatch produced.instantiated produced.records tags
+    (closed_supply g m) stores proc.resolved inputs valid (Provider.Execution.of_exec (host:=()) raw)
+  exact ⟨t,result⟩
 
 /-- For any actual successful report, each declared result appears
     at its own position with the declared name. Integer words encode
@@ -36,10 +43,24 @@ theorem report (proc : Prepared p name g q) (produced : Produced g name n) (ordi
 theorem lexical (lib : Specialization.Library) (read : Vive.Frontend.fromFiles files = .ok source)
     (compiled : Vive.Compiler.fromFiles files = .ok p) (hit : d ∈ source.program.procs) (header : KeyLower.Ports.Entry d)
     (made : prepareHostEntry p d.name = .ok e) (fragment : ViveProofs.Typing.Producer.Fragment e.program)
-    (ordinary : Typed.Unscheduled e.program) (code_ : Program e.program)
+    (ordinary : Typed.Unscheduled e.program) (tags : Typed.WordTags source.program.records)
     (seen : runHostObserved p d.name xs fuel policy = .ok (out,regions)) (success : out.ok) : Results d out.outputs := by
   have prep := Prepared.checked made
   obtain ⟨n,derived⟩ := prep.fromFiles lib compiled fragment ordinary
-  exact (report prep derived ordinary (code_.sites derived.typed) seen success).source (lexical_parameters read compiled hit header made)
+  exact (report prep derived ordinary (declared_tags read compiled made tags) seen success).source (lexical_parameters read compiled hit header made)
+
+/-- Complete serial behavior at the original public declaration, including the
+    mathematical result refinements on success and the exact fuel diagnostic. -/
+theorem run (lib : Specialization.Library) (read : Vive.Frontend.fromFiles files = .ok source)
+    (compiled : Vive.Compiler.fromFiles files = .ok p) (hit : d ∈ source.program.procs) (header : KeyLower.Ports.Entry d)
+    (made : prepareHostEntry p d.name = .ok e) (fragment : ViveProofs.Typing.Producer.Fragment e.program)
+    (ordinary : Typed.Unscheduled e.program) (tags : Typed.WordTags source.program.records)
+    (valid : ValidInputs source.program.records d.args xs) :
+    runHostObserved p d.name xs fuel policy = .error "value execution exhausted its instruction fuel" ∨
+      ∃ report regions, runHostObserved p d.name xs fuel policy = .ok (report,regions) ∧
+        DeclaredRun source.program.records d e xs fuel policy report regions ∧ (report.ok → Results d report.outputs) := by
+  rcases run_public (fuel:=fuel) (policy:=policy) lib read compiled hit header made fragment ordinary tags valid with failure|⟨report,regions,seen,trace⟩
+  · exact .inl failure
+  exact .inr ⟨report,regions,seen,trace,lexical lib read compiled hit header made fragment ordinary tags seen⟩
 
 end ViveProofs.Execution.Domains

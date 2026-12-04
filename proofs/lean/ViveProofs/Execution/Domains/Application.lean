@@ -9,16 +9,16 @@ open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
 variable {g : Env} {d : Proc} {i j : Nat} {dst : Slot} {xs : List Nat}
 
-private theorem nonwindow (h : refined ty) : ty.isWindow = false := by
+private theorem nonwindow (h : relevant rs ty) : ty.isWindow = false := by
   cases ty <;> first | rfl | contradiction
 
 private theorem actual (app : Application g d [] xs ws) (arg : xs[j]? = some i)
-    (formal : d.args[j]? = some dst) (kind : refined dst.ty ∨ refined (g.ty i)) : g.ty i = dst.ty := by
+    (formal : d.args[j]? = some dst) (kind : relevant g.records dst.ty ∨ relevant g.records (g.ty i)) : g.ty i = dst.ty := by
   have rel := (Typed.actual_type app arg formal).1
   simp only [List.zip_nil_right, Disposal.subst_empty] at rel
   rcases rel with eq | shared
   · exact eq
-  rcases Ty.sharedView_cases shared with ⟨a,b⟩ | ⟨_,a,b⟩ <;> simp [a,b,refined] at kind
+  rcases Ty.sharedView_cases shared with ⟨a,b⟩ | ⟨_,a,b⟩ <;> simp [a,b,relevant,refined,structured,FrameOccupancy.Composition.layout] at kind
 
 private theorem inside {s : Slots} (width : s.size = g.slots.size) (read : s[i]! = some v) : i < g.slots.size := by
   rw [←width]
@@ -27,26 +27,26 @@ private theorem inside {s : Slots} (width : s.size = g.slots.size) (read : s[i]!
   rw [getElem!_neg s i bound] at read
   contradiction
 
-theorem Values.arguments (valid : Values g.slots s) (width : s.size = g.slots.size) (app : Application g d [] xs ws)
-    (prep : prepareCall s xs ws = .ok (some (args,views))) : Values d.args.toArray args := by
+theorem Values.arguments (valid : Values g.records g.slots s) (width : s.size = g.slots.size) (app : Application g d [] xs ws)
+    (prep : prepareCall s xs ws = .ok (some (args,views))) : Values g.records d.args.toArray args := by
   intro j dst formal v hit
   rw [List.getElem?_toArray] at formal
-  by_cases kind : refined dst.ty
+  by_cases kind : relevant g.records dst.ty
   · have bound := app.2.1.symm ▸ (List.getElem?_eq_some_iff.mp formal).1
     have arg := getElem?_pos xs j bound
     have same := actual app arg formal (.inl kind)
     rw [(Typed.Loans.unwindowed (out:=s) app arg formal (nonwindow kind) prep).1] at hit
     rw [←same] at kind ⊢
     exact valid.get (inside width hit) hit
-  exact Denotes.plain kind
+  exact Valid.plain (Bool.eq_false_iff.mpr kind)
 
-theorem Values.resume (valid : Values g.slots s) (width : s.size = g.slots.size)
+theorem Values.resume (valid : Values g.records g.slots s) (width : s.size = g.slots.size)
     (callee : g.callee name = some d) (app : Application g d [] xs ws)
-    (prep : prepareCall s xs ws = .ok (some (args,views))) (returned : Values d.args.toArray values) :
-    Values g.slots (restoreArgs (moveArgs s xs) xs (restoreParents views values)) := by
+    (prep : prepareCall s xs ws = .ok (some (args,views))) (returned : Values g.records d.args.toArray values) :
+    Values g.records g.slots (restoreArgs (moveArgs s xs) xs (restoreParents views values)) := by
   intro i src found v held
-  by_cases kind : refined src.ty
-  case neg => exact Denotes.plain kind
+  by_cases kind : relevant g.records src.ty
+  case neg => exact Valid.plain (Bool.eq_false_iff.mpr kind)
   by_cases passed : i ∈ xs
   · have same : g.ty i = src.ty := by simp [Env.ty,Env.slot,found]
     have bound : i < (Typing.entry g).size := by simpa [Typing.entry] using (Array.getElem?_eq_some_iff.mp found).1

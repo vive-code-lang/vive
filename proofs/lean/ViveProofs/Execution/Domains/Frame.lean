@@ -10,9 +10,9 @@ open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 open FrameOccupancy.Composition (Shaped layout)
 variable {q : CheckedProc} {args : Slots}
 
-theorem Values.enter (old : Values q.decl.args.toArray args) (arity : args.size = q.decl.args.length)
+theorem Values.enter (old : Values p.records q.decl.args.toArray args) (arity : args.size = q.decl.args.length)
     (sig : Signature (env p q.decl plan)) :
-    Values q.decl.slots.toArray (entrySlots q args) := by
+    Values p.records q.decl.slots.toArray (entrySlots q args) := by
   intro i slot formal v got
   by_cases arg : i < q.decl.args.length
   · have lookup : q.decl.args.toArray[i]? = some slot := by simpa [Proc.slots,List.getElem?_append_left arg] using formal
@@ -31,9 +31,10 @@ theorem Values.enter (old : Values q.decl.args.toArray args) (arity : args.size 
   have info := (sig.2.2.2.2.2.2.2 _ member).2.2.2
   simp only [env,arg,if_false] at info
   have bytes := (info.2 b (by simp [source])).2
-  cases ty : slot.ty <;> rw [ty] at bytes <;> first | contradiction | trivial
+  apply Valid.plain
+  cases ty : slot.ty <;> rw [ty] at bytes <;> first | contradiction | rfl
 
-theorem Values.formals {d : Proc} (h : Values d.slots.toArray slots) : Values d.args.toArray slots := by
+theorem Values.formals {d : Proc} (h : Values rs d.slots.toArray slots) : Values rs d.args.toArray slots := by
   intro i slot formal
   have inside : i < d.args.length := by simpa using (Array.getElem?_eq_some_iff.mp formal).1
   exact h _ _ (by simpa [Proc.slots,List.getElem?_append_left inside] using formal)

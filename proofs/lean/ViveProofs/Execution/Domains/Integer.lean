@@ -32,13 +32,13 @@ private theorem calculated {op : IntOp} (fit : Representable op.dst) (choice : o
   have run := pass run
   exact contains _ fit choice run
 
-private theorem argument {g : Env} (values : Values g.slots s) (fit : Representable d)
+private theorem argument {g : Env} (values : Values g.records g.slots s) (fit : Representable d)
     (valid : g.intArg (.integer d) d true a) (read : readInteger s a = .ok w) : d.contains (d.rep.decode w) := by
   cases a with
   | reg i => exact values.read valid.2 fit valid.1 read
   | lit n => cases read; exact valid.2 rfl
 
-private theorem assigned {g : Env} (values : Values g.slots s) (fit : Representable d)
+private theorem assigned {g : Env} (values : Values g.records g.slots s) (fit : Representable d)
     (shape : Scalar g (.integer d) (.integer ⟨.set,src,d⟩ a b)) (read : readInteger s a = .ok raw)
     (run : IntOp.eval ⟨.set,src,d⟩ raw y = some out) : ∃ n, d.contains n ∧ out = intWord n := by
   obtain ⟨_,type_,_,source,repr,first,_⟩ := shape.2.2
@@ -62,7 +62,7 @@ private theorem comparison {op : IntOp} (test : op.fn.compares) (dst : op.dst = 
 
 private theorem set_ {fn : IntFn} (ok : fn == .set) : fn = .set := by cases fn <;> first | rfl | contradiction
 
-theorem integer {g : Env} (values : Values g.slots s) (shape : Scalar g t (.integer op a b))
+theorem integer {g : Env} (values : Values g.records g.slots s) (shape : Scalar g t (.integer op a b))
     (read : readInteger s a = .ok raw) (run : op.eval raw y = some out) : Denotes t (integerValue op.dst out) := by
   have ty := shape.1
   split at ty
