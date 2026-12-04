@@ -24,7 +24,7 @@ def stays (c : Carrier) (op : Op) := Frame.Homes.stable op c.owner && Frame.Home
 
 def flow (c : Carrier) (q : CheckedProc) : Consumer Bool :=
   let size := q.decl.slots.length
-  ⟨c.parent,false,fun op prev => decide (c.opens size op) || (prev && c.stays op),id⟩
+  ⟨c.parent,false,fun op _ prev => decide (c.opens size op) || (prev && c.stays op),id⟩
 
 def Issued (c : Carrier) (g : Checked) (q : CheckedProc) (policy : RunPolicy) (start s : Slots)
     (log : List Event) (view : ByteView) :=
@@ -38,7 +38,7 @@ def Issued (c : Carrier) (g : Checked) (q : CheckedProc) (policy : RunPolicy) (s
 private theorem next (ran : Actual g q policy start pc s log) (hit : q.code[pc]? = some (.step op y n))
     (used : Performs g q.decl policy s op e ok t) (size : s.size = q.decl.slots.length)
     (was : prev = true → ∃ view, c.Issued g q policy start s log view)
-    (after_ : (c.flow q).tick op prev = true) : ∃ view, c.Issued g q policy start t (log ++ [e]) view := by
+    (after_ : (c.flow q).tick op ok prev = true) : ∃ view, c.Issued g q policy start t (log ++ [e]) view := by
   rcases Bool.or_eq_true_iff.mp after_ with issue|kept
   · obtain ⟨rfl,valid,diff⟩ := of_decide_eq_true issue
     have stable := Frame.Lifetime.unchanged (key:=.reg c.owner) used (by

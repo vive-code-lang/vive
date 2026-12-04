@@ -1,0 +1,97 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Grants.Borrowing
+import Vive.Core.Reference.ArrayLoan
+import Vive.Core.Reference.OctetLifetime.Issue
+
+/-! The image of the granted sequence in the Reference store. A
+    dense octet loan and an array loan publish fresh descriptors.
+    A shared slice retains its backing and projected endpoints. -/
+namespace Vive.Compiler.Correspondence.Framed.Grants
+open Core Reference
+abbrev Cells := Subarray Reference.Value
+
+def elements : Reference.Value → Result Cells
+  | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
+  | .buffer _ values | .reference (.buffer _ values) => pure values.toSubarray
+  | .compact _ cursor | .reference (.compact _ cursor) => pure cursor.pending.toArray.toSubarray
+  | .slice values lo hi => pure (values.toSubarray lo hi)
+  | _ => throw "reference: expected elements for a slice"
+
+def encoded (raw : Reference.Value) (n : Nat) (t : Ty) :=
+  let shape := ObjectShape.array n (.scalar t)
+  writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 raw.referent
+
+inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Reference.Value → Memory → Prop where
+  | dense (contents : OctetLifetime.Contents raw data) :
+      Image s raw m .dense (.byteView ⟨m.regions.size,0,data.size⟩) {m with regions := m.regions.push data}
+  | array : Image s raw m (.array n t) (.byteView ⟨m.regions.size,0,n⟩) {m with regions := m.regions.push (encoded raw n t)}
+  | slice (available : elements raw = .ok cells) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
+      (projected : Core.Span.project cells i.toNat n.toNat = some view) :
+      Image s raw m (.slice a b) (.slice view.array view.start view.stop) m
+
+private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
+    (ran : runOp policy s m (.openSlice dst owner a b) = .ok out) (accept : out.ok = true) :
+    ∃ raw item, liveAt s owner = .ok raw ∧ Image s raw m (.slice a b) item out.mem ∧ out.slots = s.set! dst (some item) := by
+  obtain ⟨raw,live,more⟩ := Result.bind_ok ran
+  let finish (cells : Cells) : Result Effect := do
+    let i ← readArg s a
+    let n ← readArg s b
+    let some v := Core.Span.project cells i.toNat n.toNat | return ⟨false,s,m⟩
+    return ⟨true,s.set! dst (some (.slice v.array v.start v.stop)),m⟩
+  obtain ⟨cells,have_,more⟩ : ∃ cells, elements raw = .ok cells ∧ finish cells = .ok out := by
+    dsimp only at more
+    split at more <;> first | contradiction | exact ⟨_,rfl,more⟩
+  obtain ⟨i,first,more⟩ := Result.bind_ok more
+  obtain ⟨n,count,done⟩ := Result.bind_ok more
+  split at done
+  · rename_i view h
+    cases done
+    exact ⟨raw,_,live,.slice have_ first count h,rfl⟩
+  · cases done; contradiction
+
+theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner) = .ok out) (accept : out.ok = true) :
+    ∃ raw item, liveAt s owner = .ok raw ∧ Image s raw m c item out.mem ∧ out.slots = s.set! dst (some item) := by
+  cases c with
+  | array =>
+    obtain ⟨v,read,eq⟩ := ArrayLoan.lent ran
+    cases eq
+    exact ⟨v,_,read,.array,rfl⟩
+  | dense =>
+    obtain ⟨⟨_,_⟩,get,done⟩ := Result.bind_ok ran
+    obtain ⟨v,bs,read,src,rfl,rfl⟩ := OctetLifetime.lent get
+    cases done
+    exact ⟨v,_,read,.dense src,rfl⟩
+  | slice => exact Grants.slice ran accept
+
+theorem sameArg {a : Arg} (content : Frame.Lifetime.content s a = Frame.Lifetime.content t a) :
+    readArg s a = readArg t a := by
+  cases a with
+  | lit => rfl
+  | reg i =>
+    change liveAt s i = liveAt t i at content
+    simp only [readArg,content]
+
+theorem Image.atCall (h : Image t raw m method item next) (same : ∀ a ∈ method.coordinates, readArg s a = readArg t a) :
+    Image s raw m method item next := by
+  cases h with
+  | array => exact .array
+  | dense h => exact .dense h
+  | slice has i n bounds =>
+    exact .slice has ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
+
+def Published (method : Method) (s : Slots) (slot : Nat) (path : Core.PlacePath) (dst : Nat)
+    (log : List Frame.Order.Event) :=
+  ∃ v raw item m effect, readPlace s slot path = .ok v ∧ (raw = v ∨ raw = .reference v) ∧
+    Image s raw m method item effect.mem ∧ Frame.Order.Event.primitive m effect ∈ log ∧ liveAt s dst = .ok item
+
+theorem Route.Issued.image {r : Route} (issued : r.Issued g q policy start s log) (size : start.size = q.decl.slots.length)
+    (inside : r.target < q.decl.slots.length) : Published r.method s r.slot r.path r.target log := by
+  obtain ⟨pc,state,events,y,n,m,e,past,hit,raw,ok,order,held,same,desc⟩ := issued
+  obtain ⟨value,item,live,image,slots⟩ := r.method.image raw ok
+  obtain ⟨v,ref,borrowed⟩ := held.material live
+  refine ⟨v,value,item,m,e,same.read.trans ref,borrowed,?_,order.subset (by simp),?_⟩
+  · exact image.atCall (fun a mem => sameArg (same _ (List.mem_cons_of_mem _ mem)))
+  · rw [desc,slots]
+    exact liveAt_set_self (by rwa [past.size,size]) _
+
+end Vive.Compiler.Correspondence.Framed.Grants
