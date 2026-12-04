@@ -42,26 +42,18 @@ theorem valueOf (h : Term f pc counts.isSome e) : ∃ x, WordVal (context f cs c
     obtain ⟨d,_,val,_⟩ := presentView typed cur read
     have ptr := viewPos pos val
     exact ⟨d.len,retained (sizeField ptr) (by simp)⟩
-  | shift _ k ih =>
-    obtain ⟨x,a⟩ := ih
-    have e : WordVal (context f cs counts) (.literal .u64 k.toNat) k := eval_literal (word_range k)
-    exact ⟨_,(eval_binary .shl a (Words.eval_masked e)).trans (Words.shl x k)⟩
+  | shift tag _ _ a b =>
+    obtain ⟨x,l⟩ := a
+    obtain ⟨y,r⟩ := b
+    exact ⟨_,shiftAction tag l r⟩
   | div _ k nz ih =>
     obtain ⟨x,a⟩ := ih
     have e : WordVal (context f cs counts) (.literal .u64 k.toNat) k := eval_literal (word_range k)
     exact ⟨_,(eval_binary .div a e).trans (Words.Division.quotient nz)⟩
-  | add _ _ a b =>
+  | pair tag _ _ a b =>
     obtain ⟨x,l⟩ := a
     obtain ⟨y,r⟩ := b
-    exact ⟨x+y,(eval_binary .add l r).trans (Words.add x y)⟩
-  | sub _ _ a b =>
-    obtain ⟨x,l⟩ := a
-    obtain ⟨y,r⟩ := b
-    exact ⟨x-y,(eval_binary .sub l r).trans (Words.sub x y)⟩
-  | mul _ _ a b =>
-    obtain ⟨x,l⟩ := a
-    obtain ⟨y,r⟩ := b
-    exact ⟨x*y,(eval_binary .mul l r).trans (Words.mul x y)⟩
+    exact ⟨_,(eval_binary _ l r).trans (applied tag x y)⟩
 
 private theorem compare (cmp : relation op) (a : WordVal get l x) (b : WordVal get r y) :
     ∃ t, Renderer.Test get (.binary op l r) t := by

@@ -20,10 +20,9 @@ private theorem initial (declared : Declared f.worker.vars ms ls) (available : �
     ms.mapM (fun x => C.Views.value (C.Views.lookup f.worker.vars cs) x.initial) = some (fields ls s 0) := by
   induction declared with
   | nil => rfl
-  | @next expr rest ls m h t ih =>
-    obtain ⟨v,val,ok⟩ := computed typed cur first h (available _ (.head _))
-    have eq : v = projected {expr with step := m.step.toNat} s 0 := by
-      simpa [projected,Renderer.Views.Ordinal.number] using equal ok
+  | next h step t ih =>
+    have val := calculated typed cur first h (available _ (.head _))
+    have eq := (progresses (s:=s) (i:=0) step).1
     have tail := ih (List.forall_mem_cons.mp available).2
     rw [List.mapM_cons,integer val,tail]
     simp [fields,eq]

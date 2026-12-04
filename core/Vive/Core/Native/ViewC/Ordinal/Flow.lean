@@ -22,9 +22,12 @@ def Mark.after (row : Mark) (l : Schedule) (e : Edge) (back : Bool) (out : Mark)
 
 abbrev Marks := Std.HashMap Nat Mark
 
+def starts (l : Schedule) (v : Variable) (x : Lane) :=
+  x.first == .term v || l.pins.any fun (key,w) => key == v && x.first == .literal w.toNat
+
 def closed (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (rows : Marks) :=
   let first := rows.getD head {}
-  (!first.active && first.fields.all (fun (v,x) => x.first == .term v)) &&
+  (!first.active && first.fields.all (fun (v,x) => starts l v x)) &&
     members.all fun pc => q.code[pc]?.any fun i => (edges q.decl.slots.length i).all fun (dst,e) =>
       !members.contains dst || (rows.getD pc {}).after l e (dst == head) (rows.getD dst {})
 
@@ -46,7 +49,7 @@ def Audit.covers {l : Schedule} (check : Audit q head members l) (pc : Nat) (a :
   (row.active || l.trip.postTest) && l.windows.any (matches_ row.fields a)
 
 private def seeds (l : Schedule) (extra : List Lane) : Frame := Id.run do
-  let mut fields := []
+  let mut fields := l.pins.map fun (v,w) => (v,Lane.constant w.toNat)
   let put := fun (row : Frame) (f : Form) (step : Int) => match f.terms with
     | [(v,1)] => if (row.lookup v).isSome then row else (v,⟨.term v,step⟩)::row
     | _ => row
@@ -56,6 +59,8 @@ private def seeds (l : Schedule) (extra : List Lane) : Frame := Id.run do
     fields := put (put fields w.extent 0) w.base (w.span.step / w.span.scale)
   for x in extra do
     if let [(v,k)] := x.first.terms then fields := put fields (.term v) (x.step / k)
+  for x in extra do
+    for (v,_) in x.first.terms do fields := put fields (.term v) 0
   return fields
 
 private def change (m : Mark) (l : Schedule) (e : Edge) : Mark :=
@@ -68,8 +73,8 @@ private def change (m : Mark) (l : Schedule) (e : Edge) : Mark :=
 private def meet (a b : Mark) : Mark :=
   ⟨a.fields.filter fun (v,x) => b.fields.lookup v == some x,a.active && b.active⟩
 
-private def infer (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (extra : List Lane) : Marks := Id.run do
-  let mut rows := ({} : Marks).insert head ⟨seeds l extra,false⟩
+private def infer (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (fields : Frame) : Marks := Id.run do
+  let mut rows := ({} : Marks).insert head ⟨fields,false⟩
   let mut queue := [head]
   while true do
     let pc::rest := queue | break
@@ -85,8 +90,43 @@ private def infer (q : CheckedProc) (head : Nat) (members : List Nat) (l : Sched
       queue := dst::queue
   return rows
 
+private def inputs (l : Schedule) (extra : List Lane) :=
+  let terms := [l.start,l.stop] ++ l.windows.flatMap (fun w => [w.extent,w.base]) ++ extra.map Lane.first
+  (terms.flatMap (fun f => f.terms.map Prod.fst)).eraseDups
+
+private def backs (q : CheckedProc) (head : Nat) (members : List Nat) :=
+  members.flatMap fun pc => (edges q.decl.slots.length q.code[pc]!).filterMap fun (dst,e) => if dst = head then some (pc,e) else none
+
+/-- Use the source update on a return edge to propose the signed
+    change of a captured input over a complete lap. All return
+    edges must reproduce the proposed value in the final audit. -/
+private def increments (fields : List Variable) (back : Nat × Edge) (first : Marks) : Frame :=
+  let row := first.getD back.1 {}
+  fields.filterMap fun v => do
+    let f ← back.2.result row.fields v
+    guard (f.first.terms == [(v,1)])
+    return (v,⟨.term v,f.first.offset⟩)
+
+private def genuine (back : List (Nat × Edge)) (rows : Marks) (field : Variable × Lane) :=
+  back.all fun (pc,e) => e.result (rows.getD pc {}).fields field.1 == some field.2.next
+
+private def recover (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (extra : List Lane) : Option (Audit q head members l) := do
+  let back := backs q head members
+  let edge ← back.head?
+  let vars := inputs l extra
+  let init := infer q head members l (vars.map fun v => (v,⟨.term v,0⟩))
+  let mut fields := increments vars edge init
+  while true do
+    let rows := infer q head members l fields
+    let valid := fields.filter (genuine back rows)
+    if valid.length = fields.length then
+      if h : closed q head members l rows then return ⟨rows,h⟩
+      break
+    fields := valid
+  none
+
 def inspect? (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (extra : List Lane := []) : Option (Audit q head members l) :=
-  let rows := infer q head members l extra
-  if ok : closed q head members l rows then some ⟨rows,ok⟩ else none
+  let rows := infer q head members l (seeds l extra)
+  if ok : closed q head members l rows then some ⟨rows,ok⟩ else recover q head members l extra
 
 end Vive.Core.Native.ViewC.Ordinal

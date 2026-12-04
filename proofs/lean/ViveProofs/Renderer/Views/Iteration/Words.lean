@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ViewC.Iteration.Arithmetic
+import Vive.Core.Native.ViewC.Iteration.Capture
 import ViveProofs.Renderer.Views.Ordinal.Numbers
 
 /-! At each lap a private word is the residue of its signed
@@ -26,8 +26,12 @@ theorem equal {n : UInt64} (h : Same n.toNat z) : n = residue z := by
 
 def projected (x : Lane) (start : Slots) (lap : Nat) := residue (number x start lap)
 
-def fields (memos : List Lane) (start : Slots) (lap : Nat) := memos.map (projected · start lap)
-def frame (memos : List Lane) (start : Slots) (lap : Nat) (count : UInt64) := lap.toUInt64 :: count :: fields memos start lap
+def evaluated (start : Slots) (lap : Nat) : Native.ViewC.Iteration.Field → UInt64
+  | .affine x => projected x start lap
+  | .binary op a b => op.eval (evaluated start lap a) (evaluated start lap b)
+
+def fields (memos : List Native.ViewC.Iteration.Field) (start : Slots) (lap : Nat) := memos.map (evaluated start lap)
+def frame (memos : List Native.ViewC.Iteration.Field) (start : Slots) (lap : Nat) (count : UInt64) := lap.toUInt64 :: count :: fields memos start lap
 
 private theorem increased (x : Lane) (step : UInt64) (eq : x.step = step.toNat) :
     projected x s i + step = projected x s (i+1) := by
@@ -39,6 +43,30 @@ private theorem increased (x : Lane) (step : UInt64) (eq : x.step = step.toNat) 
   rw [add]
   exact h
 
+private theorem stable {field : Native.ViewC.Iteration.Field} (h : field.fixed) : evaluated s i field = evaluated s j field := by
+  induction field with
+  | affine x =>
+    simp only [Native.ViewC.Iteration.Field.fixed,beq_iff_eq] at h
+    simp [evaluated,projected,number,h]
+  | binary op a b l r =>
+    obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp h
+    simp only [evaluated,l x,r y]
+
+theorem progresses {x y : Native.ViewC.Iteration.Field} (h : x.progress step = some y) :
+    evaluated s 0 x = evaluated s 0 y ∧ evaluated s i y + step = evaluated s (i+1) y := by
+  cases x with
+  | affine x =>
+    cases h
+    exact ⟨by simp [evaluated,projected,number],increased _ step rfl⟩
+  | binary op a b =>
+    simp only [Native.ViewC.Iteration.Field.progress] at h
+    split at h <;> try contradiction
+    rename_i yes
+    obtain ⟨z,still⟩ := Bool.and_eq_true_iff.mp yes
+    cases h
+    rw [beq_iff_eq.mp z,UInt64.add_zero]
+    exact ⟨rfl,stable still⟩
+
 theorem length (h : Declared vars xs ys) : xs.length = ys.length := by
   induction h <;> simp_all
 
@@ -46,9 +74,9 @@ private theorem updates (h : Declared vars xs ys) :
     (fields ys s i).zipWith (· + ·) (xs.map C.Views.Iteration.Memo.step) = fields ys s (i+1) := by
   induction h with
   | nil => rfl
-  | next _ _ ih =>
+  | next _ step _ ih =>
     simp only [fields,List.zipWith_cons_cons,List.map_cons]
-    exact List.cons.injEq .. |>.mpr ⟨increased _ _ rfl,ih⟩
+    exact List.cons.injEq .. |>.mpr ⟨(progresses step).2,ih⟩
 
 theorem increment (taken : Declared vars xs ys) :
     (frame ys s i k).zipWith (· + ·) (C.Views.Iteration.steps xs) = frame ys s (i+1) k := by

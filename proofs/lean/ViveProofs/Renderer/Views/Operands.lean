@@ -118,7 +118,13 @@ theorem Storage.target (h : Storage vars.length m s c homes) (which : word? vars
   obtain ⟨idx,ty⟩ := wide which
   exact h.boundedTarget idx (by simp [C.Views.Fits,ty])
 
-private theorem applied (eq : ViewC.operator op = some f) (a b : UInt64) :
+theorem shiftAction (eq : ViewC.shifted ir = some op) (a : WordVal get left x) (b : WordVal get right y) :
+    WordVal get (.binary op left (.binary .band right (.literal .int 63))) (ir.eval x y) := by
+  cases ir <;> cases eq
+  · exact (eval_binary .shl a (Words.eval_masked b)).trans (Words.shl x y)
+  · exact (eval_binary .shr a (Words.eval_masked b)).trans (Words.shr x y)
+
+theorem applied (eq : ViewC.operator op = some f) (a b : UInt64) :
     C.Scalar.binary f (Words.number a) (Words.number b) = some (Words.number (op.eval a b)) := by
   cases op <;> cases eq
   exact Words.add _ _

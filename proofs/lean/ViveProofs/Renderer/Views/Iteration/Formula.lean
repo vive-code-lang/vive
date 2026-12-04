@@ -33,10 +33,21 @@ private theorem unaffected {get : C.Scalar.Lookup} {e : C.Scalar.Expr} (home : f
       cases home
     · simp [C.Scalar.Expr.eval,local_,eq]
 
-private theorem args (h : Term f pc false (.binary op a b)) (div : op ≠ .div ∧ op ≠ .shl) :
+private theorem disjoint (tag : ViewC.operator ir = some op) (shift : ViewC.shifted other = some op) : False := by
+  cases other <;> cases shift <;> cases ir <;> contradiction
+
+theorem args (h : Term f pc false (.binary op a b)) (tag : ViewC.operator ir = some op) :
     Term f pc false a ∧ Term f pc false b := by
-  obtain ⟨_,_⟩ := div
-  cases h <;> first | contradiction | constructor <;> assumption
+  cases h with
+  | pair _ x y => exact ⟨x,y⟩
+  | shift eq _ _ => exact (disjoint tag eq).elim
+  | div _ _ _ => cases ir <;> contradiction
+
+theorem masking (h : Term f pc false (.binary op a (.binary .band b (.literal .int 63)))) (tag : ViewC.shifted ir = some op) :
+    Term f pc false a ∧ Term f pc false b := by
+  cases h with
+  | pair eq _ _ => exact (disjoint eq tag).elim
+  | shift _ x y => exact ⟨x,y⟩
 
 private theorem lhs (h : Term f pc false (.binary op a b)) : Term f pc false a := by cases h <;> assumption
 
@@ -55,12 +66,12 @@ theorem computed {get : Native.ViewC.Iteration.Lookup} (known : Knows get entry 
     rw [←unaffected (value_:=none) pos]
     exact val
   | add _ _ a b =>
-    obtain ⟨x,left,ix⟩ := a (args ok (by decide)).1
-    obtain ⟨y,right,iy⟩ := b (args ok (by decide)).2
+    obtain ⟨x,left,ix⟩ := a (args ok (ir:=.add) rfl).1
+    obtain ⟨y,right,iy⟩ := b (args ok (ir:=.add) rfl).2
     exact ⟨x+y,(eval_binary .add left right).trans (Words.add x y),by simpa using ix.add iy⟩
   | sub _ _ a b =>
-    obtain ⟨x,left,ix⟩ := a (args ok (by decide)).1
-    obtain ⟨y,right,iy⟩ := b (args ok (by decide)).2
+    obtain ⟨x,left,ix⟩ := a (args ok (ir:=.sub) rfl).1
+    obtain ⟨y,right,iy⟩ := b (args ok (ir:=.sub) rfl).2
     exact ⟨x-y,(eval_binary .sub left right).trans (Words.sub x y),by simpa [Int.sub_eq_add_neg] using ix.sub iy⟩
   | shift _ k a =>
     obtain ⟨x,left,ix⟩ := a (lhs ok)
@@ -68,10 +79,24 @@ theorem computed {get : Native.ViewC.Iteration.Lookup} (known : Knows get entry 
     rw [Renderer.Views.Ordinal.shift]
     simpa [Lane.scale] using ix.scale (power k)
   | left k _ a =>
-    obtain ⟨x,left,ix⟩ := a (args ok (by decide)).2
+    obtain ⟨x,left,ix⟩ := a (args ok (ir:=.mul) rfl).2
     exact ⟨k*x,(eval_binary .mul (masked _) left).trans (Words.mul k x),by simpa [Lane.scale] using ix.scale k⟩
   | right _ k a =>
-    obtain ⟨x,left,ix⟩ := a (args ok (by decide)).1
+    obtain ⟨x,left,ix⟩ := a (args ok (ir:=.mul) rfl).1
     exact ⟨x*k,(eval_binary .mul left (masked _)).trans (Words.mul x k),by rw [UInt64.mul_comm]; simpa [Lane.scale] using ix.scale k⟩
+
+include typed cur in
+theorem calculated {get : Native.ViewC.Iteration.Lookup} (known : Knows get entry lap s) (h : Calculates f.worker.vars get e value)
+    (ok : Term f pc false e) : WordVal (C.Views.lookup f.worker.vars cs) e (evaluated entry lap value) := by
+  induction h with
+  | affine proof =>
+    obtain ⟨x,h,eq⟩ := computed typed cur known proof ok
+    rwa [equal eq] at h
+  | pair tag _ _ l r =>
+    obtain ⟨a,b⟩ := args ok tag
+    exact (eval_binary _ (l a) (r b)).trans (applied tag _ _)
+  | shift tag _ _ l r =>
+    obtain ⟨a,b⟩ := masking ok tag
+    exact shiftAction tag (l a) (r b)
 
 end ViveProofs.Renderer.Views.Iteration

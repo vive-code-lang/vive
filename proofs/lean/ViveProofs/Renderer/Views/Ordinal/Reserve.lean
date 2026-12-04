@@ -21,7 +21,7 @@ variable {base limit : Form}
 private theorem pair (h : ViewC.Group.Preheader.Test f pc true (.binary r u v)) :
     Term f pc true u ∧ Term f pc true v := by cases h; constructor <;> assumption
 
-private theorem dividend (h : Term f pc true (.binary .div u v)) : Term f pc true u := by cases h; assumption
+private theorem dividend (h : Term f pc true (.binary .div u v)) : Term f pc true u := by cases h <;> assumption
 
 private theorem inputs (h : ViewC.Group.Preheader.Test f pc true (cap.exprFor hi)) :
     Term f pc true hi ∧ Term f pc true (C.Views.Tiling.extent cap.view) := by

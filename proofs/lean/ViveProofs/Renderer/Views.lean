@@ -170,7 +170,11 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     test. Stored values retain their independent width checks. For a
     [loop with private C objects](Views/Iteration/Opening.lean),
     the proof tracks its lap, bound and cached words through
-    nested calls and increments. The [clock test](Views/Iteration/Clock.lean)
+    nested calls and increments. [Captured expressions](Views/Iteration/Formula.lean)
+    include invariant bitwise operations, shifts and products.
+    A comparison of a word to a literal in the guard can specialize
+    its initial value. The source's own backedges can supply the
+    increments, which are then checked on every edge. The [clock test](Views/Iteration/Clock.lean)
     has the source comparison’s exact polarity. Each private
     [reload](Views/Iteration/Reload.lean) equals the ordinary word
     or byte offset it replaces, including modular arithmetic.

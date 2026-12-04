@@ -26,10 +26,10 @@ theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
     obtain ⟨entry,i,x,y,k,tr⟩ := cur.ordinals.counted r selected.1 cur.live selected.2.1
     obtain ⟨j,last⟩ := tr.opened.finalTest
     have h := Renderer.Views.Ordinal.ordinal r.audit tr.opened last tr.size tr.path
-    obtain ⟨v,val,eq⟩ := computed typed cur (known h.describes) model term
+    have val := calculated typed cur (known h.describes) model term
     have slot := tr.cells selected.2.2.1
-    have q : (frame r.lanes entry i k)[z+2]? = some v := by
-      simp [frame,fields,found,projected,←equal eq]
+    have q : (frame r.lanes entry i k)[z+2]? = some (evaluated entry i expr) := by
+      simp [frame,fields,found]
     exact (integer (loaded (slot _ _ q))).trans (integer val).symm
 
 include typed cur in

@@ -60,16 +60,4 @@ def compute? (vars : Vars) (get : Lookup) : (e : Expr) → Option {x // Computes
       | none => none
     else none
 
-inductive Declared (vars : Vars) : List Memo → List Lane → Prop where
-  | nil : Declared vars [] []
-  | next {m : Memo} (h : Computes vars unit m.initial x) (rest : Declared vars ms xs) :
-      Declared vars (m::ms) ({x with step := m.step.toNat}::xs)
-
-def declared? (vars : Vars) : (xs : List Memo) → Option {ls // Declared vars xs ls}
-  | [] => some ⟨_,.nil⟩
-  | m::rest => do
-    let h ← compute? vars unit m.initial
-    let next ← declared? vars rest
-    return ⟨_,.next h.property next.property⟩
-
 end Vive.Core.Native.ViewC.Iteration

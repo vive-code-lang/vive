@@ -24,16 +24,21 @@ structure Holds (row : Mark) (start : Slots) (last lap : Nat) (s : Slots) : Prop
   active : row.active → lap < last
   describes : Describes row.fields start lap s
 
-theorem Holds.enter (cert : Audit q head members l) : Holds (cert.rows.getD head {}) s j 0 s := by
+theorem Holds.enter (cert : Audit q head members l) (opened : Opened l s x y k) : Holds (cert.rows.getD head {}) s j 0 s := by
   have first := (Bool.and_eq_true_iff.mp cert.valid).1
   obtain ⟨pass,check⟩ := Bool.and_eq_true_iff.mp first
   refine ⟨Nat.zero_le _,fun h => ?_,?_⟩
   · change (!(cert.rows.getD head {}).active) = true at pass
     simp [h] at pass
   · intro a f found
-    have hit := beq_iff_eq.mp (List.all_eq_true.mp check (a,f) found)
-    change f.first = .term a at hit
-    simp [number,hit,Same]
+    have ok : starts l a f := List.all_eq_true.mp check (a,f) found
+    simp only [starts,Bool.or_eq_true,beq_iff_eq] at ok
+    rcases ok with hit | pinned
+    · simp [number,hit,Same]
+    obtain ⟨⟨key,n⟩,mem,eq⟩ := List.any_eq_true.mp pinned
+    simp only [Bool.and_eq_true,beq_iff_eq] at eq
+    obtain ⟨rfl,hit⟩ := eq
+    simp [number,hit,Same,opened.pins _ _ mem]
 
 theorem Holds.step (cur : Holds row start j i s) (opened : Opened l start x y k) (final : FinalTest l x y k j)
     (run_ : Executed e s t) (proof : row.after l e b dest) : Holds dest start j (progress i b) t := by
@@ -57,7 +62,7 @@ theorem ordinal (cert : Audit q head members l) (opened : Opened l start x y k) 
     Holds (cert.rows.getD pc {}) start j i s := by
   suffices q.decl.slots.length ≤ s.size ∧ Holds (cert.rows.getD pc {}) start j i s by exact this.2
   induction path with
-  | enter => exact ⟨shape,Holds.enter cert⟩
+  | enter => exact ⟨shape,Holds.enter cert opened⟩
   | edge prev here there step ih =>
     obtain ⟨ins,e,code,edge,run_⟩ := crossed step ih.1
     have checked := List.all_eq_true.mp (Bool.and_eq_true_iff.mp cert.valid).2 _ here
