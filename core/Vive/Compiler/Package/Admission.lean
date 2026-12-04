@@ -294,7 +294,7 @@ def admissionProgram (program : Program) (origins : Std.HashMap String String)
 
 def packageMemo (identity : String) (saved : Std.HashMap String Previous)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
-  {package := identity, refine, restore := fun key calls => do
+  {package := identity, refine, cold := saved.isEmpty, restore := fun key calls => do
     let old ← saved[key.decl.name]?
     guard (old.key.agrees (InputKey.logical key))
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}

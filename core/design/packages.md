@@ -761,8 +761,15 @@ by procedure and type name. Changing only the source line of a record field
 preserves the native plan while debug builds and reports use the new
 location. An unchanged build skips admission.
 
+A cold build can check procedures with wide occupancy masks in parallel.
+It still reports the first error in declaration order. An edit reuses
+the saved frame for each matching procedure, with no need to schedule it
+on another thread.
+
 When checking a package resolves generic calls, the compiler uses the
 same concrete call graph to publish worker permissions and effects.
+An original procedure keeps its SSA graph if dispatch preserves the
+target and frame of every call in its body.
 Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.

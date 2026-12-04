@@ -63,6 +63,8 @@ structure Memo where
   package : String := ""
   restore : Inputs → SSA.Signatures → Option CheckedProc := fun _ _ => none
   refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun body _ => pure body
+  /-- Scheduling hint. A cold admission expects no hits from `restore`. -/
+  cold : Bool := false
 
 structure Row where
   member : Member
