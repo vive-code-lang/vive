@@ -1,0 +1,70 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Comments.Rows
+import ViveProofs.Text.Join
+import ViveProofs.Wire.Decimal
+import ViveProofs.Grammar.Identifier
+import Vive.Surface.Frame.Family.Render
+
+/-! A single physical source row excludes LF. Substitutions,
+    marked assembly and generated lookup columns must preserve
+    this property for row-indexed origins to follow the joined text. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+namespace Lines
+
+def Single (s : String) := '\n' ∉ s.toList
+
+def Written (xs : List String) := ∀ s ∈ xs, Single s
+
+def OutputRows (xs : List ExpandedRow) := ∀ r ∈ xs, Single r.text
+
+instance (s : String) : Decidable (Single s) := inferInstanceAs (Decidable ('\n' ∉ s.toList))
+
+theorem Single.append (a : Single x) (b : Single y) : Single (x ++ y) := by
+  change '\n' ∉ x.toList ++ y.toList
+  exact fun h => (List.mem_append.mp h).elim a b
+
+theorem Written.join (h : Written xs) (clean : Single sep) : Single (String.intercalate sep xs) := by
+  induction xs with
+  | nil => exact (by decide : Single "")
+  | cons x xs ih =>
+    obtain ⟨head,rest⟩ := List.forall_mem_cons.mp h
+    by_cases more : xs = []
+    · subst xs; exact head
+    · rw [Text.intercalate_cons _ _ _ more]
+      exact (head.append clean).append (ih rest)
+
+theorem Written.append (a : Written xs) (b : Written ys) : Written (xs++ys) :=
+  List.forall_mem_append.mpr ⟨a,b⟩
+
+theorem Written.value {i : Nat} (h : Written xs) (mem : xs[i]? = some s) : Single s := h s (List.mem_of_getElem? mem)
+
+theorem Written.at_ {xs : Array String} (h : Written xs.toList) (i : Nat) : Single xs[i]! := by
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+  cases hit : xs[i]? with
+  | none => exact (by decide : Single "")
+  | some x => exact h.value (i:=i) (by simpa)
+
+theorem OutputRows.append (a : OutputRows xs) (b : OutputRows ys) : OutputRows (xs++ys) :=
+  List.forall_mem_append.mpr ⟨a,b⟩
+
+theorem OutputRows.written (h : OutputRows xs) : Written (xs.map ExpandedRow.text) := by
+  intro _ mem
+  obtain ⟨r,at_,rfl⟩ := List.mem_map.mp mem
+  exact h r at_
+
+theorem resolved (h : CoreSyntax.Comments.Input src lines) : Written lines.toList := by
+  obtain ⟨_,_,_,_,fields⟩ := h
+  exact fields.clean
+
+theorem number (n : Nat) : Single (toString n) := by
+  intro c; have digit := (Wire.Numeral.rendered n).digits _ c
+  rw [show '\n'.isDigit = false by decide] at digit
+  contradiction
+
+theorem name (h : Grammar.Lexical.Name s allow) : Single s :=
+  h.excludes (by cases allow <;> unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial <;> decide)
+
+end Lines
+
+end ViveProofs.Parser.Family
