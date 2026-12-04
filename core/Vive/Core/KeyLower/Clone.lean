@@ -1,4 +1,5 @@
 import Vive.Core.Check.Operands
+import Vive.Core.Parallel.Site
 import Vive.Core.KeyLower.SourceGraph
 import Vive.Core.ValueInputs
 
@@ -20,11 +21,16 @@ def reifyCall (slot : Nat → String) (target : String) (args : List Nat)
     | none => slot i
   ⟨target, ⟨some actuals, []⟩, edge⟩
 
+/-- A specialization with a reachable fork must preserve the ticks that
+    decide when its workers observe one another's effects. -/
+def concurrent (p : Checked) (named : List (ProcInstance × String)) : Bool :=
+  named.any fun (i,_) => (p.procedure i.name).toOption.any Parallel.hasGate
+
 /-- Reify an instruction for rechecking. A structural key can emit
     several instructions and a temporary that snapshots its input. -/
 def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyName : Keys.Kind → Ty → String)
     (d : Proc) (bindings : List (String × Ty)) (locals : List Slot) (line : Line) (ins : Instr)
-    (following : List (Instr × Nat)) : Result (List Vive.Source.Instruction × Option (Slot × String)) :=
+    (following : List (Instr × Nat)) (clock : Bool := concurrent p named) : Result (List Vive.Source.Instruction × Option (Slot × String)) :=
   let slot := fun i => (Check.slotAt d i).name
   let keyTy := fun i => (Check.slotAt d i).ty.subst bindings
   match ins with
@@ -75,15 +81,14 @@ def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyN
       else pure ([.text ["set", slot dst, "1"], invoke (keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
     | _ =>
       let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
-      -- A non-fallthrough continuation is part of this instruction's tick.
-      -- Both destinations coincide when the operation cannot refuse.
-      pure (if op.mayFail || following.head?.map Prod.snd != some yes then
-        ([.text (raw ++ edge.words)], none)
-      else ([.text raw], none))
+      let falls := following.head?.map Prod.snd == some yes
+      pure (if op.mayFail || (clock && !falls) then ([.text (raw ++ edge.words)], none)
+        else if falls then ([.text raw], none)
+        else ([.text raw, .text ["jump", blockName yes]], none))
 
 /-- Reconstruct a concrete declaration before linking and checking the specialized program. -/
 def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)
-    (at_ : ProcInstance) (ownName : String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
+    (at_ : ProcInstance) (ownName : String) (keyName : Keys.Kind → Ty → String) (clock : Bool := concurrent p named) : Result Proc := do
   let proc ← p.procedure at_.name
   -- Reify positional instructions using their body-visible names. The
   -- declaration keeps the public names used for calls and both exits.
@@ -102,7 +107,7 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
       | some name => name
       | none => nameAt named.length
     return { d with name := ownName, byteMap := some { spec with mapper } }
-  let emit := reifyInstruction p named keyName (ValueInputs.bodyScope d) bindings
+  let emit := reifyInstruction p named keyName (ValueInputs.bodyScope d) bindings (clock := clock)
   let rec visit (pending : List (Instr × Nat)) (locals : List Slot) (labels : List (String × Nat))
       (body : Array Line) : Result (List Slot × List (String × Nat) × Array Line) := do
     let (ins,pc) :: rest := pending | return (locals,labels.reverse,body)

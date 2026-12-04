@@ -20,7 +20,7 @@ theorem reference_call (given : Supplies us) (root : String) :
     (reopen us >>= fun units => invokeReference units root ins ranges fuel) = invokeReference us root ins ranges fuel :=
   invoke (fun _ used => reference_ready given used) root
 
-def plan (us : List Image) (roots : List String) := link us >>= (·.specializeRoots roots)
+def plan (us : List Image) (roots : List String) := link us >>= (·.specializeRoots roots .shared)
 
 /-- Selection for all native roots in one link. An empty naming table
     identifies worker reuse. Regeneration yields structurally identical

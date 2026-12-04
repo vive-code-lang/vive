@@ -29,4 +29,14 @@ def relocation? (f : Member p texts) (t : Plan) (i : Nat) : Option (Relocation f
   let route ← C.Views.Relocate.inspect f.worker t
   if got : availableCursors f route i then return ⟨route,got⟩
   none
+
+structure FullCopy (f : Member p texts) (plan : C.Views.Relocate.Whole) (i : Nat) extends Relocation f plan.project i where
+  sample : route.route.sample = plan.sample
+  exit : route.route.exit = plan.exit
+
+def fullCopy? (f : Member p texts) (plan : C.Views.Relocate.Whole) (i : Nat) : Option (FullCopy f plan i) := do
+  let c ← relocation? f plan.project i
+  if same : c.route.route.sample = plan.sample ∧ c.route.route.exit = plan.exit then return ⟨c,same.1,same.2⟩
+  none
+
 end Vive.Core.Native.ViewC.Group

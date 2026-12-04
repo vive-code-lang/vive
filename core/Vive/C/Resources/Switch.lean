@@ -40,4 +40,13 @@ private def branches : Nat → Tokens → Option (List Arm × Tokens)
 
 def switch_ (ts : Tokens) := (consume "switch ((*p).tag) {" ts).bind (branches ts.length)
 
+def nullableSwitch (ts : Tokens) := do
+  let ts ← consume "switch ((unsigned)((*p)" ts
+  let (key,ts) := Path.read ts
+  let (full,ts) ← polarity ts
+  let ts ← consume ") {" ts
+  let ([case_],tail) ← branches ts.length ts | none
+  guard (case_.tag = full)
+  return (key,full,case_.calls,tail)
+
 end Vive.C.Resources

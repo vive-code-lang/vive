@@ -11,6 +11,7 @@ open C.Objects.Declarations (Registry registry)
 private def element : Ty → Option (Bool × Ty)
   | .bytes => some (false,.octet)
   | .mutbytes => some (true,.octet)
+  | .slice ty => some (false,ty)
   | .view edit ty => some (edit,ty)
   | _ => none
 
@@ -68,6 +69,7 @@ structure Entry (c : ObjectWorkers.Certificate p l root u) (symbol : String) whe
   parsed : C.Objects.Public.wrapper u symbol = some header
   invokes : header.target = l.toModule.symbol root
   modes : header.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer
+  slices : header.slices = Machine.borrowed c.link.image.proc
   signature : Matches (registry u.declarations) p.records c.link.original.decl header.parameters
   reports : c.link.image.worker.signed → header.status = .one
   guards : C.Objects.Public.Covers header
@@ -79,10 +81,11 @@ def readEntry (c : ObjectWorkers.Certificate p l root u) (symbol : String) : Res
   | some w =>
     let some sig := matchDecl (registry u.declarations) p.records c.link.original.decl w.parameters
       | throw "public pointer type or argument position differs from the source"
-    if h : w.target = l.toModule.symbol root ∧ w.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer then
+    if h : w.target = l.toModule.symbol root ∧ w.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer ∧
+        w.slices = Machine.borrowed c.link.image.proc then
       if ranges : C.Objects.Public.Covers w ∧ (c.link.image.worker.signed → w.status = .one) then
         if out : ∀ d ∈ destinations w.parameters, returns c.link.image.proc.decl (context c) d then
-          return ⟨w,parsed,h.1,h.2,sig.down,ranges.2,ranges.1,out⟩
+          return ⟨w,parsed,h.1,h.2.1,h.2.2,sig.down,ranges.2,ranges.1,out⟩
         else throw "worker leaves a result pointer uninitialized"
       else throw "public pointer guards differ from the declared interval policy"
     else throw "public wrapper calls a different worker or passes different arguments"
@@ -127,7 +130,7 @@ private def binding (dst : Pointer) : Option C.Objects.Machine.Datum → Binding
 /-- Bind live values as C inputs, split descriptors into pointer
     and count, and attach a destination to each vacant result. -/
 def prepare (s : Reference.Slots) (dst : Nat → Pointer) : Arguments :=
-  s.mapIdx fun i x => binding (dst i) (x.bind physical)
+  s.mapIdx fun i x => binding (dst i) (x.bind (physical i))
 
 theorem invoke_prepared (s : Reference.Slots) (dst : Nat → Pointer) :
     C.Objects.Public.worker (prepare s dst) = arguments s := by

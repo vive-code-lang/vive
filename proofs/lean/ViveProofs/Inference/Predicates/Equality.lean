@@ -9,17 +9,17 @@ import ViveProofs.Inference.Predicates.Logic
 namespace ViveProofs.Inference.Predicates
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-private def compare (t : Token) (a b : Expr) : Solve Var := do
+def comparator (t : Token) (a b : Expr) : Solve Var := do
   let x ← expression a
   let y ← expression b
   pair t x y
 
-private theorem compared {t : Token} (ok : equality t.text) (ready : Ready q) :
-    ∃ z, expression (.binary t a b) none q = compare t a b z ∧ Change q z [] ∧
-      ∀ σ, Model q.store σ → Model z.store σ := by
+theorem compared {t : Token} (ok : equality t.text) (ready : Ready q) :
+    ∃ z, expression (.binary t a b) none q = comparator t a b z ∧ Change q z [] ∧
+      (∃ v, hostPath a q = .ok none v ∧ hostPath b v = .ok none z) ∧ ∀ σ, Model q.store σ → Model z.store σ := by
   obtain ⟨v,read,step,keep⟩ := nonhost ready a
   obtain ⟨z,read',step',keep'⟩ := nonhost step.ready b
-  refine ⟨z,?_,step.then step',fun σ m => keep' σ (keep σ m)⟩
+  refine ⟨z,?_,step.then step',⟨v,read,read'⟩,fun σ m => keep' σ (keep σ m)⟩
   obtain ⟨skip,no⟩ := equal_plain ok
   unfold equality at ok
   unfold logical at skip
@@ -32,7 +32,7 @@ theorem equality_generates {t : Token} (ok : equality t.text) {basis : Basis γ}
     (lhs : Generates (expression a) l basis) (rhs : Generates (expression b) r basis) :
     Generates (expression (.binary t a b)) (l.binary r (equalRule t)) basis := by
   intro q ctx
-  obtain ⟨z,eq,step,keep⟩ := compared (a := a) (b := b) ok (basis.ready ctx)
+  obtain ⟨z,eq,step,_,keep⟩ := compared (a := a) (b := b) ok (basis.ready ctx)
   rw [eq]
   have rule_ := lhs.binary rhs (paired t) z (basis.after ctx step)
   rw [basis.same step.same,step.same.path] at rule_

@@ -9,22 +9,33 @@ import Vive.Compiler.Package.Dependencies
 
 namespace Vive.Compiler.Package
 open Core
+
+/-- A plain nominal descriptor contributes its declaring origin. Frame
+    every other descriptor with its field count so nested declarations
+    retain their own host and allocator identities. -/
+def identityGroup (fields : List String) : List String :=
+  let plain := match fields with | [name] => !name.startsWith "!" | _ => false
+  if plain then fields else ("!" ++ toString fields.length) :: fields
+
 def nominalIdentities (records : List Record) : Ty → List String
   | .named n ts =>
     let record := records.find? (·.name == n)
     let provider := (record.bind (·.hostBinding)).toList.flatMap fun h =>
       [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]
     let pool := (record.bind (·.allocator)).toList.flatMap fun a => [a.allocate, a.release]
-    (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (fun ty => nominalIdentities records ty)
+    identityGroup ((record.map (·.origin)).toList ++ provider ++ pool) ++ ts.flatMap (fun ty => nominalIdentities records ty)
   | .array _ t | .view _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
   | _ => []
 termination_by t => sizeOf t
+
+abbrev workerPrefix := "vive_pkg_"
 
 /-- Keep the source spelling as the ABI label for ordinary type names.
     Constructor tags and argument separators have distinct encodings
     when a programmatic declaration uses them as a nominal name. -/
 def literalTag (name : String) : Bool :=
   !reservedTypeName name && name != "slice.str" && !name.isEmpty && !name.startsWith "!" &&
+    !name.startsWith workerPrefix &&
     name.all fun c => !c.isWhitespace && c != ',' && c != '<' && c != '>'
 
 def symbolEscape (tag : Char) (s : String) := "!".push tag ++ Identifier.component s
@@ -45,7 +56,7 @@ def typeComponents (records : List Record) (t : Ty) := typeLabel t :: nominalIde
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
   let types := i.types.flatMap (typeComponents records)
-  "vive_pkg_" ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
+  workerPrefix ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
 
 /-- Direct method bindings and selected callees of a typed worker. -/
 def providerSite (p : Checked) (procedures : Std.HashMap String CheckedProc)

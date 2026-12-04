@@ -22,8 +22,10 @@ private def shape (r : Names) (env : Params) : Ty → Recipe
   | .owner => view .owner
   | .span => view .span
   | .bytes | .mutbytes => view .bytes
+  | .buf .octet => view .octetBuffer
   | .buf _ => view .buffer
   | .slots _ => view .sparse
+  | .slice .octet => view .octetSlice
   | .slice _ => view .slice
   | .compact _ => view .compact
   | .octet => octet ∘ arg

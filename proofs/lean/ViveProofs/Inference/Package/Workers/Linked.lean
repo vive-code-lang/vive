@@ -65,14 +65,14 @@ theorem Resolved.contract (h : Resolved s m p src d out) :
   exact ⟨_,_,_,rfl,transferred m ys c,rfl,f,c,rfl,rfl⟩
 
 structure Imported (s : Scope) (loaded : RequiredUnits) (m : Interface) (name : String)
-    (d : Decl) (t : SourceScheme) (u : ParsedModule) : Prop where
+    (d : Decl) (t : SourceScheme) (u : ParsedModule) (occupied : NameSet := {}) : Prop where
   bound : loaded.names.contains (memberName m.package m.name name)
-  source : (RequiredUnits.path m name,u) ∈ loaded.units
-  resolved : Resolved s m (RequiredUnits.path m name) t.unit d u
+  source : (RequiredUnits.path m name occupied,u) ∈ loaded.units
+  resolved : Resolved s m (RequiredUnits.path m name occupied) t.unit d u
 
-theorem Read.archived {key : String} (q : Read s locals (entries s) {} loaded) (module_ : s.modules[key]? = some m)
+theorem Read.archived {key : String} (q : Read s locals (entries s) {} loaded occupied) (module_ : s.modules[key]? = some m)
     (external : m.origin ∉ locals) (required : Required m row d t) (hit : m.schemes[d.name.text]? = some t) :
-    ∃ u, Imported s loaded m d.name.text d t u := by
+    ∃ u, Imported s loaded m d.name.text d t u occupied := by
   obtain ⟨u,pass,mem⟩ := q.imported module_ hit external
   exact ⟨u,q.bound module_ hit,mem,(linked_iff required hit _).mp pass⟩
 
@@ -80,8 +80,8 @@ theorem Read.archived {key : String} (q : Read s locals (entries s) {} loaded) (
     source window becomes one of the consumer's linked units. -/
 theorem transmitted {key : String} (h : Archive.Issued producer path text src d gap original)
     (check : Interface.fromApi producer.api = .ok m) (module_ : s.modules[key]? = some m)
-    (external : m.origin ∉ locals) (req : Read s locals (entries s) {} loaded) :
-    ∃ d' t u, Archive.Rechecked producer m d.name.text (definition src gap) d' t ∧ Imported s loaded m d.name.text d' t u := by
+    (external : m.origin ∉ locals) (req : Read s locals (entries s) {} loaded occupied) :
+    ∃ d' t u, Archive.Rechecked producer m d.name.text (definition src gap) d' t ∧ Imported s loaded m d.name.text d' t u occupied := by
   obtain ⟨d',t,c⟩ := h.readback check
   have stored := c.stored
   rw [←c.name] at stored

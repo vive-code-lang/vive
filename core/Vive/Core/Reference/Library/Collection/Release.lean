@@ -14,7 +14,7 @@ private theorem drop (x : Given b) {f : Frame} (slot : f.slot i=some t) (trace :
   rw [runOp,Adapter.Structured.live (symbols b x) slot,Adapter.Env.put,follow x trace]
   rw [show t.value (symbols b x)=value x.val t from valued ..]; rfl
 
-private def canFree (k : Form) := k=.buffer || k=.sparse
+private def canFree (k : Form) := k.erased=.buffer || k=.sparse
 private def freed (slots : Slots) (src : Nat) (m : Memory) (len cap : Nat) : Result Reference.Effect :=
   if len != 0 then .ok ⟨false,slots,m⟩ else .ok ⟨true,slots.set! src none,{m with held:=m.held-cap}⟩
 private theorem free {d : Store k} (ok : canFree k) (e : liveAt slots src=.ok (Store.raw d)) :

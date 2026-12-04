@@ -11,7 +11,7 @@ open C.Objects.Group (Saved)
 variable {p : Checked} {u : C.TranslationUnit}
 section
 variable {notes : Core.Typing.Notes} {f g : Member p u} {site : C.Objects.Group.Invocation}
-variable {xs req : List Nat} {ws : List CallWindow} {y n pc : Nat} (e : Edge f g req site xs ws y n)
+variable {xs : List Nat} {req : ObjectC.Machine.Requirements} {ws : List CallWindow} {y n pc : Nat} (e : Edge f g req site xs ws y n)
 
 abbrev invocation (_e : Edge f g req site xs ws y n) (pc : Nat) :=
   f.proc.code[pc]? = some (.step (.call g.key.1 [] xs ws) y n)
@@ -55,12 +55,12 @@ inductive Together (im : Image p root sym u) (notes : Core.Typing.Notes) (policy
       (st : Match im.scope base m s c) :
       Together im notes policy base (.stop (.returned flag s) m) (.returned flag c m.regions)
 
-theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : Keeps m m') :
+theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : Keeps (alignments im.all) m m') :
     Stack im notes policy base m' f start ks ls := by
   induction st with
   | root => exact .root
   | push e site permit cur prep older ih =>
-    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid cur.store,cur.frozen,cur.fields⟩ prep ih
+    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid (_same := rfl) cur.store,cur.frozen,cur.fields⟩ prep ih
 
 theorem frame (g : Member p u) (st : InitialCells g.worker.worker.params.length (g.scope req) base m args c) :
     Match (g.scope req) base m (entrySlots g.proc args) (c ++ Array.replicate g.worker.worker.locals.length none) := by

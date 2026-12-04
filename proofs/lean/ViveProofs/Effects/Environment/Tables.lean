@@ -12,6 +12,12 @@ open Std (HashMap)
 abbrev Units := Array (String × ParsedModule)
 def Free (n : String) (d : Decl) := ∀ f, d.value = .function f → f.typeParameters = #[] → d.name.text ≠ n
 
+def Unlisted (n : String) (d : Decl) := ∀ f, d.value = .function f → f.typeParameters = #[] → f.result ≠ none → d.name.text ≠ n
+
+theorem Free.unlisted (h : Free n d) : Unlisted n d := fun f fn mono _ => h f fn mono
+
+def Vacant (units : Units) (n : String) := ∀ row ∈ units, ∀ d ∈ row.2.declarations, Unlisted n d
+
 def External (units : Units) (n : String) := ∀ row ∈ units, ∀ d ∈ row.2.declarations, Free n d
 
 theorem declare (env : TypeEnv) (d : Decl) : (Elaboration.Environment.declare env d).signatures = env.signatures := by
@@ -23,20 +29,24 @@ theorem frame (pass : Elaboration.Environment.admitFrame path env d = .ok out) :
   dsimp only at pass
   repeat' first | (cases Except.ok.inj pass; rfl) | contradiction | obtain ⟨_,_,pass⟩ := bind_ok pass | split at pass
 
-theorem register (ok : Elaboration.Environment.register path env d = .ok out) (free : Free n d) :
+theorem register_unlisted (ok : Elaboration.Environment.register path env d = .ok out) (free : Unlisted n d) :
     out.signatures[n]? = env.signatures[n]? := by
   unfold Elaboration.Environment.register at ok
   cases val : d.value <;> simp only [val] at ok <;> try (cases ok; rfl)
   rename_i fn
   by_cases mono : fn.typeParameters = #[]
-  · have neq := free fn val mono
-    simp only [mono] at ok
+  · simp only [mono] at ok
     cases ret : fn.result <;> simp [ret] at ok
-    all_goals repeat' first | (cases Except.ok.inj ok; simp [HashMap.getElem?_insert,neq]) | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
+    · cases ok; rfl
+    have neq := free fn val mono (by simp [ret])
+    repeat' first | (cases Except.ok.inj ok; simp [HashMap.getElem?_insert,neq]) | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
   have ans : (!fn.typeParameters.isEmpty) := by simpa using mono
   rw [if_pos ans] at ok
   cases ok
   rfl
+
+theorem register (ok : Elaboration.Environment.register path env d = .ok out) (free : Free n d) :
+    out.signatures[n]? = env.signatures[n]? := register_unlisted ok free.unlisted
 
 private theorem folded {f : α → β → α} {read : α → γ} (all_ : ∀ q x, read (f q x) = read q)
     (xs : Array β) (a : α) : read (xs.foldl f a) = read a := by
@@ -57,19 +67,23 @@ private theorem fold {f : α → β → Except String α} {read : α → γ} {xs
     obtain ⟨_,one,more⟩ := bind_ok ok
     exact (ih more (fun v h => same v (.tail _ h))).trans (same x (.head _) _ _ one)
 
-theorem prepare (ok : Elaboration.Environment.prepare env row = .ok out)
-    (clear : ∀ d ∈ row.2.declarations, Free k d) : out.signatures[k]? = env.signatures[k]? := by
+theorem prepare_unlisted (ok : Elaboration.Environment.prepare env row = .ok out)
+    (clear : ∀ d ∈ row.2.declarations, Unlisted k d) : out.signatures[k]? = env.signatures[k]? := by
   obtain ⟨path,u⟩ := row
   obtain ⟨mid,in_,rest⟩ := bind_ok ok
   have before : mid.signatures = env.signatures := fold (read := TypeEnv.signatures) in_ (fun _ _ _ _ => frame)
   rw [←before]
-  exact fold (read := fun e : TypeEnv => e.signatures[k]?) rest (fun _ h _ _ pass => register pass (clear _ h))
+  exact fold (read := fun e : TypeEnv => e.signatures[k]?) rest (fun _ h _ _ pass => register_unlisted pass (clear _ h))
+
+theorem prepare (ok : Elaboration.Environment.prepare env row = .ok out)
+    (clear : ∀ d ∈ row.2.declarations, Free k d) : out.signatures[k]? = env.signatures[k]? :=
+  prepare_unlisted ok (fun d mem => (clear d mem).unlisted)
 
 theorem layouts (ok : Layout.validate sources env = .ok out) : ∃ ls, out = {env with layouts := ls} := by
   obtain ⟨ls,_,shape⟩ := Declarations.validated ok
   exact ⟨ls,shape⟩
 
-theorem external (ok : Elaboration.environment us env = .ok out) (clear : External us n) :
+theorem vacant (ok : Elaboration.environment us env = .ok out) (clear : Vacant us n) :
     out.signatures[n]? = env.signatures[n]? := by
   unfold Elaboration.environment at ok
   obtain ⟨mid,handled,final_⟩ := bind_ok ok
@@ -79,6 +93,10 @@ theorem external (ok : Elaboration.environment us env = .ok out) (clear : Extern
   have found : (us.foldl ins env).signatures = env.signatures := folded (read := TypeEnv.signatures)
     (f := ins) (fun e u => folded (read := TypeEnv.signatures) declare u.2.declarations e) us env
   rw [←found]
-  exact fold (read := fun e : TypeEnv => e.signatures[n]?) handled (fun _ h _ _ pass => prepare pass (clear _ h))
+  exact fold (read := fun e : TypeEnv => e.signatures[n]?) handled (fun _ h _ _ pass => prepare_unlisted pass (clear _ h))
+
+theorem external (ok : Elaboration.environment us env = .ok out) (clear : External us n) :
+    out.signatures[n]? = env.signatures[n]? :=
+  vacant ok (fun u mem d here => (clear u mem d here).unlisted)
 
 end ViveProofs.Effects.Environment

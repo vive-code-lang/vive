@@ -51,6 +51,7 @@ inductive Counts where
   deriving BEq
 
 structure State where
+  capture : Bool := false
   counts : Counts := .expanded
   records : List Core.Record := []
   grants : Surface.SiteMap Grant := {}

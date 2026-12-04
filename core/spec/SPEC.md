@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.361 / contract 374.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `95d3034a7361438e993700fecab73a82628511b7`.
+> **Paired edition 0.1-draft.362 / contract 375.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b872901fcf16e21243394ad48da7e948b1bf63ba`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -88,7 +88,7 @@ Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha`
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
-import-line = "import", ( library | PATH | "proc", NAME | MODULE, "as", NAME ), NL ;
+import-line = "import", ( library | PATH, [ "as", NAME ] | "proc", NAME | MODULE, "as", NAME ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = "frame", NAME, field, { field }, NL, { frame-clause }, "end", NL ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
@@ -147,7 +147,7 @@ Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub
 
 ### Importing files, modules and procedures
 
-Put imports before declarations. An unquoted path ending in `.vive` or containing `/` resolves relative to the importing file. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. For a bare file import, Core admission requires a relative `.vive` path. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -463,6 +463,8 @@ At a call, track the place that owns the data and the arguments that borrow it. 
 A tail call returns the callee's ordinary outcome. A fork passes its listed locations and grants to its left child and the remaining formals to its right child. The caller resumes after both return. Joined success requires success from both children. The `parallel` form names the operands of each child and the continuation for each combination of outcomes, including failure to start.
 
 `dispatch tag in f g with ... -> yes no [invalid]` selects a zero-based target. Targets must have identical entry and exit contexts. An invalid tag takes the separate invalid edge, retaining the arguments; if omitted it shares the declared failure destination, which must still type-check for both situations. `taildispatch` supplies an explicit invalid-tag label. Indirect dispatch lowers to checked comparisons/calls while retaining source locations.
+
+The cut after `with` supplies exactly the listed slots and grants. A grant-only cut such as `with @txn:left` supplies zero slots. To pass the selecting tag to the worker, include it explicitly, as in `with tag @txn:left`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Dispatch/Binding.lean)
 
 In a view program, `read start length` grants shared read access and `write start length` grants exclusive access relative to the given region. Concurrent overlapping writers or read/write conflicts are rejected by the admitted partition. Distinct addresses or handles do not establish distinct backing. Structurally admissible literal regions can still fail against a shorter actual buffer.
 
@@ -841,6 +843,12 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 
 #### Records and recursive storage
 
+A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
+
+In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Every group must end in a typed field. All names must be distinct across the product.
+
+A leading `read` or `order` applies to every name in the group. For example, `read a b:word c:u8` marks only `a` and `b` as readable. Existing restrictions on origins and field types apply to each expanded field. At the start of a group, write a field named `read`, `order`, `repr`, `align`, `allocator`, `anchored`, `paired` or `vtable` with its type, as in `read:word`. After the first bare field name, those words name fields until the type ends the group. In `x read paired y:word`, all four names denote ordinary fields. The bare word `derive` always introduces permissions. Write `derive:word` for a field with that name. Variant payloads and vtable members retain their own syntax.
+
 The by-value type graph must be acyclic. A record or named sum can contain scalars, records, named sums, Results and finalized resources. A copyable alternative uses its tag, active payload and zeros up to the largest alternative, recursively. `Result[A,E]` names two types. A directly nested `Result[Result[...],...]` spelling is outside this value grammar. Each opaque owner retains its defining module's authority, including in a generated aggregate in another module.
 
 A value record with any owning field owns the entire product. Records and alternatives can nest and can mix copyable and owning fields. Every public result and owning product must expose only public types throughout its fields and alternatives, including in a standalone file. Destructuring transfers the active fields, and cleanup settles owning fields in reverse declaration order. Its public visibility does not imply native owner transport.
@@ -1033,7 +1041,7 @@ storage-nominal = storage-record | storage-resource | storage-variant
                 | storage-host | storage-opaque | storage-vtable ;
 record-origin = "anchored", storage-type, [ "via", NAME ] | "paired", NAME, NAME ;
 field-markers = "read", [ "order" ] | "order", [ "read" ] ;
-record-field = [ field-markers ], typed-slot ;
+record-field = [ field-markers ], { NAME }, typed-slot ;
 derived-use = "copy" | "forget" | "share" ;
 derived-uses = "derive", derived-use, { derived-use } ;
 storage-product = [ record-origin ], { record-field }, [ derived-uses ], NL ;
@@ -3342,10 +3350,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/95d3034a7361438e993700fecab73a82628511b7/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b872901fcf16e21243394ad48da7e948b1bf63ba/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 95d3034a7361438e993700fecab73a82628511b7:core/Vive/Core/Check.lean
+git show b872901fcf16e21243394ad48da7e948b1bf63ba:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

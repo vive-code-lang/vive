@@ -54,16 +54,16 @@ def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap :
   | none => .undefined
 
 def call (texts : List String) (w : Wrapper) (helpers : Helpers) (fuel : Nat) (h : Caller) (heap : Heap)
-    (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Result :=
-  if allowed h.addresses w.grouped w.tests helpers then finish w h (invoke w texts fuel h heap host)
+    (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) (control := true) : Result :=
+  if w.permits control && allowed h.addresses w.grouped w.tests helpers then finish w h (invoke w texts fuel h heap host)
   else .returned (decline w) heap
 
 def run (product : Export) (clang : Bool) (header : String) (macros : Scalar.Helpers)
     (fuel : Nat) (h : Caller) (heap : Heap)
-    (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Result :=
+    (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) (control := true) : Result :=
   let texts := product.unit.definitions
-  match texts.getLast?.bind Public.Parser.parse,Views.Runtime.Parser.library clang header with
-  | some w,some lib => call texts w (lib.link macros) fuel h heap host
+  match (Public.lastDefinition texts).bind Public.Parser.parse,Views.Runtime.Parser.library clang header with
+  | some w,some lib => call texts w (lib.link macros) fuel h heap host control
   | _,_ => .undefined
 
 end ViveProofs.Renderer.Views.ABI

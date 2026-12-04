@@ -1,17 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.ABI.Resources.Threaded.Public
+import Vive.C.Compaction.Header.Reader
 
 open Vive Core
 open ViveProofs.ABI.Resources
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless (C.Compaction.Header.inspect? header).isSome do throwError "unrecognized cursor measure or slice opening"
   unless (C.Resources.Header.inspect? header).isSome do throwError "unrecognized storage helpers"
   if (C.Resources.Header.inspect? (header.replace "VV_FREE(buf->data);" "VV_FREE(NULL);")).isSome then
     throwError "accepted a free helper that lost the original pointer"
   for (path,root,ty,old,changed) in [
       ("tests/integration/place_values/values.vive","staged",Ty.named "Pair" [],"p->f1","p->f0"),
+      ("tests/integration/objects/packets.vive","sample",Ty.named "Packet" [],"#ifndef VV_OBJECT_","#ifdef OTHER_"),
       ("tests/integration/objects/packets.vive","owners",Ty.array 2 .owner,"i = 2; i--","i = 1; i--"),
       ("bench/hash-storage/first_map_owners.vive","first_owned_map",Ty.named "HashMapLookup" [.owner,.owner],"case 0:","case 1:"),
       ("bench/borrow-results/project.vive","projections",Ty.buf .owner,"--p->len","p->len--"),
@@ -23,14 +26,19 @@ run_cmd
     let wrong := C.Resources.read (parts.map (·.replace old changed))
     if (Compiler.Rendered.Resources.inspect wrong f.entry.lowering ty).isOk then
       throwError "accepted an incorrect member traversal"
-  for (file,root,ty) in [
-      ("tests/integration/place_values/values.vive","release_chain",Ty.slots (.named "Chain" [])),
-      ("bench/owned-vector/recursive.vive","detach",Ty.slots (.named "Node" [.owner]))] do
+  let badStore := [(" - index;"," + index;"),("->data = base","->data = up"),
+                   ("\n  resume = 0;","\n  resume = 1;")]
+  let badCell := [("data == NULL","data != NULL"),("_Alignof(void *) - (uintptr_t)1","_Alignof(void *) + (uintptr_t)1"),
+                  ("link[9 > _Alignof(void *)]","link[0]")]
+  for (file,root,ty,edits) in [
+      ("tests/integration/place_values/values.vive","release_chain",Ty.slots (.named "Chain" []),badStore),
+      ("bench/owned-vector/recursive.vive","dispose_forest",Ty.slots (.named "Forest" []),badStore),
+      ("bench/owned-vector/recursive.vive","detach",Ty.slots (.named "Node" [.owner]),badStore),
+      ("tests/integration/objects/storage.vive","fan",Ty.cell (.named "Fan" []),badCell)] do
     let files ← Source.load ("../../core/" ++ file)
     let f ← IO.ofExcept (Threaded.verifyFiles files root ty)
     let before := f.product.unit.declarations
-    for (old,next) in [(" - index;"," + index;"),("->data = base","->data = up"),
-        ("\n  resume = 0;","\n  resume = 1;")] do
+    for (old,next) in edits do
       let wrong := C.Resources.read (before.map fun (t : String) => t.replace old next)
       let linked := Compiler.Rendered.Resources.threaded wrong f.entry.lowering
       if (Compiler.Rendered.Resources.inspectWith linked ty).isOk then

@@ -1,0 +1,41 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Scheduling.Admission.Dynamic.External.Results
+import ViveProofs.Scheduling.Admission.Dynamic.External.SourceRun
+
+namespace ViveProofs.Scheduling.Admission.Dynamic.External
+open Vive.Core Reference
+
+open Vive.Compiler.Correspondence
+open Vive.Runtime.Service (RunOptions)
+open Lexical (Packet)
+open Lexical.Borrowed (Actuals)
+open Interleaving
+
+/-- Independent, executable source observations over all
+    launch sequences and all terminating provider probes. -/
+def Yields (src : Result Lexical.Borrowed.Program) (name : String) (poll : Poller σ) (pol : RunPolicy)
+    (xs : Actuals) (m : Memory) (h : σ) (v : Option Packet) (n : Memory) (k : σ) :=
+  ∃ bits rest fuel tries log, interpret src pol poll fuel tries name xs (m,bits,h) = some (log,v,n,rest,k)
+
+namespace Translation
+variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
+  {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
+  (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
+  (ok : c.workers.valid xs) (separated : independent c.graph)
+include c ok separated
+
+/-- All observed outcomes in the physical selected graph agree
+    with the request-aware lexical reader of the original source. -/
+theorem results (service : Supplies c.graph c.workers.names d poll) (yes : Runnable.Accepts c.graph c.workers.names d) :
+    Yields (src.map meaning) name poll pol xs m h v n k ↔ Occurs compiled target d cfg pol xs m h v n k := by
+  rw [c.occurs,←c.workers.outcomes ok service yes separated]
+  exact exists_congr (fun _ => exists_congr (fun _ => c.reads))
+
+theorem word_results (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) :
+    Yields (src.map meaning) name (WordService.build layouts gen) pol xs m h v n k ↔
+      Occurs compiled target (driver (WordService.build layouts gen)) cfg pol xs m h v n k :=
+  c.results ok separated (WordService.realizes coverage gen) (WordService.accepts _ _)
+
+end Translation
+
+end ViveProofs.Scheduling.Admission.Dynamic.External

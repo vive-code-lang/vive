@@ -1,13 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Payload
+import Vive.Core.Reference.Library.Collection.Octets.Data
 
 /-! Collection models quantify over resident values of any element type.
     Sparse storage counts precisely the occupied slots. Dense descriptors
     remember their underlying array and their absolute endpoints. -/
 namespace Vive.Core.Reference.Library.Collection
 
-inductive Form where | buffer | sparse | slice | compact | owner | span | bytes
+inductive Form where | buffer | sparse | slice | compact | owner | span | bytes | octetBuffer | octetSlice
   deriving DecidableEq
+
+def Form.erased : Form → Form | .octetBuffer => .buffer | .octetSlice => .slice | f => f
+def Form.octets : Form → Bool | .octetBuffer | .octetSlice => true | _ => false
 
 abbrev Store : Form → Type
   | .buffer => Nat × Array Value
@@ -17,25 +20,32 @@ abbrev Store : Form → Type
   | .owner => Nat × Array UInt64
   | .span => Subarray UInt64
   | .bytes => ByteView
+  | .octetBuffer => Nat × Octets.Buffer
+  | .octetSlice => Octets.View
 
 namespace Store
 def blank : (f : Form) → Store f
   | .buffer => (0,#[]) | .sparse => #[] | .slice => #[].toSubarray | .compact => (0,.startAt #[] 0)
   | .owner => (0,#[]) | .span => #[].toSubarray | .bytes => default
+  | .octetBuffer => (0,⟨#[],Octets.blank⟩) | .octetSlice => ⟨_,Octets.blank⟩
 def count (rows : Array (Option Value)) := (rows.toList.filterMap id).length
 def len : {f : Form} → Store f → Nat
   | .buffer,b => b.2.size | .sparse,b => count b | .slice,b => b.size | .compact,b => b.2.pending.size
   | .owner,b => b.2.size | .span,b => b.size | .bytes,b => b.length
+  | .octetBuffer,b => b.2.val.size | .octetSlice,b => b.val.size
 def cap : {f : Form} → Store f → Nat
   | .buffer,b => b.1 | .sparse,b => b.size | .slice,b => b.size | .compact,b => b.1
   | .owner,b => b.2.size | .span,b => b.size | .bytes,b => b.length
+  | .octetBuffer,b => b.1 | .octetSlice,b => b.val.size
 def slice (s : Subarray Value) := Value.slice s.array s.start s.stop
 def raw : {f : Form} → Store f → Value
   | .buffer,b => .buffer b.1 b.2 | .sparse,b => .indexed (count b) b
   | .slice,b => slice b | .compact,b => .compact b.1 b.2
   | .owner,b => .owner b.1 b.2 | .span,b => .span b | .bytes,b => .byteView b
+  | .octetBuffer,b => .buffer b.1 b.2.val | .octetSlice,b => slice b.val
 def range : {f : Form} → Store f → Subarray Value
   | .buffer,b => b.2.toSubarray | .slice,b => b | .compact,b => b.2.pending.toArray.toSubarray
+  | .octetBuffer,b => b.2.val.toSubarray | .octetSlice,b => b.val
   | _,_ => #[].toSubarray
 def get : {f : Form} → Store f → Nat → Option Value
   | .sparse,rows,i => (rows[i]?).join
@@ -45,7 +55,12 @@ def part {f : Form} (s : Store f) (i n : Nat) :=
   let v := range s
   Value.slice v.array (v.start+i) (v.start+i+n)
 
-def dense : Form → Bool | .buffer | .slice | .compact => true | _ => false
+def dense : Form → Bool | .buffer | .slice | .compact | .octetBuffer | .octetSlice => true | _ => false
+
+theorem initialized {d : Store k} (h : k.octets) : Octets.Valid (range d) := by
+  cases k <;> try contradiction
+  · exact d.2.property
+  · exact d.property
 def words : {f : Form} → Store f → Subarray UInt64
   | .owner,b => b.2.toSubarray | .span,b => b | _,_ => #[].toSubarray
 def bytes : {f : Form} → Store f → ByteView | .bytes,b => b | _,_ => default
