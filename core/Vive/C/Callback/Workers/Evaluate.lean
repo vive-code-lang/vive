@@ -16,19 +16,24 @@ def lookup (p : Program) (h : Host W V) (k : Step W V) (site : Call) (args : Slo
   | some w => start k w params args
   | none => (h site.symbol params args).map (Answer.host site.symbol args)
 
-def call (p : Program) (h : Host W V) (k : Step W V) (site : Call) (w : Code) (s : Store W V) : Option (Answer W V) := do
-  let params ← pass s site.passing
-  let result_ ← lookup p h k site params
-  let state ← retain s site.passing result_.returned.slots
-  let out ← k w (site.exit result_.returned.status) state
-  return result_.join out
+def call (p : Program) (h : Host W V) (k : Step W V) (site : Call) (w : Code) (s : Store W V) : Option (Answer W V) :=
+  if isolated s site.passing then do
+    let params ← pass s site.passing
+    let result_ ← lookup p h k site params
+    let state ← retain s site.passing result_.returned.slots
+    let out ← k w (site.exit result_.returned.status) state
+    return result_.join out
+  else none
 
 def step (p : Program) (h : Host W V) (a : Algebra W V) (k : Step W V) (w : Code) (label : String)
     (s : Store W V) : Option (Answer W V) := do
   match ← w.syntax_.fetch label with
   | .ret status => return ⟨⟨status,gather s (width w.modes)⟩,[]⟩
   | .set writes l => k w l (←assign a s writes)
-  | .branch x y yes no => k w (if ←branch a s x y then yes else no) s
+  | .borrow dst src next => k w next (put s dst (.loan src))
+  | .head dst view yes no =>
+    if ← branch a s .le (.length view) (.word 0) then k w no s else k w yes (put s dst (.loan (view+1)))
+  | .branch pred x y yes no => k w (if ←branch a s pred x y then yes else no) s
   | .call c => call p h k c w s
 
 /-- Fuel bounds the depth of the derivation. A completed run

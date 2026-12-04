@@ -73,6 +73,18 @@ theorem returns (init : Initial c.baseline base args m) (policy : RunPolicy) :
     obtain ⟨i,hot⟩ := (agrees c cfg defs base args m).mpr ⟨k,match_⟩
     exact ⟨i,s,hot,val⟩
 
+theorem faults (init : Initial c.baseline base args m) (policy : RunPolicy) :
+    (∃ fuel cells, execute l root cfg defs u base args m fuel = .fault cells bytes) ↔
+      ∃ final, Completed p c.baseline.link.original policy args m none final ∧ bytes = final.regions := by
+  rw [← Objects.faults c.baseline init policy,exists_comm]
+  have same (cells : C.Objects.Machine.Slots) :
+      (∃ fuel, execute l root cfg defs u base args m fuel = .fault cells bytes) ↔
+      ∃ fuel, Objects.execute l root (c.unit false) base args m fuel = .fault cells bytes := by
+    simp only [configured c]
+    exact Motion.faults (c.linked (C.Preprocessor.Speed.enabled defs)) _
+  simp only [same]
+  exact exists_comm
+
 end Profile
 
 end ViveProofs.Renderer.Objects

@@ -76,7 +76,7 @@ The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infe
 
 Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
 
-- In the [direct RGB converter](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
+- In the [direct RGB converter](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
 - A [record exchange](../Vive/Core/Optimize/RecordFields/Exchange.lean) tracks the new and displaced values. A field already holding the same SSA value needs no transfer. Calls, writes and joins can invalidate that fact.
 - An authored `region_expr` permits contraction within its expression. [Arithmetic planning](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean) checks the caller's control flow, windows and conversion domains. An [`ordered` recurrence](../Vive/Core/Optimize/ArithmeticRegion/Ordered.lean) constrains the loop that carries the dependency. [Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) can justify a constrained IEEE operation on sums of squares. Unknown inputs keep library domain-error handling.
 
@@ -111,6 +111,38 @@ order. If a guard fails, the original loop runs, so a write before a
 refused access still takes effect. Empty windows also use the original
 loop. [Entry guards and proofs](../Vive/Core/CountedAccessBounds.lean)
 
+### Copying and filling typed ranges
+
+The [typed view examples](../tests/integration/object_views/access.vive)
+use ordinary assignments. When the loop only advances the index and
+writes one whole element, look for `typed range copy` or `typed range fill`.
+
+- A copy from a slice or another view can use one bulk transfer if both
+  ranges fit and are disjoint. Open subranges first when the starting
+  offsets differ.
+- A fill can use `memset` when the native compiler proves that every
+  byte of the invariant value is the same. A dynamic pattern needs no
+  runtime scan in optimized code.
+
+Both require an element with no padding or invalid bit patterns. A short
+range takes the ordinary loop and preserves the writes before refusal.
+An explicit `view.open` checks the whole range before any loop writes.
+
+The [element proofs](../../proofs/lean/ViveProofs/Renderer/Copying/Elements.lean)
+relate bulk byte effects to ordered element stores. They assume fitted,
+initialized storage.
+
+For a call-free worker that ends in one view-to-view copy, the
+[C reader](../Vive/C/Objects/Bulk/Reader.lean) also checks the guard,
+loop, and return in the emitted code. Run `vive coverage
+tests/integration/object_views/access.vive copy_span` from `core/`.
+The [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Profile.lean)
+compares both build configurations. The bulk step can skip many scalar
+steps and leave a dead local untouched. It preserves the return status,
+public values and destination bytes. Slice copies and fills currently
+have the element proofs and reached-statement checks. The C toolchain
+and host memory still have to satisfy the reported assumptions.
+
 ### Reading a lane schedule
 
 For a shrinking conversion within one buffer, look for `forwardOnly` and
@@ -139,6 +171,12 @@ can commit the whole group even when a result is infinite or NaN.
 ## What additional loop structure buys
 
 A known trip count and a stable descriptor can move repeated checks to the loop entry. A proven stride can separate writes and allow groups of iterations. A legal affine schedule can reorder a nest. A contiguous nest with a known outer trip and a single latch can also stay a C loop that Clang may unroll. The [historical implementation walkthrough](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/core/design/loop-optimizer.md#what-additional-loop-structure-buys) traces transfer, map, collection and affine cases at its recorded revision.
+
+The `ordered` affine schedule visits every column in source order. Even when
+the cost model prices a group of columns together, the emitter keeps the
+whole row in one loop. This lets the native compiler recognize fills and
+choose a vector width. A two-dimensional tile changes the visit order, so
+the emitter retains its row and column boundaries.
 
 ## Inspect, test and measure
 

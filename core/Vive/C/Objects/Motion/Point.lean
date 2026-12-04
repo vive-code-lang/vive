@@ -12,7 +12,7 @@ inductive Matches (p : Plan) (vs : Vars) (l : String) : Block → Group.Statemen
       Matches p vs l (.plain (.atom (.jump dst))) (.atom (.jump (p.label dst)))
   | branch (kept : ∀ dst ∈ [y,n], (p.need l).covers (p.need dst)) :
       Matches p vs l (.plain (.atom (.branch e y n))) (.atom (.branch e (p.label y) (p.label n)))
-  | call (kept : ∀ flag, Lends vs site (p.need l) (p.need (site.exit flag))) :
+  | call (refusal : (p.need l).covers (p.need site.refusal)) (kept : ∀ flag, Lends vs site (p.need l) (p.need (site.exit flag))) :
       Matches p vs l (.plain (.call site)) (.call (p.call site))
   | assign (kept : Assigns vs dst expr (p.need l) (p.need next)) :
       Matches p vs l (.plain (.atom (.assign dst expr next))) (.atom (.assign dst expr (p.label next)))
@@ -25,8 +25,9 @@ def project (p : Plan) (vs : Vars) (l : String) : (hot : Block) → Option {old 
     if h : (p.need l).covers (p.need dst) then some ⟨_,.jump h⟩ else none
   | .plain (.atom (.branch _ y n)) =>
     if h : ∀ dst ∈ [y,n], (p.need l).covers (p.need dst) then some ⟨_,.branch h⟩ else none
-  | .plain (.call site) =>
-    if h : ∀ flag, Lends vs site (p.need l) (p.need (site.exit flag)) then some ⟨_,.call h⟩ else none
+  | .plain (.call site false) =>
+    if h : (p.need l).covers (p.need site.refusal) ∧ ∀ flag, Lends vs site (p.need l) (p.need (site.exit flag)) then
+      some ⟨_,.call h.1 h.2⟩ else none
   | .plain (.atom (.assign dst e next)) =>
     if h : Assigns vs dst e (p.need l) (p.need next) then some ⟨_,.assign h⟩ else none
   | .load dst key next =>

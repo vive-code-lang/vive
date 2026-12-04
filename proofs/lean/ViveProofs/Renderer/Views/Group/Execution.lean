@@ -28,7 +28,7 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
   | zero =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
-    | next | inside | painting | writing => rfl
+    | next | inside | comparing | painting | writing => rfl
   | succ n ih =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
@@ -40,6 +40,10 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
       exact ih (follow.follow (CountedLoop.interior track))
+    | comparing cur stack edits track =>
+      obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
+      rw [fromSource_next step_]
+      exact ih (follow.follow (Scan.advance track))
     | painting cur stack edits track =>
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
@@ -54,10 +58,12 @@ theorem executionWith (typed : Core.Typing.WellTyped p root notes) (cur : Curren
       (C.Views.Program.execute (C.Views.Program.resolve unit.definitions) fuel f.worker ⟨loc,c,m.regions⟩ ls) := by
   exact fromRelated typed (.next cur stack edits) fuel
 
-theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.WellTyped p root notes)
-    (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
-    Outcome p im.proc im.definition.worker m (footprint im.definition.worker.params c)
-      (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame im.proc s) [] m) (C.Views.Program.invoke unit.definitions sym fuel c m.regions) := by
+theorem beginAt {rule : ExternalRule p unit.definitions} (im : Image p root sym unit cfg rule)
+    (typed : Core.Typing.WellTyped p root notes) (inputs : Inputs p.records im.proc.decl s)
+    (st : Storage im.definition.worker.params.length m s c) :
+    ∃ w, C.Views.Program.select (C.Views.Program.resolve unit.definitions) im.definition.func c = some w ∧
+      Related im notes policy (footprint im.definition.worker.params c) m (.next (Machine.frame im.proc s) [] m)
+        (.go w (C.Views.initial w c m.regions) []) := by
   obtain ⟨f,member,pick,form,allowed⟩ := choice im im.first im.direct inputs st
   have found : p.findProc? root = some f.proc := by rw [form.proc]; exact im.found
   have valid : Inputs p.records f.proc.decl s := by rwa [form.proc]
@@ -67,13 +73,19 @@ theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.Well
   have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (C.Views.inherit c ++ Array.replicate f.worker.locals.length none) f.worker.entry :=
     ⟨member,initialScope allowed,⟨_,valid,rfl⟩,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial f.params storage.inherit.size,
       frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h)⟩
-  have done := executionWith typed cur (.root form) .refl fuel
-  change Outcome _ _ _ _ _ (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame f.proc s) [] m) _ at done
-  rw [form.proc,form.params] at done
+  have rel : Related im notes policy (footprint f.worker.params c) m (.next (Machine.frame f.proc s) [] m)
+      (.go f.worker (C.Views.initial f.worker c m.regions) []) := .next cur (.root form) .refl
+  rw [form.proc,form.params] at rel
+  exact ⟨_,pick,rel⟩
+
+theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.WellTyped p root notes)
+    (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
+    Outcome p im.proc im.definition.worker m (footprint im.definition.worker.params c)
+      (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame im.proc s) [] m) (C.Views.Program.invoke unit.definitions sym fuel c m.regions) := by
+  obtain ⟨w,pick,rel⟩ := beginAt (policy := policy) im typed inputs st
   unfold C.Views.Program.resolve at pick
   simp only [C.Views.Program.invoke,C.Views.Program.launch,C.Views.Program.resolved,im.resolved,Option.some_bind,pick]
-  simp only [C.Views.initial]
-  exact done
+  exact fromRelated typed rel fuel
 
 theorem execution {im : Image p root sym unit} (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s c loc)
     (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m) (fuel : Nat) :

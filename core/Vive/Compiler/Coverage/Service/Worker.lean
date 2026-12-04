@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Worker.Guarantees
+import Vive.Compiler.ProofReport
+
+/-! Report the common guarantee of the label and effect executions
+for the C profiles actually covered by the worker certificate. -/
+namespace Vive.Compiler.Coverage.ServiceWorker
+open Core ProofReport
+open JsonOutput (Value encode)
+open Service.Worker (Strength Orders)
+open Service.Worker.Targets (Family)
+variable {c : Service.Product p trusted opts}
+
+private def orderClaim : Strength → List String × List String
+  | .stock => ([],[])
+  | .solo =>
+    (["Vive.Compiler.Service.Worker.Certificate.solo_order"],
+     ["Every selector gives the same result at the checked C turn budget"])
+  | .joined =>
+    (["Vive.Compiler.Service.Worker.Schedules.Certificate.completed","Vive.Compiler.Service.Worker.Schedules.Certificate.reported",
+      "Vive.Compiler.Service.Worker.Schedules.Certificate.fault","Vive.Compiler.Service.Worker.Schedules.Certificate.pending",
+      "Vive.Compiler.Service.Worker.Schedules.Certificate.stranded"],
+     ["Every finite return agrees with the stock source. A recurrent selector reaches the response for each terminating launch, and a prompt selector does so within the reported bound",
+      "When the source is pending, every order has permanent nonreturn and a recurrent selector reaches a stationary blocked state"])
+  | .recurrent => ([],["Every recurrent selector eventually reproduces a terminating source observation"])
+
+private def orderClaims (labels : Strength) (effects : Option Strength) : List String × List String :=
+  let (lemmas,claims) := orderClaim labels
+  match effects with
+  | none => (lemmas,claims)
+  | some other =>
+    if labels == other then (lemmas,claims) else
+    let (ls,cs) := orderClaim other
+    (lemmas++ls,claims.map ("With label steps, " ++ ·) ++ cs.map ("With effect steps, " ++ ·))
+
+private def allocationScope := [
+  "Both machines start with the declared capabilities and vacant slots under the same launch flags, including the exact denial key. Each execution issues bank identities in its own order",
+  "The reference budget is 100000 stock scheduler ticks. The stock C comparison uses 100000 turns, the turn index as selector, successful configuration and IEEE preflight, and successful pthread creation",
+  "The little-endian LP64 model reads struct layouts and generated cleanup functions from the unit. The compiler, runtime and OS provide the modeled helper semantics, including storage for an admitted in-range allocation"]
+
+private def counts (report : Value) (base : Orders c) :=
+  let values := base.stock.launches.values
+  let pending := values.countP (fun x => (x.2.1.toOption.join).isNone)
+  let faults := values.countP (fun x => (x.2.1.toOption.join).any (·.status == 2))
+  let report := withField report "launchProfiles" (encode values.length)
+  withField (withField report "pendingProfiles" (encode pending)) "faultProfiles" (encode faults)
+
+private def scheduleFields (report : Value) (effects : Bool) (s : Strength) (bound : Nat) :=
+  let report := withField report (if effects then "effectSchedule" else "workerSchedule") (encode s.name)
+  if s == .joined then withField report (if effects then "effectPromptTurns" else "promptTurns") (encode bound) else report
+
+private def lemmaNames := [
+  "Vive.C.Service.Body.Parser.translation_found","Vive.Compiler.Service.Product.sameGrants",
+  "Vive.C.Service.Body.Driver.worker_more","Vive.Compiler.Service.Worker.Certificate.result",
+  "Vive.Compiler.Service.Worker.Certificate.invocation","Vive.Compiler.Service.Worker.Certificate.reported",
+  "Vive.Compiler.Service.Worker.Certificate.fault","Vive.Compiler.Service.Worker.Certificate.pending",
+  "Vive.Compiler.Service.Worker.Orders.invocation"]
+
+private def observations := [
+  "The complete parsed C caller and workers emit the decoded source report in observation mode. Terminal faults exit with status 2",
+  "At the stock budgets a pending source corresponds to a live modeled C state. A completed C response persists at every larger turn budget"]
+
+private def defaultOnly (cert : Orders c) (why : String) :=
+  let (lemmas,claims) := orderClaim cert.strength
+  let scope := ["The observation-enabled C profile selects portable branches of speed and word-order conditionals. Each turn advances a label, entry dispatch or scope transition"]
+  let report := proved (lemmaNames++lemmas) (observations++claims) (scope++allocationScope)
+  let report := scheduleFields (counts report cert) false cert.strength cert.bound
+  withField (withField report "targetProfiles" (encode 1)) "targetFailure" (encode why)
+
+private def allProfiles (proof : Family c) :=
+  let label := Family.strength proof .label
+  let effect := Family.strength proof .effect
+  let (lemmas,extra) := orderClaims label (some effect)
+  let protection := if effect == Strength.joined then
+      (["Vive.Compiler.Service.Worker.Schedules.Certificate.separated","Vive.Compiler.Service.Worker.Schedules.Certificate.protects"],
+       ["At every reached fine-grained turn, live siblings have separate storage and the selected transition preserves its peers' stored contents"])
+    else ([],[])
+  let names := lemmaNames ++ ["Vive.Compiler.Service.Worker.Targets.Family.invocation",
+    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1
+  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2
+  let scope := ["Every combination of VIVE_OBSERVE enabled or disabled, optimization off or for speed or size, and word helpers portable, native order only or native with byte swap",
+    "The label scheduler steps whole labels and scope transitions. The effect scheduler can select another worker on queued activation, each prefix operation and the final transfer. Schedule fields summarize the common guarantee across all target profiles",
+    "Launch, pending and fault profile counts describe the observed portable label execution"] ++ allocationScope
+  let report := counts (proved names claims scope) (proof {}).order
+  let report := scheduleFields report false label (Family.bound proof .label)
+  let report := scheduleFields report true effect (Family.bound proof .effect)
+  withField report "targetProfiles" (encode C.Service.Profile.all.length)
+
+def describe (c : Service.Product p trusted opts) : Value :=
+  match Service.Worker.Targets.certify c with
+  | .ok proof => allProfiles proof
+  | .error why => match Service.Worker.certify c with
+    | .ok cert => defaultOnly cert why
+    | .error e => unsupported c.graph "main" none e
+
+end Vive.Compiler.Coverage.ServiceWorker

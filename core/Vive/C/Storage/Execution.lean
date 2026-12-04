@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Storage.Access
+import Vive.C.Storage.ExpressionType
 import Vive.C.Storage.Syntax
 
 /-! A stored value is read when its expression undergoes lvalue
@@ -62,16 +62,35 @@ mutual
       if b != and_ then return .rvalue (.bool b)
       let z ← ctx.val (evaluate ctx y)
       return .rvalue (.bool (← liftM z.truth))
+    | .then_ x y => do
+      let _ ← ctx.val (evaluate ctx x)
+      return .rvalue (← ctx.val (evaluate ctx y))
+    | .assign dst value => do
+      let (l,v) ← unsequenced (Code.place (evaluate ctx dst)) (ctx.val (evaluate ctx value))
+      let r ← liftM (v.convert ctx.types l.ty)
+      ctx.write l r true
+      return .rvalue r
+    | .conditional test yes no => do
+      let ty ← liftM (typeOf ctx (← get).1 (.conditional test yes no))
+      let take ← liftM (← ctx.val (evaluate ctx test)).truth
+      let result ← if take then ctx.val (evaluate ctx yes) else ctx.val (evaluate ctx no)
+      return .rvalue (← liftM (result.convert ctx.types ty))
     | .cast ty src => do
       let val ← ctx.val (evaluate ctx src)
       if ty == .void then return .rvalue (.object "void" #[])
       return .rvalue (← liftM (val.convert ctx.types ty true))
+    | .measure x => do
+      let ty ← liftM (typeOf ctx (← get).1 x)
+      return .rvalue (.nat (← liftM (ctx.types.size ty)))
+    | .offset t path => do return .rvalue (.nat (← liftM (ctx.types.offset t path)))
     | .size ty => do return .rvalue (.nat (← liftM (ctx.types.size ty)))
     | .bump x inc post => do
       let l ← Code.place (evaluate ctx x)
       return .rvalue (← bump ctx l inc post)
     | .invoke name args => do return .rvalue (← ctx.call name args (← arguments ctx args))
-    | .initializer ty data => do
+    | .initializer ty names data => do
+      let fields ← liftM (ctx.types.fields (.named ty))
+      guard (names.length == fields.length && (names.zip fields).all (fun (id,f) => id.all (· == f.name)))
       let xs ← arguments ctx data
       return .rvalue (← liftM (Value.record ctx.types ty xs))
 
@@ -90,15 +109,22 @@ def Action.run (ctx : Context α) : Action → Code α (Option String)
     let (l,r) ← unsequenced (Code.place (evaluate ctx dst)) (ctx.val (evaluate ctx src))
     ctx.write l r true
     return none
+  | .modify op dst src => do
+    let old := do
+      let l ← Code.place (evaluate ctx dst)
+      return (l,← ctx.read l)
+    let ((l,x),y) ← unsequenced old (ctx.val (evaluate ctx src))
+    ctx.write l (← liftM (binary ctx.types op x y)) true
+    return none
   | .branch expr label => do
     let cond ← ctx.val (evaluate ctx expr)
     return if ← liftM cond.truth then some label else none
 
-def steps (ctx : Context α) (fallback : String) (w : α) : List Action → Option (String × α)
+def steps (ctx : Context α) (fallback : Destination) (w : α) : List Action → Option (Destination × α)
   | [] => some (fallback,w)
   | x::rest => do
     let (label,w) ← (x.run ctx).runOne w
-    if let some y := label then return (y,w)
+    if let some y := label then return (.label y,w)
     steps ctx fallback w rest
 
 def Block.run (ctx : Context α) (b : Block) (s : α) := steps ctx b.next s b.actions

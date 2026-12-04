@@ -46,8 +46,19 @@ theorem ignore_map {action : Solve α} (f : α → β)
   obtain ⟨cs,t⟩ := h
   exact ⟨cs,t.state,trivial,t.sound,t.complete⟩
 
-theorem list_group (work : List Work) (ready : ReadyGroup allowed q)
-    (all : ∀ w ∈ work, Supported allowed q w) :
+/-- Each declaration has its available contract at the point where
+    the solver reaches it. The body may refine subsequent headers. -/
+def Enabled (allowed : Token → Prop) (q : Problem) : List Work → Prop
+  | [] => True
+  | w::ws => Supported allowed q w ∧ ∀ row z cs, infer w q = .ok row z → Change q z cs .group → Enabled allowed z ws
+
+theorem enabled (work : List Work) (all : ∀ w ∈ work, Supported allowed q w) : Enabled allowed q work := by
+  induction work generalizing q with
+  | nil => trivial
+  | cons w ws ih =>
+    exact ⟨all w (.head _),fun _ _ _ _ step => ih (fun a mem => (all a (.tail _ mem)).after step)⟩
+
+theorem list_enabled (work : List Work) (ready : ReadyGroup allowed q) (active : Enabled allowed q work) :
     Defines (ignored _) q (world q) (language q work) (work.mapM infer q) .group := by
   induction work generalizing q with
   | nil =>
@@ -58,24 +69,35 @@ theorem list_group (work : List Work) (ready : ReadyGroup allowed q)
   | cons w ws ih =>
     rw [List.mapM_cons]
     let tail : Rule (World × Unit) Unit := fun g => language q ws g.1
-    have right (x z cs) (h : Generated (ignored Inferred) q (world q) (RuleOf q.env q.binder? w) x z cs .group) :
+    have right (x z cs) (read : infer w q = .ok x z) (h : Generated (ignored Inferred) q (world q) (RuleOf q.env q.binder? w) x z cs .group) :
         Defines (ignored (List Inferred)) z (extended (world q) (ignored Inferred) x) tail
           ((List.cons x <$> ws.mapM infer) z) .group := by
-      have more := ih (ready.after h.state) (fun w mem => (all _ (.tail _ mem)).after h.state)
+      have more := ih (ready.after h.state) (active.2 x z cs read h.state)
       exact (ignore_map (List.cons x) more).congr (by simp [tail,extended,same_language h.state.same])
-    have whole := Defines.bind (next := fun x => List.cons x <$> ws.mapM infer) ready.inputs.captures
-      (procedure ready (all w (.head _))) right
+    have whole := Defines.bind_run (next := fun x => List.cons x <$> ws.mapM infer) ready.inputs.captures
+      (procedure ready active.1) right
     exact whole.congr (by simp [Rule.then,tail,language,next,RuleOf])
+
+theorem list_group (work : List Work) (ready : ReadyGroup allowed q) (all : ∀ w ∈ work, Supported allowed q w) :
+    Defines (ignored _) q (world q) (language q work) (work.mapM infer q) .group :=
+  list_enabled work ready (enabled work all)
 
 structure Profile (allowed : Token → Prop) (q : Problem) (work : Array Work) : Prop where
   start : ReadyGroup allowed q
   rows : ∀ w ∈ work, Supported allowed q w
 
-theorem generates (spec : Profile allowed q work) :
+abbrev Builds (q : Problem) (work : Array Work) :=
+  Defines (ignored _) q (world q) (language q work.toList) (work.mapM infer q) .group
+
+theorem generates_enabled {work : Array Work} (ready : ReadyGroup allowed q) (active : Enabled allowed q work.toList) :
     Defines (ignored _) q (world q) (language q work.toList) (work.mapM infer q) .group := by
   rw [Array.mapM_eq_mapM_toList]
   apply ignore_map
-  exact list_group work.toList spec.start (by simpa using spec.rows)
+  exact list_enabled work.toList ready active
+
+theorem generates (spec : Profile allowed q work) :
+    Defines (ignored _) q (world q) (language q work.toList) (work.mapM infer q) .group :=
+  generates_enabled spec.start (enabled work.toList (by simpa using spec.rows))
 
 theorem consistent (spec : Profile allowed q work) :
     (∃ rows z, work.mapM infer q = .ok rows z) ↔

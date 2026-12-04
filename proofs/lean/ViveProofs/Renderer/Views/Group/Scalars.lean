@@ -12,7 +12,7 @@ open C.Views (Vars Block)
 open ScalarC.Workers (Formula)
 variable {vars : Vars} {pc : Nat} {s : Slots} {c : C.Views.Slots} {m : Memory}
 
-theorem helper {cfg : Fields p root} {im : Image p root sym unit cfg} (mem : f ∈ im.all)
+theorem helper {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} (mem : f ∈ im.all)
     (use_ : WordHelpers.Uses f.definition.text name kind C.Views.Packed.tokens) :
     ∃ text ∈ unit.declarations, C.Scalar.WordHelper.Matches name kind text := by
   obtain ⟨ts,got,uses⟩ := use_
@@ -69,7 +69,7 @@ private theorem stored {i : Nat} (bound : i < s.size) (n : UInt64) :
   simp [readArg,liveAt,Array.set!_eq_setIfInBounds,bound,bind,pure,Except.bind,Except.pure]
 
 private theorem fitting {plan : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start) (permits : storableWith rows plan vars pc i)
-    (trace : Reference.History p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
+    (trace : StagedPath p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
   intro low
   rcases Bool.or_eq_true_iff.mp permits with permits | bound
   case inr => exact correct.bound trace bound hit
@@ -98,7 +98,7 @@ private theorem decided {bounds : ScalarC.Workers.Bounds q} (valid : edge bounds
     rwa [StoredWord.Threshold.decides found history lhs rhs]
 
 private theorem decidedWith {bounds : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start)
-    (history : Reference.History p policy q start pc s) (valid : edgeWith rows bounds pc cmp a b y n = some d)
+    (history : StagedPath p policy q start pc s) (valid : edgeWith rows bounds pc cmp a b y n = some d)
     (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok v) : (if cmp.eval x v then y else n) = d := by
   cases get : edge bounds pc cmp a b y n with
   | some dest => simp [edgeWith,get] at valid; exact valid ▸ decided get history.toRaw lhs rhs
@@ -109,7 +109,7 @@ private theorem decidedWith {bounds : ScalarC.Workers.Bounds q} (correct : Accur
 
 theorem scalarAtom (h : ScalarWith rows q pc vars (.step op y n) b) : atom op := by
   cases h with
-  | known | compared | copied => rfl
+  | known | compared | copied | moved => rfl
   | assigned w _ _ _ _ =>
     rw [←w.same]
     cases w.formula <;> rfl
@@ -135,7 +135,7 @@ theorem formulaReadable (typed : Core.Typing.WellTyped p root notes) (here : Typ
 theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
     (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c) (norm : C.Views.Normalized vars c)
     (rule : ScalarWith rows q pc vars (.step op yes no) b)
-    (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
+    (history : StagedPath p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c yes no effect := by
   have seen := history.toRaw
   cases rule with
@@ -158,6 +158,17 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     have fit := fitting correct perm (history.op site ran) (stored (state.width.symm ▸ number_bound bind_) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact assignedWithin state bind_ fit (converted term)
+  | @moved yes dst target src val no plan perm bind_ value_ ty =>
+    obtain ⟨x,read⟩ := readWordUse typed here site (role := .take) (by operand_facts at ⊢) rfl ty
+    obtain ⟨v,live,eq⟩ := Result.bind_ok read
+    cases v <;> cases eq
+    have trace := history.op site ran
+    simp [runOp,live,bind,Except.bind,pure,Except.pure] at ran
+    cases ran
+    have cleared := state.clear src
+    have fit := fitting correct perm trace (stored (cleared.width.symm ▸ number_bound bind_) x)
+    obtain ⟨_,term,_⟩ := present state norm value_ read
+    exact assignedWithin cleared bind_ fit (converted term)
   | assigned w plan permits expr bind_ =>
     obtain ⟨dst,form,rfl⟩ := w
     obtain ⟨n,got⟩ := Words.formula_reads_of (formulaReadable typed here form site)
@@ -182,6 +193,6 @@ theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active
     (rule : ViewC.Group.Scalar q pc vars (.step op yes no) b)
     (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c yes no effect :=
-  scalarWith (rows := blank) (by intro _ _ _ _ bad; contradiction) typed here site state norm rule history ran
+  scalarWith (rows := blank) (by intro _ _ _ _ bad; contradiction) typed here site state norm rule (.lift history) ran
 
 end ViveProofs.Renderer.Views.Group

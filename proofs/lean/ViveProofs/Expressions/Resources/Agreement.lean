@@ -10,22 +10,13 @@ open Vive.Core Vive.Compiler.Correspondence
 
 open Reference
 
-private theorem names {p q : Checked} {cert : Alignment.Certificate p q root} (h : Alignment.certify p q root = .ok cert) :
-    cert.names = p.procs.map (·.decl.name) := by
-  unfold Alignment.certify at h
-  dsimp only at h
-  split at h
-  · obtain ⟨_,_,done⟩ := Result.bind_ok h
-    cases done; rfl
-  · cases h
-
-private def Covers (p q : Checked) := ∀ {n a}, p.findProc? n = some a →
+def Covers (p q : Checked) := ∀ {n a}, p.findProc? n = some a →
   ∃ b, q.findProc? n = some b ∧ a.decl.nativeLeaf = b.decl.nativeLeaf ∧ Nonempty (Alignment.Certificate p q n)
 
 private theorem allNames (proof : Alignment.certify p q root = .ok c) : Covers p q := by
   intro n a found
   have hit : n ∈ c.names := by
-    rw [names proof]
+    rw [Alignment.certify_names proof]
     rw [Checked.findProc?_eq] at found
     have key := List.find?_some found
     exact List.mem_map.mpr ⟨a,List.mem_of_find?_eq_some found,by simpa using key⟩
@@ -61,9 +52,17 @@ private def cover (p q : Checked) (name : String) : Result (PLift (Covers p q)) 
   | .ok _ => .ok ⟨allNames h⟩
   | .error why => .error why
 
-def agree (left right : Checked) (name : String) : Result (PLift (Agrees left right)) := do
+def Coupled (p q : Checked) := Covers p q ∧ Covers q p
+
+theorem Coupled.agrees (same : Coupled p q) : Agrees p q :=
+  equivalent same.1 same.2
+
+def align (left right : Checked) (name : String) : Result (PLift (Coupled left right)) := do
   let out ← cover left right name
   let back ← cover right left name
-  return ⟨equivalent out.down back.down⟩
+  return ⟨out.down,back.down⟩
+
+def agree (left right : Checked) (name : String) : Result (PLift (Agrees left right)) :=
+  (align left right name).map fun pair => ⟨pair.down.agrees⟩
 
 end ViveProofs.Expressions.Resources

@@ -210,7 +210,7 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
 /-- Establish raw resident roles separately, never through ordinary ownerType.
     Private word roles and public or private anchored roles both register here
     through their checked acquisitions; ordinary public resources stay outside. -/
-private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedModule))
+def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedModule))
     (env : TypeEnv) (decls : Std.HashMap String Decl) : Except String (Prod TypeEnv Plans) := do
   -- candidateAnchoredRole is a superset of candidateRole: it drops only the
   -- private-role and private-producer requirements. Collecting it admits the
@@ -220,7 +220,8 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
   let ordinary := {env with resources := env.resources.filter (fun _ finalizer => finalizer.isSome)}
   let owners <- (resourceTypes c ordinary decls).mapError fun why =>
     s!"{sources[0]!.1}:{sources[0]!.2.name.line}:{sources[0]!.2.name.column}: S_LIBRARY: {why}"
-  let mut types := env
+  let mut roles := env.residents
+  let mut producers := env.residentProducers
   let mut plans : Plans := {}
   for role in candidates do
     for (path,m) in sources do
@@ -274,13 +275,14 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
             if i == sourceIndex then actuals := actuals.push (reference.name,.ref carrier)
             else actuals := actuals.push (name,.word)
           let mapping <- (matchInputs callee fs actuals).mapError diagnostic
-          if let some existing := types.residents[good]? then
+          if let some existing := roles[good]? then
             unless existing.kind == .anchored && existing.parent == parent && existing.parentInput == sourceIndex do
               fail "anchored role producers must share one parent view"
             unless existing.carrier == item.ty.spelling do
               fail "anchored role producers must share one exact Core carrier"
           let roleInfo := ResidentRole.mk parent sourceIndex item.ty.spelling .anchored
-          types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
+          roles := roles.insert good roleInfo
+          producers := producers.insert d.name.text good
           let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
           plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews := #[],resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
           continue
@@ -313,17 +315,19 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
           else actuals := actuals.push (name,.word)
         let some refused := singleton env #[bad] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
         let mapping <- (matchInputs callee fs actuals).mapError diagnostic
-        if types.residents.contains good then fail "a resident role requires exactly one producer"
+        if roles.contains good then fail "a resident role requires exactly one producer"
         let roleInfo := ResidentRole.mk parent sourceIndex item.ty.spelling .word
-        types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
+        roles := roles.insert good roleInfo
+        producers := producers.insert d.name.text good
         let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
         plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews,resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
-    unless types.residents.contains role.name.text do
+    unless roles.contains role.name.text do
       -- A public role that never registered keeps the ordinary public raw-role
       -- refusal; a private candidate lacks its checked producer entirely.
       if role.isPublic then
         failAt sources[0]!.1 role.name.toSite "S_OPERATION" "view and duty declarations must be private"
       failAt sources[0]!.1 role.name.toSite "S_LIBRARY" "resident role lacks a checked producer"
+  let types := {env with residents := roles,residentProducers := producers}
   -- Anchored operations bind after every acquisition: one view of the parent
   -- plus one edit of the resident transports exactly one fresh value out.
   for (path,m) in sources do

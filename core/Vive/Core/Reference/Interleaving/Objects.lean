@@ -180,28 +180,42 @@ theorem observed (raw : runOp policy s mem (.object op) = .ok out)
       | rfl
       | split
 
-theorem openedRange {layout : ObjectShape.Layout} (raw : runOp policy s mem (.object (.view dst src start count layout)) = .ok out) :
+theorem openedRange {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
     out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      v.region = p.region ∧ p.start ≤ v.start ∧ v.start+v.length*layout.size ≤ p.start+p.length := by
+      v.region = p.region ∧ p.start ≤ v.start ∧ v.start+v.length*opening.layout.size ≤ p.start+p.length*opening.parentStride := by
   obtain ⟨p,read,next⟩ := Result.bind_ok raw
-  obtain ⟨_,_,next⟩ := Result.bind_ok next
+  obtain ⟨first,_,next⟩ := Result.bind_ok next
   obtain ⟨n,_,done⟩ := Result.bind_ok next
   dsimp only at done
+  split at done
+  · rename_i typed
+    split at done
+    · cases done; exact .inl rfl
+    cases done
+    have room := Nat.mul_le_mul_right opening.layout.size
+      (show first.toNat + n.toNat ≤ p.length by omega)
+    rw [Nat.add_mul] at room
+    refine .inr ⟨p,_,read,rfl,rfl,?_,?_⟩
+    · dsimp only; split <;> omega
+    · simp only [ObjectShape.Opening.parentStride,typed,if_true]
+      split <;> omega
+  rename_i bytes
+  simp only [ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
   split at done
   · rename_i child formed
     split at done
     · cases done; exact .inl rfl
     cases done
-    have extent : child.length = n.toNat * layout.size := by
+    have extent : child.length = n.toNat * opening.layout.size := by
       unfold ByteView.window at formed
       split at formed <;> cases formed; rfl
     obtain ⟨region,lower,upper⟩ := ByteView.window_within formed
     exact .inr ⟨p,_,read,rfl,region,lower,by dsimp only; omega⟩
   · cases done; exact .inl rfl
 
-theorem opened {layout : ObjectShape.Layout} (raw : runOp policy s mem (.object (.view dst src start count layout)) = .ok out) :
+theorem opened {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
     out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      ∀ r i, covers (scale v layout.size) r i → covers p r i := by
+      ∀ r i, covers (scale v opening.layout.size) r i → covers (scale p opening.parentStride) r i := by
   rcases openedRange raw with same | ⟨p,v,view,write,region,lower,upper⟩
   · exact .inl same
   · exact .inr ⟨p,v,view,write,by unfold scale covers; dsimp only; omega⟩

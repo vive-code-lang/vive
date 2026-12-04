@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Navigation.Supply
+import ViveProofs.Diagnostics.Editor.Navigation.GoTo
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -106,6 +106,46 @@ typed use to the binding token and type in its actual checked worker.
 frontend, or the admitted project image and source member that supplied
 that worker. `Navigation.named` locates the full, single-line spelling
 of a selected frame name.
+
+`Inference.Origins.frontend_origin` traces every binding recorded
+in an admitted Surface worker to its actual input formals or its own
+statement syntax. `Origins.Expression` and `Origins.Block` resolve
+each reference to the nearest same-named declaration in that lexical
+scope. They include outcome patterns, loops, task launches, nested
+blocks and declarations preceding a use. `Origins.generated` derives
+the scope judgment from the production solver. `Generated.edges`
+carries it through specialization, effect publication and finishing.
+`Origins.frontend_worker` identifies the declaration providing the
+initial parameter tokens. Registration selects the last matching
+authored header. A freshly generated instance uses its own header.
+For any restored graph, `restored_origin` derives the complete lexical
+path starting from the checked declaration's own parameter tokens.
+`Origins.restored_at` traces each indexed site to a declaration in
+the original graph. Its binding path holds before template substitution,
+projection expansion, import renaming and forwarder synthesis.
+`Navigation.source_definition` connects that original syntax tree,
+parsed from the exact client buffer, to the location returned in an
+actual definition reply using the scalar file reader.
+`Navigation.buffer_definition` gives this guarantee for every checked
+variable selected in a standalone protocol transcript, including
+mixed graphs and finite prefixes of a live session. The initial state
+can include a Core provider. `Origins.Mixed.original` proves the
+module's extended names are distinct after physical frame projection,
+and traces the binding back to the original declaration. The reader
+retains each physical companion from its own parse.
+`Navigation.go_to_definition` takes the actual cursor and typed index
+lookup in a standalone client transcript. It identifies both the
+selected token and its binder as maximal, same-spelled identifiers
+from the identical input lexer stream. The reply writes the document
+URI and the full binder range measured in UTF-16 units. Source
+membership follows from `Origins.Tokens.document_pair` over the
+complete original syntax. `Position.Scanned.identifier` relates the
+editor’s token selection to the parser’s occurrence at that position,
+including rows recovered after a lexical failure.
+`Bound.separate` excludes synthetic parameters attached to the
+callable’s own site. Forwarding parameters use generated ordinals.
+`Origins.forward` and `Origins.frame_signature` characterize the sites
+introduced by those transformations.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

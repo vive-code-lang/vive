@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.358 / contract 371<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f9c4afbe2a128b23834fe0bfb3db399ec65e84e2">f9c4afb</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.360 / contract 373<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/305d989f1587d3adbd7ea896b248fa1590a96a8f">305d989</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -92,6 +92,7 @@ pub sum_to(n: Count) -&gt; Total {
 <p>Value functions and logical procedures can share a module. A source package can also supply physical Core procedures. Each procedure has a checked entry, a success exit and a refusal exit. The <a href="../../docs/spec/CPU.md">target matrix</a> lists the host interfaces available for these programs.</p>
 <p><a id="s-frame-002"></a>
 <strong>S-FRAME-002 - Typed modules.</strong> Both <code>module</code> and <code>frame module</code> admit braced logical procedures. Their signatures use the same types, modes, named results, refusal results after <code>!</code> and returned origins as <a href="#physical-frame-procedures">indented procedures</a>. End each statement in a braced body with a semicolon. A single expression can follow <code>=</code>. In an ordinary module, <code>pub</code> exports a declaration. Other declarations are local to the defining module.</p>
+<p>An inline expression after <code>=</code> completes the logical procedure body. Its following indented interval may contain whitespace and comments. Further visible tokens require an ordinary indented body. Standalone <code>//</code> and multiline <code>/* … */</code> notes can separate logical declarations or precede the first one in a logical module.</p>
 <p>In a braced logical body, <code>drop value;</code> and <code>clear value;</code> can take a nonempty comma-separated list of place names. Indented bodies use the same form with a newline terminator. The operation for each named place follows the Core disposal or vacancy rule. <a href="../../core/tests/integration/typed_modules/frame.vive">Braced example</a></p>
 <p>A value expression can call a monomorphic logical procedure with live word, <code>bytes</code>, <code>mutbytes</code> or <code>span</code> inputs and one fresh word result. A physical word maps to the full unsigned Word domain. Conversion to a narrower domain must be explicit. A place procedure calling a restricted value function must establish that the inputs satisfy the entry bounds. These rules apply to direct file imports and archived package imports.</p>
 <pre><code class="language-vive">module rows;
@@ -193,7 +194,7 @@ third file gives each its own scope. To supply a procedure at composition
 time, put <code>import proc NAME</code> in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
-<a href="https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/aac/coupling/apply.vive">shared AAC coupling pass</a> declares
+<a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/aac/coupling/apply.vive">shared AAC coupling pass</a> declares
 <code>import proc aac_cce_span</code>. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.</p>
 <p><code>namespace lane</code> qualifies each subsequent logical procedure in the file. For example, <code>fn advance(x)</code> declares <code>lane_advance</code>. A short procedure call in this scope first resolves to a visible procedure in <code>lane</code>, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare <code>namespace</code> resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.</p>
@@ -225,7 +226,7 @@ supplies the two live inputs and binds three results. Each fresh
 destination gets the corresponding result type. A definition of
 <code>select_vps</code> with the same logical signature accepts the same call.
 Authorizing the foreign provider requires a grant for its declaring
-module. <a href="https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive">HEVC bindings</a></p>
+module. <a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive">HEVC bindings</a></p>
 <p>Refusal selects the places listed after <code>!</code>. A taken input named there
 remains at the supplied place. When a fresh output is live on both
 exits, the bound destination receives its refusal value before
@@ -544,14 +545,14 @@ family-parameters = IDENT | &quot;(&quot;, family-names, &quot;)&quot; ;
 family-instance = &quot;instantiate&quot;, IDENT, template-arguments ;
 fragment-call = &quot;expand&quot;, ( IDENT | family-name ), template-arguments ;
 template-arguments = &quot;(&quot;, [ family-constant, { &quot;,&quot;, family-constant } ], &quot;)&quot; ;
-(* Brackets delimit a table. Its physical lines contribute NEWLINE,
-   and the first line after the table resumes the header's indentation. *)
-family-rows = &quot;[&quot;, [ family-row, { &quot;,&quot;, family-row } ], &quot;]&quot;
+(* Within a literal table, breaks after &quot;[&quot; and before &quot;]&quot; contribute
+   NEWLINE. Other breaks between items and their tokens are whitespace.
+   A declaration continues when &quot;[&quot; ends its opening physical line. *)
+family-rows = &quot;[&quot;, [ family-lines ], &quot;]&quot;
             | &quot;[&quot;, NEWLINE, [ family-lines, [ &quot;,&quot; ], NEWLINE ], &quot;]&quot; ;
 family-body-rows = &quot;[&quot;, [ NEWLINE ], [ family-lines, [ NEWLINE ] ], &quot;]&quot;
                  | &quot;[&quot;, NEWLINE, family-lines, &quot;,&quot;, NEWLINE, &quot;]&quot; ;
-family-lines = family-line-row, { &quot;,&quot;, [ NEWLINE ], family-line-row } ;
-family-line-row = family-constant | &quot;(&quot;, family-constant, { &quot;,&quot;, [ NEWLINE ], family-constant }, &quot;)&quot; ;
+family-lines = family-row, { &quot;,&quot;, family-row } ;
 family-row = family-constant | &quot;(&quot;, family-constant, { &quot;,&quot;, family-constant }, &quot;)&quot; ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
@@ -661,6 +662,11 @@ frame-directive = frame-word, frame-arguments, ( &quot;;&quot; | &quot;{&quot;, 
 frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argument } ], &quot;)&quot; ;
 frame-argument = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word | logical-value | &quot;..&quot; | &quot;group&quot;, frame-arguments
                | frame-word, &quot;[&quot;, logical-value, &quot;,&quot;, logical-value, &quot;]&quot; ;
+(* The three physical operands src, =&gt;, dst form a single actual.
+   The success edge writes the staged word to dst. *)
+policy-arguments = &quot;(&quot;, [ policy-actual, { &quot;,&quot;, policy-actual } ], &quot;)&quot; ;
+policy-actual = frame-argument | frame-word, &quot;,&quot;, &quot;=&gt;&quot;, &quot;,&quot;, CORE-NAME ;
+frame-call = frame-word, frame-arguments | call-policy, frame-word, policy-arguments ;
 frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | family-name | INT | BYTE-STRING | FLOAT | &quot;:&quot; | &quot;.&quot; | &quot;?&quot; | &quot;=&quot; | &quot;@&quot; | &quot;%&quot; | &quot;|&quot; | &quot;-&quot;
            | &quot;-&gt;&quot; | &quot;+&quot; | &quot;*&quot; | &quot;/&quot; | &quot;&lt;&lt;&quot; | &quot;&gt;&gt;&quot; | &quot;..&quot; | &quot;&amp;&quot;
@@ -714,7 +720,7 @@ frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | &quo
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, [ logical-values ], &quot;]&quot; ;
 logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, &quot;(&quot;, logical-values, &quot;)&quot; ;
-logical-condition = logical-value | &quot;try&quot;, ( [ call-policy ], frame-word, frame-arguments | parallel-call ) ;
+logical-condition = logical-value | &quot;try&quot;, ( frame-call | parallel-call ) ;
 logical-cleanup = ( &quot;drop&quot; | &quot;clear&quot; ), CORE-NAME, { &quot;,&quot;, CORE-NAME } ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ &quot;?&quot; ], [ &quot;:&quot;, frame-word ], &quot;=&quot;, logical-value ;
@@ -724,7 +730,7 @@ logical-line = ( &quot;let&quot;, logical-local, { &quot;,&quot;, logical-local 
                  | frame-assignment, [ &quot;or&quot;, &quot;return&quot;, [ logical-values ] ]
                  | CORE-NAME, &quot;=&quot;, CORE-NAME, &quot;=&quot;, { CORE-NAME, &quot;=&quot; }, logical-value
                  | logical-update
-                 | [ call-policy ], logical-operation, frame-arguments, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
+                 | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
                  | &quot;guard&quot;, logical-values, [ frame-successors ]
                  | &quot;if&quot;, logical-condition, ( ( &quot;return&quot; | &quot;fail&quot; ), [ logical-values ] | &quot;break&quot; | &quot;continue&quot; | &quot;goto&quot;, CORE-NAME )
                  | &quot;return&quot;, [ logical-values ] | &quot;fail&quot;, [ logical-values ]
@@ -750,7 +756,7 @@ frame-local-place = CORE-NAME, [ &quot;?&quot; ], [ &quot;:&quot;, frame-word ],
 frame-conditional = &quot;if&quot;, logical-condition, frame-block, [ &quot;else&quot;, ( frame-block | frame-conditional ) ] ;
 frame-exit = &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ frame-output, { &quot;,&quot;, frame-output } ], &quot;)&quot; ], &quot;;&quot; ;
 frame-output = [ CORE-NAME, &quot;=&quot; ], ( logical-value | &quot;move&quot;, &quot;(&quot;, CORE-NAME, &quot;)&quot; ) ;
-frame-operation = [ call-policy ], frame-word, frame-arguments, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ], &quot;;&quot; ;
+frame-operation = frame-call, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ], &quot;;&quot; ;
 frame-successors = &quot;?&quot; | &quot;else&quot;, CORE-NAME | &quot;-&gt;&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME } ;
 
 (* S-FRAME-002. Logical places, signatures and exits are shared by both
@@ -773,7 +779,7 @@ record-header = &quot;record&quot;, place-name, record-layout, [ anchor | &quot;
               | &quot;resource&quot;, place-name, record-layout, [ anchor ] ;
 record-field = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), place-field ;
 place-case = CORE-NAME, [ &quot;(&quot;, place-field, { &quot;,&quot;, place-field }, &quot;)&quot; ] ;
-logical-type-decl = indented-interface | indented-impl | indented-variant | [ &quot;private&quot; ], [ &quot;mobile&quot; ], record-header,
+logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ &quot;private&quot; ], [ &quot;mobile&quot; ], record-header,
                     { record-field }, [ permissions ], NEWLINE
                   | &quot;type&quot;, place-name, &quot;=&quot;, place-type, NEWLINE ;
 braced-declaration = [ &quot;pub&quot; ], ( braced-function | braced-type | braced-provider | braced-interface )
@@ -784,7 +790,7 @@ braced-type = [ &quot;mobile&quot; ], record-header,
             | [ &quot;mobile&quot; ], &quot;variant&quot;, place-name, [ anchor ], [ permissions ],
               &quot;{&quot;, place-case, { &quot;,&quot;, place-case }, [ &quot;,&quot; ], &quot;}&quot;
             | &quot;type&quot;, place-name, &quot;=&quot;, place-type, &quot;;&quot;
-            | &quot;dynamic&quot;, CORE-NAME, &quot;=&quot;, place-type, ( &quot;;&quot; | &quot;{&quot;, place-field, { &quot;,&quot;, place-field }, [ &quot;,&quot; ], &quot;}&quot; ) ;
+            | dynamic-header, ( &quot;;&quot; | &quot;{&quot;, [ dynamic-cases, [ &quot;,&quot; | &quot;;&quot; ] ], &quot;}&quot; ) ;
 braced-interface = &quot;interface&quot;, CORE-NAME, &quot;{&quot;, { interface-member }, &quot;}&quot; ;
 interface-member = &quot;type&quot;, CORE-NAME, &quot;;&quot; | &quot;fn&quot;, CORE-NAME, [ progress ], logical-signature, &quot;;&quot; ;
 braced-impl = &quot;impl&quot;, [ place-parameters ], place-path, &quot;for&quot;, place-type, &quot;{&quot;, { impl-member }, &quot;}&quot; ;
@@ -814,6 +820,10 @@ indented-interface = &quot;interface&quot;, CORE-NAME, NEWLINE, INDENT,
                      { ( &quot;type&quot;, CORE-NAME | &quot;fn&quot;, CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = &quot;impl&quot;, [ place-parameters ], place-path, &quot;for&quot;, place-type, NEWLINE, INDENT,
                 { ( &quot;type&quot;, CORE-NAME, &quot;=&quot;, place-type | CORE-NAME, &quot;=&quot;, frame-word ), NEWLINE }, DEDENT ;
+dynamic-header = &quot;dynamic&quot;, CORE-NAME, &quot;=&quot;, place-type ;
+dynamic-cases = place-field, { ( &quot;,&quot; | &quot;;&quot; ), place-field } ;
+indented-dynamic = [ &quot;private&quot; ], dynamic-header, NEWLINE,
+                   [ INDENT, dynamic-cases, { NEWLINE, dynamic-cases }, [ &quot;,&quot; | &quot;;&quot; ], NEWLINE, DEDENT ] ;
 indented-variant = [ &quot;private&quot; | &quot;sealed&quot; ], &quot;variant&quot;, place-name, [ anchor ], &quot;=&quot;,
                    CORE-NAME, { place-field }, { &quot;|&quot;, CORE-NAME, { place-field } }, [ permissions ], NEWLINE ;
 </code></pre>
@@ -2175,7 +2185,7 @@ evidence. <a href="../../core/Vive/Surface/Operations/Provider.lean">Provider ad
 <p>A Core provider may lend a read-only byte range to a private C leaf for one synchronous call, subject to a host grant for the declaring Core module. A frontend using that facility must preserve the exact view and its lifetime through both ordinary exits. A typed Core provider may also supply a quoted byte sequence to a synchronous read-only parameter, for example to keep a fixed pattern in the provider's source. The Surface scalar-0 external binding transports words and has its own argument grammar. <a href="../../core/spec/SPEC.html#foreign-byte-inputs">Core foreign byte inputs</a> · <a href="../../core/spec/SPEC.html#quoted-byte-arguments">Core quoted byte arguments</a></p>
 <h4 id="reading-rows-and-advancing-cursors">Reading rows and advancing cursors</h4>
 <p>Logical frame procedures can use the byte-plane and cursor libraries directly. A plane checks the signed pitch between rows and distinguishes the logical bytes of a row from its readable padding. A cursor maintains the unread byte or bit interval of its input. Its declared <code>@data</code> descriptor must accompany it across calls.</p>
-<p>For example, <code>invoke bit_cursor_open_be data 3 27 cursor ?</code> opens the half-open bit interval <code>[3,27)</code>, counting from the high bit of each byte. A 25-bit read refuses because the interval contains 24 bits. All 24 remain available, so the caller can read 11 bits from the front and the remaining 13 from the back. <a href="../../core/spec/SPEC.html#bounded-byte-positions">Core row and cursor contracts</a> · <a href="../../core/bench/bit-reader/cursor.vive">Framed parsing example</a> · <a href="https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/vorbis/parser.vive">Vorbis setup parsing</a></p>
+<p>For example, <code>invoke bit_cursor_open_be data 3 27 cursor ?</code> opens the half-open bit interval <code>[3,27)</code>, counting from the high bit of each byte. A 25-bit read refuses because the interval contains 24 bits. All 24 remain available, so the caller can read 11 bits from the front and the remaining 13 from the back. <a href="../../core/spec/SPEC.html#bounded-byte-positions">Core row and cursor contracts</a> · <a href="../../core/bench/bit-reader/cursor.vive">Framed parsing example</a> · <a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/vorbis/parser.vive">Vorbis setup parsing</a></p>
 <h4 id="borrowing-map-entries-and-moving-them-out">Borrowing map entries and moving them out</h4>
 <p>An <code>Iter&lt;K,V&gt;</code> borrows a shared map view. Each step lends the original key and value. A caller can advance the iterator while retaining an earlier result because each result borrows the map. A <code>Drain&lt;K,V&gt;</code> takes the map and transfers ownership of one entry at each step. Finishing an empty drain returns the backing. A refused finish leaves the caller holding the drain. Closing early disposes of remaining entries when their types permit disposal. <a href="../../core/std/map.md">Map iteration and draining</a></p>
 <p>An index or capacity supplied to a storage operation is read-only unless its place also serves as a destination. Reserving a buffer changes its backing. Moving a resident between sparse slots can change both stores. The numeric selectors retain their original values in either case.</p>
@@ -2215,6 +2225,7 @@ evidence. <a href="../../core/Vive/Surface/Operations/Provider.lean">Provider ad
 <p>In <a href="../../core/std/owned_hash_map.vive">owned_hash_map</a>, <code>invoke map_edit table key state args found ?</code> succeeds with <code>found = 0</code> on a miss without calling the handler. On a hit, the <code>map_edit_value&lt;A,S,V&gt;</code> binding receives the value, state and arguments in that order. Bind the policy in the module that defines the argument type <code>A</code>. Success returns <code>found = 1</code>. Refusal propagates without a result. On either handler exit, edits to the stored value, state and arguments remain visible. <a href="../../core/tests/integration/objects/storage.vive">Map example</a></p>
 <p>For a typed mutable view, <code>edit.call(update_sample, rows, i, visits, mode)</code> passes a checked row snapshot and the caller’s state. Success and ordinary refusal write its updated fields back and preserve padding. A fault skips the row writeback. <a href="../../core/tests/integration/object_views/README.md">Example</a></p>
 <p><code>edit.call</code> can edit a resident of a fixed <code>array&lt;T,N&gt;</code> or an exclusive array field when <code>T</code> supports <code>copy</code> and <code>forget</code>. An index at least <code>N</code> refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.</p>
+<p>With <code>edit.call</code> the handler, container and index precede the handler’s remaining places. <code>..</code> fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In <code>edit.call replace_at holder 0 .. previous ?</code>, the handler edits cell zero, receives the caller’s <code>index</code> and <code>value</code>, and binds its <code>old</code> result to <code>previous</code>. A logical procedure can infer the fresh result type from a generic handler and the resident. <a href="../../core/tests/integration/objects/storage.vive">Editor example</a></p>
 <p><code>buffer.repeat dst count seed ?</code> initializes a vacant <code>buffer&lt;T&gt;</code> with <code>count</code> copies of a live, copyable <code>T</code>. Success sets both length and capacity to <code>count</code>. A zero count creates an empty buffer. Refusal leaves the destination vacant. Both exits preserve the count and seed, including floating-point bits. Named success and refusal edges are available.</p>
 <p>A split callback may open a shared read view of a child and pass it to a synchronous helper. The view borrows the backing buffer. End the view and its derived references before a conflicting write. A provider can swap two residents at indices relative to the same child. If either index is invalid, the swap refuses before moving either resident. Completed exchanges and swaps survive a later refusal. A callback may split one child again with a cut relative to that child's start. Both descendant loans stay inside the callback. <a href="../../core/spec/examples/storage-nested-split.vive">Nested split</a></p>
 <p>A synchronous resident handler can visit the first, last or indexed element of a child, or visit its elements in either direction. Returning a mutable element reference or storing one between visits requires a separate Surface admission rule.</p>
@@ -2591,6 +2602,7 @@ match event {
 <h4 id="restrict-worker-interactions">Restrict worker interactions</h4>
 <p>A worker must be free of reachable faults. Any reachable foreign provider must permit concurrent calls. For a generic call, the declaration query can publish <code>workerSafe</code> with the procedure's type arguments, or an opaque <code>selectedCall</code> for a private selection. Core checks the implementation selected by each concrete instance. Unrelated implementations have no bearing on that check.</p>
 <p>Use <code>isolated f(inputs, outputs)?</code> or <code>if try isolated f(inputs, outputs)</code> to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an <code>isolated</code> requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.</p>
+<p>Within an explicit <code>invoke</code>, <code>isolated</code> or <code>permit[...]</code> call, the parenthesized sequence <code>input, =&gt;, result</code> supplies one staged actual. For <code>invoke chroma_edge_flags(mode, =&gt;, edges) ?</code>, the worker receives a private copy of <code>mode</code>. Only success publishes its final value into <code>edges</code>. A named grant identifies the corresponding input by <code>mode</code>. <a href="../../core/spec/SPEC.html#field-snapshots-and-staged-results">Staged results</a></p>
 <p>To permit particular interactions, name each effect, its input and optionally a field path. The permission covers that path and its descendants. For example, the key-value server allows the journal operation to write and synchronize <code>store.file</code> while the caller holds a guard. <a href="../../examples/durable-kv/service/server.vive">Store guard</a></p>
 <pre><code class="language-vive">permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)
 </code></pre>
@@ -2858,6 +2870,7 @@ pub copy_file(view input: files.Path, view output: files.Path)
 <h4 id="choosing-a-dynamic-implementation">Choosing a dynamic implementation</h4>
 <p><strong>Closed alternatives.</strong> <code>dynamic Op = Accumulate&lt;word&gt; { Sum:Total, Max:Largest }</code> declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.</p>
 <p><strong>Open host table.</strong> <code>pub dynamic Decoder = Decode&lt;word&gt;;</code> fixes the associated types and leaves the implementation to the host. Each method takes <code>ref&lt;Self&gt;</code>. A <code>ref&lt;Decoder&gt;</code> borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under <code>openMethods</code>. Other inputs follow the scoped C ABI. Methods preserve value inputs and return no loans. A mutable byte input grants edits to its borrowed bytes.</p>
+<p>An indented declaration can start with <code>dynamic Name = Interface&lt;Type&gt;</code> and optionally <code>private</code> before <code>dynamic</code>. The header alone declares an open host table. Indented rows of <code>Tag:Type</code> alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. <a href="../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean">Indented interface grammar</a></p>
 <p><code>nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR</code> specializes an implementation and emits a C header and constant table. It requires C-representable state and fresh results published only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live, and honors the synchronous, non-escaping, non-unwinding contract. A host table requires native execution. <a href="../../core/tests/integration/open_interface/README.md">Plugin and host</a></p>
 <h4 id="capturing-places-in-a-function">Capturing places in a function</h4>
 <p>A local <code>let f = fn(x:word) -&gt; result:word { return x +% count; };</code> captures <code>count</code> at the function's declaration. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. <code>move fn</code> transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.</p>
@@ -5456,5 +5469,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f9c4afbe2a128b23834fe0bfb3db399ec65e84e2 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 305d989f1587d3adbd7ea896b248fa1590a96a8f -->
 </body></html>

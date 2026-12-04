@@ -40,14 +40,14 @@ structure Interface where
   internalBytes : Bool := false
   deriving Inhabited
 
-private def functionDecl (fn : CheckedFunction) : Option FunctionDecl :=
+def functionDecl (fn : CheckedFunction) : Option FunctionDecl :=
   match fn.decl.value with | .function f => some f | _ => none
 
-private def access (fn : CheckedFunction) : Json := json <|
+def access (fn : CheckedFunction) : Json := json <|
   (functionDecl fn).toList.flatMap fun f => f.params.toList.filterMap fun p =>
     if p.mode == .value then none else some (p.name.text,toJson p.mode.spelling)
 
-private def parameters (fn : CheckedFunction) : Json :=
+def parameters (fn : CheckedFunction) : Json :=
   .arr (fn.params.map fun (name,ty) => .arr #[toJson name,typeJson ty])
 
 def originFields (env : TypeEnv) (fn : CheckedFunction) : List (String × Json) :=
@@ -85,18 +85,18 @@ def Interface.lookup (i : Interface) (name : String) : Except String CheckedFunc
   unless i.publicNames.contains name do failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
   return fn
 
-private def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=
+def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=
   ((fn.params.map (·.2)).push fn.result).any env.hasRecord
 
-private def hasOwner (env : TypeEnv) (ty : Ty) : Bool :=
+def hasOwner (env : TypeEnv) (ty : Ty) : Bool :=
   (Ownership.coreType? env ty).isSome || env.hasResident ty
 
-private def nativeRecord (i : Interface) (fn : CheckedFunction) : Bool :=
+def nativeRecord (i : Interface) (fn : CheckedFunction) : Bool :=
   let env := i.checked.types
   let contract := (fn.params.map (·.2)).push fn.result
   hasRecordBoundary env fn && !contract.any (hasOwner env)
 
-private def sourceOnly (i : Interface) (fn : CheckedFunction) : Bool :=
+def sourceOnly (i : Interface) (fn : CheckedFunction) : Bool :=
   let env := i.checked.types
   ((fn.params.map (·.2)).push fn.result).any (hasOwner env)
 
@@ -106,7 +106,7 @@ def Interface.hostEntry (i : Interface) (name : String) : Except String CheckedF
     failAt fn.path fn.decl.name.toSite "S_ENTRY" s!"{name} has a Source-only signature; no admitted native layout is available"
   return fn
 
-private def flatLayout (env : TypeEnv) (fn : CheckedFunction) : Json := Id.run do
+def flatLayout (env : TypeEnv) (fn : CheckedFunction) : Json := Id.run do
   let mut offset := 0
   let mut args := #[]
   for (name,ty) in fn.params do
@@ -118,7 +118,7 @@ private def flatLayout (env : TypeEnv) (fn : CheckedFunction) : Json := Id.run d
   return json [("carrier","word-leaves-v1"),("parameters",.arr args),("result_words",toJson out),
     ("input_formals",toJson (slots out offset)),("output_formals",toJson (slots 0 out))]
 
-private def selectedTypes (env : TypeEnv) (roots : Array Ty) : Std.HashSet String := Id.run do
+def selectedTypes (env : TypeEnv) (roots : Array Ty) : Std.HashSet String := Id.run do
   let mut seen := {}
   let mut todo := roots.toList
   while !todo.isEmpty do
@@ -137,11 +137,11 @@ def hostSchemasFor (provider : Option Provider.Catalog) (roots : Array String) :
   return catalog.nominalOrder.filterMap fun (n : String) => selected[n]?.map fun fields =>
     json [("name",toJson n),("hostView",true),("fields",.arr (fields.map fun (member,t) => json [("name",member),("type",schemaJSON t)]))]
 
-private def hostSchemas (i : Interface) (functions : Array CheckedFunction) : Except String (Array Json) :=
+def hostSchemas (i : Interface) (functions : Array CheckedFunction) : Except String (Array Json) :=
   hostSchemasFor i.provider <| functions.flatMap fun fn => fn.params.filterMap fun (_,ty) => match ty with
     | .host n => some n | _ => none
 
-private def schemeRoots (env : TypeEnv) (scheme : NumericScheme) : Array Ty := Id.run do
+def schemeRoots (env : TypeEnv) (scheme : NumericScheme) : Array Ty := Id.run do
   let .function fn := scheme.decl.value | return #[]
   let binders := fn.typeParameters.map (·.text)
   return fn.params.filterMap fun p => do
@@ -188,14 +188,15 @@ def Interface.definitions (i : Interface) (functions : Array (String × CheckedF
     definitions := definitions.push (n,defn)
   return (definitions,nativeRecords)
 
-/-- The selected semantic contract supplied to the fingerprint. -/
-def Interface.contract (i : Interface) (entry : Option String) : Except String Json := do
+/-- Render the selected functions, numeric schemes and their reachable types.
+    A bulk request also includes the module's public type declarations. -/
+def Interface.describeApi (i : Interface) (functions : Array (String × CheckedFunction))
+    (schemes : Array (String × NumericScheme)) (includeTypes : Bool) : Except String Json := do
   let env := i.checked.types
-  let (functions,schemes) ← i.selectApi entry
   let fs := functions.map (·.2)
   let roots := (fs.flatMap fun fn => (fn.params.map (·.2)).push fn.result) ++
     schemes.flatMap (schemeRoots env ·.2)
-  let roots := if entry.isSome then roots else roots ++ i.publicTypes.toArray.map Ty.named
+  let roots := if includeTypes then roots ++ i.publicTypes.toArray.map Ty.named else roots
   let used := selectedTypes env roots
   let (definitions,nativeRecords) := i.definitions functions
   let fields : Object := [("functions",json definitions.toList),("profile",toJson (profile fs i.internalBytes)),("module",i.moduleName)]
@@ -214,6 +215,11 @@ def Interface.contract (i : Interface) (entry : Option String) : Except String J
   let hosts ← hostSchemas i fs
   let fields := if hosts.isEmpty then fields else ("hosts",.arr hosts) :: fields
   return json fields
+
+/-- The selected semantic contract supplied to the fingerprint. -/
+def Interface.contract (i : Interface) (entry : Option String) : Except String Json := do
+  let (functions,schemes) ← i.selectApi entry
+  i.describeApi functions schemes entry.isNone
 
 def Interface.api (i : Interface) (entry : Option String := none) : Except String Json := do
   let contract ← i.contract entry

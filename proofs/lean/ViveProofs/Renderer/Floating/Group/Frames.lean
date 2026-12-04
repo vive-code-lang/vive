@@ -38,7 +38,7 @@ structure Active (img : Image p name sym u links) (f : Member p u) (initial : Sl
 abbrev parked (b : Bridge p u) (s : Slots) : Machine.Continuation :=
   ⟨Frame b.caller b.pc (moveArgs s b.call.args), b.call.args, [], b.call.yes, b.call.no⟩
 
-abbrev saved (b : Bridge p u) (store : Store) : Saved := ⟨b.caller.worker, store, b.call.site⟩
+abbrev saved (b : Bridge p u) (store : Store) : Saved := ⟨b.caller.worker, store, b.call.site.toInvocation⟩
 
 inductive Stack (img : Image p name sym u links) :
     Member p u → Slots → List Machine.Continuation → List Saved → Nat → Prop where
@@ -85,10 +85,10 @@ theorem enter_source (fetch : b.Source) (valid : b.Valid claims) :
 theorem push (parent : Active img b.caller initial b.pc s store) (prev : Stack img b.caller initial stack parents n)
     (fetch : b.Source) (valid : b.Valid img.retains.claims) (member : b.callee ∈ img.members) :
     Motion img policy choose mem (budget img b.caller b.pc + n) (Frame b.caller b.pc s) stack
-      (Vive.C.Scalar.Program.enterWith (resolve u.definitions b.call.site.symbol) b.call.site b.caller.worker store parents) := by
+      (Vive.C.Floating.Program.enter (resolve u.definitions b.call.site.symbol) b.call.site b.caller.worker store parents) := by
   have args := inputs valid fetch parent.here
   have moved := passed valid args parent.here
-  simp only [valid.resolved, Vive.C.Scalar.Program.enterWith, moved, b.callee.view.body.entry]
+  simp only [valid.resolved, Vive.C.Floating.Program.enter,Vive.C.Scalar.Program.enterWith, moved, b.callee.view.body.entry]
   refine .more (.ordinary (enter_source fetch valid))
     (.live ⟨member, entering valid args parent.here, .same⟩ (.call b prev parent fetch valid)) ?_
   intro fwd

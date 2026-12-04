@@ -94,7 +94,7 @@ theorem required_link (ok : Library.Valid lib) (order : Bool) (host : Required l
 theorem linked_canonical (ok : Library.Valid lib) (order : Bool) : lib.link order canonical = canonical := by
   funext p call
   rw [Library.link, store_preserves ok]
-  cases call <;> simp [Library.request, canonical, load_preserves ok]
+  cases call <;> simp [Library.request, canonical, Vive.C.Floating.ExactPlatform.canonical, load_preserves ok]
 
 open Vive.Core
 open Native.FloatingC (Issued Link)

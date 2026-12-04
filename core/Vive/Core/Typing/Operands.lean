@@ -85,7 +85,7 @@ def Env.project (g : Env) (i : Nat) (path : PlacePath) : Option Ty := do
   let root := if path.indirect then base.ty.referent else base.ty
   path.fieldsRev.reverse.foldlM g.projectField root
 
-private def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
+def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
   if op.compares || op == .cast || op == .bits then
     match a,b with
     | .reg x,_ | _,.reg x => some (g.ty x)
@@ -170,8 +170,11 @@ instance : Decidable (Destination g op) := by unfold Destination; split <;> infe
 
 def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .fill d a n => g.ty d = .array n (g.ty a)
-  | .view d a .. => (g.ty d).isTypedView ∧ (g.ty a).isByteView ∧
-      ((g.ty d).isExclusiveView → g.ty a = .mutbytes)
+  | .view d a _ _ opening => (g.ty d).isTypedView ∧ (g.ty a).isWindow ∧
+      ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
+      opening.byElement = (g.ty a).isTypedView ∧
+      (opening.byElement → element (g.ty a) = element (g.ty d)) ∧
+      (ObjectShape.ofType g.records ((element (g.ty d)).getD .word)).toOption.map (·.layout) = some opening.layout
   | .project d a _ pr => (g.ty d).isWindow ∧ (g.ty a).isTypedView ∧
       ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
       (ObjectShape.selectWindow g.records ((element (g.ty a)).getD .word)

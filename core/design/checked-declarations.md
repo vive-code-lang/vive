@@ -202,6 +202,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. For a speed-dependent body, `profiles.sizeOrUnoptimized` and `profiles.speed` report the two macro settings when either validates. Both must validate for a complete claim across profiles. The worker proof follows loop copies and checks that every transfer into a body with omitted bounds establishes its required extents. It covers counted and tiled visits and fused product stores. [Worker proof](../../proofs/lean/ViveProofs/Renderer/Views.lean), [target selection](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Profile.lean), [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean), [captured files](../../proofs/lean/ViveProofs/Renderer/Views/Document.lean) |
 | `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
 | `renderedHost` | Does the complete default C export for immutable host records, typed slices or text agree with `runHostObserved`? Checks the public record declarations, range and alias guards, worker bodies, omitted bounds checks and ordered result stores. Both preprocessor profiles are checked for versioned loops, including their affine indices and guard failure paths. The private-owner proof checks initialization, forwarded loads and release order, with matching allocator decisions on reached requests. A direct comparison preserves the instruction budget. An optimized comparison preserves finite replies. The caller supplies initialized storage matching the nested `HostInput` values and a checked runtime header. `ViveProofs.ABI.Mapped.Host.certifyFiles` accepts an application mapping for `--c-host`. [Reader](../Vive/Compiler/Rendered/Host.lean), [host input and reply proof](../../proofs/lean/ViveProofs/ABI/Mapped/Host.lean), [optimizer link](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Optimization.lean), [linked header](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean), [versioned loops](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Profile.lean), [private owners](../../proofs/lean/ViveProofs/ABI/Mapped/Owners/Link.lean) |
+| `renderedDestruction` | Does every named destructor selected by the default C export release its represented owners in reverse field or live index order? The reader covers nested records, arrays, buffers, compaction cursors and sparse stores with occupancy bytes. It proves the backing contents at each free, including untouched holes, and the exact receipt and capacity changes. Each helper has a source type, C type, symbol and zero-based declaration section and ordinal. An incomplete report identifies the first unresolved helper. | [selection](../Vive/Compiler/Rendered/Resources.lean), [release and declaration proofs](../../proofs/lean/ViveProofs/ABI/Resources/Public.lean) |
 | [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
@@ -449,6 +450,43 @@ checks the requested length before creating the descriptor. The
 requests `2^64 − 1` words and takes the refusal exit on 32-bit and
 64-bit targets. Literal indices in the following stores and loads
 are valid C expressions even when the target cannot allocate the array.
+
+`nativeCompaction` counts the ordinary cursor instructions across the
+selected workers. Try `./dev coverage core/spec/examples/compaction-finish.vive main`.
+The first read removes 41 and leaves a gap ahead of 42. Immediate close
+refuses because the gap separates the kept prefix from unread elements.
+Finishing moves 42 into the gap and transfers the same allocation.
+[Example](../spec/examples/compaction-finish.vive) · [Library loop](../std/compaction.vive)
+
+The reader parses each instruction in every argument layout, including
+its element type, slot expressions, guard and jumps. At a reachable
+instruction with matching incoming operands, the C transfer agrees with
+the Reference step on refusal, the transferred value, the live regions
+and the backing identity. The model allows arbitrary contents in the
+gap and spare capacity. An omitted guard follows from a prior length
+test, an available hole or exhaustion of the unread region. When the
+allocation fits the target's `size_t`, the updates avoid wraparound and
+the accessed element fits inside the allocation. The caller supplies
+valid typed storage, disjoint homes for the move and a matching element
+representation. The C toolchain supplies the indicated assignment or
+byte copy. The proof applies before the enclosing worker combines
+instructions and simplifies control flow.
+[Reader](../Vive/C/Compaction/Parser.lean) · [Storage model](../Vive/C/Compaction/Storage.lean) · [Instruction proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Statements.lean)
+
+`renderedCompaction` identifies the complete finish helpers in the
+emitted translation unit. Each entry names the source procedure, concrete
+worker, C symbol and element type. The reader checks the function's
+parameters, local declaration and all five labeled blocks. On a matching
+cursor, the original Core worker and C agree at every instruction
+budget. If the gap or the unread suffix is empty, both return after two
+steps. Otherwise, for `n` unread elements, both return after exactly
+`2*n+4` steps. The result contains the kept prefix followed by the
+original unread suffix. At each destination index `i`, the final cell
+comes from original index `i + gap`. This holds for overlapping ranges
+and for elements that themselves own storage. Cells outside the moved
+interval retain their old representations. Run the same finish example
+above to see the helper and its caller in one report.
+[Reader](../Vive/Compiler/Rendered/Compaction/Product.lean) · [Reference worker](../Vive/Core/Reference/Library/Compaction/Finish.lean) · [C interpreter](../Vive/C/Compaction/Worker.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Finish/Correspondence.lean)
 
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload

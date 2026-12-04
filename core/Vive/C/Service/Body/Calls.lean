@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Scalars
+import Vive.C.Service.Body.Objects.Context
 
 /-!
 # Actual addresses in a service call
@@ -14,11 +14,17 @@ namespace Vive.C.Service.Body
 open Mapped.Body (CType)
 
 inductive Passing where
-  | address (ty : CType) (at_ : Nat)
+  | address (loc : Storage.Location)
   | value (x : Datum)
+  | argument (val : Storage.Value)
 
 def Actual.pass (a : Active) : Actual → Option Passing
-  | .reference i => do return .address (← a.frame.vars.type? i) (← a.frame.at? i)
+  | .reference i => do return .address (← a.frame.at? i)
+  | .projected t => do
+    let ctx := Objects.context false a.frame
+    let (ptr,_,trace) ← (ctx.val (Storage.evaluate ctx t)).run (a.world,{})
+    guard (!trace.library && trace.history.all (!·.write))
+    return .argument ptr
   | .read i => do return .value (← get a.world a.frame i)
   | .value x => do return .value (.word (← eval a.frame a.world x))
 
@@ -29,39 +35,50 @@ def Banks.pass (frame : Frame) : Banks → Option (Option (List Nat))
     return some (frame.banks.drop i)
   | .vector xs => do return some (← xs.mapM fun i => frame.banks[i]?)
 
-private def referenced : Passing → Option Nat
-  | .address _ i => some i
-  | .value _ => none
+private def adapt (ts : Storage.Types) (formal : Mapped.Body.Variable) : Passing → Option Passing
+  | .argument v => do
+    let ty := storageType formal.ty
+    if formal.pointer then return .address (← (← v.convert ts (.ptr ty false)).asPointer)
+    return .value (← Datum.unpack ts ty (← Storage.encode ts ty v))
+  | x => some x
+
+private def referenced (ts : Storage.Types) : Passing → Option Storage.Access
+  | .address l => l.access ts true
+  | .value _ | .argument _ => none
 
 def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args : List Passing)
     (rows : Option (List Nat)) (reserved : Option UInt64) (seen : Local) : Option Active := do
   let fn ← find? defs name
   guard (fn.proc.params.length == args.length && fn.banked == rows.isSome)
-  guard (decide (args.filterMap referenced).Nodup)
-  let mut refs : Std.HashMap Nat Nat := {}
+  let args ← (fn.proc.params.zip args).mapM (fun (formal,a) => adapt fn.types formal a)
+  guard (decide ((args.filterMap (referenced fn.types)).Pairwise (fun p q => p.together q = true)))
+  let localAddr := fun ty idx => Objects.automatic fn.types (storageType ty) idx w.serial
+  let mut refs : Std.HashMap Nat Storage.Location := {}
   let mut cells := w.cells
   for (formal,x) in fn.proc.params.zip args do
     match x with
-    | .address ty address =>
-      guard (formal.pointer && formal.ty == ty && address < w.cells.size)
+    | .argument _ => none
+    | .address address =>
+      guard (formal.pointer && !address.readOnly && fn.types.same (storageType formal.ty) address.ty)
       refs := refs.insert formal.slot address
     | .value v =>
       guard (!formal.pointer && v.hasType formal.ty)
-      refs := refs.insert formal.slot cells.size
+      refs := refs.insert formal.slot (← localAddr formal.ty cells.size)
       cells := cells.push (some v)
   for x in fn.proc.locals do
-    refs := refs.insert x.slot cells.size
+    refs := refs.insert x.slot (← localAddr x.ty cells.size)
     cells := cells.push ((fn.literals.lookup x.slot).map Datum.bytes)
+  let reservedTemps := Array.replicate fn.tempCount none
   let banks := (rows.getD []).take args.length
   guard (!fn.banked || (banks.length == args.length && banks.all (· < w.rows.size)))
   let base := reserved.getD w.nextBank
   let (fresh,after_) := Vive.C.Service.Banks.enter [] fn.privateRows base
   let nextBank := if reserved.isSome then w.nextBank else after_
   let bankIds := banks ++ List.range' w.rows.size fn.privateRows
-  let frame := Frame.mk fn fn.proc.entry refs bankIds w.cells.size cells.size w.rows.size
-  let life := w.life ++ Array.replicate (cells.size-w.cells.size) w.serial
+  let frame := Frame.mk fn fn.proc.entry refs bankIds w.cells.size (cells.size + fn.tempCount) w.rows.size []
+  let life := w.life ++ Array.replicate (cells.size-w.cells.size) w.serial ++ Array.replicate fn.tempCount 0
   let serial := if w.cells.size == cells.size then w.serial else w.serial+1
-  return {frame,seen,world := {w with cells,life,serial,rows := w.rows ++ fresh.toArray,nextBank}}
+  return {frame,seen,world := {w with cells := cells ++ reservedTemps,life,serial,rows := w.rows ++ fresh.toArray,nextBank}}
 
 /-- Resolve a child's actuals without pushing the current continuation.
 A fork may supply the first identity from an already reserved pair. -/
@@ -81,7 +98,10 @@ private def publicType : InitialSlot → CType
   | .owner => .owner
 
 def Definitions.start (defs : Definitions) (input : Inputs) : Option Active := do
-  let args ← input.call.slots.mapM fun i => do return Passing.address (publicType (← input.slots[i]?)) i
+  let fn ← find? defs input.call.symbol
+  let args ← input.call.slots.mapM fun i => do
+    let ty := storageType (publicType (← input.slots[i]?))
+    return Passing.address (← Objects.automatic fn.types ty i 1)
   defs.bindArgs input.call.symbol (setup input) args input.call.banks none {}
 
 def Frame.close (f : Frame) (w : World) : World :=

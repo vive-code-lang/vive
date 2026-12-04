@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Retained.Symbols
 import ViveProofs.Packages.Retained.Names
 
 /-! VC-012/013. A package ABI records the provider's retained

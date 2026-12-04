@@ -12,20 +12,25 @@ variable {store : Store} {a : Assignment} {p : Frame.Order.Program} {q : Checked
 
 def Index.expr (x : Index) := x.coordinate.expr
 
+theorem Index.written {path : PlacePath} {coords : List Windows.Coordinate} {xs : List Index}
+    (written : coords.map Windows.Coordinate.expr = path.coordinates)
+    (inputs : xs.map Index.syntax = coords.zip path.selectors) :
+    xs.map Index.expr = path.coordinates ∧ xs.map Index.fields = path.selectors := by
+  have lengths : coords.length = path.selectors.length := by rw [path.lengths,←written,List.length_map]
+  have indices : xs.map Index.coordinate = coords := by
+    have h := congrArg (List.map Prod.fst) inputs
+    rw [List.map_fst_zip (Nat.le_of_eq lengths),List.map_map] at h
+    exact h
+  constructor
+  · rw [←written,←indices,List.map_map]; rfl
+  · have h := congrArg (List.map Prod.snd) inputs
+    rw [List.map_snd_zip (Nat.le_of_eq lengths.symm),List.map_map] at h
+    exact h
+
 theorem Prepared.syntax (ok : Prepared store p q a) :
     store.path.rebuild = requested store.target ∧ a.indices.map Index.expr = store.path.coordinates ∧
-      a.indices.map Index.fields = store.path.selectors := by
-  obtain ⟨origin,coords,lengths⟩ := store.original
-  have inputs := ok.1
-  have indices : a.indices.map Index.coordinate = store.coords := by
-    have h := congrArg (List.map Prod.fst) inputs
-    rw [Store.selectors,List.map_fst_zip (Nat.le_of_eq lengths),List.map_map] at h
-    exact h
-  refine ⟨origin,?_,?_⟩
-  · rw [←coords,←indices,List.map_map]; rfl
-  · have h := congrArg (List.map Prod.snd) inputs
-    rw [Store.selectors,List.map_snd_zip (Nat.le_of_eq lengths.symm),List.map_map] at h
-    exact h
+      a.indices.map Index.fields = store.path.selectors :=
+  ⟨store.original.1,Index.written store.written ok.1⟩
 
 def Index.at_ (seen : Nat → Visit) (i : Index) := readArg (seen i.value.ready).slots i.value.value
 

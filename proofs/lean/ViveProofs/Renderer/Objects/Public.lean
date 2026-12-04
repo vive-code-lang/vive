@@ -35,23 +35,34 @@ theorem entered (helpers : C.Views.Helpers.Linked h) (accept : admitted e args d
   simp [issued,C.Objects.Public.run,e.wrapper.parsed,C.Objects.Public.invoke,e.wrapper.invokes,
     preflight_iff e helpers,accept,invoke_prepared]
 
+/-- Publish a returned tuple on success. A source fault becomes
+    public refusal, with the worker's final bytes visible. -/
+def publication (e : Artifact p l root symbol action) (args : Slots) (dst : Nat → Pointer)
+    (base : Bases) (result : Optimization.Observation) (bytes : Array ByteArray) :=
+  match result with
+  | none => some (false,bytes)
+  | some (ok,vals) => (writeback e args dst base ok vals bytes).map (ok,·)
+
 /-- One fuel-limited call under an admissible public ABI. It is
     either still executing a defined worker prefix, or has produced
     the exact original source result and published its outputs. -/
 theorem execution (helpers : C.Views.Helpers.Linked h) (accept : admitted e args dst base)
     (init : Initial e args dst base m) (policy : RunPolicy) (fuel : Nat) :
     (∃ f, execute l root e.unit.unit base args m fuel = .running f ∧ issued e args dst base m fuel h = .pending f) ∨
-    ∃ flag bytes slots final, issued e args dst base m fuel h = .returned flag bytes ∧
-      Completed p e.worker.link.original policy args m (some (flag,slots)) final ∧
-      writeback e args dst base flag slots final.regions = some bytes := by
+    ∃ flag bytes result final, issued e args dst base m fuel h = .returned flag bytes ∧
+      Completed p e.worker.link.original policy args m result final ∧
+      publication e args dst base result final.regions = some (flag,bytes) := by
   rw [entered helpers accept]
   cases done : execute l root e.unit.unit base args m fuel with
   | undefined => exact (Objects.defined e.worker init.values fuel done).elim
   | running f => exact .inl ⟨f,rfl,rfl⟩
+  | fault values heap =>
+    obtain ⟨signed,final,source,rfl⟩ := targetFault e.worker init.values policy done
+    exact .inr ⟨false,_,none,final,C.Objects.Public.aborted (e.wrapper.reports signed),source,rfl⟩
   | returned ok cells heap =>
     obtain ⟨slots,final,source,eq,values⟩ := c_to_source e.worker init.values policy done
     obtain ⟨bytes,target,call⟩ := available init done values
-    exact .inr ⟨ok,bytes,slots,final,call,source,eq ▸ target⟩
+    exact .inr ⟨ok,bytes,_,final,call,source,by simp [publication,←eq,target]⟩
 
 theorem defined (helpers : C.Views.Helpers.Linked h) (init : admitted e args dst base → Initial e args dst base m)
     (fuel : Nat) : issued e args dst base m fuel h ≠ .undefined := by
@@ -62,12 +73,17 @@ theorem defined (helpers : C.Views.Helpers.Linked h) (init : admitted e args dst
 theorem produces {result : Optimization.Observation} (helpers : C.Views.Helpers.Linked h) (accept : admitted e args dst base)
     (init : Initial e args dst base m)
     (done : Completed p e.worker.link.original policy args m result final) :
-    ∃ fuel flag slots bytes, result = some (flag,slots) ∧
-      issued e args dst base m fuel h = .returned flag bytes ∧
-      writeback e args dst base flag slots final.regions = some bytes := by
-  obtain ⟨fuel,flag,slots,values,obs,ran,same⟩ := source_to_c e.worker init.values done
-  obtain ⟨bytes,pub,call⟩ := available init ran same
-  exact ⟨fuel,flag,slots,bytes,obs,by rw [entered helpers accept,ran,call],pub⟩
+    ∃ fuel flag bytes, issued e args dst base m fuel h = .returned flag bytes ∧
+      publication e args dst base result final.regions = some (flag,bytes) := by
+  cases result with
+  | none =>
+    obtain ⟨signed,fuel,_,out⟩ := sourceFault e.worker init.values done
+    exact ⟨fuel,false,_,by rw [entered helpers accept,out,C.Objects.Public.aborted (e.wrapper.reports signed)],rfl⟩
+  | some pair =>
+    obtain ⟨flag,slots⟩ := pair
+    obtain ⟨fuel,values,ran,same⟩ := source_to_c e.worker init.values done
+    obtain ⟨bytes,pub,call⟩ := available init ran same
+    exact ⟨fuel,flag,bytes,by rw [entered helpers accept,ran,call],by simp [publication,pub]⟩
 
 /-- Public C return expressed on the original selected source graph.
     A failed range or geometry test makes no worker call. A completed
@@ -76,9 +92,9 @@ theorem produces {result : Optimization.Observation} (helpers : C.Views.Helpers.
 def Answer (e : Artifact p l root symbol action) (args : Slots) (dst : Nat → Pointer) (base : Bases)
     (policy : RunPolicy) (m : Memory) (flag : Bool) (bytes : Array ByteArray) :=
   (¬admitted e args dst base ∧ flag = false ∧ bytes = m.regions) ∨
-  (admitted e args dst base ∧ ∃ slots final,
-    Completed p e.worker.link.original policy args m (some (flag,slots)) final ∧
-    writeback e args dst base flag slots final.regions = some bytes)
+  (admitted e args dst base ∧ ∃ result final,
+    Completed p e.worker.link.original policy args m result final ∧
+    publication e args dst base result final.regions = some (flag,bytes))
 
 theorem returns (helpers : C.Views.Helpers.Linked h) (init : admitted e args dst base → Initial e args dst base m)
     (policy : RunPolicy) :
@@ -94,8 +110,7 @@ theorem returns (helpers : C.Views.Helpers.Linked h) (init : admitted e args dst
       exact .inl ⟨accept,rfl,rfl⟩
   · rintro (⟨no,rfl,rfl⟩|⟨yes,slots,final,source,match_⟩)
     · exact ⟨0,declined helpers no 0⟩
-    · obtain ⟨fuel,_,_,_,eq,call,pub⟩ := produces helpers yes (init yes) source
-      cases eq
+    · obtain ⟨fuel,_,_,call,pub⟩ := produces helpers yes (init yes) source
       cases pub.symm.trans match_
       exact ⟨fuel,call⟩
 

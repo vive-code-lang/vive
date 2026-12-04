@@ -47,6 +47,29 @@ run_cmd
   if natural.isEmpty || policy.length < 2 then
     throwError "expected natural and supplied-policy stable sort workers for SortResident"
   IO.println s!"Stable resident sort: {natural.length} natural and {policy.length} policy workers"
+  let _ ← IO.ofExcept (KeySort.check g.source.input.records graph)
+  let files ← Vive.Source.load "../../core/bench/algorithms/stable.vive"
+  let verification ← IO.ofExcept (KeySort.certify files "stable_run")
+  unless verification.workers.any (·.decl.sourceName == KeySort.Operation.sort.name) do
+    throwError "expected key-value vector sort in stable_run"
+  IO.println s!"Vector key order: {verification.workers.length} workers in stable_run"
+  let _ ← IO.ofExcept (Cached.check g.source.input.records graph)
+  for mode in [false,true] do
+    unless graph.procs.any (·.decl.sourceName == Cached.name mode) do
+      throwError "expected {Cached.name mode} specialization in natural_residents"
+  IO.println "Resident cached keys: both projection and settlement workers verified"
+  let words ← Vive.Source.load "../../core/bench/slice-bound-sort/cached_word_settlement.vive"
+  let plan ← IO.ofExcept (Cached.certify words "settled_words")
+  unless plan.workers.any (·.decl.sourceName == Cached.name true) do
+    throwError "missing word-key settlement worker"
+  let path ← IO.FS.realPath "../../core/bench/slice-bound-sort/cached_wide.vive"
+  let code := (← IO.FS.readFile path).replace "slice_sort_by_cached_key<WideOrder,WideRow,word>"
+    "slice_sort_by_cached_word_key<WideOrder,WideRow>"
+  let wide ← Vive.Source.load path [(path.toString,code)]
+  let sort ← IO.ofExcept (Cached.certify wide "wide_rows")
+  unless sort.workers.any (·.decl.sourceName == Cached.Forward.name) do
+    throwError "missing specialized word-key forwarder"
+  IO.println "Resident word keys: two-run and radix planners verified with and without settlement"
   let scope ← Vive.Compiler.load "../../core/bench/slice-bound-sort/host.vive"
   host scope "words_select_child" true
   host scope "words_sort_child" false

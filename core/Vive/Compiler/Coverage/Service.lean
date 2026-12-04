@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Service.Worker.Invocation
+import Vive.Compiler.Coverage.Service.Worker
 import Vive.Compiler.Correspondence
 
 /-! The service verdict compares the stock report at the original
@@ -55,27 +55,6 @@ private def wrapperClaim (c : Service.Product p trusted opts) : Value :=
        "After admission the C worker supplies the projected public slot values, banks, release stream and final library state of that worker result",
        "The C compiler and runtime realize the modeled configuration, storage, collection and reporting operations. JSON object fields are compared by name, and array order is observed"]
 
-private def preparedWorker (c : Service.Product p trusted opts) : Value :=
-  match Service.Worker.stock c with
-  | .error why => unsupported c.graph "main" none why
-  | .ok cert =>
-    let report := proved ["Vive.C.Service.Body.Parser.found","Vive.C.Service.Body.Driver.worker_more",
-      "Vive.Compiler.Service.Worker.Certificate.result","Vive.Compiler.Service.Worker.Certificate.invocation",
-      "Vive.Compiler.Service.Worker.Certificate.reported","Vive.Compiler.Service.Worker.Certificate.fault",
-      "Vive.Compiler.Service.Worker.Certificate.pending"]
-      ["The observation-enabled main and all executed worker labels are parsed from the issued service unit",
-       "Every successful Reference service report decodes to the structured output of the complete C model. A terminating fault takes process exit 2",
-       "Every completed C outcome persists at all larger label budgets. A pending Reference observation at its public tick budget corresponds to a live or waiting modeled C state at its label budget"]
-      ["Any common launch options under a successful runtime and applicable IEEE preflight. The comparison starts with vacant entry slots and its supplied grants",
-       "The stock interpreter has 100000 ticks and the C model has 100000 turns counting labels, entry dispatch and scope transitions. The schedule uses the turn index as selector and pthread creation succeeds",
-       "The observed LP64 profile selects portable branches of speed and word-order conditionals. Integer objects have a little-endian representation. The model reads nominal struct layouts and finalizers from the translation unit and uses the bank, collection and protocol helper contracts, including successful storage for an admitted in-range allocation. The compiler, runtime and operating system implement these operations"]
-    let values := cert.launches.values
-    let pending := values.countP (fun x => (x.2.1.toOption.join).isNone)
-    let faults := values.countP (fun x => (x.2.1.toOption.join).any (·.status == 2))
-    let report := withField report "workerSchedule" (encode "stock")
-    let report := withField report "launchProfiles" (encode values.length)
-    withField (withField report "pendingProfiles" (encode pending)) "faultProfiles" (encode faults)
-
 structure ServiceReports where
   entry : Value
   wrapper : Value
@@ -96,7 +75,7 @@ def serviceReports (p graph : Checked) (reader : Reader) (named : Correspondence
         let claim := withField (statement false) "serviceInput" (encode "linked")
         withField claim "interpretationFailure" (encode why)
     let execution := withField claim "launchProfiles" (encode c.launches.values.length)
-    some ⟨describe execution,describe (wrapperClaim c),describe (preparedWorker c)⟩
+    some ⟨describe execution,describe (wrapperClaim c),describe (ServiceWorker.describe c)⟩
 
 def serviceExecution (p graph : Checked) (reader : Reader) (named : Correspondence.Selection.Names) (name : String) : Option Value :=
   (serviceReports p graph reader named name).map ServiceReports.entry

@@ -8,7 +8,7 @@ import ViveProofs.Renderer.Views.Group.Checks
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Call (Site Route)
-variable {p : Checked} {texts : List String} {f g : Member p texts}
+variable {p : Checked} {texts : List String} {f : Member p texts} {g : Endpoint p}
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {yes no : Nat}
 variable {s : Reference.Slots} {m : Memory} {c : C.Views.Slots}
 variable (b : Bridge f g site xs ws yes no)

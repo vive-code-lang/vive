@@ -81,16 +81,29 @@ def Getter (decl out : Decl) :=
 
 def Derived (m : ParsedModule) (r : Decl) := r ∈ m.declarations ∨ ∃ d ∈ m.declarations, Getter d r
 
-private theorem derived (ok : Operations.expandProjections path m provider opts = .ok out) :
-    out.name = m.name ∧ ∀ d ∈ out.declarations, Derived m d := by
+/-- The getter's single parameter is a synthetic receiver located at
+    the written projection member. -/
+def Receiver (decl out : Decl) :=
+  ∃ names ty p, decl.value = .projection names ty ∧ out.name ∈ names ∧
+    out.value = .function {params := #[p],result := some ty} ∧ p.name.toSite = out.name.toSite
+
+def Emitted (m : ParsedModule) (r : Decl) := r ∈ m.declarations ∨ ∃ d ∈ m.declarations, Receiver d r
+
+theorem Emitted.derived (h : Emitted m r) : Derived m r := by
+  rcases h with mem|⟨d,mem,_,_,_,type_,name,val,_⟩
+  · exact .inl mem
+  · exact .inr ⟨d,mem,_,_,_,type_,name,val,rfl⟩
+
+theorem emitted (ok : Operations.expandProjections path m provider opts = .ok out) :
+    out.name = m.name ∧ ∀ d ∈ out.declarations, Emitted m d := by
   unfold Operations.expandProjections at ok
   dsimp only at ok
   split at ok
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     obtain ⟨_,build,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
-    let P := fun ds : Array Decl => ∀ d ∈ ds, Derived m d
-    have push {xs d} (hs : P xs) (h : Derived m d) : P (xs.push d) := by
+    let P := fun ds : Array Decl => ∀ d ∈ ds, Emitted m d
+    have push {xs d} (hs : P xs) (h : Emitted m d) : P (xs.push d) := by
       intro e mem
       rcases Array.mem_push.mp mem with old|rfl
       · exact hs _ old
@@ -108,8 +121,16 @@ private theorem derived (ok : Operations.expandProjections path m provider opts 
       · obtain ⟨_,_,ok⟩ := bind_ok ok
         split at ok
         · split at ok
-          · cases Except.ok.inj ok
-            exact ⟨_,rfl,fun a => push (a.resolve_right id) (.inr ⟨x,hit,_,_,_,value,mem,rfl,rfl⟩)⟩
+          · rename_i p projection
+            have site : p.name.toSite = n.toSite := by
+              obtain ⟨_,_,projection⟩ := bind_ok projection
+              repeat' first
+                | (cases Except.ok.inj projection; rfl)
+                | obtain ⟨_,_,projection⟩ := bind_ok projection
+                | split at projection
+                | contradiction
+            cases Except.ok.inj ok
+            exact ⟨_,rfl,fun a => push (a.resolve_right id) (.inr ⟨x,hit,_,_,p,value,mem,rfl,site⟩)⟩
           · cases ok
         · cases ok
       · cases ok
@@ -134,8 +155,8 @@ structure Expands (u v : UnitSource) : Prop where
 theorem expands_unit (ok : expand provider opts u = .ok v) : Expands u v := by
   obtain ⟨m,done,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
-  obtain ⟨name,input⟩ := derived done
-  exact ⟨rfl,name,fun d mem fn => (retained done mem fn).2,input⟩
+  obtain ⟨name,input⟩ := emitted done
+  exact ⟨rfl,name,fun d mem fn => (retained done mem fn).2,fun d mem => (input d mem).derived⟩
 
 theorem Expansion.kept (run : Expansion g units provider opts) (u_ : u ∈ g.modules) :
     ∃ v ∈ units, Expands u v := by

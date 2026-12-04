@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Export
 import Vive.Core.Native.ObjectC.Unit
+import Vive.C.Preprocessor.Projection
 
 namespace Vive.Compiler.Rendered.Objects
 open Core Native.ObjectC
@@ -61,5 +62,34 @@ theorem Artifact.step (c : Artifact req graph root action) (frame : f ∈ c.call
     Paired policy (Native.ScalarC.homes (c.callable.lowering.emitter f)) (C.label y) (C.label n) slots m op
       (Vive.C.Objects.step c.product.unit (c.callable.lowering.toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) :=
   c.captures.step frame code site inputs
+
+/-- Every active optimization profile contains the same certified object
+    statements, independently of other blocks in the worker. -/
+def Configured (l : Native.Lowering) (raw : C.TranslationUnit) :=
+  ∀ cfg defs, ∃ u, C.Preprocessor.Projection.source cfg defs raw = some u ∧ Covers l u
+
+def inspectProfiles (l : Native.Lowering) (root : String) (raw : C.TranslationUnit) :
+    Native.ObjectC.Check (PLift (Configured l raw)) := do
+  match lo : C.Preprocessor.Projection.specialize false raw, hi : C.Preprocessor.Projection.specialize true raw with
+  | some plain, some fast =>
+    let baseline ← validate l plain
+    let optimized ← validate l fast
+    return ⟨by
+      intro cfg defs
+      rw [C.Preprocessor.Projection.selected]
+      cases C.Preprocessor.Speed.enabled defs
+      · exact ⟨plain,lo,baseline.down⟩
+      · exact ⟨fast,hi,optimized.down⟩⟩
+  | _,_ => throw ⟨root,none,"unrecognized conditional worker definition"⟩
+
+theorem Configured.step (c : Configured l raw) (frame : f ∈ l.workerFrames)
+    (code : f.proc.reachable = .ok rows) (site : (.step (.object op) y n,pc) ∈ rows)
+    (inputs : Operands (Native.ScalarC.homes (l.emitter f)) env slots m op) :
+    Paired policy (Native.ScalarC.homes (l.emitter f)) (C.label y) (C.label n) slots m op
+      ((C.Preprocessor.Projection.source cfg defs raw).bind fun u =>
+        Vive.C.Objects.step u (l.toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) := by
+  obtain ⟨_,selected,covered⟩ := c cfg defs
+  rw [selected]
+  exact covered.step frame code site inputs
 
 end Vive.Compiler.Rendered.Objects

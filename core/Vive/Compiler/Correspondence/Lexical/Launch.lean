@@ -23,7 +23,7 @@ variable (g n : String) (w : Worker) (pc : Nat) (s : State) (tasks : w.imports.t
 def ordinary (local_ : w.imports.arbiter = none)
     (site : w.proc.code[pc]? = some (.step (w.imports.denials.gate g n) yes no)) : Interaction w pc s (.launch g n) [] := by
   refine ⟨cases_,next s yes no,?_⟩
-  intro σ α oracle k meaning p policy calls v slots world post cost a valid cont
+  intro σ α oracle k meaning p policy calls v slots world post cost probe a valid cont
   let grant := w.imports.denials.allow policy g n
   let dest := target yes no grant
   have reply {x y} : meaning ⟨.launch g n,[],x⟩ world y ↔ x = Task.answer grant ∧ y = world := by
@@ -33,7 +33,9 @@ def ordinary (local_ : w.imports.arbiter = none)
     split at site <;> rename_i mask <;> cases h : policy.admitParallel <;>
       simp [Machine.advance,site,runOp,dest,target,grant,Denials.allow,mask,denyOp,readArg,IR.Cmp.eval,
         h,Site.target,bind,Except.bind,pure,Except.pure]
-  refine Follows.ask (P := receipt w.proc cases_ (next s yes no) v) (k := k) .launch (fun e => e) ?_ ?_ cont
+  have non : ¬probe.wanted (.launch g n) [] world := by simp [a.signals.launch,SmallStep.Probe.gate,local_]
+  have signal := iff_of_false non (a.signals.quiet (state := world.2) h dest.zero)
+  refine Follows.ask (P := receipt w.proc cases_ (next s yes no) v) (k := k) signal .launch (fun e => e) ?_ ?_ cont
   · intro val t accepted
     obtain ⟨rfl,rfl⟩ := reply.mp accepted
     exact ⟨_,Local.direct (.ordinary h) dest.zero,received valid grant⟩
@@ -44,7 +46,7 @@ def ordinary (local_ : w.imports.arbiter = none)
 def controlled (name : w.imports.arbiter = some key)
     (site : w.proc.code[pc]? = some (.step (.call key types [] []) yes no)) : Interaction w pc s (.launch g n) [] := by
   refine ⟨cases_,next s yes no,?_⟩
-  intro σ α oracle k meaning p policy calls v slots world post cost agree valid cont
+  intro σ α oracle k meaning p policy calls v slots world post cost probe agree valid cont
   have allowed {x y} : meaning ⟨.launch g n,[],x⟩ world y ↔
       ∃ out, oracle (.external key) #[] world.1 world.2 out y.2 ∧ x = Task.answer out.ok ∧ y.1 = out.mem := by
     rw [agree.launch tasks,name]; rfl
@@ -52,7 +54,9 @@ def controlled (name : w.imports.arbiter = some key)
   let f := Machine.Frame.mk w.proc pc slots
   have loc : f.proc.code[f.pc]? = some (.step (.call key types [] []) yes no) := site
   have prepared : prepareCall f.slots [] [] = .ok (some (#[],[])) := rfl
-  refine Follows.ask (P := receipt w.proc cases_ (next s yes no) v) (k := k) .launch (fun e => e) ?_ ?_ cont
+  have at_ : probe.wanted (.launch g n) [] world ↔ probe.raised key #[] world := by simp [agree.signals.launch,SmallStep.Probe.gate,name]
+  have signal := at_.trans (probe.tested loc prepared).symm
+  refine Follows.ask (P := receipt w.proc cases_ (next s yes no) v) (k := k) signal .launch (fun e => e) ?_ ?_ cont
   · rintro val ⟨m,z⟩ accepted
     obtain ⟨out,answer,rfl,rfl⟩ := allowed.mp accepted
     have called := Invoked.external (calls := calls) found native answer

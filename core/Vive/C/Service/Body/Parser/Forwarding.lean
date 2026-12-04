@@ -43,7 +43,7 @@ def header : Parse Head := fun ts => (linkage ts).bind signature
 
 private def localVariable : Parse (Variable × Option (Array UInt8)) := fun ts => do
   let (v,ts) ← Types.variable false ts
-  let slot ← Mapped.Body.Parser.localSlot v.name
+  let slot ← if v.name.startsWith "place" then (v.name.drop 5).toNat? else Mapped.Body.Parser.localSlot v.name
   let v := {v with slot}
   if let .symbol ";" :: rest := ts then return ((v,none),rest)
   guard (v.ty == .text)
@@ -84,8 +84,9 @@ def forwarding (w : Function) (ts : Tokens) : Option Function := do
   let frame := String.intercalate ", " (public_++private_)
   let args := String.intercalate ", " ("frame" :: h.params.map Variable.name)
   let init := if h.reserved then s!"vive_init_private_at(locals, {n}, first);" else s!"vive_init_private(locals, {n});"
+  let cleanup := if w.catalog.observed then s!"vive_dispose(locals, {n});" else ""
   let required := s!"struct vive_row locals[{n}]" ++ " = {0};" ++ init ++
-    "struct vive_row *frame[] = {" ++ frame ++ "};" ++ s!"int status = {w.symbol}({args});vive_dispose(locals, {n});" ++ "return status;}"
+    "struct vive_row *frame[] = {" ++ frame ++ "};" ++ s!"int status = {w.symbol}({args});" ++ cleanup ++ "return status;}"
   let rest ← consume required ts
   if h.reserved then
     let (entry,tail) ← header rest

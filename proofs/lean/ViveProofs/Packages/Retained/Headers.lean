@@ -26,14 +26,9 @@ private theorem extends_ (old : Distinct p)
   exact ⟨y,new.find.mpr ⟨List.mem_append_left _ (List.mem_map.mpr ⟨_,(old.find.mp m).1,rfl⟩),(old.find.mp m).2⟩,rfl⟩
 
 theorem keeps (old : Distinct p) (ran : publicationGraph p = .ok s) : Keeps p s := by
-  unfold publicationGraph at ran
-  dsimp only at ran
-  split at ran
-  · cases ran; exact fun _ _ r => ⟨_,r,rfl⟩
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨⟨_,_,_⟩,use_,done⟩ := Result.bind_ok ran
-  cases done
-  exact extends_ old use_
+  rcases publication_cases ran with rfl | ⟨_,_,_,run⟩
+  · exact fun _ _ r => ⟨_,r,rfl⟩
+  · exact extends_ old run
 
 def Frame (local_ stated : Proc) :=
   local_.args.length = stated.args.length ∧ local_.nativeLeaf = stated.nativeLeaf

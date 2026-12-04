@@ -15,7 +15,7 @@ instance : Decidable (Retained d) := by unfold Retained; infer_instance
 
 theorem Retained.noStaging (h : d.stagedResults = []) : Retained d := by
   intro i _
-  simp only [ValueInputs.bodyScope,h,Id.run,pure]
+  simp only [ValueInputs.bodyScope,ValueInputs.formalName,h,Id.run,pure]
   split <;> try rfl
   unfold ValueInputs.retained
   cases read : d.args[i]? with

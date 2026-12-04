@@ -6,8 +6,15 @@ open Machine (Code Slots Frame Status Bases extents)
 
 variable {resolve : Resolver}
 
+private theorem unwound (eq : extents heap = extents m) : Status.keeps m (unwind s heap ks).visible := by
+  induction ks generalizing s with
+  | nil => exact eq
+  | cons k rest ih => unfold unwind; split <;> first | exact ih | exact eq
+
 private theorem updated (ok : Status.keeps m out) : Status.keeps m (update w ks out).visible := by
-  cases out <;> cases ks <;> exact ok
+  cases out with
+  | fault => exact unwound ok
+  | _ => cases ks <;> exact ok
 
 theorem performed {f : Frame} {resolver : String → Option W} :
     Status.keeps f.heap (perform code resolver base w f ks stmt).visible := by
@@ -25,11 +32,17 @@ theorem performed {f : Frame} {resolver : String → Option W} :
       cases h : b.eval (code w).worker.vars f.slots (ks.map Saved.slots) base f.heap with
       | none => exact trivial
       | some v => exact congrArg extents (b.heap h)
-    | call site =>
-      change Status.keeps f.heap ((invoke code resolver w f.slots f.heap ks site).getD Next.undefined).visible
-      cases called : invoke code resolver w f.slots f.heap ks site with
+    | fault => exact unwound rfl
+    | call site handles =>
+      change Status.keeps f.heap ((invoke code resolver w f.slots f.heap ks site handles).getD Next.undefined).visible
+      cases called : invoke code resolver w f.slots f.heap ks site handles with
       | none => exact trivial
       | some v =>
+        obtain ⟨flag,_,called⟩ := Option.bind_eq_some.mp called
+        cases flag
+        case true => cases called; rfl
+        dsimp only at called
+        simp only [Bool.false_eq_true,↓reduceIte,bind,Option.bind,pure] at called
         obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp called
         obtain ⟨_,_,args⟩ := Option.bind_eq_some.mp tail
         obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp args
@@ -46,7 +59,7 @@ theorem shape {v : Next} (ok : Status.keeps m v.visible) (fuel : Nat) :
   | zero => exact ok
   | succ k ih =>
     cases v with
-    | returned | undefined => exact ok
+    | returned | fault | undefined => exact ok
     | go w f ks => exact ih (changeExtents ok (invariant (resolve := resolve) (base := base) (w := w) (ks := ks)))
 
 theorem widths (done : run u sym base fuel s m = .returned flag out last) : extents last = extents m := by

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Image
 import Vive.C.Mapped.Worker.Products
+import Vive.C.Objects.Machine.References
 
 /-! Read the generated private record declarations and empty drop functions. In a worker frame a scalar or descriptor has one cell. Each member of a word record has its own cell. The unused byte of an empty record is kept separate from word cells. -/
 namespace Vive.C.Callback.Workers
@@ -10,6 +11,9 @@ open Scalar (Place Tokens)
 structure Layout where
   products : List (String × Nat)
   drops : List (String × String)
+  references : Objects.Machine.References
+  leadingWord : List String
+  boxed : List (String × String)
   deriving Repr, DecidableEq
 
 private def product (lines : List String) : Option (String × Nat) := do
@@ -21,6 +25,14 @@ private def product (lines : List String) : Option (String × Nat) := do
        .symbol "}",.name alias,.symbol ";"] ← Scalar.Lexer.tokenize part | none
   guard (Scalar.Lexer.identifier alias)
   return (alias,0)
+
+private def boxed (lines : List String) : Option (String × String) := do
+  guard (lines.head? == some "typedef struct {")
+  let (pre,last::_) := lines.span (!·.startsWith "}") | none
+  let [.name "typedef",.name "struct",.symbol "{",.name inner,.name "f0",.symbol ";",
+    .symbol "}",.name alias,.symbol ";"] ← Scalar.Lexer.tokenize (String.intercalate "\n" (pre ++ [last])) | none
+  guard (Scalar.Lexer.identifier alias && Scalar.Lexer.identifier inner)
+  return (alias,inner)
 
 private def emptyDrop (lines : List String) : Option (String × String) := do
   guard (lines.head?.any (·.startsWith "static inline void "))
@@ -36,21 +48,47 @@ private def entries (read : List String → Option α) : List String → List α
 
 def layout (ds : List String) : Layout :=
   let blocks := ds.map (·.splitOn "\n")
-  ⟨blocks.flatMap (entries product),blocks.flatMap (entries emptyDrop)⟩
+  let leading := (Objects.Declarations.registry ds).filterMap fun d =>
+    match d.form with
+    | .record _ (f::_) => if f.type_ == "uint64_t" then some d.name else none
+    | _ => none
+  let products := blocks.flatMap (entries product)
+  let wraps := (blocks.flatMap (entries boxed)).filter fun (_,inner) => products.lookup inner == some 1
+  ⟨products,blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading,wraps⟩
+
+/-- Supported referent observations. For a record, only its first
+    uint64_t member is read. A separate opaque item is passed but
+    never dereferenced. -/
+inductive Target where
+  | word
+  | record (name : String)
+  | opaque (name : String)
+  deriving Repr, DecidableEq
+
+def Layout.target (l : Layout) (name : String) : Target :=
+  if name == "uint64_t" then .word
+  else if l.leadingWord.contains name || (l.products.lookup name).any (·>0) then .record name
+  else .opaque name
 
 inductive Shape where
   | word
   | bytes
   | record (alias : String) (members : Nat)
+  | box (alias inner : String)
+  | ref (alias : String) (target : Target)
+  | slice
   | unused
   deriving Repr, DecidableEq
 
 def Layout.shape (l : Layout) : String → Option Shape
   | "uint64_t" => some .word
   | "vv_bytes" => some .bytes
-  | alias => (l.products.lookup alias).map (.record alias)
+  | "vv_slice" => some .slice
+  | alias => (l.products.lookup alias).map (.record alias) <|> (l.boxed.lookup alias).map (.box alias) <|>
+      (l.references.lookup alias).map fun t => .ref alias (l.target t)
 
 def Shape.width : Shape → Nat
+  | .slice => 2
   | .record _ n => max 1 n
   | _ => 1
 
@@ -63,6 +101,9 @@ structure Object where
   deriving Repr, DecidableEq
 
 def Object.member (obj : Object) (id : String) : Option Object := do
+  if let .box _ inner := obj.shape then
+    guard (id == "f0")
+    return {obj with shape := .record inner 1}
   let .record _ n := obj.shape | none
   if n == 0 && id == "unused" then return {obj with shape := .unused}
   let i ← (id.drop 1).toNat?
@@ -77,8 +118,15 @@ def allocate (l : Layout) (base : Nat) : List Formal → Option Frame
     let shape ← l.shape v.ty.base
     return (Formal.place v,⟨shape,base,!v.ty.immutable⟩) :: (← allocate l (base+shape.width) rest)
 
+def Object.referent (v : Object) : Option Object :=
+  match v.shape with
+  | .ref _ .word => some ⟨.word,v.start,false⟩
+  | .ref _ (.record alias) => some ⟨.record alias 1,v.start,false⟩
+  | _ => none
+
 def object (vars : Frame) : Place → Option Object
   | .field p id => do (← object vars p).member id
+  | .deref base => vars.lookup (.deref base) <|> (object vars base).bind Object.referent
   | p => vars.lookup p
 
 structure Mode where
@@ -92,7 +140,10 @@ structure Actual where
   deriving Repr, DecidableEq
 
 def modes (l : Layout) (params : List Formal) : Option (List Mode) :=
-  params.mapM fun p => do return ⟨← l.shape p.ty.base,p.ty.pointer⟩
+  params.mapM fun p => do
+    let shape ← l.shape p.ty.base
+    if shape matches .ref .. then guard (p.ty.immutable && !p.ty.pointer)
+    return ⟨shape,p.ty.pointer⟩
 
 def endpoint (l : Layout) (p : Signature) :=
   modes l ([p.receiver] ++ p.params ++ [⟨stageType,p.output⟩])

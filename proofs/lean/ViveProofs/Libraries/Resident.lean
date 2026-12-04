@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Directional
 import ViveProofs.Libraries.Resident.Stable.Contract
+import ViveProofs.Libraries.Resident.KeySort
+import ViveProofs.Libraries.Resident.Cached
 
 /-! # Sorting and selecting a rank in a mutable slice
 

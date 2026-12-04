@@ -48,7 +48,9 @@ theorem Bound.ready (b : Bound text file exports types locate p) : File.Ready te
   exact walk.recorded.aligned
 
 def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
-  {p with expansion := some e, scope := {p.scope with calls := p.scope.calls.mapOrigins e.locate}}
+  {p with expansion := some e, scope := {p.scope with
+    calls := p.scope.calls.mapOrigins e.locate
+    codes := p.scope.codes.mapOrigins (Vive.Source.locateDeclaration e)}}
 
 def Prepared (text : String) (file : Option String) (families : DeclarationFamilies) (exports : Bool)
     (types : TypeNames) (p : FrameSource) :=
