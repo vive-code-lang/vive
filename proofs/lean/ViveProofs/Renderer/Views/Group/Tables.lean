@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Group.Products
+import ViveProofs.Renderer.Views.Tables
+
+/-! A checked table subscript acts on one caller slot. Its
+    index guard precedes both the array read and the store. -/
+namespace ViveProofs.Renderer.Views.Group
+open Vive Core Reference Native ViewC.Group
+open C.Views.Program (calculate)
+open Interleaving (Addresses Confined)
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions}
+  {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
+variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory} {pc : Nat}
+
+variable {g : C.Views.Guarded}
+
+private theorem pinned {w : C.Views.Worker} (pins : Loans.Pinned w loc c)
+    (fetch : w.fetch loc = some (.calculation (.guarded g))) (place : C.Views.word? w.vars g.dst = some i) :
+    Loans.Pinned w g.finish (c.set! i (some (.word x))) := by
+  constructor
+  intro k home v src
+  have ki : k < c.size := by simpa using (Array.getElem?_eq_some_iff.mp src).1
+  have ik : i ≠ k := by rintro rfl; simp [ki] at src
+  have seen : c[k]? = some (some (.loan (some home) v)) := by simpa [ik] using src
+  apply Loans.carry fetch (.head _) (pins.bound seen)
+  intro safe
+  simp [C.Views.Loans.touched,C.Views.Calculation.touched,(wide place).1] at safe
+  simp [safe]
+
+theorem subscripted (typed : Core.Typing.WellTyped p root notes)
+    (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
+    (edits : Confined scope initial m) (site : f.proc.code[pc]? = some (.step (.lookup i t) yes no))
+    (fetch : f.worker.fetch loc = some (.calculation (.guarded g))) (spec : Indexes f.worker i t yes no g) :
+    ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧
+      Related im notes policy scope initial next (calculate (.guarded g) f.worker ⟨loc,c,m.regions⟩ ls) := by
+  obtain ⟨_,raw,act⟩ := activeStep (m:=m) (op := .lookup _ _) rfl typed (dispatch im) cur.typed site
+  obtain ⟨k,input,_⟩ := Result.bind_ok raw
+  have step_ := Tables.read spec cur.storage input
+  obtain ⟨place,_,_,_,dst,fail⟩ := spec
+  cases value_ : t.words[k.toNat]? with
+  | none =>
+    have ran : runOp policy s m (.lookup i t) = .ok ⟨false,s,m⟩ := by
+      simp [runOp,input,value_,bind,Except.bind,pure,Except.pure]
+    cases Except.ok.inj (ran.symm.trans raw)
+    have edge : g.refusal ∈ (C.Views.Block.calculation (.guarded g)).targets := .tail _ (.head _)
+    have next : Current im notes policy scope m f start no s c g.refusal :=
+      ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,fail,act,.op cur.history site ran,
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
+    refine ⟨_,Library.advance_step site ran,?_⟩
+    rw [calculate,C.Views.Calculation.step,step_,value_]
+    exact .next next stack edits
+  | some x =>
+    let changed := s.set! i (some (.word x))
+    let store := c.set! i (some (.word x))
+    have ran : runOp policy s m (.lookup i t) = .ok ⟨true,changed,m⟩ := by
+      simp [runOp,input,value_,bind,Except.bind,pure,Except.pure,changed]
+    cases Except.ok.inj (ran.symm.trans raw)
+    have next : Current im notes policy scope m f start yes changed store g.finish :=
+      ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,dst,act,.op cur.history site ran,pinned cur.pins fetch place,
+        C.Views.Normalized.put cur.normalized (cur.storage.target place x),cur.storage.updated (number_bound (wide place).1) .word,
+        fun r j h => cur.permits r j ((Effects.assign (m:=m) i x).permits r j h)⟩
+    refine ⟨_,Library.advance_step site ran,?_⟩
+    rw [calculate,C.Views.Calculation.step,step_,value_]
+    exact .next next stack edits
+
+end ViveProofs.Renderer.Views.Group

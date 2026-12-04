@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Pieces
+import Vive.C.Storage.Parser.Expression
 
 /-! Resolve emitted data arguments and array-of-bank-pointer forms,
 including directly passed arrays and tails. A scoped call can save
@@ -30,7 +31,11 @@ def banks : Parse Banks
   | _ => none
 
 def actual (vs : Vars) : Parse Actual := fun ts => do
-  if let some (i,rest) := pointer vs ts then return (.reference i,rest)
+  if let some (i,rest) := pointer vs ts then
+    if rest.head? == some (.symbol ",") || rest.head? == some (.symbol ")") then return (.reference i,rest)
+  if let .symbol "&" :: _ := ts then
+    let (x,rest) ← Storage.Parser.expression ts
+    return (.projected x,rest)
   if let some (i,rest) := slot vs ts then
     if vs.type? i != some .word && (rest.head? == some (.symbol ",") || rest.head? == some (.symbol ")")) then
       return (.read i,rest)

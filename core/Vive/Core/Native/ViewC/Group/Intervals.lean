@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Intervals.Program
+import Vive.Core.Native.ViewC.Group.History
 
 /-! Every caller of a selected helper contributes its live word
     values. The existing interprocedural interval solver validates
@@ -24,13 +25,13 @@ def incoming (p : Checked) (name : String) : (q : CheckedProc) → Incoming p na
     ⟨fun pc => table.get.bind (Intervals.atPC · pc),rfl⟩
 
 def Accurate (rows : Rows) (p : Checked) (policy : RunPolicy) (q : CheckedProc) (start : Slots) :=
-  ∀ {pc s fs}, History p policy q start pc s → rows pc = some fs → Intervals.Holds fs s
+  ∀ {pc s fs}, StagedPath p policy q start pc s → rows pc = some fs → Intervals.Holds fs s
 
 theorem Incoming.valid (context : Incoming p name q) (found : p.findProc? name = some first)
     (arrival : Provider.Arrival p policy (Assumptions.unrestricted.grant p) first initial q start) :
     Accurate context.rows p policy q start := by
   intro pc s fs history seen
-  obtain ⟨_,eq,held⟩ := Intervals.Program.visit found arrival (Provider.History.lift history)
+  obtain ⟨_,eq,held⟩ := Intervals.Program.visit found arrival (history.transport anyResponse)
   rw [context.correct,eq] at seen
   cases seen
   exact held
@@ -41,7 +42,7 @@ def bounded (rows : Rows) (pc : Nat) (a : Arg) (cap : Nat) :=
 def branch (rows : Rows) (pc : Nat) (cmp : Cmp) (a b : Arg) :=
   (rows pc).bind fun fs => Intervals.choose fs cmp a b
 
-variable (valid : Accurate rows p policy q start) (trace : History p policy q start pc s)
+variable (valid : Accurate rows p policy q start) (trace : StagedPath p policy q start pc s)
 include valid trace
 
 theorem Accurate.bound (ok : bounded rows pc a cap) (read : readArg s a = .ok x) : x.toNat < cap := by

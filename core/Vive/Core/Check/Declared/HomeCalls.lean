@@ -12,18 +12,18 @@ private abbrev Loans := Std.HashMap Nat Nat
 
 private def plain (xs : List Slot) := ∀ s ∈ xs, s.placeHome = none
 
-private structure Temps (base now : Array Slot) (m : Loans) : Prop where
+structure Temps (base now : Array Slot) (m : Loans) : Prop where
   shape : ∃ xs, now.toList = base.toList ++ xs ∧ plain xs
   indices : ∀ (i n), base.size ≤ n → base.size ≤ m.getD i n
 
-private theorem Temps.initial (xs : Array Slot) : Temps xs xs {} :=
+theorem Temps.initial (xs : Array Slot) : Temps xs xs {} :=
   ⟨⟨[],by simp,by simp [plain]⟩,by simp⟩
 
-private theorem Temps.size (ok : Temps base now m) : base.size ≤ now.size := by
+theorem Temps.size (ok : Temps base now m) : base.size ≤ now.size := by
   obtain ⟨_,eq,_⟩ := ok.shape
   simpa only [←Array.length_toList,eq,List.length_append] using Nat.le_add_right base.toList.length _
 
-private theorem Temps.record (ok : Temps base now m) (k : Nat) (bound : base.size ≤ i) :
+theorem Temps.record (ok : Temps base now m) (k : Nat) (bound : base.size ≤ i) :
     Temps base now (m.insert k i) := by
   refine ⟨ok.shape,fun j n h => ?_⟩
   rw [Std.HashMap.getD_insert]
@@ -31,7 +31,7 @@ private theorem Temps.record (ok : Temps base now m) (k : Nat) (bound : base.siz
   · exact bound
   exact ok.indices _ _ h
 
-private theorem Temps.push (ok : Temps base now m) (s : Slot) (none_ : s.placeHome = none) :
+theorem Temps.push (ok : Temps base now m) (s : Slot) (none_ : s.placeHome = none) :
     Temps base (now.push s) m := by
   obtain ⟨xs,eq,plain_⟩ := ok.shape
   exact ⟨⟨xs ++ [s],by simp [eq],List.forall_mem_append.mpr ⟨plain_,by simp [none_]⟩⟩,ok.indices⟩
@@ -59,19 +59,19 @@ private theorem mutable_plain (ok : plain xs) (i : Nat) : plain (xs.modify i mut
     | zero => exact List.forall_mem_cons.mpr ⟨one,tail⟩
     | succ n => exact List.forall_mem_cons.mpr ⟨one,ih tail n⟩
 
-private theorem Temps.upgrade (ok : Temps base now m) (i : Nat) :
+theorem Temps.upgrade (ok : Temps base now m) (i : Nat) :
     Temps base (now.modify (m.getD i now.size) mutable) m := by
   obtain ⟨xs,eq,plain_⟩ := ok.shape
   have bound : base.toList.length ≤ m.getD i now.size := by simpa only [Array.length_toList] using ok.indices i _ ok.size
   refine ⟨⟨xs.modify (m.getD i now.size - base.toList.length) mutable,?_,mutable_plain plain_ _⟩,ok.indices⟩
   rw [Array.toList_modify,eq,tail_modify _ _ _ _ bound]
 
-private theorem Temps.valid (ok : Temps base now m) : Appends rs origin (frame base) (frame now) plan plan := by
+theorem Temps.valid (ok : Temps base now m) : Appends rs origin (frame base) (frame now) plan plan := by
   obtain ⟨xs,eq,no⟩ := ok.shape
   simp only [frame,eq,List.map_append]
   exact .plain _ _ (List.forall_mem_map.mpr no)
 
-private theorem updated (xs : Array Slot) (n) (v) :
+theorem updated (xs : Array Slot) (n) (v) :
     frame (xs.set! n {xs[n]! with origins := v}) = frame xs := by
   apply List.ext_getElem?
   intro i
@@ -170,7 +170,7 @@ theorem line (hit : prepareLine p scope methods d visible names b pc site = .ok 
     have placed := operation add
     exact first.trans placed
 
-private theorem visit {xs : List α} {step : (a : α) → a ∈ xs → σ → Result (ForInStep σ)}
+theorem visit {xs : List α} {step : (a : α) → a ∈ xs → σ → Result (ForInStep σ)}
     (run : forIn' xs start step = .ok out) (inv : σ → Prop) (initial : inv start)
     (push : ∀ a mem x y, inv x → step a mem x = .ok y → ∃ z, y = .yield z ∧ inv z) : inv out := by
   induction xs generalizing start with

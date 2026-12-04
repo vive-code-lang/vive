@@ -41,6 +41,8 @@ instance : Decidable (byte s d a i y t) := by unfold byte; infer_instance
     describe the logical element count of each descriptor. A direct
     octet load without a branch requires a checked index bound. -/
 inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Prop where
+  | move (from_ : s.home src = some p) (to_ : s.home dst = some q') (read : s.cell k src) (write : s.cell k dst) :
+      Rule q pc s (.step (.move src dst) y n) (.assign q' (.load (.outer p)) (C.label y))
   | integer (ok : Integral s op x z d (C.label y) (C.label n) b) : Rule q pc s (.step (.scalar d (.integer op x z)) y n) b
   | plain (ok : plain s i b) : Rule q pc s i b
   | compute (w : Write op) (place : s.address w.dst = some p) (expr : Rendered q pc s.words s.words w.formula x) :
@@ -56,6 +58,11 @@ structure Analysis (q : CheckedProc) where
   gaps : Thunk (GapPlan.Plan q) := Thunk.mk fun _ => GapPlan.planAccesses q
 
 private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (b : Block) → Option (PLift (Rule q pc s i b))
+  | .step (.move src dst) y _,.assign d (.load (.outer p)) next => do
+    let .number k := s.kind src | none
+    if h : s.home src = some p ∧ s.home dst = some d ∧ s.cell k src ∧ s.cell k dst ∧ C.label y = next then
+      return ⟨h.2.2.2.2 ▸ Rule.move h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
+    none
   | .step (.scalar d (.integer op x z)) y n,block => do
     let proof ← integral s op x z d (C.label y) (C.label n) block
     return ⟨Rule.integer proof.down⟩

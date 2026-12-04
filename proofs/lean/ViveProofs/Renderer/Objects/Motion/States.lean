@@ -4,7 +4,7 @@ import ViveProofs.Renderer.Objects.Motion.Calls
 namespace ViveProofs.Renderer.Objects.Motion
 open Vive.C.Objects.Motion
 open Vive.C.Objects.Machine (Slots Code Frame)
-open Vive.C.Scalar (Invocation)
+open Vive.C.Objects.Group (Invocation)
 open Vive.C.Objects.Group (Route)
 
 abbrev Cold := Vive.C.Objects.Group.Next

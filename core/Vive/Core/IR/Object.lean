@@ -12,6 +12,10 @@ inductive ObjectShape where
   | product (alignment : Nat) (fields : List ObjectShape)
   deriving Repr, Inhabited
 
+/-- A C product uses its declared fields in sequence. Opaque handles
+    and tagged payloads have their own representations. -/
+def Record.isCProduct (r : Record) := r.reprC && !r.isHostOwned && r.cases.isEmpty
+
 namespace ObjectShape
 
 open scoped Vive.Analysis.ResultOrder
@@ -22,7 +26,8 @@ def ofType (records : List Record) (t : Ty) : Result ObjectShape := do
   | .array n elem => return .array n (← ofType records elem)
   | .named name args =>
     let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    unless r.reprC do throw s!"'{name}' needs repr C at an object boundary"
+    unless r.isCProduct do
+      throw (if r.reprC then s!"'{name}': repr C requires a public ordinary product" else s!"'{name}' needs repr C at an object boundary")
     return .product (r.alignment.getD 1) (← (r.fieldsAt args).mapM fun f => ofType records f.ty)
   | .var _ => return .scalar t -- resolved again after substitution
   | _ => throw s!"'{t.spelling}' has no C object representation"

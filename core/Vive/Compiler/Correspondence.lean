@@ -325,6 +325,8 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Indexed.Staged.order","Framed.Indexed.Staged.saved","Framed.Indexed.Staged.replacement",
         "Framed.Body.Properties.serial_store","Framed.Indexed.Views.Ready.authored","Framed.Indexed.Views.Run.span",
         "Framed.Indexed.Views.Outcome.accepted","Framed.Indexed.Views.Outcome.refusal","Framed.Indexed.Views.Outcome.preserves","Framed.Indexed.Views.Outcome.replaced",
+        "Framed.cell_recorded","Framed.inner_snapshot","Framed.Indexed.typed","Framed.Body.Properties.serial_lookup",
+        "Framed.Indexed.Cells.Response.read","Framed.Indexed.Cells.Response.refusal","Framed.Indexed.Cells.Reading.snapshot","Framed.Indexed.Cells.Loaded.array",
         "Framed.Body.Properties.reassembled","Framed.Residence.Place.Motion.move","Framed.Residence.Track.Touches.source",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
@@ -347,6 +349,7 @@ private def framed {v : Selection.Validation src linked graph named root}
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",
          "Each recorded assignment to indexed typed storage retains the parsed destination and replacement. Its current evaluation reaches each index’s entry and ready position once in order, then the replacement’s entry and ready position. The indices at that final position use their values from their individual reads",
          "In a serial prefix with frame and object certificates, typed inputs, backed views, packed initial store and conforming provider replies, a ready mutable typed view assignment executes its projections and store. It succeeds precisely for in-bounds selectors and a representable current row when projecting a member. Refusal preserves the memory after operand evaluation. Success preserves each sibling and a representable replacement reloads in the selected member of the current row",
+         "A direct typed subscript or one with an effectful inner index records its enclosing expression and original subscript. Under the same serial frame and object conditions, each recorded cell lookup executes finite preparatory transfers and selects the resident, descriptor or representable typed-view value at its index, or refuses with the current slots and memory. For a nested snapshot, the lookup uses the enclosing value from an actual visit before evaluating the subscript, even when a call in that subscript edits its parent",
          "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",

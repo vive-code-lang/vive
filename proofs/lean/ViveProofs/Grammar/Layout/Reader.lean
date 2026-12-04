@@ -53,7 +53,9 @@ private def rows {p : List Token → Prop} (prev : Token) (levels : List Nat) (t
       rows t levels (within table t) rest (t :: rev) (fun _ h => finish _ (.same ok.down same h))
     else if later : prev.line < t.line then
       if inside : table = true then
-        rows t levels (within table t) rest (t :: newline prev :: rev) (fun _ h => finish _ (.continued ok.down later inside h))
+        rows t levels (within table t) rest (t :: (boundary prev t).reverseAux rev) (fun _ h => by
+          rw [List.reverseAux,prepend]
+          exact finish _ (.continued ok.down later inside h))
       else
         let s ← shift t levels
         rows t s.val.2 (tableStart t rest) rest (t :: s.val.1.reverseAux (newline prev :: rev)) (fun ys h => by
@@ -102,7 +104,7 @@ private theorem rows_complete {p : List Token → Prop} (h : Rows prev levels ta
   | same ok eq _ ih => simp [rows,plain,ok,eq,ih,bind,Except.bind,List.reverseAux]
   | continued ok later inside _ ih =>
     cases inside
-    simp [rows,plain,ok,later,Nat.ne_of_lt later,ih,bind,Except.bind,List.reverseAux]
+    simp [rows,plain,ok,later,Nat.ne_of_lt later,ih,bind,Except.bind,List.reverseAux,prepend]
   | next ok later outside step _ ih =>
     simp [rows,plain,ok,later,outside,Nat.ne_of_lt later,shift_complete step,ih,bind,Except.bind,List.reverseAux,prepend]
 

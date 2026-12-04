@@ -13,6 +13,7 @@ import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
+import ViveProofs.CoreSyntax.Call.PolicyInputs
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -223,6 +224,12 @@ grants of the worker passed to compiler configuration correspond exactly
 to the written markers and explicit exit inheritance. `AuthoredWorker.libraries` gives the exact imports and their leading
 position in declaration order. `AuthoredWorker.required` locates the
 source import of any protocol used at a worker boundary.
+`Call.Forwarding.policy_iff` relates a restricted call to its source
+bindings, including each `input => result` at one position. `positions`
+shows that the cut selects the same bindings after introducing the
+private places for writebacks, and `policy` gives the original root of
+each resulting permit.
+
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under
 any new operand names after canonical numeric rendering. `Ebnf.PermitRule.syntax_iff`
@@ -397,7 +404,7 @@ from the typed provider under the native target’s name condition.
 tries the original Surface profile and then the composition of logical
 Surface declarations with physical Core intervals. An interval starts
 at a column-zero header. It can contain an immediate provider, method,
-binding, bytefield or nominal header, a named frame, an assembly block
+binding, bytefield or nominal header, a named frame, a literal table, an assembly block
 with Surface fragment calls, a Surface fragment with assembly members
 or a single-line static header with an indented physical frame.
 
@@ -417,6 +424,13 @@ using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
 
+`Ebnf.Tables.Rules.table_iff` identifies the literal table header,
+optional offsets clause, rows and closing marker in the linked
+grammar. `Rules.typed` and `Rules.offsets` derive the grammar from
+the primary and companion workers. `Reference.readTable` checks the
+header and every nontrivial row. `Composition.TableBlock.original`
+preserves their boundaries in a source interval.
+
 `Physical.Tables.procedure_iff` characterizes the literal table
 reader by the ordered contribution of every word on every source
 row. A numeric word fits its width, a quoted `u8` string supplies its
@@ -427,6 +441,16 @@ passes the Core width and count checks. `linked` locates its lookup
 worker with those exact words after layout resolution for headers
 with no procedure signature. `Declared.lookup` identifies its two
 exits and its three instructions.
+
+`Physical.Tables.Offsets.finished` gives the exact two declarations
+published at the closing row of an `offsets` table. `rendered`
+identifies the initial zero and cumulative decoded lengths, and
+`positions` identifies the corresponding source rows. `contents_iff`
+proves that the index table fits precisely when its row count including
+the initial endpoint fits the table limit and its endpoint type can
+represent the total payload length. `published` gives both workers
+when the frontend admits the retained declarations. `qualifier` and
+`policy` identify the refused `policy table` headers.
 
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture

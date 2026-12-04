@@ -5,7 +5,7 @@ namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
 open C.Objects.Group (enter leave)
 variable {p : Checked} {u : C.TranslationUnit} {im : Image p root sym u}
-variable {f g : Member p u} {site : C.Scalar.Invocation} {xs : List Nat} {y n pc : Nat}
+variable {f g : Member p u} {site : C.Objects.Group.Invocation} {xs : List Nat} {y n pc : Nat}
 variable (typed : Core.Typing.WellTyped p root notes)
 
 private theorem ordinary (g : Member p u) : g.proc.decl.nativeLeaf.isSome = false := by

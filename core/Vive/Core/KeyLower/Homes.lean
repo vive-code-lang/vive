@@ -18,10 +18,10 @@ theorem records (hit : checkDeclarations src locals mode = .ok rs) : Records rs 
   exact field_type ((record_fields (record_checked verified inside)).2.2 f field_)
 
 abbrev Bindings := List (String × Ty)
-def Cell.subst (bs : Bindings) (c : Cell) : Cell := (c.1.subst bs,c.2)
+def Cell.subst (bs : Bindings) (c : Cell) : Cell := {c with ty := c.ty.subst bs}
 
 theorem Valid.substitution (h : Valid rs o xs) (lib : Records rs)
-    (types : ∀ c ∈ xs, SlotType rs ps c.1) (bs : Bindings) : Valid rs o (xs.map (Cell.subst bs)) := by
+    (types : ∀ c ∈ xs, SlotType rs ps c.ty) (bs : Bindings) : Valid rs o (xs.map (Cell.subst bs)) := by
   intro i c hit parent home
   rw [List.getElem?_map] at hit
   obtain ⟨child,mem,rfl⟩ := Option.map_eq_some.mp hit
@@ -102,7 +102,7 @@ def Ready (rs : List Record) (d : Proc) := Located rs d ∧ d.floatFamily = fals
 structure Materialized (g : Checked) (q : CheckedProc) : Prop where
   ready : Ready g.records q.decl
   native : q.decl.nativeLeaf.isSome → Free q.decl.locals
-  types : ∀ c ∈ cells q.decl, SlotType g.records q.decl.params c.1
+  types : ∀ c ∈ cells q.decl, SlotType g.records q.decl.params c.ty
 
 theorem accepted (ok : check p = .ok g) : Records g.records ∧ ∀ q ∈ g.procs, Materialized g q := by
   obtain ⟨o,got⟩ := check_bodies ok

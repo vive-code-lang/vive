@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Linked.Extend
-import Vive.Core.Reference.Library.Collection.Linked.Binding
+import Vive.Core.Reference.Library.Collection.Linked.Image
 import Vive.Core.Reference.Library.Collection.Allocation.Issue
 
 /-! A reservation asks for a total slot count. It grows the link
@@ -15,26 +15,31 @@ open Code (links rows)
 def width := arg "capacity"
 def cap := capacity rows
 def input := fill [Code.list,bits width]
-def fields (slots words : Term) := fill [Code.arena slots words,bits width]
-def extend (n : Scalar) : Tree Outcome :=
+structure Stage where
+  ok : Bool
+  image : Code.Image
+  trace : List Action
+def stage (yes : Bool) := Stage.mk yes Code.old []
+def extend (n : Scalar) : Tree Stage :=
   let word_ := Demand.grow links (n+n)
   let slot_ := Demand.grow rows n
   let first := [Action.request word_ true]
-  let table := Issue.mark [] word_
-  let data := Issue.mark first slot_
+  let table := {Code.old with ptr:=Issue.mark [] word_}
+  let data := {table with data:=Issue.mark first slot_}
   .branch (.admit [] word_)
     (.branch (.admit first slot_)
-      (success (fields data table) (first++[.request slot_ true]))
-      (.leaf ⟨false,fields (store rows) table,first++[.request slot_ false]⟩))
-    (.leaf ⟨false,input,[.request word_ false]⟩)
-def early := refuse input
-def retain := success input
-def biggest (x : Scalar) := Diagram.branch (Question.cmp .lt x width) (extend width) (extend x)
+      (.leaf ⟨true,data,first++[.request slot_ true]⟩)
+      (.leaf ⟨false,table,first++[.request slot_ false]⟩))
+    (.leaf ⟨false,Code.old,[.request word_ false]⟩)
+def biggest (q x : Scalar) := Diagram.branch (Question.cmp .lt x q) (extend q) (extend x)
 def maximum : Scalar := 9223372036854775807
 def half : Scalar := 4611686018427387903
-def grow := Diagram.branch (Question.cmp .le cap half)
-  (.branch (.cmp .lt (cap+cap) 4) (biggest 4) (biggest (cap+cap))) (extend width)
-def reserve : Contract := ⟨input,.branch (.cmp .lt cap width) (.branch (.cmp .le width maximum) grow early) retain⟩
+def grow (q : Scalar) := Diagram.branch (Question.cmp .le cap half)
+  (.branch (.cmp .lt (cap+cap) 4) (biggest q 4) (biggest q (cap+cap))) (extend q)
+def plan (q : Scalar) : Tree Stage :=
+  .branch (.cmp .lt cap q) (.branch (.cmp .le q maximum) (grow q) (.leaf (stage false))) (.leaf (stage true))
+def finish (d : Stage) := Outcome.mk d.ok (fill [d.image.pack,bits width]) d.trace
+def reserve : Contract := ⟨input,(plan width).bind (fun d => .leaf (finish d))⟩
 
 structure Request extends State where
   n : UInt64

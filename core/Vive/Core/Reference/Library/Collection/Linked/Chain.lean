@@ -27,9 +27,9 @@ theorem initial (h : a.Represents xs) : Iter.Covers a xs (Iter.start a) := by
   rw [Iter.start,h.count]
   exact UInt64.toNat_ofNat_of_lt' (by change xs.length < 2^64; have := h.bounded; unfold limit at this; omega)
 
-def orient (rev : Bool) (xs : List Node) := if rev then xs.reverse else xs
-def pick (rev : Bool) (xs : List Node) := (orient rev xs).head?
-def rest (rev : Bool) (xs : List Node) := orient rev (orient rev xs).tail
+def orient (rev : Bool) (xs : List α) := if rev then xs.reverse else xs
+def pick (rev : Bool) (xs : List α) := (orient rev xs).head?
+def rest (rev : Bool) (xs : List α) := orient rev (orient rev xs).tail
 def Iter.shift (a : Arena) (i : Iter) (rev : Bool) :=
   if i.left=0 then i else i.advance rev ((a.near (i.end_ rev) rev).getD 0)
 def observations (a : Arena) (i : Iter) (rev : Bool) : Option Node → Prop

@@ -1,0 +1,139 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.OperandTypes.Deferred
+import Vive.Core.Check.OperandTypes.Storage
+import Vive.Core.Check.OperandTypes.Places
+import Vive.Core.Check.OperandTypes.Aggregates
+import Vive.Core.Check.OperandTypes.Host
+import Vive.Core.Check.OperandTypes.Objects
+import Vive.Core.Typing.Traversal
+
+/-! Every ordinary opcode either issues correctly typed operand roles
+    or identifies local loan numbers whose types follow from the first
+    successful inspection in the source worklist. -/
+namespace Vive.Core.Check.OperandScope
+open Result
+
+private theorem Matched.visible (m : Matched d g) : Ensures (fun i => i < g.slots.size ∧ g.ty i = t ∧ (d.slot i).name = n)
+    (d.typed n t) := by
+  unfold Ensures
+  intro i hit
+  exact ⟨(m.typed hit).1,(m.typed hit).2,(m.index (typed_index hit)).2⟩
+
+private theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
+  simp only [Check.refElem,m.ty]
+  split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
+
+private theorem Matched.compactElem (m : Matched d g) : Ensures (fun t => g.ty i = .compact t) (Check.compactElem d i) := by
+  simp only [Check.compactElem,m.ty]
+  split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
+
+private theorem Matched.ending (m : Matched d g) {names : List String} :
+    Ensures (Resolved g) (do return .endLoans (← names.mapM d.index)) := by
+  apply ensures_bind.mpr
+  intro ids hit
+  apply (ensures_pure _).mpr
+  apply Or.inr
+  intro i hi
+  obtain ⟨_,_,h⟩ := mapM_produced hit hi
+  exact m.bound h
+
+private theorem fromWords : Typing.operands (.fromWords i args) = ([(.write,i)],args.reverse.flatMap Typing.Traversal.registers) := by
+  simp [Typing.Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,Typing.Traversal.recordSlot_run,Typing.Traversal.args_run]
+
+private theorem Matched.ownerWords (m : Matched d g) {names : List String} :
+    Ensures (Resolved g) (do return .fromWords (← d.typed name .owner) (← names.mapM d.word)) := by
+  apply through m.checkedTyped
+  rintro i ⟨hi,ty⟩
+  apply ensures_bind.mpr
+  intro args hit
+  apply (ensures_pure _).mpr
+  apply Or.inl
+  refine ⟨ty,?_⟩
+  rw [fromWords]
+  refine ⟨by simpa using hi,?_⟩
+  intro k mem
+  obtain ⟨a,inside,cell⟩ := List.mem_flatMap.mp mem
+  cases a <;> try contradiction
+  cases List.mem_singleton.mp cell
+  obtain ⟨_,_,h⟩ := mapM_produced hit (List.mem_reverse.mp inside)
+  exact ⟨(m.word h).1,.inr (m.word h).2⟩
+
+private theorem checkRead {g : Typing.Env} (hi : i < g.slots.size) (hj : j < g.slots.size) (dest : g.ty i = t) (read : g.project j q = some t) :
+    Typing.HasOperands g (Op.readPlace i j t q) :=
+  readPlace ⟨hi,dest⟩ hj read
+
+private theorem droppable {g : Typing.Env}
+    (ok : ¬((g.ty i).isBorrowed && i < g.caller.args.length && (g.slot i).origins.isNone)) :
+    Typing.Shape g (.drop i) := by
+  intro yes
+  simp [yes] at ok
+  by_cases h : g.caller.args.length ≤ i
+  · exact .inl h
+  exact .inr (Option.isSome_iff_ne_none.mpr (ok (Nat.lt_of_not_ge h)))
+
+macro "operandsOf" m:ident lookup:ident origin:ident : tactic => `(tactic| (
+  try simp only [bind_assoc,pure_bind]
+  repeat' readStep
+    (OperandScope.index => apply through (Matched.checkedIndex $m); rintro _ ⟨_,_⟩)
+    (OperandScope.typed => apply through (Matched.visible $m); rintro _ ⟨_,_,_⟩)
+    (OperandScope.loan => apply through (Matched.checkedLoan $m); rintro _ ⟨_,_⟩)
+    (OperandScope.ref => apply through (Matched.checkedRef $m); rintro _ ⟨_,_⟩)
+    (OperandScope.word => apply through (Matched.checkedWord $m); intro _ _)
+    (expectTy => apply through (Matched.checksType $m); intro _ _)
+    (Check.bufferSlot => apply through (Matched.bufferSlot $m); rintro _ ⟨_,_,_⟩)
+    (Check.bufferElem => apply through (Matched.bufferElem $m); intro _ _)
+    (Check.refElem => apply through (Matched.refElem $m); intro _ _)
+    (Check.compactElem => apply through (Matched.compactElem $m); intro _ _)
+    (HostView.slice => apply through (Matched.hostSlice $m); rintro ⟨_,_⟩ ⟨_,_⟩)
+    (FieldProjection.field => apply through (field $lookup $origin); rintro ⟨_,_⟩ _)
+    (FieldProjection.resolve => apply through (Matched.route $m $lookup $origin); rintro ⟨_,_⟩ h; specialize h (by assumption))
+  all_goals try contradiction
+  all_goals try simp only [Matched.ty $m,Matched.origins $m,Matched.args $m] at *
+  all_goals apply Or.inl
+  all_goals try split
+))
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 4096 in
+theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.origin = g.caller.origin)
+    (lookup : SameLookup p.records g.records) :
+    Ensures (Resolved g) (resolveOrdinaryOp p d words) := by
+  opcodeCases resolveOrdinaryOp
+  case fallback => exact present (m.wordOp tickets origin lookup)
+  case pack | unpack =>
+    unfold Ensures; exact fun _ hit => .inl (m.product lookup origin hit)
+  case inject | «case» =>
+    unfold Ensures; exact fun _ hit => .inl (m.variant lookup origin hit)
+  case owner_from => exact m.ownerWords
+  case end_loans => exact m.ending
+  case field => exact through (m.hostField lookup) fun op ok => (ensures_pure _).mpr (.inl ok)
+  case dup | borrow_place | read_place | ref_local | ref_field | ref_u8 | ref_word =>
+    operandsOf m lookup origin
+    all_goals first
+      | (apply property <;> assumption)
+      | apply checkRead
+      | (apply operands; apply access)
+    all_goals try assumption
+    all_goals try rfl
+    all_goals try (apply dereference <;> assumption)
+    all_goals try (apply direct; assumption)
+    all_goals try (apply member <;> assumption)
+    all_goals try (apply duplicate <;> first | assumption | simp_all)
+    all_goals repeat' first | assumption | rfl | constructor
+  case bytes_len | array_len | drop =>
+    operandsOf m lookup origin
+    all_goals apply operands
+    all_goals first
+      | (apply widthOfBytes <;> assumption)
+      | (apply widthOfArray <;> assumption)
+      | (apply droppable; assumption)
+      | repeat' first | assumption | constructor
+  all_goals operandsOf m lookup origin
+  all_goals apply operands
+  all_goals try simp_all [Typing.Shape,Typing.Object,Typing.Host,Typing.Scalar,Ty.isExclusiveView,Ty.isBorrowed]
+  all_goals repeat' first | assumption | rfl | constructor
+  all_goals first
+    | exact ObjectShape.selected lookup (by assumption)
+    | exact ObjectShape.described lookup (by assumption)
+    | (intro eq; simp_all)
+
+end Vive.Core.Check.OperandScope

@@ -568,6 +568,32 @@ an empty set of pending task observations.
 [Alias inference](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Aliases.lean) ·
 [Function body](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Body.lean)
 
+`Group.Procedure` starts each procedure with an empty lexical
+scope and the same procedure table. It pairs the original parameter
+names with their ground input types, then checks the body against
+the procedure’s result. `Group.Joint` requires this derivation for
+every procedure, concatenating demands in declaration order.
+`Group.principal` describes the actual `work.mapM infer` store by
+these joint derivations. If the procedures have ready headers at
+entry, `Group.order` proves that visiting the same procedures in
+another order preserves success of generation and every inferred
+parameter and result. The order theorem uses the same entering store.
+
+`Group.solve_iff` characterizes successful generation followed by
+the shared `solveConstraints` pass in a fresh problem. The joint
+derivation must exist, every derivation must agree on the complete
+list of demands, and the types must permit those operations.
+`Group.solved` still gives the principal type of each shared
+position after closure. `Group.accepted` obtains the corresponding
+stage of an actual successful `solveGroup` after private discovery.
+The profile assumes ordinary anchors, available contracts, ordered
+parameter labels, and the block forms above. Its scope ends at the
+first shared constraint closure, before specialization and emission.
+[Procedure entry](../../proofs/lean/ViveProofs/Inference/Bodies/Group/Header.lean) ·
+[Joint typing](../../proofs/lean/ViveProofs/Inference/Bodies/Group/Joint.lean) ·
+[Traversal order](../../proofs/lean/ViveProofs/Inference/Bodies/Group/Order.lean) ·
+[Shared closure](../../proofs/lean/ViveProofs/Inference/Bodies/Group/Solve.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
@@ -836,6 +862,17 @@ initial type table already contains the public callee. Consequently
 frame import generation leaves the qualified spelling free for that
 callee. This includes mixed value/frame files and decoded dependencies.
 [Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
+
+`Grants.input_origins` identifies the function selected at a public
+physical symbol by the table used for forwarding. A local row comes
+from the owning module’s original declaration at that name, with its
+file, parsed module and successful name rewrite. A stub for an
+external implementation has the exact grant of the published member.
+Generated frame adapters use file-local keys, numeric definitions
+reserve their scheme names and the type supplement contains only
+domains, resources, records and sums. These facts eliminate possible
+collisions with the ordinary shared member.
+[Physical origin](../../proofs/lean/ViveProofs/Effects/Package/Grants/Origin.lean)
 
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
