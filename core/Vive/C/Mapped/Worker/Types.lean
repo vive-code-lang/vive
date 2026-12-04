@@ -29,6 +29,8 @@ def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .fromFlag i => ty == .word && vs.type? i == some .flag
   | .literal _ => ty == .flag
   | .different x y => ty == .flag && vs.type? x == some .flag && vs.type? y == some .flag
+  | .truncate _ => ty == .lowWord
+  | .mask32 i _ => ty == .word && vs.type? i == some .lowWord
   | .numeric _ => ty == .word
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType

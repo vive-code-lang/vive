@@ -24,6 +24,7 @@ def bytes (m : Memory) (v : ByteView) := (m.regions[v.region]?).map fun b =>
   (b.extract v.start (v.start+v.length)).data
 
 inductive Rep (s : Schema) (m : Space) (h : Memory) : Logical → Option Datum → Option Value → Prop where
+  | lowWord (w : UInt64) : Rep s m h .lowWord (some (.word w.toUInt32.toUInt64)) (some (.word w))
   | vector {b : Vive.C.Mapped.Vectors.Dense} (fits : b.Valid) :
       Rep s m h .vector (some (.vector b)) (some (.buffer b.storage.capacity (b.values.map Value.word)))
   | fullOwner {id : Nat} {words : Array UInt64} (fits : words.size.toUInt64.toNat = words.size) :

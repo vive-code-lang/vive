@@ -21,6 +21,7 @@ def storage (s : Schema) : Logical → Option CType
   | .vector => some .vector
   | .fullOwner | .owner _ => some .owner
   | .product _ => none
+  | .lowWord => some .lowWord
   | .word => some .word
   | .flag => some .flag
   | .host .text => some .text
@@ -82,11 +83,15 @@ structure Context where
   words : ScalarC.Workers.Bounds proc
   bounds : Thunk (Optimizer.Elision.Sites proc .opaque {})
 
+def stored (vs : Vive.C.Mapped.Body.Vars) (i : Nat) (t : Logical) :=
+  if t == .word && vs.type? i == some .lowWord then Logical.lowWord else t
+
 def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
   let reads := needed p q
   let rows := q.code.mapIdx fun pc ins => match ins with
     | .ret ok => results q ok
     | _ => select q.decl.slots fun _ i => reads[pc]!.testBit i
+  let rows := if w.locals.any (·.ty == .lowWord) then rows.map (List.map (fun (i,t) => (i,stored w.vars i t))) else rows
   let bounds := Thunk.mk fun _ =>
     let omitted := (List.range q.code.size).filter fun pc =>
       w.fetch (C.label pc) matches some (.assign _ (.item ..) _)
@@ -94,7 +99,7 @@ def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
   ⟨q,w,rows,ScalarC.Workers.bounds q,bounds⟩
 
 def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
-def Context.sort (c : Context) (i : Nat) := c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))
+def Context.sort (c : Context) (i : Nat) := (c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))).map (stored c.worker.vars i)
 
 def Context.declared (c : Context) (s : Schema) (v : Vive.C.Mapped.Body.Variable) : Bool :=
   match c.sort v.slot,v.ty with

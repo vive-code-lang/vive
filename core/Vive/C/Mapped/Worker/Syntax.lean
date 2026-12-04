@@ -13,6 +13,7 @@ namespace Vive.C.Mapped.Body
 open Vive.Core.IR (Arg Cmp)
 
 inductive CType where
+  | lowWord
   | owner | vector
   | word | flag | text | sequence | object (name : String)
   | product (alias : String) (width : Nat)
@@ -35,6 +36,8 @@ def Vars.slot? (vs : Vars) (i : Nat) := vs.find? (·.slot == i)
 def Vars.type? (vs : Vars) (i : Nat) := (vs.slot? i).map Variable.ty
 
 inductive Expr where
+  | truncate (term : Scalar.Expr)
+  | mask32 (slot : Nat) (mask : UInt64)
   | value (x : Arg)
   | fromFlag (src : Nat)
   | literal (value : Bool)

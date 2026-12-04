@@ -61,6 +61,12 @@ private theorem equal (u v : Bool) : (truth u == truth v) = (u == v) := by
 private theorem different (u v : Bool) : (truth u != truth v) = (u != v) := by
   cases u <;> cases v <;> decide
 
+private theorem masked (x k : UInt64) (small : k.toNat < 2^32) :
+    (x.toUInt32 &&& k.toUInt32).toUInt64 = x &&& k := by
+  have cap := Renderer.Words.LowBits.bounded_mask (a := x) (.inr small)
+  rw [←UInt64.toUInt32_and]
+  exact UInt64.toNat_inj.mp (by rw [UInt32.toNat_toUInt64,UInt64.toNat_toUInt32,Nat.mod_eq_of_lt cap])
+
 theorem computes {w : Context} (path : Path w policy pc s) (current : Holds schema space mem r c s)
     (rule : Computes w pc schema r op dst ty e) :
     ∃ x y, e.eval space c w.worker.vars = some x ∧ runOp policy s mem op = .ok ⟨true,s.set! dst (some y),mem⟩ ∧
@@ -85,7 +91,14 @@ theorem computes {w : Context} (path : Path w policy pc s) (current : Holds sche
     refine ⟨.flag (a != b),.word (truth (a != b)),by simp [Expr.eval,x,y],?_,.flag⟩
     simp only [runOp,scalarResult,x',y',bind,Except.bind,pure,Except.pure,different]
     rfl
-  | numeric f reads target =>
+  | @mask32 i d k arg small =>
+    obtain ⟨_,_,phys,ref,rep⟩ := current.get arg
+    cases rep with
+    | lowWord x =>
+      refine ⟨.word (x &&& k),.word (x &&& k),?_,?_,.word⟩
+      · simp only [Expr.eval,Body.word,Body.value,phys,bind,Option.bind,pure,UInt32.toUInt32_toUInt64,masked x k small]
+      · simp [runOp,readArg,bind,Except.bind,pure,Except.pure,ref,IR.Bin.eval]
+  | numeric f reads target | truncate f reads target =>
     have available : Renderer.Words.Readable s f := fun x h => by
       obtain ⟨k,_,source⟩ := current.word (reads x h)
       exact ⟨k,source⟩
@@ -96,7 +109,9 @@ theorem computes {w : Context} (path : Path w policy pc s) (current : Holds sche
     obtain ⟨ty,got⟩ := Renderer.Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) args
       (fun a h _ _ use slot => ⟨_,args a h use slot⟩) target read
     unfold Renderer.Eval at got
-    exact ⟨.word k,.word k,by simp [Expr.eval,got,Renderer.intWord_nat],Renderer.Words.formula_run read,.word⟩
+    first
+    | exact ⟨.word k,.word k,by simp [Expr.eval,got,Renderer.intWord_nat],Renderer.Words.formula_run read,.word⟩
+    | exact ⟨.word k.toUInt32.toUInt64,.word k,by simp [Expr.eval,got,Renderer.intWord_nat],Renderer.Words.formula_run read,.lowWord k⟩
   | length arg ext =>
     obtain ⟨n,load,len⟩ := current.extent arg ext
     obtain ⟨v,cell,sz⟩ := Option.bind_eq_some.mp load

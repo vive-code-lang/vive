@@ -23,6 +23,7 @@ variable {plan : Contents} {data : Data} {words : Array UInt64}
 theorem moved (rep : Rep schema space mem ty cell value) (preserve : other.regions = mem.regions) :
     Rep schema space other ty cell value := by
   induction rep with
+  | lowWord x => exact .lowWord x
   | word => exact .word
   | flag => exact .flag
   | product eq => exact .product eq

@@ -40,6 +40,12 @@ def Expr.eval (m : Space) (s : Cells) (vs : Vars) (e : Expr) (helpers : Scalar.H
     return .word (if b then 1 else 0)
   | .literal v => some (.flag v)
   | .different i j => do return .flag ((← boolean s i) != (← boolean s j))
+  | .truncate term => do
+    let n ← term.eval (values vs s) helpers
+    return .word (Core.intWord n.val).toUInt32.toUInt64
+  | .mask32 i k => do
+    let n ← word s (.reg i)
+    return .word (n.toUInt32 &&& k.toUInt32).toUInt64
   | .numeric term => do
     let n ← term.eval (values vs s) helpers
     return .word (Core.intWord n.val)

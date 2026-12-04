@@ -11,6 +11,7 @@ open Vive.C.Mapped.Body (Element Projection)
 open Vive.HostView.C (Binding)
 
 inductive Logical where
+  | lowWord
   | product (name : String)
   | word
   | flag

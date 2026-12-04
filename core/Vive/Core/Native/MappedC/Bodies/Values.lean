@@ -25,6 +25,11 @@ inductive Computes (w : Context) (pc : Nat) (s : Schema) (r : Row) : Op → Nat 
   | literal : Computes w pc s r (.scalar d (.boolSet b)) d .flag (.literal b)
   | different (a : (x,.flag) ∈ r) (b : (y,.flag) ∈ r) :
       Computes w pc s r (.scalar d (.boolXor x y)) d .flag (.different x y)
+  | mask32 (arg : (i,.lowWord) ∈ r) (small : k.toNat < 2^32) :
+      Computes w pc s r (.bin .band d (.reg i) (.lit k)) d .word (.mask32 i k)
+  | truncate (f : Formula) (reads : ∀ x ∈ f.args, hasWord r x)
+      (target : ScalarC.Workers.Rendered w.proc pc (homes w.worker.vars) (homes w.worker.vars) f e) :
+      Computes w pc s r (f.source d) d .lowWord (.truncate e)
   | numeric (f : Formula) (reads : ∀ x ∈ f.args, hasWord r x)
       (target : ScalarC.Workers.Rendered w.proc pc (homes w.worker.vars) (homes w.worker.vars) f e) :
       Computes w pc s r (f.source d) d .word (.numeric e)
@@ -41,6 +46,11 @@ structure Assignment (w : Context) (pc : Nat) (s : Schema) (r : Row) (op : Op) w
 def typed (r : Row) (i : Nat) : Option {t // (i,t) ∈ r} := do
   let t ← r.lookup i
   if h : (i,t) ∈ r then some ⟨t,h⟩ else none
+
+private def mask? (w : Context) (pc : Nat) (s : Schema) (r : Row) : (op : Op) → Option (Assignment w pc s r op)
+  | .bin .band dst (.reg i) (.lit k) =>
+    if ok : (i,.lowWord) ∈ r ∧ k.toNat < 2^32 then some ⟨dst,.word,.mask32 i k,.mask32 ok.1 ok.2⟩ else none
+  | _ => none
 
 def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s : Schema) (r : Row) : (op : Op) → Option (Assignment w pc s r op)
   | .set d x => if h : hasWord r x then some ⟨d,_,_,.set h⟩ else none
@@ -62,13 +72,16 @@ def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s 
       else none
     | none => none
   | op => do
+    if let some entry := mask? w pc s r op then return entry
     let ⟨dst,f,original⟩ ← ScalarC.Workers.writes op
     if reads : ∀ x ∈ f.args, hasWord r x then
       let slots := homes w.worker.vars
       let term ← match actual with
-        | .assign _ (.numeric e) _ => some e
+        | .assign _ (.numeric e) _ | .assign _ (.truncate e) _ => some e
         | _ => f.targetAt slots
       let target ← ScalarC.Workers.checkTarget w.words pc slots slots f term
+      if actual matches .assign _ (.truncate _) _ then
+        return ⟨dst,.lowWord,.truncate term,original ▸ .truncate f reads target.down⟩
       return ⟨dst,.word,.numeric term,original ▸ .numeric f reads target.down⟩
     else none
 

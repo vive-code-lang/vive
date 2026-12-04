@@ -27,7 +27,9 @@ def typeName (types : Products) : Tokens → Option (CType × Tokens)
   | _ => none
 
 def declaration (param : Bool) (ts : Tokens) (types : Products := {}) : Option (Variable × Tokens) := do
-  let (ty,rest) ← typeName types ts
+  let (ty,rest) ← match param,ts with
+    | false,.name "uint32_t" :: rest => some (.lowWord,rest)
+    | _,_ => typeName types ts
   let (ptr,rest) := match rest with
     | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail => (true,tail)
     | tail => (false,tail)
