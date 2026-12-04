@@ -5,7 +5,6 @@ import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
 import ViveProofs.Libraries.Authored.Catalog.SliceSearch
 import ViveProofs.Libraries.Authored.Catalog.Basic
-import ViveProofs.Libraries.Authored.Catalog.ByteGuard
 import ViveProofs.Libraries.Authored.Catalog.TextViews
 import ViveProofs.Libraries.Authored.Catalog.Boundaries
 import ViveProofs.Libraries.Authored.Catalog.FixedRows
@@ -63,15 +62,13 @@ def declared (rs : List Record) : Registry := fun name types =>
     Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
   group.findSome? (fun family => family name types)
 def registry : Registry := declared []
-/-- Resolve overloaded names in the original module and retain renamed imports. -/
+/-- Keep the original module spelling when an import renames a procedure. -/
 def Inventory.rules (lib : Inventory files) : Registry :=
   let own := lib.declarations.program.procs.filter (fun p => p.origin == lib.root)
   let lookup := declared lib.checked.records
   fun name types =>
     match own.find? (·.sourceName == name) with
     | none => lookup name types
-    | some p =>
-      let original := lib.spelling p
-      Catalog.bySignature original p types <|> lookup original types <|> lookup name types
+    | some p => lookup (lib.spelling p) types <|> lookup name types
 
 end ViveProofs.Libraries.Authored
