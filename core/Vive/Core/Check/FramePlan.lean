@@ -158,11 +158,7 @@ private theorem closed (o : Origin) (b : Body) : CallFrame.closed (lookup o) (o.
   unfold Bodies.plan
   split
   · exact empty
-  change CallFrame.closed (lookup o) (CallFrame.inferFrom (lookup o) (wants o))
-  unfold CallFrame.inferFrom
-  split
-  · exact empty
-  exact CallFrame.solve_closed
+  exact CallFrame.inferredFrom_closed (lookup o) (wants o)
 
 /-- On the claims in the supplied plan, a successful original check
     remains successful after frame allocation. -/
