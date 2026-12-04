@@ -10,13 +10,21 @@ open Requirements (Valid)
 
 namespace PermissionProjection
 
-structure Rights (p : Checked) (names : List String) : Prop where
+structure Delivery (p : Checked) (support : Notes → Prop) : Prop where
   declared : ∀ plan q, q ∈ p.procs → ∀ v ∈ declaredUses (env p q.decl plan), Valid p.records v.1 v.2
   copies : ∀ plan q, q ∈ p.procs → body q → ∀ pc op y z, ProcFlow.Visited q.code pc →
     q.code[pc]? = some (.step op y z) → NoScopedCopies (env p q.decl plan) op
-  actions : ∀ (n : Notes), (∀ x ∈ n.faulty, x ∈ Std.HashSet.ofList names) →
+  actions : ∀ (n : Notes), support n →
     ∀ q ∈ p.procs, body q → ∀ pc ins, n.active q.decl.name pc → ProcFlow.Visited q.code pc → q.code[pc]? = some ins →
     ∀ pt, Local (env p q.decl n.plan) pt ins → ∀ v ∈ needs (env p q.decl n.plan) n q pc ins, Valid p.records v.1 v.2
+
+def Covered (names : List String) (n : Notes) := ∀ x ∈ n.faulty, x ∈ Std.HashSet.ofList names
+abbrev Rights (p : Checked) (names : List String) := Delivery p (Covered names)
+abbrev Chosen (p : Checked) (names : List String) := Delivery p (fun n =>
+  Covered names n ∧ Requirements.Visits p n ∧ Faults.collect p n = .ok n.faulty)
+
+theorem Rights.chosen (r : Rights p names) : Chosen p names :=
+  ⟨r.declared,r.copies,fun _ h => r.actions _ h.1⟩
 
 theorem inferred (r : Requirements.Inference p [] seeds table)
     (no : p.methods = []) (nom : Typing.Nominals.Admitted p.records)
@@ -27,6 +35,7 @@ theorem inferred (r : Requirements.Inference p [] seeds table)
     have inputs := inferred_positions r hs (fun c hc => types c hc plan) nom m b
     exact (of_decide_eq_true (inputs.2 pc op y z visit hit)).2
   intro n sub q mem impl pc ins active visit hit _ _ _ h
+  unfold Covered at sub
   rw [←r.report.2] at sub
   have impl_ : q.LocalBody := by simpa [body,CheckedProc.LocalBody] using impl
   exact r.needs mem impl_ visit hit (r.settled no sub q mem pc ins impl_ active hit) h

@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.Models.Body
-import ViveProofs.Ownership.Termination.Models.Vector
-import ViveProofs.Ownership.Termination.Models.Rehash
+import ViveProofs.Ownership.Termination.Models.Erase
+import ViveProofs.Ownership.Termination.Models.MapQueries
+import ViveProofs.Ownership.Termination.Models.Deque
+import ViveProofs.Ownership.Termination.Models.Set
 
 /-!
 # Inferring the required collection representations of a client
@@ -32,6 +34,8 @@ def Proposed.contract (p : Proposed) : Contract := ⟨shape p.inputs,p.output⟩
 
 def model (at_ : Place) : Vive.Core.Ty → Option Requirement
   | .buf .word => some ⟨at_, vector⟩
+  | .named "Deque" [.word] => some ⟨at_,ringModel⟩
+  | .named "HashSet" [.word] => some ⟨at_,setModel⟩
   | .named "HashMap" [.word,.word] => some ⟨at_,mapModel⟩
   | .ref t => model (.deref at_) t
   | .word => some ⟨at_,"word"⟩
@@ -143,7 +147,22 @@ def certify (library : LibraryCheck) (g : Meaning) (name : String)
       exact checked.claims.reached owned fits path called⟩
   throw "missing source entry"
 
-def libraryOffer : LibraryCheck := fun src name => vectorOffer src name <|> find Mapping.entries src name
+private def receiverModel (src : Meaning) (name : String) : Option String := do
+  let q ← src.suppliers.findProc? name
+  let arg ← q.decl.args.head?
+  return (← model (.slot 0) arg.ty).model
+
+def libraryOffer : LibraryCheck := fun src name =>
+  let vectors := fun (_ : Unit) => vectorOffer src name <|> find Erasing.entries src name
+  let maps := fun (_ : Unit) => find Mapping.methods src name
+  let rings := fun (_ : Unit) => find Rings.entries src name
+  let sets := fun (_ : Unit) => find Keys.entries src name
+  match receiverModel src name with
+  | some "std.vector.Vector" => vectors ()
+  | some "std.hashmap.Map" => maps ()
+  | some "std.deque.Deque" => rings ()
+  | some "std.hashset.Set" => sets ()
+  | _ => vectors () <|> maps () <|> rings () <|> sets ()
 
 def check (src : Meaning) (name : String) :=
   certify libraryOffer src name (Termination.checkWorkers src.suppliers)
