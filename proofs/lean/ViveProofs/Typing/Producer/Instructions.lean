@@ -112,7 +112,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
     exact Check.Flow.Cleanup.reads (made.releases links.retained) width ran sep
   rcases modes valid with simple_ | ⟨name,ts,args,windows,rfl⟩
   · rcases links.backing made r simple_ types with roots | ⟨named,one⟩
-    · exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.products links.records).places roots
+    · exact Allocated.direct_reads r simple_ map_.bounds ticket map_.slots map_.words (made.products links.records).places roots
         (made.reuse legal) legal.1 made.ty types guards sep ran
     rw [Check.Flow.Product.locations r one] at fetch guards sep ran ⊢
     have stays := (stationary_composite (d:=q.decl) one).retired (p:=p) (plan:=plan) (f:=row.live)
