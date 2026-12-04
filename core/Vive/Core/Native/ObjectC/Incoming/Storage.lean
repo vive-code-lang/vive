@@ -40,12 +40,15 @@ structure Item (p : Addresses) (base : Bases) (m : Memory) (d : View) (t : Objec
 
 inductive Physical (p : Addresses) (base : Bases) (m : Memory) (t : ObjectShape) : Bool → Value → Datum → Prop where
   | range (h : Range p base m d t xs) : Physical p base m t false (.slice xs.array xs.start xs.stop) (.descriptor d)
+  | blank {xs : Subarray Value} (size : d.length = 0) (len : xs.size = 0) :
+      Physical p base m t false (.slice xs.array xs.start xs.stop) (.descriptor d)
   | empty {xs : Subarray Value} (z : xs.size = 0) : Physical p base m t false (.slice xs.array xs.start xs.stop) .emptySlice
   | item (h : Item p base m d t v) : Physical p base m t true (.reference v) (.descriptor d)
 
 theorem Physical.basic (h : Physical p base m t ref_ v d) : External v d := by
   cases h with
   | range h => exact .range h.cells.length
+  | blank z len => exact .range (by simp [z,len])
   | empty z => exact .empty z
   | item h => exact .element h.one
 
@@ -79,6 +82,7 @@ theorem Range.after (s : Range p base m d t xs) (edit : Confined (other p) m nex
 theorem Physical.after (s : Physical p base m t ref_ v d) (edit : Confined (other p) m next) : Physical p base next t ref_ v d := by
   cases s with
   | range h => exact .range (h.after edit)
+  | blank z len => exact .blank z len
   | empty z => exact .empty z
   | item h => exact .item ⟨h.origin.after edit,h.one,h.origin.retained edit h.packed (Nat.le_refl _) (by simp [h.one])⟩
 

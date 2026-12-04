@@ -47,6 +47,7 @@ structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) whe
   worker : Code
   parsed : C.Objects.Machine.parse u symbol = some worker
   entry : Machine.layout proc worker
+  types : Machine.Declared p.records proc worker
   records : Group.represented p.records
   code : ∀ pc ∈ List.range proc.code.size, Site p proc worker pc
 
@@ -62,8 +63,9 @@ def inspect (p : Checked) (root sym : String) (u : C.TranslationUnit) : Check (I
   match named : p.findProc? root, parsed : C.Objects.Machine.parse u sym with
   | some q,some w =>
     if h : Machine.layout q w ∧ Group.represented p.records then
+      let types ← Machine.types p.records q w
       let code ← ObjectC.visit (check p q {} w) (List.range q.code.size)
-      return ⟨q,named,w,parsed,h.1,h.2,code.down⟩
+      return ⟨q,named,w,parsed,h.1,types.down,h.2,code.down⟩
     throw ⟨root,none,"invalid incoming worker signature or records"⟩
   | _,_ => throw ⟨root,none,"missing incoming slice worker"⟩
 

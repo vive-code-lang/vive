@@ -58,34 +58,41 @@ private def cast (edit : Bool) (elem : String) : Tokens → Option Tokens
   | .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: tail => if edit then none else some tail
   | ts => if elem == "uint8_t" then some ts else none
 
-private def locals : List Formal → Tokens → Option (List String × List String × Tokens)
-  | [],ts => some ([],[],ts)
+private def locals (i : Nat) : List Formal → Tokens → Option (List String × List String × List Nat × Tokens)
+  | [],ts => some ([],[],[],ts)
   | ⟨.number _,name,_⟩::more,ts => do
-    let (operands,defs,tail) ← locals more ts
-    return (name::operands,defs,tail)
+    let (operands,defs,slices,tail) ← locals (i+1) more ts
+    return (name::operands,defs,slices,tail)
   | ⟨.span edit elem ..,ptr,some len⟩::more,
       .name kind :: .name id :: .symbol "=" :: .symbol "{" :: ts => do
-    let .name p :: .symbol "," :: .name n :: .symbol "}" :: .symbol ";" :: ts ← cast edit elem ts | none
-    guard (kind == (if edit then "vv_mutbytes" else "vv_bytes") && Scalar.Lexer.identifier id && p == ptr && n == len)
-    let (operands,defs,tail) ← locals more ts
-    return (id::operands,id::defs,tail)
+    let slice := kind == "vv_slice" && !edit
+    guard (slice || kind == (if edit then "vv_mutbytes" else "vv_bytes"))
+    let tail ← if slice then some ts else cast edit elem ts
+    let .name p :: .symbol "," :: .name n :: .symbol "}" :: .symbol ";" :: rest := tail | none
+    guard (Scalar.Lexer.identifier id && p == ptr && n == len)
+    let (operands,defs,slices,tail) ← locals (i+1) more rest
+    return (id::operands,id::defs,if slice then i::slices else slices,tail)
   | _,_ => none
 
 private def reserved := Views.Guards.helpers ++ ["vv_bytes","vv_mutbytes","vv_addr_range","uint8_t","size_t","uintptr_t","SIZE_MAX","alignof"]
 
-def parse (reg : Registry) (text : String) : Option Wrapper := do
+def describe (reg : Registry) (text : String) : Option (Wrapper × List Nat) := do
   let (name,params,ts) ← signature reg text
   let (args,outs) := params.span (!·.shape.output)
   let outputs ← outs.mapM Formal.result?
   let (ids,shape,tests,tail) := guards params ts.length [] ts
-  let (operands,defs,ts) ← locals args tail
+  let (operands,defs,slices,ts) ← locals 0 args tail
   let (call,end_) ← Scalar.Parser.Tuple.caller ts
   let temps := call.staged
   let names := [name,call.target] ++ params.flatMap Formal.names ++ defs ++ ids ++ temps.map Scalar.Variable.name
-  guard (decide (names ++ reserved).Nodup)
+  guard (decide (names ++ reserved).Nodup && (slices.isEmpty || !names.contains "vv_slice"))
   guard (temps.map Scalar.Variable.ty == outputs.map Scalar.Variable.ty && call.supplied operands)
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
-  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,shape,tests,call.status⟩
+  return (⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,shape,tests,call.status⟩,slices)
+
+def parse (reg : Registry) (text : String) : Option Wrapper := do
+  let (wrapper,[]) ← describe reg text | none
+  return wrapper
 
 end Parser
 

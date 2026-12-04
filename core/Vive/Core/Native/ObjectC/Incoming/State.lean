@@ -103,6 +103,7 @@ theorem Ready.range (h : Ready ctx p base m s c) (kind : ctx.kind i = .incoming 
   obtain ⟨raw,at_,val⟩ := state
   cases val with
   | range sel => exact ⟨_,_,.slice _,by simp [C.Objects.Incoming.view,Option.join_eq_some.mp at_],.inl sel⟩
+  | blank z len => exact ⟨_,_,.slice _,by simp [C.Objects.Incoming.view,Option.join_eq_some.mp at_],.inr ⟨z,len⟩⟩
   | empty z => exact ⟨⟨0,0,0⟩,_,.slice _,by simp [C.Objects.Incoming.view,Option.join_eq_some.mp at_],.inr ⟨rfl,z⟩⟩
 
 theorem Ready.item (h : Ready ctx p base m s c) (kind : ctx.kind i = .incoming t true) (read : liveAt s i = .ok v) :
