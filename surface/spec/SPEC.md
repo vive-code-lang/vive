@@ -298,6 +298,10 @@ In a logical procedure, the offset and count in a frame call such as `invoke put
 
 A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls.py)
 
+In a logical procedure, `for i, item in rows` runs `for i in 0..rows.len` with `item := rows[i]` at the start of each iteration. Use a named collection or field with both a length and a checked value read. The two local names can shadow outer bindings. They must differ from each other and from the root collection name. The length is captured once. Each read copies the current element before the body runs. Changing `item` leaves the collection untouched. Write back explicitly with `rows[i] = item` when the collection is mutable. A later read sees earlier writes, and a refused read preserves them.
+
+For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Any trailing partial cell stays unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls.py)
+
 An advancing field write also captures the cursor before it evaluates the value. If `pos` is 1, `write lane[edit pos] u8(tick(edit pos)?)` writes byte 1 at offset 1, then advances the saved cursor to 2. The edit inside `tick` precedes the write. [Native case](../../core/tests/integration/source_forms/logical_calls.py)
 
 ### Update places and branch on a condition

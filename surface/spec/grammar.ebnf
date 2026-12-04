@@ -260,7 +260,7 @@ logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( lexical-head | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
-                    | "for", CORE-NAME, "in", logical-value
+                    | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value
                     | "static", "for", family-parameters, "in", family-body-rows
                     | "static", "for", family-parameters, "in", code-name
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
@@ -335,7 +335,7 @@ logical-statement = logical-cleanup, ";" | "with", "ambient", frame-block
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
                   | "with", ( "move" | "edit" ), place-path, [ "as", logical-field-bindings ], frame-block
-                  | "retry", frame-block | "for", CORE-NAME, "in", logical-value, frame-block
+                  | "retry", frame-block | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, frame-block
                   | frame-assignment, ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;

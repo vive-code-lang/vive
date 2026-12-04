@@ -1503,6 +1503,23 @@ def fallsThrough : Compile Bool := do
     | some "return" | some "jump" | some "fault" | some "tail" => false
     | _ => true
 
+/-- The two-place traversal uses the ordinary length and checked index
+    expressions. A packed byte layout counts only complete cells. -/
+private def traversal (index item : Token) (source : Expr) : Compile (Expr × Expr) := do
+  let some (root,_) := placePath source | problem index "expected a named collection"
+  if index.text == root.text || item.text == root.text || item.text == index.text then
+    problem item "traversal needs distinct index, item and collection names"
+  let s := source.site
+  let mut count := Expr.field source (s.token "len")
+  let mut at_ := Expr.name index
+  if let .field base fmt := source then
+    if (← fieldType? source).isNone then
+      if let .ok layout := Core.ByteLayout.parse fmt.text then
+        let width := Expr.literal s layout.bytes
+        count := .binary (s.token "/") (.field base (s.token "len")) width
+        at_ := .binary (s.token "*") at_ width
+  return (count,.index source s at_)
+
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
 partial def structured? (block : Compile Unit) : Compile Bool := do
@@ -1563,8 +1580,13 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
   | "for" =>
     discard take
     let index ← name
+    let item ← if (← accept ",") then some <$> name else pure none
     expect "in"
     let source ← syntaxP Surface.expression
+    let walk ← item.mapM fun n => do
+      let (count,read) ← traversal index n source
+      return (count,n,read)
+    let source := if walk.isSome then Expr.literal s 0 else source
     if let some (table,rowIndex) := (match source with
         | .index (.field (.name t) field) _ row => if field.text == "rows" then some (t,row) else none
         | _ => none) then
@@ -1593,10 +1615,12 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
         mark s advance; emit s ["add",i,i,"1"]; jump s head; mark s stop
       return true
     let lower ← expressionValue source
-    let indexed ← accept ".."
+    let indexed ← if walk.isSome then pure true else accept ".."
     let upper ← freshWord
     let (lower,span) ← if indexed then Observe.group do
-      let bound ← syntaxP Surface.expression
+      let bound ← match walk with
+        | some (count,_,_) => pure count
+        | none => syntaxP Surface.expression
       let first ← holdBefore source lower bound
       expressionTo upper bound
       pure (first,false)
@@ -1624,6 +1648,9 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       mark s body
       if indexed then emit s ["set",visible,i]
       else emit s [if span then "span.load" else "bytes.load",visible,lower,i,"?"]
+      if let some (_,n,read) := walk then
+        let dst ← declare n (← bindingType read)
+        expressionTo dst read
       let outer := (← get).loopTargets
       modify fun state => {state with loopTargets := (stop,advance)::outer}
       block
