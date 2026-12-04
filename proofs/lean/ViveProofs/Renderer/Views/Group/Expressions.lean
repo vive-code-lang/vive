@@ -13,7 +13,7 @@ open C.Views (Vars Block)
 open ScalarC.Workers (Formula)
 variable {vars : Vars} {pc : Nat} {s : Slots} {c : C.Views.Slots} {m : Memory}
 
-private theorem operand (ok : (homes vars).arg a = some e) : ViewC.reads vars a e := by
+theorem operandSource (ok : (homes vars).arg a = some e) : ViewC.reads vars a e := by
   cases a with
   | lit n => cases ok; exact ⟨rfl,rfl⟩
   | reg i =>
@@ -41,7 +41,7 @@ private theorem rawOperand (h : Storage vars.length m s c locs) [Named locs vars
 
 theorem present (h : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c) (ok : presented vars a e)
     (read : readArg s a = .ok x) : ByteAccess.Parsing.Word (C.Views.lookup vars c) e x :=
-  ok.elim (fun hit => asWord (h.arg read (operand hit))) (fun hit => rawOperand h norm hit read)
+  ok.elim (fun hit => asWord (h.arg read (operandSource hit))) (fun hit => rawOperand h norm hit read)
 
 theorem compare_values (h : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c) (ok : tested vars cmp a b e)
     (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok y) : C.Views.test (C.Views.lookup vars c) e = some (cmp.eval x y) := by
@@ -66,7 +66,7 @@ theorem computed (state : Storage vars.length m s c locs) [Named locs vars] (nor
     ∃ v, C.Views.value (C.Views.lookup vars c) e = some v ∧
       C.Views.convert (C.Views.word32 vars i) v = C.Views.convert (C.Views.word32 vars i) n := by
   have values : Words.OperandValues (homes vars) (C.Views.lookup vars c) s form :=
-    fun _ _ _ _ read val => state.arg val (operand read)
+    fun _ _ _ _ read val => state.arg val (operandSource read)
   have physical : Words.Narrow.Operands (raw vars) (C.Views.lookup vars c) s form := by
     intro _ _ _ _ h val
     obtain ⟨_,term,_⟩ := rawOperand state norm h val
