@@ -549,12 +549,17 @@ its targets. It succeeds if one of them is available. For example, the
 on this result without executing an instruction in the probe. It uses
 the same grant and feature checks as an assembly implementation.
 
+### Borrow several byte regions
+
 A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors
 and its element count. In Vive, `block = entries[i]` borrows one
 immutable byte view. Keep the array and every nonempty region live for
 the entire call. Read-only regions may overlap each other. On entry
 the wrapper checks the array and its regions against every writable
-argument and output. A zero-length region can have a null pointer.
+argument and output. It computes each writable range's endpoints
+once and reuses them for every row. If you only need a few adjacent
+rows, lending that subspan reduces the number of descriptors to check.
+A zero-length region can have a null pointer.
 Byte accesses still check the selected region's length.
 
 For a table of native objects, include the standard module `byte_views`.
@@ -719,7 +724,8 @@ ordinary API. Measure both forms when addresses change frequently.
 
 If you control the storage lifetime and the addresses and lengths stay
 fixed for many calls, you can leave them out of the repeated invocation.
-Request a bound call for the same kinds of status exports as a call site.
+You can bind the same status exports as a call site, and also bind
+an export taking a [list of byte regions](#borrow-several-byte-regions).
 
 ```toml
 [native]
@@ -752,7 +758,13 @@ before the next call. The frame cannot detect a moved or resized buffer.
 It refuses calls after a failed bind, after a reset, or at a different
 address. Give each concurrent invocation its own frame and exclusive
 access to its writable storage. If the ranges change often, use
-`call_site` or the ordinary entry.
+`call_site` for flat inputs or the ordinary entry.
+
+For `slice<bytes>`, binding checks the entire descriptor table,
+including rows the worker might skip. Keep the table, every descriptor
+and the storage it describes valid until reset. You can edit the bytes
+between calls. Before replacing a row or resizing its storage, reset
+the frame and bind again after the change. See the [segment client](../tests/integration/packages/check.py).
 
 ### Watch the arguments that can change
 
@@ -772,7 +784,9 @@ for (auto input : packets) {
 ```
 
 Here `packets` supplies live spans. **Every unmarked pointer and range
-must remain fixed** while the frame is bound. The contents may change.
+must remain fixed** while the frame is bound. Payloads may change.
+For a descriptor table, `watch` sees only its address and row count.
+Reset before changing a descriptor in place.
 Pass a fixed container directly. The adapter reads its address and size
 only when binding. C++ still evaluates argument expressions on each call.
 Each invocation reads the new by-value arguments. Use this C++20 adapter

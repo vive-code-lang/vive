@@ -1056,6 +1056,7 @@ procedures = ["scale"]
 local = true
 [native]
 inline = ["vive_math_scale"]
+bound_calls = ["vive_segment"]
 """
     src = app / "lib.vive"
     src.write_text("""places: word
@@ -1127,10 +1128,19 @@ int main(void) {
     else if (__builtin_cpu_supports("avx2")) expected = 8;
 #endif
     if (!vive_lanes(&width) || width != expected) return 15;
-    const uint8_t bytes[] = {1, 2, 3, 4};
+    uint8_t bytes[] = {1, 2, 3, 4};
     vv_bytes parts[] = {{bytes, 4}, {(const uint8_t *)&width, sizeof width}};
     if (vive_segment(parts, 2, 0, &width) || width != expected) return 16;
     if (!vive_segment(parts, 1, 0, &width) || width != 0x04030201) return 17;
+#ifdef __cplusplus
+    vive::bound_call<&vive_segment> read;
+    if (!read.bind(parts, 1, &width)) return 24;
+    bytes[0] = 9;
+    if (!read(0) || width != 0x04030209 || read(1)) return 25;
+    if (read.bind(parts, 2, &width) || read(0)) return 26;
+    parts[1] = {nullptr, 0};
+    if (!read.bind(parts, 2, &width) || read(1) || !read(0)) return 27;
+#endif
     vv_obj_Key key[2], rows[2], dst_key;
     key[0].f0 = 1;
     key[1].f0 = rows[0].f0 = 6;

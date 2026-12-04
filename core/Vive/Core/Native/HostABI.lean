@@ -84,8 +84,6 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let overlaps := fun a b => "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
   let reject := fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";"
   let resultRows := ByteRanges.guardRows (fun _ => true) results
-  let guards := resultRows.flatMap fun (n, rest) =>
-    reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
   let mut sizeGuards := #[]
   let mut footprints := #[]
   for (s,i) in views do
@@ -126,7 +124,8 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let rows := ByteRanges.guardRows Prod.fst regions
   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
     rows.foldl (fun n row => n + results.length + row.2.length) 0
-  let cached := fun (_ : Unit) =>
+  let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
+  if !slices.isEmpty || (regions.length ≥ 2 && pairs > regions.length + results.length) then
     let rangeName := fun name => "range_" ++ name
     let openRange := fun name extent =>
       let r := rangeName name
@@ -142,7 +141,17 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
       let name := viewName i
       openRange name range ++ results.map (checkPair name) ++
         prior.map fun (_, j) => checkPair name (viewName j)
-    spanSizes ++ wordChecks ++ inputChecks
+    let flat := spanSizes ++ wordChecks ++ inputChecks
+    if slices.isEmpty then return flat
+    -- Open each writable range once, then compare every nested view against it.
+    let writes := results ++ regions.zipIdx.filterMap fun (r,i) =>
+      if r.1 then some (viewName i) else none
+    let nested := slices.flatMap fun (_,i) =>
+      let extent := s!"p{i}[at].data, p{i}[at].len"
+      let checks := openRange "row" extent ++ writes.map (checkPair "row")
+      [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{"] ++
+        checks.map ("  " ++ ·) ++ ["  }"]
+    return flat ++ nested
   let viewGuards := fun (outRanges : List String) => Id.run do
     let checks := spanSizes ++ rows.flatMap fun ((_, r), partners) =>
       let bounds := invalid r :: outRanges.map (overlaps r)
@@ -152,17 +161,9 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
         if arg.ty == .span then
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
+  let guards := resultRows.flatMap fun (n, rest) =>
+    reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
   let separate := guards ++ viewGuards (results.map wordRange)
-  let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
-  unless slices.isEmpty do
-    let writes := results.map wordRange ++ (regions.filter Prod.fst).map Prod.snd
-    let nested := slices.flatMap fun (_,i) =>
-      let extent := s!"p{i}[at].data, p{i}[at].len"
-      let checks := invalid extent :: writes.map (overlaps extent)
-      [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{",
-       reject (String.intercalate " || " checks), "  }"]
-    return separate ++ nested
-  if regions.length ≥ 2 && pairs > regions.length + results.length then return cached ()
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate
@@ -477,9 +478,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     rules. Only flat address ranges can be reused across calls. -/
 def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation : Bool) (invalidInputs : List String) : Result (String × String) := do
-  if proc.decl.args.any (fun s => s.ty matches .owner | .host _ | .slice .bytes) then
-    let kind := if form == .bound then "bound call" else "call site"
-    throw s!"{symbol}: a {kind} requires flat borrowed inputs"
+  if proc.decl.args.any (fun s => s.ty matches .owner | .host _) then
+    throw s!"{symbol}: copied owners and host views cannot use a call site or bound call"
+  if form == .site && proc.decl.args.any (·.ty == .slice .bytes) then
+    throw s!"{symbol}: a call site requires flat borrowed inputs. Bind a stable descriptor table or use the ordinary entry."
   let w ← exportWrapper m proc symbol protectCancellation false false
     (invalidInputs := invalidInputs) (form := form)
   return (w.code, w.publicHeader)
