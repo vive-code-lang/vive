@@ -25,7 +25,7 @@ theorem adjusted (pol : RunPolicy) (a : Activation) (bits : Bits) :
   change (if request a.frame && !bits 0 then _ else _) = _
   cases request a.frame <;> cases bits 0 <;> simp
 
-private theorem active {a : Activation} (closed : Closed p)
+theorem active {a : Activation} (closed : Closed p)
     (step : take d p cfg policy i s (.active a) bits = .ok (u,z)) :
     Scheduler.active p cfg (mode policy a.frame bits) a s.1 = .ok (u,z.1) ∧ z.2 = s.2 := by
   obtain ⟨w,h⟩ := s
@@ -35,6 +35,12 @@ private theorem active {a : Activation} (closed : Closed p)
   · contradiction
   cases step
   exact ⟨rfl,rfl⟩
+
+theorem restore_active {a : Activation} (closed : Closed p) {w v : World}
+    (go : Scheduler.active p cfg (mode policy a.frame bits) a w = .ok (u,v)) :
+    take d p cfg policy i (w,h) (.active a) bits = .ok (u,v,h) := by
+  change Hosted.select d p cfg policy (fun _ => bits 0) a (w,h) = _
+  rw [select closed,adjusted,go]; rfl
 
 abbrev move (p : Checked) (cfg : RunOptions) (pol : RunPolicy) (i : Nat)
     (t : Task) (m : Memory) (b : Bits) (u : Task) (n : Memory) :=

@@ -59,7 +59,8 @@ variable {notes : Core.Typing.Notes} {policy : RunPolicy} {scope : Interleaving.
   {m before : Memory} {f : Native.ViewC.Group.Member p u.definitions} {start s : Slots}
   {pc : Nat} {c : C.Views.Slots} {loc : String} {ks : List Machine.Continuation} {ls : List C.Views.Program.Saved}
 variable (typed : Core.Typing.WellTyped p root notes)
-variable (cur : Current im notes policy scope m f start pc s c loc)
+variable {mode : Option (Native.ViewC.Projection.Body (root := root) .entire f)}
+variable (cur : Current im notes policy scope m f start pc s c loc mode)
   (stack : Stack im notes policy scope m f start ks ls) (bounds : Interleaving.Confined scope before m)
 
 open Hosted (Matched pure_match query_match)
@@ -91,8 +92,8 @@ private theorem internalStep (h : C.Views.Program.ClosedAt (C.Views.Program.reso
       cases ext_
     | borrowed =>
       obtain ⟨b⟩ := given
-      have found := h _ b.found
-      simp [b.unresolved] at found
+      have known := h _ b.found
+      simp [b.unresolved] at known
 
 include typed in
 private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Group.Advances cur stack bounds :=
@@ -122,6 +123,7 @@ theorem step (sup : contract v src host) (same : Related im notes policy scope b
     · obtain ⟨next,ran,after_⟩ := localStep typed cur stack bounds site land
       exact pure_match ran (offered (defined after_)) after_
     · cases provided with | call resolved _ _ given =>
+      cases cur.noProjection site
       rw [←named resolved] at site
       cases v with
       | words =>
@@ -140,9 +142,9 @@ theorem step (sup : contract v src host) (same : Related im notes policy scope b
   | painting cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Paint.no_call track)
     exact ⟨_,rfl,pure_match ran rfl (after_.follow (Paint.advance track))⟩
-  | delayed cur stack bounds trail =>
+  | delayed cur stack bounds trail finish =>
     obtain ⟨next,ran,after_⟩ := internalStep typed cur stack bounds trail.closed
-    exact ⟨_,rfl,pure_match ran rfl (after_.defer trail.rest)⟩
+    exact ⟨_,rfl,pure_match ran rfl (after_.hold trail.rest finish)⟩
   | writing more after_ =>
     simp only [Native.ViewC.Group.Fields.read,ViveProofs.Optimization.BitDemand.advance_whole] at more
     exact ⟨_,rfl,pure_match more rfl after_⟩

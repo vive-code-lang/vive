@@ -26,6 +26,7 @@ def scalar : Scalar → String
   | .lit n => toString n | .var m => metric m
   | .bin f a b => "("++scalar a++" "++bin f++" "++scalar b++")"
   | .zeros end_ a => s!"{repr end_}Zeros({scalar a})"
+  | .invoke .lowByte a _ => "low8("++scalar a++")"
   | .invoke .quotient a b => "("++scalar a++" / "++scalar b++")"
   | .invoke .remainder a b => "("++scalar a++" % "++scalar b++")"
   | .invoke (.word s) i _ => s.name++"["++scalar i++"]"
@@ -50,6 +51,7 @@ def item : Object → String
   | .part s a n | .wordPart s a n | .bytePart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
   | .acquired d id => if d.creates=0 then demand d else demand d ++ s!" at owner(next+{id})"
   | .bits n => scalar n
+  | .octet n => "u8("++scalar n++")"
   | .ref v => "&"++item v
   | .record fs => "record("++String.intercalate ", " (fields_ fs)++")"
   | .revised k src i v => (update k (item src) i (item v))++".table"

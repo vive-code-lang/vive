@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Ownership.Results
+import ViveProofs.Ownership.Results.Deployment
 
 open Vive.Compiler.Correspondence
 open ViveProofs.Expressions.Resources (Text)
@@ -10,12 +10,15 @@ run_cmd do
   let vector := "../../core/std/owned_vector.vive"
   let tests := "../../surface/tests/"
   let host := "host-ordering/algorithm/"
+  let repeated := "temporary-words/slot-budget/peer/"
   let nested := "records/owned-wrappers/"
   let examples : List (String × String × String × Bool) := [
     ("collections/counted/candidate.vive",vector,"run",true),
+    (repeated ++ "retained-16.vive",tests ++ repeated ++ "provider.vive","run",true),
     (host ++ "source.vive",tests ++ host ++ "provider.vive","run",true),
     (nested ++ "call-returns/source.vive",vector,"wrap",false),
     (nested ++ "result-candidate/source.vive",vector,"make",false),
+    (nested ++ "factories/source.vive",vector,"forward",false),
     ("resources/resident-record-returns/candidate/application.vive","../../core/std/vector_transfer.vive","run",true)]
   for (path,lib,name,copy) in examples do
     let snapshot ← ViveProofs.Supplied.Snapshot.load (tests ++ path) lib
@@ -25,6 +28,12 @@ run_cmd do
     let src := proof.selected.proof.src
     if src.fn.decl.name.text != name then throwError "read the wrong declaration"
     unless Marked.physical src.types src.fn.result == !copy do throwError "wrong stored layout"
+    if path.startsWith nested || path.startsWith "resources/" then
+      let meaning := input.read name
+      let compiled := input.prepare.map Prod.fst
+      let worker ← IO.ofExcept (ViveProofs.Expressions.Resources.check meaning compiled name name)
+      let issued ← IO.ofExcept (ViveProofs.Ownership.Results.endorse proof worker)
+      unless issued.needs == (name == "forward") do throwError "wrong stored input requirements"
     if path.startsWith "collections/" then
       unless proof.selected.mode == Assumption.arbitrary && !proof.selected.proof.typed do
         throwError "lost the unconditional loop result"

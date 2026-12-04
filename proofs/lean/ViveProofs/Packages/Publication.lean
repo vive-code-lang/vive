@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Loaded
+import ViveProofs.Packages.Selection
 import ViveProofs.Packages.BankWrites.Sharing
 import Vive.Core.Typing.Contracts
 import ViveProofs.Packages.Grants
@@ -9,37 +10,7 @@ import ViveProofs.Packages.Grants.Order
     calling contract for each row admitted by the Core checker. -/
 namespace ViveProofs.Packages.Publication
 open Vive.Core Vive.Compiler.Package
-
-structure Snapshot where
-  checked : Checked
-  requirements : Requirements.Table
-  rows : List Admission.Row
-  slices : List SliceInterface
-
-abbrev Consumer (α) := Checked → Requirements.Table → List Admission.Row → List SliceInterface → α
-
-def Snapshot.consume (finish : Consumer α) (s : Snapshot) :=
-  finish s.checked s.requirements s.rows s.slices
-
-private theorem map_bind (x : Result α) (f : α → Result β) (g : β → γ) :
-    (x >>= f).map g = (x >>= fun a => (f a).map g) := by cases x <;> rfl
-
-private theorem map_ite (b : Prop) [Decidable b] (x y : Result α) (f : α → β) :
-    (if b then x else y).map f = if b then x.map f else y.map f := by split <;> rfl
-
-private theorem map_pure (x : α) (f : α → β) : (pure x : Result α).map f = pure (f x) := rfl
-
-theorem consume (finish : Consumer α) :
-    checkPackage p imports memo finish = (checkPackage p imports memo Snapshot.mk).map (Snapshot.consume finish) := by
-  unfold checkPackage Admission.checkBindings
-  simp only [map_bind,map_ite,map_pure,Snapshot.consume]
-
-theorem snapshot (ran : checkPackage p imports memo finish = .ok result) :
-    ∃ s, checkPackage p imports memo Snapshot.mk = .ok s ∧ s.consume finish = result := by
-  rw [consume] at ran
-  cases h : checkPackage p imports memo Snapshot.mk with
-  | error e => rw [h] at ran; contradiction
-  | ok s => rw [h] at ran; exact ⟨s,rfl,Except.ok.inj ran⟩
+open Admission (Snapshot)
 
 abbrev Units := List Vive.Compiler.Package.Unit
 
@@ -128,9 +99,11 @@ structure Published (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.Ha
   fromSource : ∀ m ∈ members, ∃ row ∈ s.rows, FromRow s g deps hidden row m
   toImage : ∀ row ∈ s.rows, ∃ m ∈ members, FromRow s g deps hidden row m
 
-theorem published {get : DescribeMember} (s : Snapshot)
-    (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) = .ok get) :
+theorem published {get : DescribeMember} (checked : checkPackage program env memo = .ok s)
+    (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) s.selected = .ok get) :
     ∃ g, Published s g deps hidden (s.rows.map (publishRow get hidden s.requirements)) := by
+  unfold describeMember at ok
+  rw [selected_graph checked] at ok
   obtain ⟨graph,selected,good⟩ := described ok
   refine ⟨graph,selected,by simp,?_,?_,?_⟩
   · rw [List.map_map]
@@ -154,18 +127,16 @@ theorem admitted_image (ran : admit identity modules deps previous origins hidde
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
-        (packageMemo identity (.ofList previous) refine_) Snapshot.mk = .ok s ∧
+        (packageMemo identity (.ofList previous) refine_) = .ok s ∧
       Published s graph [combined] hidden product.image.members ∧ ImageRows s imported_ product.image := by
   obtain ⟨combined,merged,more⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,more⟩ := Result.bind_ok more
   obtain ⟨lib,imports,more⟩ := Result.bind_ok more
-  obtain ⟨_,checked,done⟩ := Result.bind_ok more
-  obtain ⟨s,safe,eq⟩ := snapshot checked
-  rw [←eq] at done
+  obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨_,describes,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
   cases done
-  obtain ⟨graph,rows⟩ := published s describes (hidden := hidden)
+  obtain ⟨graph,rows⟩ := published safe describes (hidden := hidden)
   exact ⟨combined,source,headers,lib,s,graph,merged,parsed,rfl,imports,safe,rows,rfl,rfl,rfl,rfl⟩
 
 theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
@@ -174,7 +145,7 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
-        (packageMemo identity (.ofList previous) refine_) Snapshot.mk = .ok s ∧
+        (packageMemo identity (.ofList previous) refine_) = .ok s ∧
       Published s graph [combined] hidden product.image.members := by
   obtain ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows,_⟩ := admitted_image ran
   exact ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows⟩

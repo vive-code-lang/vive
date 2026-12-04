@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Passage
+import Vive.C.Views.Worker.Delivery
 import Vive.C.Views.Worker.Writes
 import ViveProofs.Optimization.BitDemand.Machine
 import ViveProofs.Renderer.Views.Counted.Machine
@@ -11,6 +11,7 @@ import ViveProofs.Renderer.Views.Group.Preflight
 import ViveProofs.Renderer.Views.Group.Entering
 import ViveProofs.Renderer.Views.Group.Leaving
 import ViveProofs.Renderer.Views.Group.Scalars
+import ViveProofs.Renderer.Views.Projection.Return
 
 /-! Each suspension retains the pure caller slots and their C
     objects. Their backing remains live across worker edits.
@@ -41,8 +42,16 @@ end
 def Received (p : Checked) (q : CheckedProc) (start : Slots) :=
   ∃ args, FrameOccupancy.Composition.Inputs p.records q.decl args ∧ start = entrySlots q args
 
+@[simp] abbrev representedBy {cfg : Fields p root} {f : Member p texts} (mode : Option (ViewC.Projection.Body cfg f)) (s : Slots) :=
+  match mode with
+  | none => s
+  | some _ => Projection.represented f.worker.vars s
+
+def display {cfg : Fields p root} {f : Member p texts} (mode : Option (ViewC.Projection.Body cfg f)) (e : Effect) :=
+  {e with slots := representedBy mode e.slots}
+
 structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
-    (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) : Prop where
+    (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) (mode : Option (ViewC.Projection.Body cfg f) := none) : Prop where
   member : f ∈ im.all
   gates : Allowed (f.under loc) start
   received : Received p f.proc start
@@ -51,12 +60,32 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   history : StagedPath p policy f.proc start pc s
   pins : Loans.Pinned f.worker loc c
   normalized : C.Views.Normalized f.worker.vars c
-  storage : FrameStore f.worker m s c
+  storage : FrameStore f.worker m (representedBy mode s) c
   permits : Within (footprint f.worker.vars c) scope
+
+section
+variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
+variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+
+theorem Current.exitStore (cur : Current im notes policy scope m f start pc s c loc mode) :
+    Projection.ExitStore f.worker m s c := by
+  cases mode with
+  | none => exact Projection.projectStore cur.storage cur.normalized
+  | some _ => exact cur.storage
+
+theorem Current.published (cur : Current im notes policy scope m f start pc s c loc mode) :
+    Projection.Published f.worker m s c :=
+  ⟨cur.storage.size,Projection.shared f.params cur.exitStore⟩
+
+theorem Current.project (cur : Current im notes policy scope m f start pc s c loc) (body : ViewC.Projection.Body cfg f) :
+    Current im notes policy scope m f start pc s c loc (some body) :=
+  {cur with storage := cur.exitStore}
+
+end
 
 inductive Stack (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
     Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
-  | root (form : Interface im.top f) : Stack im notes policy scope m f start [] []
+  | root (form : Interface im.top f) (ranges : Transfers.Separation.Accounts im.separation.claims f.proc start) : Stack im notes policy scope m f start [] []
   | push {f g : Member p unit.definitions} {site : Site} (b : Bridge f g site xs ws y n) (where_ : Invocation b pc)
       (fetch : f.worker.fetch loc = some (.call site))
       (before : Current im notes policy scope m f start pc s c loc)
@@ -66,31 +95,32 @@ inductive Stack (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.
 
 inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (initial : Memory) : Machine.Next → C.Views.Program.Next → Prop where
-  | next (cur : Current im notes policy scope m f start pc s c loc)
+  | next (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨loc,c,m.regions⟩ ls)
-  | inside (cur : Current im notes policy scope m f start pc s c loc)
+  | inside (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : CountedLoop.Tracked cursor f.worker ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.inside f.worker ⟨loc,c,m.regions⟩ cursor ls)
-  | comparing (cur : Current im notes policy scope m f start pc s c loc)
+  | comparing (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : Scan.Tracked f.worker ls cursor physical ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.comparing f.worker physical cursor ls)
-  | painting (cur : Current im notes policy scope m f start pc s c loc)
+  | painting (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : Paint.Tracked f.worker cursor physical ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.painting f.worker physical cursor ls)
-  | delayed (cur : Current im notes policy scope m f start pc s c loc)
+  | delayed (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (remaining : C.Views.Program.Passage (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable (k+1)
-        (.go f.worker ⟨loc,c,m.regions⟩ ls) (.go target frame saved_)) :
-      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.delayed target frame saved_ k)
+        (.go f.worker ⟨loc,c,m.regions⟩ ls) expected)
+      (finish : C.Views.Program.Delivery im.definition.worker.params.length expected physical) :
+      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.delayed frame physical k)
   | writing (more : ViveProofs.Optimization.BitDemand.advance cfg.read p policy a ks m = .ok next)
       (final : Related im notes policy scope initial next (C.Views.Program.last w f place lo dst ls)) :
       Related im notes policy scope initial (.next a ks m) (.writing w f place lo dst ls)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit ok) s)
-      (st : FrameStore im.definition.worker m s c) (edits : Confined scope initial m) :
+      (st : Projection.Published im.definition.worker m s c) (edits : Confined scope initial m) :
       Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
 
 variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} {m next : Memory} {scope : Addresses}
@@ -103,25 +133,47 @@ theorem Related.follow (h : Related im notes policy scope m src base) (link : Co
   | painting track => cases h with | next cur stack edit => exact .painting cur stack edit track
   | active track => cases h with | next cur stack edit => exact .inside cur stack edit track
 
-open C.Views.Program (Passage Resolver delay)
+open C.Views.Program (Passage Resolver Delivery PrefixEq pause delay leave)
 
-theorem Related.defer (h : Related im notes policy scope m src base)
-    (trail : Passage (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable k base (.go w frame ls)) :
-    Related im notes policy scope m src (delay w frame ls k) := by
+theorem Stack.delivers {f : Member p unit.definitions} (stack : Stack im notes policy scope m f start ks ls)
+    (equal : PrefixEq f.worker.params.length logical actual) :
+    Delivery im.definition.worker.params.length (leave ok logical heap ls) (leave ok actual heap ls) := by
+  cases stack with
+  | root form _ => exact .returned (by rw [form.params] at equal; exact equal)
+  | push b _ _ _ _ _ form =>
+    rw [form.params] at equal
+    simp only [leave,saved]
+    rw [equal.restore (b.binds.1.symm.trans (size b))]
+    exact .same
+
+theorem Related.deliver (h : Related im notes policy scope m src base)
+    (finish : Delivery im.definition.worker.params.length base actual) : Related im notes policy scope m src actual := by
+  cases finish with
+  | same => exact h
+  | returned eq => cases h with | done types st edit => exact .done types (st.replace eq.size eq.cells) edit
+
+theorem Related.hold (h : Related im notes policy scope m src base)
+    (trail : Passage (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable k base final)
+    (finish : Delivery im.definition.worker.params.length final physical) :
+    Related im notes policy scope m src (pause frame physical k) := by
   cases trail with
-  | done => exact h
-  | step quiet rest => cases h with | next cur stack effects => exact .delayed cur stack effects (.step quiet rest)
+  | done => exact h.deliver finish
+  | step quiet rest => cases h with | next cur stack effects => exact .delayed cur stack effects (.step quiet rest) finish
 
-inductive Adjustment (find : Resolver) : C.Views.Program.Next → C.Views.Program.Next → Prop where
-  | standard (link : CountedLoop.Follows base actual) : Adjustment find base actual
-  | fused (pass : Passage find C.Views.Packed.portable k base (.go w frame ls)) : Adjustment find base (delay w frame ls k)
+inductive Adjustment (find : Resolver) (arity : Nat) : C.Views.Program.Next → C.Views.Program.Next → Prop where
+  | standard (link : CountedLoop.Follows base actual) : Adjustment find arity base actual
+  | deliver (pass : Passage find C.Views.Packed.portable k base final) (pub : Delivery arity final physical) :
+      Adjustment find arity base (pause frame physical k)
+
+theorem Adjustment.fused (pass : Passage find C.Views.Packed.portable k base (.go w frame ls)) :
+    Adjustment find arity base (delay w frame ls k) := .deliver pass .same
 
 theorem Related.adjust (h : Related im notes policy scope m src base)
-    (track : Adjustment (C.Views.Program.resolve unit.definitions) base actual) :
+    (track : Adjustment (C.Views.Program.resolve unit.definitions) im.definition.worker.params.length base actual) :
     Related im notes policy scope m src actual := by
   cases track with
   | standard link => exact h.follow link
-  | fused pass => exact h.defer pass
+  | deliver pass done => exact h.hold pass done
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c loc :=
@@ -130,7 +182,7 @@ theorem Current.after (cur : Current im notes policy scope m f start pc s c loc)
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by
   induction stack with
-  | root form => exact .root form
+  | root form ranges => exact .root form ranges
   | push b site fetch before prep _ form ih => exact .push b site fetch (before.after edit) prep ih form
 
 theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.Group.layout q w) (st : Storage w.params.length m s c) :

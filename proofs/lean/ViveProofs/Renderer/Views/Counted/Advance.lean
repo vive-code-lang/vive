@@ -10,7 +10,7 @@ variable {c : Cursor} {w : C.Views.Worker} {f dst : Frame} {x n : UInt64} {i j :
 private theorem body (h : At c w f i j x n) (live : c.lap.toNat < c.laps.toNat)
     (inside : c.loop.has dst.label) (idx : readWord dst.slots i = some (borrowed c.loop dst.label x))
     (lim : readWord dst.slots j = some n) : At c w dst i j x n :=
-  ⟨h.shape,inside,h.room,fun _ => live,h.remains,h.cache,idx,lim,h.grid⟩
+  ⟨h.shape,inside,h.room,fun _ => live,h.remains,h.cache,idx,lim,h.automatic⟩
 
 private theorem repeatAt (h : At c w f i j x n) (here : f.label ≠ c.loop.head) (tail : c.loop.tail f.label) :
     At c.advance w {f with label := c.loop.head} i j (x+1) n := by
@@ -18,15 +18,15 @@ private theorem repeatAt (h : At c w f i j x n) (here : f.label ≠ c.loop.head)
   have remains := h.remains
   have step_ := Tile.plusOne live
   have next := Tile.plusOne (x := x) (n := n) (by omega)
-  obtain ⟨lap,band⟩ := h.grid.advance live
   refine ⟨h.shape,h.shape.2.1,?_,fun impossible => (impossible rfl).elim,?_,?_,?_,h.limit,?_⟩
-  · simp only [Cursor.advance,lap]
+  · simp only [Cursor.advance]
     omega
-  · simp only [Cursor.advance,lap]
+  · simp only [Cursor.advance]
     omega
   · simp [Cursor.advance,h.cache,UInt64.mul_add]
   · simpa [Cursor.advance,borrowed,tail,h.shape.2.2.1] using h.index
-  · simpa only [Cursor.advance,lap] using band
+  · intro auto
+    exact congrArg (· + 1) (h.automatic auto)
 
 private theorem untouched {vars : Vars} {s t : Slots} {b : Statement} (ok : retains vars b.block i)
     (upd : Update vars s b.block t) : readWord t i = readWord s i := by

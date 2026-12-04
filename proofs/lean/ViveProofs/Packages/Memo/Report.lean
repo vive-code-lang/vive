@@ -26,7 +26,7 @@ theorem reports
     (parsed : Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,hs))
     (imports : imported [combined] = .ok lib)
     (checked : checkPackage (admissionProgram source.program origins edits) lib
-      (packageMemo identity (.ofList previous) refine_) Publication.Snapshot.mk = .ok snap)
+      (packageMemo identity (.ofList previous) refine_) = .ok snap)
     (ordered : Ordered rs lib snap.rows snap.checked) : Report snap.rows product := by
   obtain ⟨_,m,more⟩ := Result.bind_ok run
   cases Except.ok.inj (m.symm.trans merged)
@@ -34,14 +34,12 @@ theorem reports
   cases Except.ok.inj (p.symm.trans parsed)
   obtain ⟨_,i,more⟩ := Result.bind_ok more
   cases Except.ok.inj (i.symm.trans imports)
-  obtain ⟨_,check_,done⟩ := Result.bind_ok more
-  obtain ⟨s,pass,eq⟩ := Publication.snapshot check_
+  obtain ⟨s,pass,done⟩ := Result.bind_ok more
   cases Except.ok.inj (pass.symm.trans checked)
-  rw [←eq] at done
   obtain ⟨_,desc,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
   cases done
-  obtain ⟨_,pub⟩ := Publication.published snap desc (hidden := hidden)
+  obtain ⟨_,pub⟩ := Publication.published checked desc (hidden := hidden)
   refine ⟨pub.names,?_,?_,rfl,rfl⟩
   · dsimp only; rw [List.map_map]; exact List.map_congr_left (fun r m => (ordered.members r m).name)
   · exact List.map_congr_left (fun r m => Prod.ext (ordered.members r m).name rfl)

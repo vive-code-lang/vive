@@ -447,13 +447,18 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
   match op with
   | .fill dst src count =>
     return publish dst (.record (List.replicate count (← liveAt slots src)))
-  | .view dst src off count layout =>
+  | .view dst src off count opening =>
     let parent ← readByteView slots src
     let start := (← readArg slots off).toNat
     let n := (← readArg slots count).toNat
-    let some child := parent.window start (n * layout.size) | return refused
-    if n != 0 && child.start % layout.alignment != 0 then return refused
-    return publish dst (.byteView {child with length := n})
+    if opening.byElement then
+      if start + n > parent.length then return refused
+      let pos := if n == 0 then parent.start else parent.start + start * opening.layout.size
+      return publish dst (.byteView {parent with start := pos, length := n})
+    else
+      let some child := parent.window start (n * opening.layout.size) | return refused
+      if n != 0 && child.start % opening.layout.alignment != 0 then return refused
+      return publish dst (.byteView {child with length := n})
   | .project dst src idx projection =>
     let view ← readByteView slots src
     let i := (← readArg slots idx).toNat

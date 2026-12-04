@@ -20,7 +20,7 @@ abbrev Subview (pr : ObjectShape.Projection) :=
 
 def Inspectable : Op → Prop
   | .fill .. => True
-  | .view _ _ _ _ l => Geometric l
+  | .view _ _ _ _ l => Geometric l.layout
   | .read _ _ _ s | .write _ _ _ s => Printable s
   | .project _ _ _ pr => Printable pr.parent ∧ Subview pr
 
@@ -67,7 +67,7 @@ def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) :
   match op with
   | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
   | .view dst src off count l =>
-    return .window (← h.place dst) (← h.place src) (← h.arg off) (← h.arg count) l.size l.alignment yes no
+    return .window (← h.place dst) (← h.place src) (← h.arg off) (← h.arg count) l.layout.size l.layout.alignment l.byElement yes no
   | .project dst src idx pr =>
     let g := Guard.mk ⟨← h.place src,← h.arg idx⟩ no
     return .project (← h.place dst) g pr.parent.layout.size (block pr.parent).checks pr.offset pr.count yes
