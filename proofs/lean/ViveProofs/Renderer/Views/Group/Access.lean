@@ -9,7 +9,8 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group Optimizer
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} {pc : Nat} {policy : RunPolicy}
-variable (cur : Current im notes policy scope m f start pc s c loc)
+variable {shown : Option (ViewC.Projection.Body cfg f)}
+variable (cur : Current im notes policy scope m f start pc s c loc shown)
 variable (stack : Stack im notes policy scope m f start ks ls)
 
 include stack in
@@ -110,10 +111,11 @@ theorem narrow (hit : plan.fits pc op) : Narrow s op := by
     exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (plan.stored.get.upper_on_visit cur.history.toRaw seen read) (of_decide_eq_true ok))
   · trivial
 
-include cur stack in
+variable (exact_ : Current im notes policy scope m f start pc s c loc)
+include exact_ stack in
 theorem guarded (h : permitted plan pc f.worker.vars op y n cond_ t (f.under loc)) (ran : runOp policy s m op = .ok effect) :
     Follows (.byte cond_ t) f.worker.vars m c y n effect (some ⟨f.worker.params.length,f.worker.vars⟩) :=
-  testedByte cur.storage h.1 h.2.1 h.2.2.1 (fun omitted => positioned cur stack plan (h.2.2.2.1 omitted))
-    (fun omitted => narrow cur plan (h.2.2.2.2 omitted)) ran
+  testedByte exact_.storage h.1 h.2.1 h.2.2.1 (fun omitted => positioned exact_ stack plan (h.2.2.2.1 omitted))
+    (fun omitted => narrow exact_ plan (h.2.2.2.2 omitted)) ran
 
 end ViveProofs.Renderer.Views.Group

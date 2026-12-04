@@ -59,7 +59,8 @@ variable {notes : Core.Typing.Notes} {policy : RunPolicy} {scope : Interleaving.
   {m before : Memory} {f : Native.ViewC.Group.Member p u.definitions} {start s : Slots}
   {pc : Nat} {c : C.Views.Slots} {loc : String} {ks : List Machine.Continuation} {ls : List C.Views.Program.Saved}
 variable (typed : Core.Typing.WellTyped p root notes)
-variable (cur : Current im notes policy scope m f start pc s c loc)
+variable {mode : Option (Native.ViewC.Projection.Body (root := root) .entire f)}
+variable (cur : Current im notes policy scope m f start pc s c loc mode)
   (stack : Stack im notes policy scope m f start ks ls) (bounds : Interleaving.Confined scope before m)
 
 open Hosted (Matched pure_match query_match)
@@ -113,6 +114,7 @@ theorem step (sup : contract v src host) (same : Related im notes policy scope b
     · obtain ⟨next,ran,after_⟩ := localStep typed cur stack bounds site land
       exact pure_match ran (offered (defined after_)) after_
     · cases provided with | call resolved _ _ given =>
+      cases cur.noProjection site
       rw [←named resolved] at site
       cases v with
       | words =>

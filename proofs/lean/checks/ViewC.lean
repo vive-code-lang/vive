@@ -343,3 +343,15 @@ run_cmd
     | throwError "lost the foreign refusal or its borrowed arguments"
   unless out[0]!.data == expected.data && out[1]!.data == #[17,0,0,0,0,0,0,0] do
     throwError "missed a host edit visible on refusal"
+
+run_cmd
+  -- The accumulator can wrap a full word while the final signed
+  -- shift observes its low 32 bits. A second client observes the
+  -- high bits on one exit and needs a full-width object there.
+  let input ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/accumulators.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "accumulate" (profile := some false))
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "observe_high")
+  let unit := a.product.unit
+  let defs := unit.definitions.map (·.replace "uint64_t s4;" "uint32_t s4;")
+  if (Native.ViewC.Group.readGroup a.graph "observe_high" a.header.wrapper.target {unit with definitions := defs}).isOk then
+    throwError "discarded high bits used on the full-word exit"

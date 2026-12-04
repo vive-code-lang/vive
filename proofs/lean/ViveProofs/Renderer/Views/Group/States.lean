@@ -10,6 +10,7 @@ import ViveProofs.Renderer.Views.Group.Preflight
 import ViveProofs.Renderer.Views.Group.Entering
 import ViveProofs.Renderer.Views.Group.Leaving
 import ViveProofs.Renderer.Views.Group.Scalars
+import ViveProofs.Renderer.Views.Projection.Return
 
 /-! Each suspension retains the pure caller slots and their C
     objects. Their backing remains live across worker edits.
@@ -40,8 +41,16 @@ end
 def Received (p : Checked) (q : CheckedProc) (start : Slots) :=
   ∃ args, FrameOccupancy.Composition.Inputs p.records q.decl args ∧ start = entrySlots q args
 
+@[simp] abbrev representedBy {cfg : Fields p root} {f : Member p texts} (mode : Option (ViewC.Projection.Body cfg f)) (s : Slots) :=
+  match mode with
+  | none => s
+  | some _ => Projection.represented f.worker.vars s
+
+def display {cfg : Fields p root} {f : Member p texts} (mode : Option (ViewC.Projection.Body cfg f)) (e : Effect) :=
+  {e with slots := representedBy mode e.slots}
+
 structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
-    (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) : Prop where
+    (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) (mode : Option (ViewC.Projection.Body cfg f) := none) : Prop where
   member : f ∈ im.all
   gates : Allowed (f.under loc) start
   received : Received p f.proc start
@@ -50,8 +59,28 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   history : StagedPath p policy f.proc start pc s
   pins : Loans.Pinned f.worker loc c
   normalized : C.Views.Normalized f.worker.vars c
-  storage : FrameStore f.worker m s c
+  storage : FrameStore f.worker m (representedBy mode s) c
   permits : Within (footprint f.worker.vars c) scope
+
+section
+variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
+variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+
+theorem Current.exitStore (cur : Current im notes policy scope m f start pc s c loc mode) :
+    Projection.ExitStore f.worker m s c := by
+  cases mode with
+  | none => exact Projection.projectStore cur.storage cur.normalized
+  | some _ => exact cur.storage
+
+theorem Current.published (cur : Current im notes policy scope m f start pc s c loc mode) :
+    Projection.Published f.worker m s c :=
+  ⟨cur.storage.size,Projection.shared f.params cur.exitStore⟩
+
+theorem Current.project (cur : Current im notes policy scope m f start pc s c loc) (body : ViewC.Projection.Body cfg f) :
+    Current im notes policy scope m f start pc s c loc (some body) :=
+  {cur with storage := cur.exitStore}
+
+end
 
 inductive Stack (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
     Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
@@ -65,18 +94,18 @@ inductive Stack (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.
 
 inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (initial : Memory) : Machine.Next → C.Views.Program.Next → Prop where
-  | next (cur : Current im notes policy scope m f start pc s c loc)
+  | next (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨loc,c,m.regions⟩ ls)
-  | inside (cur : Current im notes policy scope m f start pc s c loc)
+  | inside (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : CountedLoop.Tracked cursor f.worker ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.inside f.worker ⟨loc,c,m.regions⟩ cursor ls)
-  | comparing (cur : Current im notes policy scope m f start pc s c loc)
+  | comparing (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : Scan.Tracked f.worker ls cursor physical ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.comparing f.worker physical cursor ls)
-  | painting (cur : Current im notes policy scope m f start pc s c loc)
+  | painting (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : Paint.Tracked f.worker cursor physical ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.painting f.worker physical cursor ls)
@@ -84,7 +113,7 @@ inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
       (final : Related im notes policy scope initial next (C.Views.Program.last w f place lo dst ls)) :
       Related im notes policy scope initial (.next a ks m) (.writing w f place lo dst ls)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit ok) s)
-      (st : FrameStore im.definition.worker m s c) (edits : Confined scope initial m) :
+      (st : Projection.Published im.definition.worker m s c) (edits : Confined scope initial m) :
       Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
 
 variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} {m next : Memory} {scope : Addresses}
