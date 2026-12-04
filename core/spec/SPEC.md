@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.366 / contract 379.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `37f4eb6750698e0848f5ca80b384da944eb902af`.
+> **Paired edition 0.1-draft.367 / contract 380.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6e1f0f94faa13a1d261fbf933ea8284af358f207`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1277,6 +1277,8 @@ A shared reference or typed-slice result slot can append `@origin` or `@left|rig
 
 An anchored product has a private representation. An anchored variant permits public case inspection while retaining construction in the declaring module. The anchor names a storable referent, a direct `slice<T>` of a storable element type, or a byte descriptor (`bytes` or `mutbytes`). The anchored product itself cannot be a resource or opaque host type. Its referent may be a resource. The exact-view and placement rules are specified in [VC-005](#vc-005); the marker alone stores no reference and grants no host authority. An anchored record requires one exact view. A paired record requires its ordered pair of exact views under `@left&right`. An origin union cannot replace either dependency. The mutually exclusive `paired` marker names two distinct single-view scoped fields and follows the private, unexposed-field restrictions in VC-005. The owning-host returned-loan boundary still requires its one shared receiver.
 
+When opening a product or variant containing a position, the original anchor descriptor must be live at its recorded place, including any projected field. Every name for one physical place is subject to its live loans. This applies when a worker is rechecked after placement or specialization. [Selected source typing](../../proofs/lean/ViveProofs/Typing/Producer/IssuedProjection.lean)
+
 The two members of a private `paired` position may each be anchored to an immutable typed slice descriptor. Each member names its original slot, in its declared role. An equal or overlapping sibling descriptor cannot stand in for it, and either descriptor remains live on both outcomes while the position depends on it. The record stores its ordinary fields only. Generic slice join uses this rule to return a borrowed item from either the row or the separator while its pending slot retains both descriptors. [Executable example](../bench/slice-join/scopes.vive)
 
 | Typed-storage family | Source operations and responsibility |
@@ -1769,6 +1771,8 @@ A public declaration tells a caller what to supply and which places it will reco
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
 Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. `numeric` records the signedness and endpoint constraints that specialization requires. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
+
+Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. [Final record catalogue](../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean)
 
 A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.
 
@@ -3408,10 +3412,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/37f4eb6750698e0848f5ca80b384da944eb902af/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/6e1f0f94faa13a1d261fbf933ea8284af358f207/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 37f4eb6750698e0848f5ca80b384da944eb902af:core/Vive/Core/Check.lean
+git show 6e1f0f94faa13a1d261fbf933ea8284af358f207:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

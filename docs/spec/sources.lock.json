@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "37f4eb6750698e0848f5ca80b384da944eb902af",
+  "reviewed_commit": "6e1f0f94faa13a1d261fbf933ea8284af358f207",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18404,7 +18404,157 @@
     },
     {
       "path": "core/Vive/Surface/Package/Slots.lean"
+    },
+    {
+      "path": "core/Vive/C/Resources/Sites/Dispatch.lean"
+    },
+    {
+      "path": "core/Vive/C/Resources/Sites/Location.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Parser/Pthreads/Source.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Parser/Pthreads/Syntax.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Parser/Pthreads/Verify.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Abort.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Account.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Accounting.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Cases.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Pending.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Process.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Realize.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Join/Wait.lean"
+    },
+    {
+      "path": "core/Vive/C/Service/Body/Scheduling/Threads/Source.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Rectangle/Check.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Rectangle/Model.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Rectangle/Order.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Rectangle/Parser.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Rectangle/Rule.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Rectangle/Symbols.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Rectangle/Syntax.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Entry.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Origins.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Path.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Retirement.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Serial.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Settlement.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Coverage/Releases.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Rendered/Releases/Inspect.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Rendered/Releases/Methods.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Service/Worker/Targets/Joins.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Service/Worker/Threads/Join.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/Flow/Places.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/PlaceKeys.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/PlaceLoans/Paths.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/PlaceLoans/Regions.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ObjectC/Group/Singles.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/Resources/Sites/Packet.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/Resources/Sites/Profiles.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/Resources/Sites/Source.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ViewC/Group/Rectangle.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ViewC/Iteration/Capture.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Separator/Fields.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Separator/Finish.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Separator/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Separator/Parts.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Separator/Plan.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Separator/Probe.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Separator/Walk.lean"
+    },
+    {
+      "path": "core/Vive/IEEE/Ambient/Reduction/Translation.lean"
     }
   ],
-  "review_reason": "Review child confinement, writable takes, aggregate ABI slots, projected calls, emitted providers and ordered set algebra"
+  "review_reason": "Review selected source typing, actual descriptor homes, final package layouts, emitted release and mutable B-tree traversal"
 }
