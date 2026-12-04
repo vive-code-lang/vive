@@ -22,7 +22,7 @@ private theorem visitRight (lhs : Renderer.Test get a false) :
   cases b.eval get <;> simp [C.Scalar.truth]
   split <;> simp_all
 
-private theorem matchByte {t u : Transfer} (ops : t.toOperands = u.toOperands)
+theorem matchByte {t u : Transfer} (ops : t.toOperands = u.toOperands)
     (dest : t.success = u.success) (refuses : a.isSome → t.failure = u.failure)
     (guard_ : removedByte a t b) (low : Renderer.Test (lookup vars s) (checkedByte t) true) :
     access vars a t s m = access vars b u s m := by
