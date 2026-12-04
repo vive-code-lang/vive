@@ -164,11 +164,11 @@ private def observations (c : Resources.Certificate text built name key) : Claim
   let attrs := match c.protocol with
     | .error e => [("protocolUnsupported",encode e),("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.compiled_iff")]
     | .ok _ =>
-      let exact_ := if c.ordered then [
-        ("behaviorTheorem",encode "ViveProofs.Expressions.Behavior.Owned.ordered"),
-        ("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.ordered_iff")] else if c.inert then [
+      let exact_ := if c.inert then [
         ("behaviorTheorem",encode "ViveProofs.Expressions.Behavior.Owned.guarantee"),
-        ("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
+        ("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else if c.ordered then [
+        ("behaviorTheorem",encode "ViveProofs.Expressions.Behavior.Owned.ordered"),
+        ("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.ordered_iff")] else []
       [("protocolTheorem",encode "ViveProofs.Expressions.Resources.Protocol.compiled_iff"),
        ("requestTheorem",encode "ViveProofs.Expressions.Resources.Requests.issued_iff"),
        ("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.history_iff"),
