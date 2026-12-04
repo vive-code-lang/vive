@@ -26,9 +26,12 @@ theorem instruction (words : (line : Line).words = "call" :: target :: args)
   have h := append (p := p) (callee := target) (args := args) (by exact words) ok
   exact h
 
-def Installed (p : Proc) (line : Line) (op target : String) (args : List String) (body : Array Line) :=
+def Attached (p : Proc) (line : Line) (op target : String) (args : List String) (row : Line) :=
   ∃ gs ps, Groups (before args) gs ∧ Limits ((inputs p gs).map Prod.fst) op ps ∧
-    ∃ row ∈ body, Staged p.body.size {line with effectLimit := some ps} target gs row
+    Staged p.body.size {line with effectLimit := some ps} target gs row
+
+def Installed (p : Proc) (line : Line) (op target : String) (args : List String) (code : Array Line) :=
+  ∃ row, Placement p.body.size code row ∧ Attached p line op target args row
 
 private theorem excluded (h : (op : String).startsWith "call.permit[") (shape : op :: xs = w :: ys)
     (no : w.toList.take 12 ≠ "call.permit[".toList) : False := by
@@ -57,10 +60,10 @@ theorem installed (words : (line : Line).words = op :: target :: args) (perm : o
   rw [restricted words perm] at ok
   obtain ⟨ps,read,ok⟩ := Result.bind_ok ok
   obtain ⟨gs,g,limits⟩ := policy_iff.mp read
-  obtain ⟨xs,x,staged⟩ := instruction (target := target) (args := args) rfl ok
+  obtain ⟨xs,x,row,pos,staged⟩ := instruction (target := target) (args := args) rfl ok
   have eq := Except.ok.inj ((groups_iff.mpr x).symm.trans (groups_iff.mpr g))
   subst xs
-  exact ⟨gs,ps,g,limits,staged⟩
+  exact ⟨row,pos,gs,ps,g,limits,staged⟩
 
 private theorem unmarked (st : Vive.Source.statement ws = (none,body)) : ws = body := by
   cases Body.statement_iff.mp st <;> rfl
@@ -98,19 +101,26 @@ theorem line (words : (Vive.Source.statement (row : Line).words).2 = op :: targe
 
 /-- Type inference, the permit and the emitted call agree on
     the order of the input slots. -/
-theorem Installed.bindings (h : Installed p source op target args code) :
-    ∃ gs ps row, Groups (before args) gs ∧
+def Aligned (p : Proc) (source : Line) (op target : String) (args : List String) (row : Line) :=
+    ∃ gs ps, Groups (before args) gs ∧
       (∀ caller : Vive.Frontend.Layouts.Caller, caller.calls (op :: target :: before args) = [(target,bundle gs)]) ∧
       (∀ permit ∈ ps, Selected (inputs p gs) op permit) ∧
-      row ∈ code ∧ row.location = source.location ∧ row.effectLimit = some ps ∧
+      row.location = source.location ∧ row.effectLimit = some ps ∧
       ∃ rest, row.words = "call" :: target :: rest ∧
-        (Vive.Source.Call.parse (before rest)).operands.getD (formals p) = (inputs p gs).map (actual target p.body.size) := by
-  obtain ⟨gs,ps,groups,ls,row,m,location,policy,rest,words,same⟩ := h
-  refine ⟨gs,ps,row,groups,?_,selected ls,m,location,policy,rest,words,?_⟩
+        (Vive.Source.Call.parse (before rest)).operands.getD (formals p) = (inputs p gs).map (actual target p.body.size)
+
+theorem Attached.bindings (h : Attached p source op target args row) : Aligned p source op target args row := by
+  obtain ⟨gs,ps,groups,ls,location,policy,rest,words,same⟩ := h
+  refine ⟨gs,ps,groups,?_,selected ls,location,policy,rest,words,?_⟩
   · obtain ⟨body,enc,_⟩ := ls
     have mode := (Bool.and_eq_true_iff.mp ((Permissions.encloses _).mpr ⟨body,enc⟩)).1
     exact fun caller => Layouts.Rules.direct (Layouts.directCall_iff.mp (by simp [Vive.Source.Call.direct,mode]))
       caller ⟨gs,groups,rfl⟩
   · rw [same,applied]
+
+theorem Installed.bindings (h : Installed p source op target args code) :
+    ∃ row, Placement p.body.size code row ∧ Aligned p source op target args row := by
+  obtain ⟨row,pos,info⟩ := h
+  exact ⟨row,pos,info.bindings⟩
 
 end ViveProofs.CoreSyntax.Call.Forwarding

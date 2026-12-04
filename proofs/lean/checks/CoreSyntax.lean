@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -20,10 +21,30 @@ run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
   let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let siblings := "../../core/spec/examples/storage-live-sibling-view.vive"
+  let worker ← IO.FS.readFile siblings
+  discard <| IO.ofExcept (pair.read siblings worker)
+  if (pair.read siblings (worker.replace "slice.view view left ?" "slice.view 0 left ?")).isOk then
+    throwError "accepted a numeric destination for slice.view"
   let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
   discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
   let tables ← source tableFile
   for d in tables.declarations do discard <| IO.ofExcept (pair.storage.readTable d)
+  let sourceTemplate := "static for (name, bits, cell) in [
+  (small, 8, \"a b\"), (wide, 16, 4)
+]
+  table labels_{name} u{bits}
+    cell
+  end
+  private fn mask_{name}(edit sample)
+    sample &= 7
+  map apply_{name} u8 u16le mask_{name}"
+  discard <| IO.ofExcept (pair.read "tables" sourceTemplate)
+  unless @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" sourceTemplate) do
+    throwError "the emitted storage declarations must derive on the same trees as their templates"
+  let missing := sourceTemplate.replace "16, 4" "16, missing"
+  if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
+    throwError "the second substitution produces a table entry outside the Core grammar"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)
@@ -32,6 +53,21 @@ run_cmd
   let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
   if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
+  let orders := "../../core/std/byte_layouts.vive"
+  discard <| IO.ofExcept (pair.read orders (← IO.FS.readFile orders))
+  let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
+  let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
+  if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"
+  unless decide (CoreSyntax.Ebnf.StorageCall.Schema reference.rules) do
+    throwError "typed window indices must match the maintained grammar"
+  for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
+               "match call find_x row.pair.first else refuse with Missing -> none | Present x -> yes",
+               "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do
+    unless decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) do
+      throwError "missing typed call '{call}'"
+  for call in ["call visit input [ pos , n ] ?", "ranges.call visit xs 0 a b else fail"] do
+    if decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) then
+      throwError "accepted malformed typed call '{call}'"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   let modules ← IO.ofExcept destination.modules
   let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2

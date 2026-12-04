@@ -20,21 +20,22 @@ abbrev Answer := Result (Option Response)
 def fuel := 100000
 def diagnostic := s!"execution has not returned after {fuel} steps"
 
-private def finish (q : CheckedProc) : Result Launch.Stock → Answer
-  | .ok (.returned stop h b,w) => (Wrapper.expected true (Launch.encode q (Reference.Scheduler.report stop h b w))).map some
+private def finish (mode : Bool) (q : CheckedProc) : Result Launch.Stock → Answer
+  | .ok (.returned stop h b,w) => (Wrapper.expected mode (Launch.encode q (Reference.Scheduler.report stop h b w))).map some
   | .ok _ => .ok none
   | .error why => .error why
 
-def source (g : Checked) (cfg : RunOptions) : Answer :=
+def source (g : Checked) (cfg : RunOptions) (mode := true) : Answer :=
   match entry g.declineAssembly with
   | .error why => .error why
-  | .ok (q,grants) => finish q (Wrapper.stock g.declineAssembly q grants cfg)
+  | .ok (q,grants) => finish mode q (Wrapper.stock g.declineAssembly q grants cfg)
 
-def Public (text : Result String) : Option Response → Prop
+def Public (text : Result String) (out : Option Response) (mode := true) : Prop :=
+  match out with
   | none => text = .error diagnostic
-  | some out => Wrapper.expected true text = .ok out
+  | some out => Wrapper.expected mode text = .ok out
 
-private theorem got (ok : finish q raw = .ok out) : Public (Launch.report q raw) out := by
+private theorem got (ok : finish mode q raw = .ok out) : Public (Launch.report q raw) out mode := by
   cases raw with
   | error why => cases ok
   | ok state =>
@@ -42,12 +43,12 @@ private theorem got (ok : finish q raw = .ok out) : Public (Launch.report q raw)
     cases t
     case active | joining => cases ok; rfl
     case returned stop h b =>
-      change (Wrapper.expected true (Launch.report q (.ok (.returned stop h b,w)))).map some = .ok out at ok
-      cases result : Wrapper.expected true (Launch.report q (.ok (.returned stop h b,w))) <;>
+      change (Wrapper.expected mode (Launch.report q (.ok (.returned stop h b,w)))).map some = .ok out at ok
+      cases result : Wrapper.expected mode (Launch.report q (.ok (.returned stop h b,w))) <;>
         simp only [result,Except.map] at ok <;> cases ok
       exact result
 
-theorem public (seen : source g cfg = .ok out) : Public (run g cfg) out := by
+theorem public (seen : source g cfg mode = .ok out) : Public (run g cfg) out mode := by
   unfold source at seen
   split at seen
   · cases seen
@@ -56,7 +57,7 @@ theorem public (seen : source g cfg = .ok out) : Public (run g cfg) out := by
     exact got seen
 
 theorem complete (term : Wrapper.completed g cfg = some info) :
-    source g cfg = (Wrapper.expected true info.text).map some := by
+    source g cfg mode = (Wrapper.expected mode info.text).map some := by
   unfold source Wrapper.completed at *
   split at term
   · contradiction
@@ -68,15 +69,15 @@ theorem complete (term : Wrapper.completed g cfg = some info) :
     · cases term; rfl
     · contradiction
 
-def cases (g : Checked) (s : Domain) (done : Continue s (source g) f) : Build s f :=
+def cases (g : Checked) (mode : Bool) (s : Domain) (done : Continue s (fun cfg => source g cfg mode) f) : Build s f :=
   match found : entry g.declineAssembly with
   | .error why => done s (.error why) (fun _ h => h) (fun _ _ => by simp only [source,found])
   | .ok (q,grants) =>
     let start := Wrapper.initial g.declineAssembly q grants
     Launch.trace g.declineAssembly 0 fuel start.1 start.2 s fun t raw sub valid =>
-      done t (finish q raw) sub (fun cfg ok => by
+      done t (finish mode q raw) sub (fun cfg ok => by
         simp only [source,found]
-        exact congrArg (finish q) (valid cfg ok))
+        exact congrArg (finish mode q) (valid cfg ok))
 
 def publish (main : C.Service.Wrapper) (d : Driver α) (state : Option α) : Answer := do
   let some s := state | throw "C worker reached an unsupported operation, undefined access or missing function"

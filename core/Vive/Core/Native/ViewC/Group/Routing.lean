@@ -79,13 +79,32 @@ instance : Decidable (window vars i x y) := by unfold window; split <;> infer_in
 def tests (a : Argument) (b : Route) :=
   if a.window.any Prod.snd then b.window.elim [] C.Views.Call.Window.tests else []
 
-variable {p : Checked} {texts : List String} (caller callee : Member p texts)
+/-- The public parts of a call destination. Its formal parameters
+    belong either to an ordinary worker or to a parsed native adapter. -/
+structure Endpoint (p : Checked) where
+  key : Key
+  proc : CheckedProc
+  found : p.findProc? key.1 = some proc
+  gates : Gates
+  params : Vars
+  locals : Vars
+  arity : proc.decl.args.length = params.length
+
+abbrev Endpoint.vars (g : Endpoint p) := g.params ++ g.locals
+
+abbrev Member.endpoint (f : Member p texts) : Endpoint p :=
+  ⟨f.key, f.proc, f.found, f.gates, f.worker.params, f.worker.locals, by
+    simpa using congrArg List.length f.layout.2.1⟩
+
+instance : CoeHead (Member p texts) (Endpoint p) := ⟨Member.endpoint⟩
+
+variable {p : Checked} {texts : List String} (caller : Member p texts) (callee : Endpoint p)
 
 abbrev Binding (j : Nat) (a : Argument) (r : Route) :=
   r.slot = a.slot ∧ r.writes = a.writes ∧ a.slot < caller.worker.vars.length ∧
     (a.writes = false → (callee.proc.decl.args[j]?).any (·.live)) ∧
-    (editable callee.worker.params j → editable caller.worker.vars a.slot) ∧
-    (a.writes → editable caller.worker.vars a.slot → editable callee.worker.params j) ∧
+    (editable callee.params j → editable caller.worker.vars a.slot) ∧
+    (a.writes → editable caller.worker.vars a.slot → editable callee.params j) ∧
     window caller.worker.vars a.slot a.window r.window
 
 abbrev Connects (plan : List Argument) (routes : List Route) :=
@@ -97,10 +116,10 @@ private def sourceTypes (f : Member p texts) (i : Nat) : Result Ty :=
   | some s => .ok s.ty
   | none => .error "missing source slot"
 
-private def values (f : Member p texts) :=
-  f.worker.params.zipIdx.filterMap fun (v,i) => if v.mode.pointer then none else some i
+private def values (f : Endpoint p) :=
+  f.params.zipIdx.filterMap fun (v,i) => if v.mode.pointer then none else some i
 
-def required (callee : Member p texts) (xs : List Nat) (plan : List Argument) :=
+def required (callee : Endpoint p) (xs : List Nat) (plan : List Argument) :=
   (Transfers.demands xs plan).map (callee.key.1,·)
 
 structure Bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) where
@@ -111,7 +130,7 @@ structure Bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat
   layout : Transfers.Layout xs ws plan
   retention : Transfers.Retention p (required callee xs plan)
   routes : List Route
-  placed : site.routes caller.worker.vars callee.worker.params = some routes
+  placed : site.routes caller.worker.vars callee.params = some routes
   binds : Connects caller callee plan routes
   guards : site.tests = (plan.zip routes).flatMap fun (a,r) => tests a r
   yes : C.Views.Control.Attached caller.worker site.yes y
@@ -129,7 +148,7 @@ def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
   match made : arguments (sourceTypes caller) (values callee) callee.proc.decl.args xs ws with
   | .error why => .error why
   | .ok plan =>
-    match placed : site.routes caller.worker.vars callee.worker.params with
+    match placed : site.routes caller.worker.vars callee.params with
     | none => throw "cannot resolve C arguments"
     | some routes =>
       let ⟨binds⟩ ← require (Connects caller callee plan routes) "different C arguments or passing modes"

@@ -55,18 +55,18 @@ theorem checked_inference (ok : checkBindings p mode finish imports memo exclude
     (chosen : prepareBindings p mode imports memo excludes = .ok unit) :
     ∃ safety visits table, Safety unit safety visits ∧
       Requirements.infer safety visits imports.requirements = .ok table ∧
-      finish unit.sourceScope unit.sourceMethods unit.checked (fun _ => unit.project table) unit.rows unit.slices = result := by
+      finish unit (if specializes unit.checked then some safety else none) table = result := by
   obtain ⟨_,prepared,run⟩ := Result.bind_ok ok
   cases Except.ok.inj (prepared.symm.trans chosen)
   obtain ⟨_,_,run⟩ := Result.bind_ok run
-  let final := fun (safety : Checked) (visits : List ProcInstance) => do
+  let final := fun (safety : Checked) (visits : List ProcInstance) (selected : Option Checked) => do
     let requirements ← Requirements.infer safety visits imports.requirements
     checkTables unit.checked
     Capabilities.check unit.checked
-    return finish unit.sourceScope unit.sourceMethods unit.checked (fun _ => unit.project requirements) unit.rows unit.slices
-  have close safety visits (got : final safety visits = .ok result) :
+    return finish unit selected requirements
+  have close safety visits selected (got : final safety visits selected = .ok result) :
       ∃ table, Requirements.infer safety visits imports.requirements = .ok table ∧
-        finish unit.sourceScope unit.sourceMethods unit.checked (fun _ => unit.project table) unit.rows unit.slices = result := by
+        finish unit selected table = result := by
     obtain ⟨table,hit,go⟩ := Result.bind_ok got
     obtain ⟨_,_,go⟩ := Result.bind_ok go
     obtain ⟨_,_,eq⟩ := Result.bind_ok go
@@ -78,14 +78,14 @@ theorem checked_inference (ok : checkBindings p mode finish imports memo exclude
     obtain ⟨⟨safety,visits,sources⟩,here,run⟩ := Result.bind_ok run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨table,infer_,last⟩ := close safety visits run
-    exact ⟨_,_,table,⟨xs,methods,by simp only [specializes,active,if_true]; exact ⟨_,here⟩⟩,infer_,last⟩
+    obtain ⟨table,infer_,last⟩ := close safety visits (some safety) run
+    exact ⟨_,_,table,⟨xs,methods,by simp only [specializes,active,if_true]; exact ⟨_,here⟩⟩,infer_,by simpa [specializes,active] using last⟩
   simp only [active,if_false,pure_bind] at run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   obtain ⟨xs,methods,run⟩ := Result.bind_ok run
-  obtain ⟨table,infer_,last⟩ := close unit.checked xs run
-  exact ⟨unit.checked,xs,table,⟨xs,methods,by simp [specializes,active]⟩,infer_,last⟩
+  obtain ⟨table,infer_,last⟩ := close unit.checked xs none run
+  exact ⟨unit.checked,xs,table,⟨xs,methods,by simp [specializes,active]⟩,infer_,by simpa [specializes,active] using last⟩
 
 def Authorized (p : Checked) (visits : List ProcInstance) (seed : List Requirements.Fact) :=
   ∃ table, Requirements.infer p visits seed = .ok table ∧

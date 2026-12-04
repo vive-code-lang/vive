@@ -114,18 +114,18 @@ theorem eval_limit (hx : Eval get x t b) (h : k ≤ 64) :
   rw [convert_id (convert_range .u64 b), convert_id (u64_literal h), u64_convert]
   simp
 
-theorem eval_lower (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange r bound) :
+theorem eval_lower (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange target bound) :
     Test get (.binary .lt (.cast .wide x) (constant bound)) (a < bound) := by
-  have lit := eval_constant (get := get) (Int.le_trans (range_limits r).1 h.1)
-    (Int.le_trans h.2 (range_limits r).2)
+  have lit := eval_constant (get := get) (Int.le_trans (range_limits target).1 h.1)
+    (Int.le_trans h.2 (range_limits target).2)
   unfold Test
   rw [eval_binary .lt (eval_cast_eq hx (fit_wide ha)) lit]
   simp [binary, common_wide, convert_id (fit_wide ha), convert_id (fit_wide h)]
 
-theorem eval_upper (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange r bound) :
+theorem eval_upper (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange target bound) :
     Test get (.binary .gt (.cast .wide x) (constant bound)) (bound < a) := by
-  have lit := eval_constant (get := get) (Int.le_trans (range_limits r).1 h.1)
-    (Int.le_trans h.2 (range_limits r).2)
+  have lit := eval_constant (get := get) (Int.le_trans (range_limits target).1 h.1)
+    (Int.le_trans h.2 (range_limits target).2)
   unfold Test
   rw [eval_binary .gt (eval_cast_eq hx (fit_wide ha)) lit]
   simp [binary, common_wide, convert_id (fit_wide ha), convert_id (fit_wide h)]

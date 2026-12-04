@@ -36,6 +36,13 @@ theorem applicable_shape (h : Shape g op) : Applicable g op := by
   obtain ⟨d,at_,app⟩ := h
   exact ⟨d,at_,app.2.1⟩
 
+theorem Links.applicable {pc : Nat} (links : Links p q c) (sent : Issued q c t)
+    (fetch : q.code[pc]? = some (.step op y n)) : Applicable (env p q.decl plan) op := by
+  rcases sent.resolved (links.operands plan) fetch with types | pending
+  · exact applicable_shape types.1
+  unfold Check.OperandScope.Deferred at pending
+  split at pending <;> first | contradiction | exact ⟨trivial,trivial⟩
+
 theorem found_mem {d : Proc} (lookup : Check.findProc raw name = .ok d) : d ∈ raw.procs := by
   unfold Check.findProc at lookup
   cases hit : findDecl? raw.procs Proc.name name <;> rw [hit] at lookup <;> try contradiction

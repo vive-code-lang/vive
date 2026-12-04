@@ -20,7 +20,7 @@ def neededType (e : Emitter) : Op → Option Ty
   | .fill d .. | .read d .. | .write _ _ d _ => some ((types e).ty d)
 
 def Same (s : ObjectShape) : Op → Prop
-  | .view _ _ _ _ l => s.layout = l
+  | .view _ _ _ _ l => s.layout = l.layout
   | .project _ _ _ pr => s = pr.parent
   | .read _ _ _ t | .write _ _ _ t => s = t
   | .fill _ _ n => match s with | .array m _ => n = m | _ => False

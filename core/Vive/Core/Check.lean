@@ -145,7 +145,7 @@ def MethodTable.preparesInstances (methods : MethodTable) : Bool :=
   methods.any fun (_, b) => b.hasDefault || !b.receivers.isEmpty || !b.families.isEmpty
 
 def Admission.checkBindings (p : Program) (rechecking : Bool)
-    (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → List Admission.Row → List SliceInterface → α)
+    (finish : Admission.Prepared → Option Checked → Requirements.Table → α)
     (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none)
     (excludedFaults : Std.HashSet String := {}) : Result α := do
   let unit ← Admission.prepareBindings p rechecking imports memo excludedFaults
@@ -167,26 +167,36 @@ def Admission.checkBindings (p : Program) (rechecking : Bool)
   let requirements ← Requirements.infer safety instances imports.requirements
   checkTables checked
   Capabilities.check checked
-  return finish unit.sourceScope unit.sourceMethods checked (fun () => unit.project requirements) unit.rows unit.slices
+  return finish unit (if specialized then some safety else none) requirements
+
+/-- Local bodies retain their source names. The selected graph, when
+    needed for safety, includes concrete instances across dependencies. -/
+structure Admission.Snapshot where
+  checked : Checked
+  selected : Option Checked
+  requirements : Requirements.Table
+  rows : List Admission.Row
+  slices : List SliceInterface
 
 /-- Package admission checks local bodies against independently admitted dependencies.
     Global method selection and requirement discharge still see the linked declarations. -/
-def checkPackage (p : Program) (imports : Admission.Imports) (memo : Admission.Memo)
-    (finish : Checked → Requirements.Table → List Admission.Row → List SliceInterface → α) : Result α :=
-  Admission.checkBindings p false (fun _ _ checked rows localRows slices => finish checked (rows ()) localRows slices) imports (some memo)
+def checkPackage (p : Program) (imports : Admission.Imports) (memo : Admission.Memo) : Result Admission.Snapshot :=
+  Admission.checkBindings p false (fun unit selected table =>
+    ⟨unit.checked, selected, unit.project table, unit.rows, unit.slices⟩) imports (some memo)
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/
 def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
-  Admission.checkBindings p false fun scope methods checked _ _ _ => finish scope methods checked
+  Admission.checkBindings p false fun unit _ _ => finish unit.sourceScope unit.sourceMethods unit.checked
 
 /-- Declaration tools receive the requirements inferred during the same admission. -/
 def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
-    Result α := Admission.checkBindings p false fun scope methods checked rows _ _ => finish scope methods checked (rows ())
+    Result α := Admission.checkBindings p false fun unit _ table =>
+      finish unit.sourceScope unit.sourceMethods unit.checked (unit.project table)
 
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/
 def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  Admission.checkBindings image.program true (fun _ _ checked _ _ _ => checked) (excludedFaults := image.excludedFaults)
+  Admission.checkBindings image.program true (fun unit _ _ => unit.checked) (excludedFaults := image.excludedFaults)
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

@@ -1,0 +1,29 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Resources.Values
+import Vive.Core.Reference.Primitive
+
+/-! A represented resource retains the source member's value
+and type at each declaration ordinal. Every owner has an issued
+identity and a complete initialized word array. -/
+namespace ViveProofs.ABI.Resources
+
+open Vive.C.Resources
+open Vive.Core.Reference (Value)
+
+structure Entry where
+  ty : Shape
+  item : Payload
+  value : Value
+
+inductive Represents : Shape → Payload → Value → Prop where
+  | word : Represents .word (.word n) (.word n)
+  | owner {id : Nat} {xs : Array UInt64} (fit : xs.size.toUInt64.toNat = xs.size) :
+      Represents .owner (.owner ⟨some id,xs.map some⟩) (.owner id xs)
+  | product (xs : List Entry) (all : ∀ e ∈ xs, Represents e.ty e.item e.value) :
+      Represents (.product (.ofList (xs.map Entry.ty))) (.pack (xs.map Entry.item)) (.record (xs.map Entry.value))
+  | array (xs : List Entry) (each : ∀ e ∈ xs,e.ty = elem) (all : ∀ e ∈ xs, Represents e.ty e.item e.value) :
+      Represents (.array xs.length elem) (.pack (xs.map Entry.item)) (.record (xs.map Entry.value))
+
+def Performs (t : Shape) (x : Payload) := t.plan.run x = some (x.cleared,x.trace)
+
+end ViveProofs.ABI.Resources

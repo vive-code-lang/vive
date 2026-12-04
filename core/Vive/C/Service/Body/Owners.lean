@@ -60,7 +60,8 @@ private def perform (a : Active) (i dest : Nat) (size : UInt64) (kind : Allocati
   if kind == .grow then return a.jump (← grow w f dest size.toNat) yes
   if row.next.toNat == 2^64-1 then return a.jump w no
   let b ← fresh kind f w size.toNat
-  let allocated ← insert w f dest b (some (row.bank,row.next))
+  let stamp := if f.fn.catalog.observed then some (row.bank,row.next) else none
+  let allocated ← insert w f dest b stamp
   let issued ← setBank allocated f i {row with next := row.next+1}
   return a.jump issued yes
 

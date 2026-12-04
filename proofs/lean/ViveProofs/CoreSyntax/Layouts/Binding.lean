@@ -43,18 +43,26 @@ theorem Command.fault (h : Command a b) : b = ["fault"] ↔ a = ["fault"] := by
     · rintro rfl; cases y; exact (not_fault known).elim
     · rintro rfl; cases x; exact (not_fault known).elim
 
+theorem idle (no : ¬Calling op) : Vive.Frontend.Layouts.bindInputs frames names op ws = .ok ws := by
+  have direct : ¬ Vive.Source.Call.direct op := fun h => no (.inl (directCall_iff.mp h))
+  unfold Vive.Frontend.Layouts.bindInputs
+  simp only [if_neg direct,pure_bind]
+  split
+  case h_4 => rfl
+  all_goals exact (no (.inr (by simp))).elim
+
 theorem bind_command (h : bindWords frames names words = .ok out) : Command words out := by
   unfold bindWords at h
   cases words with
   | nil => cases h; exact .inl rfl
   | cons w ws =>
-    dsimp only at h
-    split at h
-    · rename_i known
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      cases h
-      exact .inr ⟨w,by simpa [Calling,directCall_iff] using known,rfl,rfl⟩
-    · cases h; exact .inl rfl
+    obtain ⟨_,inputs,h⟩ := Result.bind_ok h
+    cases h
+    by_cases known : Calling w
+    · exact .inr ⟨w,known,rfl,rfl⟩
+    · rw [idle known] at inputs
+      cases inputs
+      exact .inl rfl
 
 def attach (label : Option String) (words : List String) := (label.map (· ++ ":")).toList ++ words
 

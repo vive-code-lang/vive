@@ -13,8 +13,8 @@ import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
-import ViveProofs.CoreSyntax.Call.Installation
-import ViveProofs.CoreSyntax.Physical.Bytes.CallLine
+import ViveProofs.CoreSyntax.Linked.FileWorker
+import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -26,6 +26,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -169,6 +170,9 @@ clause in the same interval. `Grant.positions` locates the header
 and grant before the first end marker. `Diagnostics.Captured.restored_grants`
 applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
+`Layouts.Cuts.region_iff` expands each frame at its actual position
+inside the operand cut. `fork_iff`, `dispatch_iff`, `parallel_iff` and
+`taildispatch` preserve callee and exit names outside those cuts.
 `Layouts.Cuts.direct_iff` and `Layouts.Rules.direct` give the same
 grouped operands and inferred call constraints to ordinary, isolated,
 restricted and tail calls. `Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every
@@ -192,6 +196,23 @@ literals, types and resolved instruction of each documented System form.
 `Ebnf.SystemRules.form_iff` gives its exact lexical alternatives, including
 bounded decimal bank operands and decimal/hexadecimal word operands.
 `SystemRules.resolved_iff` combines that derivation with the typed reader.
+
+`Ebnf.StorageProc.Link.procedure_iff` relates the physical header
+and ordered directive and instruction rows to the complete typed
+procedure. `Link.written` derives `storage-proc` using the clause
+vocabulary. `Represented` keeps each physical word’s spelling as
+terminals, including punctuation inside a word and multiword
+signature clauses. `Reference.readStorageProcedure` recognizes a
+header and body. `Composition.ProcedureBlock.original` obtains
+those rows and the closing marker directly from a source interval.
+
+`StorageOp.Form` assigns lexical roles to each typed value instruction.
+`Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
+`storage-value` production in the linked grammar. `Link.single` covers
+each operand category, including dotted places, byte extents, signed
+literals and static widths. `Reference.readStorageValue` returns both
+a matching family and the corresponding derivation.
+
 `Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
 production to successful physical lowering in a scope of ordinary
 slot names. `LibraryRule.resolved` derives the maintained `instruction`
@@ -238,7 +259,15 @@ private places for writebacks, and `policy` gives the original root of
 each resulting permit. `Forwarding.line` proves that the accepted statement
 emits the specified limit on a call at the same location. `Installed.bindings`
 relates the selected policy to the input order in both the type constraints
-and the actual emitted instruction.
+and the actual emitted instruction. `Linked.fromFiles_policy` yields the
+assigned PC in the worker supplied to configuration. Its `PolicySite`
+records the same source address and each operand after frame expansion,
+byte-layout resolution, and scalar staging. `PolicySite.read` and
+`policy_eq` tie the selected limit to the metadata at that PC.
+`Linked.fromFiles_physical` pairs each worker with its original declaration.
+`FileWorker.tokens` recovers the Unicode sentence at its physical row,
+`target` and `initial` preserve every direct-call argument across imports,
+and `policy` follows an original restricted call through those substitutions.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under
@@ -433,6 +462,30 @@ its exact expansion in a successful `Source.prepareFrame` result
 using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
+
+`Physical.Maps.set_iff` gives each layout set’s nonempty ordered
+members and distinct tags. `grid_iff` and `grid_length` characterize
+the Cartesian product, taking one tag per bound parameter. The
+expanded name replaces each matching marker in assignment order.
+`render_iff` gives its exact UTF-8 substitution and
+`Renders.spelling` preserves the balanced template name class.
+
+`Physical.Maps.expand_iff` characterizes the complete map header,
+resolved source and destination, visibility, reversal and context.
+`linked` obtains the actual set inventory and every generated
+worker from successful frontend declaration admission.
+`Published.count` gives the product size and locates each of its
+instances. `formals` describes the worker’s slots and both exits.
+`mapper_iff` and `checked` give its contract at Core declaration
+checking, including the separate destination required for reversal.
+
+`Ebnf.Maps.Rules.entry_iff` and `operand_iff` characterize packed
+layout tags and operands in the reference grammar. `layouts_iff`
+covers a whole layout set. `expand_iff` derives each original
+symbolic header from production expansion under declared sets.
+`program` supplies these proofs for every layout set and map
+in a successful frontend input. `Reference.readMap` certifies
+syntax before name resolution and `readMaps` links the graph.
 
 `Ebnf.Tables.Rules.table_iff` identifies the literal table header,
 optional offsets clause, rows and closing marker in the linked

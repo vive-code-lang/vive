@@ -144,6 +144,26 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
   return Statement.join "\n" (if b.complete then fitted else
     guarded "laps > 1" (Statement.text "const uint64_t skip = laps - 1;" :: fitted))
 
+/-- The runtime checks a whole range once and sizes its short transfers in
+    bytes. A refused offer falls through to the original checked loop. -/
+private def transferObjects (e : Emitter) (c : ObjectTransfer) : Result Statement := do
+  let i := e.place c.index
+  let limit := e.arg c.limit
+  let dst := e.place c.destination
+  let args := s!"{i}, {limit}, {word c.shape.layout.size}"
+  let finish := [Statement.text s!"{i} = {limit};", go c.finish]
+  let target := s!"{dst}.data, {dst}.len"
+  match c.input with
+  | .copy source =>
+    let src := e.place source
+    let test := s!"vv_try_copy_range({target}, {src}.data, {src}.len, {args})"
+    return Statement.join "\n" (guarded test finish)
+  | .fill item =>
+    let ty := e.layout.ctype (← e.typeAt item)
+    let test := s!"vv_try_fill_range({target}, &value, {args})"
+    return Statement.join "\n" ([Statement.text ("{ const " ++ ty ++ s!" value = {e.place item};")] ++
+      guarded test finish ++ [Statement.text "}"])
+
 private def windowGuard (e : Emitter) (limit : Arg) (w : Ordered.Window) : String := Id.run do
   let len := e.place w.view ++ ".len"
   let base := word w.fixed
@@ -295,6 +315,7 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   match plan with
   | .shared region c => pure (preflight e c (GuardedAccess.spanFlag region.header) minimum)
   | .motion region scratch => emitMotion e cleanup mode region scratch
+  | .objects _ transfer _ => transferObjects e transfer
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do
     let code ← variants.toList.zipIdx.mapM fun (c,i) =>

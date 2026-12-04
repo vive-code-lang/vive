@@ -671,6 +671,133 @@ constants and applies the remaining program policies.
 [Checked bodies](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Body.lean) ·
 [Frontend admission](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Frontend.lean)
 
+### Deriving private discovery from the ordinary body judgment
+
+`Declarations.Joint` chooses types for the source signature positions,
+requires the written annotations to hold, and types each body with
+those signatures. In the shared grammar, calls have unambiguous
+procedure heads. `Declarations.value` equates the lexical expression
+typing, with its operand requests erased, to the type equations used
+in private discovery. The block proof transports the lexical
+freshness, annotation validity and terminal return of a derivation
+to another family satisfying those equations. Given one joint
+typing, `Declarations.models` identifies the entire solution set
+of the private worklist's equations with the families from
+`Declarations.Joint`.
+
+`Declarations.discovery` characterizes each early answer as a written
+annotation or an eligible omitted input or result shared by every
+joint typing. `Declarations.conservative` proves that installing these
+answers preserves all joint typings and their demands. Consequently
+`Declarations.complete` obtains a successful shared solve and every
+principal position from legal headers and an admissible source typing.
+It derives the worklist's compatibility and recognition premises from
+that typing. The source profile requires distinct names, shared syntax,
+ordinary proposed types, copyable arguments and ready header policies.
+Given a compatible typing in this profile, `Declarations.frontend`
+identifies the table returned by a successful ordinary frontend using
+only the written signatures and the lexical body judgment.
+[Expression equivalence](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Value.lean) ·
+[Block transport](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Block.lean) ·
+[Joint families](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Source.lean) ·
+[Worklist model](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Derivation.lean) ·
+[Conservativity](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Conservative.lean) ·
+[Elaboration theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Inference.lean)
+
+### A syntactic profile for ordinary procedure inference
+
+`Checking.Profile` requires distinct procedure names, ordinary
+written types (including Bool), and supported bodies whose calls
+are unambiguous. Each called argument position must either name a
+written nonresource type or belong to an environment free of
+resource declarations. The statement forms are local bindings, value
+returns, conditionals, while and count loops, and loop transfers. Expression forms are literals, booleans, locals,
+negation, arithmetic, bitwise operators, ordered comparisons and
+nested procedures. Local annotations must resolve to ordinary types.
+These conditions concern the declarations and the input environment.
+
+`Checking.produced` derives a simultaneous typing from a successful
+shared solve in this profile. It bounds every type introduced by
+private discovery using the original annotations and Bool. The
+bound also holds when a worklist equation conflicts. A successful
+body check witnesses its contract at the point where the compiler
+visits that body. This gives a joint typing and proves that the
+solved positions satisfy the header policies. The group itself
+therefore supplies the compatibility and readiness facts used in
+the preceding results.
+
+`Checking.decision` assumes additionally that scalar types in the
+environment are eligible for private discovery. It characterizes
+success through the first shared constraint closure by three source
+conditions. Every header must be legal, the positions forced by
+joint typings must meet the header policies, and a joint typing must
+exist with a fixed permitted list of operand requirements. All
+families respecting the written annotations participate in that
+judgment. `Checking.order` proves permutation invariance under the
+same assumptions.
+
+`Checking.restored` reaches a successful ordinary `Frontend.admit`
+on a restored graph. Restoration and linking establish distinct
+names. With ordinary written types and the supported syntax, the
+parameter and result table returned by the frontend is the unique
+table that types every declaration under its written annotations.
+`Output.Exact.body` gives a typing of each actual returned body.
+The forward results derive their claims for every input environment
+meeting the syntax and annotation profile. Scalar eligibility is
+needed for the converse and the permutation theorem.
+[Syntax profile](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Profile.lean) ·
+[Worklist anchor provenance](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Initial.lean) ·
+[Header availability](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Infer.lean) ·
+[Joint derivation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Models.lean) ·
+[Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
+[Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
+
+### Lexical control flow
+
+Each conditional contributes the requirements of its Boolean test
+and both arms. The arms begin with the enclosing bindings and a fresh
+set of locally introduced names. They share their inferred equations
+and restore the enclosing bindings for the continuation. A conditional
+transfers control exactly when both arms do. `Blocks.Arms.branches_spec`
+relates the compiler's general branch traversal to this conjunction
+of terminal flags when all arms have empty task obligations.
+
+Each while loop checks its condition against Bool. A count checks the
+endpoint against a zero-based numeric domain and binds its index at
+the endpoint type in the loop body. Both loops increase the transfer
+depth while checking their body, restore it on exit, and allow the
+enclosing block to continue. A transfer requires positive loop depth
+and ends its block. These rules are part of `Blocks.Step`. Nested
+blocks contribute their constraints to the same inference problem.
+The worklist model, shared decision, permutation and unique table
+theorems above include these forms at arbitrary nesting depths.
+[Lexical and loop scopes](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Nested.lean) ·
+[Branch joins](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Branches.lean) ·
+[While](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/While.lean) ·
+[Count](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Count.lean) ·
+[Transfers](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Transfer.lean)
+
+### Written public signatures
+
+`Persistence.Written.checkPrepared_row` covers each emitted
+function under a distinct source name outside the instance
+namespace. Its parameter labels and every explicitly written
+parameter type agree with the resolved declaration. The result
+agrees whenever the declaration supplies its own result or the
+environment supplies one. This applies independently at each
+position, including in declarations with other omitted types.
+It covers all bodies accepted by the compiler.
+
+For fully annotated signatures, `Written.Matches.exact` gives
+the entire ordered parameter and result contract. It uses the
+resolved mode for each input, including mutable byte views.
+`Written.restored` establishes the position facts for every
+linked declaration and every emitted row of that name in an
+ordinary restored graph. `Written.Registry.header` equates the
+resulting table entry with the resolved written header.
+[Positional types](../../proofs/lean/ViveProofs/Inference/Persistence/Written/Contract.lean) ·
+[Restored declarations](../../proofs/lean/ViveProofs/Inference/Persistence/Written.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)

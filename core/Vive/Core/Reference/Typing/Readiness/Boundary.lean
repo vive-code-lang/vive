@@ -43,7 +43,7 @@ theorem object_inputs (types : HasOperands g (.object op)) (reads : Reads g f (.
   have shape := types.1
   cases op <;> operand_facts at refs args <;> simp only [ObjectOperands, refs]
   case fill => rfl
-  case view => rw [byte_layout shape.2.1]; exact ⟨.inr rfl, args.2, args.1⟩
+  case view => rw [window_layout shape.2.1]; exact ⟨.inr rfl, args.2, args.1⟩
   case project => rw [typed_view_layout shape.2.1]; exact ⟨.inr rfl, args⟩
   case read => rw [typed_view_layout shape.1]; exact ⟨.inr rfl, args⟩
   case write => rw [shape.1]; exact ⟨.inr rfl, args, rfl⟩

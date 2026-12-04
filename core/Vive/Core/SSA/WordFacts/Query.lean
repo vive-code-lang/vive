@@ -66,7 +66,7 @@ def query (c : Context) (v : Value) (s : Cache) : Answer s :=
         let answer := query c src held.val
         (answer.val.1,⟨answer.val.2,held.property.trans answer.property⟩)
       let out := compute find v ⟨seed,.self⟩
-      ⟨(out.1,out.2.val.insert v out.1),(Extends.put.trans out.2.property).trans .put⟩
+      ⟨(out.1,out.2.val.insert v out.1),((Extends.self.install _hit).trans out.2.property).install _hit⟩
 termination_by rank c v s
 decreasing_by exact decreases _member _hit held.property
 

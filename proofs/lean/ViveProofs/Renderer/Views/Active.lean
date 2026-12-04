@@ -13,7 +13,7 @@ variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
 
 def atom : Op → Bool
   | .endLoans .. | .borrow .. | .scalar _ (.project ..) => true
-  | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
+  | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 
 theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := by
@@ -78,6 +78,8 @@ private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands 
     rfl
   case byteLoad => rw [refs, byte_layout shape.2]; exact ⟨data_fits, args⟩
   case len => exact storage_input refs (length_input sig types)
+  case lookup => simp [WordOperand,refs,shape,layout,data_fits]
+  case divmod => exact ⟨args.2,args.1⟩
   all_goals first
     | exact args
     | simp [args, refs, shape, Fact.present, Fact.kind, layout, StorageOperand, StorageRead.accepts, data_fits]

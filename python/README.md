@@ -256,6 +256,11 @@ The package emission report maps each worker filename to its defining
 package and relative path in `origins`. Inlined helpers share their
 worker’s flags. Forwarding wrappers and runtime files have no worker origin.
 
+For aligned scratch buffers, set
+`target_compile_definitions(client PRIVATE VIVE_PAYLOAD_ALIGNMENT=64)`
+on the target compiling the generated C. See [fresh payload alignment](../core/tests/integration/allocators/README.md#align-a-fresh-payload)
+for the allocation and resize rules.
+
 ### Ship the staged directory
 
 On the machine with the wheel, stage the package.

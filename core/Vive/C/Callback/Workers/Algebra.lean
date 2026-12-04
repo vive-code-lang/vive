@@ -9,7 +9,7 @@ structure Preserves (f : Map W V X Y) (a : Algebra W V) (b : Algebra X Y) : Prop
   extent : ∀ v, b.length (f.view v) = f.word (a.length v)
   plus : ∀ x y, b.plus (f.word x) (f.word y) = f.word (a.plus x y)
   times : ∀ x y, b.times (f.word x) (f.word y) = f.word (a.times x y)
-  cmp : ∀ x y ok, a.test x y = some ok → b.test (f.word x) (f.word y) = some ok
+  cmp : ∀ p x y ok, a.test p x y = some ok → b.test p (f.word x) (f.word y) = some ok
 
 namespace Preserves
 variable {f : Map W V X Y} {a : Algebra W V} {b : Algebra X Y} (h : Preserves f a b)
@@ -18,7 +18,7 @@ include h
 theorem val (t : Term) : t.eval b (f.store s) = (t.eval a s).map f.word := by
   induction t with
   | word n => simp [Term.eval,h.value]
-  | cell i => exact f.word_read _
+  | cell i => simp [Term.eval,f.deref]
   | length i =>
     rw [Term.eval,Term.eval,show (f.store s i).bytes? = (s i).bytes?.map f.view from f.bytes_read _]
     cases (s i).bytes? <;> simp [h.extent]
@@ -26,11 +26,11 @@ theorem val (t : Term) : t.eval b (f.store s) = (t.eval a s).map f.word := by
     rw [Term.eval,Term.eval,p,q]
     cases x.eval a s <;> cases y.eval a s <;> simp [h.plus,h.times]
 
-theorem compare (run_ : branch a s x y = some tag) : branch b (f.store s) x y = some tag := by
+theorem compare (run_ : branch a s p x y = some tag) : branch b (f.store s) p x y = some tag := by
   unfold branch at *
   obtain ⟨v,hx,h'⟩ := Option.bind_eq_some.mp run_
   obtain ⟨w,hy,end_⟩ := Option.bind_eq_some.mp h'
-  simp [h.val,hx,hy,h.cmp _ _ _ end_]
+  simp [h.val,hx,hy,h.cmp _ _ _ _ end_]
 
 theorem writes (xs : List Assignment) : assign b (f.store s) xs = (assign a s xs).map f.store := by
   induction xs generalizing s with

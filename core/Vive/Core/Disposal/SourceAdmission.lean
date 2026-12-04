@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check
+import Vive.Core.Check.Requirements
 import Vive.Core.Disposal.Admission
 
 namespace Vive.Core.Disposal
@@ -15,36 +15,9 @@ def SafetyImage (raw safe : Checked) (visits : List ProcInstance) : Prop :=
 /-- A source accepted by the ordinary checker has an actual disposal and parallel safety image. -/
 theorem checked_safety_image {program : Program} {checked : Checked} (accepted : check program = .ok checked) :
     ∃ safe visits, SafetyImage checked safe visits := by
-  unfold check withChecked withCheckedBindings at accepted
-  obtain ⟨unit,_,h⟩ := Result.bind_ok accepted
-  generalize ready : unit.checked = raw at h
-  cases use : raw.methods.preparesInstances || raw.needsLogicalInstances with
-    | false =>
-      simp only [use,Bool.false_eq_true,if_false,pure_bind] at h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
-      obtain ⟨rows,disposed,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,returned⟩ := Result.bind_ok h
-      have output : raw = checked := Except.ok.inj returned
-      subst checked
-      exact ⟨raw,instances,unit.sources,instances,enumerated,by simp [use],⟨rows,disposed⟩⟩
-    | true =>
-      simp only [use,if_true,pure_bind] at h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨⟨safe,visits,origins⟩,prepared,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨rows,disposed,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,h⟩ := Result.bind_ok h
-      obtain ⟨_,_,returned⟩ := Result.bind_ok h
-      have output : raw = checked := Except.ok.inj returned
-      subst checked
-      exact ⟨safe,visits,unit.sources,instances,enumerated,by simpa [use] using Exists.intro origins prepared,⟨rows,disposed⟩⟩
+  obtain ⟨unit,safe,visits,rfl,⟨instances,enumerated,selected⟩,rows,discharged,_⟩ :=
+    check_requirements accepted
+  exact ⟨safe,visits,unit.sources,instances,enumerated,selected,rows,discharged⟩
 
 theorem prepares_of_default {methods : MethodTable} (active : methods.any (·.2.hasDefault) = true) :
     methods.preparesInstances = true := by

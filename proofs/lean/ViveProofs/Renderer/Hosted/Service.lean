@@ -6,9 +6,9 @@ run of the executable driver, including traces ending in a suspended
 or terminal machine state. -/
 namespace ViveProofs.Renderer.Hosted
 open Vive.C.Scalar.Foreign
-variable {move : Dispatch α} {service : Service σ} {st final : σ} {src dst : α}
+variable {A R : Type} {move : Dispatch α A R} {service : Service σ A R} {st final : σ} {src dst : α}
 
-theorem replay_step {effect_ : BlockEffect α} :
+theorem replay_step {effect_ : BlockEffect α A R} :
     Step (responses service) effect_ st dst final ↔ effect_.run service st = (dst,final) := by
   constructor
   · intro step_
