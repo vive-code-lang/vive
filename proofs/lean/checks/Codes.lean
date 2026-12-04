@@ -2,6 +2,7 @@
 import Lean
 import Vive.Compiler.Package.Codec
 import ViveProofs.Codes.CHeader
+import ViveProofs.Parser.Family.Lookup.Readback
 
 /-! Both long names have the same bucket, length, first sixteen
     bytes and final byte. The overlapping last word distinguishes them.
@@ -24,6 +25,7 @@ end"
   let header ← IO.Process.run {cmd := "python3",args := #["-c",script,(Lean.toJson modules).compress],
                                cwd := some "../../core/tools/packages"}
   for (root,symbol) in [("status_decode","VIVE_CODES_KIND"),("status_channel","VIVE_CODES_CHANNEL")] do
+    discard <| IO.ofExcept (ViveProofs.Parser.Family.Lookup.certify files root)
     discard <| IO.ofExcept (ViveProofs.Codes.CHeader.both files root symbol header)
   -- This changes the exact value while rounding to the same binary32.
   let corrupt := header.replace "0x1.0000000000000p+0f" "0x1.0000000000001p+0f"
