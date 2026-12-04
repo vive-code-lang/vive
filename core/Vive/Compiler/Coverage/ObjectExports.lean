@@ -51,6 +51,9 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
   let req : Rendered.Request := {symbol := "vive_entry"}
   let .ok callable := req.prepare g name | missing "missing public lowering"
   let raw := product.get
+  if closedStorage g q then
+    if let .ok cert := Rendered.ObjectStorage.readArtifact g name "vive_entry" [] raw then
+      return storageReport cert.adapter.worker true
   if raw.toOption.any (C.Preprocessor.Projection.sensitive ·.unit) then
     match Rendered.ObjectProfiles.readArtifact g callable.lowering name "vive_entry" raw with
     | .ok both => return exportReport both.base .motion
