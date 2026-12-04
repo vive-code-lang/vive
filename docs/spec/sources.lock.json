@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "76932136af1809e96f363a704c6e49bdf00aac6f",
+  "reviewed_commit": "4436a634c8e2ea8a22f7bc4a4b77903af9b8af10",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-004, VC-007 and VC-013. Range expansion preserves explicit operands and supplies the declared middle fields in order. Each field still requires its usual type and transfer checks. Native readers keep constant result widths in their range checks."
+  "review_reason": "Reviewed VC-013 across variable-size loans and fixed-size outputs, edited records and stored handles. Both native entry forms check every nested view against every writable range."
 }
