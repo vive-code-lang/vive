@@ -157,6 +157,31 @@ run_cmd
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 
+open Vive.C.Service.Body.Scheduling in
+run_cmd
+  let read := fun path (choose : Starting.Decisions) => do
+    let p ← IO.ofExcept (Vive.Compiler.fromFiles (← Vive.Source.load path))
+    let c ← IO.ofExcept (Vive.Compiler.Service.product p)
+    let cert ← IO.ofExcept (Vive.Compiler.Service.Worker.Threads.certify c)
+    let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+    let some run := Threads.read defs {} cert.body.input choose 120 | throwError "missing pthread trace"
+    return run
+  let all := fun i => (i,true)
+  -- The caller refuses and the child succeeds. Their common scope
+  -- must still join the child before it takes its refusal branch.
+  let (events,s) ← read "../../core/design/protocol-obligations/fork/settle.vive" all
+  unless (s.1 matches .done 0 _) && (Threads.joined [] events).length == 1 &&
+      events.any (fun e => match e.action with | .retire _ l r => l.code == 0 && r.code != 0 | _ => false) do
+    throwError "partial arm success did not join"
+  -- The outer creation succeeds and a nested required creation fails.
+  -- The process exits while the first handle is still outstanding.
+  let nested := "../../core/bench/optimizer/scratch/fixtures/nested.vive"
+  let (baseline,_) ← read nested all
+  let first := baseline.findIdx (fun e => e.action matches .create _)
+  let (events,s) ← read nested (fun i => (i,i == first))
+  unless Failure.halted s && (Threads.handles [] .frame events).length == 1 && (Threads.joined [] events).isEmpty do
+    throwError "unexpected retirement during fatal nested creation"
+
 -- Closing before the send refuses the offer. Closing after the send
 -- leaves its payload in the discarded suffix of the raw report.
 open Vive.C.Service.Body.Scheduling in

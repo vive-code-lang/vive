@@ -3,6 +3,7 @@ import Vive.Compiler.Service.Worker.Guarantees
 import Vive.Compiler.Service.Worker.Targets.Creation
 import Vive.Compiler.Service.Worker.Targets.Transactions
 import Vive.Compiler.Service.Worker.Targets.Channels
+import Vive.Compiler.Service.Worker.Targets.Threads
 import Vive.Compiler.ProofReport
 
 /-! Report the common guarantee of the label and effect executions
@@ -96,6 +97,16 @@ private def defaultOnly (cert : Orders c) (why : String) :=
 private def allProfiles (proof : Family c) :=
   let label := Family.strength proof .label
   let effect := Family.strength proof .effect
+  let lifetime := Family.pthreadLifetime proof
+  let scopes := if lifetime then
+      (["Vive.Compiler.Service.Worker.Targets.Family.threads","Vive.Compiler.Service.Worker.Threads.Certificate.owned",
+        "Vive.Compiler.Service.Worker.Threads.Certificate.completed","Vive.C.Service.Body.Scheduling.Threads.Recorded.matched",
+        "Vive.C.Service.Body.Scheduling.Threads.unique_join","Vive.C.Service.Body.Scheduling.Threads.History.borrowed",
+        "Vive.C.Service.Body.Scheduling.Threads.Follows.retired","Vive.C.Service.Body.Scheduling.Threads.Recorded.acyclic"],
+       ["At every live effect prefix a created pthread has one owner. Its parent stack, captured arguments and automatic lifetime IDs are retained until retirement or process exit",
+        "Each join matches an earlier creation and one invocation of each arm at the same scope and generation. The two return codes select the original caller's continuation after all descendants retire",
+        "In every completed worker all created pthreads have been joined exactly once, including executions returning refusal. Ownership is acyclic and each join uses the caller's child"])
+    else ([],[])
   let fifo := Family.channelHistory proof
   let reads := if fifo then
       (["Vive.Compiler.Service.Worker.Targets.Family.channel","Vive.Compiler.Service.Worker.Channel.Certificate.mutex",
@@ -123,14 +134,15 @@ private def allProfiles (proof : Family c) :=
         "At most one acquisition is blocked on the publication condition. The sole unlocked publication read follows the signal and a successful acquire on its own worker"])
     else ([],[])
   let names := lemmaNames ++ ["Vive.Compiler.Service.Worker.Targets.Family.invocation",
-    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1 ++ starts.1 ++ txn.1 ++ reads.1
-  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2 ++ starts.2 ++ txn.2 ++ reads.2
+    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1 ++ starts.1 ++ txn.1 ++ reads.1 ++ scopes.1
+  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2 ++ starts.2 ++ txn.2 ++ reads.2 ++ scopes.2
   let scope := ["Every combination of VIVE_OBSERVE enabled or disabled, optimization off or for speed or size, and word helpers portable, native order only or native with byte swap",
     "The label scheduler steps whole labels and scope transitions. The effect scheduler can select another worker on queued activation, each prefix operation and the final transfer. Schedule fields summarize the common guarantee across all target profiles",
     "Launch, pending and fault profile counts describe the observed portable label execution"] ++ allocationScope
   let report := counts (proved names claims scope) (proof {}).order
   let report := scheduleFields report false label (Family.bound proof .label)
   let report := scheduleFields report true effect (Family.bound proof .effect)
+  let report := if lifetime then withField report "pthreadLifetime" (encode true) else report
   let report := if fifo then withField report "channelHistory" (encode true) else report
   let report := if recorded then withField report "transactionHistory" (encode true) else report
   let report := withField report "observedPthreadCreation" (encode observed.name)
