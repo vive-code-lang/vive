@@ -439,6 +439,8 @@ The header starts at the left margin. Give one or more names on each member line
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
+In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named `Family` takes precedence.
+
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
 
 A fixed array length can name a visible code member. With the declaration above, `array<u32,Color::Blue>` has the same type and layout as `array<u32,2>`. The assigned value must be positive. If you write `Color::count`, declare that member explicitly.

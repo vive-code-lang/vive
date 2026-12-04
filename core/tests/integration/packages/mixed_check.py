@@ -318,6 +318,7 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
 fn reported() -> value:word
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
+  guard Kind.len == 8 && Index.len == 3
   guard token_key("Black")? == 0
   guard index_key("ink")? == 0
   guard Index_group[0] == 3 && Index_id[0] == 1
@@ -370,8 +371,8 @@ fn rank tag:word -> position:word
   fail
 fn route name:bytes -> kind:word
   id = channel(name)?
-  member = nameof(Channel, id)
-  guard member.len == 5 + id
+  Channel = nameof(Channel, id)
+  guard Channel.len == 5 + id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
   x = Sample_gain[id]

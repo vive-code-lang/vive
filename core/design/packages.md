@@ -200,9 +200,12 @@ codes Event c VIVE_CODES_EVENT
   Stop=0xff
 end
 
+fn event_count() -> count:word = Event.len
 fn known tag:word -> yes:word = tag in Event::*
 fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
+
+`Event.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
 
 `known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 

@@ -876,6 +876,11 @@ mutual
       arithmetic op x y dest
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
+      if field.text == "len" then
+        if let .name n := base then
+          if (← placeType n.text).isNone then
+            if let some group := (← get).codes.group? n.text then
+              return ← assignSlot field.toSite dest (toString group.members.size)
       let place ← resolvePlace field base
       if field.text == "bits" && place.fields.isEmpty && (← floatType? place.root).isSome then
         let r ← resultPlace dest
