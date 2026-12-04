@@ -13,14 +13,19 @@ open Typing (Obligations HasOperands Positioned Protects PositionDuty PositionUs
 open AccessFacts (Reuse)
 variable {g : Env} {c : TransferScope} {s : Live} {op : Op} {r : ReadMap}
 
+private theorem attributed (seen : Typing.ActiveOrigins g s) : Typing.Attributed g s := by
+  intro i expected found kind root loan
+  have same := seen i expected kind root ⟨_,loan,rfl⟩
+  exact SlotState.loan.inj (Option.some.inj (loan.symm.trans same))
+
 theorem Matched.duties (h : Matched c g) (schema : Schema g) (reuse : Reuse c g)
-    (secure : Protects g) (seen : Positioned g s) (one : composite op)
+    (secure : Protects g) (seen : Typing.ActiveOrigins g s) (one : composite op)
     (types : HasOperands g op) (ran : transfer c pc blocked s op = .ok out) : Obligations g s op := by
   unfold composite at one
   split at one
   · exact h.pack schema types ran
   · exact h.unpack schema reuse secure seen types ran
-  · exact h.inject schema seen types ran
+  · exact h.inject_of_attributed schema (attributed seen) types ran
   · exact h.caseOf schema reuse secure seen types ran
   contradiction
 
@@ -57,7 +62,7 @@ private theorem Matched.positionDuty (h : Matched c g) (schema : Schema g) (reus
     PositionDuty g s (r.operation op) := by
   by_cases one : composite op
   · rw [locations r one] at types ⊢
-    exact duty one (h.duties schema reuse secure seen one types ran)
+    exact duty one (h.duties schema reuse secure seen.active one types ran)
   cases op with
   | move a b =>
     have cert := Creation.moves (s:=s) (pc:=pc) (blocked:=SlotState.hasLoan s) h.toParents (schema.move types.1)

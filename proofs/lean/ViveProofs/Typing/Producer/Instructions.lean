@@ -117,7 +117,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
     rw [Check.Flow.Product.locations r one] at fetch guards sep ran ⊢
     have stays := (stationary_composite (d:=q.decl) one).retired (p:=p) (plan:=plan) (f:=row.live)
     simp only [view,stays] at sep ran ⊢
-    exact formed.group_reads made links best here fetch named one homes.1.descriptors secure allowed guards sep ran
+    exact formed.group_reads made links best here fetch named one secure allowed guards sep ran
   exact Allocated.call_reads links made links.origins legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a

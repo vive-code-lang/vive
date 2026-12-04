@@ -39,7 +39,7 @@ private theorem opening (part : partition c.slot dst ids)
   obtain ⟨_,action,_⟩ := bind_ok ran
   obtain ⟨_,test,more⟩ := bind_ok action
   obtain ⟨_,fields,_⟩ := bind_ok more
-  exact ⟨required test,fun i hit => writable (eachM fields i hit)⟩
+  exact ⟨required (readOpening_source test),fun i hit => writable (eachM fields i hit)⟩
 
 private theorem Fresh.place (h : Fresh c s i) (reuse : Reuse c g) (width : s.size = g.slots.size) (inside : i < g.slots.size) :
     Typing.forgettable (g.slot i) ∨ Holds s i false := h.imp (reuse _ inside) (holds_iff (width ▸ inside)).mpr
