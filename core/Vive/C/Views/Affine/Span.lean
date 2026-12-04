@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Affine.Form
+import Vive.C.Views.Affine.Narrow
 import Vive.C.Views.Worker.Dispatch
 
 /-! Match a width and affine index to the actual travel, origin
@@ -50,6 +50,7 @@ instance : Decidable (removedField t r) := by unfold removedField; split <;> inf
 
 def relaxed (g : Guard) (vars : Vars) (env : Env) (hot cold : Block) :=
   match hot,cold with
+  | .assign lhs x k, .assign rhs y j => lhs = rhs ∧ k = j ∧ matchingWidth vars lhs x y
   | .byte test t,.byte condition u =>
     t.toOperands = u.toOperands ∧ t.success = u.success ∧ (test.isSome → t.failure = u.failure) ∧
     removedByte test t condition ∧ Covers g vars env t.view t.index 1

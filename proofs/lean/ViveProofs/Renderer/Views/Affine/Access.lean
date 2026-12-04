@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Affine.Bounds
+import ViveProofs.Renderer.Views.Affine.Narrow
 import ViveProofs.Renderer.Views.Packed.Guards
 
 /-! Restore each eliminated byte or packed-field bound in its
@@ -73,6 +74,8 @@ theorem similar_ok (ok : Active g vars base count) (stable : Stable g vars base 
   · rfl
   unfold relaxed at q
   split at q
+  · obtain ⟨rfl,rfl,c⟩ := q
+    exact pair c
   · rename_i a t b u
     obtain ⟨args,dest,no,lhs,cover⟩ := q
     obtain ⟨x,len,pos,extent_,le⟩ := fit ok stable run vals cover
