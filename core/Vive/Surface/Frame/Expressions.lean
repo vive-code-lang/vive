@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
+import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Observe
@@ -1487,13 +1488,29 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
   emit t.toSite ["clear",value]
   return true
 
+private def assignment (allowUpdate := true) : Compile (Option Token × Expr) := do
+  let op ← if allowUpdate && (← get).logical.isSome && Logical.Layout.Line.updates.contains (← peek).text
+    then some <$> take else pure none
+  expect "="
+  return (op,← syntaxP Surface.expression)
+
+/-- Read the old value at the coordinates already evaluated for the write.
+    Preserve field tokens and source sites, including the root's projections. -/
+private def selectedAt (indices : Array String) (lastEdit : Nat) : Expr → Nat → Expr
+  | .field base f, n => .field (selectedAt indices lastEdit base n) f
+  | .index base site i, n =>
+    let idx := if n > lastEdit && (i matches .name .. | .literal ..) then i
+      else .name (i.site.token indices[n-1]!)
+    .index (selectedAt indices lastEdit base (n-1)) site idx
+  | e, _ => e
+
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
     from their current places and publish inside out, so refusal during
     descent or a nested exchange never publishes a partial element. -/
-private def storeIndexed (t : Token) : Compile Unit := do
+private def storeIndexed (t : Token) (base : Expr) : Compile Unit := do
   let root ← writablePlace t
   -- An explicit ? on an index uses the same refusal edge as an implicit one.
-  let mut lhs := Expr.name t
+  let mut lhs := base
   repeat
     lhs ← syntaxP (Surface.Parser.postfix (← get).cursor.logicalFrame lhs)
     let .propagate _ inner := lhs | break
@@ -1501,8 +1518,7 @@ private def storeIndexed (t : Token) : Compile Unit := do
   let some path ← indexedPath? lhs | problem t "expected an indexed place"
   let steps := path.steps
   let target := path.ty
-  expect "="
-  let rhs ← syntaxP Surface.expression
+  let (op,rhs) ← assignment
   let (indices,value) ← Observe.group do
     let mut lastEdit := 0
     for h : i in [:steps.size] do
@@ -1514,7 +1530,10 @@ private def storeIndexed (t : Token) : Compile Unit := do
         else holdBefore step.index src rhs
       indices := indices.push idx
     let value ← freshSlot target
-    expressionTo value rhs
+    let expr := match op with
+      | none => rhs
+      | some o => .binary o (selectedAt indices lastEdit lhs indices.size) rhs
+    expressionTo value expr
     return (indices,value)
   expect ";"
   if steps[0]?.any (·.kind == "view") then
@@ -1527,16 +1546,25 @@ private def storeIndexed (t : Token) : Compile Unit := do
 
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
-def store : Compile Unit := do
-  let mut t ← name
+def store (field : Bool) : Compile Unit := do
+  let first ← if field then take else name
+  let mut t := first
+  let mut base := Expr.name t
   while (← peek).text == "." do
     let target := t.text ++ "." ++ (← peekAt 1).text
-    if (← placeType target).isNone then break
+    if !field && (← placeType target).isNone then break
     discard take
-    discard take
-    t := {t with text := target}
+    let part ← name
+    base := .field base part
+    t := {t with text := t.text ++ "." ++ part.text}
+  if field then
+    let (op,rhs) ← assignment
+    let dst ← if op.isSome then writablePlace t else resolve t.text
+    expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
+    expect ";"
+    return
   let ty := (← placeType t.text).getD "word"
-  if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t
+  if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t base
   let (root,carrier) ← viewRoot t
   let layout ← if ← accept "." then some <$> name else pure none
   let endian ← if layout.isSome && (← accept "(") then do
@@ -1544,14 +1572,19 @@ def store : Compile Unit := do
     expect ")"
     pure (some order)
     else pure none
+  let at_ ← peek
   expect "["
   let index ← syntaxP Surface.expression
-  expect "]"; discard <| accept "?"; expect "="
-  let rhs ← syntaxP Surface.expression
+  expect "]"; discard <| accept "?"
+  let (op,rhs) ← assignment endian.isNone
   let (endian,idx,v) ← Observe.group do
     let endian ← endian.mapM fun order => do hold order (← word order) (mayEdit index || mayEdit rhs)
     let idx ← holdBefore index (← word index) rhs
-    return (endian,idx,← word rhs)
+    let mut expr := rhs
+    if let some o := op then
+      let base := layout.map (Expr.field (.name t)) |>.getD (.name t)
+      expr := .binary o (selectedAt #[idx] 0 (.index base at_.toSite index) 1) rhs
+    return (endian,idx,← word expr)
   expect ";"
   match layout with
   | some fmt =>

@@ -136,9 +136,16 @@ Assigning to a scalar value parameter changes the helper's copy. The scalar brid
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
 
 An assignment can follow several record fields. For example, with `edit b:Box`,
-`b.left.len = b.left.len +% b.left.capacity` updates the length in the
+`b.left.len +%= b.left.capacity` updates the length in the
 caller's record. The [nested field example](../core/tests/integration/source_forms/frame_places.py)
 starts at 13 with capacity 2 and returns 15.
+
+In an indented procedure, `rows[i].counter += 1` uses the declared type of
+`counter` and the same arithmetic rules as `+`. The indices are evaluated
+once, left to right. The old value is read before the right operand, so an
+invalid index skips that operand. See the [nested update](../core/tests/integration/object_views/access.vive).
+For `sourceFramed` coverage, bind computed indices to locals first.
+The independent reader currently replays only names and integer literals as update indices.
 
 <!-- vive:run -->
 ```sh

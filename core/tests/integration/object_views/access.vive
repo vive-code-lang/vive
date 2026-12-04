@@ -91,10 +91,17 @@ fn nested_edit(data:mutbytes, val index:word, inner:word) -> out:word
   guard rows[0].entries[rewrite(rows, inner)?].stamp == 42
   out = index +% rows[0].entries[inner].stamp
 
+fn accumulate(data:mutbytes, val index:word, inner:word) -> out:word
+  let rows:mutview<Batch>
+  view.open rows data 0 1 ?
+  rows[index].entries[column(edit index, inner)?].stamp += change(rows, edit index)?
+  rows[0].entries[inner].row.history[1] += 1
+  out = index
+
 fn update_batch(edit batch:Batch, index:word) -> old:word
   original = batch.entries[index]
   item = original
-  item.stamp = item.stamp +% 1
+  item.stamp +%= 1
   batch.entries[index] = item
   batch.entries[index].row.on = batch.entries[1].row.on
   guard item.stamp == original.stamp +% 1

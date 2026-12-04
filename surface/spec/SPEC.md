@@ -353,7 +353,7 @@ A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
-A logical compound assignment uses a single name and a numeric operator. A name like `tot{n}` in a static family qualifies when it expands to a single name. To increment a field or indexed element, write `p.stamp = p.stamp + 1` or `xs[i] = xs[i] + 1`. Bind an effectful index to a local first to evaluate it once. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
+A logical compound assignment applies a numeric operator to a writable place, including a field, an indexed element or a field of an element. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
 
 A header can pin the body to `[checked]` or `[wrapping]` immediately after its name, type parameters and optional `cold`. For example, `fn next [wrapping] (n:word) -> r:word = n + 1` returns zero for the largest word. The override applies to that procedure, including its lexical closures, and leaves subsequent procedures alone. It has no ABI effect. The [batch editor](../EDITING.md) preserves the resolved mode when moving a procedure between files.
 
@@ -569,7 +569,7 @@ a mutable view.
 
 ```text
 fragment Count(row)
-  row.visits = row.visits + 1
+  row.visits += 1
 ```
 
 Write `expand Count(total)` or `expand Count(rows[i])`. Each field update
@@ -910,7 +910,7 @@ frame-assignment = frame-index-store | frame-place, { ",", frame-place }, "=", l
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( CORE-NAME | family-name | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
-logical-update = ( CORE-NAME | family-name ), numeric-op, "=", logical-value ;
+logical-update = frame-place, numeric-op, "=", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", logical-value, "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;

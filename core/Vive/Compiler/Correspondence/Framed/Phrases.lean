@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Rows
+import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
 import Vive.Source.Instruction
 
@@ -222,6 +223,14 @@ private def sequence (reading : Bool) : Parse Statement := do
     if (← peek).text == "<eof>" then break
   return .fields base start fields.toList
 
+/-- Only simple coordinates can be replayed as syntax on both sides
+    of the write. A computed coordinate needs a separate capture witness. -/
+private def repeatablePlace : Expr → Bool
+  | .name _ => true
+  | .field base _ | .propagate _ base => repeatablePlace base
+  | .index base _ i => (i matches .name _ | .literal ..) && repeatablePlace base
+  | _ => false
+
 private def statement (logical : Bool) : Parse Statement := do
   let first := (← peek).text
   let next := (← peekAt 1).text
@@ -242,7 +251,12 @@ private def statement (logical : Bool) : Parse Statement := do
       return .chain names.toList (← expression)
     return .assign dst (next == ":=") (← expression)
   if (next == "[" || next == ".") && (← get).tokens.any (·.text == "=") then
-    let target ← expression
+    let target ← expression 12
+    if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text then
+      let op ← take
+      unless repeatablePlace target do syntaxError op "computed update coordinate needs a capture witness"
+      expect "="
+      return .write target (.binary op target (← expression))
     expect "="
     return .write target (← expression)
   if first == "let" && next != "(" then discard take; return ← locals logical

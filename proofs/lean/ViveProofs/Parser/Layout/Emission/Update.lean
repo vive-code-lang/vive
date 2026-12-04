@@ -4,8 +4,7 @@ import ViveProofs.Parser.Priority
 import ViveProofs.Grammar.Keywords
 import ViveProofs.Grammar.Shapes
 
-/-! The named logical update uses a single (possibly interpolated)
-    destination and one of the numeric operators in the production
+/-! The logical update uses a place as its destination and an operator from the
     update table. The source-level grammar and production table can
     be checked together on any edition of the EBNF. -/
 namespace ViveProofs.Parser.Layout.Emission
@@ -25,12 +24,13 @@ open Grammar.Lexical (vocabulary)
 open Grammar.Rule (ref literal alt)
 local infixr:60 " ⋅ " => Rule.seq
 
-def destination := alt (Rule.token "CORE-NAME") (ref "family-name")
+def destination := ref "frame-place"
 def shape := destination ⋅ ref "numeric-op" ⋅ literal "=" ⋅ ref "logical-value"
 def line := ref "logical-update" ⋅ Rule.token "NEWLINE"
 
 def Declared (g : Rules) :=
-  DeclaredWords g "numeric-op" updates ∧ g.lookup "logical-update" = some shape ∧ Grammar.grants g "logical-line" line
+  DeclaredWords g "numeric-op" updates ∧ g.lookup "logical-update" = some shape ∧
+    Grammar.grants g "logical-line" line ∧ Grammar.grants g "frame-place" (Rule.token "CORE-NAME")
 
 instance : Decidable (Declared g) := by unfold Declared; infer_instance
 
@@ -61,7 +61,7 @@ theorem Declared.syntax_iff (h : Declared g) : Derives g vocabulary (ref "logica
 
 theorem Declared.logical_line (h : Declared g) {v : Grammar.Vocabulary α}
     (update : Derives g v (ref "logical-update") xs) (lf : v.token "NEWLINE" t) :
-    Derives g v (ref "logical-line") (xs ++ [t]) := Grammar.grants_sound h.2.2 v (.seq update (.token lf))
+    Derives g v (ref "logical-line") (xs ++ [t]) := Grammar.grants_sound h.2.2.1 v (.seq update (.token lf))
 
 private theorem split (ts : Array Token) (fit : 3 ≤ ts.size) :
     ts.toList = ts[0]! :: ts[1]! :: ts[2]! :: (ts.extract 3 ts.size).toList := by
@@ -73,7 +73,7 @@ private theorem split (ts : Array Token) (fit : 3 ≤ ts.size) :
 theorem Declared.compound (h : Declared g) (raw : Compound ts) (head : vocabulary.token "CORE-NAME" ts[0]!)
     (rhs : Derives g vocabulary (ref "logical-value") (ts.extract 3 ts.size).toList) :
     Derives g vocabulary (ref "logical-update") ts.toList :=
-  h.syntax_iff.mpr ⟨[ts[0]!],ts[1]!,ts[2]!,_,.left (.token head),raw.2.2,raw.2.1,rhs,split ts raw.1⟩
+  h.syntax_iff.mpr ⟨[ts[0]!],ts[1]!,ts[2]!,_,Grammar.grants_sound h.2.2.2 _ (.token head),raw.2.2,raw.2.1,rhs,split ts raw.1⟩
 
 theorem Declared.prefix_iff (h : Declared g) (dest op eq : Token) (tail : List Token) :
     Compound (dest :: op :: eq :: tail).toArray ↔ Derives g vocabulary (ref "numeric-op") [op] ∧ eq.text = "=" := by
