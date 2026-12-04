@@ -9,7 +9,7 @@ import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Region
 namespace ViveProofs.CoreSyntax.Composition
 
 inductive Kind where
-  | logical | immediate | assembly | table | procedure | frame | fragment | static_
+  | logical | immediate | assembly | table | procedure | frame | fragment | family | static_
   deriving Repr, DecidableEq
 
 def classify (s : String) : Kind :=
@@ -21,6 +21,7 @@ def classify (s : String) : Kind :=
     | "map"::_ | "private"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ => .fragment
+    | "family"::_ => .family
     | "static"::"for"::_ => .static_
     | "private"::"foreign"::"trusted"::_ | "foreign"::"trusted"::_ | "private"::"method"::_ | "method"::_
     | "bind"::_ | "bytefields"::_ | "layouts"::_ | "opaque"::_ | "host"::_ => .immediate
@@ -36,7 +37,7 @@ def width (kind : Kind) (rest : List String) :=
   | .immediate => 0
   | .assembly | .table | .frame => throughEnd rest
   | .procedure => (SurfaceRegion.width? rest).getD (throughEnd rest)
-  | .fragment | .static_ => (rest.takeWhile interior).length
+  | .fragment | .family | .static_ => (rest.takeWhile interior).length
 
 structure Part where
   head : String

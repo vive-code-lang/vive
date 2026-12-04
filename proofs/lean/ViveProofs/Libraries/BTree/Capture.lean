@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Result
 import ViveProofs.Libraries.BTree.Edge.Header
+import ViveProofs.Libraries.BTree.Cursor.Header
 
 namespace ViveProofs.Libraries.BTree
 
@@ -12,7 +13,7 @@ def Op.reader (op : Op) : Reader :=
   ⟨op.name,fun rs p q => Header rs p q op,fun rs p q => inspect rs p q op⟩
 
 def family : Family := ⟨Op.pair.reader,Op.value.reader,[Op.member.reader,Op.bound.reader,Op.setBound.reader,
-  Edge.reader false false,Edge.reader false true,Edge.reader true false,Edge.reader true true]⟩
+  Edge.reader false false,Edge.reader false true,Edge.reader true false,Edge.reader true true] ++ Cursor.methods.map Cursor.reader⟩
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified
@@ -32,5 +33,9 @@ theorem Verified.found (g : Verified rs p q) (op : Op) (name : q.decl.sourceName
 theorem Verified.edge (g : Verified rs p q) (set last : Bool) (name : q.decl.sourceName = Edge.name set last) :
     Nonempty (Edge.Header rs p q set last) :=
   g.extra (Edge.reader set last) (by cases set <;> cases last <;> simp [family]) name
+
+theorem Verified.cursor (g : Verified rs p q) (m : Cursor.Method) (name : q.decl.sourceName = m.name) :
+    Nonempty (Cursor.Header rs p q m) :=
+  g.extra (Cursor.reader m) (List.mem_append_right _ (List.mem_map.mpr ⟨m,m.listed,rfl⟩)) name
 
 end ViveProofs.Libraries.BTree

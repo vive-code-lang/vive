@@ -83,7 +83,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     fields := fields.push (field, width)
     width := width + field.1.layout.bytes
   if !fitted && !fields.isEmpty then
-    lines := lines.push s!"      uint8_t lane_bytes[{groupWidth}][{width}];"
+    -- Keep vector-sized transfers aligned on alternate stacks as well.
+    lines := lines.push s!"      alignas({groupWidth} * {width} >= 64 ? 64 : 1) uint8_t lane_bytes[{groupWidth}][{width}];"
   if casts then lines := lines.push "      const vv_ieee_status status = vv_ieee_status_read();"
   -- Keep staged floating predicates at least as wide as packed operands.
   -- Narrower temporaries can force a smaller vector or a scalar loop.

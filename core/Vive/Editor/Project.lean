@@ -43,6 +43,9 @@ private def short (name : String) := (name.splitOn ".").getLast!
 
 private def label (r : SourceRequest) (disk : String) := r.identity ++ "/" ++ disk
 
+def documentKey (r : SourceRequest) (file : String) :=
+  label r ((FilePath.mk r.directory / file).toString.drop (r.directory.length+1))
+
 private def onDisk (r : SourceRequest) (file : String) : String :=
   let local_ := if file.startsWith (r.identity ++ "/") then file.drop (r.identity.length+1) else file
   (FilePath.mk r.directory / local_).toString
@@ -74,14 +77,14 @@ private def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap Strin
   let mut units := #[]
   for spec in r.logicalModules.getD [] do
     if let some path := spec.interface then
-      let some d := docs[label r path]? | continue
+      let some d := docs[documentKey r path]? | continue
       if let .ok parsed := Surface.parseModule path d.map.source .interface then
         units := units.push (path,parsed)
   if let some info := a.sources.index? then
     for unit in info.units do
       if let some p := unit.parsed then units := units.push (unit.disk,p)
   for (file,parsed) in units do
-    let some doc := docs[label r file]? | continue
+    let some doc := docs[documentKey r file]? | continue
     let .ok owner := a.sources.scope.module? parsed.name.text | continue
     let ctx : Surface.Package.Names := ⟨a.sources.scope,owner,file,a.sources.privateNames.getD file {}⟩
     for d in parsed.declarations do
@@ -105,7 +108,8 @@ private def archiveSymbols (unit : Compiler.Package.Unit) : Symbols := Id.run do
       symbols := symbols.insert id (sym.signature (Surface.Driver.frameSignatureInfo {} name c))
   return symbols
 
-private def check (spec : PackageInput) (deps : List PackageImage) (old : Option PackageImage)
+/-- Load an archive or check a source package under the active overlays. -/
+def check (spec : PackageInput) (deps : List PackageImage) (old : Option PackageImage)
     (texts : Std.HashMap String String) : IO PackageImage := do
   if let some archive := spec.archive then
     let unit ← IO.ofExcept (fromJson? archive)
@@ -119,8 +123,8 @@ private def check (spec : PackageInput) (deps : List PackageImage) (old : Option
   for path in a.paths do
     let canonical := (← Surface.ModuleGraph.overlayPath path).toString
     let text ← (texts[canonical]?).elim (IO.FS.readFile canonical) pure
-    let key := label r (path.drop (r.directory.length+1))
-    let existing := (old.bind (·.docs[key]?)).filter (fun d => d.map.source == text)
+    let key := documentKey r path
+    let existing := (old.bind (·.docs[key]?)).filter (fun d => d.path == canonical && d.map.source == text)
     let doc := existing.getD (Document.parse canonical text)
     docs := docs.insert key doc
   return {
@@ -153,12 +157,21 @@ def refresh (project : Project) (texts : Std.HashMap String String) (changed : O
     images := images.insert r.identity result
   return {project with images}
 
-private def context (r : SourceRequest) (a : Admitted) (disk : String) : Option Surface.Package.Names := do
+/-- Manifest paths key logical declarations. Client paths are the
+    canonical filenames under which we captured those documents. -/
+def documentAt (r : SourceRequest) (img : PackageImage) (path disk : String) :=
+  (img.docs[documentKey r disk]?).any (·.path == path)
+
+def sourceUnit? (r : SourceRequest) (img : PackageImage) (doc : Document) (info : Surface.Package.SourceIndex) :=
+  info.units.find? fun unit => unit.parsed.isSome && documentAt r img doc.path unit.disk && unit.contents == doc.map.source
+
+private def context (r : SourceRequest) (img : PackageImage) (a : Admitted) (path : String) : Option Surface.Package.Names := do
   let sources := a.sources
-  if let some info := sources.infos.find? (·.disk == disk) then
+  if let some info := sources.infos.find? (documentAt r img path ·.disk) then
     let ctx ← (info.names sources.scope).toOption
-    return {ctx with privateNames := sources.privateNames.getD disk {}}
-  let m ← (r.logicalModules.getD []).find? (·.interface == some disk)
+    return {ctx with privateNames := sources.privateNames.getD info.disk {}}
+  let m ← (r.logicalModules.getD []).find? (·.interface.any (documentAt r img path))
+  let disk ← m.interface
   let owner ← (sources.scope.module? m.name).toOption
   return ⟨sources.scope,owner,disk,{}⟩
 
@@ -198,7 +211,7 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
       if !own && (p.isPrivate || p.linkageOrigin.isSome) then continue
       let some s := dep.symbols[p.name]? <|> dep.symbols[p.sourceName]? | continue
       idx := idx.add (short p.sourceName) s
-  if let some ctx := context spec.request a disk then idx := qualified idx ctx symbols
+  if let some ctx := context spec.request img a doc.path then idx := qualified idx ctx symbols
   for dep in all do
     if let some source := dep.admitted then
       idx := idx.frameTypes dep.docs source.modules dep.unit.records (label spec.request disk)
@@ -213,15 +226,14 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     (a : Admitted) : Index := Id.run do
   let disk := doc.path.drop (spec.request.directory.length+1)
   let mut idx := frameIndex doc spec img deps a disk
-  if let some info := a.sources.index? then
-    if let some u := info.units.find? (·.disk == disk) then
-      if let some parsed := u.parsed then
-        for decl in parsed.declarations do
-          idx := idx.noteBody decl
-          unless idx.globals.contains decl.name.text do
-            idx := idx.add decl.name.text (declaration doc decl)
-    idx := idx.scalarLocals (info.functions.filter (·.path == disk))
-  return idx
+  let some info := a.sources.index? | return idx
+  let some unit := sourceUnit? spec.request img doc info | return idx
+  let some parsed := unit.parsed | return idx
+  for decl in parsed.declarations do
+    idx := idx.noteBody decl
+    unless idx.globals.contains decl.name.text do
+      idx := idx.add decl.name.text (declaration doc decl)
+  return idx.scalarLocals (info.functions.filter (·.path == unit.disk))
 
 def index? (project : Project) (doc : Document) : Option Index := Id.run do
   for spec in project.packages do
