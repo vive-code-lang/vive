@@ -30,15 +30,6 @@ theorem split_path (cut : Script d p cfg policy t s b (xs ++ ys) u z r) :
       obtain ⟨_,_,_,pre,more⟩ := ih tail
       exact ⟨_,_,_,.cons go pre,more⟩
 
-theorem Finished.same {e : Session σ} (one : Finished e b ts result_ x_) (two : Finished e b ts result' y_) :
-    result_ = result' ∧ x_ = y_ := by
-  obtain ⟨_,_,_,x,mem⟩ := one
-  obtain ⟨_,_,_,y,m'⟩ := two
-  obtain ⟨out,same_⟩ := Prod.mk.inj (x.unique y)
-  obtain ⟨st,bits_⟩ := Prod.mk.inj same_
-  obtain ⟨w,host⟩ := Prod.mk.inj st
-  exact ⟨(Task.returned.inj out).1,Prod.ext (mem.symm.trans (w ▸ m')) (Prod.ext bits_ host)⟩
-
 namespace Test
 variable {e : Session τ} {z_ : Store τ} (law : Test e.graph e.driver d project_ reason) (time : Exact e b n out z_)
   (clear : reason z_.2.2 = none)

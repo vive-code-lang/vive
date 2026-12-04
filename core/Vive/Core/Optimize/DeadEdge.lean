@@ -9,12 +9,12 @@ namespace Vive.Core.Optimizer.DeadEdge
 open Reference
 
 structure Plan (g : Checked) (q : CheckedProc) where
-  words : Elision.Sites q .opaque
+  words : Elision.Sites q (frames g q)
   cursor : CursorVacancy.Plan q
   valid : CallFrame.validates g cursor.frames
 
 def prepare (g : Checked) (q : CheckedProc) : Plan g q :=
-  let words := Elision.selectSites q .opaque {} {} (Array.range q.code.size)
+  let words := Elision.selectSites q (frames g q) {} {} (Array.range q.code.size)
   ⟨words,CursorVacancy.select q g,CallFrame.inferredFrom_valid g _⟩
 
 def Plan.certain (p : Plan g q) (pc : Nat) : Op → Bool
@@ -36,8 +36,8 @@ theorem Plan.success (shape : q.decl.slots.length ≤ start.size) (path : Provid
     (code : q.code[pc]? = some (.step op y n)) (known : p.certain pc op) (ran : runOp policy s m op = .ok out) :
     out.ok = true := by
   cases op <;> try contradiction
-  case load => exact load p.words path.toRaw shape known code ran
-  case store => exact store p.words path.toRaw shape known code ran
+  case load => exact load p.words path shape known code ran
+  case store => exact store p.words path shape known code ran
   case compactKeep => exact p.cursor.on_supplied p.valid path known ran
 
 private theorem edge (ok : p.excludes dst) (code : q.code[pc]? = some ins) : p.avoids dst pc ins :=

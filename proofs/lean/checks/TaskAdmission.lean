@@ -412,6 +412,19 @@ private def activeLib (peer : String := localPeer) := serviceText "private proc 
 private def nestedLib := localPeer ++ branch "private proc ask" "probe_peer" "probe_peer" "set x n" ++
   branch "proc report" "ask" "ask" "add x n 1"
 
+private def fixedOffers := Dynamic.History.pack [false,true,false,true] Dynamic.History.marker
+
+private def Payload (e : Dynamic.Session Nat) (n i : Nat) (v : UInt64) :=
+  ∃ slots z, Finished e fixedOffers (List.replicate n i) (.returned true slots) z ∧ slots[2]? = some (some (.word v))
+
+private def readPayload (e : Dynamic.Session Nat) (n i : Nat) : Result {v // Payload e n i v} :=
+  match run : e.playback fixedOffers (List.replicate n i) with
+  | .ok (.returned (.returned true slots) hs bs, (w,h), r) =>
+    match word : (slots[(2 : Nat)]? : Option (Option Vive.Core.Reference.Value)) with
+    | some (some (Vive.Core.Reference.Value.word v)) => .ok ⟨v,slots,(w.memory,r,h),⟨hs,bs,w,(e.played).mp run,rfl⟩,word⟩
+    | _ => .error "missing observed word"
+  | _ => .error "nested schedule failed to return"
+
 private def nestedOutputs : List (Option (List UInt64)) :=
   [[1,0],[0,0],[0,4],[0,2],[0,6],[1,0],[0,0],[0,6],[0,4],[0,10]].map some
 
@@ -435,6 +448,20 @@ run_cmd
         | some n =>
           have _ : Dynamic.Deadline.Budget e n :=
             ((c.measure_left_iff valid free (WordService.realizes ok.1 sender) table).mp time).1
+          let l ← IO.ofExcept (readPayload e n 0)
+          let r ← IO.ofExcept (readPayload e n 1)
+          if l.val = r.val then throwError "expected competing grants"
+          let goal : Option (List UInt64) := some [0,10]
+          if late : goal ∉ (affordable e rows (n-1)).map Prod.fst then
+            have _ : ∀ (ts : List Nat), ts.Nodup → ts.length = n-1 → ∀ vote m k,
+                ¬c.workers.ResultAt (driver supplier) {} policy [.word 0] memory 0 goal m k ts vote := by
+              intro ts fresh size vote m k got
+              have mem := (c.within valid free (WordService.realizes ok.1 sender) table fresh).mpr ⟨vote,got⟩
+              rw [size] at mem
+              exact late (List.mem_map.mpr ⟨_,mem,rfl⟩)
+            Lean.logInfo m!"The result 10 requires all {n} turns."
+          else throwError "unexpected early result"
+          Lean.logInfo m!"The same four proposals produce {l.val} with left priority and {r.val} with right priority."
           Lean.logInfo m!"Two siblings calling the same launch helper yield six distinct packets across ten lexical grant prefixes. All orders have a sharp deadline of {n} turns."
       else throwError "unexpected results with two launching siblings"
   else throwError "unexpected launch sites"
