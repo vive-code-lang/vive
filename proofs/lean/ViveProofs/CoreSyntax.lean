@@ -17,7 +17,7 @@ import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Payload
-import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Published
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Provenance
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Policy.Children.Wrappers
 import ViveProofs.CoreSyntax.Policy.Children.Implicit
