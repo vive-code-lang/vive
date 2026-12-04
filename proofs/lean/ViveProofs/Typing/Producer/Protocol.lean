@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.Protocol.Specialization
+import ViveProofs.Typing.Producer.Protocol.Active
 import ViveProofs.Cost.Grants
 
 /-! The exact protocol receipt yields principal, executable worklist tables. -/
