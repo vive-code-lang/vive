@@ -70,6 +70,22 @@ theorem Checked.step (lib : Checked text) (live : Live h) (ready : Ready h q) (r
     · subst w; cases ran; exact .trylock got refs idle
     · rw [if_neg wait] at ran; cases ran; exact .waiting got refs idle wait
 
+theorem Transition.ready (s : Transition h q out) : Ready h q := by
+  cases s
+  case nomem => exact .denied
+  case failed fresh pos => exact .fresh fresh pos
+  case create fresh pos => exact .fresh fresh pos
+  case retain got fits => exact .retain got fits
+  case release got pos ok => exact .release got pos ok
+  case busy got read_ => exact .close got (fun e => (read_ e).elim)
+  case close got read_ zero idle => exact .close got (fun _ => zero)
+  case unlocked got owns => exact .unlock got owns
+  all_goals apply Ready.lock <;> assumption
+
+theorem Transition.executes (s : Transition h q out) (lib : Checked text) : Shared.run text h q = some out := by
+  rw [lib.run]
+  cases s <;> first | rfl | simp_all [Code.eval,Request.op,Op.expected,updated,closed,acquired,released,blocking]
+
 theorem Transition.live (d : Transition h q out) (l : Live h) : Live out.heap := by
   cases d <;> try exact l
   case create fresh ne => exact l.insert _ ne fun _ => rfl

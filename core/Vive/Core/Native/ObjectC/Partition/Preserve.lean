@@ -12,7 +12,7 @@ private theorem keeps (raw : runOp policy s m op = .ok out) (safe : Range.preser
   obtain ⟨_,known,away_⟩ := Range.preservesSlot_on_edge safe out.ok
   exact Range.reference_writes raw known _ away_
 
-private theorem kept (raw : Machine.Change c idx given t) (different : idx ≠ some i) : t[i]? = c[i]? := by
+theorem kept (raw : Machine.Change c idx given t) (different : idx ≠ some i) : t[i]? = c[i]? := by
   cases raw with
   | same => rfl
   | set _ => exact Array.getElem?_setIfInBounds_ne (fun eq => different (congrArg some eq))

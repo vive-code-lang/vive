@@ -32,9 +32,11 @@ private theorem Rows.stage (h : Rows d q.body) (hdr : profile q = profile d) : S
   obtain ⟨r,hit,rel⟩ := h i ln at_
   exact ⟨r,Array.mem_of_getElem? hit,rel⟩
 
-private def Found (d : Proc) (xs : Array Proc) := ∃ w ∈ xs, Stage Rekey d w
+private def Sent (a b : Proc) := Stage Rekey a b ∧ b.args = a.args
 
-private theorem push (carry : src = d ∨ Found src prev) (new_ : Stage Rekey d out) : Found src (prev.push out) := by
+private def Found (d : Proc) (xs : Array Proc) := ∃ w ∈ xs, Sent d w
+
+private theorem push (carry : src = d ∨ Found src prev) (new_ : Sent d out) : Found src (prev.push out) := by
   rcases carry with rfl | ⟨p,m,h⟩
   · exact ⟨out,Array.mem_push.mpr (.inr rfl),new_⟩
   · exact ⟨p,Array.mem_push.mpr (.inl m),h⟩
@@ -43,11 +45,11 @@ private abbrev Keys := Std.HashMap (String × String) String
 private abbrev Rewrite := MProd (Array Line) (MProd Keys (Array Proc))
 private abbrev Workers := MProd Keys (MProd (Array Proc) (Array Proc))
 
-theorem providers (ok : parallelProviders p hs = .ok out) (mem : src ∈ p.procs) :
-    ∃ w ∈ out.procs, Stage Rekey src w := by
+theorem provider_slots (ok : parallelProviders p hs = .ok out) (mem : src ∈ p.procs) :
+    ∃ w ∈ out.procs, Stage Rekey src w ∧ w.args = src.args := by
   simp only [parallelProviders,pure_bind,Std.Range.forIn_eq_forIn_range'] at ok
-  split at ok <;> try {cases Except.ok.inj ok; exact ⟨src,mem,(Rows.refl _).stage rfl⟩}
-  split at ok <;> try {cases Except.ok.inj ok; exact ⟨src,mem,(Rows.refl _).stage rfl⟩}
+  split at ok <;> try {cases Except.ok.inj ok; exact ⟨src,mem,(Rows.refl _).stage rfl,rfl⟩}
+  split at ok <;> try {cases Except.ok.inj ok; exact ⟨src,mem,(Rows.refl _).stage rfl,rfl⟩}
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨names,edited,workers⟩,scan,ok⟩ := Result.bind_ok ok
@@ -58,7 +60,7 @@ theorem providers (ok : parallelProviders p hs = .ok out) (mem : src ∈ p.procs
     dsimp only at ok
     split at ok
     · cases Except.ok.inj ok
-      exact fun h => push h ((Rows.refl d).stage rfl)
+      exact fun h => push h ⟨(Rows.refl d).stage rfl,rfl⟩
     obtain ⟨⟨rows,newKeys,newWorkers⟩,read,ok⟩ := Result.bind_ok ok
     let P := fun x : Rewrite => Rows d x.1
     have mapped := loop P read (Rows.refl d) (by
@@ -81,9 +83,14 @@ theorem providers (ok : parallelProviders p hs = .ok out) (mem : src ∈ p.procs
           | simp only [pure_bind] at one
           | split at one))
     cases Except.ok.inj ok
-    exact fun h => push h (Rows.stage (q := {d with body := rows}) mapped rfl))
+    exact fun h => push h ⟨Rows.stage (q := {d with body := rows}) mapped rfl,rfl⟩)
   cases Except.ok.inj ok
   obtain ⟨w,member,same⟩ := found
   exact ⟨w,by simp [member],same⟩
+
+theorem providers (ok : parallelProviders p hs = .ok out) (mem : src ∈ p.procs) :
+    ∃ w ∈ out.procs, Stage Rekey src w := by
+  obtain ⟨w,here,slot,_⟩ := provider_slots ok mem
+  exact ⟨w,here,slot⟩
 
 end ViveProofs.CoreSyntax.Policy.Binding

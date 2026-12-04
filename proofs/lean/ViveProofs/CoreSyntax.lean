@@ -18,6 +18,7 @@ import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Payload
 import ViveProofs.CoreSyntax.Policy.Binding.Compiler
+import ViveProofs.CoreSyntax.Policy.Binding.Operands
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Policy.Children.Wrappers
 import ViveProofs.CoreSyntax.Policy.Children.Implicit
@@ -516,8 +517,13 @@ lexical selectors to the checked safety review for a concrete
 caller. Its entire limit is the ordered source list projected
 through a single shift for zero, one or two children. Every
 reviewed permission identifies its original effect, fields
-and input. `Receipt.explicit` identifies the same explicitly
-named operand at the source and shifted positions.
+and input. `Receipt.checked` gives an `OperandLayout` with the
+same shift for the complete supplied argument list or its
+implicitly selected prefix. `OperandLayout.selected` identifies
+the lexical selector and original input for each issued argument
+at a permitted position, including scalar forwarding.
+`Binding.Link.original` also preserves the ordered grants and
+continuation of an arbitrary direct invocation.
 
 `Policy.Transport.checked` recovers the actual body-checking input
 after declaration binding. Every ordinary worker there has a

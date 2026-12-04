@@ -92,6 +92,18 @@ original sizes fits a word. `Algebra.Clone.worker` preserves the
 original and produces an independent cursor with the same remaining
 set and bounds. Refusal of its second grant retires the first path.
 
+For an owned tree and candidate, `Entry.Ticket.recover` returns
+the candidate and resident payload on a hit. The occupied ticket
+retains the original key and its vacant slot. On a miss, the vacant
+ticket owns the original tree and candidate, with the insertion
+node and position at its lower-bound rank. `Ticket.Ordinary.worker`
+also disposes of the candidate on a hit. Closing an occupied
+ticket restores its key and the supplied value into the original
+slot. `Entry.Replace.valid` proves the resulting tree has the
+same ordered shape, and `Entry.Replace.at_` identifies the sole
+replaced payload. Closing a vacant ticket returns its tree and
+candidate intact. The two membership readers use the same path.
+
 `Into.certify` checks the selected ownership and capacity operations.
 `Vacancy.Init.worker` gives the reserve size, checked node capacity,
 three allocation decisions, precise rollback and the valid empty

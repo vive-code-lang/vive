@@ -2,6 +2,7 @@
 import Vive.Core.Check.Visibility
 import ViveProofs.CoreSyntax.Policy.Binding.Providers
 import ViveProofs.CoreSyntax.Policy.Binding.Children
+import ViveProofs.CoreSyntax.Policy.Binding.Defaults
 import ViveProofs.CoreSyntax.Policy.Transport.Checked
 
 /-! Forward correspondence from a supplied declaration to the
@@ -25,6 +26,8 @@ structure Linked (src dst : Proc) where
   caller : Proc
   before : Stage Rekey src caller
   after : Translated caller dst
+  initial : offered caller = offered src
+  available : Available (offered src) dst
 
 theorem Linked.profile (h : Linked src dst) : Binding.profile dst = Binding.profile src :=
   h.after.header.trans h.before.header
@@ -66,9 +69,17 @@ theorem Linked.row {i : Nat} (h : Linked src dst) (at_ : src.body[i]? = some ln)
 theorem bound (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.procs)
     (proc : Eligible d) : ∃ dst ∈ b.source.procs, Nonempty (Linked d dst) := by
   obtain ⟨initial,here,read⟩ := Result.mapM_keeps t.expand mem
-  obtain ⟨caller,present,rename⟩ := providers t.providers here
+  obtain ⟨caller,present,rename,args⟩ := provider_slots t.providers here
   have prior := (expanded read proc.1).then_ rename
-  obtain ⟨revised,member,carry⟩ := children t.split present
+  have names : offered caller = offered d := by
+    calc
+      _ = offered initial := by simp only [offered,args]
+      _ = offered d := expanded_names read proc.1
+  obtain ⟨revised,member,carry,vis⟩ := child_slots t.split present
+  have slots : Available (offered d) revised := by
+    cases vis with
+    | inl eq => apply offered_of; rw [←names]; simp only [offered,eq]
+    | inr hidden => exact .inl (Children.Implicit.hidden _ hidden)
   let placed := t.localScope.installed revised
   have add : placed ∈ t.localScope.procs := by
     rw [(ProcedureScope.bind_lexical t.bind).ordered]
@@ -83,7 +94,14 @@ theorem bound (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.pr
     unfold Admission.Preserved at eq
     rw [eq]
     exact Kept.same rfl rfl
-  exact ⟨dst,pub,⟨⟨caller,prior,Stage.then_ carry (keep.then_ final) (fun _ _ active s => s.direct active)⟩⟩⟩
+  have defaults : Available (offered d) dst := by
+    unfold Admission.Preserved at eq
+    rw [eq]
+    change Available (offered d) placed
+    unfold placed
+    rw [ProcedureScope.installed_shape t.bind member]
+    exact slots
+  exact ⟨dst,pub,⟨⟨caller,prior,Stage.then_ carry (keep.then_ final) (fun _ _ active s => s.direct active),names,defaults⟩⟩⟩
 
 structure Published (input : Program) (g : Checked) (d : Proc) where
   member : d ∈ input.procs
@@ -108,5 +126,10 @@ theorem Published.identity (h : Published raw g d) :
   have path := congrArg Profile.origin h.linked.profile
   have ps := congrArg Profile.params h.linked.profile
   exact ⟨origin.trans path,params.trans ps⟩
+
+theorem Published.defaults (p : Published raw g d) : Available (offered d) p.worker.path.matched := by
+  unfold Available
+  rw [entering,p.worker.source]
+  exact p.linked.available
 
 end ViveProofs.CoreSyntax.Policy.Binding

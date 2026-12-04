@@ -61,11 +61,37 @@ theorem formula {v : Formula} (live : Agrees frame slots) (h : v.get vars frame 
     obtain ⟨y,rhs,hy⟩ := operand live hr
     exact ⟨_,compute valid lhs rhs hx hy,Core.SSA.WordFacts.binary hx hy _⟩
 
+private theorem result32 (h : modulo op) (a b : Int) :
+    ∃ n, C.Scalar.binary op (C.Scalar.converted .u32 a) (C.Scalar.converted .u32 b) = some (C.Scalar.converted .u32 n) := by
+  cases op <;> first | contradiction | exact ⟨_,rfl⟩
+
+private theorem smallResult (n : Int) : toWord (C.Scalar.converted .u32 n) ≤ 4294967295 := by
+  apply UInt64.le_iff_toNat_le.mpr
+  change (((n % 4294967296) % 18446744073709551616).toNat % 18446744073709551616) ≤ 4294967295
+  omega
+
+private theorem stored {get : C.Scalar.Lookup} (h : C.Views.value get e = some x) : Matches (storage e) x := by
+  unfold storage
+  split
+  · rename_i op a b
+    split
+    · rename_i ok
+      obtain ⟨v,got,rfl⟩ := Option.map_eq_some'.mp h
+      simp only [C.Scalar.Expr.eval,Option.bind_eq_bind] at got
+      cases l : a.eval get <;> simp [l] at got
+      cases r : b.eval get <;> simp [r] at got
+      obtain ⟨n,eq⟩ := result32 ok _ _
+      rw [eq] at got
+      cases Option.some.inj got
+      exact Core.SSA.WordFacts.within UInt64.zero_le (smallResult n)
+    · exact Core.SSA.WordFacts.unknown x
+  · exact Core.SSA.WordFacts.unknown x
+
 theorem amount_ok (live : Agrees frame slots) (val : C.Views.value (lookup vars slots) e = some x) :
     Matches (amount vars frame e) x := by
   unfold amount
   cases h : ((read? e).bind fun f => f.val.get vars frame) with
-  | none => exact Core.SSA.WordFacts.unknown x
+  | none => exact stored val
   | some k =>
     obtain ⟨r,_,know⟩ := Option.bind_eq_some.mp h
     obtain ⟨y,read,ok⟩ := formula live know

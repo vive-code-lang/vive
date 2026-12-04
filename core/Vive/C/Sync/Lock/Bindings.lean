@@ -11,9 +11,9 @@ open Native.Bind (question)
 
 def Buffer.map (f : W → X) (d : Buffer W) := Buffer.mk (f d.data) (f d.len) (f d.cap)
 
-def Request.map (f : W → X) : Request W → Request X
+def Request.rename (f : W → X) (g : α → β) : Request W α → Request X β
   | .init => .init
-  | .put b n => .put (b.map f) (f n)
+  | .put b n => .put (b.map f) (g n)
   | .take b => .take (b.map f)
   | .free b => .free (b.map f)
   | .create b => .create (b.map f)
@@ -23,18 +23,22 @@ def Request.map (f : W → X) : Request W → Request X
   | .unlock k b => .unlock (f k) (b.map f)
   | .close k => .close (f k)
 
-def Reply.map (f : W → X) : Reply W → Reply X
+def Reply.rename (f : W → X) (g : α → β) : Reply W α → Reply X β
   | .refused => .refused
   | .ack => .ack
   | .id k => .id (f k)
   | .buffer d => .buffer (d.map f)
-  | .item d v => .item (d.map f) (f v)
+  | .item d v => .item (d.map f) (g v)
 
+def Event.rename (f : W → X) (g : α → β) (s : Event W α) := Event.mk (s.request.rename f g) (s.reply.rename f g)
+
+abbrev Request.map (f : W → X) := Request.rename f f
+abbrev Reply.map (f : W → X) := Reply.rename f f
 def Event.map (f : W → X) (s : Event W) := Event.mk (s.request.map f) (s.reply.map f)
 
 variable (f : Map W V X Y) (xs : Slots W V)
 
-private theorem reads (i : Nat) : read (f.slots xs) i = (read xs i).map f.word := by
+theorem reads (i : Nat) : read (f.slots xs) i = (read xs i).map f.word := by
   simp only [read,Map.slots,List.getElem?_map]
   cases xs[i]? with
   | none => rfl

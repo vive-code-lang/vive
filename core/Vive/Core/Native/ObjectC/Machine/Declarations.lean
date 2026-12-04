@@ -6,7 +6,7 @@ namespace Vive.Core.Native.ObjectC.Machine
 open C.Objects.Machine (Code)
 
 def RealType (w : Code) (name : String) : Kind → Prop
-  | .number k => C.Objects.Storage.named name = some k
+  | .number k => C.Objects.Storage.named name = some (representedAs k name)
   | .view _ => name = "vv_bytes" ∨ name = "vv_mutbytes"
   | .slice _ | .external .. | .section .. | .incoming _ false => name = "vv_slice"
   | .object s => ABI.Physical w.registry name s
@@ -14,7 +14,7 @@ def RealType (w : Code) (name : String) : Kind → Prop
   | .other => False
 
 def readType (w : Code) (name : String) : (k : Kind) → Option (PLift (RealType w name k))
-  | .number k => if h : C.Objects.Storage.named name = some k then some ⟨h⟩ else none
+  | .number k => if h : C.Objects.Storage.named name = some (representedAs k name) then some ⟨h⟩ else none
   | .view _ => if h : name = "vv_bytes" ∨ name = "vv_mutbytes" then some ⟨h⟩ else none
   | .slice _ | .external .. | .section .. | .incoming _ false => if h : name = "vv_slice" then some ⟨h⟩ else none
   | .object s => ABI.physical w.registry name s
