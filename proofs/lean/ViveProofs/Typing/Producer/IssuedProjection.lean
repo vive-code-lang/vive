@@ -163,15 +163,21 @@ theorem specialized (library : Templates.Library) (accepted : Vive.Core.check ra
   exact src.certified (Packages.WorkerLookup.specialized run) (Packages.Preparation.selected_names library run)
     reported grants meta (fun _ mem b => specialized_source (check_published accepted) run mem b) state entry impl
 
+theorem inputs (meta : Protocol.Callback.Lexical p) : Inputs p := by
+  refine ⟨meta.external,?_⟩
+  intro name all wanted image g mk run
+  have next_ := meta.rechecked mk run
+  exact ⟨next_.external,fun _ m => next_.unlinked m⟩
+
 theorem prepared (library : Templates.Library) (loaded : Vive.Compiler.fromFiles files = .ok p)
-    (picked : p.prepareRoots root = .ok (g,named)) (inputs : Inputs p) (reused : Reusable p g) (methods : g.methods = [])
+    (picked : p.prepareRoots root = .ok (g,named)) (reused : Reusable p g) (methods : g.methods = [])
     (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,_,run⟩ := Result.bind_ok loaded
   obtain ⟨_,decl,run⟩ := Result.bind_ok run
   rw [Surface.RootSelection.cached_eq] at picked
   exact specialized library run (Protocol.Callback.modules decl) ((Surface.RootSelection.singleton_iff p root).mpr picked)
-    inputs reused methods state entry impl
+    (inputs (Protocol.Callback.Lexical.files loaded)) reused methods state entry impl
 
 end IssuedProjection
 
