@@ -930,6 +930,17 @@ agree. It recovers the optional grant by decoding the nested field.
 [Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
 [Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
 
+`Edits.fragment_read` identifies the editor’s validation and every syntax
+diagnostic with ordinary lexing followed by the one-block parser.
+`Edits.fragment_iff` proves the returned flag classifies the last maximal
+lexical span of the full replacement. `Boundary.dangling` identifies
+a trailing `//` comment without a final newline, and `Scan.separate`
+proves a newline resumes scanning at the suffix after that comment.
+The Python and language-server tests exercise the actual splice with
+another public function on the same line.
+[Fragment validation](../../proofs/lean/ViveProofs/Effects/Api/Edits/Fragment.lean) ·
+[Lexical boundary](../../proofs/lean/ViveProofs/Grammar/Lexer/Boundary.lean)
+
 `Edits.Changes.named_query` applies directly to body edits in
 the parsed source. Its `Edit` relation compares module names,
 imports and declarations by position. It reads each name,

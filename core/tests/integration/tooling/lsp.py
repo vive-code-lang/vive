@@ -85,6 +85,10 @@ def session(work):
     change(physical, 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
     calls.append(message("vive/inspect", {"textDocument": {**doc(physical), "version": 2},
                                          "entry": "f", "pc": 0, "trials": ["return ok"]}, 15))
+    open_file("inline", "module inline; domain N=0..9; pub run(x:N)->N !{} {return x;} pub next()->N {return 2;}\n")
+    comment = "{return 1;} // selected"
+    calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
+                                               "entry": "run", "text": comment}, 16))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -93,6 +97,7 @@ def session(work):
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
+    assert values[16]["documentChanges"][0]["edits"][0]["newText"] == comment + "\n"
     proposal, = values[13]["documentChanges"]
     assert proposal["textDocument"]["version"] == 1 and proposal["edits"][0]["newText"] == "{ return x; }"
     assert values[2]["uri"] == doc("arithmetic")["uri"] and values[2]["range"]["start"] == at(2, 4), values

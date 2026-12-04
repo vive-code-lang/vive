@@ -4,6 +4,7 @@ import ViveProofs.Effects.Link.Bodies
 import ViveProofs.Effects.Api.Frontend
 import ViveProofs.Effects.Api.Edits.Bound
 import ViveProofs.Effects.Api.Edits.Changes.Query
+import ViveProofs.Effects.Api.Edits.Fragment
 import ViveProofs.Effects.Api.Edits.Query
 import ViveProofs.Effects.Package
 import ViveProofs.Parser.Declarations.EffectDiagnostics
