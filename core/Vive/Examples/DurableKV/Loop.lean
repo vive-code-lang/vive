@@ -76,7 +76,7 @@ private theorem openTail (max : v.length < 2^64) :
   exact ⟨k,h.update 6 (by decide) _,done,write_at (by omega) _⟩
 
 private theorem write (provider : Binding p raw w) :
-    LoopRule p policy w fd v 5 (.step (.call raw [] [0,1,6,8,3] []) 15 17) := by
+    LoopRule p policy w fd v 5 (.step (.call raw [] [0,1,6,8,3] []) 15 16) := by
   refine .call ?_
   intro s log child status slots replies current found returned good
   cases status
@@ -142,7 +142,7 @@ private theorem clearCount : LoopRule p policy w fd v 10 (.step (.drop 8) 11 11)
   cases ran
   exact ⟨k,h.update 8 (by decide) _,done,True.intro⟩
 
-private theorem endView : LoopRule p policy w fd v 15 (.step (.endLoans [6]) 16 16) := by
+private theorem endView : LoopRule p policy w fd v 15 (.step (.endLoans [6]) 6 6) := by
   refine .op rfl ?_
   intro s log m out initial ran
   obtain ⟨k,n,h,result,fits,pos,done⟩ := initial
@@ -152,7 +152,7 @@ private theorem endView : LoopRule p policy w fd v 15 (.step (.endLoans [6]) 16 
 theorem rules (provider : Binding p raw w) (max : v.length < 2^64) :
     Rules p policy (BoundedCount w) (invariant w fd v) 0 (writeLoop raw) := by
   refine ⟨length,start,testMore max,remaining max,openTail max,write provider,testCount,?_,.ret,
-    add max,clearCount,.jump (fun _ _ h => h),.ret,?_,.ret,endView,.jump (fun _ _ h => h),?_,.jump (by intros; trivial),trivial⟩
+    add max,clearCount,.jump (fun _ _ h => h),.ret,?_,.ret,endView,?_,trivial⟩
   all_goals exact .op rfl (by intros; split <;> trivial)
 
 /-- Every successful return consumed the complete original view, even
