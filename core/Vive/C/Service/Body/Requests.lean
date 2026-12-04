@@ -12,7 +12,7 @@ when a delivered request loses its acknowledgement.
 -/
 namespace Vive.C.Service.Body
 
-private def close (a : Active) (tx : Bool) : Active :=
+def close (a : Active) (tx : Bool) : Active :=
   let w := a.world
   let next := if tx then {w with tx := false} else
     {w with pending := none,libraries := {w.libraries with fifo := {w.libraries.fifo with rx := false}}}
@@ -51,7 +51,7 @@ private def restore (a : Active) (i dst : Nat) (yes no : String) : Option Status
   let w ← setBank a.world a.frame i {row with saved}
   return a.jump (← set w a.frame dst (.word value)) yes
 
-private def send (a : Active) (wait : Bool) (e : Scalar.Expr) (y n : String) (io : Bool) : Option Status := do
+def send (a : Active) (wait : Bool) (e : Scalar.Expr) (y n : String) (io : Bool) : Option Status := do
   let w := a.world
   let v ← eval a.frame w e
   let q := w.libraries.fifo
@@ -61,7 +61,7 @@ private def send (a : Active) (wait : Bool) (e : Scalar.Expr) (y n : String) (io
   let fifo := {q with sent := q.sent ++ [v]}
   return next.jump {w with pending := some v,libraries := {w.libraries with fifo}} y
 
-private def receive (a : Active) (wait : Bool) (dst : Option Nat) (y n : String) (io : Bool) : Option Status := do
+def receive (a : Active) (wait : Bool) (dst : Option Nat) (y n : String) (io : Bool) : Option Status := do
   let w := a.world
   if wait && io && w.tx && w.pending.isNone then return .waiting a
   let closed := io && w.pending.isNone && !w.tx
@@ -75,7 +75,7 @@ private def receive (a : Active) (wait : Bool) (dst : Option Nat) (y n : String)
   let fifo := {w.libraries.fifo with received := w.libraries.fifo.received + 1}
   return next.jump {w with pending := none,libraries := {w.libraries with fifo}} y
 
-private def publish (a : Active) (value : Nat) (y n : String) : Status :=
+def publish (a : Active) (value : Nat) (y n : String) : Status :=
   let w := a.world
   if w.tickets ≥ 7 then a.jump w n else
     let first := if w.tickets = 0 then some value else w.first

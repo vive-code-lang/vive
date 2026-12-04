@@ -34,7 +34,7 @@ theorem scan (cur : Current im notes policy scope m f start pc s cs loc) (stack 
   rw [ka] at ra
   rw [kb] at rb
   apply Scan.selected ok.checked (idx:=x) (limit:=y) _ _ ra rb cur.storage.size (receiving stack ok.called)
-  · rw [ok.start]; exact cur.storage.word lo
-  · rw [ok.stop]; exact cur.storage.word hi
+  · rw [ok.start]; exact cur.storage.wideWord (ok.start ▸ links.1) lo
+  · rw [ok.stop]; exact cur.storage.wideWord (ok.stop ▸ links.2.2.2.2.2.2) hi
 
 end ViveProofs.Renderer.Views.Group

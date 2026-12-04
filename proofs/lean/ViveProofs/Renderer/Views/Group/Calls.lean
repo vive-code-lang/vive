@@ -93,7 +93,8 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have storage := cur.storage
   have permits := cur.permits
   rw [form.proc] at typed_ path point ⊢
-  rw [form.vars] at storage permits
+  rw [FrameStore,form.vars,form.params] at storage
+  rw [form.vars] at permits
   have act := full.2 _ (.refl _) ok out ⟨ret,typed_,point⟩
   have hist := before.history.call ins opened (source g) path point
   obtain ⟨st,use_⟩ := regain b opened (retains b path) before.storage storage before.permits permits
@@ -119,7 +120,7 @@ theorem returning (cur : Current im notes policy scope m f start pc s c loc)
     have typed_ := cur.typed.outputs typed point
     have storage := cur.storage
     rw [form.proc] at typed_
-    rw [form.vars] at storage
+    rw [FrameStore,form.vars,form.params] at storage
     refine ⟨_,?_,.done typed_ storage edits⟩
     simp [Machine.advance,point,pure,Except.pure]
   | push b at_ fetch before opened older form => exact resume typed b at_ fetch before opened older form cur point edits
