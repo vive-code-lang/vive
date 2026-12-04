@@ -34,17 +34,18 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if ["word", "Word"].contains target then
     let [arg] := args | throw "expected one word conversion input"
     let called ← arg.produce?.elim (pure none) (·.word? dst)
-    let x ← if let some x := called then pure x
-      else if (← fixed (← typeFor arg.term)) || (arg.term matches .binary ..) then arg.word
-      else
-        let d ← arg.eval dst
-        if dst.isSome then return d else return ← boolWord token.toSite d
-    if dst == some x then return x
-    if (← fixedDestination? (some x)).isSome then
-      let d ← result dst
+    let fixedInput ← if called.isNone then fixed (← typeFor arg.term) else pure false
+    if called.isNone && !fixedInput && !(arg.term matches .binary ..) then
+      let d ← arg.eval dst
+      if dst.isSome then return d else return ← boolWord token.toSite d
+    let dest ← if fixedInput then pure (some (← result dst)) else pure dst
+    let x ← called.elim arg.word pure
+    if dest == some x then return x
+    if fixedInput || (← fixedDestination? (some x)).isSome then
+      let d ← result dest
       effect token.toSite "int.cast" [d,x] .propagate
       return d
-    return ← put token.toSite dst x
+    return ← put token.toSite dest x
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst

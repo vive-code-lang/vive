@@ -931,18 +931,23 @@ mutual
         return ← assignSlot t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
-        let x ← if let some call ← expressionCall? a then do
-          let #[x] ← callResults call (dest.map fun dst => #[Destination.word dst])
+        let call ← expressionCall? a
+        let fixed ← if call.isNone then isFixedInteger (← bindingType a) else pure false
+        if call.isNone && !fixed && !(a matches .binary ..) then return ← word a dest
+        -- Reserve a known conversion result before lowering its operand.
+        -- For a call, specialization decides whether a conversion is needed.
+        let target ← if fixed then pure (some (← resultPlace dest)) else pure dest
+        let x ← if let some c := call then do
+          let #[x] ← callResults c (dest.map fun dst => #[Destination.word dst])
             | problem t "Word expects one call result"
           pure x
-        else if (← isFixedInteger (← bindingType a)) || (a matches .binary ..) then word a
-        else return ← word a dest
-        if dest == some x then return x
-        if (← integerType? x).isSome then
-          let dst ← resultPlace dest
+        else word a
+        if target == some x then return x
+        if fixed || (← integerType? x).isSome then
+          let dst ← resultPlace target
           emit t.toSite ["int.cast",dst,x,"?"]
           return dst
-        return ← assignSlot t.toSite dest x
+        return ← assignSlot t.toSite target x
       if let some result ← application? (.call t args) none dest then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])
