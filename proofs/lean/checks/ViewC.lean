@@ -32,6 +32,11 @@ run_cmd
 
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
+    unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
+  let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
+  if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
+  if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
