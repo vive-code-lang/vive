@@ -10,6 +10,38 @@ import ViveProofs.Typing.Producer.Programs
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
+/-- A worker retains its actual issuer. Every structurally reachable
+    step has the resolver's operand contract, and every step reached by
+    the issuer has the complete local operand types. -/
+def SelectedOperands (p : Checked) (b : CheckedProc) :=
+  ∃ a c t, KeyLower.unhide a = KeyLower.unhide b ∧ Issued a c t ∧
+    ∀ plan, let g := env p b.decl plan
+    ∀ {pc : Nat} {op y n}, b.code[pc]? = some (.step op y n) →
+      (ProcFlow.Visited b.code pc → Check.OperandScope.Resolved g op) ∧
+      (Check.Flow.Reaches c pc → HasOperands g op)
+
+theorem WorkerSource.allocated (origin : WorkerSource graph b) : SelectedOperands graph b := by
+  obtain ⟨p,a,made,mem,impl,same,_,ctx⟩ := origin
+  obtain ⟨c,t,issued_,links⟩ := made a mem impl
+  refine ⟨a,c,t,same,issued_,?_⟩
+  intro plan g pc op y n hit
+  have code := congrArg CheckedProc.code same
+  change a.code = b.code at code
+  obtain ⟨resolved,types⟩ := issued_.allocated_types (links.operands plan)
+  have fetch : a.code[pc]? = some (.step op y n) := code ▸ hit
+  refine ⟨fun at_ => ?_,fun reached => ?_⟩
+  · exact ((ctx plan).resolved at_ hit).symm ▸ resolved fetch
+  have active : ProcFlow.Visited b.code pc := code ▸ links.visited issued_ reached
+  exact ((ctx plan).operands active hit).symm ▸ types reached fetch
+
+theorem specialized_allocated (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
+    (mem : b ∈ graph.procs) (impl : body b) : SelectedOperands graph b := (specialized_source src sel mem impl).allocated
+
+theorem prepared_allocated (src : Vive.Compiler.fromFiles files configure = .ok p)
+    (sel : p.prepareRoots root = .ok (graph,names)) (mem : b ∈ graph.procs) (impl : body b) : SelectedOperands graph b := by
+  rw [Surface.RootSelection.cached_eq] at sel
+  exact specialized_allocated (files_published src) ((Surface.RootSelection.singleton_iff p root).mpr sel) mem impl
+
 theorem WorkerSource.recognized (origin : WorkerSource graph b) (form : Inspectable graph b plan) :
     Recognized (env graph b.decl plan) b := by
   obtain ⟨p,a,made,old,body_,same,portable,both⟩ := origin
@@ -26,7 +58,7 @@ theorem WorkerSource.instructions (origin : WorkerSource graph b) (form : Inspec
 
 theorem specialized_instructions (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) (form : Inspectable graph b plan) :
-    LocallyTyped (env graph b.decl plan) b := (specialized_source src sel mem impl form.1.1).instructions form
+    LocallyTyped (env graph b.decl plan) b := (specialized_source src sel mem impl).instructions form
 
 theorem prepared_instructions (src : Vive.Compiler.fromFiles files configure = .ok p)
     (sel : p.prepareRoots root = .ok (graph,names)) (mem : b ∈ graph.procs) (impl : body b)
@@ -76,7 +108,7 @@ theorem core_specialized (src : Vive.Core.check input = .ok p)
   have made := check_published src
   have nominal := (admitted_nominal src).perm (specialized_records sel)
   exact ready fragment.2 (specialized_grants (.admitted src) sel) fragment.1
-    (fun b m h => specialized_source made sel m h (fragment.2.2 b m h).1) nominal mem impl
+    (fun _ => specialized_source made sel) nominal mem impl
 
 theorem core_prepared (src : Vive.Core.check input = .ok p)
     (sel : p.prepareRoots root = .ok (graph,names)) (fragment : Selected graph)
@@ -115,9 +147,9 @@ theorem prepared_certified (src : Vive.Compiler.fromFiles files configure = .ok 
 
 theorem lowered_implicit (lower : lowerKeys p root = .ok graph) (fragment : Selected graph)
     (member : q ∈ graph.procs) (impl : body q) : ∃ n, Implicit graph q.decl.name (CallFrame.infer graph) n := by
-  obtain ⟨_,_,_,_,built,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
+  obtain ⟨_,_,_,_,_,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
   have nominal : ViveProofs.Typing.Nominals graph.records := pruned.1.symm ▸ rechecked_nominal accepted
   exact ready fragment.2 (.pruned accepted pruned) fragment.1
-    (fun b m h => pruned_source built accepted pruned m h (fragment.2.2 b m h).1) nominal member impl
+    (fun _ => lowered_source lower) nominal member impl
 
 end ViveProofs.Typing.Producer

@@ -29,21 +29,39 @@ def Targets (g : Checked) := ∀ q ∈ g.procs, q.LocalBody → ∀ name ts, Pro
 private theorem direct {table : MethodTable} (sel : table.select req = .ok i) (plain : table.lookup req.name = none) : i = req := by
   simpa [MethodTable.select,plain,pure,Except.pure,eq_comm] using sel
 
-theorem targets {p : Checked} (run : p.specializeRoots roots = .ok (g,named)) : Targets g := by
+private theorem checked_targets (inventory : Workers g roots) (lookup : WorkerLookup.Exact g)
+    (plain : ∀ q ∈ g.procs, ∀ {name ts}, ProcFlow.Direct q.code name ts → g.methods.Unbound ∨ g.methods.lookup name = none) :
+    Targets g := by
   intro q member impl name ts site
-  obtain ⟨bs,chosen,d,selected,callee⟩ := invocation (native run).workers (WorkerLookup.specialized run _ member) (.inl ⟨impl,site⟩)
+  obtain ⟨bs,chosen,d,selected,callee⟩ := invocation inventory (lookup _ member) (.inl ⟨impl,site⟩)
   have recv := Resolution.requested selected
-  have plain : g.methods.lookup name = none := by
-    rcases ViveProofs.Typing.Producer.Images.stages run with empty | ⟨_,reuse⟩ | ⟨root,all,wants,img,checked,built,ok,pruned⟩
-    · simp [empty] at member
-    · have table : g.methods = p.methods := by rw [(sourceGraphWith_results reuse).1]
-      obtain ⟨pc,args,ws,y,n,_,fetch⟩ := site
-      rw [table]
-      exact reusable_call ((sourceGraph_workers reuse).2.2 _ member).2 fetch
-    have unbound : g.methods.Unbound := by rw [pruned.2.2.1]; exact img.recheck_unbound built ok
-    exact unbound.absent recv
-  rw [direct recv plain] at callee
-  exact ⟨plain,Option.isSome_iff_exists.mpr ⟨_,callee⟩⟩
+  have absent := (plain q member site).elim (·.absent recv) id
+  rw [direct recv absent] at callee
+  exact ⟨absent,Option.isSome_iff_exists.mpr ⟨_,callee⟩⟩
+
+theorem targets {p : Checked} (run : p.specializeRoots roots = .ok (g,named)) : Targets g := by
+  apply checked_targets (native run).workers (WorkerLookup.specialized run)
+  intro q member name ts site
+  rcases ViveProofs.Typing.Producer.Images.stages run with empty | ⟨_,reuse⟩ | ⟨root,all,wants,img,checked,built,ok,pruned⟩
+  · simp [empty] at member
+  · have table : g.methods = p.methods := by rw [(sourceGraphWith_results reuse).1]
+    obtain ⟨pc,args,ws,y,n,_,fetch⟩ := site
+    right; rw [table]
+    exact reusable_call ((sourceGraph_workers reuse).2.2 _ member).2 fetch
+  left; rw [pruned.2.2.1]
+  exact img.recheck_unbound built ok
+
+theorem lowered_targets (run : lowerKeys p name = .ok graph) : Targets graph := by
+  obtain ⟨all,_,run⟩ := Result.bind_ok run
+  obtain ⟨_,made,eq⟩ := Result.bind_ok run
+  cases eq
+  rcases lowerInstances_prune made with ⟨bad,_⟩ | ⟨_,img,base,_,built,ok,_,pruned⟩
+  · contradiction
+  obtain ⟨roots,workers⟩ := prune_inventory pruned
+  apply checked_targets workers (WorkerLookup.pruned pruned)
+  intro _ _ _ _ _
+  left; rw [(img.prune_workers pruned).2.2.1]
+  exact img.recheck_unbound (out:=base) built ok
 
 theorem prepared_targets {p : Checked} (run : p.prepareRoots root = .ok (g,named)) : Targets g := by
   rw [Surface.RootSelection.cached_eq] at run
