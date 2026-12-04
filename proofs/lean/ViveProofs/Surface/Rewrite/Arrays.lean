@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import Vive.Surface.Resolve.Rewrite
 
 /-! A successful traversal of an ordered syntax array retains its
@@ -34,8 +35,8 @@ theorem Paired.exists_iff {p : α → Prop} {q : β → Prop} (h : Paired (fun x
     exact ⟨x, m, both.mpr ok⟩
 
 theorem bind_ok {action : Except String α} {k : α → Except String β} :
-    (action >>= k) = .ok out ↔ ∃ x, action = .ok x ∧ k x = .ok out := by
-  cases action <;> simp [Bind.bind, Except.bind]
+    (action >>= k) = .ok out ↔ ∃ x, action = .ok x ∧ k x = .ok out :=
+  except_bind_ok_iff
 
 theorem pure_ok {x y : α} : (pure x : Except String α) = .ok y ↔ x = y :=
   ⟨Except.ok.inj, congrArg Except.ok⟩

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Parser.Declarations.Sections
 import ViveProofs.Parser.Declarations.Sentinel
 
@@ -76,8 +77,8 @@ theorem parseParts_iff : parseParts path ts role file false = .ok m ↔
     simp [h,bind,Except.bind,pure,Except.pure]
 
 theorem except_bind_ok (r : Except String α) (f : α → Except String β) :
-    (r >>= f) = .ok b ↔ ∃ a, r = .ok a ∧ f a = .ok b := by
-  cases r <;> simp [bind,Except.bind]
+    (r >>= f) = .ok b ↔ ∃ a, r = .ok a ∧ f a = .ok b :=
+  except_bind_ok_iff
 
 theorem parseModule_iff : parseModule path source role = .ok m ↔
     ∃ ts t, valueTokens path source = .ok ts ∧ ModuleForm parserBodies path role (start path ts) m t := by

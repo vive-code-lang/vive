@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Parser.Layout.Indent
 import ViveProofs.Parser.Layout.Resolution
 import ViveProofs.Parser.Layout.Emission.Sites
@@ -11,7 +12,8 @@ namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout
 theorem bind_result (m : Except String α) (f : α → Except String β) :
-    (m >>= f) = .ok y ↔ ∃ x, m = .ok x ∧ f x = .ok y := by cases m <;> simp [bind,Except.bind]
+    (m >>= f) = .ok y ↔ ∃ x, m = .ok x ∧ f x = .ok y :=
+  except_bind_ok_iff
 
 /-- A block header has a strictly deeper following row. -/
 def Deeper (ts : Array Token) (pos stop : Nat) :=

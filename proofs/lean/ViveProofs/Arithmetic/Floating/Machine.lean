@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Arithmetic.Floating.Instruction
 import ViveProofs.Arithmetic.Reference
 
@@ -30,10 +31,6 @@ def FloatAt (slots : Slots) (p : Precision) (i : Nat) (a : Raw p) : Prop :=
 
 abbrev Inputs (slots : Slots) := Instruction (WordAt slots) (FloatAt slots)
 
-private theorem bind_iff {v : Except ε α} {f : α → Except ε β} :
-    (v >>= f) = .ok b ↔ ∃ a, v = .ok a ∧ f a = .ok b := by
-  cases v <;> simp [bind, Except.bind]
-
 private theorem live_iff (slots : Slots) (i : Nat) (v : Value) :
     liveAt slots i = .ok v ↔ slots[i]? = some (some v) := by
   unfold liveAt
@@ -46,7 +43,7 @@ theorem read_word_iff (slots : Slots) (a : Arg) (w : UInt64) :
   cases a with
   | lit => simp [readArg, WordAt, pure, Except.pure]
   | reg i =>
-    simp only [readArg, bind_iff, live_iff, WordAt]
+    simp only [readArg, except_bind_ok_iff, live_iff, WordAt]
     constructor
     · rintro ⟨v, read, h⟩
       cases v <;> try contradiction
@@ -56,7 +53,7 @@ theorem read_word_iff (slots : Slots) (a : Arg) (w : UInt64) :
 
 theorem read_float_iff (slots : Slots) (p : Precision) (i : Nat) (a : Raw p) :
     readFloat slots p i = .ok a ↔ FloatAt slots p i a := by
-  simp only [readFloat, bind_iff, live_iff, FloatAt]
+  simp only [readFloat, except_bind_ok_iff, live_iff, FloatAt]
   constructor
   · rintro ⟨v, read, h⟩
     cases v <;> try contradiction
@@ -95,7 +92,7 @@ private theorem inputs_of_run (fp : floating op) (ran : scalarResult slots op = 
     ∃ pred, Inputs slots op pred := by
   cases op <;> try contradiction
   all_goals
-    simp only [scalarResult, bind_iff, read_float_iff, read_word_iff] at ran
+    simp only [scalarResult, except_bind_ok_iff, read_float_iff, read_word_iff] at ran
     obtain ⟨x, hx, rest⟩ := ran
   case fromBits => exact ⟨_, .fromBits hx⟩
   case bits => exact ⟨_, .bits hx⟩

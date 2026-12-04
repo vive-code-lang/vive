@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import Vive.Source.Signature
 import ViveProofs.CoreSyntax.Delimiter
 
@@ -14,8 +15,8 @@ namespace ViveProofs.CoreSyntax.Header
 open Vive.Source
 
 theorem bind_iff {a : Except String α} {f : α → Except String β} :
-    (a >>= f) = .ok out ↔ ∃ x, a = .ok x ∧ f x = .ok out := by
-  cases a <;> simp [bind, Except.bind]
+    (a >>= f) = .ok out ↔ ∃ x, a = .ok x ∧ f x = .ok out :=
+  except_bind_ok_iff
 
 /-- A standalone marker belongs to neither of the two clauses. -/
 def Split (marker : String) (words before after : List String) : Prop :=

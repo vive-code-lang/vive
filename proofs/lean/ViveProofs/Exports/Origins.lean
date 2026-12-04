@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import Vive.Core.Foreign
 
 /-! Host grants required by the native exporter. The obligations follow
@@ -48,10 +49,6 @@ private theorem andThen (u v : Result Unit) :
     (u >>= fun _ => v) = .ok () ↔ u = .ok () ∧ v = .ok () := by
   cases u <;> simp [bind, Except.bind]
 
-private theorem bindOk (u : Result α) (v : α → Result Unit) :
-    (u >>= v) = .ok () ↔ ∃ x, u = .ok x ∧ v x = .ok () := by
-  cases u <;> simp [bind, Except.bind]
-
 private theorem grants (trusted needs : List String) :
     needs.find? (fun x => !decide (x ∈ trusted)) = none ↔ ∀ grant ∈ needs, grant ∈ trusted := by simp
 
@@ -63,7 +60,7 @@ theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
     simp only [AllocatorGrants, h, reduceCtorEq, false_implies, implies_true, true_and,
       Option.some.injEq, forall_eq', pure_bind]
   case' some select =>
-    rw [bindOk, ← exists_and_right]
+    rw [except_bind_ok_iff, ← exists_and_right]
     apply exists_congr
     intro pairs
     rw [andThen, and_assoc]

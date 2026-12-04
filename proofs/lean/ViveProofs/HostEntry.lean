@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Execution
 import ViveProofs.HostEntry.InputTypes
 import ViveProofs.HostEntry.Outputs
@@ -27,10 +28,6 @@ structure Prepared (p : Checked) (name : String) (graph : Checked) (proc : Check
   resolved : graph.findProc? name = some proc
   capabilities : Capabilities.checkCallableRoot graph proc.decl.name = .ok ()
   signature : proc.decl.hostEntryResults (byteSlices := true) = .ok (vacantParams proc.decl.args.zipIdx)
-
-private theorem success {action : Result α} {f : α → Result β} :
-    (action >>= f) = .ok out ↔ ∃ x, action = .ok x ∧ f x = .ok out := by
-  cases action <;> simp [bind, Except.bind]
 
 private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteSlices := true) = .ok outputs) :
     d.hostEntryResults (byteSlices := true) = .ok (vacantParams d.args.zipIdx) ∧ NonOwning records d ∧ d.params = [] := by
@@ -105,7 +102,7 @@ private theorem bindLoop {graph : Checked} {proc : CheckedProc} {build : Result 
       st = ⟨args.toArray, graph.byteData.map ByteArray.mk ++ added, []⟩) :
     (do let st ← build; return (st.fst, {regions := st.snd.fst : Memory})) = .ok (args,initial) ↔
       Initial graph proc.decl inputs args initial := by
-  rw [success]
+  rw [except_bind_ok_iff]
   constructor
   · rintro ⟨st, bound, out⟩
     obtain ⟨_, added, inputs, rfl⟩ := (built st).mp bound
@@ -195,7 +192,7 @@ theorem reported (make : prepareHostEntry p name = .ok entry) :
         rcases h with ⟨status, rfl, rfl, rfl, rfl, rfl⟩
         cases status with
         | success values =>
-          rw [success]
+          rw [except_bind_ok_iff]
           exact ⟨_, values, rfl⟩
 
 private theorem Prepared.behavior (prep : Prepared p name graph proc) :

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Scheduling.Workers.Payload
 import ViveProofs.Scheduling.Scope.Windows.Check
 
@@ -7,8 +8,8 @@ open Vive.Surface Vive.Surface.Concurrency
 open Scope.Windows (TypedAt)
 
 theorem binds {a : Except String α} {f : α → Except String β} :
-    (a >>= f) = .ok x ↔ ∃ y, a = .ok y ∧ f y = .ok x := by
-  cases a <;> simp [Bind.bind,Except.bind]
+    (a >>= f) = .ok x ↔ ∃ y, a = .ok y ∧ f y = .ok x :=
+  except_bind_ok_iff
 
 theorem condition {p : Prop} [Decidable p] {yes no : Except String α} :
     (if p then yes else no) = .ok x ↔ (p ∧ yes = .ok x) ∨ (¬p ∧ no = .ok x) := by

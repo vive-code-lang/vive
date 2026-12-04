@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Grammar.Lexer.Profiles
 import ViveProofs.Grammar.Lexer.Heads
 import ViveProofs.Grammar.MixedParser
@@ -30,10 +31,6 @@ theorem valueTokens_iff : valueTokens path text places = .ok ts ↔ ParserInput 
       simp only [bind, Except.bind, pure, Except.pure]
       split <;> simp_all <;> rintro rfl <;> assumption
 
-private theorem bind_iff (r : Result α) (f : α → Result β) :
-    (r >>= f) = .ok b ↔ ∃ a, r = .ok a ∧ f a = .ok b := by
-  cases r <;> simp [bind, Except.bind]
-
 /-- Every successful module parse uses a token stream justified by the
     scalar scanner. The remaining parser depends on just that array. -/
 theorem value_parser_iff (path : String) (role : ModuleRole) :
@@ -50,7 +47,7 @@ theorem value_parser_iff (path : String) (role : ModuleRole) :
   obtain ⟨parse, reader⟩ := factor
   refine ⟨parse, ?_⟩
   intro text output
-  simp only [reader, bind_iff, valueTokens_iff]
+  simp only [reader, except_bind_ok_iff, valueTokens_iff]
 
 /-- The explicit-frame bit selects the parser for a source whose
     mixed token stream has the given scalar derivation. -/
@@ -62,6 +59,6 @@ theorem parts_iff (path : String) (file : Option String) (role : ModuleRole) :
   obtain ⟨parse, reader⟩ := Grammar.parts_use_tokens path file role
   refine ⟨parse, ?_⟩
   intro text output
-  simp only [reader, bind_iff, lexMixed_ok_iff]
+  simp only [reader, except_bind_ok_iff, lexMixed_ok_iff]
 
 end ViveProofs.Grammar.Lexer
