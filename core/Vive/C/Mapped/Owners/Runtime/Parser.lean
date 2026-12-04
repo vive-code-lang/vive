@@ -33,7 +33,7 @@ private def test (ts : Tokens) : Option (Scalar.Expr × Tokens) := do
 
 private def flavor : String → Option Flavor
   | "VV_OVERWRITE_ALLOC" => some .overwrite
-  | "VV_CALLOC" => some .zeroed
+  | "vv_payload_calloc" => some .zeroed
   | _ => none
 
 private def call (ts : Tokens) : Option (Request × Tokens) := do
