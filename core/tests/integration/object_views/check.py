@@ -20,7 +20,7 @@ def byte_probe(dll, name, result_type, *inputs):
     native.restype = c.c_bool
 
     def compare(data, args, result, updated, *, fault=False):
-        backing = (c.c_uint64 * (len(data) // 8)).from_buffer_copy(data)
+        backing = c.create_string_buffer(data, len(data))
         out = result_type(71)
         ok = native(backing, len(data), *args, c.byref(out))
         assert (ok, out.value, bytes(backing)) == (
