@@ -89,6 +89,36 @@ end"
 
 #guard preservedTable.toOption == some true
 
+/-- At the join, each window can depend on the other. Both
+    paths still identify the same lender when the local group ends. -/
+private def nestedWindows : Result Bool := do
+  let p ← Vive.Compiler.fromSource "proc main in bit:word base:bytes other:mutbytes result?:bytes@base|other ok = result err =
+  locals a:bytes b:bytes x:word y:word
+  eq bit 0 -> left right
+left:
+  bytes.window a base 0 1 ?
+  bytes.window b a 0 1 ?
+  bytes.window result b 0 1 -> read bad
+right:
+  bytes.window b base 0 1 ?
+  bytes.window a b 0 1 ?
+  bytes.window result a 0 1 -> read bad
+read:
+  bytes.read x a 0 u8 -> next next
+next:
+  bytes.read y b 0 u8 -> done done
+done:
+  bytes.write other 0 u8 5 -> return return
+return:
+  return ok
+bad:
+  return err
+end"
+  let (g,_) ← p.prepareRoots "main"
+  return (Typing.certify g "main").isOk
+
+#guard nestedWindows.toOption == some true
+
 private def loop := "proc loop in n:word ok = err =
   locals scratch:word
   set scratch 7

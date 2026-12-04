@@ -52,6 +52,7 @@ private def checkInstruction (g : Env) (notes : Notes) (size pc : Nat) (s : Poin
   | .jump k => require (fault "jump disagrees with target context") (fits k s)
   | .step op a b => do
     require (fault "operand type, projection, or call frame") (HasOperands g op)
+    require (fault "returned window has no surviving lender") (Retirable g s.frame op)
     require (fault "operand occupancy or conflicting loan") (Reads g (retire g s.frame op) op)
     require (fault "success disagrees with target context") (fits a (advance g s op true))
     require (fault "refusal disagrees with target context") (refuses g pc s op → fits b (advance g s op false))
@@ -69,8 +70,8 @@ private theorem checkInstruction_iff :
     exact ⟨fun ok => ⟨.jump,fun _ _ h => by cases h; exact ok⟩,fun ⟨_,rule⟩ => rule _ _ .jump⟩
   case step op a b =>
     constructor
-    · rintro ⟨types,reads,yes,no,before⟩
-      refine ⟨.step types reads,?_⟩
+    · rintro ⟨types,valid,reads,yes,no,before⟩
+      refine ⟨.step types reads valid,?_⟩
       intro k t edge
       cases edge with
       | success => exact yes
@@ -78,8 +79,8 @@ private theorem checkInstruction_iff :
       | preflight nonempty => exact before (by simp [preflight,nonempty])
     · rintro ⟨ok,edges⟩
       cases ok with
-      | step types reads =>
-        exact ⟨types,reads,edges _ _ .success,fun h => edges _ _ (.refusal h),
+      | step types reads valid =>
+        exact ⟨types,valid,reads,edges _ _ .success,fun h => edges _ _ (.refusal h),
           fun h => edges _ _ (preflight_edge h)⟩
 
 private def checkSite (g : Env) (notes : Notes) (q : CheckedProc) (pc : Nat) : Verdict :=

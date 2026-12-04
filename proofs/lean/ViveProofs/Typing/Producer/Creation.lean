@@ -39,7 +39,7 @@ theorem Links.create {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
     (types : HasOperands (env p q.decl plan) (r.operation op)) (target : q.code[pc]? = some (.step (r.operation op) y n))
     (local_ : Creation.direct (r.operation op)) (bound : Unbounded q.decl (r.operation op))
     (pt : Point) (row : Check.Flow.Payload)
-    (promoted : Check.Flow.Retirement.Ready (env p q.decl plan) row.live (r.operation op))
+    (observed : Check.Flow.Retirement.Observed c pc op y n row)
     (ran : Check.transfer c.scope pc blocked (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
     b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
@@ -52,7 +52,7 @@ theorem Links.create {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
   rw [Plain.apart_eq] at apart
   have use_ := Creation.computes (g:=g) (sent.parents links.origins) raw apart (child bounded)
     (s:=retire g row.live (r.operation op)) (pc:=pc) (blocked:=blocked)
-  rw [sent.retired promoted] at ran
+  rw [sent.retired (p:=p) (plan:=plan) (r:=r) observed] at ran
   unfold Result.Ensures at use_
   obtain ⟨yes,no⟩ := Prod.mk.inj (use_ _ ran)
   simp only [advance]

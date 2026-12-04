@@ -1,3 +1,4 @@
+import Vive.Core.Loans.Rebase
 import Vive.Analysis.Unseen
 import Vive.Core.Check.Flow.Masks
 import Vive.Analysis.Worklist
@@ -42,51 +43,28 @@ def Check.expandRefusals (d : Proc) : Proc := Id.run do
 
 namespace Check.Flow
 
-private theorem unseen_outside (ending : List Nat) (seen : Std.HashSet Nat) (outside : ¬ending.contains i) :
-    Analysis.unseen ending (seen.insert i) = Analysis.unseen ending seen := by
-  apply List.filter_congr
-  intro j hit
-  have ne : i ≠ j := fun eq => outside (List.contains_iff_mem.mpr (eq.symm ▸ hit))
-  simp [Std.HashSet.contains_insert,ne]
-
-/-- Visit a parent once. Only expanding a previously unseen ending slot
-    adds work to the traversal. -/
-def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat :=
-  visit parents {} []
-where
-  visit (pending : List Nat) (seen : Std.HashSet Nat) (kept : List Nat) :=
-    match pending with
-    | [] => kept.reverse
-    | parent :: todo =>
-      if seen.contains parent then visit todo seen kept
-      else if ending.contains parent then visit (live[parent]!.parents ++ todo) (seen.insert parent) kept
-      else visit todo (seen.insert parent) (parent :: kept)
-  termination_by ((Analysis.unseen ending seen).length,pending.length)
-  decreasing_by
-    · exact Prod.Lex.right _ (Nat.lt_succ_self _)
-    · apply Prod.Lex.left
-      exact Analysis.unseen_insert_lt (List.contains_iff_mem.mp (by assumption)) (by assumption)
-    · rw [unseen_outside _ _ (by assumption)]
-      exact Prod.Lex.right _ (Nat.lt_succ_self _)
-
 /-- An outgoing window keeps its immediate loans through the body. When
     intermediate local descriptors expire, transfer their outstanding
     result loans to the nearest surviving parents before ending them. -/
-def retireWindows (results : List Nat) (live : Live) (op : Op) :
-    Option {out : Live // out.size = live.size} := Id.run do
-  if results.isEmpty then return none
-  let ending ← match op with
-    | .endLoans slots => pure slots
-    | .drop i => pure [i]
-    | _ => return none
-  let mut updated : Option {out : Live // out.size = live.size} := none
-  for i in results do
-    let parents := live[i]!.parents
-    if parents.any ending.contains then
-      if let first :: rest := remainingParents live ending parents then
-        let prior := updated.getD ⟨live, rfl⟩
-        updated := some ⟨prior.val.set! i (.fromOrigins first rest), by simpa [Array.set!] using prior.property⟩
-  return updated
+abbrev WindowEdit (f : Live) := Option {out : Live // out.size = f.size}
+
+/-- An ending with no surviving origin retains its old lender here.
+    The existing release check then identifies the outstanding loan. -/
+def rebaseWindow (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
+  if WindowOrigins.active live ending i then
+    let source := match WindowOrigins.sources live ending i with
+      | [] => live[i]!
+      | first :: rest => SlotState.fromOrigins first rest
+    let prior := updated.getD ⟨live,rfl⟩
+    some ⟨prior.val.set! i source,by simpa [Array.set!] using prior.property⟩
+  else updated
+
+def retireWindows (results : List Nat) (live : Live) (op : Op) : WindowEdit live :=
+  if results.isEmpty then none else
+  match op with
+  | .endLoans slots => results.foldl (rebaseWindow live slots) none
+  | .drop i => results.foldl (rebaseWindow live [i]) none
+  | _ => none
 
 structure Payload where
   live : Live
