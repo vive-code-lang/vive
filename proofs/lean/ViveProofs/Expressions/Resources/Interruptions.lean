@@ -66,14 +66,14 @@ theorem faults :
     _ ↔ _ := exists_congr (fun _ => Provider.Interrupted.fault_iff.symm.trans r.outer)
 
 include inputs supplied in
-theorem incident (inert : InertCallers src.program c.labels.workers) :
+theorem incident (inert : InertContexts src.program c.labels.workers c.notes) :
     src.issue policy oracle name args m h cause n k ↔ Provider.Interrupted g policy oracle (Machine.frame c.worker args) [] m h cause n k := by
   cases cause with
   | blocked => exact r.blocks inputs supplied
   | fault msg =>
     let ctx := c.session policy inputs supplied m h
     rw [Meaning.issue,r.cut inputs supplied]
-    have exact_ := c.family.fault_iff (msg := msg) (final := n) (k := k) ctx (src.program.value c.included) inert
+    have exact_ := c.family.fault_contexts (msg := msg) (final := n) (k := k) ctx (src.program.value c.included) inert
     rw [faulted_iff] at exact_
     exact (exact_.trans Provider.Interrupted.fault_iff.symm).trans r.outer
 
@@ -101,7 +101,7 @@ theorem faults_iff :
   simpa [Text.issue,c.read,c.compiled_incident] using r.faults valid.1 valid.2
 
 include r valid in
-theorem incident_iff (inert : InertCallers c.meaning.program c.verified.labels.workers) :
+theorem incident_iff (inert : InertContexts c.meaning.program c.verified.labels.workers c.verified.notes) :
     t.issue policy oracle name args m h cause n k ↔ CompiledIncident compiled target policy oracle args m h cause n k := by
   rw [c.compiled_incident]
   simpa [Text.issue,c.read] using r.incident valid.1 valid.2 inert
