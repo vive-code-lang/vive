@@ -8,6 +8,7 @@ import ViveProofs.Libraries.Authored.TextConstruction
 import ViveProofs.Libraries.Authored.Characters
 import ViveProofs.Libraries.Authored.Unicode
 import ViveProofs.Libraries.Authored.UTF16
+import ViveProofs.Libraries.Authored.Compacting.Fill
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -331,6 +332,14 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Editing.Retain.Family.session` and `Editing.Fill.Family.session` connect
+    the selected methods to a scan over a half-open interval. Every settled
+    visit preserves the retained prefix and untouched suffix. Retention's
+    `Family.filter` proves stable filtering by an arbitrary predicate.
+    Fill's `Family.seeded` uses the original seed for the last replacement.
+    `Collection.Compacting.Words.Fill.exact_index` specifies each resident
+    after the direct word loop, including preflight refusal.
 
 `WideText.Family.convert` gives the exact UTF-16 encoding of
 a checked UTF-8 substring at every client step. A supplementary
