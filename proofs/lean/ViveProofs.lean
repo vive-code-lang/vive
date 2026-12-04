@@ -49,6 +49,7 @@ import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Calls.Lowering
 import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Optimization.BitDemand.Worklist.Native
+import ViveProofs.Optimization.Naming.Availability.Projection
 import ViveProofs.Optimization.Naming.Dynamic.Chosen
 import ViveProofs.Optimization.Naming.Predecessors
 import ViveProofs.Optimization.Naming.Producer

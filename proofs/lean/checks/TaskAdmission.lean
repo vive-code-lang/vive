@@ -392,11 +392,11 @@ private proc probe_peer in n:word out?:word ok n out err n out
 end
 "
 
-private def activeLib (peer : String := localPeer) := serviceText "private proc probe_worker" ++ peer ++ "
-proc report in n:word out?:word ok n out err n out
+private def branch (name left right input : String) := s!"
+{name} in n:word out?:word ok n out err n out
   locals x:word a:word b:word
-  set x n
-  parallel probe_worker n a | probe_peer x b -> done done done done absent
+  {input}
+  parallel {left} n a | {right} x b -> done done done done absent
 done:
   add out a b
   return ok
@@ -405,6 +405,33 @@ absent:
   return err
 end
 "
+
+private def activeLib (peer : String := localPeer) := serviceText "private proc probe_worker" ++ peer ++
+  branch "proc report" "probe_worker" "probe_peer" "set x n"
+
+private def nestedLib := localPeer ++ branch "private proc ask" "probe_peer" "probe_peer" "set x n" ++
+  branch "proc report" "ask" "ask" "add x n 1"
+
+private def nestedOutputs : List (Option (List UInt64)) :=
+  [[1,0],[0,0],[0,4],[0,2],[0,6],[1,0],[0,0],[0,6],[0,4],[0,10]].map some
+
+run_cmd
+  let s ← IO.ofExcept (files nestedLib)
+  let c ← IO.ofExcept (client s "driven")
+  if ok : WordService.covers frames c.graph ∧ c.workers.allProtected ∧ outside c.graph ∧ !Dynamic.single c.graph then
+    have valid : c.workers.valid [.word 0] := by intro h; cases h
+    have free : c.workers.Permutable [.word 0] supplier := ⟨.inl ok.2.2.1,c.workers.protected_inputs ok.2.1⟩
+    match table : (probe sender 0 s "driven" [.word 0]).collect 5 100 with
+    | none => throwError "incomplete outcomes for two launching siblings"
+    | some rows =>
+      if eq : rows.map (Prod.fst ∘ Prod.snd) = nestedOutputs then
+        have _ : AllResults sender 0 s "driven" [.word 0] Prod.fst nestedOutputs := by
+          intro v
+          rw [←eq]
+          exact c.observe_all valid free (WordService.realizes ok.1 sender) table Prod.fst
+        Lean.logInfo m!"Two siblings calling the same launch helper yield six distinct response packets across ten lexical grant prefixes."
+      else throwError "unexpected results with two launching siblings"
+  else throwError "unexpected launch sites"
 
 private def branchResults : List (List Bool × Option (List UInt64) × Nat) :=
   [([false,false],some [1,0],0),([false,true],some [0,11],3),

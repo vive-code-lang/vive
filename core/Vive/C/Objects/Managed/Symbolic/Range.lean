@@ -72,9 +72,9 @@ def inputEnv (x : UInt64) : Env := fun _ => x
 structure Range (defs : Definitions) (name : String) (cut fuel : Nat) where
   initial : Worker.Start
   bound : Worker.enter defs name [.parameter 0] = some initial
-  complete : (program cut defs initial fuel).complete
-
-def Range.results (c : Range defs name cut fuel) := program cut defs c.initial fuel
+  results : Tree Output
+  checked : program cut defs initial fuel = results
+  complete : results.complete
 
 theorem Range.entered (c : Range defs name cut fuel) (x : UInt64) :
     Worker.start defs name [x] = some (start (inputEnv x) c.initial) := by
@@ -82,12 +82,15 @@ theorem Range.entered (c : Range defs name cut fuel) (x : UInt64) :
   simpa only [Worker.start,List.map_cons,List.map_nil,materialize,inputEnv] using go
 
 theorem Range.runs (c : Range defs name cut fuel) (above : cut ≤ x.toNat) :
-    Worker.program defs (start (inputEnv x) c.initial) fuel = c.results := all (fun _ => above) c.complete
+    Worker.program defs (start (inputEnv x) c.initial) fuel = c.results := by
+  rw [←c.checked]
+  exact all (fun _ => above) (c.checked.symm ▸ c.complete)
 
 def inspect (defs : Definitions) (name : String) (cut fuel : Nat) : Option (Range defs name cut fuel) :=
   match h : Worker.enter defs name [.parameter 0] with
   | none => none
   | some s =>
-    if c : (program cut defs s fuel).complete then some ⟨s,h,c⟩ else none
+    let result := program cut defs s fuel
+    if c : result.complete then some ⟨s,h,result,rfl,c⟩ else none
 
 end Vive.C.Objects.Managed.Symbolic
