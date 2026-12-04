@@ -132,6 +132,54 @@ def main(project):
     assert physical["uri"] == doc(core)["uri"] and physical["version"] == 19, physical
     assert "missing" in physical["diagnostics"][0]["message"], physical
 
+    # File-private helpers also take precedence after another file
+    # publishes a procedure with the same spelling.
+    (project / "vive.toml").write_text("""[package]
+name = "helpers"
+version = "1"
+
+[[module]]
+name = "helpers"
+core = ["alias.vive", "right.vive"]
+surface = ["logical.vive"]
+""")
+    helper = """private proc h in arg:word out?:word ok = out err =
+  set out {value}
+  return ok
+end
+proc {name} in arg:word out?:word ok = out err =
+  call h arg out ?
+  return ok
+end
+"""
+    (project / "left.vive").write_text(helper.format(name="left", value=4))
+    (project / "alias.vive").symlink_to("left.vive")
+    right = helper.format(name="right", value=13)
+    (project / "right.vive").write_text(right)
+    logical = "module helpers;\nh(x:Bool)->Bool {return x;}\npub logical(x:Bool)->Bool {return h(x);}\n"
+    (project / "logical.vive").write_text(logical)
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+        open_file("left"), open_file("right"), open_file("logical"),
+        ask(2, "definition", "left", 5, 7),
+        ask(3, "definition", "right", 5, 7),
+        ask(4, "definition", "logical", 2, logical.splitlines()[2].index("h(")),
+        message("textDocument/didChange", {
+            "textDocument": {**doc("right"), "version": 2},
+            "contentChanges": [{"text": right.removeprefix("private ")}],
+        }),
+        ask(5, "definition", "left", 5, 7),
+        ask(6, "definition", "right", 5, 7),
+        message("shutdown", id=7), message("exit"),
+    ]
+    proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
+    for id, name, line, column in [(2, "left", 0, 13), (3, "right", 0, 13), (4, "logical", 1, 0),
+                                   (5, "left", 0, 13), (6, "right", 0, 5)]:
+        expected_range = {"start": at(line, column), "end": at(line, column + 1)}
+        assert values[id] == {"uri": doc(name)["uri"], "range": expected_range}, values[id]
+
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 
 

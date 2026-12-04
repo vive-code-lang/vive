@@ -2,6 +2,8 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Client
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Identities
 import ViveProofs.Diagnostics.Editor.Projects.GoTo
 import ViveProofs.Diagnostics.Editor.Projects.Refresh.Client
 import ViveProofs.Diagnostics.Editor.Projects.Message
@@ -175,6 +177,17 @@ canonical path. `Published.visible` identifies the open target URI,
 version, source text, reported code and UTF-16 region for the longest
 recognized absolute label. Manifest ordering, OS path resolution and
 stream writes cross the external adapter boundary.
+
+`Editor.Projects.Globals.client` covers a global reference after
+checked local uses and frame bindings have been considered.
+`Entry.worker` recovers the actual private linker identity from its
+owning file and original name. `Entry.spelled` recovers the selected
+source spelling and full UTF-16 range. `precedence` and `located`
+give the file's private declarations priority over competing globals,
+including when the file is addressed through a manifest symlink. A
+retained private Surface declaration supplies its original name token.
+The definition response carries the selected location for the issued
+package index in the observed client transcript.
 
 `Editor.Projects.project_definition` identifies the source of a typed
 local definition across a configured project’s actual request history.
