@@ -35,17 +35,29 @@ theorem arg {c : Context} {pc : Nat} (at_ : c.p.graph.sites[pc]!.instruction = .
   rw [uses,at_]
   exact List.mem_filterMap.mpr ⟨.use v,read,rfl⟩
 
-/-- Recording a provisional answer breaks cycles in the definition graph.
-An inner query may refine that answer while retaining every existing key. -/
-def Extends (a b : Cache) := ∀ v : Value, b[v]? = none → a[v]? = none
+/-- A completed query retains all previously cached answers. -/
+def Extends (a b : Cache) := ∀ (v : Value) f, a[v]? = some f → b[v]? = some f
 abbrev Store (initial : Cache) := {s : Cache // Extends initial s}
 
-theorem Extends.self : Extends s s := fun _ h => h
-theorem Extends.trans (h : Extends a b) (g : Extends b c) : Extends a c := fun v e => h v (g v e)
-theorem Extends.put {a : Cache} : Extends a (a.insert v k) := by
-  intro x h
-  rw [Std.HashMap.getElem?_insert] at h
-  split at h <;> first | contradiction | exact h
+theorem Extends.self : Extends s s := fun _ _ h => h
+theorem Extends.trans (h : Extends a b) (g : Extends b c) : Extends a c := fun v f e => g v f (h v f e)
+
+/-- The owner may replace its provisional entry after the recursive
+queries finish. This key was fresh in the owner's starting cache. -/
+theorem Extends.install (h : Extends a b) (fresh : a[v]? = none) : Extends a (b.insert v k) := by
+  intro x f hit
+  rw [Std.HashMap.getElem?_insert]
+  split
+  · rename_i eq
+    cases eq_of_beq eq
+    rw [fresh] at hit
+    cases hit
+  · exact h x f hit
+
+theorem Extends.absent {v : Value} (h : Extends a b) (last : b[v]? = none) : a[v]? = none := by
+  cases hit : a[v]? with
+  | none => rfl
+  | some f => rw [h v f hit] at last; cases last
 
 private def missing (s : Cache) : List Value → Nat
   | [] => 0
@@ -57,7 +69,7 @@ private theorem Extends.count (h : Extends a b) (vs : List Value) : missing b vs
   | cons v vs ih =>
     rw [missing,missing]
     by_cases g : b[v]? = none
-    · simp [g,h v g,ih]
+    · simp [g,h.absent g,ih]
     · simp only [if_neg g]
       split <;> omega
 
@@ -70,7 +82,7 @@ private theorem Extends.fewer (h : Extends a b) (pending : a[v]? = none) (presen
   | tail w mem ih =>
     rw [missing,missing]
     by_cases g : b[w]? = none
-    · simp [g,h w g,ih]
+    · simp [g,h.absent g,ih]
     · simp only [if_neg g]
       split <;> omega
 
@@ -79,11 +91,11 @@ def rank (c : Context) (v : Value) (s : Cache) :=
 
 theorem decreases {s : Cache} (next : src ∈ keys c) (pending : s[v]? = none)
     (grown : Extends (s.insert v {}) t) : rank c src t < rank c v s := by
-  have lt : Extends s t := Extends.put.trans grown
+  have lt : Extends s t := (Extends.self.install pending).trans grown
   simp only [rank,next,↓reduceIte,Nat.add_zero]
   split
   · rename_i member
-    have present : t[v]? ≠ none := fun h => by simpa using grown v h
+    have present : t[v]? ≠ none := fun h => by simpa using grown.absent h
     exact lt.fewer pending present member
   · exact Nat.lt_succ_of_le (lt.count _)
 
