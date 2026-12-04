@@ -83,6 +83,11 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     the fallback](Views/Paint/Machine.lean) uses a private cursor
     during the bulk operation. Both routes complete with the same
     worker slots and shared bytes.
+    An [element map](Views/Mapping/Trace.lean) combines a packed
+    read, an acyclic helper call and a packed store. The guard
+    establishes the input count and output capacity. The scalar
+    labels produce the same bytes in either byte order, including
+    writes that precede a helper or value-range refusal.
     A helper can also [compare two ranges](Views/Scan/Order.lean)
     with `memcmp`. Its first unequal unsigned byte pair determines
     the sign, and the enclosing caller receives the same parameter

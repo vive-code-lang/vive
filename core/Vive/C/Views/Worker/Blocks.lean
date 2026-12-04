@@ -2,6 +2,7 @@
 import Vive.C.Views.Worker.Route
 import Vive.C.Views.Relocate.Syntax
 import Vive.C.Views.Copy.Syntax
+import Vive.C.Views.Mapping.Parser
 import Vive.C.Views.Paint.Syntax
 import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
@@ -20,6 +21,7 @@ open Scalar (Expr Place Tokens)
 inductive Block where
   | scan (p : Scan.Plan)
   | copying (p : Copy.Plan)
+  | mapping (p : Mapping.Plan)
   | fill (p : Paint.Plan)
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
@@ -124,6 +126,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
     if let some (p,tail) := Copy.parse ts then return (.copying p,tail)
+    if let some (p,tail) := Mapping.Parser.parse ts then return (.mapping p,tail)
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
@@ -243,7 +246,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .scan _ | .copying _ | .fill _ | .capacity _ | .relocate _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .scan _ | .copying _ | .mapping _ | .fill _ | .capacity _ | .relocate _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

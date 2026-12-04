@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Bounded
-import Vive.Core.Native.ViewC.Group.Copy
+import Vive.Core.Native.ViewC.Group.Mapping
 import Vive.Core.Native.ViewC.Group.Paint
 import Vive.Core.Native.ViewC.Group.Scan
 import Vive.Core.Native.ViewC.Group.Capacity
@@ -27,6 +27,7 @@ instance : Decidable (ready vars ins count) := by unfold ready; split <;> infer_
 inductive Choice (root : String) (f : Member p texts) : Instr → C.Views.Block → C.Views.Edges → Prop where
   | scan (check : ScanCheck f root t i j) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.scan t) t.choices
   | copying (check : CopyCheck f t i j) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.copying t) ⟨t.fallback,t.fallback⟩
+  | mapping (check : MapCheck f t i j) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.mapping t) ⟨t.fallback,t.fallback⟩
   | paint (check : PaintCheck f p_ i j) : Choice root f (.step (.cmp .lt (.reg i) j) y n) (.fill p_) ⟨p_.fallback,p_.fallback⟩
   | gate (h : ready f.worker.vars ins t.count) : Choice root f ins (.gate t) t.edges
   | loop (h : C.Views.Counted.Loop.shape t f.worker i j) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.counted t) t.gate.edges
@@ -45,6 +46,8 @@ def choice? (root : String) (f : Member p texts) (ins : Instr) (b : C.Views.Bloc
     return ⟨_,.scan (← scanCheck? f root t i j)⟩
   | .step (.cmp .lt (.reg i) (.reg j)) ..,.copying t => do
     return ⟨_,.copying (← copyCheck? f t i j)⟩
+  | .step (.cmp .lt (.reg i) (.reg j)) ..,.mapping t => do
+    return ⟨_,.mapping (← mapCheck? f t i j)⟩
   | .step (.cmp .lt (.reg i) j) ..,.fill t => do
     return ⟨_,.paint (← paintCheck? f t i j)⟩
   | ins,.gate t => if h : ready f.worker.vars ins t.count then some ⟨_,.gate h⟩ else none

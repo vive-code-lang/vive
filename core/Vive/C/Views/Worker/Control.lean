@@ -29,6 +29,7 @@ def target : Block → Block
   | .gate t => .gate (gate t)
   | .scan p => .scan p
   | .copying p => .copying p
+  | .mapping p => .mapping p
   | .fill p => .fill p
   | .capacity c => .capacity c
   | .relocate p => .relocate p
