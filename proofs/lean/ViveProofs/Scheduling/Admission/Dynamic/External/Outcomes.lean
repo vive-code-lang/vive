@@ -26,15 +26,15 @@ include c ok separated
 
 /-- All observed outcomes in the physical selected graph agree
     with the request-aware lexical reader of the original source. -/
-theorem results (service : Supplies c.graph c.workers.names d poll) (yes : Runnable.Accepts c.graph c.workers.names d) :
+theorem results (service : Supplies c.graph c.workers.names d poll) :
     Yields (src.map meaning) name poll pol xs m h v n k ↔ Occurs compiled target d cfg pol xs m h v n k := by
-  rw [c.occurs,←c.workers.outcomes ok service yes separated]
+  rw [c.occurs,←c.workers.outcomes ok service separated]
   exact exists_congr (fun _ => exists_congr (fun _ => c.reads))
 
 theorem word_results (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) :
     Yields (src.map meaning) name (WordService.build layouts gen) pol xs m h v n k ↔
       Occurs compiled target (driver (WordService.build layouts gen)) cfg pol xs m h v n k :=
-  c.results ok separated (WordService.realizes coverage gen) (WordService.accepts _ _)
+  c.results ok separated (WordService.realizes coverage gen)
 
 end Translation
 

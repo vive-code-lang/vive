@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.External.Quiet
-import ViveProofs.Scheduling.Admission.Dynamic.External.Workers
+import ViveProofs.Scheduling.Admission.Dynamic.External.Progress
 import ViveProofs.Scheduling.Admission.Dynamic.Consistent
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
@@ -35,6 +35,9 @@ private theorem base (safe : separate p) (tree : Hosted.Visits src p names polic
     at each fork, and raw requests belong to the parent. -/
 def independent (p : Checked) := outside p && single p && separate p
 
+theorem independent.outside (ok : independent p) : outside p :=
+  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
+
 theorem independent.siblings (law : independent p) (tree : Hosted.Visits src p names policy q args t) :
     Independent ((engine poll).action p cfg policy) (m,bits,h) (job t) := by
   obtain ⟨both,mem⟩ := Bool.and_eq_true_iff.mp law
@@ -44,9 +47,9 @@ theorem independent.siblings (law : independent p) (tree : Hosted.Visits src p n
 abbrev Consistent (e : Session σ) (poll : Poller σ) := e.Consistent Projection.hosted (act e poll)
 
 theorem Workers.consistent (c : Workers src p name target nominal) (ok : aligned c.proc xs)
-    (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (all : independent p) :
+    (service : Supplies p c.names d poll) (all : independent p) :
     Consistent (c.session d cfg policy xs m h) poll where
-  toTracks := c.model ok service yes
+  toTracks := c.coupled ok service
   clean := by rintro _ ⟨_,_,_,seen_,rfl⟩; exact (c.safe ok service.replies seen_).1
   independent := by
     rintro _ ⟨_,_,_,seen_,rfl⟩

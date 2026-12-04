@@ -40,22 +40,23 @@ variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {
 
 include c ok service yes law fit
 
+omit yes in
 theorem never {x : Store σ} (no : ¬Converges (source src pol (settled poll)) name xs x) :
     (c.session d cfg pol xs x.1 x.2.2).Never x.2.1 := by
   intro _ _ _ _ path
   apply Classical.byContradiction
   intro ended
   obtain ⟨_,done⟩ := finished_at path ended
-  obtain ⟨v,_,returned_,_⟩ := c.terminal ok service yes law fit (x := x) done
+  obtain ⟨v,_,returned_,_⟩ := c.terminal ok service law fit (x := x) done
   exact no ⟨v,_,returned_⟩
 
 theorem absent_iff {x : Store σ} : ¬Converges (source src pol (settled poll)) name xs x ↔
     (c.session d cfg pol xs x.1 x.2.2).endless x.2.1 := by
   constructor
   · intro no
-    exact (Session.Never.always (c.never ok service yes law fit no) (c.available fit service.replies yes) id).endless
+    exact (Session.Never.always (c.never ok service law fit no) (c.available fit service.replies yes) id).endless
   · rintro inf ⟨_,_,done⟩
-    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service yes law).mp done
+    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service law).mp done
     exact time.finite inf
 
 variable (reply : NoErrors poll)
@@ -75,7 +76,7 @@ theorem forever_iff {x : Store σ} : Infinite src pol poll name xs x ↔
   · intro h
     have no := (incomplete_iff c.toSequential ok fit service.words reply).mpr h
     have yes : Runnable.Accepts p c.names d := reply.accepts service.linked
-    exact Session.Never.always (c.never ok service yes law fit no) (c.available fit service.replies yes) order
+    exact Session.Never.always (c.never ok service law fit no) (c.available fit service.replies yes) order
   · exact fun h => (c.infinite_iff ok service law fit reply).mpr h.endless
 
 /-- A physical voter can cause infinite execution exactly
