@@ -7,7 +7,8 @@ import ViveProofs.CoreSyntax.Physical.Nominal.Vtable
     sequence of named arms with ordered packed slot arguments. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Nominal
 open Grammar.Rule (ref many)
-open Physical.Nominal (Sections Slots Cases Interface initial)
+open Physical.Nominal (Sections Slots Cases Interface initial MethodSlot)
+open Vive.Frontend.RecordSource (methodFields)
 
 private def separate (xs : List (List String)) := xs.flatMap ("|" :: ·)
 
@@ -17,8 +18,8 @@ private theorem separated (ws : List String) (xs : List (List String)) :
   | nil => simp [Sections.print,separate]
   | cons x xs ih => simp [Sections.print,separate,ih]
 
-private theorem rest (h : ∀ x ∈ xs, Written g (ref "storage-arm") x) :
-    Written g (many more) (separate xs) := by
+private theorem rest (h : ∀ x ∈ xs, Written g (ref item) x) :
+    Written g (many (.seq (.literal "|") (ref item))) (separate xs) := by
   induction xs with
   | nil => exact Written.nil
   | cons x xs ih =>
@@ -27,27 +28,48 @@ private theorem rest (h : ∀ x ∈ xs, Written g (ref "storage-arm") x) :
 
 namespace Rules
 
-theorem sections (r : Rules g) (s : Sections ws parts) (h : ∀ x ∈ parts, Written g (ref "storage-arm") x) :
-    Written g (ref "storage-arms") ws := by
+private theorem series (s : Sections ws parts) (h : ∀ x ∈ parts, Written g (ref item) x) :
+    Written g (sequence item) ws := by
   rw [←s.original]
   cases parts with
   | nil => exact (s.atLeastOne rfl).elim
   | cons x xs =>
     rw [separated]
-    have all := (h x (.head _)).seq (rest (xs := xs) (fun y mem => h y (.tail _ mem)))
-    exact all.grant (r.forms _ arms (by simp [shapes]))
+    exact (h x (.head _)).seq (rest (xs := xs) (fun y mem => h y (.tail _ mem)))
+
+theorem sections (r : Rules g) (s : Sections ws parts) (h : ∀ x ∈ parts, Written g (ref "storage-arm") x) :
+    Written g (ref "storage-arms") ws :=
+  (series s h).grant (r.forms _ arms (by simp [shapes]))
 
 theorem item (r : Rules g) (n : Header.Name w) (slots_ : Slots scope ps loc ws ss) :
     Written g (ref "storage-arm") (w :: ws) :=
   ((Written.name n).seq (r.payload slots_)).grant (r.forms _ arm (by simp [shapes]))
 
+private theorem methodSlots (r : Rules g) (h : Types.Each (MethodSlot scope loc) (methodFields ws) ss) :
+    Written g (many methodSlot) ws := by
+  induction ws using Vive.Frontend.RecordSource.methodFields.induct generalizing ss with
+  | case1 w rest ih =>
+    rw [methodFields] at h
+    cases h with
+    | cons slot_ tail =>
+      obtain ⟨_,field,_⟩ := slot_
+      exact ((Written.lit "edit").present.seq (r.slot field)).more (ih tail)
+  | case2 w rest plain ih =>
+    rw [Vive.Frontend.RecordSource.methodFields.eq_2 w rest plain] at h
+    cases h with
+    | cons slot_ tail =>
+      obtain ⟨_,field,_⟩ := slot_
+      exact (Written.absent.seq (r.slot field)).more (ih tail)
+  | case3 => exact Written.nil
+
 theorem callbacks (r : Rules g) (ok : Interface scope raw ws out) :
-    Written g (ref "storage-arms") ws := by
+    Written g (ref "vtable-members") ws := by
   obtain ⟨_,_,_,parts,each,_⟩ := ok
-  apply r.sections parts
+  apply Written.grant (link := r.forms _ methods (by simp [shapes]))
+  apply series parts
   intro x mem
   obtain ⟨_,_,_,_,_,rfl,n,ss,_⟩ := each.left mem
-  exact r.item n ss
+  exact ((Written.name n).seq (r.methodSlots ss)).grant (r.forms _ method (by simp [shapes]))
 
 theorem alternatives (r : Rules g) (ok : Cases scope raw ws as) :
     Written g (ref "storage-arms") (initial ws) := by

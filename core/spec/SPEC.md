@@ -1104,8 +1104,9 @@ storage-variant = [ "private" | "sealed" ], "variant", GENERIC-NAME,
                   [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;
 storage-host = "host", NAME, storage-product ;
 storage-opaque = "opaque", NAME, NL ;
-storage-method = NAME, { [ "edit" ], typed-slot } ;
-storage-vtable = [ "private" ], "record", NAME, "vtable", storage-method, { "|", storage-method }, NL ;
+vtable-member = NAME, { [ "edit" ], typed-slot } ;
+vtable-members = vtable-member, { "|", vtable-member } ;
+storage-vtable = [ "private" ], "record", NAME, "vtable", vtable-members, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;

@@ -28,8 +28,11 @@ abbrev uses := literal "derive" ⋅ ref "derived-use" ⋅ many (ref "derived-use
 abbrev tail := opt "derived-uses" ⋅ nl
 abbrev product := opt "record-origin" ⋅ many (ref "record-field") ⋅ tail
 abbrev arm := name ⋅ many typed
-abbrev more := literal "|" ⋅ ref "storage-arm"
-abbrev arms := ref "storage-arm" ⋅ many more
+abbrev methodSlot := mod "edit" ⋅ typed
+abbrev method := name ⋅ many methodSlot
+abbrev sequence (item : String) := ref item ⋅ many (literal "|" ⋅ ref item)
+abbrev arms := sequence "storage-arm"
+abbrev methods := sequence "vtable-member"
 
 abbrev body := generic ⋅ ref "record-layout" ⋅ ref "storage-product"
 abbrev record := mod "private" ⋅ mod "mobile" ⋅ literal "record" ⋅ body
@@ -39,7 +42,7 @@ abbrev host := literal "host" ⋅ name ⋅ ref "storage-product"
 abbrev owner := literal "opaque" ⋅ name ⋅ nl
 abbrev options := generic ⋅ opt "record-origin" ⋅ mod "=" ⋅ ref "storage-arms" ⋅ tail
 abbrev variant := either "sealed" ⋅ literal "variant" ⋅ options
-abbrev vtable := mod "private" ⋅ literal "record" ⋅ name ⋅ literal "vtable" ⋅ ref "storage-arms" ⋅ nl
+abbrev vtable := mod "private" ⋅ literal "record" ⋅ name ⋅ literal "vtable" ⋅ ref "vtable-members" ⋅ nl
 
 abbrev nominal := ref "storage-nominal"
 
@@ -52,6 +55,7 @@ def shapes : Rules := [
   ("derived-use",literal "copy"), ("derived-use",literal "forget"), ("derived-use",literal "share"),
   ("derived-uses",uses), ("storage-product",product), ("storage-arm",arm), ("storage-arms",arms),
   ("storage-record",record), ("storage-resource",resource), ("storage-host",host), ("storage-opaque",owner),
+  ("vtable-member",method), ("vtable-members",methods),
   ("storage-variant",variant), ("storage-vtable",vtable)]
 
 end ViveProofs.CoreSyntax.Ebnf.Nominal
