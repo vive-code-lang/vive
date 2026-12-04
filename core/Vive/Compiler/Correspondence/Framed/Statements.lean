@@ -139,10 +139,22 @@ private def marked : Expr → Bool
 private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (suffix : Suffix) :
     Read (Option Expr) := do
   let c ← read
-  if !ctx.logical || !(op.policy matches .infer) || op.windows?.isSome then return none
+  if !ctx.logical || !(op.policy matches .infer) then return none
   unless suffix matches .edge .next | .edge .propagate do return none
   let target := resolveTarget c op.target
-  let some sig := c.calls.find? (Source.Targets.name target) | return none
+  let some sig := c.calls.find? (Source.Targets.name target) | do
+    let first :: dot :: _ :: opening :: next :: _ := words | return none
+    unless dot.val.text == "." && Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do
+      return none
+    unless (← callee? (first.val.toSite.token op.target)).isSome do return none
+    return some (← liftM (words.read ctx Surface.expression))
+  if op.windows?.isSome then
+    let .ok e := words.read ctx Surface.expression | return none
+    let some (_,args) := invocation e | return none
+    let granted := args.any fun a => match a with
+      | .unary _ (.window ..) | .window (.field ..) .. | .window (.index ..) .. => true
+      | _ => false
+    if !granted then return none
   if op.operands.contains ".." then
     let .ok e := words.read ctx Surface.expression | return none
     let some (_, args) := invocation e | return none

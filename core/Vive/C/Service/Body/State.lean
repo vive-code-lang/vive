@@ -48,11 +48,15 @@ def storageType : Mapped.Body.CType → Storage.Ty
   | .flag => .named "bool"
   | .text => .named "vv_bytes"
   | .sequence => .named "vv_slice"
+  | .vector => .named "vv_buffer"
   | .owner => .named "vv_owner"
   | .object "void *" => .ptr .void false
   | .object t | .product t _ => .named t
 
 inductive Datum where
+  /-- A by-value unsigned input used during symbolic execution. Only an
+      instantiation of this placeholder has a C object representation. -/
+  | parameter (id : Nat)
   | word (bits : UInt64)
   | bytes (data : Array UInt8)
   | owner (handle : Handle)
@@ -70,7 +74,7 @@ def prepare : InitialSlot → Datum
 def Datum.hasType : Datum → Mapped.Body.CType → Bool
   | .stored t _,ty => storageType ty == t
   | .bytes _,.text => true
-  | .owner _,.owner | .word _,.word => true
+  | .parameter _,.word | .owner _,.owner | .word _,.word => true
   | _,_ => false
 
 structure Local where

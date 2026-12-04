@@ -92,7 +92,7 @@ theorem LocalBody.agrees (h : LocalBody q) (sent : Issued q c t)
     exact sent.start h.roots.names hit
   · intro pc s op r y n hit raw map
     exact sent.branch h.policy best hit r raw map
-  intro pc s op r y n row held a b hit _ map _ ran
+  intro pc s op r y n row held a b hit _ map _ _ ran
   exact sent.effect h.roots records r (h.operations _ _ _ _ map) (h.bounds _ _ _ _ map)
     (Plain.apart_of_shape (shape_of_resolved typed mem impl best hit map)) s row ran
 

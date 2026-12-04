@@ -30,7 +30,8 @@ def restrict (q : Query) (c : RunOptions) : RunOptions :=
 
 private instance : Inhabited Vive.System.Row := ⟨Vive.System.Row.empty 0⟩
 
-def policy (cfg : RunOptions) : RunPolicy := {maxElements := if cfg.allocation then ({} : RunPolicy).maxElements else 0}
+def policy (cfg : RunOptions) (admit := true) : RunPolicy :=
+  {maxElements := if cfg.allocation then ({} : RunPolicy).maxElements else 0,admitParallel := admit}
 
 def protocol : Operation → Query
   | .channel _ | .sendWord .. | .recvWord .. => .channel
@@ -56,7 +57,7 @@ def question (a : Activation) (m : Memory) : Query :=
 variable {c d : RunOptions} {a : Activation} {w : World}
 
 private theorem readonly (h : restrict (need k) c = restrict (need k) d) :
-    k.answer (policy c) = k.answer (policy d) := by
+    k.answer (policy c admitted) = k.answer (policy d admitted) := by
   cases k <;> try rfl
   have eq := congrArg RunOptions.allocation h
   change c.allocation = d.allocation at eq
@@ -69,9 +70,9 @@ private theorem sameDeny (h : restrict (.bank key) c = restrict (.bank key) d) :
   by_cases x : c.deny = some key <;> by_cases y : d.deny = some key <;> simp [restrict,x,y] at found ⊢
 
 private theorem frame (h : restrict (preflight a w.memory) c = restrict (preflight a w.memory) d) :
-    Scheduler.advanceFrame p c (policy c) a w = Scheduler.advanceFrame p d (policy d) a w := by
+    Scheduler.advanceFrame p c (policy c admitted) a w = Scheduler.advanceFrame p d (policy d admitted) a w := by
   cases lookup : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! <;> simp only [preflight,lookup] at h
-  · have next := Policy.advance (g := p) (stack := a.stack) (readonly h)
+  · have next := Policy.advance (g := p) (stack := a.stack) (readonly (admitted := admitted) h)
     simp only [Scheduler.advanceFrame,lookup,next]
   · rename_i triple
     obtain ⟨i,_,_⟩ := triple
@@ -91,7 +92,7 @@ private theorem command {op : Operation} (h : restrict (protocol op) c = restric
   all_goals subst_vars; try rfl
 
 theorem active (h : restrict (question a w.memory) c = restrict (question a w.memory) d) :
-    Scheduler.active p c (policy c) a w = Scheduler.active p d (policy d) a w := by
+    Scheduler.active p c (policy c admitted) a w = Scheduler.active p d (policy d admitted) a w := by
   generalize pc : a.frame.proc.code[a.frame.pc]! = ins
   simp only [question,pc] at h
   simp only [Scheduler.active,pc]

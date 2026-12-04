@@ -10,7 +10,7 @@ namespace Vive.Core.Check
 open Typing
 open Analysis (Domain)
 
-private theorem ordered_unique {xs ys : List Nat} (a : xs.Pairwise (· ≤ ·)) (b : ys.Pairwise (· ≤ ·))
+theorem ordered_unique {xs ys : List Nat} (a : xs.Pairwise (· ≤ ·)) (b : ys.Pairwise (· ≤ ·))
     (left : xs.Nodup) (right : ys.Nodup) (same : ∀ i, i ∈ xs ↔ i ∈ ys) : xs = ys := by
   induction xs generalizing ys with
   | nil =>
@@ -85,22 +85,28 @@ private theorem joinReads_result (hit : SlotState.joinReads? a b n = some t) :
   subst t
   exact ⟨x, y, rfl, States.plain_collect (i := p) (by rw [States.parents_collect, eq]; exact List.mem_cons_self)⟩
 
-private theorem joinReads_complete (ha : States.BoundedRead n a) (hb : States.BoundedRead n b) :
+private theorem joinReads_complete (diff : a ≠ b) (ha : States.BoundedRead n a) (hb : States.BoundedRead n b) :
     a.joinReads? b n = some (States.collect n (a.parents ++ b.parents)) := by
-  obtain ⟨i, hi⟩ := States.reader_parent ha.1
-  have h : i ∈ (List.range n).filter (a.parents ++ b.parents).contains := by simp [ha.2 i hi, hi]
+  have h : (List.range n).filter (a.parents ++ b.parents).contains ≠ [] := by
+    intro eq
+    have left : a.parents = [] := by
+      cases nil : a.parents <;> try rfl
+      rename_i x tail
+      have here : x ∈ a.parents := by simp [nil]
+      have has : x ∈ (List.range n).filter (a.parents ++ b.parents).contains := by simp [ha.2 x here,here]
+      rw [eq] at has; contradiction
+    have right : b.parents = [] := by
+      cases nil : b.parents <;> try rfl
+      rename_i x tail
+      have here : x ∈ b.parents := by simp [nil]
+      have has : x ∈ (List.range n).filter (a.parents ++ b.parents).contains := by simp [hb.2 x here,here]
+      rw [eq] at has; contradiction
+    exact diff ((States.lost ha.1 left).trans (States.lost hb.1 right).symm)
   rw [joinReads_shape, ha.1, hb.1]
   unfold States.collect
   cases eq : (List.range n).filter (a.parents ++ b.parents).contains <;> first | rfl | rw [eq] at h; contradiction
 
-theorem unprojected_plain (h : States.Plain n s) : unprojected s := by
-  obtain ⟨i, hi⟩ := States.reader_parent h.1
-  rw [h.2, States.parents_collect] at hi
-  rw [h.2]
-  unfold States.collect
-  cases eq : (List.range n).filter s.parents.contains with
-  | nil => rw [eq] at hi; contradiction
-  | cons p ps => cases ps <;> rfl
+theorem unprojected_plain (h : States.Plain n s) : unprojected s := h.bare
 
 /-- The extra unit of rank lets the source checker drop a field
     projection even when called with a malformed parent index. -/
@@ -189,10 +195,20 @@ theorem joinDifferent_rank (hit : joinDifferent slots i a b = .ok t) :
 /-- Shape conditions needed for an accepted production slot merge to
     be a declarative weakening. Forgettable slots carry no loan parents,
     and a field projection lives in a loan slot. -/
+def settled : SlotState → Bool
+  | .unresolved => false
+  | state => state.parents.isEmpty
+
+theorem settled_iff : settled s ↔ s.parents = [] ∧ s ≠ .unresolved := by
+  cases s <;> simp [settled,SlotState.parents]
+
 structure Mergeable (slot : Slot) (n : Nat) (s : SlotState) : Prop where
   bound : States.Bounded n s
-  forget : slot.canForget → forgettable slot ∧ s.parents = []
+  quiet : slot.canForget → forgettable slot ∧ settled s
   projected : ∀ p f, s = .borrowed p (some f) → slot.ty.isLoan
+
+theorem Mergeable.forget (h : Mergeable slot n s) (can : slot.canForget) : forgettable slot ∧ s.parents = [] :=
+  ⟨(h.quiet can).1,(settled_iff.mp (h.quiet can).2).1⟩
 
 theorem Mergeable.weaken (valid : Mergeable slot n s) (step : States.Below slot n s t) : Mergeable slot n t := by
   rcases step with rfl | ⟨_,rfl,_⟩ | ⟨read,_,plain,_⟩
@@ -200,7 +216,7 @@ theorem Mergeable.weaken (valid : Mergeable slot n s) (step : States.Below slot 
   · exact ⟨by intro _ h; contradiction, fun f => ⟨(valid.forget f).1,rfl⟩, by intros; contradiction⟩
   refine ⟨fun _ h => States.plain_bound plain h,?_,?_⟩
   · intro f
-    obtain ⟨_,here⟩ := States.reader_parent read
+    obtain ⟨_,here⟩ := States.reader_parent read (settled_iff.mp (valid.quiet f).2).2
     simp [(valid.forget f).2] at here
   intro p i eq
   have no := unprojected_plain plain
@@ -280,7 +296,7 @@ private theorem one_parent (p : Nat) (valid : p < n) :
 private theorem mergeSlot_read (loan : slot.ty.isLoan) (diff : a ≠ b)
     (left : States.BoundedRead n a) (right : States.BoundedRead n b) :
     mergeSlot slot n a b = some (States.collect n (a.parents ++ b.parents)) := by
-  simp only [mergeSlot, if_neg diff, if_pos loan,joinReads_complete left right]
+  simp only [mergeSlot, if_neg diff, if_pos loan,joinReads_complete diff left right]
   cases h : shared a b with
   | none => rfl
   | some p =>
@@ -289,7 +305,7 @@ private theorem mergeSlot_read (loan : slot.ty.isLoan) (diff : a ≠ b)
     change some (SlotState.borrowed p) = some (States.collect n [p,p])
     rw [one_parent p valid]
 
-private theorem mergeSlot_forget (allow : forgettable slot) (diff : a ≠ b) (empty : a.parents = []) :
+private theorem mergeSlot_forget (allow : forgettable slot) (diff : a ≠ b) (empty : a.parents = []) (none_ : b.parents = []) :
     mergeSlot slot n a b = some .maybeScalar := by
   have noParent : shared a b = none := by
     cases h : shared a b with
@@ -299,8 +315,8 @@ private theorem mergeSlot_forget (allow : forgettable slot) (diff : a ≠ b) (em
     cases h : a.joinReads? b n with
     | none => rfl
     | some t =>
-      obtain ⟨_,here⟩ := States.reader_parent (joinReads_result h).1
-      simp [empty] at here
+      obtain ⟨ra,rb,_⟩ := joinReads_result h
+      exact (diff ((States.lost ra empty).trans (States.lost rb none_).symm)).elim
   simp [mergeSlot,diff,noParent,noRead,forget_possible allow]
 
 theorem mergeSlot_least (left : States.Below slot n a u) (right : States.Below slot n b u) :
@@ -308,8 +324,8 @@ theorem mergeSlot_least (left : States.Below slot n a u) (right : States.Below s
       States.Below slot n b t ∧ States.Below slot n t u := by
   by_cases eq : a = b
   · exact ⟨a,by simp [mergeSlot,eq],.inl rfl,.inl eq.symm,left⟩
-  rcases States.upper eq left right with ⟨f,rfl,l,_⟩ | ⟨loan,p⟩
-  · exact ⟨_,mergeSlot_forget f eq l,left,right,.inl rfl⟩
+  rcases States.upper eq left right with ⟨f,rfl,l,r⟩ | ⟨loan,p⟩
+  · exact ⟨_,mergeSlot_forget f eq l r,left,right,.inl rfl⟩
   have ha := (States.read_target p left).1
   have hb := (States.read_target p right).1
   obtain ⟨l,r,best⟩ := States.collect_least eq loan ha hb

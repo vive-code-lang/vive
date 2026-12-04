@@ -14,16 +14,11 @@ def forwardPlaces (site : Token) (args fields : List α) (spelling : α → Stri
     problem site "expected one forwarded argument range within the declared places"
   return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
 
-private partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
-  if params.isEmpty then return false
-  let .ok (name,args) := Core.typeApplication ty | return false
-  return params.contains name || args.any (needsTypeArgument params)
-
 /-- Places and literals can participate in full-frame forwarding. Modes
     and computations instead forward the logical inputs of the call. -/
 def evaluatesInput : Expr → Bool
   | .name .. | .literal .. | .boolean .. => false
-  | .field root _ => evaluatesInput root
+  | .field root _ | .window root .. => evaluatesInput root
   | .call t _ => t.text != "group"
   | _ => true
 
@@ -129,10 +124,6 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" || !Identifier.valid n then return false
   return (← placeType n).isNone
 
-private def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
-  let scope := (calls.aliasScope.bind fun s => s.get.toOption).getD {}
-  (scope.resolve calls.parameters (ty.splitOn "@").head!).toOption
-
 /-- A fresh range inherits a typed parent's element and permission.
     Its loan originates at the parent, even when the parent is itself borrowed. -/
 def Callables.rangeType? (calls : Callables) (parent : Option String) : Option String := do
@@ -219,7 +210,8 @@ private def callPlaces (start : Token) (target : String) (args : List String)
         let actual ← if ty.contains '@' then
             formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
           else pure []
-        discard <| bindOutput (start.toSite.token n) (callPlaceType ty fun root => (actual.lookup root).getD root)
+        let place := (← get).calls.resultPlace ty fun root => (actual.lookup root).getD root
+        discard <| bindOutput (start.toSite.token n) place.ty
   return actuals
 
 private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do

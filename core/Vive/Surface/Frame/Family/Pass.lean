@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Lookup
-import Vive.Surface.Frame.Family.Output
+import Vive.Surface.Frame.Family.Projection
+import Vive.Surface.Frame.Family.Instances
 
 /-! Emit declaration-level copies and their source maps in one
     pass over the masked file. Statement fragments are expanded
@@ -19,15 +19,17 @@ structure State where
   pos : Nat := 0
   output : Buffer := {}
   expanded : Bool := false
+  books : CodeProjection.Prefix := {}
 
 inductive Kind where
-  | hidden | lookup | definition | instance_ | selection | literal
+  | hidden | lookup | project | definition | instance_ | selection | literal
   deriving BEq, DecidableEq
 
 def classify (masked : Bool) (line : String) : Kind :=
   let row := line.toSubstring
   if masked then .hidden
   else if hasCodeLookup row then .lookup
+  else if Source.staticCodes row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.starts row "instantiate" then .instance_
   else if FamilyDirective.selection row then .selection
@@ -41,18 +43,21 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
   let line := lines[s.pos]!
   let out := s.output
   match classify (hidden.contains first) line with
-  | .hidden => return ⟨first,{out with rows:=out.rows.push (original first line)},s.expanded⟩
+  | .hidden => return ⟨first,{out with rows:=out.rows.push (original first line)},s.expanded,s.books⟩
   | .lookup =>
     let generated ← CodeLookup.expand path lines s.pos
-    return ⟨first,{out with rows:=out.rows ++ generated.map (original first)},true⟩
-  | .definition => return ⟨FamilyBody.limit lines first,out,true⟩
+    return ⟨first,{out with rows:=out.rows ++ generated.map (original first)},true,s.books⟩
+  | .project =>
+    let group ← CodeProjection.expand path lines s.pos out.rows s.books
+    return ⟨group.next,{out with rows := out.rows ++ group.rows},true,group.books⟩
+  | .definition => return ⟨FamilyBody.limit lines first,out,true,s.books⟩
   | .instance_ =>
     let use ← DeclarationFamily.application path line first families
-    return ⟨first,← FamilyOutput.named use first out,true⟩
+    return ⟨first,← FamilyOutput.named use first out,true,s.books⟩
   | .selection =>
     let b ← StaticBlock.read path lines s.pos
-    return ⟨b.body.stop,← FamilyOutput.selected path b out,true⟩
-  | .literal => return ⟨first,out.add (original first line),s.expanded⟩
+    return ⟨b.body.stop,← FamilyOutput.dispatch path families hidden.contains b out,true,s.books⟩
+  | .literal => return ⟨first,out.add (original first line),s.expanded,s.books⟩
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : DeclarationFamilies)
     (s : State := {}) : Except String State := do

@@ -35,7 +35,7 @@ theorem header (expanded : expandFrame file raw families = .ok (some e))
     prepareFrame raw file families exports types =
       Vive.Surface.failAt ((orig.file <|> file).getD "<source>")
         {at_ with line := orig.number, column := orig.column at_.column} code why := by
-  simp only [prepareFrame,expanded,bad,Address.surface e file at_ site,bind,Except.bind]
+  simp only [prepareFrame,Vive.Source.expandedHeaders,expanded,bad,Address.surface e file at_ site,bind,Except.bind]
   rfl
 
 /-- After successful body expansion, lowering remaps every declaration,

@@ -13,14 +13,16 @@ def Single (g : Rules) (t : Rule) (p : String → Prop) := ∀ ws, Accepts g t w
 private theorem leaf (h : ∀ s, vocabulary.token k s ↔ p s) : Single g (token k) p := by
   intro ws; simp only [token_iff,h]
 
-private theorem select (h : g.lookup k = some t) (within : Single g t p) : Single g (ref k) p :=
+theorem Single.select (h : g.lookup k = some t) (within : Single g t p) : Single g (ref k) p :=
   fun _ => (reference h).trans (within _)
 
-private theorem union (x : Single g a p) (y : Single g b q) : Single g (.alt a b) (fun w => p w ∨ q w) := by
+theorem Single.union (x : Single g a p) (y : Single g b q) : Single g (.alt a b) (fun w => p w ∨ q w) := by
   intro ws
   rw [choice,x ws,y ws]
   exact ⟨fun h => by rcases h with ⟨_,rfl,s⟩|⟨_,rfl,s⟩ <;> first | exact ⟨_,rfl,.inl s⟩ | exact ⟨_,rfl,.inr s⟩,
     fun ⟨w,e,h⟩ => h.imp (fun k => ⟨w,e,k⟩) (fun k => ⟨w,e,k⟩)⟩
+
+open Single
 
 theorem verbs : Single g (alternatives vs ne) (· ∈ vs) :=
   fun _ => by simp only [alternatives_iff,and_comm]

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Text.Pipeline
 import ViveProofs.Packages.Codec.Memo.Pipeline
+import ViveProofs.Packages.Codec.Recovery.Edits
 
 open Vive.Compiler.Package
 open ViveProofs.Packages.Codec.Text
@@ -39,6 +40,12 @@ run_cmd
   let saved ← IO.ofExcept (Memo.certify cold.product.cache (Memo.lines prior).toArray)
   let warm ← admitSources r.toSourceRequest [] saved.contents.previous.toList
   let rows := Memo.publication warm.product saved.contents true
+  discard <| IO.ofExcept (Recovery.inspect r.toSourceRequest [] saved.contents warm true)
+  for row in rows do
+    if row.header.omitBody then
+      let (n,worker) ← IO.ofExcept (Recovery.materialize row.header.text row.entry.2.key.encode)
+      unless Lean.toJson (some worker) == Lean.toJson (Memo.priorBody cold.product.image n) do
+        throwError "memo lines give the wrong retained worker for {n}"
   let name :: _ := Memo.omissions rows | throwError "expected a cached wire body"
   unless Memo.reusable cold.product.image rows do throwError "wire package lost a retained body"
   let alter : Member → Member := fun m =>

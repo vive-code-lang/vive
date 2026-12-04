@@ -23,12 +23,13 @@ def run(*args):
 def worker_cuts(path):
     vive = TOOLS / "vive"
     # Names in either partition retain their lexical identity through lowering.
-    probe = """frame Inputs with:word else:word
-end
-private proc inc in n:word out?:word ok n out err n
+    ordinary = """private proc inc in n:word out?:word ok n out err n
   add out n 1
   return ok
+end"""
+    probe = """frame Inputs with:word else:word
 end
+{worker}
 private proc keep in v:word ok v err v
   return ok
 end
@@ -44,8 +45,30 @@ end
     for statement in ("dispatch tag in inc with with else -> done bad",
                       "parallel inc %Inputs | keep -> done bad bad bad bad",
                       "fork keep inc with tag -> done bad"):
-        path.write_text(probe.format(statement=statement))
+        path.write_text(probe.format(worker=ordinary, statement=statement))
         assert json.loads(run(vive, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
+
+    # The native provider also names its own formals with these same markers.
+    provider = "private foreign trusted threadsafe nounwind proc inc c increase in with:word else?:word ok with else err with"
+    path.write_text(probe.format(worker=provider, statement="parallel inc %Inputs | keep -> done bad bad bad bad"))
+    run(vive, "check", path)
+
+    # The backing buffer stays private to a worker that received only a child.
+    child = """private proc whole in backing:buffer<word> spare:word ok = err =
+  locals value:word
+  set value 99
+  buffer.exchange backing 1 value ?
+  return ok
+end
+proc visit in child:mutslice<word> index:word ok = err =
+  {statement}
+done: return ok
+end
+"""
+    for statement in ("call whole ?", "taildispatch index in whole -> done"):
+        path.write_text(child.format(statement=statement))
+        result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+        assert result.returncode and "'whole' expects 2 arguments" in result.stderr, result
 
     # A grant-only cut supplies zero slots, even when the caller has a live tag.
     grant = """import transaction
@@ -69,6 +92,33 @@ end
         assert result.returncode and "'work' expects 1 arguments" in result.stderr, result
 
 
+def worker_grants(path):
+    vive = TOOLS / "vive"
+    source = """import channel
+import transaction
+proc send in @tx @txn:fresh ok @tx @txn:fresh err @tx @txn:fresh
+  return ok
+end
+proc receive in @rx ok @rx err @rx
+  return ok
+end
+proc probe in @tx @rx @txn:fresh ok @tx @rx @txn:fresh err @tx @rx @txn:fresh
+  parallel {arms} -> done bad bad bad bad
+done: return ok
+bad: return err
+end
+"""
+    # Naming one arm's endpoint leaves other grants inferred from the signatures.
+    path.write_text(source.format(arms="send | receive @rx"))
+    run(vive, "check", path)
+    for arms, error in (("send @rx | receive", "parallel grant '@rx' disagrees"),
+                        ("send | receive @txn:right", "parallel grant '@txn:right' disagrees"),
+                        ("send @tx | receive @tx", "endpoint is named twice")):
+        path.write_text(source.format(arms=arms))
+        result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+        assert result.returncode and error in result.stderr, result
+
+
 def main():
     vive, native = TOOLS / "vive", TOOLS / "nativeC"
     run(vive, "check-exe", ROOT)
@@ -84,6 +134,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         worker_cuts(work / "cuts.vive")
+        worker_grants(work / "grants.vive")
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Graph
 import ViveProofs.Packages.Instances
+import ViveProofs.Cost.KeyRequests.Sources
 
 namespace ViveProofs.Packages.Codec.Select
 open Vive.Core
@@ -38,7 +39,12 @@ theorem params (q : CheckedProc) : (worker q).decl.params = q.decl.params := rfl
 theorem types (p : Checked) : (graph p).records = p.records := rfl
 
 theorem needed (p : Checked) (all : List ProcInstance) : KeyLower.requests (graph p) all = KeyLower.requests p all := by
-  simp only [KeyLower.requests,pick,then_map,code,reach,slot,params,types]
+  apply Cost.KeyRequests.requests_congr (types p)
+  intro i _
+  simp only [Cost.KeyRequests.events,pick]
+  cases p.procedure i.name
+  · rfl
+  simp only [Except.map,Cost.KeyRequests.scans,code,Cost.KeyRequests.operands_eq,reach,Requests.argument,slot,params]
 
 theorem reusable (p : Checked) (q : CheckedProc) : reusableBody (graph p) (worker q) = reusableBody p q := rfl
 

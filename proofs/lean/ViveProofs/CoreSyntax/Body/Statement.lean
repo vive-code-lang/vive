@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Body.Calls
+import ViveProofs.CoreSyntax.Call.Supplied
 import ViveProofs.CoreSyntax.Body.Parallel
 
 /-! Every successful physical statement extends the emitted code. The
@@ -57,7 +58,7 @@ theorem appendStatement_emits (h : appendStatement resolve records p line = .ok 
     apply Writes.push
     · exact .one (.generated rfl (different "inject" (by decide)))
     · exact .generated rfl (different "return" (by decide))
-  · exact (appendInstruction_emits h).source (.generated rfl (different "call" (by decide)))
+  · exact (appendInstruction_emits h).source (.generated rfl (by cases line.content <;> exact different "call" (by decide)))
   · exact appendParallel_emits h
   · obtain ⟨⟨_,_⟩,_,h⟩ := Result.bind_ok h
     dsimp only at h
@@ -67,7 +68,7 @@ theorem appendStatement_emits (h : appendStatement resolve records p line = .ok 
     · cases h
   · obtain ⟨called,first,h⟩ := Result.bind_ok h
     cases h
-    have begin_ : Emission line p called := (appendInstruction_emits first).source (.generated rfl (different "call" (by decide)))
+    have begin_ : Emission line p called := (appendInstruction_emits first).source (.generated rfl (by cases line.content <;> exact different "call" (by decide)))
     refine begin_.trans ⟨tail ..,.pair ?_ ?_⟩ <;> exact .generated rfl (different "return" (by decide))
   · split at h
     · cases h
@@ -82,7 +83,7 @@ theorem appendStatement_emits (h : appendStatement resolve records p line = .ok 
   · split at h
     · split at h
       · obtain ⟨_,_,h⟩ := Result.bind_ok h
-        exact (appendInstruction_emits h).source (.generated rfl (different "call" (by decide)))
+        exact (appendInstruction_emits h).source (.generated rfl (by cases line.content <;> exact different "call" (by decide)))
       · cases h
     · split at h
       · cases h

@@ -45,7 +45,7 @@ theorem subscripted (typed : Core.Typing.WellTyped p root notes)
     have edge : g.refusal ∈ (C.Views.Block.calculation (.guarded g)).targets := .tail _ (.head _)
     have next : Current im notes policy scope m f start no s c g.refusal :=
       ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,fail,act,.op cur.history site ran,
-        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.ordinals.more cur.live fetch edge rfl (fun _ _ => rfl) (.op site ran),cur.retain fetch edge rfl⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,C.Views.Calculation.step,step_,value_]
     exact .next next stack edits
@@ -58,9 +58,11 @@ theorem subscripted (typed : Core.Typing.WellTyped p root notes)
     have next : Current im notes policy scope m f start yes changed store g.finish :=
       ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,dst,act,.op cur.history site ran,pinned cur.pins fetch place,
         C.Views.Normalized.put cur.normalized (cur.storage.target place x),cur.storage.updated (number_bound (wide place).1) .word,
-        fun r j h => cur.permits r j ((Effects.assign (m:=m) i x).permits r j h)⟩
+        fun r j h => cur.permits r j ((Effects.assign (m:=m) i x).permits r j h),cur.ordinals.more cur.live fetch (.head _) rfl (fun _ => Renderer.Views.Iteration.Keeps.write (number_bound (wide place).1)) (.op site ran),
+        cur.keep fetch (.head _) rfl (Motion.changed (by simp [C.Views.Loans.touched,C.Views.Calculation.touched,(wide place).1]))⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,C.Views.Calculation.step,step_,value_]
     exact .next next stack edits
 
 end ViveProofs.Renderer.Views.Group
+

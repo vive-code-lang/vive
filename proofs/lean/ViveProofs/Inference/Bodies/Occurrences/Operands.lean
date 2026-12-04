@@ -2,6 +2,7 @@
 import ViveProofs.Inference.Bodies.Occurrences.Syntax
 import ViveProofs.Inference.Bodies.Occurrences.Flow
 import ViveProofs.Inference.Bodies.Occurrences.Unique
+import ViveProofs.Inference.Bodies.Conversions.DiscoveryRules.Ordinary
 
 /-! Every lexical typing determines an occurrence
     derivation whose ordered operand types are exactly
@@ -41,7 +42,7 @@ private theorem predicate_eq (op : Predicates.Operator t.text) (h : Predicates.r
     rcases g with g|g <;> simp [wrapping,g]
   exact ⟨h.1,by simp [no],by simp [binaryTail,h.2.2,operands,no,nw,demand,record]⟩
 
-def At (reg : Registry) (expr : Expr) (t : Ty) (ds : List Demand) := ∃ p, Value reg expr t p ∧ p.operands = operands ds
+def At (reg : Catalog) (expr : Expr) (t : Ty) (ds : List Demand) := ∃ p, Value reg expr t p ∧ p.operands = operands ds
 
 @[simp] theorem operand_append (a b) : operands (a ++ b) = operands a ++ operands b := List.map_append ..
 
@@ -54,28 +55,37 @@ private theorem pair (l : At reg a x ds) (r : At reg b y uses)
   exact ⟨_,.binary v w s,by simp [e,f,t]⟩
 
 mutual
-  theorem typed (h : Typed p w e ty ds) : At w.procedures e ty ds := by
+  theorem typed_with (h : Conversions.Value dest p w e ty hs ds) : At (withDomains dest w.procedures) e ty ds := by
     cases h with
     | literal => exact ⟨_,.literal,rfl⟩
     | boolean => exact ⟨_,.boolean,rfl⟩
     | «local» _ => exact ⟨_,.name,rfl⟩
     | unary _ x law =>
       obtain ⟨rfl,v⟩ := unary_eq law
-      obtain ⟨_,s,e⟩ := typed x
+      obtain ⟨_,s,e⟩ := typed_with x
       exact ⟨_,.unary s,by simp [v,e]⟩
-    | binary op x y law => exact pair (typed x) (typed y) (binary_eq op law)
-    | predicate op x y law => exact pair (typed x) (typed y) (predicate_eq op law)
-    | procedure c args =>
-      obtain ⟨_,v,eq⟩ := supplied args
-      exact ⟨_,.call c v,by simp [eq,proc,record]⟩
+    | binary op x y law => exact pair (typed_with x) (typed_with y) (binary_eq op law)
+    | predicate op x y law => exact pair (typed_with x) (typed_with y) (predicate_eq op law)
+    | call head c args =>
+      obtain ⟨_,v,eq⟩ := supplied_with args
+      exact ⟨_,.call head c v,by simp [eq,proc,record]⟩
+    | convert target x =>
+      obtain ⟨p,r,eq⟩ := typed_with x
+      exact ⟨_,.convert target r,by simp only [needs,operand_append,eq]; rfl⟩
 
-  theorem supplied (args : Args p w es ts ds) : ∃ r, Arguments w.procedures es ts r ∧ r.operands = operands ds := by
+  theorem supplied_with (args : Conversions.Arguments dest p w es ts hs ds) : ∃ r, Arguments (withDomains dest w.procedures) es ts r ∧ r.operands = operands ds := by
     cases args with
     | nil => exact ⟨_,.nil,rfl⟩
     | cons x xs =>
-      obtain ⟨_,v,e⟩ := typed x
-      obtain ⟨_,w,h⟩ := supplied xs
+      obtain ⟨_,v,e⟩ := typed_with x
+      obtain ⟨_,w,h⟩ := supplied_with xs
       exact ⟨_,.cons v w,by simp [e,h,save]⟩
 end
+
+theorem typed (h : Typed p w e ty ds) : At w.procedures e ty ds :=
+  typed_with (Conversions.DiscoveryRules.lift_value h)
+
+theorem supplied (args : Args p w es ts ds) : ∃ r, Arguments w.procedures es ts r ∧ r.operands = operands ds :=
+  supplied_with (Conversions.DiscoveryRules.lift_arguments args)
 
 end ViveProofs.Inference.Bodies.Occurrences

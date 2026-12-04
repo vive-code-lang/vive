@@ -100,7 +100,9 @@ theorem loop {xs : List α} {step : α → β → Result (ForInStep β)} (P : β
 theorem exact_fault {line : Line} (eq : line.words = ["fault"]) : line.content = .text ["fault"] := by
   unfold Line.words at eq
   cases h : line.content <;> simp [h,Vive.Source.Instruction.words] at eq
-  rw [eq]
+  · rw [eq]
+  · rename_i c
+    cases mark : c.label <;> simp [Vive.Source.SuppliedCall.words,mark] at eq
 
 theorem Follows.edit (site : Line) (words : List String) (same : words = ["fault"] → site.words = ["fault"]) :
     Follows site {site with content := .text words} := by

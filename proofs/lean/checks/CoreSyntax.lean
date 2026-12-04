@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
+import ViveProofs.CoreSyntax.Policy.Origin.Reader
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
@@ -26,6 +27,27 @@ run_cmd
   discard <| IO.ofExcept (pair.read embedded (← IO.FS.readFile embedded))
   let comment := "proc run in slot:word ok = err =\n  surface frame {\n    /*\nend\n    */\n    return ok;\n  }\nend\n"
   discard <| IO.ofExcept (pair.read "comment" comment)
+  let propagate := "proc test in a:word ok = err =\n  eq a a ?\nelse: return ok\nend"
+  discard <| IO.ofExcept (Vive.Compiler.fromSource propagate)
+  if (Vive.Compiler.fromSource (propagate.replace "eq a a ?" "eq a a -> ?")).isOk then
+    throwError "a malformed branch target became a branch to the source label named else"
+  let requests := "import channel
+record Box part:word data:owner
+proc send in box:Box target:owner count?:word @tx ok box target count err box target
+  save box.part 73
+  views box.data skip else failed
+  copy target 0 box.data 0 box.part else failed
+  channel.try-send box.part else failed
+  restore count box.part else failed
+  channel.close-tx
+  return ok
+failed: channel.close-tx
+  return err
+end"
+  discard <| IO.ofExcept (Vive.Compiler.fromSource requests)
+  discard <| IO.ofExcept (pair.read "requests" requests)
+  if (pair.read "requests" (requests.replace "save box.part 73" "save box.part 0x49")).isOk then
+    throwError "expected a decimal word or place in a bank operand"
   let siblings := "../../core/spec/examples/storage-live-sibling-view.vive"
   let worker ← IO.FS.readFile siblings
   discard <| IO.ofExcept (pair.read siblings worker)
@@ -85,6 +107,7 @@ run_cmd
     if decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) then
       throwError "accepted malformed typed call '{call}'"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
+  discard <| IO.ofExcept (CoreSyntax.Policy.Origin.fromFiles destination)
   let modules ← IO.ofExcept destination.modules
   let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2
   let some (op :: _ :: args) := operations.find? (fun ws => (ws.headD "").startsWith "call.permit[")

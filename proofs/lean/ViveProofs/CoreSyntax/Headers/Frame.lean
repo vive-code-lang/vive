@@ -59,7 +59,7 @@ def Prepared (text : String) (file : Option String) (families : DeclarationFamil
 
 theorem prepareFrame_iff :
     prepareFrame text file families exports types = .ok p ↔ Prepared text file families exports types p := by
-  simp only [prepareFrame,Prepared,←frameHeaders_iff]
+  simp only [prepareFrame,Vive.Source.expandedHeaders,Prepared,←frameHeaders_iff]
   cases expandFrame file text families with
   | error e => simp [bind,Except.bind]
   | ok maybe =>

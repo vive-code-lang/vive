@@ -54,6 +54,24 @@ theorem retained (ran : coalesce units = .ok img) :
     obtain ⟨same,mem⟩ := origin hit
     exact ⟨⟨n,(mem_eraseDups _ _).mpr mem,hit⟩,same⟩
 
+theorem source_signature (merged : coalesce us = .ok u) (hit : m ∈ u.members) :
+    ∃ v ∈ us, ∃ n ∈ v.members, m.signature = n.signature := by
+  have selected := (retained merged).mp ⟨hit,rfl⟩
+  have same := signature (members us) m.signature.name
+  rw [selected] at same
+  obtain ⟨n,first,eq⟩ := Option.map_eq_some'.mp same.symm
+  have inside := List.mem_of_mem_head? (Option.mem_def.mpr first)
+  obtain ⟨v,source,member⟩ := List.mem_flatMap.mp (List.mem_filter.mp inside).1
+  exact ⟨v,source,n,member,eq.symm⟩
+
+theorem imported_signatures (out : Vive.Compiler.Package.imported [img] = .ok env) :
+    env.members.map Admission.Member.signature = img.members.map Vive.Compiler.Package.Member.signature := by
+  unfold Vive.Compiler.Package.imported at out
+  obtain ⟨_,_,out⟩ := Result.bind_ok out
+  cases Except.ok.inj out
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.map_map]
+  rfl
+
 theorem lookup (ran : coalesce units = .ok img) :
     img.members.find? (·.signature.name == n) = retainedMember? (members units) n := by
   cases got : img.members.find? (·.signature.name == n) with

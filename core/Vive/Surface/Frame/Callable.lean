@@ -38,10 +38,29 @@ inductive AssociatedTypes where
 
 inductive AssociationKey where
   | group (name receiver : String)
-  | method (origin : Option String) (name receiver : String)
+  | method (origin : Option String) (protocol name receiver : String)
   deriving BEq, Hashable, Inhabited
 
-abbrev Associations := Std.HashMap AssociationKey AssociatedTypes
+/-- The forward map infers type arguments. The reverse index gives a
+    receiver only its own protocols, even when many declare the same method. -/
+structure Associations where
+  entries : Std.HashMap AssociationKey AssociatedTypes := {}
+  protocols : Std.HashMap String (Std.HashSet String) := {}
+  deriving Inhabited
+
+def AssociationKey.domain : AssociationKey → String × String
+  | .group name r => (r,(name.splitOn ".").getLast!)
+  | .method _ name _ r => (r,name)
+
+def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes) : Associations :=
+  let d := key.domain
+  let protocols := a.protocols.alter d.1 fun prior => some ((prior.getD {}).insert d.2)
+  ⟨a.entries.insert key types, protocols⟩
+
+def Associations.combine (a more : Associations) : Associations :=
+  more.entries.fold (fun acc k v => acc.insert k v) a
+
+def Associations.isEmpty (a : Associations) := a.entries.isEmpty
 
 /-- A method or interface name may be qualified by a package alias. Only
     the type arguments follow Core's nominal application grammar. -/
@@ -124,12 +143,12 @@ def specialize (c : Callable) (args : List String) : Except String Callable := d
 
 def memberKey (c : Callable) (receiver : String) :=
   let id := c.frame.member.get!
-  AssociationKey.method c.modulePath (id.protocol ++ "_" ++ id.name) receiver
+  AssociationKey.method c.modulePath id.protocol id.name receiver
 
 private def associated? (c : Callable) (associations : Associations) (receiver : Core.Ty) :
     Except String (Option (List String)) := do
   let some id := c.frame.member | return none
-  let find := fun t => associations[c.memberKey t]? <|> associations[AssociationKey.group id.protocol t]?
+  let find := fun t => associations.entries[c.memberKey t]? <|> associations.entries[AssociationKey.group id.protocol t]?
   let (name,args) := match receiver with
     | .named n args => (n,args)
     | ty => (ty.spelling,[])
@@ -163,14 +182,9 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
 
 end Callable
 
-def isBorrowedPlace (ty : String) :=
-  ty.startsWith "ref<" || ty.startsWith "slice<" || ["bytes","mutbytes","span"].contains ty
-
-/-- A temporary returned view acquires its loan from the call edge. Anchored
-    records additionally name the caller's root in their storage type. -/
-def callPlaceType (spelling : String) (actual : String → String) : String := Id.run do
+/-- Rename the incoming roots in a slot annotation. -/
+def reanchor (spelling : String) (actual : String → String) : String := Id.run do
   let [head,roots] := spelling.splitOn "@" | return spelling
-  if isBorrowedPlace head then return head
   let root := fun n => ((actual n).splitOn ".").head!
   let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
   return head ++ "@" ++ String.intercalate "&" mapped

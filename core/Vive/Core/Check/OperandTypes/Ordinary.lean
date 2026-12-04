@@ -19,7 +19,7 @@ private theorem Matched.visible (m : Matched d g) : Ensures (fun i => i < g.slot
   intro i hit
   exact ⟨(m.typed hit).1,(m.typed hit).2,(m.index (typed_index hit)).2⟩
 
-private theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
+theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
   simp only [Check.refElem,m.ty]
   split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
 
@@ -70,6 +70,12 @@ private theorem droppable {g : Typing.Env}
   by_cases h : g.caller.args.length ≤ i
   · exact .inl h
   exact .inr (Option.isSome_iff_ne_none.mpr (ok (Nat.lt_of_not_ge h)))
+
+private theorem opensSlice (src : (g.ty j).sliceElement? = some elem) (dst : g.ty i = .slice elem) :
+    Typing.Shape g (.openSlice i j a b) := by
+  simp only [Typing.Shape,dst]
+  unfold Ty.sliceElement? at src
+  split at src <;> cases src <;> simp_all <;> exact ⟨rfl,rfl⟩
 
 private theorem opens (lookup : SameLookup rs g.records) (dst : g.ty i = .view edit elem)
     (window : (g.ty j).isWindow) (permit : ¬(edit && !(g.ty j).isExclusiveView))
@@ -130,10 +136,11 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     unfold Ensures; exact fun _ hit => .inl (m.variant lookup origin hit)
   case owner_from => exact m.ownerWords
   case end_loans => exact m.ending
-  case view_open =>
+  case view_open | slice_open =>
     operandsOf m lookup origin
     all_goals apply operands
     all_goals first
+      | (apply opensSlice <;> assumption)
       | (apply opens lookup <;> first | assumption | simp_all)
       | repeat' first | assumption | constructor
   case field => exact through (m.hostField lookup) fun op ok => (ensures_pure _).mpr (.inl ok)
@@ -143,6 +150,7 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
       | (apply property <;> assumption)
       | apply checkRead
       | (apply operands; apply access)
+      | (apply operands; assumption)
     all_goals try assumption
     all_goals try rfl
     all_goals try (apply dereference <;> assumption)

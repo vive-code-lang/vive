@@ -29,7 +29,7 @@ private theorem last {q : Problem} (r : Ready q) (h : Parser.Reads (joinExpected
   cases f
   exact ⟨rfl,g.preserves σ (rewind u m),(compressed eq σ).enter (quiet u σ)⟩
 
-theorem Core.reader (h : Core allowed e) (form : Term allowed e) : Reader allowed e := by
+theorem Core.reader (h : Core plan e) (form : Term plan.allowed e) : Reader plan e := by
   intro q i v z start b ok
   refine packaging form start b ok ?_
   cases i with
@@ -41,14 +41,14 @@ theorem Core.reader (h : Core allowed e) (form : Term allowed e) : Reader allowe
     unfold Parser.Reads at ok
     rw [run] at ok
     obtain ⟨x,mid,read,end_⟩ := (Parser.reads_bind ..).mp ok
-    have base := start.after g
+    have base := start.after (Conversions.erased g)
     have sized := Nat.lt_of_lt_of_le (b k rfl) g.size
-    have model := form.read.seed t k base sized
+    have model := (Conversions.reads form).seed t k base sized
     unfold Parser.Reads at read
     rw [read] at model
-    obtain ⟨_,built⟩ := model
+    obtain ⟨_,_,built⟩ := model
     intro σ m
-    obtain ⟨rfl,joint,suffix⟩ := last built.state.ready end_ m
+    obtain ⟨rfl,joint,suffix⟩ := last built.move.ready end_ m
     obtain ⟨piece,visible,keys⟩ := h base (by simpa [Slot]) read σ joint
     rw [table_eq g.same.signatures] at visible
     exact ⟨piece,visible,((compressed eq σ).enter keys).leave suffix⟩

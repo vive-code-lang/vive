@@ -15,7 +15,7 @@ private def qualifiers := ["static inline ","static __attribute__((cold, noinlin
 def tokensAt (lines : List String) (signature : String) : Option Tokens :=
   qualifiers.findSome? fun q => do
     let head := q ++ signature ++ " {"
-    let ts ← Service.Runtime.Parser.chunkWith Service.Body.Parser.tokens lines head
+    let ts ← Service.Runtime.Parser.chunk lines head Service.Body.Parser.tokens
     Scalar.Header.consume head ts
 
 structure Function where

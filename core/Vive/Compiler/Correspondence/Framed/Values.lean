@@ -23,6 +23,13 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let target := resolveTarget ctx token.text
+  if intrinsicName ctx target then
+    match args with
+    | [arg] => return ← fieldName token.toSite arg.term dst
+    | [family,tag] =>
+      let .name book := family.term | throw "expected a code family"
+      return ← codeName token.toSite book.text (← tag.word) dst
+    | _ => throw "expected a field or a code family and its value"
   if (← fixed target) && !ctx.calls.contains target then
     let [arg] := args | throw "expected one integer conversion input"
     let direct := (← fixedDestination? dst) == some target
@@ -49,7 +56,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst
-  match ← callee.bind args (dst.map (fun n => [.place n])) with
+  match ← callee.bind args (dst.map (fun n => [.place n])) expected with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
@@ -126,7 +133,18 @@ def term (e : Expr) : Term :=
     let given := args.map fun a => (term a).toInput
     scalar e (readPacked site t.text given.toList (term i).toInput)
   | .index base _ i => selection e (term base) (some (term i).toInput)
-  | .unary t arg => unary e t (term arg)
+  | .window base _ i n =>
+    let root := term base
+    let parent := do
+      if let some src ← sequencePlace base root.coordinates then return src
+      let (place,keys) ← address base
+      return ".".intercalate (place::keys)
+    let window : WindowRead := ⟨base,parent,i,(term i).toInput.word,n,(term n).toInput.word⟩
+    {scalar e (fun _ => throw "expected a window argument") with window? := some window}
+  | .unary t arg =>
+    let input := term arg
+    let v := unary e t input
+    if t.text == "edit" then {v with window? := input.window?, sequence? := some (arg,sequencePlace arg input.coordinates)} else v
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
   | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"

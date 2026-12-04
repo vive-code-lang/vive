@@ -55,8 +55,16 @@ theorem Qualified.first (h : Qualified ts i q out) (pos : 0 < i) : out[0]? = ts[
   simp [qualifyAt,show i ≠ 0 by omega]
 
 theorem Substituted.first (h : Substituted ts table q out) (orig : ts[0]? = some x) : out[0]? = some x := by
-  obtain ⟨_,read,qual⟩ := h
+  obtain ⟨raw,read,_,grouped,qual⟩ := h
   rw [qual.first (index_pos ts)]
-  exact read.first orig (by omega)
+  have first := read.first orig (by omega)
+  unfold Grouped at grouped
+  dsimp only at grouped
+  split at grouped
+  · obtain ⟨_,_,rfl⟩ := grouped
+    rw [←Array.getElem?_toList]
+    simp only [Array.toList_append,Array.toList_extract,List.drop_zero,Nat.sub_zero]
+    exact first_take (by simpa using first) (by omega) _
+  · rw [←grouped]; exact first
 
 end ViveProofs.Parser.Headers

@@ -17,6 +17,7 @@ run_cmd
   for (path,root,ty,old,changed) in [
       ("tests/integration/place_values/values.vive","staged",Ty.named "Pair" [],"p->f1","p->f0"),
       ("tests/integration/objects/packets.vive","sample",Ty.named "Packet" [],"#ifndef VV_OBJECT_","#ifdef OTHER_"),
+      ("tests/integration/objects/packets.vive","sample",Ty.named "Packet" [],"static_assert(alignof(","static_assert(sizeof("),
       ("tests/integration/objects/packets.vive","owners",Ty.array 2 .owner,"i = 2; i--","i = 1; i--"),
       ("bench/hash-storage/first_map_owners.vive","first_owned_map",Ty.named "HashMapLookup" [.owner,.owner],"case 0:","case 1:"),
       ("bench/borrow-results/project.vive","projections",Ty.buf .owner,"--p->len","p->len--"),

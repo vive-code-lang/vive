@@ -32,23 +32,26 @@ instance {pred : String → Prop} [DecidablePred pred] : Decidable (Ground pred 
 
 private def clear (parts_ : List Block) (allowed : String → Bool) := (parts_.flatMap Prod.snd).all (accepted allowed)
 
+def PreparedKeys (d : Proc) := Grounded d ∧ Working.Registered d
+
 private theorem blocks (ok : clear parts_ allow) (legal : ∀ n, allow n = true → WordSlot (args++locals) n) :
-    Grounded (Keys.fromBlocks name origin args locals outs parts_) := by
+    PreparedKeys (Keys.fromBlocks name origin args locals outs parts_) := by
+  refine ⟨?_,List.nil_subset _⟩
   intro row mem
   obtain ⟨pc,at_⟩ := Array.mem_iff_getElem?.mp mem
   obtain ⟨ws,hit,rfl⟩ := atPC at_
   exact (accepted_iff.mp (List.all_eq_true.mp ok _ (List.mem_of_getElem? hit))).mono legal
 
-private theorem plainBlocks (ok : clear parts_ (fun _ => false)) : Grounded (Keys.fromBlocks name origin args locals outs parts_) :=
+private theorem plainBlocks (ok : clear parts_ (fun _ => false)) : PreparedKeys (Keys.fromBlocks name origin args locals outs parts_) :=
   blocks ok (by intros; contradiction)
 
-theorem owned (k read ty name) : Grounded (Keys.owned k read ty name) := by
+theorem owned (k read ty name) : PreparedKeys (Keys.owned k read ty name) := by
   unfold Keys.owned
   dsimp only [Id.run,pure,Id.instMonad]
   apply plainBlocks
   cases k <;> rfl
 
-theorem integer_worker (k d name) : Grounded (Keys.integerTraversal k d name) := by
+theorem integer_worker (k d name) : PreparedKeys (Keys.integerTraversal k d name) := by
   unfold Keys.integerTraversal
   dsimp only [Id.run,pure,Id.instMonad]
   cases d.rep.signed <;> cases k
@@ -70,7 +73,7 @@ private theorem record_body (good : first.all (accepted ok)) (xs : List α) (f :
   rw [rest]
   rfl
 
-theorem record_worker (k r ts name) : Grounded (Keys.recordTraversal k r ts name) := by
+theorem record_worker (k r ts name) : PreparedKeys (Keys.recordTraversal k r ts name) := by
   unfold Keys.recordTraversal
   dsimp only [Id.run,pure,Id.instMonad]
   apply plainBlocks

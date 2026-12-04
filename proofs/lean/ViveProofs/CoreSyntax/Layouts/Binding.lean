@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Layouts
 import ViveProofs.CoreSyntax.Body.Label
-import ViveProofs.CoreSyntax.Call.Mode
+import ViveProofs.CoreSyntax.Layouts.Supplied
 
 /-! Group expansion changes call operands. Source labels, addresses
     and all other commands survive exactly, including faults. -/
@@ -93,10 +93,30 @@ theorem Authored.refl (a : Line) : Authored a a := ⟨rfl,rfl,rfl,rfl,.inl rfl�
 theorem Authored.trans (h : Authored a b) (g : Authored b c) : Authored a c :=
   ⟨g.number.trans h.number,g.file.trans h.file,g.column.trans h.column,g.label.trans h.label,h.command.trans g.command⟩
 
-theorem binding (h : bindingLines frames names a = .ok b) : Authored a b := by
+theorem textual {a : Line} (input : a.content = .text ts) (h : bindingLines frames names a = .ok b) :
+    ∃ ws, bindWords frames names (statement a.words).2 = .ok ws ∧
+      b.words = attach (statement a.words).1 ws ∧ b.number = a.number ∧ b.file = a.file ∧ b.column = a.column := by
   unfold bindingLines at h
+  simp only [input,pure_bind] at h
+  obtain ⟨result,r,h⟩ := Result.bind_ok h
+  cases result with
+  | some c =>
+    cases h
+    have spec := produced r
+    refine ⟨_,spec.spelling,?_,rfl,rfl,rfl⟩
+    rw [←spec.1]; rfl
+  | none =>
+    obtain ⟨ws,read,h⟩ := Result.bind_ok h
+    cases h
+    exact ⟨ws,read,rfl,rfl,rfl,rfl⟩
+
+theorem binding (h : bindingLines frames names a = .ok b) : Authored a b := by
   cases form : a.content with
+  | supplied c =>
+    simp [bindingLines,form,pure,Except.pure] at h
+    cases h; exact .refl _
   | invoke c =>
+    unfold bindingLines at h
     simp only [form] at h
     obtain ⟨_,_,h⟩ := Result.bind_ok h
     cases h
@@ -105,18 +125,12 @@ theorem binding (h : bindingLines frames names a = .ok b) : Authored a b := by
       simp only [Line.words,form,Vive.Source.Instruction.words,Body.statement_plain (w := "call") (by decide)]
     exact .inr ⟨"call", by simp [Calling,DirectCall,Call.Direct],rfl,rfl⟩
   | text =>
-    simp only [form,pure_bind] at h
-    cases src : statement a.words with
-    | mk label words =>
-      rw [src] at h
-      obtain ⟨out,bind,h⟩ := Result.bind_ok h
-      cases h
-      have cmd := bind_command bind
-      have join := attach_label (Body.statement_iff.mp src) cmd
-      refine ⟨rfl,rfl,rfl,?_,?_⟩
-      · change (statement (attach label out)).1 = _
-        rw [join,src]
-      · change Command _ (statement (attach label out)).2
-        rwa [join,src]
+    obtain ⟨ws,bind,words,n,f,col⟩ := textual form h
+    have cmd := bind_command bind
+    have src := Body.statement_iff.mp (rfl : statement a.words = ((statement a.words).1,(statement a.words).2))
+    have join : statement (attach (statement a.words).1 ws) = ((statement a.words).1,ws) := attach_label src cmd
+    refine ⟨n,f,col,?_,?_⟩
+    · rw [words,join]
+    · rwa [words,join]
 
 end ViveProofs.CoreSyntax.Layouts

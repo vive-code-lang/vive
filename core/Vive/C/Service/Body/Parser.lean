@@ -44,7 +44,18 @@ private def dispatch (w : Proc) : Option (Storage.Term × Call) → Proc
     let exec := Block.mk [] (.invoke site)
     {w with entry := "%dispatch",blocks := ("%dispatch",choose)::("%tail",exec)::w.blocks}
 
-private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
+/-- Read ordinary scalar labels with the typed storage grammar when
+    requested. Library expressions recognized by the scalar grammar
+    retain its intrinsic helper interpretation. -/
+private def labelBody (typed : Bool) (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
+  let result ← block vs ts
+  if typed && (result.1.last matches .raw _) then
+    if let some (op,rest) := block vs ts true then
+      if let .structured body := op.last then
+        if !body.calls (fun _ => true) then return (op,rest)
+  return result
+
+private def worker (typed : Bool) (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
   let (h,.symbol "{" :: tail) ← header tokens | none
   let (vars,literals,ts) := locals tail.length tail
   let first := (vars.map Variable.slot).foldl max h.params.length + 1
@@ -53,11 +64,11 @@ private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Functi
   let scope := {decls with locals := fun _ => (vars,ts)}
   guard (!h.reserved)
   let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
-  let read := fun vs ts => forkBlock helpers vs ts <|> block vs ts
+  let read := fun vs ts => forkBlock helpers vs ts <|> labelBody typed vs ts
   let plain := Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
   let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
   let (w,tempCount) ← plain.map (·,0) <|> readControl h.name h.params vars ts rich
-  guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
+  guard ((w.name.startsWith "vv_p_" || w.name.startsWith "p_") && decide (w.vars.map Variable.slot).Nodup)
   guard (w.vars.all (fun v => Types.supports v.ty))
   return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 
@@ -68,19 +79,21 @@ private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × T
     let height := if tok == .symbol "{" then level+1 else if tok == .symbol "}" then level-1 else level
     first height (tok::seen) rest
 
-private def members (catalog : Storage.Catalog) : Nat → Tokens → Option (List Function)
+private def members (typed : Bool) (catalog : Storage.Catalog) : Nat → Tokens → Option (List Function)
   | 0,_ => none
   | n+1,ts => do
     let (helpers,ts) ← trampolines ts.length ts
     let (fn,rest) ← first 0 [] ts
-    let w := { (← worker helpers fn) with catalog }
+    let w := { (← worker typed helpers fn) with catalog }
     if rest.isEmpty then return [w]
     if let some f := forwarding w rest then return [f]
-    return w :: (← members catalog n rest)
+    return w :: (← members typed catalog n rest)
 
-def selectedFamily (context : Storage.Catalog) (text : String) : Option (List Function) := do
+private def familyWith (context : Storage.Catalog) (text : String) (typed : Bool) : Option (List Function) := do
   let ts ← tokens text
-  members context ts.length ts
+  members typed context ts.length ts
+
+def selectedFamily (context : Storage.Catalog) (text : String) := familyWith context text false
 
 /-- A grouped definition may include the specialized worker followed
 by its dispatcher, or the private row adapter of a single worker. -/
@@ -110,13 +123,15 @@ def catalogOf (u : C.TranslationUnit) (src : Selection) : Storage.Catalog :=
 
 def catalogOfUnit (u : C.TranslationUnit) (profile : Vive.C.Service.Profile := {}) := catalogOf u (select u profile)
 
-def compile (u : C.TranslationUnit) (src : Selection) : Definitions :=
+def compileWith (u : C.TranslationUnit) (src : Selection) (typed : Bool) : Definitions :=
   let context := catalogOf u src
-  let workers := src.definitions.flatMap (fun text => (selectedFamily context text).getD [])
+  let workers := src.definitions.flatMap (fun text => (familyWith context text typed).getD [])
   if hasWalker u then
     let extra := src.declarations.flatMap (fun text => (tokens text).elim [] (Recursive.helpers context))
     (workers++extra).map Recursive.link
   else workers
+
+def compile (u : C.TranslationUnit) (src : Selection) := compileWith u src false
 
 def translationAt (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) := compile u (select u profile)
 

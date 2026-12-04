@@ -230,9 +230,13 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read src
     if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
-  | .returnOctets view root _ =>
+  | .object (.lend dst src ..) => unchanged do
+    fresh dst; read src
+    if (slot dst).ty.isExclusiveView then available src
+    pure (s.set! dst (← borrowState d s dst src))
+  | .returnOctets view root _ | .object (.restore root view ..) =>
     unless s[view]! == .borrowed root do
-      throw s!"'{(slot view).name}' must hold the octet loan of '{(slot root).name}'"
+      throw s!"'{(slot view).name}' must hold the storage loan of '{(slot root).name}'"
     read root
     return (s,s)
   | .endLoans loans => unchanged do
@@ -422,7 +426,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
-  | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do
+    need buf; available elem; requireState d s elem false; pure (mark s elem true)
   | .cellNew dst src | .cellTake src dst => unchanged do
     need src
     fresh dst
@@ -443,7 +448,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .shas cells idx => unchanged do read cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
   | .stake cells idx elem => unchanged do
-    need cells; word idx; requireState d s elem false; pure (mark s elem true)
+    need cells; word idx; available elem; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
   | .smoveWithin table a b c | .srotate table a b c => unchanged do need table; word a; word b; word c; pure s
   | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)

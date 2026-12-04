@@ -10,25 +10,33 @@ open Vive.C.Storage (Ty Types Location Value Catalog Visit Cleanup)
 
 abbrev Release := World → Location → Option World
 
-private def owner (ts : Types) (w : World) (p : Location) : Option World := do
+namespace Finalizer
+
+def owner (ts : Types) (w : World) (p : Location) : Option World := do
   guard (ts.same p.ty (.named "vv_owner"))
   let (w,h) ← dispose w (← Handle.unpack ts (← load ts w p))
   store ts w p (← h.pack ts)
 
-private def dataAt (ts : Types) (w : World) (p : Location) (ty : Ty) (index : Nat) : Option Location := do
+def dataAt (ts : Types) (w : World) (p : Location) (ty : Ty) (index : Nat) : Option Location := do
   let data ← fieldValue ts w p "data"
   let src ← (← data.convert ts (.ptr ty false) true).asPointer
   src.index ts index
 
-private def descending (step : World → Nat → Option World) (start : Nat) : Nat → World → Option World
+def descending (step : World → Nat → Option World) (start : Nat) : Nat → World → Option World
   | 0,w => some w
   | n+1,w => do descending step start n (← step w (start+n))
 
-private def visit (ts : Types) (o : Visit) (call : Release) (w : World) (p : Location) : Option World := do
+def visit (ts : Types) (o : Visit) (call : Release) (w : World) (p : Location) : Option World := do
   let read := fun obj id => do (← fieldValue ts w obj id).asNat
   let each := fun elem coll (w : World) (i : Nat) => do call w (← dataAt ts w coll elem i)
   match o with
   | .field path => call w (← path.foldlM (Location.member ts) p)
+  | .array count =>
+    let arr ← p.member ts "data"
+    let .array ty n := arr.ty | none
+    guard (count ≤ n)
+    let data := {arr with ty}
+    descending (fun w i => do call w (← data.index ts i)) 0 count w
   | .dense elem =>
     let n ← read p "len"
     let loc ← p.member ts "len"
@@ -47,7 +55,7 @@ private def visit (ts : Types) (o : Visit) (call : Release) (w : World) (p : Loc
   | .kept elem =>
     descending (each elem (← p.member ts "storage")) 0 (← read p "kept") w
 
-private def invoke (cat : Catalog) : Nat → String → Release
+def invoke (cat : Catalog) : Nat → String → Release
   | _, "vv_owner_drop",w,p => owner cat.types w p
   | _, "vv_buffer_free",w,p => disposeArray cat.types .dense w p
   | _, "vv_slots_free",w,p => disposeArray cat.types .sparse w p
@@ -57,8 +65,10 @@ private def invoke (cat : Catalog) : Nat → String → Release
     d.body.foldlM (fun w op => visit cat.types op.visit (invoke cat n op.fn) w p) w
   | 0,_,_,_ => none
 
+end Finalizer
+
 /-- Embedded finalizer calls are acyclic. The total table size
 bounds the depth of an acyclic chain of child symbols. -/
-def release (cat : Catalog) := invoke cat cat.cleanup.length
+def release (cat : Catalog) := Finalizer.invoke cat cat.cleanup.length
 
 end Vive.C.Service.Body.Objects

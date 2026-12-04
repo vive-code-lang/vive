@@ -49,7 +49,7 @@ private theorem written (placed : site.routes vars params = some rs) (r : Route)
   obtain ⟨⟨arg,p⟩,member,valid⟩ := generated read mem
   exact List.any_eq_true.mpr ⟨arg,(List.of_mem_zip member).1,indirect valid put⟩
 
-private theorem unmodified (placed : site.routes w.vars params = some rs) (keep : ¬touched w.vars (.call site) i) :
+theorem unmodified (placed : site.routes w.vars params = some rs) (keep : ¬touched w.vars (.call site) i) :
     (Call.restore s t rs)[i]? = s[i]? := by
   have missing : (rs.zipIdx.find? fun (r,_) => r.slot == i && r.writes) = none := by
     apply List.find?_eq_none.mpr
@@ -60,7 +60,7 @@ private theorem unmodified (placed : site.routes w.vars params = some rs) (keep 
   · simp [Call.restore,hi,missing]
   · simp [Call.restore,Array.getElem?_eq_none (Nat.le_of_not_gt hi),hi]
 
-private theorem noLocal (pins : Pinned w l t) (i : Nat) (formal : i < w.params.length) :
+theorem noLocal (pins : Pinned w l t) (i : Nat) (formal : i < w.params.length) :
     t[i]! ≠ some (.loan (some home) x) := by
   intro present
   have got : t[i]? = some (some (.loan (some home) x)) := by

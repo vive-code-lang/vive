@@ -4,6 +4,14 @@ import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Boundaries
 import ViveProofs.Libraries.Authored.TextViews
+import ViveProofs.Libraries.Authored.TextConstruction
+import ViveProofs.Libraries.Authored.Characters
+import ViveProofs.Libraries.Authored.Unicode
+import ViveProofs.Libraries.Authored.UTF16
+import ViveProofs.Libraries.Authored.Compacting.Fill
+import ViveProofs.Libraries.Authored.Cloning
+import ViveProofs.Libraries.Authored.Within
+import ViveProofs.Libraries.Authored.Joining
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -327,6 +335,88 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Catalog.Numbers` binds the numerical IEEE order, binary16 and
+    bfloat16 conversion laws to the complete public slots of each
+    selected worker. `Numbers.kept` checks the input projections through
+    nested calls. `Numbers.Unsigned.build` additionally proves the
+    result slot stays vacant on a refused floating conversion.
+    `Numbers.Rows.Windows.output_map` states the exact bfloat16 conversion
+    of each original little-endian input field and confines all writes to the
+    destination. The selected loops check both lengths before the first
+    write, and the imported wrappers have the same contract.
+
+    `Joining.Family.session` proves that the concat and join roles lend
+    the original sequence in row order. A separator occurs between
+    every adjacent pair, including empty rows. Arbitrary prefixes can
+    be recovered, with full completion after the last resident.
+    `Joining.Direct.result` proves the word join constructs that same
+    sequence using either row copies or the gap-only loops. The sizing
+    worker checks the mathematical length before the sole request.
+
+    `Copying.Within.Family.session` fixes the interval of the original
+    vector before reserving the suffix. Each loan observes the corresponding
+    original resident even after appending caller-supplied clones.
+    `Cloning.Within.Copy.spec` appends the complete interval directly.
+
+    `Copying.Family.build` gives the exact loan, result of appending a
+    caller-supplied clone, cancellation, and partial recovery at every
+    prefix after reservation. `Copying.Family.replacement` relates equal
+    source and destination offsets and restores the untouched residents
+    on close. The selected `Collection.Cloning.Repeat` loop concatenates
+    complete source windows after checking the product and allocation.
+
+    `Editing.Retain.Family.session` and `Editing.Fill.Family.session` connect
+    the selected methods to a scan over a half-open interval. Every settled
+    visit preserves the retained prefix and untouched suffix. Retention's
+    `Family.filter` proves stable filtering by an arbitrary predicate.
+    Fill's `Family.seeded` uses the original seed for the last replacement.
+    `Collection.Compacting.Words.Fill.exact_index` specifies each resident
+    after the direct word loop, including preflight refusal.
+
+`WideText.Family.convert` gives the exact UTF-16 encoding of
+a checked UTF-8 substring at every client step. A supplementary
+scalar emits its high surrogate and keeps the low surrogate
+in the iterator for the next call. Cloning retains that pending
+unit. The reported remaining count lies between the unread byte
+count divided by three, rounded up, and the unread byte count,
+adding one to each bound when a low surrogate is held.
+`WideText.UnitFamily.roundTrip` covers all 16-bit code units,
+including unpaired surrogate values, on both direct and borrowed
+readback.
+
+`Unicode.Family.roundTrip` checks the scalar constructor,
+reader, UTF-8 encoder and whitespace predicate. The constructor
+admits exactly U+0000–U+10FFFF excluding surrogates. The
+left-aligned field is the shortest scalar encoding with zero
+padding, and its declared width and value decode exactly.
+`Unicode.Family.reencode` takes a scalar yielded from either
+end of the character iterator and recovers its original bytes
+and width through the selected encoder.
+
+`Characters.certify` checks the owner’s character iterator
+constructor and the indexed and unindexed methods in both
+directions. `UTF8.Characters.Spells` partitions the original
+view into unique Unicode scalars with absolute byte offsets
+and widths. `Characters.Family.iteration` gives a finite
+selected-worker execution at each step for every history
+of directions. The values taken from the front, the unread
+scalars, and the reversed values taken from the back
+reconstruct the original sequence. Successful indexed steps
+return the first byte’s offset relative to the initial view.
+After exhaustion, both directions retain the empty cursor.
+
+`TextViews.owned` checks the imported string constructor and
+the shared view interface together. `TextViews.Maker.created`
+establishes that construction succeeds exactly on a valid
+UTF-8 sequence of representable capacity whose allocation
+request is granted. The string carries the original bytes
+and costs the least backing capacity divisible by eight.
+The opened view can use the same scalar-boundary and substring
+theorems as borrowed bytes. `ByteCopy` also proves ordinary
+buffer copying, byte-vector copying and zero initialization,
+including the current `BufferRepeat.Zeroed` worker and its
+constant bound of 395 Reference instructions.
 
 `TextViews.borrowed` connects UTF-8 validation to the shared
 view returned from arbitrary bytes. `TextViews.certify` also

@@ -53,14 +53,13 @@ theorem Relative.external (ok : Relative src safe name) :
   exact Exact.Termination.external_iff (ok policy oracle (fun _ _ _ _ => False) (by simp) args m h)
 
 def inspect (src : Meaning) (names : Exact.Termination.Names safe) (name : String) : Result (PLift (Relative src safe name)) := do
-  let table := reports src pop?
-  let ⟨ok⟩ ← Exact.Termination.drains src.program (src.declarations.entries.map Prod.fst) names count (positions table) name
-  return ⟨fun _ oracle busy => ok _ busy (approved table oracle)⟩
+  let ⟨ok⟩ ← Exact.Termination.measured src.program (src.declarations.entries.map Prod.fst) names (measures src) name
+  return ⟨fun _ oracle busy => ok _ busy (proposals_approved oracle)⟩
 
 def client (src : Meaning) := inspect src (safe := fun _ => True) (fun _ => .ok ⟨True.intro⟩)
 
 def check (src : Meaning) (name : String) : Result (PLift (Normalized src name)) := do
-  let names := supplied src.suppliers (loops falling)
+  let names := checkWorkers src.suppliers
   let ⟨ok⟩ ← inspect src names name
   return ⟨ok.normalized⟩
 

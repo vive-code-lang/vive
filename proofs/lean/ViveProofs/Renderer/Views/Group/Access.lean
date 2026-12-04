@@ -88,7 +88,12 @@ theorem positionOnPath {first q : CheckedProc} (plan : AccessPlan p root q) (fou
       simpa [memory_.header rfl] using bound
 
 include cur stack in
-theorem positioned (hit : plan.positionAt pc op (f.under loc)) : Positioned s op := by
+theorem positioned (hit : f.position plan pc loc op) : Positioned s op := by
+  rcases Bool.or_eq_true_iff.mp hit with hit | h
+  rotate_left
+  · intro i idx width v x addr seen read
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,bound⟩ := cur.ordinals.reached cur.live h addr read
+    simpa [(byteStorage seen).extent] using bound
   rcases Bool.or_eq_true_iff.mp hit with h | h
   · obtain ⟨_,saved⟩ := arrival (grant := Staged p) stack (fun _ _ _ _ h => h)
     exact positionOnPath plan im.found saved cur.history (shape cur) h
@@ -122,7 +127,7 @@ theorem narrow (hit : plan.fits pc op) : Narrow s op := narrowOnPath plan cur.hi
 
 variable (exact_ : Current im notes policy scope m f start pc s c loc)
 include exact_ stack in
-theorem guarded (h : permitted plan pc f.worker.vars op y n cond_ t (f.under loc)) (ran : runOp policy s m op = .ok effect) :
+theorem guarded (h : permitted f plan pc loc op y n cond_ t) (ran : runOp policy s m op = .ok effect) :
     Follows (.byte cond_ t) f.worker.vars m c y n effect (some ⟨f.worker.params.length,f.worker.vars⟩) :=
   testedByte exact_.storage h.1 h.2.1 h.2.2.1 (fun omitted => positioned exact_ stack plan (h.2.2.2.1 omitted))
     (fun omitted => narrow exact_ plan (h.2.2.2.2 omitted)) ran

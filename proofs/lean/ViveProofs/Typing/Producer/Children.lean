@@ -22,7 +22,7 @@ theorem Issued.child {pc : Nat} (sent : Issued q c t) (names : Names q.decl) (r 
   unfold coordinates at bears
   split at bears <;> try contradiction
   rename_i dst first count
-  obtain ⟨eq,_,_⟩ := IR.Instruction.step.inj (Option.some.inj (fetch.symm.trans (keep _ _ _ _ _ _ orig)))
+  obtain ⟨eq,_,_⟩ := IR.Instruction.step.inj (Option.some.inj (fetch.symm.trans (keep _ (some dst) _ _ _ _ orig)))
   rw [eq]
   simp [Check.Flow.promote,Check.Flow.retireWindows,Id.run,pure] at ran
   exact (sent.parents (p:=p) (plan:=plan) names).slice sent.childWindows (sent.origins _).symm ran

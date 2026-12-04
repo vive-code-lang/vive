@@ -12,8 +12,7 @@ theorem ordinary (h : Container k) :
 theorem memory (h : Container k) :
     resolveOrdinaryOp p s (k::xs) = resolveWordOp p s (k::xs) := by
   rw [Deferred.keys (.inl h)]
-  delta resolveKeyOrWordOp
-  delta resolveKeyOrWordOp.match_1
+  conv => lhs; delta resolveKeyOrWordOp; zeta; unfold_head
   dsimp only
   repeat' rw [dif_neg (h.avoids (by decide))]
 

@@ -11,20 +11,59 @@ NATIVE = CORE / '.lake/build/bin/nativeC'
 SOURCE = HERE / 'provider.vive'
 
 
+def header_examples(root):
+    for entry, symbol, member, argument, provider in (
+        ('object', 'vive_object', 'i32', 'w', 'foo'),
+        ('alternate', 'vive_object', 'i32', 'w', 'provider_other'),
+        ('scalar', 'vive_scalar', 'i32', 'word', 'foo_i1'),
+        ('unsigned_field', 'vive_unsigned_field', 'u32', 'w', 'other'),
+    ):
+        source = root / f'{entry}.vive'
+        source.write_text(f'record w repr C value:{member} derive copy forget\n'
+                          f'extern c send(value:{argument}) -> result:word = {provider}\n'
+                          f'fn entry(value:{argument}) -> result:word = send(value)?\n')
+        subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root / entry,
+                        'entry', symbol, '--trust-foreign-module', source], check=True)
+
+    collision = root / 'collision.vive'
+    object_source = (root / 'object.vive').read_text()
+    for symbol in ('vv_obj_w', 'vv_buffer'):
+        collision.write_text(object_source.replace('= foo', '= ' + symbol))
+        rejected = subprocess.run([NATIVE, 'export', collision, 'entry', 'vive_entry',
+                                   '--trust-foreign-module', collision], text=True, capture_output=True)
+        assert rejected.returncode and f"'{symbol}' conflicts with a C type name" in rejected.stderr, rejected.stderr
+
+
+def check_headers(root, driver, flags):
+    source = root / 'headers.c'
+    cmd = [*driver, *flags, '-fsyntax-only', source]
+    source.write_text('#include "object/vive_object.abi.h"\n#include "scalar/vive_scalar.abi.h"\n'
+                      '#include "alternate/vive_object.abi.h"\n'
+                      'void providers(void) { (void)&foo; (void)&foo_i1; (void)&provider_other; }\n')
+    subprocess.run(cmd, check=True)
+    source.write_text('#include "object/vive_object.abi.h"\n#include "unsigned_field/vive_unsigned_field.abi.h"\n')
+    incompatible = subprocess.run(cmd, capture_output=True)
+    assert incompatible.returncode and b'vv_obj_w' in incompatible.stderr, incompatible.stderr
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        export = [NATIVE, 'export-many', '--interface', root / 'api.json',
-                  SOURCE, root, 'twice', 'vive_twice', 'advance', 'vive_advance']
+        header_examples(root)
+        entries = ('twice', 'advance', 'observe', 'split', 'at_row')
+        export = [NATIVE, 'export-many', '--interface', root / 'api.json', SOURCE, root]
+        for name in entries:
+            export.extend((name, 'vive_' + name))
         denied = subprocess.run(export, text=True, capture_output=True)
         assert denied.returncode == 1 and 'requires host trust' in denied.stderr, denied.stderr
         subprocess.run([*export, '--trust-foreign-module', SOURCE], check=True)
         compiler = os.environ.get('CC', 'clang')
         flags = ['-O2', '-I', CORE / 'runtime', '-I', root]
-        workers = [root / 'vive_twice.o', root / 'vive_advance.o']
+        workers = [root / f'vive_{name}.o' for name in entries]
         for worker in workers:
             subprocess.run([compiler, '-std=c11', *flags, '-c', worker.with_suffix('.c'), '-o', worker], check=True)
         for driver in ([compiler, '-std=c11'], [os.environ.get('CXX', 'c++'), '-std=c++20', '-x', 'c++']):
+            check_headers(root, driver, flags)
             subprocess.run([*driver, *flags, HERE / 'client.c', '-x', 'none', *workers, '-o', root / 'client'], check=True)
             subprocess.run([root / 'client'], check=True)
         bad = root / 'bad.vive'

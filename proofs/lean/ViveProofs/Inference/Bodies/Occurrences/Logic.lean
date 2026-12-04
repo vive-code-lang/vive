@@ -23,7 +23,7 @@ private theorem booleans {t : Token} (ok : logic t) :
   rw [eq,Predicates.method ok]
   simp only [Predicates.operands,Predicates.right,discard_then]
 
-theorem logical (g : logic t) (l : Reader allowed a) (r : Reader allowed b) : Core allowed (.binary t a b) := by
+theorem logical (g : logic t) (l : Reader plan a) (r : Reader plan b) : Core plan (.binary t a b) := by
   intro q i v z ctx slot ok σ m
   rw [booleans g] at ok
   obtain ⟨p,_,alloc,h⟩ := (reads_bind ..).mp ok
@@ -33,8 +33,8 @@ theorem logical (g : logic t) (l : Reader allowed a) (r : Reader allowed b) : Co
   obtain ⟨y,_,two,h⟩ := (reads_bind ..).mp h
   obtain ⟨_,_,pending,write⟩ := (reads_bind ..).mp h
   obtain ⟨⟨_,move⟩,bound,typed⟩ := fresh_type ctx.ready ctx.ready.boolean alloc
-  have left := l.given (ctx.after move) bound one
-  have right := r.given (left.next (ctx.after move)) (left.bound bound) two
+  have left := l.given (ctx.after (Conversions.erased move)) bound one
+  have right := r.given (left.next (ctx.after (Conversions.erased move))) (left.bound bound) two
   have sat := rewind pending (rewind write m)
   have old := right.retain sat
   have ty := typed σ (left.retain old)

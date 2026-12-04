@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Correspondence.Framed
+import Vive.Compiler.Correspondence.ResidentEdit.Report
+import Vive.Compiler.Correspondence.SlicePair.Report
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Iteration.Report
 import Vive.Compiler.Correspondence.Tables.Report
@@ -317,6 +319,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.FieldLoan.child_spec","Framed.FieldLoan.Follows.read","Framed.Arguments.observed",
         "Framed.Address.Valid.place","Framed.InvocationPlan.Exchanged.fields","Framed.FieldLoan.Opened.layout",
         "Framed.Address.Restored.worker","Framed.InvocationPlan.Valid.worker",
+        "Framed.Body.Properties.grants_at","Framed.Grants.Route.Valid.issued","Framed.Grants.Route.Issued.image","Framed.Grants.Requested.read",
         "Framed.window_recorded","Framed.Windows.Rows.original","Framed.Windows.Rows.position",
         "Framed.Body.Properties.windows_at","Framed.Windows.Invocation.requests","Framed.Windows.Invocation.counts","Framed.Windows.Invocation.carrier",
         "Framed.Windows.Invocation.fits_iff","Framed.Windows.Invocation.declined_iff","Framed.Windows.Invocation.refuses",
@@ -338,6 +341,12 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Indexed.Parents.Lookup.snapshot","Framed.Indexed.Parents.field_syntax","Framed.Indexed.Parents.Published.member",
         "Framed.Body.Properties.serial_exchange","Framed.Indexed.Edits.Updated.accepted","Framed.Indexed.Edits.Updated.refusal",
         "Framed.Indexed.Edits.Updated.published","Framed.Indexed.Edits.replaced","Framed.Indexed.Edits.siblings",
+        "Framed.Indexed.Edits.Workers.Editor.runs","Framed.Indexed.Edits.Workers.Input.Runs.unique",
+        "Framed.Body.Properties.serial_nested","Framed.Indexed.Edits.Nested.Performed.authored","Framed.Indexed.Edits.Nested.Performed.named_result",
+        "Framed.Indexed.Edits.Nested.Outcome.accepted","Framed.Indexed.Edits.Nested.Outcome.others","Framed.Indexed.Edits.Nested.Outcome.refused",
+        "Framed.editor_recorded","Framed.Body.Properties.serial_editor","Framed.EditCall.Called.prepare","Framed.EditCall.Called.returns",
+        "Framed.EditCall.Literals.hoisted_value","ResidentEdit.Header.input","ResidentEdit.Worker.atCall",
+        "Framed.repeat_recorded","Framed.Body.Properties.serial_repeat","Framed.Repeat.Selected.reply",
         "Framed.Body.Properties.reassembled","Framed.Residence.Place.Motion.move","Framed.Residence.Track.Touches.source",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
@@ -353,7 +362,8 @@ private def framed {v : Selection.Validation src linked graph named root}
          "A worker receives a shared reference to a value exactly when the written path selects that value at the loan’s lexical read, following declared fields through opened slots or record values in the same history as scalar arguments",
          "At a consuming logical call, every explicit loan has a concrete acquisition of the same value as its lexical read. Each existing component of its source slot stays accessible throughout the suffix from that acquisition, including moves between enclosing records and their separate field slots",
          "During each explicit shared loan, all explicit edit or move arguments of recorded logical calls use a different root or diverge at a field. This holds through the consuming call, for both lexical names and instantiated ordinals",
-         "Each explicit edit or move, including an opened field, passes its invocation-time contents to the declared formal. The same place then receives its last corresponding reply value or vacancy",
+         "Each direct edit or move, including an opened field, passes its invocation-time contents to the declared formal. The same place then receives its last corresponding reply value or vacancy",
+         "Each recorded sequence grant in a logical call has a descriptor in the selected parameter slot. The descriptor either occupies the named place directly or comes from a successful acquisition whose source is that place or its projected reference. A dense octet loan carries the original bytes, an array loan encodes its elements in a fresh region, and a shared slice selects its requested range in the original backing. Explicit bounds have ordered visits with the same coordinate values in the present call",
          "An invoked physical window inside a logical procedure uses its written parent and evaluated coordinates, in source order, including a reused snapshot before later edits. The current lexical evaluation visits each coordinate’s entry and ready position exactly once. Its parent descriptor either occupies the named slot or was issued from that slot’s dense octets",
          "A window call passes preflight exactly when all parent descriptors and stored coordinates exist and their mathematical ranges fit. Each window supplies its exact child view and the reply restores its parent. With all operands initialized, an out-of-bounds window follows the refusal edge with the preflight slots, memory, stack and provider state",
          "A published owner carries its field’s reply value through enclosing product transfers. An intervening source action that might alter it or a partition of the field itself has a concrete prefix still holding that value",
@@ -365,6 +375,10 @@ private def framed {v : Selection.Validation src linked graph named root}
          "Under the same serial conditions, reaching any subscript of a resident path with pure inner indices identifies the earlier subscripts and field loans, in order from the original named receiver. The current loan succeeds exactly when that collection contains the indexed element. Otherwise the machine takes the refusal edge with its current slots and memory. At the final copy, the result is the unique value selected by the original fields and the indices at their respective visits",
          "Under the same serial conditions, a snapshot is the value of the exact enclosing source expression throughout evaluation of its subscript. A concrete earlier instruction published that value in the consuming slot before the subscript began. The remaining events connect the publication to its current use. This interpretation composes nested indices and named fields back to the original view or resident, accommodating calls that edit the original storage. A field copied from the selected cell has the value of its declared members in order",
          "Under the same serial conditions a direct resident assignment exchanges one array or buffer element using the index saved before its replacement was evaluated. When the cell exists, the receiver slot contains the revised collection and the replacement slot receives its old element. Every sibling is preserved. A missing cell takes the refusal edge with the post-evaluation slots and memory",
+         "Each retained generated editor implements its original assignment on a shaped row. Its public arguments contain the revised row, original indices and displaced value on success, and retain the original row, indices and replacement on refusal. Its result and final memory are unique for every provider",
+         "Under the same serial conditions a nested array or buffer assignment selects the unique path given by its written fields and the index values at their earlier visits. Starting with the storage and item after evaluation, it reaches the corresponding lexical continuation. Success writes the item, displaces the old leaf and preserves disjoint paths. Refusal preserves the inputs. It succeeds precisely for a present path subject to the buffer's machine-word length guard, which is exact for representable lengths",
+         "At a written edit.call under the same serial conditions, the selected adapter receives the named owner, child bounds when present, the relative index and each supplied or forwarded state operand in order, including hoisted literals. Its type arguments select the written handler through the linked method bindings. With representable buffer length, valid child bounds and an accurate sparse count, the caller's execution is equivalent to resident preflight and one handler invocation for a present cell. Either ordinary reply reinstalls the returned element and state before resuming the corresponding continuation. A missing cell refuses with the original public arguments and a handler fault unwinds the caller",
+         "At a written buffer.repeat under the same serial conditions the selected call supplies the named destination, count and seed in order. Its single allocation request determines the returned memory and status. Success sets only the destination to a full buffer of that many copies. Refusal preserves the complete caller frame. The worker takes at most 391 Reference instructions",
          "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
@@ -401,7 +415,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert
+      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
   let catalog := match files with

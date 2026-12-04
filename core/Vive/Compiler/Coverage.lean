@@ -141,7 +141,7 @@ def waits (p : Checked) (name : String) : Result Value := do
 def recorded : String → Bool
   | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" | "service" => true
   | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
-  | "effectPromptTurns" | "effectSchedule" | "targetProfiles" | "targetFailure" | "promptTurns" | "workerSchedule" | "pendingProfiles" | "faultProfiles" | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
+  | "channelHistory" | "transactionHistory" | "observedPthreadCreation" | "ordinaryPthreadCreation" | "effectPromptTurns" | "effectSchedule" | "targetProfiles" | "targetFailure" | "promptTurns" | "workerSchedule" | "pendingProfiles" | "faultProfiles" | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
   | "samePreflight" | "directSourceCallable" | "directTargetCallable" | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
   | _ => false
 

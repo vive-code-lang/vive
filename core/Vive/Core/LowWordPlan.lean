@@ -61,8 +61,10 @@ private def candidates (p : CheckedProc) : List Nat := Id.run do
 private def localWord (p : CheckedProc) (i : Nat) :=
   p.decl.args.length ≤ i && (p.decl.locals[i-p.decl.args.length]?).any (·.ty == .word)
 
+def hasLowRead (p : CheckedProc) := p.code.any (observes none)
+
 def select (p : CheckedProc) : List Nat :=
-  if p.code.any (observes none) then (candidates p).filter fun i =>
+  if hasLowRead p then (candidates p).filter fun i =>
     localWord p i && p.code.any (observes (some i)) && p.code.all (accepts i)
   else []
 

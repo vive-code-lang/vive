@@ -1,19 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Form
 import Vive.C.Objects.Layout
 
 namespace Vive.C.Objects
 namespace Declarations
 open Scalar (Tokens)
-
-structure Field where
-  type_ : String
-  alias : String
-  deriving DecidableEq, Repr
-
-inductive Form where
-  | array (element : String) (count : Nat)
-  | record (aligned : Nat) (fields : List Field)
-  deriving DecidableEq, Repr
 
 structure Declaration where
   name : String

@@ -95,26 +95,22 @@ private theorem together (ports : args.mapM (Foreign.Parser.operand params local
 
 theorem parsedWith (read : Foreign.Parser.readWith head decode text = some (params,h)) : Shape h := by
   unfold Foreign.Parser.readWith at read
-  obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
-  split at read <;> try contradiction
-  obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
-  split at read <;> try contradiction
-  split at read <;> try contradiction
-  split at read <;> try contradiction
-  obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
-  split at read <;> try contradiction
-  obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
+  obtain ⟨⟨_,_,_,_,_,_,_⟩,_,read⟩ := Option.bind_eq_some.mp read
+  obtain ⟨⟨_,_⟩,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,ports,read⟩ := Option.bind_eq_some.mp read
-  split at read <;> try contradiction
-  obtain ⟨_,good,read⟩ := Option.bind_eq_some.mp read
-  split at read <;> try contradiction
-  obtain ⟨_,bad,read⟩ := Option.bind_eq_some.mp read
-  split at read <;> try contradiction
-  obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
-  cases read
+  obtain ⟨⟨_,_⟩,seen_,eq⟩ := Option.bind_eq_some.mp read
+  cases eq
+  unfold Foreign.Parser.exits at seen_
+  split at seen_ <;> try contradiction
+  obtain ⟨_,good,seen_⟩ := Option.bind_eq_some.mp seen_
+  split at seen_ <;> try contradiction
+  obtain ⟨_,bad,seen_⟩ := Option.bind_eq_some.mp seen_
+  split at seen_ <;> try contradiction
+  obtain ⟨_,_,seen_⟩ := Option.bind_eq_some.mp seen_
+  cases seen_
   exact together ports good bad
 
 theorem parsed (read : Foreign.Parser.read text = some h) : Shape h := by

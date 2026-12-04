@@ -21,7 +21,7 @@ theorem invoke : Native.invoke p (cursor f c) site = (Native.invoke p c site).ma
   · rfl
   · rename_i args
     simp only [Option.map,bind,Option.bind]
-    cases Callback.Workers.find p site.symbol
+    cases Native.resolve p site
     · rfl
     · rename_i w
       simp only [start]
@@ -54,6 +54,9 @@ theorem block (ran : Native.block p a s op = some y) : Native.block p b (cursor 
     simp only [Native.block] at ran ⊢
     obtain ⟨z,next_,rfl⟩ := Option.map_eq_some'.mp ran
     rw [show init (cursor f s).frame.cells = f.store (init s.frame.cells) from f.initial]
+  case extract =>
+    rcases z with ⟨l,t⟩
+    rw [alg.extraction next_]; exact congrArg (some ∘ Step.cont) (assign_ f s)
   case set => rw [alg.writes,next_]; exact congrArg (some ∘ Step.cont) (assign_ f s)
   case branch => rw [alg.compare next_]; exact congrArg (some ∘ Step.cont) (assign_ f s)
 

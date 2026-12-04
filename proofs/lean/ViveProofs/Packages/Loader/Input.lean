@@ -41,6 +41,10 @@ structure Input (r : SourceRequest) (deps : Units) (files : Option Overlay) (u :
   provided : Supplied deps inputs provider
   index : prepared.index? = some idx
 
+private theorem relabel {op : IO α} {f : IO.Error → IO.Error} :
+    Returned (EStateM.adaptExcept f op) u x v ↔ Returned op u x v := by
+  cases e : op u <;> simp [Returned,EStateM.adaptExcept,e]
+
 theorem loaded (run : Returned (admitSources r deps old overlay) u a v) (has : a.sources.index? = some info) :
     Nonempty (Input r deps overlay u info) := by
   unfold admitSources at run
@@ -64,6 +68,8 @@ theorem loaded (run : Returned (admitSources r deps old overlay) u a v) (has : a
     cases (given.mp read).1
     cases left
   · rw [if_neg e] at read
+    obtain ⟨prepared,_,logical,more⟩ := then_.mp read
+    have read := relabel.mp logical
     obtain ⟨inputs,_,load,read⟩ := then_.mp read
     by_cases enabled : inputs.usesProvider
     all_goals first
@@ -72,11 +78,11 @@ theorem loaded (run : Returned (admitSources r deps old overlay) u a v) (has : a
       | rw [if_neg enabled] at read
     all_goals
       simp only [proceed] at read
-      obtain ⟨prepared,made,read⟩ := before.mp read
+      have made := (Returned.lifted.mp read).1
       refine ⟨⟨root,choices,mid,_,_,inputs,frames,_,prepared,loc,pass,load,made,?_,?_⟩⟩
       · unfold Supplied
         first | (rw [if_pos enabled]; exact ⟨_,by assumption,rfl⟩) | (rw [if_neg enabled])
-      obtain ⟨_,_,_,read⟩ := then_.mp read
+      obtain ⟨_,_,_,read⟩ := then_.mp more
       cases (given.mp read).1
       exact left
 

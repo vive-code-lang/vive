@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.362 / contract 375.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b872901fcf16e21243394ad48da7e948b1bf63ba`.
+> **Paired edition 0.1-draft.365 / contract 378.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df767079afcffe9852f6b12512c4d8963d607fcc`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -169,6 +169,10 @@ definition. Package implementations use their package binding environment.
 #### Words and full products
 
 A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. An optional C macro exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+
+A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. Dynamic lookups index spelling offsets by value, using a sorted key table when values have gaps. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
+
+A fixed array dimension written as a visible code member resolves to its assigned integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
 
 With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
@@ -588,7 +592,31 @@ Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed thro
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
-Call elaboration supplies the octet materialization and restoration instructions. A configured source program cannot insert them into a procedure body. Restoring a materialized region requires its live descriptor and the exact lender. Pass the buffer or its window to the byte-taking call so the compiler can issue both operations. [Source admission](../Vive/Core/Check/Declarations.lean) · [Lender rule](../Vive/Core/Check/SlotEffects.lean)
+A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input can borrow a `buffer<T>` field with explicit element bounds.
+
+A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
+`T` is a scalar admitting every bit pattern, the array can also supply
+`view<T>` or `mutview<T>`. An array of octets can supply `bytes` or
+`mutbytes`, including a checked byte window. A reference to the array
+or a shared record containing it permits only read access. An implicit
+slice borrows the same storage as `slice.open` over the full extent.
+
+For a live `slice<T>` formal, `data[first,count]` opens a temporary
+`slice.open` loan from any parent accepted by that operation. Both
+bounds count elements. Each argument gets its own descriptor. A range
+outside the parent takes the call's refusal edge before entering the
+callee. The temporary descriptor cannot anchor a result.
+[Shared slice windows](../tests/integration/object_providers/provider.vive)
+
+Distinct fields of an editable record can lend their arrays in the same
+call. The ordinary exclusivity and window checks still apply. An edit
+requires the actual array and cannot use a copy of a shared field. No
+result may name the temporary array view as its loan origin. On return
+or refusal the array retains all completed edits, including a prefix
+written before a later bounds failure.
+[Array call examples](../tests/integration/object_views/access.vive)
+
+Call elaboration supplies the view materialization and restoration instructions. A configured source program cannot insert them into a procedure body. Restoring a materialized region requires its live descriptor and the exact lender. Pass the storage or its byte window to the call so the compiler can issue both operations. [Source admission](../Vive/Core/Check/Declarations.lean) · [Lender rule](../Vive/Core/Check/SlotEffects.lean)
 
 `bytes.window child parent first count ?` checks the half-open range and initializes a local byte descriptor on success. A rooted result such as `child?:bytes@parent` can return it to a caller. A writable child requires writable access and excludes conflicting uses of its parent until the child ends. Empty windows keep the parent pointer. The check compares against the remaining length before forming an address. A child inherits exactly the requested length, so a successful four-byte window can feed a four-byte load at offset zero with one range check. Replacing the descriptor invalidates facts about its earlier extent.
 
@@ -607,7 +635,7 @@ requires a parent of at least 16 bytes.
 
 A typed call may narrow a byte-view actual with `view[offset,count]`, as in `call decode input[pos,n] output[0,n] written else refused`. Bounds are live word registers or unsigned 64-bit literals, read from the caller before any actual is transferred. Each window requires `offset <= parent.len` and `count <= parent.len - offset`. Every window is checked before the callee runs; a failure follows the ordinary refusal edge with the original arguments and no callee effects. An empty window at the end is valid, including on an empty null-backed parent. The callee sees only the window and may narrow it again; either normal return restores the caller's complete parent descriptor while retaining completed writes.
 
-A Surface logical caller can compute both window coordinates as expressions. It evaluates them before the Core call and supplies the resulting literals or word slots. Direct bounds can retain the same slot across adjacent windows, preserving Core's evidence for disjoint access.
+A Surface logical caller can compute both window coordinates as expressions, as in `shade(edit packet.tags[0,n])?`. It evaluates them before the Core call and supplies the resulting literals or word slots. Direct bounds can retain the same slot across adjacent windows, preserving Core's evidence for disjoint access.
 
 Multiple read-only byte formals may share one parent. If either formal writes, the caller can pass the whole parent and `view[offset,0]` in either argument order. The offset may equal the parent length. A larger offset refuses before the callee runs. A count held in a word does not supply this evidence even when its value is zero. The `empty_whole` procedure exercises both argument orders. [Core example](../bench/byte-windows/native.vive)
 
@@ -745,6 +773,8 @@ split.call forward_siblings<T> root mid li ri first second reverse outcome -> re
 ```
 
 The callee MUST take exactly two leading live `mutslice<T>` formals with the same element type and retain both in their own parameters on both ordinary exits. The caller supplies the root, the cut, then the ordinary arguments in declaration order. The cut counts initialized elements. A cut greater than the live length MUST take the refusal edge before entering the callee. Otherwise the first child covers `[0, mid)` and the second covers `[mid, len)`. Either can be empty. Each child uses indices relative to its own start. [Direct caller and callback](../bench/typed-slice-loans/lexical/halves.vive) · [Forwarded caller](../bench/typed-slice-loans/lexical/forward_pair.vive)
+
+The implicit prefix of a call uses the authored formals. A leading child may pass to a corresponding child parameter, including through a type alias. Its backing owner and bounds are private to the generated worker. Within a child worker, an ordinary target with a nonempty input list needs explicit operands. A target with zero inputs can use an omitted cut. [Implicit argument proof](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Children/Implicit.lean)
 
 In the [mutable-child example](examples/storage-mutable-child-view.vive), the buffer starts as `[7, 11, 13]`. A cut at 1 gives the callback `[7]` and `[11, 13]`. The callback reads 13 at index 1 of the right child, releases its read loans and swaps the two elements there. The caller regains `[7, 13, 11]`. Taking the last element produces 11, so the example returns `13 + 11 = 24` on success.
 
@@ -901,6 +931,8 @@ With the ordinary C allocator, `VIVE_PAYLOAD_ALIGNMENT` requests a host-supporte
 A generic type parameter in an object field, typed view or scoped callback argument must satisfy `cObject`. Substitution carries the requirement through fields and calls. An unused type parameter and the opaque callback context impose no object requirement. A closed instance cannot use a private product, owner or borrowed descriptor as an object resident.
 
 **Object views.** `view<T>` and `mutview<T>` borrow a region with T's object layout. Opening checks a starting position, an element count and, on a nonempty view, alignment of the resulting address. A mutable view suspends parent access. Reading checks the index and the validity of restricted integers and booleans, including in nested fields. Writing preserves padding. Native accesses copy object bytes through typed temporaries and use native byte order. Reference models aligned bases and little-endian storage. [Object views and native callers](../tests/integration/object_views/README.md)
+
+For a place `rows` of type `view<T>` or `mutview<T>`, `read.place width rows stride` sets the word `width` to the size of one object of type `T` in bytes, including padding. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.
 
 In `view.open child parent start count ?` the parent determines the unit of `start`. For `bytes` or `mutbytes`, the start is a byte offset. For `view<T>` or `mutview<T>`, the start and count are in elements of `T`, and the child uses that exact element type. A mutable child requires a mutable parent. A read-only child may use either parent. An empty range can start at the end. `slice.open` also accepts a `slice<T>` parent and uses its element positions. [Subrange example](../tests/integration/object_views/README.md)
 
@@ -1062,7 +1094,13 @@ storage-proc = storage-proc-header, storage-body, "end", NL ;
 storage-body = { storage-directive }, { storage-line } | storage-embedded ;
 storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
 storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
-storage-instruction = instruction | storage-call | storage-value, [ edges ] ;
+storage-instruction = instruction | storage-call | ( storage-value | storage-request ), [ edges ] ;
+storage-request = "copy", place, storage-bank-operand, place, storage-bank-operand, storage-bank-operand
+                | "save", place, storage-bank-operand
+                | "restore", place, place
+                | "views", place, view-program
+                | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place ;
+storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
@@ -1480,6 +1518,12 @@ On a hit, `btree_entry_recover_key` returns the incoming key and resident value 
 
 The selected Reference lookup, bound and extremum workers terminate on a valid balanced degree-five representation. Its separator ranks describe strictly ordered key-value pairs in distinct live slots. Lookup borrows the unique tied key, its payload or its whole pair. A bound borrows the closest eligible resident in the requested direction, using any nonzero flag for exclusive or reverse. The extrema borrow the first or last rank from a single spine. All these readers preserve the map and memory and refuse with a vacant result for absence. The representation is a premise at the start of each query. [Source-linked readers](../../proofs/lean/ViveProofs/Libraries/BTree.lean)
 
+The selected shared range starts at the two cuts determined by the caller’s key bounds. The interval contains exactly the residents satisfying both bounds, with nonzero flags selecting exclusion. Reversed bounds or doubly excluded equal bounds are accepted for an empty tree and refused for a nonempty tree. Each end of a nonempty tree requests two words per level. Refusal of the second allocation retires the first path. Any sequence of front and back reads borrows the selected pairs once in the requested order and leaves exactly the intervening ranks. Further reads of an exhausted range refuse and preserve its state. Cloning copies both active paths, with the original preserved on both exits. These statements use the same initial representation and key-order premises as lookup. [Range history](../../proofs/lean/ViveProofs/Libraries/BTree/Range/History.lean) · [Bound admission](../../proofs/lean/ViveProofs/Libraries/BTree/Range/Both/Worker.lean)
+
+The consuming iterator transfers the original sparse residents in key order. After any mixture of front and back reads, the occupied slots contain exactly the unread rank interval. A projected key or value iterator drops the other component on each successful read. Closing retires each remaining key and then its value in ascending rank order before releasing the backing allocations. Reuse retains the allocations and initializes an empty tree, with space for a 40-word node when allocated. These proofs assume a valid degree-five tree and its ordered slot representation on entry. The authored catalogue selects the certified public map and set operations from their declarations at concrete type arguments and checks their selected bodies. [Transfer history](../../proofs/lean/ViveProofs/Libraries/BTree/Into/History.lean) · [Projected reads](../../proofs/lean/ViveProofs/Libraries/BTree/Into/Projection/History.lean) · [Catalogue](../../proofs/lean/ViveProofs/Libraries/Authored/Catalog/Ordered.lean)
+
+Shared set ranges use the same two key cuts as map ranges. A set, pair, key or value iterator borrows the designated field from its original resident, visiting the unread interval from either end. A sized iterator’s count equals the interval length, including after mixed reads and cloning. Given two valid balanced sets with the same structural key order, `btree_set_is_subset`, `btree_set_is_superset` and `btree_set_is_disjoint` terminate and preserve both inputs. Sizes or endpoint comparisons can settle the relation directly. An unresolved pair uses one smaller-set traversal and repeated lookups if its size is at most one sixteenth of the larger one. Otherwise two cursors merge the ordered streams. A denied path grant refuses, retiring previously acquired paths in reverse order. Success returns one exactly when the requested relation holds under order equality. [Iteration history](../../proofs/lean/ViveProofs/Libraries/BTree/Shared/Method.lean) · [Selected query](../../proofs/lean/ViveProofs/Libraries/BTree/Relations/Query.lean)
+
 `btree_read_try_clone` copies a reader's remaining position on the same map view. An active reader keeps its direction. `btree_set_algebra_try_clone` copies an algebra cursor on the same ordered pair of set views. The original and its copy advance independently. If a stack allocation fails, the original remains usable and the call returns no copy. A fully exhausted position needs no new stack. [Cursor APIs](../std/btree.md)
 
 `BTreeSet` also provides `btree_set_range_all`, `btree_set_range_from`, `btree_set_range_to` and `btree_set_range`. Its private range wraps the map range through the set's fixed `map` field under VC-005. `btree_set_range_next` and `btree_set_range_next_back` share one unvisited interval and stay exhausted after meeting. A returned key remains tied to the shared set view and may outlive the range while that view stays live. Opening can refuse allocation while retaining the set; advancing reuses the two traversal stacks. The same endpoint and valid-tree premises apply. The typed hash-map iterator instead scans occupancy groups with `slots.mask` and `ctz`, retaining an exact remaining count and obtaining residents through ordinary checked borrows. These library changes establish no later-source timing result. [Set range API](../std/btree.md#shared-set-ranges) · [Mask study](../bench/slot-search/MASK.md)
@@ -1525,6 +1569,10 @@ In the [two-worker example](examples/storage-parallel.vive), each worker adds on
 
 A storage procedure can write `parallel left args | right args -> both left_only right_only neither unstarted`. Each arm names a procedure. A worker may be defined in Vive or supplied by a foreign declaration with the concurrent-call contract in VC-013. The checker applies each procedure’s existing argument types, ownership rules and two exit summaries.
 
+An explicit `parallel` arm names its slots directly. In `parallel inc with result | idle -> ...`, `with` and `result` are slot names. An omitted operand list uses the worker’s leading formals. A grant-only arm supplies zero slots. A `fork` has one `with` after its two targets and assigns its written slots to the two partitions, including names such as `with` and `else`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Parallel/Binding.lean)
+
+A grant written in either arm of `parallel` asserts part of the cut derived from the worker signatures. Write `@tx` or `@rx` on the arm that receives that endpoint. For publication or transaction, write one selector such as `@txn:left` on either arm to assert the allocation for the whole gate. The corresponding library must be imported. The checker rejects unknown grants, duplicates and assertions that disagree with the actual cut. Every class omitted from both arms keeps its inferred allocation. `fork` uses its complete authored cut. [Admission theorem](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Parallel/Admission.lean)
+
 Slots that transfer custody must occur only once across both arms. A Source scalar value may supply several inputs only through distinct physical capture slots. Scalar and exclusive-custody actual slots must be pairwise disjoint, including within one arm; readonly certification does not waive scalar capture snapshots. The immutable incoming Bytes sharing rule below is a distinct typed exception. Materialize separate snapshots for repeated scalar names and repeated word literals, which ordinary elaboration otherwise interns into one slot.
 
 Each of the first four labels receives the precise combination of successful and refused worker outcomes. The fifth label receives the incoming state if dispatch cannot start. [Runnable example](examples/storage-parallel.vive) · [Overlapping captures are rejected](examples/storage-parallel-overlap.vive) · [Native worker observations](../../docs/spec/results/core-joined-workers.json)
@@ -1564,6 +1612,8 @@ The callback of `shared_with` must also be isolated. Both ordinary exits release
 A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
 
 A scalar actual with a forwarded result, `x => result`, occupies one input position. `result` names the output destination. In `call.permit[read@gate] adjust x => result gate spare bad ?`, `gate` is input 1 and `bad` is input 3. A callee reading `bad` requires `read@bad` or `read@3`. The named and numbered bounds select the same input. [Binding rule](../../proofs/lean/ViveProofs/CoreSyntax/Call/Forwarding.lean)
+
+With leading exclusive children, permit selectors use the authored input order. For inputs `left:mutslice<word> right:mutslice<word> fd:word`, `read@2` and `read@fd` both select `fd`. Lowering stores the two children using a backing owner and four coordinates, moving `fd` to slot 5. `read@right` names the right child alone. Each hidden coordinate and the backing owner have distinct identities. The bound `read@right,read@fd` permits a provider to read `fd`. [Selector projection](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Children/Lowering.lean)
 
 A framed `fn run [deadlock_free](...)` or Core `proc run deadlock_free in ...` promises that the checked lock, join and channel interactions cannot deadlock. Implementations inherit the promise from a method. The checker considers refusal, a failed launch and cancellation. It declines unresolved waits, potentially circular lock orders and blocked channel cycles. Ordinary calls do not pay to explore schedules. [Provider contracts and proof assumptions](../../core/std/sync.md#resource-scoped-calls) apply. The result says nothing about termination, starvation, unchecked peers or arbitrary OS waits.
 
@@ -2641,6 +2691,8 @@ the caller when an embedded callee changes.
 
 Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eligible reachable worker bodies across package boundaries in an optimized build. These imports are exempt from the normal body-size budget. Cold and opaque calls keep external definitions, and provider grants and saved state still determine eligibility. Editing an imported body rebuilds that caller. The C compiler makes its own inlining decisions. [Host-local imports](../design/packages.md#compile-a-host-export-with-its-callees)
 
+A `local` entry such as `"read.vive#compact"` selects a concrete worker by its package-relative file and procedure name. When reachable from a C export, it has a separate worker unit with the same local import policy. Selecting a worker adds no C entry and leaves the procedure’s visibility unchanged. Callers may still import eligible definitions.
+
 Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds its closure in the header.
 
 For a package with inline exports, `split_headers = true` under `[native]` gives `vive.export_package`, `vive.stage` and `vive_generate` one body header per declaring source. `package-decls.h` holds the declarations and code macros, so an edit confined to an inline body preserves the declaration header. `inline/reader.h` includes those declarations and the bodies from `reader.vive`. Source subdirectories are preserved, and package dependencies use `inline/@name@version/`. The generator percent-encodes special characters and prefixes a runtime-header collision with `@`. Distribute these files together. `package.h` includes the complete set. `vive.build` produces a self-contained library header. [Packaging options](../../python/README.md)
@@ -3106,6 +3158,8 @@ The native renderer supplies a distinct C scalar object for each repeated input 
 
 An individual checked exchange or swap can lower recursively into scalar field transfers. Record and storage-descriptor fields retain their original values and pairings; the original bounds checks precede all transfers. This changes the representation of one instruction, without replacing a library loop or changing its outcomes. The C renderer and compiler remain trusted.
 
+Exchanging a field of type `owner` moves its complete descriptor, including the data pointer, length and any issuance flag, bank and epoch carried by the observed service. A later release reports the identity of the value occupying that field after the exchange. The same rule applies to owner leaves of nested records. [Exchange and release](../tests/integration/linked_calls/exchange-owner.vive) · [Emitted drain reader](../Vive/C/Compaction/Drain/Reader.lean)
+
 The fresh sparse-storage certificate concerns admission at existing `slots.put` failure edges. `VacantSuffix.Certificate.on_prefix` assumes an actual finite reachable reference execution and a normal operation outcome; it proves that the certified put succeeds, without proving progress or excluding later faults. The checker uses the executable analysis while the reference proof retains its separate module.
 
 [CallFrame.preserved](../Vive/Core/CallFrameProof.lean) establishes exact slot equality at the selected return for a validated claim. The proof follows the callee's actual reference history and the restoration of every occurrence of a caller operand. [VacantSuffix.Certificate.on_prefix](../Vive/Core/VacantSuffixProof.lean) and [CursorVacancy.selected_on_prefix](../Vive/Core/CursorVacancy.lean) use this result for the inferred plan. These are proofs about the reference value machine. They do not prove native aliasing, parallel scheduler refinement or termination.
@@ -3350,10 +3404,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b872901fcf16e21243394ad48da7e948b1bf63ba/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/df767079afcffe9852f6b12512c4d8963d607fcc/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show b872901fcf16e21243394ad48da7e948b1bf63ba:core/Vive/Core/Check.lean
+git show df767079afcffe9852f6b12512c4d8963d607fcc:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.ObjectCopies
 import Vive.Compiler.Rendered.BufferFactories
+import Vive.Compiler.Rendered.ObjectArguments
+import Vive.Compiler.Rendered.ObjectStorage.Indexed
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Coverage
@@ -77,14 +79,82 @@ def factoryReport (public_ : Bool) :=
      "For a prescribed source policy, approved counts fit size_t in bytes and the nonempty representable hook returns a pointer exactly when the policy permits the reservation",
      "LP64 C, valid caller-owned writable scalar, valid allocation and release hooks, active layout assertions and integer macros. The C frontend, native compilation and machine execution are trusted"]
 
+def incomingReport (public_ : Bool) :=
+  let methods := ["Vive.Compiler.Rendered.ObjectInputs.verify","ViveProofs.Renderer.Objects.Incoming.helper"] ++
+    ["execution","defined","prefix_","source_to_c","c_to_source","returns"].map ("ViveProofs.Renderer.Objects.Incoming." ++ ·)
+  let wrapper := if public_ then ["Vive.Compiler.Rendered.ObjectArguments.verify"] ++
+    ["preflight","entered","defined","completed","returns"].map ("ViveProofs.Renderer.Objects.Incoming.Public." ++ ·) else []
+  let output := if public_ then
+    ["The parsed C wrapper checks representable sizes, alignment of nonempty spans and disjointness of all ranges involving a writer. Preflight refusal returns before the worker with all original bytes. Each admitted worker gets the actual pointer/count pairs and scalar inputs",
+     "Preflight proves separation between every incoming slice and every writer. Only bytes within the caller's mutable spans can change, even when an admitted worker refuses"] else []
+  let contract_ := if public_ then [] else ["The initial protected byte set contains each immutable slice and is disjoint from every writable input"]
+  proved (methods ++ wrapper) (output ++
+    ["The named C worker parses from the emitted unit. At every finite instruction count it is defined and its label, live values and allocation bytes agree with the optimized reference execution",
+     "Each live slice and borrowed element pointer represents its logical value at the actual address in the current heap. Its full protected byte interval persists through every write, including for disjoint ranges of the same allocation",
+     "A checked vv_slice_open returns the requested element interval, using a null pointer for an empty range. A borrowed element load reads the current heap at its declared member offset",
+     "A source return exists exactly when a C return exists with the same status and final allocation table. Every live public slot represents its returned value from the selected source, including after a partial edit and refusal"])
+    (contract_ ++ ["Admitted arguments have their declared types and occupancy. The supplied live allocations represent the selected logical elements in their C layouts",
+     "Allocation sizes and addresses fit size_t and uintptr_t. LP64 little-endian C ABI, aligned typed pointers, checked header helpers, restrict contracts and active C layout assertions",
+     "The C frontend, native compilation and machine execution are trusted"])
+
+private def requestsStorage (q : CheckedProc) :=
+  q.code.any (fun i => i matches .step (.init ..) .. | .step (.sinit ..) ..)
+
+def closedStorage (p : Checked) (q : CheckedProc) :=
+  decide (Rendered.ObjectStorage.accepts q 0) && p.procs.any requestsStorage
+
+def indexedStorage (p : Checked) (q : CheckedProc) :=
+  decide (Rendered.ObjectStorage.accepts q 1) && p.procs.any requestsStorage
+
+private def managedReport (paths : List (C.Objects.Managed.Tree C.Objects.Managed.Output)) (indexed public_ : Bool) :=
+  let prefix_ := "Vive.Compiler.Rendered.ObjectStorage." ++ (if indexed then "Indexed." else "")
+  let methods := [prefix_ ++ "verifyWorker","Vive.C.Storage.array_access"] ++
+    ["worker","provider","terminals","decisions"].map ("ViveProofs.Renderer.Objects.Managed." ++ ·)
+  let wrappers := if public_ then [prefix_ ++ "verify",
+    "ViveProofs.Renderer.Objects.Managed.publicCall","ViveProofs.Renderer.Objects.Managed.publicProvider"] else []
+  let publication := if public_ then
+    ["The parsed public caller invokes the worker with a staging slot. Success writes the exact scalar to the designated pointer. On refusal the caller's store is retained"] else []
+  let scope := ["The managed invocation begins with its single result slot vacant and the source's literal regions initialized",
+    "The allocation hook supplies its permit/refuse decision on each nonempty request and valid aligned storage when successful. Runtime helpers implement the modeled allocations, occupancy tests and release semantics",
+    "The native C frontend, compiler, ABI realization and machine execution are trusted, with valid writable output storage and the ordinary little-endian LP64 profile"]
+  let claims := ["At every allocator budget and denial ordinal the selected reference machine and the parsed C worker terminate with the same status, result, attempt count and retained credits. Each possible native provider response also has such a source policy",
+    "The entire ordered trace of nonempty dense or sparse requests agrees, including counts, decisions and already held capacity. The final physical heap carries the exact members, array elements and initialized buffer contents of the logical result. Each surviving allocation belongs to that result exactly once",
+    "The result holds for all modeled ordinary optimization and word-order profiles. Every terminal state persists at every larger source and C budget"]
+  let inputs := if indexed then
+    ["For every unsigned 64-bit input, the allocation and output guarantees hold at the supplied value"] else []
+  let lemmas := if indexed then ["Vive.Core.Native.ObjectC.Managed.Partition.get",
+    "Vive.Core.Native.ObjectC.Managed.Symbolic.runs","Vive.C.Objects.Managed.Symbolic.Range.runs",
+    "ViveProofs.Renderer.Objects.Managed.allIndices"] ++
+      (if public_ then ["ViveProofs.Renderer.Objects.Managed.publicIndices"] else []) else []
+  let stats := if indexed then [("inputClasses",encode paths.length)] else []
+  let count := paths.foldl (fun n t => n+t.count) 0
+  counted (proved (methods ++ wrappers ++ lemmas) (inputs ++ publication ++ claims) scope)
+    (stats ++ [("allocationPaths",encode count),("profiles",encode ((C.Service.Profile.all.filter (!·.observe)).length))])
+
+def storageReport (c : Rendered.ObjectStorage.Certificate p root u symbol []) (public_ : Bool) :=
+  managedReport [c.primary.results] false public_
+
+def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (public_ : Bool) :=
+  managedReport family.trees true public_
+
+def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
+
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : Option Value := do
   guard (Native.ObjectC.applicable g)
   let emitted ← (Rendered.Emitted.read l).toOption
+  if (g.findProc? root).any (closedStorage g) then
+    if let .ok cert := Rendered.ObjectStorage.inspect g root emitted.unit (l.toModule.symbol root) [] then
+      return storageReport cert false
+  if (g.findProc? root).any (indexedStorage g) then
+    if let .ok cert := Rendered.ObjectStorage.Indexed.inspect g root emitted.unit (l.toModule.symbol root) then
+      return indexReport cert false
   if C.Preprocessor.Projection.sensitive emitted.unit then
     if let .ok cert := Rendered.ObjectProfiles.inspect g l root emitted.unit then
       return workerReport cert.baseline .motion
     let cert ← (Rendered.ObjectCopies.inspect g l root emitted.unit).toOption
     return workerReport cert.baseline .copy
+  if (g.findProc? root).any hasSlice && (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then
+    return incomingReport false
   if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then
     return factoryReport false
   let cert ← (Rendered.ObjectWorkers.inspect g l root emitted.unit).toOption

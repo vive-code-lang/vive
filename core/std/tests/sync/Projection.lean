@@ -5,7 +5,9 @@ import Vive.Core.KeyLower
 import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
 import Vive.Compiler.Rendered.Callbacks.Binding
-import Vive.C.Sync.Native.Export
+import Vive.C.Sync.Source.Comparison
+import Vive.C.Sync.Lock.Typed.Comparison
+import Vive.C.Sync.TaskPair.Comparison
 
 open Vive.Core Destination.Worker
 
@@ -30,9 +32,25 @@ private def synchronization : IO Unit := do
   let req : Vive.Compiler.Rendered.Request := {symbol := "vive_joined",options := {trusted := [trusted]}}
   let input ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/stop.vive").toString
   let g ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req input "cancel_join")
-  let some q := g.program.findProc? "cancel_join" | throw (IO.userError "missing joined client")
+  let some r := Source.reference g.program "cancel_join" | throw (IO.userError "missing joined client")
+  let q := r.body
   let b ← IO.ofExcept (Vive.C.Sync.Native.connect g.program q g.output.unit req.symbol (g.module_.symbol "cancel_join"))
+  let s ← IO.ofExcept (Source.select r.found b.source.config b.source.seed)
+  IO.println s!"The source handshake covers {s.plan.closure.nodes.length} paired states and finishes under fair instruction priorities."
   IO.println s!"The emitted pthread handshake covers {b.worker.closure.nodes.length} paired states, returning {b.source.config.final_} after cleanup."
+  let tasks ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/tasks.vive").toString
+  let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req tasks "pair")
+  let some r := Source.reference worker.program "pair" | throw (IO.userError "missing task caller")
+  let t ← IO.ofExcept (TaskPair.select r.found TaskPair.request)
+  let c ← IO.ofExcept (TaskPair.Generated.checkImage worker.output.unit req.symbol (worker.module_.symbol "pair") TaskPair.request)
+  IO.println s!"The paired tasks require {t.needed} primary turns on input zero and cover {(c.plan true).closure.nodes.length} paired C states."
+  let lock ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/lock.vive").toString
+  let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req lock "after_error")
+  let some r := Lock.Typed.reference worker.program "after_error" | throw (IO.userError "missing shared edit caller")
+  unless (Lock.Typed.select r.found Lock.delta).isSome do throw (IO.userError "expected the shared edit and recovery in the selected source graph")
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  unless (Lock.install header text).isSome && decide (Lock.Image worker.output.unit req.symbol (worker.module_.symbol "after_error") Lock.delta) do
+    throw (IO.userError "the shared lock caller or its carrier is outside the proved edit and recovery path")
   IO.println "The atomic word and cancellation wrappers agree with their emitted C workers and parsed provider effects."
 
 def main : IO Unit := do

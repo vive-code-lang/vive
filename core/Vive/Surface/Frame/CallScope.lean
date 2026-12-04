@@ -5,11 +5,22 @@ import Vive.Source.Visibility
 
 namespace Vive.Surface.Frame
 
-/-- Scope updates share this pair of package lookups. A function field
+/-- Index the first declared member at each spelling of an interface.
+    The rest of the interface is resolved through the same qualifier. -/
+abbrev MemberNames := Std.HashMap String (List (String × String))
+
+def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
+  let some id := c.frame.member | return ns
+  if id.siblings.head? != some id.name then return ns
+  let stem := name.dropRight (id.name.length + 1)
+  return ns.insert id.protocol ((stem,id.name) :: ns.getD id.protocol [])
+
+/-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
 structure PackageResolver where
   resolve : String → Option Callable
   hidden : String → Option Source.Line
+  members : Thunk MemberNames
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -23,11 +34,23 @@ structure Callables where
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   package : Option PackageResolver := none
+  members : MemberNames := {}
   associated : Associations := {}
   aliases : List Source.Line := []
   aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
   parameters : List String := []
   deriving Inhabited
+
+partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
+  if params.isEmpty then return false
+  let .ok (name,args) := Core.typeApplication ty | return false
+  return params.contains name || args.any (needsTypeArgument params)
+
+/-- A parameter from the enclosing call can constrain a produced value
+    only when its type is known in the caller's scope. -/
+def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
+  if c.typeParams.isEmpty then f.type
+  else f.type.filter fun ty => !needsTypeArgument c.typeParams (ty.splitOn "@").head!
 
 namespace Callables
 
@@ -57,9 +80,35 @@ def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal
   let some scope := s.aliasScope | return matched
   c.inferStorage evidence s.associated (← scope.get) s.parameters
 
-def withResolver (s : Callables) (resolver : String → Option Callable)
-    (hiddenResolver : String → Option Source.Line := fun _ => none) :=
-  {s with package := some ⟨resolver,hiddenResolver⟩}
+def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String))
+    (expected : Option String) : Except String Callable := do
+  -- A nested call has no destination yet. Supply the consuming parameter's
+  -- type as the last piece of evidence without creating a temporary.
+  let mut evidence := evidence
+  if let some ty := expected then
+    if let [f] := c.successResults then evidence := evidence.push (f,ty)
+  let resolved ← s.inferStorage c evidence
+  unless resolved.typeParams.isEmpty do
+    for f in resolved.frame.formals do
+      let ty := (f.type <|> resolved.frame.resultType f.name).getD "word"
+      if !f.live && needsTypeArgument resolved.typeParams (ty.splitOn "@").head! then
+        throw s!"cannot infer the type of '{f.name}'. Declare the result type or supply type arguments"
+  return resolved
+
+def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
+  let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
+  (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+
+structure ResultPlace where
+  ty : String
+  direct : Bool
+
+/-- A loan is installed directly by a call edge. Its local has no formal
+    origin. A scoped product instead keeps its anchors in the caller's names. -/
+def resultPlace (s : Callables) (ty : String) (actual : String → String := id) : ResultPlace :=
+  if !ty.contains '@' then ⟨ty, false⟩
+  else if (s.storageType? ty).any Core.Ty.isLoan then ⟨(ty.splitOn "@").head!, true⟩
+  else ⟨reanchor ty actual, false⟩
 
 private def visible (s : Callables) (c : Callable) : Bool :=
   match s.reachable, c.modulePath with
@@ -111,13 +160,49 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
       return flat ++ name.drop stem.length
   none
 
+private def spellings (s : Callables) (protocol : String) : List (String × String) :=
+  s.members.getD protocol [] ++ (s.package.map (fun p => p.members.get.getD protocol [])).getD []
+
+def firstMember? (s : Callables) (protocol : String) : Option Callable :=
+  (s.spellings (protocol.splitOn ".").getLast!).findSome? fun (label,first) => do
+    guard (label == protocol)
+    let c ← s.find? (label ++ "_" ++ first)
+    guard (c.frame.member.any (·.name == first))
+    return c
+
+/-- Look up a method among the receiver's implementations, through the
+    caller's imports. Aliases of the same declaration count once. -/
+def boundMember? (s : Callables) (ty method : String) : Except String (Option String) := do
+  if s.associated.isEmpty then return none
+  let some type := s.storageType? ty | return none
+  let receiver := type.referent
+  let exact := receiver.spelling
+  let keys := match receiver with | .named n (_::_) => [exact,n] | _ => [exact]
+  let mut found := none
+  for r in keys do
+    for protocol in s.associated.protocols.getD r {} do
+      for (label,_) in s.spellings protocol do
+        let n := label ++ "_" ++ method
+        let some c := s.find? n | continue
+        let some id := c.frame.member | continue
+        if id.name != method || id.protocol != protocol then continue
+        unless s.associated.entries.contains (c.memberKey r) ||
+            (s.package.isNone && s.associated.entries.contains (.group id.protocol r)) do continue
+        let key := c.memberKey exact
+        if let some (other,prior) := found then
+          if other != key then
+            throw s!"ambiguous method '{method}' on {ty}. Qualify the call with its interface"
+          if prior <= n then continue
+        found := some (key,n)
+  return found.map Prod.snd
+
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
   let (name,args) ← qualifiedApplication target
   (s.find? name).mapM fun c => c.specialize args
 
 def insert (s : Callables) (name : String) (c : Callable) :=
-  {s with own := s.own.insert name c}
+  {s with own := s.own.insert name c, members := s.members.add name c}
 
 def hide (s : Callables) (name : String) (line : Source.Line) :=
   {s with hidden := s.hidden.insert name line}
@@ -143,16 +228,21 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     declaration site of a private procedure for failed lookups. -/
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
   let scope := {scope with aliases := declarations.aliases ++ scope.aliases,
-                            associated := declarations.associated.fold (fun m k v => m.insert k v) scope.associated}
+                            associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
-    else {s with shared := s.shared.insert (symbol n) c}) scope
+    else
+      let target := symbol n
+      let members := if c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
+        then s.members.add target c else s.members
+      {s with shared := s.shared.insert target c, members}) scope
 
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
-  {s with own := declarations.own, bindings := declarations.bindings,
-          associated := declarations.associated.fold (fun m k v => m.insert k v) s.associated}
+  let members := declarations.members.fold (fun (m : MemberNames) k ns => m.insert k (ns ++ m.getD k [])) s.members
+  {s with own := declarations.own, bindings := declarations.bindings, members,
+          associated := s.associated.combine declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
   s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && (s.bindings.contains n || s.visible c)

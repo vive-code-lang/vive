@@ -40,30 +40,44 @@ private theorem nested {b : Branch} (dir : b.selected i t)
   rw [b.visit dir,ok.1]
   exact ⟨rfl,ok.2⟩
 
-/-- Filling the vacancy flags leaves the launch stream and the
-    actual visits intact in the bounded byte access profile. -/
-theorem step (closed : Closed p) (good : Fit t) (go : take d p cfg policy i s t bits = .ok (u,z)) :
+def Copies (d : Hosted.Driver σ) (p : Checked) (cfg : RunOptions) (policy : RunPolicy) (a : Activation) (s : World × σ) (bits : Bits) :=
+  ∀ {u z}, take d p cfg policy 0 s (.active a) bits = .ok (u,z) →
+    take d p cfg policy 0 (state s) (.active a) bits = .ok (u,state z) ∧ extent z = extent s
+
+theorem ordinary (no : Provider.Replay.request? p a.frame = none) (fit : Confluence.accepts (thread a) (fun _ => bounded)) :
+    Copies d p cfg policy a s bits := by
+  intro u z go
+  obtain ⟨act,keep⟩ := active_empty no go
+  have allow : supports (thread a) := Confluence.accepts.mono fit fun _ _ => bounded.supported
+  have fill_ := Interference.Residency.active fit act
+  refine ⟨?_,bounded.size fit (Interference.active allow act)⟩
+  unfold state
+  rw [keep]
+  exact restore_active_empty no fill_
+
+theorem copied (good : ∀ a, pick i t = some a → Copies d p cfg policy a s bits) (go : take d p cfg policy i s t bits = .ok (u,z)) :
     take d p cfg policy i (state s) t bits = .ok (u,state z) ∧ extent z = extent s := by
   induction t generalizing i u with
   | returned => cases go; exact ⟨rfl,rfl⟩
-  | active a =>
-    obtain ⟨act,keep⟩ := active closed go
-    have fit := good _ List.mem_cons_self
-    have allow : supports (thread a) := Confluence.accepts.mono fit fun _ _ => bounded.supported
-    have fill_ := Interference.Residency.active fit act
-    refine ⟨?_,bounded.size fit (Interference.active allow act)⟩
-    unfold state
-    rw [keep]
-    exact restore_active closed fill_
+  | active a => exact good a rfl go
   | joining a site cut l r il ir =>
     cases sel : turn i l r with
     | child side =>
-      cases side
+      cases side <;> simp only [pick,sel] at good
       · obtain ⟨_,one,rfl⟩ := child (b := ⟨a,site,cut,.left,r⟩) sel go
-        exact nested (b := ⟨a,site,cut,.left,r⟩) sel (il (fun t h => good t (List.mem_append_left _ h)) one)
+        exact nested (b := ⟨a,site,cut,.left,r⟩) sel (il good one)
       · obtain ⟨_,one,rfl⟩ := child (b := ⟨a,site,cut,.right,l⟩) sel go
-        exact nested (b := ⟨a,site,cut,.right,l⟩) sel (ir (fun t h => good t (List.mem_append_right _ h)) one)
+        exact nested (b := ⟨a,site,cut,.right,l⟩) sel (ir good one)
     | collect | propagate => exact joined (fun _ => by rw [sel]; simp) go
+
+theorem localStep (no : ∀ a, pick i t = some a → Provider.Replay.request? p a.frame = none) (good : Fit t)
+    (go : take d p cfg policy i s t bits = .ok (u,z)) :
+    take d p cfg policy i (state s) t bits = .ok (u,state z) ∧ extent z = extent s :=
+  copied (fun a loc => ordinary (no a loc) (good _ (pick_mem loc))) go
+
+theorem step (closed : Closed p) (good : Fit t) (go : take d p cfg policy i s t bits = .ok (u,z)) :
+    take d p cfg policy i (state s) t bits = .ok (u,state z) ∧ extent z = extent s :=
+  localStep (fun _ _ => Closed.absent closed) good go
 
 private theorem simulate {e : Session σ} (closed : Closed e.graph) (fit : ∀ {t s}, e.Seen t s → Fit t) (init : e.Seen t s)
     (script : e.follows t s b xs u z r) : e.follows t (state s) b xs u (state z) r ∧ extent z = extent s := by

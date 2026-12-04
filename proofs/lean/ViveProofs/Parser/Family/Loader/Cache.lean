@@ -17,11 +17,11 @@ open Std (HashMap)
 abbrev Frames := HashMap String FrameSource
 abbrev Types := String → TypeNames
 
-def nominals (f : Files) (base : Types) (key : String) :=
-  ((f.names[key]?.map Vive.Source.FileNames.types).getD {}).insertMany (base key)
+def nominals (f : Files) (env : FamilyMap) (base : Types) (key : String) :=
+  (((f.names[key]?.map Vive.Source.FileNames.types).getD {}).insertMany (base key)).insertMany ((f.dimensions (f.expansions env) {}).getD key {})
 
 def Candidate (f : Files) (env : FamilyMap) (types : Types) (key : String) (item : String × String) (p : FrameSource) :=
-  item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (nominals f types key) p
+  item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (nominals f env types key) p
 
 def Prepared (f : Files) (env : FamilyMap) (types : Types) (key : String) (p : FrameSource) :=
   Last (Candidate f env types key) f.texts p
@@ -35,7 +35,7 @@ def callers (f : Files) (focus : Option String) (seed : Callables) :=
     if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src values then some file else none
 
 private theorem insert {f : Files} (notDeclared : f.declaredModule? file = none)
-    (hit : prepareFrame src (some file) (f.importedFamilies env file) false (nominals f ty file) = .ok loaded) (cache : Frames) :
+    (hit : prepareFrame src (some file) (f.importedFamilies env file) false (nominals f env ty file) = .ok loaded) (cache : Frames) :
     (cache.insert file loaded)[key]? = some p ↔ Prefer (Candidate f env ty key (file,src)) (cache[key]? = some ·) p := by
   by_cases self : file = key
   · subst file; simp [Candidate,Prefer,Scope.Empty,notDeclared,←prepare_iff,hit]
@@ -66,6 +66,7 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     obtain ⟨_,_,h⟩ := bind_ok h
     obtain ⟨env,loaded,h⟩ := bind_ok h
     obtain ⟨state,read,h⟩ := bind_ok h
+    simp only [Files.expansions,List.forIn_map] at read
     have made : Cached linked env types state.2.2.1 := by
       intro key val
       have run := Scope.iterate read (pick:=Candidate linked env types key)

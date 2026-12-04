@@ -252,6 +252,10 @@ foreach(unit IN LISTS VIVE_SOURCES)
 endforeach()
 ```
 
+For packages, `VIVE_SOURCES` orders units by package, defining source file
+and linkage symbol. This keeps workers from the same file together in the
+link inputs. Each filename depends only on the unit's linkage symbol.
+
 The package emission report maps each worker filename to its defining
 package and relative path in `origins`. Inlined helpers share their
 worker’s flags. Forwarding wrappers and runtime files have no worker origin.

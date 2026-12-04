@@ -3,13 +3,26 @@
 Use `ref<T>` for one initialized object and `slice<T>` for a sequence of them. Use `view<T>` or `mutview<T>` when the caller owns bytes and you want to access them with [T’s native layout](../objects/README.md#native-objects). Opening a view borrows the region in place. The following helper returns a mutable view whose lifetime is tied to `data`. [Source](access.vive)
 
 ```vive
-proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok = out err =
-  view.open out data first count ?
-  return ok
-end
+type Writable<T> = mutview<T>
+
+fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
+  view.open rows data first count ?
 ```
 
+Use `rows = project<Sample>(data, offset, count)?` to bind the returned
+view. Its type comes from the specialized signature. The successful call
+ties `rows` to the actual input, including through a type alias.
+
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
+
+Use [`byte_view<T>` or `byte_view_mut<T>`](../../../std/byte_views.vive)
+to borrow an entire region of complete native objects. For example,
+[`snapshot`](access.vive) calls `set_sample(byte_view_mut(data)?, i)?`.
+The first parameter of `set_sample` is a `mutview<FrameRow>`, so the
+inner call can infer `FrameRow`. A partial last row refuses. When
+specializing a generic view changes its `stride` literal, the
+[source reader](../../../Vive/Compiler/Correspondence/Selection.lean)
+checks the original query, the destination and both element layouts.
 
 With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`
 and `count` in **elements of T**. A fresh Surface local inherits the
@@ -32,11 +45,29 @@ generated C are verified. When the worker has two build configurations,
 `renderedObjects` checks the reached object statements in both. See
 `renderedWorker` and `renderedExport` for control flow and public entry.
 
+In an indented logical call, `shade(edit packet.tags[0,n])?` lends the
+first `n` bytes of an inline byte array. A shared input takes the same
+form without `edit`, as in `scan(data[at,count])?`. Both coordinates
+are evaluated in order. All windows must fit before the callee starts.
+See [mark_packet and adjacent](access.vive).
+
 A read-only helper can accept the whole view. For example, `touch` passes
 its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
 [access.vive](access.vive). The call lends the existing bytes and element
 count without copying records. After either ordinary exit, the caller keeps
 the mutable descriptor. A returned loan still restricts access until it ends.
+
+An inline array can also supply a view for the duration of a call. In
+[`mark_packet`](access.vive), two fields of the same record supply a
+`mutview<u32>` and `mutbytes`. With index 2, the word write succeeds,
+the byte write refuses, and the caller sees the changed word. The caller
+can also lend a byte window such as `packet.tags[0,n]`.
+
+The native worker borrows the storage of the two editable fields. The
+Reference interpreter models the same call using temporary byte regions.
+It restores the edited arrays when each loan ends. Run `vive coverage
+access.vive packet_edit` to see the checked capabilities. The full
+rendered C worker for this example is outside the current proof profile.
 
 A path can select record fields and fixed-array elements within a typed
 view. For example, `rows[i].entries[j].stamp = next` evaluates both indices

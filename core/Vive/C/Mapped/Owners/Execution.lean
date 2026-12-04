@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Public
+import Vive.C.Mapped.Vectors.Execution
 
 /-! Execute modelled C worker labels with a private owner ledger.
 An omitted bound leaves an invalid subscript undefined. Reads of
@@ -17,6 +18,7 @@ def put (s : Cells) (i : Nat) (b : Buffer) := Body.put s i (.owner b)
 
 def Operation.execute (api : Helpers) (alloc : Allocator) (l : Ledger) (s : Cells) :
     Operation → Option (Point × Ledger)
+  | .vector op => op.execute api.vector alloc l s
   | .allocate mode dst words yes no => do
     let n ← Body.word s words
     let (issued,l) ← api.new alloc l mode.flavor n

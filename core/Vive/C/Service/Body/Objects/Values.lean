@@ -34,6 +34,7 @@ private def text (bs : Array UInt8) : Option Value :=
 
 def Datum.pack (ts : Types) (d : Datum) (ty : Ty) : Option Data := do
   match d with
+  | .parameter _ => none
   | .stored actual data => guard (ts.same ty actual); return data
   | .word w => Storage.encode ts ty (.word w)
   | .owner h => Storage.encode ts ty (← h.pack ts)

@@ -41,10 +41,8 @@ private theorem backed (shape : Shaped rs k v) (uniform : elements t k) (hit : x
     apply items
     exact List.mem_append_right _ (by simpa [backing] using hit)
 
-private def base : Value → Value | .reference v => v | x => x
-
 private theorem Matches.backed (seen : Matches rs args a slots) (valid : Composition.residentOf rs a[i]! t)
-    (read : liveAt slots i = .ok v) : ∀ x ∈ backing (base v), Shaped rs (layout rs t) x := by
+    (read : liveAt slots i = .ok v) : ∀ x ∈ backing v.referent, Shaped rs (layout rs t) x := by
   unfold Composition.residentOf at valid
   cases kind : a[i]!.kind <;> simp only [kind,Option.any_none,Option.any_some] at valid
   · contradiction

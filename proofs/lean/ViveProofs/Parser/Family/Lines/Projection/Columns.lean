@@ -1,0 +1,88 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Projection.Constants
+
+/-! The source attributes available to a tuple loop contain
+    whole cells. Qualification can prefix a member with its
+    named family while preserving the lexical line boundary. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+namespace Lines
+open Vive.Source (Line)
+namespace Projection
+open Vive.Source (Declaration)
+open Vive.Surface.Frame.CodeColumns (qualify)
+open ViveProofs.CodeColumns (Schema)
+open ViveProofs.CodeColumns.Scope (Each Assign Row cells Matrix filled position)
+
+def Items (d : Declaration) := ∀ x ∈ d.body.toList.drop 1, Written x.words
+
+private theorem handed {R : α → β → Prop} {P : α → Prop} {Q : β → Prop} (h : Each R xs ys) (all_ : ∀ x ∈ xs, P x) (lift : ∀ a b, R a b → P a → Q b) :
+    ∀ y ∈ ys, Q y := by
+  induction h with
+  | nil => simp
+  | cons hit _ ih =>
+    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp all_
+    exact List.forall_mem_cons.mpr ⟨lift _ _ hit one,ih rest⟩
+
+private theorem family (h : Each Assign labels fields) (hit : position fields j = some f) : Single f := by
+  have clean : ∀ b ∈ fields, ∀ f, b.2 = some f → Single f :=
+    handed h (P:=fun _ => True) (by simp) (fun _ _ at_ _ _ ok => name (at_.name ok))
+  cases got : fields[j]? with
+  | none => simp [position,got] at hit
+  | some b => exact clean b (List.mem_of_getElem? got) f (by simpa [position,got] using hit)
+
+private theorem qualified_row (h : Each Assign labels fields) (ok : CodeColumns.Scope.Row fields from_ to_) (input : Written from_.words) :
+    Written to_.words := by
+  obtain ⟨label,xs,ys,src,values,rfl⟩ := ok
+  rw [src] at input
+  obtain ⟨head,tail⟩ := List.forall_mem_cons.mp input
+  change Written (label::ys)
+  refine List.forall_mem_cons.mpr ⟨head,?_⟩
+  have size : ys.length = xs.length := by simpa using values.length
+  intro v mem
+  obtain ⟨i,live,rfl⟩ := List.mem_iff_getElem.mp mem
+  have in_ : i < xs.length := by omega
+  obtain ⟨w,slot,tag⟩ := cells.get values (List.getElem?_eq_getElem in_)
+  have eq : ys[i] = w := (List.getElem?_eq_some_iff.mp slot).2
+  rw [eq]
+  have clean := tail _ (List.getElem_mem in_)
+  cases kind : position fields i <;> rw [kind] at tag
+  · rwa [tag]
+  · rw [tag.2]; exact ((family h kind).append (by decide : Single "::")).append clean
+
+theorem qualify_items (in_ : Raw d.body) (read : qualify d locate = .ok out) : Items out := by
+  have head := fill in_
+  have tail : Items (filled d) := fun _ m => head _ (List.mem_of_mem_drop m)
+  by_cases present : ∃ fields, Schema (filled d) fields ∧ fields.any (·.contains '<')
+  · obtain ⟨fields,ok,yes⟩ := present
+    obtain ⟨labels,rows,names,data,rfl⟩ := (ViveProofs.CodeColumns.Scope.qualify_iff ok yes).mp read
+    exact handed data tail (fun _ _ => qualified_row names)
+  · have eq := ViveProofs.CodeColumns.Scope.unchanged (d:=d) (locate:=locate)
+      (fun f h => Bool.eq_false_iff.mpr (fun yes => present ⟨f,h,yes⟩))
+    rw [eq] at read
+    cases read; exact tail
+
+theorem capture (input : Written lines.toList) : Raw (Lookup.block path lines pos).body := by
+  apply fill
+  intro r mem
+  obtain ⟨⟨s,n⟩,in_,read⟩ := List.mem_filterMap.mp mem
+  obtain ⟨j,index⟩ := List.mem_iff_getElem?.mp in_
+  rw [List.getElem?_zipIdx] at index
+  obtain ⟨_,idx,match_⟩ := Option.map_eq_some.mp index
+  cases match_
+  have kept := List.mem_of_getElem? idx
+  have text : Single s := by
+    apply input
+    apply List.mem_of_mem_drop (i:=pos+1)
+    rw [←List.takeWhile_append_dropWhile (l:=lines.toList.drop (pos+1)) (p:=fun x => !Codes.Lookup.ended x)]
+    exact List.mem_append_left _ kept
+  change (do guard (!(Vive.Source.tokens s).isEmpty); pure (⟨pos+2+j,.text (Vive.Source.tokens s),some path,1⟩ : Line)) = some r at read
+  cases ts : (Vive.Source.tokens s).isEmpty <;> simp [guard,ts] at read
+  · cases read; exact words text
+  · contradiction
+
+end Projection
+
+end Lines
+
+end ViveProofs.Parser.Family

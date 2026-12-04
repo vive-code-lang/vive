@@ -64,6 +64,9 @@ theorem next (alg : Preserves f a b) : Lifts f (step p h a g) (step p t b k) := 
     cases body
     rw [f.params]
     rfl
+  | extract i tag dst yes no =>
+    obtain ⟨⟨l,r⟩,test,rest⟩ := Option.bind_eq_some.mp body
+    simp [alg.extraction test,fg.lift rest]
   | call c => exact fg.invoke host body
   | fork _ => cases body
   | set writes l =>

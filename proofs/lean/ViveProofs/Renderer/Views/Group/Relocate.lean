@@ -12,7 +12,7 @@ variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p un
     {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
 variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
 
-private theorem liveView (enc : Encodes d v) (back : Backed mem v) (nz : 0 < d.len.toNat) :
+theorem liveView (enc : Encodes d v) (back : Backed mem v) (nz : 0 < d.len.toNat) :
     ∃ base, Relocate.Covered d base mem.regions := by
   have len := enc.length
   have live := back.nonempty (show 0 < v.length by omega)

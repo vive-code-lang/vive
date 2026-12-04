@@ -96,6 +96,14 @@ def main(work):
            "live read span or reference")
     reject(work, source[:source.index("impl Accumulate for Largest")] + source[source.index("private dynamic"):],
            "no implementation")
+    other = """
+interface Current
+  fn current(self:ref<Self>) -> value:ref<word>@self
+impl Current for Total
+  current = get_total
+"""
+    reject(work, source.replace("Accumulate.current(&state)", "state.current()") + other,
+           "ambiguous method 'current'")
     begin = source.index("impl Accumulate for Total")
     reject(work, source[:begin] + "bind Accumulate_push<Total,word> plus\n",
            "same receivers and associated types")

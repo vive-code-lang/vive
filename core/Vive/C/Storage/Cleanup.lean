@@ -8,6 +8,7 @@ namespace Vive.C.Storage
 
 inductive Visit where
   | field (path : List String)
+  | array (length : Nat)
   | dense (elem : Ty)
   | sparse (elem : Ty)
   | unread (elem : Ty)

@@ -178,6 +178,13 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     unless (d.slot root).ty.lendsOctets (d.slot dst).ty do throw "incompatible octet loan"
     return if op == "lend octets" then .lendOctets dst root else .returnOctets dst root ((d.slot dst).ty == .mutbytes)
   | "end loans" :: loans => return .endLoans (← loans.mapM i)
+  | [op@"lend array", view, src] | [op@"return array", view, src] =>
+    let root ← i src
+    let dst ← i view
+    let ty := (d.slot dst).ty
+    let some (count,elem) := (d.slot root).ty.arrayLoan? ty | throw "incompatible array loan"
+    return .object (if op == "lend array" then .lend dst root count elem
+      else .restore root dst count elem ty.isExclusiveView)
   | ["clear", src] => return .clear (← i src)
   | ["dup", out, src] =>
     let source ← i src
@@ -239,6 +246,11 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     if op == "read.place" then
       if let [field] := fields then
         if let some read := storageProperty ty field then return read (← dst dstName) src
+        if field == "stride" then
+          if let .view _ elem := ty then
+            let size := (← ObjectShape.ofType p.records elem).layout.size
+            unless size < UInt64.size do throw "view stride exceeds a word"
+            return .set (← dst dstName) (.lit size.toUInt64)
     let (path,t) ← FieldProjection.resolve p.records d.decl.origin ty fields
     if op == "borrow.place" then return .borrow (← d.ref dstName t) src path
     Requirements.Property.duplicate.check p.records t
@@ -352,9 +364,8 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     return .exchange src (← w index) (← d.typed value elem)
   | ["slice.open", a, b, start, count] =>
     let src ← i b
-    let elem ← match (d.slot src).ty with
-      | .array _ t | .ref (.array _ t) | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => pure t
-      | _ => throw "slice.open requires a buffer, compaction cursor, borrowed buffer or cursor, or slice"
+    let some elem := (d.slot src).ty.sliceElement? |
+      throw "slice.open requires an array, buffer, compaction cursor, reference to one of these, or slice"
     return .openSlice (← d.loan a (.slice elem)) src (← w start) (← w count)
   | ["slice.len", a, b] =>
     let src ← i b

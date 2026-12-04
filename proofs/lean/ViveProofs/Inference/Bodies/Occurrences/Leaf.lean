@@ -11,7 +11,7 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 
 open ViveProofs.Parser (reads_bind)
 
-theorem literal : Core allowed (.literal s n) := by
+theorem literal : Core plan (.literal s n) := by
   intro q i v z ctx slot ok σ m
   rw [expressionCore.eq_def] at ok
   cases i with
@@ -23,7 +23,7 @@ theorem literal : Core allowed (.literal s n) := by
     obtain ⟨rfl,seen⟩ := note ok σ
     exact ⟨_,.literal,seen⟩
 
-theorem boolean : Core allowed (.boolean s b) := by
+theorem boolean : Core plan (.boolean s b) := by
   intro q i v z ctx slot ok σ m
   rw [expressionCore] at ok
   obtain ⟨r,_,old,mark⟩ := (reads_bind ..).mp ok
@@ -36,7 +36,7 @@ theorem boolean : Core allowed (.boolean s b) := by
   rw [t]
   exact ⟨_,.boolean,out⟩
 
-theorem name : Core allowed (.name t) := by
+theorem name : Core plan (.name t) := by
   intro q i v z ctx slot ok σ m
   rw [expressionCore] at ok
   obtain ⟨l,_,find,tail⟩ := (reads_bind ..).mp ok

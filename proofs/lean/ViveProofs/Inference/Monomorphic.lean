@@ -127,24 +127,38 @@ theorem Defines.close_ground {action : Solve Var} (generated : Defines variableR
     generated.close init.noChecks init.noHints (init.noRequirements.symm ▸ normalized_empty) legal]
   simp [Permitted, init.noBinder, init.noRequirements, empty_accepts legal, closed_permit, PrincipalType]
 
-private theorem constraints_iff (valid : Valid q.store) (pure_ : q.binder? = none)
-    (unused : q.needs = {}) (hints : q.defaults = #[]) :
+def HintsAllocated (q : Problem) := ∀ c ∈ q.defaults.toList, c.2.2.1 < q.store.size
+
+theorem constraints_hinted (valid : Valid q.store) (pure_ : q.binder? = none)
+    (unused : q.needs = {}) (allocated : HintsAllocated q) :
+    let m := Defaults.WithHints (Model q.store) q.defaults
     Returns (solveConstraints q) () ↔
-      ∃ ds, (∀ use ∈ ds, Demand.permitted q.env use) ∧
-        ∀ σ, Model q.store σ → demands σ q.constraints.toList = ds := by
+      (∃ σ, m σ) ∧ ∃ ds, (∀ use ∈ ds, Demand.permitted q.env use) ∧
+        ∀ σ, m σ → demands σ q.constraints.toList = ds := by
   have legal : Legal ⟨0,0⟩ := by constructor <;> decide
-  have close := solveConstraints_iff q (represents_model valid) (by simp [hints])
+  have close := solveConstraints_iff q (represents_model valid) allocated
     (unused.symm ▸ normalized_empty) legal
   have key : (∃ z, solveConstraints q = .ok () z ∧ z.needs.accepts ⟨0,0⟩) ↔ Returns (solveConstraints q) () := by
     constructor
     · exact fun ⟨z, hit, _⟩ => ⟨z, hit⟩
     rintro ⟨z, hit⟩
     exact ⟨z, hit, by rw [ordinary_needs pure_ hit, unused]; exact empty_accepts legal⟩
+  dsimp only
+  rw [←key,close,Satisfies]
+  refine and_congr_right fun sat => ?_
+  rw [uses_iff sat]
+  simp [Permitted,pure_,unused,empty_accepts legal,closed_permit]
+
+private theorem constraints_iff (valid : Valid q.store) (pure_ : q.binder? = none)
+    (unused : q.needs = {}) (hints : q.defaults = #[]) :
+    Returns (solveConstraints q) () ↔
+      ∃ ds, (∀ use ∈ ds, Demand.permitted q.env use) ∧
+        ∀ σ, Model q.store σ → demands σ q.constraints.toList = ds := by
   have same : Defaults.WithHints (Model q.store) q.defaults = Model q.store := by
     funext σ; simp [Defaults.WithHints, hints]
   have sat := (represents_model valid).satisfiable
-  rw [← key, close, Satisfies, same, uses_iff sat]
-  simp [sat, Permitted, pure_, unused, empty_accepts legal, closed_permit]
+  have h := constraints_hinted valid pure_ unused (by simp [HintsAllocated,hints])
+  simpa [same,sat] using h
 
 /-- Close a generated block while retaining its control-flow result. -/
 def closeResult (pass : Solve α) : Solve α := do

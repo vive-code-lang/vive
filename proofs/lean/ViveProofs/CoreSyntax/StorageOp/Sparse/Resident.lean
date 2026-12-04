@@ -21,16 +21,24 @@ def Exchange (records : List Record) (s : OperandScope) (source index field item
   ∃ table k value w, Resident records s source field item table k value ∧
     SystemOp.Word s index w ∧ op = .exchangeField table w k value
 
-theorem Resident.roles (h : Resident records s source field item table k value) (names : Names s) (data : FieldsNamed records) :
+private theorem resident_roles (h : Resident records s source field item table k value) (src : Named s source) (dst : Named s item) (data : FieldsNamed records) :
     Place source ∧ Header.Name field ∧ Place item := by
   obtain ⟨_,args,r,f,slot,record_,visible,selected,transfer,_⟩ := h
   have valid := data.selected r record_.member visible.2.2 selected.member
-  exact ⟨names.typed slot,selected.1 ▸ valid,names.typed transfer⟩
+  exact ⟨src.typed slot,selected.1 ▸ valid,dst.typed transfer⟩
+
+theorem Resident.roles (h : Resident records s source field item table k value) (names : Names s) (data : FieldsNamed records) :
+    Place source ∧ Header.Name field ∧ Place item :=
+  resident_roles h (names source) (names item) data
+
+theorem Exchange.roles_on (h : Exchange records s source index field item op)
+    (names : NamesOn s ["slots.exchange_field",source,index,field,item]) (data : FieldsNamed records) : Place source ∧ Word index ∧ Header.Name field ∧ Place item := by
+  obtain ⟨_,_,_,_,hit,pos,_⟩ := h
+  obtain ⟨a,b,c⟩ := resident_roles hit (names.get _) (names.get _) data
+  exact ⟨a,(names.get _).word pos,b,c⟩
 
 theorem Exchange.roles (h : Exchange records s source index field item op)
-    (names : Names s) (data : FieldsNamed records) : Place source ∧ Word index ∧ Header.Name field ∧ Place item := by
-  obtain ⟨_,_,_,_,hit,pos,_⟩ := h
-  obtain ⟨a,b,c⟩ := hit.roles names data
-  exact ⟨a,names.word pos,b,c⟩
+    (names : Names s) (data : FieldsNamed records) : Place source ∧ Word index ∧ Header.Name field ∧ Place item :=
+  Exchange.roles_on h (names.on _) data
 
 end ViveProofs.CoreSyntax.StorageOp.Sparse

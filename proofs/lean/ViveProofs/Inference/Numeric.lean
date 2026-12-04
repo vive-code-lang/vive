@@ -101,7 +101,7 @@ theorem unify_then_require {after : Var → Solve Var} {spec : Two} (s : Site) (
   rw [← next.same.path]
   exact cont _ _ _ next.ready (Nat.lt_of_lt_of_le lhs next.size) (Nat.lt_of_lt_of_le rhs next.size)
 
-private theorem pair_defines (op : Token) : GeneratesTwo (numericPair op) (binaryRule op) := by
+theorem numeric_pair (op : Token) : GeneratesTwo (numericPair op) (binaryRule op) := by
   intro q i j ready hi hj
   have rule := unify_then_require (spec := tail op) op.toSite .numeric
     (fun _ _ _ => result_defines op) q i j ready hi hj
@@ -110,6 +110,6 @@ private theorem pair_defines (op : Token) : GeneratesTwo (numericPair op) (binar
 theorem numeric_generates {basis : Basis γ} (h : NumericOperator op.text) (lhs : Generates (expression a) l basis)
     (rhs : Generates (expression b) r basis) : Generates (expression (.binary op a b)) (l.binary r (binaryRule op)) basis := by
   rw [generated_pair op a b h]
-  exact lhs.binary rhs (pair_defines op)
+  exact lhs.binary rhs (numeric_pair op)
 
 end ViveProofs.Inference

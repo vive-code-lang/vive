@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ABI.Mapped.Vectors.Step
 import ViveProofs.ABI.Mapped.Owners.Groups.Reads
 import ViveProofs.ABI.Mapped.Owners.Groups.Stores
 import ViveProofs.ABI.Mapped.Owners.Groups.Release
@@ -45,6 +46,7 @@ theorem progress (sync : Needed policy alloc l cells (w.worker.fetch (Vive.C.lab
     rw [regular (defined linked)]
     exact ⟨mem,linked,c.paired,rfl⟩
   · cases own with
+    | vector rule => exact ViveProofs.ABI.Mapped.Vectors.progress c rule site read sync
     | new arg dest => exact allocate c site read arg dest sync
     | supply live fit dest => exact fromWords c site read live fit dest sync
     | read src dest => exact load c site read src dest

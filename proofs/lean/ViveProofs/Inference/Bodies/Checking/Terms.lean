@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Bodies.Checking.State
 import ViveProofs.Inference.Bodies.Syntax
+import ViveProofs.Inference.Discovery.Domains
 
-/-! The ordinary expression grammar introduces the Boolean
-    anchor. Its calls share the existing signature cells,
-    including during an unsuccessful equation scan. -/
+/-! An ordinary call shares its signature cells, and
+    a conversion anchors its result at the declared
+    target. Both preserve the range of known types. -/
 namespace ViveProofs.Inference.Bodies.Checking
 open Vive.Surface Vive.Surface.Elaboration Unification
 
@@ -13,6 +14,9 @@ open PrivateInputs (Snapshot probe Agenda)
 
 def Selected (lang : Language) (n : Token) :=
   Discovery.Unambiguous lang n ∧ ∃ f, Calls.Named lang.calls n (.procedure f)
+
+def SupportedHead (p : Ty → Prop) (lang : Language) (n : Token) := Selected lang n ∨
+  ∃ t, Discovery.Unambiguous lang n ∧ Calls.Named lang.calls n (.conversion t) ∧ p t
 
 def Probes (old : Agenda) (p : Ty → Prop) (lang : Language) (e : Expr) :=
   ∀ expect defer, Keeps p lang (probe (old := old) e expect defer)
@@ -38,7 +42,7 @@ scoped macro "probe_inside" : tactic => `(tactic| repeat' first
   | split
   | intro)
 
-theorem probe_range (h : Term allowed e) (heads : ∀ n, allowed n → Selected lang n) (boolean_ : p boolTy) :
+theorem probe_range (h : Term allowed e) (heads : ∀ n, allowed n → SupportedHead p lang n) (boolean_ : p boolTy) :
     Probes old p lang e := by
   induction h with
   | literal => intro expect defer; rw [probe.eq_2]; exact Keeps.bind Keeps.blank fun v => Keeps.attach v expect
@@ -63,9 +67,16 @@ theorem probe_range (h : Term allowed e) (heads : ∀ n, allowed n → Selected 
     probe_inside
   | @call fn args permit _ ih =>
     intro expect defer q init
-    obtain ⟨ok,f,which⟩ := heads _ permit
+    rcases heads _ permit with ⟨ok,f,which⟩ | ⟨ty,ok,which,anchor⟩
+    · rw [←init.language] at ok which
+      rw [Discovery.probe_procedure ok which]
+      exact Keeps.attach _ _ _ (arguments ih f _ (Keeps.ask _ q init))
     rw [←init.language] at ok which
-    rw [Discovery.probe_procedure ok which]
-    exact Keeps.attach _ _ _ (arguments ih f _ (Keeps.ask _ q init))
+    rw [Discovery.probe_selected ok which,Discovery.perform_conversions]
+    let visit := fun a => discard (probe (old := old) a)
+    have each : Keeps p lang (Traversal.sequence visit args.toList) :=
+      Keeps.sequence fun a hit => Keeps.discard (ih a (Array.mem_toList.mp hit) _ _)
+    have next := each _ (Keeps.ask expect q init)
+    exact Keeps.attach _ _ _ (Keeps.fixed anchor _ next)
 
 end ViveProofs.Inference.Bodies.Checking

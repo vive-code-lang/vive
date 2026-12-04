@@ -6,7 +6,7 @@ import Vive.Core.Check.Operands
 import Vive.Core.Check.WindowSeparation
 import Vive.Core.SourceScope
 
-/-! Check call arguments and projected byte windows, then resolve the target procedure. -/
+/-! Check call arguments and projected windows, then resolve the target procedure. -/
 namespace Vive.Core
 
 open Check
@@ -128,7 +128,8 @@ def Check.callActual (d : Proc) (token : String) (position : Nat) : Result (Nat 
   let [start, count] := (range.dropRight 1).splitOn "," | malformed
   let i ← slotIndex d base
   let ty := (slotAt d i).ty
-  unless ty.isByteView || ty.lendsOctets .bytes do throw s!"'{base}' is not a byte view"
+  unless ty.isByteView || ty.sliceElement?.isSome do
+    throw s!"'{base}' cannot supply a byte or slice window"
   return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
 
 def Check.inferredCallTypes (name : String) (params : List String) (bindings : List (String × Ty)) : Result (List Ty) :=
