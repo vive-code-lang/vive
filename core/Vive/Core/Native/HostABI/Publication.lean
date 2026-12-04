@@ -68,7 +68,7 @@ def Status.of (mayFault persistent : Bool) : Status :=
 def Status.failed (s : Status) (call : String) := match s with
   | .flag => "!" ++ call
   | .code => call ++ " != 1"
-  | .store => "!vv_slot_states_result(states, nstates, " ++ call ++ ")"
+  | .store => "(state_status = " ++ call ++ ") != 1"
 
 def writes (p : Publication) := (p.reply true).stores.map fun l =>
   "  *" ++ l.name ++ " = x" ++ toString l.index ++ ";"
@@ -91,7 +91,7 @@ def finish (p : Publication) (test : Status) (call : String) (protect banked : B
   let success := transfer.result.render
   let stores := p.writes
   if protect then Mask.render (p.guard test call dispose) ++ "\n}"
-  else if banked then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
+  else if banked || test matches .store then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
     ["  if (!ok) return " ++ failure ++ ";"] ++ stores ++ ["  return " ++ success ++ ";","}"])
   else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
 

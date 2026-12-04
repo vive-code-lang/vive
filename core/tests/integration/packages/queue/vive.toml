@@ -1,7 +1,7 @@
 [package]
 name = "queue"
 version = "1"
-sources = ["lib.vive", "notes.vive"]
+sources = ["lib.vive", "notes.vive", "image.vive"]
 
 [dependencies]
 std = { modules = ["owned_deque", "slot_state"] }
@@ -14,10 +14,14 @@ reserve = "vive_reserve"
 take_note = "vive_take_note"
 append_pair = "vive_append_pair"
 copy_byte = "vive_copy_byte"
+grow = "vive_grow_image"
+read_pixels = "vive_read_pixels"
+save_image = "vive_save_image"
+project = "vive_project"
 
 [native]
 split_headers = true
 inline = ["vive_length_if", "vive_take_note"]
 local = ["lib.vive#queue_length", "notes.vive#consume_note"]
 call_sites = ["vive_append_pair", "vive_copy_byte"]
-bound_calls = ["vive_append_pair", "vive_copy_byte"]
+bound_calls = ["vive_append_pair", "vive_copy_byte", "vive_read_pixels"]

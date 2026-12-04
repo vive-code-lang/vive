@@ -225,6 +225,23 @@ scalar that admits every bit pattern. To lend a subrange, open it with
 Native calls reuse the backing storage. The loan ends on success or
 refusal and cannot grant write access or back a returned view.
 
+A `buffer<T>` lends its initialized elements to a `view<T>` parameter.
+Pass `edit items` to an `edit rows:mutview<T>` parameter for writes.
+`T` can be a `repr C` record with unrestricted fields. To select a
+subrange in that worker, use `view.open window rows first count ?`.
+
+A [worker taking two views](../core/tests/integration/objects/packets.vive)
+can use two fields of one resident or one resident from each of two stores.
+
+```vive
+pair(edit image[0].left, edit image[0].right, 1)?
+pair(edit a[0].left, edit b[index].right, 1)?
+```
+
+If the second resident is absent, the first is put back and the worker
+doesn't run. Edits the worker makes before refusing stay visible.
+[Pass the same buffers from C++](../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
+
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.

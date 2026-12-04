@@ -157,7 +157,7 @@ def headerValue (records : List Record) (ty : Ty) : Bool :=
     | t => if t.isScalar then some (.done []) else none).isSome
 
 def headerType (g : Checked) (parameter : Bool) : Ty → Bool
-  | .slots _ => true
+  | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true
   | .slice .bytes => true
   | .ref (t@(.named n [])) => plainValue g t || (g.records.find? (·.name == n)).any (!·.vtable.isEmpty)
   | .slice t | .view _ t | .ref t => plainValue g t
@@ -176,7 +176,7 @@ def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat
     Its caller never needs the layout or disposer of an individual resident. -/
 def Placement.headerLink (layout : Placement) (root n : String) : Bool :=
   n != root && layout.localRoots.contains n && layout.boundaries.contains n &&
-    layout.workers.byName[n]!.decl.args.any (·.ty matches .slots _)
+    layout.workers.byName[n]!.decl.args.any (fun s => Native.HostABI.isState s.ty)
 
 def Placement.headerTargets (layout : Placement) (root n : String) : List String :=
   if layout.headerLink root n then [] else layout.dependencies layout.workers.byName[n]!
@@ -186,8 +186,8 @@ def Placement.headerSource (layout : Placement) (root n : String) : Body :=
   else Body.pack layout.workers.byName[n]!
 
 def Body.forwardsStores (b : Body) : Bool := Id.run do
-  if b.decl.locals.any (·.ty matches .slots _) then return false
-  let stores := b.decl.args.zipIdx.filter fun (s,_) => s.ty matches .slots _
+  if b.decl.locals.any (fun s => Native.HostABI.isState s.ty) then return false
+  let stores := b.decl.args.zipIdx.filter fun (s,_) => Native.HostABI.isState s.ty
   if stores.isEmpty then return true
   unless stores.all (fun (s,_) => s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s) do
     return false

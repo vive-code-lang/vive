@@ -632,18 +632,18 @@ def Proc.checkHostEntry (d : Proc) (exposed : List Slot) : Result Unit := do
   if exposed.any (·.brand.isSome) then
     throw s!"'{d.name}': host arguments and results must be raw slots; wrap the frame in a public procedure"
 
-/-- The checked exits select scalar results from vacant formal slots in declaration order. -/
+/-- The checked exits select results from vacant formal slots in declaration order. -/
 def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (byteSlices := false) : Result (List (Slot × Nat)) := do
   d.checkHostEntry d.args
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
   unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
-      (objects && ((a.ty matches .array .. | .named .. | .fp _) ||
-        (a.live && (a.ty matches .view .. | .ref _ | .slice _ | .slots _)))) ||
+      (objects && ((a.ty matches .array .. | .named .. | .fp _ | .ref _ | .slice _) ||
+        (a.live && (a.ty matches .view .. | .slots _ | .buf _)))) ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner) || (byteSlices && a.ty == .slice .bytes)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx
 
-/-- The C status ABI publishes scalar results on success. -/
+/-- The C status ABI publishes results on success. -/
 def Proc.hostSuccessResults (d : Proc) (objects := false) : Result (List (Slot × Nat)) := do
   let outputs ← d.hostEntryResults (objects := objects)
   for (output, _) in outputs do

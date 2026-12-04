@@ -51,41 +51,29 @@ typedef struct {
     bool failed;
 } vv_slot_state;
 
+typedef struct {
+    vv_buffer buffer;
+    void (*drop)(vv_buffer *);
+    bool failed;
+} vv_buffer_state;
+
 #ifdef __cplusplus
-extern "C++" inline
+#define VV_STATE_DISPOSE extern "C++" inline
 #else
-static inline
+#define VV_STATE_DISPOSE static inline
 #endif
-void vv_slot_state_dispose(vv_slot_state *state) {
+VV_STATE_DISPOSE void vv_slot_state_dispose(vv_slot_state *state) {
     if (state->drop) state->drop(&state->slots);
     const vv_slot_state empty = {{NULL, NULL, 0, 0}, NULL, false};
     *state = empty;
 }
 
-typedef struct {
-    vv_slot_state *state;
-    void (*drop)(vv_slots *);
-} vv_slot_binding;
-
-/* The wrapper has checked the handle addresses and disjointness. A failed
-   admission must leave even a previously unbound handle untouched. */
-static inline bool vv_slot_states_bind(const vv_slot_binding *states, size_t count) {
-    for (size_t i = 0; i < count; ++i) {
-        vv_slot_state *s = states[i].state;
-        if (s->failed || (s->drop && s->drop != states[i].drop)) return false;
-    }
-    for (size_t i = 0; i < count; ++i) states[i].state->drop = states[i].drop;
-    return true;
+VV_STATE_DISPOSE void vv_buffer_state_dispose(vv_buffer_state *state) {
+    if (state->drop) state->drop(&state->buffer);
+    const vv_buffer_state empty = {{NULL, 0, 0}, NULL, false};
+    *state = empty;
 }
-
-static inline bool vv_slot_states_result(const vv_slot_binding *states, size_t count, int status) {
-    if (status < 0) {
-        /* Fault unwinding has already dropped every live argument. */
-        const vv_slot_state failed = {{NULL, NULL, 0, 0}, NULL, true};
-        for (size_t i = 0; i < count; ++i) *states[i].state = failed;
-    }
-    return status == 1;
-}
+#undef VV_STATE_DISPOSE
 
 /* Typed, translation-unit-local entry for a selected package export. */
 #define VIVE_INLINE_FN(symbol) vv_inline_##symbol
@@ -95,18 +83,20 @@ static inline bool vv_slot_states_result(const vv_slot_binding *states, size_t c
 #define VV_LITERAL(T) T
 extern "C++" {
 namespace vive {
-class slot_state {
-    vv_slot_state state_{};
+namespace detail {
+template<class State, void (*Dispose)(State*)>
+class owned_state {
+    State state_{};
 
 public:
-    slot_state() noexcept = default;
-    slot_state(const slot_state&) = delete;
-    slot_state& operator=(const slot_state&) = delete;
+    owned_state() noexcept = default;
+    owned_state(const owned_state&) = delete;
+    owned_state& operator=(const owned_state&) = delete;
 
-    slot_state(slot_state&& other) noexcept : state_(other.state_) {
+    owned_state(owned_state&& other) noexcept : state_(other.state_) {
         other.state_ = {};
     }
-    slot_state& operator=(slot_state&& other) noexcept {
+    owned_state& operator=(owned_state&& other) noexcept {
         if (this != &other) {
             reset();
             state_ = other.state_;
@@ -114,12 +104,15 @@ public:
         }
         return *this;
     }
-    ~slot_state() { reset(); }
+    ~owned_state() { reset(); }
 
-    vv_slot_state* get() noexcept { return &state_; }
-    const vv_slot_state* get() const noexcept { return &state_; }
-    void reset() noexcept { vv_slot_state_dispose(&state_); }
+    State* get() noexcept { return &state_; }
+    const State* get() const noexcept { return &state_; }
+    void reset() noexcept { Dispose(&state_); }
 };
+}
+
+class slot_state : public detail::owned_state<vv_slot_state, vv_slot_state_dispose> {};
 }
 
 /* A temporary call operand stays live through the full call expression. */

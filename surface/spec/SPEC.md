@@ -4331,7 +4331,19 @@ Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s 
 
 For an optimized C export, `[native] local` selects host workers that can import eligible callees across packages. For inline exports, `[native] split_headers` puts declarations and code macros in `package-decls.h` and groups inline bodies by declaring source. `package.h` includes the full set. [Core placement and header rules](../../core/spec/SPEC.md#native-export-metadata)
 
-A status export can retain several live `slots<T>` stores across C or C++ calls. Pass each exclusive handle in its declared position. Stores can have different types. Their disposable residents must contain no call-scoped loans. Both ordinary exits preserve live stores. A fault disables all handles in the call until reset. [Handle lifecycle](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
+A status export can retain `slots<T>` and `buffer<T>` owners across
+C or C++ calls. Pass an editable handle or a shared `ref` to it.
+Both ordinary exits preserve the owners. A fault disables editable
+handles until reset. Residents must support disposal and cannot hold
+call-scoped loans. Host buffers expose the initialized elements of a
+C type with unrestricted scalar leaves.
+[Handle lifecycle](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
+
+A result such as `part:slice<Item>@store` or `head:ref<Item>@store`
+lends existing data to the host on success. A retained input reference,
+slice or handle can back the loan. The caller must finish using the
+result before editing, moving or releasing the backing storage.
+[Typed C++ caller](../../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
 
 For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind the pointers and counts once and pass only by-value inputs on each invocation. Keep the bound ranges and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls. Both adapters run the same checked procedure. [Examples and lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
 
@@ -4449,7 +4461,8 @@ uses the library symbol. To pass the local header function to a callback,
 use `VIVE_INLINE_FN(vive_scale)`.
 [Eligible workers and caller requirements](../../core/spec/SPEC.md#native-export-metadata)
 
-An inline entry can forward a live `slots<T>` argument on a call.
+An inline entry can forward a `slots<T>` or `buffer<T>` argument
+or a shared reference to either.
 Keep the store live on both ordinary exits. In the
 [queue example](../../core/tests/integration/packages/queue/lib.vive),
 the entry can test `mode` and call `queue_length(edit state)?`.
@@ -4458,7 +4471,7 @@ Select the worker with `local = ["lib.vive#queue_length"]` under
 `[native]` and link the matching library. The worker must be callable
 without saved banks. Even when `mode` is zero, the entry performs
 the [ordinary handle checks](#vc-013). Refusal preserves prior edits.
-A fault disposes live stores and disables their handles.
+A fault disposes the editable stores and disables their handles.
 [Forward a store from an inline entry](../../core/design/packages.md#forward-a-store-from-an-inline-entry)
 
 **Native projects.** A root `vive.toml` can select programs in `[bin]` and tests in `[test]`. Each entry takes no inputs. Success with no result exits zero. A single result word supplies an exit code from 0 to 255. Refusal and larger values exit 1. The host supplies arguments as bytes. A `std` dependency selects installed modules. Foreign authority still comes from the final host. [Project commands](../../core/design/packages.md) · [Formatting and serialization](../../core/std/serialization.md)

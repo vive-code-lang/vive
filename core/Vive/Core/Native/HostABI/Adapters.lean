@@ -8,10 +8,11 @@ namespace Vive.Core.Native.HostABI
 inductive Parameter where
   | single (ty name : String)
   | pointer (ty name : String)
+  | wrapped (ty cpp name : String)
   | range (elem : String) (index : Nat) (bytes : Bool := false)
 
 def Parameter.c : Parameter → List String
-  | .single ty name | .pointer ty name => [ty ++ name]
+  | .single ty name | .pointer ty name | .wrapped ty _ name => [ty ++ name]
   | .range t i _ => [s!"{t} *p{i}", s!"size_t n{i}"]
 
 private def spanType (ty : String) (bytes : Bool) :=
@@ -19,10 +20,12 @@ private def spanType (ty : String) (bytes : Bool) :=
 
 private def Parameter.cpp : Parameter → String
   | .single ty name | .pointer ty name => ty ++ name
+  | .wrapped _ cpp name => s!"detail::handle<{cpp}> auto&& {name}"
   | .range t i bytes => spanType t bytes ++ s!" p{i}"
 
 private def Parameter.args : Parameter → List String
   | .single _ name | .pointer _ name => [name]
+  | .wrapped _ _ name => [s!"detail::handle_access::address({name})"]
   | .range _ i _ => [s!"p{i}.data()", s!"p{i}.size()"]
 
 inductive Form where
@@ -48,7 +51,7 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
     "}"] ++ extra ++ ["} }","#endif",""])
 
 private def Parameter.raw : Parameter → List String
-  | .single _ n | .pointer _ n => [n]
+  | .single _ n | .pointer _ n | .wrapped _ _ n => [n]
   | .range _ i _ => [s!"p{i}", s!"n{i}"]
 
 /-- Stable loans and output addresses are separated from by-value operands.
@@ -66,12 +69,12 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
   let (values,fixed) := abi.partition (· matches .single ..)
   let fields := fixed.map fun
     | .range _ i _ => (s!"{descriptor i} x{i}", s!"x{i}")
-    | .pointer ty n | .single ty n => (ty ++ n, n)
+    | .pointer ty n | .wrapped ty _ n | .single ty n => (ty ++ n, n)
   { symbol, abi, fixed, values,
     fields := fields.map fun (decl,_) => decl ++ ";",
     save := fields.map fun (_,n) => s!"  frame->{n} = {n};",
     load := fixed.filterMap fun
-      | .pointer ty n => some s!"  {ty}{n} = frame->{n};"
+      | .pointer ty n | .wrapped ty _ n => some s!"  {ty}{n} = frame->{n};"
       | _ => none }
 
 namespace BoundFrame
@@ -95,10 +98,11 @@ private def watched (b : BoundFrame) : List String :=
   let param : Parameter → String
     | .single ty n => ty ++ n
     | .pointer ty n => s!"detail::bindable<{ty}> auto&& {n}"
+    | .wrapped _ cpp n => s!"detail::bindable<{cpp}&> auto&& {n}"
     | .range t i bytes => s!"detail::bindable<{spanType t bytes}> auto&& p{i}"
   let fixed := b.fixed.map fun
     | .range _ i _ => (s!"p{i}", s!"x{i}")
-    | .pointer _ n | .single _ n => (n, n)
+    | .pointer _ n | .wrapped _ _ n | .single _ n => (n, n)
   let change := fixed.map fun (name, field) => s!"detail::changed({name}, frame.{field})"
   let bindings := "site" :: fixed.map fun (name, _) => s!"detail::argument({name})"
   let args := s!"::vive::bound_call<&::{b.symbol}> &site" :: b.abi.map param

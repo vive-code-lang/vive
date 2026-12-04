@@ -2,6 +2,7 @@
 #ifndef VIVE_BORROWED_H
 #define VIVE_BORROWED_H
 
+#include "vive_core.h"
 #include <span>
 #include <stdint.h>
 #include <type_traits>
@@ -14,6 +15,8 @@
 #endif
 
 namespace vive::borrowed::detail {
+
+struct handle_access;
 
 // The C element type determines write access. To edit another element
 // type's representation, the caller must expose a writable byte span.
@@ -49,8 +52,63 @@ struct bound_access {
 };
 }
 
+namespace vive {
+template<class T> class buffer {
+  detail::owned_state<vv_buffer_state, vv_buffer_state_dispose> owner_;
+  friend struct borrowed::detail::handle_access;
+
+public:
+  void reset() noexcept { owner_.reset(); }
+  std::size_t size() const noexcept { return owner_.get()->buffer.len; }
+  std::size_t capacity() const noexcept { return owner_.get()->buffer.cap; }
+  T* data() & noexcept { return static_cast<T*>(owner_.get()->buffer.data); }
+  const T* data() const & noexcept { return static_cast<const T*>(owner_.get()->buffer.data); }
+  const T* data() const && = delete;
+  T* begin() & noexcept { return data(); }
+  const T* begin() const & noexcept { return data(); }
+  const T* begin() const && = delete;
+  T* end() & noexcept { return data() + size(); }
+  const T* end() const & noexcept { return data() + size(); }
+  const T* end() const && = delete;
+  std::span<T> span() & noexcept { return {data(), size()}; }
+  std::span<const T> span() const & noexcept { return {data(), size()}; }
+  std::span<const T> span() const && = delete;
+};
+}
+
 namespace vive::borrowed {
+// The caller keeps the lender alive and unchanged while using the result.
+template<class T> class slice {
+  vv_slice value_{};
+  friend struct detail::handle_access;
+
+public:
+  const T* data() const noexcept { return static_cast<const T*>(value_.data); }
+  const T* begin() const noexcept { return data(); }
+  const T* end() const noexcept { return begin() + size(); }
+  std::size_t size() const noexcept { return value_.len; }
+  bool empty() const noexcept { return size() == 0; }
+  explicit operator bool() const noexcept { return !empty(); }
+  std::span<const T> span() const noexcept { return {data(), size()}; }
+  const T& operator[](std::size_t i) const noexcept { return span()[i]; }
+  const T& front() const noexcept { return span().front(); }
+  const T& back() const noexcept { return span().back(); }
+};
+
 namespace detail {
+
+// Keep the real descriptor address for overlap checks and bound calls.
+struct handle_access {
+  template<class T> static auto address(slice<T>& x) noexcept { return &x.value_; }
+  template<class T> static auto address(buffer<T>& x) noexcept { return x.owner_.get(); }
+  template<class T> static auto address(const buffer<T>& x) noexcept { return x.owner_.get(); }
+};
+
+template<class H> concept wrapped =
+    std::is_lvalue_reference_v<H> && requires(H h) { handle_access::address(h); };
+
+template<class U, class T> concept handle =
+    std::is_lvalue_reference_v<U> && std::is_convertible_v<std::remove_reference_t<U>*, T*>;
 
 template<class T> struct watched { T value; };
 
@@ -60,25 +118,35 @@ template<class T> T argument(watched<T> arg) noexcept { return arg.value; }
 template<class U> using operand = decltype(detail::argument(std::declval<U>()));
 template<class U, class T> concept bindable =
     std::is_convertible_v<operand<U&>, T> &&
-    (std::is_pointer_v<T> || std::ranges::borrowed_range<operand<U>>);
+    (std::is_pointer_v<T> || std::ranges::borrowed_range<operand<U>> ||
+     (std::is_lvalue_reference_v<T> && handle<operand<U>, std::remove_reference_t<T>>));
 
 template<class T, class Saved> bool changed(const T&, const Saved&) noexcept { return false; }
 
 template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) noexcept {
   if constexpr (std::is_pointer_v<T>)
     return arg.value != saved;
+  else if constexpr (std::is_pointer_v<Saved>)
+    return handle_access::address(arg.value) != saved;
   else
     return arg.value.size() != saved.len || static_cast<const void*>(arg.value.data()) != saved.data;
 }
 }
 
-// Compare the current address and extent to the ones saved by bind.
-template<class T> requires (std::is_pointer_v<std::remove_cvref_t<T>> || std::ranges::borrowed_range<T>)
+// A buffer can bind as an owner or as a range. Keep its identity until
+// the saved parameter determines which address and extent to compare.
+template<class T> requires (std::is_pointer_v<std::remove_cvref_t<T>> ||
+                            detail::wrapped<T> || std::ranges::borrowed_range<T>)
 auto watch(T&& input) {
   if constexpr (std::is_pointer_v<std::remove_cvref_t<T>>)
     return detail::watched{input};
+  else if constexpr (detail::wrapped<T>)
+    return detail::watched<T>{input};
   else
     return detail::watched{std::span{std::forward<T>(input)}};
 }
 }
+
+template<class T>
+inline constexpr bool std::ranges::enable_view<vive::borrowed::slice<T>> = true;
 #endif

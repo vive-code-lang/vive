@@ -4,7 +4,7 @@ import Vive.Core.OwnerHeaders.Effects
 import Vive.Core.ByteLayout
 import Vive.Core.ByteRanges.Guards
 import Vive.Core.CLayout.Types
-import Vive.Core.Native.HostABI.Adapters
+import Vive.Core.Native.HostABI.State
 import Vive.Core.Native.HostABI.Publication
 import Vive.Core.Native.Module
 import Vive.Core.Native.Object
@@ -16,6 +16,21 @@ import Vive.Core.ScalarInputs
 namespace Vive.Core.Native
 
 namespace HostABI
+
+/-- An exported loan must refer to storage the caller still owns after
+    success. A worker copy of a value parameter ends with the call. -/
+private def checkLenders (d : Proc) (byValue : Bool) : Result Unit := do
+  let loans := d.args.filter fun s => !s.live && s.ty.isLoan
+  if loans.isEmpty then return
+  let live := Std.HashSet.ofList d.yes
+  let lenders := Std.HashSet.ofList <| d.args.filterMap fun s =>
+    if s.live && live.contains s.name && (s.ty matches .ref _ | .slice _ | .slots _ | .buf _)
+    then some s.name else none
+  for s in loans do
+    if byValue || isState s.ty || s.ty == .slice .bytes then
+      throw "a native loan result needs the status ABI and a C object element"
+    if s.roots.isEmpty || !s.roots.all lenders.contains then
+      throw s!"borrowed result '{s.name}' needs a retained host lender"
 
 /-- A by-value parameter cannot publish writes to the caller's place. -/
 def checkEdits (m : Module) (entry : CheckedProc) : Result Unit := do
@@ -52,6 +67,7 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let .host kind := s.ty then some (.host i kind)
   else if s.ty == .span then some (.span i)
   else if s.ty.isByteView then some (.bytes i (s.ty == .mutbytes))
+  else if isState s.ty then some (.object i s.ty)
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
@@ -64,10 +80,16 @@ private def Input.parameter (layout : Layout) : Input → Parameter
   | .address i e w => .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
-  | .object i (.slots _) => .pointer "vv_slot_state *" s!"x{i}"
-  | .object i ty => .single (layout.ctype ty ++ " ") s!"x{i}"
+  | .object i ty =>
+    if isState ty then stateParameter layout ty i else .single (layout.ctype ty ++ " ") s!"x{i}"
   | .span i => .range "const uint64_t" i
   | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true
+
+private def Lane.parameter (layout : Layout) (lane : Lane) : Parameter :=
+  match lane.carrier with
+  | .slice elem => .wrapped "vv_slice *" s!"::vive::borrowed::slice<{layout.ctype elem}>" lane.name
+  | .ref elem => .pointer s!"const {layout.ctype elem} **" lane.name
+  | ty => .pointer (layout.ctype ty ++ " *") lane.name
 
 structure ValueSignature where
   inputs : List Input
@@ -85,7 +107,7 @@ private def Region.object (writable : Bool) (x : String) : Region :=
 private def Region.range (writable : Bool) (extent : String) : Region :=
   ⟨writable, extent, false⟩
 
-/-- The caller owns the supplied storage. Each result is a writable word,
+/-- The caller owns the supplied storage. Each result occupies a writable place,
     so it must be disjoint from every other result and every nonempty view. -/
 private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (results : List String)
     (wordResults fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
@@ -101,14 +123,15 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     let p := s!"p{i}"
     let n := s!"n{i}"
     let x := s!"x{i}"
+    if isState s.ty then
+      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({stateCarrier s.ty})")
+      footprints := footprints.push (.object (!(s.ty matches .ref _)) x)
+      continue
     if let some (elem, writable) := Object.address? s then
       sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({layout.ctype elem})")
       footprints := footprints.push (.object writable x)
       continue
     match s.ty with
-    | .slots _ =>
-      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof(vv_slot_state)")
-      footprints := footprints.push (.object true x)
     | .view _ elem | .slice elem =>
       sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))")
       footprints := footprints.push (.range s.ty.isExclusiveView s!"{p}, {n} * sizeof *{p}")
@@ -239,7 +262,7 @@ private def CallSite.plan (views : List (Slot × Nat)) (results : List String)
     (minimum : Option Nat) : CallSite := Id.run do
   let mut site := ({} : CallSite).add "site"
   for (s,i) in views do
-    if (Object.address? s).isSome || (s.ty matches .slots _) then
+    if (Object.address? s).isSome || isState s.ty then
       site := site.add s!"x{i}"
     else
       -- A specialized worker may rely on a minimum span length.
@@ -375,18 +398,6 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
       "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
     if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
 
-/-- A host handle for each initialized sparse store, in formal order. -/
-def stateSlots (entry : Proc) :=
-  entry.args.zipIdx.filter fun (s,_) => s.live && (s.ty matches .slots _)
-
-/-- Only the store survives a call. Its worker can use the usual fresh banks. -/
-private def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Result Unit := do
-  if byValue then throw "a state export requires the status ABI"
-  unless entry.liveOnExit true s && entry.liveOnExit false s && (s.ty.dropParams graph.records).isSome do
-    throw "a state export must return its disposable slot store on both ordinary exits"
-  if (← reachableTypes graph [s.ty]).any Ty.isBorrowed then
-    throw "persistent state cannot contain a call-scoped borrow"
-
 private def hasDescriptor (ty : Ty) : Bool :=
   ty.isMemoryView || ty matches .view .. | .slice _ | .host .text | .host (.slice _)
 
@@ -394,21 +405,14 @@ def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
     (banks : String) (prepared := false) : String :=
   let values := m.inputs.getD name []
   let slots := formals.map fun (s, i) =>
-    if s.ty matches .slots _ then s!"&x{i}->slots"
+    if isState s.ty then stateArgument s.ty i (values.contains i)
     else
       let place := if prepared && s.live && hasDescriptor s.ty then s!"frame->x{i}" else s!"x{i}"
       if Object.edited s || values.contains i then place else "&" ++ place
   let args := (if m.frames.banked name then [banks] else []) ++ slots
   m.symbol name ++ "(" ++ String.intercalate ", " args ++ ")"
 
-private def stateBindings (layout : Layout) (states : List (Slot × Nat)) : List String :=
-  if states.isEmpty then [] else
-    let pairs := states.map fun (s,i) => "{ " ++ s!"x{i}, {layout.dropName s.ty}" ++ " }"
-    ["  const vv_slot_binding states[] = { " ++ String.intercalate ", " pairs ++ " };",
-     "  const size_t nstates = sizeof states / sizeof *states;",
-     "  if (!vv_slot_states_bind(states, nstates)) return false;"]
-
-/-- Emit the host checks and publish result words after a successful call. -/
+/-- Emit the host checks and publish the results after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation embedded byValue : Bool) (workspace := false)
     (invalidInputs : List String := []) (form : Form := .ordinary) : Result Wrapper := do
@@ -418,6 +422,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
   checkEdits module proc
+  checkLenders entry byValue
   checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
@@ -428,13 +433,12 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let states := stateSlots entry
   for (s,_) in states do checkState module.graph entry s byValue
   let args := entry.args.zipIdx
-  let exposed := if states.isEmpty then args else args.filter fun (s,_) => !(s.ty matches .slots _)
   let publication := Publication.ofSlots symbol byValue outputs
-  let (objects,rustObjects) ← Object.declarations module.graph layout exposed
+  let (objects,rustObjects) ← Object.declarations module.graph layout args
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
-    s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s || (s.ty matches .slots _)
-  let descriptors := args.filterMap fun (s,i) => Id.run do
+    s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s || isState s.ty)
+  let descriptors := views.filterMap fun (s,i) => Id.run do
     if let .view w _ := s.ty then
       let ty := if w then "uint8_t" else "const uint8_t"
       return some ("  " ++ layout.ctype s.ty ++ s!" x{i} = " ++ "{ " ++ s!"({ty} *)p{i}, n{i}" ++ " };")
@@ -443,15 +447,15 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     return some ("  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };")
   let (bankInit,banks) := bankFrame args.length
   let invocation := workerCall module entry.name args banks (form == .bound)
-  let status := Publication.Status.of mayFault (!states.isEmpty)
+  let state := stateBinding layout states (module.inputs.getD entry.name []) mayFault
+  let status := Publication.Status.of mayFault (!state.retire.isEmpty)
   let locals := (vacantParams args).map fun (s,i) => "  " ++ layout.ctype s.ty ++ " x" ++ toString i ++ ";"
   let ret := publication.resultType.getD "bool"
   let results := publication.pointers.map (·.name)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let site := if form == .site then some (CallSite.plan views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
-  let abi := inputs.map (Input.parameter layout) ++
-    publication.pointers.map fun l => Parameter.pointer (layout.ctype l.carrier ++ " *") l.name
+  let abi := inputs.map (Input.parameter layout) ++ publication.pointers.map (Lane.parameter layout)
   let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c
   let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbolName ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
@@ -459,8 +463,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else ""
   let failure := publication.decline
   let dispose := if banked then module.frames.dispose entry.name "rows" 0 args.length else []
-  let finish := publication.finish status invocation protectCancellation banked dispose
-  let refinements ← exposed.flatMapM fun (s,i) => do
+  let finish := publication.finish status invocation protectCancellation banked (state.retire ++ dispose)
+  let refinements ← args.flatMapM fun (s,i) => do
+    if isState s.ty then return []
     let checks ← Object.inputChecks module.graph s i failure
     if form == .bound && !checks.isEmpty then
       if let .slice elem := s.ty then
@@ -470,7 +475,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     return checks
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
-  let binding := stateBindings layout states ++ (if banked then bankInit else [])
+  let binding := state.prepare ++ (if banked then bankInit else [])
   if form == .bound then
     let slots := entry.args.toArray
     let b := BoundFrame.ofParams symbol abi fun i => layout.ctype slots[i]!.ty
@@ -491,7 +496,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let data := site.elim "" fun p => p.storage symbol false ++ "\n"
   let code := data ++ typeDecl ++ definition entry embedded signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
-  let needsHostTypes := !states.isEmpty || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
+  let needsHostTypes := !states.isEmpty || outputs.any (·.1.ty.isLoan) || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let typedHeader := if let some p := site then some (p.header symbol signature)
     else if byValue || needsHostTypes || !objects.isEmpty then
     let hostIncludes := if needsHostTypes then
@@ -501,7 +506,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
     some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
     else none
-  let adapter := if abi.any (· matches .range ..) then borrowed symbol ret abi embedded form else ""
+  let adapter := if abi.any (· matches .range .. | .wrapped ..) then borrowed symbol ret abi embedded form else ""
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
   return { code, signature, typedHeader, emitHeader := !embedded, inlineBorrowed := if embedded then adapter else "",

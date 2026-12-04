@@ -106,7 +106,7 @@ def scalarLeaf (g : Checked) (deps : CheckedProc → List String) (q : CheckedPr
 
 /-- Count a store type once per host, even if several formals use it. -/
 def storeTypes (d : Proc) : List Ty :=
-  ((Native.HostABI.stateSlots d).map (·.1.ty)).eraseDups
+  ((Native.HostABI.stateSlots d).map (·.1.ty.referent)).eraseDups
 
 def describe (workers : Workers) (deps : CheckedProc → List String) (flags : Std.HashMap String Nat)
     (closed hostOnly : Bool) (q : CheckedProc) : Node :=

@@ -32,17 +32,19 @@ structure InlineHost where
   imports? : Option Native.HeaderImports := none
 
 private def importType (b : Native.HeaderImports) :=
-  let fields := b.workers.map fun (name,n) => s!"  int (*call_{name})({Native.workerParams n});"
-  "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++
-    s!"  void (*drop[{b.stores.length}])(vv_slots *);\n" ++ String.intercalate "\n" fields ++ "\n};\n"
+  let drops := b.stores.zipIdx.map fun (ty,i) =>
+    let storage := if ty matches .buf _ then "vv_buffer" else "vv_slots"
+    s!"  void (*drop{i})({storage} *);"
+  let workers := b.workers.map fun (name,n) => s!"  int (*call_{name})({Native.workerParams n});"
+  "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++ String.intercalate "\n" (drops ++ workers) ++ "\n};\n"
 
 /-- The package owns the worker symbols and each resident type's disposer.
     All translation units use these same addresses, including on faults. -/
 private def importTable (layout : Native.Layout) (b : Native.HeaderImports) :=
   let declarations := b.workers.map fun (name,n) => s!"extern int {name}({Native.workerParams n});"
-  let drops := "{ " ++ String.intercalate ", " (b.stores.map layout.dropName) ++ " }"
+  let drops := b.stores.map layout.dropName
   importType b ++ String.intercalate "\n" declarations ++ "\nconst struct " ++ b.symbol ++ " " ++
-    b.symbol ++ " = { " ++ String.intercalate ", " (drops :: b.workers.map Prod.fst) ++ " };"
+    b.symbol ++ " = { " ++ String.intercalate ", " (drops ++ b.workers.map Prod.fst) ++ " };"
 
 /-- Redirect direct calls only. Taking the address still names the external ABI. -/
 def InlineHost.definition (h : InlineHost) :=
@@ -101,10 +103,16 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
     let workers := graph.procs.filterMap fun p => match p.decl.nativeLeaf with
       | some (.linked w) => some (w.symbol,p.decl.args.length)
       | _ => none
-    let roots := graph.procs.flatMap fun p => p.decl.slots.filterMap fun s =>
-      if s.ty matches .slots _ then none else some s.ty
+    let params := graph.procs.flatMap fun p => p.decl.slots.map (·.ty)
+    let roots := params.filterMap fun t =>
+      match t.referent with
+      | .slots _ => none
+      | .buf elem => some elem
+      | _ => some t
     let types ← Native.Layout.make graph roots
-    pure {types with namePrefix := l.layout.namePrefix, separate := true,
+    -- A shared handle needs a pointer typedef, never the resident layout.
+    let refs := (params.filter fun t => Native.HostABI.isState t && t != t.referent).eraseDups
+    pure {types with namePrefix := l.layout.namePrefix, separate := true, types := types.types ++ refs,
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false

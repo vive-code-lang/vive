@@ -624,11 +624,11 @@ pointers untouched.
 
 In C, zero-initialize each `vv_slot_state` and pass its address.
 Exports in one package share a disposer for each resident type.
-The wrapper rejects overlapping handles and incompatible types before
-binding any handle or entering the worker. Keep each handle and its
-owned storage exclusive and disjoint from other inputs and results.
+The wrapper rejects conflicting handle addresses and incompatible types before
+binding any handle or entering the worker. An editable handle and its
+allocation must be disjoint from all other inputs and results.
 Do not copy a handle. A worker fault unwinds the live owners and marks
-**all** the handles in that call failed. Call
+the editable handles in that call failed. Call
 `vv_slot_state_dispose(&state)` to release remaining storage and
 reset the handle, including after a fault. Dispose every handle
 before unloading the library.
@@ -640,6 +640,47 @@ empty and reusable. Move assignment disposes the previous destination.
 The [C++ queue client](../tests/integration/packages/queue/client.cc)
 passes two queues and a note store to one call, then reads each store
 through its own export.
+
+### Grow a buffer and lend its contents
+
+The [image example](../tests/integration/packages/queue/image.vive)
+uses `edit pixels:buffer<u32>` to grow a buffer, then moves it into
+a private record. With `VIVE_CPP_SPANS`, pass the move-only buffer by
+reference. Its `span()` covers exactly `size()` initialized elements.
+Use the buffer directly where a function takes a contiguous range.
+A const buffer gives a read-only span.
+
+```cpp
+namespace v = vive::borrowed;
+vive::buffer<uint32_t> pixels;
+if (!v::vive_grow_image(pixels, 3)) return false;
+pixels.span()[1] = 27;
+
+vive::slot_state store;
+if (!v::vive_save_image(store.get(), pixels)) return false;
+v::slice<uint32_t> part;
+if (!v::vive_project(store.get(), 1, 2, part)) return false;
+return part[0] == 27;
+```
+
+The projection takes `store:ref<slots<Image>>` and returns
+`part:slice<u32>@store`. It lends the original elements read-only.
+In C, pass a `vv_buffer_state *` for the editable buffer, a
+`const vv_slot_state *` for the shared store and a `vv_slice *` for
+the result. Start with a zeroed buffer handle and dispose it with
+`vv_buffer_state_dispose` before unloading the library.
+
+The same function can return several slices and references. In C++,
+`v::slice<T>` is a read-only contiguous range. For a single
+`ref<T>@store`, declare `const T *item` and pass `&item`. The usual
+status rules apply. Refusal leaves result descriptors untouched. A
+shared store also survives a fault in an edit to another handle.
+
+End every host borrow before editing, moving, resetting or destroying
+its owner. After an edit, even one that refuses, read the current
+`size()` and `capacity()` and obtain a fresh span. A failed
+`buffer.reserve` preserves the old allocation. Earlier edits in the
+same call remain visible.
 
 ### Forward a store from an inline entry
 
@@ -662,7 +703,8 @@ inline = ["vive_length_if"]
 local = ["lib.vive#queue_length"]
 ```
 
-In the header, a store must be a live argument on both ordinary exits.
+In the header, a `slots<T>` or `buffer<T>` can be edited or shared
+through `ref`. It must be live on both ordinary exits.
 You can pass it to other procedures. Put operations on the store,
 including reading its length, in a compiled worker like `queue_length`.
 That worker must be callable without the caller's saved banks.
@@ -671,9 +713,9 @@ Link the matching package library even if every call is inline. Its
 read-only table supplies the compiled workers and the same disposer
 addresses used by the ordinary exports. The resident layout stays
 private. Even when `ready` is zero, the call checks all arguments,
-rejects failed or mismatched handles and binds empty ones. Refusal
-preserves prior edits. A fault disposes live stores and marks their
-handles failed. Rebuild callers when the header changes.
+rejects failed or mismatched handles and binds empty editable ones.
+Refusal preserves prior edits. A fault disposes the editable stores
+and marks their handles failed. Rebuild callers when the header changes.
 
 If the common case needs no store, consider a separate plain
 predicate. Its caller can pass the handles to a second entry only

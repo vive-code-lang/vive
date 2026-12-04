@@ -258,7 +258,7 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
 
 def Layout.dropName (l : Layout) (t : Ty) :=
   match l.imports?, t with
-  | some impl, .slots _ => s!"{impl.symbol}.drop[{impl.stores.idxOf t}]"
+  | some impl, .slots _ | some impl, .buf _ => s!"{impl.symbol}.drop{impl.stores.idxOf t}"
   | _, _ => l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
 
 /-- A vacant source is never subsequently read, so moving only transfers the

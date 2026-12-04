@@ -14,6 +14,7 @@ Build the exporter from the repository root with the [pinned Core toolchain](../
 | A C function over a word buffer | [Export a function with its header](#calling-a-core-procedure-from-c-or-rust). |
 | A C function over your own structs | [Map the fields and generate the interface](#generate-the-c-interface-from-a-module). |
 | A Rust function borrowing your data | [Build a Rust binding and its archive](#c-and-rust-exports). |
+| A C++ owner that can grow in Vive and lend typed data | [Grow a buffer and lend its contents](../design/packages.md#grow-a-buffer-and-lend-its-contents). |
 | An implementation selected at runtime | [Export a plugin vtable](../tests/integration/open_interface/README.md). |
 | A Vive collection that owns Rust values | [Use the experimental `nativeOwn` exporter](host_owned/README.md). |
 

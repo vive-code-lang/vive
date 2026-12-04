@@ -1,0 +1,28 @@
+record Image pixels:buffer<u32>
+
+fn grow(edit pixels:buffer<u32>, count:word)
+  buffer.reserve pixels count ?
+  while pixels.len < count
+    black := u32(0)
+    buffer.put pixels black ?
+
+fn read_pixels(data:ref<buffer<u32>>, first count:word) -> part:slice<u32>@data
+  slice.open part data first count ?
+
+fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
+  slots.reserve store 1 ?
+  let empty:buffer<u32>
+  buffer.init empty 0 ?
+  image := Image(move pixels)
+  if try slots.put(store, 0, image)
+    move empty pixels
+    return
+  unpack image pixels
+  drop(empty)
+  fail
+
+fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
+  let image:ref<Image>
+  slots.borrow image store 0 ?
+  pixels := &image.pixels
+  slice.open part pixels first count ?

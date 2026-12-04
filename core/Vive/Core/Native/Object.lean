@@ -98,8 +98,8 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List String × List String) := do
   let roots := args.filterMap fun (s,_) => match s.ty with
-    | .slice .bytes => none
-    | .view _ e | .slice e | .ref e => some e
+    | .slice .bytes | .ref (.slots _) => none
+    | .buf e | .ref (.buf e) | .view _ e | .slice e | .ref e => some e
     | .array .. | .named .. => some s.ty
     | _ => none
   if roots.isEmpty then return ([],[])

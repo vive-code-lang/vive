@@ -4,6 +4,27 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 375 / contract 388 — lend typed storage to workers and hosts
+
+A [view-taking worker](../../surface/SYNTAX.md#share-an-update-between-a-record-and-a-borrowed-row)
+can borrow a buffer's initialized elements. One call can edit fields
+of one resident or select a resident from each of several stores.
+[VC-005](../../core/spec/SPEC.md#vc-005) keeps the loans scoped to
+the call.
+
+Under [VC-012](../../core/spec/SPEC.md#vc-012),
+[VC-013](../../core/spec/SPEC.md#vc-013) and
+[VC-017](../../surface/spec/SPEC.md#vc-017),
+[native callers](../../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
+can own buffers and receive shared references or slices on success.
+[Open methods](../../core/tests/integration/open_interface/README.md)
+can edit unrestricted C products and typed views. Edits made before
+an ordinary refusal persist. The host must keep borrowed data alive.
+
+Existing callers need no source change. Ship the header with its matching
+library. An older compiler cannot import an archive that uses the new
+buffer loans or editable method slots.
+
 ## Draft 374 / contract 387 — forward slot stores from inline exports
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013) and

@@ -113,6 +113,42 @@ static void check_bound_calls() {
     assert(out == 7 && vive_take_note(notes.get(), &note) && note == 3);
 }
 
+static void check_image() {
+    namespace v = vive::borrowed;
+    vive::buffer<uint32_t> pixels;
+    assert(v::vive_grow_image(pixels, 3));
+    pixels.span()[1] = 27;
+    auto image = std::move(pixels);
+    auto capacity = image.capacity();
+    assert(!v::vive_grow_image(image, UINT64_MAX));
+    assert(image.size() == 3 && image.capacity() == capacity);
+    assert(v::vive_grow_image(pixels, 1));
+    pixels.span()[0] = 19;
+    auto first = image.data();
+    {
+        vive::bound_call<&vive_read_pixels> read;
+        v::slice<uint32_t> row;
+        assert(v::call_bound(read, v::watch(std::as_const(image)), 1, 1, row));
+        assert(row.data() == first + 1);
+        assert(v::call_bound(read, v::watch(pixels), 0, 1, row));
+        assert(row.data() == pixels.data());
+    }
+
+    vive::slot_state store;
+    assert(v::vive_save_image(store.get(), image) && image.size() == 0);
+    assert(!v::vive_save_image(store.get(), pixels));
+    assert(std::as_const(pixels).span()[0] == 19);
+    pixels.reset();
+
+    v::slice<uint32_t> part;
+    auto handle = std::as_const(store).get();
+    assert(v::vive_project(handle, 1, 2, part));
+    assert(!v::vive_project(handle, 2, 2, part));
+    std::span<const uint32_t> row = part;
+    assert(row.data() == first + 1);
+    assert(row.size() == 2 && row[0] == 27 && row[1] == 0);
+}
+
 int main(int argc, char **) {
     vive::call_site<&vive_append_pair> pair;
     vive::call_site<&vive_copy_byte> copy;
@@ -121,6 +157,7 @@ int main(int argc, char **) {
     check_bytes(vive_copy_byte);
     check_bytes(copy);
     check_bound_calls();
+    check_image();
 
     {
         namespace v = vive::borrowed;

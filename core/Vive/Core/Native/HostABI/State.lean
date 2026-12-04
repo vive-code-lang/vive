@@ -1,0 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CLayout.Types
+import Vive.Core.IR.Object
+import Vive.Core.Native.HostABI.Adapters
+
+/-! A checked package owns one disposer per storage type. A shared
+    handle observes that identity without binding or retiring the owner. -/
+namespace Vive.Core.Native.HostABI
+
+def isState (ty : Ty) := ty.referent matches .slots _ | .buf _
+
+def stateSlots (d : Proc) :=
+  d.args.zipIdx.filter fun (s,_) => s.live && isState s.ty
+
+def stateCarrier (ty : Ty) :=
+  if ty.referent matches .buf _ then "vv_buffer_state" else "vv_slot_state"
+
+def stateParameter (l : Layout) (ty : Ty) (i : Nat) : Parameter :=
+  let cv := if ty matches .ref _ then "const " else ""
+  let c := cv ++ stateCarrier ty ++ " *"
+  match ty.referent with
+  | .buf elem => .wrapped c (cv ++ s!"::vive::buffer<{l.ctype elem}>") s!"x{i}"
+  | _ => .pointer c s!"x{i}"
+
+def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Result Unit := do
+  if byValue then throw "a state export requires the status ABI"
+  let storage := s.ty.referent
+  unless entry.liveOnExit true s && entry.liveOnExit false s && (storage.dropParams graph.records).isSome do
+    throw "a state export must return its disposable storage on both ordinary exits"
+  if (← reachableTypes graph [storage]).any Ty.isBorrowed then
+    throw "persistent state cannot contain a call-scoped borrow"
+  if let .buf elem := storage then
+    unless (← ObjectShape.ofType graph.records elem).plain do
+      throw "a host buffer needs an unrestricted C element type"
+
+private def storageAddress (ty : Ty) (i : Nat) : String :=
+  s!"&x{i}->" ++ if ty.referent matches .buf _ then "buffer" else "slots"
+
+def stateArgument (ty : Ty) (i : Nat) (byValue : Bool) : String :=
+  if (ty matches .ref _) && !byValue then s!"&r{i}" else storageAddress ty i
+
+/-- Reject the whole call before changing a binding. On a worker fault
+    unwinding has already released each live owner. -/
+structure StateBinding where
+  prepare : List String := []
+  retire : List String := []
+
+def stateBinding (l : Layout) (states : List (Slot × Nat)) (values : List Nat)
+    (mayFault : Bool) : StateBinding := Id.run do
+  let mut checks := #[]
+  let mut bind := #[]
+  let mut invalid := #[]
+  for (s,i) in states do
+    let drop := l.dropName s.ty.referent
+    checks := checks.push s!"  if (x{i}->failed || (x{i}->drop && x{i}->drop != {drop})) return false;"
+    if s.ty matches .ref _ then
+      unless values.contains i do
+        bind := bind.push s!"  {l.ctype s.ty} r{i} = {storageAddress s.ty i};"
+    else
+      bind := bind.push s!"  x{i}->drop = {drop};"
+      if mayFault then
+        let empty := if s.ty matches .slots _ then "{NULL, NULL, 0, 0}" else "{NULL, 0, 0}"
+        invalid := invalid.push (s!"    *x{i} = VV_LITERAL({stateCarrier s.ty})" ++ "{" ++ empty ++ ", NULL, true};")
+  let init := checks.toList ++ bind.toList
+  if invalid.isEmpty then return ⟨init,[]⟩
+  return ⟨"  int state_status;" :: init, ["  if (state_status < 0) {"] ++ invalid.toList ++ ["  }"]⟩
+
+end Vive.Core.Native.HostABI

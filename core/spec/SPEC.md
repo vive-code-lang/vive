@@ -2161,7 +2161,33 @@ private copy. The caller retains the original allocation.
 
 A copied word input can select `--workspace-root SYMBOL`. Its first C argument is an exclusive `vv_word_workspace *` from `vive_frame.h`. Zero-initialize it, or supply disjoint caller-owned word storage with a capacity and a null release callback. Growth uses the export’s allocator. Call `vv_word_workspace_dispose` when the caller is finished. Every invocation copies the input into private storage. A warmed workspace can satisfy the copy without a fresh heap allocation. A denied admission or failed growth preserves the workspace and result. The compiler admits this ABI when the checked procedure preserves the input owner header and has ordinary exits. The input, result and workspace storage must be disjoint.
 
-A public procedure can carry several live `slots<T>` stores across C calls. Pass each exclusive handle in its formal position, interleaved with the other inputs. Stores can have different nominal element types. Both ordinary exits must retain each store. Its elements must support disposal and contain no call-scoped loans, including inside records and nested stores. Zero-initialize each `vv_slot_state` and pass its address to a standalone export or to exports of the same built package expecting its nominal store type. Keep every handle and its owned storage disjoint from other handles, inputs and results. A fault unwinds live owners and disables every handle in the call. `vv_slot_state_dispose` releases any remaining residents and resets the handle. Dispose all handles before unloading the generated module. Each call starts with fresh auxiliary banks and releases them on return. [Store lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
+A C status export can retain several owners across calls. A
+`slots<T>` owner can hold private records. A `buffer<T>` owner exposes
+its initialized elements and requires a C object type whose scalar
+leaves admit every bit pattern. Each owner must remain live on both
+ordinary exits. Residents must support disposal and contain no
+call-scoped loans, even in nested storage.
+
+Zero-initialize a `vv_slot_state` or `vv_buffer_state` and pass its
+address in the formal position. A shared `ref` takes a const handle.
+Before binding any editable handle, the wrapper checks handle addresses
+and rejects failed handles or a disposer from a different storage type
+or package. A shared handle is never bound. The caller must keep
+editable allocations separate from other inputs and results. A fault
+unwinds live owners and disables the editable handles. Shared handles
+survive. Use `vv_slot_state_dispose` or `vv_buffer_state_dispose` to
+release remaining storage and reset the handle before unloading the
+module. Each invocation uses fresh auxiliary banks.
+[Store lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
+
+For `slice<T>@source` or `ref<T>@source`, the status ABI publishes a
+`vv_slice` or a `const T *` in the caller's result slot on success.
+The named lenders must be retained caller storage. References, slices
+and persistent handles can lend a C object. A local copy of a value
+parameter cannot. C and C++ callers must keep the original backing
+storage alive and unchanged through the last use of every result.
+Refusal leaves earlier results in the caller's output slots untouched.
+[Typed projection](../design/packages.md#grow-a-buffer-and-lend-its-contents)
 
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
@@ -2719,8 +2745,8 @@ uses its declared policy in the caller's environment.
 [Package planner](../Vive/Compiler/Package/Native.lean)
 
 Under [VC-013](#vc-013) and [VC-017](#vc-017), a header body can
-forward a `slots<T>` argument that is live on entry, success and
-refusal. It cannot declare a local store or use a store in an
+forward `slots<T>`, `buffer<T>` or a shared reference to either when
+it stays live on entry, success and refusal. It cannot declare a local store or use a store in an
 operation other than a call. Select a compiled worker that takes
 the store with `local = ["lib.vive#queue_length"]` under `[native]`.
 The worker must be callable without saved banks. Header expansion
@@ -2729,9 +2755,9 @@ supplies the worker addresses and the same store disposers used
 by ordinary exports. The resident layout stays private.
 
 The inline entry checks all arguments even on a path that skips the
-worker. It rejects failed or mismatched handles and binds empty ones.
-Ordinary refusal keeps earlier edits. A fault disposes live stores
-and disables their handles. The [Lean host recipe](../../proofs/lean/ViveProofs/Packages/HostRecipe.lean)
+worker. It rejects failed or mismatched handles and binds empty editable ones.
+Ordinary refusal keeps earlier edits. A fault disposes the editable
+stores and disables their handles. The [Lean host recipe](../../proofs/lean/ViveProofs/Packages/HostRecipe.lean)
 establishes header eligibility and records the linked worker dependencies.
 The native table and handle checks rely on the generated code and runtime.
 [Forward a store from an inline entry](../design/packages.md#forward-a-store-from-an-inline-entry) ·
