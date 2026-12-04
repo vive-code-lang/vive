@@ -1,98 +1,93 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Compaction.Parser
-import Vive.C.Objects.Worker
+import Vive.C.Compaction.Worker.Instruction
 
-/-! Parse the whole private worker and execute its labels over the
-declared C places. Copies leave the old descriptor or item in its
-physical slot. Its next use is governed by the instruction stream. -/
+/-! Execute whole C workers over typed storage. Calls pass addresses
+of the two parameter objects, including the caller's destination.
+A budget counts labels across the caller and the called worker. -/
 namespace Vive.C.Compaction
-open Scalar (Tokens Place Expr)
 
-inductive Instruction where
-  | transfer (b : Block)
-  | jump (label : String)
-  | ret (ok : Bool)
+structure Receipt where
+  base : Nat
+  cap : Nat
   deriving DecidableEq, Repr
 
-abbrev Worker := Scalar.Worker Instruction Objects.Variable
+inductive Transition (α : Type) where
+  | go (dst : String) (s : State α) (freed : List Receipt)
+  | call (name : String) (args : Operands) (yes no : String)
+  | ret (ok : Bool)
 
-private def instruction (ts : Tokens) : Option (Instruction × Tokens) := do
-  match ts with
-  | .name "return" :: .name "true" :: .symbol ";" :: tail => return (.ret true,tail)
-  | .name "return" :: .name "false" :: .symbol ";" :: tail => return (.ret false,tail)
-  | .name "goto" :: .name dst :: .symbol ";" :: tail => return (.jump dst,tail)
-  | ts =>
-    let (body,no,.name "goto" :: .name dst :: .symbol ";" :: tail) ← readTransfer ts | none
-    return (.transfer ⟨body,dst,no⟩,tail)
-
-def worker (source : String) : Option Worker :=
-  Scalar.Parser.parseWorkerAs Objects.Parser.declarations instruction source
-
-inductive Local (α : Type) where
-  | cursor (c : Cursor α)
-  | buffer (b : Buffer α)
-  | item (x : α)
-  | pointer (addr : Address α)
-  | word (n : UInt64)
-
-abbrev State (α : Type) := Place → Option (Local α)
-
-def State.write (s : State α) (p : Place) (v : Local α) : State α :=
-  fun q => if q = p then some v else s q
-
-@[simp] theorem State.here (s : State α) : s.write p x p = some x := by simp [write]
-
-@[simp] theorem State.away (s : State α) (apart : q ≠ p) : s.write p x q = s q := by simp [write,apart]
-
-def position (s : State α) : Expr → Option Nat
-  | .literal .u64 x => if 0 ≤ x ∧ x < 2^64 then some x.toNat else none
-  | .load (.outer p) | .cast .u64 (.load (.outer p)) => do
+def Operation.step (op : Operation) (s : State α) (yes no : String) : Option (Transition α) := do
+  match op with
+  | .copy dst src => return .go yes (s.write dst (← s src)) []
+  | .borrow dst src => return .go yes (s.write dst (.reference src)) []
+  | .measure dst src =>
+    let c ← s.loadCursor src
+    return .go yes (s.write dst (.word c.count.toUInt64)) []
+  | .slice dst src start count _ =>
+    let c ← s.loadCursor src
+    let i ← position s start
+    let n ← position s count
+    let some v := c.view i n | return .go no s []
+    return .go yes (s.write dst (.view v)) []
+  | .zero p =>
     let .word n ← s p | none
-    return n.toNat
-  | _ => none
+    return .go (if n = 0 then yes else no) s []
+  | .release p =>
+    let .buffer b ← s p | none
+    if b.len = 0 then return .go yes (s.write p (.buffer .empty)) [⟨b.base,b.cap⟩]
+    return .go no s []
 
-def State.cursor (s : State α) (p : Place) : Option (Cursor α) :=
-  match s p with | some (.cursor c) => some c | _ => none
+def Worker.step (w : Worker) (pc : String) (s : State α) : Option (Transition α) := do
+  match ← w.fetch pc with
+  | .transfer b =>
+    let (dst,t) ← b.apply s
+    return .go dst t []
+  | .test op yes no => op.step s yes no
+  | .invoke fn args y z => return .call fn args y z
+  | .jump dst => return .go dst s []
+  | .ret b => return .ret b
 
-def Transfer.inputs (t : Transfer) (s : State α) : Option (NativeCall α) := do
-  match t.move with
-  | .start n =>
-    let .buffer b ← s t.item | none
-    return .start b (← position s n)
-  | .stop _ => return .stop (← s.cursor t.cursor)
-  | .next .. => return .next (← s.cursor t.cursor)
-  | .nextBack .. => return .nextBack (← s.cursor t.cursor)
-  | .keep .. =>
-    let .item x ← s t.item | none
-    return .keep (← s.cursor t.cursor) x
-  | .last .. => return .last (← s.cursor t.cursor)
+structure Exit (α : Type) where
+  ok : Bool
+  state : State α
+  steps : Nat
+  freed : List Receipt
 
-def Transfer.write (t : Transfer) (s : State α) : NativeReply α → State α
-  | .refused => s
-  | .opened c | .kept c => s.write t.cursor (.cursor c)
-  | .closed b => s.write t.item (.buffer b)
-  | .taken c x => (s.write t.cursor (.cursor c)).write t.item (.item x)
-  | .borrowed p => s.write t.item (.pointer p)
+def Exit.after (n : Nat) (fs : List Receipt) (r : Exit α) :=
+  {r with steps := r.steps+n, freed := fs++r.freed}
 
-def Block.apply (b : Block) (s : State α) : Option (String × State α) := do
-  let (label,out) ← b.run (← b.inputs s)
-  return (label,b.write s out)
+abbrev Lookup := String → Option Worker
 
-def Worker.exec (w : Worker) : Nat → String → State α → Option (Bool × State α)
+def Worker.run (w : Worker) (lookup : Lookup) : Nat → String → State α → Option (Exit α)
   | 0,_,_ => none
-  | fuel+1,pc,s => do
-    match ← w.fetch pc with
-    | .transfer op =>
-      let (dst,t) ← op.apply s
-      exec w fuel dst t
-    | .jump dst => exec w fuel dst s
-    | .ret ok => return (ok,s)
+  | n+1,pc,s => do
+    match ← w.step pc s with
+    | .ret ok => return ⟨ok,s,1,[]⟩
+    | .go dst next freed => (w.run lookup n dst next).map (Exit.after 1 freed)
+    | .call fn args yes no =>
+      let child ← lookup fn
+      let formals ← child.formals
+      let initial := args.copy formals s (fun _ => none)
+      let out ← child.run lookup n child.entry initial
+      let next := formals.copy args out.state s
+      let dst := if out.ok then yes else no
+      (w.run lookup (n-out.steps) dst next).map (Exit.after (out.steps+1) out.freed)
+termination_by n _ _ => n
+decreasing_by all_goals simp_wf <;> omega
+
+def Worker.exec (w : Worker) (n : Nat) (pc : String) (s : State α) : Option (Bool × State α) :=
+  (w.run (fun _ => none) n pc s).map fun r => (r.ok,r.state)
 
 theorem Worker.transfer {w : Worker} (hit : w.fetch pc = some (.transfer b))
     (step : b.apply s = some (dst,t)) : w.exec (fuel+1) pc s = w.exec fuel dst t := by
-  simp [exec,hit,step]
+  unfold exec
+  rw [run]
+  simp [Worker.step,hit,step,Option.map_map,Function.comp_def,Exit.after]
 
 theorem Worker.returned {w : Worker} (hit : w.fetch pc = some (.ret ok)) :
-    w.exec (fuel+1) pc s = some (ok,s) := by simp [exec,hit]
+    w.exec (fuel+1) pc s = some (ok,s) := by
+  unfold exec
+  rw [run]
+  simp [Worker.step,hit]
 
 end Vive.C.Compaction

@@ -30,7 +30,7 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
-  for family in ["slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
+  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","slice_chunk_by","slice_split_inclusive","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
     let src ← Vive.Source.load ("../../core/std/"++family++".vive")
     let lib ← IO.ofExcept (discover src)
     let requests := Requests.withTypes lib fun e => e.val.proc.params.map (fun _ => .owner)
@@ -94,6 +94,26 @@ run_cmd
   let lib ← IO.ofExcept (discover src)
   for exact_ in [false,true] do
     discard <| IO.ofExcept (ChunkFamily.certify lib nested exact_)
+
+  let src ← Vive.Source.load "../../core/std/utf8_borrow.vive"
+  discard <| IO.ofExcept (TextViews.borrowed (← IO.ofExcept (discover src)))
+
+  let src ← Vive.Source.load "../../core/std/utf8_view.vive"
+  let lib ← IO.ofExcept (discover src)
+  discard <| IO.ofExcept (TextViews.certify lib .string)
+  let query ← IO.ofExcept (lib.query "utf8_str_get")
+  let c ← IO.ofExcept (Closed.certify (← IO.ofExcept (select query)))
+  let bytes := Vive.Core.Reference.Value.buffer 8 #[.octet 32,.octet 0xc3,.octet 0xa9,.octet 10]
+  let text := Vive.Core.Reference.Value.reference (.record [.record [bytes,.word 4]])
+  let view := Vive.Core.Reference.Value.record [.word 1,.word 3]
+  let fields := #[some text,some view,some (.word 0),some (.word 1),none]
+  let some bad := c.evaluate? {} {} fields | throwError "missing UTF-8 range result"
+  unless !bad.val.ok do throwError "accepted a cut inside a two-byte scalar"
+  let some good := c.evaluate? {} {} (fields.set! 3 (some (.word 2))) | throwError "missing shifted UTF-8 range result"
+  let #[_,_,_,_,some (.record [.word 1,.word 3])] := good.val.slots | throwError "incorrect absolute endpoints"
+
+  let src ← Vive.Source.load "../../core/std/cursor.vive"
+  discard <| IO.ofExcept (Cursors.certify (← IO.ofExcept (discover src)))
 
   let src ← Vive.Source.load "../../core/std/boxed_slice.vive"
   let lib ← IO.ofExcept (discover src)

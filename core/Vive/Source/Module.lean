@@ -18,7 +18,7 @@ def familyHead (s : Substring) :=
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
   RowHead.begins row ["codes"] ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
+  logicalHead row || Headers.indentedHead row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -76,6 +76,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
     if d.header.words.head? == some "codes" then
+      let d ← Surface.Frame.CodeColumns.qualify d id
       let (updated,group) ← Surface.Frame.CodeColumns.declare codes d
       let _ ← Surface.Frame.CodeColumns.header group d id
       codes := updated
@@ -107,7 +108,9 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
   for d in p.unit.declarations do
     let group ← match p.bodies[(d.header.number,d.header.column)]? with
       | none =>
-        if d.words.head? == some "codes" then Surface.Frame.CodeColumns.elaborate env.codes d id
+        if d.words.head? == some "codes" then do
+          let d ← Surface.Frame.CodeColumns.qualify d id
+          Surface.Frame.CodeColumns.elaborate env.codes d id
         else Surface.Frame.Interface.elaborate env.calls d
       | some body =>
         Surface.Frame.lower path p.unit.file d body.tokens body.logical
@@ -246,11 +249,9 @@ def isSurface (text : String) := Surface.Preamble.value text
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
-    logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
+    logicalHead row || Headers.indentedHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
     Bodies.isPlaceDeclaration row ||
-    [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-     ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
-     ["frame"],["method"],["private","method"],["import","proc"]].any (RowHead.begins row))
+    Headers.physicalHeads.any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
   (← Surface.Frontend.admit graph).lowerLinked

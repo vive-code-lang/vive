@@ -31,15 +31,15 @@ theorem Store.published (h : Match ctx base m slots c) (valid : ctx.object op) (
 
 /-- Live storage of a suspended caller stays allocated for its
     full extent, even if the callee edits the contents. -/
-def Keeps (m next : Memory) :=
-  ∀ {ctx base s c}, Match ctx base m s c → Match ctx base next s c
+def Keeps (as : Requirements) (m next : Memory) :=
+  ∀ {ctx base s c} {_same : ctx.alignments = as}, Match ctx base m s c → Match ctx base next s c
 
-theorem Keeps.refl (m : Memory) : Keeps m m := fun ok => ok
+theorem Keeps.refl (m : Memory) : Keeps as m m := fun ok => ok
 
 def Follows (ctx : Scope) (base : Bases) (m : Memory) (old : Cells) (dst : Option Nat) (effect : Effect) (yes no : String)
     (result : Option C.Objects.Machine.Status) :=
   ∃ vals, result = some (.running ⟨if effect.ok then yes else no,vals,effect.mem.regions⟩) ∧
-    Match ctx base effect.mem effect.slots vals ∧ Keeps m effect.mem ∧ Change old dst none vals
+    Match ctx base effect.mem effect.slots vals ∧ Keeps ctx.alignments m effect.mem ∧ Change old dst none vals
 
 theorem Store.result (h : Match ctx base m slots c) (valid : ctx.object op) (shape : Inspectable op)
     (run : runOp policy slots m (.object op) = .ok effect) (out : C.Objects.Exit Datum)
@@ -52,7 +52,7 @@ theorem Store.result (h : Match ctx base m slots c) (valid : ctx.object op) (sha
     exact ⟨c,rfl,h,id,.same⟩
   | store =>
     rw [C.Objects.Exit.empty eq]
-    exact ⟨c,rfl,h.modified run,fun ok => ok.modified run,.same⟩
+    exact ⟨c,rfl,h.modified h rfl valid.1 run,fun {_ _ _ _ eq} ok => ok.modified h eq valid.1 run,.same⟩
   | publish place item =>
     obtain ⟨v,mapped,rfl⟩ := C.Objects.Exit.full eq
     rw [←mapped] at item

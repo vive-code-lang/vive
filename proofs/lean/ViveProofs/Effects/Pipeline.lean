@@ -64,8 +64,20 @@ def AdmitsFrom (units : Array (String × ParsedModule)) (externals exports : Nam
 def Admits (units : Array (String × ParsedModule)) (externals exports : Names) (out : CheckedModule) :=
   ∃ env, AdmitsFrom units externals exports env out
 
-theorem pipeline_reads (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
-    ∃ e, Starts units imports provider ext params e ∧ AdmitsFrom units ext pub e p.checked := by
+/-- The individual checks and the source of the final type environment. -/
+structure Phases (units : Array (String × ParsedModule)) (ext pub : Names) (env : TypeEnv)
+    (raw marked out : CheckedModule) : Prop where
+  prepared : Elaboration.checkPrepared units env ext pub = .ok raw
+  checked : check raw pub = .ok marked
+  workers : Concurrency.validate marked = .ok ()
+  same : Same marked out
+  owners : out = marked ∨ ∃ m, Ownership.Signatures.resolved marked = .ok m ∧ out.types = m.types
+
+theorem Phases.admits (h : Phases units ext pub env raw marked out) : AdmitsFrom units ext pub env out :=
+  ⟨raw,marked,h.prepared,h.checked,h.workers,h.same⟩
+
+theorem pipeline_phases (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
+    ∃ e raw marked, Starts units imports provider ext params e ∧ Phases units ext pub e raw marked p.checked := by
   unfold Pipeline.checkUnits at ok
   obtain ⟨headers,start,ok⟩ := bind_ok ok
   have ok := guarded ok
@@ -74,18 +86,24 @@ theorem pipeline_reads (ok : Pipeline.checkUnits units imports provider pub ext 
   obtain ⟨raw,made,ok⟩ := bind_ok ok
   obtain ⟨after,done,ok⟩ := bind_ok ok
   obtain ⟨_,validation,ok⟩ := bind_ok ok
-  refine ⟨e,⟨headers,env,providers,start,loaded,anns⟩,raw,after,made,done,validation,?_⟩
+  refine ⟨e,raw,after,⟨headers,env,providers,start,loaded,anns⟩,?_⟩
   dsimp only at ok
   split at ok
   · obtain ⟨state,res,ok⟩ := bind_ok ok
     obtain ⟨_,_,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
+    refine ⟨made,done,validation,?_,.inr ⟨_,res,rfl⟩⟩
     apply (resolved res).trans
     refine ⟨rfl,?_,rfl⟩
     simp only [Array.map_map]
     rfl
   · cases Except.ok.inj ok
-    exact Same.refl after
+    exact ⟨made,done,validation,Same.refl after,.inl rfl⟩
+
+theorem pipeline_reads (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
+    ∃ e, Starts units imports provider ext params e ∧ AdmitsFrom units ext pub e p.checked := by
+  obtain ⟨env,_,_,start,phases⟩ := pipeline_phases ok
+  exact ⟨env,start,phases.admits⟩
 
 theorem pipeline (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
     Admits units ext pub p.checked := by

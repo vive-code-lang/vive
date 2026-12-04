@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.360 / contract 373.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `305d989f1587d3adbd7ea896b248fa1590a96a8f`.
+> **Paired edition 0.1-draft.362 / contract 375.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b872901fcf16e21243394ad48da7e948b1bf63ba`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -282,7 +282,7 @@ same length procedure.
 
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..) ?` forwards the entire named frame.
 
-A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone call with an explicit edit, move or borrow operand can use this input convention. Standalone `invoke`, `try` and explicit branch continuations forward the whole physical frame, including result places.
+A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call. With only places and literals, the range supplies the whole frame. Standalone `invoke`, `try` and explicit branch continuations forward the whole physical frame, including result places.
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. The same rule applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
@@ -344,6 +344,10 @@ A braced or indented `with ambient` block uses the native thread’s floating-po
 In a logical expression, write a decimal with a fractional part or exponent, such as `0.98` or `5.89e-3`. A floating destination, operand or parameter selects the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. [Floating literals](../../core/design/ieee/README.md) · [Literal cases](../../core/tests/integration/ieee_bits/check.py)
 
 ### Open records and borrow their fields
+
+A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
+
+A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. Value records and variant payloads keep their existing syntax. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
 
 A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:ref<Packet>` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
 
@@ -421,7 +425,7 @@ The header starts at the left margin. Give one or more names on each member line
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
-Write `Name=value` with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
+Write `Name=value` with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
 
 ```text
 codes Event c VIVE_CODES_EVENT
@@ -430,15 +434,20 @@ codes Event c VIVE_CODES_EVENT
 end
 
 fn known tag:word -> yes:word = tag in Event::*
+fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
 
-The accepted values are 32, 33, 34 and 255. `VIVE_CODES_EVENT(ITEM)` supplies these values in declaration order. If a wire value is sparse, use it as a key in a map or switch. The linked [family resolver](../../proofs/lean/ViveProofs/Imports/Visibility.lean) sees declarations from its own file and its import closure under a catalog with unique family origins. [Admission and assignment](../../proofs/lean/ViveProofs/Codes/Header.lean) · [Membership](../../proofs/lean/ViveProofs/Codes/Membership.lean) · [Archive round trip](../../proofs/lean/ViveProofs/Codes/Archive.lean)
+`known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. `VIVE_CODES_EVENT(ITEM)` supplies these values in declaration order. If a wire value is sparse, use it as a key in a map or switch. The linked [family resolver](../../proofs/lean/ViveProofs/Imports/Visibility.lean) sees declarations from its own file and its import closure under a catalog with unique family origins. [Admission and assignment](../../proofs/lean/ViveProofs/Codes/Header.lean) · [Membership](../../proofs/lean/ViveProofs/Codes/Membership.lean) · [Archive round trip](../../proofs/lean/ViveProofs/Codes/Archive.lean)
 
 A static row inside a logical procedure supplies whole names and parts of names. With `name` bound to `Red`, `Color::name` selects `Color::Red` and `shade_{name}(x)` calls `shade_Red(x)`. Nested rows can use qualified names from an outer row. [Static calls](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 A static list in a procedure can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. [Multiline example](../../core/tests/integration/source_forms/logical_calls.py)
 
 Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset. Top-level static loops take explicit lists. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+
+For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
+
+Inside a named tuple loop, calls accept both whitespace operands and parenthesized operands. For example, `invoke pair total value tmp ?` passes the current row’s `value` to `pair`. A bracketed table starts with `in [` after the binder.
 
 The optional `c VIVE_CODES_COLOR` emits an X-macro in the package’s C header. Its name must begin with `VIVE_CODES_`, contain a suffix and exclude consecutive underscores. For this family, `VIVE_CODES_COLOR(ITEM)` expands to `ITEM(Red, 0) ITEM(Green, 1) ITEM(Blue, 2)`. The generated macro and the Vive expressions use the same order. The family is available through file imports and archived package dependencies. [C and C++ example](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller) · [Archive client](../../core/tests/integration/packages/mixed_check.py)
 
@@ -450,9 +459,9 @@ Under `columns`, each data row gives a name and one value per attribute. The row
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action
-  columns event:u8 cost:u16 label:bytes
-  Begin Event::Start 40 "begin stream"
-  End   Event::Stop  12 "end stream"
+  columns event:u8<Event> cost:u16 label:bytes
+  Begin Start 40 "begin stream"
+  End   Stop  12 "end stream"
 end
 
 fn event_for name:bytes -> code:word
@@ -460,7 +469,9 @@ fn event_for name:bytes -> code:word
   return Action_event[row]
 ```
 
-Column names are distinct identifiers. An unsigned column takes a word literal or a visible named code, checked against its `u8`, `u16`, `u32` or `u64` width. It generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. The exported header records its exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
+Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as `Event::Start`. Both forms check the value against the declared `u8`, `u16`, `u32` or `u64` width and emit the same numeric attribute.
+
+Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. The exported header records its exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
@@ -608,7 +619,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                       INDENT, logical-statements, DEDENT
                     | family-member
                     | family-header, NEWLINE,
-                      INDENT, family-member, { family-member }, DEDENT
+                      INDENT, family-declaration, { family-declaration }, DEDENT
                     | family-instance, NEWLINE
                     | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
@@ -626,13 +637,15 @@ code-member = code-name, [ "=", INT ] ;
 code-name = IDENT | reserved-word ;
 code-value = code-name, ":", ":", ( code-name | family-name ) ;
 code-number = INT | code-value ;
-code-set = code-name, ":", ":", "*" ;
+code-set = code-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
-code-column = code-name, ":", ( "u8" | "u16" | "u32" | "u64" | "f32" | "f64" | "bytes" ) ;
+code-column = code-name, ":", ( ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ]
+                              | "f32" | "f64" | "bytes" ) ;
 code-entries = code-entry, { code-entry } ;
 code-entry = code-member, code-attribute, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
-code-attribute = code-number | [ "-" ], FLOAT | BYTE-STRING ;
+code-attribute = code-number | code-name | [ "-" ], FLOAT | BYTE-STRING ;
+family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
@@ -830,6 +843,7 @@ logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
+                 | CORE-NAME, ":=", logical-value
                  | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
@@ -842,7 +856,7 @@ logical-control = ( lexical-head | "on", "fail" | "with", "ambient" | "with", ( 
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | "for", CORE-NAME, "in", logical-value
                     | "static", "for", family-parameters, "in", family-body-rows
-                    | "static", "for", CORE-NAME, "in", code-name
+                    | "static", "for", family-parameters, "in", code-name
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
@@ -878,10 +892,12 @@ permissions = "derive", CORE-NAME, { CORE-NAME } ;
 place-field = CORE-NAME, ":", place-type ;
 record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | "resource", place-name, record-layout, [ anchor ] ;
-record-field = ( [ "read" ], [ "order" ] | "order", "read" ), place-field ;
+record-field = ( [ "read" ], [ "order" ] | "order", "read" ), { CORE-NAME }, place-field ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
-                    { record-field }, [ permissions ], NEWLINE
+                    ( { record-field }, [ permissions ], NEWLINE
+                    | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
+                      [ permissions, NEWLINE ], DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | braced-impl ;
@@ -1281,6 +1297,12 @@ upper bound. The generated C entry checks its restricted arguments and
 publishes the result only on success.
 [Source](../../core/tests/integration/integers/kernels.vive) ·
 [Integer operations and examples](../../core/tests/integration/integers/README.md)
+
+In `word(read_id(..)?)`, a fixed-width result is evaluated in its own
+type. After success, the checked cast publishes the unsigned word if the
+value fits. Refusal of the call or cast leaves the outer destination
+unchanged. A call returning a word directly keeps its declared publication
+on either exit. [Conversion cases](../../core/tests/integration/source_forms/frame_places.py)
 
 A typed literal must fit. Checked arithmetic, shifts and casts preserve
 the destination on refusal, including a zero divisor, an unrepresentable
@@ -4096,6 +4118,11 @@ Add `--bundle` to name the roots `bundle_entry_0`, `bundle_entry_1` and so on in
 **Publishing a group.** The destination MUST be absent, including empty directories and dangling symlinks. Every selection and product MUST validate before reserving the directory. The source bytes and logical import targets MUST still match the checked graph before publication. The command publishes `manifest.json` only after writing all products and completing the final freshness check. A validation failure MUST NOT publish a prefix or overwrite existing contents. An abrupt exit may leave a directory without a manifest. Treat the directory as incomplete and use a fresh destination on retry.
 
 #### Native wrapper and target admission
+
+For an ordinary logical input, the exporter rejects a possible write to a
+by-value record or array, including through a helper or before refusal.
+Declare `edit p:T` to update the caller’s object or `val p:T` to change
+a local copy.
 
 For a public `repr C` record or a fixed array with a C object representation, `p:T` gives the worker a copy, `p:ref<T>` lends the caller’s object for reading and `edit p:T` lends it for writing. The wrapper checks alignment, conflicting ranges and field refinements before the worker starts. After entry the caller sees completed edits on both success and refusal. For example, `mark` copies `other.serial` into `p.serial` before reading `p.values[index]`. If the index is out of bounds, the caller sees the copied serial and the original value at the result pointer. [Packet example](../../core/tests/integration/objects/packets.vive) · [C caller](../../core/tests/integration/objects/client.c) · [C and Rust parameter types](../../core/spec/SPEC.md#native-c-wrapper)
 

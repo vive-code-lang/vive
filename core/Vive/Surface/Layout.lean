@@ -98,10 +98,25 @@ private def leaves : Ty → Array Ty
   | .result a b => leaves a ++ leaves b
   | t => #[t]
 
+structure Rejection where
+  name : String
+  code : String
+  message : String
+
+/-- The layout graph starts from the declared value types. Its cache is
+    constructed in dependency order. -/
+def valueTypes (env : TypeEnv) : TypeEnv := {
+  domains := env.domains
+  records := env.records
+  sums := env.sums
+  resources := env.resources
+}
+
 /-- A product stores every field. An alternative needs only the selected
     payload, padded to the largest arm. Linear aggregates use a single Core
     place. Check cycles before expanding any by-value type. -/
-private def layoutValues (types : TypeEnv) (info : Declarations) : Except String (Std.HashMap String ValueLayout) := do
+def layoutValues (input : TypeEnv) : Except Rejection LayoutTable := do
+  let types := valueTypes input
   let mut pending : Std.HashMap String Nat := {}
   let mut parents : Std.HashMap String (List String) := {}
   let mut ready := #[]
@@ -112,12 +127,12 @@ private def layoutValues (types : TypeEnv) (info : Declarations) : Except String
         parents := parents.alter ty.spelling (fun ps => some (n :: ps.getD []))
         edges := edges + 1
       else if !types.isScalar ty && !types.isResource ty then
-        if ty matches .view .. then diagnostic info n "S_TYPE" "a borrowed view cannot be stored by value"
-        if ty matches .host .. then diagnostic info n "S_UNSUPPORTED" "a host descriptor cannot be stored by value"
-        diagnostic info n "S_TYPE" s!"unknown type {ty}"
+        if ty matches .view .. then throw ⟨n,"S_TYPE","a borrowed view cannot be stored by value"⟩
+        if ty matches .host .. then throw ⟨n,"S_UNSUPPORTED","a host descriptor cannot be stored by value"⟩
+        throw ⟨n,"S_TYPE",s!"unknown type {ty}"⟩
     pending := pending.insert n edges
     if edges == 0 then ready := ready.push n
-  let mut env := {types with layouts := {}}
+  let mut env := types
   let mut next := 0
   while next < ready.size do
     let n := ready[next]!
@@ -136,7 +151,7 @@ private def layoutValues (types : TypeEnv) (info : Declarations) : Except String
       if remaining == 0 then ready := ready.push parent
     next := next + 1
   for (n,_) in pending do
-    unless env.layouts.contains n do diagnostic info n "S_TYPE" "cyclic by-value fields have no finite layout"
+    unless env.layouts.contains n do throw ⟨n,"S_TYPE","cyclic by-value fields have no finite layout"⟩
   return env.layouts
 
 private def validateOutcome (env : TypeEnv) (info : Declarations)
@@ -160,7 +175,9 @@ private def validateOutcome (env : TypeEnv) (info : Declarations)
     supply canonical names and retain their own visibility and module identities. -/
 def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except String TypeEnv := do
   let info := declarationInfo sources
-  let layouts ← layoutValues env info
+  let layouts ← match layoutValues env with
+    | .ok table => pure table
+    | .error issue => diagnostic info issue.name issue.code issue.message
   let env := {env with layouts}
   for (n,fields) in env.records do
     if info.exported.contains n then

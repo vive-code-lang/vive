@@ -20,6 +20,7 @@ theorem erasing (shape : Shared allowed a) : Erases allowed a := by
     | binding val note _ =>
       rw [install_locals]
       exact ⟨rfl,.bind ((value term map).mp ⟨_,val⟩) (annotated (cfg ▸ note))⟩
+  case assignment impossible _ => exact impossible.elim
   case transfer =>
     intro c w b z ds lang hs step cfg map
     cases step; exact ⟨rfl,.transfer⟩

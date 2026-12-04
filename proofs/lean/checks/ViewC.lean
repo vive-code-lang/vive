@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.C.Copying.Fill
 import Vive.Compiler.Rendered.Objects
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
@@ -28,18 +29,28 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
-  let name := "copy_span"
+  -- A padded record still takes the ordered path after opening a slice.
+  let name := "copy_frames"
   let graph ← IO.ofExcept (Objects.specialize r input name)
   let worker ← IO.ofExcept (r.prepare graph name)
   let raw ← IO.ofExcept (r.emit input name)
-  let readCopy := ObjectCopies.readArtifact graph worker.lowering name r.symbol
-  let _ ← IO.ofExcept (readCopy (.ok raw))
-  let definitions := raw.unit.definitions.map (·.replace ", UINT64_C(4))) {" ", UINT64_C(8))) {")
-  let wrong := {raw with unit := {raw.unit with definitions}}
-  if (readCopy (.ok wrong)).isOk then throwError "accepted a copy at twice the element width"
+  let _ ← IO.ofExcept (ObjectExports.readArtifact graph worker.lowering name r.symbol (.ok raw))
+  for (name,width) in [("copy_span",4),("copy_pairs",8),("fill_pairs",8)] do
+    let graph ← IO.ofExcept (Objects.specialize r input name)
+    let worker ← IO.ofExcept (r.prepare graph name)
+    let raw ← IO.ofExcept (r.emit input name)
+    let read := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+    let _ ← IO.ofExcept (read (.ok raw))
+    let argument := fun (n : Nat) => ", UINT64_C(" ++ toString n ++ "))) {"
+    let definitions := raw.unit.definitions.map (·.replace (argument width) (argument (2*width)))
+    let wrong := {raw with unit := {raw.unit with definitions}}
+    if (read (.ok wrong)).isOk then throwError "accepted {name} at twice the element width"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless decide (Vive.C.Copying.FillChecked header) do throwError "unresolved uniform fill helper"
+  let ignoresTail := header.replace "(diff | (tail ^ pattern)) == 0" "diff == 0"
+  if decide (Vive.C.Copying.FillChecked ignoresTail) then throwError "accepted an unchecked fill tail"
   unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
   unless (Vive.C.Scalar.Ordered.Trips.inspect? header).isSome do throwError "unresolved trip count helper"
   let skips := header.replace "if (distance % step)" "if (distance / step)"
@@ -61,6 +72,11 @@ run_cmd
 
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
+    unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
+  let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
+  if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
+  if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
@@ -141,7 +157,26 @@ run_cmd
   if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
     throwError "accepted a range version with a different loop limit"
 
+  -- The adjacent slices reach the fused copy through a nested call.
+  let copy ← Vive.Compiler.load "../../core/bench/byte-copy/copy.vive"
+  let (graph,_) ← IO.ofExcept (copy.prepareRoots "copy_adjacent")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "copy_adjacent" (origin := copy) (profile := some true))
+  let broken := hot.product.unit.definitions.map (·.replace "vv_copy_disjoint(a1.data, a0.data," "vv_copy_disjoint(a1.data, a1.data,")
+  if (Native.ViewC.Group.readGroup hot.graph "copy_adjacent" hot.header.wrapper.target {hot.product.unit with definitions := broken}).isOk then
+    throwError "accepted a fused copy that reads from its destination"
+
   -- A four-range cached preflight, two of them read-only.
+  -- remap_plane consumes a remainder after the unused quotient local.
+  -- Substituting the quotient must break the source correspondence.
+  let plane ← Vive.Compiler.load "../../core/spec/examples/storage-byte-map-context.vive"
+  let mapped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) plane "remap_plane")
+  let swapped := mapped.product.unit.definitions.map (·.replace " = n % d;" " = n / d;")
+  let bad := {mapped.product.unit with definitions := swapped}
+  if (Native.ViewC.Group.readGroup mapped.graph "remap_plane" mapped.header.wrapper.target bad).isOk then
+    throwError "accepted a quotient in place of the required remainder"
+  let decimal ← Vive.Compiler.load "../../core/std/ascii.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) decimal "ascii_write_decimal")
+
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
 
@@ -164,6 +199,7 @@ run_cmd
   if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
     throwError "accepted missing shift helper"
 
+run_cmd
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
@@ -246,6 +282,19 @@ end")
     let changed := {e.product.unit with definitions := masks}
     if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
       throwError "accepted the wrong bit in the byte classification"
+
+  -- The helper copies all but the last lane. The caller observes
+  -- the updated cursors and last load even when the scan refuses.
+  let scans ← Vive.Compiler.load "../../core/bench/byte-ranges/scan.vive"
+  for name in ["observe_up","observe_down"] do
+    for speed in [false,true] do
+      let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some speed))
+      let broken := checked.product.unit.definitions.map fun text =>
+        if speed then text.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;"
+        else text.replace "memmove(" "memcpy("
+      let wrong := {checked.product.unit with definitions := broken}
+      if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
+        throwError "accepted a different copy of overlapping bytes"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
@@ -384,3 +433,57 @@ run_cmd
     | throwError "lost the foreign refusal or its borrowed arguments"
   unless out[0]!.data == expected.data && out[1]!.data == #[17,0,0,0,0,0,0,0] do
     throwError "missed a host edit visible on refusal"
+
+run_cmd
+  -- The accumulator can wrap a full word while the final signed
+  -- shift observes its low 32 bits. A second client observes the
+  -- high bits on one exit and needs a full-width object there.
+  let input ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/accumulators.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "accumulate" (profile := some false))
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "observe_high")
+  let unit := a.product.unit
+  let defs := unit.definitions.map (·.replace "uint64_t s4;" "uint32_t s4;")
+  if (Native.ViewC.Group.readGroup a.graph "observe_high" a.header.wrapper.target {unit with definitions := defs}).isOk then
+    throwError "discarded high bits used on the full-word exit"
+
+run_cmd
+  let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  -- The accumulator mixes IEEE arithmetic with overlapping byte stores.
+  let name := "strided_f32"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) fills name (profile:=some false))
+  let unit := a.product.unit
+  let w := a.header.wrapper
+  let sub := unit.definitions.map (·.replace " + vv_ieee_f32(" " - vv_ieee_f32(")
+  if (Native.ViewC.Group.readGroup a.graph name w.target {unit with definitions:=sub}).isOk then
+    throwError "accepted a subtracting float accumulator"
+  let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,0⟩,4⟩,.word 0,.word 1,.word 0,.word 0x3f800000],fun _ => none,false⟩
+  let heap := #[ByteArray.mk #[0,0,0x80,0x3f]]
+  let run := fun ctrl => ABI.call unit.definitions w .specified 40 h heap (control := ctrl)
+  let .returned (.flag true) ok := run true | throwError "refused the admitted thread"
+  let .returned (.flag false) bad := run false | throwError "missed IEEE refusal before worker entry"
+  unless ok[0]!.data == #[0,0,0,0x40] && bad[0]!.data == heap[0]!.data do throwError "wrong IEEE edit"
+
+run_cmd
+  -- A numerical handler and a foreign observer share the state of a
+  -- reduction over little-endian bytes. Check its actual C formula.
+  let input ← Vive.Compiler.load "../../core/tests/integration/ambient_region/energy.vive"
+  let name := "watched_energy"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let r := request false
+  let prod := (← IO.ofExcept (Authority.inspect r input p name)).product
+  let lower := (← IO.ofExcept (r.prepare p name)).lowering
+  let read := fun raw => Vive.Compiler.Rendered.Views.Providers.read r p lower.graph name
+    (Vive.Compiler.Rendered.Views.Profile.output (some false) (.ok raw)) (Vive.Compiler.Optimization.choices lower) .ambient
+  discard <| IO.ofExcept (read prod)
+  let wrong := prod.unit.definitions.map (·.replace "x1 * x1" "x0 * x1")
+  if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
+    throwError "accepted the wrong operand in the numerical provider"
+
+open Vive.C.Views in
+run_cmd do
+  let some ts := Vive.C.Scalar.Lexer.tokenize "vv_arg_address(VV_LITERAL(uint32_t){ (*a0) })" | throwError "missing word literal tokens"
+  let some (arg,[]) := Call.Parser.operand ts | throwError "unrecognized temporary pointer"
+  let v : Variable := ⟨"a0",⟨.word,true⟩,true,none⟩
+  let some r := arg.route [v] v | throwError "unresolved initial word"
+  unless r.slot == 0 && !r.writes do throwError "unexpected writeback into the temporary source"
+  if (arg.route [v] {v with word32:=false}).isSome then throwError "accepted a temporary with the wrong formal width"

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
@@ -49,6 +50,16 @@ run_cmd
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throwError "the second substitution produces a table entry outside the Core grammar"
+  let half := "../../core/std/binary16_rows.vive"
+  let halfSource ← IO.FS.readFile half
+  discard <| IO.ofExcept (pair.read half halfSource)
+  discard <| IO.ofExcept (pair.prepare half halfSource)
+  let lanes := "../../core/tests/integration/native_assembly/lanes.vive"
+  let raw ← IO.FS.readFile lanes
+  discard <| IO.ofExcept (pair.read lanes raw)
+  discard <| IO.ofExcept (pair.prepare lanes raw)
+  if (pair.read lanes (raw.replace "{wide}" "{absent}")).isOk then
+    throwError "accepted an unbound parameter in a marked assembly row"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)
@@ -79,18 +90,31 @@ run_cmd
   let some (op :: _ :: args) := operations.find? (fun ws => (ws.headD "").startsWith "call.permit[")
     | throwError "missing destination policy"
   discard <| IO.ofExcept (reference.readLimit op (args.takeWhile CoreSyntax.Decode.operand))
-  let split ← source "../../core/examples/split-view.vive"
+  let ordinary := fun (path : String) => do
+    let text ← IO.FS.readFile path
+    discard <| IO.ofExcept (reference.readDocument text)
+    return (← IO.ofExcept (CoreSyntax.File.certify text (some path))).val
+  let split ← ordinary "../../core/examples/split-view.vive"
   let lines := body split
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
   let servicePath := "../../core/examples/service.vive"
-  let service ← source servicePath
+  let service ← ordinary servicePath
   discard <| IO.ofExcept (reference.readOriginal (← IO.FS.readFile servicePath))
   let verbs := CoreSyntax.SystemOp.families.flatMap CoreSyntax.SystemOp.Family.verbs
   let mut procedures := 0
   let mut system := 0
-  for m in [split,service] do
+  let mut examples := [split,service]
+  for path in ["examples/dispatch.vive","examples/dispatch-miss.vive","examples/handoff.vive","bench/native/callback.vive"] do
+    examples := (← ordinary ("../../core/" ++ path)) :: examples
+  for path in ["examples/dispatch.vive","examples/dispatch-miss.vive","bench/native/callback.vive"] do
+    let files ← Vive.Source.load ("../../core/" ++ path)
+    discard <| IO.ofExcept (CoreSyntax.Dispatch.Selection.fromFiles files)
+  let tail := "proc pass in a:word ok a:word err -\n  tail finish with a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
+  discard <| IO.ofExcept (Vive.Compiler.fromSource tail)
+  discard <| IO.ofExcept (reference.readDocument tail)
+  for m in (← IO.ofExcept (Vive.Source.parse tail)) :: examples do
     for d in m.declarations do
       if d.procedure.isSome then
         discard <| IO.ofExcept (reference.readProcedure d)
@@ -122,6 +146,8 @@ run_cmd
   let some first := (← IO.FS.lines fieldPath)[0]? | throwError "missing bytefields declaration"
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
+  for path in [schema,"../../core/spec/examples/structural-frame-cleanup.vive"] do
+    discard <| IO.ofExcept (reference.readDocument (← IO.FS.readFile path))
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
   let file := "../../core/tests/integration/native_assembly/main.vive"
   let asm ← source file
@@ -148,4 +174,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, the destination effect policy, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, the destination effect policy, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {examples.length + 3} complete ordinary documents, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

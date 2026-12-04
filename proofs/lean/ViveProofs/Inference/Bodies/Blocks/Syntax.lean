@@ -28,18 +28,22 @@ structure Entry (allowed : Token → Prop) (q : Problem) : Prop where
 theorem Entry.after (ctx : Entry allowed q) (step : Change q z cs (.within level)) : Entry allowed z :=
   ⟨ctx.context.after step,by rw [step.same.env,step.same.result]; exact ctx.result,step.same.settled.symm ▸ ctx.settled⟩
 
-inductive Shape (allowed : Token → Prop) (accept : Option Token → Prop) : Stmt → Prop
-  | ret (value : Term allowed e) : Shape allowed accept (.ret site (some e))
-  | binding (value : Term allowed e) (note : accept ann) : Shape allowed accept (.bind n ann e)
-  | branch (cond : Term allowed e) (yes : ∀ s ∈ ys, Shape allowed accept s) (no : ∀ s ∈ ns, Shape allowed accept s) :
-      Shape allowed accept (.branch e ys ns)
-  | loop (cond : Term allowed e) (body : ∀ s ∈ xs, Shape allowed accept s) : Shape allowed accept (.loop e xs)
-  | count (endpoint : Term allowed e) (body : ∀ s ∈ xs, Shape allowed accept s) : Shape allowed accept (.count n e xs)
-  | transfer : Shape allowed accept (.transfer t)
+inductive Shape (allowed : Token → Prop) (accept : Option Token → Prop) (replacement : Prop) : Stmt → Prop
+  | ret (value : Term allowed e) : Shape allowed accept replacement (.ret site (some e))
+  | binding (value : Term allowed e) (note : accept ann) : Shape allowed accept replacement (.bind n ann e)
+  | assignment (eligible : replacement) (value : Term allowed e) : Shape allowed accept replacement (.assign n e)
+  | branch (cond : Term allowed e) (yes : ∀ s ∈ ys, Shape allowed accept replacement s) (no : ∀ s ∈ ns, Shape allowed accept replacement s) :
+      Shape allowed accept replacement (.branch e ys ns)
+  | loop (cond : Term allowed e) (body : ∀ s ∈ xs, Shape allowed accept replacement s) : Shape allowed accept replacement (.loop e xs)
+  | count (endpoint : Term allowed e) (body : ∀ s ∈ xs, Shape allowed accept replacement s) : Shape allowed accept replacement (.count n e xs)
+  | transfer : Shape allowed accept replacement (.transfer t)
 
-abbrev Form (allowed : Token → Prop) (env : TypeEnv) := Shape allowed (OrdinaryNote env)
+def NoRecords (env : TypeEnv) := ∀ t, env.isRecord t = false
+
+abbrev Form (allowed : Token → Prop) (env : TypeEnv) := Shape allowed (OrdinaryNote env) (NoRecords env)
 
 def countUse (c : Config) (n : Token) (t : Ty) : Demand := ⟨c.path,n.toSite,.count,t⟩
+def assignUse (c : Config) (n : Token) (t : Ty) : Demand := ⟨c.path,n.toSite,.assignable,t⟩
 def bindUse (c : Config) (name : Token) (ty : Ty) : Demand := ⟨c.path,name.toSite,.bindable,ty⟩
 
 mutual
@@ -48,6 +52,8 @@ mutual
     | binding (value : Typed c.path w e t ds) (note : Accepts c.env c.binder ann t)
         (fresh : w.introduced n.text = false) : Step c w (.bind n ann e) false
           (install w n.text t) (ds ++ [bindUse c n t])
+    | assignment (target : w.locals n.text = some t) (mutable_ : w.indices n.text = false) (rhs : Typed c.path w e t ds) :
+      Step c w (.assign n e) false w (ds ++ [assignUse c n t])
     | branch (test : Typed c.path w e boolTy ds)
         (yes : Block c (enterScope w) ys.toList a y left) (no : Block c (enterScope w) ns.toList b n right) :
       Step c w (.branch e ys ns) (a && b) w (ds ++ left ++ right)

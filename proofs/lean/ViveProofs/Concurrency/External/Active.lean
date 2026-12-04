@@ -20,7 +20,7 @@ private theorem declines (site : a.frame.proc.code[a.frame.pc]? = some (.step (.
     Option.isSome_some,if_true,bind,Except.bind,pure,Except.pure]
   exact ⟨_,rfl⟩
 
-private theorem uses (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
+theorem uses (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall a.frame.slots xs ws = .ok (some (values,parents)))
     (found : Machine.findProc p name = .ok child) (native : child.decl.nativeLeaf = some leaf) :
     Uses p cfg policy tick admit (.active a) w ⟨child.decl,values,w.memory⟩ (resume a w xs parents y n) := by

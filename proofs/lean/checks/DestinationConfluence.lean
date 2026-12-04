@@ -34,14 +34,14 @@ private def live (c : Certificate p name [] b) (tick n : Nat) : Bool :=
   | _ => false
 
 private def Winners (c : Certificate p name [] b) :=
-  live c 0 28 ∧ resident c 0 29 = some 1 ∧ live c 1 29 ∧ resident c 1 30 = some 2
+  live c 0 27 ∧ resident c 0 28 = some 1 ∧ live c 1 28 ∧ resident c 1 29 = some 2
 
 private instance (c : Certificate p name [] b) : Decidable (Winners c) := by unfold Winners; infer_instance
 
 private def Claim (files : Vive.Source.Files) :=
   ∃ p, Vive.Compiler.fromFiles files = .ok p ∧
-    ∃ (race : Certificate p "contest" [] ⟨30,30⟩) (split : Certificate p "scatter" [] ⟨28,27⟩),
-      Winners race ∧ live split 0 26 ∧
+    ∃ (race : Certificate p "contest" [] ⟨29,29⟩) (split : Certificate p "scatter" [] ⟨27,26⟩),
+      Winners race ∧ live split 0 25 ∧
       (∀ policy, race.outcome policy = (expected 1 "valid" 1 2).read policy) ∧
       (∀ policy, split.outcome policy = (expected 2 "sum" 1725 0).read policy)
 
@@ -49,13 +49,13 @@ private def prove (files : Vive.Source.Files) : Result (PLift (Claim files)) :=
   match compiled : Vive.Compiler.fromFiles files with
   | .error why => .error why
   | .ok p => do
-    let race ← check p "contest" ⟨30,30⟩ (expected 1 "valid" 1 2)
-    let scatter ← check p "scatter" ⟨28,27⟩ (expected 2 "sum" 1725 0)
-    if h : Winners race.val ∧ live scatter.val 0 26 then
+    let race ← check p "contest" ⟨29,29⟩ (expected 1 "valid" 1 2)
+    let scatter ← check p "scatter" ⟨27,26⟩ (expected 2 "sum" 1725 0)
+    if h : Winners race.val ∧ live scatter.val 0 25 then
       return ⟨p,compiled,race.val,scatter.val,h.1,h.2,race.property,scatter.property⟩
     throw "unexpected contest winner or worker duration"
 
 run_cmd
   let files ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   discard <| IO.ofExcept (prove files)
-  discard <| IO.ofExcept (ViveProofs.HostEntry.Schedules.certifyFiles files "contest" ⟨30,30⟩)
+  discard <| IO.ofExcept (ViveProofs.HostEntry.Schedules.certifyFiles files "contest" ⟨29,29⟩)

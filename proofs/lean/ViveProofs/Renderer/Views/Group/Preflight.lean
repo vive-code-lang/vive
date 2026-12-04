@@ -12,7 +12,7 @@ variable {p : Checked} {texts : List String} {f : Member p texts} {g : Endpoint 
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {yes no : Nat}
 variable {s : Reference.Slots} {m : Memory} {c : C.Views.Slots}
 variable (b : Bridge f g site xs ws yes no)
-variable (st : Storage f.worker.vars.length m s c) (ready : Windows s xs ws)
+variable (st : FrameStore f.worker m s c) (ready : Windows s xs ws)
 
 private def fitsAt (s : Slots) (a : Argument) := ∀ w, a.window = some (w,true) → Transfers.fits s a.slot w
 

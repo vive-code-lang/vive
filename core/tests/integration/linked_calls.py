@@ -20,6 +20,55 @@ def run(*args):
     return result.stdout
 
 
+def worker_cuts(path):
+    vive = TOOLS / "vive"
+    # Names in either partition retain their lexical identity through lowering.
+    probe = """frame Inputs with:word else:word
+end
+private proc inc in n:word out?:word ok n out err n
+  add out n 1
+  return ok
+end
+private proc keep in v:word ok v err v
+  return ok
+end
+proc probe in tag:word with:word else?:word ok else err -
+  {statement}
+done: drop tag
+  drop with
+  return ok
+bad: cleanup
+  return err
+end
+"""
+    for statement in ("dispatch tag in inc with with else -> done bad",
+                      "parallel inc %Inputs | keep -> done bad bad bad bad",
+                      "fork keep inc with tag -> done bad"):
+        path.write_text(probe.format(statement=statement))
+        assert json.loads(run(vive, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
+
+    # A grant-only cut supplies zero slots, even when the caller has a live tag.
+    grant = """import transaction
+proc work in x:word @txn:fresh ok x:word @txn:fresh err x:word @txn:fresh
+  return ok
+end
+proc keep in v:word ok v err v
+  return ok
+end
+proc ask in tag:word @txn:fresh ok tag:word @txn:fresh err tag:word @txn:fresh
+  {statement}
+done: return ok
+bad: return err
+end
+"""
+    for statement in ("dispatch tag in work with @txn:left -> done bad",
+                      "parallel work @txn:left | keep tag -> done bad bad bad bad",
+                      "fork work keep with @txn:left -> done bad"):
+        path.write_text(grant.format(statement=statement))
+        result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+        assert result.returncode and "'work' expects 1 arguments" in result.stderr, result
+
+
 def main():
     vive, native = TOOLS / "vive", TOOLS / "nativeC"
     run(vive, "check-exe", ROOT)
@@ -34,6 +83,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
+        worker_cuts(work / "cuts.vive")
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"

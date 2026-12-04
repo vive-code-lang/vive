@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
+import Vive.C.Views.Relocate.Projection
+import Vive.C.Views.Copy.Syntax
 import Vive.C.Views.Paint.Syntax
 import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
@@ -17,10 +19,13 @@ open Scalar (Expr Place Tokens)
 
 inductive Block where
   | scan (p : Scan.Plan)
+  | copying (p : Copy.Plan)
   | fill (p : Paint.Plan)
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
   | capacity (c : Capacity)
+  | relocate (p : Relocate.Plan)
+  | memmove (p : Relocate.Whole)
   | bounded (b : Bounded)
   | gate (t : Ordered)
   | calculation (d : Calculation)
@@ -57,6 +62,7 @@ def uniqueLabels (w : Worker) : Bool :=
 def Counted.Loop.entries (t : Counted.Loop) := t.rows.map fun (l,b) => (l,t.proposal l b)
 
 private def candidate : Block → Option Counted.Statement
+  | .jump l => some (.jump l)
   | .byte g t => some (.byte g t)
   | .branch e y n => some (.branch e y n)
   | .assign d v l => some (.assign d v l)
@@ -68,18 +74,52 @@ def Scan.stages (w : Worker) (p : Scan.Plan) :=
   let steps := (Scan.hint w p).elim [] fun c => (c.entries p).map (fun (l,b) => (l,b.block))
   (p.direct,p.plain.block) :: steps
 
+/-- Reserve unnamed positions between surviving numbered locals. No
+    C expression can resolve an unnamed position. Each gap accounts for
+    at least one destination omitted from a parsed division. -/
+def vacantHome : Variable := {name := "",mode := ⟨.word,false⟩}
+
+def positioned (start skipped : Nat) : Vars → Option Vars
+  | [] => some []
+  | x::xs => do
+    guard (x.name.startsWith "s")
+    let index ← (x.name.drop 1).toNat?
+    let gap := index - start
+    guard (start ≤ index && gap ≤ skipped)
+    let rest ← positioned (index+1) (skipped-gap) xs
+    return List.replicate gap vacantHome ++ x::rest
+
+def omissions (w : Worker) := w.blocks.foldl (fun n (_,b) =>
+  match b with
+  | .calculation (.division t) => n + t.quotient.isNone.toNat + t.remainder.isNone.toNat
+  | _ => n) 0
+
+def arrange (w : Worker) :=
+  let budget := omissions w
+  let locals := if budget = 0 then w.locals else (positioned w.params.length budget w.locals).getD w.locals
+  {w with locals}
+
 def proposals (w : Worker) : Worker :=
+  let w := arrange w
   let base := w.blocks.map fun (l,b) => match b with
     | .scan p => (l,Block.scan {p with head := l})
+    | .memmove p => (l,Block.memmove {p with fallback := l})
     | b => (l,b)
   let extra := base.flatMap fun (_,b) => match b with
     | .scan p => Scan.stages w p
+    | .memmove p => (p.entries (fun l => (w.fetch l).bind candidate) w.blocks.length).map (fun (l,b) => (l,b.block))
     | .counted t => t.entries
     | .tiled s => s.loop.entries
     | _ => []
   {w with blocks := base ++ extra}
 
 namespace Parser
+private def relocation (ts : Tokens) : Option (Block × Tokens) :=
+  match ts with
+  | .symbol "{" :: _ => (Relocate.parse ts).map fun (p,rest) => (.relocate p,rest)
+  | .name "if" :: _ => (Relocate.Whole.parse ts).map fun (p,rest) => (.memmove p,rest)
+  | _ => none
+
 private def block : Tokens → Option (Block × Tokens)
   | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
     let (target,rest) ← Scalar.Parser.jump ts
@@ -89,17 +129,21 @@ private def block : Tokens → Option (Block × Tokens)
   | ts => do
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
     if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
+    if let some code := relocation ts then return code
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
+    if let some (p,tail) := Copy.parse ts then return (.copying p,tail)
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     if let some (b,tail) := Bounded.parse ts then return (.bounded b,tail)
-    let (f,tail) ← Scalar.Parser.fragment ts
-    if let some op := Counted.Statement.scalar f then return (op.block,tail)
-    if let some d := Calculation.read f then return (.calculation d,tail)
-    return (.product (← Product.read f),tail)
+    if let some (f,tail) := Scalar.Parser.fragment ts then
+      if let some op := Counted.Statement.scalar f then return (op.block,tail)
+      if let some d := Calculation.read f then return (.calculation d,tail)
+      if let some prod := Product.read f then return (.product prod,tail)
+    let (f,tail) ← Floating.Parser.fragment ts
+    return (.calculation (.numeric f),tail)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/
@@ -150,7 +194,7 @@ end Forever
 def contents (_ : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block Variable) :=
   (Forever.rows ts.length [] ts).map ([],·)
 
-def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text id Packed.tokens
+def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text Floating.Parser.expandLimits Packed.tokens
 end Parser
 
 abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker
@@ -208,10 +252,16 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
   match ← Packed.failure t.refusal (Packed.locals get offset arg) with
   | some label => return ⟨label,s,m⟩
   | none => t.apply profile vars s m offset arg
+def Numeric.form : Block → Option Floating.Fragment
+  | .assign dst e next => some ⟨none,dst,.integer e,next⟩
+  | .calculation (.guarded g) => some ⟨some (g.condition,g.refusal),g.dst,.integer g.expr,g.finish⟩
+  | .calculation (.numeric f) => some f
+  | _ => none
+
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .scan _ | .fill _ | .capacity _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .scan _ | .copying _ | .fill _ | .capacity _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

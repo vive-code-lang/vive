@@ -33,10 +33,39 @@ structure Optimized (p : Checked) (root : String) (V : Checked → Type) (proc :
   artifact : V target
   proof : Comparison p target root (proc artifact)
 
+private abbrev Pairing := CheckedProc × C.Floating.Worker
+
+/-- Propose literal-arm fusion only at the corresponding parsed C
+    assignment. Reading each actual call identifies the right child
+    definition even when the lowering specialized its symbol. -/
+private def literals (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Option Checked := do
+  guard (p.procs.any fun q => q.code.any fun
+    | .step (.cmp ..) y n => (LiteralBranches.find? q y n).isSome
+    | _ => false)
+  let index := C.Scalar.DefinitionIndex.prepare C.Floating.Parser.parseWorker u.definitions
+  let read : String × String → Option Pairing := fun (name,sym) => do
+    return (← p.findProc? name, ← index.get (·.name) sym)
+  let calls : Option Pairing → List (String × String) := fun
+    | none => []
+    | some (q,w) => q.code.toList.zipIdx.filterMap fun
+      | (.step (.call ..) ..,pc) => (Native.FloatingC.Flow.request? q w pc).map (·.key)
+      | _ => none
+  let add (all : List CheckedProc) (f : Option Pairing) := Id.run do
+    let some (q,w) := f | return all
+    let written := fun pc => (w.fetch (C.label pc)).any fun
+      | .transfer {rhs:=.integer _,..} => true
+      | _ => false
+    match Rendered.Literals.assignments q written with
+    | none => return all
+    | some q => return q :: all
+  let found ← (Analysis.Reachable.foldFromRoots [(root,symbol)] read (.ok ∘ calls) add []).toOption
+  Rendered.Decisions.substitute p found.value
+
 def compare (p q : Checked) (root symbol : String) (u : C.TranslationUnit) {V : Checked → Type}
     (proc : ∀ {q}, V q → CheckedProc) (check : (r : Checked) → Result (V r)) (choices : List Optimization.Worker) :
     Result (Optimized p root V proc) := do
-  let chain ← Rendered.composeWith p q root symbol u (fun r _ => check r) choices .byValue
+  let candidate := (literals q root symbol u).getD q
+  let chain ← Rendered.composeWith p candidate root symbol u (fun r _ => check r) choices .byValue
   let g := chain.target.graph
   let actual := proc chain.image
   if h : SameParameters chain.original.decl actual.decl ∧ Native.FloatingC.Hosted.Source p ∧

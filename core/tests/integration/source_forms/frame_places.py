@@ -136,18 +136,76 @@ def packed_words(work):
 def declared_properties(work):
     path = work / 'fields.vive'
     path.write_text("""places: word
-record Pair len:word capacity:word spare:word
+record Pair len capacity paired spare:word
 record Box left:Pair
 fn obtain(take x:word) -> out:word
   out = move x
+fn extend(edit b:Box)
+  b.left.len = b.left.len +% b.left.capacity
 fn project(take b:Box) -> out:word
+  extend(edit b)
   spare = obtain(move b.left.spare)
-  return b.left.len +% b.left.capacity
+  return b.left.len
 fn entry val n -> out
-  b = Box(Pair(n,2,9))
+  b = Box(Pair(n,2,3,9))
   return project(move b)
 """)
-    run_cases(path, 'entry', work, [(13, 15)])
+    run_cases(path, 'entry', work, [(13, 15), (2**64 - 1, 1)])
+
+    provider = work / 'triples.vive'
+    provider.write_text("""frame module triples;
+private record Point derive copy forget { read x read y:word; z:word; }
+fn pack(n:word) -> out:Point { return Point(n, 2, 0, 1); }
+""")
+    client = """import triples.vive
+fn read_pair(n:word) -> out:word
+  row = pack(n)?
+  return row.x +% row.read +% row.y
+"""
+    path.write_text(client)
+    run_cases(path, 'read_pair', work, [(13, 15)])
+    path.write_text(client.replace('row.y', 'row.z'))
+    hidden = subprocess.run([BIN/'vive', 'check', path], capture_output=True, text=True)
+    assert hidden.returncode and 'private' in hidden.stderr + hidden.stdout
+
+
+def forwarded_values(work):
+    path = work / 'forward.vive'
+    path.write_text("""places: word
+record Item x:word derive copy forget
+fn add_to(edit total, addend, extra)
+  total = total +% addend +% extra
+fn increment(val x) -> out = x +% 1
+fn combined(val n) -> out
+  total = 4
+  field = Item(7)
+  add_to(.., word(n), field.x)?
+  add_to(.., increment(n)? +% 1, 0)?
+  return total
+""")
+    run_cases(path, 'combined', work, [(1, 15), (2**64 - 1, 11)])
+
+
+def converted_calls(work):
+    path = work / 'casts.vive'
+    path.write_text("""places: word
+private fn emit<T>(take x:T, val n:word) -> y:T ! y
+  y = move x
+  guard n
+private fn read(n) -> out
+  x = u32(n)
+  return word(emit(move x,n)?)
+private fn same(n) -> out ! out
+  x = 9
+  return word(emit(move x,n)?)
+fn converted(val n) -> out
+  if try read(n,r)
+    return r
+  if try same(n,s)
+    return 17
+  return s
+""")
+    run_cases(path, 'converted', work, [(0, 9), (2**32 - 1, 2**32 - 1), (2**32, 17)])
 
 
 def edit_origins(work):
@@ -321,6 +379,8 @@ def main():
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
         edit_origins(work)
+        forwarded_values(work)
+        converted_calls(work)
         declared_properties(work)
         imported_split(work)
         embedded_markers(work)

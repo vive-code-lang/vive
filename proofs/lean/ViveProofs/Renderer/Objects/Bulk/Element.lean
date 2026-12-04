@@ -12,7 +12,7 @@ variable {tmp : C.Scalar.Place} {g : Guard} {m : C.Objects.Memory} {v : View}
 
 /-- Loading a temporary and immediately staging the same C value for
     a write preserves its bits, including signed and floating payloads. -/
-private theorem decoded_input (stored : Stored buf s 0 item) (width : buf.size = s.layout.size)
+theorem decoded_input (stored : Stored buf s 0 item) (width : buf.size = s.layout.size)
     (direct : ¬(tmp matches .field ..))
     (storage : C.Objects.Machine.numeric vars tmp = (ObjectC.stage s).map C.Objects.Machine.ctype)
     (seen : C.Objects.Machine.get vars cells tmp = some (C.Objects.Machine.decode vars tmp buf)) :
@@ -49,6 +49,27 @@ private theorem inside (e : j.Extent m v) (hit : k < j.count) : ¬j.index k ≥ 
 
 /-- A successful load has the same representation as the corresponding
     element of the original source, even in a shared allocation. -/
+theorem sourceRow (ok : ObjectC.Printable s) (plain : s.bytePlain)
+    (h : j.Fits m) (hit : k < j.count) (width : s.layout.size = j.width) :
+    ∃ data item, (j.prefix m k)[j.src.region]? = some data ∧
+      j.pos j.src+k*j.width+s.layout.size ≤ data.size ∧
+      Stored m[j.src.region]! s (j.pos j.src+k*j.width) item ∧
+      Stored (ObjectC.temporary mode s data (j.pos j.src+k*j.width) (fun _ => 0)) s 0 item := by
+  obtain ⟨data,at_,size,stable⟩ := source h hit
+  let pos := j.pos j.src+k*j.width
+  have fit : pos+s.layout.size ≤ data.size := by
+    simpa [width,size,pos,Nat.succ_mul,Nat.add_assoc] using room h.source hit
+  obtain ⟨item,decoded⟩ := Option.isSome_iff_exists.mp (plain_read ok.1 plain fit)
+  let buf := ObjectC.temporary mode s data pos (fun _ => 0)
+  have size_ : buf.size = s.layout.size := ObjectC.temporary_size
+  have stored : Stored buf s 0 item := representation ok.1 (by omega)
+    ((ObjectC.temporary_decode ok.1 fit).trans decoded)
+  refine ⟨data,item,at_,fit,?_,stored⟩
+  apply (representation ok.1 fit decoded).move ok.1
+  intro b part _ seen
+  have := part.inside
+  exact (stable b (by omega)).symm.trans seen
+
 theorem step_read (ok : ObjectC.Printable s) (plain : s.bytePlain)
     (h : j.Fits m) (hit : k < j.count) (width : s.layout.size = j.width)
     (idx : (env vars cells base).word g.index = some (j.index k))
@@ -62,17 +83,14 @@ theorem step_read (ok : ObjectC.Printable s) (plain : s.bytePlain)
         some ⟨yes,cells.set! t (some d),j.prefix m k⟩ ∧
       Stored m[j.src.region]! s (j.pos j.src+k*j.width) item ∧
       ObjectC.Incoming (env vars (cells.set! t (some d)) base) tmp s item := by
-  obtain ⟨data,at_,size,stable⟩ := source h hit
+  obtain ⟨data,item,at_,fit,original,stored⟩ := sourceRow (mode := mode) ok plain h hit width
   let pos := j.pos j.src+k*j.width
-  have fit : pos+s.layout.size ≤ data.size := by
-    simpa [width,size,pos,Nat.succ_mul,Nat.add_assoc] using room h.source hit
-  obtain ⟨item,decoded⟩ := Option.isSome_iff_exists.mp (plain_read ok.1 plain fit)
   let buf := ObjectC.temporary mode s data pos (fun _ => 0)
   have size_ : buf.size = s.layout.size := ObjectC.temporary_size
-  have stored : Stored buf s 0 item := representation ok.1 (by omega)
-    ((ObjectC.temporary_decode ok.1 fit).trans decoded)
+  change Stored buf s 0 item at stored
+  change pos+s.layout.size ≤ data.size at fit
   let d := C.Objects.Machine.decode vars tmp buf
-  refine ⟨d,item,?_,?_,decoded_input stored size_ direct storage ?_⟩
+  refine ⟨d,item,?_,original,decoded_input stored size_ direct storage ?_⟩
   · have good := ObjectC.checks_exec (from_ := 0) (src := buf) ok (by omega)
     rw [stored.decoded] at good
     have addr : (j.src.position (j.index k) s.layout.size).toNat = pos := by
@@ -83,10 +101,6 @@ theorem step_read (ok : ObjectC.Printable s) (plain : s.bytePlain)
     simp only [buf] at good
     simp [env,good,C.Objects.assign,C.Objects.Machine.publish,C.Objects.Machine.install,
       C.Objects.Machine.published,C.Objects.Machine.set,target,home,d,buf,guard]
-  · apply (representation ok.1 fit decoded).move ok.1
-    intro b part _ seen
-    have := part.inside
-    exact (stable b (by omega)).symm.trans seen
   · simp [C.Objects.Machine.get,target,home,d,Array.set!_eq_setIfInBounds]
 
 /-- A store of the decoded member pattern advances exactly one element.

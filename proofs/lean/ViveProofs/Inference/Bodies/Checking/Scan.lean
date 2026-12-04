@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Inference.Bodies.Checking.Terms
+import ViveProofs.Inference.Bodies.Checking.Replacement
 import ViveProofs.Inference.Bodies.Blocks.Sequence
 import ViveProofs.Inference.Discovery.Module
 
@@ -26,6 +26,7 @@ theorem step {lang : Language} (s : Blocks.Form allowed lang.calls.env a) (heads
   | binding val note =>
     exact Keeps.bind (Keeps.annotation note) fun hint =>
       Keeps.bind (probe_range val heads boolean_ hint false) fun v => Keeps.local_ _ v
+  | assignment _ v => exact replacing (probe_range v heads boolean_) _
   | transfer => exact Keeps.pure _
   | branch term _ _ y n =>
     have use_ := probe_range (old := old) term heads boolean_

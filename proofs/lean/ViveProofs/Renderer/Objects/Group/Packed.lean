@@ -19,20 +19,14 @@ theorem host (profile : C.ByteIO.Host) :
     packed profile vs c bytes t = packed C.Views.Packed.portable vs c bytes t := by
   simp only [packed,Views.Packed.reads profile,Views.Packed.writes profile]
 
-private theorem keep (edit : Interleaving.Confined range_ m m') : Keeps m m' := by
-  intro ctx base slots vals st
-  refine ⟨st.width,st.size,st.fits,?_⟩
-  intro i v hi hv
-  obtain ⟨u,at_,ok⟩ := st.has hi hv
-  refine ⟨u,at_,?_⟩
-  generalize ctx.kind i = kind at ok ⊢
-  cases ok with
-  | number val normalized => exact .number val normalized
-  | packed width val => exact .packed width val
-  | loan extent val => exact .loan extent val
-  | view live =>
-    exact .view ⟨⟨edit.valid live.resident.valid,by rw [edit.extent]; exact live.resident.extent⟩,
-      by rw [edit.extent]; exact live.span,live.alignment⟩
+private theorem keep (edit : Interleaving.Confined range_ m m')
+    (fixed : ∀ {i}, req.borrowed.contains i → m'.regions[i]? = m.regions[i]?) : Keeps req m m' := by
+  intro ctx base slots vals same st
+  subst req
+  apply st.preserved _ fixed
+  intro d w ro live
+  exact ⟨⟨edit.valid live.resident.valid,by rw [edit.extent]; exact live.resident.extent⟩,
+    by rw [edit.extent]; exact live.span,live.alignment,live.protectedRegion⟩
 
 private theorem resident (d : C.Objects.View) (live : Live ctx.alignments base m d 1)
     (same : ObjectC.logical d = v) : Renderer.Views.Encodes (ptr d) v ∧ Interleaving.valid m v := by
@@ -110,8 +104,15 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
     rw [RepeatedStores.run_store_field get read read_ room small] at ran
     cases ran
     have written := Renderer.Views.Packed.store (i := x) (skip := 0) (l := l) enc (.inr valid) room profile w
-    have stable : Keeps m (RepeatedStores.writeField v m x.toNat w l) := keep (Interleaving.field (word := w) v valid room)
-    exact ⟨_,by simp [packed,val,C.Views.Packed.arg,←act,rhs_,test_,fail,view,layout,skip,editable,written,next,guard],stable st,stable,.same⟩
+    have stable : Keeps ctx.alignments m (RepeatedStores.writeField v m x.toNat w l) := by
+      apply keep (Interleaving.field (word := w) v valid room)
+      intro i held
+      have ne : v.region ≠ i := by
+        intro eq
+        rw [←eq,←same] at held
+        exact Bool.noConfusion (live.protectedRegion.symm.trans held)
+      simp [RepeatedStores.writeField,ne]
+    exact ⟨_,by simp [packed,val,C.Views.Packed.arg,←act,rhs_,test_,fail,view,layout,skip,editable,written,next,guard],stable (_same := rfl) st,@stable,.same⟩
   · contradiction
 
 end ViveProofs.Renderer.Objects.Group

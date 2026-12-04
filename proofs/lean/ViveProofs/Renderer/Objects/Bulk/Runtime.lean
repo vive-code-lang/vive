@@ -29,7 +29,7 @@ private theorem apart (ok : C.Views.Helpers.Linked h)
   simp only [dst,src,Core.ByteRanges.View.loan,Vive.Memory.Span.disjoint,x,y,z,Copying.Disjoint]
   omega
 
-private theorem bounded (live : ObjectC.Machine.Live align base mem v j.width)
+private theorem bounded (live : ObjectC.Machine.Live align base mem v j.width readonly)
     (nonnull : 0 < v.length.toNat → 0 < pointer base v)
     (inside : j.stop.toNat ≤ v.length.toNat) (start : j.first.toNat < j.stop.toNat) :
     0 < j.address base v ∧ j.address base v + j.size ≤ 2^64 := by
@@ -43,7 +43,7 @@ private theorem bounded (live : ObjectC.Machine.Live align base mem v j.width)
     declined transfer the helper writes nothing and the caller falls through. -/
 theorem linked_gate (gate : C.Copying.RangeChecked header) (views : C.Views.Runtime.Checked clang header)
     (macros : C.Scalar.Helpers) (positive : 0 < j.width)
-    (src : ObjectC.Machine.Live align base mem j.src j.width)
+    (src : ObjectC.Machine.Live align base mem j.src j.width readonly)
     (dst : ObjectC.Machine.Live align base mem j.dst j.width)
     (source : 0 < j.src.length.toNat → 0 < pointer base j.src)
     (target : 0 < j.dst.length.toNat → 0 < pointer base j.dst) (heap : C.Copying.Bytes α) :

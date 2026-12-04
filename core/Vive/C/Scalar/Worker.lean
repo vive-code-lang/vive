@@ -91,19 +91,28 @@ def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String
     Option (Worker B) :=
   parseWorkerAs scalarDecls readBlock text expand
 
+private def physical (text : String) (expand : Tokens → Tokens) :=
+  readFunction scalarDecls physicalBody text expand
+
+def parseWorkerExpanded (text : String) (expand : Tokens → Tokens) :=
+  (physical text expand).map Control.normalized
+
 /-- Read the physical C labels and transfers, including infinite loops. -/
 def parsePhysical (text : String) : Option Worker :=
-  readFunction scalarDecls physicalBody text
+  physical text id
 
 /-- Project the physical graph to labels used by the source certificate.
     If projection fails, `Control.choose` selects the original graph. -/
 def parseWorker (text : String) := (parsePhysical text).map Control.normalized
 
-theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodup := by
+theorem uniqueExpanded (h : parseWorkerExpanded text expand = some w) : (w.vars.map Variable.name).Nodup := by
   obtain ⟨p,hit,rfl⟩ := Option.map_eq_some'.mp h
   rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
   obtain ⟨_,read,rfl⟩ := Option.map_eq_some'.mp hit
   exact (of_decide_eq_true (Option.filter_eq_some.mp read).2).1
+
+theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodup :=
+  uniqueExpanded (expand := id) h
 
 theorem bodyWith (read : readWith pre decls entries text expand lex = some row) :
     ∃ tokens start locals, lex text = some tokens ∧ beginning pre decls (expand tokens) = some start ∧

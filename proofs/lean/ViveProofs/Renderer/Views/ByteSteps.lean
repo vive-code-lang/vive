@@ -44,18 +44,18 @@ private theorem testedWrite {ok : Prop} [Decidable ok] {y : UInt64}
   · simpa [C.Views.enabled,ViewC.writeTest,omitSize rfl] using condition room_
   · simpa [C.Views.enabled,ViewC.writeTest,ByteAccess.Parsing.small] using condition (eval_and room_ width)
 
-private theorem refused {cond : Option C.Scalar.Expr} (h : Storage vars.length m s c) (failure : cond.isSome → t.failure = some (C.label no))
+private theorem refused {cond : Option C.Scalar.Expr} (h : Storage vars.length m s c homes) (failure : cond.isSome → t.failure = some (C.label no))
     (fail : C.Views.enabled (C.Views.lookup vars c) cond = some false) :
-    Follows (.byte cond t) vars m c yes no ⟨false,s,m⟩ := by
+    Follows (.byte cond t) vars m c yes no ⟨false,s,m⟩ homes := by
   have present : cond.isSome := by cases cond <;> simp [C.Views.enabled] at *
   refine ⟨_,?_,h,.refl⟩
   simp [Block.eval,C.Views.access,fail,failure present]
 
-theorem testedByte (h : Storage vars.length m s c) (source : ViewC.byteWith bounds size vars test t op)
+theorem testedByte (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.byteWith bounds size vars test t op)
     (success : t.success = C.label yes) (failure : test.isSome → t.failure = some (C.label no))
     (positioned : bounds = false → Positioned s op) (fits : size = false → Narrow s op)
     (ran : runOp policy s m op = .ok effect) :
-    Follows (.byte test t) vars m c yes no effect := by
+    Follows (.byte test t) vars m c yes no effect homes := by
   unfold ViewC.byteWith at source
   split at source
   · rename_i dst src index
@@ -106,10 +106,10 @@ theorem testedByte (h : Storage vars.length m s c) (source : ViewC.byteWith boun
       exact refused h failure (by simp [check,hit])
   · contradiction
 
-theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test t op)
+theorem byteSteps (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.byte vars test t op)
     (success : t.success = C.label yes) (failure : t.failure = some (C.label no))
     (ran : runOp policy s m op = .ok effect) :
-    Follows (.byte test t) vars m c yes no effect :=
+    Follows (.byte test t) vars m c yes no effect homes :=
   testedByte h source success (fun _ => failure) (by simp) (by simp) ran
 
 end ViveProofs.Renderer.Views

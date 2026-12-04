@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Headers.Codes
 import ViveProofs.CoreSyntax.Headers.Prefix.Interface
 
 /-! Header processing at one authored row. A code declaration
-    claims its rows through a standalone end. An interface claims
+    claims its rows through a standalone end. An interface or product claims
     the consecutive indented or comment-joined rows. A logical
     declaration records its header under the current scope. -/
 namespace ViveProofs.CoreSyntax.Headers
@@ -36,14 +36,14 @@ theorem boundary_eq (h : CursorAt text r.after) : boundary text r = endIndented 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   ∃ d, CodeRows (remaining text r.after) {header := ctx.line r} stop d ∧ ctx.codes s d = .ok (t,ds)
 
-def InterfaceGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
-  stop = boundary text r ∧ ctx.interface s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
+def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
+  stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
 
 def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   if ignored ctx r then t = s ∧ entry = .skip
   else if codeHead r then ∃ stop ds, CodeGroup text ctx r s t stop ds ∧ entry = .group stop ds
-  else if Vive.Surface.Frame.Interface.starts r.slice then
-    ∃ stop ds, InterfaceGroup text ctx r s t stop ds ∧ entry = .group stop ds
+  else if Vive.Source.Headers.indentedHead r.slice then
+    ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if logicalHead r.slice then Logical ctx r s t entry
   else ctx.ordinary s r = .ok t ∧ entry = .skip
 
@@ -60,7 +60,7 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
     · rintro ⟨stop,d,read,_,ds,decl,rfl,rfl⟩; exact ⟨stop,ds,⟨d,read,decl⟩,rfl⟩
     · rintro ⟨stop,ds,⟨d,read,decl⟩,rfl⟩; exact ⟨stop,d,read,_,ds,decl,rfl,rfl⟩
   split
-  · simp only [row.source,InterfaceGroup,boundary_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  · simp only [row.source,IndentedGroup,boundary_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
     · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
     · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
@@ -71,7 +71,7 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
 
 theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
     ¬ignored ctx r ∧ ((codeHead r ∧ CodeGroup text ctx r s t stop ds) ∨
-      (Vive.Surface.Frame.Interface.starts r.slice ∧ InterfaceGroup text ctx r s t stop ds)) := by
+      (Vive.Source.Headers.indentedHead r.slice ∧ IndentedGroup text ctx r s t stop ds)) := by
   unfold Plan at h
   split at h
   · cases h.2

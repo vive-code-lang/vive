@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Outputs
 import Vive.Core.Reference.Typing.Simple
 import Vive.Core.Reference.Typing.Projection
 
@@ -20,12 +21,7 @@ theorem lender_live (h : Reads g f (.returnOctets v root edit)) : Holds f root t
   · exact (h.2.1 (.read, root) List.mem_cons_self).1
   · exact (h.2.1 (.write, root) List.mem_cons_self).1
 
-theorem mutable_lender (h : Shape g (.returnOctets v root true)) : g.ty root = .buf .octet := by
-  have mutView := h.2.mp rfl
-  have src := h.1
-  rw [mutView] at src
-  unfold Ty.lendsOctets at src
-  split at src <;> first | contradiction | assumption
+theorem mutable_lender (h : Shape g (.returnOctets v root true)) : g.ty root = .buf .octet := Typing.mutable_lender h
 
 theorem container_distinct {g : Env} (kind : g.ty a = .buf (g.ty e) ∨ g.ty a = .slots (g.ty e)) : e ≠ a := by
   rintro rfl

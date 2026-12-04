@@ -63,7 +63,7 @@ theorem updated (st : Storage a.handler.params.length m args values) :
     simpa [answer,produce] using arity a
   have length : (a.handler.updated values r).size = a.handler.params.length := Array.size_ofFn
   refine ⟨len,length,?_⟩
-  intro i v present
+  intro i v present _
   obtain ⟨ix,elem⟩ := Array.getElem?_eq_some_iff.mp present
   have jx : i < (a.handler.updated values r).size := length.symm ▸ (len ▸ ix)
   have k : i < (ports q.decl).length := by simpa [answer,produce] using ix

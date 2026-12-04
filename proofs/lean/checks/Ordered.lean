@@ -7,8 +7,8 @@ open ViveProofs.Libraries.BTree
 private def queries := "
 import ../../std/btree_set.vive
 
-proc read in map:ref<BTreeMap<owner,owner>> set:ref<BTreeSet<owner>> needle:ref<owner> strict:word back:word ok = err =
-  locals pair:ref<KeyValue<owner,owner>> item:ref<owner>
+proc read in map:ref<BTreeMap<owner,owner>> set:ref<BTreeSet<owner>> needle:ref<owner> upper:ref<owner> strict:word back:word ok = err =
+  locals pair:ref<KeyValue<owner,owner>> item:ref<owner> cursor:BTreeReadCursor<owner,owner>@map copy:BTreeReadCursor<owner,owner>@map range:BTreeRange<owner,owner>@map another:BTreeRange<owner,owner>@map
   call btree_get_key_value<owner,owner> map needle pair ?
   drop pair
   call btree_get<owner,owner> map needle item ?
@@ -27,7 +27,39 @@ proc read in map:ref<BTreeMap<owner,owner>> set:ref<BTreeSet<owner>> needle:ref<
   drop item
   call btree_set_last<owner> set item ?
   drop item
+  call btree_read_empty<owner,owner> map cursor ?
+  drop cursor
+  call btree_read_start<owner,owner> map back cursor ?
+  drop cursor
+  call btree_read_from<owner,owner> map needle strict back cursor ?
+  call btree_read_try_clone<owner,owner> map cursor copy else dispose
+  drop copy
+  call btree_read_peek<owner,owner> map cursor pair else dispose
+  drop pair
+  call btree_read_next<owner,owner> map cursor pair else dispose
+  drop pair
+  drop cursor
+  call btree_range_all<owner,owner> map range ?
+  drop range
+  call btree_range_from<owner,owner> map needle strict range ?
+  drop range
+  call btree_range_to<owner,owner> map needle strict range ?
+  drop range
+  call btree_range<owner,owner> map needle strict upper back range ?
+  call btree_range_try_clone<owner,owner> map range another else close
+  drop another
+  call btree_range_next<owner,owner> map range pair else close
+  drop pair
+  call btree_range_next_back<owner,owner> map range pair else close
+  drop pair
+  drop range
   return ok
+  close:
+  drop range
+  return err
+  dispose:
+  drop cursor
+  return err
 end
 "
 
