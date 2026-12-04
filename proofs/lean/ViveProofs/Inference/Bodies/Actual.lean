@@ -25,7 +25,7 @@ theorem store (check : InContext a (typing a) (basis allowed)) (start : Context 
     ((basis allowed).captureType start slot) (check q i start slot) (fun _ _ _ first => stored_ok first.state.ready)
   exact h.congr (by simp [Rule.then,Rule.value,contextual,Required,typing,against,Basis.withType,basis,and_assoc])
 
-private theorem checking (eq : typeOf i q = .ok req z) (ok : Fits q.env req) :
+theorem argument_value (eq : typeOf i q = .ok req z) (ok : Fits q.env req) :
     Calls.argument a i mode (expression a (some i)) other q =
       (Calls.checkValue a req mode >>= fun _ => expression a (some i) >>= fun _ => stored a) z := by
   unfold Calls.argument
@@ -59,7 +59,7 @@ theorem argument (check : InContext a (typing a) (basis allowed)) (ctx : Context
       (Calls.argument a i mode (expression a (some i)) other q) := by
   obtain ⟨req,z,eq,step,preserve,_⟩ := typeOf_stable ctx.ready i
   have ok : Fits q.env req := same_type eq ▸ ordinary.fits ctx.ready
-  rw [checking eq ok]
+  rw [argument_value eq ok]
   have result := checked (mode := mode) check (ctx.after step) (Nat.lt_of_lt_of_le slot step.size)
     (show Fits z.env req from step.same.env.symm ▸ ok)
   change Defines _ _ ((basis allowed).withType z i) _ _ at result

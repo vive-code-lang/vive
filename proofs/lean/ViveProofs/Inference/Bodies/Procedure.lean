@@ -24,7 +24,7 @@ theorem sized (eq : args.size = f.params.size) : invoke t args f =
   | none => rfl
   | some pair => obtain ⟨⟨k,i,m⟩,s⟩ := pair; rfl
 
-private theorem mismatched (ne : args.size ≠ f.params.size) (q : Problem) :
+theorem mismatched (ne : args.size ≠ f.params.size) (q : Problem) :
     ∃ e z, invoke t args f q = .error e z := by
   unfold invoke Calls.procedure
   simp [Ne.symm ne]
@@ -78,8 +78,8 @@ theorem invokes {t : Token} {f : Signature} (ctx : Context allowed q) (found : q
   have h := (procedure_iff (lookup_contract found σ)).mp typed
   exact eq (by simpa [contract] using h.2.length)
 
-private theorem dispatch (start : Ready q) (head : Calls.Named (scope q) t (.procedure f)) (hint : Option Var) :
-    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧
+theorem invocation (start : Ready q) (head : Calls.Named (scope q) t (.procedure f)) (hint : Option Var) :
+    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧ z = {q with store := z.store} ∧
       expressionCore (.call t args) hint q = invoke t args f z := by
   rw [expressionCore]
   unfold Calls.generate
@@ -87,13 +87,13 @@ private theorem dispatch (start : Ready q) (head : Calls.Named (scope q) t (.pro
       (Calls.Scope.select ⟨q.env,q.binder?,q.templates,q.signatures⟩ ty? t).val = .procedure f := selected head ok
   cases hint with
   | none =>
-    refine ⟨q,Change.quiet start rfl rfl rfl,fun _ h => h,?_⟩
+    refine ⟨q,Change.quiet start rfl rfl rfl,fun _ h => h,rfl,?_⟩
     dsimp only [Bind.bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,pure,EStateM.pure]
     rw [choose none (by simp)]
     rfl
   | some i =>
     obtain ⟨ty,z,eq,step,model,ordinary⟩ := typeOf_stable start i
-    refine ⟨z,step,model,?_⟩
+    refine ⟨z,step,model,by cases eq; rfl,?_⟩
     dsimp only [Bind.bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get]
     simp only [eq,choose ty ordinary]
     rfl
@@ -102,7 +102,7 @@ theorem procedure_core (ctx : Context allowed q) (available : allowed t) (expect
     (recur : ∀ a ∈ args, InContext a (typing a) (basis allowed)) :
     Defines variableRead q (world q) (typing (.call t args) q.path) (expressionCore (.call t args) expected q) := by
   obtain ⟨f,target,params⟩ := ctx.calls t available
-  obtain ⟨z,step,preserve,run⟩ := dispatch (args := args) ctx.ready target expected
+  obtain ⟨z,step,preserve,_,run⟩ := invocation (args := args) ctx.ready target expected
   have found : z.signatures[t.text]? = some f := by rw [step.same.signatures]; exact target.2.2
   have done := invokes (ctx.after step) found (fun x hit => (params x hit).after step) recur
   rw [same_world step.same,step.same.path] at done
