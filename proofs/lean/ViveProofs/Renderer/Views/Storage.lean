@@ -12,6 +12,7 @@ open Vive Vive.Core Reference Interleaving
 open C.Views (Vars)
 
 inductive Holds (m : Reference.Memory) : Reference.Value → C.Views.Value → Prop where
+  | fp : Holds m (.fp p bits) (.word bits.toNat.toUInt64)
   | loan : Holds m (.reference (.word x)) (.loan home x)
   | word : Holds m (.word x) (.word x)
   | view (encoded : Encodes d v) (backed : Backed m v) : Holds m (.byteView v) (.view d)
@@ -80,6 +81,12 @@ theorem atWord (h : Storage n m s c homes) (held : s[i]? = some (some (.word x))
   cases eq
   exact c
 
+theorem atFP (h : Storage n m s c homes) (hit : s[i]? = some (some (.fp p bits))) :
+    c[i]? = some (some (.word bits.toNat.toUInt64)) := by
+  obtain ⟨_,cell,match_⟩ := h.paired hit (by intro _; simp)
+  cases match_
+  exact cell
+
 theorem word (h : Storage n m s c homes) (read : readArg s (.reg i) = .ok x)
     (visible : Present homes i := by trivial) : C.Views.readWord c i = some x := by
   obtain ⟨v,live,e⟩ := Result.bind_ok read
@@ -100,6 +107,7 @@ theorem length {len : Nat} (h : Storage n m s c homes) (read : readLength s i = 
   obtain ⟨_,c,eq⟩ := h.paired (Workers.live_cell live) (by intro w eq; subst value; contradiction)
   cases eq with
   | word => contradiction
+  | fp => contradiction
   | loan => contradiction
   | @view d v enc backed =>
     cases e
@@ -127,6 +135,7 @@ theorem inherit (h : Storage n m s c homes) : Storage n m s (C.Views.inherit c) 
   obtain ⟨u,held,align⟩ := h.paired got need
   refine ⟨u.inherit,by simp [C.Views.inherit,held],?_⟩
   cases align with
+  | fp => exact .fp
   | loan => exact .loan
   | word => exact .word
   | view enc back => exact .view enc back
@@ -149,6 +158,7 @@ theorem after (h : Storage n m s c homes) (edit : Confined range m m') : Storage
   obtain ⟨u,pos,cell⟩ := h.paired at_ need
   refine ⟨u,pos,?_⟩
   cases cell with
+  | fp => exact .fp
   | loan => exact .loan
   | word => exact .word
   | view enc bound => exact .view enc (bound.imp_right edit.valid)

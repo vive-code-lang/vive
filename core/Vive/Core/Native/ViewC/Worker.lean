@@ -6,6 +6,7 @@ import Vive.Core.Reference.WorkerExecution
 namespace Vive.Core.Native.ViewC
 
 def object : Ty → Option C.Views.Kind
+  | .fp _ => some .word
   | .ref .word => some .loan
   | ty => kind? ty
 

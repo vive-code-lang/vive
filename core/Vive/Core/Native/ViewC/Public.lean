@@ -27,7 +27,7 @@ def footprints (q : CheckedProc) (value : Bool) :=
 
 structure Public (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Export) where
   text : String
-  last : product.unit.definitions.getLast? = some text
+  last : C.Views.Public.lastDefinition product.unit.definitions = some text
   wrapper : Wrapper
   parsed : C.Views.Public.Parser.parse text = some wrapper
   named : wrapper.name = symbol
@@ -37,7 +37,7 @@ structure Public (q : CheckedProc) (symbol : String) (value : Bool) (product : C
 
 def inspect (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Export) :
     Result (Public q symbol value product) := do
-  match last : product.unit.definitions.getLast? with
+  match last : C.Views.Public.lastDefinition product.unit.definitions with
   | none => throw "missing C definition"
   | some text =>
     match parsed : C.Views.Public.Parser.parse text with
@@ -50,7 +50,7 @@ def inspect (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Expo
       else throw "different public input or result layout"
 
 def preflight (unit : C.Export) (a : Addresses) (helpers := C.Views.Helpers.specified) : Option Bool := do
-  let w ← C.Views.Public.Parser.parse (← unit.unit.definitions.getLast?)
+  let w ← C.Views.Public.Parser.parse (← C.Views.Public.lastDefinition unit.unit.definitions)
   return allowed a w.grouped w.tests helpers
 
 theorem Public.regions (v : Public q symbol value product) : footprints q value = some v.wrapper.regions := by
