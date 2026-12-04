@@ -1097,6 +1097,37 @@ publication. The ordinary and conversion-aware body checkers share
 the proof of occurrence collection and the decision for each
 constant-admissible chart.
 
+### Intervals admitted by a numeric package definition
+
+`Bodies.Rigid.checkScheme_iff` characterizes `Elaboration.checkScheme`
+for a single public definition with a valid numeric package header and a
+body in `Rigid.Profile`. Preparation assigns the written type to every
+parameter and the result. The numeric positions share one rigid nominal
+type, and the fixed positions retain their declared types. The lexical
+body judgment uses that single signature and begins with empty locals.
+It gathers every operand demand and conversion suggestion. Applying the
+suggestions that are active across the possible typings must leave exactly
+one demand list and one report of site types, call targets, local types,
+stored values and signature. Some legal interval must permit all those
+demands and the constant evaluations at the reported sites.
+
+`Rigid.checked` proves that for one principal report and every legal
+interval, the returned requirement admits the interval exactly when this
+source judgment does. `Rigid.Judgment.unique` identifies the reports
+across different admissible intervals. `Rigid.archive_domains` applies
+the same criterion to the definition recovered by `Interface.fromApi`.
+`Rigid.archive_replacement` identifies numeric requirement implication
+with inclusion between the two sets of source-admitted legal intervals.
+
+The body profile uses `Blocks.Forms` on the rigid substitution. Calls
+select the binder conversion, and local annotations satisfy
+`Blocks.OrdinaryNote`. Expressions cover names, literals, Boolean
+terms, the `NumericOperator` arithmetic, order and bitwise operations,
+logical and equality predicates, and conversions. Statements cover
+bindings, replacement, returns, branches, loops, counts and transfers.
+The separate `Package.Intervals` correspondence over solved annotations
+and operation constraints covers the broader package expression syntax.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1357,6 +1388,19 @@ to checking the gathered logical group, given in-bounds indices.
 [Physical names](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Outputs.lean) ·
 [Parameter labels](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Primary.lean) ·
 [Shared positions](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Positions.lean)
+
+For ordinary programs, `Representation.source_program` derives
+positive word widths from the actual filesystem load, parsed
+nonempty declarations, and well-founded field dependencies.
+`Contracts.carrier_bounds` then proves that each check has the
+requested edge, representable interval endpoints, and a position
+inside the carrier. Its enclosing tags occur in strictly
+increasing order before that position. `Allocation.placed_checked`
+uses those facts to prove structural acceptance on the gathered
+words whenever the output has the declared carrier width.
+[Source widths](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Positive.lean) ·
+[Contract bounds](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Bounds.lean) ·
+[Physical checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Checked.lean)
 
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on

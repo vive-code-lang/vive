@@ -53,4 +53,31 @@ def Scope.enter (scope : Scope) (defs : Definitions) (w : World) (right : Bool)
   let child ← defs.bindArgs arm.call.symbol {w with nextBank := after} captured.args captured.banks base seen
   return ({scope with pair := claimed},child)
 
+def Scope.rightInput (defs : Definitions) (scope : Scope) (w : World) (c : Captured) :=
+  let arm := scope.site.right
+  let r := reservation arm.start scope.pair w.nextBank
+  let local_ := if scope.site.channel then scope.parent.seen else {}
+  defs.bindArgs arm.call.symbol {w with nextBank := r.2.2} c.args c.banks r.1 local_
+
+theorem Scope.captured_right {scope : Scope} (h : scope.enter defs w true peer = some (next,a)) (captured : scope.right = some c) :
+    rightInput defs scope w c = some a := by
+  have seen : localFor scope true peer = some (if scope.site.channel then scope.parent.seen else {}) := by
+    cases yes : scope.site.channel <;> simp [localFor,yes,Scope.parallel,captured]
+  unfold Scope.enter at h
+  simp only [captured,if_true,seen,bind,Option.bind,pure] at h
+  unfold rightInput
+  dsimp only
+  generalize reservation scope.site.right.start scope.pair w.nextBank = plan at *
+  rcases plan with ⟨base,pair,after⟩
+  dsimp only at *
+  cases base
+  · obtain ⟨child,ok,paired⟩ := Option.bind_eq_some.mp h
+    cases Option.some.inj paired
+    exact ok
+  · obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+    obtain ⟨child,ok,paired⟩ := Option.bind_eq_some.mp h
+    cases Option.some.inj paired
+    exact ok
+
 end Vive.C.Service.Body.Scheduling

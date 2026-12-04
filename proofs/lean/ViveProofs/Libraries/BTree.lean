@@ -80,6 +80,18 @@ tree’s size. Otherwise two ordered cursors merge the streams.
 widths, refusals and reverse-order release of the acquired paths.
 Both input sets are retained on every outcome.
 
+The same two-tree model covers union, intersection, difference
+and symmetric difference. `Algebra.Create.Public.worker` gives
+the chosen cursor's allocation receipts and exact initial set.
+`Algebra.selected` runs the selected next worker through exhaustion.
+It enumerates original residents in strictly ascending order, once
+per equivalence class, including skewed searches and endpoint-only
+overlap. `Algebra.Hint.worker` returns bounds enclosing the number
+of remaining keys. Their natural values fit when the sum of the two
+original sizes fits a word. `Algebra.Clone.worker` preserves the
+original and produces an independent cursor with the same remaining
+set and bounds. Refusal of its second grant retires the first path.
+
 `Into.certify` checks the selected ownership and capacity operations.
 `Vacancy.Init.worker` gives the reserve size, checked node capacity,
 three allocation decisions, precise rollback and the valid empty

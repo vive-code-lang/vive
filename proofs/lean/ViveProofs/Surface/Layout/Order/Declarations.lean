@@ -49,7 +49,7 @@ private theorem entries {f : TypeEnv → α → TypeEnv} {p : α → Prop}
   | nil => simp
   | cons x xs ih => rw [List.foldl_cons,ih,single];simp [or_assoc]
 
-private def Includes (k : Kind) (n : String) (g : Group) := ∃ v ∈ g.values, key k v = some n
+def Includes (k : Kind) (n : String) (g : Group) := ∃ v ∈ g.values, key k v = some n
 
 private theorem announced (kind n e g) :
     stored kind (Environment.Declarations.announce e g) n ↔ stored kind e n ∨ Includes kind n g :=
@@ -61,7 +61,7 @@ private theorem filled (kind n e g) :
   rw [entries (fun s v => set_ kind s v n),entries (fun s v => word kind s v n)]
   cases kind <;> simp [Includes]
 
-private theorem origin : (∃ g ∈ groups us, Includes kind n g) ↔ Origin kind us n := by
+theorem group_origin : (∃ g ∈ groups us, Includes kind n g) ↔ Origin kind us n := by
   constructor
   · rintro ⟨g,gu,v,mem,found⟩
     obtain ⟨u,here,rfl⟩ := List.mem_map.mp gu
@@ -74,7 +74,7 @@ private theorem origin : (∃ g ∈ groups us, Includes kind n g) ↔ Origin kin
 
 theorem supplied_keys (mode n) :
     stored mode (populate imports (groups units)) n ↔ stored mode imports n ∨ Origin mode units n := by
-  rw [populate,entries (filled mode n),entries (announced mode n),←origin]
+  rw [populate,entries (filled mode n),entries (announced mode n),←group_origin]
   cases mode <;> simp [stored,erase,or_assoc]
 
 private theorem typed (tag : (value d).bind (key mode) = some n) :
