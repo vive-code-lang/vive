@@ -124,7 +124,8 @@ structure Written (headers : List String) (decl : Declaration) where
   parsed : read body = some decl
 
 private theorem collected (got : d ∈ collect xs n) :
-    ∃ body before after_, xs = before ++ Group.lines body ++ after_ ∧ read body = some d := by
+    ∃ body before after_, xs = before ++ Group.lines body ++ after_ ∧
+      before.foldl (fun k line => level line k) n = 0 ∧ group (body.lines ++ after_) = some (body,after_) ∧ read body = some d := by
   induction xs generalizing n with
   | nil => cases got
   | cons h xs ih =>
@@ -132,14 +133,25 @@ private theorem collected (got : d ∈ collect xs n) :
     rcases got with got | more
     · split at got <;> try contradiction
       obtain ⟨⟨g,rest⟩,parsed,found⟩ := Option.bind_eq_some.mp (Option.mem_toList.mp got)
-      exact ⟨g,[],rest,group_spec parsed,found⟩
+      have parts := group_spec parsed
+      exact ⟨g,[],rest,parts,by assumption,by rwa [←parts],found⟩
     · obtain ⟨g,b,a,eq,found⟩ := ih more
       exact ⟨g,h::b,a,by simp [eq],found⟩
 
+/-- Every declaration, including a later declaration of the same
+    name, has one contiguous group at preprocessor depth zero in
+    an original header. The stored lines contain both assertion
+    sections and the C branch determines the registered geometry. -/
+theorem occurrence (got : d ∈ registry headers) :
+    ∃ s : Written headers d, s.before.foldl (fun n line => level line n) 0 = 0 ∧
+      group (s.body.lines ++ s.after_) = some (s.body,s.after_) := by
+  obtain ⟨text,src,hit⟩ := List.mem_flatMap.mp got
+  obtain ⟨g,b,a,eq,level_,scanned,found⟩ := collected hit
+  exact ⟨⟨text,src,g,b,a,eq,found⟩,level_,scanned⟩
+
 theorem written (got : lookup (registry headers) name = some d) : Nonempty (Written headers d) := by
-  obtain ⟨text,src,hit⟩ := List.mem_flatMap.mp (List.mem_of_find?_eq_some got)
-  obtain ⟨g,b,a,eq,found⟩ := collected hit
-  exact ⟨⟨text,src,g,b,a,eq,found⟩⟩
+  obtain ⟨s,_⟩ := occurrence (headers := headers) (List.mem_of_find?_eq_some got)
+  exact ⟨s⟩
 
 theorem Written.typedef (g : Written headers d) :
     ∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.body.typedef) = some ts ∧
