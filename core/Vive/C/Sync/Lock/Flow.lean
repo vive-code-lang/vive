@@ -69,8 +69,8 @@ def refused := v.allocation ++ [Event.mk (.create v.full) .refused] ++ v.release
 def update (wait before after_ : W) : List (Event W) :=
   [⟨.lock v.id wait,.buffer v.full⟩,⟨.take v.full,.item v.empty before⟩,
    ⟨.put v.empty after_,.buffer v.full⟩,⟨.unlock v.id v.full,.ack⟩]
-def busy (wait : W) := Event.mk (.lock v.id wait) .refused
-def stale := Event.mk (.close v.id) .refused
+def busy (wait : W) : Event W := Event.mk (.lock v.id wait) .refused
+def stale : Event W := Event.mk (.close v.id) .refused
 def try_ (second : Bool) := if second then v.update v.zero v.edited v.changed else [v.busy v.zero]
 def edits (second : Bool) := v.update v.one v.initial v.edited ++ v.try_ second ++ [⟨.release v.id,.ack⟩]
 def retirement (second : Bool) := Event.mk (.close v.id) (.buffer v.full) :: v.release (v.result second)

@@ -32,13 +32,13 @@ private def method (vs : Vars) (dst : Nat) (x : Vive.Core.IR.Arg) (ts : Tokens) 
     return (Operation.within dst ⟨x,stop,some dest⟩,ts)
   | _ => none
 
-private def request (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
+private def request (item : String) (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
   let .name "if" :: .symbol "(" :: .name helper :: ts := ts | none
   guard (helper.startsWith "vv_buffer_")
   let (p,ts) ← place (← consume "(&" ts)
   let (x,ts) ← word vs ts
   let (ctor,ts) ← method vs (← vs.id? p) x ts helper
-  let ts ← consume ", sizeof(uint64_t)))" ts
+  let ts ← consume (", sizeof(" ++ item ++ ")))") ts
   let (y,ts) ← jump ts
   let (n,ts) ← jump ts
   return (ctor y n,ts)
@@ -55,8 +55,8 @@ private def drop (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
   let p := if call.arg.pointer then call.arg.place else .deref call.arg.place
   return (.drop (← vs.id? p) call.target next,ts)
 
-def operation (vs : Vars) (ts : Tokens) (storage : Body.CType := .object "vv_buffer") :=
-  (request vs ts <|> capacity vs ts <|> exchange vs ts <|> transfer vs ts <|> drop vs ts).filter
+def operation (vs : Vars) (ts : Tokens) (storage : Body.CType := .object "vv_buffer") (item : String := "uint64_t") :=
+  (request item vs ts <|> capacity vs ts <|> exchange vs ts <|> transfer vs ts item <|> drop vs ts).filter
     (fun (op,_) => vs.type? op.vector == some storage)
 
 end Vive.C.Mapped.Vectors.Parser
