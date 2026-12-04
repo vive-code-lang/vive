@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Text.Pipeline
+import ViveProofs.Packages.Codec.Memo.Pipeline
 
 open Vive.Compiler.Package
 open ViveProofs.Packages.Codec.Text
@@ -25,3 +26,22 @@ run_cmd
   let changed := {r with bodies := {b with code := #[.fault]} :: bs}
   if (Files.inspectPlan request inputs (Files.lines (changed::rs))).isOk then
     throwError "accepted a different worker with the same package header"
+
+-- Restore the library from the two-line memo and its previous body store.
+-- A stale worker with the right name must fail the omission check.
+open ViveProofs.Packages.Codec in
+run_cmd
+  let r : AdmissionRequest := {
+    identity := "wire", directory := "../../core/tests/integration/packages/wire",
+    sources := ["lib.vive"], reuseBodies := some true}
+  let cold ← admitSources r.toSourceRequest [] []
+  let prior := Memo.publication cold.product {} true
+  let saved ← IO.ofExcept (Memo.certify cold.product.cache (Memo.lines prior).toArray)
+  let warm ← admitSources r.toSourceRequest [] saved.contents.previous.toList
+  let rows := Memo.publication warm.product saved.contents true
+  let name :: _ := Memo.omissions rows | throwError "expected a cached wire body"
+  unless Memo.reusable cold.product.image rows do throwError "wire package lost a retained body"
+  let alter : Member → Member := fun m =>
+    if m.signature.name == name then {m with body := m.body.map fun b => {b with code := #[.fault]}} else m
+  let changed := {cold.product.image with members := cold.product.image.members.map alter}
+  if Memo.reusable changed rows then throwError "accepted a stale cached body under {name}"
