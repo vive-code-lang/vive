@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Parser.Loops
+import Vive.C.Resources.Registry
 
 namespace Vive.C.Mapped.Body.Parser
 open Scalar (Tokens)
@@ -51,9 +52,15 @@ private def included (types : Products) (v : Variable) :=
   | .product n k => decide ((n,k) ∈ types.entries)
   | _ => true
 
+private def linked (registry : Thunk Resources.Registry) : Block → Bool
+  | .owner (.vector (.drop _ target _)) =>
+    decide (registry.get.plan "vv_buffer" target = some (.store .buffer none .done))
+  | _ => true
+
 def parse (text : String) (types : Products := {}) :=
   (read text types).filter (fun w =>
-    valid w && (w.vars.all (included types) && decide (Scalar.WordHelper.Linked types.declarations w.helpers)))
+    let registry := Thunk.mk fun _ => Resources.read types.declarations
+    (valid w && w.blocks.all (linked registry ∘ Prod.snd)) && (w.vars.all (included types) && decide (Scalar.WordHelper.Linked types.declarations w.helpers)))
 
 theorem references (parsed : parse input_ types = some w) :
     ∃ ts, Scalar.Lexer.functionTokens input_ = some ts ∧ w.helpers = Scalar.WordHelper.references ts := by
@@ -70,6 +77,14 @@ theorem references (parsed : parse input_ types = some w) :
 private theorem checks (parsed : parse raw types = some w) :
     w.vars.all (included types) ∧ Scalar.WordHelper.Linked types.declarations w.helpers := by
   simpa only [Bool.and_eq_true,decide_eq_true_eq] using (Bool.and_eq_true_iff.mp (Option.filter_eq_some.mp parsed).2).2
+
+theorem vector_drop (parsed : parse input_ (products ds) = some w)
+    (call : (pc,Block.owner (.vector (.drop src target next))) ∈ w.blocks) :
+    (Resources.read ds).plan "vv_buffer" target = some (.store .buffer none .done) := by
+  have ok := (Option.filter_eq_some.mp parsed).2
+  have links := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).2
+  have hit := List.all_eq_true.mp links _ call
+  exact of_decide_eq_true hit
 
 theorem declaration_used (parsed : parse input_ (products ds) = some w)
     (used : v ∈ w.vars) (ty : v.ty = .product name k) :
