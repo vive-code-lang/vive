@@ -387,6 +387,13 @@ instruction grammar on each source-spellable direct row of that initial
 worker. The profile keeps value copies and per-line rewrites out of the
 selected worker while allowing these in its sibling procedures.
 
+`StorageOp.Original.fromSource` and `Original.fromFiles` give a complete
+`storage-proc` derivation for a procedure satisfying `Original.Rows` on
+its original text and `Original.Parameters` on its typed formals. The
+source interval includes the header, each blank or directly executable
+row, optional attached labels, newlines and the closing `end`. The
+profile excludes leading directives and rows requiring expansion.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers

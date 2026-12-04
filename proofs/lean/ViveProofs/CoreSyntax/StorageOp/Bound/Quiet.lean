@@ -17,7 +17,7 @@ private theorem idle_list {f : α → Result α} (xs : List α) (h : ∀ x ∈ x
     rw [List.mapM_cons,h x (.head _),ih (fun _ m => h _ (.tail _ m))]
     rfl
 
-theorem idle_rows {f : Line → Result Line} {rows out : Array Line}
+theorem idle_rows {f : α → Result α} {rows out : Array α}
     (run : rows.mapM f = .ok out) (same : ∀ ln ∈ rows, f ln = .ok ln) : out = rows := by
   have e := Array.toList_mapM (f := f) (xs := rows)
   rw [run,idle_list _ (fun _ m => same _ (Array.mem_toList.mp m))] at e
