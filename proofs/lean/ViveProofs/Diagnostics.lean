@@ -2,8 +2,7 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
-import ViveProofs.Packages.Loader.Checked
-import ViveProofs.Packages.Loader.Files
+import ViveProofs.Diagnostics.Editor.Projects.Client
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -148,6 +147,14 @@ including rows recovered after a lexical failure.
 callable’s own site. Forwarding parameters use generated ordinals.
 `Origins.forward` and `Origins.frame_signature` characterize the sites
 introduced by those transformations.
+
+`Editor.Projects.project_definition` identifies the source of a typed
+local definition across a configured project’s actual request history.
+Its `Source` recovers the listed manifest, checked package, worker,
+parsed logical unit and exact live text. `Admissible.refresh` maintains
+the provenance of installed and retained images. `Built.files_read`
+accounts for each canonical path, overlay or disk read, and reuse of
+a previously parsed document with that path and text.
 
 `Packages.Loader.admitted_product` recovers the compiler admission
 of a source package from its actual filesystem loader. `Loader.loaded`
