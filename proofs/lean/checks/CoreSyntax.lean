@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Source
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -52,6 +53,13 @@ run_cmd
   let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
   let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
   if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"
+  for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
+               "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do
+    unless decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) do
+      throwError "missing typed call '{call}'"
+  for call in ["call visit input [ pos , n ] ?", "ranges.call visit xs 0 a b else fail"] do
+    if decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) then
+      throwError "accepted malformed typed call '{call}'"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   let modules ← IO.ofExcept destination.modules
   let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2
