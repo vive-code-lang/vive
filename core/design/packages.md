@@ -682,6 +682,25 @@ its owner. After an edit, even one that refuses, read the current
 `buffer.reserve` preserves the old allocation. Earlier edits in the
 same call remain visible.
 
+For a few independent arrays, the host can own one typed buffer per
+array and lend each directly. Use a slot store when Vive needs to
+keep a private record together and expose only selected fields.
+
+### Link independent clients of a static archive
+
+Exports that share a handle type also share a disposer and an object
+file. This includes shared references. An export that accepts two
+handle types connects their groups. When one client links a member
+of a group, it can also pull in another member's callback symbols.
+
+For independent stores with different providers, give each resident
+record its own nominal type. If each client is an ELF shared library
+and keeps the Vive symbols private, another option is to compile the
+archive with `-fPIC -ffunction-sections -fdata-sections`. Link each
+client with `-Wl,--exclude-libs,libexample.a -Wl,--gc-sections` using
+the archive's filename. This lets the linker discard unused wrappers
+and hides the archive's symbols from other libraries.
+
 ### Forward a store from an inline entry
 
 Put a short decision in the header and keep the code that uses a

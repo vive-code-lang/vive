@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a37a906baced4eec7b3cb42b84fb185558153ed9",
+  "reviewed_commit": "2b62be390e1e064bda39f1236b70d0432863b2c3",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -5534,6 +5534,12 @@
     },
     {
       "path": "core/Vive/Core/KeyLower/Provenance.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/HostABI/State.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/HostABI/Adapters.lean"
     },
     {
       "path": "core/Vive/Core/Native/HostABI/Publication.lean"
@@ -18676,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 and VC-017 for retained stores in inline calls, shared disposer identity, placement of private workers and fixed-size argument checks. Calls with dynamic extents retain their shared endpoints."
+  "review_reason": "Reviewed VC-005, VC-012, VC-013 and VC-017 for typed buffer loans, nested resident edits, native method modes, owner bindings and shared results on both ordinary exits and faults."
 }
