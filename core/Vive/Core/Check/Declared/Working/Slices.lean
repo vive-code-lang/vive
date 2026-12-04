@@ -93,7 +93,7 @@ private theorem group_registered (run : lowerProc records scope ids edits n pair
     exact optional _ _ _ (Initial.plain rfl rfl) (Initial.plain rfl rfl)
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : All false p.procs) : All true q.procs := by
-  exact generation done (fun d hit => (input d hit).promote) (fun made => Initial.plain made.1 made.2.1)
+  exact generation done (fun d hit => (input d hit).promote) (fun made => Initial.plain made.values made.staged)
     (fun _ _ run => edit run) (fun mem run => group_registered run (input _ mem))
 
 end Vive.Core.Check.Working
