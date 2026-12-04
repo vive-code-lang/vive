@@ -18,35 +18,35 @@ open Core
 open Runtime.Service (RunOptions)
 open C.Service (Response Report Finished)
 open C.Service.Body.Scheduling (Recurrent Prompt Resolved Quiet matching execution)
-variable {c : Product p trusted opts}
+variable {c : Product p trusted opts} {model : Backend}
 
 namespace Certificate
-variable (cert : Certificate c) {cfg : RunOptions} {ticks : Nat → Nat}
+variable (cert : Certificate c model) {cfg : RunOptions} {ticks : Nat → Nat}
 
-theorem resolves (src : Worker.source c.graph cfg = .ok answer) :
-    Resolved (translation c.unit) cfg cert.body answer cert.budget := by
+theorem resolves (src : Worker.source c.graph cfg model.observe = .ok answer) :
+    Resolved model.defs cfg cert.body answer cert.budget := by
   obtain ⟨_,same,ok⟩ := cert.works cfg
   cases Except.ok.inj (same.symm.trans src)
   exact ok
 
 /-- A finite worker return agrees with the public source response
     even for a selector that could starve a different computation. -/
-theorem completed (got : (actual (order ticks) c.unit).worker cfg cert.body.input n = some worker) :
-    ∃ done, cert.body.finish worker = .ok done ∧ Worker.Public (run c.graph cfg) (some done.answer) := by
+theorem completed (got : (order ticks model.defs).worker cfg cert.body.input n = some worker) :
+    ∃ done, cert.body.finish worker = .ok done ∧ Worker.Public (run c.graph cfg) (some done.answer) model.observe := by
   obtain ⟨_,src,ready⟩ := cert.works cfg
   obtain ⟨done,issued,rfl⟩ := ready.completed got
   exact ⟨done,issued,public src⟩
 
 def execute (ticks : Nat → Nat) (environment : Bool) (cfg : RunOptions) (n : Nat) :=
-  cert.body.execute true environment (implementation (actual (order ticks) c.unit) cfg n)
+  cert.body.execute true environment (implementation (order ticks model.defs) cfg n)
 
-theorem emits (fair : Recurrent ticks) (expected : Worker.source c.graph cfg = .ok (some answer))
+theorem emits (fair : Recurrent ticks) (expected : Worker.source c.graph cfg model.observe = .ok (some answer))
     (env : cert.body.environment = false ∨ environment = true) :
     ∃ d, (Prompt ticks → d ≤ cert.budget) ∧ ∀ n ≥ d, cert.execute ticks environment cfg n = .ok answer := by
   obtain ⟨d,w,done,bound,ret,eq,all⟩ := (cert.resolves expected).completes fair
   refine ⟨d,bound,fun n enough => ?_⟩
-  have worker : (actual (order ticks) c.unit).worker cfg cert.body.input n = some w := all n enough
-  have value : implementation (actual (order ticks) c.unit) cfg n cert.body.input = .ok w := by
+  have worker : (order ticks model.defs).worker cfg cert.body.input n = some w := all n enough
+  have value : implementation (order ticks model.defs) cfg n cert.body.input = .ok w := by
     rw [implementation,worker]
     rfl
   exact (cert.body.ran env value).trans (by simp [ret,Except.map,eq])
@@ -54,7 +54,7 @@ theorem emits (fair : Recurrent ticks) (expected : Worker.source c.graph cfg = .
 theorem reported (fair : Recurrent ticks) (text_ : run c.graph cfg = .ok text)
     (env : cert.body.environment = false ∨ environment = true) :
     ∃ report d, Report.decode text = .ok report ∧ (Prompt ticks → d ≤ cert.budget) ∧
-      ∀ n ≥ d, cert.execute ticks environment cfg n = .ok (Response.ordinary true report) := by
+      ∀ n ≥ d, cert.execute ticks environment cfg n = .ok (Response.ordinary model.observe report) := by
   obtain ⟨x,src,_⟩ := cert.works cfg
   have want := public src
   cases x with
@@ -68,18 +68,18 @@ theorem reported (fair : Recurrent ticks) (text_ : run c.graph cfg = .ok text)
 theorem fault (fair : Recurrent ticks) (terminal : Wrapper.completed c.graph cfg = some info)
     (why : info.text = .error msg) (env : cert.body.environment = false ∨ environment = true) :
     ∃ d, (Prompt ticks → d ≤ cert.budget) ∧ ∀ n ≥ d, cert.execute ticks environment cfg n = .ok .failure := by
-  have src : Worker.source c.graph cfg = .ok (some .failure) := by
+  have src : Worker.source c.graph cfg model.observe = .ok (some .failure) := by
     simp [Worker.complete terminal,why,Wrapper.expected,Except.map]
   exact cert.emits fair src env
 
-theorem pending (src : Worker.source c.graph cfg = .ok none) :
+theorem pending (src : Worker.source c.graph cfg model.observe = .ok none) :
     run c.graph cfg = .error diagnostic ∧
-      ∀ ticks n, (actual (order ticks) c.unit).worker cfg cert.body.input n = none := by
+      ∀ ticks n, (order ticks model.defs).worker cfg cert.body.input n = none := by
   exact ⟨public src, (cert.resolves src).pending⟩
 
-theorem stranded (src : Worker.source c.graph cfg = .ok none) (fair : Recurrent ticks) :
-    ∃ d s, (Prompt ticks → d ≤ cert.budget) ∧ Quiet (translation c.unit) cfg true s ∧ s.1.stopped = false ∧
-      ∀ k, d ≤ k → execution (translation c.unit) cfg cert.body ticks k = some s :=
+theorem stranded (src : Worker.source c.graph cfg model.observe = .ok none) (fair : Recurrent ticks) :
+    ∃ d s, (Prompt ticks → d ≤ cert.budget) ∧ Quiet model.defs cfg true s ∧ s.1.stopped = false ∧
+      ∀ k, d ≤ k → execution model.defs cfg cert.body ticks k = some s :=
   (cert.resolves src).stranded fair
 
 theorem invocation (fair : Recurrent ticks) (route : flags? p args = some flags)
@@ -87,7 +87,7 @@ theorem invocation (fair : Recurrent ticks) (route : flags? p args = some flags)
     (env : cert.body.environment = false ∨ environment = true) (text_ : Vive.Compiler.reference p args = .ok text) :
     Vive.Compiler.executable p observe policy trusted opts = .ok c.unit ∧ cert.text ∈ c.unit.definitions ∧
       ∃ report d, Report.decode text = .ok report ∧ (Prompt ticks → d ≤ cert.budget) ∧
-        ∀ n ≥ d, cert.execute ticks environment cfg n = .ok (Response.ordinary true report) := by
+        ∀ n ≥ d, cert.execute ticks environment cfg n = .ok (Response.ordinary model.observe report) := by
   rw [c.reference route,parsed_] at text_
   exact ⟨c.executable use_,cert.toImage.definition,cert.reported fair ((c.reports cfg).trans text_) env⟩
 
