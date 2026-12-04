@@ -56,7 +56,7 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
   simp [CallFrame.row, formal, CallFrame.slot, found]
 
 private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
-    (expected : Option String) (hints : Bindings := []) : Read CallFrame := do
+    (expected : Option String) (declared : List String) (hints : Bindings := []) : Read CallFrame := do
   let callee ← instanceFor sig inputs (outs.getD []) expected hints
   let calls := (← read).calls
   let storage := fun (f : Source.Formal) =>
@@ -67,9 +67,15 @@ private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List De
     (callee.successResults.zip places).mapM fun (f, d) => do
       return (f.name, ← d.allocate (storage f).ty)
   let vacants := callee.frame.formals.filter (!·.live)
+  let shapes := (← read).source.environment.shapes
   let fresh ← vacants.mapM fun f => do
     let place := storage f
-    let dst := if place.direct then (destinations.bind (·.lookup f.name)) else none
+    let env ← get
+    let dst := (destinations.bind (·.lookup f.name)).filter fun n => place.direct ||
+      (callee.successResults.length == 1 && !env.pastLabel &&
+       env.scope.loop.isNone && env.scope.retry.isNone &&
+       (declared.contains n || env.newlyDeclared.contains n) &&
+       env.types[n]?.any (calls.inlineResult shapes place.ty))
     return (f.name, ← result dst place.ty)
   return ⟨callee, inputs, fresh, destinations⟩
 
@@ -173,8 +179,9 @@ def Callee.symbol (callee : Callee) (ctx : Context) :=
 
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) := do
+  let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given
-  let frame ← prepare callee.signature supplied.val.row dest expected
+  let frame ← prepare callee.signature supplied.val.row dest expected declared
   let span ← frame.invoke callee.target supplied.val.inputs
   let results ← frame.accepted callee.target.toSite
   unless results.names = callee.signature.successResults.map (·.name) ∧
@@ -220,6 +227,7 @@ def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) : Program :=
 
 private def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) : Read (List String) := do
+  let declared := (← get).newlyDeclared
   let args := (← callee.evaluate given true).val
   let paths := EditCall.paths args
   match first : paths.head? with
@@ -230,7 +238,7 @@ private def Callee.resident (callee : Callee) (given : List Input) (dest : Optio
     let some element := (← typeOf owner).bind ctx.calls.residentType? | throw "missing resident type"
     let hints ← paths.mapM fun (key,p) => do
       return (key,← liftM (args.scope.shapes.project element p.selectors.flatten))
-    let frame ← prepare callee.signature args.row dest expected hints
+    let frame ← prepare callee.signature args.row dest expected declared hints
     let c := frame.signature
     unless c.logical && c.failureResults.isEmpty && c.successResults.all (!·.live) &&
         c.inputs.all (fun f => c.mode f != .take && ((paths.lookup f.name).isNone || c.mode f == .edit)) &&

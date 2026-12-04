@@ -66,6 +66,15 @@ nested call selects this form. A window of a place such as
 Use `invoke` to forward a physical frame
 including result places. [Examples](../core/tests/integration/source_forms/frame_places.py)
 
+For a generic constructor, give the result type once. With the
+[owned map](../core/std/owned_hash_map.vive), for example, write
+`let table:HashMap<word,word> = map_init(0)?`. If the arguments
+determine the result type, you can write `table := make_table(n)?`.
+When a newly declared local receives a single owned aggregate, the
+call can construct it in that local. Splitting the declaration and
+assignment or using a type alias preserves this choice. You still
+have to return, move or drop the owner on every exit that holds it.
+
 Use a named input group such as `..Sample` in a procedure header. At
 the call, write `..` on its own. The callee’s expanded signature supplies
 the names between any explicit arguments. In

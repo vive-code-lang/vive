@@ -15,7 +15,7 @@ namespace Collection
 
 def Mask (hidden : Std.HashSet Nat) (f : Nat → Prop) := ∀ i, hidden.contains i ↔ f i
 
-def Selects (lines : Array String) (i : Nat) := Directive.Selection lines[i]!.toList []
+def Selects (lines : Array String) (i : Nat) := Directive.Selection lines[i]!.toList [] ∧ StaticBlock.byName lines[i]! = false
 
 def Kind (row : String) (stmt : Bool) := stmt = true ↔ Directive.Starts row.toList "fragment"
 
@@ -38,24 +38,24 @@ inductive Visit (path : String) (lines : Array String) (mask : Nat → Prop) (s 
 theorem Visit.run {hidden : Std.HashSet Nat} (h : Visit path lines mask s es t) (live : s.pos < lines.size) (ok : Mask hidden mask) :
     visit path lines hidden s = .ok t := by
   classical
-  simp only [visit,pure_bind,ok (s.pos+1),Directive.selection_row,Directive.defines_row]
+  simp only [visit,pure_bind,Bool.and_eq_true,Bool.not_eq_true',ok (s.pos+1),Directive.selection_row,Directive.defines_row]
   cases h with
   | hidden yes => rw [if_pos yes]; rfl
   | selected show_ take_ block mode =>
-    rw [if_neg show_,if_pos (show Directive.Selection _ _ from take_),(Block.read_iff live).mpr block]
+    rw [if_neg show_,if_pos (show Directive.Selection _ _ ∧ _ from take_),(Block.read_iff live).mpr block]
     simp only [bind,Except.bind,pure,Except.pure,(Mode.change_table block).mpr mode]
   | named show_ no define_ kind pub =>
-    rw [if_neg show_,if_neg (show ¬Directive.Selection _ _ from no),if_pos define_,kind_iff.mpr kind]
+    rw [if_neg show_,if_neg (show ¬(Directive.Selection _ _ ∧ _) from no),if_pos define_,kind_iff.mpr kind]
     exact pub.run
   | other show_ no plain mode =>
-    rw [if_neg show_,if_neg (show ¬Directive.Selection _ _ from no),if_neg plain,Mode.change_row.mpr mode]; rfl
+    rw [if_neg show_,if_neg (show ¬(Directive.Selection _ _ ∧ _) from no),if_neg plain,Mode.change_row.mpr mode]; rfl
 
 theorem visit_iff (live : s.pos < lines.size) (ok : Mask hidden mask) :
     visit path lines hidden s = .ok t ↔ ∃ es, Visit path lines mask s es t := by
   refine ⟨?_,fun ⟨_,h⟩ => h.run live ok⟩
   intro got
   classical
-  simp only [visit,pure_bind,ok (s.pos+1),Directive.selection_row,Directive.defines_row] at got
+  simp only [visit,pure_bind,Bool.and_eq_true,Bool.not_eq_true',ok (s.pos+1),Directive.selection_row,Directive.defines_row] at got
   split at got
   next ignored => cases got; exact ⟨_,.hidden ignored⟩
   next visible =>

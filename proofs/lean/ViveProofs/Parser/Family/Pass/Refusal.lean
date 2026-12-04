@@ -26,6 +26,12 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : D
   match route mask lines s.pos with
   | .lookup => expand path lines s.pos = .error msg
   | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output.rows s.books = .error msg
+  | .iteration =>
+      s.books.advance path s.output.rows = .error msg ∨ ∃ books, s.books.advance path s.output.rows = .ok books ∧
+        let read := Vive.Surface.Frame.CodeProjection.select books.codes path (original n row) {}
+        read = .error msg ∨ ∃ f, read = .ok f ∧ (Vive.Surface.Frame.FamilyBody.read path lines n = .error msg ∨
+          ∃ b, Body lines n b ∧ Vive.Surface.Frame.FamilyOutput.instances path fs (masked mask) ⟨f,b⟩ {}
+            {arithmetic:=s.output.arithmetic} = .error msg)
   | .selection => StaticBlock.read path lines s.pos = .error msg ∨
       ∃ b, Block path lines s.pos b ∧ dispatch path fs (masked mask) b s.output = .error msg
   | .instance_ => application path row n fs = .error msg ∨
@@ -36,7 +42,7 @@ theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.siz
     visit path lines hidden fs s = .error msg ↔ Problem path lines mask fs s msg := by
   simp only [Problem,visit,route_eq ok]
   cases route mask lines s.pos <;>
-    simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,pure,Except.pure]
+    simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,Body.read_iff,pure,Except.pure]
 
 def Failed (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies)
     (s : State) (msg : String) :=

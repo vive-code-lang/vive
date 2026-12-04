@@ -293,6 +293,17 @@ static codes Tokens lookup token_key
   static for member in Index
     member Index::{member}
 end
+arithmetic wrapping
+static for (member,n) in Tokens
+  arithmetic checked
+  private fn token_{member}() -> value:word = n
+fn next_token tag:word -> value:word
+  next = tag + 1
+  static for member in Tokens
+    if next == Tokens::{member}
+      return token_{member}()?
+  fail
+arithmetic checked
 record Counts cells:array<word,Kind.len> derive copy forget
 type Size = EntrySize
 family Select(operation)
@@ -325,6 +336,8 @@ fn reported() -> value:word
   high = Limit_b[Limit::Low]
   guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
+  guard next_token(18446744073709551615)? == 0
+  guard next_token(1)? == 2
   guard token_key("Black")? == 0
   guard index_key("ink")? == 0
   guard Index_group[0] == 3 && Index_id[0] == 1

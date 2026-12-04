@@ -99,6 +99,13 @@ def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
 
+/-- Aliases may name the same inline result. Compare anchored types by
+    their full spelling since storageType? removes the borrow origin. -/
+def inlineResult (s : Callables) (shapes : RecordShapes) (ty dst : String) : Bool :=
+  (s.storageType? ty).any fun t =>
+    shapes.inlineMove t && (ty == dst ||
+      (!ty.contains '@' && !dst.contains '@' && s.storageType? dst == some t))
+
 structure ResultPlace where
   ty : String
   direct : Bool

@@ -28,6 +28,11 @@ theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (
     rw [at_]; dsimp only
     rw [Declared.application_iff.mpr call]
     simp only [bind,Except.bind,made]; rfl
+  | iteration at_ index family body made =>
+    rw [at_]; dsimp only
+    unfold copy at family
+    simp only [index,Projection.selected_iff.mpr family,Body.read_iff.mpr body,bind,Except.bind,masked_eq ok,Composed.built_iff.mpr made]
+    rfl
   | selection at_ block plain emit state =>
     have made := Output.selected_iff.mpr ⟨_,emit,state⟩
     rw [at_]; dsimp only
@@ -69,6 +74,14 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     obtain ⟨rs,plan,flow⟩ := Output.named_iff.mp emit
     cases end_
     exact ⟨_,.instance_ at_ (Declared.application_iff.mp call) plan flow⟩
+  case iteration =>
+    obtain ⟨books,index,h⟩ := bind_ok h
+    obtain ⟨f,family,h⟩ := bind_ok h
+    obtain ⟨body,read,h⟩ := bind_ok h
+    obtain ⟨buf,made,eq⟩ := bind_ok h
+    cases eq
+    rw [masked_eq ok] at made
+    exact ⟨_,.iteration at_ index (Projection.selected_iff.mp family) (Body.read_iff.mp read) (Composed.built_iff.mp made)⟩
   case selection =>
     obtain ⟨u,call,pass⟩ := bind_ok h
     obtain ⟨buf,emit,end_⟩ := bind_ok pass

@@ -101,6 +101,8 @@ structure State where
   nested : Bool := false
   reserved : Std.HashSet String := {}
   assignmentTargets : Option (Std.HashSet String) := none
+  newlyDeclared : List String := []
+  pastLabel : Bool := false
   loopTargets : List (String × String) := []
   failureLabel : String := ""
   recoveryLabel : Option (String × Nat) := none
@@ -206,7 +208,7 @@ private def append (site : Site) (content : Source.Instruction) : Compile Unit :
     if let some closure := (← get).localCalls[call.target]? then
       let actuals := call.binding.operands.getD [] ++ closure.actuals.map Prod.fst
       content := .invoke {call with target := closure.target, binding := {call.binding with operands := some actuals}}
-  modify fun s => {s with lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
+  modify fun s => {s with newlyDeclared := [], lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
 
 def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do
   let mut next := edge
@@ -252,6 +254,7 @@ def declare (name : Token) (ty : String) : Compile String := do
   let n ← if st.nested || st.types.contains name.text then fresh else pure name.text
   localSlot n ty
   modify fun s => {s with
+    newlyDeclared := n :: s.newlyDeclared
     bindings := s.bindings.insert name.text n
     scope := s.scope.insert name.text
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text}}
@@ -295,6 +298,7 @@ def bindLocal (n : Token) (ty : String) : Compile String := do
   unless (← get).cursor.hasPlace n.text do
     localSlot dst ty
     modify fun s => {s with
+      newlyDeclared := dst :: s.newlyDeclared
       scope := if s.nested then s.scope else s.scope.insert n.text
       cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text}}
   return dst

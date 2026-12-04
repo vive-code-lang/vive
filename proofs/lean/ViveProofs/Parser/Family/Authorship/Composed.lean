@@ -17,8 +17,9 @@ open Composed (line Task Piece Child)
 def Captured (src : String) (body : FamilyBody) :=
   Padded body ∧ ∀ j, (live : j < body.rows.size) → ∃ raw, Field src (line body j) raw ∧ raw.length = body.rows[j].length
 
-private theorem region (read : Block path lines i b) (input : Input src lines) : Captured src b.body := by
-  obtain ⟨_,_,_,part⟩ := read
+private theorem region (part : Body lines first body) (input : Input src lines) : Captured src body := by
+  have := part.1
+  subst first
   refine ⟨fun _ live => Assembly.aligned part live,?_⟩
   intro j live
   obtain ⟨raw,pos,len⟩ := part.authored input live
@@ -67,7 +68,7 @@ private theorem trace (h : Composed.Trace path fs mask task prior rows)
   | nest live _ child _ _ _ inner rest =>
     exact ((inner (source.nested live child)).append (marks home (source.site live) _ _)).append (rest source)
 
-theorem composed (h : Composed.Plan path fs mask b prior rows) (parent : Block path lines i b)
+theorem composed (h : Composed.Plan path fs mask b prior rows) (parent : Body lines i b.body)
     (input : Input text lines) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows :=
   trace h (region parent input) defs home
 

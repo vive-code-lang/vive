@@ -13,6 +13,7 @@ structure RecordShape where
   scalarAlias : Option Core.Ty := none
   indexed : Option (String × String) := none
   anchored : Bool := false
+  forget : Bool := false
   deriving Inhabited
 
 /-- A file's own and directly imported declarations take precedence.
@@ -85,6 +86,16 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
     let (kind,elem) ← shape.indexed
     return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
 
+/-- Only inline products, variants and arrays have transfers that can grow
+    with the result type. A store descriptor has fixed size. -/
+def RecordShapes.inlineMove (shapes : RecordShapes) (ty : Core.Ty) : Bool :=
+  (ty matches .named .. | .array ..) && !forgettable ty
+where
+  forgettable : Core.Ty → Bool
+    | .named name _ => (shapes.lookup? name).any (·.forget)
+    | .array _ elem => forgettable elem
+    | t => t.isScalar || (t matches .host _)
+
 def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
   if let ["type",lhs,"=",rhs] := words then
@@ -103,16 +114,17 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
   let members := Source.recordMembers fields
   let tokens := members.fields
   let anchored := members.anchor.isSome
+  let forget := kind == "host" || members.derives.contains "forget"
   if kind == "variant" then
     let mut cases := {}
     for row in Core.Syntax.Variants.alternatives (if tokens.head? == some "=" then tokens.drop 1 else tokens) do
       let tag :: payload := row | return shapes
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
-    return shapes.insert name {parameters := params, fields := [], alternatives := cases, anchored}
+    return shapes.insert name {parameters := params, fields := [], alternatives := cases, anchored, forget}
   let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
-  return shapes.insert name {parameters := params, fields := fs, hostName, anchored}
+  return shapes.insert name {parameters := params, fields := fs, hostName, anchored, forget}
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=

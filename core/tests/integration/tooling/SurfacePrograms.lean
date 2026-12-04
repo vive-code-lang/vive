@@ -676,6 +676,21 @@ fn local_result val x -> result
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
 private def framedCalls : IO Unit := do
+  for binding in ["let cells:Batch =", "let cells:Store =", "let cells spare:Batch\n  cells =", "cells :="] do
+    let (files,p) ← unit ("record Batch rows:buffer<word>
+type Store = Batch
+private fn make(n:word) -> store:Batch
+  let rows:buffer<word>
+  buffer.init rows n ?
+  store = Batch(move rows)
+fn run(n:word) -> count:word
+  " ++ binding ++ " make(n)?
+  count = cells.rows.len
+  drop cells")
+    let q ← IO.ofExcept (p.procedure "run")
+    let some (.step (.call _ _ [_,dst] []) ..) := (q.code[0]? : Option Instr) | throw (IO.userError "missing call")
+    unless q.decl.slots[dst]!.name == "cells" do throw (IO.userError "staged a vacant owner")
+    framedEdits (fileCatalog files p) p [("run","n","0")]
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
   framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),

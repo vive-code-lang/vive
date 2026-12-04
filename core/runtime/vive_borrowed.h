@@ -41,4 +41,44 @@ public:
 };
 
 }
+
+namespace vive::detail {
+struct bound_access {
+  template<class Site>
+  static auto const& frame(const Site& site) noexcept { return site.frame_; }
+};
+}
+
+namespace vive::borrowed {
+namespace detail {
+
+template<class T> struct watched { T value; };
+
+template<class T> T&& argument(T&& arg) noexcept { return std::forward<T>(arg); }
+template<class T> T argument(watched<T> arg) noexcept { return arg.value; }
+
+template<class U> using operand = decltype(detail::argument(std::declval<U>()));
+template<class U, class T> concept bindable =
+    std::is_convertible_v<operand<U&>, T> &&
+    (std::is_pointer_v<T> || std::ranges::borrowed_range<operand<U>>);
+
+template<class T, class Saved> bool changed(const T&, const Saved&) noexcept { return false; }
+
+template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) noexcept {
+  if constexpr (std::is_pointer_v<T>)
+    return arg.value != saved;
+  else
+    return arg.value.size() != saved.len || static_cast<const void*>(arg.value.data()) != saved.data;
+}
+}
+
+// Compare the current address and extent to the ones saved by bind.
+template<class T> requires (std::is_pointer_v<std::remove_cvref_t<T>> || std::ranges::borrowed_range<T>)
+auto watch(T&& input) {
+  if constexpr (std::is_pointer_v<std::remove_cvref_t<T>>)
+    return detail::watched{input};
+  else
+    return detail::watched{std::span{std::forward<T>(input)}};
+}
+}
 #endif

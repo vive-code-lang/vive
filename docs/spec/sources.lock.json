@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "03f06a4d85037dba0bfcee9e1849f252949d3f54",
+  "reviewed_commit": "9cfd692ef736ea0d05fda693a90dde1c476def72",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed the VC-013 owner reader against the zero-filled payload request in the C runtime and checked the grouped proof imports."
+  "review_reason": "Reviewed deferred C++ range conversion. Fixed loans are described at bind time. Watched operands still compare their address and extent before dispatch."
 }

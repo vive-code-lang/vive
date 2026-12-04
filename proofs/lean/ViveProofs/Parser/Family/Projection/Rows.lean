@@ -23,6 +23,13 @@ private theorem selected (h : select codes path row env = .ok f) : Selected code
   obtain ⟨t,read,eof,_⟩ := end_check.mp done
   exact ⟨ts,t,scan,header_iff.mp read,eof⟩
 
+theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path row env f := by
+  refine ⟨selected,?_⟩
+  rintro ⟨ts,t,scan,header_,eof⟩
+  have done := end_check.mpr ⟨t,header_iff.mpr header_,eof,rfl⟩
+  simp only [select,scan,bind,Except.bind,done]
+  rfl
+
 mutual
   /-- Nesting extends the bindings only within the indented body. -/
   inductive Rows (codes : Codes) (path : String) :

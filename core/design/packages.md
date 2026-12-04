@@ -223,15 +223,37 @@ immutable byte spelling. In `static for field in [low, high]`, the call
 order. Only the second argument reads the field value. The spelling must
 name a visible field even when the record comes from an archive.
 
-Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
+### Generate declarations and calls from the same rows
 
-```text
+Write the member list once. A declaration loop can specialize a worker
+for each member. A loop inside a procedure can generate the matching
+calls from that same list.
+
+```vive
+codes Color
+  Red Green Blue
+end
+
 static for name in Color
-  if tag == Color::name
-    return shade_{name}(sample)?
+  private fn shade_{name}(sample:word) -> rgb:word = (sample & 255) << (8 * Color::{name})
+
+fn shade(tag sample:word) -> rgb:word
+  static for name in Color
+    if tag == Color::name
+      return shade_{name}(sample)?
+  fail
 ```
 
-The first row selects `shade_Red` for `Color::Red`. Use braces for part of a name, as in `Color::Dark{name}`. A nested row can also take a qualified code from an outer row. Use a list such as `[Red, Blue]` for a subset. Top-level static loops require a list.
+For `Green`, the worker shifts the low eight bits of the sample left by
+eight. Both loops expand in declaration order. A literal list such as
+`[Red, Blue]` selects a subset. Use braces to insert part of a name,
+as in `Color::Dark{name}`.
+
+The top-level loop reads a family defined earlier in the same file.
+It can use a derived family, bind its columns as a tuple, and generate
+declarations with their own arithmetic mode. After the loop, the
+original mode resumes. A loop inside a procedure also sees imported
+families. See [tuple iteration](#attach-attributes-to-named-codes).
 
 The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Three byte probes select a range of names for binary search. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
@@ -731,6 +753,31 @@ It refuses calls after a failed bind, after a reset, or at a different
 address. Give each concurrent invocation its own frame and exclusive
 access to its writable storage. If the ranges change often, use
 `call_site` or the ordinary entry.
+
+### Watch the arguments that can change
+
+When most addresses are stable, `vive::borrowed::call_bound` can do
+both steps. Pass the original arguments in order. Wrap each pointer or
+range that can change in `watch`. The first call binds every address.
+A changed watched address or count triggers a full bind before the
+worker runs. Failure to bind returns `false` without calling the worker.
+
+```cpp
+namespace v = vive::borrowed;
+vive::bound_call<&vive_copy_byte> copy;
+uint64_t value;
+for (auto input : packets) {
+    if (!v::call_bound(copy, dst, v::watch(input), &key, &value)) return false;
+}
+```
+
+Here `packets` supplies live spans. **Every unmarked pointer and range
+must remain fixed** while the frame is bound. The contents may change.
+Pass a fixed container directly. The adapter reads its address and size
+only when binding. C++ still evaluates argument expressions on each call.
+Each invocation reads the new by-value arguments. Use this C++20 adapter
+with `VIVE_CPP_SPANS`. Reset the frame before switching which arguments
+you watch or ending the lifetime of the fixed storage.
 
 Lean proves [why shrinking ranges preserves separation](../Vive/Core/ByteRanges/AddressWord.lean)
 and [where each requested entry encloses the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)

@@ -14,9 +14,12 @@ def Parameter.c : Parameter → List String
   | .single ty name | .pointer ty name => [ty ++ name]
   | .range t i _ => [s!"{t} *p{i}", s!"size_t n{i}"]
 
+private def spanType (ty : String) (bytes : Bool) :=
+  (if bytes then "detail::bytes" else "std::span") ++ s!"<{ty}>"
+
 private def Parameter.cpp : Parameter → String
   | .single ty name | .pointer ty name => ty ++ name
-  | .range t i bytes => (if bytes then "detail::bytes" else "std::span") ++ s!"<{t}> p{i}"
+  | .range t i bytes => spanType t bytes ++ s!" p{i}"
 
 private def Parameter.args : Parameter → List String
   | .single _ name | .pointer _ name => [name]
@@ -26,7 +29,8 @@ inductive Form where
   | ordinary | site | bound
   deriving BEq
 
-def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (form : Form) :=
+def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (form : Form)
+    (extra : List String := []) :=
   let formals := params.map Parameter.cpp
   let (guardName,name,target,formals) := match form with
     | .bound =>
@@ -35,13 +39,13 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
       ("VV_SITE_SPANS_" ++ symbol, "call", "site", s!"::vive::call_site<&::{symbol}> &site" :: formals)
     | .ordinary =>
       ((if embedded then "VV_INLINE_SPANS_" else "VV_SPANS_") ++ symbol, symbol, "::" ++ symbol, formals)
-  String.intercalate "\n" [
+  String.intercalate "\n" ([
     s!"#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L && !defined({guardName})",
     "#define " ++ guardName, "extern \"C++\" {", "#include \"vive_borrowed.h\"",
     "namespace vive::borrowed {",
     "VV_BORROWED_INLINE " ++ ret ++ " " ++ name ++ "(" ++ cParameters formals ++ ") {",
     "  return " ++ target ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.args) ++ ");",
-    "}","} }","#endif",""]
+    "}"] ++ extra ++ ["} }","#endif",""])
 
 private def Parameter.raw : Parameter → List String
   | .single _ n | .pointer _ n => [n]
@@ -51,6 +55,7 @@ private def Parameter.raw : Parameter → List String
     A range lives in the frame as the same descriptor the worker accepts. -/
 structure BoundFrame where
   symbol : String
+  abi : List Parameter
   fixed : List Parameter
   values : List Parameter
   fields : List String
@@ -62,7 +67,7 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
   let fields := fixed.map fun
     | .range _ i _ => (s!"{descriptor i} x{i}", s!"x{i}")
     | .pointer ty n | .single ty n => (ty ++ n, n)
-  { symbol, fixed, values,
+  { symbol, abi, fixed, values,
     fields := fields.map fun (decl,_) => decl ++ ";",
     save := fields.map fun (_,n) => s!"  frame->{n} = {n};",
     load := fixed.filterMap fun
@@ -84,19 +89,42 @@ def runSignature (b : BoundFrame) :=
   "bool vv_run_" ++ b.symbol ++ "(" ++
     cParameters (("const struct " ++ b.tag ++ " *frame") :: b.values.flatMap Parameter.c) ++ ")"
 
+/-- Keep the caller's range types until the frame needs binding. Only watched
+    inputs need a descriptor on the path that reuses the frame. -/
+private def watched (b : BoundFrame) : List String :=
+  let param : Parameter → String
+    | .single ty n => ty ++ n
+    | .pointer ty n => s!"detail::bindable<{ty}> auto&& {n}"
+    | .range t i bytes => s!"detail::bindable<{spanType t bytes}> auto&& p{i}"
+  let fixed := b.fixed.map fun
+    | .range _ i _ => (s!"p{i}", s!"x{i}")
+    | .pointer _ n | .single _ n => (n, n)
+  let change := fixed.map fun (name, field) => s!"detail::changed({name}, frame.{field})"
+  let bindings := "site" :: fixed.map fun (name, _) => s!"detail::argument({name})"
+  let args := s!"::vive::bound_call<&::{b.symbol}> &site" :: b.abi.map param
+  let stale := "frame.owner != reinterpret_cast<uintptr_t>(&frame)" :: change
+  [ "VV_BORROWED_INLINE bool call_bound(" ++ cParameters args ++ ") {",
+    "  const auto& frame = ::vive::detail::bound_access::frame(site);",
+    "  if (" ++ String.intercalate " || " stale ++ ") {",
+    "    if (!::vive::borrowed::bind(" ++ String.intercalate ", " bindings ++ ")) return false;",
+    "  }",
+    "  return site(" ++ String.intercalate ", " (b.values.flatMap Parameter.raw) ++ ");",
+    "}" ]
+
 def header (b : BoundFrame) :=
   let method := fun (name symbol : String) (params : List Parameter) =>
     "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ") noexcept {\n" ++
     "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
-  let ranges := if b.fixed.any (· matches .range ..) then borrowed b.symbol "bool" b.fixed false .bound else ""
+  let ranges := borrowed b.symbol "bool" b.fixed false .bound b.watched
   String.intercalate "\n" [
     s!"#if defined(__cplusplus) && !defined(VV_BOUND_CALL_{b.symbol})",
     s!"#define VV_BOUND_CALL_{b.symbol}", "#include \"vive_core.h\"",
     "extern \"C++\" { namespace vive {",
     "template<auto Entry> class bound_call;",
-    "namespace detail {", b.storage, "extern \"C\" " ++ b.bindSignature ++ ";",
+    "namespace detail { struct bound_access;", b.storage, "extern \"C\" " ++ b.bindSignature ++ ";",
     "extern \"C\" " ++ b.runSignature ++ ";", "}",
     "template<> class bound_call<&" ++ b.symbol ++ "> {",
+    "    friend struct detail::bound_access;",
     "    detail::" ++ b.tag ++ " frame_{};",
     "public:", "    void reset() noexcept { frame_.owner = 0; }",
     method "bind" ("vv_bind_" ++ b.symbol) b.fixed,

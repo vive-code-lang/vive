@@ -34,6 +34,36 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_result_lifetimes(work):
+    fn = export(work, """places: word
+record Item value:word
+type Result = Item
+private fn fetch(x) -> item:Item ! item
+  item = Item(x +% 1)
+  guard x != 0
+fn caller(x) -> a b c
+  on fail goto failed
+  let value:Result = fetch(x)?
+  a = value.value
+  seen = 0
+  again:
+  drop value
+  value = fetch(x -% seen)?
+  seen = seen +% 1
+  if seen < 3 goto again
+  b = value.value
+  drop value
+  return a, b, 1
+  failed:
+  a = value.value
+  drop value
+  return a, 0, 0
+""", [WORD])
+    assert observe(fn, 0) == (1, 0, 0)
+    assert observe(fn, 1) == (1, 0, 0)
+    assert observe(fn, 7) == (8, 6, 1)
+
+
 def check_input_groups(work):
     source = """places: word
 static for rank in [0, 1]
@@ -224,6 +254,8 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
 
 
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        check_result_lifetimes(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_scalar_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

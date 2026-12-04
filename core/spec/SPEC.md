@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.369 / contract 382.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `03f06a4d85037dba0bfcee9e1849f252949d3f54`.
+> **Paired edition 0.1-draft.370 / contract 383.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `9cfd692ef736ea0d05fda693a90dde1c476def72`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2144,6 +2144,8 @@ Under `[native]`, `call_sites = ["vive_append_pair"]` requests a C++17 `vive::ca
 
 A [bound call](../design/packages.md#bind-stable-storage-once) retains the input and result addresses and flat range descriptors of a status export. Binding validates the ranges once. The caller must keep those addresses and extents valid and bind again after a storage change. Invocation takes only the by-value inputs and checks current values, handle state and faults. A failed bind or reset invalidates the frame. Invocation at a different frame address requires a new bind. The worker, cancellation scope and publication rules are shared with the ordinary entry.
 
+With `VIVE_CPP_SPANS`, the C++20 [`vive::borrowed::call_bound` adapter](../design/packages.md#watch-the-arguments-that-can-change) accepts all inputs and outputs in their original order. Mark each pointer or range that can change with `vive::borrowed::watch`. An unbound frame or a change to any marked address or count causes full validation and binding. A failed bind skips the worker. All unmarked storage must stay fixed until reset. By-value inputs always come from the current invocation.
+
 A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get block entries index ?` supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a `const vv_bytes *` and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. An explicitly granted assembly leaf can consume the descriptor pointer and count. [Segmented inputs](../tests/integration/native_assembly/segments.vive) · [Native and inline clients](../tests/integration/packages/check.py)
 
 #### Reading a host record
@@ -3416,10 +3418,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/03f06a4d85037dba0bfcee9e1849f252949d3f54/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/9cfd692ef736ea0d05fda693a90dde1c476def72/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 03f06a4d85037dba0bfcee9e1849f252949d3f54:core/Vive/Core/Check.lean
+git show 9cfd692ef736ea0d05fda693a90dde1c476def72:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

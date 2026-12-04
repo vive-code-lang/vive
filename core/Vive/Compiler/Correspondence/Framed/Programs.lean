@@ -103,6 +103,8 @@ structure Scope where
 
 structure Environment where
   scope : Scope := {}
+  newlyDeclared : List String := []
+  pastLabel : Bool := false
   implicitPlaces : Std.HashSet String := {}
   types : Std.HashMap String String := {}
   labelCount : Nat := 0
@@ -192,7 +194,8 @@ def introduce (key ty : String) : Read String := do
   let place ← if !env.scope.inner && !env.types.contains key then slot key ty else temporary ty
   modify fun e =>
     let bound := e.scope.names.bindings.insert key place
-    {e with scope := {e.scope with names := {e.scope.names with bindings := bound},
+    {e with newlyDeclared := place :: e.newlyDeclared,
+            scope := {e.scope with names := {e.scope.names with bindings := bound},
                                    declared := e.scope.declared.insert key}}
   return place
 
@@ -200,7 +203,7 @@ def ensure (key ty : String) : Read String := do
   let dst ← name key
   request dst .edit
   if (← get).types.contains dst then return dst
-  modify fun st => {st with implicitPlaces := st.implicitPlaces.insert key}
+  modify fun st => {st with newlyDeclared := dst :: st.newlyDeclared, implicitPlaces := st.implicitPlaces.insert key}
   slot dst ty
 
 def inferOutput (key ty : String) : Read String := do
@@ -214,7 +217,9 @@ def label : Read String := do
   return s!"(edge {n})"
 
 def append (site : Site) (command : Command) : Read Unit :=
-  modify fun s => {s with program := {s.program with commands := s.program.commands.push (site, command)}}
+  modify fun s => {s with
+    newlyDeclared := if command matches .label _ then s.newlyDeclared else []
+    program := {s.program with commands := s.program.commands.push (site, command)}}
 
 def mark (s : Site) (l : String) := append s (.label l)
 def goto (s : Site) (l : String) := append s (.goto l)
