@@ -88,7 +88,7 @@ private theorem first_ (x : Current) :
   rw [v,UInt8.toNat_toUInt64]; rfl
 
 set_option maxRecDepth 2048 in
-private theorem mark (b : UInt8) : b.toUInt64 &&& 192 = 128 ↔ continuation b.toNat :=
+theorem mark (b : UInt8) : b.toUInt64 &&& 192 = 128 ↔ continuation b.toNat :=
   Bytes.Lanes.byByte (P := fun v => v.toUInt64 &&& 192 = 128 ↔ continuation v.toNat) (by decide +kernel) b
 
 private theorem cont (x : Current) (i) : truth x (eq (shifted i &&& 192) 128) ↔ continuation (x.f i).toNat := by

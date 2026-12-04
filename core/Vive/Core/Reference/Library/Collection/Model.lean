@@ -27,6 +27,7 @@ inductive Question where
   | has (s : Source) (i : Scalar)
   | range (s : Source) (i n : Scalar)
   | fits (s : Source) (i n : Scalar)
+  | field (i : Scalar) (l : ByteLayout) (size : Scalar)
   | empty (s : Source)
   | opens (w : Region)
   | writable (w : FieldWrite)
@@ -37,6 +38,7 @@ def Question.test (r : Input) : Question → Bool
   | .cmp op a b => op.eval (evaluate r a) (evaluate r b)
   | .has s i => (s.get r (index r i)).isSome
   | .range s i n => Store.inside (r.store s) (index r i) (index r n)
+  | .field i l n => decide (index r i + l.bytes ≤ index r n)
   | .fits s i n => decide (index r i + index r n ≤ s.len r)
   | .empty s => decide (s.len r = 0)
   | .opens w => (w.borrow r).isSome
