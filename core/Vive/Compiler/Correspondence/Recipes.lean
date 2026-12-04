@@ -96,7 +96,7 @@ def plan (i : ProcInstance) (raw : Package.Body) (pc : Nat) (ins : Instr) : Plan
 def action (k : Recipe) (src : Inputs) (linked : Checked) (named : Names)
     (i : ProcInstance) (raw : Package.Body) (pc : Nat) (ins : Instr) : Option Action :=
   match plan i raw pc ins with
-  | .ordinary => (instruction src linked named raw.decl (raw.decl.params.zip i.types) ins).map (Action.mk [])
+  | .ordinary => (instruction src linked named raw.decl (raw.decl.params.zip i.types) pc ins).map (Action.mk [])
   | .invalid => none
   | .immediate done => some ⟨[],done⟩
   | .worker kind ty pre args y z => k.invoke kind ty pre args y z
