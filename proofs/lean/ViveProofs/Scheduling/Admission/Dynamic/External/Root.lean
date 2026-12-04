@@ -18,19 +18,6 @@ open Provider.Replay (Request request?)
 open Interference (Member eachGate)
 variable {a : Activation}
 
-theorem pick_mem (hit : pick i t = some a) : thread a ∈ leaves (job t) := by
-  induction t generalizing i with
-  | active a =>
-    cases Option.some.inj hit
-    exact List.mem_singleton_self _
-  | returned => cases hit
-  | joining _ _ _ l r il ir =>
-    simp only [pick] at hit
-    split at hit
-    · exact List.mem_append_left _ (il hit)
-    · exact List.mem_append_right _ (ir hit)
-    · cases hit
-
 /-- If a selected worker can submit a native call, its
     session has already finished every outstanding join. -/
 theorem outside.root (ok : outside p) (tree : Hosted.Visits src p names policy q args t)
