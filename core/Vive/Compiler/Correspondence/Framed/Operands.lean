@@ -182,6 +182,7 @@ def mayWrite : Expr → Bool
   | .unary op a => op.text == "move" || mayWrite a
   | .propagate _ a | .field a _ => mayWrite a
   | .binary _ a b | .index a _ b => mayWrite a || mayWrite b
+  | .window p _ a b => mayWrite p || mayWrite a || mayWrite b
   | _ => false
 
 private def aliasesPlace : Expr → Bool

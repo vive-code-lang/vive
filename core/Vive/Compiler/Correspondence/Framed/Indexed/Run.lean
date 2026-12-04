@@ -82,6 +82,17 @@ theorem Seen.same (h : Seen q policy pc slots) (match_ : Same q pc actual idx) :
   · rfl
   · exact Frame.Homes.same_read alias_ (Frame.Homes.knowledge size path)
 
+private theorem Seen.live (h : Seen q policy pc slots) (e : Same q pc (.reg a) (.reg b)) :
+    liveAt slots a = liveAt slots b := by
+  obtain ⟨_,size,path⟩ := h
+  have same := Frame.Homes.knowledge size path
+  rcases e with eq|other
+  · cases eq; rfl
+  rcases Bool.or_eq_true_iff.mp other with eq|norm
+  · cases eq_of_beq eq; rfl
+  exact (Frame.Homes.original_value same (a:=.reg a)).symm.trans
+    ((congrArg (Frame.Homes.meaning slots) (eq_of_beq norm)).trans (Frame.Homes.original_value same))
+
 theorem Code.run (h : Code rs q rhs leaf target ty shape parts pc src idx) (visit : Seen q policy pc slots)
     (width : slots.size = q.decl.slots.length)
     (base : readByteView slots src = .ok v) (index : readArg slots idx = .ok i) (indices : Inputs slots parts read)
@@ -89,7 +100,8 @@ theorem Code.run (h : Code rs q rhs leaf target ty shape parts pc src idx) (visi
     (value : liveAt slots rhs = .ok item) (writable : Writable target item) :
     Executed rs q policy pc slots m ty shape v i.toNat (parts.map (Part.map read)) leaf target item := by
   induction h generalizing slots v i with
-  | write site same =>
+  | write site same copied _ =>
+    have value := (visit.live copied).trans value
     have index := (visit.same same).trans index
     by_cases bound : i.toNat < v.length
     · have step := (writing (policy:=policy) shape_ region base index value writable).mpr

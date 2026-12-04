@@ -51,21 +51,49 @@ theorem denotes_place {program : Frame.Order.Program} (h : denotes inv program s
     · contradiction
   · contradiction
 
+def Direct (plan : InvocationPlan) (i : Nat) (term : Surface.Expr) (path : String × List String) :=
+  direct plan.arguments.scope term = some path ∧ (plan.arguments.inputs[i]?.bind NamedInput.grant?).isNone = true
+
+def named (p : Frame.Order.Program) (place : String × List String) :=
+  match Capture.operand p.script place.1 with
+  | .ok (.reg i) => match FieldLoan.locate p i place.2 with
+    | .ok (_,⟨false,[]⟩) => true
+    | _ => false
+  | _ => false
+
+theorem origin (h : named p path) : ∃ owner leaf, Stored p path owner leaf := by
+  unfold named at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  exact ⟨_,_,by assumption,by assumption⟩
+
 abbrev Valid (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (width : Nat) :=
   ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs,
-    (direct plan.arguments.scope pair.1).all (fun place => key place == pair.2.actual &&
-      denotes inv p plan.signature width place pair.2.formal) = true
+    (direct plan.arguments.scope pair.1).all (named p) = true ∧
+    (pair.2.grant?.isNone = true → (direct plan.arguments.scope pair.1).all (fun place => key place == pair.2.actual &&
+      denotes inv p plan.signature width place pair.2.formal) = true)
+
+theorem Valid.stored {plan : InvocationPlan} (valid : Valid plan inv p width) {k : Nat}
+    (source : plan.arguments.expanded[k]? = some term) (explicit_ : direct plan.arguments.scope term = some path) :
+    ∃ owner leaf, Stored p path owner leaf := by
+  have bound : k < plan.arguments.inputs.length := plan.arguments.count ▸ (List.getElem?_eq_some_iff.mp source).1
+  have at_ : (plan.arguments.expanded.zip plan.arguments.inputs)[k]? = some (term,plan.arguments.inputs[k]) :=
+    List.getElem?_zip_eq_some.mpr ⟨source,List.getElem?_eq_getElem bound⟩
+  have known := (valid _ (List.mem_of_getElem? at_)).1
+  exact origin (by simpa [explicit_] using known)
 
 theorem Valid.place {plan : InvocationPlan} (valid : Valid plan inv p width) {k : Nat} {term : Surface.Expr} {path : String × List String}
-    (source : plan.arguments.expanded[k]? = some term) (explicit_ : direct plan.arguments.scope term = some path) :
+    (source : plan.arguments.expanded[k]? = some term) (explicit_ : Direct plan k term path) :
     ∃ x pos slot, plan.arguments.inputs[k]? = some x ∧ x.actual = key path ∧
       At inv p plan.signature width path x.formal pos slot := by
   have bound : k < plan.arguments.inputs.length := plan.arguments.count ▸ (List.getElem?_eq_some_iff.mp source).1
   have get := List.getElem?_eq_getElem bound
   have at_ : (plan.arguments.expanded.zip plan.arguments.inputs)[k]? = some (term,plan.arguments.inputs[k]) :=
     List.getElem?_zip_eq_some.mpr ⟨source,get⟩
-  have known := valid _ (List.mem_of_getElem? at_)
-  simp [explicit_] at known
+  have plain := explicit_.2
+  rw [get] at plain
+  have known := (valid _ (List.mem_of_getElem? at_)).2 plain
+  simp [explicit_.1] at known
   obtain ⟨pos,slot,h⟩ := denotes_place known.2
   exact ⟨_,pos,slot,get,known.1.symm,h⟩
 
