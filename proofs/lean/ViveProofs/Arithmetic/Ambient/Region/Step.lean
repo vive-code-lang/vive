@@ -50,9 +50,9 @@ private theorem location (s : Lane) (ctx : Point d) :
   unfold Lane.location Lane.address
   cases s.path <;> rfl
 
-theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.needs d)) :
-    runOp policy s ctx.x.mem (r.op d) =
-      .ok ⟨true,s.set! (r.write d).1 ((r.write d).2.eval ctx),ctx.x.mem⟩ := by
+theorem instruction (r : Rule) (mem : Memory) (area : r.accesses → mem = ctx.x.mem) (ok : r.ready ctx) (sources : Holds ctx s (r.needs d)) :
+    runOp policy s mem (r.op d) =
+      .ok ⟨true,s.set! (r.write d).1 ((r.write d).2.eval ctx),mem⟩ := by
   cases r with
   | seed =>
     have read := seed ok.1 sources
@@ -74,7 +74,7 @@ theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.need
     have hit := one sources
     simp only [Atom.eval] at hit
     simp [Rule.op,Rule.write,runOp,word hit,Atom.eval,bind,Except.bind,pure,Except.pure] <;> rfl
-  | takeBits =>
+  | takeBits | resultBits =>
     have hit := one sources
     simp only [Atom.eval] at hit
     simp [Rule.op,Rule.write,runOp,scalarResult,typed hit,Atom.eval,carrier,bind,Except.bind,pure,Except.pure]
@@ -103,7 +103,19 @@ theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.need
     have read := word hit
     simp only [Rule.op,Rule.write,runOp,read,Atom.eval,bind,Except.bind,pure,Except.pure]
     rfl
+  | headWord slot stream =>
+    have v := one sources
+    have desc := byteView v
+    have room := ok.2
+    have idx := ok.1
+    have zero : readArg s (.lit 0) = .ok 0 := rfl
+    simp [Rule.op,Rule.write,runOp,desc,area rfl,room,zero,Lane.word,idx,Atom.eval,bind,Except.bind,pure,Except.pure]
+  | headValue slot stream =>
+    have hit := one sources
+    simp only [Atom.eval] at hit
+    simp [Rule.op,Rule.write,runOp,scalarResult,word hit,ok.1,ok.2,representation,Atom.eval,bind,Except.bind,pure,Except.pure]
   | load stream =>
+    rw [area rfl]
     have v := sources (stream.view,.view stream.view) (.head _)
     have off := sources (stream.offset,.offset stream) (.tail _ (.head _))
     simp only [Atom.eval] at v off
@@ -121,7 +133,7 @@ theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.need
     have hit := one sources
     simp only [Atom.eval] at hit
     simp [Rule.op,Rule.write,runOp,scalarResult,live hit,Atom.eval,bind,Except.bind,pure,Except.pure]
-  | drop stream | clear | clearSum =>
+  | drop stream | clear | clearSum | dropHead =>
     have hit := one sources
     simp only [Atom.eval] at hit
     simp [Rule.op,Rule.write,runOp,release,live hit,Atom.eval,bind,Except.bind,pure,Except.pure]

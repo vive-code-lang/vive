@@ -22,22 +22,25 @@ namespace Reader
 
 private def matrixParams : Params := [(.data,0),(.data,1),(.word,2),(.word,3)]
 
-private def dataHeader (p : Precision) (alias : String) (g : Geometry) : Read (String × Region.Parser.Scope) := do
+private def dataHeader (ordered : Bool) (p : Precision) (alias : String) (g : Geometry) : Read (String × Region.Parser.Scope) := do
   keyword "VV_IEEE_NATIVE_BEGIN"
+  if ordered then keyword "ordered_function"
   let fn ← header
   expect "(const uint8_t *p0, uint8_t *p1, uint64_t v2, uint64_t v3) {"
   let scope ← Region.Parser.scope p alias matrixParams
   guard ((4::g.positions).all (fun i => scope.locals.contains (.word,i)))
   return (fn,scope)
 
-private def enter (pos len : Nat) : Read Unit := do
-  expect s!"v{pos} = UINT64_C(0); while (v{pos} < v{len})"
+private def enter (pos len : Nat) (ordered := false) : Read Unit := do
+  expect s!"v{pos} = UINT64_C(0);"
+  if ordered then keyword "ordered_loop"
+  expect s!"while (v{pos} < v{len})"
   punct "{"
 
-private def source (s : Region.Parser.Scope) (g : Geometry) : Read (UInt64 × Nat × Sample) := do
+private def source (ordered : Bool) (s : Region.Parser.Scope) (g : Geometry) : Read (UInt64 × Nat × Sample) := do
   enter g.row 2
   let (acc,.literal seed) ← Region.Parser.initial s | failure
-  enter g.column 3
+  enter g.column 3 ordered
   let (b,k) ← position g.row g.column
   guard (b = g.base ∧ k = g.position)
   let load ← Region.Parser.element s k
@@ -63,18 +66,25 @@ private def output (s : Region.Parser.Scope) (g : Geometry) (sum : Nat) : Read (
   let big ← (keyword "VV_LITTLE_WORD" *> pure false) <|> (keyword "VV_BIG_WORD" *> pure true)
   expect s!"({s.p.width}, v{w});"
   Region.Parser.advance g.row
-  expect "} v4 = v2; goto finished; finished: return true; } VV_IEEE_NATIVE_END"
+  punct "}"
   return (big,w)
+
+def startData (ordered : Bool) (p : Precision) (alias req : String) (g : Geometry) (shape : Shape) : Read (Kernel × Region.Parser.Scope) := do
+  let (fn,s) ← dataHeader ordered p alias g
+  let (seed,accum,load) ← source ordered s g
+  let (tmp,expr) ← term s g accum load.value
+  let (big,raw) ← output s g accum
+  guard (unique ([4,accum,load.raw,load.value,tmp,raw] ++ g.positions))
+  return (⟨shape,g,req,fn,p,load.big,big,load.raw,load.value,accum,tmp,raw,seed,expr⟩,s)
+
+def finishData := expect "v4 = v2; goto finished; finished: return true; } VV_IEEE_NATIVE_END"
 
 def parse (p : Precision) : Read Kernel := do
   let alias ← Region.Parser.packedAlias p
   let (req,g,shape) ← preflight
-  let (fn,s) ← dataHeader p alias g
-  let (seed,accum,load) ← source s g
-  let (tmp,expr) ← term s g accum load.value
-  let (big,raw) ← output s g accum
-  guard (unique ([4,accum,load.raw,load.value,tmp,raw] ++ g.positions))
-  return ⟨shape,g,req,fn,p,load.big,big,load.raw,load.value,accum,tmp,raw,seed,expr⟩
+  let (k,_) ← startData false p alias req g shape
+  finishData
+  return k
 
 def kernel := complete (parse .binary32 <|> parse .binary64)
 

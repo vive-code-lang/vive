@@ -51,7 +51,7 @@ instance : Decidable (Ready f k) := by unfold Ready; infer_instance
 
 def homes (f : Member p ds) : Routine → Prop
   | .reduce k => Ready f k
-  | .rows _ =>
+  | .rows .. =>
     C.Views.word32 f.worker.vars 4 = false ∧ (f.worker.vars[1]?).map (·.mode.kind) = some (.bytes true)
 
 instance : Decidable (homes f r) := by cases r <;> unfold homes <;> infer_instance

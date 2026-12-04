@@ -33,10 +33,10 @@ private theorem jump (hit : q.code[pc]? = some (.jump next_)) :
   simp [Machine.advance,hit,pure,Except.pure]
 
 private theorem step {r : Rule} (hit : q.code[pc]? = some (.step (r.op d) yes no))
-    (ok : r.ready ctx) (read : Holds ctx s (r.needs d)) :
-    Machine.advance p policy ⟨q,pc,s⟩ [] ctx.x.mem =
-      .ok (.next ⟨q,yes,s.set! (r.write d).1 ((r.write d).2.eval ctx)⟩ [] ctx.x.mem) := by
-  have h := instruction (policy := policy) r ok read
+    (area : r.accesses → mem = ctx.x.mem) (ok : r.ready ctx) (read : Holds ctx s (r.needs d)) :
+    Machine.advance p policy ⟨q,pc,s⟩ [] mem =
+      .ok (.next ⟨q,yes,s.set! (r.write d).1 ((r.write d).2.eval ctx)⟩ [] mem) := by
+  have h := instruction (policy := policy) r _ area ok read
   cases r <;> simp only [Rule.op] at h hit <;> simp [Machine.advance,hit,h,bind,Except.bind,pure,Except.pure]
 
 private theorem changed (h : product op ≠ op) :
@@ -53,39 +53,46 @@ private theorem commuted (dst i : Nat) (k : UInt64) :
     simp [runOp,lit,h,bind,Except.bind,pure,Except.pure,IR.Bin.eval,UInt64.mul_comm]
 
 private theorem operation {r : Rule} (hit : q.code[pc]? = some (.step raw yes no)) (form : product raw = r.op d)
-    (ok : r.ready ctx) (read : Holds ctx s (r.needs d)) :
-    Machine.advance p policy ⟨q,pc,s⟩ [] ctx.x.mem =
-      .ok (.next ⟨q,yes,s.set! (r.write d).1 ((r.write d).2.eval ctx)⟩ [] ctx.x.mem) := by
+    (area : r.accesses → mem = ctx.x.mem) (ok : r.ready ctx) (read : Holds ctx s (r.needs d)) :
+    Machine.advance p policy ⟨q,pc,s⟩ [] mem =
+      .ok (.next ⟨q,yes,s.set! (r.write d).1 ((r.write d).2.eval ctx)⟩ [] mem) := by
   by_cases original : product raw = raw
   · rw [original] at form
-    exact step (form ▸ hit) ok read
+    exact step (form ▸ hit) area ok read
   obtain ⟨dst,k,i,rfl⟩ := changed original
-  have h := instruction (policy := policy) r ok read
+  have h := instruction (policy := policy) r _ area ok read
   rw [←form,product,commuted] at h
   simp [Machine.advance,hit,h,bind,Except.bind,pure,Except.pure]
 
 def Safe (ctx : Point d) (rs : List Rule) := ∀ r ∈ rs, r.ready ctx
 
-theorem walk (proof : Walk d q pc facts rs finish target)
+def Synchronized (ctx : Point d) (m : Memory) (rs : List Rule) := ∀ r ∈ rs, r.accesses → m = ctx.x.mem
+
+theorem walkWith (area : Synchronized ctx m rs) (proof : Walk d q pc facts rs finish target)
     (ok : Safe ctx rs) (from_ : State ctx q s facts) :
-    ∃ t, State ctx q t target ∧ Same p policy oracle q ctx.x.mem pc s finish t := by
+    ∃ t, State ctx q t target ∧ Same p policy oracle q m pc s finish t := by
   induction proof generalizing s with
   | done h => exact ⟨s,⟨from_.size,keep from_.known h⟩,fun _ _ _ _ => Iff.rfl⟩
-  | keep _ _ ih => exact ih (fun x hx => ok x (.tail _ hx)) from_
+  | keep _ _ ih => exact ih (fun x hx => area x (.tail _ hx)) (fun x hx => ok x (.tail _ hx)) from_
   | jump hit _ ih =>
-    obtain ⟨t,passed,eq⟩ := ih ok from_
+    obtain ⟨t,passed,eq⟩ := ih area ok from_
     exact ⟨t,passed,fun a b c e => (Execution.after (jump hit)).trans (eq a b c e)⟩
-  | alias always hit chosen place _ ih =>
+  | alias pure_ always hit chosen place _ ih =>
     have read := keep from_.known chosen
     rw [← from_.size] at place
-    obtain ⟨t,passed,eq⟩ := ih ok ⟨by simpa using from_.size,put from_.known place⟩
-    exact ⟨t,passed,fun a b c e => (Execution.after (step hit (always ctx) read)).trans (eq a b c e)⟩
+    obtain ⟨t,passed,eq⟩ := ih area ok ⟨by simpa using from_.size,put from_.known place⟩
+    exact ⟨t,passed,fun a b c e => (Execution.after (step hit (fun bad => by rw [pure_] at bad; contradiction) (always ctx) read)).trans (eq a b c e)⟩
   | step hit form chosen place _ ih =>
     have read := keep from_.known chosen
     have ok_ := ok _ (.head _)
     rw [← from_.size] at place
-    obtain ⟨t,passed,eq⟩ := ih (fun r hr => ok r (.tail _ hr)) ⟨by simpa using from_.size,put from_.known place⟩
-    exact ⟨t,passed,fun a b c e => (Execution.after (operation hit form ok_ read)).trans (eq a b c e)⟩
+    obtain ⟨t,passed,eq⟩ := ih (fun r hr => area r (.tail _ hr)) (fun r hr => ok r (.tail _ hr)) ⟨by simpa using from_.size,put from_.known place⟩
+    exact ⟨t,passed,fun a b c e => (Execution.after (operation hit form (area _ (.head _)) ok_ read)).trans (eq a b c e)⟩
+
+theorem walk (proof : Walk d q pc facts rs finish target)
+    (ok : Safe ctx rs) (from_ : State ctx q s facts) :
+    ∃ t, State ctx q t target ∧ Same p policy oracle q ctx.x.mem pc s finish t :=
+  walkWith (fun _ _ _ => rfl) proof ok from_
 
 theorem prepare (ok : d.seedFits x) : Safe (d.start x) [.seed,.init] := by
   simp [Safe,Rule.ready,Plan.start,ok]

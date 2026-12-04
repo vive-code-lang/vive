@@ -17,7 +17,7 @@ namespace ViveProofs.Arithmetic.Ambient.Region
 
 open Vive.IEEE Vive.IEEE.Ambient
 open Vive.IEEE.Ambient.Formula (Host Program Context row meaning Input Value)
-open Vive.Core.Reference.Ambient.Region (Lane Plan Point Cycle)
+open Vive.Core.Reference.Ambient.Region (Lane Plan Point ServiceCall)
 open Vive.Core.Reference.Ambient.Formula (frame packed)
 open ViveProofs.Arithmetic.Ambient.Formula (frame_unique preflight staged row_cons)
 variable {d : Plan} (pt : Point d)
@@ -91,7 +91,7 @@ theorem replies (ok : Bounded pt) {host : Host σ} : d.operation.Exec host (wire
     simp only [Option.some.injEq,exists_eq_left']
     exact single _ _ _
 
-variable (code : Cycle d p q)
+variable (code : ServiceCall d p q)
 
 theorem serving (ok : Bounded pt) {host : Host σ} :
     Vive.Core.Reference.Ambient.serve host (.ambient code.op) (frame d.operation (wires pt) none) mem st out last ↔

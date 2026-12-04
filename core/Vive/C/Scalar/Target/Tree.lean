@@ -40,12 +40,15 @@ structure Grammar where
 
 abbrev simple : Grammar := ⟨Directive,Directive.line,(·.startsWith "#"),opening⟩
 
+def otherwise (g : Grammar) (d : g.Key) := "#el" ++ (g.line d).drop 1
+
 inductive Tree (g : Grammar := simple) where
   | empty
   | line (text : String) (ordinary : g.special text = false)
   | append (a b : Tree g)
   | when (d : g.Key) (body : Tree g)
   | choice (d : g.Key) (yes no : Tree g)
+  | alternative (first second : g.Key) (left right : Tree g)
 
 def Tree.lines : Tree g → List String
   | .empty => []
@@ -53,6 +56,7 @@ def Tree.lines : Tree g → List String
   | .append a b => a.lines ++ b.lines
   | .when d x => g.line d :: (x.lines ++ ["#endif"])
   | .choice d a b => g.line d :: (a.lines ++ ["#else"] ++ b.lines ++ ["#endif"])
+  | .alternative d e a b => g.line d :: (a.lines ++ [otherwise g e] ++ b.lines ++ ["#endif"])
 
 def Tree.active (fast : Bool) : Tree → List String
   | .empty => []
@@ -60,5 +64,6 @@ def Tree.active (fast : Bool) : Tree → List String
   | .append a b => a.active fast ++ b.active fast
   | .when d x => if d.takes fast then x.active fast else []
   | .choice d a b => if d.takes fast then a.active fast else b.active fast
+  | .alternative d e a b => if d.takes fast then a.active fast else if e.takes fast then b.active fast else []
 
 end Vive.C.Scalar.Preprocessor

@@ -15,7 +15,7 @@ namespace ViveProofs.Arithmetic.Ambient.Region.Matrix
 
 open Vive Core Reference
 open Reference.Ambient.Region (Input Plan Point Atom PortKind)
-open Reference.Ambient.Region.Matrix (Map Code Ready)
+open Reference.Ambient.Region.Matrix (Map Prefix Ready)
 variable {d : Map} {x : Input} {q : CheckedProc} {s : Slots} {pt : Point d.inner}
 
 structure SameArgs (x y : Input) : Prop where
@@ -73,7 +73,7 @@ theorem advanced (cap : d.inner.row = some d.row) (valid : State pt q s d.advanc
     subst pair
     exact valid.known (d.row,Atom.rowNext) (.head _)
 
-variable (code : Code d p q) (bound : State pt q s d.inner.bound)
+variable (code : Prefix d p q) (bound : State pt q s d.inner.bound)
 include code bound
 
 theorem position : s[d.row]? = some (some (.word pt.x.row)) := by

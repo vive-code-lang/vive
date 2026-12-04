@@ -22,6 +22,10 @@ inductive Rule where
   | advanceRow (dest : Nat)
   | clearSum
   | takeBits (dst : Nat)
+  | resultBits (dst : Nat)
+  | headWord (slot : Nat) (s : Lane)
+  | headValue (slot : Nat) (s : Lane)
+  | dropHead (s : Lane)
   | rowOffset (row dst : Nat) (bytes : UInt64)
   | base (g : Grid)
   | position (g : Grid)
@@ -58,6 +62,10 @@ def Rule.op (d : Plan) : Rule → Op
   | .beginRow dst => .set dst (.lit 0)
   | .advanceRow dst => .bin .add dst (.reg dst) (.lit 1)
   | .clearSum => .drop d.accumulator
+  | .resultBits dst => .scalar dst (.bits d.p d.next)
+  | .headWord slot s => .byteLoad slot s.view (.lit 0) s.layout
+  | .headValue slot _ => .scalar d.accumulator (.fromBits d.p (.reg slot))
+  | .dropHead _ => .drop d.accumulator
   | .takeBits dst => .scalar dst (.bits d.p d.accumulator)
   | .rowOffset row dst bytes => .bin .mul dst (.reg row) (.lit bytes)
   | .base g => .bin .mul g.base (.reg g.row) (.reg g.cols)
@@ -86,6 +94,10 @@ def Rule.needs (d : Plan) : Rule → Facts
   | .init => integer d.initial
   | .alias _ src counter => [(src,if counter then .index else .word src)]
   | .aliasRow _ row | .advanceRow row | .rowOffset row .. => [(row,.row)]
+  | .resultBits _ => [(d.next,.sum)]
+  | .headWord _ s => [(s.view,.view s.view)]
+  | .headValue slot s => [(slot,.headBits s)]
+  | .dropHead s => [(d.accumulator,.before s)]
   | .clearSum | .takeBits _ => [(d.accumulator,.sum)]
   | .beginRow _ => []
   | .base g => [(g.row,.row),(g.cols,.word g.cols)]
@@ -106,7 +118,10 @@ def Rule.write (d : Plan) : Rule → Name
   | .aliasRow dst _ | .beginRow dst => (dst,.row)
   | .advanceRow dst => (dst,.rowNext)
   | .clearSum => (d.accumulator,.vacant)
-  | .takeBits dst => (dst,.carrier)
+  | .headWord slot s => (slot,.headBits s)
+  | .headValue .. => (d.accumulator,.sum)
+  | .dropHead _ => (d.accumulator,.vacant)
+  | .takeBits dst | .resultBits dst => (dst,.carrier)
   | .rowOffset _ dst bytes => (dst,.resultOffset bytes)
   | .base g => (g.base,.base g)
   | .position g => (g.pos,.pos g)
@@ -123,6 +138,8 @@ def Rule.ready (ctx : Point d) : Rule → Prop
   | .seed => d.seedFits ctx.x ∧ ctx.value = ctx.x.seed d.p d.seed
   | .beginRow _ => ctx.x.row = 0
   | .init => ctx.i = ctx.x.word d.initial
+  | .headWord _ s => s.point ctx.x 0 = 0 ∧ s.layout.bytes ≤ (ctx.x.views s.view).length
+  | .headValue _ s => (s.word ctx.x 0).toNat < 2^d.p.width ∧ ctx.value = IEEE.Ambient.bits d.p (s.word ctx.x 0)
   | .load s | .decode s => s.fits d.p ctx.x ctx.i
   | _ => True
 
@@ -137,5 +154,9 @@ def Plan.read (d : Plan) : List Rule :=
 
 def Plan.commit (d : Plan) : List Rule :=
   .transfer :: d.lanes.map Rule.drop ++ [.clear,.increment]
+
+def Rule.accesses : Rule → Bool
+  | .headWord .. | .load .. => true
+  | _ => false
 
 end Vive.Core.Reference.Ambient.Region

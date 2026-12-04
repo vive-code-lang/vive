@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Region.Publication
-import ViveProofs.Renderer.Views.Region.Matrix.Semantics
+import ViveProofs.Renderer.Views.Region.Ordered.Equivalent
 import ViveProofs.Renderer.Hosted.Dispatch
 
 /-!
@@ -85,27 +85,27 @@ private theorem reduced (t : CheckedBody f (.reduce k)) (accept : k.shape.admits
     simp only [Reply.ofNext,seen]
     exact matched v
 
-private theorem written (t : CheckedBody f (.rows k)) (accept : k.admits (inputs c m.regions)) :
-    Replies f (.rows k) registry env policy args c big m st := by
+private theorem written (t : CheckedBody f (.rows k ending)) (accept : C.Views.Region.Ordered.accepts k ending (inputs c m.regions)) :
+    Replies f (.rows k ending) registry env policy args c big m st := by
   let a := inputs c m.regions
   let row := views args
   let oracle := Native.ViewC.Ambient.serve registry env
   let recipe_ := Native.ViewC.Region.Matrix.recipe k
-  have equal := received_args t.body.aligned original shared
+  have equal := received_args (Native.ViewC.Region.Ordered.common t.body).aligned original shared
   change args = recipe_.inner.arguments (Matrix.input a row m 0) at equal
-  obtain ⟨source,backed⟩ := descriptors (i := 0) t.body.aligned original shared rfl
-  obtain ⟨at_,dest,live⟩ := target_descriptor (i := 1) t.body.aligned original shared rfl
+  obtain ⟨source,backed⟩ := descriptors (i := 0) (Native.ViewC.Region.Ordered.common t.body).aligned original shared rfl
+  obtain ⟨at_,dest,live⟩ := target_descriptor (i := 1) (Native.ViewC.Region.Ordered.common t.body).aligned original shared rfl
   have data : Matrix.Buffers a row m := ⟨rfl,source,dest,backed,live⟩
   have iff_ (out mem last) :
       Sees p policy oracle f.proc 0 (entrySlots f.proc args) m st out mem last ↔
-        C.Views.Region.Matrix.Rows k ⟨some big,true⟩ env.numeric a 0 st mem.regions last ∧
+        C.Views.Region.Ordered.perform k ending ⟨some big,true⟩ env.numeric a st mem.regions last ∧
           Confined (Interleaving.covers (row 1)) m mem ∧ out = Matrix.result k a row m := by
-    have eq := Matrix.equivalent (host := env.numeric) (oracle := oracle) (policy := policy)
-      (big := big) (st := st) (res := out) (out := mem) (last := last) t.valid accept data t.body rfl
+    have eq := Ordered.equivalent (host := env.numeric) (oracle := oracle) (policy := policy)
+      (big := big) (st := st) (res := out) (out := mem) (last := last) t.valid data t.body (fun _ => rfl) accept
     change Sees p policy oracle f.proc 0 (entrySlots f.proc (recipe_.inner.arguments (Matrix.input a row m 0))) m st out mem last ↔ _ at eq
     rwa [←equal] at eq
   have matched mem (edit : Confined (Interleaving.covers (row 1)) m mem) :
-      Reply f (.rows k) args c m (Matrix.result k a row m) mem ⟨a.values 2,mem.regions⟩ := by
+      Reply f (.rows k ending) args c m (Matrix.result k a row m) mem ⟨a.values 2,mem.regions⟩ := by
     refine ⟨⟨_,?_,.word⟩,?_,rfl,edit.weaken fun r i h => ⟨1,_,t.slots.2,at_,Views.encoded dest h⟩⟩
     · change Machine.Stop.returned true ((recipe_.inner.arguments (Matrix.input a row m 0)).set! 4 _) = _
       rw [←equal]
@@ -126,7 +126,7 @@ private theorem written (t : CheckedBody f (.rows k)) (accept : k.admits (inputs
   · rintro ⟨v,heap⟩ final ⟨ran,value_⟩
     change v = a.values 2 at value_
     subst v
-    obtain ⟨mem,eq,_,edit⟩ := (Matrix.exact_rows t.valid accept data).mp ran
+    obtain ⟨mem,eq,edit⟩ := Ordered.confined t.valid data accept ran
     change heap = mem.regions at eq
     subst heap
     obtain ⟨stop,done,seen⟩ := (iff_ _ mem final).mpr ⟨ran,edit,rfl⟩
@@ -138,6 +138,6 @@ theorem replies (t : CheckedBody f r) (accept : r.admits (inputs c m.regions)) :
     Replies f r registry env policy args c big m st := by
   cases r with
   | reduce _ => exact reduced original shared t accept
-  | rows _ => exact written original shared t accept
+  | rows _ _ => exact written original shared t accept
 
 end ViveProofs.Renderer.Views.Region

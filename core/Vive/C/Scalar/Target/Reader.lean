@@ -12,6 +12,12 @@ private structure Cursor (g : Grammar) (input : List String) where
 
 private def empty (xs : List String) : Cursor g xs := ⟨.empty,xs,rfl⟩
 
+private def alternate (g : Grammar) (s : String) : Option {d : g.Key // otherwise g d = s} := do
+  guard (s.startsWith "#elif ")
+  let d ← g.opening ("#" ++ s.drop 3)
+  if exact_ : otherwise g d.val = s then return ⟨d.val,exact_⟩
+  none
+
 private def parse (g : Grammar) : Nat → (input : List String) → Option (Cursor g input)
   | _,[] => some (empty [])
   | 0,_ => none
@@ -36,7 +42,17 @@ private def parse (g : Grammar) : Nat → (input : List String) → Option (Curs
           simp only [Tree.lines,d.property,List.cons_append,List.append_assoc,List.nil_append,next.consumed,
             ← second,no.consumed,← first,yes.consumed]⟩
       | _ => none
-    | _ => none
+    | arm :: ys =>
+      let d' ← alternate g arm
+      let no ← parse g k ys
+      match second : no.rest with
+      | "#endif" :: tail =>
+        let next ← parse g k tail
+        return ⟨.append (.alternative d.val d'.val yes.tree no.tree) next.tree,next.rest,by
+          simp only [Tree.lines,d.property,d'.property,List.cons_append,List.append_assoc,List.nil_append,next.consumed,
+            ← second,no.consumed,← first,yes.consumed]⟩
+      | _ => none
+    | [] => none
 
 /-- The tree represents precisely the original sequence of lines. -/
 def readWith (g : Grammar) (input : List String) : Option {t : Tree g // t.lines = input} := do

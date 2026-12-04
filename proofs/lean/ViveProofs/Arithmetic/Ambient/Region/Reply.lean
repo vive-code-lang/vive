@@ -22,7 +22,7 @@ open IEEE.Ambient (wordBits)
 open Vive.Core.Reference.Ambient (serve)
 open Vive.Core.Reference.Ambient.Formula (frame)
 variable {d : Plan} {p : Checked} {q : CheckedProc} {pt : Point d} {s : Slots}
-variable (code : Cycle d p q)
+variable (code : ServiceCall d p q)
 
 def update (s : Slots) (v : IEEE.Raw d.p) := s.set! d.next (some (.fp d.p v))
 
@@ -72,10 +72,12 @@ private theorem resume (h : Holds pt s d.request) (v : IEEE.Raw d.p) :
 
 variable {host : IEEE.Ambient.Formula.Host σ} {oracle : Provider.Oracle σ}
 
-abbrev Service (code : Cycle d p q) (oracle : Provider.Oracle σ) (host : IEEE.Ambient.Formula.Host σ) :=
+abbrev Provides (code : ServiceCall d p q) (oracle : Provider.Oracle σ) (host : IEEE.Ambient.Formula.Host σ) :=
   oracle (.ambient code.op) = serve host (.ambient code.op)
 
-theorem invoked (host_ : Service code oracle host) (safe : Bounded pt) (h : Holds pt s d.request) :
+abbrev Service (code : Cycle d p q) (oracle : Provider.Oracle σ) (host : IEEE.Ambient.Formula.Host σ) := Provides code.toServiceCall oracle host
+
+theorem invoked (host_ : Provides code oracle host) (safe : Bounded pt) (h : Holds pt s d.request) :
     At p policy oracle q code.call s pt.x.mem st stop mem last ↔
       ∃ value mid, request pt host st value mid ∧ At p policy oracle q code.cont (update (d := d) s value) pt.x.mem mid stop mem last := by
   have local_ : prepareCall s d.ids [] = .ok (some (frame d.operation (wires pt) none,[])) := by rw [SlotTransfer.prepare,sent h]

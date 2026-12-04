@@ -9,11 +9,11 @@ namespace ViveProofs.Arithmetic.Ambient.Region.Matrix
 
 open Vive Core Reference
 open Reference.Ambient.Region (Plan Point Atom Rule)
-open Reference.Ambient.Region.Matrix (Map Code Ready)
+open Reference.Ambient.Region.Matrix (Map Code Prefix Ready)
 open Provider (Execution)
 variable {d : Map} {p : Checked} {q : CheckedProc} {x : Reference.Ambient.Region.Input} {pt : Point d.inner} {s : Slots}
 variable {policy : RunPolicy} {oracle : Provider.Oracle σ} {host : IEEE.Ambient.Formula.Host σ}
-variable (code : Code d p q)
+variable (code : Prefix d p q)
 
 theorem branch (h : State pt q s d.inner.bound) :
     Sees p policy oracle q code.head s pt.x.mem st res mem last ↔
@@ -51,7 +51,7 @@ theorem saved (h : State pt q s d.inner.invariant) (safe : Ready d pt.x) (lt : p
   unfold Sees At
   simp only [Execution.after (writes code vs safe lt),Provider.After]
 
-theorem finish (h : State pt q s d.inner.bound) :
+theorem finish (code : Code d p q) (h : State pt q s d.inner.bound) :
     Sees p policy oracle q code.no s pt.x.mem st res mem last ↔
       res = .returned true (reply d pt.x) ∧ mem = pt.x.mem ∧ last = st := by
   obtain ⟨t,end_,path⟩ := walk (p := p) (policy := policy) (oracle := oracle) code.result (by simp [Safe,Rule.ready]) h

@@ -83,15 +83,22 @@ private def bounds : Read (Geometry × Shape) := do
   let (target,m,stride) ← multiply r
   let width ← end_ 1 target
   Region.Parser.advance r
-  expect "} } v4 = v2; goto finished; finished: *out4 = v4; return true; }"
+  expect "} }"
   return (⟨r,c,base,pos,source,target⟩,⟨x,m,stride,width⟩)
 
-def preflight : Read (String × Geometry × Shape) := do
+def prefixGuard : Read (String × Geometry × Shape × List Nat) := do
   let fn ← header
   expect "(size_t n0, size_t n1, uint64_t v2, uint64_t v3, uint64_t *out4) {"
   let locals ← many (keyword "uint64_t" *> index <* punct ";")
   let (g,guard_) ← bounds
   guard (unique ([2,3] ++ locals) ∧ unique (4::g.positions) ∧ (4::g.positions) ⊆ locals)
+  return (fn,g,guard_,locals)
+
+def finishGuard := expect "v4 = v2; goto finished; finished: *out4 = v4; return true; }"
+
+def preflight : Read (String × Geometry × Shape) := do
+  let (fn,g,guard_,_) ← prefixGuard
+  finishGuard
   return (fn,g,guard_)
 
 end Reader

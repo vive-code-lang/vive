@@ -54,7 +54,7 @@ def Map.values (d : Map) := (d.dest,Atom.resultOffset d.layout.bytes.toUInt64) :
 def Map.advanced (d : Map) := (d.row,Atom.rowNext) :: d.inner.intro
 def Map.done (d : Map) := d.inner.ports.put (4,.word 2)
 
-structure Code (d : Map) (p : Checked) (q : CheckedProc) where
+structure Prefix (d : Map) (p : Checked) (q : CheckedProc) where
   cycle : Cycle d.inner p q
   aligned : d.inner.aligned q
   args : d.inner.args = Map.inputs
@@ -65,14 +65,18 @@ structure Code (d : Map) (p : Checked) (q : CheckedProc) where
   write : Nat
   resume : Nat
   refused : Nat
-  ret : Nat
   begin_ : Walk d.inner q 0 d.inner.intro [.beginRow d.row] head d.inner.bound
   decision : q.code[head]? = some (.step d.test yes no)
   setup : Walk d.inner q yes d.inner.bound [.seed,.init] cycle.head d.inner.invariant
   address : Walk d.inner q cycle.done d.inner.invariant d.locate write d.values
   store : q.code[write]? = some (.step d.store resume refused)
   advance : Walk d.inner q resume d.record [.clearSum,.advanceRow d.row] head d.advanced
+
+structure Code (d : Map) (p : Checked) (q : CheckedProc) extends Prefix d p q where
+  ret : Nat
   result : Walk d.inner q no d.inner.bound [.alias 4 2 false] ret d.done
   finish : q.code[ret]? = some (.ret true)
+
+instance : CoeHead (Code d p q) (Prefix d p q) := ⟨Code.toPrefix⟩
 
 end Vive.Core.Reference.Ambient.Region.Matrix

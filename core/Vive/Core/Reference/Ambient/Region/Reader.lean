@@ -35,17 +35,22 @@ private def site (d : Plan) (p : Checked) (q : CheckedProc) (pc : Nat) : Option 
     else none
   | _ => none
 
+def serviceCall (d : Plan) (p : Checked) (q : CheckedProc) (i : Nat) : Option {s : ServiceCall d p q // s.call = i} := do
+  let t ← site d p q i
+  if private_ : d.next ∉ d.kept.map Prod.fst then
+    return ⟨⟨i,t.key,t.callee,t.op,t.ok,t.no,t.invoke,t.resolved,t.leaf,t.meaning,private_⟩,rfl⟩
+  none
+
 def cycle (d : Plan) (p : Checked) (q : CheckedProc) (head : Nat) : Option {c : Cycle d p q // c.head = head} := do
   if shape : (d.limit,Atom.word d.limit) ∈ d.context ∧ d.next ∉ d.kept.map Prod.fst then
     match test : q.code[head]? with
     | some (.step op yes done) =>
       if h : op = d.test then
         let ⟨call,reads⟩ ← route d q d.request yes d.invariant d.read
-        let s ← site d p q call
-        let ⟨cont,back⟩ ← route d q (d.invariant .advance) s.ok d.response d.commit
+        let ⟨s,at_⟩ ← serviceCall d p q call
+        let ⟨cont,back⟩ ← route d q (d.invariant .advance) s.cont d.response d.commit
         if again : cont = head then
-          return ⟨⟨head,yes,done,call,s.key,s.callee,s.op,s.ok,s.no,shape.1,h ▸ test,
-            reads,s.invoke,s.resolved,s.leaf,s.meaning,shape.2,again ▸ back⟩,rfl⟩
+          return ⟨⟨s,head,yes,done,shape.1,h ▸ test,at_.symm ▸ reads,again ▸ back⟩,rfl⟩
       none
     | _ => none
   else none

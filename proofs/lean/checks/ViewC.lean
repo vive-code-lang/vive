@@ -764,3 +764,27 @@ fn exercise src:bytes start stop raw -> out
   let active ← IO.ofExcept (Rendered.Views.Arithmetic.emit true (some false) (.ok prod))
   discard <| IO.ofExcept (Native.ViewC.Region.inspect p "shifted" (lower.toModule.symbol "shifted") active.unit)
   discard <| IO.ofExcept (Rendered.Views.Region.read r p lower.graph name (.ok active) (Optimization.choices lower))
+
+open Vive.Compiler in
+run_cmd do
+  let input ← load "../../core/tests/integration/ambient_region/energy.vive"
+  let r := request false
+  for name in ["ordered_energy","network_ordered_energy"] do
+    let (p,_) ← IO.ofExcept (input.prepareRoots name)
+    let prod := (← IO.ofExcept (Rendered.Authority.inspect r input p name)).product
+    let lower := (← IO.ofExcept (r.prepare p name)).lowering
+    for speed in [false,true] do
+      let unit ← IO.ofExcept (Rendered.Views.Arithmetic.emit true (some speed) (.ok prod))
+      let read := fun definitions => Rendered.Views.Region.read r p lower.graph name
+        (.ok {unit with unit := {unit.unit with definitions}}) (Optimization.choices lower)
+      let defs := unit.unit.definitions
+      discard <| IO.ofExcept (read defs)
+      let some e := Vive.C.Views.Region.route unit.unit (lower.toModule.symbol name) | throwError "missing ordered helper"
+      let .ordered bound := e.binding | throwError "missing ordered postlude"
+      let some q := p.findProc? name | throwError "missing source root"
+      let some _ := Native.ViewC.Region.Ordered.validate bound.kernel bound.final p q | throwError "wrong source postlude"
+      let reorder := defs.map (·.replace "vectorize(disable)" "vectorize(enable)")
+      if (read reorder).isOk then throwError "accepted a directive enabling loop vectorization"
+      let later := defs.map (·.replace "p1)[UINT64_C(0)] =" "p1)[UINT64_C(1)] =")
+      if (read later).isOk then throwError "accepted a postlude updating the second row"
+

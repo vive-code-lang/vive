@@ -66,7 +66,7 @@ theorem finish (code : Code d p q) :
   · rintro ⟨rfl,rfl,rfl⟩
     exact ⟨_,⟨rfl,rfl,rfl⟩,congrArg (Stop.returned true) (exposed end_.known)⟩
 
-theorem called (host_ : Service code oracle host) (safe : Bounded pt) (req : State pt q s d.request) :
+theorem called (code : ServiceCall d p q) (host_ : Provides code oracle host) (safe : Bounded pt) (req : State pt q s d.request) :
     Sees p policy oracle q code.call s pt.x.mem st res mem last ↔
       ∃ v mid, request pt host st v mid ∧ Sees p policy oracle q code.cont (update (d := d) s v) pt.x.mem mid res mem last := by
   unfold Sees

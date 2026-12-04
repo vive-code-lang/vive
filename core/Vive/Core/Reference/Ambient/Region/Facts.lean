@@ -30,6 +30,8 @@ inductive Atom where
   | pos (g : Grid)
   | offset (s : Lane)
   | resultOffset (width : UInt64)
+  | before (s : Lane)
+  | headBits (s : Lane)
   | carrier
   | raw (s : Lane)
   | sample (s : Lane)
@@ -56,6 +58,8 @@ def Atom.eval (ctx : Point d) : Atom → Option Value
   | .pos g => some (.word (g.start ctx.x+ctx.i))
   | .offset s => some (.word (s.address ctx.x ctx.i * s.layout.bytes.toUInt64))
   | .resultOffset w => some (.word (ctx.x.row*w))
+  | .headBits s => some (.word (s.word ctx.x 0))
+  | .before s => some (.fp d.p (bits d.p (s.word ctx.x 0)))
   | .carrier => some (.word (wordBits ctx.value))
   | .raw s => some (.word (s.word ctx.x ctx.i.toNat))
   | .sample s => some (.fp d.p (bits d.p (s.word ctx.x ctx.i.toNat)))

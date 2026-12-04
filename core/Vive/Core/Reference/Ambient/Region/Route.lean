@@ -27,7 +27,7 @@ inductive Walk (d : Plan) (q : CheckedProc) : Nat → Facts → List Rule → Na
   | keep (read : canRetain r) (tail : Walk d q pc facts rs finish target) : Walk d q pc facts (r::rs) finish target
   | jump (hit : q.code[pc]? = some (.jump next)) (tail : Walk d q next facts rs finish target) :
       Walk d q pc facts rs finish target
-  | alias {r : Rule} (always : ∀ pt : Point d, r.ready pt) (hit : q.code[pc]? = some (.step (r.op d) yes no))
+  | alias {r : Rule} (pure_ : r.accesses = false) (always : ∀ pt : Point d, r.ready pt) (hit : q.code[pc]? = some (.step (r.op d) yes no))
       (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
       (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts rs finish target
   | step {r : Rule} (hit : q.code[pc]? = some (.step raw yes no)) (form : product raw = r.op d)
@@ -59,11 +59,11 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
             let row := Rule.aliasRow dst src
             if ok : row.needs d ⊆ facts ∧ dst < q.decl.slots.length then
               let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (row.write d)) (r::rs)
-              return ⟨last,.alias (r := row) (fun _ => True.intro) hit ok.1 ok.2 tail⟩
+              return ⟨last,.alias (r := row) rfl (fun _ => True.intro) hit ok.1 ok.2 tail⟩
             let alias := Rule.alias dst src (src == d.counter)
             if ok : alias.needs d ⊆ facts ∧ dst < q.decl.slots.length then
               let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (alias.write d)) (r::rs)
-              return ⟨last,.alias (r := alias) (fun _ => True.intro) hit ok.1 ok.2 tail⟩
+              return ⟨last,.alias (r := alias) rfl (fun _ => True.intro) hit ok.1 ok.2 tail⟩
             none
           | _ => none
         | _ => none
@@ -91,24 +91,26 @@ def Plan.aligned (d : Plan) (q : CheckedProc) :=
   d.args[d.output]? = some .empty ∧ d.args.length ≤ d.next ∧ d.next < q.decl.slots.length ∧
   q.decl.locals[d.next-d.args.length]?.all (·.byteSource.isNone)
 
-structure Cycle (d : Plan) (p : Checked) (q : CheckedProc) where
-  head : Nat
-  yes : Nat
-  done : Nat
+structure ServiceCall (d : Plan) (p : Checked) (q : CheckedProc) where
   call : Nat
   key : String
   callee : CheckedProc
   op : AmbientOp
   cont : Nat
   refused : Nat
-  parameter : (d.limit,Atom.word d.limit) ∈ d.context
-  condition : q.code[head]? = some (.step d.test yes done)
-  reads : Walk d q yes d.invariant d.read call d.request
   invoke : q.code[call]? = some (.step (.call key [] d.ids []) cont refused)
   resolved : Machine.findProc p key = .ok callee
   leaf : callee.decl.nativeLeaf = some (.ambient op)
   meaning : d.declared op
   separate : d.next ∉ d.kept.map Prod.fst
+
+structure Cycle (d : Plan) (p : Checked) (q : CheckedProc) extends ServiceCall d p q where
+  head : Nat
+  yes : Nat
+  done : Nat
+  parameter : (d.limit,Atom.word d.limit) ∈ d.context
+  condition : q.code[head]? = some (.step d.test yes done)
+  reads : Walk d q yes d.invariant d.read call d.request
   back : Walk d q cont d.response d.commit head (d.invariant .advance)
 
 structure Code (d : Plan) (p : Checked) (q : CheckedProc) extends Cycle d p q where
@@ -119,5 +121,7 @@ structure Code (d : Plan) (p : Checked) (q : CheckedProc) extends Cycle d p q wh
   finish : q.code[ret]? = some (.ret true)
 
 instance : CoeHead (Code d p q) (Cycle d p q) := ⟨Code.toCycle⟩
+
+instance : CoeHead (Cycle d p q) (ServiceCall d p q) := ⟨Cycle.toServiceCall⟩
 
 end Vive.Core.Reference.Ambient.Region

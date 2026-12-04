@@ -55,11 +55,11 @@ theorem cycleRun (code : Cycle d p q) (provides : Service code oracle host)
     have back (v : IEEE.Raw d.p) (mid : σ) :
         Sees p policy oracle q code.cont (update (d := d) t v) x.mem mid out endMem last ↔
         ∃ y final, fold host d.p d.expression (d.samples x) (i.toNat+1) v n mid y final ∧ after y final := by
-      obtain ⟨after,sent,posted⟩ := walk (p := p) (policy := policy) (oracle := oracle) code.back commits (answered_state code req v)
+      obtain ⟨after,sent,posted⟩ := walk (p := p) (policy := policy) (oracle := oracle) code.back commits (answered_state code.toServiceCall req v)
       have reentry : State ⟨x,i+1,v⟩ q after d.invariant := advanced_state sent
       change Same p policy oracle q x.mem code.cont (update (d := d) t v) code.head after at posted
       rw [same posted,ih _ _ reentry ge more,plus]
-    rw [branch code current,if_pos lt,same path,called code provides bounded req]
+    rw [branch code current,if_pos lt,same path,called code.toServiceCall provides bounded req]
     change (∃ v mid, request pt host st v mid ∧ Sees p policy oracle q code.cont (update (d := d) t v) x.mem mid out endMem last) ↔ _
     simp only [back]
     constructor

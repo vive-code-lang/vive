@@ -59,6 +59,9 @@ def active (cfg : Settings) (defs : Defines) : Tree → Option (List String)
   | .append a b => do return (← active cfg defs a) ++ (← active cfg defs b)
   | .when key a => do if ← key.test_.evaluate cfg defs then active cfg defs a else return []
   | .choice key a b => do if ← key.test_.evaluate cfg defs then active cfg defs a else active cfg defs b
+  | .alternative key alt a b => do
+    if ← key.test_.evaluate cfg defs then active cfg defs a
+    else if ← alt.test_.evaluate cfg defs then active cfg defs b else return []
 
 def reduce (pick : Control → Option Bool) : Tree → Tree
   | .empty => .empty
@@ -72,6 +75,7 @@ def reduce (pick : Control → Option Bool) : Tree → Tree
     | some true => reduce pick a
     | some false => reduce pick b
     | none => .choice key (reduce pick a) (reduce pick b)
+  | .alternative key alt a b => .alternative key alt (reduce pick a) (reduce pick b)
 
 /-- The selected and original trees produce exactly the same lines
     when all remaining conditions are evaluated on the real target. -/
@@ -80,6 +84,7 @@ theorem preserved (t : Tree) (pick : Control → Option Bool)
     active cfg defs (reduce pick t) = active cfg defs t := by
   induction t with
   | empty | line => rfl
+  | alternative _ _ _ _ ih ih' => simp only [reduce,active,ih,ih']
   | append _ _ ih ih' => simp only [reduce,active,ih,ih']
   | when key a ih =>
     cases h : pick key.test_ with
