@@ -42,6 +42,6 @@ def fields (p : Checked) (root : String) (all : List (Member p texts)) : Result 
 abbrev permittedRead (take : Reads) (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String)
     (dst src : Nat) (index : Arg) (l : ByteLayout) (y n : Nat) (t : C.Views.Packed) :=
   ∃ bounds, selectedField (take f.proc.decl.name pc l) bounds f.worker.vars dst src index l y n t ∧
-    (bounds = false → a.positionAt pc (.byteLoad dst src index l) (f.under loc))
+    (bounds = false → f.position a pc loc (.byteLoad dst src index l))
 
 end Vive.Core.Native.ViewC.Group

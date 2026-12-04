@@ -54,6 +54,8 @@ inductive Scoped : List String → Tokens → List (String × Block) → Prop wh
   | start (opened : Scalar.Parser.loopHeader? ts = some body)
       (stmt : Item (l::stack) body block after_) (rest : Scoped (l::stack) after_ blocks) :
       Scoped stack (.name l :: .symbol ":" :: ts) ((l,header block) :: blocks)
+  | region (got : Parser.Motion.region l ts = some (part,tail)) (rest : Scoped stack (skip tail) blocks) :
+      Scoped stack (.name l :: .symbol ":" :: ts) (part ++ blocks)
   | ordinary (outside : Scalar.Parser.loopHeader? ts = none)
       (stmt : Item stack ts block after_) (rest : Scoped stack after_ blocks) :
       Scoped stack (.name l :: .symbol ":" :: ts) ((l,block) :: blocks)
@@ -66,6 +68,11 @@ theorem decoded (got : rows k stack ts = some result_) : Scoped stack ts result_
     · cases Option.some.inj got; exact .done
     · exact .close (ih _ (by omega) got)
     · obtain ⟨_,_,block⟩ := Option.bind_eq_some.mp got
+      split at block
+      · rename_i part tail parsed
+        obtain ⟨steps,done,eq⟩ := Option.bind_eq_some.mp block
+        cases Option.some.inj eq
+        exact .region parsed (ih _ (by omega) done)
       split at block
       · rename_i body enter
         obtain ⟨⟨first,tail⟩,cur,more⟩ := Option.bind_eq_some.mp block
@@ -81,7 +88,7 @@ theorem decoded (got : rows k stack ts = some result_) : Scoped stack ts result_
 
 theorem issued (read : Parser.callable text = some f) :
     ∃ tokens start w, Packed.tokens text = some tokens ∧
-      Scalar.Parser.beginning Parser.prologue Parser.declarations tokens = some start ∧
+      Scalar.Parser.beginning Parser.prologue Parser.declarations (Vive.C.Floating.Parser.expandLimits tokens) = some start ∧
       Scoped [] start.rest w.blocks ∧ f.worker = proposals w := by
   obtain ⟨⟨w,p⟩,got,rfl⟩ := Option.map_eq_some'.mp read
   obtain ⟨ts,first,_,tok,hdr,got⟩ := Scalar.Parser.bodyWith (Option.filter_eq_some.mp got).1

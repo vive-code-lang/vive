@@ -15,6 +15,7 @@ abbrev Json := Vive.JsonOutput.Value
 def form : Form → String
   | .buffer => "buffer" | .sparse => "sparse" | .slice => "slice" | .compact => "compact"
   | .owner => "owner" | .span => "span" | .bytes => "bytes"
+  | .octetBuffer => "buffer<u8>" | .octetSlice => "slice<u8>"
 def metric : Metric → String
   | .arg n => n | .length s => "len("++s.name++")" | .capacity s => "capacity("++s.name++")"
 def bin : IR.Bin → String
@@ -30,6 +31,7 @@ def scalar : Scalar → String
   | .invoke .quotient a b => "("++scalar a++" / "++scalar b++")"
   | .invoke .remainder a b => "("++scalar a++" % "++scalar b++")"
   | .invoke (.word s) i _ => s.name++"["++scalar i++"]"
+  | .invoke (.octets s layout) i j => s!"load{layout.bytes*8}{if layout.bigEndian then "be" else "le"}({s.name}, {scalar i}+{scalar j})"
   | .invoke (.byte s layout) i _ => s!"load{layout.bytes*8}{if layout.bigEndian then "be" else "le"}({s.name}, {scalar i})"
 def kind : Reference.Library.Collection.Kind → String | .owner => "word owner" | .buffer => "buffer" | .sparse => "sparse"
 def demand : Demand → String
@@ -39,9 +41,14 @@ def demand : Demand → String
 def edit : Mutation.Edit → String
   | .write => "write" | .occupy => "fillSlot" | .vacate => "takeSlot"
   | .push => "push" | .pop => "pop" | .replace => "replace" | .swap => "swap"
+  | .openCursor => "openCursor" | .closeCursor => "closeCursor"
+  | .next => "next" | .nextBack => "nextBack" | .refill => "keep" | .lastKept => "lastKept" | .sliceItem => "read"
 def update (op : Mutation.Edit) (src : String) (i : Scalar) (v : String) :=
   let fields := match op with
-    | .vacate => [src,scalar i] | .push => [src,v] | .pop => [src] | _ => [src,scalar i,v]
+    | .vacate | .openCursor | .sliceItem => [src,scalar i]
+    | .push | .refill => [src,v]
+    | .pop | .closeCursor | .next | .nextBack | .lastKept => [src]
+    | _ => [src,scalar i,v]
   edit op ++ "(" ++ String.intercalate ", " fields ++ ")"
 def region : Region → String
   | .source s => s.name
@@ -86,6 +93,7 @@ def test : Question → String
   | .opens w => "fits("++region w++")"
   | .writable w => "fits(" ++ field w ++ ")"
   | .cmp f a b => scalar a++" "++op f++" "++scalar b
+  | .field i l n => s!"field({scalar i}, {l.bytes}, {scalar n})"
   | .range s i n | .fits s i n => "inside("++s.name++", "++scalar i++", "++scalar n++")"
   | .has s i => "present("++s.name++", "++scalar i++")"
   | .empty s => "empty("++s.name++")"

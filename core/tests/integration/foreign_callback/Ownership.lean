@@ -31,6 +31,10 @@ private def service : IO Checked := do
     return a.unit
   let prog ← IO.ofExcept (Compiler.Package.link units)
   let root ← bySource prog "service.main"
+  let shared := (← IO.ofExcept (prog.specializeRoots [root.decl.name] .shared)).1
+  let commit ← bySource shared "commit"
+  unless (Examples.DurableKV.journal? shared commit.decl.name "vv_os_write" "vv_os_sync").isSome do
+    throw <| IO.userError "missing journal proof on the shared package layout"
   return (← IO.ofExcept (prog.prepareRoots root.decl.name)).1
 
 private def called (id : String) : Instr → Bool

@@ -3,30 +3,45 @@ import Vive.Core.Check.Join.Writes
 import ViveProofs.Typing.Producer.Linked
 import ViveProofs.Typing.Producer.Visited
 import ViveProofs.Typing.Producer.Reach
-import ViveProofs.Typing.Producer.WindowPlan
+import ViveProofs.Typing.Producer.Reaching
 
 /-! Declaration and instruction issuance establish the merge hypotheses
-    at entry and at each destination. The remaining policy and window
-    premises identify outcomes across the two control-flow analyses. -/
+    at entry and at each destination. Preservation plans identify
+    the ordinary outcomes across the two control-flow analyses. -/
 namespace ViveProofs.Typing.Producer
 
 open Vive.Core Vive.Core.Typing Vive.Analysis
 open Check (MergeableFrame)
 open Vacancies (PrincipalFacts)
 
+instance : Decidable (FramePolicy p q plan) := by unfold FramePolicy; infer_instance
+
 abbrev Linked (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan) :=
-  LinkedBody q (supported p q plan) (WindowPlan (env p q.decl plan) q.code)
+  FramePolicy p q plan
 
 instance : Decidable (Linked p q plan) := by unfold Linked; infer_instance
 
 def FormedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   Linked p q plan ∧ AggregateBody (env p q.decl plan) q.code
 
-theorem FormedBody.any (f : FormedBody p q) : FormedBody p q plan := by
-  obtain ⟨linked,fields⟩ := f
-  unfold Linked at linked
-  rw [supported_empty] at linked
-  refine ⟨linked.more Supply.Includes.empty,?_⟩
+theorem FormedBody.any (f : FormedBody p q) (mem : q ∈ p.procs) (valid : CallFrame.validates p plan) : FormedBody p q plan := by
+  obtain ⟨policy,fields⟩ := f
+  refine ⟨?_,?_⟩
+  · rcases policy with old | known
+    · rw [supported_empty] at old
+      exact .inl (old.more Supply.Includes.empty)
+    right
+    apply Tables.matching
+    intro pc name ts args ws y n i j side active site used pair
+    have no := known.get (side:=side) active site used pair
+    have requested : CallFrame.formal (name,j,side) ∈ CallFrame.demands q.code := Tables.forwarded used site pair
+    apply Bool.eq_iff_iff.mpr
+    constructor
+    · intro claim
+      rw [no] at claim
+      simp at claim
+    intro yes
+    exact Std.HashSet.mem_iff_contains.mp ((CallFrame.infer_iff mem requested).mpr ⟨plan,valid,Std.HashSet.mem_iff_contains.mpr yes⟩)
   have same : localRegistry (env p q.decl {}) = localRegistry (env p q.decl plan) := rfl
   simp only [AggregateBody,same] at fields
   exact fields
@@ -40,7 +55,7 @@ theorem FormedBody.aggregate {pc : Nat} (h : FormedBody p q plan) (sent : Issued
 private theorem home_mergeable (s : Slot) :
     Check.Mergeable (Admission.home s) n v ↔ Check.Mergeable s n v := by
   unfold Admission.home Admission.unpool
-  split <;> constructor <;> intro h <;> exact ⟨h.bound,h.forget,h.projected⟩
+  split <;> constructor <;> intro h <;> exact ⟨h.bound,h.quiet,h.projected⟩
 
 theorem Issued.form_iff (made : Issued q c t) : MergeableFrame (env p q.decl plan).slots f ↔ MergeableFrame c.slots f := by
   have size := (made.aligned (p:=p) (plan:=plan)).width
@@ -61,9 +76,9 @@ structure Formed (g : Env) (code : Array Instr) (facts : Facts) (pc : Nat) (f : 
 
 theorem Formed.width (h : Formed g code facts pc f) : f.size = g.slots.size := h.legal.1
 
-theorem FormedBody.ready (ok : FormedBody p q plan) (valid : Formed (env p q.decl plan) q.code facts pc f)
-    (fetch : q.code[pc]? = some (.step op y n)) : Check.Flow.Retirement.Ready (env p q.decl plan) f op :=
-  ok.1.2.ready valid.sources fetch
+theorem FormedBody.ready (_ok : FormedBody p q plan) (valid : Formed (env p q.decl plan) q.code facts pc f)
+    (_fetch : q.code[pc]? = some (.step op y n)) : Check.Flow.Retirement.Ready (env p q.decl plan) f op :=
+  Check.Flow.Retirement.ready valid.legal
 
 theorem Issued.discipline (made : Issued q c t) :
     let g := env p q.decl plan
@@ -96,11 +111,11 @@ private theorem FormedBody.here (ok : FormedBody p q plan) (sent : Issued q c t)
   · intro s hit; exact sent.start links.origins hit
   · intro k s op r y n at_ raw map
     obtain ⟨rfl,rfl⟩ := current at_
-    exact links.feasible sent ok.1.1 best valid.view r raw map
-  intro k s op r y n row held a b at_ raw map fit ran
+    exact links.frame_policy sent ok.1 best valid.view r raw map
+  intro k s op r y n row held a b at_ raw map fit observed ran
   obtain ⟨rfl,rfl⟩ := current at_
   exact links.action sent r raw map (ok.aggregate sent links map) _ row
-    ((ok.ready valid map).narrow fit) fit.1 ran
+    observed fit.1 ran
 
 theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt.vacancy)
     (fetch : code[pc]? = some ins) (next : Next g pc pt ins k out) :

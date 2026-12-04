@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Ownership.Model
+import Vive.Surface.Layout.Values
 
 namespace Vive.Surface.Layout
 
@@ -20,7 +21,7 @@ structure Arm where
   width : Nat
   deriving Inhabited, Repr
 
-private def fieldsAt (env : TypeEnv) (start : Nat) (fields : Array (String × Ty)) : Array Field := Id.run do
+def fieldsAt (env : TypeEnv) (start : Nat) (fields : Array (String × Ty)) : Array Field := Id.run do
   let mut offset := start
   let mut result := #[]
   for (name, ty) in fields do
@@ -89,70 +90,6 @@ private def diagnostic (info : Declarations) (name code why : String) : Except S
     declaring module. Only declarations in this source set carry local visibility. -/
 private def visible (info : Declarations) (ty : Ty) :=
   ty == .named "Bool" || !info.sites.contains ty.spelling || info.exported.contains ty.spelling
-
-private def members (env : TypeEnv) (ty : Ty) : Array Ty :=
-  if env.isRecord ty then (env.fields ty).map (·.2)
-  else (env.alternatives ty).flatMap (·.2)
-
-private def leaves : Ty → Array Ty
-  | .result a b => leaves a ++ leaves b
-  | t => #[t]
-
-structure Rejection where
-  name : String
-  code : String
-  message : String
-
-/-- The layout graph starts from the declared value types. Its cache is
-    constructed in dependency order. -/
-def valueTypes (env : TypeEnv) : TypeEnv := {
-  domains := env.domains
-  records := env.records
-  sums := env.sums
-  resources := env.resources
-}
-
-/-- A product stores every field. An alternative needs only the selected
-    payload, padded to the largest arm. Linear aggregates use a single Core
-    place. Check cycles before expanding any by-value type. -/
-def layoutValues (input : TypeEnv) : Except Rejection LayoutTable := do
-  let types := valueTypes input
-  let mut pending : Std.HashMap String Nat := {}
-  let mut parents : Std.HashMap String (List String) := {}
-  let mut ready := #[]
-  for n in types.records.keys ++ types.sums.keys do
-    let mut edges := 0
-    for ty in (members types (.named n)).flatMap leaves do
-      if types.isRecord ty || types.isOutcome ty then
-        parents := parents.alter ty.spelling (fun ps => some (n :: ps.getD []))
-        edges := edges + 1
-      else if !types.isScalar ty && !types.isResource ty then
-        if ty matches .view .. then throw ⟨n,"S_TYPE","a borrowed view cannot be stored by value"⟩
-        if ty matches .host .. then throw ⟨n,"S_UNSUPPORTED","a host descriptor cannot be stored by value"⟩
-        throw ⟨n,"S_TYPE",s!"unknown type {ty}"⟩
-    pending := pending.insert n edges
-    if edges == 0 then ready := ready.push n
-  let mut env := types
-  let mut next := 0
-  while next < ready.size do
-    let n := ready[next]!
-    let t := Ty.named n
-    let record := env.isRecord t
-    let fields := members env t
-    let positions := if record then #[fields] else (env.alternatives t).map (·.2)
-    let owners := positions.foldl (fun prev arm =>
-      max prev (arm.foldl (fun acc field => acc + env.ownerCount field) 0)) 0
-    let width := if record && owners > 0 then 1 else env.width t
-    let hasRecord := record || fields.any env.hasRecord
-    env := {env with layouts := env.layouts.insert n {width,owners,hasRecord}}
-    for parent in parents.getD n [] do
-      let remaining := pending[parent]! - 1
-      pending := pending.insert parent remaining
-      if remaining == 0 then ready := ready.push parent
-    next := next + 1
-  for (n,_) in pending do
-    unless env.layouts.contains n do throw ⟨n,"S_TYPE","cyclic by-value fields have no finite layout"⟩
-  return env.layouts
 
 private def validateOutcome (env : TypeEnv) (info : Declarations)
     (source : String) (exposed : Bool) (ty : Ty) : Except String Unit := do

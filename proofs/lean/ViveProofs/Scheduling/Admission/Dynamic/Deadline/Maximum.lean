@@ -32,27 +32,28 @@ theorem Inventory.exists_ (known : Inventory e cases_) : ∃ n, Maximum e cases_
   obtain ⟨_,member,_⟩ := known.covers marker
   exact maximum cases_ (List.ne_nil_of_mem member) known.all
 
-theorem sharp (ok : e.Stable) (covered : Covers cases_) (max_ : Maximum e cases_ n) : Budget e n where
-  sufficient ts size := enough ok.toModel (fun b => by
+theorem sharp (covered : Covers cases_) (max_ : Maximum e cases_ n) : Budget e n := by
+  have all_ : ∀ ts : List Nat, n ≤ ts.length → All e ts := fun _ size => enough (fun b => by
     obtain ⟨values,hit,tail,rfl⟩ := covered b
     obtain ⟨_,lt,span⟩ := max_.2 _ hit
-    exact span.works ok tail (Nat.le_trans lt size))
-  necessary ts fresh all := by
-    obtain ⟨_,_,span⟩ := max_.1
-    exact span.lower (required ok.toModel fresh all _)
+    exact span.works tail (Nat.le_trans lt size))
+  refine ⟨all_,?_⟩
+  intro ts fresh all
+  obtain ⟨_,_,span⟩ := max_.1
+  exact span.lower (required (available all_) fresh all _)
 
 def measure (e : Session σ) (cases_ : List (List Bool)) (ticks : List Nat) :=
   latest (cases_.map fun pre => clock e (pack pre marker) ticks)
 
-theorem measure_iff (ok : e.Stable) (ready : Inventory e cases_) :
+theorem measure_iff (ready : Inventory e cases_) :
     measure e cases_ ticks = some k ↔ Budget e k ∧ k ≤ ticks.length := by
   have use_ : measure e cases_ ticks = some k ↔ Maximum e cases_ k ∧ k ≤ ticks.length :=
-    limit_iff (time := Span e) fun pre mem _ => span_iff ok.toModel (ready.all pre mem)
+    limit_iff (time := Span e) fun pre mem _ => span_iff (ready.all pre mem)
   rw [use_]
   constructor
-  · rintro ⟨max_,size⟩; exact ⟨sharp ok ready.covers max_,size⟩
+  · rintro ⟨max_,size⟩; exact ⟨sharp ready.covers max_,size⟩
   · rintro ⟨bound,len⟩
     obtain ⟨_,max_⟩ := ready.exists_
-    exact ⟨(Threshold.unique (sharp ok ready.covers max_) bound) ▸ max_,len⟩
+    exact ⟨(Threshold.unique (sharp ready.covers max_) bound) ▸ max_,len⟩
 
 end ViveProofs.Scheduling.Admission.Dynamic.Deadline

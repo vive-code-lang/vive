@@ -56,16 +56,25 @@ def env (len start count stride : UInt64) : Lookup
   | .outer (.name "stride") => some (word stride)
   | _ => none
 
-def Body.run (body : Body) (src : Loan) (i n : UInt64) (width : Nat) : Option (Option Datum) := do
-  let get := env src.length.toUInt64 i n width.toUInt64
+def Body.apply (body : Body) (size i n : UInt64) (width : Nat)
+    (child : UInt64 → UInt64 → Datum) : Option (Option Datum) := do
+  let get := env size i n width.toUInt64
   if ← Views.test get body.refused then return none
   if ← Views.test get body.nonempty then
     let pos ← Views.value get body.offset
     let length ← Views.value get body.count
-    return some (.loan {src with off := src.off + pos.toNat, length := length.toNat})
+    return some (child pos length)
   else
     guard ((← Views.value get body.count) == 0)
     return some .emptySlice
+
+def Body.run (body : Body) (src : Loan) (i n : UInt64) (width : Nat) :=
+  body.apply src.length.toUInt64 i n width fun pos count =>
+    .loan {src with off := src.off + pos.toNat, length := count.toNat}
+
+def invokeDescriptor (header : String) (v : View) (i n : UInt64) (width : Nat) :=
+  (parse header).bind fun body => body.apply v.length i n width fun pos count =>
+    .descriptor ⟨v.region,v.start+pos,count⟩
 
 def invoke (header : String) (p : Loan) (i n : UInt64) (width : Nat) :=
   (parse header).bind fun body => body.run p i n width

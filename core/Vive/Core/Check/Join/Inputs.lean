@@ -88,7 +88,7 @@ theorem Source.live (src : Source g) (hi : i < g.slots.size) : Legal g i .live :
   ⟨by intro _ h; contradiction,fun can => ⟨(src.normalized _ (src.slot hi)).forgettable can,rfl⟩,by intros; contradiction⟩
 
 theorem Source.vacant (src : Source g) (hi : i < g.slots.size) : Legal g i .vacant :=
-  ⟨(src.live hi).bound,(src.live hi).forget,by intros; contradiction⟩
+  ⟨(src.live hi).bound,(src.live hi).quiet,by intros; contradiction⟩
 
 theorem Source.declared (src : Source g) (h : g.roots i = some r) : Legal g i (.loan r) := by
   have hi := roots_bound h

@@ -14,7 +14,7 @@ def frameOnly (ins : Instr) := Confluence.instruction ins && !(ins matches .step
 
 def readOp : Op → Bool
   | .byteLoad .. | .equalViews .. | .host .. => true
-  | .object o => !(o matches .write ..)
+  | .object o => !(o matches .write .. | .lend .. | .restore ..)
   | _ => false
 
 private def observed : Instr → Bool
@@ -51,7 +51,9 @@ theorem bounded.supported (ok : bounded i) : allowed d i :=
 
 private theorem read (ok : readOp op) (raw : runOp policy s m op = .ok out) : out.mem = m := by
   cases op <;> try contradiction
-  case object op => exact Objects.observed raw (by rintro _ _ _ _ rfl; contradiction)
+  case object op =>
+    exact Objects.observed raw (by cases op <;> first | contradiction | rfl)
+      (by cases op <;> first | contradiction | rfl) (by rintro _ _ _ _ rfl; contradiction)
   all_goals
     suffices h : Result.Ensures (fun e : Effect => e.mem = m) _ by unfold Result.Ensures at h; exact h _ raw
     simp only [runOp,hostOp]

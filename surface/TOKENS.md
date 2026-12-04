@@ -133,6 +133,44 @@ Surface saved 35.6% of body tokens, 21.3% of complete procedure tokens and
 0.96% across the 92 containing files. Choose the scope that corresponds to
 what the agent actually writes or reads.
 
+### Compare an incremental port
+
+Keep two counts. The whole program tells you whether a new contributor has
+more code to read. A matched operation tells you which part of the change a
+language feature could remove.
+
+1. For the whole program, pin both revisions and separate implementation,
+   host bindings and build files. Count shared source once, including any
+   host implementation still present. Note new behavior and removed code.
+2. For the operation, keep the same entry points, error behavior and host
+   effects. Count the caller, helpers and changed library code. Show shared
+   library costs separately so a reader can see the cost of the first use
+   and of adding another caller.
+3. Count tokens per file with the same tokenizer. Exclude comments and blank
+   lines, preserving literal contents. List any excluded generated data.
+   Count symbolic tables, hand-written assembly and repeated declarations.
+4. Compare the checked procedures, exports and native code using one compiler
+   build. If the code changes, measure the complete operation and check both
+   success and refusal. Record compiler upgrades separately.
+
+Start with the largest repeated operation. Identify what varies before choosing
+an abstraction.
+
+| What varies | What to share |
+| --- | --- |
+| Element type or comparison | Write one generic procedure. If callers need distinct exits or borrow different storage, keep those decisions with the caller. |
+| Concrete operations, widths or symbols | [Instantiate a family](../core/design/packages.md#share-a-private-helper-across-modules) over the supported combinations. Check the generated code size as well as the source size. |
+| Report keys or wire labels | [Reflect declared names](../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller). List the fields in the required output order. Keep explicit labels when renaming a field must preserve the wire format. |
+| A lookup spanning several tables | [Derive the index](../core/design/packages.md#derive-a-lookup-from-several-code-families) from the original declarations. Keep stable wire values in columns. |
+| A dispatcher with several hot paths | [Compile each worker with its callees](../core/design/packages.md#compile-a-host-export-with-its-callees). Give callers one entry and check each path's runtime and code size. |
+| A repeated set of inputs | Splice an input-only `signature` into the headers and [forward matching places](SYNTAX.md) at the call. Keep edit and failure obligations visible. |
+| Storage and the host interface | [Borrow fields and windows](SYNTAX.md#parameter-access-and-writeback) and [pass ranges from C++](../core/design/packages.md#pass-borrowed-ranges-from-c20). Check that the pointer still reaches the original storage. |
+
+Use [grouped exports](../core/design/packages.md#declare-dependencies-and-exports)
+for repeated host symbols. Report build-file savings separately. When two
+implementations still maintain the same state, trace a whole operation across
+the boundary and see which copy, decoder or wrapper the caller can delete.
+
 ### Runtime and compile-time guardrails
 
 Check both implementations against independent behavior tests through the

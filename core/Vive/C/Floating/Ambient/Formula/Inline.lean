@@ -28,7 +28,7 @@ private def localInput (vs : List Variable) (i : Nat) : Read InputKind := do
 private def inlineValue (p : Precision) (inputs : List InputKind) : Read (FormulaResult × Expression) := do
   let isNumber ← (do guard ((← named Floating.Parser.bitsType) = p); pure true) <|>
     (do cast "uint64_t"; pure false)
-  let (kind,e) ← paren (formula ⟨p,inputs⟩)
+  let (kind,e) ← paren (formula {precision:=p,inputs})
   guard (isNumber == (kind == .number))
   return (kind,e)
 

@@ -19,9 +19,21 @@ private partial def needsTypeArgument (params : List String) (ty : String) : Boo
   let .ok (name,args) := Core.typeApplication ty | return false
   return params.contains name || args.any (needsTypeArgument params)
 
-/-- An outcome edge, a forwarded range, or the complete list of input and
-    destination places selects a frame call. A call with just its inputs
-    keeps expression argument evaluation and publication. -/
+/-- Places and literals can participate in full-frame forwarding. Modes
+    and computations instead forward the logical inputs of the call. -/
+def evaluatesInput : Expr → Bool
+  | .name .. | .literal .. | .boolean .. => false
+  | .field root _ | .window root .. => evaluatesInput root
+  | .call t _ => t.text != "group"
+  | _ => true
+
+private def evaluatesForwarded (cursor : Cursor) : Bool :=
+  match Surface.expression 1 cursor with
+  | .ok (.call _ args) _ | .ok (.propagate _ (.call _ args)) _ => args.any evaluatesInput
+  | _ => false
+
+/-- An outcome edge or a complete list of places selects a frame call.
+    A logical call can forward inputs alongside computed operands. -/
 def physicalArguments (callee : Callable) : Compile Bool := do
   let cursor := (← get).cursor
   let ts := cursor.tokens
@@ -32,6 +44,7 @@ def physicalArguments (callee : Callable) : Compile Bool := do
   i := i+1
   let mut count := if ts[i]?.any (·.text == ")") then 0 else 1
   let mut places := true
+  let mut compound := false
   let mut forwarded := false
   let mut mode := false
   while i < ts.size do
@@ -41,7 +54,8 @@ def physicalArguments (callee : Callable) : Compile Bool := do
     if depth == 1 && ["(",","].contains ts[i-1]!.text && ["edit","move","&"].contains t &&
         !ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then mode := true
     if t == "," && depth == 1 then count := count+1
-    if depth == 1 && !([",",".","[","]",")"].contains t || Identifier.valid t ||
+    if depth == 1 && ["[","if","in"].contains t then compound := true
+    if depth == 1 && !([",",".","..","[","]",")"].contains t || Identifier.valid t ||
         t.front.isDigit || t.startsWith "\"") then places := false
     if ["(","["].contains t then depth := depth+1
     if [")","]"].contains t then
@@ -49,7 +63,10 @@ def physicalArguments (callee : Callable) : Compile Bool := do
       if depth == 0 then
         let suffix := ts[i+1]?.map (·.text)
         if suffix.any (fun n => ["else","->","either"].contains n) then return true
-        if forwarded then return !mode
+        if forwarded then
+          if mode then return false
+          if !callee.logical || (places && !compound) then return true
+          return !evaluatesForwarded cursor
         if suffix != some "?" || !places || count != callee.frame.entry.length then return false
         return callee.frame.entry.all (fun f => f matches .slot _) &&
           callee.frame.entry.any (fun f => match f with | .slot formal => !formal.live | _ => false)
@@ -112,7 +129,7 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" || !Identifier.valid n then return false
   return (← placeType n).isNone
 
-private def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
+def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
   let scope := (calls.aliasScope.bind fun s => s.get.toOption).getD {}
   (scope.resolve calls.parameters (ty.splitOn "@").head!).toOption
 

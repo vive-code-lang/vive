@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.Body.Label
 
 /-! The effect of lowering a physical statement. Previously emitted code
@@ -68,17 +69,6 @@ theorem forIn_keeps {inv : σ → Prop} {step : α → σ → Result (ForInStep 
     (start : inv initial) (advance : ∀ x state, inv state → ∀ tr, step x state = .ok tr →
       match tr with | .done a | .yield a => inv a)
     (read : forIn xs initial step = .ok out) : inv out := by
-  induction xs generalizing initial with
-  | nil =>
-    rw [List.forIn_nil] at read
-    cases read
-    exact start
-  | cons x xs ih =>
-    rw [List.forIn_cons] at read
-    obtain ⟨tr,act,rest⟩ := Result.bind_ok read
-    have next := advance x initial start tr act
-    cases tr with
-    | done a => cases rest; exact next
-    | yield a => exact ih next rest
+  exact Result.forIn_inv read inv start (fun x _ a t ok => advance x a ok t)
 
 end ViveProofs.CoreSyntax.Body

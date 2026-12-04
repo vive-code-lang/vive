@@ -1,0 +1,63 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CodeColumns.Scope.Projection
+import Vive.Source.Headers
+
+namespace ViveProofs.CodeColumns
+
+open Vive.Surface.Frame
+open Vive.Surface (Token)
+
+open Vive.Surface.Frame.CodeColumns
+open Vive.Source (Declaration Line)
+open Grammar.Lexical (Name)
+open Vive.Core.Result (bind_ok)
+
+namespace Scope
+
+/-- Successful header collection retains exactly the qualified declaration
+    at a column family. Its dense row numbering was checked there. -/
+theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) layout) {j : Nat}
+    (pos : layout[j]? = some (named k w f)) (col : Name k) (family : Name f)
+    (ok : ctx.codes s d = .ok (next,decls)) :
+    ∃ result group, qualify d ctx.locate = .ok result ∧
+      declare s.codes result = .ok (next.codes,group) ∧ Dense group ∧ decls = #[result] := by
+  unfold Vive.Source.Headers.Context.codes at ok
+  obtain ⟨result,normalized,ok⟩ := bind_ok ok
+  obtain ⟨fields,schema,_⟩ := header h pos col family normalized
+  obtain ⟨⟨codes,g⟩,seen,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,head_,finish⟩ := bind_ok ok
+  obtain ⟨rfl,dense⟩ := (header_iff g schema).mp head_
+  cases Except.ok.inj finish
+  exact ⟨_,_,normalized,seen,dense,rfl⟩
+
+/-- Header collection followed by body elaboration under its final
+    visible code scope emits the exact table of wire values. -/
+theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.Context) {item : Vive.Source.Declaration}
+    (h : Schema (filled d) layout) {j : Nat} (pos : layout[j]? = some (named k w f)) (col : Name k) (family : Name f)
+    (read_ : ctx.codes s d = .ok (next,#[item]))
+    (done_ : body.elaborate state item = .ok out) :
+    ∃ (ds : Array Vive.Source.Declaration) (t : Vive.Source.Declaration),
+      out = {state.append ds with blocks.shapes := state.blocks.shapes.add item.words} ∧ t ∈ ds.toList.tail ∧
+      t.header = line d.header ["table",d.header.words[1]! ++ "_" ++ k,type_ w] ∧
+      t.body.size = d.body.size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
+        ∃ n, Codes.lookup body.codes f src.words.tail[j]! = some n ∧ n < 2^w.bits ∧
+          t.body[i]? = some (line src [toString n]) := by
+  obtain ⟨decl,_,q,_,_,same⟩ := collected ctx h pos col family read_
+  have eq : item = decl := by simpa using congrArg Array.toList same
+  subst decl
+  obtain ⟨_,schema,_⟩ := header h pos col family q
+  have at_ : item.words.head? = some "codes" := by
+    obtain ⟨xs,head_⟩ := List.head?_eq_some_iff.mp schema.1
+    unfold Vive.Source.Declaration.words
+    rw [head_]
+    rfl
+  simp only [Vive.Source.Bodies.Context.elaborate,at_,beq_self_eq_true,↓reduceIte] at done_
+  obtain ⟨ds,ok,final_⟩ := bind_ok done_
+  obtain ⟨t,facts⟩ := table h pos col family q ok
+  exact ⟨ds,t,(Except.ok.inj final_).symm,facts⟩
+
+end Scope
+
+end ViveProofs.CodeColumns

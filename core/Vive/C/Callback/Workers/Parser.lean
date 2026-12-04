@@ -16,7 +16,7 @@ private def locals : Tokens → List Formal × Tokens
     else ([],.name ty :: .name id :: .symbol ";" :: tail)
   | ts => ([],ts)
 
-private def declarations (faults : Bool) : Scalar.Parser.Declarations Formal where
+def declarations (faults : Bool) : Scalar.Parser.Declarations Formal where
   signature := fun ts => do
     let ts ← Scalar.Header.consume (if faults then "int" else "bool") ts
     Scalar.Parser.functionHeadWith (Callback.Parser.formal true) ts
@@ -97,12 +97,17 @@ private def block (l : Layout) (faults : Bool) (vs : List Formal) (ts : Tokens) 
   let (f,rest) ← Scalar.Parser.fragment ts
   return (←fragment vars f,rest)
 
-def parse (l : Layout) (text : String) : Option Code := do
-  let ts ← Scalar.Lexer.functionTokens text
+def fromTokens (l : Layout) (ts : Tokens) (extra : List Formal → Tokens → Option (Block × Tokens)) : Option Code := do
   let .name "static" :: .name "inline" :: .name retTy :: _ := ts | none
   let exceptional := retTy == "int"
-  let w ← Scalar.Parser.parseWorkerIn (declarations exceptional) (block l exceptional) text id (fun _ => some ts)
-  return ⟨w,←modes l w.params,exceptional⟩
+  let read := fun vs t => extra vs t <|> block l exceptional vs t
+  let w ← Scalar.Parser.parseWorkerIn (declarations exceptional) read "" id (fun _ => some ts)
+  let vars ← allocate l 0 w.vars
+  let extent := (vars.map (·.2.shape.width)).sum
+  return ⟨w,←modes l w.params,extent,exceptional⟩
+
+def parse (l : Layout) (text : String) : Option Code := do
+  fromTokens l (←Scalar.Lexer.functionTokens text) (fun _ _ => none)
 
 end Parser
 

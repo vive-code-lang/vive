@@ -26,10 +26,11 @@ abbrev Bits := Vive.C.Scalar.Header.Counters.Profile
 structure Runtime (profile : Profile) (bits : Bits) (observe : Bool) (text : String) where
   borrowed : Host.Runtime profile bits text
   owners : Vive.C.Mapped.Owners.Runtime.Checked observe text
+  vectors : Vectors.Headers text
 
 def runtime? (profile : Profile) (bits : Bits) (observe : Bool) (text : String) :
     Option (Runtime profile bits observe text) := do
-  return ⟨← Host.runtime? profile bits text,← Vive.C.Mapped.Owners.Runtime.inspect? observe text⟩
+  return ⟨← Host.runtime? profile bits text,← Vive.C.Mapped.Owners.Runtime.inspect? observe text,← Vectors.headers? text⟩
 
 def linked (e : Export input name req issued_) (profile : Profile) (bits : Bits) (observe : Bool) (text : String)
     (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (alloc : Allocator) (fuel : Nat) :
@@ -37,14 +38,15 @@ def linked (e : Export input name req issued_) (profile : Profile) (bits : Bits)
   let api ← Vive.C.Mapped.Owners.Runtime.Parser.library observe text
   let choices ← Vive.C.Scalar.Header.readLibrary profile text
   let scans ← Vive.C.Scalar.Header.Counters.read bits text
-  run e.product e.image.args text profile.clang hints heap space caller alloc fuel api.link
+  run e.product e.image.args text profile.clang hints heap space caller alloc fuel {api.link with vector := Vectors.Library.read text}
     (scans.link (choices.link hints.known) 64)
 
 theorem linked_eq {hints : Vive.C.Scalar.Helpers} (rt : Runtime profile bits observe text) :
     linked e profile bits observe text hints heap space caller alloc fuel =
       run e.product e.image.args text profile.clang hints heap space caller alloc fuel := by
   have values := Renderer.Header.runtime_link rt.borrowed.choices rt.borrowed.scans (Nat.le_refl 64) hints.known
-  simp [linked,rt.borrowed.choices.parsed,rt.borrowed.scans.parsed,rt.owners.read,Header.linked rt.owners,values]
+  simp [linked,rt.borrowed.choices.parsed,rt.borrowed.scans.parsed,rt.owners.read,Vectors.Library.linked rt.vectors,Header.linked rt.owners,values]
+  rfl
 
 theorem linked_packet_iff (rt : Runtime profile bits observe text) (hints : Vive.C.Scalar.Helpers)
     (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap) (im : Image e)

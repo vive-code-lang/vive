@@ -17,8 +17,8 @@ abbrev wrapped (l : Layer) (spec : Rule World (α × World)) := l.frame id l.ent
 abbrev carrying (l : Layer) (spec : Rule (World × Ty) (α × World)) :=
   l.frame Prod.fst (fun g => (l.enter g.1,g.2)) spec
 
-private def begin_ (l : Layer) (act : Solve α) : Solve α := fun q => act (l.push q)
-private def resume_ (l : Layer) (q : Problem) (val : α) : Solve α := fun z => .ok val (l.pop q z)
+def begin_ (l : Layer) (act : Solve α) : Solve α := fun q => act (l.push q)
+def resume_ (l : Layer) (q : Problem) (val : α) : Solve α := fun z => .ok val (l.pop q z)
 
 private def exit (l : Layer) (from_ : γ → World) (g : γ × (α × World)) := (g.2.1,l.leave (from_ g.1) g.2.2)
 

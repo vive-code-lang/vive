@@ -60,7 +60,7 @@ theorem Context.contract (c : Context g h code) (ok : SiteContract g code cfg ro
     rw [←c.resolved active hit]
     exact ok.resolved active hit
   · intro pc op y n hit
-    simpa only [Check.OperandScope.Copies,Env.ty,Env.slot,c.slots,c.records] using ok.copies hit
+    simpa only [Check.OperandScope.Immediate,Env.ty,Env.slot,c.slots,c.records] using ok.immediate hit
   · intro pc op y n reached hit
     rw [←c.operands (seen pc reached) hit]
     exact ok.operands reached hit
@@ -97,10 +97,10 @@ theorem Context.instruction (c : Context g h code) (active : ProcFlow.Visited co
     apply Local.ret
     rw [←c.returns]
     exact post
-  case step operands_ read =>
+  case step operands_ read valid =>
     rw [c.operands active fetch] at operands_
     rw [←focused_reads,c.focus active fetch,focused_reads] at read
-    exact .step operands_ read
+    exact .step operands_ read (by simpa only [Retirable,c.windows] using valid)
 
 private theorem Context.unlocked (c : Context g h code) :
     Residence.unlocked g code = Residence.unlocked h code := by
@@ -139,16 +139,16 @@ private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide
   simp only [Homes,Placed,←frame,←graph,c.predicates,c.placement]
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
+    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
   obtain ⟨form,window,orig⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [c.homes same] at orig
-  refine ⟨c.linked same carry form,?_,orig⟩
+  refine ⟨carry form,?_,orig⟩
   rwa [c.tracking,code] at window
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
+    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   refine ⟨c.inspectedBody same carry ok.1,code ▸ c.aggregates ok.2.1,?_,?_⟩

@@ -16,7 +16,11 @@ inductive Kind where
   | view (width : Nat)
   | object (shape : ObjectShape)
   | slice (shape : ObjectShape)
+  | external (origin : Nat) (shape : ObjectShape)
+  | «section» (shape : ObjectShape)
+  | element (shape : ObjectShape)
   | reference (shape : ObjectShape)
+  | incoming (shape : ObjectShape) (pointer : Bool)
   | other
   deriving DecidableEq, Repr
 
@@ -44,20 +48,52 @@ def Kind.descriptor : Kind → Bool
   | .view .. => true
   | _ => false
 
+/-- Each borrowed input has a dedicated read-only region at its parameter
+    index. Suspended callers and callees share the same region policy. -/
+structure Requirements where
+  align : List Nat
+  borrowed : List Nat
+
+def borrowed (q : CheckedProc) : List Nat :=
+  q.decl.args.zipIdx.filterMap fun (s,i) => match s.ty with
+    | .slice _ => some i
+    | _ => none
+
 structure Scope where
   vars : Vars
   kinds : Array Kind
-  alignments : List Nat
+  alignments : Requirements
+  sources : Array (Option Nat)
 
 def alignment : Instr → Option Nat
   | .step (.object (.view _ _ _ _ l)) .. => if l.byElement then none else some l.layout.alignment
   | _ => none
 
+/-- Classify a window or element by its source slot. The instruction
+    rules check the actual source and destination kinds at every site. -/
+private def sources (q : CheckedProc) : Array (Option Nat) :=
+  q.code.foldl (fun acc ins => match ins with
+    | .step (.openSlice dst src ..) .. | .step (.borrowCell dst src _) .. => acc.setIfInBounds dst (some src)
+    | _ => acc) (Array.replicate q.decl.slots.length none)
+
 def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
-  ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,q.code.toList.filterMap alignment⟩
+  let inputs := borrowed q
+  ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,⟨q.code.toList.filterMap alignment,inputs⟩,
+    if inputs.isEmpty then #[] else sources q⟩
+
+private def Scope.incoming (s : Scope) (i : Nat) :=
+  s.alignments.borrowed.contains i || s.sources[i]?.join.any s.alignments.borrowed.contains
 
 def Scope.kind (s : Scope) (i : Nat) :=
-  if i < s.vars.length then s.kinds[i]?.getD .other else .other
+  if i < s.vars.length then
+    match s.kinds[i]?.getD .other with
+    | .slice t =>
+      if s.alignments.borrowed.contains i then Kind.external i t
+      else if s.incoming i then Kind.section t else Kind.slice t
+    | .reference t =>
+      if s.sources[i]?.join.any s.incoming then Kind.element t else Kind.reference t
+    | k => k
+  else .other
 
 theorem Scope.visible {s : Scope} (h : s.kind i ≠ .other) : i < s.vars.length := by
   by_cases ok : i < s.vars.length
@@ -67,7 +103,11 @@ theorem Scope.visible {s : Scope} (h : s.kind i ≠ .other) : i < s.vars.length 
 theorem Scope.named {s : Scope} (h : s.kind i = k) (proper : k ≠ .other := by intro h; cases h) : i < s.vars.length :=
   visible (fun eq => proper (h.symm.trans eq))
 
-def Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).flat
+def Kind.passes (i : Nat) : Kind → Bool
+  | .external origin _ => i == origin
+  | k => k.flat
+
+def Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).passes i
 instance : Decidable (Scope.passable s arity) := by unfold Scope.passable; infer_instance
 
 def Scope.home (s : Scope) (i : Nat) : Option Place :=
@@ -115,7 +155,7 @@ instance : Decidable (Scope.data s i t) := by unfold Scope.data; split <;> infer
 
 def Scope.object (s : Scope) : ObjectC.Op → Prop
   | .view d a o c l => s.kind a = .view l.parentStride ∧ s.kind d = .view l.layout.size ∧
-      s.word o ∧ s.word c ∧ (l.byElement = false → l.layout.alignment ∈ s.alignments)
+      s.word o ∧ s.word c ∧ (l.byElement = false → l.layout.alignment ∈ s.alignments.align)
   | .project d a idx pr => s.kind a = .view pr.parent.layout.size ∧ s.kind d = .view pr.layout.size ∧ s.word idx
   | .read d a i t => s.kind a = .view t.layout.size ∧ s.data d t ∧ s.word i
   | .write d i a t => s.kind d = .view t.layout.size ∧ s.data a t ∧ s.word i

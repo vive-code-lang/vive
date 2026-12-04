@@ -13,7 +13,7 @@ namespace Vive.C.Mapped.Body
 open Vive.Core.IR (Arg Cmp)
 
 inductive CType where
-  | owner
+  | owner | vector
   | word | flag | text | sequence | object (name : String)
   | product (alias : String) (width : Nat)
   deriving DecidableEq, Repr

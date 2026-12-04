@@ -60,6 +60,7 @@ instance (p q t pc site) : Decidable (Worker p q t pc site) := by unfold Worker;
 
 def forwards (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Op → Bool
   | .lendOctets i _ => stride p q i == 1
+  | .object (.lend i _ _ elem) => stride p q i ≤ (ObjectShape.scalar elem).layout.size
   | .call name _ args _ => validInputs (here t pc) args && (p.findProc? name).all (fun child => aligned p q child args)
   | .joinStart => (Parallel.site q pc).toOption.any (fun site => decide (Worker p q t pc site))
   | _ => true

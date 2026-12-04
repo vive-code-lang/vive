@@ -85,7 +85,7 @@ theorem Context.entry (c : Context g h code) : Typing.entry g = Typing.entry h :
   change Typing.entry (Producer.focus g .joinStart) = Typing.entry (Producer.focus h .joinStart)
   simp only [Producer.focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
-private theorem Context.windows (c : Context g h code) : returnedWindows g = returnedWindows h := by
+theorem Context.windows (c : Context g h code) : returnedWindows g = returnedWindows h := by
   change returnedWindows (Producer.focus g .joinStart) = returnedWindows (Producer.focus h .joinStart)
   simp only [Producer.focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
@@ -97,9 +97,6 @@ theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
   split <;> try rfl
   rename_i hit
   simp only [Residence.writes,Residence.rebasing,c.windows,c.entry,c.policy active hit,c.effects active hit]
-
-theorem Context.retirement (c : Context g h code) : WindowPlan g code = WindowPlan h code := by
-  simp only [WindowPlan,windowSource,Residence.clear,c.reaching,c.slots,c.windows]
 
 theorem Context.weaker (c : Context g h code) : Weaker g = Weaker h := by
   funext a b
@@ -127,8 +124,6 @@ theorem Context.principal (c : Context g h code) (best : PrincipalAssignment g c
   obtain ⟨v,at_,fit⟩ := best.2 _ clipped pc bound s hit
   exact ⟨v,(Flow.restrict_some.mp at_).2,c.weaker ▸ fit⟩
 
-private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) s windows = LinkedBody a s windows := rfl
-
 theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : AggregateBody h code := by
   have same : localRegistry g = localRegistry h := by simp only [localRegistry,c.records,c.caller,c.slots]
   simpa only [AggregateBody,same] using ok
@@ -143,17 +138,21 @@ theorem support_transfer (same : unhide a = unhide b) (carry : Portable p plan �
   simp only [supported_iff,slots,code] at has ⊢
   exact ⟨has.1,carry has.2.1,has.2.2⟩
 
-theorem Context.linked {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (sites : Linked p a plan) : Linked q b plan := by
+theorem FramePolicy.transfer (h : FramePolicy p a plan) (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan)
+    (match_ : Tables.Matching a.code (CallFrame.infer q) (CallFrame.infer p)) : FramePolicy q b plan := by
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
-  unfold Linked at sites
-  rw [c.retirement,code,←unhide_linked a,same,unhide_linked] at sites
-  exact sites.more (support_transfer same carry)
+  rcases h with existing | exact_
+  · left
+    rw [←code]
+    exact existing.more (support_transfer same carry)
+  right
+  rw [←code]
+  exact match_.trans exact_
 
 theorem Context.formed {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (formed : FormedBody p a plan) : FormedBody q b plan := by
+    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (formed : FormedBody p a plan) : FormedBody q b plan := by
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
-  exact ⟨c.linked same carry formed.1,code ▸ c.aggregates formed.2⟩
+  exact ⟨carry formed.1,code ▸ c.aggregates formed.2⟩
 
 theorem Context.report (c : Context g h a.code) (same : unhide a = unhide b) (r : Reports g a t) : Reports h b t := by
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq

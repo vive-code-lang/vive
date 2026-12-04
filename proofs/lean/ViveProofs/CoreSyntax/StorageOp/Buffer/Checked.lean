@@ -18,9 +18,8 @@ private theorem apart (h : Prefix "buffer." key) : key.startsWith "slots." = fal
   have eq := orig.symm.trans other
   cases eq
 
-theorem checked_iff (tag : Prefix "buffer." k) :
-    resolveOp p s (k::args) = .ok op ↔ Meaning s (k::args) op ∧ Bulk p.records s op := by
-  rw [Container.resolve (.inl tag)]
+theorem selected_iff (tag : Prefix "buffer." k) :
+    resolveStorageOp rs s (k::args) = .ok op ↔ Meaning s (k::args) op ∧ Bulk rs s op := by
   unfold resolveStorageOp
   simp only [List.headD_cons,apart tag,Bool.false_eq_true,↓reduceIte,pure_bind]
   constructor
@@ -30,6 +29,11 @@ theorem checked_iff (tag : Prefix "buffer." k) :
     exact ⟨resolve_iff.mp read,yes⟩
   · rintro ⟨spec,enabled⟩
     exact bind_iff.mpr ⟨op,resolve_iff.mpr spec,(bulk_iff ..).mpr ⟨enabled,rfl⟩⟩
+
+theorem checked_iff (tag : Prefix "buffer." k) :
+    resolveOp p s (k::args) = .ok op ↔ Meaning s (k::args) op ∧ Bulk p.records s op := by
+  rw [Container.resolve (.inl tag)]
+  exact selected_iff tag
 
 theorem syntax_iff (r : Ebnf.StorageOp.Link g) (tag : Prefix "buffer." k) (names : Names s) :
     resolveOp p s (k::args) = .ok op ↔ Ebnf.Accepts g (.ref "storage-buffer-op") (k::args) ∧

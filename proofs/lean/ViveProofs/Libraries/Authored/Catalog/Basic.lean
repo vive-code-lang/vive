@@ -3,6 +3,7 @@ import ViveProofs.Libraries.Authored.Rule
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.Search.Adapter
 import Vive.Core.Reference.Library.Bytes.Order.Read
+import Vive.Core.Reference.Library.Bytes.Order.Guard.Reader
 import Vive.Core.Reference.Library.UTF8.Raw.Reader
 import Vive.Core.Reference.Library.Sparse.Sweep
 
@@ -63,12 +64,18 @@ def sparse := rule "ViveProofs.Libraries.Authored.Catalog.sweep" "Sparse backing
     let d ← Sparse.Sweep.certify? q
     return ⟨⟨5,7⟩,fun x => by change Returns _ _ (5+7*_) _ _ _ _ _; rw [Nat.add_comm 5]; exact Sparse.Sweep.Certificate.sweeps d.down x.size⟩)
 
+def byteGuard := rule "Bytes.Order.Guard.spec" "two byte views"
+  "succeeds when their lengths and all corresponding octets are equal"
+  "refuses a length or byte difference" "retains both descriptors and memory"
+  "constant Reference instructions" Bytes.Order.Guard.spec Bytes.Order.Guard.read?
+
 def basic : Registry
   | "lower_bound",[] => some (searchRule (.bound .lower) "First index with value ≥ key, or the span length" "Always succeeds")
   | "upper_bound",[] => some (searchRule (.bound .upper) "First index with value > key, or the span length" "Always succeeds")
   | "binary_search",[] => some (searchRule .binary "First index with value equal to key" "Returns the lower insertion index")
   | "byte_compare",[] => some (byteOrderRule .compare "Returns 0, 1 or 2 according to unsigned lexicographic order")
   | "byte_equal",[] => some (byteOrderRule .equal "Returns 1 iff the sequences are equal and 0 otherwise")
+  | "byte_require_equal",[] => some byteGuard
   | "utf8_validate",[] => some utf8
   | "sparse_clear",[_] => some sparse
   | _,_ => none

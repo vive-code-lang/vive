@@ -84,7 +84,7 @@ theorem division (typed : Core.Typing.WellTyped p root notes)
     have edge : label ∈ (C.Views.Block.calculation (.division t)).targets := by simp [C.Views.Block.targets,C.Views.Calculation.targets,guard_]
     have next : Current im notes policy scope m f start no s c label :=
       ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,live,act,.op cur.history site ran,
-        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.advanceOrdinal fetch edge rfl (.op site ran),cur.retain fetch edge rfl⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,C.Views.Calculation.step,Division.refuses first second zero guard_]
     exact .next next stack edits
@@ -96,19 +96,18 @@ theorem division (typed : Core.Typing.WellTyped p root notes)
   let out := write mid r t.remainder (a%b)
   obtain ⟨step₁,stored,norm⟩ := placed_write quot cur.storage cur.normalized (a/b)
   obtain ⟨step₂,finished,normal⟩ := placed_write rem stored norm (a%b)
-  have pinned : Loans.Pinned f.worker t.finish out := by
-    constructor
-    intro k home val src
-    apply Loans.carry fetch (.head _) (cur.pins.bound (previous (previous src)))
-    intro safe
+  have stable : Motion.Stable f.worker.vars (.calculation (.division t)) c out := by
+    intro home safe
     have same : t.quotient.bind (C.Views.number? f.worker.vars) ≠ some home ∧
         t.remainder.bind (C.Views.number? f.worker.vars) ≠ some home := by
       simpa [C.Views.Loans.touched,C.Views.Calculation.touched] using safe
     exact (kept rem same.2).trans (kept quot same.1)
+  have pinned : Loans.Pinned f.worker t.finish out :=
+    ⟨fun {_ home _} src => Loans.carry fetch (.head _) (cur.pins.bound (previous (previous src))) (stable home)⟩
   have done : Current im notes policy scope m f start yes after out t.finish :=
     ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,then_,act,.op cur.history site ran,pinned,
       normal,finished,
-      ((retained m mid r t.remainder (a%b)).trans (retained m c q t.quotient (a/b))).trans cur.permits⟩
+      ((retained m mid r t.remainder (a%b)).trans (retained m c q t.quotient (a/b))).trans cur.permits,cur.advanceOrdinal fetch (.head _) rfl (.op site ran),cur.keep fetch (.head _) rfl stable⟩
   refine ⟨_,Library.advance_step site ran,?_⟩
   rw [calculate,C.Views.Calculation.step,Division.writes first second zero step₁ step₂]
   exact .next done stack edits

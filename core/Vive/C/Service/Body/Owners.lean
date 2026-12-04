@@ -88,7 +88,7 @@ def access (a : Active) : Operation → Option Status
     let w ← storeBuffer a.world a.frame src {b with words := b.words.insert i.toNat x}
     return a.jump w next
   | .drop dst next => do return a.jump (← drop a.world a.frame dst) next
-  | .allocate .. | .fromWords .. => none
+  | .vector .. | .allocate .. | .fromWords .. => none
 
 /-- An overlapping memmove reads the complete pre-copy source.
 The disjoint memcpy requires separate byte ranges. -/

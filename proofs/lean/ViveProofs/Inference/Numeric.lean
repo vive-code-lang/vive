@@ -25,21 +25,21 @@ theorem orders_plain (op : String) (ordered : orders op) : wraps op = false := b
   simp [orders] at ordered
   rcases ordered with h | h | h | h <;> simp [wraps, h]
 
-private def result (t : Token) (i : Var) : Solve Var := do
+def numericResult (t : Token) (i : Var) : Solve Var := do
   if orders t.text then return ← note t.toSite (← fresh (some boolTy))
   if wraps t.text then require (.wrapping t.toSite i)
   note t.toSite i
 
-private def pair (t : Token) (x y : Var) : Solve Var := do
+def numericPair (t : Token) (x y : Var) : Solve Var := do
   unify t.toSite x y
   require (.numeric t.toSite x)
-  result t x
+  numericResult t x
 
-private theorem generated_pair (token : Token) (left right : Expr) (op : NumericOperator token.text) :
+theorem generated_pair (token : Token) (left right : Expr) (op : NumericOperator token.text) :
     expression (.binary token left right) = (do
       let x ← expression left
       let y ← expression right
-      pair token x y) := by
+      numericPair token x y) := by
   have excluded (s : String) (h : s ∉ ["+", "-", "*", "/", "%", "&", "|", "^", "+%", "-%", "*%", "<", "<=", ">", ">="]) :
       (token.text == s) = false := by simp; exact fun e => h (e ▸ op)
   rw [expression_none, expressionCore, binaryExpr.eq_def]
@@ -59,8 +59,8 @@ private def tail (t : Token) : Two :=
       ds = if wraps t.text then [⟨path, t.toSite, .wrapping, args.1⟩] else []
 
 private theorem result_defines (t : Token) (ok : Ready q) (hi : i < q.store.size) (hj : j < q.store.size) :
-    Defines variableRead q (pairRead i j) (tail t q.path) (result t i q) := by
-  unfold result
+    Defines variableRead q (pairRead i j) (tail t q.path) (numericResult t i q) := by
+  unfold numericResult
   by_cases ordered : orders t.text
   · simp [ordered]
     have made := fresh_defines (ctx := pairRead i j) (want := some boolTy) ok (by simpa using ok.boolean)
@@ -101,7 +101,7 @@ theorem unify_then_require {after : Var → Solve Var} {spec : Two} (s : Site) (
   rw [← next.same.path]
   exact cont _ _ _ next.ready (Nat.lt_of_lt_of_le lhs next.size) (Nat.lt_of_lt_of_le rhs next.size)
 
-private theorem pair_defines (op : Token) : GeneratesTwo (pair op) (binaryRule op) := by
+theorem numeric_pair (op : Token) : GeneratesTwo (numericPair op) (binaryRule op) := by
   intro q i j ready hi hj
   have rule := unify_then_require (spec := tail op) op.toSite .numeric
     (fun _ _ _ => result_defines op) q i j ready hi hj
@@ -110,6 +110,6 @@ private theorem pair_defines (op : Token) : GeneratesTwo (pair op) (binaryRule o
 theorem numeric_generates {basis : Basis γ} (h : NumericOperator op.text) (lhs : Generates (expression a) l basis)
     (rhs : Generates (expression b) r basis) : Generates (expression (.binary op a b)) (l.binary r (binaryRule op)) basis := by
   rw [generated_pair op a b h]
-  exact lhs.binary rhs (pair_defines op)
+  exact lhs.binary rhs (numeric_pair op)
 
 end ViveProofs.Inference

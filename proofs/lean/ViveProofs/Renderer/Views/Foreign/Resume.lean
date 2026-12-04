@@ -9,7 +9,8 @@ open Vive Core Core.Reference Native.ViewC.Foreign
 open Core.Native.ScalarC.Hosted (Writes ports produce)
 open C.Views.Foreign (Input Output canonical)
 open Group (Current Stack Related)
-variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {reg : Catalog} {im : Image reg p root symbol u}
+variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {reg : Catalog}
+variable {rule : Native.ViewC.Group.ExternalRule p u.definitions} {im : Native.ViewC.Group.Image p root symbol u .entire rule}
 variable {notes : Core.Typing.Notes} {policy : RunPolicy} {scope : Interleaving.Addresses}
   {m before : Memory} {f : Native.ViewC.Group.Member p u.definitions} {start s : Slots}
   {pc : Nat} {c : C.Views.Slots} {loc : String} {ks : List Machine.Continuation} {ls : List C.Views.Program.Saved}
@@ -54,7 +55,7 @@ theorem resume (vals : Storage b.adapter.handler.params.length m (passed b s) va
   have childCaps : Group.Within (footprint b.adapter.endpoint.vars output) scope := by
     simpa [Native.ViewC.Group.Endpoint.vars,Adapter.endpoint] using (permissions_after (r := reply.words) start_.size).trans use_
   obtain ⟨st,area⟩ := Group.regain b.plan opened (retains b init.arity) (cur.storage.after edit)
-    ⟨child.covers,child.size,fun live _ => child.has live⟩ cur.permits childCaps
+    ⟨child.covers,child.physical,fun live _ => child.has live⟩ cur.permits childCaps
   have count : b.plan.routes.length = b.adapter.handler.params.length := b.plan.binds.1.symm.trans (Group.size b.plan)
   have remote : ∀ i k v, i < b.plan.routes.length → output[i]! ≠ some (.loan (some k) v) :=
     fun i k v h => no_local start_.size i k v (count ▸ h)
@@ -64,8 +65,8 @@ theorem resume (vals : Storage b.adapter.handler.params.length m (passed b s) va
       (Group.restored s xs parents (answer q (passed b s) reply.words))
       (C.Views.Call.restore c output b.plan.routes) (b.site.toInvocation.exit reply.words.ok) :=
     ⟨cur.member,Group.carryExtent cur.gates b.found edge rfl,cur.received,by cases reply.words.ok <;> first | exact b.plan.yes | exact b.plan.no,
-      act,hist,Loans.restore_of cur.pins remote b.plan.placed b.found edge,C.Views.Normalized.restore cur.normalized b.plan.placed,
-      st,area⟩
+      act,hist,Loans.restore_of cur.pins remote b.plan.placed b.found edge,C.Views.Normalized.restore cur.normalized b.plan.placed (C.Views.Normalized.wide b.adapter.wide),
+      st,area,cur.advanceOrdinal b.found edge rfl (.call site _ _),cur.resume b.found edge b.plan.placed⟩
   simp only [continuation,C.Views.Foreign.continueWith,valid b.adapter give,if_true]
   exact .next parent (stack.after edit) (bounds.trans edit)
 

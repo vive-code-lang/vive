@@ -8,7 +8,7 @@ open Vive.Core Reference
 open Interference (State Chain Move)
 open Confluence (Thread Job resume)
 
-private theorem second (chosen : Interference.turn 0 l r = .child .right) : ∃ ok slots, l = .done (.returned ok slots) := by
+theorem chose_right (chosen : Interference.turn 0 l r = .child .right) : ∃ ok slots, l = .done (.returned ok slots) := by
   cases l with
   | done result_ =>
     cases result_ with
@@ -32,11 +32,15 @@ private def Sections (act : Interference.Action σ) (a : Thread) (site : Paralle
     Steps act (left,m) i (stop l ls x) ∧ Steps act (right,x) j (stop r rs y) ∧
     Steps act (resume a site l r ls rs,y) k target
 
+private def top : Job → Prop
+  | .join .. => False
+  | _ => True
+
 private theorem partition (chain : Steps act start n target)
-    (begin_ : start = (.join a site left right,m)) (end_ : target = final result_ v) :
+    (begin_ : start = (.join a site left right,m)) (end_ : top target.1) :
     Sections act a site left right m n target := by
   induction chain generalizing left right m with
-  | stop => cases begin_.symm.trans end_
+  | stop => cases begin_; exact False.elim end_
   | @next _ mid _ _ step rest ih =>
     cases begin_
     obtain ⟨node,after⟩ := mid
@@ -48,7 +52,7 @@ private theorem partition (chain : Steps act start n target)
       exact ⟨i+1,j,k,l,r,ls,rs,x,y,by omega,followed s L,R,C⟩
     | right choice s =>
       obtain ⟨i,j,k,l,r,ls,rs,x,y,len,L,R,C⟩ := ih rfl end_
-      obtain ⟨_,_,rfl⟩ := second choice
+      obtain ⟨_,_,rfl⟩ := chose_right choice
       obtain ⟨rfl,eq⟩ := finished L
       cases eq
       exact ⟨0,j+1,k,_,r,_,rs,_,y,by omega,.stop,followed s R,C⟩
@@ -57,6 +61,12 @@ theorem split (chain : Steps act (.join a site left right,m) n (final result_ la
     ∃ i j k l r ls rs x y, i+j+(k+1) = n ∧
       Steps act (left,m) i (stop l ls x) ∧ Steps act (right,x) j (stop r rs y) ∧
       Steps act (resume a site l r ls rs,y) k (final result_ last) :=
-  partition chain rfl rfl
+  partition chain rfl True.intro
+
+theorem split_index (chain : Steps act (.join a site left right,m) n (current frame_ stack last)) :
+    ∃ i j k l r ls rs x y, i+j+(k+1) = n ∧
+      Steps act (left,m) i (stop l ls x) ∧ Steps act (right,x) j (stop r rs y) ∧
+      Steps act (resume a site l r ls rs,y) k (current frame_ stack last) :=
+  partition chain rfl True.intro
 
 end ViveProofs.Concurrency.Serial

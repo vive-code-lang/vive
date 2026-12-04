@@ -80,6 +80,7 @@ private def scalar (f : Nat → Nat) (x : ScalarInstr) := x.traverse (m := Id) f
     operand is eligible for such a substitution. -/
 def mapScalars (f : Nat → Nat) : Op → Op
   | .scalar d op => .scalar d (scalar f op)
+  | .object (.write dst i src shape) => .object (.write dst i (f src) shape)
   | .boolEq a b => .boolEq (f a) (f b)
   | .len d i => .len d (f i)
   | .capacity d i => .capacity d (f i)
@@ -115,6 +116,7 @@ theorem run_mapScalars (same : ∀ i, liveAt s (f i) = liveAt s i) :
   unfold mapScalars
   split
   · simp only [runOp,passed,scalar_values same]
+  · simp only [runOp,objectOp,same]
   · simp only [runOp,readArg,same]
   · simp only [runOp,readLength,same]
   · simp only [runOp,readBuffer,same]

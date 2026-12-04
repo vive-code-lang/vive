@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Loans.Rebase
 import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Operands
 import Vive.Core.Check.ChildLoans
@@ -24,22 +25,14 @@ def entry (g : Env) : Frame :=
   g.slots.mapIdx fun i slot => if slot.live then (g.roots i).elim .live .loan else .vacant
 
 def occupied : SlotState → Bool
-  | .live | .child .. | .loan _ => true
+  | .live | .child .. | .loan _ | .unresolved => true
   | _ => false
 
 def forgettable (s : Slot) := s.derivedForget.isSome || s.ty.isScalar || (s.ty matches .var _ | .host _)
 
 def reader : SlotState → Bool
-  | .borrowed .. | .child .. | .alternatives .. => true
+  | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
   | _ => false
-
-/-- Substitute expiring local descriptors out of returned window origins.
-    Unresolved cycles remain protected and prevent the offending retirement. -/
-def remaining (f : Frame) (ending : List Nat) : Nat → Nat → List Nat
-  | 0, i => [i]
-  | n+1, i =>
-    let parents := (f[i]?.getD .vacant).parents
-    if ending.contains i && !parents.isEmpty then parents.flatMap (remaining f ending n) else [i]
 
 def endingSlots : Op → List Nat
   | .endLoans ids => ids
@@ -49,20 +42,23 @@ def endingSlots : Op → List Nat
 def returnedWindows (g : Env) :=
   (List.range g.caller.args.length).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
 
+/-- Every retiring parent chain used by a returned window must lead
+    to at least one surviving descriptor. Empty source sets occur
+    during inference over arbitrary candidate frames. -/
+def Retirable (g : Env) (f : Frame) (op : Op) : Prop :=
+  (endingSlots op).isEmpty ∨ WindowOrigins.Productive f (endingSlots op) (returnedWindows g)
+
+instance : Decidable (Retirable g f op) := by unfold Retirable; infer_instance
+
 def promote (f : Frame) (ending : List Nat) (i : Nat) : SlotState :=
-  let held := f[i]?.getD .vacant
-  if held.parents.any ending.contains then
-    match (held.parents.flatMap (remaining f ending ending.length)).eraseDups with
-    | [] => held
-    | first :: rest => .fromOrigins first rest
-  else held
+  (WindowOrigins.update f ending i).getD (f[i]?.getD .vacant)
 
 def retire (g : Env) (f : Frame) (op : Op) : Frame :=
   let ending := endingSlots op
   if ending.isEmpty then f else
     (returnedWindows g).foldl (fun next i => next.setIfInBounds i (promote f ending i)) f
 
-def unprojected (s : SlotState) := s matches .borrowed _ none | .alternatives ..
+def unprojected (s : SlotState) := s matches .borrowed _ none | .alternatives .. | .unresolved
 
 /-- A join can discard an exact projection or add parents. It cannot grant
     a new field projection, revive an owner or erase an affine obligation. -/
@@ -134,7 +130,7 @@ def partitioned (g : Env) : Op → Bool
   | .pack a ids | .unpack a ids => Check.partition g.slot a ids
   | _ => false
 
-def restoresOctets (op : Op) := op matches .returnOctets ..
+def restoresOctets (op : Op) := op matches .returnOctets .. | .object (.restore ..)
 
 def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   let live := Holds f i true
@@ -187,7 +183,7 @@ def cleanSlot (g : Env) (i : Nat) :=
 def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with
   | .host (.get _ a _) => if ty == .bytes then some (.exact a none) else none
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
-  | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
+  | .object (.lend _ a ..) | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)
@@ -233,7 +229,7 @@ def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState
   | .call name _ args _ =>
     let q := (g.callee name).getD default
     (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
-  | .returnOctets .. => []
+  | .returnOctets .. | .object (.restore ..) => []
   | .bank .cleanup => if ok then ((List.range f.size).filter (cleanSlot g)).map (·,.vacant) else []
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
     match role with
@@ -296,6 +292,7 @@ private theorem taken_eq (fit : Fits g a b) : takeState g a op = takeState g b o
 theorem Fits.writes (fit : Fits g a b) : updates g a op ok = updates g b op ok := by
   unfold updates
   split
+  · rfl
   · rfl
   · rfl
   · rw [fit.1,fit.2.1]

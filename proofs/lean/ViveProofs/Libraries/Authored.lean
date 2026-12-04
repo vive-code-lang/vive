@@ -2,10 +2,19 @@
 import ViveProofs.Libraries.Authored.Client.Certificate
 import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
+import ViveProofs.Libraries.Authored.Boundaries
+import ViveProofs.Libraries.Authored.TextViews
+import ViveProofs.Libraries.Authored.TextConstruction
+import ViveProofs.Libraries.Authored.Characters
+import ViveProofs.Libraries.Authored.Unicode
+import ViveProofs.Libraries.Authored.UTF16
+import ViveProofs.Libraries.Authored.Compacting.Fill
+import ViveProofs.Libraries.Authored.Cloning
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
+import ViveProofs.Libraries.Authored.DrainingVector
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned
@@ -324,6 +333,92 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Copying.Family.build` gives the exact loan, result of appending a
+    caller-supplied clone, cancellation, and partial recovery at every
+    prefix after reservation. `Copying.Family.replacement` relates equal
+    source and destination offsets and restores the untouched residents
+    on close. The selected `Collection.Cloning.Repeat` loop concatenates
+    complete source windows after checking the product and allocation.
+
+    `Editing.Retain.Family.session` and `Editing.Fill.Family.session` connect
+    the selected methods to a scan over a half-open interval. Every settled
+    visit preserves the retained prefix and untouched suffix. Retention's
+    `Family.filter` proves stable filtering by an arbitrary predicate.
+    Fill's `Family.seeded` uses the original seed for the last replacement.
+    `Collection.Compacting.Words.Fill.exact_index` specifies each resident
+    after the direct word loop, including preflight refusal.
+
+`WideText.Family.convert` gives the exact UTF-16 encoding of
+a checked UTF-8 substring at every client step. A supplementary
+scalar emits its high surrogate and keeps the low surrogate
+in the iterator for the next call. Cloning retains that pending
+unit. The reported remaining count lies between the unread byte
+count divided by three, rounded up, and the unread byte count,
+adding one to each bound when a low surrogate is held.
+`WideText.UnitFamily.roundTrip` covers all 16-bit code units,
+including unpaired surrogate values, on both direct and borrowed
+readback.
+
+`Unicode.Family.roundTrip` checks the scalar constructor,
+reader, UTF-8 encoder and whitespace predicate. The constructor
+admits exactly U+0000–U+10FFFF excluding surrogates. The
+left-aligned field is the shortest scalar encoding with zero
+padding, and its declared width and value decode exactly.
+`Unicode.Family.reencode` takes a scalar yielded from either
+end of the character iterator and recovers its original bytes
+and width through the selected encoder.
+
+`Characters.certify` checks the owner’s character iterator
+constructor and the indexed and unindexed methods in both
+directions. `UTF8.Characters.Spells` partitions the original
+view into unique Unicode scalars with absolute byte offsets
+and widths. `Characters.Family.iteration` gives a finite
+selected-worker execution at each step for every history
+of directions. The values taken from the front, the unread
+scalars, and the reversed values taken from the back
+reconstruct the original sequence. Successful indexed steps
+return the first byte’s offset relative to the initial view.
+After exhaustion, both directions retain the empty cursor.
+
+`TextViews.owned` checks the imported string constructor and
+the shared view interface together. `TextViews.Maker.created`
+establishes that construction succeeds exactly on a valid
+UTF-8 sequence of representable capacity whose allocation
+request is granted. The string carries the original bytes
+and costs the least backing capacity divisible by eight.
+The opened view can use the same scalar-boundary and substring
+theorems as borrowed bytes. `ByteCopy` also proves ordinary
+buffer copying, byte-vector copying and zero initialization,
+including the current `BufferRepeat.Zeroed` worker and its
+constant bound of 395 Reference instructions.
+
+`TextViews.borrowed` connects UTF-8 validation to the shared
+view returned from arbitrary bytes. `TextViews.certify` also
+checks the corresponding string views over owned octets.
+`TextViews.Family.access` gives the exact result of a boundary
+test, byte read, substring and split on any valid interval.
+`CheckedView.parts` identifies the accepted boundaries as
+precisely the cuts yielding two sequences of shortest Unicode
+scalar encodings. `CheckedView.child` composes checked
+substrings, including their shifted backing offsets.
+`UTF8.Views.transferred` gives validity of the exclusive substring
+acquired by `utf8_string_get_mut`. The collection reader tracks
+initialized octets in the active interval and proves packed
+reads against the original array after a subrange is opened.
+
+`Boundaries.certify` pairs the workers of `slice_chunk_by` and
+`slice_split_inclusive` with their respective predicate protocols.
+`Boundaries.Family.partition` proves that an arbitrary decision
+function on indices and observed residents gives a unique sequence
+of maximal groups in source order. Choices of end may vary on
+every turn. The trace gives each neighboring pair or single
+delimiter to the caller, includes its reply, and returns the
+original shared descriptor for each completed part. Probing a
+finished scan and publishing an unfinished scan both retain the
+role on refusal. `Collection.Boundary.Segments` states that the
+parts are nonempty, meet end to end and have cuts exactly at
+their boundaries.
 
 The `instanceExecution` field relates the requested source method
 to its selected Reference worker. For example, run the following

@@ -20,11 +20,11 @@ def comparison (p : Nat) : Bool := p == 3 || p == 4
 def Operand (s : Cursor) (value : Expr) (t : Cursor) : Prop :=
   let tok := token s
   ∃ e u, Reads (primary tok false (if s.hasPlace tok.text then "" else tok.text)) s e u ∧
-    Reads (Vive.Surface.Parser.postfix e) u value t
+    Reads (Vive.Surface.Parser.postfix false e) u value t
 
 theorem Operand.span (h : Operand s e t) : Span s t := by
   obtain ⟨_, _, first, post⟩ := h
-  exact (forward.primary _ _ _ _ _ _ first).trans (forward.postfixes _ _ _ _ post)
+  exact (forward.primary _ _ _ _ _ _ first).trans (forward.postfixes false _ _ _ _ post)
 
 /-- Binary ASTs whose children obey the precedence and grouping rule.
     Each operator is the located token between its two operands. -/

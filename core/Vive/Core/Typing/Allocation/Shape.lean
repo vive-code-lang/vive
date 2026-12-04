@@ -38,6 +38,7 @@ theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) 
   case call => exact call r h
   case' destination op | object op | host op | protocol op | bank op => cases op <;> try exact h
   case' returnOctets _ _ edit => cases edit
+  case' object.restore _ _ _ _ edit => cases edit
   case' caseOf _ _ _ borrowed => cases borrowed
   case' scalar d e => cases e <;> try exact h
   all_goals

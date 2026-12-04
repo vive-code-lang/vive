@@ -16,33 +16,22 @@ private theorem cleanup (prim : primitive op) (plain : ¬Plain.localOp op) : op 
   unfold Plain.localOp at plain
   split at plain <;> first | contradiction | rfl
 
-def StationaryBody (q : CheckedProc) := Every q.code (fun op => decide (Stationary q.decl op))
-
-instance : Decidable (StationaryBody q) := by unfold StationaryBody; infer_instance
-
-/-- The standalone transfer correspondence uses stationary windows.
-    The full issuer can instead establish the window plan at each site. -/
-def LinkedBody (q : CheckedProc) (s : Supply := noClaims) (windows : Prop := StationaryBody q) :=
-  StablePolicy q.code s ∧ windows
+def LinkedBody (q : CheckedProc) (s : Supply := noClaims) := StablePolicy q.code s
 
 def LinkedProgram (p : Checked) := ∀ q ∈ p.procs, body q → LinkedBody q
 
-instance [Decidable windows] : Decidable (LinkedBody q s windows) := by unfold LinkedBody; infer_instance
+instance : Decidable (LinkedBody q s) := by unfold LinkedBody; infer_instance
 instance : Decidable (LinkedProgram p) := by unfold LinkedProgram; infer_instance
 
-theorem LinkedBody.more (h : LinkedBody q s windows) (inc : Supply.Includes s t) : LinkedBody q t windows :=
-  ⟨h.1.more inc,h.2⟩
+theorem LinkedBody.more (h : LinkedBody q s) (inc : Supply.Includes s t) : LinkedBody q t :=
+  StablePolicy.more h inc
 
-theorem LocalBody.linked (h : LocalBody q) : LinkedBody q :=
-  ⟨StablePolicy.legacy h.policy.2,fun _ _ _ _ _ => decide_eq_true h.roots.stationary⟩
-
-theorem LinkedBody.stationary {pc : Nat} (h : LinkedBody q support) (hit : q.code[pc]? = some (.step op y n)) :
-    Stationary q.decl op := of_decide_eq_true (h.2 _ _ _ _ hit)
+theorem LocalBody.linked (h : LocalBody q) : LinkedBody q := StablePolicy.legacy h.policy.2
 
 theorem Links.action {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r : ReadMap)
     (raw : c.code[pc]? = some (.step op y n)) (map : q.code[pc]? = some (.step (r.operation op) y n))
     (registry : AggregateSite (env p q.decl plan) (r.operation op)) (pt : Point) (row : Check.Flow.Payload)
-    (promoted : Check.Flow.Retirement.Ready (env p q.decl plan) row.live (r.operation op))
+    (observed : Check.Flow.Retirement.Observed c pc op y n row)
     (width : row.live.size = (env p q.decl plan).slots.size)
     (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
@@ -60,7 +49,7 @@ theorem Links.action {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
     by_cases roots : Unrooted q.decl
     · exact sent.effect roots links.records r ok bound ready.1 pt row ran
     rcases Check.Flow.Creation.direct_or_product ok with one | group_
-    · exact links.create sent r types map one bound pt row promoted ran
+    · exact links.create sent r types map one bound pt row observed ran
     obtain ⟨schema,types⟩ := registry roots group_
     exact sent.compose links links.origins r schema group_ types pt row ran
   unfold primitive at prim
@@ -70,9 +59,8 @@ theorem Links.action {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
 def WindowsReady (g : Env) (code : Array Instr) (at_ : Flow.AtPC) :=
   ∀ {pc : Nat} {pt op y n}, at_ pc = some pt → code[pc]? = some (.step op y n) → Check.Flow.Retirement.Ready g pt.frame op
 
-theorem LinkedBody.agreeWith (h : LinkedBody q (supported p q plan) windows) (sent : Issued q c t) (links : Links p q c)
+theorem FramePolicy.agreeWith (h : FramePolicy p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a)
-    (ready : WindowsReady (env p q.decl plan) q.code a)
     (valid : ∀ pc s op y n, a pc = some s → q.code[pc]? = some (.step op y n) →
       AggregateSite (env p q.decl plan) op) :
     Agreement c (env p q.decl plan) q.code a := by
@@ -80,16 +68,16 @@ theorem LinkedBody.agreeWith (h : LinkedBody q (supported p q plan) windows) (se
   · intro s hit
     exact sent.start links.origins hit
   · intro pc s op r y n hit raw map
-    exact links.branch sent h.1 best hit r raw map
-  intro pc s op r y n row held a b hit raw map fit ran
-  exact links.action sent r raw map (valid _ _ _ _ _ hit map) s row ((ready hit map).narrow fit) fit.1 ran
+    exact links.branch sent h best hit r raw map
+  intro pc s op r y n row held a b hit raw map fit observed ran
+  exact links.action sent r raw map (valid _ _ _ _ _ hit map) s row observed fit.1 ran
 
 theorem LinkedBody.agree (h : LinkedBody q (supported p q plan)) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a)
     (valid : ∀ pc s op y n, a pc = some s → q.code[pc]? = some (.step op y n) →
       AggregateSite (env p q.decl plan) op) :
     Agreement c (env p q.decl plan) q.code a :=
-  h.agreeWith sent links best (fun _ map => (h.stationary map).ready) valid
+  FramePolicy.agreeWith (.inl h) sent links best valid
 
 theorem LinkedBody.agrees (h : LinkedBody q) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) (typed : Resolved p root plan)

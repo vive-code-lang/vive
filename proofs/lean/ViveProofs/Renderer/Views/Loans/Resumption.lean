@@ -24,7 +24,7 @@ private theorem generated {xs : List α} {ys : List β} {f : α → Option β}
     · obtain ⟨x,m,r⟩ := ih rest later
       exact ⟨x,.tail _ m,r⟩
 
-private theorem indirect {arg : Operand} {r : Route} (placed : arg.route vars mode = some r)
+private theorem indirect {arg : Operand} {r : Route} (placed : arg.route vars formal = some r)
     (put : r.writes) : addressed vars r.slot arg := by
   cases arg <;> unfold Operand.route at placed
   all_goals
@@ -33,11 +33,11 @@ private theorem indirect {arg : Operand} {r : Route} (placed : arg.route vars mo
     cases eq
     try contradiction
   rename_i arg _
-  have pointer : arg.pointer = mode.pointer := by
+  have pointer : arg.pointer = formal.mode.pointer := by
     unfold guard at check
-    split at check <;> first | simpa using ‹(arg.pointer == mode.pointer) = true› | contradiction
+    split at check <;> first | simpa using ‹(arg.pointer == formal.mode.pointer) = true› | contradiction
   have target : index? vars arg.place = some i := (Option.filter_eq_some.mp at_).1
-  change mode.pointer = true at put
+  change formal.mode.pointer = true at put
   simp [addressed,pointer,put,target]
 
 private theorem written (placed : site.routes vars params = some rs) (r : Route) (mem : r ∈ rs)
@@ -49,7 +49,7 @@ private theorem written (placed : site.routes vars params = some rs) (r : Route)
   obtain ⟨⟨arg,p⟩,member,valid⟩ := generated read mem
   exact List.any_eq_true.mpr ⟨arg,(List.of_mem_zip member).1,indirect valid put⟩
 
-private theorem unmodified (placed : site.routes w.vars params = some rs) (keep : ¬touched w.vars (.call site) i) :
+theorem unmodified (placed : site.routes w.vars params = some rs) (keep : ¬touched w.vars (.call site) i) :
     (Call.restore s t rs)[i]? = s[i]? := by
   have missing : (rs.zipIdx.find? fun (r,_) => r.slot == i && r.writes) = none := by
     apply List.find?_eq_none.mpr
@@ -60,7 +60,7 @@ private theorem unmodified (placed : site.routes w.vars params = some rs) (keep 
   · simp [Call.restore,hi,missing]
   · simp [Call.restore,Array.getElem?_eq_none (Nat.le_of_not_gt hi),hi]
 
-private theorem noLocal (pins : Pinned w l t) (i : Nat) (formal : i < w.params.length) :
+theorem noLocal (pins : Pinned w l t) (i : Nat) (formal : i < w.params.length) :
     t[i]! ≠ some (.loan (some home) x) := by
   intro present
   have got : t[i]? = some (some (.loan (some home) x)) := by

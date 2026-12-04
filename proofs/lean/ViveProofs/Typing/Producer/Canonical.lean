@@ -39,12 +39,20 @@ theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads
   intro exclusive
   exact h.exclusive _ _ fun _ reads => ((reads.2.1 pair mem).2 write src held).2 exclusive
 
+private theorem unbound_retirable (no : Plain.Unbound g) : Retirable g f op := by
+  right
+  intro i mem
+  obtain ⟨_,yes⟩ := List.mem_filter.mp mem
+  have named := no i
+  unfold Env.roots origins at named
+  cases absent : (g.slot i).origins <;> simp [absent] at named yes
+
 theorem PathLocal.complete (no : Plain.Unbound g) (h : PathLocal g s ins) : Local g s ins := by
   cases h with
   | jump => exact .jump
   | fault => exact .fault
   | ret post => exact .ret (post.complete no)
-  | step types reads => exact .step types (reads.complete no)
+  | step types reads => exact .step types (reads.complete no) (unbound_retirable no)
 
 namespace Producer
 

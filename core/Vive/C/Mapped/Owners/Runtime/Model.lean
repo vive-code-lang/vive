@@ -127,6 +127,6 @@ def Library.select (l : Library) : Flavor → Bool
   | .overwrite => l.overwrite
 
 def Library.link (l : Library) : Helpers :=
-  ⟨fun alloc book kind n => l.acquire.run alloc book kind (l.select kind) n,l.supply.run l.copying,drop l.release⟩
+  ⟨fun alloc book kind n => l.acquire.run alloc book kind (l.select kind) n,l.supply.run l.copying,drop l.release,.specified⟩
 
 end Vive.C.Mapped.Owners.Runtime

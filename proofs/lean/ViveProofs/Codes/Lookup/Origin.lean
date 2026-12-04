@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Lookup.Labels
 import Vive.Compiler.Load
+import ViveProofs.Parser.Layout.Retained.Scope
 
 namespace ViveProofs.Codes.Lookup
 
@@ -16,16 +17,22 @@ def document (path text : String) (index : Nat) : Source.Declaration :=
   let body := ((lines.drop (index+1)).takeWhile (!ended ·)).zipIdx (index+2)
   {
     header := ⟨index+1, .text (Source.tokens lines[index]!), some path, 1⟩
-    body := (body.filterMap fun (raw,n) => do
+    body := Vive.Surface.Frame.CodeColumns.complete (body.filterMap fun (raw,n) => do
       let xs := Source.tokens raw
       guard (!xs.isEmpty)
       return ⟨n, .text xs, some path, 1⟩).toArray
   }
 
-def qualified (text : String) (index : Nat) (op : String) : Option String := do
-  let prev := ((text.splitOn "\n").take index).reverse
-  let some row := prev.find? (fun s => Source.Bodies.isNamespace s.toSubstring) | return op
-  return (← (Source.Bodies.namespacePrefix "" 0 row.toSubstring).toOption) ++ op
+open Parser.Layout.Retained (prefixAt? prior preceding_prefix)
+
+/-- Namespace selection uses the original file's visible directives. -/
+def qualified (text : String) (index : Nat) (op : String) : Option String :=
+  (prefixAt? text (index+1)).map (· ++ op)
+
+theorem qualified_scope (h : Vive.Compiler.Correspondence.LogicalSource.preceding schemas env file
+    (Vive.Source.Comments.hidden text) (prior text (index+1)) = .ok scope) :
+    qualified text index op = some (scope.qualifier ++ op) := by
+  rw [qualified,preceding_prefix h]; rfl
 
 def header? : List String → Option (String × String × Option String)
   | ["codes",family,"lookup",name] => some (family,name,none)

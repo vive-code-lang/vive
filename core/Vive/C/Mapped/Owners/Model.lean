@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Init
+import Vive.C.Mapped.Vectors.Model
 
 /-! Private word allocations. A non-null pointer names a fresh object
 for the duration of its allocation. Every nonempty helper request
@@ -15,6 +15,7 @@ inductive Flavor where
 inductive Hook where
   | prepare (flavor : Flavor)
   | copy
+  | reallocate
   deriving DecidableEq, Repr, Inhabited
 
 instance : Coe Flavor Hook := ⟨Hook.prepare⟩
@@ -36,6 +37,7 @@ def fresh (flavor : Flavor) (id words : Nat) : Buffer :=
 
 inductive Event where
   | allocate (hook : Hook) (words : Nat) (returned : Option Nat)
+  | resize (request : Resources.Growth.Request)
   | free (pointer : Option Nat)
   deriving DecidableEq, Repr, Inhabited
 
@@ -88,8 +90,9 @@ structure Helpers where
   new : Allocator → Ledger → Flavor → UInt64 → Option (Option Buffer × Ledger)
   from_ : Allocator → Ledger → UInt64 → Array UInt64 → Option (Option Buffer × Ledger)
   drop : Ledger → Buffer → Option (Buffer × Ledger)
+  vector : Vectors.Library
 
 def Helpers.specified : Helpers :=
-  ⟨fun alloc l k n => some (allocate alloc l k n),fromWords,fun l b => some (.empty,free l b)⟩
+  ⟨fun alloc l k n => some (allocate alloc l k n),fromWords,fun l b => some (.empty,free l b),.specified⟩
 
 end Vive.C.Mapped.Owners

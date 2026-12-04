@@ -120,10 +120,4 @@ theorem Operands.storage (ok : Operands w h m) :
     rw [vacancy (by omega) inside] at found
     cases found
 
-theorem Operands.entry {a : Artifact req source root origin profile} (ok : Operands a.header.wrapper h m) :
-    a.Entry m (h.logical a.header.wrapper.outputs.length) (h.actuals a.header.wrapper.outputs.length) := by
-  have count := congrArg List.length a.arguments
-  simp only [C.Views.Public.Wrapper.modes,List.length_append,List.length_replicate,List.length_map] at count
-  exact ⟨ok.inputs (signature a.header.layout),ok.inputs (signature a.layout),count.symm ▸ ok.storage⟩
-
 end ViveProofs.Renderer.Views.ABI

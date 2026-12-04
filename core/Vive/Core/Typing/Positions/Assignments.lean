@@ -40,6 +40,7 @@ theorem Assignment.of_update (h : (i,v) ∈ updates g f op ok) : Assignment g f 
     cases eq
     exact .called member hit
   · contradiction
+  · contradiction
   · cases ok <;> try contradiction
     obtain ⟨j,m,eq⟩ := List.mem_map.mp h
     cases eq
@@ -88,10 +89,10 @@ theorem retire_active (active : Holds f i true) : Holds (retire g f op) i true :
   · unfold Holds; rw [keep]; exact active
   obtain ⟨v,at_,present⟩ := active
   refine ⟨_,changed,?_⟩
-  unfold promote
+  unfold promote WindowOrigins.update
   simp only [at_,Option.getD_some]
   split
-  · split <;> first | exact present | rfl
+  · cases WindowOrigins.sources f (endingSlots op) i <;> rfl
   exact present
 
 end Vive.Core.Typing

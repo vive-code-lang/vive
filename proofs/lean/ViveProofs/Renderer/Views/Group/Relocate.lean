@@ -20,8 +20,8 @@ private theorem liveView (enc : Encodes d v) (back : Backed mem v) (nz : 0 < d.l
   exact ⟨_,data,fun i hi => ⟨live.1,Nat.lt_of_lt_of_le (Nat.add_lt_add_left (show i < v.length by omega) _) live.2.1⟩⟩
 
 include typed cur in
-theorem capturedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
-    ∃ j, Relocate.Inputs ok.route j cs ∧ (j.test plan.minimum → ∃ base, Relocate.Covered j.view base m.regions) := by
+theorem suppliedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
+    ∃ j, Relocate.Inputs ok.route j cs ∧ (C.Views.Relocate.Room j → 0 < j.laps.toNat → ∃ base, Relocate.Covered j.view base m.regions) := by
   obtain ⟨useView,useCount,useRead,useWrite⟩ :=
     ok.supplies pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1) (by simp [cursorSite,site])
   obtain ⟨d,v,get,_,enc,ready⟩ := presentView typed cur useView
@@ -30,12 +30,20 @@ theorem capturedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i
   obtain ⟨b,write⟩ := presentWord typed cur useWrite (ok.route.word .write)
   let j : C.Views.Relocate.Job := ⟨d,a,b,left,plan.down⟩
   refine ⟨j,⟨get,read,write,ln,cur.storage.size,rfl⟩,?_⟩
-  intro go
-  obtain ⟨_,room,positive⟩ := Relocate.takes.mp go
-  have pos := Relocate.within room.src (show 0 < j.laps.toNat by omega)
+  intro room pos_
+  have pos := Relocate.within room.src pos_
   apply liveView enc ready
   change 0 < j.view.len.toNat
   omega
+
+include typed cur in
+private theorem capturedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
+    ∃ j, Relocate.Inputs ok.route j cs ∧ (j.test plan.minimum → ∃ base, Relocate.Covered j.view base m.regions) := by
+  obtain ⟨j,inputs,live⟩ := suppliedCursors typed cur site ok
+  refine ⟨j,inputs,?_⟩
+  intro go
+  obtain ⟨_,room,positive⟩ := Relocate.takes.mp go
+  exact live room (by omega)
 
 include typed cur in
 theorem relocationLinked (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i)
@@ -46,7 +54,7 @@ theorem relocationLinked (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg 
 
 include typed cur in
 theorem relocate (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
-    Adjustment (resolve unit.definitions)
+    Adjustment (resolve unit.definitions) im.definition.worker.params.length
       (ordinary (resolve unit.definitions) f.worker ⟨plan.fallback,cs,m.regions⟩ ls)
       (openRelocation (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable plan) := by
   obtain ⟨j,holds,covered⟩ := capturedCursors typed cur site ok

@@ -161,6 +161,17 @@ fn run x y:f32 -> z:f32 = add(x, y)?
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import exposes public declarations and cannot supply a family to `instantiate`. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
+A declaration loop can instantiate a family for each row. This example declares `offset_left_1`, `offset_left_2`, `offset_right_1` and `offset_right_2`.
+
+```text
+family Offset(name, amount)
+  fn name x:word -> offset:word = x +% amount
+
+static for group in [left, right]
+  static for amount in [1, 2]
+    instantiate Offset(offset_{group}_{amount}, amount)
+```
+
 ### Share integer codes with a C or C++ caller
 
 Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
@@ -179,6 +190,8 @@ fn is_blue(tag:word) -> yes:word
 
 In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
 
+You can use a visible member as a fixed array length. For example, `array<u32,Color::Blue>` is exactly `array<u32,2>`. For a dense family starting at zero, placing a bare member named `count` last gives it the number of preceding members. In a sparse family, choose an explicit value that covers the indices you use.
+
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 
 ```text
@@ -192,6 +205,20 @@ fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
 
 `known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
+
+Use `nameof(Event, tag)` in a logical procedure to read the exact spelling as immutable bytes. For example, 255 selects `"Stop"`, while 35 refuses. This works with imported families and requires no C macro or `lookup` declaration.
+
+```text
+fn event_length tag:word -> count:word
+  text = nameof(Event, tag)
+  return text.len
+```
+
+If record fields double as external keys, use `nameof(row.field)` for the
+immutable byte spelling. In `static for field in [low, high]`, the call
+`emit(nameof(row.field), row.field)?` visits those fields in the written
+order. Only the second argument reads the field value. The spelling must
+name a visible field even when the record comes from an archive.
 
 Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
 
@@ -253,6 +280,12 @@ values as their IEEE bit words, and byte values as quoted literals. Use
 `text` where a quoted byte literal is accepted, such as a call argument.
 The same bindings work through an imported package header.
 
+To repeat a value in every row, write it once in the schema. For
+example, `columns event:u8<Event> = Start cost:u16 label:bytes`
+takes rows such as `Begin 40 "begin stream"`. Each row includes
+`Event::Start` in the same position in the indexed table, static loop,
+C macro and package header.
+
 The optional `by label` selects a single `bytes` column for lookup.
 Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
 to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
@@ -285,6 +318,40 @@ build a constant array of the labels.
 constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
 #undef LABEL
 ```
+
+### Derive a lookup from several code families
+
+To combine earlier code families in the same file, write `static codes` and
+specify the columns you want to keep. This example sorts names across two
+groups while retaining the original group and wire values.
+
+```text
+codes Kinds
+  Warm=4 Cool=9
+end
+codes HueWarm
+  Red=12
+end
+codes HueCool
+  Blue=64 Green
+end
+static codes Hue c VIVE_CODES_HUE lookup hue
+  columns group:u8<Kinds> wire:u16
+  order by name
+  static for kind in Kinds
+    static for member in Hue{kind}
+      member kind Hue{kind}::{member}
+end
+```
+
+Here `hue("Blue")?` returns 0. `Hue_group[0]` is 9 and `Hue_wire[0]` is 64.
+Without `order by name`, the first row is `Red`. Duplicates are errors in
+either order. The result is an ordinary code family available to later
+projections and importers.
+
+Adding a name can shift the indexes of all names that sort after it.
+Use the original group and wire value when an external identifier must
+stay stable.
 
 ## Build two clients of one library
 
@@ -385,6 +452,24 @@ the caller's header.
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.
+
+To specialize several paths behind one public dispatcher, put the local
+request on each worker. For example, suppose `decode` chooses between
+two private procedures in `read.vive`.
+
+```toml
+[exports]
+decode = "vive_decode"
+
+[native]
+local = ["read.vive#compact", "read.vive#extended"]
+```
+
+Each package-relative path and procedure name selects a concrete worker.
+When reachable, it gets a separate unit with the same import policy as a
+local export. No C entry is added. Leave the dispatcher out of `local` to
+avoid requesting another copy of both paths in its unit. As with other
+workers, the usual small-body optimizations can still apply at call sites.
 
 ### Inline an export in a C or C++ caller
 
@@ -495,6 +580,42 @@ The [C++ queue client](../tests/integration/packages/queue/client.cc)
 passes two queues and a note store to one call, then reads each store
 through its own export.
 
+### Pass borrowed ranges from C++20
+
+Define `VIVE_CPP_SPANS` before including the generated header and put
+Vive’s runtime headers on the include path. Each ordinary export with
+a borrowed range has a function of the same name in `vive::borrowed`.
+For example, the [queue client](../tests/integration/packages/queue/client.cc)
+calls an export with mutable bytes, read-only bytes, a key and a result.
+
+```cpp
+#define VIVE_CPP_SPANS
+#include "queue.h"
+#include <string_view>
+
+namespace v = vive::borrowed;
+uint8_t dst[1];
+vv_obj_Key key{};
+uint64_t value;
+bool ok = v::vive_copy_byte(dst, std::string_view{"abc"}, &key, &value);
+```
+
+Typed inputs accept `std::span<const T>` or, for mutable storage,
+`std::span<T>`. Compatible arrays and vectors convert directly. Counts
+are in elements. Read-only byte inputs also accept character ranges such
+as `std::string_view` and `std::span<const char>`. The adapter passes the
+whole range, including embedded zeros. Use `std::string_view` for text
+without a terminating zero. To read the representation of a typed span,
+pass `std::as_bytes(span)`. For edits to that storage, pass
+`std::as_writable_bytes(span)`. The source span must be writable and its
+elements must remain valid after the writes.
+
+Keep the storage alive for the call. The adapter passes its address and
+extent to the ordinary entry without copying or retaining the range.
+The same checks, writes and refusal rules apply. Qualified calls follow
+the header's inline selection. The C functions and call sites keep
+their existing signatures.
+
 ### Reuse range checks across C++ calls
 
 For repeated calls over the same storage, list the status exports in
@@ -514,6 +635,12 @@ vive::call_site<&vive_append_pair> append;
 uint64_t total;
 bool ok = append(0, left.get(), 10, notes.get(), right.get(), &total);
 ```
+
+When `VIVE_CPP_SPANS` is enabled, `vive::borrowed::call(site, …)` accepts
+the same ranges as the corresponding direct adapter. For example, with
+`vive::call_site<&vive_copy_byte> copy`, call
+`vive::borrowed::call(copy, dst, input, &key, &value)`. Both forms reuse
+the same site and its range checks.
 
 Keep a call site with the instance that owns the inputs. Its private
 storage records numeric addresses and counts. Each call checks that the

@@ -29,6 +29,18 @@ def InspectedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) 
 
 instance : Decidable (InspectedBody p q plan) := by unfold InspectedBody; infer_instance
 
+/-- Physical storage and active mutable descriptor tracking. -/
+def Storage (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := CallFrame.infer p) :=
+  let g := env p q.decl plan
+  Tracking g q.code ∧ Homes g q
+
+instance : Decidable (Storage p q plan) := by unfold Storage; infer_instance
+
+theorem Storage.inspected (h : Storage p q) : InspectedBody p q (CallFrame.infer p) :=
+  ⟨FramePolicy.inferred p q,h⟩
+
+theorem InspectedBody.storage (h : InspectedBody p q plan) : Storage p q plan := h.2
+
 /-- Standalone procedure premise. In a program, the existing structural
     permissions and declarations supply the aggregate and position claims. -/
 def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
@@ -87,10 +99,11 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   have ready := formed.ready original fetch
   have legal := ready.formed original.legal
   have checked := made.recorded.inspection here source
-  rw [made.retired ready] at checked
+  have observed := Check.Flow.Retirement.observed (made.recorded.checked _ _ here) source
+  rw [made.retired (p:=p) (plan:=plan) (r:=r) observed] at checked
   obtain ⟨out,ran⟩ := checked.accepted
   rw [legal_holders made.recorded.trace.configured (made.form_iff.mp legal)] at ran
-  refine .step types ?_
+  refine .step types ?_ (made.retirable observed)
   have sep := map_.separates checked
   have ticket := map_.tickets
   by_cases valid : raw = .bank .cleanup
