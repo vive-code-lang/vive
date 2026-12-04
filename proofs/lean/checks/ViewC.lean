@@ -537,6 +537,12 @@ run_cmd
   let changed := active.unit.definitions.map (·.replace "preceding > v11 / UINT64_C(4)" "preceding > v11 / UINT64_C(3)")
   if (Vive.C.Views.Region.locate {active.unit with definitions:=changed} symbol).isSome then
     throwError "accepted a shape check built with a different stride"
+  let verify := fun (unit : Vive.C.TranslationUnit) => Native.ViewC.Region.inspect p "add_energy" symbol unit
+  discard <| IO.ofExcept (verify active.unit)
+  let terms := active.unit.definitions.map (·.replace "(v4 + (v5 * v5))" "(v4 + (v4 * v5))")
+  if (verify {active.unit with definitions:=terms}).isOk then
+    throwError "accepted the wrong operand in an active energy reduction"
+
 
 run_cmd
   -- The innermost traversal reuses two outer induction variables
