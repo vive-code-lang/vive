@@ -14,6 +14,7 @@ open FrameOccupancy.Composition (Inputs)
 structure Produced (g : Checked) (root : String) (n : Typing.Notes) : Prop where
   typed : Typing.WellTyped g root n
   concrete : Typed.Monomorphic g
+  keys : Typed.NoKeys g
   methods : Typed.MethodArity g
   records : RecordForms g.records
   literals : ByteLiterals.Interned g
@@ -22,23 +23,24 @@ theorem Produced.instantiated (h : Produced g root n) : Typed.Instantiated g roo
 
 theorem Produced.dispatch (h : Produced g root n) : Typed.Dispatch g root n := h.methods.dispatch h.typed h.instantiated
 
-theorem Produced.image (h : Produced g root n) (keys : Typed.NoKeys g) : Image g root :=
-  ⟨.direct h.concrete keys,h.methods,h.records,h.literals⟩
+theorem Produced.image (h : Produced g root n) : Image g root :=
+  ⟨.direct h.concrete h.keys,h.methods,h.records,h.literals⟩
 
-theorem Produced.checked (lib : ViveProofs.Typing.Producer.Templates.Library)
+theorem Produced.checked (lib : Specialization.Library)
     (checked : check raw = .ok p) (forms : RecordForms p.records)
     (sel : p.prepareRoots root = .ok (g,names)) (fragment : ViveProofs.Typing.Producer.Fragment g)
     (found : g.findProc? root = some q) (impl : Typing.body q) : ∃ n, Produced g root n := by
   rw [Surface.RootSelection.cached_eq] at sel
   have many := (Surface.RootSelection.singleton_iff p root).mpr sel
   obtain ⟨member,same⟩ := findDecl?_member found
-  obtain ⟨n,typed⟩ := ViveProofs.Typing.Producer.core_specialized checked many (fragment.selected lib many) member impl
+  obtain ⟨n,typed⟩ := ViveProofs.Typing.Producer.core_specialized checked many (fragment.selected lib.headers many) member impl
   rw [same] at typed
-  exact ⟨n,typed.typed,ViveProofs.Typing.Producer.Images.specialized_monomorphic lib many,
+  exact ⟨n,typed.typed,ViveProofs.Typing.Producer.Images.specialized_monomorphic lib.headers many,
+    Specialization.specialized lib (.of_check checked) many,
     (Typed.MethodArity.checked checked).selected sel,forms.perm (Checked.reachableNamed_records sel),
     Checked.reachableNamed_interned (check_interned checked) sel⟩
 
-theorem Produced.files {files : Vive.Source.Files} (lib : ViveProofs.Typing.Producer.Templates.Library)
+theorem Produced.files {files : Vive.Source.Files} (lib : Specialization.Library)
     (src : Vive.Compiler.fromFiles files = .ok p) (sel : p.prepareRoots root = .ok (g,names))
     (fragment : ViveProofs.Typing.Producer.Fragment g)
     (found : g.findProc? root = some q) (impl : Typing.body q) : ∃ n, Produced g root n := by

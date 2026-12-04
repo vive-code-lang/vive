@@ -27,13 +27,13 @@ private theorem hidden (h : Draft d) : Draft {d with isPrivate := false} := by
   · exact .inr (.inl h)
   exact .inr (.inr (h.same rfl rfl))
 
-def Source (p : Checked) := Clones.Sources p ∧ ∀ q ∈ p.procs, Reifiable q
+def Source (p : Checked) := Clones.Sources p ∧ ∀ q ∈ p.procs, Origin q
 
 theorem Source.of_check (ok : Vive.Core.check src = .ok p) : Source p := by
   obtain ⟨_,made⟩ := check_bodies ok
-  exact ⟨Check.Homes.accepted ok,fun _ mem => reifiable made mem⟩
+  exact ⟨Check.Homes.accepted ok,fun _ mem => ⟨reifiable made mem,Working.accepted ok mem⟩⟩
 
-def Seeds (p : Program) := ∀ d ∈ p.procs, d.floatFamily = false ∧ Draft d
+def Seeds (p : Program) := ∀ d ∈ p.procs, d.floatFamily = false ∧ Draft d ∧ Working.Registered d
 
 theorem built (ok : Source p) (lib : req = [] ∨ Library)
     (made : ConcreteImage.build p name all req = .ok image) : Seeds image.program := by
@@ -47,7 +47,8 @@ theorem built (ok : Source p) (lib : req = [] ∨ Library)
   · obtain ⟨v,hit,rfl⟩ := List.mem_map.mp clone_
     obtain ⟨⟨_,_⟩,_,copied⟩ := mapM_produced body hit
     have local_ := clone_ground copied ok.2
-    split <;> first | exact local_ | exact hidden local_
-  exact .inr (.inr (generated helpers helper lib))
+    split <;> first | exact local_ | exact ⟨hidden local_.1,local_.2⟩
+  have src := generated helpers helper lib
+  exact ⟨.inr (.inr src.1),src.2⟩
 
 end ViveProofs.Execution.Specialization
