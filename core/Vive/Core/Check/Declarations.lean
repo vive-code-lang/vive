@@ -3,6 +3,7 @@ import Vive.Core.Check.ByteMap
 import Vive.Core.Check.Operands
 import Vive.Core.Check.Parameters
 import Vive.Core.Check.SlotDeclarations
+import Vive.Core.ValueInputs
 import Vive.Core.Foreign
 import Vive.Core.Check.DeclarationOrder
 
@@ -145,11 +146,26 @@ def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Uni
   | .ref t | .slice t => validTy p params false t
   | t => validTy p params true t
 
+/-- A private input or staged result may change a formal's visible name.
+    All working names must be unique and a declared loan must still
+    designate its original slot. This also covers reified declarations. -/
+def Check.checkWorkingNames (d : Proc) : Result Unit := do
+  if d.valueInputs.isEmpty && d.stagedResults.isEmpty then return
+  let working := ValueInputs.workingNames d
+  unique "slot name in procedure body" working
+  let roots := d.slots.flatMap Slot.roots
+  if roots.isEmpty then return
+  let declared := d.slots.map (·.name)
+  roots.forM fun parent => do
+    unless working.idxOf parent == declared.idxOf parent do
+      throw s!"private binding redirects loan origin '{parent}'"
+
 /-- Check declarations introduced while resolving a body. Existing slots
     are in scope for name and origin lookup. -/
 def Check.checkIssued (p : Program) (d : Proc) (added : List Slot) : Result Unit := do
   if added.isEmpty then return
   unique "slot name" (d.slots.map (·.name))
+  checkWorkingNames d
   checkPositions p d added
   checkInitialLocals p d added
   added.forM fun s => (checkSlotType p d.params s.ty).mapError fun why => s!"generated slot '{s.name}': {why}"
@@ -170,6 +186,7 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Un
   checkOctetSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
   atSource d.location (checkDecl p d concreteImage)
+  atSource d.location (checkWorkingNames d)
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do

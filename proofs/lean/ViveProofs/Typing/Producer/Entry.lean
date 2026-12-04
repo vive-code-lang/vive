@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.NamedRoots
+import Vive.Core.Check.Declared.BindingNames
 import ViveProofs.Typing.Producer
 
 /-! Public formal names may have private working slots in the body.
@@ -12,6 +12,9 @@ open Check (names initialState)
 /-- Private copies preserve the lookup of every declared loan origin. -/
 def Names (d : Proc) := ∀ s ∈ d.slots, ∀ n ∈ s.roots,
   (names (ValueInputs.bodyScope d)).idxOf n = (names d).idxOf n
+
+theorem Names.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (member : q ∈ p.procs) : Names q.decl := (ok.scopeNames member).origins
 
 theorem Names.ordinary (value : d.valueInputs = []) (staged : d.stagedResults = []) : Names d := by
   intro _ _ _ _

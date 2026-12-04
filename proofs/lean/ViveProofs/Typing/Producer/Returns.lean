@@ -16,6 +16,9 @@ def ExitNames (d : Proc) := ∀ ok, wants (ValueInputs.bodyScope d) ok = wants d
 
 instance : Decidable (ExitNames d) := by unfold ExitNames; infer_instance
 
+theorem ExitNames.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (member : q ∈ p.procs) : ExitNames q.decl := ok.working_exit member
+
 theorem ExitNames.ordinary (values : d.valueInputs = []) (staged : d.stagedResults = []) : ExitNames d := by
   intro ok
   simp [ValueInputs.bodyScope,values,staged,Id.run,pure]
