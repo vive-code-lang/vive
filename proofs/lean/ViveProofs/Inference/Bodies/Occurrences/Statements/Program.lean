@@ -13,7 +13,7 @@ import ViveProofs.Inference.Bodies.Occurrences.Statements.Count
 namespace ViveProofs.Inference.Bodies.Occurrences.Statements
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-theorem good (form : Blocks.Form allowed env st) : Good allowed env st := by
+theorem good (form : Blocks.Form plan.allowed env st) : Good plan env st := by
   induction form with
   | ret expr => exact ⟨.ret expr,returns expr⟩
   | binding e note_ => exact ⟨.binding e note_,binding e note_⟩
@@ -23,7 +23,7 @@ theorem good (form : Blocks.Form allowed env st) : Good allowed env st := by
   | count t b ih => exact ⟨.count t b,count t (block ih)⟩
   | transfer => exact ⟨.transfer,transfer⟩
 
-theorem all (forms : Blocks.Forms allowed env xs) : Block allowed env xs :=
+theorem all (forms : Blocks.Forms plan.allowed env xs) : Block plan env xs :=
   block (fun a h => good (forms a h))
 
 theorem observes (forms : Blocks.Forms allowed q.env xs) (ctx : Blocks.Entry allowed q)
@@ -36,7 +36,7 @@ theorem observes (forms : Blocks.Forms allowed q.env xs) (ctx : Blocks.Entry all
   rw [Blocks.observe_ok ok] at g
   obtain ⟨_,g⟩ := g
   cases List.append_cancel_left (g.state.checks.symm.trans delta)
-  obtain ⟨p,v,r⟩ := (all forms ctx rfl ok).writes σ m
+  obtain ⟨p,v,r⟩ := (all (plan := Conversions.DiscoveryRules.ordinary allowed) forms (Conversions.DiscoveryRules.scriptEntry ctx) rfl ok).writes σ m
   exact ⟨g.sound σ m,p,v,r.operands delta,r⟩
 
 theorem realizes (forms : Blocks.Forms allowed q.env xs) (ctx : Blocks.Entry allowed q)
@@ -56,7 +56,7 @@ theorem realizes (forms : Blocks.Forms allowed q.env xs) (ctx : Blocks.Entry all
     obtain ⟨τ,m,same,answer,d⟩ := g.complete σ (stop,out) ds model source
     obtain ⟨eq_,val⟩ := Prod.mk.inj answer
     cases eq_
-    obtain ⟨u,s,wrote⟩ := (all forms ctx rfl eq).writes τ m
+    obtain ⟨u,s,wrote⟩ := (all (plan := Conversions.DiscoveryRules.ordinary allowed) forms (Conversions.DiscoveryRules.scriptEntry ctx) rfl eq).writes τ m
     have tbl : table q τ = table q σ := congrArg World.procedures (ctx.context.captures σ τ same)
     rw [tbl] at s
     have a : u.operands = p.operands := by rw [wrote.operands g.state.checks,d,uses]

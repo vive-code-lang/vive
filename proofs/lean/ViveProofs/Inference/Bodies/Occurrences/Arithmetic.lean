@@ -49,8 +49,8 @@ private theorem pair_writes (plain : logic t = false) : SelectedPair t (numericP
   simp only [plain,Bool.false_eq_true,↓reduceIte,assoc]
   exact r
 
-theorem numeric (op : NumericOperator t.text) (l : Reader allowed a) (r : Reader allowed b) :
-    Core allowed (.binary t a b) := by
+theorem numeric (op : NumericOperator t.text) (l : Reader plan a) (r : Reader plan b) :
+    Core plan (.binary t a b) := by
   intro q i v z ctx slot ok
   rw [unseeded,generated_pair _ _ _ op] at ok
   have plain : logic t = false := Bool.eq_false_iff.mpr (fun h => Predicates.only (.inl h) op)

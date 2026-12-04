@@ -25,20 +25,20 @@ private theorem segments {w : Work} (code : w.function.body = .statements xs)
   cases stop <;> cases p
   exact ⟨u,params_,r,eq.symm⟩
 
-def Trace (q z : Problem) (σ : Assignment) (f : Signature) (xs : Array Stmt) (p : Receipt) :=
-  Script (table q σ) (σ f.result) xs.toList p ∧
+def TraceWith (dest : Conversions.Targets) (q z : Problem) (σ : Assignment) (f : Signature) (xs : Array Stmt) (p : Receipt) :=
+  Script (withDomains dest (table q σ)) (σ f.result) xs.toList p ∧
     tape z σ = tape q σ ++ p.operands ∧ marks z σ = p.write (seeded (slots f.params.toList σ))
 
-theorem generate (ctx : ReadyGroup allowed q) (header : Header q w sig ty)
-    (code : w.function.body = .statements xs) (forms : Blocks.Forms allowed q.env xs)
+theorem generate_with (ctx : Conversions.Groups.Entry plan q) (header : Header q w sig ty)
+    (code : w.function.body = .statements xs) (forms : Blocks.Forms plan.allowed q.env xs)
     (ok : Parser.Reads (w.generate sig ty) q row z) (m : Model z.store σ) :
-    row = w.snapshot z ∧ ∃ p, Trace q z σ sig xs p := by
+    row = w.snapshot z ∧ ∃ p, TraceWith plan.target q z σ sig xs p := by
   obtain ⟨u,params_,read,eq⟩ := segments code ok
   let s := w.start ty q
-  have init := ctx.begin_ (w := w) (header.ordinary ctx.inputs.ready)
-  have bound : Group.Bounded s sig.params.toList := header.bound ctx.inputs
-  obtain ⟨_,delta⟩ := Statements.tracks (Group.formals sig.params.toList init.context bound) params_
-  have r := Statements.all forms (init.after delta) delta.same.env read
+  have init := ctx.start (w := w) (header.ordinary ctx.inputs.ready)
+  have bound : Group.Bounded s sig.params.toList := header.bound ctx.inputs.base
+  obtain ⟨_,delta⟩ := Statements.tracks (Group.formals sig.params.toList init.context.base bound) params_
+  have r := Statements.all forms (init.after (Conversions.erased delta)) delta.same.env read
   have model := delta.preserves σ (r.retains m)
   have ret := header.result ctx.inputs.ready model
   obtain ⟨p,decl,write⟩ := r.writes σ m
@@ -51,5 +51,13 @@ theorem generate (ctx : ReadyGroup allowed q) (header : Header q w sig ty)
   rw [tape_] at h
   rw [places] at v
   exact ⟨eq,p,decl,h,v⟩
+
+abbrev Trace := TraceWith Conversions.DiscoveryRules.noTargets
+
+theorem generate (ctx : ReadyGroup allowed q) (header : Header q w sig ty)
+    (code : w.function.body = .statements xs) (forms : Blocks.Forms allowed q.env xs)
+    (ok : Parser.Reads (w.generate sig ty) q row z) (m : Model z.store σ) :
+    row = w.snapshot z ∧ ∃ p, Trace q z σ sig xs p :=
+  generate_with (Conversions.DiscoveryRules.groupEntry ctx) header code forms ok m
 
 end ViveProofs.Inference.Bodies.Occurrences.Rows

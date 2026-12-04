@@ -30,10 +30,10 @@ private theorem pair (e : Expr) (ys ns : Array Stmt) (q : Problem) :
   rw [visit_map,show args.attach.toList.map Subtype.val = [ys,ns] from by simp [args]]
   simp [visit,arm,bind_assoc,f]
 
-private theorem process (go : Block allowed env xs) (ctx : Blocks.Entry allowed q) (same : q.env = env)
+private theorem process (go : Block plan env xs) (ctx : Conversions.Scripts.Entry plan q) (same : q.env = env)
     (zero : (before : Set).isEmpty) (empty_ : Empty prior) (ok : Parser.Reads (arm site before xs prior) q out z) :
-    Journey q z (cmds xs.toList) ∧ Empty out := by
-  have step := Blocks.Arms.restore ctx zero
+    Journey plan q z (cmds xs.toList) ∧ Empty out := by
+  have step := Conversions.erased (Blocks.Arms.restore ctx.plain zero)
   change Parser.Reads (nested (statements xs) >>= next site prior) (reset before q) out z at ok
   obtain ⟨v,u,first,end_⟩ := (reads_bind ..).mp ok
   have mid := ctx.after step
@@ -46,8 +46,8 @@ private theorem process (go : Block allowed env xs) (ctx : Blocks.Entry allowed 
   obtain ⟨v,k,w⟩ := b.writes σ m
   exact ⟨v,k,w.tape,w.marks⟩
 
-theorem branch (test_ : Term allowed e) (yes : Block allowed env ys) (no : Block allowed env ns) :
-    One allowed env (.branch e ys ns) := by
+theorem branch (test_ : Term plan.allowed e) (yes : Block plan env ys) (no : Block plan env ns) :
+    One plan env (.branch e ys ns) := by
   intro q lead y z ctx same ok σ m
   rw [Blocks.branch_method] at ok
   obtain ⟨_,u,first,run⟩ := (reads_bind ..).mp ok
@@ -60,9 +60,9 @@ theorem branch (test_ : Term allowed e) (yes : Block allowed env ys) (no : Block
   have s := cond.env.trans same
   obtain ⟨left,after⟩ := process yes g s g.settled Blocks.Arms.empty_none one
   obtain ⟨right,_⟩ := process no (left.after g) (left.env.trans s) g.settled after two
-  have bits : Journey _ _ (fun _ reg t p => ∃ i j, Value reg e boolTy i ∧ Script reg t ys.toList j ∧ p = i ++ j) :=
+  have bits : Journey plan _ _ (fun _ reg t p => ∃ i j, Value reg e boolTy i ∧ Script reg t ys.toList j ∧ p = i ++ j) :=
     cond.join left fun x y => ⟨_,_,x,y,rfl⟩
-  have all : Journey _ _ (cmd (.branch e ys ns)) := bits.join right fun ⟨_,_,x,y,eq⟩ n => by rw [eq]; exact .branch x y n
+  have all : Journey plan _ _ (cmd (.branch e ys ns)) := bits.join right fun ⟨_,_,x,y,eq⟩ n => by rw [eq]; exact .branch x y n
   cases done_
   obtain ⟨v,k,w⟩ := all.writes σ m
   exact ⟨v,k,w.tape,w.marks⟩

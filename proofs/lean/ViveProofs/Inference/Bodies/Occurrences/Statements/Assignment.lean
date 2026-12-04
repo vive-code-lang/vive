@@ -24,7 +24,7 @@ private theorem valid (ok : Parser.Reads (Blocks.Assign.replace n e l) q y z) :
   · cases ok
   · exact ok
 
-theorem replacement (nr : Blocks.NoRecords env) (form : Term allowed e) : One allowed env (.assign n e) := by
+theorem replacement (nr : Blocks.NoRecords env) (form : Term plan.allowed e) : One plan env (.assign n e) := by
   intro q lead y z ctx eq ok σ m
   rw [Blocks.Assign.assign_eq] at ok
   obtain ⟨l,u,find,tail⟩ := (reads_bind ..).mp ok
@@ -37,11 +37,11 @@ theorem replacement (nr : Blocks.NoRecords env) (form : Term allowed e) : One al
   unfold Parser.Reads at last
   rw [step] at last
   obtain ⟨x,r,read,finish_⟩ := (reads_bind ..).mp last
-  have pass := Reader.given (reader form) (ctx.context.after (fetch.state.then delta))
+  have pass := Reader.given (reader form) (ctx.context.after (Conversions.erased (fetch.state.then delta)))
     (Nat.lt_of_lt_of_le fetch.result delta.size) read
   obtain ⟨_,data⟩ := pass.growth
-  have state := (fetch.state.then delta).then data
-  obtain ⟨_,act,keep,move,_⟩ := Blocks.Assign.finish data.ready ((state.same.env.trans eq).symm ▸ nr) n e l b x
+  have state := (Conversions.erased (fetch.state.then delta)).then data
+  obtain ⟨_,act,keep,move,_⟩ := Blocks.Assign.finish data.ready ((state.env.trans eq).symm ▸ nr) n e l b x
   unfold Parser.Reads at finish_
   rw [act] at finish_
   have preserved : Persistence.Preserving (Blocks.Assign.commit n e l.var) := by unfold Blocks.Assign.commit; retains_types

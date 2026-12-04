@@ -18,6 +18,10 @@ theorem Entry.push (h : Entry lang q) (l : Layer) : Entry lang (l.push q) :=
 
 private theorem pop (l : Layer) (q z : Problem) : l.pop (aligned q z) z = l.pop q z := by cases l <;> rfl
 
+theorem pop_state (l : Layer) (r : Ready q) (d : Flow q z cs) : Blocks.Delta z (l.pop q z) [] := by
+  have a := l.pop_state (alignment r) d.align
+  rwa [pop] at a
+
 def frame (l : Layer) (from_ : γ → World) (input_ : γ → δ) (rule : Policy δ (α × World)) : Policy γ (α × World) :=
   fun w out ds => ∃ v, rule (input_ w) ((out.1.1,v),out.2) ds ∧ out.1.2 = l.leave (from_ w) v
 
@@ -31,8 +35,7 @@ theorem region {act : Solve α} {from_ : γ → World} {input_ : γ → δ} {rea
   let put := fun w (x : α) v => (x,l.leave (from_ w) v)
   have end_ := Tracks.mapFinal (next := l.resume_ q) (f := put) has start_ (by
     intro val z cs out
-    have h_ := l.pop_state (alignment ctx.ready) out.align
-    rw [pop] at h_
+    have h_ := pop_state l ctx.ready out
     have env (σ) : world (l.pop q z) σ = l.leave (world q σ) (world z σ) := by
       have eq := l.pop_world out.align σ
       rw [pop] at eq

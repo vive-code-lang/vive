@@ -13,9 +13,9 @@ open ViveProofs.Parser (reads_bind)
 private theorem push (l : Layer) (q) : Quiet q (l.push q) := by cases l <;> exact Quiet.fixed rfl rfl rfl rfl
 private theorem pop (l : Layer) (q z) : Quiet z (l.pop q z) := by cases l <;> exact Quiet.fixed rfl rfl rfl rfl
 
-theorem region (l : Layer) (ctx : Blocks.Entry allowed q)
-    (content : ∀ {x z}, Parser.Reads action (l.push q) x z → Journey (l.push q) z why)
-    (ok : Parser.Reads (l.region action) q out z) : Journey q z why := by
+theorem region (l : Layer) (ctx : Conversions.Scripts.Entry plan q)
+    (content : ∀ {x z}, Parser.Reads action (l.push q) x z → Journey plan (l.push q) z why)
+    (ok : Parser.Reads (l.region action) q out z) : Journey plan q z why := by
   change Parser.Reads (action >>= fun x => (modify (l.pop q) >>= fun _ => pure x)) (l.push q) out z at ok
   obtain ⟨_,u,read,last⟩ := (reads_bind ..).mp ok
   have j := content read
@@ -23,10 +23,10 @@ theorem region (l : Layer) (ctx : Blocks.Entry allowed q)
   subst z
   obtain ⟨cs,move⟩ := j.motion
   have a := l.push_state ctx.context.ready
-  exact j.wrap a (push l q) (l.pop_state ctx.context.ready (a.then move)) (pop l q u)
+  exact j.wrap a (push l q) (Conversions.Scripts.pop_state l ctx.context.ready ((Conversions.erased a).then move)) (pop l q u)
 
-theorem Block.nested (go : Block allowed env xs) (ctx : Blocks.Entry allowed q) (e : q.env = env)
-    (ok : Parser.Reads (Elaboration.nested (statements xs top)) q out z) : Journey q z (cmds xs.toList) := by
+theorem Block.nested (go : Block plan env xs) (ctx : Conversions.Scripts.Entry plan q) (e : q.env = env)
+    (ok : Parser.Reads (Elaboration.nested (statements xs top)) q out z) : Journey plan q z (cmds xs.toList) := by
   rw [←Layer.region_nested] at ok
   exact region .lexical ctx (fun read => go (ctx.push .lexical) e read) ok
 

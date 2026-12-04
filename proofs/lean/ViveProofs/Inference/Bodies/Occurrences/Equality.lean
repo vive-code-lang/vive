@@ -40,14 +40,14 @@ private theorem op_pair (eq : Predicates.equality t.text) : SelectedPair t (Pred
   refine ⟨rewind join fit,e,?_⟩
   simpa [binaryTail,plain,wrap] using (quiet join σ).enter (pair_tail ready run σ)
 
-theorem equality (test : Predicates.equality t.text) (l : Reader allowed a) (r : Reader allowed b) :
-    Core allowed (.binary t a b) := by
+theorem equality (test : Predicates.equality t.text) (l : Reader plan a) (r : Reader plan b) :
+    Core plan (.binary t a b) := by
   intro q i v z ctx slot ok
   rw [unseeded] at ok
   obtain ⟨m,expr,change,⟨_,x,y⟩,_⟩ := Predicates.compared (a := a) (b := b) test ctx.ready
   unfold Parser.Reads at ok
   rw [expr] at ok
-  have p := paired (op_pair test) (Predicates.equal_plain test).1 l r (ctx.after change) ok
+  have p := paired (op_pair test) (Predicates.equal_plain test).1 l r (ctx.after (Conversions.erased change)) ok
   intro σ model
   obtain ⟨_,val,out⟩ := p σ model
   rw [table_eq change.same.signatures] at val
