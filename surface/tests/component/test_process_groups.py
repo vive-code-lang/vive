@@ -14,7 +14,8 @@ def process_state(pid):
     try:
         # The parenthesized command name can contain spaces or parentheses.
         fields = (Path('/proc') / str(pid) / 'stat').read_text().rsplit(')', 1)[1].split()
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
+        # A reaped process can vanish before open or during read.
         return None
     return fields[0], fields[19]  # state and start time (fields 3 and 22)
 
