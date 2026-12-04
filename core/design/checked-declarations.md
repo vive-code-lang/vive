@@ -526,6 +526,19 @@ the front count and lowers its length by exactly the back count.
 Both recovery and empty release have their stated outcomes at each
 prefix. [Session proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Into/Session.lean)
 
+For `buffer.put` and `buffer.take`, the Lean API
+`ViveProofs.Renderer.BufferEnd.inspect` takes a rendered product,
+selected frame, service profile and instruction index. It checks the
+complete C packet, including the matching typed assignment or sized
+copy, length increment or decrement and both branches. Given the
+corresponding initialized prefix, the push proof puts the value into
+the first spare cell and vacates the Core item slot. The pop proof
+returns the last resident and shortens the prefix. Both preserve the
+allocation and capacity. Refusal leaves the item and buffer intact.
+This interpretation assumes valid disjoint typed homes, a backing
+extent that fits `size_t`, and host assignment or `memcpy` of the
+declared element. [Packet reader](../../proofs/lean/ViveProofs/Renderer/BufferEnd/Read.lean) · [Endpoint execution](../../proofs/lean/ViveProofs/Renderer/BufferEnd/Step.lean)
+
 `renderedExchanges` lists each `buffer.exchange`, `array.exchange`,
 `buffer.swap`, `buffer.reverse_range` and `slots.exchange_field` in
 the selected ordinary workers. Try
