@@ -13,6 +13,24 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- A short view can refuse after several complete groups. An
+  -- earlier high byte ends the scalar loop before that refusal.
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "fn prefix data:bytes first stop:word -> count:word
+  i = first
+  head:
+  guard i < stop else done
+  guard data[i] < 133 else done
+  i +%= 1
+  goto head
+  done:
+  count = i")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "prefix" (profile := some true))
+  let u := hot.product.unit
+  let wrong := u.definitions.map (·.replace "(lv0) < (uint8_t)" "(lv0) <= (uint8_t)")
+  if (Native.ViewC.Group.readGroup hot.graph "prefix" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a speculative group that would skip a stopping byte"
+
+run_cmd
   -- The post-test permits one last two-byte read across the
   -- nominal stop. Its second span must cover the extra byte.
   let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
