@@ -13,7 +13,7 @@ private def numbered (stem name : String) : Bool :=
 
 private def named (name : String) : Bool :=
   ["uint8_t","uint32_t","vv_buffer","vv_slots","vv_compact"].contains name ||
-    numbered "vv_type_" name || numbered "vv_ref_" name
+    ["vv_type_","vv_ref_","type_","ref_"].any (numbered · name) || name.startsWith "vv_obj_"
 
 def supports : CType → Bool
   | .owner | .word | .flag | .text | .sequence => true

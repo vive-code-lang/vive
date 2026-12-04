@@ -143,6 +143,7 @@ def decode (ts : Types) (ty : Ty) (data : Data) : Option Value := do
   | .number t => return .number (← decodeNumber t data)
   | .pointer t ro => return .pointer ⟨t,← decodeAddress data,ro⟩
   | .record name _ => return .object name data
+  | .array .. => none
 
 def Value.record (ts : Types) (name : String) (parts : List Value) : Option Value := do
   let fs ← ts.fields (.named name)
