@@ -453,9 +453,9 @@ Under `columns`, each data row gives a name and one value per attribute. The row
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action
-  columns event:u8 cost:u16 label:bytes
-  Begin Event::Start 40 "begin stream"
-  End   Event::Stop  12 "end stream"
+  columns event:u8<Event> cost:u16 label:bytes
+  Begin Start 40 "begin stream"
+  End   Stop  12 "end stream"
 end
 
 fn event_for name:bytes -> code:word
@@ -463,7 +463,9 @@ fn event_for name:bytes -> code:word
   return Action_event[row]
 ```
 
-Column names are distinct identifiers. An unsigned column takes a word literal or a visible named code, checked against its `u8`, `u16`, `u32` or `u64` width. It generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. The exported header records its exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
+Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as `Event::Start`. Both forms check the value against the declared `u8`, `u16`, `u32` or `u64` width and emit the same numeric attribute.
+
+Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. The exported header records its exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
@@ -632,10 +634,11 @@ code-number = INT | code-value ;
 code-set = code-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
-code-column = code-name, ":", ( "u8" | "u16" | "u32" | "u64" | "f32" | "f64" | "bytes" ) ;
+code-column = code-name, ":", ( ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ]
+                              | "f32" | "f64" | "bytes" ) ;
 code-entries = code-entry, { code-entry } ;
 code-entry = code-member, code-attribute, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
-code-attribute = code-number | [ "-" ], FLOAT | BYTE-STRING ;
+code-attribute = code-number | code-name | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE

@@ -195,9 +195,9 @@ line supplies one name and one value per column, in declaration order.
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action by label
-  columns event:u8 cost:u16 label:bytes
-  Begin Event::Start 40 "begin stream"
-  End   Event::Stop  12 "end stream"
+  columns event:u8<Event> cost:u16 label:bytes
+  Begin Start 40 "begin stream"
+  End   Stop  12 "end stream"
 end
 
 fn event_for name:bytes -> code:word
@@ -231,9 +231,12 @@ after decoding UTF-8 text and byte escapes. Comparison uses every byte,
 including embedded zeros, with no case folding or normalization.
 
 A group with columns uses dense row numbers. Here the rows are 0 and 1
-and the wire codes are 32 and 255. Unsigned columns accept word literals or
-visible code names and must fit their declared `u8`, `u16`, `u32` or
-`u64` width. Each becomes an indexed table named `Family_column`.
+and the wire codes are 32 and 255. With `event:u8<Event>`, each cell names
+a member of the visible `Event` family. This also works when `Event` comes
+from an import. To use numbers or qualified names such as `Event::Start`,
+declare the column as `event:u8`. Either spelling checks the value against
+its declared width and exports the same number. Each unsigned column
+(`u8`, `u16`, `u32` or `u64`) becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
 
 Declare a floating column as `f32` or `f64`. Write a decimal point or

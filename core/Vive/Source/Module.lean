@@ -76,6 +76,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
     if d.header.words.head? == some "codes" then
+      let d ← Surface.Frame.CodeColumns.qualify d id
       let (updated,group) ← Surface.Frame.CodeColumns.declare codes d
       let _ ← Surface.Frame.CodeColumns.header group d id
       codes := updated
@@ -107,7 +108,9 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
   for d in p.unit.declarations do
     let group ← match p.bodies[(d.header.number,d.header.column)]? with
       | none =>
-        if d.words.head? == some "codes" then Surface.Frame.CodeColumns.elaborate env.codes d id
+        if d.words.head? == some "codes" then do
+          let d ← Surface.Frame.CodeColumns.qualify d id
+          Surface.Frame.CodeColumns.elaborate env.codes d id
         else Surface.Frame.Interface.elaborate env.calls d
       | some body =>
         Surface.Frame.lower path p.unit.file d body.tokens body.logical

@@ -241,9 +241,9 @@ def package_codes(tmp):
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label
-  columns kind:u8 label:bytes
-  First Kind::Small "one"
-  Second Kind::Large "\\xffA\\07"
+  columns kind:u8<Kind> label:bytes
+  First Small "one"
+  Second Large "\\xffA\\07"
 end
 codes Sample c VIVE_CODES_SAMPLE
   columns gain:f32 delay:f64
@@ -262,14 +262,15 @@ family Select(operation)
 """)
     (tags/'labels.vive').write_text('''frame module labels;
 codes(Labels) {
-  columns(label:bytes);
-  First("one");
+  columns(label:bytes,ordinal:u16<Labels>);
+  First("one",First);
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
     reporting = """fn reported() -> value:word
   sum = 0
-  static for (member,text) in Labels
+  static for (member,text,ordinal) in Labels
+    guard Labels::{member} == ordinal
     guard channel(text)? == Channel::{member}
   static for (member,wire,text) in Channel
     guard channel(text)? == Channel::{member}
@@ -380,8 +381,11 @@ int main(void) {
     for invalid in ('1e-', '2147483648'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
-    getter.write_text(original.replace('First Kind::Small', 'First Kind::MultiwordTestCode'))
-    command('check', tags, cache, error="line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
+    for value, error in (("MultiwordTestCode", "line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
+                         ("Absent", "unknown code 'Kind::Absent'"),
+                         ("Channel::Second", "expected a member of 'Kind'")):
+        getter.write_text(original.replace('First Small', 'First ' + value))
+        command('check', tags, cache, error=error)
 
 
 def framed_windows(tmp):
