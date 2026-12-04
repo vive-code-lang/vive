@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.ViewCopies
 import Vive.Compiler.Coverage.Granted
 import Vive.Compiler.Rendered.Views.Providers
 import Vive.Compiler.Rendered.Views.Profile
@@ -9,7 +10,8 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
 
-private def describe {v : C.Views.Foreign.Protocol} (a : Rendered.Views.Providers.Artifact r src tgt root action v) (modes : List Bool) : Value :=
+private def describe {v : C.Views.Foreign.Protocol} (a : Rendered.Views.Providers.Artifact r src tgt root action v) (modes : List Bool) (copies := false) : Value :=
+  let copies := copies || ViewCopies.used a.chain.image.all
   let proof := "ViveProofs.Renderer.Views.Providers."
   let names := ["source_iff","returns","public_defined","linked_iff","linked_rejected","permitted"]
   let names := if modes.isEmpty then names else "active" :: names
@@ -21,15 +23,15 @@ private def describe {v : C.Views.Foreign.Protocol} (a : Rendered.Views.Provider
   let service := match v with
     | .words => "Synchronous host functions initialize the promised word stages. Provider effects are represented by their threaded state, disjoint from the modeled byte heap, with no pointer escape"
     | .borrowed => "Synchronous hosts initialize the promised word stages, confine byte edits to their writable slices on either exit, treat empty slices equivalently regardless of pointer value, and retain no pointers after return"
-  let result := conditional (names.map (proof ++ ·))
+  let result := conditional (names.map (proof ++ ·) ++ ViewCopies.names copies)
     (["The source and public C function agree on each completed reply, including the final provider state, the status and every published result word",
       "The parsed provider adapters capture the specified arguments and publish the declared stages for the selected exit",
       "All worker byte edits are confined to mutable input views. Refusal preserves those edits and the caller's result objects",
-      "Invalid range combinations refuse before invoking the worker or a provider. All finite admitted call budgets avoid undefined modeled operations"] ++ variants)
-    [service,
+      "Invalid range combinations refuse before invoking the worker or a provider. All finite admitted call budgets avoid undefined modeled operations"] ++ variants ++ ViewCopies.guarantees copies)
+    ([service,
      "Live backing for nonempty views, aligned writable result objects and sufficient call stack",
      "The selected runtime header and copy macros link to the modeled 64-bit ranges, byte order and pointer operations",
-     "The C compiler implements the modeled preprocessing, arithmetic, storage and calling conventions"]
+     "The C compiler implements the modeled preprocessing, arithmetic, storage and calling conventions"] ++ ViewCopies.requires copies)
   let group := a.chain.image.all
   counted result [("workers",encode group.length),("blocks",encode (group.map (·.worker.blocks.length)).sum),
     ("providers",encode a.product.providers.length),("regions",encode w.regions.length),
@@ -54,7 +56,7 @@ private def inspect (g : Checked) (root : String) (units : Products) (product : 
       let a := match cold with | .ok x => describe x [false] | .error why => gap why
       let b := match hot with | .ok x => describe x [true] | .error why => gap why
       let all := match cold, hot with
-        | .ok x, .ok _ => describe x [false,true]
+        | .ok x, .ok active => describe x [false,true] (ViewCopies.used active.chain.image.all)
         | _,_ => gap e
       return withField all "profiles" (.object [("sizeOrUnoptimized",a),("speed",b)])
 

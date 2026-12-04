@@ -23,12 +23,11 @@ def admitted (p : Checked) (root : String) (d : Demand) :=
   d.proc = root → (p.findProc? root).any (fun q => ByteRanges.separateArgs q.decl d.source d.target)
 instance : Decidable (admitted p root d) := by unfold admitted; infer_instance
 
-def origins (parent : String) (d : Demand) (xs : List Nat) : Demand := ⟨parent,xs[d.source]!,xs[d.target]!⟩
-
 def meets (claims : List Demand) (parent : String) (d : Demand) (xs : List Nat) (ws : List CallWindow) :=
-  d.source < xs.length ∧ d.target < xs.length ∧
-    (origins parent d xs ∈ claims ∨ xs[d.source]! = xs[d.target]! ∧ Split xs ws d.source d.target)
-instance : Decidable (meets claims parent d xs ws) := by unfold meets; infer_instance
+  match xs[d.source]?,xs[d.target]? with
+  | some a,some b => (⟨parent,a,b⟩ : Demand) ∈ claims ∨ a=b ∧ Split xs ws d.source d.target
+  | _,_ => False
+instance : Decidable (meets claims parent d xs ws) := by unfold meets; split <;> infer_instance
 
 def passing (claims : List Demand) (parent : String) (d : Demand) : Instr → Prop
   | .step (.call name _ xs ws) .. => name = d.proc → meets claims parent d xs ws
@@ -49,8 +48,10 @@ structure Certificate (p : Checked) (root : String) (needed : List Demand) where
 private def parents (p : Checked) (d : Demand) : Result (List Demand) :=
   .ok (p.procs.flatMap fun q => q.code.toList.filterMap fun site => match site with
     | .step (.call name _ xs _) .. =>
-      let r := origins q.decl.name d xs
-      if name = d.proc ∧ r.source ≠ r.target then some r else none
+      if name ≠ d.proc then none else do
+        let a ← xs[d.source]?
+        let b ← xs[d.target]?
+        if a ≠ b then some ⟨q.decl.name,a,b⟩ else none
     | _ => none)
 
 def inspect (p : Checked) (root : String) (needed : List Demand) : Result (Certificate p root needed) := do
