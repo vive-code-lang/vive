@@ -50,6 +50,11 @@ def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc :
     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
   | _ => return { p with body := p.body.push ln }
 
+/-- A fork partitions the frame explicitly, including empty partitions.
+    An omitted parallel cut retains the implicit positional binding. -/
+def parallelCut (partitioned : Bool) (args : List String) :=
+  Vive.Source.Call.parse (if partitioned || !args.isEmpty then "with" :: args else [])
+
 /-- The ordinary call checker sees all four pairs of worker exits and untouched dispatch refusal.
     Internal labels contain a space and cannot be targeted by source. -/
 def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List String) : Result Proc := do
@@ -61,21 +66,24 @@ def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List Stri
   let r :: rargs := right | throw "parallel requires two named workers"
   let (p,xs) := parallelInputs p [] largs ln
   let (p,ys) := parallelInputs p largs rargs ln
-  let left := l :: xs
-  let right := r :: ys
+  let left := parallelCut ln.totalFork xs
+  let right := parallelCut ln.totalFork ys
   let start := p.body.size
   let hidden := fun (suffix : String) => s!"parallel {start} {suffix}"
   let labels := [(hidden "left", start+1), (hidden "left yes", start+2), (hidden "left no", start+3)]
   -- An unconditional fork has no unstarted edge. In the serial
   -- Reference graph both gate results must therefore run the workers.
   let fallback := if ln.totalFork then hidden "left" else unstarted
-  let calls := [["parallel dispatch", "->", hidden "left", fallback],
-    ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
-    ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
-  let lines ← calls.mapM fun ws => do
-    let line := { ln with content := ws }
-    if let "call" :: target :: _ := ws then resolveCall resolve p.params line target
-    else pure line
+  let calls : List Vive.Source.Instruction := [
+    .text ["parallel dispatch", "->", hidden "left", fallback],
+    .invoke ⟨l, left, .branch (hidden "left yes") (hidden "left no")⟩,
+    .invoke ⟨r, right, .branch both leftOnly⟩,
+    .invoke ⟨r, right, .branch rightOnly neither⟩]
+  let lines ← calls.mapM fun content => do
+    let line := {ln with content}
+    match content with
+    | .invoke call => resolveCall resolve p.params line call.target
+    | .text _ => pure line
   return {p with body := p.body ++ lines.toArray, labels := labels.reverse ++ p.labels}
 
 def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
