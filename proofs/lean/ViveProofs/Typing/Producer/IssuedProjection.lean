@@ -19,11 +19,10 @@ structure Source (p : Checked) : Prop where
   inputs : SharedProjection.Available p
   rights : PermissionProjection.Certified p
 
-theorem checked (ok : Vive.Core.check raw = .ok p) (mono : Monomorphic p) (methods : p.methods = [])
+theorem checked (ok : Vive.Core.check raw = .ok p) (plain : Admission.Ordinary p)
     (ext : Requirements.External p) : Source p := by
-  have logic := Signature.logical (fun q m => check_signatures ok q m (CallFrame.infer p)) mono
-  exact ⟨check_nominals ok,admitted_nominal ok,fun _ _ m => check_interface ok m _,SharedProjection.checked ok mono methods,
-    PermissionProjection.checked ok ⟨methods,logic⟩ ext⟩
+  exact ⟨check_nominals ok,admitted_nominal ok,fun _ _ m => check_interface ok m _,SharedProjection.checked ok plain,
+    PermissionProjection.checked ok plain ext⟩
 
 structure Suppliers (p : Checked) : Prop where
   metadata : Requirements.External p
@@ -35,7 +34,7 @@ theorem rechecked (library : Templates.Library) (accepted : Vive.Core.check raw 
   obtain ⟨sig,mono⟩ := Images.fromSource accepted loaded (.inr library) again
   have plain : Admission.Ordinary r := ⟨methods,Signature.logical (fun q m => sig q m (CallFrame.infer r)) mono⟩
   exact ⟨image.recheck_nominals again,rechecked_nominal again,fun _ _ m => recheck_interface again m (sig _ m _),
-    SharedProjection.rechecked again mono plain ext.unlinked,
+    SharedProjection.rechecked again plain ext.unlinked,
     PermissionProjection.rechecked again plain ext.metadata (Protocol.imageGrants loaded again) sig⟩
 
 private def ReturnsLive (q : CheckedProc) :=
@@ -84,12 +83,12 @@ structure Ready (p : Checked) (names : List String) : Prop where
 
 theorem Source.project (src : Source p) (pick : Selection p g) (paths : Capabilities.Projection p g)
     (targets : Packages.Preparation.Targets g) (known : Packages.WorkerLookup.Exact g)
-    (typed : Images.Signatures g) (cb : Requirements.Callbacks g) (plain : g.methods = [])
+    (mono : Monomorphic g) (typed : Images.Signatures g) (cb : Requirements.Callbacks g) (plain : g.methods = [])
     (workers : Packages.Instances.Workers g roots) (reported : g.faultingProcs = .ok names) :
     Ready g names := by
   have faces := IssuedProjection.interfaces src.interfaces pick typed known cb plain workers
   refine ⟨pick.records.symm ▸ src.layout,pick.records.symm ▸ src.records,faces,?_,src.rights.selected paths pick targets reported⟩
-  exact fun _ vis => src.inputs.selected pick targets known (fun b m => (faces (CallFrame.infer g) b m).2.2.2) vis
+  exact fun _ vis => src.inputs.selected pick mono targets known (fun b m => (faces (CallFrame.infer g) b m).2.2.2) vis
 
 private theorem project_reuse (used : sourceGraph? p all = .ok (some g)) : Capabilities.Projection p g := by
   obtain ⟨_,kept⟩ := Packages.WorkerLookup.reused used
@@ -111,23 +110,23 @@ structure Inputs (p : Checked) : Prop where
 
 
 theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (inputs : Inputs p)
-    (run : p.specializeRoots roots = .ok (g,named)) (reused : named = [] → Monomorphic p)
+    (run : p.specializeRoots roots = .ok (g,named)) (reused : named = [] → Admission.Ordinary p)
     (methods : g.methods = []) (cb : Requirements.Callbacks g) (reported : g.faultingProcs = .ok names)
     (mem : q ∈ g.procs) : Ready g names := by
   have known := Packages.WorkerLookup.specialized run
   have targets := Packages.Preparation.targets run
-  have sig := (Images.specialized library accepted run).1
+  obtain ⟨sig,mono⟩ := Images.specialized library accepted run
   have workers := (Packages.Instances.native run).workers
   rcases Images.paths run with absent | ⟨all,unnumbered,keep⟩ | ⟨key,all,wanted,image,r,made,again,cut⟩
   · simp [absent] at mem
   · have pick := selection_reused keep
-    have src := checked accepted (reused unnumbered) (pick.methods.symm.trans methods) inputs.initial
-    exact src.project pick (project_reuse keep) targets known sig cb methods workers reported
+    have src := checked accepted (reused unnumbered) inputs.initial
+    exact src.project pick (project_reuse keep) targets known mono sig cb methods workers reported
   have distinct := image.recheck_unique again
   have pick := selection_pruned distinct cut
   have fresh := inputs.rebuilt _ _ _ _ _ made again
   have src := rechecked library accepted made again (pick.methods.symm.trans methods) fresh
-  exact src.project pick (project_pruned cut distinct) targets known sig cb methods workers reported
+  exact src.project pick (project_pruned cut distinct) targets known mono sig cb methods workers reported
 
 theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact g)
     (unique : (g.procs.map (·.decl.name)).Nodup) (reported : g.faultingProcs = .ok names)
@@ -155,7 +154,7 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
   exact ⟨⟨_,cert.typed⟩,certify_iff.mpr ⟨_,cert⟩⟩
 
 theorem specialized (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Callback.Declared raw.procs)
-    (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p) (reused : named = [] → Monomorphic p) (methods : g.methods = [])
+    (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p) (reused : named = [] → Admission.Ordinary p) (methods : g.methods = [])
     (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,reported,grants⟩ := Protocol.source accepted run
@@ -174,7 +173,7 @@ theorem inputs (meta : Protocol.Callback.Lexical p) : Inputs p := by
     on the unnumbered path. Generated graphs derive their method-free
     table from the disjointness of lexical methods and providers. -/
 theorem prepared (library : Templates.Library) (loaded : Vive.Compiler.fromFiles files = .ok p)
-    (picked : p.prepareRoots root = .ok (g,named)) (ordinary : named = [] → Monomorphic p ∧ p.methods = [])
+    (picked : p.prepareRoots root = .ok (g,named)) (ordinary : named = [] → Admission.Ordinary p)
     (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,_,run⟩ := Result.bind_ok loaded
@@ -183,10 +182,10 @@ theorem prepared (library : Templates.Library) (loaded : Vive.Compiler.fromFiles
   have sel := (Surface.RootSelection.singleton_iff p root).mpr picked
   have methods : g.methods = [] := by
     rcases Packages.Resolution.Roles.files_specialized loaded library sel with ⟨eq,same⟩|empty
-    · exact eq.trans (ordinary same).2
+    · exact eq.trans (ordinary same).1
     exact empty
   exact specialized library run (Protocol.Callback.modules decl) sel
-    (inputs (Protocol.Callback.Lexical.files loaded)) (fun h => (ordinary h).1) methods state entry impl
+    (inputs (Protocol.Callback.Lexical.files loaded)) ordinary methods state entry impl
 
 end IssuedProjection
 

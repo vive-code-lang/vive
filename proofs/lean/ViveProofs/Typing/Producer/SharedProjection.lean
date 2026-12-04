@@ -26,15 +26,27 @@ private theorem reached (known : Packages.WorkerLookup.Exact p) : BankEffects.Re
   cases Option.some.inj hit
   exact (CheckedProc.reachable_iff run).mpr ⟨impl,visit,by simpa using List.mem_zipIdx_iff_getElem?.mp loc⟩
 
-def Available (p : Checked) := ∀ plan, Contracts.Shares p (live p) (sharedInputs p plan)
+private def concrete (q : CheckedProc) := q.decl.params = []
 
-theorem available {o : Admission.Origin} (made : o.Produces input mode excluded p) (mono : Monomorphic p)
+def Available (p : Checked) := ∀ plan key, key ∈ sharedInputs p plan →
+  ∃ held, key ∈ held ∧ RetainsAt p (live p) concrete held
+
+private theorem holding {o : Admission.Origin} (made : o.Produces input mode excluded p)
+    (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w))
+    (member : q ∈ p.procs) (mono : concrete q) : ScalarWorker q := by
+  refine ⟨fun leaf => made.concrete_body member leaf mono,links _ member,?_,produced_store made member⟩
+  intro leaf
+  simpa [CodeShape,body,Option.isSome_iff_ne_none.mp leaf] using produced_code made member
+
+theorem available {o : Admission.Origin} (made : o.Produces input mode excluded p)
     (methods : p.methods = []) (scanned : Scanned p) (distinct : (p.procs.map (·.decl.name)).Nodup)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)) : Available p := by
-  intro plan
+  intro plan key req
   have known : Packages.WorkerLookup.Exact p := fun _ m => findDecl?_named distinct m
-  exact produced_shares made (produced_scalar_scope made mono links)
-    (produced_banks made mono methods (reached known) scanned) scanned distinct
+  have bank := produced_banks made methods (reached known) scanned
+  rcases produced_offers made bank scanned distinct key req with read | ⟨held,loc,info⟩
+  · exact read.shares_at (fun _ mem use => holding made links mem use)
+  exact ⟨held,loc,retains_at info⟩
 
 private def retain (p : Checked) (inputs : Shared) : Shared :=
   Std.HashSet.ofList (inputs.toList.filter fun k => (p.findProc? k.1).isSome)
@@ -75,7 +87,7 @@ private theorem local_ (shape : CodeShape q) {pc : Nat} (hit : q.code[pc]? = som
   simp [Array.isEmpty_iff.mp shape] at hit
 
 private theorem retained {n : Notes} (map_ : Selection p g) (targets : Packages.Preparation.Targets g)
-    (shapes : ∀ b ∈ g.procs, CodeShape b) (seen : Requirements.Visits g n) (old : Retains p (live p) inputs) :
+    (mono : Monomorphic g) (shapes : ∀ b ∈ g.procs, CodeShape b) (seen : Requirements.Visits g n) (old : RetainsAt p (live p) concrete inputs) :
     Retains g n.active (retain g inputs) := by
   classical
   intro key h
@@ -84,8 +96,10 @@ private theorem retained {n : Notes} (map_ : Selection p g) (targets : Packages.
   obtain ⟨member,name⟩ := findDecl?_member hit
   obtain ⟨a,read_,same⟩ := map_.worker b member
   rw [name] at read_
-  obtain ⟨q,hq,slot,hs,ok,sites⟩ := old key (Std.HashSet.mem_toList.mpr prior)
+  obtain ⟨q,hq,cert⟩ := old key (Std.HashSet.mem_toList.mpr prior)
   cases Option.some.inj (read_.symm.trans hq)
+  have params := congrArg (fun x : CheckedProc => x.decl.params) same
+  obtain ⟨slot,hs,ok,sites⟩ := cert (params.trans (mono b member))
   have args := congrArg (fun x : CheckedProc => x.decl.args) same
   change a.decl.args = b.decl.args at args
   have code := congrArg CheckedProc.code same
@@ -109,18 +123,16 @@ private theorem head_ {g : Env} (m : i ∈ Contracts.guarded g) : i.1 = g.caller
   cases List.mem_singleton.mp hit
   rfl
 
-theorem Available.selected {n : Notes} (available : Available p) (map_ : Selection p g)
+private theorem required_inputs {n : Notes} (map_ : Selection p g)
     (targets : Packages.Preparation.Targets g) (lookup : Packages.WorkerLookup.Exact g)
-    (shapes : ∀ b ∈ g.procs, CodeShape b) (seen : Requirements.Visits g n) :
-    Contracts.Shares g n.active (activeInputs g n) := by
-  obtain ⟨xs,ok,inputs⟩ := available n.plan
-  refine ⟨_,retained map_ targets shapes seen ok,?_⟩
-  apply (Contracts.all_roots (· ∈ retain g xs)).mpr
+    (seen : Requirements.Visits g n) :
+    ∀ i ∈ activeInputs g n, i ∈ sharedInputs p n.plan ∧ (g.findProc? i.1).isSome := by
+  apply (Contracts.all_roots (fun i : Input => i ∈ sharedInputs p n.plan ∧ (g.findProc? i.1).isSome)).mpr
   intro b mem
   obtain ⟨a,read_,same⟩ := map_.worker b mem
   have source := (findDecl?_member read_).1
   have all (i : Input) (h : i ∈ Contracts.guarded (env p a.decl n.plan) ++ a.code.toList.flatMap repeated) :
-      i ∈ xs := inputs _ (List.mem_flatMap.mpr ⟨_,source,h⟩)
+      i ∈ sharedInputs p n.plan := List.mem_flatMap.mpr ⟨_,source,h⟩
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   constructor
@@ -130,26 +142,35 @@ theorem Available.selected {n : Notes} (available : Available p) (map_ : Selecti
       change Contracts.guarded (env p a.decl n.plan) = Contracts.guarded (env g b.decl n.plan) at guard_
       rwa [guard_]
     have name : i.1 = b.decl.name := head_ h
-    exact kept.mpr ⟨all i (List.mem_append_left _ origin),by rw [name,lookup _ mem]; rfl⟩
+    exact ⟨all i (List.mem_append_left _ origin),by rw [name,lookup _ mem]; rfl⟩
   intro pc ins impl active hit i h
   have local_ : b.LocalBody := by simpa [CheckedProc.LocalBody,body] using impl
   have visit := seen b mem pc local_ active (Array.getElem?_eq_some_iff.mp hit).1
-  refine kept.mpr ⟨all _ (List.mem_append_right _ ?_),target targets mem local_ visit hit (.inl h)⟩
+  refine ⟨all _ (List.mem_append_right _ ?_),target targets mem local_ visit hit (.inl h)⟩
   rw [code]
   exact List.mem_flatMap.mpr ⟨ins,Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit),h⟩
 
-theorem checked (accepted : Vive.Core.check raw = .ok p) (mono : Monomorphic p) (plain : p.methods = []) :
+theorem Available.selected {n : Notes} (available : Available p) (map_ : Selection p g) (mono : Monomorphic g)
+    (targets : Packages.Preparation.Targets g) (lookup : Packages.WorkerLookup.Exact g)
+    (shapes : ∀ b ∈ g.procs, CodeShape b) (seen : Requirements.Visits g n) :
+    Contracts.Shares g n.active (activeInputs g n) := by
+  apply Contracts.Shares.collect
+  intro key mem
+  obtain ⟨root,found⟩ := required_inputs map_ targets lookup seen key mem
+  obtain ⟨xs,elem,info⟩ := available n.plan key root
+  exact ⟨retain g xs,kept.mpr ⟨elem,found⟩,retained map_ targets mono shapes seen info⟩
+
+theorem checked (accepted : Vive.Core.check raw = .ok p) (plain : Admission.Ordinary p) :
     Available p := by
-  have logic := Signature.logical (fun q mem => check_signatures accepted q mem (CallFrame.infer p)) mono
   obtain ⟨_,ok⟩ := check_bodies accepted
-  apply available ok mono plain _ (check_unique accepted) (fun _ mem _ => ok.unlinked mem)
-  exact check_scanned accepted (by simp [ScalarInputs.Direct,plain,logic,MethodTable.preparesInstances])
+  apply available ok plain.1 _ (check_unique accepted) (fun _ mem _ => ok.unlinked mem)
+  exact check_scanned accepted (by simp [ScalarInputs.Direct,plain.1,plain.2,MethodTable.preparesInstances])
 
 theorem rechecked {image : KeyLower.ConcreteImage} (accepted : image.recheck = .ok p)
-    (mono : Monomorphic p) (plain : Admission.Ordinary p)
+    (plain : Admission.Ordinary p)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)) : Available p := by
   obtain ⟨_,ok⟩ := image.recheck_bodies accepted
-  apply available ok mono plain.1 _ (image.recheck_unique accepted) links
+  apply available ok plain.1 _ (image.recheck_unique accepted) links
   exact image.recheck_scanned accepted (by simp [ScalarInputs.Direct,plain.1,plain.2,MethodTable.preparesInstances])
 
 end SharedProjection
