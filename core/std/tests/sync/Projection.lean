@@ -6,6 +6,7 @@ import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
 import Vive.Compiler.Rendered.Callbacks.Binding
 import Vive.C.Sync.Source.Comparison
+import Vive.C.Sync.Lock.Public
 
 open Vive.Core Destination.Worker
 
@@ -36,6 +37,11 @@ private def synchronization : IO Unit := do
   let s ← IO.ofExcept (Source.select r.found b.source.config b.source.seed)
   IO.println s!"The source handshake covers {s.plan.closure.nodes.length} paired states and finishes under fair instruction priorities."
   IO.println s!"The emitted pthread handshake covers {b.worker.closure.nodes.length} paired states, returning {b.source.config.final_} after cleanup."
+  let lock ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/lock.vive").toString
+  let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req lock "after_error")
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  unless (Lock.install header text).isSome && decide (Lock.Image worker.output.unit req.symbol (worker.module_.symbol "after_error") Lock.delta) do
+    throw (IO.userError "the shared lock caller or its carrier is outside the proved edit and recovery path")
   IO.println "The atomic word and cancellation wrappers agree with their emitted C workers and parsed provider effects."
 
 def main : IO Unit := do
