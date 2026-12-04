@@ -26,9 +26,15 @@ scoped elab "unfold_head" : conv => do
   let lhs ← Lean.Elab.Tactic.Conv.getLhs
   Lean.Elab.Tactic.Conv.changeLhs (← Lean.Meta.deltaExpand lhs (fun name => lhs.getAppFn.isConstOf name))
 
+macro "expose_ordinary" : tactic =>
+  `(tactic| conv in (Vive.Core.Check.resolveOrdinaryOp _ _ _) =>
+      delta Vive.Core.Check.resolveOrdinaryOp
+      zeta
+      unfold_head)
+
 theorem Deferred.keys (h : Deferred k) :
     resolveOrdinaryOp p s (k::xs) = resolveKeyOrWordOp p s (k::xs) := by
-  conv => lhs; delta resolveOrdinaryOp; zeta; unfold_head
+  expose_ordinary
   dsimp only
   repeat' rw [dif_neg (h.avoids (by decide))]
 

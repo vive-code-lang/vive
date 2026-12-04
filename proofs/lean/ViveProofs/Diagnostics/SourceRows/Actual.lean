@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.SourceRows.Origin
+import ViveProofs.Diagnostics.SourceRows.Introduced
 
 /-! A projected actual may introduce a borrow or a read at the referring site. -/
 namespace ViveProofs.Diagnostics.SourceRows
@@ -27,34 +27,33 @@ theorem placed {b : Builder} (ok : b.place records d root path = .ok pair) :
   cases Except.ok.inj step
   exact (exposed expose).trans keep
 
-private theorem pushed (source : Source base site) (start : All (Source base) arr)
-    (here : line.location = site.location) (ordinary : line.words ≠ ["fault"]) :
-    All (Source base) (arr.push line) :=
-  All.push.mpr ⟨start,source.new ⟨here,ordinary⟩⟩
-
-private theorem field (source : Source base site) (start : All (Source base) b.before)
+private theorem fieldRows (source : Accepts holds site.location) (start : All holds b.before)
     (ok : PlaceOperands.fieldActual records d site b token formal copy = .ok pair) :
-    All (Source base) pair.1.before := by
+    All holds pair.1.before := by
   unfold PlaceOperands.fieldActual at ok
   repeat' first
     | (cases Except.ok.inj ok
        first
          | exact start
-         | exact pushed source start rfl (by simp [Line.words,Vive.Source.Instruction.words])
+         | exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩
          | rw [placed work]; exact start)
     | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
     | simp only [pure_bind] at ok
     | split at ok
     | contradiction
 
-theorem actual (source : Source base site) (start : All (Source base) b.before)
+theorem actualRows (source : Accepts holds site.location) (start : All holds b.before)
     (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :
-    All (Source base) pair.1.before := by
+    All holds pair.1.before := by
   unfold PlaceOperands.actual at ok
   repeat' first
-    | exact field source start ok
+    | exact fieldRows source start ok
     | (cases Except.ok.inj ok
-       exact pushed source start rfl (by simp [Line.words,Vive.Source.Instruction.words]))
+       exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩)
     | split at ok
+
+theorem actual (source : Source base site) (start : All (Source base) b.before)
+    (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :
+    All (Source base) pair.1.before := actualRows source.accepts start ok
 
 end ViveProofs.Diagnostics.SourceRows

@@ -94,7 +94,7 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
 def Registry.plan (r : Registry) := r.resolve r.functions.length
 
 def Issued (texts : List String) (part : Scalar.Tokens) :=
-  ∃ text ∈ texts, ∃ xs ys, Scalar.Lexer.tokenize text = some (xs ++ part ++ ys)
+  ∃ block ∈ texts, ∃ text ∈ fragments block, ∃ xs ys, Scalar.Lexer.tokenize text = some (xs ++ part ++ ys)
 
 theorem type_issued (hit : (read texts).types.lookup alias = some ty) :
     ∃ part, Issued texts part ∧ typedef part = some (alias,ty) := by

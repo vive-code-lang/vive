@@ -82,7 +82,7 @@ theorem carry (old : Bound w label s i home x) (same : ¬touched w.vars b home �
 theorem stay (pins : Pinned w label s) : Pinned w dst s :=
   ⟨fun seen => carry fetch next (pins.bound seen) (fun _ => rfl)⟩
 
-private theorem update (pins : Pinned w label s) (change_ : touched w.vars b k) {v : C.Views.Value}
+theorem update (pins : Pinned w label s) (change_ : touched w.vars b k) {v : C.Views.Value}
     (capture_ : ∀ home x, v = .loan (some home) x → Bound w dst (s.set! k (some v)) k home x) :
     Pinned w dst (s.set! k (some v)) := by
   constructor

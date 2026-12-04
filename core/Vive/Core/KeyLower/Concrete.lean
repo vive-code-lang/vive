@@ -31,14 +31,27 @@ def helperSymbol (entry : String) : String → String :=
   let stem := freshPrefix entry ++ "lib_"
   fun n => stem ++ n
 
+/-- Shared package workers need a layout determined independently of
+    the other exported roots. An image for executing an entry can
+    account for the reachable workers' scheduling clocks. -/
+inductive ImageLayout where
+  | entry
+  | shared
+
+def ImageLayout.clock (mode : ImageLayout) (p : Checked) (named : List (ProcInstance × String)) :=
+  match mode with
+  | .entry => concurrent p named
+  | .shared => false
+
 def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
-    (requests : List (Keys.Kind × Ty)) : Result ConcreteImage := do
+    (requests : List (Keys.Kind × Ty)) (layout : ImageLayout := .entry) : Result ConcreteImage := do
   let stem := freshPrefix entry ++ "proc_"
   let nameAt := fun (index : Nat) => stem ++ toString index
   let named := all.mapIdx fun index inst =>
     (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
   let keyName := keySymbol entry requests
-  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName
+  let clock := layout.clock p named
+  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName clock
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)
   -- Each cloned call already names its checked target. Its fresh concrete
   -- symbol must link even when its private implementation came from another

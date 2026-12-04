@@ -11,7 +11,7 @@ open Vive.Core KeyLower Vive.Compiler.Package
 open ViveProofs.Typing.Producer.Templates (Library)
 open Reselection (Materialized)
 
-theorem sites {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
+theorem sites {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
     ∀ q ∈ g.procs, q.callSites.isOk := by
   intro q m
   have known := (Instances.native ran).workers
@@ -23,7 +23,7 @@ theorem sites {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
   cases lookup
   exact (CheckedProc.callSites_ok_iff q).mpr sites
 
-theorem selected {p : Checked} (library : Library) (ran : p.specializeRoots roots = .ok (g,named)) :
+theorem selected {p : Checked} (library : Library) (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
     Materialized g :=
   fun q m => ⟨ViveProofs.Typing.Producer.Images.specialized_monomorphic library ran q m,sites ran q m⟩
 

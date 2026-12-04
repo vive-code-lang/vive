@@ -66,10 +66,20 @@ private def cellType (ts : Tokens) := do
   let rest ← Scalar.Header.consume "<= _Alignof(void *) ? 1 : 2]; }" ts
   alias_ (.cell routes) rest
 
-def typedef : Tokens → Option (String × Layout)
+private def native : Tokens → Option (String × Layout)
   | .name "typedef" :: .name "union" :: .symbol "{" :: ts => cellType ts
-  | .name "typedef" :: .name "struct" :: .symbol "{" :: ts => structure_ ts
+  | .name "typedef" :: .name "struct" :: ts => do
+    let (_, .symbol "{" :: fields) := Objects.Declarations.Parser.align ts | none
+    structure_ fields
   | _ => none
+
+private def physical (ts : Tokens) : Option (String × Layout) := do
+  let (desc,alias) ← Objects.Declarations.Parser.form ts
+  match desc with
+  | .array elem count => return (alias,.array count elem)
+  | .record _ fields => return (alias,.product (fields.map Objects.Declarations.Field.type_))
+
+def typedef (ts : Tokens) := native ts <|> physical ts
 
 inductive Origin where
   | issued (definition : Layout)
