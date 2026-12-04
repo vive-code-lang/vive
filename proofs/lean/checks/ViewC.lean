@@ -13,6 +13,28 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- The post-test permits one last two-byte read across the
+  -- nominal stop. Its second span must cover the extra byte.
+  let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  let root := "posttested"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := source) (profile := some true))
+  let missing := hot.product.unit.definitions.map (·.replace
+    "UINT64_C(1), false, UINT64_C(1), false, UINT64_C(2))"
+    "UINT64_C(1), false, UINT64_C(0), false, UINT64_C(2))")
+  if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := missing}).isOk then
+    throwError "accepted a post-tested loop with its second span shifted to the first byte"
+
+run_cmd
+  -- The helper rejects a marker and can publish every other selected byte.
+  let source ← Vive.Compiler.load "../../core/bench/packed-lanes/selection.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "fallible")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "fallible" (origin := source) (profile := some true))
+  let narrowed := hot.product.unit.definitions.map (·.replace "if (value > UINT64_C(255))" "if (value > UINT64_C(254))")
+  if (Native.ViewC.Group.readGroup hot.graph "fallible" hot.header.wrapper.target {hot.product.unit with definitions := narrowed}).isOk then
+    throwError "accepted an element map that refuses byte 255"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}
@@ -478,6 +500,24 @@ run_cmd
   let wrong := prod.unit.definitions.map (·.replace "x1 * x1" "x0 * x1")
   if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
     throwError "accepted the wrong operand in the numerical provider"
+
+run_cmd
+  -- The innermost traversal reuses two outer induction variables
+  -- and their sum while reading and writing overlapping byte ranges.
+  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
+  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a cached index with the wrong induction variable"
+
+  -- Either branch increments the same base before the latch.
+  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
+  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted the wrong affine increment on a backedge"
 
 open Vive.C.Views in
 run_cmd do

@@ -65,7 +65,7 @@ theorem restored : FrameStore f.worker m (edits b s resp) (updated b c store) :=
   by_cases asked : i ∈ xs
   · obtain ⟨j,pos,saved⟩ := SlotTransfer.received (out := result b s resp) asked bounds
     obtain ⟨r,rpos,rfl⟩ := route b pos
-    have room : r.slot < c.size := by rw [st.size]; exact (copies_at b rpos).2.1
+    have room : r.slot < c.size := st.physical_bound (copies_at b rpos).2.1
     rw [write_at b room]
     have jx : j < (result b s resp).size := by rw [size b]; exact (List.getElem?_eq_some_iff.mp rpos).1
     rw [edits,saved jx] at have_

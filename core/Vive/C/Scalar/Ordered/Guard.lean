@@ -133,8 +133,10 @@ private def gather (scope : Parser.Scope) (local_ : String) (before : List Expr)
     if let some count := Count.parse scope local_ test then return ⟨before.reverse,count,← more.mapM (condition scope)⟩
     gather scope local_ ((← condition scope test) :: before) more
 
+def Guard.parts (ts : Tokens) := clauses 0 [] [] ts
+
 def Guard.parse (ts : Tokens) (scope : Parser.Scope := {}) (local_ := "laps") : Option (Guard × Tokens) := do
-  let (parts,rest) ← clauses 0 [] [] ts
+  let (parts,rest) ← Guard.parts ts
   return (← gather scope local_ [] parts,rest)
 
 end Vive.C.Scalar.Ordered
