@@ -107,6 +107,11 @@ run_cmd do
   let _ ← IO.ofExcept (propagate tagged)
   let mismatch := tagged.withCode (tagged.code.set! 0 (.step (.inject 1 1 [0]) 1 1))
   if (propagate mismatch).isOk then throwError "accepted an unmatched tag repeating forever"
+  -- A private constructor produces either one of two stored owners.
+  let choice := tests ++ "resources/stored-choice/surface/"
+  let stored ← ViveProofs.Supplied.Snapshot.load (choice ++ "client.vive") (choice ++ "provider.vive")
+  let model ← IO.ofExcept ((Text.client (.capture stored)).read "run")
+  unless (Models.Produced.discover model "run").isSome do throwError "missing constructed resource family"
   -- Re-entering the same source phase with identical bindings has no descent.
   let cyclic : Marked.Protocol := .enter ⟨[.literal 1],[]⟩ fun _ => .again [⟨0,.input 0⟩]
   let loop := {src.program with source := fun _ => none,operations := fun _ => some cyclic}

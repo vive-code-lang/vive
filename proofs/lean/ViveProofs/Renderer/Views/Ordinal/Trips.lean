@@ -18,6 +18,7 @@ structure Opened (l : Schedule) (s : Slots) (x y k : UInt64) : Prop where
   start : l.start.eval (values s) = x.toNat
   stop : l.stop.eval (values s) = y.toNat
   count : l.trip.count? x.toNat y.toNat = some k.toNat
+  pins : ∀ v k, (v,k) ∈ l.pins → values s v = k.toNat
   windows : ∀ w ∈ l.windows, Fits w s k
 
 def Admitted (l : Schedule) (s : Slots) := ∃ x y k, Opened l s x y k

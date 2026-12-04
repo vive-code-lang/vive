@@ -28,6 +28,25 @@ def operator : IR.Bin → Option C.Scalar.Binary
   | .band => some .band | .bor => some .bor | .xor => some .xor
   | _ => none
 
+def operator? : (op : C.Scalar.Binary) → Option {x // operator x = some op}
+  | .add => some ⟨.add,rfl⟩
+  | .sub => some ⟨.sub,rfl⟩
+  | .mul => some ⟨.mul,rfl⟩
+  | .band => some ⟨.band,rfl⟩
+  | .bor => some ⟨.bor,rfl⟩
+  | .xor => some ⟨.xor,rfl⟩
+  | _ => none
+
+def shifted : Bin → Option C.Scalar.Binary
+  | .shl => some .shl
+  | .shr => some .shr
+  | _ => none
+
+def shift? : (op : C.Scalar.Binary) → Option {x // shifted x = some op}
+  | .shl => some ⟨.shl,rfl⟩
+  | .shr => some ⟨.shr,rfl⟩
+  | _ => none
+
 def compare : IR.Cmp → C.Scalar.Binary
   | .eq => .eq | .lt => .lt | .le => .le
 

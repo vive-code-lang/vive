@@ -66,4 +66,13 @@ the tag of a constructed variant, and the precise progress
 of a validated UTF-8 window. It constructs a termination
 proof when every reachable branch closes within the search
 bounds. These bounds control proof discovery.
+
+`Models.Produced.discover` derives a family of structural
+states for a private resource from its constructor's
+successful results. It checks each consumer on the same
+family and verifies the handoff through the lexical
+request sequence. The resulting root proof requires no
+external representation hypothesis. `Models.Delegation`
+also covers guarded wrappers when the forwarded roles
+retain their original contents before a library request.
 -/

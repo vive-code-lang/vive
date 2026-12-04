@@ -35,6 +35,7 @@ structure Schedule where
   stop : Form
   trip : Loops.Trip
   windows : List Window
+  pins : List (Variable × UInt64)
 
 def Schedule.test (l : Schedule) : Lane := ⟨l.start.plus (.literal l.trip.phase),l.trip.step⟩
 

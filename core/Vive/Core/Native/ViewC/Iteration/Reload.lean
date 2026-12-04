@@ -15,14 +15,14 @@ open C.Scalar (Expr Place)
 
 inductive Reads (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (e : Expr) : Prop where
   | make (scope : Selected f loc pc r) (term : Group.Preheader.Term f pc false e)
-      (calculated : Computes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e form)
+      (calculated : Calculates f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e form)
       (stored : r.lanes[i]? = some form)
 
 private def reads? (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (e : Expr) : Option (PLift (Reads f pc loc i e)) := do
   let term ← Group.Preheader.term? f pc false e
   f.ordinals.get.findSome? fun r => do
     if area : Selected f loc pc r then
-      let v ← compute? f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e
+      let v ← calculate? f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e
       if ok : r.lanes[i]? = some v.val then return ⟨.make area term.down v.property ok⟩
     none
 

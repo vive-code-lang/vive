@@ -39,6 +39,22 @@ private theorem window {g : C.Views.Preheader.Guard} (ready : Ready f pc g)
   exact ⟨x,y,start,extent,window_exact (integer e) (integer b) pass⟩
 
 include typed cur in
+private theorem pins {g : C.Views.Preheader.Guard} (ready : Ready f pc g) (entered : Entered g (C.Views.lookup f.worker.vars cs) k)
+    (v : Optimizer.Elision.Variable) (n : UInt64) (mem : (v,n) ∈ g.before.filterMap (pin? f.worker.vars)) :
+    Optimizer.Elision.values s v = n.toNat := by
+  obtain ⟨e,listed,eq⟩ := List.mem_filterMap.mp mem
+  obtain ⟨a,rfl,slot⟩ := pin_spec eq
+  have test_ := ready.before _ listed
+  cases test_ with
+  | compare _ t _ =>
+    obtain ⟨x,value,read⟩ := observe typed cur (counts:=none) t slot
+    have lit : Workers.WordVal (Renderer.Views.Preheader.context f cs none) (.literal .u64 n.toNat) n := eval_literal (word_range n)
+    have actual := condition (Words.cmp .eq value lit)
+    have passed := entered.before _ listed
+    have same : x = n := beq_iff_eq.mp (Option.some.inj (actual.symm.trans passed))
+    simpa [same] using read
+
+include typed cur in
 theorem opened {g : C.Views.Preheader.Guard} (ready : Ready f pc g)
     (entered : Entered g (C.Views.lookup f.worker.vars cs) k)
     (known : Schedule.parse? f.worker.vars g = some spec) : ∃ x y, Opened spec s x y k := by
@@ -49,7 +65,7 @@ theorem opened {g : C.Views.Preheader.Guard} (ready : Ready f pc g)
   obtain ⟨x,u,start⟩ := observe typed cur (counts:=none) a first
   obtain ⟨y,v,stop⟩ := observe typed cur (counts:=none) b last
   have count := count_exact u v nz entered.measured
-  refine ⟨x,y,start,stop,count,?_⟩
+  refine ⟨x,y,start,stop,count,pins typed cur ready entered,?_⟩
   intro w h
   rcases List.mem_append.mp h with h | h
   · exact window typed cur ready entered h

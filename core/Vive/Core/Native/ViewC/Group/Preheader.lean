@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Preheader.Model
+import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Occupancy
 
 /-! Each preheader reads available words and descriptor lengths at
@@ -17,10 +18,10 @@ inductive Term (f : Member p texts) (pc : Nat) (counted : Bool) : Expr → Prop 
       Term f pc counted (.load (.outer key))
   | extent (hit : C.Views.view? f.worker.vars key = some i) (read : occupiedSlot f pc i .bytes) :
       Term f pc counted (.load (.outer (.field key "len")))
-  | add (x : Term f pc counted a) (y : Term f pc counted b) : Term f pc counted (.binary .add a b)
-  | sub (x : Term f pc counted a) (y : Term f pc counted b) : Term f pc counted (.binary .sub a b)
-  | mul (x : Term f pc counted a) (y : Term f pc counted b) : Term f pc counted (.binary .mul a b)
-  | shift (x : Term f pc counted e) (k : UInt64) : Term f pc counted (.binary .shl e (.binary .band (.literal .u64 k.toNat) (.literal .int 63)))
+  | pair (tag : operator ir = some op) (x : Term f pc counted a) (y : Term f pc counted b) :
+      Term f pc counted (.binary op a b)
+  | shift (tag : shifted ir = some op) (x : Term f pc counted a) (y : Term f pc counted b) :
+      Term f pc counted (.binary op a (.binary .band b (.literal .int 63)))
   | div (x : Term f pc counted a) (n : UInt64) (pos : n ≠ 0) : Term f pc counted (.binary .div a (.literal .u64 n.toNat))
 
 variable (f : Member p texts) (pc : Nat) (counted : Bool)
@@ -44,18 +45,15 @@ private def slot? (key : Place) : Option (PLift (Term f pc counted (.load (.oute
 
 def term? : (e : Expr) → Option (PLift (Term f pc counted e))
   | .load (.outer key) => slot? f pc counted key
-  | .binary .add x y => do return ⟨.add (← term? x).down (← term? y).down⟩
-  | .binary .sub x y => do return ⟨.sub (← term? x).down (← term? y).down⟩
-  | .binary .mul x y => do return ⟨.mul (← term? x).down (← term? y).down⟩
-  | .binary .shl x (.binary .band (.literal t n) (.literal .int 63)) => do
-    let w := n.toNat.toUInt64
-    if hit : Expr.literal t n = .literal .u64 w.toNat then return ⟨hit.symm ▸ .shift (← term? x).down w⟩
-    none
+  | .binary op a (.binary .band b (.literal .int 63)) => do
+    return ⟨.shift (← shift? op).property (← term? a).down (← term? b).down⟩
   | .binary .div x (.literal t n) => do
     let w := n.toNat.toUInt64
     if hit : Expr.literal t n = .literal .u64 w.toNat then
       if pos : w ≠ 0 then return ⟨hit.symm ▸ .div (← term? x).down w pos⟩
     none
+  | .binary op a b => do
+    return ⟨.pair (← operator? op).property (← term? a).down (← term? b).down⟩
   | .literal t n =>
     let w := n.toNat.toUInt64
     if hit : Expr.literal t n = .literal .u64 w.toNat then some ⟨hit.symm ▸ .literal w⟩ else none

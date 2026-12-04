@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Ordinal.Flow
-import Vive.Core.Native.ViewC.Iteration.Arithmetic
+import Vive.Core.Native.ViewC.Iteration.Capture
 import Vive.C.Views.Worker.Control
 
 /-! The true arm of one parsed preheader owns a set of labels.
@@ -43,7 +43,7 @@ structure Region (q : CheckedProc) (w : Worker) where
   head : Nat
   gate : Dispatch
   cells : Option (List Memo)
-  lanes : List Lane
+  lanes : List Iteration.Field
   declared : Iteration.Declared w.vars (cells.getD []) lanes
   fetch : w.fetch entry = some (carrier gate cells)
   assigned : name entry = C.label head
@@ -71,7 +71,7 @@ private def check (q : CheckedProc) (w : Worker) (entry : String) (d : Dispatch)
     | some spec =>
       guard (cells.isSome || !spec.windows.isEmpty)
       let lanes ← Iteration.declared? w.vars (cells.getD [])
-      let cert ← inspect? q head (indices q labels) spec lanes.val
+      let cert ← inspect? q head (indices q labels) spec (lanes.val.flatMap Iteration.Field.lanes)
       return ⟨entry,head,d,cells,lanes,lanes.property,found,shape.1,shape.2.1,shape.2.2.1,labels,shape.2.2.2.1,shape.2.2.2.2,spec,ok,cert⟩
     | none => none
   else none

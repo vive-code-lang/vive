@@ -13,6 +13,29 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- The copied loop captures the XOR once and increments its
+  -- private byte address. A short final field still refuses.
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "proc lanes in slots:mutbytes base:word planes:word seed:word ok = err =
+  locals i:word off:word bias:word value:word
+  set i 0
+loop:
+  lt i planes else done
+  shl off i 3
+  xor bias seed 32768
+  xor value base bias
+  bytes.write slots off u64le value ?
+  add base base 1
+  add i i 1
+  jump loop
+done:
+  return ok
+end")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "lanes" (profile := some true))
+  let wrong := a.product.unit.definitions.map (·.replace "_word_0 = a3 ^ UINT64_C(32768)" "_word_0 = a3 ^ UINT64_C(32767)")
+  if (Native.ViewC.Group.readGroup a.graph "lanes" a.header.wrapper.target {a.product.unit with definitions := wrong}).isOk then
+    throwError "accepted an invariant XOR with a changed operand in the copied loop"
+
+run_cmd
   -- Only the low 16 quotient bits survive. The divisor still
   -- needs all 64 bits, including for the zero check.
   let source ← IO.ofExcept (Vive.Compiler.fromSource "fn low_quotient(data:bytes, x y:word) -> out:word
