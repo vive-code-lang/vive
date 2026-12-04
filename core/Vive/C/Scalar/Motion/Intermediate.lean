@@ -26,7 +26,7 @@ private def select (markers : List String) : Preprocessor.Tree → List String
   | .when d arm => if d.takes (active markers arm) then select markers arm else []
   | .choice d a b =>
     if d.takes (active markers a && active markers b) then select markers a else select markers b
-  | .alternative d e a b =>
+  | .alternative _ d e a b =>
     let on := active markers a && active markers b
     if d.takes on then select markers a else if e.takes on then select markers b else []
 

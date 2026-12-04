@@ -43,15 +43,17 @@ private def parse (g : Grammar) : Nat → (input : List String) → Option (Curs
             ← second,no.consumed,← first,yes.consumed]⟩
       | _ => none
     | arm :: ys =>
-      let d' ← alternate g arm
-      let no ← parse g k ys
-      match second : no.rest with
-      | "#endif" :: tail =>
-        let next ← parse g k tail
-        return ⟨.append (.alternative d.val d'.val yes.tree no.tree) next.tree,next.rest,by
-          simp only [Tree.lines,d.property,d'.property,List.cons_append,List.append_assoc,List.nil_append,next.consumed,
-            ← second,no.consumed,← first,yes.consumed]⟩
-      | _ => none
+      if enabled : g.chains then
+        let d' ← alternate g arm
+        let no ← parse g k ys
+        match second : no.rest with
+        | "#endif" :: tail =>
+          let next ← parse g k tail
+          return ⟨.append (.alternative enabled d.val d'.val yes.tree no.tree) next.tree,next.rest,by
+            simp only [Tree.lines,d.property,d'.property,List.cons_append,List.append_assoc,List.nil_append,next.consumed,
+              ← second,no.consumed,← first,yes.consumed]⟩
+        | _ => none
+      else none
     | [] => none
 
 /-- The tree represents precisely the original sequence of lines. -/

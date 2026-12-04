@@ -68,6 +68,7 @@ private theorem through (t : Tree) :
   | when d a ih =>
     simp only [Tree.lines,List.cons_append,List.append_assoc,List.nil_append,push,ih,pop,Tree.active]
     cases d.takes fast <;> cases st : stack.all id <;> simp [store,st]
+  | alternative enabled _ _ _ _ _ _ => contradiction
   | choice d a b ih ih' =>
     simp only [Tree.lines,List.cons_append,List.append_assoc,List.nil_append,push,ih,flip,ih',pop,Tree.active]
     cases d.takes fast <;> cases st : stack.all id <;> simp [store,st]
@@ -77,3 +78,4 @@ theorem evaluates (tree : Tree) :
   simpa [preprocessing,store] using through (stack := []) (acc := []) (tail := []) (fast := fast) tree
 
 end ViveProofs.Renderer.Target
+
