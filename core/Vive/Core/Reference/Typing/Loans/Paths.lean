@@ -83,7 +83,7 @@ theorem Ancestry.entry (typed : WellTyped p root n) (init : Active p root n poli
   have sig := (typed.atProc _ (Typing.reachable_typed typed reach).1).1.1
   have fit := (begins typed reach).1
   have carry := stored.initial (g:=env p q.decl n.plan) sig
-  exact ⟨init,(Tracked.entry typed init.position).2,fun _ => ⟨(Links.entry sig).weaken fit,carry.weaken fit⟩⟩
+  exact ⟨init,(Tracked.entry typed init.position).2,fun _ => ⟨(Links.entry sig).weaken fit (Sourced.entry _),carry.weaken fit⟩⟩
 
 theorem Ancestry.outcome {args : Slots} (h : Ancestry p root n policy q (entrySlots q args) pc slots names)
     (typed : WellTyped p root n) (valid : Stored.Valid names p root n) (arity : args.size = q.decl.args.length)
@@ -122,14 +122,14 @@ private theorem Ancestry.resume {ok : Bool} (h : @Ancestry r p root n policy q s
   have payload := values.resume (ok:=ok) h.active.physical callee app which reads prep result_.kept result_.stored
   rw [←Checked.findProc?_eq] at found
   have fit := (flows typed reach fetch (call_next found promised)).1
-  exact ⟨out.weaken fit,payload.weaken fit⟩
+  exact ⟨out.weaken fit (typed.sourced reach).result,payload.weaken fit⟩
 
 theorem Ancestry.follow (h : Ancestry p root n policy q start pc s names) (typed : WellTyped p root n)
     (active : Active p root n policy q start next s)
     (fit : Fits (env p q.decl n.plan) (context n q pc).frame (context n q next).frame) :
     Ancestry p root n policy q start next s names := by
   have member := (Typing.reachable_typed typed h.active.position.reached).1
-  exact ⟨active,h.kept.weaken typed member fit,fun sites => ⟨(h.paths sites).1.weaken fit,(h.paths sites).2.weaken fit⟩⟩
+  exact ⟨active,h.kept.weaken typed member fit,fun sites => ⟨(h.paths sites).1.weaken fit (typed.sourced h.active.position.reached),(h.paths sites).2.weaken fit⟩⟩
 
 theorem Ancestry.jump (h : Ancestry p root n policy q start pc s names) (typed : WellTyped p root n)
     (dispatch : Dispatch p root n) (fetch : q.code[pc]? = some (.jump dst)) : Ancestry p root n policy q start dst s names :=
@@ -153,7 +153,7 @@ theorem Ancestry.step (h : @Ancestry r p root n policy q start pc s names)
   obtain ⟨links,carriers⟩ := h.paths sites
   obtain ⟨paths,values⟩ := Stored.step carriers.retire links.retire rule (sites reach fetch ran) (h.active.physical.retire _) after.physical retained ran
   have fit := (flows typed reach fetch (primitive_next h.active.position fetch ran)).1
-  exact ⟨paths.weaken fit,values.weaken fit⟩
+  exact ⟨paths.weaken fit ((typed.sourced reach).retire (typed.retirable reach fetch)).result,values.weaken fit⟩
 
 theorem Ancestry.call (h : @Ancestry r p root n policy q start pc s names)
     (typed : WellTyped p root n) (dispatch : Dispatch p root n) (concrete : Instantiated p root n)

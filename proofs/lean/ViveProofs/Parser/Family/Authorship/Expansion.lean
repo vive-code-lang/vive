@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Authorship.Composed
+import ViveProofs.Parser.Family.Authorship.Projection
 import ViveProofs.Parser.Family.Lines.Expansion
 
 /-! Each addressed expansion has an authored root in the first
@@ -24,6 +25,7 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
     intro r hit
     rw [List.mem_singleton.mp hit]
     exact direct src read live
+  | project _ made => exact projected (Projection.expanded made) live src read
   | definition => simp [All]
   | lookup _ exp => exact lookup exp src read live
   | instance_ _ call emit _ => exact named emit defs call.resolves.1 src ⟨raw,where_⟩
