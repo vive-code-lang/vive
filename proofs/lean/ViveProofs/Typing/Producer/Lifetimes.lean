@@ -54,7 +54,7 @@ def Path.lenders (s : Path o) (g : Env) :=
 
 private theorem Path.release_type (made : o.Frame q s.candidate) (typed : s.lenders (env p q.decl plan))
     (issued : Loans.Release s.loanPlan loc item) (action_ : item.1 = .step op 0 0) :
-    HasOperands (env p q.decl plan) op ∧ OperandScope.Copies (env p q.decl plan) op := by
+    HasOperands (env p q.decl plan) op ∧ OperandScope.Immediate (env p q.decl plan) op := by
   cases issued with
   | end_ mask =>
     cases (IR.Instruction.step.inj action_).1
@@ -69,7 +69,7 @@ private theorem Path.release_type (made : o.Frame q s.candidate) (typed : s.lend
 
 theorem Route.generated (ok : o.Produces p concrete excluded checked) (made : o.Frame q s.candidate)
     (typed : s.lenders (env checked q.decl plan)) (path : Route s i (pair (.step op y n) row)) :
-    (HasOperands (env checked q.decl plan) op ∧ OperandScope.Copies (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
+    (HasOperands (env checked q.decl plan) op ∧ OperandScope.Immediate (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
   cases path with
   | placed site => exact Path.field_operands ok made site
   | lifetime _ _ _ _ _ _ _ _ _ inserted => exact .inl (s.release_type made typed inserted rfl)
