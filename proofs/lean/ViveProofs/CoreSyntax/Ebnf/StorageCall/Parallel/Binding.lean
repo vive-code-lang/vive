@@ -35,13 +35,17 @@ theorem omitted : (parallelCut false []).bind name locals arity = .ok xs ↔
 def Installed (out : Proc) (index : Nat) (call : Invocation) :=
   ∃ row, out.body[index]? = some row ∧ row.content.call? = .ok (some call)
 
-theorem Produced.invoked (h : Produced resolve ln p out) (at_ : (p.steps ln.totalFork)[i]? = some (.invoke call)) :
-    Installed out (p.proc.body.size+i) call := by
+theorem Produced.applied (h : Produced resolve ln p out) (at_ : (p.steps ln.totalFork)[i]? = some (.invoke call)) :
+    ∃ row, out.body[p.proc.body.size+i]? = some row ∧ row.content = .invoke call := by
   have index := congrArg (fun xs => xs[p.proc.body.size+i]?) h.content.1
   dsimp only at index
   rw [List.getElem?_append_right (by simp),List.length_map,Array.length_toList,Nat.add_sub_cancel_left,at_,
     List.getElem?_map,Array.getElem?_toList] at index
-  obtain ⟨row,found,same⟩ := Option.map_eq_some.mp index
+  exact Option.map_eq_some.mp index
+
+theorem Produced.invoked (h : Produced resolve ln p out) (at_ : (p.steps ln.totalFork)[i]? = some (.invoke call)) :
+    Installed out (p.proc.body.size+i) call := by
+  obtain ⟨row,found,same⟩ := h.applied at_
   exact ⟨row,found,by rw [same]; rfl⟩
 
 theorem Produced.workers (h : Produced resolve ln p out) :
