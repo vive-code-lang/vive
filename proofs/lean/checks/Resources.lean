@@ -25,6 +25,7 @@ run_cmd
       throwError "accepted an incorrect member traversal"
   for (file,root,ty) in [
       ("tests/integration/place_values/values.vive","release_chain",Ty.slots (.named "Chain" [])),
+      ("bench/owned-vector/recursive.vive","dispose_forest",Ty.slots (.named "Forest" [])),
       ("bench/owned-vector/recursive.vive","detach",Ty.slots (.named "Node" [.owner]))] do
     let files ← Source.load ("../../core/" ++ file)
     let f ← IO.ofExcept (Threaded.verifyFiles files root ty)

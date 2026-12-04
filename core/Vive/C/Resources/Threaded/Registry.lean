@@ -9,39 +9,69 @@ namespace Vive.C.Resources.Threaded
 
 def Program.active (p : Program) (reg : Registry) := {reg with walker := some (p.name,p.loops.length)}
 
-private def single (p : Program) (r : Registry) (alias : String) (types : List String) (start : Nat)
-    (a : Act) : Option Plan := do
-  let (ty,index) := a.place
-  guard (ty = alias ∧ start ≤ index)
-  let i := index - start
-  let source ← types[i]?
-  let target ← match a with
-    | .drop _ _ name => r.plan source name
-    | .descend e => do
-      let stage ← p.loops[e.target]?
-      guard (source = stage.mode.kind.cType)
-      pure <| Plan.link (p.loops.length + e.pc)
-  return Plan.field i target
+private def leaf (p : Program) (r : Registry) (ty : String) : Act → Option Plan
+  | .drop _ _ name => r.plan ty name
+  | .descend e => do
+    let stage ← p.loops[e.target]?
+    guard (ty = stage.mode.kind.cType)
+    return .link (p.loops.length + e.pc)
 
-private def instructions (p : Program) (r : Registry) (name : String) (xs : List Clause) : Option Plan := do
-  match ← r.types.lookup name with
-  | .product fields =>
-    xs.foldlM (fun (result : Plan) clause => do
-      let .plain act_ := clause | none
-      return result.followedBy (← single p r name fields 0 act_)) .done
-  | .tagged _ arms =>
-    xs.foldrM (fun clause (tail : Plan) => do
-      let .tagged elem tag body := clause | none
-      guard (elem = name)
-      let (start,fields) ← armAt (← body.head?).place.2 arms 0
-      let branch ← body.foldlM (fun (sub : Plan) a => do
-        return sub.followedBy (← single p r name fields start a)) .done
-      return branch.arm tag start tail) .done
-  | .array .. => none
+private def groups (depth : Nat) : List Clause → Option (List (Selector × List Clause))
+  | [] => some []
+  | c :: cs => do
+    let key ← c.path[depth]?
+    let rest ← groups depth cs
+    if let (first,tail) :: tail_ := rest then
+      if first = key then return (key,c :: tail) :: tail_
+    return (key,[c]) :: rest
+
+private def memberAt (fields : List String) (origin : Nat) : Selector → Option (Nat × String)
+  | .field i => do
+    guard (origin ≤ i)
+    let pos := i-origin
+    return (pos,← fields[pos]?)
+  | _ => none
+
+private def indexAt (count : Nat) (elem : String) : Selector → Option (Nat × String)
+  | .item i => if i < count then some (i,elem) else none
+  | _ => none
+
+private abbrev Lower := String → Path → List Clause → Option Plan
+
+private def lifted (lower : Lower) (lookup : Selector → Option (Nat × String))
+    (path : Path) (body : List Clause) : Option Plan := do
+  let parts ← groups path.length body
+  parts.foldlM (fun (out : Plan) (selector,group) => do
+    let (loc,str) ← lookup selector
+    let child ← lower str (path ++ [selector]) group
+    return out.followedBy (Plan.field loc child)) .done
+
+private def tagged (lower : Lower) (base : String) (decl : List (List String))
+    (path : Path) (body : List Clause) :=
+  body.foldrM (fun clause (tail : Plan) => do
+    let .tagged elem area tag calls := clause | none
+    guard (elem = base ∧ area = path)
+    let first ← calls.head?
+    let .field i ← first.place.2[path.length]? | none
+    let (start,fields) ← armAt i decl 0
+    let b ← lifted lower (memberAt fields start) path (calls.map Clause.plain)
+    return b.arm tag start tail) .done
+
+private def instructions (p : Program) (r : Registry) (base : String) : Nat → Lower
+  | 0,_,_,_ => none
+  | fuel+1,name,path,xs => do
+    if xs.isEmpty then return .done
+    if let [.plain part] := xs then
+      if part.place = (base,path) then return ← leaf p r name part
+    let down := instructions p r base fuel
+    match ← r.types.lookup name with
+    | .product fields => lifted down (memberAt fields 0) path xs
+    | .tagged _ arms => tagged down base arms path xs
+    | .array n elem => lifted down (indexAt n elem) path xs
 
 private def compileLoop (p : Program) (r : Registry) (s : Loop) : Option Stage := do
   let id := (← s.parts.head?).place.1
-  return ⟨s,id,← instructions p r id s.actions⟩
+  return ⟨s,id,← instructions p r id (r.types.length+1) id [] s.actions⟩
 
 private theorem isLoop (h : compileLoop p r lp = some entry) : entry.loop = lp := by
   unfold compileLoop at h

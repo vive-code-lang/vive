@@ -74,7 +74,7 @@ def Resident.restore (r : Resident) (s : Storage) (base : Address) :=
 
 structure Site where
   elem : String
-  field : Nat
+  path : Path
   target : Nat
   ticket : Nat
   pc : Nat
@@ -96,13 +96,13 @@ def resume (g : Geometry) (stack : Address → Option Resident) (dispatch : List
   let parent ← stack frame
   let pc ← dispatch[done.route]?
   guard (pc = site.pc)
-  let base ← restore g done.child site.elem parent.index site.field
+  let base ← restore g done.child site.elem parent.index site.path
   return ⟨frame,base,parent.index,pc⟩
 
 theorem resume_site (g : Geometry) (stack : Address → Option Resident) (site : Site) (dispatch : List Nat)
     (saved : Resident) (code : dispatch[site.ticket]? = some site.pc) (data : stack frame = some (saved.pick index)) :
     resume g stack dispatch site
-        ⟨member g base site.elem index site.field,some frame,site.ticket⟩ =
+        ⟨member g base site.elem index site.path,some frame,site.ticket⟩ =
       some ⟨frame,base,index,site.pc⟩ := by
   simp [resume,data,code,guard,restoration]
 

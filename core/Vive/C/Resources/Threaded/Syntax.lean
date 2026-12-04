@@ -7,13 +7,13 @@ and its child must dispatch the saved ticket to that label. -/
 namespace Vive.C.Resources.Threaded
 
 inductive Act where
-  | drop (elem : String) (field : Nat) (callee : String)
+  | drop (elem : String) (path : Path) (callee : String)
   | descend (site : Site)
   deriving Repr,DecidableEq
 
-def Act.place : Act → String × Nat
+def Act.place : Act → String × Path
   | .drop t i _ => (t,i)
-  | .descend site => (site.elem,site.field)
+  | .descend site => (site.elem,site.path)
 
 def Act.site? : Act → Option Site
   | .drop .. => none
@@ -21,12 +21,16 @@ def Act.site? : Act → Option Site
 
 inductive Clause where
   | plain (part : Act)
-  | tagged (elem : String) (tag : Nat) (body : List Act)
+  | tagged (elem : String) (path : Path) (tag : Nat) (body : List Act)
   deriving Repr,DecidableEq
 
 def Clause.parts : Clause → List Act
   | .plain a => [a]
-  | .tagged _ _ ops => ops
+  | .tagged _ _ _ ops => ops
+
+def Clause.path : Clause → Path
+  | .plain a => a.place.2
+  | .tagged _ path _ _ => path
 
 structure Loop where
   mode : Mode
