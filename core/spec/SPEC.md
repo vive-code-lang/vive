@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.361 / contract 374.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `95d3034a7361438e993700fecab73a82628511b7`.
+> **Paired edition 0.1-draft.362 / contract 375.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b872901fcf16e21243394ad48da7e948b1bf63ba`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -463,6 +463,8 @@ At a call, track the place that owns the data and the arguments that borrow it. 
 A tail call returns the callee's ordinary outcome. A fork passes its listed locations and grants to its left child and the remaining formals to its right child. The caller resumes after both return. Joined success requires success from both children. The `parallel` form names the operands of each child and the continuation for each combination of outcomes, including failure to start.
 
 `dispatch tag in f g with ... -> yes no [invalid]` selects a zero-based target. Targets must have identical entry and exit contexts. An invalid tag takes the separate invalid edge, retaining the arguments; if omitted it shares the declared failure destination, which must still type-check for both situations. `taildispatch` supplies an explicit invalid-tag label. Indirect dispatch lowers to checked comparisons/calls while retaining source locations.
+
+The cut after `with` supplies exactly the listed slots and grants. A grant-only cut such as `with @txn:left` supplies zero slots. To pass the selecting tag to the worker, include it explicitly, as in `with tag @txn:left`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Dispatch/Binding.lean)
 
 In a view program, `read start length` grants shared read access and `write start length` grants exclusive access relative to the given region. Concurrent overlapping writers or read/write conflicts are rejected by the admitted partition. Distinct addresses or handles do not establish distinct backing. Structurally admissible literal regions can still fail against a shorter actual buffer.
 
@@ -3342,10 +3344,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/95d3034a7361438e993700fecab73a82628511b7/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b872901fcf16e21243394ad48da7e948b1bf63ba/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 95d3034a7361438e993700fecab73a82628511b7:core/Vive/Core/Check.lean
+git show b872901fcf16e21243394ad48da7e948b1bf63ba:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
