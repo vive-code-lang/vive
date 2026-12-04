@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Ambient.Half.Feature
 import ViveProofs.Renderer.Floating.Adoption
 import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Conversion.Signed
@@ -25,6 +26,15 @@ kinds, scope policies, library requests, optional adjacent FMA
 contraction, short-circuit predicates, and staged aggregate
 results. `Ambient.Formula.fpLiteral_denotes` establishes exact
 transport for every encoding emitted as a constant.
+
+Ambient binary16 casts carry the direction and strict or driver
+policy. The reader checks both emitted feature branches and the
+surrounding policy markers. `Ambient.Half.run_iff` links the cast
+and its host post-state to the declared source provider. A binding
+through `ieee.h` and `ieee_half.h` inspects the active feature,
+pragmas, size assertion, and representation-copy macros.
+`Ambient.Half.denied` characterizes a refusal by the capability
+and widening domain, with the caller store and host state preserved.
 
 `Ambient.profiled_iff` applies the four-mode mathematical provider
 profile to the parsed C call. It specifies the exact arithmetic

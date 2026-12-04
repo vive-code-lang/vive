@@ -50,6 +50,9 @@ def conditions (p : Settings) (defs : Defines) : Tokens → Option Tokens
     let x ← ((defs.lookup a).getD "0").trim.toNat?
     let y ← ((defs.lookup b).getD "0").trim.toNat?
     return bit (x == y) :: (← conditions p defs ts)
+  | .name key :: .symbol "==" :: .number value :: ts => do
+    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    return bit (n == value) :: (← conditions p defs ts)
   | .name key :: .symbol ">=" :: .number limit :: ts => do
     let n ← ((defs.lookup key).getD "0").trim.toNat?
     return bit (decide (limit ≤ n)) :: (← conditions p defs ts)
