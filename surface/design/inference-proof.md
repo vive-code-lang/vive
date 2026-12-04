@@ -746,6 +746,27 @@ needed for the converse and the permutation theorem.
 [Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
 [Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
 
+### Written public signatures
+
+`Persistence.Written.checkPrepared_row` covers each emitted
+function under a distinct source name outside the instance
+namespace. Its parameter labels and every explicitly written
+parameter type agree with the resolved declaration. The result
+agrees whenever the declaration supplies its own result or the
+environment supplies one. This applies independently at each
+position, including in declarations with other omitted types.
+It covers all bodies accepted by the compiler.
+
+For fully annotated signatures, `Written.Matches.exact` gives
+the entire ordered parameter and result contract. It uses the
+resolved mode for each input, including mutable byte views.
+`Written.restored` establishes the position facts for every
+linked declaration and every emitted row of that name in an
+ordinary restored graph. `Written.Registry.header` equates the
+resulting table entry with the resolved written header.
+[Positional types](../../proofs/lean/ViveProofs/Inference/Persistence/Written/Contract.lean) ·
+[Restored declarations](../../proofs/lean/ViveProofs/Inference/Persistence/Written.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
