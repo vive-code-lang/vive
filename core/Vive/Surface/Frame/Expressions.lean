@@ -665,11 +665,75 @@ private def Destination.expectedType : Destination → Compile (Option String)
     let declared ← if lexical then pure none else placeType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
 
-private def inferResultStorage (t : Token) (c : Callable) (args : Std.HashMap String String)
+/-- The selected arguments share one resident and one preflight.
+    Capture its index at the first selection, before any later effects. -/
+private structure Resident where
+  store : String
+  coordinate : Option String
+  index : String
+  elem : String
+  paths : List (String × List String) := []
+
+private def Resident.select (previous : Option Resident) (eval : Expr → Compile String)
+    (t : Token) (f : Source.Formal) (root index : Expr) (fields : List String) : Compile Resident := do
+  let place ← resolvePlace t root
+  let store := String.intercalate "." (place.root :: place.fields)
+  let coord := match index with
+    | .name n => some n.text
+    | .literal _ n => some (toString n)
+    | _ => none
+  let r ← match previous with
+    | some r =>
+      unless r.store == store && coord.isSome && r.coordinate == coord do
+        problem t "indexed edits must share a store and one named or literal index"
+      pure r
+    | none =>
+      let calls := (← get).calls
+      let some elem := (← fieldType? root).bind calls.residentType?
+        | problem t "expected editable indexed storage"
+      captureUse place.root .edit
+      let value ← eval index
+      let saved ← freshWord
+      emit index.site ["set",saved,value]
+      pure {store,coordinate := coord,index := saved,elem : Resident}
+  return {r with paths := (f.name,fields) :: r.paths}
+
+/-- Delegate projection and overlap checks to an ordinary call inside
+    the resident editor. Both exits must retain every input. -/
+private def Resident.invoke (r : Resident) (t : Token) (callee : Callable)
+    (actuals : List String) : Compile Unit := do
+  let formals := callee.frame.formals
+  if !callee.logical || formals.any (fun f => callee.mode f == .take) ||
+      !callee.failureResults.isEmpty || (← get).localCalls.contains t.text then
+    problem t "indexed edits require a logical procedure with retained inputs and success-only results"
+  let kept := (formals.zip actuals).filter fun (f,_) => (r.paths.lookup f.name).isNone
+  let mut row := "resident"
+  while formals.any (·.name == row) do row := row ++ "_"
+  let args := formals.map fun f => match r.paths.lookup f.name with
+    | some path => String.intercalate "." (row :: path)
+    | none => f.name
+  let entry := Source.Field.slot {name := row, type := some r.elem, live := true} ::
+    kept.map fun (f,_) => Source.Field.slot {f with type := f.type <|> callee.frame.resultType f.name}
+  let sig : Source.Signature := {entry,ok := ⟨true,callee.successResults.map (·.name)⟩,err := ⟨true,[]⟩}
+  let identity := String.intercalate "\n" (t.text :: args ++ sig.formals.map (fun f => f.type.getD "word"))
+  let suffix := "call_" ++ toString (← get).helpers.size
+  let worker ← internWorker "exchange" suffix (identity := identity) fun name parent => do
+    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+    let body := #[{site with content := .invoke ⟨t.text,Source.Call.parse args,.propagate⟩},
+                  {site with content := .text ["return","ok"]}]
+    return Source.Declaration.worker site name.declaration sig body
+  emit t.toSite (["edit.call",worker.target,r.store,r.index] ++ kept.map Prod.snd ++ ["?"])
+
+private def inferResultStorage (resident : Option Resident) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
   if c.typeParams.isEmpty then return c
   let mut evidence := #[]
   for f in c.inputs do
+    if let some r := resident then
+      if let some fields := r.paths.lookup f.name then
+        let ty ← liftM <| (← get).shapes.project r.elem fields
+        evidence := evidence.push (f,ty)
+        continue
     let name := args.get! f.name
     if let some ty ← placeType name then evidence := evidence.push (f,ty)
     else if name.front.isDigit then evidence := evidence.push (f,"word")
@@ -1112,7 +1176,8 @@ mutual
     let mut fresh := #[]
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
-    let (names,windows) ← Observe.group do
+    let (names,windows,resident) ← Observe.group do
+      let mut resident := none
       let mut names : Std.HashMap String String := {}
       let mut windows : Std.HashMap String String := {}
       let mut saved : Std.HashMap String String := {}
@@ -1140,6 +1205,13 @@ mutual
           i := i+1
           continue
         if mayEdit a then saved := {}
+        if mode == "edit" then
+          if let (.index root _ index,fields) := fieldPath arg then
+            discard <| callInputPlace? t callee f a.site root mode
+            resident := some (← Resident.select resident (word ·) t f root index fields)
+            names := names.insert f.name f.name
+            i := i+1
+            continue
         let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg (callee.inputHint f) none else pure none
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
@@ -1164,9 +1236,9 @@ mutual
           else if mode.isEmpty then hold arg v (edits > 0) else pure v
         names := names.insert f.name value
         i := i+1
-      return (names,windows)
+      return (names,windows,resident)
     let mut names := names
-    let callee ← inferResultStorage t callee names dests expected
+    let callee ← inferResultStorage resident t callee names dests expected
     let formals := callee.frame.formals
     let success := callee.successResults
     let mut destinations := #[]
@@ -1195,7 +1267,8 @@ mutual
     let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
-    if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
+    if let some r := resident then r.invoke t callee actuals.toList
+    else if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
     else
       let ok ← freshLabel
       let err ← freshLabel

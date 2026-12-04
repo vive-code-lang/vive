@@ -73,6 +73,17 @@ the names between any explicit arguments. In
 the store supplies the first place. The caller supplies `value` and
 receives `old` by name.
 
+To call a function on fields of one resident, pass the fields directly.
+For example, `insert(edit store[i].values, edit store[i].edits, value)?`
+edits two fields of the same item. Use `edit store[i]` for the whole item.
+Vive evaluates the index once, at the first indexed edit. If several
+arguments select fields, repeat the same index name or integer literal.
+The [storage example](../core/tests/integration/objects/storage.vive)
+shows how the caller recovers both edits even when the function refuses.
+In `vive coverage`, `sourceResidentEdit` checks the generated resident
+adapter. The independent `sourceFramed` reader still requires an explicit
+`edit.call` and a named handler to check this call against its source.
+
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
