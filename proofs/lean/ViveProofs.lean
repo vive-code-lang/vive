@@ -12,6 +12,7 @@ import ViveProofs.Concurrency.External
 import ViveProofs.Concurrency.Fairness
 import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
+import ViveProofs.CoreSyntax.Types.Rendering
 import ViveProofs.Cost
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines
@@ -39,7 +40,9 @@ import ViveProofs.Libraries
 import ViveProofs.Objects
 import ViveProofs.Optimization
 import ViveProofs.Optimization.BitDemand
+import ViveProofs.Optimization.BitDemand.Calls.Lowering
 import ViveProofs.Optimization.BitDemand.Operands
+import ViveProofs.Optimization.BitDemand.Worklist.Native
 import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
 import ViveProofs.Packages

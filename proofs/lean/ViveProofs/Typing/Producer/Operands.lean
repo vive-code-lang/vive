@@ -152,17 +152,17 @@ theorem Issued.operands_at {pc : Nat} (made : Issued q c t) (supplied : Resolved
   exact (supplied source).check (fun i => (made.ty i).symm) made.args ran
 
 theorem produced_operands (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) (impl : body q) :
-    ∃ c t, Issued q c t ∧ ∀ plan, Names q.decl → ResolvedCode (env p q.decl plan) c.code := by
+    ∃ c t, Issued q c t ∧ ∀ plan, ResolvedCode (env p q.decl plan) c.code := by
   obtain ⟨_,decl,_,t,run,frame,issued_⟩ := emitted_frame ok member impl
-  exact ⟨_,_,issued_,fun _ ns => candidate_operands ok decl run frame impl ns⟩
+  exact ⟨_,_,issued_,fun _ => candidate_operands ok decl run frame impl (Names.produced ok member)⟩
 
 theorem check_operands (ran : Vive.Core.check input = .ok p) (member : q ∈ p.procs) (impl : body q) :
-    ∃ c t, Issued q c t ∧ ∀ plan, Names q.decl → ResolvedCode (env p q.decl plan) c.code := by
+    ∃ c t, Issued q c t ∧ ∀ plan, ResolvedCode (env p q.decl plan) c.code := by
   obtain ⟨_,origin⟩ := check_bodies ran
   exact produced_operands origin member impl
 
 theorem recheck_operands {image : KeyLower.ConcreteImage} (ran : image.recheck = .ok p) (member : q ∈ p.procs) (impl : body q) :
-    ∃ c t, Issued q c t ∧ ∀ plan, Names q.decl → ResolvedCode (env p q.decl plan) c.code := by
+    ∃ c t, Issued q c t ∧ ∀ plan, ResolvedCode (env p q.decl plan) c.code := by
   obtain ⟨_,origin⟩ := image.recheck_bodies ran
   exact produced_operands origin member impl
 
@@ -202,14 +202,14 @@ theorem Issued.allocated_types (made : Issued q c t) (known : ResolvedCode (env 
     instruction in the graph returned by ordinary admission have the
     types required by the declarative rules. The site predicate
     uses the edges followed by the production source worklist. -/
-theorem check_allocated (ran : Vive.Core.check input = .ok p) (member : q ∈ p.procs) (impl : body q) (names : Names q.decl) :
+theorem check_allocated (ran : Vive.Core.check input = .ok p) (member : q ∈ p.procs) (impl : body q) :
     ∃ c t, Issued q c t ∧ ∀ plan, AllocatedTypes (env p q.decl plan) q c := by
   obtain ⟨c,t,made,ok⟩ := check_operands ran member impl
-  exact ⟨c,t,made,fun plan => made.allocated_types (ok plan names)⟩
+  exact ⟨c,t,made,fun plan => made.allocated_types (ok plan)⟩
 
 theorem recheck_allocated {image : KeyLower.ConcreteImage} (ran : image.recheck = .ok p) (member : q ∈ p.procs)
-    (impl : body q) (names : Names q.decl) : ∃ c t, Issued q c t ∧ ∀ plan, AllocatedTypes (env p q.decl plan) q c := by
+    (impl : body q) : ∃ c t, Issued q c t ∧ ∀ plan, AllocatedTypes (env p q.decl plan) q c := by
   obtain ⟨c,t,made,ok⟩ := recheck_operands ran member impl
-  exact ⟨c,t,made,fun plan => made.allocated_types (ok plan names)⟩
+  exact ⟨c,t,made,fun plan => made.allocated_types (ok plan)⟩
 
 end ViveProofs.Typing.Producer

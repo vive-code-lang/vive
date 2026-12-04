@@ -8,7 +8,6 @@ namespace ViveProofs.Cost.Cache
 
 open Vive.Core Admission
 open Vive.Compiler.Package (Product packageMemo admit admissionProgram imported coalesce)
-open Packages.Publication (Snapshot snapshot)
 
 structure Request where
   identity : String
@@ -55,9 +54,9 @@ theorem binding (ok : Request.prepare r = .ok j) (prev f) :
 theorem unique (ok : Request.prepare r = .ok j) : (j.bound.locals.map Proc.name).Nodup :=
   distinct (binding ok [] plain)
 
-private theorem supplied (ran : checkPackage p env memo Snapshot.mk = .ok s) :
+private theorem supplied (ran : checkPackage p env memo = .ok s) :
     ∃ b, bindBodies p false env (some memo) = .ok b ∧ rows (b.batch env) b.locals memo = .ok s.rows := by
-  obtain ⟨t,_,ready,rfl⟩ := prepared_output ran
+  obtain ⟨t,_,_,ready,rfl⟩ := prepared_output ran
   obtain ⟨b,bound,checked⟩ := Result.bind_ok ready
   obtain ⟨⟨procs,values⟩,works,computed⟩ := Result.bind_ok checked
   cases Except.ok.inj computed
@@ -73,8 +72,7 @@ theorem written (done : Request.produce r prev f = .ok product) :
   obtain ⟨combined,merged,more⟩ := Result.bind_ok done
   obtain ⟨⟨source_,headers⟩,parsed,more⟩ := Result.bind_ok more
   obtain ⟨env,imports,more⟩ := Result.bind_ok more
-  obtain ⟨_,checked,done⟩ := Result.bind_ok more
-  obtain ⟨s,safe,eq⟩ := snapshot checked
+  obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := supplied safe
   let prog := admissionProgram source_.program r.origins r.edits
   let j : Job := ⟨r.identity,prog,env,b⟩
@@ -84,7 +82,6 @@ theorem written (done : Request.produce r prev f = .ok product) :
     rw [parsed]; simp only [imports]
     change (do let b ← bindBodies prog false env (some (packageMemo r.identity {} plain)); return Job.mk r.identity prog env b) = _
     rw [← binds prog env r.identity (.ofList prev) f,bound]; rfl
-  rw [←eq] at done
   obtain ⟨_,_,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
   cases done

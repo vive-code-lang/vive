@@ -20,8 +20,8 @@ abbrev syntaxPlan := SmallStep.control SmallStep.Activation
 
 def Implements (w : Worker) (start : α → Endpoint) {source : Region Event α β} (task : Script source) (post : β → Endpoint)
     (minimum := 0) :=
-  ∀ (σ : Type) p policy (oracle : Provider.Oracle σ) calls meaning roots, Agreement w.imports p policy oracle calls meaning roots →
-    SmallStep.Relates (activation p policy oracle calls) (w.imports.Allows roots) meaning ((Endpoint.rep w p policy roots) ∘ start)
+  ∀ (σ : Type) p policy (oracle : Provider.Oracle σ) calls meaning roots {probe : SmallStep.Probe σ}, Agreement w.imports p policy oracle calls meaning roots probe →
+    SmallStep.Relates (activation p policy oracle calls) (w.imports.Allows roots) probe.focus meaning ((Endpoint.rep w p policy roots) ∘ start)
       task ((Endpoint.rep w p policy roots) ∘ post) minimum
 
 namespace Implements
@@ -29,21 +29,21 @@ namespace Implements
 variable {w : Worker} {pre : α → Endpoint} {mid : β → Endpoint} {post : γ → Endpoint}
 
 theorem pure {f : α → β} (h : ∀ a, pre a = mid (f a)) : Implements w pre (.pure f) mid :=
-  fun _ _ _ _ _ _ _ _ => SmallStep.Relates.pure fun {a} _ _ ready => by dsimp; rwa [←h a]
+  fun _ _ _ _ _ _ _ _ _ => SmallStep.Relates.pure fun {a} _ _ ready => by dsimp; rwa [←h a]
 
 theorem seq {r : Script first} {s : Script second} (a : Implements w pre r mid k) (b : Implements w mid s post j) :
     Implements w pre (.seq r s) post (k+j) :=
-  fun _ p policy oracle c m roots ok => SmallStep.Relates.seq (a _ p policy oracle c m roots ok) (b _ p policy oracle c m roots ok)
+  fun _ p policy oracle c m roots _ ok => SmallStep.Relates.seq (a _ p policy oracle c m roots ok) (b _ p policy oracle c m roots ok)
 
 theorem cases {r : Script first} {s : Script second} (a : Implements w pre r post) (b : Implements w mid s post) :
     Implements w (Sum.elim pre mid) (.cases r s) post := by
-  intro _ p policy oracle c m roots ok
+  intro _ p policy oracle c m roots probe ok
   have rel := SmallStep.Relates.cases (a _ p policy oracle c m roots ok) (b _ p policy oracle c m roots ok)
   apply rel.consequence _ (fun x => x) (Nat.le_refl _)
   rintro ⟨u|v,w⟩ _ x <;> exact x
 
 theorem loop {r : Script first} (a : Implements w pre r (Sum.elim pre mid) 1) : Implements w pre (.loop r) mid := by
-  intro _ p policy oracle c m roots ok
+  intro _ p policy oracle c m roots probe ok
   have rel := a _ p policy oracle c m roots ok
   apply SmallStep.Relates.loop
   apply rel.consequence (fun x => x) _ (Nat.le_refl _)
@@ -85,7 +85,7 @@ def check {β} (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) (end
   let checked ← verifyAll (P := fun s => Delivers w f post minimum (journal s) (.here pos.pc s))
     (fun s => search w reify stops w.proc.code.size minimum (journal s) (.here pos.pc s)) (pos.layout.states base)
   return ⟨by
-    intro σ p policy oracle calls meaning roots ok
+    intro σ p policy oracle calls meaning roots probe ok
     apply Follows.relates
     rintro vars world x ⟨⟨site,slots,held,start,rfl⟩,seen⟩
     rw [Destination.of_accept] at start
@@ -108,7 +108,8 @@ def checkPure {β} (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) 
     Result (PLift (Implements w (Destination.of pos).accept (.pure f) post)) := do
   let r ← check w knowledge pos ends (fun x => .done (f x)) post (Reify.ofPure reify)
   return ⟨by
-    intro σ p policy oracle calls meaning roots ok
-    exact ⟨by rw [←action_pure]; exact (r.down σ p policy oracle calls meaning roots ok).tracks,fun _ {_ _ _} _ => .done⟩⟩
+    intro σ p policy oracle calls meaning roots probe ok
+    exact ⟨by rw [←action_pure]; exact (r.down σ p policy oracle calls meaning roots ok).tracks,fun _ {_ _ _} _ => .done,
+      (r.down σ p policy oracle calls meaning roots ok).visible⟩⟩
 
 end Vive.Compiler.Correspondence.Lexical

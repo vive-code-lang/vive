@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Decisions
+import Vive.Compiler.Correspondence.Framed.PathOperations
 
 /-! Select a field or index from its receiver type. Host views retain
     the declared path at every step. Indexed storage obtains a loan
@@ -24,118 +24,6 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   if directly then return dst
   put base.term.site target dst
 
-private def borrowCell (site : Site) (step : Subscript) (place index : String) : Read String := do
-  let loan ← temporary ("ref<" ++ step.element ++ ">")
-  let get_ := if step.kind == "buffer" then "buffer.borrow" else step.kind ++ ".get"
-  effect site get_ [loan, place, index] .propagate
-  return loan
-
-/-- Copy the selected cell. A slice of byte views lends the descriptor
-    itself, whereas a storage element needs a short-lived reference. -/
-private def cell (site : Site) (step : Subscript) (place index dst : String)
-    (borrowed := false) : Read Unit := do
-  match step.kind, step.element with
-  | "view", _ => effect site "view.read" [dst, place, index] .propagate
-  | "slice", "bytes" => effect site "slice.get" [dst, place, index] .propagate
-  | _, _ =>
-    let loan ← borrowCell site step place index
-    effect site "dup" [dst, loan]
-    effect site "drop" [loan]
-    if borrowed then effect site "drop" [place]
-
-inductive Access where
-  | read (destination : String)
-  | write (value : String)
-
-private def Access.run (site : Site) (root index : String) : Access → Read Unit
-  | .read dst => effect site "view.read" [dst,root,index] .propagate
-  | .write src => effect site "view.write" [root,index,src] .propagate
-
-private structure ViewArg where
-  expr : Expr
-  position : Read {c : Windows.Coordinate // c.expr = expr}
-
-private def ViewArg.reading (e : Expr) (i : Input) : ViewArg := ⟨e,do
-  let state ← get
-  let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let first ← checkpoint e.site
-  let index ← i.word
-  let ready ← checkpoint e.site
-  return ⟨⟨e,scope,index,index,first,ready,ready⟩,rfl⟩⟩
-
-private def ViewArg.staged (c : Windows.Coordinate) : ViewArg := ⟨c.expr,pure ⟨c,rfl⟩⟩
-
-private def reading : (xs : List Expr) → List Input → Core.Result {args : List ViewArg // args.map ViewArg.expr = xs}
-  | [],[] => .ok ⟨[],rfl⟩
-  | e::es,x::xs => do
-    let rest ← reading es xs
-    return ⟨ViewArg.reading e x::rest.val,by simp only [List.map_cons,ViewArg.reading,rest.property]⟩
-  | _,_ => .error "missing view subscript"
-
-private structure Loaded (args : List ViewArg) where
-  coordinates : List Windows.Coordinate
-  written : coordinates.map Windows.Coordinate.expr = args.map ViewArg.expr
-  ready : String
-
-private def Access.at_ (op : Access) (site : Site) (root index : String) : Read String := do
-  let key ← checkpoint site
-  op.run site root index
-  return key
-
-/-- A path through a view lends each selected array to the next
-    subscript. The innermost projection is released first. -/
-private def viewPath (site : Site) (ty : String) (access : Access) (root : String) :
-    List Subscript → (args : List ViewArg) → Read (Loaded args)
-  | [],[] => do return ⟨[],rfl,←access.at_ site root "0"⟩
-  | step :: steps,arg :: rest => do
-    let val ← arg.position
-    let i := val.val.saved
-    if end_ : rest.isEmpty && step.fields.isEmpty then
-      have nil : rest = [] := List.isEmpty_iff.mp (Bool.and_eq_true_iff.mp end_).1
-      return ⟨[val.val],by simp only [nil,List.map_cons,List.map_nil,val.property],←access.at_ site root i⟩
-    let element := steps.head?.elim ty (·.element)
-    let mode := match access with | .read _ => "view" | .write _ => "mutview"
-    let child ← temporary (mode ++ "<" ++ element ++ ">")
-    effect site "view.project" ([child,root,i] ++ step.fields) .propagate
-    let tail_ ← viewPath site ty access child steps rest
-    effect site "drop" [child]
-    return ⟨val.val::tail_.coordinates,by simp only [List.map_cons,val.property,tail_.written],tail_.ready⟩
-  | _,_ => throw "missing view subscript"
-
-private def viewRead (site : Site) (p : Selected) (inputs : Array Input) (out : String) : Read Unit := do
-  let names := (← get).scope.names
-  let positions ← liftM (reading p.path.coordinates inputs.toList)
-  let loaded ← viewPath site p.ty (.read out) p.root p.steps.toList positions.val
-  let query := Indexed.Views.Query.mk p.path names loaded.coordinates (loaded.written.trans positions.property) out loaded.ready
-  modify fun s => {s with program := {s.program with views := s.program.views.push query}}
-
-private def resident (site : Site) (root dst : String) : List (Subscript × Input) → Read Unit
-  | [] => throw "missing resident"
-  | (step,pos) :: rest => do
-    let index ← pos.word
-    let loan ← borrowCell site step root index
-    if rest.isEmpty then
-      if step.fields.isEmpty then effect site "dup" [dst,loan]
-      else effect site "read.place" ([dst,loan] ++ step.fields)
-    else if step.fields.isEmpty then resident site loan dst rest
-    else
-      let ty ← liftM ((← read).source.environment.shapes.project step.element step.fields)
-      let member ← temporary ("ref<" ++ ty ++ ">")
-      effect site "borrow.place" ([member,loan] ++ step.fields)
-      resident site member dst rest
-      effect site "drop" [member]
-    effect site "drop" [loan]
-
-private def residents (site : Site) (p : Selected) (out : String) (coordinates : Array Input) : Read Unit := do
-  let steps := p.steps.toList.zip coordinates.toList
-  let root :: fields := p.root.splitOn "." | throw "missing indexed receiver"
-  if fields.isEmpty then return ← resident site root out steps
-  let ty := (← typeOf p.root).get!
-  let view ← temporary ("ref<" ++ ty ++ ">")
-  effect site "borrow.place" ([view,root] ++ fields)
-  resident site view out steps
-  effect site "drop" [view]
-
 private def content (step : Subscript) : Indexed.Cells.Kind :=
   match step.kind,step.element with
   | "view", _ => .view
@@ -149,10 +37,10 @@ private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Inpu
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
   let index ← pos.word
   let ready ← checkpoint pos.term.site
-  cell site step row index out borrowed
+  let published ← publishCell site step row index out borrowed
   if snapshot then effect site "clear" [row]
   let coord := Windows.Coordinate.mk pos.term scope index index before ready ready
-  let query := Indexed.Cells.Query.mk base site coord (content step) first row out snapshot
+  let query := Indexed.Cells.Query.mk base site coord (content step) first row out snapshot published
   return ⟨query,rfl,rfl⟩
 
 private def readCell (step : Subscript) (site : Site) (base : Expr) (pos : Input) (first row out : String)
@@ -185,6 +73,27 @@ def snapshotNeeded (coordinates : Array Input) := coordinates.toList.tail.any (m
 
 def singleIndex (p : Selected) (step : Subscript) := p.steps.size == 1 && step.fields.isEmpty
 
+private def fieldQuery (site : Site) (p : Selected) (input : Input) (out : String) (fields : List String) :
+    Read {q : Indexed.Fields.Query // q.path = p.path ∧ q.output = out} := do
+  let row ← input.word
+  let ready ← checkpoint site
+  effect site "read.place" ([out,row] ++ fields)
+  effect site "clear" [row]
+  return ⟨⟨p.path,row,out,ready⟩,rfl,rfl⟩
+
+private def fieldRead (site : Site) (p : Selected) (base : Term) (out : String) (fields : List String) : Read Unit := do
+  let q ← fieldQuery site p (base.element?.getD base.toInput) out fields
+  modify fun s => {s with program := {s.program with fieldReads := s.program.fieldReads.push q.val}}
+
+def CapturedField (e : Expr) (dst : String) (s : Environment) :=
+  ∃ q ∈ s.program.fieldReads.toList, q.path.rebuild = e ∧ q.output = dst
+
+private theorem fieldRead_recorded (ok : ((fieldRead site p base dst fields).run ctx).run s = .ok ((),out)) :
+    CapturedField p.path.rebuild dst out := by
+  obtain ⟨⟨q,_⟩,_,eq⟩ := Core.Result.bind_ok ok
+  cases eq
+  exact ⟨q.val,by simp,congrArg PlacePath.rebuild q.property.1,q.property.2⟩
+
 private def selectedRead (site : Site) (p : Selected) (base : Term)
     (index : Option Input) (coordinates : Array Input) (target : Option String) : Read String := do
   let some step := p.steps.back? | throw "missing subscript"
@@ -194,12 +103,8 @@ private def selectedRead (site : Site) (p : Selected) (base : Term)
   let out ← result target p.ty
   if snapshotNeeded coordinates then
     if let some pos := index then return ← snapshotCell step site base pos out
-    let row ← (base.element?.getD base.toInput).word
-    effect site "read.place" ([out,row] ++ step.fields)
-    effect site "clear" [row]
-  else if p.steps[0]?.any (·.kind == "view") then
-    viewRead site p coordinates out
-  else residents site p out coordinates
+    fieldRead site p base out step.fields
+  else readPath site p coordinates out
   return out
 
 private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
@@ -258,16 +163,49 @@ theorem selection_recorded (base : Term) (pos : Input)
   simp only [bind_pure] at tail_
   exact selected_recorded base pos last category tail_
 
-def CapturedView (e : Expr) (dst : String) (s : Environment) :=
-  ∃ q ∈ s.program.views.toList, q.path.rebuild = e ∧ q.output = dst
-
-private theorem viewRead_recorded
-    (ok : ((viewRead site p inputs dst).run ctx).run s = .ok ((),out)) :
-    CapturedView p.path.rebuild dst out := by
-  obtain ⟨⟨args,_⟩,_,pos⟩ := Core.Result.bind_ok ok
-  obtain ⟨⟨row,_⟩,_,eq⟩ := Core.Result.bind_ok pos
+theorem selection_path (base : Term) (pos : Option Input)
+    (host : ((hostPath? e).run ctx).run state = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
+    (last : p.steps.back? = some step)
+    (nested : singleIndex p step = false)
+    (quiet : snapshotNeeded (selection e base pos).coordinates = false)
+    (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
+    CapturedPath p.view e dst out := by
+  change ((readPlace e base pos (selection e base pos).coordinates target).run ctx).run state = _ at ran
+  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
+  cases Except.ok.inj (host.symm.trans seen)
+  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
+  cases Except.ok.inj (typed.symm.trans place)
+  dsimp only at tail_
+  simp only [bind_pure,selectedRead,last,nested,quiet,Bool.false_eq_true,↓reduceIte] at tail_
+  obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
+  obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
   cases eq
-  exact ⟨⟨p.path,s.scope.names,row.coordinates,row.written.trans args.property,dst,row.ready⟩,by simp,rfl,rfl⟩
+  have found := readPath_recorded read_
+  rw [PlacePath.exact (selected_source typed)] at found
+  exact found
+
+theorem selection_field (base : Term)
+    (host : ((hostPath? e).run ctx).run state = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
+    (last : p.steps.back? = some step)
+    (nested : singleIndex p step = false)
+    (quiet : snapshotNeeded (selection e base none).coordinates = true)
+    (ran : (((selection e base none).eval target).run ctx).run state = .ok (dst,out)) :
+    CapturedField e dst out := by
+  change ((readPlace e base none (selection e base none).coordinates target).run ctx).run state = _ at ran
+  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
+  cases Except.ok.inj (host.symm.trans seen)
+  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
+  cases Except.ok.inj (typed.symm.trans place)
+  dsimp only at tail_
+  simp only [bind_pure,selectedRead,last,nested,quiet,Bool.false_eq_true,↓reduceIte] at tail_
+  obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
+  obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
+  cases eq
+  have found := fieldRead_recorded read_
+  rw [PlacePath.exact (selected_source typed)] at found
+  exact found
 
 theorem selection_view (base : Term) (pos : Option Input)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
@@ -278,19 +216,7 @@ theorem selection_view (base : Term) (pos : Option Input)
     (view : p.steps[0]?.any (·.kind == "view"))
     (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedView e dst out := by
-  change ((readPlace e base pos (selection e base pos).coordinates target).run ctx).run state = _ at ran
-  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
-  cases Except.ok.inj (host.symm.trans seen)
-  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
-  cases Except.ok.inj (typed.symm.trans place)
-  dsimp only at tail_
-  simp only [bind_pure,selectedRead,last,nested,quiet,view,Bool.false_eq_true,↓reduceIte] at tail_
-  obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
-  obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
-  cases eq
-  have found := viewRead_recorded read_
-  rw [PlacePath.exact (selected_source typed)] at found
-  exact found
+  simpa [Selected.view,view] using selection_path base pos host typed last nested quiet ran
 
 structure Indexed.Inputs extends ResidentSource where
   rhs : Input
@@ -380,7 +306,7 @@ private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
   if first.kind == "buffer" && (!tail.isEmpty || !first.fields.isEmpty) then
     edit site first tail p coords item target.toResidentSource
   else if first.kind == "view" then
-    discard <| viewPath site p.ty (.write item) p.root p.steps.toList (saved.val.map (ViewArg.staged ∘ Prod.snd))
+    writeView site p item (saved.val.map Prod.snd)
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
   effect site "clear" [item]
   let store := Indexed.Store.mk target.toResidentSource names (saved.val.map Prod.snd)

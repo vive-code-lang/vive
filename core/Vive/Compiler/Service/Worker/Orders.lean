@@ -14,41 +14,41 @@ namespace Vive.Compiler.Service.Worker
 open C.Service (Report Response)
 open C.Service.Body.Scheduling (Recurrent)
 open Core
-variable {c : Product p trusted opts}
+variable {c : Product p trusted opts} {model : Backend} {schedule : C.Service.Body.Scheduling.Profile}
 
-inductive Orders (c : Product p trusted opts) where
-  | solo (checked : Certificate c C.Service.Body.Scheduling.solo)
-  | joined (fixed : Certificate c C.Service.Body.Scheduling.stock) (all : Schedules.Certificate c)
-  | fixed (checked : Certificate c C.Service.Body.Scheduling.stock)
+inductive Orders (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : C.Service.Body.Scheduling.Profile := {}) where
+  | solo (checked : Certificate c (C.Service.Body.Scheduling.soloAt schedule.granularity) model)
+  | joined (fixed : Certificate c (orderAt schedule.granularity id) model) (all : Schedules.Certificate c model schedule)
+  | fixed (checked : Certificate c (orderAt schedule.granularity id) model)
 
-def certify (c : Product p trusted opts) : Result (Orders c) := do
-  if let .ok solo := read c C.Service.Body.Scheduling.solo then return .solo solo
-  let checked ← stock c
-  if let .ok proof := Schedules.certify c then return .joined checked proof
+def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : C.Service.Body.Scheduling.Profile := {}) : Result (Orders c model schedule) := do
+  if let .ok solo := read c (C.Service.Body.Scheduling.soloAt schedule.granularity) model then return .solo solo
+  let checked ← read c (orderAt schedule.granularity id) model
+  if let .ok proof := Schedules.certify c model schedule then return .joined checked proof
   return .fixed checked
 
 namespace Orders
 
-def stock : Orders c → Certificate c C.Service.Body.Scheduling.stock
+def stock : Orders c model schedule → Certificate c (orderAt schedule.granularity id) model
   | .solo v => v.solo_order id
   | .joined v _ | .fixed v => v
 
-def image : Orders c → Wrapper.Image c.unit c.workers true
+def image : Orders c model schedule → Wrapper.Image c.unit c.workers model.observe
   | .solo v => v.toImage
   | .joined _ v => v.toImage
   | .fixed v => v.toImage
 
-def Offered (ticks : Nat → Nat) : Orders c → Prop
+def Offered (ticks : Nat → Nat) : Orders c model schedule → Prop
   | .solo _ => True
   | .joined .. => Recurrent ticks
   | .fixed _ => ticks = id
 
-def execute (v : Orders c) (ticks : Nat → Nat) (env : Bool) (cfg : Runtime.Service.RunOptions) (n : Nat) :=
-  v.image.body.execute true env (implementation (actual (order ticks) c.unit) cfg n)
+def execute (v : Orders c model schedule) (ticks : Nat → Nat) (env : Bool) (cfg : Runtime.Service.RunOptions) (n : Nat) :=
+  v.image.body.execute true env (implementation (orderAt schedule.granularity ticks model.defs) cfg n)
 
-theorem reported (v : Orders c) (chosen : Offered ticks v) (src : run c.graph cfg = .ok text)
+theorem reported (v : Orders c model schedule) (chosen : Offered ticks v) (src : run c.graph cfg = .ok text)
     (ok : v.image.body.environment = false ∨ env = true) :
-    ∃ report k, Report.decode text = .ok report ∧ ∀ n ≥ k, v.execute ticks env cfg n = .ok (Response.ordinary true report) := by
+    ∃ report k, Report.decode text = .ok report ∧ ∀ n ≥ k, v.execute ticks env cfg n = .ok (Response.ordinary model.observe report) := by
   cases v with
   | solo cert =>
     obtain ⟨r,dec,works⟩ := (cert.solo_order ticks).reported src ok
@@ -61,7 +61,7 @@ theorem reported (v : Orders c) (chosen : Offered ticks v) (src : run c.graph cf
     obtain ⟨r,dec,works⟩ := cert.reported src ok
     exact ⟨r,fuel,dec,works⟩
 
-theorem fault (v : Orders c) (chosen : Offered ticks v) (src : Wrapper.completed c.graph cfg = some info)
+theorem fault (v : Orders c model schedule) (chosen : Offered ticks v) (src : Wrapper.completed c.graph cfg = some info)
     (bad : info.text = .error why) (ok : v.image.body.environment = false ∨ env = true) :
     ∃ k, ∀ n ≥ k, v.execute ticks env cfg n = .ok .failure := by
   cases v with
@@ -71,11 +71,11 @@ theorem fault (v : Orders c) (chosen : Offered ticks v) (src : Wrapper.completed
     exact ⟨d,h⟩
   | fixed cert => cases chosen; exact ⟨fuel,fun _ more => cert.fault src bad ok more⟩
 
-theorem invocation (v : Orders c) (chosen : Offered ticks v) (route : flags? p args = some flags)
+theorem invocation (v : Orders c model schedule) (chosen : Offered ticks v) (route : flags? p args = some flags)
     (parsed : Runtime.Service.RunOptions.parse {} flags = .ok cfg) (use_ : observe || Vive.Compiler.Service.selected p)
     (ok : v.image.body.environment = false ∨ env = true) (text_ : Vive.Compiler.reference p args = .ok text) :
     Vive.Compiler.executable p observe policy trusted opts = .ok c.unit ∧ v.image.text ∈ c.unit.definitions ∧
-      ∃ report k, Report.decode text = .ok report ∧ ∀ n ≥ k, v.execute ticks env cfg n = .ok (Response.ordinary true report) := by
+      ∃ report k, Report.decode text = .ok report ∧ ∀ n ≥ k, v.execute ticks env cfg n = .ok (Response.ordinary model.observe report) := by
   rw [c.reference route,parsed] at text_
   exact ⟨c.executable use_,v.image.definition,v.reported chosen ((c.reports cfg).trans text_) ok⟩
 

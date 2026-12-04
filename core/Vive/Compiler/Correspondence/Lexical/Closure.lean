@@ -16,6 +16,7 @@ private theorem backwards (runs : entails calls (actual b.graph policy oracle)) 
     Agreement (b.imports d) b.graph policy oracle calls
       (fun e x y => b.answers d e x y ∧ Offered (b.imports d) b.graph oracle calls e x y) where
   native := fun h => by cases h
+  signals := Listening.none
   exits := fun h _ => by
     obtain ⟨_,_,m,rfl⟩ := ok.imported h
     rfl
@@ -81,6 +82,7 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
     Agreement (b.imports d) b.graph policy oracle (actual b.graph policy oracle)
       (fun e x y => (e ∈ log ∧ x = y) ∨ Offered (b.imports d) b.graph oracle (actual b.graph policy oracle) e x y) where
   native := fun h => by cases h
+  signals := Listening.none
   exits := fun h _ => by
     obtain ⟨_,_,m,rfl⟩ := ok.imported h
     rfl

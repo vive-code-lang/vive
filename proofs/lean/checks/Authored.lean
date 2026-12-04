@@ -18,6 +18,11 @@ run_cmd
   let cert ← IO.ofExcept (Catalog.utf8.certify req)
   IO.println s!"utf8_validate: {cert.proof.cost.rate} instructions per byte"
 
+  let lib ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/slice_natural_order.vive"))
+  let req ← IO.ofExcept (lib.query "slice_sort_unstable" [.word])
+  let worker ← IO.ofExcept (select req)
+  discard <| IO.ofExcept (Instances.certify worker)
+
   let src ← Vive.Source.load "../../core/std/owned_vector.vive"
   let lib ← IO.ofExcept (discover src)
   for name in ["vector_init","vector_get"] do
@@ -52,7 +57,8 @@ run_cmd
   let some g := ViveProofs.Libraries.Resident.Cached.inspect stable.checked.records root.graph a.val.proc true
     | throwError "unrecognized cached sort"
   let project ← IO.ofExcept (stable.query "cache_key" tuple)
-  let some _ := root.link? project g.impl.collect.method_ | throwError "unresolved key projection"
+  let some proj := root.link? project g.impl.collect.method_ | throwError "unresolved key projection"
+  discard <| IO.ofExcept (Client.Installed.execution proj.val)
   let settle ← IO.ofExcept (stable.query "settle_cached_key" [order,key])
   match g.impl.cleanup with
   | .settle _ impl =>

@@ -36,21 +36,22 @@ theorem responsive (p : Checked) : Vive.Compiler.Correspondence.Lexical.Launch.R
   intro _ _ _ _
   exact ⟨_,_,rfl⟩
 
-structure Sequential (src : Borrowed.Program) (p : Checked) (name target : String) (nominal := false) where
+structure Sequential (src : Borrowed.Program) (p : Checked) (name target : String) (nominal := false) (enabled := false) where
   proc : CheckedProc
   selected : p.findProc? target = some proc
-  lexical : Borrowed.Certificate src (Virtual.graph p) name target [] false nominal .packet (some (Virtual.symbol p))
+  lexical : Borrowed.Certificate src (Virtual.graph p) name target [] enabled nominal .packet (some (Virtual.symbol p))
+  hidden : lexical.reserved = some (Virtual.symbol p)
 
 def prepare {src : Borrowed.Program} (reader : Verifier src) (p : Checked) (symbol : String → String)
-    (name target : String) (nominal := false) : Result (Sequential src p name target nominal) := do
+    (name target : String) (nominal := false) (enabled := false) : Result (Sequential src p name target nominal enabled) := do
   match sel : p.findProc? target with
   | none => throw s!"missing selected worker '{target}'"
   | some proc =>
-    let lexical ← Borrowed.verify reader (Virtual.graph p) symbol name target (nominal := nominal) (arbiter := some (Virtual.symbol p))
-    return ⟨proc,sel,lexical⟩
+    let ⟨lexical,hidden⟩ ← Borrowed.verifyWith (some (Virtual.symbol p)) reader (Virtual.graph p) symbol name target (nominal := nominal) (enabled := enabled) (arbiter := some (Virtual.symbol p))
+    return ⟨proc,sel,lexical,hidden⟩
 
 namespace Sequential
-variable (s : Sequential src p name target nominal)
+variable (s : Sequential src p name target nominal enabled)
 
 theorem worker : s.lexical.entry.proc = Virtual.worker p s.proc :=
   Option.some.inj (s.lexical.selected.symm.trans (Virtual.selected s.selected))
@@ -67,6 +68,8 @@ private theorem available (p : Checked) :
       (false → HostFrame.conforms (Virtual.graph p) (oracle policy)) :=
   ⟨⟨_,Virtual.active p,rfl⟩,by simp⟩
 
+variable (s : Sequential src p name target nominal)
+
 theorem produces_iff (ok : s.valid xs) :
     (source src policy).produces name xs before_ v stop ↔
       Borrowed.executes (Virtual.graph p) (Virtual.worker p s.proc) policy (oracle policy) xs before_ v stop := by
@@ -77,6 +80,16 @@ theorem evaluate_iff (ok : s.valid xs) :
     (∃ fuel log, (source src policy).evaluate fuel name xs before_ = some (log,v,stop)) ↔
       Borrowed.executes (Virtual.graph p) (Virtual.worker p s.proc) policy (oracle policy) xs before_ v stop :=
   Borrowed.Program.evaluate_iff.symm.trans (s.produces_iff ok)
+
+theorem observes (ok : s.valid xs) (fit : Borrowed.aligned s.proc xs)
+    (run : Provider.Execution (Virtual.graph p) policy (oracle policy)
+      (Borrowed.start (Virtual.worker p s.proc) xs (resultWidth (Virtual.worker p s.proc))) [] m b tag n r) :
+    ∃ v, (source src policy).produces name xs (m,b) v (n,r) := by
+  let mem := s.lexical.entry
+  have align : Borrowed.aligned mem.proc xs := by unfold mem; rw [s.worker]; exact fit
+  rw [←s.worker,s.lexical.entry.valid.abi.width] at run
+  obtain ⟨v,_,produced,_⟩ := (mem.serial policy).host_backward (s.lexical.closed.serial policy) (available p) rfl (s.fits ok) align run
+  exact ⟨v,produced⟩
 
 theorem ready (inputs : Borrowed.aligned s.proc xs) (ok : s.valid xs) : SmallStep.Ready (source src policy) name xs before_ := by
   have align : Borrowed.aligned s.lexical.entry.proc xs := by rw [s.worker]; exact inputs

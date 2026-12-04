@@ -15,6 +15,8 @@ variable {p : Checked} {cfg : RunOptions} {policy : RunPolicy} {d : Hosted.Drive
     on the requests issued, independently of scheduler turns. -/
 abbrev Bits := Nat → Bool
 
+abbrev timed (f : Bits) := fun i (_ : Activation) => f i
+
 def Bits.push (b : Bits) (v : Bool) : Bits
   | 0 => v
   | i+1 => b i

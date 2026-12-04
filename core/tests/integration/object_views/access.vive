@@ -145,3 +145,38 @@ fn snapshot(edit data:mutbytes, i:word) -> sample:i16
   before = rows[i]
   rows[i].samples[1] = 9
   return before.samples[1]
+
+fn copy_frames(rows:mutview<FrameRow>, source:slice<FrameRow>, dest first count:word)
+  slice.open input source first count ?
+  view.open output rows dest count ?
+  for i in 0..count
+    output[i] = input[i]
+
+record Pair repr C left:u32 right:u32 derive copy forget
+
+fn copy_pairs(dst:mutview<Pair>, src:slice<Pair>, first stop:word)
+  for i in first..stop
+    dst[i] = src[i]
+
+fn copy_values(dst:mutview<u32>, src:view<u32>, count:word) -> result:u32
+  last = u32(0)
+  for i in 0..count
+    last = src[i]
+    view.write dst i last ?
+  return last
+
+fn copy_digits(dst:mutview<range<0,9>>, src:view<range<0,9>>, count:word)
+  for i in 0..count
+    dst[i] = src[i]
+
+fn copy_span(dst:mutview<u32>, src:view<u32>, count:word)
+  view.open input src 1 count ?
+  view.open output dst 2 count ?
+  for i in 0..count
+    output[i] = input[i]
+
+fn fill_pairs(dst:mutview<Pair>, first stop:word)
+  let item:Pair
+  item = Pair(0xabababab,0xabababab)
+  for i in first..stop
+    dst[i] = item

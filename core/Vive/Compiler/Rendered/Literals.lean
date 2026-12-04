@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Fusion
 import Vive.Core.Native.ScalarC.Group
+import Vive.Core.Native.ViewC.Group.Discovery
 
 /-! Reconstruct the branch region represented by a single assignment in
 an emitted C worker. The matching rules verify the resulting expression
@@ -23,13 +24,23 @@ def assignments (q : CheckedProc) (written : Nat → Bool) : Option CheckedProc 
         changed := true
   return if changed then some (q.withCode code) else none
 
-private def compact (q : CheckedProc) (w : Worker) :=
-  (assignments q (fun pc => ((w.fetch (C.label pc)).bind Workers.assigned).isSome)).getD q
+private def written (w : Worker) (pc : Nat) := ((w.fetch (C.label pc)).bind Workers.assigned).isSome
 
-private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : List (String × Worker) :=
+private def viewWrites (w : C.Views.Worker) : Nat → Bool :=
+  let labels := Std.HashSet.ofList <| w.blocks.filterMap fun (l,b) =>
+    match b with
+    | .assign .. => some (C.Views.Control.name l)
+    | _ => none
+  fun pc => labels.contains (C.label pc)
+
+private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : List (String × (Nat → Bool)) :=
   match Group.gather p unit.definitions name symbol with
-  | .ok members => members.map fun x => (x.key.1,x.worker)
-  | .error _ => (Worker.resolve unit.definitions symbol).toList.map (name,·)
+  | .ok members => members.map fun x => (x.key.1,written x.worker)
+  | .error _ =>
+    let skip := fun callee => (p.findProc? callee).any (·.decl.nativeLeaf.isSome)
+    match Native.ViewC.Group.members p unit.definitions (name,symbol) skip with
+    | .ok members => members.map fun x => (x.key.1,viewWrites x.worker)
+    | .error _ => (Worker.resolve unit.definitions symbol).toList.map fun w => (name,written w)
 
 /-- Propose a select only at a comparison whose emitted label has an
 assignment. Higher priority branch decisions keep their original PCs. -/
@@ -37,7 +48,7 @@ def candidate (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : 
   if p.procs.any (fun q => q.code.any (fun ins => (offer q ins).isSome)) then
     let workers := symbols p name symbol unit
     {p with procs := p.procs.map fun q =>
-      (workers.find? (·.1 == q.decl.name)).elim q fun (_,w) => compact q w}
+      (workers.find? (·.1 == q.decl.name)).elim q fun (_,sites) => (assignments q sites).getD q}
   else p
 
 end Vive.Compiler.Rendered.Literals

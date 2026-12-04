@@ -109,24 +109,34 @@ def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .slice e => .slice (e.subst bindings)
   | s => s
 
-partial def Ty.spelling : Ty → String
-  | .boolean => "bool" | .host h => h.spelling
-  | .integer d => d.spelling
+/-- Atomic spellings can encode internal identities when the type is
+    embedded in a native symbol. Diagnostics use the source vocabulary. -/
+structure Ty.Spellings where
+  integer : IntDomain → String := IntDomain.spelling
+  nominal : String → String := id
+  parameter : String → String := id
+  host : HostView.Kind → String := HostView.Kind.spelling
+
+@[specialize] def Ty.spell (style : Ty.Spellings) : Ty → String
+  | .boolean => "bool" | .host h => style.host h
+  | .integer d => style.integer d
   | .fp p => p.spelling
   | .word => "word" | .octet => "u8" | .owner => "owner" | .span => "span"
-  | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
-  | .named n [] => n
-  | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
-  | .view w e => (if w then "mutview" else "view") ++ "<" ++ e.spelling ++ ">"
-  | .array n e => s!"array<{e.spelling},{n}>"
-  | .destinations e => "destinations<" ++ e.spelling ++ ">"
-  | .destination e => "destination<" ++ e.spelling ++ ">"
-  | .cell e => "cell<" ++ e.spelling ++ ">"
-  | .buf e => "buffer<" ++ e.spelling ++ ">"
-  | .slots e => "slots<" ++ e.spelling ++ ">"
-  | .compact e => "compact<" ++ e.spelling ++ ">"
-  | .ref e => "ref<" ++ e.spelling ++ ">"
-  | .slice e => "slice<" ++ e.spelling ++ ">"
+  | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => style.parameter n
+  | .named n [] => style.nominal n
+  | .named n args => style.nominal n ++ "<" ++ String.intercalate "," (args.map fun t => Ty.spell style t) ++ ">"
+  | .view w e => (if w then "mutview" else "view") ++ "<" ++ Ty.spell style e ++ ">"
+  | .array n e => s!"array<{Ty.spell style e},{n}>"
+  | .destinations e => "destinations<" ++ Ty.spell style e ++ ">"
+  | .destination e => "destination<" ++ Ty.spell style e ++ ">"
+  | .cell e => "cell<" ++ Ty.spell style e ++ ">"
+  | .buf e => "buffer<" ++ Ty.spell style e ++ ">"
+  | .slots e => "slots<" ++ Ty.spell style e ++ ">"
+  | .compact e => "compact<" ++ Ty.spell style e ++ ">"
+  | .ref e => "ref<" ++ Ty.spell style e ++ ">"
+  | .slice e => "slice<" ++ Ty.spell style e ++ ">"
+
+def Ty.spelling (t : Ty) := Ty.spell {} t
 
 /-- The type observed through one shared reference or directly in a place. -/
 def Ty.referent : Ty → Ty

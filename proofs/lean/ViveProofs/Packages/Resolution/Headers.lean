@@ -10,17 +10,16 @@ import Vive.Core.Check.MethodNames
 namespace ViveProofs.Packages.Resolution
 open Vive.Core Admission
 
-private theorem concrete (t : ScopeTrace p mode {} none b)
-    (resolved : b.sourceScope.resolve origin token = .ok d) (empty : d.params = []) :
-    ConcreteName (relocate b d.name) b.source.procs := by
-  apply t.retained
+private theorem base_header (t : ScopeTrace p mode {} none b)
+    (resolved : b.sourceScope.resolve origin token = .ok d) :
+    ∃ x ∈ t.localScope.procs, x.name = relocate b d.name ∧ x.params = d.params := by
   have scope : t.localScope = b.scope := Except.ok.inj t.attach
   have source := t.source
   cases author : b.authored with
   | none =>
     simp only [author,Option.map_none,Option.getD_none,←scope] at source
     rw [source] at resolved
-    exact ⟨d,(ProcedureScope.bind_lexical t.bind).resolves resolved,by simp [relocate,author],empty⟩
+    exact ⟨d,(ProcedureScope.bind_lexical t.bind).resolves resolved,by simp [relocate,author],rfl⟩
   | some a =>
     simp only [author,Option.map_some,Option.getD_some] at source
     rw [source] at resolved
@@ -30,8 +29,50 @@ private theorem concrete (t : ScopeTrace p mode {} none b)
     have member := lex.resolves resolved
     obtain ⟨v,hit,same⟩ := List.mem_map.mp (sub.subset (List.mem_map_of_mem member))
     obtain ⟨name,params⟩ := Prod.mk.inj same
-    refine ⟨v,hit,?_,params.trans empty⟩
+    refine ⟨v,hit,?_,params⟩
     simpa only [relocate,author,Option.elim_some,←scope] using name
+
+private theorem concrete (t : ScopeTrace p mode {} none b)
+    (resolved : b.sourceScope.resolve origin token = .ok d) (empty : d.params = []) :
+    ConcreteName (relocate b d.name) b.source.procs := by
+  obtain ⟨x,hit,id_,ps⟩ := base_header t resolved
+  exact t.retained _ ⟨x,hit,id_,ps.trans empty⟩
+
+theorem retained_parameters {o : Origin} (ok : o.Produces raw mode excludes p)
+    (scope : ScopeTrace raw mode {} none b) (source : b.source = o.source)
+    (resolved : b.sourceScope.resolve from_ token = .ok d)
+    (found : p.findProc? (relocate b d.name) = some q) : q.decl.params = d.params := by
+  obtain ⟨u,member,name,ps⟩ := base_header scope resolved
+  obtain ⟨hit,key⟩ := findDecl?_member found
+  have visible := List.mem_map_of_mem (f := fun q : CheckedProc => Admission.contract q.decl) hit
+  rw [ok.contracts,←source] at visible
+  obtain ⟨decl,md,e⟩ := List.mem_map.mp visible
+  have props := congrArg (fun v : Proc => (v.name,v.params)) e
+  simp only [Admission.declaredContract] at props
+  have same : decl.name = q.decl.name ∧ decl.params = q.decl.params := by
+    split at props <;> exact Prod.mk.inj props
+  have eq : decl.name = u.name := same.1.trans (key.trans name.symm)
+  have well := ProcedureScope.bind_wellNamed scope.bind
+  obtain ⟨parent,mparent,issued⟩ := scope.owned md
+  cases issued with
+  | ordinary _ shape =>
+    have atName : parent.name = u.name := by rw [shape] at eq; exact eq
+    have first := findDecl?_named well.unique mparent
+    rw [atName,findDecl?_named well.unique member] at first
+    rw [shape] at same
+    change _ ∧ parent.params = q.decl.params at same
+    rw [←same.2,←Option.some.inj first,ps]
+  | family _ _ made chosen =>
+    obtain ⟨_,_,_,_,rfl,a,c⟩ := FloatFamilies.materialized _ _ _ made
+    have m := well.reserved _ (List.mem_map_of_mem (f := Proc.name) member)
+    have fresh := fresh_widths made
+    have s : scope.localScope = b.scope := Except.ok.inj scope.attach
+    rw [←s] at fresh
+    rw [←eq] at m
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at chosen
+    rcases chosen with rfl|rfl
+    · exact (fresh .binary32 (a.instanceName ▸ m)).elim
+    · exact (fresh .binary64 (c.instanceName ▸ m)).elim
 
 private theorem tuple (hit : methods.target? n ts = some dest) : Published methods n (.tuple ts dest) := by
   unfold MethodTable.target? at hit

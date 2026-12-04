@@ -20,13 +20,22 @@ variable {c : Product p trusted opts}
 
 abbrev Engine (α : Type) := Definitions → Driver α
 
+/-- The observable interface and code of one preprocessed target.
+A certificate can be reused whenever two targets yield the same model. -/
+structure Backend where
+  observe : Bool
+  defs : Definitions
+  deriving DecidableEq
+
+def backend (u : C.TranslationUnit) : Backend := ⟨true,C.Service.Body.Parser.translation u⟩
+
 def actual (e : Engine α) (u : C.TranslationUnit) := e (C.Service.Body.Parser.translation u)
 
-private def pair (g : Checked) (d : Driver α) (w : C.Service.Wrapper) (cfg : RunOptions) :=
-  (source g cfg,target d w cfg fuel)
+private def pair (g : Checked) (d : Driver α) (w : C.Service.Wrapper) (mode : Bool) (cfg : RunOptions) :=
+  (source g cfg mode,target d w cfg fuel)
 
-def profiles (g : Checked) (d : Driver α) (w : C.Service.Wrapper) : Profiles {} (pair g d w) [] :=
-  cases g {} (fun s x _ left =>
+def profiles (g : Checked) (d : Driver α) (w : C.Service.Wrapper) (mode := true) : Profiles {} (pair g d w mode) [] :=
+  cases g mode {} (fun s x _ left =>
     choices d w.input fuel s fun t state sub right =>
       Profiles.single t (x,publish w d state) (fun cfg h => Prod.ext (left cfg (sub cfg h)) (congrArg (publish w d) (right cfg h)))) []
 
@@ -41,20 +50,21 @@ private def each (row : Launch.Sample (Answer × Answer)) : Result (PLift (Equal
     let flags := String.intercalate " " ("--observe" :: Launch.arguments cfg)
     throw s!"different service observations at {flags}: {reprStr x} / {reprStr y}"
 
-structure Certificate (c : Product p trusted opts) (e : Engine α) extends Wrapper.Image c.unit c.workers true where
-  launches : Profiles {} (pair c.graph (actual e c.unit) body) []
-  agrees : ∀ cfg, Equal (pair c.graph (actual e c.unit) body cfg)
+structure Certificate (c : Product p trusted opts) (e : Engine α) (model : Backend := backend c.unit)
+    extends Wrapper.Image c.unit c.workers model.observe where
+  launches : Profiles {} (pair c.graph (e model.defs) body model.observe) []
+  agrees : ∀ cfg, Equal (pair c.graph (e model.defs) body model.observe cfg)
 
-def read (c : Product p trusted opts) (engine : Engine α) : Result (Certificate c engine) := do
-  let image ← Wrapper.read c.unit c.workers true
-  let defs := C.Service.Body.Parser.translation c.unit
+def read (c : Product p trusted opts) (engine : Engine α) (model : Backend := backend c.unit) : Result (Certificate c engine model) := do
+  let image ← Wrapper.read c.unit c.workers model.observe
+  let defs := model.defs
   unless (C.Service.Body.find? defs image.body.call.symbol).isSome do throw "the emitted service entry is outside the C worker grammar"
-  let rows := profiles c.graph (engine defs) image.body
+  let rows := profiles c.graph (engine defs) image.body model.observe
   let ok ← Reference.Ownership.Arena.each (P := fun x => Equal x.2) each rows.values
   return ⟨image,rows,fun cfg => by
     obtain ⟨x,mem,eq⟩ := rows.complete cfg
     exact eq.symm ▸ ok.down x mem⟩
 
-def stock (c : Product p trusted opts) := read c C.Service.Body.Scheduling.stock
+def stock (c : Product p trusted opts) (model : Backend := backend c.unit) := read c C.Service.Body.Scheduling.stock model
 
 end Vive.Compiler.Service.Worker

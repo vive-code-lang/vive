@@ -33,12 +33,14 @@ def actions (read : Action A) : Nat → Tokens → List A × Tokens
 
 /-- Read the pointer parameter and the entire destructor body.
     A component supplies its grammar for an individual action. -/
-def readWith (op : Action A) (text : String) : Option (Function A) := do
+def fromTokens (op : Action A) (tokens : Tokens) : Option (Function A) := do
   let .name "static" :: .name "inline" :: .name "void" :: .name sym :: .symbol "(" :: .name ty :: .symbol "*" ::
-      .name arg :: .symbol ")" :: .symbol "{" :: ts ← Scalar.Lexer.tokenize text | none
+      .name arg :: .symbol ")" :: .symbol "{" :: ts := tokens | none
   guard (Scalar.Lexer.identifier sym && Scalar.Lexer.identifier arg)
   let (ops,[.symbol "}"]) := actions op ts.length ts | none
   return ⟨sym,ty,arg,ops⟩
+
+def readWith (op : Action A) (text : String) := (Scalar.Lexer.tokenize text).bind (fromTokens op)
 
 /-- Single-argument calls in source order. The actual lvalue
     retains its field path and whether its address was taken. -/
@@ -65,16 +67,22 @@ def Function.header (f : Function A) : Tokens :=
 
 /-- The consumed actions start at the opening brace of the tokenized
     function and end with its closing brace. -/
-theorem parsed {op : Action A} (accept : readWith op text = some f) :
-    ∃ rest, Scalar.Lexer.tokenize text = some (f.header ++ rest) ∧ Sequence op rest f.body [.symbol "}"] := by
-  obtain ⟨tokens,read,hit⟩ := Option.bind_eq_some.mp accept
+theorem consumed {op : Action A} (hit : fromTokens op tokens = some f) :
+    ∃ rest, tokens = f.header ++ rest ∧ Sequence op rest f.body [.symbol "}"] := by
+  unfold fromTokens at hit
   split at hit <;> try contradiction
   rename_i ts
   obtain ⟨_,_,body⟩ := Option.bind_eq_some.mp hit
   split at body <;> try contradiction
   rename_i ops found
   cases Option.some.inj body
-  refine ⟨_,read,?_⟩
+  refine ⟨_,rfl,?_⟩
   simpa only [found] using ordered op ts.length ts
+
+theorem parsed {op : Action A} (accept : readWith op text = some f) :
+    ∃ rest, Scalar.Lexer.tokenize text = some (f.header ++ rest) ∧ Sequence op rest f.body [.symbol "}"] := by
+  obtain ⟨_,read,hit⟩ := Option.bind_eq_some.mp accept
+  obtain ⟨rest,rfl,parts⟩ := consumed hit
+  exact ⟨rest,read,parts⟩
 
 end Vive.C.Destructors

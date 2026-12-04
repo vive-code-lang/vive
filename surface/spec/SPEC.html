@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.359 / contract 372<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/871cbd94e5e2b370a7d07ea5bf44e07d7194d618">871cbd9</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.361 / contract 374<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/95d3034a7361438e993700fecab73a82628511b7">95d3034</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -340,6 +340,7 @@ fn known tag:word -&gt; yes:word = tag in Event::*
 <p>A static row inside a logical procedure supplies whole names and parts of names. With <code>name</code> bound to <code>Red</code>, <code>Color::name</code> selects <code>Color::Red</code> and <code>shade_{name}(x)</code> calls <code>shade_Red(x)</code>. Nested rows can use qualified names from an outer row. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">Static calls</a></p>
 <p>A static list in a procedure can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. <a href="../../core/tests/integration/source_forms/logical_calls.py">Multiline example</a></p>
 <p>Inside a logical procedure, <code>static for name in Color</code> binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of <code>Color</code> above, <code>Color::name</code> and <code>Color::{name}</code> both select <code>Color::Red</code>. The call <code>shade_{name}(sample)</code> selects <code>shade_Red(sample)</code>. A literal list can select a subset. Top-level static loops take explicit lists. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">Static code iteration</a></p>
+<p>For a code family with columns, <code>static for (member, event, cost, text) in Action</code> binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. <code>static for member in Action</code> selects only the member. Imported package headers provide the same rows to expansion. <a href="../../core/design/packages.md#attach-attributes-to-named-codes">Column example</a> · <a href="../../proofs/lean/ViveProofs/Parser/Family/Table.lean">Row reader</a></p>
 <p>The optional <code>c VIVE_CODES_COLOR</code> emits an X-macro in the package’s C header. Its name must begin with <code>VIVE_CODES_</code>, contain a suffix and exclude consecutive underscores. For this family, <code>VIVE_CODES_COLOR(ITEM)</code> expands to <code>ITEM(Red, 0) ITEM(Green, 1) ITEM(Blue, 2)</code>. The generated macro and the Vive expressions use the same order. The family is available through file imports and archived package dependencies. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">C and C++ example</a> · <a href="../../core/tests/integration/packages/mixed_check.py">Archive client</a></p>
 <p>An optional trailing <code>lookup read_color</code> declares <code>fn read_color name:bytes -&gt; tag:word</code> in the current namespace. It returns the assigned value of a complete, case-sensitive name. An empty input, a partial name, an embedded zero byte or another unknown spelling refuses with the result vacant. Only a requested lookup generates private tables and a search procedure. Each table must fit the 65,536-element limit. <a href="../../core/ViveCodeLookup.lean">Generated tables</a> · <a href="../../core/std/code_lookup.vive">Search body</a></p>
 <h3 id="attach-columns-to-a-code-family">Attach columns to a code family</h3>
@@ -507,7 +508,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                       INDENT, logical-statements, DEDENT
                     | family-member
                     | family-header, NEWLINE,
-                      INDENT, family-member, { family-member }, DEDENT
+                      INDENT, family-declaration, { family-declaration }, DEDENT
                     | family-instance, NEWLINE
                     | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
@@ -532,6 +533,7 @@ code-column = code-name, &quot;:&quot;, ( &quot;u8&quot; | &quot;u16&quot; | &qu
 code-entries = code-entry, { code-entry } ;
 code-entry = code-member, code-attribute, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-attribute = code-number | [ &quot;-&quot; ], FLOAT | BYTE-STRING ;
+family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, ( &quot;checked&quot; | &quot;wrapping&quot; ), NEWLINE
                     | &quot;places&quot;, ( &quot;:&quot;, frame-word | typed-names, { &quot;,&quot;, typed-names } ), NEWLINE
                     | &quot;signature&quot;, CORE-NAME, logical-signature, NEWLINE ;
@@ -662,6 +664,11 @@ frame-directive = frame-word, frame-arguments, ( &quot;;&quot; | &quot;{&quot;, 
 frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argument } ], &quot;)&quot; ;
 frame-argument = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word | logical-value | &quot;..&quot; | &quot;group&quot;, frame-arguments
                | frame-word, &quot;[&quot;, logical-value, &quot;,&quot;, logical-value, &quot;]&quot; ;
+(* The three physical operands src, =&gt;, dst form a single actual.
+   The success edge writes the staged word to dst. *)
+policy-arguments = &quot;(&quot;, [ policy-actual, { &quot;,&quot;, policy-actual } ], &quot;)&quot; ;
+policy-actual = frame-argument | frame-word, &quot;,&quot;, &quot;=&gt;&quot;, &quot;,&quot;, CORE-NAME ;
+frame-call = frame-word, frame-arguments | call-policy, frame-word, policy-arguments ;
 frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | family-name | INT | BYTE-STRING | FLOAT | &quot;:&quot; | &quot;.&quot; | &quot;?&quot; | &quot;=&quot; | &quot;@&quot; | &quot;%&quot; | &quot;|&quot; | &quot;-&quot;
            | &quot;-&gt;&quot; | &quot;+&quot; | &quot;*&quot; | &quot;/&quot; | &quot;&lt;&lt;&quot; | &quot;&gt;&gt;&quot; | &quot;..&quot; | &quot;&amp;&quot;
@@ -715,7 +722,7 @@ frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | &quo
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, [ logical-values ], &quot;]&quot; ;
 logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, &quot;(&quot;, logical-values, &quot;)&quot; ;
-logical-condition = logical-value | &quot;try&quot;, ( [ call-policy ], frame-word, frame-arguments | parallel-call ) ;
+logical-condition = logical-value | &quot;try&quot;, ( frame-call | parallel-call ) ;
 logical-cleanup = ( &quot;drop&quot; | &quot;clear&quot; ), CORE-NAME, { &quot;,&quot;, CORE-NAME } ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ &quot;?&quot; ], [ &quot;:&quot;, frame-word ], &quot;=&quot;, logical-value ;
@@ -724,8 +731,9 @@ logical-line = ( &quot;let&quot;, logical-local, { &quot;,&quot;, logical-local 
                  | ( &quot;read&quot; | &quot;write&quot; ), CORE-NAME, &quot;[&quot;, logical-field-offset, &quot;]&quot;, logical-field-group, { logical-field-group }
                  | frame-assignment, [ &quot;or&quot;, &quot;return&quot;, [ logical-values ] ]
                  | CORE-NAME, &quot;=&quot;, CORE-NAME, &quot;=&quot;, { CORE-NAME, &quot;=&quot; }, logical-value
+                 | CORE-NAME, &quot;:=&quot;, logical-value
                  | logical-update
-                 | [ call-policy ], logical-operation, frame-arguments, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
+                 | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
                  | &quot;guard&quot;, logical-values, [ frame-successors ]
                  | &quot;if&quot;, logical-condition, ( ( &quot;return&quot; | &quot;fail&quot; ), [ logical-values ] | &quot;break&quot; | &quot;continue&quot; | &quot;goto&quot;, CORE-NAME )
                  | &quot;return&quot;, [ logical-values ] | &quot;fail&quot;, [ logical-values ]
@@ -736,7 +744,7 @@ logical-control = ( lexical-head | &quot;on&quot;, &quot;fail&quot; | &quot;with
                     | &quot;retry&quot; | &quot;repeat&quot;, [ logical-value ] | &quot;if&quot;, logical-condition | &quot;else&quot;, [ &quot;if&quot;, logical-condition ] | &quot;while&quot;, logical-condition
                     | &quot;for&quot;, CORE-NAME, &quot;in&quot;, logical-value
                     | &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, family-body-rows
-                    | &quot;static&quot;, &quot;for&quot;, CORE-NAME, &quot;in&quot;, code-name
+                    | &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, code-name
                     | &quot;static&quot;, &quot;if&quot;, [ &quot;!&quot; ], ( &quot;true&quot; | &quot;false&quot; | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | &quot;match&quot;, logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
@@ -751,7 +759,7 @@ frame-local-place = CORE-NAME, [ &quot;?&quot; ], [ &quot;:&quot;, frame-word ],
 frame-conditional = &quot;if&quot;, logical-condition, frame-block, [ &quot;else&quot;, ( frame-block | frame-conditional ) ] ;
 frame-exit = &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ frame-output, { &quot;,&quot;, frame-output } ], &quot;)&quot; ], &quot;;&quot; ;
 frame-output = [ CORE-NAME, &quot;=&quot; ], ( logical-value | &quot;move&quot;, &quot;(&quot;, CORE-NAME, &quot;)&quot; ) ;
-frame-operation = [ call-policy ], frame-word, frame-arguments, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ], &quot;;&quot; ;
+frame-operation = frame-call, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ], &quot;;&quot; ;
 frame-successors = &quot;?&quot; | &quot;else&quot;, CORE-NAME | &quot;-&gt;&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME } ;
 
 (* S-FRAME-002. Logical places, signatures and exits are shared by both
@@ -774,7 +782,7 @@ record-header = &quot;record&quot;, place-name, record-layout, [ anchor | &quot;
               | &quot;resource&quot;, place-name, record-layout, [ anchor ] ;
 record-field = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), place-field ;
 place-case = CORE-NAME, [ &quot;(&quot;, place-field, { &quot;,&quot;, place-field }, &quot;)&quot; ] ;
-logical-type-decl = indented-interface | indented-impl | indented-variant | [ &quot;private&quot; ], [ &quot;mobile&quot; ], record-header,
+logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ &quot;private&quot; ], [ &quot;mobile&quot; ], record-header,
                     { record-field }, [ permissions ], NEWLINE
                   | &quot;type&quot;, place-name, &quot;=&quot;, place-type, NEWLINE ;
 braced-declaration = [ &quot;pub&quot; ], ( braced-function | braced-type | braced-provider | braced-interface )
@@ -785,7 +793,7 @@ braced-type = [ &quot;mobile&quot; ], record-header,
             | [ &quot;mobile&quot; ], &quot;variant&quot;, place-name, [ anchor ], [ permissions ],
               &quot;{&quot;, place-case, { &quot;,&quot;, place-case }, [ &quot;,&quot; ], &quot;}&quot;
             | &quot;type&quot;, place-name, &quot;=&quot;, place-type, &quot;;&quot;
-            | &quot;dynamic&quot;, CORE-NAME, &quot;=&quot;, place-type, ( &quot;;&quot; | &quot;{&quot;, place-field, { &quot;,&quot;, place-field }, [ &quot;,&quot; ], &quot;}&quot; ) ;
+            | dynamic-header, ( &quot;;&quot; | &quot;{&quot;, [ dynamic-cases, [ &quot;,&quot; | &quot;;&quot; ] ], &quot;}&quot; ) ;
 braced-interface = &quot;interface&quot;, CORE-NAME, &quot;{&quot;, { interface-member }, &quot;}&quot; ;
 interface-member = &quot;type&quot;, CORE-NAME, &quot;;&quot; | &quot;fn&quot;, CORE-NAME, [ progress ], logical-signature, &quot;;&quot; ;
 braced-impl = &quot;impl&quot;, [ place-parameters ], place-path, &quot;for&quot;, place-type, &quot;{&quot;, { impl-member }, &quot;}&quot; ;
@@ -815,6 +823,10 @@ indented-interface = &quot;interface&quot;, CORE-NAME, NEWLINE, INDENT,
                      { ( &quot;type&quot;, CORE-NAME | &quot;fn&quot;, CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = &quot;impl&quot;, [ place-parameters ], place-path, &quot;for&quot;, place-type, NEWLINE, INDENT,
                 { ( &quot;type&quot;, CORE-NAME, &quot;=&quot;, place-type | CORE-NAME, &quot;=&quot;, frame-word ), NEWLINE }, DEDENT ;
+dynamic-header = &quot;dynamic&quot;, CORE-NAME, &quot;=&quot;, place-type ;
+dynamic-cases = place-field, { ( &quot;,&quot; | &quot;;&quot; ), place-field } ;
+indented-dynamic = [ &quot;private&quot; ], dynamic-header, NEWLINE,
+                   [ INDENT, dynamic-cases, { NEWLINE, dynamic-cases }, [ &quot;,&quot; | &quot;;&quot; ], NEWLINE, DEDENT ] ;
 indented-variant = [ &quot;private&quot; | &quot;sealed&quot; ], &quot;variant&quot;, place-name, [ anchor ], &quot;=&quot;,
                    CORE-NAME, { place-field }, { &quot;|&quot;, CORE-NAME, { place-field } }, [ permissions ], NEWLINE ;
 </code></pre>
@@ -2593,6 +2605,7 @@ match event {
 <h4 id="restrict-worker-interactions">Restrict worker interactions</h4>
 <p>A worker must be free of reachable faults. Any reachable foreign provider must permit concurrent calls. For a generic call, the declaration query can publish <code>workerSafe</code> with the procedure's type arguments, or an opaque <code>selectedCall</code> for a private selection. Core checks the implementation selected by each concrete instance. Unrelated implementations have no bearing on that check.</p>
 <p>Use <code>isolated f(inputs, outputs)?</code> or <code>if try isolated f(inputs, outputs)</code> to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an <code>isolated</code> requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.</p>
+<p>Within an explicit <code>invoke</code>, <code>isolated</code> or <code>permit[...]</code> call, the parenthesized sequence <code>input, =&gt;, result</code> supplies one staged actual. For <code>invoke chroma_edge_flags(mode, =&gt;, edges) ?</code>, the worker receives a private copy of <code>mode</code>. Only success publishes its final value into <code>edges</code>. A named grant identifies the corresponding input by <code>mode</code>. <a href="../../core/spec/SPEC.html#field-snapshots-and-staged-results">Staged results</a></p>
 <p>To permit particular interactions, name each effect, its input and optionally a field path. The permission covers that path and its descendants. For example, the key-value server allows the journal operation to write and synchronize <code>store.file</code> while the caller holds a guard. <a href="../../examples/durable-kv/service/server.vive">Store guard</a></p>
 <pre><code class="language-vive">permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)
 </code></pre>
@@ -2860,6 +2873,7 @@ pub copy_file(view input: files.Path, view output: files.Path)
 <h4 id="choosing-a-dynamic-implementation">Choosing a dynamic implementation</h4>
 <p><strong>Closed alternatives.</strong> <code>dynamic Op = Accumulate&lt;word&gt; { Sum:Total, Max:Largest }</code> declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.</p>
 <p><strong>Open host table.</strong> <code>pub dynamic Decoder = Decode&lt;word&gt;;</code> fixes the associated types and leaves the implementation to the host. Each method takes <code>ref&lt;Self&gt;</code>. A <code>ref&lt;Decoder&gt;</code> borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under <code>openMethods</code>. Other inputs follow the scoped C ABI. Methods preserve value inputs and return no loans. A mutable byte input grants edits to its borrowed bytes.</p>
+<p>An indented declaration can start with <code>dynamic Name = Interface&lt;Type&gt;</code> and optionally <code>private</code> before <code>dynamic</code>. The header alone declares an open host table. Indented rows of <code>Tag:Type</code> alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. <a href="../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean">Indented interface grammar</a></p>
 <p><code>nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR</code> specializes an implementation and emits a C header and constant table. It requires C-representable state and fresh results published only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live, and honors the synchronous, non-escaping, non-unwinding contract. A host table requires native execution. <a href="../../core/tests/integration/open_interface/README.md">Plugin and host</a></p>
 <h4 id="capturing-places-in-a-function">Capturing places in a function</h4>
 <p>A local <code>let f = fn(x:word) -&gt; result:word { return x +% count; };</code> captures <code>count</code> at the function's declaration. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. <code>move fn</code> transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.</p>
@@ -5458,5 +5472,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 871cbd94e5e2b370a7d07ea5bf44e07d7194d618 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 95d3034a7361438e993700fecab73a82628511b7 -->
 </body></html>

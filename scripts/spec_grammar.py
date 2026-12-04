@@ -51,7 +51,13 @@ def table_start(tokens, index):
     head = [t[2][1] for t in tokens[index:index+5]]
     if len(head) < 3 or head[1] != 'for':
         return False
-    if head[2] != '(' and head[4:] != ['[']:
+    source = index + 4
+    if head[2] == '(':
+        close = index + 3
+        while close < len(tokens) and tokens[close][2][1] != ')':
+            close += 1
+        source = close + 2
+    if source >= len(tokens) or tokens[source - 1][2][1] != 'in' or tokens[source][2][1] != '[':
         return False
     if indent:
         return True

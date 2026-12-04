@@ -7,6 +7,17 @@ import sys
 import tarfile
 
 
+CAPTURED = {
+    'sourceTasks': 'sourceTaskChanges',
+    'sourceHost': 'sourceHostChanges',
+    'sourceCommand': 'sourceCommandChanges',
+    'sourceText': 'sourceTextChanges',
+    'sourceDomains': 'sourceDomainChanges',
+    'sourceHostDomains': 'sourceHostDomainChanges',
+    'sourceDivergence': 'sourceDivergenceChanges',
+}
+
+
 def state(row):
     if 'failed' in row:
         return 'failed'
@@ -71,15 +82,15 @@ def summary(rows):
                 revised['rewritten'] += prepared.get('rewritten', False)
                 revised['compared'] += 'matchesCapturedText' in prepared
                 revised['matched'] += prepared.get('matchesCapturedText', False)
-        for key, unit in [('sourceTasks', 'parents'), ('sourceHost', 'entries'), ('sourceText', 'entries'),
-                          ('sourceCommand', 'entries')]:
+        for key in CAPTURED:
+            unit = 'parents' if key == 'sourceTasks' else 'entries'
             for item in row.get(key, {}).values():
                 totals = group.setdefault(key, Counter())
                 totals[unit] += 1
                 totals[item['status']] += 1
-                if key == 'sourceText':
+                if key in ('sourceText', 'sourceDomains', 'sourceHostDomains', 'sourceDivergence'):
                     if 'route' in item:
-                        group.setdefault('sourceTextRoutes', Counter())[item['route']] += 1
+                        group.setdefault(key + 'Routes', Counter())[item['route']] += 1
                 else:
                     totals['unrestricted'] += item.get('unrestricted', False)
         if module := row.get('moduleCertificate'):
@@ -166,7 +177,7 @@ def snapshot(path):
     contexts = {}
     syntax = {}
     modules = {}
-    captures = {'composition': {}, 'sourceTasks': {}, 'sourceHost': {}, 'sourceText': {}, 'sourceCommand': {}}
+    captures = {key: {} for key in ('composition', *CAPTURED)}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -224,10 +235,7 @@ def compare(before, after):
         compositionChanges=differences(captures['composition'], other_captures['composition']),
         grammarChanges=differences(syntax, other_syntax),
         moduleChanges=differences(modules, other_modules),
-        sourceTaskChanges=differences(captures['sourceTasks'], other_captures['sourceTasks']),
-        sourceCommandChanges=differences(captures['sourceCommand'], other_captures['sourceCommand']),
-        sourceTextChanges=differences(captures['sourceText'], other_captures['sourceText']),
-        sourceHostChanges=differences(captures['sourceHost'], other_captures['sourceHost']),
+        **{label: differences(captures[key], other_captures[key]) for key, label in CAPTURED.items()},
         addedEntries=sorted(candidates.keys() - entries.keys()),
         removedEntries=sorted(entries.keys() - candidates.keys()),
         statusChanges=[dict(kind=k, claim=name, before=l, after=r, count=len(rows), entries=rows)

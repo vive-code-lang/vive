@@ -136,6 +136,32 @@ def Check.resolveWordOp (p : Program) (d : OperandScope) (words : List String) :
     return .cmp op (← w a) (← w b)
   | _ => resolveStorageOp p.records d words
 
+/-- Resolve structural comparisons and hashes before ordinary word operations.
+    Comparing words emits a native scalar order instruction. -/
+def Check.resolveKeyOrWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+  let i := d.index
+  let dst := fun n => d.typed n .word
+  match words with
+  | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
+    let l ← i left; let t ← refElem d l
+    if op == "ref.cmp" then Requirements.Property.order.check p.records t else Requirements.Property.key.check p.records t
+    return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← d.typed right (.ref t))
+  | ["ref.hash", a, b] =>
+    let src ← i b; Requirements.Property.key.check p.records (← refElem d src)
+    return .hashRef (← dst a) src
+  | ["value.hash", a, b] =>
+    let j ← i b; Requirements.Property.key.check p.records (d.slot j).ty
+    return .hash (← dst a) j
+  | ["value.eq", a, b] =>
+    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
+    return .equal j (← d.typed b t)
+  | ["value.cmp", out, a, b] =>
+    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
+    let k ← d.typed b t
+    if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
+    return .compareKeys (← dst out) j k
+  | _ => resolveWordOp p d words
+
 def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
@@ -230,10 +256,6 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | ["ref.word", a, b] => return Op.readPlace (← dst a) (← d.typed b (.ref .word)) .word ⟨true,[]⟩
   | ["ref.len", a, b] => return .len (← dst a) (← d.typed b (.ref .owner))
   | ["ref.load", a, b, index] => return .load (← dst a) (← d.typed b (.ref .owner)) (← w index)
-  | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
-    let l ← i left; let t ← refElem d l
-    if op == "ref.cmp" then Requirements.Property.order.check p.records t else Requirements.Property.key.check p.records t
-    return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← d.typed right (.ref t))
   | "bytes.window" :: name :: parent :: start :: count :: args =>
     let result ← byteView name
     let src ← byteView parent
@@ -268,10 +290,15 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | ["view.open", a, b, offset, count] =>
     let view ← i a
     let .view writable elem := (d.slot view).ty | throw "expected a typed view destination"
-    let src ← if writable then d.typed b .mutbytes else byteView b
+    let src ← i b
+    let parent := (d.slot src).ty
+    unless parent.isWindow do throw "view.open requires a byte or typed view source"
+    if writable && !parent.isExclusiveView then throw "view.open requires a mutable parent for a mutable child"
+    if let .view _ item := parent then
+      unless elem == item do throw s!"view.open requires a child of '{item.spelling}'"
     let target ← d.loan a (.view writable elem)
     let shape ← ObjectShape.ofType p.records elem
-    return .object (.view target src (← w offset) (← w count) shape.layout)
+    return .object (.view target src (← w offset) (← w count) ⟨shape.layout,parent.isTypedView⟩)
   | "view.project" :: a :: b :: index :: path =>
     let src ← i b
     let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"
@@ -366,21 +393,7 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | ["compact.last", dst, src] =>
     let c ← i src
     return .compactLast (← d.ref dst (← compactElem d c)) c
-  | ["ref.hash", a, b] =>
-    let src ← i b; Requirements.Property.key.check p.records (← refElem d src)
-    return .hashRef (← dst a) src
-  | ["value.hash", a, b] =>
-    let j ← i b; Requirements.Property.key.check p.records (d.slot j).ty
-    return .hash (← dst a) j
-  | ["value.eq", a, b] =>
-    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
-    return .equal j (← d.typed b t)
-  | ["value.cmp", out, a, b] =>
-    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
-    let k ← d.typed b t
-    if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
-    return .compareKeys (← dst out) j k
-  | _ => resolveWordOp p d words
+  | _ => resolveKeyOrWordOp p d words
 
 def Check.resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   if let name :: target :: args := words then

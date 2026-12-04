@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Cached.Model.Reads
 import ViveProofs.Libraries.Resident.Shared
+import Vive.Core.Reference.Provider.Execution
 
 namespace ViveProofs.Libraries.Resident.Cached
 
@@ -8,12 +9,25 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Project
 
-def code (method_ : String) : List Instr :=
+/-- A suppressed refusal edge is valid for a method whose selected
+    instructions contain no returning refusal. -/
+def refuses (q : CheckedProc) := q.code.toList.any (fun ins => ins matches .ret false)
+
+theorem refusal (ran : Returns p pol n (Machine.frame q args) m false out t) : refuses q := by
+  let oracle : Provider.Oracle Unit := fun _ _ _ _ _ _ => False
+  have supply : Provider.Supplies p oracle (fun _ _ _ _ => True) := fun _ _ _ _ _ _ _ _ _ _ _ => True.intro
+  have run_ := Provider.Execution.of_exec (oracle:=oracle) (host:=()) ran.choose_spec.1
+  obtain ⟨pc,_,ret⟩ := run_.history supply
+  apply List.any_eq_true.mpr
+  refine ⟨.ret false,?_,rfl⟩
+  exact List.mem_of_getElem? (show q.code.toList[pc]? = some (.ret false) by simpa using ret)
+
+def code (method_ : String) (fail_ : Nat) : List Instr :=
   [.step (.set 10 (.reg 3)) 1 1,
    .step (.set 6 (.lit 0)) 2 2,
    .step (.cmp .lt (.reg 6) (.reg 3)) 3 11,
    .step (.borrowCell 7 0 (.reg 6)) 4 14,
-   .step (.call method_ [] [1, 7, 8] []) 5 13,
+   .step (.call method_ [] [1, 7, 8] []) 5 fail_,
    .step (.drop 7) 6 6,
    .step (.pack 9 []) 7 7,
    .step (.pack 5 [8, 9]) 8 8,
@@ -29,11 +43,16 @@ def code (method_ : String) : List Instr :=
 
 structure Layout (p : Checked) (q : CheckedProc) where
   method_ : Target p
-  body : Body q (code method_.name) 5
+  fail_ : Nat
+  returns : refuses method_.proc → fail_ = 13
+  body : Body q (code method_.name fail_) 5
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let t ← target p q 4
-  return ⟨t,(← body? q (code t.name) 5).down⟩
+  let some (.step _ _ fail_) := (q.code[4]? : Option Instr) | none
+  if ok : refuses t.proc → fail_ = 13 then
+    return ⟨t,fail_,ok,(← body? q (code t.name fail_) 5).down⟩
+  none
 
 def call (policy x : Value) (key : Option Value) := #[ref policy,ref x,key]
 

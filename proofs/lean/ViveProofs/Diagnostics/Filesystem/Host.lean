@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.Diagnostics.Editor.Snapshot.Textual
 import ViveProofs.Diagnostics.Specialization.Restored
 
@@ -42,6 +43,17 @@ theorem original_iff (mem : (key,text) ∈ h.files.texts) :
 
 theorem grants (raw : Captured.standalone h.files.texts) : CoreSyntax.Linked.Authority h.files pure g :=
   CoreSyntax.Linked.fromFiles_grants (fun path text mem => h.original mem (raw path text mem)) h.checked
+
+/-- Recover the physical declaration and every original body row
+    for a worker in the file loader's program before checking. -/
+theorem physical_workers :
+    ∃ modules out, Surface.OrderedModules h.files modules ∧ Vive.Frontend.declarations modules = .ok out ∧
+      CoreSyntax.Linked.PhysicalWorkers h.files (fun _ text => CoreSyntax.File.standalone text) modules out ∧
+      Vive.Core.check out.program = .ok g := by
+  obtain ⟨ms,out,_,ordered,front,config,ok,workers⟩ :=
+    CoreSyntax.Linked.physical_workers (select := fun _ text => CoreSyntax.File.standalone text) h.checked (fun _ _ => h.original)
+  cases Except.ok.inj config
+  exact ⟨ms,out,ordered,front,workers,ok⟩
 
 /-- The program submitted to the checker by the file loader has
     source-backed protocol grants for each physical Core worker.

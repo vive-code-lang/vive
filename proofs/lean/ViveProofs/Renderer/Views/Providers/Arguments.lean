@@ -34,7 +34,7 @@ theorem port_of (has : b.routes[j]? = some r) : ∃ port, (profile b)[j]? = some
   have inside : j < (profile b).length := by rw [←b.copies.2.1]; exact (List.getElem?_eq_some_iff.mp has).1
   exact ⟨_,List.getElem?_eq_getElem inside⟩
 
-variable (st : Storage f.worker.vars.length m s c) (frame : Frame b s)
+variable (st : FrameStore f.worker m s c) (frame : Frame b s)
 include st frame
 
 theorem live (has : b.routes[j]? = some r) (port_ : (profile b)[j]? = some port) (input : port.initial) :
@@ -48,11 +48,11 @@ theorem live (has : b.routes[j]? = some r) (port_ : (profile b)[j]? = some port)
   cases shape
   rename_i x
   refine ⟨x,held,?_⟩
-  have inside : r.slot < s.size := st.width.symm ▸ (copies_at b has).2.1
+  have inside : r.slot < s.size := st.inside (copies_at b has).2.1
   rw [CallInventory.value_eq_join,SlotTransfer.actuals_slot (source_slot b has) inside] at held
   have read : readArg s (.reg r.slot) = .ok x := by
     simp only [readArg,liveAt,held,pure,Except.pure,bind,Except.bind]
-  exact st.word read
+  exact st.word read (.inr (C.Views.Call.addressable b.placed (List.mem_of_getElem? has)))
 
 theorem incoming : Hosted.Incoming (profile b) (actuals s xs) (cells c b.routes) := by
   intro j port found

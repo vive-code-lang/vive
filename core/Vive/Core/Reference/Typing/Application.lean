@@ -62,33 +62,11 @@ theorem window_type (app : Application g d ts xs ws) (win : j ∈ ws.map (·.pos
   refine ⟨_, a, actual, formal, live, byte, ?_⟩
   exact Ty.byteView_actual byte ((Ty.acceptsCallArg_iff _ _).mpr rel)
 
-private def bounds (w : CallWindow) := registers w.count ++ registers w.start
-
-private def recordWindow (w : CallWindow) : StateM Indices CallWindow := do
-  return ⟨w.position, ← recordArg w.start, ← recordArg w.count⟩
-
-private theorem window_regs (ws : List CallWindow) (s : Indices) :
-    (ws.mapM recordWindow).run s = (ws, (s.1, ws.reverse.flatMap bounds ++ s.2)) := by
-  induction ws generalizing s with
-  | nil => rfl
-  | cons x rest ih =>
-    rw [List.mapM_cons]
-    simp only [StateT.run_bind, StateT.run_pure, ih]
-    simp [recordWindow, bounds, recordArg_run, StateT.run_bind, StateT.run_pure]
-
-private theorem call_regs : (operands (.call name ts xs ws)).2 = ws.reverse.flatMap bounds := by
-  rw [operands_eq]
-  change ((do
-      let slots ← xs.mapM (recordSlot .actual)
-      let windows ← ws.mapM recordWindow
-      pure (Op.call name ts slots windows) : StateM Indices Op).run ([], [])).2.2 = _
-  simp [StateT.run_bind, StateT.run_pure, slots_run, window_regs]
-
 theorem windows_ready (types : HasOperands g (.call name ts xs ws)) (reads : Reads g f (.call name ts xs ws)) :
     WindowsReady (row g f) xs ws := by
   obtain ⟨d, target, app⟩ := types.1
   have args := wordArgs types reads rfl
-  rw [WordArgs, call_regs] at args
+  rw [WordArgs, Traversal.calling] at args
   refine ⟨app.2.2.2.1, fun w hit => ?_⟩
   obtain ⟨i, slot, actual, formal, live, _, byte⟩ := window_type app (List.mem_map_of_mem hit)
   have present := actual_live target reads actual formal

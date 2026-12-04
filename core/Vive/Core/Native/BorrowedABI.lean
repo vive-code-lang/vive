@@ -143,7 +143,7 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
 private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
     (request : Request) : Result (List (Slot × Nat)) := do
   let decl := proc.decl
-  HostABI.checkEdits m.graph proc
+  HostABI.checkEdits m proc
   HostABI.checkSymbol symbol m.frames.runtime
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   let outputs := (← decl.hostEntryResults true).filter fun (s,_) => decl.liveOnExit true s || decl.liveOnExit false s

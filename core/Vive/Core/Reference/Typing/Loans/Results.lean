@@ -18,9 +18,9 @@ theorem declared {g : Env} (hit : (g.withProc d).slot i = dst) (named : dst.orig
   apply Option.isSome_iff_exists.mp
   simpa [Env.roots,origins,hit] using named
 
-theorem result_parents {i : Nat} {g : Env} {d : Proc} (ret : Returns (g.withProc d) f ok)
-    (hit : d.args[i]? = some dst) (kind : readType dst.ty) (active : d.liveOnExit ok dst)
-    (name : (g.withProc d).roots i = some src) : parents f i = src.roots := by
+theorem result_state {i : Nat} {g : Env} {d : Proc} (ret : Returns (g.withProc d) f ok)
+    (hit : d.args[i]? = some dst) (kind : dst.ty.isWindow = false) (active : d.liveOnExit ok dst)
+    (name : (g.withProc d).roots i = some src) : f[i]? = some (.loan src) := by
   have inside := (List.getElem?_eq_some_iff.mp hit).1
   have at_ : (dst,i) ∈ (g.withProc d).slots.toList.zipIdx := by
     apply List.mem_zipIdx_iff_getElem?.mpr
@@ -28,9 +28,14 @@ theorem result_parents {i : Nat} {g : Env} {d : Proc} (ret : Returns (g.withProc
   have status := ret (dst,i) at_
   simp only [Env.withProc,inside,↓reduceIte] at status
   obtain eq | ⟨bad,_⟩ := status.2 active _ (Option.mem_toList.mpr name)
-  · simp [parents,eq,SlotState.parents]
-  rw [read_window kind] at bad
+  · exact eq
+  rw [kind] at bad
   contradiction
+
+theorem result_parents {i : Nat} {g : Env} {d : Proc} (ret : Returns (g.withProc d) f ok)
+    (hit : d.args[i]? = some dst) (kind : readType dst.ty) (active : d.liveOnExit ok dst)
+    (name : (g.withProc d).roots i = some src) : parents f i = src.roots := by
+  simp [parents,result_state ret hit (read_window kind) active name,SlotState.parents]
 
 theorem roots_nonempty (src : Roots) : src.roots ≠ [] := by cases src <;> simp [LoanOrigin.roots]
 

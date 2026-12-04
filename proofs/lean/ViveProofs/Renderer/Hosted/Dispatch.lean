@@ -54,8 +54,9 @@ theorem adapter_step_iff (a : Adapter registry p texts name sym)
     exact .foreign (.dispatch (out := ⟨r.ok,produce (ports a.proc.decl) (SlotTransfer.actuals s args) r,m⟩)
       (parents := []) site SlotTransfer.prepare find_ a.external ⟨_,r,a.registered,given,rfl⟩)
 
-theorem ordinary_match (run : advance p policy frame_ parents m = .ok next) (act : op = .pure dst) (same : rel next dst) :
-    Matched (Src p policy registry service frame_ parents m st) (Vive.C.Scalar.Foreign.Step service op st) rel := by
+theorem pure_match {A R : Type} {host : Host σ A R} {op : BlockEffect α A R} {logic : Provider.Oracle σ}
+    (run : advance p policy frame_ parents m = .ok next) (act : op = .pure dst) (same : rel next dst) :
+    Matched (Provider.Step p policy logic frame_ parents m st) (Vive.C.Scalar.Foreign.Step host op st) rel := by
   constructor
   · intro next' final src
     cases src with
@@ -70,6 +71,10 @@ theorem ordinary_match (run : advance p policy frame_ parents m = .ok next) (act
     | pure ran =>
       cases BlockEffect.pure.inj ran
       exact ⟨_,.ordinary run,same⟩
+
+theorem ordinary_match (run : advance p policy frame_ parents m = .ok next) (act : op = .pure dst) (same : rel next dst) :
+    Matched (Src p policy registry service frame_ parents m st) (Vive.C.Scalar.Foreign.Step service op st) rel :=
+  pure_match run act same
 
 theorem query_match (a : Adapter registry p texts name sym) (sup : Supplies registry service)
     (site : q.code[pc]? = some (.step (.call name types args []) yes no))

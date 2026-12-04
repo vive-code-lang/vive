@@ -9,7 +9,7 @@ open Header (Name)
 
 def Ids (ns : List String) := ∀ n ∈ ns, Name n
 
-private theorem name_list : Accepts g (many (token "NAME")) ws ↔ Ids ws := by
+theorem name_list : Accepts g (many (token "NAME")) ws ↔ Ids ws := by
   constructor
   · intro h
     generalize same : many (token "NAME") = shape at h
@@ -59,4 +59,3 @@ theorem schema_lines (f : Schemas.Proper fr) (read : Schemas.Clauses fr lines ne
   | more h _ ih => exact List.forall_mem_cons.mpr ⟨clause_shape f h,ih (h.proper f)⟩
 
 end ViveProofs.CoreSyntax.Ebnf.FrameRules
-

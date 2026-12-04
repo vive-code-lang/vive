@@ -34,7 +34,27 @@ theorem Admission.lowerSlices_bindings (hit : lowerSlices mode p headers imports
   cases Except.ok.inj hit
   rfl
 
-theorem Methods.link_noDefaults (hit : link p scope [] = .ok table) (h : p.bindings = []) : table.NoDefaults := by
+def MethodTable.Unbound (table : MethodTable) := ∀ pair ∈ table, pair.2 = {hasDefault := false}
+
+theorem MethodTable.Unbound.noDefaults {table : MethodTable} (h : table.Unbound) : table.NoDefaults := by
+  intro pair mem
+  rw [h pair mem]
+
+theorem MethodTable.Unbound.absent {table : MethodTable} (h : table.Unbound) (ok : table.select req = .ok chosen) : table.lookup req.name = none := by
+  cases found : table.lookup req.name
+  · rfl
+  rename_i row
+  obtain ⟨xs,ys,eq,_⟩ := List.lookup_eq_some_iff.mp found
+  have empty : row = {hasDefault := false} := h (req.name,row) (by rw [eq]; simp)
+  have recv : row.receiverTarget? req.types = none := by
+    cases eq : req.types <;> simp [ProcedureBindings.receiverTarget?,empty,eq]
+  have family : row.familyTarget? req.types = none := by
+    simp only [ProcedureBindings.familyTarget?,empty,Bool.false_eq_true,↓reduceIte]
+    split <;> rfl
+  simp only [MethodTable.select,found,recv,family] at ok
+  simp [empty,throw] at ok
+
+theorem Methods.link_unbound (hit : link p scope [] = .ok table) (h : p.bindings = []) : table.Unbound := by
   unfold link at hit
   simp only [h,List.forIn_nil,List.nil_append,pure_bind] at hit
   split at hit
@@ -45,19 +65,19 @@ theorem Methods.link_noDefaults (hit : link p scope [] = .ok table) (h : p.bindi
     obtain ⟨_,_,eq⟩ := List.mem_filterMap.mp mem
     split at eq <;> first | contradiction | cases eq; rfl
 
-theorem ExclusiveSlices.Authored.noDefaults (h : MethodTable.NoDefaults src)
-    (hit : linkMethods authored targets_ src = .ok table) : table.NoDefaults := by
+theorem ExclusiveSlices.Authored.unbound (h : MethodTable.Unbound src)
+    (hit : linkMethods authored targets_ src = .ok table) : table.Unbound := by
   intro b mem
   obtain ⟨⟨n,d⟩,old,done⟩ := mapM_produced hit mem
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
+  have row : d = {hasDefault := false} := h (n,d) old
+  subst d
+  simp only [List.mapM_nil,pure_bind] at done
   obtain ⟨_,_,done⟩ := bind_ok done
   cases done
-  exact h (n,d) old
+  rfl
 
-theorem Admission.bound_noDefaults (empty : p.bindings = []) (done : bindBodies p mode {} memo = .ok bound) :
-    bound.methods.NoDefaults := by
+theorem Admission.bound_unbound (empty : p.bindings = []) (done : bindBodies p mode {} memo = .ok bound) :
+    bound.methods.Unbound := by
   unfold bindBodies at done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,providers,done⟩ := bind_ok done
@@ -71,19 +91,19 @@ theorem Admission.bound_noDefaults (empty : p.bindings = []) (done : bindBodies 
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨initial,linked,done⟩ := bind_ok done
-  have methods := Methods.link_noDefaults linked bindings
+  have methods := Methods.link_unbound linked bindings
   cases authored
   · simp only [pure_bind] at done
     cases done
     exact methods
   obtain ⟨_,converted,done⟩ := bind_ok done
   cases done
-  exact ExclusiveSlices.Authored.noDefaults methods converted
+  exact ExclusiveSlices.Authored.unbound methods converted
 
-theorem Admission.prepared_noDefaults (empty : p.bindings = []) (done : prepareBindings p mode {} memo excluded = .ok unit) :
-    unit.checked.methods.NoDefaults := by
+theorem Admission.prepared_unbound (empty : p.bindings = []) (done : prepareBindings p mode {} memo excluded = .ok unit) :
+    unit.checked.methods.Unbound := by
   obtain ⟨bound,read,done⟩ := bind_ok done
-  have table := bound_noDefaults empty read
+  have table := bound_unbound empty read
   obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
   cases done
   simpa only [Methods.inherit_methods,ByteLiterals.intern_methods] using table
@@ -95,9 +115,14 @@ theorem KeyLower.ConcreteImage.no_bindings (built : ConcreteImage.build p entry 
   cases built
   rfl
 
-theorem KeyLower.ConcreteImage.recheck_noDefaults (built : ConcreteImage.build p entry all requests = .ok image)
-    (hit : image.recheck = .ok out) : out.methods.NoDefaults := by
+theorem KeyLower.ConcreteImage.recheck_unbound (built : ConcreteImage.build p entry all requests = .ok image)
+    (hit : image.recheck = .ok out) : out.methods.Unbound := by
   obtain ⟨_,done,rfl⟩ := image.recheck_prepared hit
-  exact Admission.prepared_noDefaults (no_bindings built) done
+  exact Admission.prepared_unbound (no_bindings built) done
+
+theorem KeyLower.ConcreteImage.recheck_noDefaults (built : ConcreteImage.build p entry all requests = .ok image)
+    (hit : image.recheck = .ok out) : out.methods.NoDefaults :=
+  (image.recheck_unbound built hit).noDefaults
 
 end Vive.Core
+

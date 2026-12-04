@@ -1,16 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Progress.Physical
+import ViveProofs.Expressions.Progress.Inputs
 import Vive.Core.Reference.Provider.Determinism
 import ViveProofs.Divergence
 import ViveProofs.Divergence.Stuck
 
-/-! A prepared worker never reaches a blocked instruction when the
-    provider supplies typed responses. With single-valued replies,
-    absence of a completed invocation gives one infinite execution. -/
+/-! Under a functional provider, a serial invocation has exactly
+    one behavior. An infinite run rules out a finite result and
+    every blocked prefix. Their joint absence yields a run. -/
 namespace ViveProofs.Expressions.Progress
 open Vive.Core Reference Vive.Compiler.Correspondence
 open ViveProofs.Divergence (Diverges Configuration CanBlock)
-open FrameOccupancy.Composition (Inputs)
 
 def Complete (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (x : Configuration σ) :=
   ∃ result mem state, Provider.Execution p policy oracle x.frame x.stack x.memory x.host result mem state
@@ -57,18 +56,27 @@ theorem unending_iff {x : Configuration σ} (ready : ¬ CanBlock p policy oracle
         exact more ⟨_,_,_,.next move done⟩
     · exact (able (.stop (fun _ _ edge => exists_ ⟨_,_,edge⟩))).elim
 
-theorem unblocked {p : Checked} {oracle : Provider.Oracle σ}
-    (progress : ∀ {f ks m st}, Provider.Prefix p policy oracle q args mem host f ks m st →
-      ∃ x z, Provider.Step p policy oracle f ks m st x z) :
-    ¬ CanBlock p policy oracle (Machine.frame q args) [] mem host := by
-  have check {f ks m h} (blocked : CanBlock p policy oracle f ks m h) :
-      ¬Provider.Prefix p policy oracle q args mem host f ks m h := by
-    induction blocked with
-    | stop cannot =>
-      intro path
-      obtain ⟨_,_,step⟩ := progress path
-      exact cannot _ _ step
-    | next step _ rec => exact fun run => rec (run.next step)
-  exact fun stuck => check stuck .begin
+private theorem exclusive {oracle : Provider.Oracle σ} (fixed : Provider.Functional oracle)
+    (stuck : CanBlock g policy oracle f ks m x) : ¬Diverges g policy oracle ⟨f,ks,m,x⟩ := by
+  induction stuck with
+  | stop no =>
+    intro h
+    obtain ⟨_,s,_⟩ := h.tail
+    exact no _ _ s
+  | next first _ ih =>
+    intro h
+    obtain ⟨⟨f,ks,m,u⟩,s,r⟩ := h.tail
+    obtain ⟨same,rfl⟩ := unique (oracle := oracle) fixed first s
+    cases same
+    exact ih r
+
+theorem classified {s : Configuration σ} (fixed : Provider.Functional oracle) : Diverges g policy oracle s ↔
+    ¬Complete g policy oracle s ∧ ¬CanBlock g policy oracle s.frame s.stack s.memory s.host := by
+  constructor
+  · intro inf
+    have ok : ¬CanBlock g policy oracle s.frame s.stack s.memory s.host := fun h => exclusive (oracle := oracle) fixed h inf
+    exact ⟨(unending_iff (oracle := oracle) ok fixed).mp inf,ok⟩
+  · rintro ⟨no,yes⟩
+    exact (unending_iff (oracle := oracle) yes fixed).mpr no
 
 end ViveProofs.Expressions.Progress

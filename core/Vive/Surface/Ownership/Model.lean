@@ -100,7 +100,7 @@ def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except 
     nominally distinct declarations cannot acquire the same private Core identity. -/
 private def stamp (s : String) := s.replace "_" "_u" |>.replace "." "_d"
 
-private def suggestedCoreType (env : TypeEnv) : Ty → Option String
+def suggestedCoreType (env : TypeEnv) : Ty → Option String
   | .named n =>
     if env.isResource (.named n) then some (env.ownerTypes.getD n n)
     else if env.records.contains n && env.ownerCount (.named n) > 0 then some ("_surface_product_" ++ stamp n)

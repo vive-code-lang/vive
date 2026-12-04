@@ -8,7 +8,7 @@ import ViveProofs.Renderer.Views.Group.Projection
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Call (Site Route)
-variable {p : Checked} {texts : List String} {f g : Member p texts}
+variable {p : Checked} {texts : List String} {f : Member p texts} {g : Endpoint p}
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {yes no i : Nat}
 variable {s out : Reference.Slots} {m : Memory} {c dest : C.Views.Slots}
 variable (b : Bridge f g site xs ws yes no)
@@ -37,41 +37,43 @@ private theorem localSlot (bound : i < c.size) :
 
 variable (prep : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
 variable (keep : Transfers.Holds (Transfers.demands xs b.plan) (Transfers.enter s b.plan) out)
-variable (parent : Storage f.worker.vars.length m s c) (child : Storage g.worker.vars.length m out dest)
+variable (parent : FrameStore f.worker m s c) (child : Resident g.params.length g.vars m out dest)
 
 include prep keep parent child in
-private theorem resolution (inside : i < f.worker.vars.length) :
+private theorem resolution (sl : i < s.size) :
     let src := (restored s xs parents out)[i]?
     let tgt := (C.Views.Call.restore c dest b.routes)[i]?
-    (src = s[i]? ∧ tgt = c[i]?) ∨ ∃ (j : Nat), src = out[j]? ∧ tgt = dest[j]? ∧
-      (editable f.worker.vars i → editable g.worker.vars j) := by
-  have sl : i < s.size := by rwa [parent.width]
-  have cl : i < c.size := by rwa [parent.size]
+    (src = s[i]? ∧ tgt = c[i]?) ∨ ∃ (j : Nat), j < g.params.length ∧ src = out[j]? ∧ tgt = dest[j]? ∧
+      (editable f.worker.vars i → editable g.vars j) := by
   dsimp only
-  rw [localSlot b cl]
   cases found : b.routes.zipIdx.find? (pointer i) with
   | none =>
     have eq := b.layout.leave prep keep
     have none_ := absent b found
     unfold address at none_
     left
-    refine ⟨?_,(getElem?_pos c _ cl).symm⟩
-    rw [restored,←eq,Transfers.leave,Array.getElem?_ofFn,dif_pos sl,none_]
-    exact (getElem?_pos s _ sl).symm
+    constructor
+    · rw [restored,←eq,Transfers.leave,Array.getElem?_ofFn,dif_pos sl,none_]
+      exact (getElem?_pos s _ sl).symm
+    · by_cases cl : i < c.size
+      · rw [localSlot b cl,found,getElem?_pos c _ cl]
+      · simp [C.Views.Call.restore,cl,Array.getElem?_eq_none (Nat.le_of_not_gt cl)]
   | some pair =>
     right
     obtain ⟨r,j⟩ := pair
     have pos := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some found)
-    obtain ⟨a,src,eq,wr,_,_,_,mutual_,_⟩ := origin b pos
+    obtain ⟨a,src,eq,wr,idx,_,_,mutual_,_⟩ := origin b pos
     change r.slot = a.slot at eq
     change r.writes = a.writes at wr
     have link := List.find?_some found
     have dest_ : a.slot = i ∧ a.writes := by simpa [pointer,eq,wr] using link
-    have arg : j < g.worker.params.length := (size b) ▸ (List.getElem?_eq_some_iff.mp src).1
-    have inside' : j < g.worker.vars.length := by simp [C.Scalar.Worker.vars]; omega
-    have got : j < out.size := by rwa [child.width]
+    have cl : i < c.size := by rw [parent.size,← dest_.1]; exact idx
+    rw [localSlot b cl,found]
+    have arg : j < g.params.length := (size b) ▸ (List.getElem?_eq_some_iff.mp src).1
+    have inside' : j < g.vars.length := by simp [Endpoint.vars]; omega
+    have got := child.inside inside'
     have val : j < dest.size := by rwa [child.size]
-    refine ⟨j,?_,by simp [val,getElem!_pos dest j val],?_⟩
+    refine ⟨j,arg,?_,by simp [val,getElem!_pos dest j val],?_⟩
     · have returned := b.layout.resultAt prep keep src (by rwa [dest_.1])
       simpa [restored,dest_.1,dest_.2,got,getElem!_pos out j got] using returned
     · intro mode
@@ -79,22 +81,22 @@ private theorem resolution (inside : i < f.worker.vars.length) :
       simpa only [editable,C.Scalar.Worker.vars,List.getElem?_append_left arg] using valid
 
 include prep keep parent child in
-theorem regain (saved : Within (footprint f.worker.vars c) scope) (permitted : Within (footprint g.worker.vars dest) scope) :
+theorem regain (saved : Within (footprint f.worker.vars c) scope) (permitted : Within (footprint g.vars dest) scope) :
     let after := C.Views.Call.restore c dest b.routes
-    Storage f.worker.vars.length m (restored s xs parents out) after ∧ Within (footprint f.worker.vars after) scope := by
-  have source_size : (restored s xs parents out).size = f.worker.vars.length := by
-    simp [restored,restoreArgs_size,moveArgs_size,parent.width]
+    FrameStore f.worker m (restored s xs parents out) after ∧ Within (footprint f.worker.vars after) scope := by
+  have source_size : (restored s xs parents out).size = s.size := by
+    simp [restored,restoreArgs_size,moveArgs_size]
   have target_size : (C.Views.Call.restore c dest b.routes).size = f.worker.vars.length := by
     simp [C.Views.Call.restore,parent.size]
-  refine ⟨⟨source_size,target_size,?_⟩,?_⟩
-  · intro i v found
+  refine ⟨⟨by rw [source_size]; exact parent.width,target_size,?_⟩,?_⟩
+  · intro i v found need
     have inside := source_size ▸ (Array.getElem?_eq_some_iff.mp found).1
-    rcases resolution b prep keep parent child inside with ⟨a,d⟩ | ⟨_,a,d,_⟩
-    · rw [a] at found; rw [d]; exact parent.has found
-    · rw [a] at found; rw [d]; exact child.has found
+    rcases resolution b prep keep parent child inside with ⟨a,d⟩ | ⟨_,param,a,d,_⟩
+    · rw [a] at found; rw [d]; exact parent.paired found need
+    · rw [a] at found; rw [d]; exact child.has found (.inl param)
   · rintro r k ⟨i,v,mode,hit,present⟩
-    have inside := target_size ▸ (Array.getElem?_eq_some_iff.mp hit).1
-    rcases resolution b prep keep parent child inside with ⟨_,d⟩ | ⟨j,_,d,valid⟩
+    have inside := parent.inside (target_size ▸ (Array.getElem?_eq_some_iff.mp hit).1)
+    rcases resolution b prep keep parent child inside with ⟨_,d⟩ | ⟨j,_,_,d,valid⟩
     · exact saved _ _ ⟨i,v,mode,d.symm.trans hit,present⟩
     · exact permitted _ _ ⟨j,v,valid mode,d.symm.trans hit,present⟩
 

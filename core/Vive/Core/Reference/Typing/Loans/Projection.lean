@@ -8,7 +8,7 @@ open Typing
 open FrameOccupancy.Composition (Projection source_slot place_read resident_read)
 variable {s : Slots} {i j : Nat} {v : Value}
 
-private theorem written_value (held : (s.set! i (some v))[i]! = some x) : v = x := by
+theorem written_value (held : (s.set! i (some v))[i]! = some x) : v = x := by
   by_cases inside : i < s.size
   · simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside] using held
   simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside,getElem!_neg] at held
@@ -41,10 +41,10 @@ private theorem tag (read : variantAt s j true = .ok (active,payload)) :
     | split at done
     | contradiction
 
-private def openRef (s : Slots) (p : Nat × Value) := s.set! p.1 (some (.reference p.2))
+def putField (wrap : Value → Value) (s : Slots) (p : Nat × Value) := s.set! p.1 (some (wrap p.2))
 
-private theorem opened {fields : List (Nat × Value)} (held : (fields.foldl openRef s)[i]! = some v) :
-    s[i]! = some v ∨ ∃ u, (i,u) ∈ fields ∧ v = .reference u := by
+theorem opened (wrap : Value → Value) {fields : List (Nat × Value)} (held : (fields.foldl (putField wrap) s)[i]! = some v) :
+    s[i]! = some v ∨ ∃ u, (i,u) ∈ fields ∧ v = wrap u := by
   induction fields generalizing s with
   | nil => exact .inl held
   | cons x xs ih =>
@@ -64,7 +64,7 @@ private theorem payload (ran : runOp policy s mem (.caseOf j code ids true) = .o
   · rw [empty] at held
     contradiction
   obtain ⟨code,source⟩ := tag read
-  obtain old | ⟨u,member,rfl⟩ := opened (fields:=ids.zip fields) held
+  obtain old | ⟨u,member,rfl⟩ := opened Value.reference (fields:=ids.zip fields) held
   · change s[i]! = some v at old
     rw [empty] at old
     contradiction
@@ -112,11 +112,11 @@ theorem Links.primitive [Resources] (links : Links g f s) (rule : Rule g f op) (
   by_cases issue : Issues op i
   · obtain ⟨j,path,made⟩ := direct.makes kind issue
     have empty : s[i]! = none := by
-      have no := frame.presence (b:=false) (rule.creation direct kind issue).2
+      have no := frame.presence (b:=false) (rule.creation direct.independent kind issue).2
       simpa using no
     have from_ := ((rule.reads.2.1 _ issue.port).2 rfl _ (Option.mem_toList.mpr made.source)).1
     exact links.publish (src := .exact j path) kept (made.retained rule direct ran) (made.derived rule empty ran status) from_
-      (made.published rule direct kind issue ne) kind ne
-  exact links.inherited rule direct ran issue kind ne
+      (rule.published direct.independent kind issue made.source ne) kind ne
+  exact links.inherited rule direct.independent ran issue kind ne
 
 end Vive.Core.Reference.Typed.Loans

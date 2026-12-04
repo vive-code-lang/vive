@@ -52,32 +52,63 @@ private theorem resolved (ok : Ownership.Signatures.resolved m = .ok out) : Same
   cases Except.ok.inj eq
   exact ⟨rfl,rfl,rfl⟩
 
-def Admits (units : Array (String × ParsedModule)) (externals exports : Names) (out : CheckedModule) :=
-  ∃ env raw checked, Elaboration.checkPrepared units env externals exports = .ok raw ∧
+def Starts (units : Array (String × ParsedModule)) (imports : TypeEnv) (provider : Option Provider.Catalog)
+    (ext : Names) (params : Array (String × String × Array ParamDecl)) (e : TypeEnv) :=
+  ∃ headers env plans, Elaboration.environment units imports = .ok headers ∧
+    Provider.prepareModule units headers provider ext = .ok (env,plans) ∧ Ownership.Signatures.imported env params = .ok e
+
+def AdmitsFrom (units : Array (String × ParsedModule)) (externals exports : Names) (env : TypeEnv) (out : CheckedModule) :=
+  ∃ raw checked, Elaboration.checkPrepared units env externals exports = .ok raw ∧
     check raw exports = .ok checked ∧ Concurrency.validate checked = .ok () ∧ Same checked out
 
-theorem pipeline (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
-    Admits units ext pub p.checked := by
+def Admits (units : Array (String × ParsedModule)) (externals exports : Names) (out : CheckedModule) :=
+  ∃ env, AdmitsFrom units externals exports env out
+
+/-- The individual checks and the source of the final type environment. -/
+structure Phases (units : Array (String × ParsedModule)) (ext pub : Names) (env : TypeEnv)
+    (raw marked out : CheckedModule) : Prop where
+  prepared : Elaboration.checkPrepared units env ext pub = .ok raw
+  checked : check raw pub = .ok marked
+  workers : Concurrency.validate marked = .ok ()
+  same : Same marked out
+  owners : out = marked ∨ ∃ m, Ownership.Signatures.resolved marked = .ok m ∧ out.types = m.types
+
+theorem Phases.admits (h : Phases units ext pub env raw marked out) : AdmitsFrom units ext pub env out :=
+  ⟨raw,marked,h.prepared,h.checked,h.workers,h.same⟩
+
+theorem pipeline_phases (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
+    ∃ e raw marked, Starts units imports provider ext params e ∧ Phases units ext pub e raw marked p.checked := by
   unfold Pipeline.checkUnits at ok
-  obtain ⟨headers,_,ok⟩ := bind_ok ok
+  obtain ⟨headers,start,ok⟩ := bind_ok ok
   have ok := guarded ok
-  obtain ⟨⟨env,providers⟩,_,ok⟩ := bind_ok ok
-  obtain ⟨e,_,ok⟩ := bind_ok ok
+  obtain ⟨⟨env,providers⟩,loaded,ok⟩ := bind_ok ok
+  obtain ⟨e,anns,ok⟩ := bind_ok ok
   obtain ⟨raw,made,ok⟩ := bind_ok ok
   obtain ⟨after,done,ok⟩ := bind_ok ok
   obtain ⟨_,validation,ok⟩ := bind_ok ok
-  refine ⟨e,raw,after,made,done,validation,?_⟩
+  refine ⟨e,raw,after,⟨headers,env,providers,start,loaded,anns⟩,?_⟩
   dsimp only at ok
   split at ok
   · obtain ⟨state,res,ok⟩ := bind_ok ok
     obtain ⟨_,_,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
+    refine ⟨made,done,validation,?_,.inr ⟨_,res,rfl⟩⟩
     apply (resolved res).trans
     refine ⟨rfl,?_,rfl⟩
     simp only [Array.map_map]
     rfl
   · cases Except.ok.inj ok
-    exact Same.refl after
+    exact ⟨made,done,validation,Same.refl after,.inl rfl⟩
+
+theorem pipeline_reads (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
+    ∃ e, Starts units imports provider ext params e ∧ AdmitsFrom units ext pub e p.checked := by
+  obtain ⟨env,_,_,start,phases⟩ := pipeline_phases ok
+  exact ⟨env,start,phases.admits⟩
+
+theorem pipeline (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
+    Admits units ext pub p.checked := by
+  obtain ⟨env,_,rest⟩ := pipeline_reads ok
+  exact ⟨env,rest⟩
 
 /-- For each final function there is an original checked body with the
     same declaration and calls. The reported effect is the exact one

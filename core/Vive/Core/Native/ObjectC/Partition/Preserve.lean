@@ -17,8 +17,8 @@ private theorem kept (raw : Machine.Change c idx given t) (different : idx ≠ s
   | same => rfl
   | set _ => exact Array.getElem?_setIfInBounds_ne (fun eq => different (congrArg some eq))
 
-theorem carry (prev : Ready ctx (phase p pc) s c) (move_ : retains ctx p pc (.step op y n))
-    (ran : runOp policy s m op = .ok result) (change : Machine.Change c (Machine.writesSlot op) g t) :
+theorem carryWith (prev : Ready ctx (phase p pc) s c) (move_ : retains ctx p pc (.step op y n))
+    (ran : runOp policy s m op = .ok result) (home : ∀ row, phase p pc = some row → stable row op → t[row.owner]? = c[row.owner]?) :
     Ready ctx (phase p (if result.ok then y else n)) result.slots t := by
   obtain ⟨suffix_,unchanged,next⟩ := move_
   rw [next]
@@ -31,9 +31,14 @@ theorem carry (prev : Ready ctx (phase p pc) s c) (move_ : retains ctx p pc (.st
     rw [whose] at unchanged
     have same : stable row op := unchanged
     refine ⟨form,by rw [keeps ran same.1]; exact none,
-      data,values,by rw [kept change same.2]; exact slot,size,packed,fields.1,?_⟩
+      data,values,by rw [home row whose same]; exact slot,size,packed,fields.1,?_⟩
     intro j i pos
     rw [keeps ran (suffix_ _ (form.hidden _ (List.mem_of_getElem? pos)))]
     exact fields.2 _ _ pos
+
+theorem carry (prev : Ready ctx (phase p pc) s c) (move_ : retains ctx p pc (.step op y n))
+    (ran : runOp policy s m op = .ok result) (change : Machine.Change c (Machine.writesSlot op) g t) :
+    Ready ctx (phase p (if result.ok then y else n)) result.slots t :=
+  carryWith prev move_ ran (fun _ _ same => kept change same.2)
 
 end Vive.Core.Native.ObjectC.Partition

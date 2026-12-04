@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import Vive.Source.Module
+import Vive.Compiler.Load
 import ViveProofs.Cost.Inlining.Rebuild
 
 /-! All 128 frames, 256 by-value slots, and 8192 input rows fit exactly.
@@ -24,3 +24,18 @@ run_cmd
   let [frame] := product.declarations.toList | throwError "expected a single expanded frame"
   unless frame.body.size == ViveProofs.Cost.Inlining.maxRows && (Surface.Export.splitLocals frame).1.length == 4 do
     throwError "unexpected size of the expanded frame"
+
+-- The public name takes precedence over a private worker with the
+-- same spelling. Calls must still reach the worker after numbering.
+run_cmd
+  let text := "proc main in - ok = err =\n  call surface_export ?\n  return ok\nend\n" ++
+    "proc surface_export in - ok = err =\n  return ok\nend"
+  let input ← IO.ofExcept (Source.parse text)
+  let product ← IO.ofExcept (Surface.Export.produce {
+    entry := "main", procedures := input.declarations, authored := some (.ofList ["main"]),
+    imported := .ofList ["surface_fn_1"]})
+  let [root,worker] := product.declarations.toList | throwError "expected the public entry and its worker"
+  unless Surface.Export.nameOf root == "surface_export" && Surface.Export.nameOf worker == "surface_fn_2" &&
+      Surface.Export.callsOf root == #[Surface.Export.nameOf worker] do
+    throwError "the public entry lost its private callee"
+  discard <| IO.ofExcept (Compiler.fromSource product.text)

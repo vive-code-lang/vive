@@ -39,15 +39,16 @@ private theorem accepted (plan : Plan p names) (v : Confluence.Known p names a) 
   | independent ok _ => exact v.accepts ok
   | partitioned ok _ _ _ => exact Confluence.accepts.mono (v.accepts ok) (fun _ _ => Interference.bounded.supported)
 
+theorem available : ∃ t w k, (boot c d cfg policy xs m h).run ticks vote = .ok (t,w,k) := by
+  obtain ⟨answers,accepts_⟩ := Runnable.localProviders (driver := d) (names := c.scope.frame.names) c.closed
+  exact Runnable.Throughout.run (Runnable.ordinary c.scope c.runnable typed answers accepts_) ticks
+
 /-- The ordinary worker certificate admits every launch stream.
     Here progress and the projected shape use only slot typing. -/
 theorem monitor : (boot c d cfg policy xs m h).Model := by
-  obtain ⟨answers,accepts_⟩ := Runnable.localProviders (driver := d) (names := c.scope.frame.names) c.closed
   refine ⟨c.closed,?_,?_⟩
   · intro ticks b
-    have valid := Runnable.ordinary (cfg := cfg) (policy := policy) (mem := m) (host := h)
-      (admit := timed b) c.scope c.runnable typed answers accepts_
-    obtain ⟨t,w,k,run⟩ := Runnable.Throughout.run valid ticks
+    obtain ⟨t,w,k,run⟩ := available (d := d) (cfg := cfg) (policy := policy) (h := h) (m := m) (ticks := ticks) (vote := timed b) c typed
     exact ⟨t,(w,k),run⟩
   · intro t s seen_
     obtain ⟨clean,actives⟩ := Interference.known (visits c typed seen_)

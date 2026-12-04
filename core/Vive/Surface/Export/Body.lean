@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.CallPlan
+import Vive.Surface.NameSupply
 import Vive.Surface.Pass.Recursion
 import Vive.Identifier
 import Vive.Source.Targets
@@ -91,11 +92,7 @@ abbrev Build := Pass State
 
 def fresh (kind : String) : Build String := do
   let s ← get
-  let mut i := s.serial
-  let mut name := s!"_inl_{kind}{i}"
-  while s.occupied.contains name do
-    i := i+1
-    name := s!"_inl_{kind}{i}"
+  let (i,name) := NameSupply.first s.occupied.contains ("_inl_" ++ kind) s.serial
   set {s with serial := i+1,occupied := s.occupied.insert name}
   return name
 

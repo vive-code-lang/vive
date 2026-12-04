@@ -5,7 +5,7 @@ namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
 open C.Objects.Group (enter leave)
 variable {p : Checked} {u : C.TranslationUnit} {im : Image p root sym u}
-variable {f g : Member p u} {site : C.Objects.Group.Invocation} {xs : List Nat} {y n pc : Nat}
+variable {f g : Member p u} {site : C.Objects.Group.Invocation} {xs : List Nat} {ws : List CallWindow} {y n pc : Nat}
 variable (typed : Core.Typing.WellTyped p root notes)
 
 private theorem ordinary (g : Member p u) : g.proc.decl.nativeLeaf.isSome = false := by
@@ -15,25 +15,40 @@ private theorem ordinary (g : Member p u) : g.proc.decl.nativeLeaf.isSome = fals
 private theorem find (g : Member p u) : Machine.findProc p g.key.1 = .ok g.proc := by rw [Machine.findProc,g.found]
 
 include typed in
-theorem call (e : Edge f g (alignments im.all) site xs y n) (ins : invocation e pc) (safe : e.permits pc) (known : g ∈ im.all)
+theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation e pc) (safe : e.permits pc) (known : g ∈ im.all)
     (cur : Current im notes policy base m f init pc s c ls) (prev : Stack im notes policy base m f init ks ls) :
     ∃ src tgt, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
       C.Objects.Group.invoke id (C.Objects.Machine.parse u) f.worker c m.regions ls site g.worker.signed = some tgt ∧ Together im notes policy base src tgt := by
   unfold invocation at ins
-  obtain ⟨parents,open_⟩ := e.opened (s := s)
+  have ready := Renderer.Views.Group.windows typed cur.typed ins
+  rcases preflight e cur.store ready with ⟨reject,no⟩ | ⟨accept,valid,parents,open_⟩
+  · cases ws with
+    | nil => cases no
+    | cons w ws =>
+      have frozen := cur.frozen.extend (safe.2.1 false)
+      have fields := cur.fields
+      obtain ⟨init,next⟩ := safe.2.2
+      have keep : ObjectC.Partition.phase f.aliases pc = ObjectC.Partition.phase f.aliases n := init.trans (next false).symm
+      rw [keep] at fields
+      let parent : Current im notes policy base m f _ n s c ls :=
+        ⟨cur.member,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,cur.store,frozen,fields⟩
+      refine ⟨_,_,?_,?_,.active parent prev⟩
+      · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
+      · simp [C.Objects.Group.invoke,reject,e.refused]
   have input := cur.typed.arguments typed (concrete im) ins open_ (source g)
-  obtain ⟨args,given,store,frozen⟩ := gather e input cur.store cur.frozen
+  obtain ⟨args,given,store,frozen⟩ := gather e input ready valid cur.store cur.frozen
   let target := C.Objects.Machine.inherit args ++ Array.replicate g.worker.worker.locals.length none
   have fresh : Current im notes policy base m g (child e s) 0 (child e s) target (saved e c :: ls) :=
     ⟨known,.enter typed (.call cur.typed.position.reached ins g.found g.body) input,.entry,frame g store,frozen.bind,freshFields g store⟩
   refine ⟨_,_,?_,?_,.active fresh (.push e ins safe cur open_ prev)⟩
   · simp [Machine.advance,ins,open_,find,ordinary,Machine.frame,pure,Except.pure,bind,Except.bind,child,parent]
-  · simp [enter,C.Objects.Group.invoke,e.called,g.parsed,e.routes,given,C.Objects.Machine.initial,g.layout.1,target,saved]
+  · unfold Edge.destinations at given
+    simp [enter,C.Objects.Group.invoke,accept,e.called,g.parsed,e.routes,given,C.Objects.Machine.initial,g.layout.1,target,saved,Edge.destinations]
 
 include typed in
-private theorem resume (e : Edge f g (alignments im.all) site xs y n) (ins : invocation e pc) (safe : e.permits pc)
+private theorem resume (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation e pc) (safe : e.permits pc)
     (before : Current im notes policy base m f init pc s c ls)
-    (open_ : prepareCall s xs [] = .ok (some (Transfers.enter s e.plan,parents)))
+    (open_ : prepareCall s xs ws = .ok (some (Transfers.enter s e.plan,parents)))
     (earlier : Stack im notes policy base m f init ks ls)
     (cur : Current im notes policy base m g (child e s) ret out values (saved e c :: ls)) (point : g.proc.code[ret]? = some (.ret ok)) :
     ∃ next, Machine.advance p policy ⟨g.proc,ret,out⟩ (parent e pc s parents :: ks) m = .ok next ∧
@@ -45,7 +60,7 @@ private theorem resume (e : Edge f g (alignments im.all) site xs y n) (ins : inv
   have st := regain e open_ (e.retains cur.history) before.store cur.store
   let locals := restoreArgs (moveArgs s xs) xs (restoreParents parents out)
   have cont : Current im notes policy base m f init (if ok then y else n) locals
-      (C.Objects.Group.restore c values (e.plan.map route)) ls :=
+      (C.Objects.Group.restore c values (e.destinations)) ls :=
     ⟨before.member,act,hist,st,regainPointers e before.frozen cur.frozen safe ok,
       regainFields e open_ (e.retains cur.history) before.store before.fields safe ok⟩
   have at_ : site.exit ok = C.label (if ok then y else n) := by cases ok <;> first | exact e.failure | exact e.success

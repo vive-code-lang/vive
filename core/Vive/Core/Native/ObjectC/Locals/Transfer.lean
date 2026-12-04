@@ -27,11 +27,11 @@ private theorem loaned (dst : ctx.kind i = .reference sh) (st : Match ctx base m
   refine ⟨st.updated in_ ?_,keep item.origin dst (by rw [st.size]; exact in_),.set rfl⟩
   rw [dst]; exact .loan item.extent item.fields
 
-private theorem selected (xs : List Value) (h : readFields (.record xs) [i] = .ok v) : xs[i]? = some v := by
+theorem selected (xs : List Value) (h : readFields (.record xs) [i] = .ok v) : xs[i]? = some v := by
   cases loc : xs[i]? <;> simp [readFields,loc] at h
   exact congrArg some (Except.ok.inj h)
 
-private theorem card (im : Machine.Packed d (.array n t) off val) : ∃ vs, val = .record vs ∧ vs.length = n := by
+theorem card (im : Machine.Packed d (.array n t) off val) : ∃ vs, val = .record vs ∧ vs.length = n := by
   cases im with
   | fields _ len _ => exact ⟨_,rfl,by simpa [ObjectCodec.parts] using len⟩
 
@@ -41,7 +41,14 @@ private theorem logical (read : readArg s idx = .ok j) (live : liveAt s src.slot
   cases h : vs[j.toNat]? <;> cases p : src.indirect <;>
     simp [runOp,read,live,wrapped,p,h,bind,Except.bind,pure,Except.pure]
 
-private theorem numeric : Machine.introduced none i (C.Objects.Locals.copy k p w) := by cases k <;> trivial
+theorem numeric : Machine.introduced none i (C.Objects.Locals.copy k p w) := by cases k <;> trivial
+
+private theorem readExpr (from_ : reads expr = some (slot,place)) :
+    scalarResult s expr = scalarResult s (.project slot place) := by
+  cases expr <;> cases from_
+  · simp [scalarResult,readPlace,plain,readRoot,readFields,bind,Except.bind,pure,Except.pure]
+    cases liveAt s _ <;> rfl
+  · rfl
 
 theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (rule : Rule ctx op y n b)
     (ran : runOp policy s m op = .ok out) : Follows ctx base m c outer pins op b out y n := by
@@ -75,7 +82,8 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
     have bound := form.form.2.2.1
     refine ⟨_,rfl,?_,st.updated bound ok,silent rfl,.set trivial⟩
     simp [Block.eval,C.Objects.Locals.write,assemble_,st.size,bound]
-  | copy spec dst bound =>
+  | copy source spec dst bound =>
+    simp only [runOp,readExpr source] at ran
     obtain ⟨_,got,_⟩ := Result.bind_ok ran
     obtain ⟨_,h,_⟩ := Result.bind_ok got
     obtain ⟨_,live⟩ := present h

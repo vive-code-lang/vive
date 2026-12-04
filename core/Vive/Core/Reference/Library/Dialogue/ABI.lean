@@ -72,7 +72,7 @@ def Declared (p : Checked) (name : Target) (r : Replies) :=
 
 instance : Decidable (Declared p name r) := by unfold Declared; infer_instance
 
-private theorem Declared.found (h : Declared p port r) :
+theorem Declared.found (h : Declared p port r) :
     ∃ symbol name callee, port = .external symbol ∧ findProc p name = .ok callee ∧
       callee.decl.nativeLeaf = some (.external symbol) ∧ abi callee.decl = r := by
   obtain ⟨q,_,hit⟩ := h
