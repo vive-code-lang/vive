@@ -17,6 +17,7 @@ import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Checked
+import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -444,6 +445,17 @@ and ordered, typed field projections. The call either has a safe isolation
 verdict or every event in its inferred flow matches a permit with the
 same effect and input, at the named field path or a descendant. The
 claim concerns the checker’s inferred effects.
+
+`Policy.Children.project_iff` specifies the ordered permits given
+to a lowered exclusive-child worker. A selector for a declared
+child stays scoped to that child. The shared owner and bounds
+are distinct inputs excluded from the projected permits by
+`Projection.hidden`. `Children.lowerLine` identifies the rewritten
+invocation and its retained grants and continuation. `Sent.selected`
+proves each projected permit selects the same actual operand and
+declared formal across the shift. `Children.frames` gives that
+formal correspondence for every lowered worker. `Children.provider`
+proves no native leaf has an exclusive child in an accepted lowering.
 
 `Policy.Transport.checked` recovers the actual body-checking input
 after declaration binding. Every ordinary worker there has a
