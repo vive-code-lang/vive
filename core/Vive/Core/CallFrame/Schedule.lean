@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Preservation.Queue
+import Vive.Core.CallFrame.Queue
+import Vive.Core.CallFrame.Checks
 
-/-! The solver’s fresh parent index schedules every invalidated preservation claim before its final scan. -/
-namespace ViveProofs.Cost.Preservation
-
-open Vive.Core CallFrame
+/-! The generated parent index schedules every invalidated preservation claim before its queue empties. -/
+namespace Vive.Core.CallFrame.Scheduling
 
 /-- Each surviving claim is either pending or currently valid. The
     reverse index must requeue it if a later removal invalidates it. -/
@@ -67,4 +66,16 @@ theorem Scheduled.drop (ok : Scheduled lookup work plan (k :: rest,queued)) :
   have other : k ≠ j := fun eq => missing (by rwa [eq])
   exact Std.HashSet.mem_erase.mpr ⟨by simp [other],has⟩
 
-end ViveProofs.Cost.Preservation
+theorem Scheduled.closed (ok : Scheduled lookup work plan (todo,queued)) :
+    CallFrame.closed lookup (drain lookup (parents lookup work) plan todo queued) := by
+  fun_induction drain lookup (parents lookup work) plan todo queued
+  · rw [drain]
+    simpa [CallFrame.closed,List.all_eq_true,List.find?_eq_none] using ok.finish
+  · rename_i bad _ ih
+    rw [drain,dif_pos bad]
+    exact ih ok.drop
+  · rename_i valid ih
+    rw [drain,dif_neg valid]
+    exact ih (ok.keep valid)
+
+end Vive.Core.CallFrame.Scheduling

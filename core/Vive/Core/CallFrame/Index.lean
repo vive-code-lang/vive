@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Preservation
+import Vive.Core.CallFrame.Model
 
 /-! The reverse index of the preservation solver records each forwarding occurrence, in reverse discovery order. -/
-namespace ViveProofs.Cost.Preservation
-
-open Vive.Core CallFrame
+namespace Vive.Core.CallFrame.Scheduling
 
 abbrev Edge := Formal × Formal
 
@@ -60,4 +58,4 @@ theorem parents_eq (lookup : Bodies) (work : List Formal) (child : Formal) :
 theorem parent_iff : p ∈ (parents lookup work).getD c [] ↔ p ∈ work ∧ c ∈ children lookup p := by
   simp only [parents_eq,List.mem_reverse,incoming_iff,link_iff]
 
-end ViveProofs.Cost.Preservation
+end Vive.Core.CallFrame.Scheduling
