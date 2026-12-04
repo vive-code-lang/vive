@@ -36,18 +36,20 @@ theorem Store.original (w : Store) :
   refine ⟨w.toResidentSource.targetAt,w.written,?_⟩
   rw [PlacePath.lengths,←w.written,List.length_map]
 
-namespace Views
-structure Query where
+structure PathRead where
   path : PlacePath
   names : Names
   coords : List Windows.Coordinate
   written : coords.map Windows.Coordinate.expr = path.coordinates
   output : String
   ready : String
+  first : String
 
-def Query.receiver (w : Query) := w.names.place w.path.receiver
-def Query.selectors (w : Query) := w.coords.zip w.path.selectors
-end Views
+def PathRead.receiver (w : PathRead) := w.names.place w.path.receiver
+def PathRead.selectors (w : PathRead) := w.coords.zip w.path.selectors
+
+abbrev Views.Query := PathRead
+abbrev Residents.Query := PathRead
 
 end Indexed
 end Vive.Compiler.Correspondence.Framed

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Joint
+import Vive.Compiler.Correspondence.PostedActions
 import Vive.Compiler.Correspondence.Framed.Indexed.Progress
 import Vive.Compiler.Correspondence.Framed.Indexed.Views.Backing
 import Vive.Core.Reference.ObjectCodec.Observed
@@ -59,36 +59,23 @@ theorem Link.previous (link : Link p worker.proc first last src dst idx pr)
     (types : Typed p.graph policy oracle root) (stack : Stack p.graph policy oracle root worker ks)
     (active : Joint p policy oracle worker now pc slots events m h) (lo : first < now) (hi : now ≤ last) :
     MaterializedAt p policy oracle worker first src dst idx pr ⟨pc,slots,events,m,h⟩ := by
-  obtain ⟨yes,no,site,outside⟩ := link.site
-  induction active with
-  | first => omega
-  | @jump i priorPC priorSlots log before state dest end_ prior fetch source pair at_ ih =>
-    obtain ⟨base,le⟩ := link.order.previous source lo hi
-    by_cases start : i = first
-    · subst i
-      obtain ⟨_,_,_,eq,_⟩ := pair (Nat.ne_of_lt lo) _ _ _ site
-      simp [fetch] at eq
-    · exact ih (by omega) (by omega)
-  | @act i priorPC priorSlots log before state op y n event ok out after host end_ prior fetch ran effect source pair at_ ih =>
-    obtain ⟨base,le⟩ := link.order.previous source lo hi
-    by_cases start : i = first
-    · subst i
-      have moved := Nat.ne_of_lt lo
-      have choice := source.chose rfl moved site
-      rw [ran.status] at choice
-      have accepted : ok = true := by cases ok <;> simp_all; omega
-      obtain ⟨_,_,_,eq,match_⟩ := pair moved _ _ _ site
-      cases Option.some.inj (eq.symm.trans fetch)
-      obtain ⟨_,rfl,homes⟩ := Frame.Homes.projection match_
-      have cur := (types.current stack prior.active).view
-      have read := Frame.Homes.same_read homes (Frame.Homes.knowledge
-        (prior.active.actual.size.symm.trans cur.backed.width) prior.active.actual.visit)
-      obtain ⟨v,k,row,carrier,index,form,region,val,child,rfl⟩ := observed cur fetch link.width ran effect accepted
-      exact ⟨⟨priorPC,priorSlots,log,_,state⟩,v,k,row,prior,Visit.Before.one effect,
-        ⟨carrier,read.trans index,form,region,val⟩,child,region,rfl⟩
-    · obtain ⟨old,v,k,row,seen,prefix_,got,child,same⟩ := ih (by omega) (by omega)
-      have raw := link.preserved.preserves prior.reached (by omega) (by omega) fetch
-      obtain ⟨saved,memory⟩ := transmission raw ran effect same.valid
-      exact ⟨old,v,k,row,seen,prefix_.trans (Visit.Before.one effect),got,saved.trans child,memory.valid,memory.same.trans same.same⟩
+  obtain ⟨y,n,site,outside⟩ := link.site
+  obtain ⟨a,issued,rest⟩ := active.previous link.order site lo hi
+  obtain ⟨arg,eq,homes⟩ := Frame.Homes.projection issued.match_
+  have fetch := issued.step
+  have ran := issued.ran
+  rw [eq] at fetch ran
+  have prior := issued.here.active
+  have cur := (types.current stack prior).view
+  have read := Frame.Homes.same_read homes (Frame.Homes.knowledge (prior.actual.size.symm.trans cur.backed.width) prior.actual.visit)
+  obtain ⟨v,k,row,carrier,index,form,region,val,child,same⟩ := observed cur fetch link.width ran issued.effect (issued.accepted outside)
+  refine ⟨a.prior,v,k,row,issued.here,rest.before issued,⟨carrier,read.trans index,form,region,val⟩,?_⟩
+  let prop (s : Slots) (n : Memory) := readByteView s dst = .ok (projection pr v k.toNat) ∧
+    Backing.Unchanged a.prior.mem n (scale v pr.parent.layout.size)
+  have started : prop a.slots a.mem := by rw [same]; exact ⟨child,region,rfl⟩
+  refine rest.carries link.preserved prop started ?_
+  intro _ _ _ _ _ _ _ _ _ permitted step effect hold
+  obtain ⟨child,memory⟩ := transmission permitted step effect hold.2.valid
+  exact ⟨child.trans hold.1,memory.valid,memory.same.trans hold.2.same⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Views
