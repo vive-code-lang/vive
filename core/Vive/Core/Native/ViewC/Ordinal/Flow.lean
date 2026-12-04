@@ -32,8 +32,14 @@ structure Audit (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedul
   rows : Marks
   valid : closed q head members l rows
 
+def Window.displacement (w : Window) (position : Lane) := (position.first.offset - w.position.first.offset).toNat
+
+def Window.includes (w : Window) (width : Nat) (position : Lane) :=
+  let displacement := w.displacement position
+  displacement + width ≤ w.span.width && position == w.position.add (.constant displacement)
+
 def matches_ (f : Frame) (a : Optimizer.Access) (w : Window) :=
-  a.width ≤ w.span.width && f.lookup (.size a.owner) == some ⟨w.extent,0⟩ && read f a.index == some w.position
+  f.lookup (.size a.owner) == some ⟨w.extent,0⟩ && (read f a.index).any (w.includes a.width)
 
 def Audit.covers {l : Schedule} (check : Audit q head members l) (pc : Nat) (a : Optimizer.Access) :=
   let row := check.rows.getD pc {}

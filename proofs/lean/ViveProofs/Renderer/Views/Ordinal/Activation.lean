@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Ordinal.Operands
+import ViveProofs.Renderer.Views.Ordinal.Reserve
 import ViveProofs.Renderer.Views.Preheader.Admission
 
 /-! Admission binds the source operands at the exact dispatch
@@ -49,6 +49,11 @@ theorem admitted {d : C.Views.Preheader.Dispatch} (ready : Ready f pc d.toGuard)
   obtain ⟨a,b,nz⟩ := inputs ready
   obtain ⟨x,u,start⟩ := observe typed cur (counts:=none) a first
   obtain ⟨y,v,stop⟩ := observe typed cur (counts:=none) b last
-  exact ⟨x,y,k,start,stop,count_exact u v nz entered.measured,fun _ h => window typed cur ready entered h⟩
+  have count := count_exact u v nz entered.measured
+  refine ⟨x,y,k,start,stop,count,?_⟩
+  intro w h
+  rcases List.mem_append.mp h with h | h
+  · exact window typed cur ready entered h
+  · exact reserved typed cur ready entered last start stop count h
 
 end ViveProofs.Renderer.Views.Ordinal
