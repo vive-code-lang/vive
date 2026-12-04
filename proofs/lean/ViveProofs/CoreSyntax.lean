@@ -351,6 +351,14 @@ channel requests, including bounded decimal words and recursive view
 programs. `StorageOp.Inclusion.resolved_on` accepts an operand scope
 whose selected names are complete places, including field projections.
 
+`StorageOp.Prepared.stages` recovers the actual intermediate declaration
+and code from successful ordinary body resolution. `Stages.context`
+transports names through dispatch, variant matching, private captures,
+literal pooling, projections, calls and label relocation. `Stages.worker`
+derives C0 syntax for every direct text row in the resulting prepared
+body whose words are individually source-spellable, before propagation
+is rewritten. Literal tables and prebound calls carry separate witnesses.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
