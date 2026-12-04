@@ -109,7 +109,7 @@ private theorem decidedWith {bounds : ScalarC.Workers.Bounds q} (correct : Accur
 
 theorem scalarAtom (h : ScalarWith rows q pc vars (.step op y n) b) : atom op := by
   cases h with
-  | known | compared | copied => rfl
+  | known | compared | copied | moved => rfl
   | assigned w _ _ _ _ =>
     rw [←w.same]
     cases w.formula <;> rfl
@@ -158,6 +158,17 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     have fit := fitting correct perm (history.op site ran) (stored (state.width.symm ▸ number_bound bind_) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact assignedWithin state bind_ fit (converted term)
+  | @moved yes dst target src val no plan perm bind_ value_ ty =>
+    obtain ⟨x,read⟩ := readWordUse typed here site (role := .take) (by operand_facts at ⊢) rfl ty
+    obtain ⟨v,live,eq⟩ := Result.bind_ok read
+    cases v <;> cases eq
+    have trace := history.op site ran
+    simp [runOp,live,bind,Except.bind,pure,Except.pure] at ran
+    cases ran
+    have cleared := state.clear src
+    have fit := fitting correct perm trace (stored (cleared.width.symm ▸ number_bound bind_) x)
+    obtain ⟨_,term,_⟩ := present state norm value_ read
+    exact assignedWithin cleared bind_ fit (converted term)
   | assigned w plan permits expr bind_ =>
     obtain ⟨dst,form,rfl⟩ := w
     obtain ⟨n,got⟩ := Words.formula_reads_of (formulaReadable typed here form site)

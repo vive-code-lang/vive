@@ -12,18 +12,18 @@ open C.Resources (Shape Registry)
 
 structure Destructor (r : Registry) (l : Native.Lowering) (ty : Ty) where
   selected : ty ∈ l.layout.types
-  declaration : C.Resources.Layout
-  parsed : r.types.lookup (l.layout.ctype ty) = some declaration
+  declaration : C.Resources.Origin
+  parsed : r.types.origin (l.layout.ctype ty) = some declaration
   fn : C.Resources.Function
   location : C.Resources.Location
   found : r.find? (l.layout.dropName ty) = some (fn,location)
-  checked : Native.Resources.Checked r l.graph.records ty (l.layout.ctype ty) (l.layout.dropName ty)
+  checked : Native.Resources.Checked r l.graph.records l.layout ty
 
 def inspect (r : Registry) (l : Native.Lowering) (ty : Ty) : Result (Destructor r l ty) := do
   if h : ty ∈ l.layout.types then
-    match form : r.types.lookup (l.layout.ctype ty), drop_ : r.find? (l.layout.dropName ty) with
+    match form : r.types.origin (l.layout.ctype ty), drop_ : r.find? (l.layout.dropName ty) with
     | some def_,some (fn,at_) =>
-      match Native.Resources.check r l.graph.records ty (l.layout.ctype ty) (l.layout.dropName ty) with
+      match Native.Resources.check r l.graph.records l.layout ty with
       | some ok => return ⟨h,def_,form,fn,at_,drop_,ok⟩
       | none => throw s!"mismatched release plan for {ty.spelling}"
     | _,_ => throw s!"missing C declaration or destructor for {ty.spelling}"

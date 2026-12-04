@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
-import ViveProofs.Scheduling.Admission.Dynamic.Correctness
-import ViveProofs.Scheduling.Admission.Dynamic.History.Caller
+import ViveProofs.Scheduling.Admission.Dynamic.Enumeration.Correctness
+import ViveProofs.Scheduling.Admission.Dynamic.Deadline.Horizon
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -102,4 +102,17 @@ import ViveProofs.Scheduling.Admission.Memory
     activation, with the timestamp and both ends of the visit.
     `History.reports_iff` equates possible outcomes for one
     exact list of votes. `History.Capture.unique` proves the
-    names and outcome are determined by that list. -/
+    names and outcome are determined by that list.
+
+    `Dynamic.Enumeration.collect` evaluates the source decision
+    tree. `histories` and `results` give its exact relationship
+    to the actual host. `total_iff` equates total correctness
+    with a finite table satisfying the postcondition. Failure
+    at every budget is equivalent to some actual infinite run
+    (`diverges_iff`), by finite branching of the launch choices.
+
+    `Dynamic.Deadline.horizon` then measures the precise
+    worst-case turn count on the original worker graph for
+    all independently varying requests. `measured_iff` proves
+    this succeeds at some source budget iff the timed probe
+    reaches the universal deadline and inputs are aligned. -/

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Rendered.Objects
+import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
@@ -27,6 +28,15 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
+  let name := "copy_span"
+  let graph ← IO.ofExcept (Objects.specialize r input name)
+  let worker ← IO.ofExcept (r.prepare graph name)
+  let raw ← IO.ofExcept (r.emit input name)
+  let readCopy := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+  let _ ← IO.ofExcept (readCopy (.ok raw))
+  let definitions := raw.unit.definitions.map (·.replace ", UINT64_C(4))) {" ", UINT64_C(8))) {")
+  let wrong := {raw with unit := {raw.unit with definitions}}
+  if (readCopy (.ok wrong)).isOk then throwError "accepted a copy at twice the element width"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
@@ -213,6 +223,29 @@ run_cmd
   let exit := {loop.product.unit with definitions := early}
   if (Native.ViewC.Group.readGroup loop.graph "row_pair" loop.header.wrapper.target exit).isOk then
     throwError "accepted a premature return at a loop continuation"
+
+  -- The selected bit goes to the byte allocation and then moves
+  -- into the output slot. Changing that bit affects both results.
+  let classify ← IO.ofExcept (Vive.Compiler.fromSource "proc classify in dst:mutbytes result?:word ok = result err =
+  locals tag:word octet:word
+  bytes.load octet dst 0 ?
+  lt octet 128 -> low high
+low:
+  set tag 7
+  jump finish
+high:
+  set tag 135
+finish:
+  bytes.store dst 0 tag ?
+  move tag result
+  return ok
+end")
+  for mode in [false,true] do
+    let e ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) classify "classify")
+    let masks := e.product.unit.definitions.map (·.replace "& UINT64_C(128)" "& UINT64_C(64)")
+    let changed := {e.product.unit with definitions := masks}
+    if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
+      throwError "accepted the wrong bit in the byte classification"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.

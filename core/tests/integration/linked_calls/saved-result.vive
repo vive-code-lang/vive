@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+private variant Mark = Numbered number:word | Blank
+
+private fn number(divisor) -> result:Mark
+  return Numbered(6 / divisor)
+
+# Only a successful constructor moves the temporary's empty bank into result.
+fn saved_result(val divisor) -> old
+  let result:Mark
+  save result 73
+  if try number(divisor, result)
+    drop result
+  restore old result ?

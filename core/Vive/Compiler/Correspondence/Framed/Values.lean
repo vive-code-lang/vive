@@ -275,6 +275,28 @@ theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs)
     (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedView e dst out := by
   simpa [Selected.view,view] using path_recorded parsed host typed nested quiet ran
 
+/-- When an inner subscript can edit the receiver, the final field
+    read is separately recorded on the resulting materialized row. -/
+theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index path site i fs))
+    (host : ((hostPath? (.field e tag)).run ctx).run s = .ok (none,next))
+    (typed : ((selected? (.field e tag)).run ctx).run next = .ok (some p,begin_))
+    (effectful : path.later i)
+    (ran : ((value (.field e tag) target).run ctx).run s = .ok (dst,out)) :
+    CapturedField (.field e tag) dst out := by
+  obtain ⟨_,step,last,fields⟩ := selected_fields parsed typed
+  have some_ : fs ≠ [] := by
+    obtain ⟨_,_,eq⟩ := Option.map_eq_some'.mp parsed
+    rename_i p hit
+    cases p <;> cases eq
+    simp
+  have multiple : singleIndex p step = false := by
+    simp only [singleIndex,fields]
+    cases fs <;> first | contradiction | simp
+  have staged := (path_order parsed).trans effectful
+  unfold value at ran
+  rw [term.eq_def] at ran staged
+  exact selection_field _ host typed last multiple staged ran
+
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
   let target := requested origin.target
   match parsed : PlacePath.parse target with

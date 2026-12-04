@@ -1,0 +1,65 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Inference.Origins.Tokens.Pattern
+
+/-! Named updates retain the exact binding token, operand terms and pattern names read at their cursor. -/
+namespace ViveProofs.Inference.Origins.Tokens
+
+open Vive.Surface Vive.Surface.Elaboration
+open ViveProofs.Parser (Reads reads_bind)
+open ViveProofs.Effects.Generation (Relates)
+
+open ViveProofs.Parser ViveProofs.Parser.Commands
+
+structure Reader (p : Parts) : Prop where
+  term : Emits Term p.value
+  body : Emits Body p.body
+  stmt : Emits Action p.stmt
+
+private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s) (name : Present ts n) :
+    Input ts t ∧ Action ts st := by
+  cases h with
+  | store _ index _ _ rhs _ =>
+    obtain ⟨u,pos⟩ := r.term index ctx.step
+    obtain ⟨v,value⟩ := r.term rhs u.step.step
+    exact ⟨v.step,.store name pos value⟩
+  | field _ _ _ rhs _ =>
+    obtain ⟨v,value⟩ := r.term rhs ctx.step.step.step
+    exact ⟨v.step,.assignField name value⟩
+  | outcome payload _ val _ tail =>
+    obtain ⟨u,fields_⟩ := payloads payload ctx
+    obtain ⟨v,value⟩ := r.term val u.step
+    obtain ⟨w,body⟩ := r.body tail v.step
+    exact ⟨w,.patternBind fields_ value body⟩
+  | annotated _ ty _ rhs _ =>
+    obtain ⟨v,value⟩ := r.term rhs (ctx.step.next ty.span.1).step
+    exact ⟨v.step,.bind name value⟩
+  | bind _ rhs _ =>
+    obtain ⟨v,value⟩ := r.term rhs ctx.step
+    exact ⟨v.step,.bind name value⟩
+  | assign _ rhs _ =>
+    obtain ⟨v,value⟩ := r.term rhs ctx.step
+    exact ⟨v.step,.assign name value⟩
+
+theorem named_update (r : Reader p) : Emits Action (NamedUpdate p) := by
+  rintro _ _ _ ⟨_,_,name,up⟩ _ ctx
+  exact update r up ctx.step (ctx.named name)
+
+private theorem field : Add (Items Present) FieldName := by
+  intro _ _ _ _ h _ ctx prev
+  cases h with
+  | done => exact ⟨ctx,prev⟩
+  | last _ name _ => exact ⟨ctx.step,prev.push (ctx.named name)⟩
+  | more _ name _ => exact ⟨ctx.step.step,prev.push (ctx.named name)⟩
+
+private theorem field_names : Emits Names FieldNames := by
+  rintro _ _ _ ⟨name,_,rest⟩ _ ctx
+  obtain ⟨u,valid⟩ := loop_ field rest ctx.step.step (Items.nil.push (ctx.named name))
+  exact ⟨u,fun _ m => valid _ (Array.mem_toList.mp m)⟩
+
+theorem unpack (r : Reader p) : Emits Action (Unpack p) := by
+  rintro _ _ _ ⟨_,_,names,_,_,_,_,expr,_,rfl,rfl⟩ _ ctx
+  obtain ⟨u,vars⟩ := field_names names ctx.step
+  obtain ⟨v,value⟩ := r.term expr u.step.step
+  exact ⟨v.step,.unpack vars value⟩
+
+end ViveProofs.Inference.Origins.Tokens

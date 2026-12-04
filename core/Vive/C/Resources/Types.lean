@@ -30,6 +30,8 @@ private def fixed (elem : String) : Tokens → Option (String × Layout)
   | _ => none
 
 private def structure_ : Tokens → Option (String × Layout)
+  | [.name "unsigned",.name "char",.name "unused",.symbol ";",.symbol "}",.name alias,.symbol ";"] =>
+    if Scalar.Lexer.identifier alias then some (alias,.product []) else none
   | .name elem :: .name "data" :: tail => fixed elem tail
   | ts => readFields 0 [] ts
 
@@ -37,15 +39,41 @@ def typedef : Tokens → Option (String × Layout)
   | .name "typedef" :: .name "struct" :: .symbol "{" :: ts => structure_ ts
   | _ => none
 
-def Types.resolve (types : Types) : Nat → String → Option Shape
-  | _, "uint64_t" => some .word
-  | _, "vv_owner" => some .owner
-  | n+1, alias => do
-    match ← types.lookup alias with
-    | .array count elem => return .array count (← types.resolve n elem)
-    | .product members => return .product (.ofList (← members.mapM (types.resolve n)))
-  | 0,_ => none
+inductive Origin where
+  | issued (definition : Layout)
+  | header (kind : Kind)
+  deriving Repr,DecidableEq
 
-def Types.shape (types : Types) := types.resolve types.length
+def Types.origin (ts : Types) : String → Option Origin
+  | "vv_buffer" => some (.header .buffer)
+  | "vv_slots" => some (.header .slots)
+  | "vv_compact" => some (.header .compact)
+  | name => (ts.lookup name).map Origin.issued
+
+theorem origin_issued (h : Types.origin ts alias = some (.issued t)) : ts.lookup alias = some t := by
+  unfold Types.origin at h
+  split at h <;> simp_all
+
+theorem origin_header (h : Types.origin ts alias = some (.header k)) : alias = k.cType := by
+  unfold Types.origin at h
+  cases k <;> split at h <;> simp_all [Kind.cType]
+
+mutual
+def Types.fits (types : Types) : Shape → String → Bool
+  | .word,alias => alias == "uint64_t"
+  | .owner,alias => alias == "vv_owner"
+  | .array n elem,alias => match types.lookup alias with
+    | some (.array m name) => m == n && types.fits elem name
+    | _ => false
+  | .product members,alias => match types.lookup alias with
+    | some (.product fields) => types.members members fields
+    | _ => false
+  | .store k cast _ elem,alias => alias == k.cType && types.fits elem cast
+
+def Types.members (types : Types) : Shapes → List String → Bool
+  | .nil,[] => true
+  | .cons t ts,f :: fs => types.fits t f && types.members ts fs
+  | _,_ => false
+end
 
 end Vive.C.Resources

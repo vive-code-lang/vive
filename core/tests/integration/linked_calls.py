@@ -104,6 +104,8 @@ def main():
 
         units = work / "exports"
         run(native, "export-many", ROOT, units, "bump", "vive_bump", "run_twice", "vive_twice")
+        saved = FIXTURES / "saved-result.vive"
+        run(native, "export-many", saved, units, "saved_result", "vive_saved_result")
         lib = work / "calls.so"
         run(cc, *flags, "-fPIC", "-shared", *sorted(units.glob("*.c")), runtime, "-o", lib)
         api = ctypes.CDLL(str(lib))
@@ -115,6 +117,13 @@ def main():
         out = word(0)
         assert api.vive_twice(99, ctypes.byref(out)) and out.value == 198
         assert not api.vive_twice(100, ctypes.byref(out)) and out.value == 198
+        api.vive_saved_result.argtypes = api.vive_twice.argtypes
+        api.vive_saved_result.restype = ctypes.c_bool
+        for divisor, expected in [(2, None), (0, 73)]:
+            assert json.loads(run(vive, "run", saved, "saved_result", str(divisor)))["result"] == expected
+            previous = out.value
+            assert api.vive_saved_result(divisor, ctypes.byref(out)) == (expected is not None)
+            assert out.value == (previous if expected is None else expected)
         backing = (word * 2)(41, 99)
         assert api.vive_bump(backing, 2, ctypes.byref(out)) and out.value == 42
         assert tuple(backing) == (41, 99)

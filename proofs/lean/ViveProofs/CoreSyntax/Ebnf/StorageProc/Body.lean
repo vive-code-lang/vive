@@ -19,6 +19,6 @@ theorem Link.body (s : Link g) (h : Contents g rows) :
   have next := Represented.repeated (rows.dropWhile starts) printed (fun x m => Represented.ofWords (s.row (h.2 x m)))
   have all := initial.seq next
   rw [←List.flatMap_append,List.takeWhile_append_dropWhile] at all
-  exact Represented.ref (s.forms "storage-body" StorageProc.body (by simp [shapes])) all
+  exact Represented.ref (s.forms "storage-body" StorageProc.body (by simp [shapes])) all.left
 
 end ViveProofs.CoreSyntax.Ebnf.StorageProc

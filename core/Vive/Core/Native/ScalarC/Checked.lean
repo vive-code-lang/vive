@@ -49,6 +49,7 @@ def builtin : Integer.Builtin → Builtin
 
 def compute (s : Integer.Stage) (a b : Expr) (no : String) : Action :=
   match s with
+  | .convert => .overflow .add a (.literal .int 0) temp no
   | .overflow op x y => .overflow (builtin op) (operand x a b) (operand y a b) temp no
   | .shiftRight m => .assign temp (.binary .shr a (count m b))
   | .quotient => .assign temp (.binary .div a b)
@@ -56,8 +57,8 @@ def compute (s : Integer.Stage) (a b : Expr) (no : String) : Action :=
   | .remainder true =>
     .assign temp (.cond (.binary .eq b minusOne) (.literal .int 0) (.binary .rem a b))
 
-def refinements (d : IntDomain) (no : String) : List Action :=
-  let test := fun cmp n => Action.branch (.binary cmp (.cast .wide (.load temp)) (constant n)) no
+def refinements (d : IntDomain) (no : String) (value : Expr := .load temp) : List Action :=
+  let test := fun cmp n => Action.branch (.binary cmp (.cast .wide value) (constant n)) no
   ((Integer.lowerTest? d).map (test .lt)).toList ++ ((Integer.upperTest? d).map (test .gt)).toList
 
 structure Operands where
@@ -69,9 +70,10 @@ structure Operands where
 def block (plan : CheckedPlan) (args : Operands) (yes no : String) : Fragment :=
   let a := Expr.cast (.fixed plan.src) args.left
   let b := Expr.cast (.fixed plan.src) args.right
-  let body := checks plan.precheck a b no ++ [compute plan.compute a b no] ++
-    refinements plan.dst no ++ [.assign (.outer args.dst) (.load temp)]
-  ⟨[.fixed plan.dst.rep],body,yes⟩
+  let checked := if plan.checksSource then
+      refinements plan.sourceDomain no a ++ [.assign temp a]
+    else checks plan.precheck a b no ++ [compute plan.compute a b no] ++ refinements plan.dst no
+  ⟨[.fixed plan.dst.rep],checked ++ [.assign (.outer args.dst) (.load temp)],yes⟩
 
 /-- A physical home for each slot and the operand widening used when
     the compiler retains only its low word. -/

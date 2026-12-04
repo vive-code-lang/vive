@@ -14,6 +14,7 @@ import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
+import ViveProofs.CoreSyntax.Policy.Admission
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -26,6 +27,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
+import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
 import ViveProofs.CoreSyntax.Ebnf.StorageCall
 import ViveProofs.CoreSyntax.Physical
 
@@ -206,6 +208,16 @@ signature clauses. `Reference.readStorageProcedure` recognizes a
 header and body. `Composition.ProcedureBlock.original` obtains
 those rows and the closing marker directly from a source interval.
 
+`Composition.SurfaceRegion.read_iff` identifies an embedded
+opener, its matching brace, and the following physical end row.
+`Located.step_iff` connects that interval to the production loader’s
+payload and resume cursor. `Block.original` derives the complete
+procedure using the paired clause vocabulary. Its two added
+terminals require S0 `block` or `frame-block` derivations from
+the captured code. `retained_frame` identifies the exact array
+of tokens in a retained source frame and equates the grammar
+query with a derivation over that array at the original line.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -268,6 +280,16 @@ byte-layout resolution, and scalar staging. `PolicySite.read` and
 `FileWorker.tokens` recovers the Unicode sentence at its physical row,
 `target` and `initial` preserve every direct-call argument across imports,
 and `policy` follows an original restricted call through those substitutions.
+
+`Policy.fromFiles` and `Policy.fromSource` give a `Review` for every
+limit-bearing call in the checked program. It records the safety graph,
+the application selected at the same PC, and any deferred generic fact.
+`Review.concrete` discharges the requirement for a caller without type
+parameters. `Discharged.resources` resolves each permit to a live input
+and ordered, typed field projections. The call either has a safe isolation
+verdict or every event in its inferred flow matches a permit with the
+same effect and input, at the named field path or a descendant. The
+claim concerns the checker’s inferred effects.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under

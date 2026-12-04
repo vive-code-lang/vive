@@ -134,7 +134,29 @@ private def Computed (packet : Option (List UInt64)) :=
     Dynamic.History.Observed (c.engine Hosted.closed {} policy () [.word 3] memory) ticks planned (.returned packet.isSome slots) final ∧
       Vive.Compiler.Correspondence.Lexical.emitted 1 (Vive.Compiler.Correspondence.Lexical.resultWidth c.proc) packet slots
 
-private def dynamic : Result (PLift (Computed (some [5]))) := do
+private def range_ : List (Option (List UInt64)) := (List.range 8).map fun i => some [i.toUInt64]
+
+private def Enumerated := ∀ v, v ∈ range_ ↔
+  ∃ n, HostResult (Vive.Compiler.fromSource revisited) "loop" policy Hosted.closed {} () [.word 3] memory v n
+
+private def Limit (n : Nat) :=
+  ∃ c : Dynamic.Text revisited "loop", Dynamic.Deadline.Budget (c.engine Hosted.closed {} policy () [.word 3] memory) n
+
+private def enumerate (c : Dynamic.Text revisited "loop") (free : c.unrestricted) : Result {n // Enumerated ∧ Limit n} := do
+  match read : Dynamic.Enumeration.collect looped "loop" policy [.word 3] memory 100 with
+  | none => throw "the decision tree is incomplete"
+  | some rows =>
+    if eq : Dynamic.Enumeration.values rows = range_ then
+      have all : Enumerated := fun _ => by
+        rw [←eq]
+        exact Dynamic.Enumeration.packets c (c.any_memory free) read
+      let session := c.engine Hosted.closed {} policy () [.word 3] memory
+      match time : Dynamic.Deadline.measure session (Dynamic.Deadline.cases_ rows) (List.range 500) with
+      | none => throw "the scheduling probe is shorter than the deadline"
+      | some k => return ⟨k,all,c,((Dynamic.Deadline.table_iff c (c.any_memory free) read).mp time).1⟩
+    throw "unexpected lexical decision tree"
+
+private def dynamic : Result {n // Computed (some [5]) ∧ Enumerated ∧ Limit n} := do
   let c ← Dynamic.certifyText revisited "loop"
   if free : c.unrestricted then
     match read : Dynamic.History.evaluate looped "loop" policy [.word 3] memory planned 100 with
@@ -143,16 +165,17 @@ private def dynamic : Result (PLift (Computed (some [5]))) := do
         have sent : Dynamic.History.Supplied looped "loop" policy [.word 3] memory planned (some [5]) final :=
           Dynamic.History.evaluated_iff.mp ⟨_,_,eq ▸ read⟩
         have report := (Dynamic.History.reports_iff (d := Hosted.closed) (cfg := {}) (h := ()) c (c.any_memory free)).mp sent
-        return ⟨by
+        let all ← enumerate c free
+        return ⟨all.val,by
           obtain ⟨_,ts,slots,seen_,fields,_⟩ := report
-          exact ⟨c,ts,slots,final,seen_,fields⟩⟩
+          exact ⟨⟨c,ts,slots,final,seen_,fields⟩,all.property⟩⟩
       throw "unexpected result of three launches"
     | _ => throw "expected three launch requests"
   throw "unexpected interference requirements"
 
 run_cmd
-  let _ ← IO.ofExcept dynamic
-  Lean.logInfo "Three visits to one launch site with grants true, false, true yield 5 in the hosted worker."
+  let bound ← IO.ofExcept dynamic
+  Lean.logInfo m!"Three visits to one launch site yield exactly 0 through 7 with a sharp deadline of {bound.val} turns. Grants true, false, true yield 5."
 
 open Vive Vive.Compiler ViveProofs.Expressions ViveProofs.Scheduling in
 run_cmd

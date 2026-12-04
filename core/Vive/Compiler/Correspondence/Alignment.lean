@@ -113,11 +113,25 @@ structure Certificate (left right : Checked) (root : String) where
   rootMem : root ∈ names
   lookup : ∀ n ∈ names, Covered left right names n
 
-def certify (left right : Checked) (root : String) : Result (Certificate left right root) := do
-  let names := left.procs.map (·.decl.name)
+def certifyNames (left right : Checked) (names : List String) (root : String) :
+    Result (Certificate left right root) := do
   if h : root ∈ names then
     return ⟨names,h,(← checkAll left right names names).down⟩
   throw s!"missing linked root '{root}'"
+
+def certify (left right : Checked) (root : String) : Result (Certificate left right root) :=
+  certifyNames left right (left.procs.map (·.decl.name)) root
+
+theorem certifyNames_eq (done : certifyNames p q names root = .ok cert) : cert.names = names := by
+  unfold certifyNames at done
+  split at done
+  · obtain ⟨_,_,done⟩ := Result.bind_ok done
+    cases done
+    rfl
+  · contradiction
+
+theorem certify_names (done : certify p q root = .ok cert) :
+    cert.names = p.procs.map (·.decl.name) := certifyNames_eq done
 
 section
 variable {p q : Checked} {names : List String} {a b : CheckedProc} {i j : Nat}

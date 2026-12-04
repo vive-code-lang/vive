@@ -58,11 +58,15 @@ structure ValueLayout where
   hasRecord : Bool
   deriving Inhabited
 
+abbrev RecordTable := Std.HashMap String (Array (String × Ty))
+abbrev SumTable := Std.HashMap String (Array (String × Array Ty))
+abbrev LayoutTable := Std.HashMap String ValueLayout
+
 structure TypeEnv where
   domains : Std.HashMap String NumericDomain := {}
-  records : Std.HashMap String (Array (String × Ty)) := {}
-  layouts : Std.HashMap String ValueLayout := {}
-  sums : Std.HashMap String (Array (String × Array Ty)) := {}
+  records : RecordTable := {}
+  layouts : LayoutTable := {}
+  sums : SumTable := {}
   resources : Std.HashMap String (Option String) := {}
   ownerTypes : Std.HashMap String String := {}
   pendingRoots : Std.HashMap String String := {}
@@ -137,13 +141,26 @@ def TypeEnv.hasRecord (e : TypeEnv) : Ty → Bool
   | .result a b => e.hasRecord a || e.hasRecord b
   | _ => false
 
-partial def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat := Id.run do
-  if let .named n := ty then
-    if let some layout := e.layouts[n]? then return layout.width
-  if e.isRecord ty then return (e.fields ty).foldl (fun n f => n+e.width f.2) 0
-  if e.isOutcome ty then
-    return 1+(e.alternatives ty).foldl (fun n v => max n (v.2.foldl (fun m f => m+e.width f) 0)) 0
-  return 1
+/-- A layout read uses the cache before expanding declared fields.
+    A finite expansion returns its exact word count. -/
+def ValueLayout.words? (layouts : LayoutTable) (records : RecordTable) (sums : SumTable) (ty : Ty) : Option Nat := do
+  match ty with
+  | .named name =>
+    if let some layout := layouts[name]? then return layout.width
+    if let some fields := records[name]? then
+      fields.foldlM (fun count field => return count + (← ValueLayout.words? layouts records sums field.2)) 0
+    else if let some variants := sums[name]? then
+      let width ← variants.foldlM (fun largest variant => do
+        let size ← variant.2.foldlM (fun count payload => return count + (← ValueLayout.words? layouts records sums payload)) 0
+        return max largest size) 0
+      return 1 + width
+    else return 1
+  | .result a b => return 1 + max (← ValueLayout.words? layouts records sums a) (← ValueLayout.words? layouts records sums b)
+  | _ => return 1
+partial_fixpoint
+
+def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat :=
+  (inline (ValueLayout.words? e.layouts e.records e.sums ty)).getD 0
 
 inductive CallTarget where
   | procedure (name : String)

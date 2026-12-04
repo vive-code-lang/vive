@@ -60,11 +60,11 @@ theorem split (nonstop : ¬ended x) (h : survey m mark ks n x) :
     exact .inr ⟨a,j,t,seen,size⟩
 
 theorem resume {w : World σ} {oracle : Provider.Oracle σ} :
-    survey (activation p policy oracle calls) (SmallStep.raisedAt goal) (k::ks) n (.stop out w.1,w.2) ↔
-      survey (activation p policy oracle calls) (SmallStep.raisedAt goal) ks n (answerTo k out w) := by
+    survey (activation p policy oracle calls) (SmallStep.flagged goal bad) (k::ks) n (.stop out w.1,w.2) ↔
+      survey (activation p policy oracle calls) (SmallStep.flagged goal bad) ks n (answerTo k out w) := by
   constructor
   · rintro (⟨_,_,seen⟩|⟨stop,⟨mem,host⟩,j,path,tail⟩)
-    · rcases seen.first with h|⟨_,_,t,_⟩ <;> contradiction
+    · rcases seen.first with (h|h)|⟨_,_,t,_⟩ <;> contradiction
     · rcases w with ⟨m,a⟩
       unfold Route at path
       generalize eq : ([] : List Empty) = xs at path

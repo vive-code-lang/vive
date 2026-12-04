@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Registry
-import Vive.Core.IR.Declarations
+import Vive.Core.CLayout.Types
 
 /-! Match the physical storage recursively to the selected
 source type. Array counts and member ordinals are part
@@ -14,30 +14,34 @@ def members (records : List Record) (name : String) (args : List Ty) : Option (L
   guard (d.cases.isEmpty && !d.isHostOwned && d.params.length == args.length)
   return (d.fieldsAt args).map (·.ty)
 
-mutual
-def declared (records : List Record) : Shape → Ty → Bool
-  | .word,.word | .owner,.owner => true
-  | .array n t,.array m elem => n == m && declared records t elem
-  | .product fs,.named name args => (members records name args).any (declaredFields records fs)
-  | _,_ => false
+private def store (kind : C.Resources.Kind) (name : String) (elem : Shape) :=
+  Shape.store kind name (decide (elem ≠ .word)) elem
 
-def declaredFields (records : List Record) : Shapes → List Ty → Bool
-  | .nil,[] => true
-  | .cons t ts,x :: xs => declared records t x && declaredFields records ts xs
-  | _,_ => false
-end
+def describe (rs : List Record) (ctype : Ty → String) : Nat → Ty → Option Shape
+  | _,.word => some .word
+  | _,.owner => some .owner
+  | n+1,.array m elem => (describe rs ctype n elem).map (.array m)
+  | n+1,.buf elem => (describe rs ctype n elem).map (store .buffer (ctype elem))
+  | n+1,.slots elem => (describe rs ctype n elem).map (store .slots (ctype elem))
+  | n+1,.compact elem => (describe rs ctype n elem).map (store .compact (ctype elem))
+  | n+1,.named name args => do
+    let types ← members rs name args
+    return .product (.ofList (← types.mapM (describe rs ctype n)))
+  | _,_ => none
 
-structure Checked (r : Registry) (records : List Record) (ty : Ty) (alias fn : String) where
+structure Checked (r : Registry) (records : List Record) (l : Layout) (ty : Ty) where
   shape : Shape
-  physical : r.types.shape alias = some shape
-  logical : declared records shape ty
-  destructor : r.plan alias fn = some shape.plan
+  logical : describe records l.ctype l.types.length ty = some shape
+  physical : r.types.fits shape (l.ctype ty)
+  destructor : r.plan (l.ctype ty) (l.dropName ty) = some shape.plan
 
-def check (r : Registry) (records : List Record) (ty : Ty) (alias fn : String) :
-    Option (Checked r records ty alias fn) :=
-  match hit : r.types.shape alias with
+def check (r : Registry) (records : List Record) (l : Layout) (ty : Ty) :
+    Option (Checked r records l ty) :=
+  match hit : describe records l.ctype l.types.length ty with
   | none => none
   | some t =>
-    if h : declared records t ty ∧ r.plan alias fn = some t.plan then some ⟨t,hit,h.1,h.2⟩ else none
+    if h : r.types.fits t (l.ctype ty) ∧ r.plan (l.ctype ty) (l.dropName ty) = some t.plan then
+      some ⟨t,hit,h.1,h.2⟩
+    else none
 
 end Vive.Core.Native.Resources

@@ -38,13 +38,13 @@ theorem cast_range {get : Lookup} (read : Eval get (.cast (.fixed r) x) (.fixed 
     rw [← read]
     exact convert_range (.fixed r) _
 
-private theorem block_exec (check : ValidCheck p.src p.precheck) (stage : ValidCompute p.src p.compute)
+private theorem block_exec (arithmetic : ¬p.checksSource) (check : ValidCheck p.src p.precheck) (stage : ValidCompute p.src p.compute)
     (reads : Reads store addr args p.src p.dst.rep a b) (hd : Representable p.dst)
     (defined : Compiler.run p a b ≠ .undefined) :
     (ScalarC.block p args yes no).exec addr store = result store addr args.dst p.dst.rep yes no (Compiler.run p a b) := by
   have ha := cast_range reads.left
   have hb := cast_range reads.right
-  simp only [Fragment.exec_specified, ScalarC.block, List.append_assoc, List.singleton_append]
+  simp only [Fragment.exec_specified, ScalarC.block, if_neg arithmetic, List.append_assoc, List.singleton_append]
   rw [execute_append, checks_exec reads.left reads.right ha hb check]
   by_cases refuse : Compiler.rejects p.precheck a b
   · simp [Compiler.run,refuse,result,State.enter]
@@ -69,7 +69,22 @@ theorem block_correct (h : Integer.checkedPlan? op = some p) (same : op.fn ≠ .
   have defined : Compiler.run p a b ≠ .undefined := by rw [plan]; cases meaning op a b <;> simp [Compiler.outcome]
   rw [← src, ← dst] at reads
   rw [← dst] at hd
-  rw [block_exec check stage reads hd defined, plan, result_outcome, dst]
+  by_cases cv : p.checksSource
+  · have eq : op.fn = .cast := by
+      obtain ⟨fn, rep, d⟩ := op
+      cases fn <;> simp only [Integer.checkedPlan?, Option.some.injEq] at h <;>
+        first | contradiction | subst p <;> first | rfl | contradiction
+    simp only [Fragment.exec_specified, ScalarC.block, if_pos cv, List.append_assoc, List.singleton_append]
+    rw [execute_append, source_tests p hd reads.left (cast_range reads.left)]
+    simp only [meaning, eq, ← dst, checked]
+    by_cases ok : p.dst.lo ≤ a ∧ a ≤ p.dst.hi
+    · have fit : InRange p.dst.rep a := ⟨Int.le_trans hd.1 ok.1, Int.le_trans ok.2 hd.2.2⟩
+      rw [if_pos ok, execute_cons, assign_temp reads.left, represent_id _ _ fit, execute_cons,
+        execute_nil, commit reads.writable fit, if_pos ok]
+      rfl
+    · rw [if_neg ok,if_neg ok]
+      rfl
+  · rw [block_exec cv check stage reads hd defined, plan, result_outcome, dst]
 
 /-- Executing the entire validated C text produces the correct jump and
     external store. Success writes precisely the destination object and

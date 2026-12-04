@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Init
+import Vive.C.Resources.Storage
 
 /-! The storage shape of a native resource. Arrays retain their
 count and element shape. Products retain their member order. -/
@@ -11,6 +11,7 @@ inductive Shape where
   | owner
   | product (members : Shapes)
   | array (count : Nat) (elem : Shape)
+  | store (kind : Kind) (elemType : String) (visited : Bool) (elem : Shape)
   deriving Repr,DecidableEq,Inhabited
 
 inductive Shapes where

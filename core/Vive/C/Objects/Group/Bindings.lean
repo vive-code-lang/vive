@@ -48,6 +48,36 @@ private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
 
 def lookup (c : Code) (pc : String) := (inspect c pc).map Subtype.val
 
+inductive AtomicRow (w : Code) : Option Scalar.Tokens → Option (Option Machine.Block) → Prop where
+  | absent : AtomicRow w none none
+  | parsed (plain : Locals.Parser.parse w ts = none) (normal : negative w ts = false) :
+      AtomicRow w (some ts) (some (some b))
+
+theorem lookup_atom {w : Code} (rows : ∀ l, AtomicRow w (w.worker.fetch l) (w.blocks.lookup l)) (l : String) :
+    lookup w l = (w.fetch l).map .atom := by
+  have normal (l : String) : aborts w l = false := by
+    have row := rows l
+    unfold aborts
+    generalize w.worker.fetch l = x at *
+    generalize w.blocks.lookup l = y at row
+    cases row <;> simp_all
+  have row := rows l
+  unfold lookup inspect
+  split
+  · rename_i h
+    rw [h] at row
+    unfold Machine.Code.fetch
+    generalize w.blocks.lookup l = y at *
+    cases row; rfl
+  · rename_i ts h
+    rw [h] at row
+    generalize b : w.blocks.lookup l = y at row
+    cases row with
+    | parsed plain _ =>
+      simp only [plain]
+      have found : (w.fetch l).isSome := by simp [Machine.Code.fetch,b]
+      split <;> simp_all
+
 /-- The actual negative branch in a signed call and the final
     return statement are both present in the parsed worker. All
     cleanup on that path terminates with the same heap. -/
