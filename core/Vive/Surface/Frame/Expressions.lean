@@ -1177,6 +1177,7 @@ mutual
     let mut fresh := #[]
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
+    let declared := (← get).newlyDeclared
     let (names,windows,resident) ← Observe.group do
       let mut resident := none
       let mut names : Std.HashMap String String := {}
@@ -1258,7 +1259,14 @@ mutual
       if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
       else
         let place := storage f
-        let dst := if place.direct then bound[f.name]? else none
+        -- Before any possible backedge, a just-declared local is vacant.
+        -- Bindings inferred from the call are declared after its inputs.
+        let st ← get
+        let dst := bound[f.name]?.filter fun n => place.direct ||
+          (destinations.size == 1 && !st.pastLabel &&
+           st.loopTargets.isEmpty && st.retryLabel.isNone &&
+           (declared.contains n || st.newlyDeclared.contains n) &&
+           st.types[n]?.any (calls.inlineResult st.shapes place.ty))
         let tmp ← match dst with
           | some n => pure n
           | none => freshSlot place.ty

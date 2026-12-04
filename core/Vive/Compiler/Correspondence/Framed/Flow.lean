@@ -162,7 +162,9 @@ def interpret : List Flow → Read Unit
       return ← withReader (fun _ => ctx) (interpret rest)
     | .atom [] => pure ()
     | .atom words => atom words
-    | .label token => mark token.val.toSite (Surface.Frame.symbolText token.val)
+    | .label token =>
+      modify fun s => {s with pastLabel := true}
+      mark token.val.toSite (Surface.Frame.symbolText token.val)
     | .scope body => nested (interpret body)
     | .ambient body => nested do
       modify fun st => {st with scope := {st.scope with ambient := true}}
