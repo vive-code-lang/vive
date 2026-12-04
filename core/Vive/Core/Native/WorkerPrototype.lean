@@ -51,40 +51,41 @@ private def WorkerPlan.canSpecialize (w : WorkerPlan) : Bool :=
 private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
     Std.HashMap String InlineRoot := Id.run do
   if workers.tail.isEmpty then return {}
-  let mut edges : Std.HashMap String (List String) := {}
+  let mut edges : Std.HashMap String (List Nat × List (String × Array Bool)) := {}
   let mut seen : Std.HashSet String := {}
   let mut shared : Std.HashSet String := {}
-  let mut fixed : Std.HashSet String := {}
   for w in workers do
     let d := w.proc.decl
     let mut calls := []
+    let mut lengths := []
     let mut places : Std.HashSet Nat := {}
     for ins in w.proc.code do
       match ins with
+      | .step (.len _ src) .. => lengths := src :: lengths
       | .step (.object (.lend dst _ extent _)) .. =>
         if extent matches .fixed .. | .place _ then places := places.insert dst
       | .step (.call name _ args windows) .. =>
-        if !places.isEmpty && windows.isEmpty && args.any places.contains then
-          fixed := fixed.insert name
+        let fixed := if places.isEmpty || !windows.isEmpty then #[] else args.toArray.map places.contains
         if seen.contains name then shared := shared.insert name
         seen := seen.insert name
-        calls := name :: calls
+        calls := (name,fixed) :: calls
       | _ => pure ()
     if let some (name,_) := d.callback then shared := shared.insert name
     if let some spec := d.byteMap then shared := shared.insert spec.mapper
     if (d.name == root.name || d.isPrivate) && w.canSpecialize then
       -- Loop versions can repeat one checked call at several native sites.
-      edges := edges.insert d.name (if w.loops.offers.isEmpty then calls else [])
+      edges := edges.insert d.name (lengths,if w.loops.offers.isEmpty then calls else [])
   if let some w := workers.head? then
     for (name,edit) in w.graph.residentEdits do shared := (shared.insert name).insert edit.target
   let mut chosen : Std.HashMap String InlineRoot := {}
-  let mut pending := [root.name]
+  let mut pending := [(root.name,#[])]
   while true do
-    let name :: rest := pending | break
+    let (name,fixed) :: rest := pending | break
     pending := rest
     if shared.contains name || chosen.contains name then continue
-    if let some calls := edges[name]? then
-      chosen := chosen.insert name ⟨name, !fixed.contains name⟩
+    if let some (lengths,calls) := edges[name]? then
+      let specialized := !fixed.isEmpty && lengths.any fun i => fixed[i]?.getD false
+      chosen := chosen.insert name ⟨name, !specialized⟩
       pending := calls ++ pending
   return chosen
 

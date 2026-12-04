@@ -518,9 +518,9 @@ or the template comes from another file.
 
 Importing a body makes it available to the C compiler and causes the
 worker to rebuild when that body changes. In a speed-optimized build,
-Vive requests early inlining when a private worker has a single call
-site in the unit and receives a view of fixed extent. The C compiler
-can then simplify the loop with the element count already known.
+Vive requests early inlining when a private worker reads a view's
+length and its only call site in the unit lends storage of known size.
+The C compiler can then simplify the loop with the element count already known.
 Shared workers and calls that loop transformations may duplicate
 keep their usual inlining policy.
 
