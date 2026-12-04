@@ -1210,6 +1210,24 @@ through the actual inference and effect passes.
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
 
+`Layout.Representation.program` certifies the type table returned by
+the filesystem program loader for the ordinary procedure frontend.
+`loaded` allows supplied file overlays, and `restored` covers replay
+of a captured graph. In each case, `Certified.equations` and
+`Certified.unique` identify the table as the unique solution of
+the layout equations on the declarations. `Certified.product`
+adds the field owner counts. If that sum is zero, the product’s
+word count is the sum of its field widths. An owning product uses
+one physical carrier. `Certified.variant` gives one word for the
+tag plus the largest arm width, the maximum number of owners in
+any arm, and whether a payload contains a record. `Certified.result`
+gives the corresponding equations for the built-in `Result` type.
+The name derivation ensures aggregate keys are distinct from
+resource keys.
+[Program loader](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Frontend.lean) ·
+[Layout equations](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Metrics.lean) ·
+[Uniqueness](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Installed.lean)
+
 `Layout.Order.acyclic_iff` specifies the layout pass for distinct
 record and sum names. It accepts exactly when every field or payload
 leaf has a legal type and there is no by-value path from any name
