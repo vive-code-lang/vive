@@ -8,7 +8,7 @@ namespace Vive.Compiler.Correspondence.Lexical
 namespace SmallStep
 def Plan.indexed {σ α β : Type} {r : σ → Region Event α β} (part : ∀ i, Plan ι (r i)) :
     Plan ι (fun (x : σ × α) => r x.1 x.2) :=
-  ⟨fun env x => (part x.1).code env x.2, fun {_ _ _ x _ _ _} => (part x.1).exact⟩
+  ⟨fun env x => (part x.1).code env x.2,fun i j x => (part x.1).sites i j x.2,fun {_ _ _ x _ _ _} => (part x.1).exact⟩
 
 def control (ι : Type) : Control (fun r => Plan ι r) where
   pure := Plan.pure
@@ -25,6 +25,10 @@ def publish : Flow → Code ι (Option Packet)
 
 def invoke (env : ι) (p : Procedure) (args : Packet) :=
   ((control ι).procedure p |>.code env args).seq publish
+
+theorem Shadows.invoke : Shadows i j (invoke i p args) (invoke j p args) := by
+  refine .seq (((control _).procedure p).sites i j args) ?_
+  rintro (_|(_|_|_)) <;> first | exact .blocked | exact .done
 
 private theorem Run.published {value : Option Packet} : Run supply (publish a) s value z ↔ a = .inr (.answer value) ∧ s = z := by
   constructor

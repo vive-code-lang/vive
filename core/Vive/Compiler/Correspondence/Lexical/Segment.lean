@@ -17,7 +17,7 @@ private def finish (w : Worker) (reify : Reify f post) (j : Journal) (x : Node) 
   let ports ← x.state.checkPorts w.ports
   let out ← end_.check w x
   return ⟨by
-    intro v slots σ p policy oracle calls meaning world _ valid
+    intro v slots σ p policy oracle calls meaning probe world _ valid
     obtain ⟨a,eq,post⟩ := h v valid.facts
     rw [eq]
     apply Follows.done
@@ -52,7 +52,7 @@ private def attempt (w : Worker) (read : Reify f post) (stops : List Nat) (job :
         obtain ⟨rfl,empty⟩ := zero
         have : frames = [] := List.isEmpty_iff.mp empty
         subst frames
-        intro v fs slots σ p policy oracle c m world stack a valid
+        intro v fs slots σ p policy oracle c m probe world stack a valid
         exact Nested.Attains.end_ (q := q) h.down σ p policy oracle c m world stack a valid⟩
   let rest := minimum - Nested.tick frames
   match x with
@@ -95,7 +95,7 @@ private def expand (w : Worker) (read : Reify f post) (stops : List Nat) (job : 
   | .error why =>
     match job.point.node.state.facts.impossible? with
     | none => .error why
-    | some h => .ok ⟨[],fun _ {_} {_} {_} _ _ _ _ _ _ _ _ _ hv => (h.down _ hv.facts).elim⟩
+    | some h => .ok ⟨[],fun _ {_} {_} {_} _ _ _ _ _ _ _ _ _ _ hv => (h.down _ hv.facts).elim⟩
 
 private def wave {valid : Job → Prop} (next : (j : Job) → Result (Layer valid (valid j)))
     (pending more : List Job) (resume : (∀ j ∈ pending, valid j) → (∀ j ∈ more, valid j) → goal) :
