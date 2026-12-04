@@ -66,6 +66,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     runs all but the last lane in the helper, then reloads its
     final sample from the resulting heap. The remaining labels
     give the same caller-visible words as the ordinary scan.
+    A [memmove branch](Views/Group/Memmove.lean) tests for
+    a direction that preserves all future reads. Its saved byte
+    equals the last sample of the ordinary traversal.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the

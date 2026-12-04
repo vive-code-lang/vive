@@ -259,25 +259,33 @@ private def Reached (s : ViveProofs.Supplied.Snapshot) (expected : UInt64) :=
   ∃ final, Occurs (ViveProofs.Expressions.Clients.compiled s) "driven" (driver supplier) {} policy [.word 0] memory 0
     (some [0,expected]) final 3
 
-private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph) (bit : Bool) (expected : UInt64) :
-    Result (PLift (Reached s expected)) := do
+private abbrev sleeper := WordService.build frames (WordService.parked Nat.succ)
+
+private def Sleeping (s : ViveProofs.Supplied.Snapshot) :=
+  Dynamic.External.Running (ViveProofs.Expressions.Clients.compiled s) "driven" (driver sleeper) {} policy [.word 0] memory 0
+
+private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph) (apart : independent c.graph)
+    (bit : Bool) (expected : UInt64) : Result (PLift (Reached s expected ∧ Sleeping s)) := do
   let state : Store Nat := (memory,(fun _ => bit),0)
   let answer := some [0,expected]
   match read : interpret (ViveProofs.Expressions.Clients.program s) policy supplier 100 3 "driven" [.word 0] state with
   | some (log,v,z) =>
     if ok : v = answer ∧ z.2.2 = 3 then
       have hit := Translation.word_run (cfg := {}) (gen := sender) c (by intro h; cases h) cover read
-      return ⟨z.1,by rw [ok.1,ok.2] at hit; exact hit⟩
+      have wait := Translation.parked (cfg := {}) (advance := Nat.succ) c (by intro h; cases h) apart cover read
+        (by simp [ok.2,state])
+      return ⟨⟨z.1,by rw [ok.1,ok.2] at hit; exact hit⟩,wait⟩
     throw "unexpected value or number of provider polls"
   | none => throw "the delayed request did not receive its reply"
 
 run_cmd
   let s ← IO.ofExcept files
   let c ← IO.ofExcept (client s "driven")
-  if cover : WordService.covers frames c.graph then
-    let _ ← IO.ofExcept (check c cover true 11)
-    let _ ← IO.ofExcept (check c cover false 10)
+  if ok : WordService.covers frames c.graph ∧ independent c.graph then
+    let _ ← IO.ofExcept (check c ok.1 ok.2 true 11)
+    let _ ← IO.ofExcept (check c ok.1 ok.2 false 10)
     Lean.logInfo "After a task scope, two waiting polls and a reply, the linked hosted caller can return 10 or 11 with supplier state 3."
+    Lean.logInfo "An indefinitely waiting probe yields an infinite hosted execution of the same linked task caller."
   else throwError "the provider signature differs from its staged implementation"
 
 end Delayed

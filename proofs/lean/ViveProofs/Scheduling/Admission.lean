@@ -132,4 +132,11 @@ import ViveProofs.Scheduling.Admission.Memory
     hosted run (`Translation.realized`). `evaluate_iff` proves the
     source fuel and per-request attempt budget suffice for every
     terminating execution. `word_run` discharges all supplier
-    obligations using a matching staged word ABI. -/
+    obligations using a matching staged word ABI.
+
+    `Translation.word_results` characterizes all actual outcomes
+    when checked worker effects commute and services are
+    confined to the parent. `word_unbounded` characterizes
+    possible infinite execution by lexical divergence or a
+    reachable provider that waits on every poll. Both results
+    quantify over arbitrary worker orders and grant policies. -/

@@ -10,6 +10,11 @@ import ViveProofs.Parser.Family.Lookup.Readback
 
 run_cmd
   let text := "namespace status
+fn keep(val x:word) -> y:word
+  /*
+namespace phantom
+  */
+  y = x
 codes\tKind c VIVE_CODES_KIND lookup decode
   ITEM Ready=32 Prepared
   MultiwordState00A0 MultiwordState00B0=0xffffffffffffffff

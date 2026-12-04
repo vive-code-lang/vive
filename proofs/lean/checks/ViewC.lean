@@ -276,11 +276,14 @@ end")
   -- the updated cursors and last load even when the scan refuses.
   let scans ← Vive.Compiler.load "../../core/bench/byte-ranges/scan.vive"
   for name in ["observe_up","observe_down"] do
-    let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some true))
-    let all := checked.product.unit.definitions.map (·.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;")
-    let wrong := {checked.product.unit with definitions := all}
-    if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
-      throwError "accepted an extra bulk copy before the residual lane"
+    for speed in [false,true] do
+      let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some speed))
+      let broken := checked.product.unit.definitions.map fun text =>
+        if speed then text.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;"
+        else text.replace "memmove(" "memcpy("
+      let wrong := {checked.product.unit with definitions := broken}
+      if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
+        throwError "accepted a different copy of overlapping bytes"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
