@@ -11,9 +11,35 @@ NATIVE = CORE / '.lake/build/bin/nativeC'
 SOURCE = HERE / 'provider.vive'
 
 
+def header_examples(root):
+    for entry, member, argument, provider in (
+        ('object', 'i32', 'w', 'foo'),
+        ('scalar', 'i32', 'word', 'foo_i1'),
+        ('unsigned_field', 'u32', 'w', 'other'),
+    ):
+        source = root / f'{entry}.vive'
+        source.write_text(f'record w repr C value:{member} derive copy forget\n'
+                          f'extern c send(value:{argument}) -> result:word = {provider}\n'
+                          f'fn entry(value:{argument}) -> result:word = send(value)?\n')
+        subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root,
+                        'entry', 'vive_' + entry, '--trust-foreign-module', source], check=True)
+
+
+def check_headers(root, driver, flags):
+    source = root / 'headers.c'
+    cmd = [*driver, *flags, '-fsyntax-only', source]
+    source.write_text('#include "vive_object.abi.h"\n#include "vive_scalar.abi.h"\n'
+                      'void both(void) { (void)&foo; (void)&foo_i1; }\n')
+    subprocess.run(cmd, check=True)
+    source.write_text('#include "vive_object.abi.h"\n#include "vive_unsigned_field.abi.h"\n')
+    incompatible = subprocess.run(cmd, capture_output=True)
+    assert incompatible.returncode and b'vv_obj_w' in incompatible.stderr, incompatible.stderr
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        header_examples(root)
         entries = ('twice', 'advance', 'observe', 'split', 'at_row')
         export = [NATIVE, 'export-many', '--interface', root / 'api.json', SOURCE, root]
         for name in entries:
@@ -27,6 +53,7 @@ def main():
         for worker in workers:
             subprocess.run([compiler, '-std=c11', *flags, '-c', worker.with_suffix('.c'), '-o', worker], check=True)
         for driver in ([compiler, '-std=c11'], [os.environ.get('CXX', 'c++'), '-std=c++20', '-x', 'c++']):
+            check_headers(root, driver, flags)
             subprocess.run([*driver, *flags, HERE / 'client.c', '-x', 'none', *workers, '-o', root / 'client'], check=True)
             subprocess.run([root / 'client'], check=True)
         bad = root / 'bad.vive'
