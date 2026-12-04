@@ -27,14 +27,17 @@ private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pa
   · intro word ps xs all
     cases word <;> exact all
 
-private theorem checked_inputs (ok : access c pc s loans op = .ok ()) (enabled : c.mutableWindows)
+private theorem checked_inputs (ok : access c pc s loans op = .ok ())
     (ordinary : restoresOctets op = false) :
     ∀ i ∈ inputs op, loans.mutableRoots.contains i = false := by
+  by_cases empty : loans.mutableRoots.isEmpty
+  · exact fun _ _ => Std.HashMap.contains_of_isEmpty empty
+  have enabled := Bool.eq_false_iff.mpr empty
   unfold access at ok
   cases place : c.places <;> simp only [place] at ok
   all_goals
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    change (if c.mutableWindows && !restoresOctets op then _ else _) = _ at ok
+    change (if !loans.mutableRoots.isEmpty && !restoresOctets op then _ else _) = _ at ok
     simp only [enabled,ordinary,Bool.not_false,Bool.true_and,if_true] at ok
     obtain ⟨_,loop,_⟩ := Result.bind_ok ok
     refine Result.each loop ?_
@@ -54,7 +57,7 @@ def held (c : Config) (s : Live) := if c.loanStates then SlotState.hasLoan s els
 
 structure Inspection (c : Config) (pc : Nat) (s : Live) (op : Op) : Prop where
   accepted : ∃ out, transfer c.scope pc (held c s) s op = .ok out
-  exclusive : c.mutableWindows → c.loanStates → restoresOctets op = false → Protected c s op
+  exclusive : c.loanStates → restoresOctets op = false → Protected c s op
 
 theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .ok (a,b)) :
     Inspection c pc v.live op := by
@@ -65,10 +68,10 @@ theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .o
     funext key
     exact (inv.indexed (by assumption)).scan
   rw [same] at ok
-  refine ⟨⟨_,ok⟩,fun active enabled ordinary i hi unique pair mem examined parent => ?_⟩
+  refine ⟨⟨_,ok⟩,fun enabled ordinary i hi unique pair mem examined parent => ?_⟩
   obtain ⟨_,read,_⟩ := Result.bind_ok out
   have contains := (inv.indexed enabled).exclusive.mpr ⟨i,hi,unique,parent⟩
-  have no := checked_inputs read active ordinary _ (input op pair mem examined)
+  have no := checked_inputs read ordinary _ (input op pair mem examined)
   rw [no] at contains
   contradiction
 

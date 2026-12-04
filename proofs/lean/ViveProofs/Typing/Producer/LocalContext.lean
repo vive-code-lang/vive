@@ -114,9 +114,6 @@ private theorem Context.predicates (c : Context g h code) :
     simp only [Residence.unclaimed,Residence.clear,Env.slot,c.slots,c.reaching]
   simp only [Residence.predicates,Residence.live,c.reaching,c.unlocked,eq]
 
-private theorem Context.tracking (c : Context g h code) : Tracking g code = Tracking h code := by
-  simp only [Tracking,WindowIndex,c.slots,c.predicates]
-
 private theorem Context.placement (c : Context g h code) (t : Residence.Table) :
     Placement g t code = Placement h t code := by
   have slot : g.slot = h.slot := by funext i; simp only [Env.slot,c.slots]
@@ -140,12 +137,9 @@ private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
-  obtain ⟨form,window,orig⟩ := ok
-  have code := congrArg CheckedProc.code same
-  change a.code = b.code at code
-  rw [c.homes same] at orig
-  refine ⟨carry form,?_,orig⟩
-  rwa [c.tracking,code] at window
+  refine ⟨carry ok.1,?_⟩
+  rw [←c.homes same]
+  exact ok.2
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
