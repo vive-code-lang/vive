@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Plan
 import Vive.C.Resources.Payload
+import Vive.C.Resources.Walk
 
 /-! Execute an ordered destruction program on the physical value.
 An owner drop clears its descriptor and records its previous
@@ -9,7 +10,24 @@ namespace Vive.C.Resources
 
 open Mapped.Owners (Buffer Ledger Helpers)
 
-abbrev Trace := List Buffer
+inductive Release where
+  | owner (owner : Buffer)
+  | storage (space : Allocation) (snapshot : List Payload)
+  deriving DecidableEq,Repr
+
+def Release.id : Release → Option Nat
+  | .owner b => b.id
+  | .storage .. => none
+
+def Release.capacity : Release → Nat
+  | .owner b => b.data.size
+  | .storage a _ => a.capacity
+
+def Release.pointer : Release → Option Nat
+  | .owner b => b.pointer
+  | .storage a _ => a.pointer
+
+abbrev Trace := List Release
 
 def reverse (visit : Payload → Option (Payload × Trace)) : List Payload → Option (List Payload × Trace)
   | [] => some ([],[])
@@ -18,31 +36,46 @@ def reverse (visit : Payload → Option (Payload × Trace)) : List Payload → O
     let (x,last_) ← visit h
     return (x :: xs,trail ++ last_)
 
-def Plan.run : Plan → Payload → Option (Payload × Trace)
+def Plan.runBy (free : Retire) : Plan → Payload → Option (Payload × Trace)
   | .done,v => some (v,[])
-  | .owner,.owner b => some (.owner .empty,[b])
+  | .owner,.owner b => some (.owner .empty,[.owner b])
   | .owner,_ => none
   | .then_ p q,v => do
-    let (next,a) ← p.run v
-    let (out,b) ← q.run next
+    let (next,a) ← p.runBy free v
+    let (out,b) ← q.runBy free next
     return (out,a ++ b)
   | .member i p,v => do
     let xs ← v.unpack
-    let (w,log) ← p.run (← xs[i]?)
+    let (w,log) ← p.runBy free (← xs[i]?)
     return (Payload.pack (xs.set i w),log)
   | .array n p,v => do
     let xs ← v.unpack
     guard (xs.length = n)
-    let (out,log) ← reverse (fun x => p.run x) xs
+    let (out,log) ← reverse (fun x => p.runBy free x) xs
     return (Payload.pack out,log)
+  | .store kind cast elem,.storage s data => do
+    guard (s.kind = kind)
+    let visit := cast.map fun _ x => elem.runBy free x
+    let outcome ← s.dispose free data.toList visit
+    return (.storage outcome.cleared .nil,outcome.events ++ [.storage outcome.allocation outcome.snapshot])
+  | .store ..,_ => none
+
+def Plan.run := Plan.runBy retire
+
+def freeStorage (l : Ledger) (space : Allocation) : Ledger :=
+  {l with held := l.held-space.capacity, events := l.events.push (.free space.pointer)}
+
+def Release.record (api : Helpers) (l : Ledger) : Release → Option Ledger
+  | .storage a _ => some (freeStorage l a)
+  | .owner b => do
+    let (empty,book) ← api.drop l b
+    guard (empty = .empty)
+    return book
 
 def Trace.replay (api : Helpers) (l : Ledger) (xs : Trace) : Option Ledger :=
-  xs.foldlM (fun old b => do
-    let (empty,book) ← api.drop old b
-    guard (empty = .empty)
-    return book) l
+  xs.foldlM (Release.record api) l
 
-def Plan.execute (api : Helpers) (p : Plan) (v : Payload) (before : Ledger) :=
-  (p.run v).bind fun (cleared,log) => (Trace.replay api before log).map (cleared,·)
+def Plan.execute (api : Helpers) (p : Plan) (v : Payload) (before : Ledger) (free : Retire := retire) :=
+  (p.runBy free v).bind fun (cleared,log) => (Trace.replay api before log).map (cleared,·)
 
 end Vive.C.Resources
