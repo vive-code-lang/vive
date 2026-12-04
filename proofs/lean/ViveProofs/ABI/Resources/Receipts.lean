@@ -68,6 +68,13 @@ theorem Represents.inventory (h : Represents t x v) : Destruction.Holds v (inven
     simpa [Payload.trace,ViveProofs.ABI.Resources.inventory,Destruction.collect,
       Destruction.localInventory,Release.id,Release.capacity] using leaf
   | product xs _ ih | array xs _ _ ih => exact compound xs ih
+  | tagged before after_ xs _ _ ih =>
+    let n := before.length.toUInt64
+    let head := Entry.mk .word (.word n) (.word n)
+    have tag : Destruction.Holds head.value (ViveProofs.ABI.Resources.inventory head.item.trace) :=
+      .node _ [] rfl (by simp)
+    have fields := compound (head :: xs) (List.forall_mem_cons.mpr ⟨tag,ih⟩)
+    simpa [head,n,Payload.trace,Payloads.ofList_traces,collect,join] using fields
   | store d data xs v view _ _ _ ih => exact reservation view ih
 
 theorem Represents.releases (h : Represents t x v) (m : Vive.Core.Reference.Memory) :

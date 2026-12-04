@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Resources.Members
 import ViveProofs.ABI.Resources.Selections
+import ViveProofs.ABI.Resources.Branches
 
 /-! For any represented resource, the shape's program clears
 every owner descriptor and selects exactly its original owner
@@ -69,6 +70,13 @@ theorem Represents.performs (rep : Represents shape x val) : Performs shape x :=
   | @array elem xs same _ ih =>
     have all : ∀ e ∈ xs, Performs elem e.item := fun e hit => (same e hit) ▸ ih e hit
     simpa [Performs,Shape.plan,cleared] using ViveProofs.ABI.Resources.array (elements xs all)
+  | tagged before after_ xs _ _ ih =>
+    let members := Payloads.ofList (xs.map Entry.item)
+    let row := Shape.product (.ofList (xs.map Entry.ty))
+    have passed : row.plan.run (.aggregate members) = some (.aggregate members.cleared,join members.traces) := by
+      change Performs row (Payload.pack (xs.map Entry.item))
+      simpa [Performs,row,Shape.plan,cleared] using fields xs ih []
+    simpa [Performs,Shape.plan,Payload.cleared,Payload.trace,row,members] using branch before after_ row 0 0 passed
   | store d data xs v view _ same _ ih =>
     exact stored d _ _ data view (fun x hit => (same x hit) ▸ ih x hit)
 
