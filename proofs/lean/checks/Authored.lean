@@ -24,6 +24,12 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
+  for family in ["slice_match","slice_search","structural_keys"] do
+    let src ← Vive.Source.load ("../../core/std/"++family++".vive")
+    let lib ← IO.ofExcept (discover src)
+    let requests := Requests.withTypes lib fun e => e.val.proc.params.map (fun _ => .owner)
+    discard <| IO.ofExcept (certifyModule lib requests)
+
   let nested := Vive.Core.Ty.buf .owner
   for (file,name,types) in [("slice","slice_split_at",[nested]),("slice_iter","slice_iter_nth_back",[nested]),
       ("btree","btree_release_empty",[.word,nested]),("btree","btree_init",[.word,nested])] do

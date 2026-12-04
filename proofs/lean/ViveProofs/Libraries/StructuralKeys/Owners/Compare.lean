@@ -75,16 +75,18 @@ private theorem scan (body : Body q code 5) (left : Position xs i as) (right : P
             Bank.put,Bank.set,lt,Keys.packed_set,-Array.set!_eq_setIfInBounds]
         exact At.finish (body.site 7) (pair _ _ tag) rfl ⟨tag,rfl,rfl,rfl,Rank.head ne⟩
 
-theorem related (body : Body q code 5) : Related .order p q .owner := by
+theorem fromInitial (body : Body q code 5) (initial : UInt64) : RelatedFrom initial .order p q .owner := by
   rintro pol m _ _ ⟨u,xs,rfl,lfit⟩ ⟨v,ys,rfl,rfit⟩
   let x := Value.owner u xs
   let y := Value.owner v ys
-  have out : Produces p pol (Machine.frame q (pair x y 1)) m (post x y xs.toList ys.toList m) := by
-    refine Produces.start body (s := Words.bank x y 1) (n := 8) ?_ rfl
+  have out : Produces p pol (Machine.frame q (pair x y initial)) m (post x y xs.toList ys.toList m) := by
+    refine Produces.start body (s := Words.bank x y initial) (n := 8) ?_ rfl
     refine At.write (body.site 0) 7 0 rfl ?_
     exact At.rebase (scan body (.start xs) (.start ys) lfit rfit) rfl
   obtain ⟨fuel,_,_,_,ran,r,rfl,rfl,rfl,rank⟩ := out
   exact ⟨fuel,r,ran,IndexedSort.Rank.on rank⟩
+
+theorem related (body : Body q code 5) : Related .order p q .owner := fromInitial body 1
 
 end Owner.Compare
 
