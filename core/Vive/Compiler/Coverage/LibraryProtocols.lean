@@ -3,7 +3,7 @@ import Vive.Compiler.ProofReport
 import Vive.Compiler.Inspect
 import Vive.Core.Reference.Library.Protocols
 import Vive.C.Sync.Cancel.History
-import Vive.C.Sync.Runtime.Publication
+import Vive.C.Sync.Joined.Public
 
 /-! Check source-library protocols in the selected graph. Each
     instance names the body and the bindings to which its claim applies. -/
@@ -58,6 +58,16 @@ private def targets (p : Checked) : Script → List String
 
 private def pthreadSupply := [
   "For the supplied C runtime, active definitions satisfy Vive.C.Sync.Runtime.Installed. The interpreter models valid handle operations, fresh allocation or failure, 64-bit counts, C11 atomic operations, mutex ownership and whole descriptor transfers. The actor corresponds to the invoking thread. A zero observed by close is current by unique root ownership and C11 coherence"]
+
+private def handshake (s : C.Sync.Joined.Certificate p q) : Details :=
+  let ns := "Vive.C.Sync.Joined."
+  let c := s.config
+  ⟨[s.launch.signal.op.method.name,s.launch.left.decl.sourceName,s.launch.right.decl.sourceName,s.launch.worker.cleanup.method.name],
+    ["Certificate.exact_","Plan.result","Journal.ordered","Exact.word"].map (ns ++ ·),
+    ["A failed allocation refuses. Failure of the second allocation releases the first. An unstarted launch returns zero. Every completed schedule restores both physical provider tables",
+     s!"On a completed launch the first increment takes the count from {s.seed} to {c.start}. The winning compare-exchange writes {c.goal} before signalling the token. The next set-token read selects failure cleanup, which increments by {c.cleanup} and releases the worker's clone",
+     s!"The parent reads and returns {c.final_} after the join, then retires both pairs of handles. Removing failed comparisons and clear-token reads from the actor log leaves exactly seven ordered operations"],
+    atomicSupply⟩
 
 private def nativeTask (p : Checked) (method : String) (info : Details) : Details :=
   if C.Sync.Runtime.Profiles p then
@@ -300,6 +310,7 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+    else if let some s := C.Sync.Joined.certify? p q then some (q,.ok (handshake s))
     else if let some op := C.Sync.Atomic.all.find? (C.Sync.Atomic.Public.name · == q.decl.sourceName) then
       let outcome := if (C.Sync.Atomic.Public.select op p q).isSome then .ok (atomic op)
         else .error "the atomic wrapper needs the declared raw symbol and matching public and provider slots on both exits"

@@ -20,15 +20,16 @@ theorem selected (ok : Allowed (specification work env ts) n) : Selected (prepar
   obtain ⟨f,key,_⟩ := Option.map_eq_some.mp hit
   exact ⟨(Headers.unambiguous_eq (Headers.prepared_tags prep) n) ▸ single,f,(Headers.procedure ..).mpr ⟨named,key⟩⟩
 
-variable (h : Plain (specification work env ts) work)
+variable {r : Bool} (h : Plain (specification work env ts) work r)
 include h
 
 theorem scanned : ReadsForms (preparedLanguage checker.problem) (declarations work) := by
   intro d mem xs f body old
   obtain ⟨w,hit,rfl⟩ := Array.mem_map.mp mem
-  obtain ⟨ys,form,syntax_⟩ := h.1.body w hit
+  obtain ⟨ys,form,syntax_⟩ := h.1.grammar hit
   obtain ⟨code,_⟩ := (Headers.participant_iff ..).mp body
-  have src := (h.program w hit).code form
+  have decl := h.2 w (Array.mem_toList.mpr hit)
+  have src : Headers.code w.decl = some ys := by simp [Headers.code,decl,form]
   cases Option.some.inj (src.symm.trans code)
   have env_ : (preparedLanguage checker.problem).calls.env = (specification work env ts).env := (Headers.prepared prep).env
   exact scan (env_.symm ▸ syntax_) (fun _ => selected prep) (env_.symm ▸ h.1.written.1)

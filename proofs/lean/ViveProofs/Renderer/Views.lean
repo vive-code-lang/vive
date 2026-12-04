@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Copying.Ordered
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
+import ViveProofs.Renderer.Views.Positions
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
@@ -54,6 +56,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [ordered copy](Views/Group/Capacity.lean) can also check the
     space available after an offset for a positive byte stride.
     A later domain refusal retains the bytes already written.
+    The [ordered copy theorem](Copying/Ordered.lean) links the runtime
+    helper to forward or descending snapshots of whole elements.
+    Overlapping copies observe writes made by earlier iterations.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the

@@ -20,7 +20,7 @@ structure Context where
   stage : Stage := .original
 
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
-  | .original => Assembly cg (Item sg cg path) hd rest ∨ Fragment sg cg path hd rest ∨ Static sg cg path hd rest
+  | .original => SourceAssembly sg cg path hd rest ∨ Fragment sg cg path hd rest ∨ Static sg cg path hd rest
   | .prepared => Assembly cg (Member cg) hd rest
 
 def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :

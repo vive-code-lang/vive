@@ -35,7 +35,8 @@ theorem Family.Closed.agree {b : Family enabled arbiter} {oracle : Provider.Orac
     cases enabled with
     | false => intro _ _ h; cases h
     | true =>
-      apply HostFrame.dispatch ((Launch.supplies.rest host) rfl)
+      intro name hdr key
+      apply HostFrame.dispatch ((Launch.supplies.rest host) rfl) _ ?_ (HostFrame.public_service key).1
       intro f args v a z
       simp [Program.reply,Channel.host]
   exits := fun imp ran => by

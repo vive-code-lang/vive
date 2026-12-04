@@ -51,7 +51,7 @@ private def checking (ok : FormedBody p q plan) (sent : Issued q c t) (links : L
       have fetch := getElem?_pos q.code pc here.1.1
       refine (ok.sendingWith sent links best here.1 fetch run _ order ?_).forward
       intro k out edge
-      exact ⟨ok.follows best here.1 fetch _ _ edge,holds.step here.1.width here.1.view here.2 fetch _ _ edge⟩ }
+      exact ⟨ok.follows sent links best here.1 fetch _ _ edge,holds.step here.1.width here.1.view here.2 fetch _ _ edge⟩ }
 
 theorem FormedBody.closedUnder (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (holds : Preserved (env p q.decl plan) c.slots q.code facts valid)
@@ -64,7 +64,7 @@ theorem FormedBody.closedUnder (ok : FormedBody p q plan) (sent : Issued q c t) 
   obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
   have aligned := sent.start links.origins init (p:=p) (plan:=plan)
   rw [aligned]
-  exact ⟨⟨links.graph.entry,by simp [here],ok.2.1,.start⟩,holds.start⟩
+  exact ⟨⟨links.graph.entry,by simp [here],links.initial,.start⟩,holds.start⟩
 
 theorem FormedBody.closedWith (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (holds : Preserved (env p q.decl plan) c.slots q.code facts valid) :
@@ -112,7 +112,7 @@ theorem FormedBody.ordered (ok : FormedBody p q plan) (sent : Issued q c t) (lin
   have at_ := (valid _ _ here).1
   obtain ⟨bound,v,active,fit⟩ := next_fact best at_.view fetch next
   obtain ⟨xs,send⟩ := (sent.recorded.checked _ _ here).sends
-  have trace := ok.sendingWith sent links best at_ fetch send _ order (ok.follows best at_ fetch)
+  have trace := ok.sendingWith sent links best at_ fetch send _ order (ok.follows sent links best at_ fetch)
   obtain ⟨e,mem,rfl,le⟩ := trace.back _ _ next
   obtain ⟨target,found,weak⟩ := done.send here send mem
   refine ⟨bound,view facts e.1 target.live,by simp [assignment,found],(Check.frames g.slots).trans le weak,?_⟩

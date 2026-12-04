@@ -17,13 +17,21 @@ namespace Vive.Core.Native
 
 namespace HostABI
 
-/-- Scalar edits must be unobservable across the by-value scalar ABI. -/
-def checkEdits (p : Checked) (entry : CheckedProc) : Result Unit := do
-  for (s,i) in entry.decl.args.zipIdx do
+/-- A by-value parameter cannot publish writes to the caller's place. -/
+def checkEdits (m : Module) (entry : CheckedProc) : Result Unit := do
+  let d := entry.decl
+  let args := d.args.toArray
+  for (s,i) in args.zipIdx do
     let some (.edit _) := s.binding | continue
-    if s.ty.isScalar && !ScalarInputs.acceptsReadOnly p entry i then
-      let site := s.location.getD entry.decl.location
-      throw s!"{site}: '{entry.decl.sourceName}': native export passes edit input '{s.name}' by value. Use 'val' for a local copy. To expose the edit, export a wrapper that returns the updated value."
+    if s.ty.isScalar && !ScalarInputs.acceptsReadOnly m.graph entry i then
+      let site := s.location.getD d.location
+      throw s!"{site}: '{d.sourceName}': native export passes edit input '{s.name}' by value. Use 'val' for a local copy. To expose the edit, export a wrapper that returns the updated value."
+  for i in d.requiredReadOnly do
+    let s := args[i]!
+    unless s.ty matches .named .. | .array .. do continue
+    if (m.effects.summary d.name args.size).during.descriptors.testBit i then
+      let site := s.location.getD d.location
+      throw s!"{site}: '{d.sourceName}': native export passes '{s.name}' by value and may lose edits. Declare 'edit {s.name}' to update the caller's object or 'val {s.name}' to work on a copy."
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -369,7 +377,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let mayFault := module.faulty.contains proc.decl.name
   let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
-  checkEdits module.graph proc
+  checkEdits module proc
   checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then

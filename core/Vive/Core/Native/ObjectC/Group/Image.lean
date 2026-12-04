@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Routing
 import Vive.Core.Native.ObjectC.Group.Packed
+import Vive.Core.Native.ObjectC.Arrays.Rule
 import Vive.Core.Native.ObjectC.Partition.Rule
 import Vive.Core.IR.RecordForms.Check
 import Vive.Core.Instantiation.ReachProof
@@ -15,12 +16,19 @@ variable {p : Checked} {u : C.TranslationUnit}
 abbrev retains (all : List (Member p u)) (f : Member p u) (pc : Nat) (i : Instr) :=
   flow f.anchors pc i ∧ Partition.retains (f.scope (alignments all)) f.aliases pc i
 
+abbrev sibling (f : Member p u) (pc : Nat) (op : Core.Op) :=
+  Locals.free (guards f.anchors pc) (Arrays.second op) ∧
+  (Partition.phase f.aliases pc).all (fun r => Arrays.second op != some r.owner)
+
 inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
   | field (part : Partition.Rule (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) op y stmt)
       (keep : guards f.anchors pc ⊆ guards f.anchors y) : Rule root all f pc (.step op y n) stmt
   | packed (plan : ViewC.Group.AccessPlan p root f.proc) (ok : permitted plan (f.scope (alignments all)) pc t y n op)
       (next : retains all f pc (.step op y n)) : Rule root all f pc (.step op y n) (.atom (.packed t))
   | fault (status : f.worker.signed) : Rule root all f pc .fault .fault
+  | array (next : retains all f pc (.step op y n)) (another : sibling f pc op)
+      (ok : Arrays.Rule f.worker.registry (f.scope (alignments all)) op (C.label y) (C.label n) t) :
+      Rule root all f pc (.step op y n) (.local_ (.sequence t))
   | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
       (next : retains all f pc (.step op y n)) : Rule root all f pc (.step op y n) (.local_ b)
   | atom (next : retains all f pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule root all f pc i (.atom b)
@@ -32,6 +40,12 @@ private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Mach
     (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule root all f pc ins body)) :=
   match body,ins with
   | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
+  | .local_ (.sequence t),.step op y n =>
+    if h : retains all f pc (.step op y n) ∧ sibling f pc op then
+      match Arrays.inspect f.worker.registry (f.scope (alignments all)) (C.label y) (C.label n) op t with
+      | some ok => .ok ⟨.array h.1 h.2 ok.down⟩
+      | none => .error "different array extent or element"
+    else .error "array access could overwrite a borrowed home"
   | .local_ b,.step op y n =>
     if next : retains all f pc (.step op y n) then
       match Locals.inspect (f.scope (alignments all)) (C.label y) (C.label n) op b with

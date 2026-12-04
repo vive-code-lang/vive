@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Environment
-import Vive.Core.Result
+import ViveProofs.Effects.Environment.Declarations.Tables
 
 /-! An incoming callable survives declaration registration at every
     name outside the local ground procedures. The other parts of
@@ -67,10 +66,8 @@ theorem prepare (ok : Elaboration.Environment.prepare env row = .ok out)
   exact fold (read := fun e : TypeEnv => e.signatures[k]?) rest (fun _ h _ _ pass => register pass (clear _ h))
 
 theorem layouts (ok : Layout.validate sources env = .ok out) : ∃ ls, out = {env with layouts := ls} := by
-  unfold Layout.validate at ok
-  obtain ⟨ls,_,ok⟩ := bind_ok ok
-  repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
-  exact ⟨ls,(Except.ok.inj ok).symm⟩
+  obtain ⟨ls,_,shape⟩ := Declarations.validated ok
+  exact ⟨ls,shape⟩
 
 theorem external (ok : Elaboration.environment us env = .ok out) (clear : External us n) :
     out.signatures[n]? = env.signatures[n]? := by

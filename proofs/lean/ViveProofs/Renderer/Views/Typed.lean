@@ -12,13 +12,15 @@ open FrameOccupancy.Composition (Inputs)
 open C.Views (Worker)
 variable {m : Memory} {s : Slots} {c : C.Views.Slots}
 
-def Outcome (p : Checked) (q : CheckedProc) (w : Worker) (m : Memory) (rights : Interleaving.Addresses)
+def OutcomeAt (homes : Locations) (p : Checked) (q : CheckedProc) (w : Worker) (m : Memory) (rights : Interleaving.Addresses)
     (ran : Result (Machine.Stop × Memory)) : C.Views.Status → Prop
   | .undefined => False
   | .running _ => ran = .error "value execution exhausted its instruction fuel"
   | .returned ok values heap => ∃ slots after, ran = .ok (.returned ok slots,after) ∧
       Typed.Parameters p.records q.decl (q.decl.liveOnExit ok) slots ∧
-      heap = after.regions ∧ Storage w.vars.length after slots values ∧ Interleaving.Confined rights m after
+      heap = after.regions ∧ Storage w.vars.length after slots values homes ∧ Interleaving.Confined rights m after
+
+abbrev Outcome := OutcomeAt none
 
 theorem Outcome.extend (h : Outcome p q w after tail source target) (start : Interleaving.Confined rights m after)
     (sub : ∀ r i, tail r i → rights r i) : Outcome p q w m rights source target := by

@@ -32,6 +32,20 @@ def main():
             bad.write_text(f'extern c sum({formal}) -> n:i32 = bad\n')
             result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)
             assert result.returncode == 1 and 'noescape' in result.stderr, result.stderr
+        # A plain provider receives a copy. A callback can edit the original state.
+        source = """record Item repr C x:u32 derive copy forget
+private fn bump(item:Item) -> count:word
+  item.x = 9
+  return word(item.x)
+extern c noescape visit(item:Item) -> count:word = host_visit
+fn inspect(item:Item) -> count:word = visit(item)?
+"""
+        cmd = [NATIVE, 'export', bad, 'inspect', 'vive_inspect', '--trust-foreign-module', bad]
+        bad.write_text(source)
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+        bad.write_text(source.replace('= host_visit', '= host_visit via bump'))
+        refused = subprocess.run(cmd, text=True, capture_output=True)
+        assert refused.returncode == 1 and 'edit item' in refused.stderr, refused.stderr
     print('Providers observed the same aligned object across a box move and preserved output on refusal.')
 
 

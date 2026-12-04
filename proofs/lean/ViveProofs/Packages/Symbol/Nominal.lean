@@ -37,9 +37,9 @@ theorem descriptors (rs : List Record) (t : Ty) : nominalIdentities rs t = (nomi
     cases rs.find? (·.name == n) <;> simp [fields]
 
 theorem type_definition (rs : List Record) (t : Ty) :
-    typeComponents rs t = t.spelling :: (nominals t).flatMap (catalog rs) := by rw [typeComponents,descriptors]
+    typeComponents rs t = typeLabel t :: (nominals t).flatMap (catalog rs) := by rw [typeComponents,descriptors]
 
-theorem typed_token : label ∈ typeComponents rs t ↔ label = t.spelling ∨
+theorem typed_token : label ∈ typeComponents rs t ↔ label = typeLabel t ∨
     ∃ n ∈ nominals t, ∃ rec, rs.find? (·.name == n) = some rec ∧ label ∈ fields rec := by
   simp [type_definition,catalog]
 
