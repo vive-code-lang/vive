@@ -48,10 +48,10 @@ theorem available {o : Admission.Origin} (made : o.Produces input mode excluded 
   · exact read.shares_at (fun _ mem use => holding made links mem use)
   exact ⟨held,loc,retains_at info⟩
 
-private def retain (p : Checked) (inputs : Shared) : Shared :=
+def retain (p : Checked) (inputs : Shared) : Shared :=
   Std.HashSet.ofList (inputs.toList.filter fun k => (p.findProc? k.1).isSome)
 
-private theorem kept : i ∈ retain p s ↔ i ∈ s ∧ (p.findProc? i.1).isSome := by
+theorem kept : i ∈ retain p s ↔ i ∈ s ∧ (p.findProc? i.1).isSome := by
   simp [retain,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,Std.HashSet.mem_toList]
 
 private theorem source_ (at_ : i ∈ repeated ins ∨ ∃ j, i ∈ forwards j ins) :
@@ -73,13 +73,13 @@ private theorem source_ (at_ : i ∈ repeated ins ∨ ∃ j, i ∈ forwards j in
   cases Option.some.inj same
   exact ⟨_,_,_,_,_,rfl⟩
 
-private theorem target {pc : Nat} (calls : Packages.Preparation.Targets g) (mem : b ∈ g.procs)
+theorem target {pc : Nat} (calls : Packages.Preparation.Targets g) (mem : b ∈ g.procs)
     (impl : b.LocalBody) (visit : ProcFlow.Visited b.code pc) (hit : b.code[pc]? = some ins)
     (key : i ∈ repeated ins ∨ ∃ j, i ∈ forwards j ins) : (g.findProc? i.1).isSome := by
   obtain ⟨ts,_,_,_,_,rfl⟩ := source_ key
   exact (calls _ mem impl _ _ ⟨pc,_,_,_,_,visit,hit⟩).2
 
-private theorem local_ (shape : CodeShape q) {pc : Nat} (hit : q.code[pc]? = some ins) : q.LocalBody := by
+theorem local_ (shape : CodeShape q) {pc : Nat} (hit : q.code[pc]? = some ins) : q.LocalBody := by
   unfold CodeShape at shape
   split at shape
   · rename_i yes
