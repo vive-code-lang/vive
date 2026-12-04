@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Inline.Shapes
+import ViveProofs.Cost.Inline.Schema
 import Vive.Core.Check.DeclarationOrder
 import Vive.Core.Check.NominalGrowth
 import Vive.Core.Disposal.Specialization
@@ -62,6 +62,16 @@ theorem layouts (all : ∀ name, Parametric rs name) : Layouts rs := by
   intro t
   have shape := instantiate (bs:=[]) (by simp [Assigned]) t (fun n _ => all n)
   simpa only [Disposal.subst_empty] using shape
+
+def Supplies (source target : List Record) := ∀ r ∈ source, Parametric target r.name
+
+theorem Supplies.layouts (h : Supplies rs rs) : Layouts rs := by
+  apply Inline.layouts
+  intro name
+  cases lookup_ : findDecl? rs Record.name name
+  · exact missing lookup_
+  obtain ⟨m,e⟩ := findDecl?_member lookup_
+  exact e ▸ h _ m
 
 theorem Layouts.reorder (l : Layouts rs) (same : Check.SameLookup rs ts) : Layouts ts := by
   have eq_ : stored rs = stored ts := by
