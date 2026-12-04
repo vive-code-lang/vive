@@ -61,7 +61,7 @@ theorem Formed.width (h : Formed g code facts pc f) : f.size = g.slots.size := h
 
 theorem FormedBody.ready (ok : FormedBody p q plan) (valid : Formed (env p q.decl plan) q.code facts pc f)
     (fetch : q.code[pc]? = some (.step op y n)) : Check.Flow.Retirement.Ready (env p q.decl plan) f op :=
-  ok.1.2.2.2.ready valid.sources fetch
+  ok.1.2.2.ready valid.sources fetch
 
 theorem Issued.discipline (made : Issued q c t) :
     let g := env p q.decl plan
@@ -91,10 +91,10 @@ private theorem FormedBody.here (ok : FormedBody p q plan) (sent : Issued q c t)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) (valid : Formed (env p q.decl plan) q.code facts pc f) :
     Agreement c (env p q.decl plan) q.code (point pc (view facts pc f)) := by
   constructor
-  · intro s hit; exact sent.start ok.1.1 hit
+  · intro s hit; exact sent.start links.origins hit
   · intro k s op r y n at_ raw map
     obtain ⟨rfl,rfl⟩ := current at_
-    exact links.feasible sent ok.1.2.1 best valid.view r raw map
+    exact links.feasible sent ok.1.1 best valid.view r raw map
   intro k s op r y n row held a b at_ raw map fit ran
   obtain ⟨rfl,rfl⟩ := current at_
   exact ok.1.action sent links r raw map (ok.instruction map).1 (ok.aggregate map) _ row

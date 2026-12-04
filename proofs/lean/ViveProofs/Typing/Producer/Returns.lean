@@ -12,17 +12,6 @@ open Check.ReturnAdmission (formal_present formal_origin local_vacant)
 
 def wants (d : Proc) (ok : Bool) := d.args.map (d.liveOnExit ok)
 
-def ExitNames (d : Proc) := ∀ ok, wants (ValueInputs.bodyScope d) ok = wants d ok
-
-instance : Decidable (ExitNames d) := by unfold ExitNames; infer_instance
-
-theorem ExitNames.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (member : q ∈ p.procs) : ExitNames q.decl := ok.working_exit member
-
-theorem ExitNames.ordinary (values : d.valueInputs = []) (staged : d.stagedResults = []) : ExitNames d := by
-  intro ok
-  simp [ValueInputs.bodyScope,values,staged,Id.run,pure]
-
 theorem Issued.wants (made : Issued q c t) (names : ExitNames q.decl) :
     Producer.wants c.scope.decl ok = Producer.wants q.decl ok := by
   have eq := congrArg (fun d => Producer.wants d ok) made.visible
@@ -161,27 +150,26 @@ private theorem checked_exit (sent : Issued q c t) (at_ : t pc = some row) (fetc
   cases send
   assumption
 
-theorem FormedBody.returns (form : FormedBody p q plan) (exits : ExitNames q.decl) (sent : Issued q c t)
+theorem FormedBody.returns (form : FormedBody p q plan) (links : Links p q c) (sent : Issued q c t)
     (hit : assignment facts t pc = some point) (fetch : q.code[pc]? = some (.ret ok)) :
     Returns (env p q.decl plan) point.frame ok := by
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   have width := (sent.masks (Array.getElem?_eq_some_iff.mp fetch).1 here).width
-  exact sent.returns form.1.1 exits form.2.1 width (checked_exit sent here fetch)
+  exact sent.returns links.origins links.exits form.2.1 width (checked_exit sent here fetch)
 
 def ReturnsAt (g : Env) (q : CheckedProc) (a : Flow.AtPC) :=
   ∀ pc point ok, a pc = some point → q.code[pc]? = some (.ret ok) → Returns g point.frame ok
 
-theorem Published.returns (made : Published p) (mem : q ∈ p.procs) (impl : body q) (form : FormedBody p q plan)
-    (exits : ExitNames q.decl) :
+theorem Published.returns (made : Published p) (mem : q ∈ p.procs) (impl : body q) (form : FormedBody p q plan) :
     ∃ a, Reports (env p q.decl plan) q a ∧ ReturnsAt (env p q.decl plan) q a := by
   obtain ⟨_,_,sent,links⟩ := made q mem impl
   obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
   have valid : FormedBody p q plan := form
-  exact ⟨_,valid.reports sent links best,fun _ _ _ hit ret => valid.returns exits sent hit ret⟩
+  exact ⟨_,valid.reports sent links best,fun _ _ _ hit ret => valid.returns links sent hit ret⟩
 
 theorem files_returns (src : Vive.Compiler.fromFiles files configure = .ok p) (mem : q ∈ p.procs)
-    (impl : body q) (form : FormedBody p q plan) (exits : ExitNames q.decl) :
+    (impl : body q) (form : FormedBody p q plan) :
     ∃ a, Reports (env p q.decl plan) q a ∧ ReturnsAt (env p q.decl plan) q a :=
-  (files_published src).returns mem impl form exits
+  (files_published src).returns mem impl form
 
 end ViveProofs.Typing.Producer

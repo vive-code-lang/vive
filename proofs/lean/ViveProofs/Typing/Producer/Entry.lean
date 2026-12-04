@@ -10,6 +10,19 @@ open Vive.Core Vive.Core.Typing
 open Check (names initialState)
 
 /-- Private copies preserve the lookup of every declared loan origin. -/
+def ExitNames (d : Proc) :=
+  let v := ValueInputs.bodyScope d
+  ∀ ok, v.args.map (v.liveOnExit ok) = d.args.map (d.liveOnExit ok)
+
+instance : Decidable (ExitNames d) := by unfold ExitNames; infer_instance
+
+theorem ExitNames.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (member : q ∈ p.procs) : ExitNames q.decl := ok.working_exit member
+
+theorem ExitNames.ordinary (values : d.valueInputs = []) (staged : d.stagedResults = []) : ExitNames d := by
+  intro ok
+  simp [ValueInputs.bodyScope,values,staged,Id.run,pure]
+
 def Names (d : Proc) := ∀ s ∈ d.slots, ∀ n ∈ s.roots,
   (names (ValueInputs.bodyScope d)).idxOf n = (names d).idxOf n
 

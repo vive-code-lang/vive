@@ -24,7 +24,7 @@ theorem FormedBody.group_reads (ok : FormedBody p q plan) (made : Issued q c t) 
     Reads (env p q.decl plan) row.live op := by
   obtain ⟨declarations,types⟩ := ok.aggregate fetch named one
   have schema := links.schema declarations
-  have matched := made.aggregates (plan:=plan) ok.1.1 links.records
+  have matched := made.aggregates (plan:=plan) links.origins links.records
   have seen := ok.positioned made links best ⟨schema.signature,rfl,declarations.2,secure⟩ homes permissions hit
   have legal := ((ok.closed made links best).1 _ _ hit).legal
   apply matched.reads schema links.roles (made.reuse legal) legal.1 one types _ guards sep ran

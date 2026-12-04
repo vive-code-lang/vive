@@ -23,7 +23,9 @@ def predicate (g : Vive.Core.Typing.Env) (code : Array Instr) :=
 
 structure Links (p : Checked) (q : CheckedProc) (c : Check.Flow.Config) : Prop where
   graph : ControlFlow.Graph q.code
-  operands : ∀ plan, Names q.decl → ResolvedCode (env p q.decl plan) c.code
+  origins : Names q.decl
+  exits : ExitNames q.decl
+  operands : ∀ plan, ResolvedCode (env p q.decl plan) c.code
   records : Check.SameLookup c.scope.program.records p.records
   anchors : ∀ r ∈ p.records, Typing.Anchors r
   roles : Typing.PairRoles p.records
@@ -41,7 +43,8 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   let raw := o.candidate b
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp impl
   have graph := (ControlFlow.produced made mem leaf (by simpa using method)).toGraph
-  refine ⟨o.config raw,t,sent,graph,fun _ ns => candidate_operands made decl resolved frame impl ns,?_,?_,?_,made.binds,
+  have origins := Names.produced made mem
+  refine ⟨o.config raw,t,sent,graph,origins,ExitNames.produced made mem,fun _ => candidate_operands made decl resolved frame impl origins,?_,?_,?_,made.binds,
     fun _ mem => Check.declaration_args_distinct made.declarations mem,fun _ mem => Check.declaration_origins made.declarations mem,?_⟩
   · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
     exact Check.declaration_lookup made.declarations
