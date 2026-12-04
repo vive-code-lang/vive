@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Compiler.Rendered.Callbacks.Binding
-import Vive.C.Sync.Lock.Typed.Comparison
+import Vive.C.Sync.Lock.Typed.Observed
 
 /-! The selected root, issued public C caller, shared-cell runtime
     and owned buffer header belong to the same client certificate. -/
@@ -83,6 +83,21 @@ theorem realizes (names : Typed.FreshKeys h state.heap) (free : Ready h x k)
     s.Common installed (Typed.decisions (values s.config n x) service k state) (sourcePolicy service world.memory)
       opt banks admit clock world state h n x k old service fuel :=
   source.realizes installed s.runtime free choices names budget s.client
+
+theorem budget (free : Ready h x k) (choices : offers h actor service 0 ((values s.config n x).events k)) :
+    (s.run n old service h fuel).isSome ↔ k.cost ≤ fuel :=
+  s.client.budget s.runtime free choices
+
+include source in
+theorem observed (free : Ready h x k) (choices : offers h actor service 0 ((values s.config n x).events k))
+    (perCall : Typed.Reads installed (values s.config n x) service drv state 0 (Typed.messages (values s.config n x) k))
+    (funds : Typed.Allocator service policy world.memory) (names : Typed.FreshKeys h state.heap)
+    (actual : Typed.execute installed drv s.product.program s.proc policy opt banks admit world state n ticks =
+      .ok (.returned stop grants bs,end_,next))
+    (target_ : s.run n old service h fuel = some out) :
+    grants = Core.Reference.Interleaving.noGrants ∧ Typed.Same s.config n x k world state stop end_ next h old out ∧
+      out.journal.length ≤ fuel ∧ C.Sync.Lock.Issued header text service 0 h out.journal h out.effects :=
+  source.observed installed s.runtime free choices perCall funds names s.client actual target_
 
 end Issued
 end ViveProofs.Protocols.Sync.Locks

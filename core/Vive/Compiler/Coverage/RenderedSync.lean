@@ -2,7 +2,7 @@
 import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
 import Vive.C.Sync.Source.Comparison
-import Vive.C.Sync.Lock.Typed.Comparison
+import Vive.C.Sync.Lock.Typed.Observed
 import Vive.C.Sync.TaskPair.Comparison
 import Vive.C.Sync.Carried.Observed
 
@@ -89,10 +89,10 @@ private def mutexEdit (graph : Checked) (root : String) (units : Products) : Opt
     let worker := m.symbol root
     unless Plan (program u) worker c do return unsupported graph root none "expected the same shared edit and recovery in the emitted worker"
     if pub && target u publicRequest.symbol != some worker then return unsupported graph root none "expected the masked public caller"
-    let names := if pub then ["ViveProofs.Protocols.Sync.Locks.Issued.corresponding","ViveProofs.Protocols.Sync.Locks.Issued.realizes"] else []
-    let report := conditional (names ++ ["Vive.C.Sync.Lock.Typed.Checked.worker","Vive.C.Sync.Lock.Typed.Plan.returns","Vive.C.Sync.Lock.Plan.completes"])
+    let names := if pub then ["ViveProofs.Protocols.Sync.Locks.Issued.corresponding","ViveProofs.Protocols.Sync.Locks.Issued.realizes","ViveProofs.Protocols.Sync.Locks.Issued.observed","ViveProofs.Protocols.Sync.Locks.Issued.budget"] else []
+    let report := conditional (names ++ ["Vive.C.Sync.Lock.Typed.Checked.worker","Vive.C.Sync.Lock.Typed.Plan.returns","Vive.C.Sync.Lock.Plan.fuel","Vive.C.Sync.Lock.Typed.Checked.returned"])
       [s!"After successful creation the source and emitted client both add the input to {c.initial}. If the second try-lock succeeds, they add {c.accepted} for inputs below {c.limit} and {c.refused} otherwise, modulo 2^64. A declined try-lock preserves the first sum, including edits made by the refusing callback",
-       "Each finite retry sequence has corresponding source and C executions with the same logical payload history and its physical descriptor operations. Captured source provider calls agree with the payload history, and both shared tables, buffer allocations and reservation credits return to their original values",
+       "For each finite retry sequence, all completed source and C invocations agree on the returned observations. The C budget must cover exactly the operation count. Both have executions with the same logical payload history and its physical descriptor operations. Captured source provider calls agree with the payload history, and both shared tables, buffer allocations and reservation credits return to their original values",
        "Refusal by the buffer allocator, shared allocator or mutex initializer propagates through both callers. The public export publishes a result only on success"]
       ["The supplied sync.c and vive_core.h satisfy the shared provider and dense buffer descriptions. Each successful allocation returns fresh disjoint storage, and the source budget and provider supply agree with the physical decisions at the reached calls",
        "A finite number of errors before successful blocking acquisition and positive count observations before successful close. Valid caller storage, ordinary synchronous calls, successful mask and restore and the modeled C and pthread operations"]
