@@ -16,7 +16,8 @@ class MatchingContracts(unittest.TestCase):
         return caught.exception
 
     def test_exhaustive_and_unique_arms(self):
-        for arms in ('', 'Ok(v)=>{return v;}', 'Err(e)=>{return 0;}',
+        self.rejected('pub f(n:N)->N {match g(n){}}', 'S_SYNTAX')
+        for arms in ('Ok(v)=>{return v;}', 'Err(e)=>{return 0;}',
                      'Ok(v)=>{return v;} Ok(w)=>{return w;} Err(e)=>{return 0;}',
                      '_=>{return 0;}', 'Some(v)=>{return v;} Err(e)=>{return 0;}'):
             with self.subTest(arms=arms):
