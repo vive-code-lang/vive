@@ -38,7 +38,7 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
       Rule name members f pc loc (.step (.move i d) y n) (.assign z (.load (.outer x)) (C.label y))
   | numeric (h : Numeric.site f.worker loc d op y n) :
       Rule name members f pc loc (.step (.scalar d op) y n) b
-  | division (spec : Divides f.worker q r x y yes no t) :
+  | division (spec : Divides false f.worker q r x y yes no t) :
       Rule name members f pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
   | table (spec : Indexes f.worker i t yes no g) :
       Rule name members f pc loc (.step (.lookup i t) yes no) (.calculation (.guarded g))
@@ -88,7 +88,7 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
     | some val => .ok ⟨.reload val⟩
     | none => .error "different cached word"
   | .step (.divmod q r x y) yes no,.calculation (.division t) =>
-    if h : Divides f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
+    if h : Divides false f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
   | .step (.lookup i t) yes no,.calculation (.guarded g) =>
     if h : Indexes f.worker i t yes no g then .ok ⟨.table h⟩ else .error "different lookup array or edges"
   | .step (.bin op dst x y) next _,.product t =>

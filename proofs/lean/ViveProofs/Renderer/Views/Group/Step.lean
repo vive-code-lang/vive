@@ -141,13 +141,7 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
       rcases taken with rfl | rfl
       · exact ⟨yes,y⟩
       · exact ⟨no,n⟩
-    let next : Current im notes policy scope m f start pc s c l :=
-      {cur with
-        live := here
-        gates := carryExtent cur.gates fetch edge premises.extents
-        pins := Loans.stay fetch edge cur.pins
-        ordinals := premises.ordinals cur fetch edge (by cases ready <;> rfl),
-        memos := cur.retain fetch edge (by cases ready <;> rfl)}
+    have next := cur.selected fetch ready edge here premises
     obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
     exact ⟨out,run_,rel.adjust physical⟩
 

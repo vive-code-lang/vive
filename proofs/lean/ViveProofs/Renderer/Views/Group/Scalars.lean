@@ -60,7 +60,7 @@ theorem decidedWith {bounds : ScalarC.Workers.Bounds q} (correct : Accurate rows
 
 theorem scalarAtom (h : ScalarRule projection rows q pc vars (.step op y n) b) : atom op := by
   cases h with
-  | known | compared | copied | moved => rfl
+  | known | compared | measured | copied | moved => rfl
   | assigned w _ _ _ _ =>
     rw [←w.same]
     cases w.formula <;> rfl
@@ -90,6 +90,7 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     Follows b vars m c yes no effect locs := by
   have seen := history.toRaw
   cases rule with
+  | measured enabled => contradiction
   | known plan valid =>
     obtain ⟨x,left,rest⟩ := Result.bind_ok ran
     obtain ⟨y,right,e⟩ := Result.bind_ok rest

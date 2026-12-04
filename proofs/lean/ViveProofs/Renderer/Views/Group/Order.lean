@@ -19,20 +19,30 @@ theorem estimate_value {limit cursor : Expr} {get : Lookup} (hi : WordVal get li
   change Eval get _ .u64 (C.Scalar.CType.u64.convert _) at sel
   by_cases lt : i.toNat < n.toNat <;> simpa [estimate,WordVal,lt,Workers.word_cast] using sel
 
+theorem estimateArguments (st : Storage vars.length m s cs locs) [Named locs vars] {e : Expr}
+    (valid : ready vars (.step (.cmp op x y) yes no) e) (a : readArg s x = .ok l) (b : readArg s y = .ok r) :
+    ∃ n, C.Views.value (C.Views.lookup vars cs) e = some n := by
+  unfold ready at valid
+  split at valid <;> try contradiction
+  rename_i same
+  cases same
+  obtain ⟨eq,_,which⟩ := valid
+  rw [eq]
+  rcases which with ⟨l,h⟩ | ⟨h,l⟩
+  · exact ⟨_,integer (estimate_value (st.arg b h) (st.arg a l))⟩
+  · exact ⟨_,integer (estimate_value (st.arg a h) (st.arg b l))⟩
+
 theorem estimateRead (typed : Core.Typing.WellTyped p root notes) (controls : Typed.Dispatch p root notes)
     (act : Typed.Active p root notes policy q start pc s) (src : q.code[pc]? = some ins)
     (st : Storage vars.length m s cs locs) [Named locs vars] {e : Expr} (valid : ready vars ins e) :
     ∃ n, C.Views.value (C.Views.lookup vars cs) e = some n := by
-  unfold ready at valid
-  split at valid <;> try contradiction
-  obtain ⟨eq,_,which⟩ := valid
-  rw [eq]
+  cases ins <;> try contradiction
+  rename_i op _ _
+  cases op <;> try contradiction
   obtain ⟨_,op,_⟩ := activeStep (m:=m) (op := .cmp _ _ _) rfl typed controls act src
   obtain ⟨_,a,run⟩ := Result.bind_ok op
   obtain ⟨_,b,_⟩ := Result.bind_ok run
-  rcases which with ⟨l,h⟩ | ⟨h,l⟩
-  · exact ⟨_,integer (estimate_value (st.arg b h) (st.arg a l))⟩
-  · exact ⟨_,integer (estimate_value (st.arg a h) (st.arg b l))⟩
+  exact estimateArguments st valid a b
 
 theorem chooses (typed : Core.Typing.WellTyped p root notes) (controls : Typed.Dispatch p root notes)
     (act : Typed.Active p root notes policy q start pc s) (src : q.code[pc]? = some ins)
