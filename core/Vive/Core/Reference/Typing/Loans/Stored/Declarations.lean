@@ -8,6 +8,8 @@ namespace Vive.Core.Reference.Typed.Loans.Stored
 open Typing
 variable {g : Env} {t : Ty} {r : Record}
 
+def readerNames (rs : List Record) := (rs.filter fun r => r.fields.any (fun f => readType f.ty)).map Record.name
+
 private theorem declared_type {params : List String} {args : List Ty} (value : readType (t.subst (params.zip args)))
     (actual : ∀ a ∈ args, Formed lookup ps false a) : readType t := by
   cases t <;> first | rfl | rw [Ty.subst.eq_def] at value <;> try contradiction
@@ -60,7 +62,7 @@ theorem variant_reader (slot : SlotType g.records ps t) (fields : g.payload t ta
   exact List.mem_map_of_mem (List.mem_of_mem_drop (List.mem_of_mem_take mem))
 
 theorem direct_of_unused (sig : Signature (env p d plan)) (types : HasOperands (env p d plan) op)
-    (none_ : ¬Uses (candidates p) d) : Direct (env p d plan) op := by
+    (none_ : ¬Uses (readerNames p.records) d) : Direct (env p d plan) op := by
   let g := env p d plan
   intro i field
   cases kind : readType (g.ty i)
@@ -81,7 +83,7 @@ theorem direct_of_unused (sig : Signature (env p d plan)) (types : HasOperands (
     | exact uses (variant_reader (sig.declared bound.2).1 shape.2 (List.mem_map_of_mem field) kind)
 
 /-- This condition consults only record and slot declarations. -/
-def DirectFrames (p : Checked) := ∀ q ∈ p.procs, NamedResult q.decl → ¬Uses (candidates p) q.decl
+def DirectFrames (p : Checked) := ∀ q ∈ p.procs, NamedResult q.decl → ¬Uses (readerNames p.records) q.decl
 instance : Decidable (DirectFrames p) := by unfold DirectFrames; infer_instance
 
 theorem DirectFrames.valid (only : DirectFrames p) (typed : WellTyped p root notes) : Valid [] p root notes := by
@@ -90,7 +92,7 @@ theorem DirectFrames.valid (only : DirectFrames p) (typed : WellTyped p root not
   have sig := (typed.atProc _ member).1.1
   exact Step.empty (direct_of_unused sig (local_operands typed reach site).1 (only q member needed.empty))
 
-theorem DirectFrames.empty (none_ : candidates p = []) : DirectFrames p := by
+theorem DirectFrames.empty (none_ : readerNames p.records = []) : DirectFrames p := by
   intro q _ _ ⟨_,_,taken⟩
   rw [none_,tracks_empty] at taken
   contradiction

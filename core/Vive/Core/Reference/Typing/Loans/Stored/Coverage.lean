@@ -7,7 +7,7 @@ import Vive.Core.Reference.Typing.Loans.Stored.Parameters
     those slots; other workers can be traversed without it. -/
 namespace Vive.Core.Reference.Typed.Loans.Stored
 open Typing
-open FrameOccupancy.Composition (Inputs)
+open FrameOccupancy.Composition (Inputs layout plain)
 
 def Uses (names : List String) (d : Proc) := ∃ slot ∈ d.slots, tracks names slot.ty
 instance : Decidable (Uses names d) := by unfold Uses; infer_instance
@@ -64,11 +64,10 @@ theorem NoInput.bound [Resources] (no : NoInput names d) (inputs : Inputs rs d a
   rw [←CallInventory.value_eq_join,held,no dst (List.mem_of_getElem? formal) mark] at state
   contradiction
 
-/-- Use a family of declared records with direct reader fields
-    when the graph consumes a stored reader. -/
-def readerNames (rs : List Record) := (rs.filter fun r => r.fields.any (fun f => readType f.ty)).map Record.name
-
-abbrev candidates (p : Checked) := readerNames p.records
+/-- Single-anchor records whose layout can store a reader. Inspect
+    nested fields as well as the direct members of a variant. -/
+def candidates (p : Checked) :=
+  (p.records.filter fun r => r.anchor.isSome && !plain p.records (layout p.records (.named r.name (r.params.map Ty.var)))).map Record.name
 
 def family (p : Checked) := if DirectCode p then [] else candidates p
 
