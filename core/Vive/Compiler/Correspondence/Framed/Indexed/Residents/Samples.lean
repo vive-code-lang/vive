@@ -19,13 +19,13 @@ theorem Step.previous (step : Step p worker.proc x finish src row dst leaf)
       liveAt at_.slots dst = .ok (.reference v) := by
   cases step with
   | whole empty cell =>
-    obtain ⟨old,v,here,link,⟨raw,n,source,index,value⟩,end_⟩ := cell.previous width now
+    obtain ⟨old,v,here,link,⟨raw,n,source,index,value⟩,end_⟩ := Held.previous cell.toHeld width now
     refine ⟨old,n,raw,v,⟨here,index⟩,link,source,⟨_,v,element_,value,?_⟩,end_⟩
     rw [empty]
     exact ⟨[],.root,rfl⟩
   | part layout cell field =>
     obtain ⟨mid,v,selected,held,read,end_⟩ := field.previous width now
-    obtain ⟨old,_,here,link,⟨raw,n,source,index,value⟩,owner⟩ := cell.previous width selected
+    obtain ⟨old,_,here,link,⟨raw,n,source,index,value⟩,owner⟩ := Held.previous cell.toHeld width selected
     exact ⟨old,n,raw,v,⟨here,index⟩,link.trans held,source,⟨_,_,element_,value,layout.selected owner read⟩,end_⟩
 
 structure Selection (σ : Type) where
@@ -56,7 +56,7 @@ theorem Route.read (loc : Route p worker.proc stop leaf cp ty src first rest) (w
     ∃ v, Resolved p policy oracle worker v ty src first rest leaf item at_ := by
   induction loc with
   | last ty cell layout =>
-    obtain ⟨old,_,here,link,⟨raw,n,source,index,value⟩,owner⟩ := cell.previous width now
+    obtain ⟨old,_,here,link,⟨raw,n,source,index,value⟩,owner⟩ := Held.previous cell.toHeld width now
     exact ⟨⟨⟨_,old,n⟩,[],raw⟩,rfl,rfl,Samples.one ⟨here,index⟩,link,source,
       .step ⟨_,_,ty,value,layout.selected owner item_⟩ .done⟩
   | more ty step _ ih =>
