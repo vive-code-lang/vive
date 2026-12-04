@@ -15,7 +15,9 @@ structure Query (lib : Inventory files) where
   authored : Entry lib
   types : List Ty
 def Inventory.query (lib : Inventory files) (name : String) (types : List Ty := []) : Result (Query lib) := do
-  let some d := lib.exports.attach.find? (fun e => e.val.proc.sourceName == name)
+  let entries := lib.exports.attach
+  let some d := entries.find? (fun e => e.val.proc.sourceName == name) <|>
+      entries.find? (fun e => lib.spelling e.val.proc == name)
     | throw s!"{lib.root}: no public declaration '{name}'"
   return ⟨d,types⟩
 
