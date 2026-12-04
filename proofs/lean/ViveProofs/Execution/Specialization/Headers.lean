@@ -14,14 +14,15 @@ theorem Ground.excludes (ready : Ground w ws) (cmd : name ∈ heads) (other : na
   obtain ⟨_,_,_,_,rfl,_⟩ := ready (h.symm ▸ cmd)
   exact other h.symm
 
+private theorem absent {ws : List String} (ground_ : Ground w ws) : Vive.Source.Dispatch.parse? ws = .ok none := by
+  have a : ws.headD "" ≠ "dispatch" := ground_.excludes (by simp [heads]) (by decide)
+  have b : ws.headD "" ≠ "taildispatch" := ground_.excludes (by simp [heads]) (by decide)
+  unfold Vive.Source.Dispatch.parse?
+  split <;> first | rfl | contradiction
+
 private theorem skip {site : Line} (ground_ : Ground w site.words) : Check.Dispatch.expand calls d pc site = .ok #[] := by
   unfold Check.Dispatch.expand
-  split
-  · rename_i op tag rest eq
-    rw [eq] at ground_
-    have a : op ≠ "dispatch" := ground_.excludes (by simp [heads]) (by decide)
-    have b : op ≠ "taildispatch" := ground_.excludes (by simp [heads]) (by decide)
-    simp [a,b]; rfl
+  rw [absent ground_]
   rfl
 
 private theorem single (ground_ : Grounded d) (bound_ : pc < d.body.size)
