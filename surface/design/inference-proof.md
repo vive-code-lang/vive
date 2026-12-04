@@ -1122,6 +1122,28 @@ bindings, replacement, returns, branches, loops, counts and transfers.
 The separate `Package.Intervals` correspondence over solved annotations
 and operation constraints covers the broader package expression syntax.
 
+### Record constructors and projections in ordinary expressions
+
+`Bodies.Records.Typed` specifies record constructors and field reads
+together with ordinary procedure calls and scalar expressions. A
+constructor checks one actual for each member in declaration order.
+A field lookup follows the receiver's nominal type, including paths
+rooted at a parameter, a local alias, a constructor or a procedure
+result. `Records.infer_ground_iff` and `infer_ascribed_iff` give
+the exact principal-typing criterion for the production expression
+reader and solver. The criterion requires a unique result type and
+list of permitted operand demands.
+
+The entering scope and procedure table agree across models, the
+available call heads select ordinary procedures or records, and
+the field types are ordinary nominal types. The layout excludes
+host declarations and resident projections. The grammar requires
+a grounded receiver for each field. `Grounded.unique` proves that
+the lexical receiver types agree, and `known_result` shows that
+the solver already knows that exact type when it looks up the
+field. Thus an absent member or an incompatible nominal context
+makes the production read fail.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
