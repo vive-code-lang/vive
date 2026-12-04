@@ -3,7 +3,7 @@ import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Progress
 import ViveProofs.Expressions.Results
-import ViveProofs.Ownership.Results
+import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Packages.Capture
 import ViveProofs.Expressions.Packages.Execution
@@ -58,13 +58,13 @@ structure Claim where
   supplier : String
   result : String
   assumptions : List String := []
-  attributes : List (String × String) := []
+  attributes : List (String × Value) := []
 
 def Claim.json (claim : Claim) (name direction : String) :=
   let statement := if claim.result.startsWith "ViveProofs." then claim.result else "ViveProofs.Expressions." ++ claim.result
   object ([("status",encode "proved"),("direction",encode direction),("name",encode name),("route",encode claim.route),
     ("supplier",encode claim.supplier),("theorem",encode statement),("assumptions",encode claim.assumptions)] ++
-    claim.attributes.map fun (k,v) => (k,encode v))
+    claim.attributes)
 
 private def named : String := "Named labelled statements reconstructed from source documents"
 private def reconstructed : String := "Framed supplier graph from a separate compiler and Whole replay on source documents"
@@ -106,16 +106,28 @@ private def packet (finite : Claim) (statement : String) (shape : Result α) (pr
   ⟨finite, prog.map (fun _ => {finite with result := d, assumptions := needs}),
     shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions})⟩
 
-private def nominal (c : ViveProofs.Ownership.Results.ResultProof t name) : Claim :=
+private def nominal (worker : Resources.Certificate t compiled name target) (c : ViveProofs.Ownership.Results.ResultProof t name) : Claim :=
   let (mode,needed) := match c.selected.mode with
     | .arbitrary => ("arbitrary",[])
     | .carriers => ("carriers",["The framed supplier presents the declared live word fields and references at its selected exit"])
     | .signatures => ("signatures",["The framed supplier satisfies declared value profiles, nominal payloads and returned grants"])
   let (inputs,params) := if c.selected.proof.typed then ("declared",["The lexical inputs satisfy their declared nominal profiles"]) else ("arbitrary",[])
-  {resource with
-    result := "ViveProofs.Ownership.Results.ResultProof.deployed"
-    assumptions := ["The selected invocation returns on the successful exit"] ++ resource.assumptions ++ params ++ needed
-    attributes := [("supplierMode",mode),("domainInputs",inputs)]}
+  let base := "The selected invocation returns on the successful exit" :: resource.assumptions
+  let requirements := [("sourceSupplierMode",encode mode),("sourceDomainInputs",encode inputs)]
+  match ViveProofs.Ownership.Results.endorse c worker with
+  | .error _ =>
+    {resource with
+      result := "ViveProofs.Ownership.Results.ResultProof.deployed"
+      assumptions := base ++ params ++ needed
+      attributes := requirements ++ [("supplierMode",encode mode),("domainInputs",encode inputs)]}
+  | .ok e =>
+    let scope := if e.needs then "declared" else if e.roles.isEmpty then "parametric" else "typed"
+    let input := if e.needs then ["The input satisfies the declared parameter profiles with the physical interpretation of each nominal type"] else []
+    {resource with
+      result := "ViveProofs.Ownership.Results.Endorsement." ++ scope
+      assumptions := base ++ input
+      attributes := requirements ++ [("supplierMode",encode "typed"),("domainInputs",encode (if e.needs then "declared" else "physical")),
+        ("deploymentMode",encode scope),("nominalRoles",encode (e.roles.map toString))]}
 
 abbrev Probe (p : Checked) := (key : String) → Selection p key → String → Result Claims
 
@@ -127,9 +139,9 @@ private def owning (text : Resources.Text) : Probe p :=
     | .error e => .error e
   fun key s name => do
     let proof : Result (Resources.Certificate text (.ok p) name key) := s.resource (read name) name
-    let _ ← proof
+    let worker ← proof
     let domains := profiles.bind fun r => r.check name
-    return ⟨resource,.ok {resource with result := "Resources.Certificate.diverges_iff"},domains.map nominal⟩
+    return ⟨resource,.ok {resource with result := "Resources.Certificate.diverges_iff"},domains.map (nominal worker)⟩
 
 def probe (text : Resources.Text) : Probe p :=
   let plain := Thunk.mk fun _ => match text with
