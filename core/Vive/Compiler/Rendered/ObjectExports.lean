@@ -69,6 +69,7 @@ structure Entry (c : ObjectWorkers.Certificate p l root u) (symbol : String) whe
   invokes : header.target = l.toModule.symbol root
   modes : header.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer
   signature : Matches (registry u.declarations) p.records c.link.original.decl header.parameters
+  reports : c.link.image.worker.signed → header.status = .one
   guards : C.Objects.Public.Covers header
   results : ∀ d ∈ destinations header.parameters, returns c.link.image.proc.decl (context c) d
 
@@ -79,9 +80,9 @@ def readEntry (c : ObjectWorkers.Certificate p l root u) (symbol : String) : Res
     let some sig := matchDecl (registry u.declarations) p.records c.link.original.decl w.parameters
       | throw "public pointer type or argument position differs from the source"
     if h : w.target = l.toModule.symbol root ∧ w.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer then
-      if ranges : C.Objects.Public.Covers w then
+      if ranges : C.Objects.Public.Covers w ∧ (c.link.image.worker.signed → w.status = .one) then
         if out : ∀ d ∈ destinations w.parameters, returns c.link.image.proc.decl (context c) d then
-          return ⟨w,parsed,h.1,h.2,sig.down,ranges,out⟩
+          return ⟨w,parsed,h.1,h.2,sig.down,ranges.2,ranges.1,out⟩
         else throw "worker leaves a result pointer uninitialized"
       else throw "public pointer guards differ from the declared interval policy"
     else throw "public wrapper calls a different worker or passes different arguments"

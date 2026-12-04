@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Objects.Cleanup
-import Vive.C.Service.Body.Objects.Bulk
+import Vive.C.Service.Body.Objects.Search
 import Vive.C.Storage.Execution
 
 /-! Interpretation of an aggregate-bearing block using the C types
@@ -21,6 +21,7 @@ private def scalar (name : String) (xs : List Value) : Option Value := do
 private def library (cat : Storage.Catalog) (w : World) (allow : Bool) (name : String)
     (args : Arguments) (xs : List Value) : Outcome := do
   let ts := cat.types
+  if Views.Search.known name then return ← byteSearch cat w name xs
   if let some (k,m) := resize? name then return ← resize ts w allow k m args xs
   match name,xs with
   | "vv_word_slices_equal",[.pointer l,.pointer r] => wordEqual ts w l r

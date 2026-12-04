@@ -52,10 +52,46 @@ private def exceptional (vars : Frame) (vs : List Formal) (ts : Tokens) : Option
   let ((yes,no,fault),rest) ← faultTest id tail
   return (←call vars ⟨target,slots,yes,no⟩ (some fault),rest)
 
+private def address (vars : Frame) (ts : Tokens) : Option (Block × Tokens) := do
+  let (.outer p,.symbol "=" :: .symbol "&" :: tail) ← Scalar.Parser.object {} ts | none
+  let dst ← object vars p
+  let .ref _ (.record name) := dst.shape | none
+  guard dst.mutable_
+  let (.outer p,.symbol ";" :: tail) ← Scalar.Parser.object {} tail | none
+  let src ← object vars p
+  guard (src.shape == .record name 1)
+  let (next,rest) ← Scalar.Parser.jump tail
+  return (.borrow dst.start src.start next,rest)
+
+private def emptyTest (ts : Tokens) : Option (Scalar.Place × String × Tokens) := do
+  let .name "if" :: .symbol "(" :: tail := ts | none
+  let (e,.symbol ")" :: rest) ← Scalar.Parser.expression {} tail | none
+  let .unary .logicalNot (.binary .lt x (.load (.outer (.field p "len")))) := e | none
+  guard (x == Scalar.Expr.literal .u64 0)
+  let (no,tail) ← Scalar.Parser.jump rest
+  return (p,no,tail)
+
+private def first (vars : Frame) (ts : Tokens) : Option (Block × Tokens) := do
+  let (p,no,tail) ← emptyTest ts
+  let slice ← object vars p
+  guard (slice.shape == .slice)
+  let (.outer dst,rest) ← Scalar.Parser.object {} tail | none
+  let out ← object vars dst
+  let .ref _ .word := out.shape | none
+  guard out.mutable_
+  let rest ← Scalar.Header.consume "= &((const uint64_t *)" rest
+  let (.outer (.field data "data"),tail) ← Scalar.Parser.object {} rest | none
+  guard (data == p)
+  let rest ← Scalar.Header.consume ")[UINT64_C(0)];" tail
+  let (yes,tail) ← Scalar.Parser.jump rest
+  return (.head out.start slice.start yes no,tail)
+
 private def block (l : Layout) (faults : Bool) (vs : List Formal) (ts : Tokens) : Option (Block × Tokens) := do
   let vars ← allocate l 0 vs
   let ts := (drop? l vars ts).getD ts
   if let some out := ret faults ts then return out
+  if let some out := address vars ts then return out
+  if let some out := first vars ts then return out
   if let some out := exceptional vars vs ts then return out
   if let some (s,rest) := Scalar.Parser.invocation ts then return (← call vars s none,rest)
   let (f,rest) ← Scalar.Parser.fragment ts

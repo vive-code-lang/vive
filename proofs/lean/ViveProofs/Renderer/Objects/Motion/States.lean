@@ -15,7 +15,7 @@ abbrev Waiting (p : Pair h c) (cache : Cache) (s : Slots) (site : Invocation) (r
 inductive Stack : List Saved → List Parent → Prop where
   | root : Stack [] []
   | waiting (p : Pair h c) (pass : Waiting p cache s site rs) (tail : Stack hk ck) :
-      Stack (⟨⟨h,cache⟩,s,rs,site⟩::hk) (⟨c,s,rs,p.plan.call site⟩::ck)
+      Stack (⟨⟨h,cache⟩,s,rs,site,handles⟩::hk) (⟨c,s,rs,p.plan.call site,handles⟩::ck)
 
 theorem Stack.slots (t : Stack hk ck) : hk.map (·.slots) = ck.map (·.slots) := by
   induction t with
@@ -25,6 +25,7 @@ theorem Stack.slots (t : Stack hk ck) : hk.map (·.slots) = ck.map (·.slots) :=
 def mapped (p : Pair h c) (f : Frame) := {f with label := p.plan.label f.label}
 
 inductive Together : Next → Cold → Prop where
+  | fault : Together (.fault s m) (.fault s m)
   | undefined : Together .undefined .undefined
   | returned : Together (.returned ok slots m) (.returned ok slots m)
   | active {f : Frame} (p : Pair h c) (held : Ready h.code.worker.vars f.slots cache (p.plan.need f.label))
@@ -60,5 +61,15 @@ theorem returned (stack : Stack hk ck) :
   | waiting p pass tail =>
     simp only [Vive.C.Objects.Group.leave,continuation]
     exact .active p (pass _ _) tail
+
+theorem unwound (stack : Stack hk ck) :
+    Together (Vive.C.Objects.Group.unwind s m hk) (Vive.C.Objects.Group.unwind s m ck) := by
+  induction stack generalizing s with
+  | root => exact .fault
+  | waiting p pass rest ih =>
+    simp only [Vive.C.Objects.Group.unwind]
+    split
+    · exact ih
+    · exact returned (.waiting p pass rest)
 
 end ViveProofs.Renderer.Objects.Motion

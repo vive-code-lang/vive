@@ -44,11 +44,12 @@ theorem Program.launch (parent : cert.Active q start) (ran : Provider.History p 
     exact lookup
   obtain ⟨identity,calls⟩ := cert.bodies _ parent.inside q parent.found
   have visited := under ran
-  have loc := (identity.current parent.entry visited).1
+  have loc := (identity.toIdentity.current parent.entry visited).1
   have covered := calls i (identity.path.launched loc how) _ _ _ _ _ _ call
   have name : worker.decl.name = nm := by simpa using List.find?_some lookup
   rw [←name] at call covered
-  exact ⟨covered,actual,identity.argumentsWith parent.entry visited how call prepared⟩
+  have extras := identity.provides parent.entry ran visited
+  exact ⟨covered,actual,arguments (identity.toIdentity.requested parent.entry visited) extras how call prepared⟩
 
 theorem Program.call (parent : cert.Active q start) (ran : Provider.History p policy (mode.grant p) q start pc s)
     (call : q.code[pc]? = some (.step (.call nm ts ids windows) y n))
@@ -60,7 +61,7 @@ theorem Program.call (parent : cert.Active q start) (ran : Provider.History p po
 theorem Program.frame (active : cert.Active q start) (trace : Provider.History p policy (mode.grant p) q start pc s) :
     AtFrame (usingFormals seeds q) pc s := by
   obtain ⟨seen,_⟩ := cert.bodies _ active.inside _ active.found
-  exact seen.requested active.entry (under trace)
+  exact seen.toIdentity.requested active.entry (under trace)
 
 variable (entry : p.findProc? root = some q)
 include entry cert

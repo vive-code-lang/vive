@@ -21,6 +21,7 @@ private theorem backwards (runs : entails calls (actual b.graph policy oracle)) 
     rfl
   routes := Routes.transparent_empty
   launch := fun h => by cases h
+  controller := fun h => by cases h
   access := fun h => by cases h
   runs := runs
   produce := by
@@ -85,6 +86,7 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
     rfl
   routes := Routes.transparent_empty
   launch := fun h => by cases h
+  controller := fun h => by cases h
   access := fun h => by cases h
   runs := fun h => h
   produce := by

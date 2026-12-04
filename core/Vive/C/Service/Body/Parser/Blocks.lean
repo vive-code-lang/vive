@@ -5,6 +5,7 @@ import Vive.C.Service.Body.Parser.Bytes
 import Vive.C.Service.Parser
 import Vive.C.Scalar.Worker
 import Vive.C.Storage.Parser.Block
+import Vive.C.Floating.Parser
 
 /-! Parse the effects and final transfer of one labeled service block. -/
 namespace Vive.C.Service.Body.Parser
@@ -22,8 +23,12 @@ def last (vs : Vars) (ts : Tokens) (rich : Bool := false) : Option (Last × Toke
   if vs.any (·.ty == .owner) then
     if let some (op,rest) := Mapped.Owners.Parser.operation vs ts then return (.access op,rest)
   let plain := fun () => (Scalar.Parser.fragment ts).map (fun (f,t) => (Last.raw f,t))
+  let ieee := fun () => do
+    let (f,t) ← Floating.Parser.fragment ts
+    guard (f.rhs matches .bits ..)
+    some (Last.floating f,t)
   let typed := fun () => (Storage.Parser.block ts).map (fun (b,t) => (Last.structured b,t))
-  if rich || vs.any (·.ty matches .object _ | .sequence | .flag) then typed () <|> plain () else plain () <|> typed ()
+  if rich || vs.any (·.ty matches .object _ | .sequence | .flag) then ieee () <|> typed () <|> plain () else plain () <|> ieee () <|> typed ()
 
 private def effects (vs : Vars) : Nat → Tokens → List Prefix × Tokens
   | 0,ts => ([],ts)

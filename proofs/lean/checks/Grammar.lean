@@ -4,7 +4,7 @@ import ViveProofs.Grammar.Read
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Layout.Emission.Update
-import ViveProofs.Parser.Family.Grammar.Sentence
+import ViveProofs.Parser.Family.Grammar.Checked
 
 /-! Replay the source, AST and EBNF certificates on logical expressions.
     The two uses of a double angle distinguish a type close from a shift. -/
@@ -13,6 +13,16 @@ open ViveProofs
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar ← IO.ofExcept (Grammar.read text)
+  let closed := "private dynamic Operation = Accumulate<word>
+  Sum:Total
+  Max:Largest"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dynamic" closed .logical)
+  for source in ["invoke f(mode, =>, edges) ?", "permit[read@input] f(input, 1, =>, status) ?"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call" source .logical)
+  for source in ["invoke f(mode, =>) ?", "invoke f(mode => edges) ?"] do
+    if (Grammar.recognize grammar "logical-line" "call" source .logical).isOk then
+      throwError "accepted an incomplete staged call argument '{source}'"
+
   let schema ← IO.ofExcept (Parser.Logical.schema grammar)
   for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "first<word,ref<word>>(x,y)", "x < y >> (z)"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
@@ -30,7 +40,9 @@ run_cmd
     if (Grammar.recognize grammar "logical-line" "update" invalid .logical).isOk then
       throwError "recognized an unsupported compound assignment '{invalid}'"
 
-  discard <| IO.ofExcept (Parser.Family.Form.staticSchema grammar)
+  let forms ← IO.ofExcept (Parser.Family.Form.staticSchema grammar)
+  let table := #["static for (x, y) in [", "  (2,", "  3), (5, 7),", "]"]
+  discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
   let family := "codes Palette
   Dark=7
 end

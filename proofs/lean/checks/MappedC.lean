@@ -226,4 +226,21 @@ run_cmd
       if (Native.MappedC.Owners.certify inv (name,im.public_.adapter.target)).isOk then
         throwError "accepted a dynamic load with one indeterminate cell"
 
+run_cmd
+  for (file,name) in [
+      ("bench/resource/fault-stack/frame-occupancy.vive","call_transfer"),
+      ("bench/resource/fault-stack/frame-occupancy.vive","observe_transfer"),
+      ("tests/integration/checked_optimizer/accesses.vive","repainted"),
+      ("design/read-span.vive","query"),
+      ("bench/resource/fault-stack/returns.vive","main")] do
+    let files ← Vive.Source.load ("../../core/" ++ file)
+    let proof ← IO.ofExcept (Owners.Words.verifyFiles files name)
+    if name == "repainted" then
+      let im := proof.image
+      let original := im.product.unit
+      let altered := original.definitions.map (·.replace "UINT64_C(88)" "UINT64_C(89)")
+      let inv := Vive.Core.Native.MappedC.Bodies.unitInventory im.selected.target {original with definitions := altered}
+      if (Vive.Compiler.Rendered.Owners.inspect inv (name,im.public_.adapter.target)).isOk then
+        throwError "accepted changed owner data written through a callee"
+
 end ViveChecks.Mapped

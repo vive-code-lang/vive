@@ -64,39 +64,62 @@ private def initial (vs : Vars) : Tokens → Option (List Arg × Tokens)
     let ts ← Scalar.Header.consume "(const uint64_t[]){" ts
     items vs ts.length ts
 
-def operation (vs : Vars) : Tokens → Option (Operation × Tokens)
-  | ts@(.name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: .name "vv_owner_overwrite" ::
-      .symbol "(" :: .symbol "&" :: .name dest :: _) => do
-    let idx ← vs.id? (.name dest)
-    let (b,rest) ← Vive.C.Owners.Allocation.parsePrefix dest "" ts
-    return (.allocate ⟨.overwrite,b.stores⟩ idx (.lit b.words.toUInt64) b.granted b.refused,rest)
-  | .name "if" :: .symbol "(" :: .name "vv_owner_from" :: .symbol "(" :: .symbol "&" :: tail => do
-    let (v,.symbol "," :: tail) ← slot vs tail | none
-    let (xs,.symbol "," :: .number n :: .symbol ")" :: .symbol ")" :: ts) ← initial vs tail | none
-    guard (n = xs.length ∧ n < 2^63)
-    let (y,ts) ← Scalar.Parser.jump ts
-    let (no,ts) ← Scalar.Parser.jump ts
-    return (.fromWords v xs y no,ts)
-  | .name "if" :: .symbol "(" :: .name fn :: .symbol "(" :: .symbol "&" :: tail => do
-    let kind ← flavor fn
-    let (v,.symbol "," :: tail) ← slot vs tail | none
-    let (n,.symbol ")" :: .symbol ")" :: tail) ← word vs tail | none
-    let (y,ts) ← Scalar.Parser.jump tail
-    let (f,ts) ← Scalar.Parser.jump ts
-    return (.allocate {flavor := kind} v n y f,ts)
-  | .name "vv_owner_drop" :: .symbol "(" :: .symbol "&" :: tail => do
-    let (v,.symbol ")" :: .symbol ";" :: tail) ← slot vs tail | none
-    let (next,ts) ← Scalar.Parser.jump tail
-    return (.drop v next,ts)
-  | ts => do
-    let (test,ts) ← bounds vs ts
-    if let some (v,i,.symbol "=" :: tail) := index vs ts then
-      let (x,.symbol ";" :: tail) ← word vs tail | none
-      let (next,tail) ← Scalar.Parser.jump tail
-      return (.store v i x next (← destination v i test),tail)
-    let (d,.symbol "=" :: ts) ← slot vs ts | none
-    let (v,i,.symbol ";" :: ts) ← index vs ts | none
-    let (next,ts) ← Scalar.Parser.jump ts
-    return (.load d v i next (← destination v i test),ts)
+private def cleared (vs : Vars) (dest : String) (ts : Tokens) : Option (Operation × Tokens) := do
+  let idx ← vs.id? (.name dest)
+  let (b,rest) ← Vive.C.Owners.Allocation.parsePrefix dest "" ts
+  return (.allocate ⟨.overwrite,b.stores⟩ idx (.lit b.words.toUInt64) b.granted b.refused,rest)
+
+private def copied (vs : Vars) (tail : Tokens) : Option (Operation × Tokens) := do
+  let (v,.symbol "," :: tail) ← slot vs tail | none
+  let (xs,.symbol "," :: .number n :: .symbol ")" :: .symbol ")" :: ts) ← initial vs tail | none
+  guard (n = xs.length ∧ n < 2^63)
+  let (y,ts) ← Scalar.Parser.jump ts
+  let (no,ts) ← Scalar.Parser.jump ts
+  return (.fromWords v xs y no,ts)
+
+private def allocate (vs : Vars) (fn : String) (tail : Tokens) : Option (Operation × Tokens) := do
+  let kind ← flavor fn
+  let (v,.symbol "," :: tail) ← slot vs tail | none
+  let (n,.symbol ")" :: .symbol ")" :: tail) ← word vs tail | none
+  let (y,ts) ← Scalar.Parser.jump tail
+  let (f,ts) ← Scalar.Parser.jump ts
+  return (.allocate {flavor := kind} v n y f,ts)
+
+private def drop (vs : Vars) (tail : Tokens) : Option (Operation × Tokens) := do
+  let (v,.symbol ")" :: .symbol ";" :: tail) ← slot vs tail | none
+  let (next,ts) ← Scalar.Parser.jump tail
+  return (.drop v next,ts)
+
+private def access (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
+  let (test,ts) ← bounds vs ts
+  if let some (v,i,.symbol "=" :: tail) := index vs ts then
+    let (x,.symbol ";" :: tail) ← word vs tail | none
+    let (next,tail) ← Scalar.Parser.jump tail
+    return (.store v i x next (← destination v i test),tail)
+  let (d,.symbol "=" :: ts) ← slot vs ts | none
+  let (v,i,.symbol ";" :: ts) ← index vs ts | none
+  let (next,ts) ← Scalar.Parser.jump ts
+  return (.load d v i next (← destination v i test),ts)
+
+private inductive Head where
+  | initialize (dest : String)
+  | construct (fn : String) (args : Tokens)
+  | release (args : Tokens)
+  | indexed
+
+private def head : Tokens → Head
+  | .name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: .name "vv_owner_overwrite" ::
+      .symbol "(" :: .symbol "&" :: .name dest :: _ => .initialize dest
+  | .name "if" :: .symbol "(" :: .name fn :: .symbol "(" :: .symbol "&" :: args => .construct fn args
+  | .name "vv_owner_drop" :: .symbol "(" :: .symbol "&" :: args => .release args
+  | _ => .indexed
+
+def operation (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) :=
+  match head ts with
+  | .initialize dest => cleared vs dest ts
+  | .construct "vv_owner_from" args => copied vs args
+  | .construct fn args => allocate vs fn args
+  | .release args => drop vs args
+  | .indexed => access vs ts
 
 end Vive.C.Mapped.Owners.Parser

@@ -33,10 +33,21 @@ private def unary : String → Option (Term → Term)
   | "--" => some (fun x => .bump x false false)
   | _ => none
 
+private def path : Read (List String)
+  | .name id :: .symbol "." :: ts => do
+    let (rest,ts) ← path ts
+    return (id::rest,ts)
+  | .name id :: ts => some ([id],ts)
+  | _ => none
+
 private def atomic (read : Read Term) (args : String → Read Arguments) : Read Term := fun ts => do
   if let some x := literal ts then return x
   match ts with
   | .name "NULL" :: rest => return (.null,rest)
+  | .name "offsetof" :: .symbol "(" :: rest =>
+    let (ty,.symbol "," :: ts) ← ctype rest | none
+    let (names,.symbol ")" :: rest) ← path ts | none
+    return (.offset ty names,rest)
   | .name "sizeof" :: .symbol "(" :: rest =>
     let (ty,.symbol ")" :: rest) ← ctype rest | none
     return (.size ty,rest)

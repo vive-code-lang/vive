@@ -85,7 +85,7 @@ def Env.project (g : Env) (i : Nat) (path : PlacePath) : Option Ty := do
   let root := if path.indirect then base.ty.referent else base.ty
   path.fieldsRev.reverse.foldlM g.projectField root
 
-private def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
+def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
   if op.compares || op == .cast || op == .bits then
     match a,b with
     | .reg x,_ | _,.reg x => some (g.ty x)

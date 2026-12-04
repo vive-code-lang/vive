@@ -41,15 +41,15 @@ theorem incoming [Resources] (path : w.Link kept i j) (pos : w.args[j]? = some i
     (before : Physical w s store) : copied w store j = store (w.addr path.parent.place) := by
   obtain ⟨bits, cell, meaning⟩ := before.cells i _ path.from_
   have same := path.valid.1
-  simp only [copied, Invocation.transferred, path.valid.2.1, path.into, Option.bind_some]
-  cases pointer : path.child.pointer
+  simp only [copied, Vive.C.Floating.WorkerCall.transferred, path.valid.2.1, path.into, guard, Option.bind_some]
+  cases pointer : w.site.borrowed j path.child
   · obtain ⟨v, found, shape⟩ := args.stored _ _ path.decl (path.valid.2.2.1 pointer).1
     obtain ⟨n,payload⟩ := Group.encodable shape (types _ _ _ path.into path.decl)
     rw [CallInventory.value_eq_join, actuals_slot pos (before.inside path.from_)] at found
     obtain ⟨ty,rfl⟩ := meaning v n (Option.join_eq_some.mp found) payload
     have fits := representation_fits payload
-    simp [Actual.pass, pointer, cell, guard, ← same, ty, Renderer.convert_id fits]
-  · simp [Actual.pass, pointer, cell, same, guard]
+    simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, guard, ← same, ty, Renderer.convert_id fits]
+  · simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, same, guard]
 
 theorem transferred [Resources] (h : w.Connected kept) (types : Kinds w)
     (args : FrameOccupancy.Composition.Inputs rs w.decl (actuals s w.args)) (before : Physical w s store) :

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Fresh
 import Vive.Source.Call
 import Vive.Std.Primitives
 import Vive.Core.Methods
@@ -105,8 +106,7 @@ def parallelProviders (p : Program) (headers : List Proc) : Result Program := do
         unless callee.nativeLeaf.isSome do continue
         let key := (d.origin,target)
         unless names.contains key do
-          let mut privateName := s!"(joined {target})"
-          while scope.names.contains privateName do privateName := privateName ++ "_"
+          let privateName := Identifier.fresh scope.names '_' s!"(joined {target})"
           workers := workers.push (providerWorker privateName target callee d line)
           names := names.insert key privateName
         body := body.set! n {line with content := ["call",names[key]!] ++ rest}

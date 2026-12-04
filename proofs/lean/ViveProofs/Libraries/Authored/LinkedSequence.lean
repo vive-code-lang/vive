@@ -27,7 +27,7 @@ def lifecycle (lib : Inventory files) (ty : Ty) : Result (Lifecycle lib ty) := d
   return ⟨init,push,pop,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _⟩
 namespace Lifecycle
 variable (w : Lifecycle lib ty)
-def issue (c : Command) := match c with
+def issue (c : Command) : Reference.Library.Adapter.Call → Prop := match c with
   | .push b _ => (w.push b).runs | .pop b => (w.pop b).runs | .reserve _ => w.reserve.runs | .clear => w.clear.runs
 theorem executes (x : Owned) (c : Command) : w.issue c (Command.spec x c) := by
   cases c
