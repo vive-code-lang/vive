@@ -191,6 +191,14 @@ literals, types and resolved instruction of each documented System form.
 `Ebnf.SystemRules.form_iff` gives its exact lexical alternatives, including
 bounded decimal bank operands and decimal/hexadecimal word operands.
 `SystemRules.resolved_iff` combines that derivation with the typed reader.
+
+`StorageOp.Form` assigns lexical roles to each typed value instruction.
+`Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
+`storage-value` production in the linked grammar. `Link.single` covers
+each operand category, including dotted places, byte extents, signed
+literals and static widths. `Reference.readStorageValue` returns both
+a matching family and the corresponding derivation.
+
 `Ebnf.LibraryRule.lower_iff` relates the maintained `library-op`
 production to successful physical lowering in a scope of ordinary
 slot names. `LibraryRule.resolved` derives the maintained `instruction`
