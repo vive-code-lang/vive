@@ -336,6 +336,12 @@ the private slots and labels introduced by calls and parallel statements.
 `StorageOp.Authored.named` supplies the local operand premise for any
 sentence of the Unicode grammar.
 
+`StorageOp.Inclusion.worker` derives the paired C0 `storage-instruction`
+production for every Unicode sentence that resolves directly in a linked
+ordinary worker. It includes control, primitive operands, recursive views,
+library operations and continuation labels. It uses the original worker
+scope and a line with no attached literal table or prepared call.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
