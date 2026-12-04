@@ -14,6 +14,7 @@ import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
+import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -168,6 +169,9 @@ clause in the same interval. `Grant.positions` locates the header
 and grant before the first end marker. `Diagnostics.Captured.restored_grants`
 applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
+`Layouts.Cuts.region_iff` expands each frame at its actual position
+inside the operand cut. `fork_iff`, `dispatch_iff`, `parallel_iff` and
+`taildispatch` preserve callee and exit names outside those cuts.
 `Layouts.Cuts.direct_iff` and `Layouts.Rules.direct` give the same
 grouped operands and inferred call constraints to ordinary, isolated,
 restricted and tail calls. `Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every
