@@ -74,54 +74,65 @@ structure ValueSignature where
   fields : List (String × String)
   objects : List String
 
+private structure Region where
+  writable : Bool
+  extent : String
+  fixed : Bool
+
+private def Region.object (writable : Bool) (x : String) : Region :=
+  ⟨writable, s!"{x}, sizeof *{x}", true⟩
+
+private def Region.range (writable : Bool) (extent : String) : Region :=
+  ⟨writable, extent, false⟩
+
 /-- The caller owns the supplied storage. Each result is a writable word,
     so it must be disjoint from every other result and every nonempty view. -/
 private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (results : List String)
     (wordResults fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
   if views.isEmpty && results.length == 1 then return []
-  let wordRange := fun n => n ++ ", sizeof *" ++ n
+  let wordRange := fun n => (Region.object true n).extent
   let invalid := fun r => "!vv_byte_range_valid(" ++ r ++ ")"
   let overlaps := fun a b => "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
   let reject := fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";"
   let resultRows := ByteRanges.guardRows (fun _ => true) results
   let mut sizeGuards := #[]
-  let mut footprints := #[]
+  let mut footprints : Array Region := #[]
   for (s,i) in views do
     let p := s!"p{i}"
     let n := s!"n{i}"
     let x := s!"x{i}"
     if let some (elem, writable) := Object.address? s then
       sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({layout.ctype elem})")
-      footprints := footprints.push (writable, s!"{x}, sizeof *{x}")
+      footprints := footprints.push (.object writable x)
       continue
     match s.ty with
     | .slots _ =>
       sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof(vv_slot_state)")
-      footprints := footprints.push (true, s!"{x}, sizeof *{x}")
+      footprints := footprints.push (.object true x)
     | .view _ elem | .slice elem =>
       sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))")
-      footprints := footprints.push (s.ty.isExclusiveView, s!"{p}, {n} * sizeof *{p}")
+      footprints := footprints.push (.range s.ty.isExclusiveView s!"{p}, {n} * sizeof *{p}")
     | .host (.record name) =>
-      let root := x ++ ", sizeof *" ++ x
+      let root := Region.object false x
       let footprint := layout.viewABI.cBinding?.bind (HostView.C.footprint? · layout.hostViews name x)
       if let some fp := footprint then
-        sizeGuards := sizeGuards.push (reject (invalid root))
+        sizeGuards := sizeGuards.push (reject (invalid root.extent))
         for test in fp.invalid do sizeGuards := sizeGuards.push (reject test)
-        for range in fp.ranges do footprints := footprints.push (false, range)
-      else footprints := footprints.push (false, root)
+        for range in fp.ranges do footprints := footprints.push (.range false range)
+      else footprints := footprints.push root
     | .host (.slice _) =>
       sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p}")
-      footprints := footprints.push (false, s!"{p}, {n} * sizeof *{p}")
+      footprints := footprints.push (.range false s!"{p}, {n} * sizeof *{p}")
     | .span =>
       let (helper, bound) := match minimum.filter (·.source == i) with
         | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
         | none => ("vv_word_span_size", "")
       sizeGuards := (sizeGuards.push s!"  size_t b{i};").push (reject s!"!{helper}({p}, {n}{bound}, &b{i})")
-      footprints := footprints.push (false, s!"{p}, b{i}")
-    | _ => footprints := footprints.push (s.ty == .mutbytes, s!"{p}, {n}")
+      footprints := footprints.push (.range false s!"{p}, b{i}")
+    | _ => footprints := footprints.push (.range (s.ty == .mutbytes) s!"{p}, {n}")
   let spanSizes := sizeGuards.toList
   let regions := footprints.toList
-  let rows := ByteRanges.guardRows Prod.fst regions
+  let rows := ByteRanges.guardRows Region.writable regions
   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
     rows.foldl (fun n row => n + results.length + row.2.length) 0
   let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
@@ -138,17 +149,22 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     let viewName := fun (i : Nat) => "p" ++ toString i
     -- Validate each pair as soon as both endpoints are available.
     let words := ByteRanges.guardRows (fun _ => true) results.reverse
-    let inputs := ByteRanges.guardRows (fun (r, _) => r.1) regions.zipIdx.reverse
+    let inputs := ByteRanges.guardRows (fun (r, _) => r.writable) regions.zipIdx.reverse
+    -- For two objects the sum of widths is constant. One unsigned distance
+    -- comparison suffices. A pair with a variable length can reuse endpoints.
+    let fixedPair := fun previous current => reject (overlaps previous current)
     let wordChecks := words.reverse.flatMap fun (name, prior) =>
-      openRange name (wordRange name) ++ prior.map (checkPair name)
-    let inputChecks := inputs.reverse.flatMap fun (((_, range), i), prior) =>
+      openRange name (wordRange name) ++ prior.map (fun p => fixedPair (wordRange p) (wordRange name))
+    let inputChecks := inputs.reverse.flatMap fun ((r, i), prior) =>
       let name := viewName i
-      openRange name range ++ results.map (checkPair name) ++
-        prior.map fun (_, j) => checkPair name (viewName j)
+      let check := fun p (other : Region) =>
+        if r.fixed && other.fixed then fixedPair other.extent r.extent else checkPair name p
+      openRange name r.extent ++ results.map (fun p => check p (.object true p)) ++
+        prior.map fun (other, j) => check (viewName j) other
     let flat := spanSizes ++ wordChecks ++ inputChecks
     if slices.isEmpty then return flat
     let writes := results ++ regions.zipIdx.filterMap fun (r,i) =>
-      if r.1 then some (viewName i) else none
+      if r.writable then some (viewName i) else none
     let checkRow := fun (row indent : String) =>
       (openRange "row" s!"{row}.data, {row}.len" ++ writes.map (checkPair "row")).map (indent ++ ·)
     -- Empty rows cannot alias a write. Test two lengths together so sparse
@@ -164,9 +180,9 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
       ["    }", "  }", s!"  for (; {cursor} < n{i}; ++{cursor}) " ++ "{"] ++
       checkRow s!"p{i}[{cursor}]" "  " ++ ["  }"]
   let viewGuards := fun (outRanges : List String) => Id.run do
-    let checks := spanSizes ++ rows.flatMap fun ((_, r), partners) =>
-      let bounds := invalid r :: outRanges.map (overlaps r)
-      reject (String.intercalate " || " bounds) :: partners.map (fun (_, other) => reject (overlaps r other))
+    let checks := spanSizes ++ rows.flatMap fun (r, partners) =>
+      let bounds := invalid r.extent :: outRanges.map (overlaps r.extent)
+      reject (String.intercalate " || " bounds) :: partners.map (fun other => reject (overlaps r.extent other.extent))
     if fixedReads && minimum.isNone then
       if let [(arg, i)] := views then
         if arg.ty == .span then
@@ -176,7 +192,7 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
   let separate := guards ++ viewGuards (results.map wordRange)
   unless slices.isEmpty do
-    let writes := results.map wordRange ++ (regions.filter Prod.fst).map Prod.snd
+    let writes := results.map wordRange ++ (regions.filter Region.writable).map Region.extent
     return separate ++ slices.flatMap fun (_,i) =>
       let extent := s!"p{i}[at].data, p{i}[at].len"
       [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{",
