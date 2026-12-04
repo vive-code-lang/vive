@@ -68,8 +68,8 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
   let lines ← d.body.mapM fun line => do
     let "call" :: target :: args := line.words | return line
     let callee ← p.callee d.origin target
-    let ts := line.resolvedCall.map fun ts => ts.map (·.subst (d.params.zip types))
-    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := ts}
+    let ts := (line.resolvedCall.getD []).map (·.subst (d.params.zip types))
+    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
 
 end Vive.Compiler.Correspondence.Slices
