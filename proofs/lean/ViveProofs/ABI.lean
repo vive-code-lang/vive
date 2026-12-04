@@ -9,6 +9,7 @@ import ViveProofs.ABI.Aggregates.Public
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Vectors.Destructor
 import ViveProofs.ABI.Mapped.Owners.Receipts
+import ViveProofs.ABI.Resources.Runs.Public
 import ViveProofs.ABI.Resources.Aligned.Public
 import ViveProofs.ABI.Resources.Invocations
 import ViveProofs.ABI.Resources.Threaded.Public

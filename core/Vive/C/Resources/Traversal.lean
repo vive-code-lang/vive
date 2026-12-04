@@ -26,10 +26,16 @@ def bufferLoop (ts : Tokens) : Option (Call × Tokens) := do
   let (visit,ts) ← invocation "(*p)" "--p->len" ts
   return (visit,← consume "}" ts)
 
-def slotsLoop (ts : Tokens) : Option (Call × Tokens) := do
-  let ts ← consume "if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) {" ts
+private def occupied (predicate : String) (ts : Tokens) : Option (Call × Tokens) := do
+  let ts ← consume ("if (p->len) { for (size_t i = p->cap; i-- > 0;) if (" ++ predicate ++ ") {") ts
   let (visit,ts) ← invocation "(*p)" "i" ts
   return (visit,← consume "} }" ts)
+
+def slotsLoop := occupied "p->used[i]"
+
+def runsLoop (ts : Tokens) : Option (Call × Tokens) := do
+  let (visit,tail) ← occupied "vv_slots_has_runs(p, i)" ts
+  return (visit,← consume "vv_slots_free(p);" tail)
 
 private def cursor (ts : Tokens) : Option (Call × Tokens) := do
   let ts ← consume "for (size_t i = p->storage.len; i-- > p->read;) {" ts

@@ -11,6 +11,7 @@ open Scalar (Tokens)
 open Scalar.Header (consume)
 
 inductive Action where
+  | runs (visit : Call)
   | object (op : Aligned.Endpoint)
   | cell (call : Option Call)
   | walk (name : String) (selector : Nat) (base : String)
@@ -28,6 +29,7 @@ def action (ts : Tokens) : Option (Action × Tokens) := do
   if let some (path,tag,calls,rest) := nullableSwitch ts then return (.nullable path tag calls,rest)
   if let some (arms,tail) := switch_ ts then return (.cases arms,tail)
   if let some (k,call,ts) := storage ts then return (.store k call,ts)
+  if let some (call,tail) := runsLoop ts then return (.runs call,tail)
   if let some (op,tail) := Aligned.endpoint ts then return (.object op,tail)
   if let some rest := consume "for (size_t" ts then
     let .name i :: .symbol "=" :: .number count :: ts := rest | none

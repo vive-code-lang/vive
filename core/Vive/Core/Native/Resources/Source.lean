@@ -55,19 +55,23 @@ def describeWith (rs : List Record) (l : Layout) (links : Ty → Option Nat) : N
 
 def describe (rs : List Record) (l : Layout) := describeWith rs l (fun _ => none)
 
-structure Checked (r : Registry) (records : List Record) (l : Layout) (ty : Ty) where
+abbrev Resolver := Registry → String → String → Option Vive.C.Resources.Plan
+
+structure Checked (r : Registry) (records : List Record) (l : Layout) (ty : Ty) (resolve : Resolver := Registry.plan) where
   shape : Shape
   logical : describe records l l.types.length ty = some shape
   physical : r.types.fits shape (l.ctype ty)
-  destructor : r.plan (l.ctype ty) (l.dropName ty) = some shape.plan
+  destructor : resolve r (l.ctype ty) (l.dropName ty) = some shape.plan
 
-def check (r : Registry) (records : List Record) (l : Layout) (ty : Ty) :
-    Option (Checked r records l ty) :=
+def checkWith (resolve : Resolver) (r : Registry) (records : List Record) (l : Layout) (ty : Ty) :
+    Option (Checked r records l ty resolve) :=
   match hit : describe records l l.types.length ty with
   | none => none
   | some t =>
-    if h : r.types.fits t (l.ctype ty) ∧ r.plan (l.ctype ty) (l.dropName ty) = some t.plan then
+    if h : r.types.fits t (l.ctype ty) ∧ resolve r (l.ctype ty) (l.dropName ty) = some t.plan then
       some ⟨t,hit,h.1,h.2⟩
     else none
+
+def check := checkWith Registry.plan
 
 end Vive.Core.Native.Resources
