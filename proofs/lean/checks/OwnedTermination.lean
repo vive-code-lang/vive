@@ -26,9 +26,19 @@ run_cmd do
   let snap ← ViveProofs.Supplied.Snapshot.load reader "../../core/std/vector_transfer.vive"
   let src ← IO.ofExcept ((Text.client (.capture snap)).read "run")
   let _ ← IO.ofExcept (check src "run")
-  let some q := src.suppliers.procs.find? (fun p => (pop? p).isSome) | throwError "missing pop"
-  if (pop? (q.withCode #[.step (.take 0 1) 1 1,.ret true])).isSome then
+  let some q := src.suppliers.procs.find? (fun p => (pop? src.suppliers p).isSome) | throwError "missing pop"
+  if (pop? src.suppliers (q.withCode #[.step (.take 0 1) 1 1,.ret true])).isSome then
     throwError "accepted a positive reply after a refused take"
+  -- The deque receives the updated record through a forwarded helper.
+  let deque := tests ++ "stdlib/deque-get/candidate/application.vive"
+  let bundle ← ViveProofs.Supplied.Snapshot.load deque "../../core/std/owned_deque.vive"
+  let body ← IO.ofExcept ((Text.client (.capture bundle)).read "run")
+  let _ ← IO.ofExcept (client body "run")
+  let lower := fun q => boxed? (extract (g := body.suppliers)) q 0 3
+  let some method := body.suppliers.procs.find? (fun p => (lower p).isSome) | throwError "missing deque take"
+  let changed := method.withCode (method.code.map fun ins =>
+    match ins with | .step (.stake ..) y _ => .jump y | op => op)
+  if (lower changed).isSome then throwError "accepted a deque pop with every cell retained"
   -- Re-entering the same source phase with identical bindings has no descent.
   let cyclic : Marked.Protocol := .enter ⟨[.literal 1],[]⟩ fun _ => .again [⟨0,.input 0⟩]
   let loop := {src.program with source := fun _ => none,operations := fun _ => some cyclic}

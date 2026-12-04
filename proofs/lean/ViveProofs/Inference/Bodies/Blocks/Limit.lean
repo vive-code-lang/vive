@@ -14,12 +14,12 @@ def endpoint (e : Expr) : Solve Var := do
       atSite e.site "S_TYPE" "count iteration requires a zero-based numeric domain"
   expression e
 
-private def namedEnd (n : Token) (l : Local) : Solve Var := do
+def namedEnd (n : Token) (l : Local) : Solve Var := do
   if (← typeOf l.var).any host then
     atSite (Expr.name n).site "S_TYPE" "count iteration requires a zero-based numeric domain"
   expression (.name n)
 
-private theorem name_action (n : Token) : endpoint (.name n) = (lookup n >>= namedEnd n) := by
+theorem name_action (n : Token) : endpoint (.name n) = (lookup n >>= namedEnd n) := by
   simp only [endpoint,namedEnd,bind_assoc]
   rfl
 

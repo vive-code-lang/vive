@@ -17,7 +17,7 @@ def Declared (env : TypeEnv) (binder : Option Ty) (note : Token) :=
 def Accepts (env : TypeEnv) (binder : Option Ty) (ann : Option Token) (t : Ty) :=
   ∀ n, ann = some n → Declared env binder n ∧ t = env.annotation n.text
 
-private theorem annotation {n : Token} (ordinary : Ordinary q.env (q.env.annotation n.text)) :
+theorem annotation {n : Token} (ordinary : Ordinary q.env (q.env.annotation n.text)) :
     (Declared q.env q.binder? n ∧ annotated n q = .ok (q.env.annotation n.text) q) ∨
     (¬Declared q.env q.binder? n ∧ ∃ msg, annotated n q = .error msg q) := by
   obtain ⟨⟨name,ty⟩,_⟩ := ordinary
