@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.367 / contract 380.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `5605b1292e454484e497e03fb66f8b060f037e2d`.
+> **Paired edition 0.1-draft.368 / contract 381.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -799,6 +799,8 @@ With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute ind
 On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
 The same handler can edit an occupied cell of `slots<T>`. In `edit.call handler slots index state ...`, the index is absolute. A vacancy or an index outside the capacity refuses before the handler runs. The owner regains the selected item on either ordinary exit, with the handler's edits to the item and state intact. A fault unwinds the handler and the remaining owners. The [storage proof](../Vive/Core/ExclusiveSliceBounds.lean) shows that taking and restoring the item preserves the live count and changes only that cell. [Fault and cleanup example](../bench/slice-edit/exception.vive)
+
+[Surface indexed edit arguments](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) build a handler that forwards the selected places to an ordinary callee. The container determines how the handler gets the item and when its edits become visible.
 
 For a `mutview<T>` element, `edit.call` checks and reads a complete snapshot before invoking the handler. An invalid index or malformed representation refuses before the callback. Either ordinary exit writes the resulting fields back to the selected element, preserving its padding. An abrupt fault skips that writeback. [Example](../tests/integration/object_views/README.md)
 
@@ -3412,10 +3414,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/5605b1292e454484e497e03fb66f8b060f037e2d/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 5605b1292e454484e497e03fb66f8b060f037e2d:core/Vive/Core/Check.lean
+git show 4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

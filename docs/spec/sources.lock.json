@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5605b1292e454484e497e03fb66f8b060f037e2d",
+  "reviewed_commit": "4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18671,7 +18671,10 @@
     },
     {
       "path": "core/Vive/IEEE/Ambient/Reduction/Translation.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed optional coverage input frames, generated structural-key call locations and public results"
+  "review_reason": "Reviewed indexed calls, family substitution, compound updates, source witnesses, and reuse of checked frames and native plans. The reader checks call order before constructing SSA."
 }

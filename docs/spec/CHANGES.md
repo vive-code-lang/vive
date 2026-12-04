@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 368 / contract 381 — updating fields and elements
+
+- An [indexed edit argument](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) can name the resident or one of its fields. A call can update several disjoint places in that resident. The ordinary Core callback governs refusal and fault.
+- [Compound assignments](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision) can update dotted and indexed places. Each index runs once. A failed operation leaves the destination unchanged by that operation.
+- [Static families](../../surface/SYNTAX.md#share-an-update-between-a-record-and-a-borrowed-row) accept an indexed place such as `rows[i]`. Each occurrence in the body selects the place anew. Direct field writes through a mutable view take effect as they execute. Use the [resident callback](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child) when the view must skip writeback on fault.
+
+The independent [source reader](../../core/design/checked-declarations.md#check-proof-coverage) replays the saved coordinates of compound updates and the callee, ordered arguments and exits of supported indexed edit calls.
+
+These additions to S0 affect VC-001, VC-004, VC-005 and VC-007. Existing callers, Core operations and native interfaces need no changes.
+
 ## Draft 367 / contract 380 — selected source typing, package layouts and mutable map traversal
 
 - Opening an anchored position by unpacking a product or consuming a variant requires its actual descriptor to be live. A projected descriptor such as `box.data` can serve as the anchor when it remains live. Rechecking used to accept a stale descriptor after repacking its parent. Extract the position while its descriptor is still available. A loan of `x` also protects `y` if both names designate the same stored field. End the loan before writing through an alias. SSA retains the original read permissions when allocating physical homes. [Place index](../../core/Vive/Core/Check/PlaceLoans/Paths.lean) · [Source typing](../../proofs/lean/ViveProofs/Typing/Producer/IssuedProjection.lean)
@@ -6711,3 +6721,5 @@ Interface review at `37f4eb6750698e0848f5ca80b384da944eb902af`: Review child con
 Interface review at `393a891b9ec2f3731bd6239174978adfeaeb6c99`: Review selected source typing, actual descriptor homes, final package layouts, emitted release and mutable B-tree traversal
 
 Interface review at `5605b1292e454484e497e03fb66f8b060f037e2d`: Reviewed optional coverage input frames, generated structural-key call locations and public results
+
+Interface review at `4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e`: Reviewed indexed calls, family substitution, compound updates, source witnesses, and reuse of checked frames and native plans. The reader checks call order before constructing SSA.
