@@ -16,7 +16,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
       if !r.vtable.isEmpty then return interfaceDeclaration name r.vtable
       let fields := (r.fieldsAt args).zipIdx.map fun (f,i) =>
         let ty := l.ctype f.ty
-        let label := if Identifier.valid f.name then f.name else Identifier.component f.name
+        let label := Naming.exposed f.name
         "  union { " ++ ty ++ s!" f{i}; {ty} field_{label}; " ++ "};"
       let align := r.alignment.elim "" (fun a => s!"__attribute__((aligned({a}))) ")
       pure ("typedef struct " ++ align ++ "{\n" ++ String.intercalate "\n"
