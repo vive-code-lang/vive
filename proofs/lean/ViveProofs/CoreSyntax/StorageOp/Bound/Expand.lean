@@ -22,9 +22,30 @@ private theorem cleaned (h : Ready d) : Ready (clear d) := by
     exact h.context.bindings n (List.mem_append_left _ (by simpa [clear] using k))
   · simpa [clear,NoChildren,children,List.takeWhile_map,Function.comp_def] using h.flat
 
-theorem expand (h : Ready d) (plain : d.byteMap = none) (ok : Admission.expandInput false d = .ok q) : Ready q := by
+private theorem valueExpansion (plain : d.byteMap = none) (ok : Admission.expandInput false d = .ok q) :
+    ValueInputs.expand (clear d) = .ok q := by
   simp only [Admission.expandInput,Bool.false_eq_true,↓reduceIte,plain] at ok
-  apply values (cleaned h)
   simpa only [clear,plain] using Check.atSource_ok ok
+
+theorem expand (h : Ready d) (plain : d.byteMap = none) (ok : Admission.expandInput false d = .ok q) : Ready q :=
+  values (cleaned h) (valueExpansion plain ok)
+
+private theorem unstaged (stage : (d.body[0]?).map (·.words) ≠ some ["stage","results"]) :
+    StagedResults.expand d = .ok d := by
+  unfold StagedResults.expand
+  cases eq : d.body[0]? with
+  | none => rfl
+  | some ln =>
+    have no : ln.words ≠ ["stage","results"] := by simpa [eq] using stage
+    simp [no,pure,Except.pure]
+
+theorem unexpanded (plain : d.byteMap = none) (empty : d.valueInputs = [])
+    (stage : (d.body[0]?).map (·.words) ≠ some ["stage","results"])
+    (ok : Admission.expandInput false d = .ok q) : q.body = d.body := by
+  have done := valueExpansion plain ok
+  have no : (clear d).valueInputs = [] := empty
+  rw [ValueInputs.expand,unstaged (d := clear d) stage] at done
+  simp [no,bind,Except.bind,pure,Except.pure] at done
+  rw [←done]; rfl
 
 end ViveProofs.CoreSyntax.StorageOp.Bound

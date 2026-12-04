@@ -377,6 +377,13 @@ commands need expansion before direct operation resolution. The effect
 relation selects the first named child and records the replacement words,
 source location and explicit element type.
 
+For the source worker profile in `StorageOp.Original.Profile`,
+`Original.initial` establishes equality of the prepared body and the
+initial body, including their PCs. `Original.observed` derives the
+instruction grammar on each source-spellable direct row of that initial
+worker. The profile keeps value copies and per-line rewrites out of the
+selected worker while allowing these in its sibling procedures.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers

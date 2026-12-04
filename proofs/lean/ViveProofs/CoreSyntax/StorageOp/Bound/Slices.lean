@@ -13,8 +13,11 @@ private theorem primary (empty : NoChildren d) (hit : lowerProc rs scope ids edi
     Same d group.worker := by
   have empty : children d = [] := List.isEmpty_iff.mp empty
   simp only [lowerProc,empty,List.isEmpty_nil,↓reduceIte,pure_bind] at hit
-  repeat' first | split at hit | contradiction | obtain ⟨_,_,hit⟩ := bind_ok hit
-  cases hit; rfl
+  repeat' first | split at hit | contradiction | obtain ⟨_,map,hit⟩ := bind_ok hit
+  cases hit
+  refine ⟨rfl,fun quiet => idle_rows map ?_⟩
+  intro ln mem
+  rw [Early.idle (quiet.limbs _ mem)]; rfl
 
 theorem slices (m : d ∈ p.procs) (empty : NoChildren d)
     (hit : lower p hs ext name replay = .ok (q,ws,owner,residents)) : Retained d q.procs := by

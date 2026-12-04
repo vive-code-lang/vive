@@ -8,21 +8,24 @@ import Vive.Core.Check.Visibility
 namespace ViveProofs.CoreSyntax.StorageOp.Bound
 open Vive.Core Admission
 
-def Published (d q : Proc) := q = {d with name := q.name,body := q.body,callback := q.callback,byteMap := q.byteMap}
+structure Published (d q : Proc) : Prop where
+  shape : q = {d with name := q.name,body := q.body,callback := q.callback,byteMap := q.byteMap}
+  fixed : Quiet d.body → q.body = d.body
 
 theorem Published.ready (p : Published d q) (h : Ready d) : Ready q := by
-  rw [p]
+  rw [p.shape]
   exact ⟨⟨h.context.slots,h.context.bindings,h.context.labels⟩,h.regular,h.flat,h.scalar⟩
 
-private theorem Same.published (same : Same d q) : Published d q := by unfold Published; rw [same]
+private theorem Same.published (same : Same d q) : Published d q :=
+  ⟨by rw [same.shape],same.fixed⟩
 
 private theorem Published.renamed (pub : Published d q) (renamed : (v : Proc) = {q with name := v.name}) : Published d v := by
-  unfold Published
-  rw [renamed,pub]
+  rw [renamed]
+  exact ⟨by rw [pub.shape],pub.fixed⟩
 
 private theorem Published.retained (pub : Published d q) (kept : Preserved q v) : Published d v := by
-  unfold Published
-  rw [kept,pub]
+  rw [kept]
+  exact ⟨by rw [pub.shape],pub.fixed⟩
 
 def Installed (original d : Proc) := ∃ e, expandInput false original = .ok e ∧ Published e d
 
