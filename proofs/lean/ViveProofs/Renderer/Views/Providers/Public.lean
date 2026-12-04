@@ -6,37 +6,39 @@ import ViveProofs.Renderer.Views.Providers.Call
     mutable view, including edits preceding a refusing return. -/
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Reference
-open Native.ScalarC.Hosted (Supplies catalog oracle)
+open C.Views.Foreign (Protocol)
+open Core.Native.ViewC.Providers (contract semantics Covered)
 open C.Scalar.Foreign (Service responses)
 open Renderer.Optimization (Observation)
 open Compiler.Optimization (Outcome observed)
 open Interleaving (Confined)
 variable {req : Compiler.Rendered.Request} {src tgt : Checked} {root : String} {action : Core.Result C.Export}
-variable (a : Compiler.Rendered.Views.Providers.Artifact req src tgt root action)
-variable {σ : Type} {svc : Service σ} {h : ABI.Caller} {m final : Memory} {policy : RunPolicy} {st last : σ}
+variable {v : Protocol}
+variable (a : Compiler.Rendered.Views.Providers.Artifact req src tgt root action v)
+variable {σ : Type} {svc : v.Service σ} {h : ABI.Caller} {m final : Memory} {policy : RunPolicy} {st last : σ}
 
 open C.Views (Heap Helpers)
 open ABI (Supplied Effect)
 variable {hlp : Helpers} {fuel : Nat}
 
-abbrev Returns (product : C.Export) (svc : Service σ) (h : ABI.Caller) (base : Memory) (st : σ)
+abbrev Returns (v : Protocol) (product : C.Export) (svc : v.Service σ) (h : ABI.Caller) (base : Memory) (st : σ)
     (hlp : Helpers) (reply : ABI.Reply) (heap : Heap) (last : σ) :=
-  ∃ fuel, run product svc h base.regions st fuel hlp = (.returned reply heap,last)
+  ∃ fuel, run v product svc h base.regions st fuel hlp = (.returned reply heap,last)
 
-abbrev Agrees (policy : RunPolicy) (svc : Service σ) (h : ABI.Caller) (base : Memory) (st : σ)
+abbrev Agrees (policy : RunPolicy) (svc : v.Service σ) (h : ABI.Caller) (base : Memory) (st : σ)
     (reply : ABI.Reply) (heap : Heap) (last : σ) :=
   ∃ obs after, Source a policy svc h base st obs after last ∧ Effect (wrapper a) h base obs after reply heap
 
-variable (ok : Supplied (wrapper a) h m) (link : Helpers.Linked hlp) (host : Supplies (catalog src) (responses svc))
+variable (ok : Supplied (wrapper a) h m) (link : Helpers.Linked hlp) (host : contract v src (responses svc))
 include ok link host
 
 theorem returns (has : Source a policy svc h m st obs final last) :
-    ∃ reply heap, Returns a.product svc h m st hlp reply heap last ∧ Effect (wrapper a) h m obs final reply heap := by
+    ∃ reply heap, Returns v a.product svc h m st hlp reply heap last ∧ Effect (wrapper a) h m obs final reply heap := by
   obtain ⟨n,flag,slots,done,rep,area⟩ := source_to_worker a ok.args host has
   obtain ⟨reply,heap,result_,match_⟩ := exposure a ok rep area
   exact ⟨reply,heap,⟨n,by rw [entered a ok.admitted link,done,result_]⟩,match_⟩
 
-theorem source_iff : Returns a.product svc h m st hlp reply heap last ↔ Agrees a policy svc h m st reply heap last := by
+theorem source_iff : Returns v a.product svc h m st hlp reply heap last ↔ Agrees a policy svc h m st reply heap last := by
   constructor
   · rintro ⟨n,eq⟩
     rw [entered a ok.admitted link] at eq
@@ -54,7 +56,7 @@ theorem source_iff : Returns a.product svc h m st hlp reply heap last ↔ Agrees
     obtain ⟨rfl,rfl⟩ := ABI.unique e.publication effect_.publication
     exact ret
 
-theorem public_defined : (run a.product svc h m.regions st fuel hlp).1 ≠ .undefined := by
+theorem public_defined : (run v a.product svc h m.regions st fuel hlp).1 ≠ .undefined := by
   rw [entered a ok.admitted link]
   cases hit : invocation a svc h m st fuel with
   | mk state t =>
