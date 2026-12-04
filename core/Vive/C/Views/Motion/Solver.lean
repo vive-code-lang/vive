@@ -40,15 +40,15 @@ private def skeleton (w : Worker) : Scalar.Worker :=
   {name := w.name,params := w.params.map variable_,locals := w.locals.map variable_ ++ w.blocks.flatMap (declarations ·.2),
    entry := w.entry,blocks := w.blocks.map fun (l,b) => (l,outline b)}
 
-abbrev Plan := String → Need
+abbrev Plan := Scalar.Motion.Plan
 
 def uses (w : Worker) := w.blocks.any fun (_,b) => b matches .calculation (.batch _) | .calculation (.saved _)
 
 def propose (w : Worker) : Plan :=
   if uses w then
     let body := skeleton w
-    (Scalar.Motion.propose body body).need
-  else fun _ => {}
+    Scalar.Motion.propose body body
+  else { keys := [], need := fun _ => {}, label := id }
 
 abbrev ordinary (vars : Vars) (p : Place) := (word? vars p).isSome ∧ ordinal p = none
 

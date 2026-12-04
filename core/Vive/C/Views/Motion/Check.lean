@@ -34,19 +34,19 @@ def passive (b : Block) := !(b matches .assign .. | .calculation (.saved _) | .c
 
 def Rule (vars : Vars) (plan : Plan) (loc : String) (b : Block) : Prop :=
   match phase b with
-  | some stage => ValidBatch stage vars (plan loc) (plan stage.target)
-  | none => ∀ l ∈ b.targets, Carries vars b (plan loc) (plan l)
+  | some stage => ValidBatch stage vars (plan.need loc) (plan.need stage.target)
+  | none => ∀ l ∈ b.targets, Carries vars b (plan.need loc) (plan.need l)
 
 def inspect (vars : Vars) (plan : Plan) (loc : String) (b : Block) : Except String (PLift (Rule vars plan loc b)) :=
   match tag : phase b with
   | some t =>
-    if data : t.bounds vars (plan loc) then
-      match Scalar.Motion.Batch.check t.keys (address vars) (plan t.target) (plan loc) (t.writes.map Write.action) with
+    if data : t.bounds vars (plan.need loc) then
+      match Scalar.Motion.Batch.check t.keys (address vars) (plan.need t.target) (plan.need loc) (t.writes.map Write.action) with
       | some checked => .ok ⟨by rw [Rule,tag]; exact ⟨data,checked.down⟩⟩
       | none => .error s!"{loc}: unmet motion batch equations"
     else .error s!"{loc}: undeclared motion operand"
   | none =>
-    if h : ∀ l ∈ b.targets, Carries vars b (plan loc) (plan l) then .ok ⟨by rw [Rule,tag]; exact h⟩
+    if h : ∀ l ∈ b.targets, Carries vars b (plan.need loc) (plan.need l) then .ok ⟨by rw [Rule,tag]; exact h⟩
     else .error s!"{loc}: motion equation cannot cross an ordinary write"
 
 abbrev Valid (plan : Plan) (w : Worker) := ∀ row ∈ w.blocks, Rule w.vars plan row.1 row.2
