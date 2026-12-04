@@ -13,20 +13,20 @@ open Blocks (Layer)
 def indexed (n : Token) (i : Var) (xs : Array Stmt) : Law :=
   fun σ reg ret out => ∃ p, Script reg ret xs.toList p ∧ out = label n (σ i) ++ p
 
-private theorem in_body (go : Block allowed env xs) (ctx : Blocks.Entry allowed q) (same : q.env = env) (lt : i < q.store.size)
-    (ok : Parser.Reads (Blocks.indexBody n xs i) q y z) : Journey q z (indexed n i xs) := by
+private theorem in_body (go : Block plan env xs) (ctx : Conversions.Scripts.Entry plan q) (same : q.env = env) (lt : i < q.store.size)
+    (ok : Parser.Reads (Blocks.indexBody n xs i) q y z) : Journey plan q z (indexed n i xs) := by
   obtain ⟨_,_,read,more⟩ := (reads_bind ..).mp ok
-  obtain ⟨cs,d⟩ := tracks (Blocks.introduce n true false ctx.context lt) read
-  have k := go (ctx.after d) (d.same.env.trans same) more
+  obtain ⟨cs,d⟩ := tracks (Blocks.introduce n true false ctx.context.base lt) read
+  have k := go (ctx.after (Conversions.erased d)) (d.same.env.trans same) more
   obtain ⟨_,h⟩ := k.motion
-  refine ⟨⟨_,d.then h⟩,?_⟩
+  refine ⟨⟨_,(Conversions.erased d).then h⟩,?_⟩
   intro σ m
   obtain ⟨p,g,w⟩ := k.writes σ m
   rw [table_eq d.same.signatures,d.same.result] at g
   exact ⟨_,⟨p,g,rfl⟩,(bind read σ).then w⟩
 
-theorem index (go : Block allowed env xs) (ctx : Blocks.Entry allowed q) (e : q.env = env) (lt : i < q.store.size)
-    (ok : Parser.Reads (Blocks.repeatIndex n xs i) q y z) : Journey q z (indexed n i xs) := by
+theorem index (go : Block plan env xs) (ctx : Conversions.Scripts.Entry plan q) (e : q.env = env) (lt : i < q.store.size)
+    (ok : Parser.Reads (Blocks.repeatIndex n xs i) q y z) : Journey plan q z (indexed n i xs) := by
   obtain ⟨_,_,read,last⟩ := (reads_bind ..).mp ok
   cases last
   let loop := ctx.push .iteration

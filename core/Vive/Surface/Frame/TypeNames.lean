@@ -19,13 +19,17 @@ def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   let .ok fn := Core.declaredProc name | return env
   return fn.params.foldl (fun e n => e.erase n) env
 
+/-- Keep a length in the array argument namespace, separate from type paths. -/
+def dimensionKey (family : String) (member : Option String) : String :=
+  member.elim ("array," ++ family ++ ".len") (fun n => family ++ "::" ++ n)
+
 /-- Substitute constructors, leaving place names after @ untouched. The
     underlying type parser still checks applications in the resolved scope. -/
 def resolve (env : TypeNames) (ty : String) : String := Id.run do
   if env.isEmpty then return ty
   let mut first : String.Pos := 0
   let mut pos : String.Pos := 0
-  let qualified := ty.contains ':'
+  let qualified := ty.contains ':' || ty.contains '.'
   let mut arrays := []
   let mut result := ""
   while !ty.atEnd pos do
@@ -35,7 +39,9 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
       let n := ty.extract first pos
       let name := n.trim
       let length := c == '>' && arrays.head? == some true
-      let value := if !qualified || !name.contains ':' || length then env.getD name n else n
+      let value := if length && name.endsWith ".len" then
+          env.getD (dimensionKey (name.dropRight 4) none) (env.getD name n)
+        else if !qualified || !name.contains ':' || length then env.getD name n else n
       if qualified then
         if c == '<' then arrays := (name == "array") :: arrays
         if c == '>' then arrays := arrays.drop 1

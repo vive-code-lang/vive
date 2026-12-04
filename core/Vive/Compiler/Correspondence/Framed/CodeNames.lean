@@ -13,12 +13,15 @@ def intrinsicName (ctx : Context) (target : String) : Bool :=
   target == "nameof" && ctx.source.body.logical.isSome && !ctx.calls.contains target &&
     (ctx.source.environment.shapes.lookup? (ctx.calls.nominals.resolve target)).isNone
 
-def byteColumn? (base : Expr) : Read (Option (Thunk (Except String BytePool))) := do
+def tableKind? (base : Expr) : Read (Option Surface.Frame.TableKind) := do
   let .name n := base | return none
+  if (← typeOf n.text).isSome then return none
   let env := (← read).source.environment
-  if env.tables.contains n.text || (← typeOf n.text).isSome then return none
-  let some (.bytes data) ← liftM (env.codes.byteColumn? n.text) | return none
-  return some data
+  if let some kind := env.tables[n.text]? then return some kind
+  if let some kind := (← get).columns[n.text]? then return some kind
+  let some kind ← liftM (env.codes.column? n.text) | return none
+  modify fun s => {s with columns := s.columns.insert n.text kind}
+  return some kind
 
 private def windowAt (s : Site) (pool : BytePool) (dst pos : String) : Read String := do
   let start ← temporary

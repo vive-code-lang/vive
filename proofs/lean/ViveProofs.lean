@@ -5,6 +5,7 @@ import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
+import ViveProofs.Concurrency.Interference.Choices
 import ViveProofs.Concurrency.WorkerProgress
 import ViveProofs.Concurrency.Locking.Cells
 import ViveProofs.Concurrency.Bridge

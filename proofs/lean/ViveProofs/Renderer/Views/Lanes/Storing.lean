@@ -19,7 +19,7 @@ def adjust (k : Shape w p) (s : Slots) (add : UInt64) :=
 abbrev put (k : Shape w p) (s : Slots) (last : UInt8) (value_ : UInt64) := adjust k (temp k s last) value_
 abbrev publish (k : Shape w p) (s : Slots) (last : UInt8) (value_ pos : UInt64) := slot (put k s last value_) k.pos.cursor pos
 
-private theorem away (safe : Limit.away vars d x) : limit vars (slot s d v) x = limit vars s x := by
+theorem away (safe : Limit.away vars d x) : limit vars (slot s d v) x = limit vars s x := by
   cases x with
   | fixed => rfl
   | arg p =>

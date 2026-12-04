@@ -6,8 +6,8 @@ import Vive.C.Service.Runtime.Parser.Source
 
 Separate quoted text from code before invoking the scalar lexer.
 Preserve the decoded string inside its quotation marks so that it
-stays distinct from a punctuation token. The required character
-constants denote individual decimal digits.
+stays distinct from a punctuation token. Character constants
+encode printable ASCII bytes.
 -/
 namespace Vive.C.Service.Runtime
 
@@ -27,7 +27,7 @@ private def scan (quoted : Bool) (part : List Char) : List Char → Option Token
     guard (quoted && (c == '\\' || c == '"'))
     scan true (c::part) rest
   | '\''::c::'\''::rest => do
-    guard (!quoted && c.isDigit)
+    guard (!quoted && c.toNat ≥ 32 && c.toNat < 127 && c != '\\' && c != '\'')
     return (← plain part) ++ [.number c.toNat] ++ (← scan false [] rest)
   | ch::rest => scan quoted (ch::part) rest
 

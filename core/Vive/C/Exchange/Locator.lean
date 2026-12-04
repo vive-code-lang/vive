@@ -1,0 +1,24 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.WorkerSource
+import Vive.C.Exchange.Parser
+
+/-! Decode a complete transfer at its typed function and label.
+The sparse guard consults the membership helper in the supplied header. -/
+namespace Vive.C.Exchange
+
+def readAt := WorkerSource.readAt Parser.packet
+
+theorem origin {label : String} (chosen : readAt texts profile signature label = some b) :
+    ∃ text ∈ texts, ∃ labels tokens, WorkerSource.functionAt profile text signature = some labels ∧
+      labels.lookup label = some tokens ∧ Parser.statement tokens = some (b,[]) := by
+  obtain ⟨text,mem,labels,ts,f,l,h⟩ := WorkerSource.origin chosen
+  obtain ⟨⟨block,tail⟩,got,h⟩ := Option.bind_eq_some.mp h
+  cases tail <;> cases h
+  exact ⟨text,mem,labels,ts,f,l,got⟩
+
+def sparseHas (header : String) : Bool :=
+  let actual := Service.Runtime.Parser.chunk (header.splitOn "\n") "static inline bool vv_slots_has("
+  let body := "static inline bool vv_slots_has(const vv_slots *s, uint64_t i) { return i < s->cap && s->used[i]; }"
+  actual.isSome && actual == Scalar.Lexer.tokenize body
+
+end Vive.C.Exchange

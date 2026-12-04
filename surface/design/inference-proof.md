@@ -1061,6 +1061,42 @@ worlds, local selection rule and selected worlds all depend only
 on membership of the declarations, so moving a conversion to a
 different worklist position keeps its operand's choice.
 
+### Complete lexical decision with numeric conversions
+
+`Bodies.Conversions.Annotations.principal_iff` characterizes the
+signature table returned by full monomorphic `checkPrepared`. The
+compiler returns a given table precisely when the written headers
+are legal, the positions determined in the **raw** family satisfy
+the early contract policy, and selecting the conversion defaults
+leaves that table and one permitted demand list. Each procedure's
+lexical report must also satisfy its constant checks. These are
+conditions on the resolved declarations and their typings. The
+theorem uses the ordinary syntax profile of `DiscoveryRules`,
+eligible scalars and annotated readonly resource view parameters.
+`program_iff` and `check_iff` additionally start with a successful
+construction of the ordinary type environment.
+
+`Annotations.restored` identifies the unique selected table after
+ordinary graph admission, together with every site's actual type
+and call target and every binding's type. This includes the nominal
+target of each conversion, the operand's own type, the stored-value
+markers used for constant checks and the parameter labels. The
+solver's partial default list has been accounted for by the global
+selection rule. `reports` proves a two-way correspondence between
+possible source reports for each declaration and the reports read
+from all models of the solved store. The report for a returned
+function is the unique member of that family. `permutes` proves
+that every permutation of the monomorphic declarations preserves
+full success and the complete chart at each corresponding source
+declaration, including its expression, binding, and signature types.
+
+For both ordinary calls and numeric conversions, one occurrence
+judgment records the lookup of the appropriate nominal target.
+`Occurrences.Rows.Rules` relates families of source reports to
+publication. The ordinary and conversion-aware body checkers share
+the proof of occurrence collection and the decision for each
+constant-admissible chart.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1304,6 +1340,23 @@ through the actual inference and effect passes.
 [Linked input query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inputs.lean) ·
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
+
+`Package.Allocation.member` proves that every successful shared
+procedure ABI has distinct formal labels in input-group order
+followed by its fresh output slots. `takes_first` proves that
+each nonempty parameter group keeps its authored first label
+when parameter names are distinct and the modes have matching
+arity. Secondary words and return slots select the first free
+numbered spelling on a collision. Split exits reuse a logical
+output at its nominal type. `reuse_iff` describes when a lane
+owned by a different output is available on an alternate exit.
+Such reuse can leave a logical group at noncontiguous positions.
+`placed_all` proves that rebinding both word constraints and
+their enclosing tags to the actual formal indices is equivalent
+to checking the gathered logical group, given in-bounds indices.
+[Physical names](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Outputs.lean) ·
+[Parameter labels](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Primary.lean) ·
+[Shared positions](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Positions.lean)
 
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on

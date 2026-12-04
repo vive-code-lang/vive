@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.364 / contract 377.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4f5013b61706570c85d922b261cd3fe1a3bf31e1`.
+> **Paired edition 0.1-draft.365 / contract 378.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df767079afcffe9852f6b12512c4d8963d607fcc`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -449,7 +449,7 @@ In an indented logical procedure, `Family.len` gives the number of members of a 
 
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
 
-A fixed array length can name a visible code member. With the declaration above, `array<u32,Color::Blue>` has the same type and layout as `array<u32,2>`. The assigned value must be positive. If you write `Color::count`, declare that member explicitly.
+In an array type, the length can be a visible code family’s member count or a particular member’s positive value. With the declaration above, `array<u32,Color.len>` is `array<u32,3>` and `array<u32,Color::Blue>` is `array<u32,2>`. In this type position, `Color.len` always refers to the code family. `Color::count` requires a declared member named `count`.
 
 Write `Name=value` with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
 
@@ -503,7 +503,7 @@ An indented `static codes` declaration takes the same header options and require
 
 Place `order by name` immediately after the schema to sort the expanded rows lexically by member name before the compiler assigns their dense indexes. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
-Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
+Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
@@ -668,7 +668,7 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
@@ -687,6 +687,14 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
    one name and its attributes per row. "end" occupies its own line. *)
 code-declaration = "codes", code-name, [ "c", code-name ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                    ( code-rows | code-attributes ), "end", NEWLINE ;
+static-code-declaration = "static", "codes", code-name, [ "c", code-name ],
+                          [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
+                          INDENT, "columns", code-column, { code-column }, NEWLINE,
+                          [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
+projected-rows = projected-row, { projected-row } ;
+projected-row = ( code-member | family-name ), { code-attribute | family-symbol }, NEWLINE
+              | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
+                NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", INT ] ;
@@ -2852,6 +2860,10 @@ An interface declares methods and associated types. The first input is `Self` or
 For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }` declares a method. `impl Accumulate for Total { type Item = word; push = add; }` binds its target. The caller writes `Accumulate.push(edit total,n)?;`. In an indented module, indent the members under their declaration. [Interface and dispatch examples](../../core/std/accumulate.md)
 
 A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
+
+Write `reader.weight(input)?` to pass the place `reader` as the first argument. An explicitly qualified procedure or interface member takes priority. Otherwise Vive looks for a procedure on the receiver type, such as `Decoder_weight`, then for a visible interface that binds this method on the receiver. It infers type arguments from the call, including the receiver, just as for an ordinary procedure.
+
+Use parentheses for a receiver call in statement position. If two interfaces match or the receiver is an unconstrained type parameter, name the interface. An edit or transfer of the receiver still requires a qualified call with an explicit `edit` or `move` argument. [Imported methods and returned loans](../../core/tests/integration/callable/client.vive)
 
 #### Choosing a dynamic implementation
 

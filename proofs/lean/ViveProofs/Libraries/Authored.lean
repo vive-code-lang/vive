@@ -11,6 +11,7 @@ import ViveProofs.Libraries.Authored.UTF16
 import ViveProofs.Libraries.Authored.Compacting.Fill
 import ViveProofs.Libraries.Authored.Cloning
 import ViveProofs.Libraries.Authored.Within
+import ViveProofs.Libraries.Authored.Joining
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -334,6 +335,14 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Joining.Family.session` proves that the concat and join roles lend
+    the original sequence in row order. A separator occurs between
+    every adjacent pair, including empty rows. Arbitrary prefixes can
+    be recovered, with full completion after the last resident.
+    `Joining.Direct.result` proves the word join constructs that same
+    sequence using either row copies or the gap-only loops. The sizing
+    worker checks the mathematical length before the sole request.
 
     `Copying.Within.Family.session` fixes the interval of the original
     vector before reserving the suffix. Each loan observes the corresponding

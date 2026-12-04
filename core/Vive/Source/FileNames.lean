@@ -68,9 +68,11 @@ def includeAs (names other : FileNames) (alias : String) : FileNames :=
 def symbol (names : FileNames) (n : String) := names.procedures.getD n n
 
 def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Callables :=
-  let shared := names.procedures.fold (fun all n sym =>
-    (s.shared[sym]?).elim all fun c => all.insert n c) s.shared
-  {s with shared,nominals := names.types}
+  names.procedures.fold (fun (calls : Surface.Frame.Callables) n sym =>
+    match s.shared[sym]? with
+    | none => calls
+    | some c => {calls with shared := calls.shared.insert n c, members := calls.members.add n c})
+    {s with nominals := names.types}
 
 def link (names : FileNames) (unit : Module) : Module := Id.run do
   let rename := fun (l : Line) =>

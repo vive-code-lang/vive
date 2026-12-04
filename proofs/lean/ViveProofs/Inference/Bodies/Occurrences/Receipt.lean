@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Bodies.Finalization.Chart
-import ViveProofs.Inference.Bodies.Syntax
+import ViveProofs.Inference.Bodies.Conversions.Language
 
 /-! An occurrence contributes its local type to the chart
     and its operand types to the ordered requirements.
@@ -11,6 +11,14 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 
 open Finalization (Chart Key SiteTypes Bindings)
 abbrev Registry := String → Option Contract
+
+structure Catalog where
+  domains : Conversions.Targets
+  procedures : Registry
+
+def withDomains (dest : Conversions.Targets) (reg : Registry) : Catalog := ⟨dest,reg⟩
+
+instance : Coe Registry Catalog := ⟨withDomains (fun _ => none)⟩
 
 @[ext] structure Marks where
   sites : SiteTypes
@@ -59,6 +67,8 @@ theorem overwrite (tok : Token) (t u : Ty) : label tok u ++ label tok t = label 
 
 def reference (t : Token) (ty : Ty) := label t ty ++ record t.toSite ty
 def proc (t : Token) (ty : Ty) := record t.toSite ty (some (.procedure t.text))
+def conversion (n : Token) (dest t : Ty) := demand t ++ record n.toSite dest (some (.convert dest))
+
 def unaryTail (t : Token) (ty : Ty) := (if t.text = "!" then skip else demand ty) ++ record t.toSite ty
 
 def logic (t : Token) := t.text == "&&" || t.text == "||"

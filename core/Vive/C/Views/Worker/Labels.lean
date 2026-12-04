@@ -7,6 +7,7 @@ import Vive.C.Views.Worker.Blocks
 namespace Vive.C.Views
 
 def Block.targets : Block → List String
+  | .spanCopy p => [p.fallback]
   | .lanes p => [p.fallback]
   | .scan p => [p.testLabel,p.direct,p.edges.less,p.edges.equal,p.edges.greater]
   | .copying p => [p.fallback,p.exit]

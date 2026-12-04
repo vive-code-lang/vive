@@ -93,9 +93,12 @@ def bodyScope (d : Proc) : Proc := Id.run do
 def retained (d : Proc) (i : Nat) := d.args[i]?.any fun s =>
   (s.binding matches some (.value _)) || d.valueInputs.contains s.name
 
-/-- Omitted operands bind source formals in declaration order, including a
-    private by-value copy or staged result when checking its body. -/
-def bindings (d : Proc) : List String := d.args.map fun s =>
-  (s.binding.map FormalBinding.name).getD s.name
+/-- Omitted operands bind a prefix of source formals. Child-to-child
+    forwarding binds that prefix before expansion. In a lowered child
+    worker the first physical slots are the shared owner and coordinates,
+    so the ordinary prefix available for implicit binding is empty. -/
+def bindings (d : Proc) : List String :=
+  if d.childWindows.isEmpty then d.args.map fun s => (s.binding.map FormalBinding.name).getD s.name
+  else []
 
 end Vive.Core.ValueInputs

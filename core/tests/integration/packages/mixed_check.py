@@ -249,6 +249,7 @@ def package_codes(tmp):
     (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
                                   'record Sizes<T> Small:T Large:T derive copy forget\n'
                                   'private record Hidden Large:word derive copy forget\n'
+                                  'codes Limit\n  columns id:u8 a:f32 b:f64\n  Low 7 -0.0 0.5\nend\n'
                                   'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
@@ -292,6 +293,7 @@ static codes Tokens lookup token_key
   static for member in Index
     member Index::{member}
 end
+record Counts cells:array<word,Kind.len> derive copy forget
 type Size = EntrySize
 family Select(operation)
   fn operation() -> result:word
@@ -309,6 +311,7 @@ codes(Labels) {
 ''')
     # Both declaration syntaxes must also work from an archived header.
     reporting = """private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
+private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
 private fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n = 0
   static for f in [Large, Small]
@@ -318,6 +321,9 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
 fn reported() -> value:word
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
+  low = Limit_a[Limit::Low]
+  high = Limit_b[Limit::Low]
+  guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
   guard token_key("Black")? == 0
   guard index_key("ink")? == 0
@@ -333,6 +339,11 @@ fn reported() -> value:word
     guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
     sum = sum * 100 + wire
+  let counts:array<Counts,3>, cells:array<word,Kind.len>
+  array.fill cells sum
+  item = Counts(move cells)
+  array.fill counts item
+  guard reported_count(counts)? == sum
   let row:array<word,33>
   array.fill row sum
   return reported_at_end(row)?

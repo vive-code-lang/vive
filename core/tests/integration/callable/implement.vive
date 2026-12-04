@@ -22,7 +22,7 @@ pub fn read_twice(n:word) -> result:word {
     let c:Reader<word> = fn() -> x:word { return n; };
     on fail { drop(c); fail; }
     let a = Reader.read(&c)?;
-    let b = Reader.read(&c)?;
+    let b = c.read()?;
     result = a +% b;
     drop(c);
 }
