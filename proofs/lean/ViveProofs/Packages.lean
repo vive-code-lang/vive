@@ -25,6 +25,7 @@ import ViveProofs.Packages.Receipts
 import ViveProofs.Packages.Reselection.Receipts
 import ViveProofs.Packages.Symbol
 import ViveProofs.Packages.Colocation
+import ViveProofs.Packages.Refinements.Public
 
 /-! VC-012/015/017. What can a linked entry observe? The decoded units
     and retained sources are inputs to the production package linker.

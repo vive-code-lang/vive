@@ -6,6 +6,11 @@ import ViveProofs.Optimization.Pipeline
 import ViveProofs.Optimization.Service
 import Vive.Core.Native.Prepare
 import ViveProofs.Specification.Refinement
+import ViveProofs.Optimization.BitDemand
+import ViveProofs.Optimization.Naming.Availability.Projection
+import ViveProofs.Optimization.Naming.Semantics
+import ViveProofs.Optimization.Parameters.Roots
+import ViveProofs.Optimization.WordFacts
 
 /-!
 # VC-016 · The graph used for native lowering

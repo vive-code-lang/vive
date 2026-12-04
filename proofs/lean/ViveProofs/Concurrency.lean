@@ -5,6 +5,12 @@ import Vive.Core.Effects.Execution
 import ViveProofs.Concurrency.Workers
 import ViveProofs.Concurrency.Confluence
 import ViveProofs.Concurrency.Interference
+import ViveProofs.Concurrency.Bridge
+import ViveProofs.Concurrency.Communication.Agreement
+import ViveProofs.Concurrency.Communication.Service
+import ViveProofs.Concurrency.Fairness
+import ViveProofs.Concurrency.Interference.Choices
+import ViveProofs.Concurrency.WorkerProgress
 
 /-! ## Scoped progress (VC-008, VC-010)
 

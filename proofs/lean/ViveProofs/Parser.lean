@@ -14,6 +14,9 @@ import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
 import ViveProofs.Parser.Layout.Emission.Update
+import ViveProofs.Parser.Declarations
+import ViveProofs.Parser.Frames.Indented
+import ViveProofs.Parser.Operands
 
 /-!
 # Production Surface parsing

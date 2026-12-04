@@ -2,6 +2,7 @@
 import ViveProofs.Grammar.Modules
 import ViveProofs.Grammar.Read
 import ViveProofs.Specification
+import ViveProofs.Grammar.Lexer
 
 /-!
 # Surface S0 syntax

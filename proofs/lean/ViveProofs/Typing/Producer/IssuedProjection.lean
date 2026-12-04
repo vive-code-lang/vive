@@ -163,12 +163,13 @@ theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw =
   have src := rechecked library accepted made again plain fresh
   exact src.project pick (project_pruned cut distinct) targets known mono sig cb methods workers reported
 
+abbrev Typed (g : Checked) (root : String) := (∃ n, WellTyped g root n) ∧ (certify g root).isOk
+
 theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact g)
     (unique : (g.procs.map (·.decl.name)).Nodup) (reported : g.faultingProcs = .ok names)
     (supplied : Protocol.Granted g (.ofList names)) (cb : Protocol.Callback.Recorded g)
     (source : ∀ b ∈ g.procs, body b → WorkerSource g b)
-    (entry : g.findProc? root = some q) (impl : body q) :
-    (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
+    (entry : g.findProc? root = some q) (impl : body q) : Typed g root := by
   let plan := CallFrame.infer g
   have types : Images.Signatures g := fun b m use => (r.interfaces use b m).1
   have bodies : Bodies g plan := by
@@ -190,8 +191,7 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
 
 theorem specialized (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Callback.Declared raw.procs)
     (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p)
-    (entry : g.findProc? root = some q) (impl : body q) :
-    (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
+    (entry : g.findProc? root = some q) (impl : body q) : Typed g root := by
   obtain ⟨_,reported,grants⟩ := Protocol.source accepted run
   have meta := (Protocol.Callback.checked accepted cb).selected run
   have src := selected library accepted inputs run meta.providers.calls reported (findDecl?_member entry).1
@@ -208,28 +208,57 @@ theorem Inputs.ofLexical (meta : Protocol.Callback.Lexical p) (roles : Packages.
 theorem inputs (loaded : Vive.Compiler.fromFiles files = .ok p) : Inputs p :=
   Inputs.ofLexical (Protocol.Callback.Lexical.files loaded) (fun _ h => Packages.Resolution.Roles.fromFiles loaded h)
 
+def KeepsProcedures (configure : Program → Result Program) :=
+  ∀ {p raw}, configure p = .ok raw → raw.procs = p.procs
+
+theorem plain : KeepsProcedures pure := fun h => by cases h; rfl
+
+def SelectionsTyped (p : Checked) :=
+  ∀ {roots g named}, p.specializeRoots roots = .ok (g,named) →
+    ∀ {name q}, g.findProc? name = some q → body q → Typed g name
+
+theorem SelectionsTyped.prepared (proof : SelectionsTyped p) (picked : p.prepareRoots root = .ok (g,named))
+    (entry : g.findProc? root = some q) (impl : body q) : Typed g root := by
+  rw [Surface.RootSelection.cached_eq] at picked
+  exact proof ((Surface.RootSelection.singleton_iff p root).mpr picked) entry impl
+
+def CompilerLaw :=
+  ∀ {modules cfg p}, KeepsProcedures cfg → Vive.Compiler.check modules cfg = .ok p → SelectionsTyped p
+
+/-- Procedure-preserving configuration retains the source evidence needed to
+    certify every concrete body in every successful selection. -/
+theorem compiler : CompilerLaw := by
+  intro modules cfg p keep read roots g named picked name q hit impl
+  obtain ⟨source,decl,run⟩ := Result.bind_ok read
+  obtain ⟨raw,set,run⟩ := Result.bind_ok run
+  have same := keep set
+  have cb := Protocol.Callback.modules decl
+  have hdr := Protocol.Callback.Claim.modules (claim:=.authored) decl
+  have parsed := Packages.Resolution.Roles.declarations decl
+  unfold Packages.Codec.Issued.Parsed at parsed
+  rw [←same] at cb hdr parsed
+  have roles : Packages.Resolution.Roles.CheckedForms p := fun _ mem => Packages.Resolution.Roles.checked parsed run mem
+  have meta := Protocol.Callback.Lexical.checked run cb hdr
+  exact specialized Templates.supplied run cb picked (Inputs.ofLexical meta roles) hit impl
+
+theorem CompilerLaw.files (ok : CompilerLaw) (cfg : KeepsProcedures configure)
+    (loaded : Vive.Compiler.fromFiles fs configure = .ok p) : SelectionsTyped p := by
+  obtain ⟨_,_,run⟩ := Result.bind_ok loaded
+  exact ok cfg run
+
 /-- Every local worker in an ordinary source selection has a
     declarative annotation and passes independent certification. -/
 theorem workers (loaded : Vive.Compiler.fromFiles files = .ok p)
     (picked : p.specializeRoots roots = .ok (g,named)) (member : q ∈ g.procs) (impl : body q) :
-    (∃ n, WellTyped g q.decl.name n) ∧ (certify g q.decl.name).isOk := by
-  obtain ⟨_,_,run⟩ := Result.bind_ok loaded
-  obtain ⟨_,decl,run⟩ := Result.bind_ok run
-  exact specialized Templates.supplied run (Protocol.Callback.modules decl) picked (inputs loaded)
-    (Packages.WorkerLookup.specialized picked _ member) impl
+    Typed g q.decl.name :=
+  compiler.files plain loaded picked (Packages.WorkerLookup.specialized picked _ member) impl
 
 /-- Every concrete local root successfully prepared from ordinary
     source files admits a declarative typing certificate. -/
 theorem prepared (loaded : Vive.Compiler.fromFiles files = .ok p)
     (picked : p.prepareRoots root = .ok (g,named))
-    (entry : g.findProc? root = some q) (impl : body q) :
-    (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
-  rw [Surface.RootSelection.cached_eq] at picked
-  have sel := (Surface.RootSelection.singleton_iff p root).mpr picked
-  obtain ⟨member,eq⟩ := findDecl?_member entry
-  change q.decl.name = root at eq
-  rw [←eq]
-  exact workers loaded sel member impl
+    (entry : g.findProc? root = some q) (impl : body q) : Typed g root :=
+  SelectionsTyped.prepared (compiler.files plain loaded) picked entry impl
 
 open Packages
 
@@ -245,7 +274,7 @@ private theorem inventory (run : lowerKeys p name = .ok graph) :
 
 theorem forced (src : Vive.Compiler.fromFiles files = .ok p)
     (run : lowerKeys p root = .ok graph) (entry : graph.findProc? root = some q) (impl : body q) :
-    (∃ n, WellTyped graph root n) ∧ (certify graph root).isOk := by
+    Typed graph root := by
   have lib := Templates.supplied
   obtain ⟨all,wanted,image,r,made,again,cut⟩ := lowerKeys_build run
   obtain ⟨_,workers,known⟩ := inventory run
