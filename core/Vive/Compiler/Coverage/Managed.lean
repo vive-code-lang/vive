@@ -37,7 +37,7 @@ def managed? (schema : Schema) (graph : Checked) (name : String) (plan : Rendere
     (allocator ++ ["Ordered public word inputs, valid writable result objects, a fresh invocation ledger and enough storage for worker frames",
      "The supplied header is accepted by Mapped.Owners.runtime? and the Reference policy agrees with reached allocation decisions, including size refusals before the hook",
      "The allocation-result hook preserves pointer identity. Allocations supply fresh storage, calloc initializes it, and free consumes the supplied pointer",
-     "The C toolchain obeys the modeled uint64_t operations, 64-bit pointers and size_t, macros, helpers and calling convention"])
+     "The C toolchain obeys the modeled uint64_t operations, 8-bit bytes, 64-bit pointers and size_t, macros, helpers and calling convention"])
   let body := withField body "comparison" (encode (if im.selected.path.isDirect then "direct" else "optimized"))
   let vectorSites := if vectors > 0 then [("vectorSites",encode vectors)] else []
   return counted body (vectorSites ++ [("workers",encode workers.length),("blocks",encode blocks.length),("inputWords",encode schema.arity),

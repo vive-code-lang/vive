@@ -192,6 +192,8 @@ run_cmd
     throwError "missing owner identity accounting"
   let e := proof.captured.issued
   let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  if (Vive.C.Resources.Transfer.checked (hdr.replace "memmove(bytes + (size_t)dest" "memcpy(bytes + (size_t)dest")) then
+    throwError "accepted a disjoint-only intrinsic for overlapping vector intervals"
   let point := heap 0 4096 8192
   let space := {backing with member := fun p path =>
     if p == 4096 && path == ["field_value"] then some (.integer 42) else none}
@@ -235,6 +237,8 @@ run_cmd
       ("bench/resource/fault-stack/frame-occupancy.vive","observe_transfer"),
       ("tests/integration/checked_optimizer/accesses.vive","repainted"),
       ("design/read-span.vive","query"),
+      ("spec/examples/storage-scalar-extend.vive","main"),
+      ("spec/examples/storage-scalar-copy.vive","main"),
       ("bench/buffer-shrink/budget.vive","budget"),
       ("bench/resource/fault-stack/returns.vive","main")] do
     let files ← Vive.Source.load ("../../core/" ++ file)

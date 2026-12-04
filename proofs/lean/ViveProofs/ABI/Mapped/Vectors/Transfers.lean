@@ -27,13 +27,6 @@ variable {ks : List Continuation} {cs : List Vive.C.Mapped.Body.Saved}
 
 open Reference.Library.WordVector (Buffer)
 
-theorem second (read : At w pc (.take i d y n)) (v : Vive.C.Mapped.Body.Datum) :
-    Vive.C.Mapped.Body.Same w.worker cells (put cells d v) := by
-  intro j fixed
-  have extra := (Bool.and_eq_true_iff.mp (Vive.C.Mapped.Body.preserved read fixed)).2
-  have ne : j ≠ d := by simpa [Vive.C.Mapped.Owners.Operation.second] using extra
-  simp [Vive.C.Mapped.Body.put,ne]
-
 variable (c : Current g space policy w pc slots ks mem cells cs l)
 include c
 
@@ -83,7 +76,7 @@ theorem pop (site : w.proc.code[pc]? = some (.step (.take i d) y n))
   have iw : i < slots.size := c.size ▸ valid.1
   have held : Holds _ _ _ _ _ _ := Holds.overwrite c.held iw (represented got.valid.pop)
   have has : Holds _ _ _ _ _ _ := Holds.overwrite (i := d) held (by simpa) (Rep.word (n := x))
-  apply next (dst := y) c read site raw rfl _ edge (by simp) ((kept read).trans (second read _)) has rfl c.paired
+  apply next (dst := y) c read site raw rfl _ edge (by simp) ((kept read).trans (second read rfl _)) has rfl c.paired
   simp [Vive.C.Mapped.Owners.Operation.destination,Vive.C.Mapped.Vectors.Operation.destination,Vive.C.Mapped.Vectors.Operation.execute,got.found,len,empty,value]
 
 end ViveProofs.ABI.Mapped.Vectors
