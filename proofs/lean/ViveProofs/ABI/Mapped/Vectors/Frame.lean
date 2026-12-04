@@ -60,6 +60,14 @@ theorem removed (h : Holds schema space mem row cells slots) (dst : Nat) (value 
 abbrev At (w : Context) (pc : Nat) (op : Action) :=
   w.worker.fetch (Vive.C.label pc) = some (.owner (.vector op))
 
+theorem second (read : At w pc op) (extra : (Vive.C.Mapped.Owners.Operation.vector op).second = some d)
+    (v : Vive.C.Mapped.Body.Datum) :
+    Vive.C.Mapped.Body.Same w.worker cells (Vive.C.Mapped.Body.put cells d v) := by
+  intro j fixed
+  have kept := (Bool.and_eq_true_iff.mp (Vive.C.Mapped.Body.preserved read fixed)).2
+  have ne : j ≠ d := by simpa [extra] using kept
+  simp [Vive.C.Mapped.Body.put,ne]
+
 theorem ran (read : At w pc op) (take : op.execute .specified alloc l cells = some (⟨Vive.C.label dst,after_⟩,book)) :
     step alloc space defs w.worker ⟨Vive.C.label pc,cells⟩ cs l = atLabel w dst after_ book cs :=
   Owners.movedOwner read take

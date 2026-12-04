@@ -14,7 +14,9 @@ import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
 import ViveProofs.CoreSyntax.Types.Rendering
 import ViveProofs.Cost
+import ViveProofs.Cost.Inline.Budget
 import ViveProofs.Cost.KeyRequests.Images
+import ViveProofs.Cost.KeyRequests.Layouts
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines
 import ViveProofs.Diagnostics.Editor.Position.Units
