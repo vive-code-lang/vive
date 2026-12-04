@@ -10,10 +10,16 @@ private fn byte_count(s:ref<Scale>, data:bytes) -> value:word
 
 private fn multiply(s:ref<Scale>, n:word) -> scaled:word = s.factor * n
 
+private fn accumulate(s:ref<Scale>, edit total:Counter, edit rows:mutview<Counter>) -> value:word
+  total.value += s.factor
+  rows[0].value = total.value
+  return total.value
+
 impl Decode for Scale
   type Value = word
   active = active
   weight = byte_count
   scale = multiply
+  accumulate = accumulate
 
 fn direct(s:ref<Scale>, input:bytes) -> result:word = measure(s,input)?

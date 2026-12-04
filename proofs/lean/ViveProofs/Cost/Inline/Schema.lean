@@ -13,7 +13,7 @@ structure Schema where
   name : String
   params : List String
   fields : List Ty
-  vtable : List (String × List (Ty × Bool))
+  vtable : List (String × MethodSlots)
   reprC : Bool
   product : Bool
   alignment : Nat

@@ -2926,7 +2926,16 @@ Use parentheses for a receiver call in statement position. If two interfaces mat
 
 **Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.
 
-**Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Other inputs follow the scoped C ABI. Methods preserve value inputs and return no loans. A mutable byte input grants edits to its borrowed bytes.
+**Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Other inputs follow the scoped C ABI. Methods cannot transfer
+ownership or return loans. Besides `edit b:mutbytes`, a method may
+declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
+for a contiguous range. Every scalar leaf of an editable object
+must admit all bit patterns. A record is passed by mutable pointer.
+A range passes a mutable element pointer and count, with a null pointer
+for an empty range. Writes completed before refusal persist.
+Direct typed access by a host requires a live object of the declared
+type at each address. These promises also apply to calls through
+a table from an inline export.
 
 An indented declaration can start with `dynamic Name = Interface<Type>` and optionally `private` before `dynamic`. The header alone declares an open host table. Indented rows of `Tag:Type` alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)
 

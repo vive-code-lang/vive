@@ -212,6 +212,12 @@ structure StorageAllocator where
   release : String
   deriving BEq, Repr, Inhabited
 
+inductive MethodMode where
+  | input | output | edit
+  deriving BEq, DecidableEq, Repr, Inhabited
+
+abbrev MethodSlots := List (Ty × MethodMode)
+
 structure Record where
   name : String
   fields : List Field
@@ -238,7 +244,7 @@ structure Record where
   openCases : Bool := false
   /-- A borrowed open interface is opaque to Vive storage. The C ABI
       exposes these ordered callback slots through one shared table. -/
-  vtable : List (String × List (Ty × Bool)) := []
+  vtable : List (String × MethodSlots) := []
   reprC : Bool := false
   alignment : Option Nat := none
   allocator : Option StorageAllocator := none
@@ -300,6 +306,12 @@ structure Slot extends Field where
   /-- Parent slot and field index in a product partition issued by the checker. -/
   placeHome : Option (Nat × Nat) := none
   deriving Repr, Inhabited
+
+/-- Byte loans already carry their access mode in the type. -/
+def Slot.methodMode (s : Slot) : MethodMode :=
+  if !s.live then .output
+  else if s.ty != .mutbytes && (s.binding matches some (.edit _)) then .edit
+  else .input
 
 def Slot.roots (s : Slot) := (s.origins.map LoanOrigin.roots).getD []
 

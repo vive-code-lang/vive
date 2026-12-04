@@ -15,16 +15,18 @@ private def isInterface (p : Checked) : Ty → Bool
   | .named n _ => (p.records.find? (·.name == n)).any fun r => !r.vtable.isEmpty
   | _ => false
 
-private def rustInterface (t : Ty) (methods : List (String × List (Ty × Bool))) : String :=
+private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : String :=
   let name := objectName t
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
-    let args := slots.flatMap fun (ty,live) => match ty with
-      | .bytes => ["*const u8","usize"]
-      | .mutbytes => ["*mut u8","usize"]
-      | .ref e => ["*const " ++ rustType e]
-      | .slice e => ["*const " ++ rustType e,"usize"]
-      | _ => [(if live then "" else "*mut ") ++ rustType ty]
+    let args := slots.flatMap fun slot => match Foreign.methodParam slot with
+      | .readBytes => ["*const u8","usize"]
+      | .writeBytes => ["*mut u8","usize"]
+      | .objectRef e => ["*const " ++ rustType e]
+      | .objectSlice e => ["*const " ++ rustType e,"usize"]
+      | .objectView e => ["*mut " ++ rustType e,"usize"]
+      | .objectEdit _ | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
+      | _ => [rustType slot.1]
     let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)
     "pub call_" ++ member ++ ": unsafe extern \"C\" fn(" ++ params ++ ") -> bool,"
   "#[repr(C)] pub struct " ++ table ++ " { " ++ String.intercalate " " fields ++ " }\n" ++

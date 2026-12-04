@@ -1104,7 +1104,8 @@ storage-variant = [ "private" | "sealed" ], "variant", GENERIC-NAME,
                   [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;
 storage-host = "host", NAME, storage-product ;
 storage-opaque = "opaque", NAME, NL ;
-storage-vtable = [ "private" ], "record", NAME, "vtable", storage-arms, NL ;
+storage-method = NAME, { [ "edit" ], typed-slot } ;
+storage-vtable = [ "private" ], "record", NAME, "vtable", storage-method, { "|", storage-method }, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
@@ -1823,7 +1824,16 @@ A generic implementation such as `impl<T> Read for Cell<T>` applies its receiver
 
 A dynamic declaration that lists implementations is a nominal variant with a closed set of alternatives. Each satisfies the same associated-type tuple. Dispatch is an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on the exits that retain it. Module aliases and compiled packages preserve defining identities, static bindings and required generic bodies. [Interface and dispatch examples](../std/accumulate.md)
 
-An open declaration such as `pub dynamic Decoder = Decode<word>;` fixes the associated types and omits the alternatives. Each method has a shared `ref<Self>` receiver. A `ref<Decoder>` borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as `openMethods` by the declaration query. Vive cannot own or construct this descriptor. Other inputs follow the scoped C ABI. Methods cannot consume or replace value inputs or return loans. A mutable byte input grants edits to the borrowed bytes.
+An open declaration such as `pub dynamic Decoder = Decode<word>;` fixes the associated types and omits the alternatives. Each method has a shared `ref<Self>` receiver. A `ref<Decoder>` borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as `openMethods` by the declaration query. Vive cannot own or construct this descriptor. Other inputs follow the scoped C ABI. Methods cannot transfer
+ownership or return loans. Besides `edit b:mutbytes`, a method may
+declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
+for a contiguous range. Every scalar leaf of an editable object
+must admit all bit patterns. A record is passed by mutable pointer.
+A range passes a mutable element pointer and count, with a null pointer
+for an empty range. Writes completed before refusal persist.
+Direct typed access by a host requires a live object of the declared
+type at each address. These promises also apply to calls through
+a table from an inline export.
 
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes the implementation and emits a C header and constant table. It requires C-representable state and fresh results only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live and honors the synchronous, non-escaping, non-unwinding contract. Reference cannot call a host table. [Plugin and host](../tests/integration/open_interface/README.md)
 

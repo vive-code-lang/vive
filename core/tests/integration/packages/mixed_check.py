@@ -240,6 +240,78 @@ fn score(x) -> out
         'status': 'ok', 'result': 34}
 
 
+def open_edits(tmp):
+    """Inline and linked visitors receive the same exclusive object and range."""
+    project = tmp/'visitor'
+    project.mkdir()
+    manifest = """[package]
+name = "visitor"
+version = "1"
+[exports]
+apply = "vive_apply"
+open_rows = "vive_rows"
+[native]
+inline = ["vive_apply", "vive_rows"]
+"""
+    source = """places: word
+record Item repr C tag:u8 count:word derive copy forget
+interface Visitor
+  fn advance(self:ref<Self>, edit current:Item, edit others:mutview<Item>) -> seen:word
+dynamic Observer = Visitor
+fn apply(src:ref<Observer>, edit item:Item, edit items:mutview<Item>) -> seen:word
+  return src.advance(edit item, edit items)?
+fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> seen:word
+  let rows:mutview<Item>
+  view.open rows data 0 n ?
+  return apply(src, edit item, edit rows)?
+"""
+    toml, lib = project/'vive.toml', project/'lib.vive'
+    toml.write_text(manifest)
+    lib.write_text(source)
+    cache = tmp/'visitor-cache'
+    command('emit', project, cache, '-o', tmp/'denied', error='requires host trust')
+    toml.write_text(manifest + 'trust = ["visitor@1/lib.vive"]\n')
+    command('build', project, cache, '--kind', 'static', '--header', tmp/'visitor.h', '-o', tmp/'visitor.a')
+    client = tmp/'visitor.c'
+    client.write_text("""#include "visitor.h"
+#include <assert.h>
+
+static bool advance(const void *state, vv_obj_Item *current, vv_obj_Item *others,
+                    size_t length, uint64_t *seen) {
+    ++current->field_count;
+    if (length) others[length - 1].field_tag = 7;
+    else assert(!others);
+    *seen = length;
+    return *(const bool *)state;
+}
+
+int main(void) {
+    static const vv_obj_Observer_vtable table = {advance};
+    bool accept = true;
+    const vv_obj_Observer observer = {&accept, &table};
+    vv_obj_Item items[3] = {0};
+    uint64_t seen = 99;
+    assert(vive_apply(&observer, items, items + 1, 2, &seen));
+    assert(items[0].field_count == 1 && items[2].field_tag == 7 && seen == 2);
+    accept = false;
+    assert(!(vive_apply)(&observer, items, items + 1, 1, &seen));
+    assert(items[0].field_count == 2 && items[1].field_tag == 7 && seen == 2);
+    assert(!vive_apply(&observer, items, items, 1, &seen));
+    accept = true;
+    uint8_t *unaligned = (uint8_t *)(items + 1) + 1;
+    assert(!vive_rows(&observer, items, unaligned, sizeof *items, 1, &seen));
+    assert(items[0].field_count == 2);
+    assert(vive_rows(&observer, items, unaligned, sizeof *items, 0, &seen));
+    assert(items[0].field_count == 3 && seen == 0);
+}
+""")
+    for cc in ('cc', 'c++'):
+        subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', client, tmp/'visitor.a', '-o', tmp/'visit'], check=True)
+        subprocess.run([tmp/'visit'], check=True)
+    lib.write_text(source.replace('tag:u8', 'tag:bool'))
+    command('check', project, cache, error='open edits require unrestricted elements')
+
+
 def package_codes(tmp):
     """A C enum and Vive dispatch share ordinals even without provider bodies."""
     tags, app, cache = tmp/'tags', tmp/'dispatch', tmp/'dispatch-cache'
@@ -576,6 +648,7 @@ def main():
         signed_view(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
+        open_edits(tmp)
         package_codes(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)

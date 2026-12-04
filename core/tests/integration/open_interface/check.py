@@ -91,7 +91,7 @@ def main(work):
     src = VIEW.read_text().split("pub fn measure")[0]
     for text, reason in [
         (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
-        (src.replace("n:word", "edit n:word"), "write back"),
+        (src.replace("n:word", "edit n:word"), "open edits require a C product"),
         (src.replace("weight:Value", "weight:ref<Value>@self"), "remain live"),
         (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),
         ("record Decoder vtable weight\n"

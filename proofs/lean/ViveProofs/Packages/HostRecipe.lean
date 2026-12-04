@@ -43,7 +43,8 @@ theorem headerLinks_iff : n ∈ headerLinks bs ↔
 def Needed (l : Placement) (entry : Export) := Reach [root l entry] (callsTo l entry)
 
 def Local (leaf : Option NativeLeaf) :=
-  leaf = none ∨ (∃ op, leaf = some (.ambient op)) ∨ ∃ variants, leaf = some (.assembly variants)
+  leaf = none ∨ (∃ op, leaf = some (.ambient op)) ∨ (∃ variants, leaf = some (.assembly variants)) ∨
+    ∃ member, leaf = some (.indirect member)
 
 def Provider (l : Placement) (entry : Export) (n : String) :=
   if l.headerLink (root l entry) n then
@@ -66,7 +67,7 @@ def Stateless (l : Placement) (entry : Export) (n : String) :=
 
 variable {l : Placement} {entry : Export} {bs : List Body}
 
-private theorem local_iff (leaf : Option NativeLeaf) : leaf.all (· matches .ambient _ | .assembly _) ↔ Local leaf := by
+private theorem local_iff (leaf : Option NativeLeaf) : leaf.all (· matches .ambient _ | .assembly _ | .indirect _) ↔ Local leaf := by
   cases leaf with
   | none => simp [Local]
   | some q => cases q <;> simp [Local]
@@ -95,7 +96,7 @@ private theorem read_iff (n : String) (b : Body) : read l entry n = .ok b ↔ El
   let q := procedure l n
   let src := included l entry n
   let allowed := if l.headerLink (root l entry) n then src.headerWorker
-    else q.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
+    else q.decl.nativeLeaf.all (· matches .ambient _ | .assembly _ | .indirect _)
   let proc := (l.workers.index.instances[n]?).map (·.name) |>.getD n
   let context := s!"{entry.symbol} cannot inline '{proc}'"
   let slots := src.decl.slots.zipIdx.forM (checkHeaderSlot l.workers.graph context (n == root l entry) src.decl.args.length)

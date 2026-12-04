@@ -56,4 +56,18 @@ Include `vive_run.abi.h` and `vive_scale.abi.h` at file scope. For a dynamically
 
 The host constructs and owns the descriptor. Vive borrows it through a shared reference. Each method takes the opaque state pointer (`const void *`) first and returns a boolean status. Table slots follow declaration order. The exporter requires C-representable state and fresh outputs that become visible on success. A refusal or fault returns `false` and leaves those outputs untouched. Arguments passed by value are input-only. An editable byte view lends writable storage for the duration of the call. Methods cannot transfer ownership or return a loan.
 
+In [`Decode.accumulate`](decoder.vive), `edit total:Counter` lends a
+record and `edit rows:mutview<Counter>` lends an array. The method
+receives a mutable pointer for each and an element count for the array.
+An empty array passes a null pointer. The [implementation](plugin.vive)
+edits the counter first. If the array is empty, the call refuses and
+the edit to the counter remains visible. Return a fresh value instead
+if publication should be conditional on success.
+
+Each scalar in an editable record or typed view must admit every bit
+pattern. A C or C++ method that accesses the elements as typed objects
+needs live objects of that type. For other backing storage, use byte
+copies and respect alignment. `[native].inline` can place a call
+through the table in a header under the same grant.
+
 The loader must supply a matching state and table and keep the library, table, state and descriptor alive through the final call. Calls are synchronous, preserve the shared loan and must return without unwinding or retaining a borrowed pointer. A package records the declaring module's grant under `[native].trust`. Dispatch through host function pointers requires native execution. See the [Core specification](../../../spec/SPEC.md#vc-013) for the host ABI.

@@ -2,24 +2,37 @@
 import ViveProofs.CoreSyntax.Physical.Nominal.Fields
 import ViveProofs.CoreSyntax.Physical.Nominal.Sections
 
-/-! A vtable declares its member names and the type and occupancy
+/-! A vtable declares its member names and the type and mode
     of each callback slot in source order. -/
 namespace ViveProofs.CoreSyntax.Physical.Nominal
-open Vive.Core (Slot Ty TypeScope Record)
+open Vive.Core (Slot Ty MethodMode MethodSlots TypeScope Record)
 open Vive.Frontend (RecordSource)
 open Vive.Frontend.RecordSource (vtableMember)
 open Header (bind_iff)
 open Types (Each)
 
-def Callback (scope : TypeScope) (loc : String) (words : List String) (out : String × List (Ty × Bool)) :=
-  ∃ n args slots, words = n :: args ∧ Header.Name n ∧ Slots scope [] loc args slots ∧
-    out = (n,slots.map fun s => (s.ty,s.live))
+def MethodSlot (scope : TypeScope) (loc : String) (field : Bool × String) (out : Ty × MethodMode) :=
+  ∃ s, Resolved.TypedSlot scope [] loc field.2 s ∧ (field.1 → s.live) ∧
+    out = (s.ty,if field.1 then .edit else s.methodMode)
+
+private theorem methodSlot_iff (scope : TypeScope) :
+    RecordSource.methodSlot scope.resolve loc field = .ok out ↔ MethodSlot scope loc field out := by
+  unfold RecordSource.methodSlot MethodSlot
+  rw [bind_iff]
+  apply exists_congr
+  intro s
+  rw [Resolved.slot_iff]
+  cases field.1 <;> cases s.live <;> simp [eq_comm,bind,Except.bind,pure,Except.pure,throw]
+
+def Callback (scope : TypeScope) (loc : String) (words : List String) (out : String × MethodSlots) :=
+  ∃ n args slots, words = n :: args ∧ Header.Name n ∧ Each (MethodSlot scope loc) (RecordSource.methodFields args) slots ∧
+    out = (n,slots)
 
 theorem callback_iff (scope : TypeScope) : vtableMember scope.resolve loc words = .ok out ↔ Callback scope loc words out := by
   cases words with
   | nil => simp [vtableMember,Callback,throw]
   | cons n ws =>
-    simp only [vtableMember,bind_iff,slots_iff,Header.identifier_iff,pure,Except.pure,Except.ok.injEq]
+    simp only [vtableMember,bind_iff,Types.each_iff,methodSlot_iff,Header.identifier_iff,pure,Except.pure,Except.ok.injEq]
     constructor
     · rintro ⟨ss,slots,_,⟨id,rfl⟩,rfl⟩
       exact ⟨_,ws,ss,rfl,id,slots,rfl⟩

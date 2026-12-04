@@ -32,5 +32,10 @@ int main(int argc, char **argv) {
     assert(!vive_run(&limited, data, sizeof data, &out) && out == 42);
     limit.field_factor = UINT64_MAX;
     assert(!vive_run(&limited, data, sizeof data, &out) && out == 42);
+    vv_obj_module_7_decoder_Counter total = {0}, row = {0};
+    assert(table->call_accumulate(&left, &total, &row, 1, &out));
+    assert(total.field_value == 14 && row.field_value == 14 && out == 14);
+    assert(!table->call_accumulate(&right, &total, &row, 0, &out));
+    assert(total.field_value == 21 && row.field_value == 14 && out == 14);
     return dlclose(lib);
 }

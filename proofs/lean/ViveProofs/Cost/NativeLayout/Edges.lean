@@ -98,6 +98,7 @@ theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.record
     cases link
     exact object input _ (layouts _) o
   · apply descend;intro _ link;cases link
+  · apply descend;intro _ link;cases link
   exact object input _ (layouts _) o
 
 theorem accessible (input : Separate p.records) (layouts : Inline.Layouts p.records) (checked_ : Interfaces p.records) (t : Ty) :

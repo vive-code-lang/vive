@@ -26,18 +26,18 @@ private def forward (p : Program) (view receiver : Ty) (member name : String) : 
 
 /-- The public host ABI groups results last and widens a boolean result
     to a word. Adapt it to the table slot without casting function pointers. -/
-private def bridge (symbol : String) (slots : List (Ty × Bool)) : String := Id.run do
+private def bridge (symbol : String) (slots : MethodSlots) : String := Id.run do
   let mut params := #["const void *state"]
   let mut inputs := #["state"]
   let mut outputs := #[]
   let mut setup := #[]
   let mut publish := #[]
-  for ((ty,live),i) in slots.zipIdx do
+  for ((ty,mode),i) in slots.zipIdx do
     let arg := "a" ++ toString i
-    let types := Native.foreignArguments (Foreign.param {ty,live,name := arg})
+    let types := Native.foreignArguments (Foreign.methodParam (ty,mode))
     let names := [arg,arg ++ "_len"].take types.length
     params := params ++ (types.zipWith (fun t n => t ++ " " ++ n) names).toArray
-    if live then inputs := inputs ++ names.toArray
+    if mode != .output then inputs := inputs ++ names.toArray
     else if ty == .boolean then
       setup := setup.push ("  uint64_t " ++ arg ++ "_word;")
       outputs := outputs.push ("&" ++ arg ++ "_word")

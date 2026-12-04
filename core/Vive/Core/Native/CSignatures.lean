@@ -24,7 +24,7 @@ def foreignField (name : String) (index : Nat) : String :=
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
-  | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
+  | .objectView t | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
@@ -37,29 +37,38 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :
   match p with
   | .wordIn | .objectIn _ | .bufferIn => [ty]
   | .objectRef _ => ["const " ++ ty ++ " *"]
+  | .objectView _ => [ty ++ " *", "size_t"]
   | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
   | .wordOut | .objectEdit _ | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
   | .readBytes => ["const uint8_t *", "size_t"]
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
 
-def callbackType (slots : List (Ty × Bool)) (binder := "") (ctx := "void *") : String :=
-  let args := (Foreign.callbackParams slots).flatMap fun p => foreignArguments p
+private def functionPointer (params : List Foreign.Param) (binder ctx : String) : String :=
+  let args := params.flatMap fun p => foreignArguments p
   "bool (*" ++ binder ++ ")(" ++ HostABI.cParameters (ctx :: args) ++ ")"
+
+def callbackType (slots : List (Ty × Bool)) (binder := "") (ctx := "void *") : String :=
+  functionPointer (Foreign.callbackParams slots) binder ctx
 
 def slotWord (s : Ty × Bool) := (if s.2 then "i" else "o") ++ Naming.typeLabel s.1
 
 def callbackKey (slots : List (Ty × Bool)) := Identifier.sequence (slots.map slotWord)
 
-def interfaceKey (name : String) (methods : List (String × List (Ty × Bool))) :=
-  "VV_INTERFACE_" ++ Identifier.sequence (name :: methods.flatMap fun (member,slots) => [member,callbackKey slots])
+def methodWord (s : Ty × MethodMode) :=
+  (match s.2 with | .input => "i" | .output => "o" | .edit => "e") ++ Naming.typeLabel s.1
+
+def methodKey (slots : MethodSlots) := Identifier.sequence (slots.map methodWord)
+
+def interfaceKey (name : String) (methods : List (String × MethodSlots)) :=
+  "VV_INTERFACE_" ++ Identifier.sequence (name :: methods.flatMap fun (member,slots) => [member,methodKey slots])
 
 def recordGuard (tag : String) (fields : List String) := "VV_DEFINED_" ++ Identifier.sequence (tag :: fields)
 
-def interfaceDeclaration (name : String) (methods : List (String × List (Ty × Bool))) : String :=
+def interfaceDeclaration (name : String) (methods : List (String × MethodSlots)) : String :=
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
-    "  " ++ callbackType slots ("call_" ++ member) "const void *" ++ ";"
+    "  " ++ functionPointer (slots.map Foreign.methodParam) ("call_" ++ member) "const void *" ++ ";"
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
   let guard_ := interfaceKey name methods
@@ -119,6 +128,7 @@ def parameterWord : Foreign.Param → String
   | .objectIn t => "i" ++ Naming.typeLabel t
   | .objectOut t => "o" ++ Naming.typeLabel t
   | .objectRef t => "r" ++ Naming.typeLabel t
+  | .objectView t => "V" ++ Naming.typeLabel t
   | .objectSlice t => "v" ++ Naming.typeLabel t
   | .callback slots => "c" ++ callbackKey slots
 

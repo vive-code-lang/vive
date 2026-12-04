@@ -17,16 +17,24 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let indirect := e.proc.decl.nativeLeaf matches some (.indirect _)
   let receiver := if e.valueInputs.contains 0 then arg 0 else "(*" ++ arg 0 ++ ")"
   let callee := if indirect then receiver ++ "->vtable->call_" ++ symbol else symbol
-  let shape := fun s => Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
+  let shape := fun (s : Slot) =>
+    if indirect then Foreign.methodParam (s.ty,s.methodMode)
+    else if Foreign.editsInput e.proc.decl s then .objectEdit s.ty
+    else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";"
   let actuals := args.flatMap fun (s, i) =>
     if i == 0 && indirect then [receiver ++ "->state"]
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
-    else if Foreign.editsInput e.proc.decl s then [arg i]
-    else if s.ty.isByteView || (s.ty matches .slice _) then
+    else
       let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
-      [view ++ "data", view ++ "len"]
-    else [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
+      let data := view ++ "data"
+      let len := view ++ "len"
+      match shape s with
+      | .readBytes | .writeBytes | .objectSlice _ => [data,len]
+      -- Empty byte-backed windows need not have an aligned base.
+      | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
+      | .objectEdit _ => [arg i]
+      | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).flatMap fun (s, i) =>
     match shape s with
     | .recordOut fields => fields.zipIdx.map fun (name,n) =>

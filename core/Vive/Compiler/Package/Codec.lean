@@ -64,6 +64,20 @@ deriving instance ToJson, FromJson for Core.Field
 deriving instance ToJson, FromJson for Core.HostOwnedBinding
 deriving instance ToJson, FromJson for Core.ValueUse
 deriving instance ToJson, FromJson for Core.StorageAllocator
+-- A Boolean denotes the original live or vacant method slot.
+instance : ToJson Core.MethodMode where
+  toJson
+    | .input => .bool true
+    | .output => .bool false
+    | .edit => .str "edit"
+
+instance : FromJson Core.MethodMode where
+  fromJson?
+    | .bool true => .ok .input
+    | .bool false => .ok .output
+    | .str "edit" => .ok .edit
+    | _ => .error "expected a method slot mode"
+
 deriving instance ToJson, FromJson for Core.Record
 deriving instance ToJson, FromJson for Core.ByteLiteral
 deriving instance ToJson, FromJson for Core.ByteSource

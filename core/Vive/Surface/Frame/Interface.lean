@@ -124,10 +124,11 @@ private def openDispatch (d : Source.Declaration) (name receiver : String)
     let specialized ← call.specialize types
     let signature := specialized.frame
     for f in specialized.inputs.tail! do
-      if specialized.mode f == .take || (specialized.mode f == .edit && f.type != some "mutbytes") then
-        d.header.problem s!"open method '{member}' cannot write back or transfer input '{f.name}'"
-    let fields := signature.formals.tail!.map fun f =>
-      f.name ++ (if f.live then ":" else "?:") ++ f.type.get!
+      if specialized.mode f == .take then
+        d.header.problem s!"open method '{member}' cannot transfer input '{f.name}'"
+    let fields := signature.formals.tail!.flatMap fun f =>
+      let field := f.name ++ (if f.live then ":" else "?:") ++ f.type.get!
+      if f.live && specialized.mode f == .edit && f.type != some "mutbytes" then ["edit",field] else [field]
     rows := rows.push (member :: fields)
     let worker := "_indirect_" ++ Identifier.component receiver ++ "_" ++ member
     let proc := Source.Declaration.worker d.header worker {signature with member := none} #[]

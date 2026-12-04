@@ -13,11 +13,11 @@ inductive Param where
   | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
   | callback (slots : List (Ty × Bool))
-  | objectEdit (ty : Ty)
+  | objectEdit (ty : Ty) | objectView (ty : Ty)
   deriving BEq, Repr
 
 def Param.objectType? : Param → Option Ty
-  | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => some t
+  | .objectView t | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => some t
   | _ => none
 
 /-- A provider may construct a monomorphic record it could pack in its own module.
@@ -41,6 +41,11 @@ def param (s : Slot) (recordResult : Option (List String) := none) : Param :=
   | .ref e, _ => .objectRef e
   | .slice e, _ => .objectSlice e
   | ty, _ => if s.live then .objectIn ty else .objectOut ty
+
+def methodParam : Ty × MethodMode → Param
+  | (.view true t, .edit) => .objectView t
+  | (ty, .edit) => .objectEdit ty
+  | (ty, mode) => param {name := "", ty, live := mode == .input}
 
 def callbackParams (slots : List (Ty × Bool)) : List Param :=
   slots.map fun (ty,live) => param {name := "",ty,live}

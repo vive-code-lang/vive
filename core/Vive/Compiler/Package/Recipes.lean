@@ -159,6 +159,7 @@ def headerValue (records : List Record) (ty : Ty) : Bool :=
 def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ => true
   | .slice .bytes => true
+  | .ref (t@(.named n [])) => plainValue g t || (g.records.find? (·.name == n)).any (!·.vtable.isEmpty)
   | .slice t | .view _ t | .ref t => plainValue g t
   | t => t.isByteView || (if parameter then plainValue g t else headerValue g.records t)
 
@@ -210,7 +211,7 @@ def Placement.headerBody (layout : Placement) (symbol root n : String) : Result 
   let proc := (workers.index.instances[n]?).map (·.name) |>.getD n
   let context := s!"{symbol} cannot inline '{proc}'"
   let supported := if layout.headerLink root n then body.headerWorker
-    else member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
+    else member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _ | .indirect _)
   unless supported do
     let reason := if layout.headerLink root n then "without a bank-free compiled worker" else "without a local implementation"
     throw s!"{context} {reason}. Omit this export from native.inline"

@@ -192,6 +192,17 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Un
   atSource d.location (checkWorkingNames d)
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
 
+def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
+  if ty.isBorrowed && mode == .output then throw s!"'{member}': foreign loans must remain live on both exits"
+  let obj := match ty with | .ref e | .slice e | .view true e => e | t => t
+  if mode == .edit && !(ty matches .named .. | .view true _) then
+    throw s!"'{member}': open edits require a C product or mutable typed view"
+  if ty.isTypedView && mode != .edit then throw s!"'{member}': an open mutable view requires edit"
+  unless ty.isByteView do
+    validTy p [] false obj
+    let shape ← ObjectShape.ofType records obj
+    if mode == .edit && !shape.plain then throw s!"'{member}': open edits require unrestricted elements"
+
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   for r in records do
@@ -202,12 +213,8 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       unique "interface member" (r.vtable.map Prod.fst)
       for (member,slots) in r.vtable do
         unless Identifier.valid member do throw s!"invalid open interface method name '{member}'"
-        for (ty,live) in slots do
-          if ty.isBorrowed && !live then throw s!"'{member}': foreign loans must remain live on both exits"
-          let obj := match ty with | .ref e | .slice e => e | t => t
-          unless ty.isByteView do
-            validTy p [] false obj
-            discard <| ObjectShape.ofType records obj
+        for (ty,mode) in slots do
+          methodSlot p records member ty mode
     if r.reprC then
       if r.isPrivate || r.isScoped || r.isResource then
         throw s!"'{r.name}': repr C requires a public ordinary product"

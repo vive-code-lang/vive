@@ -41,10 +41,20 @@ def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := d
 
 namespace RecordSource
 
-def vtableMember (resolve : Resolve) (location : String) (words : List String) : Result (String × List (Ty × Bool)) := do
+def methodFields : List String → List (Bool × String)
+  | "edit" :: field :: rest => (true,field) :: methodFields rest
+  | field :: rest => (false,field) :: methodFields rest
+  | [] => []
+
+def methodSlot (resolve : Resolve) (location : String) (field : Bool × String) : Result (Ty × MethodMode) := do
+  let s ← slot resolve [] location field.2
+  if field.1 && !s.live then throw "an edited interface slot must be live"
+  return (s.ty, if field.1 then .edit else s.methodMode)
+
+def vtableMember (resolve : Resolve) (location : String) (words : List String) : Result (String × MethodSlots) := do
   let member :: args := words | throw "expected an interface member"
-  let slots ← args.mapM (slot resolve [] location)
-  return (← identifier member,slots.map fun s => (s.ty,s.live))
+  let slots ← (methodFields args).mapM (methodSlot resolve location)
+  return (← identifier member,slots)
 
 def vtable (resolve : Resolve) (r : RecordSource) (methods : List String) : Result Record := do
   unless r.params.isEmpty && !r.isResource && !r.isVariant && !r.isHostView && !r.mobile do

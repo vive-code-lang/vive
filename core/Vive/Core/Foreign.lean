@@ -35,6 +35,8 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     unless d.foreignMode.borrowsBytes do throw "foreign edit inputs require noescape"
     unless d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign edit inputs must remain live on both exits"
+    if d.nativeLeaf matches some (.indirect _) then
+      return methodParam (s.ty, .edit)
     discard <| ObjectShape.ofType records s.ty
     return .objectEdit s.ty
   if let some ty := shape.objectType? then
@@ -170,7 +172,7 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
     let some r := records.find? (·.name == n) | throw s!"unknown interface receiver '{n}'"
     unless d.foreignMode.borrowsBytes && d.callback.isNone && self.live &&
         d.liveOnExit true self && d.liveOnExit false self &&
-        r.vtable.lookup member == some (args.map fun s => (s.ty,s.live)) do
+        r.vtable.lookup member == some (args.map fun s => (s.ty,s.methodMode)) do
       throw s!"provider does not match interface slot '{n}.{member}'"
     return
   unless isCSymbol symbol do

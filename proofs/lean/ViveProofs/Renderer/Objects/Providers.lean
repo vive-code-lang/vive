@@ -54,9 +54,16 @@ theorem prototype : providerKey a x = providerKey b y ↔ a = b ∧ x = y := by
     exact ⟨sym,source _ _ body⟩
   · rintro ⟨rfl,rfl⟩; rfl
 
-private theorem methods {xs ys : List (String × List (Ty × Bool))}
-    (eq : xs.flatMap (fun (name,slots) => [name,callbackKey slots]) =
-      ys.flatMap (fun (name,slots) => [name,callbackKey slots])) : xs = ys := by
+private theorem methodSlot {x y} (h : methodWord x = methodWord y) : x = y := by
+  obtain ⟨t,a⟩ := x
+  obtain ⟨u,b⟩ := y
+  have first := congrArg (fun s : String => s.toList.head?) h
+  have rest := congrArg (fun s : String => String.mk s.toList.tail) h
+  cases a <;> cases b <;> cases first <;> exact Prod.ext (typeLabel_inj rest) rfl
+
+private theorem methods {xs ys : List (String × MethodSlots)}
+    (eq : xs.flatMap (fun (name,slots) => [name,methodKey slots]) =
+      ys.flatMap (fun (name,slots) => [name,methodKey slots])) : xs = ys := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp_all
   | cons x xs ih =>
@@ -67,7 +74,7 @@ private theorem methods {xs ys : List (String × List (Ty × Bool))}
       obtain ⟨c,d⟩ := y
       obtain ⟨name,tail⟩ := List.cons.inj eq
       obtain ⟨key,tail⟩ := List.cons.inj tail
-      rw [name,callback key,ih tail]
+      rw [name,mapped methodSlot (Wire.Component.sequence.mp key),ih tail]
 
 theorem interface : interfaceKey a xs = interfaceKey b ys ↔ a = b ∧ xs = ys := by
   constructor
