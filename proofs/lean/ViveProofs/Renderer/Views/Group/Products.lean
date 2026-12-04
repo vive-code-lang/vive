@@ -12,7 +12,7 @@ open Vive Vive.Core Reference Native ViewC.Group
 open Interleaving (Addresses Confined)
 open Renderer.Product (upper amount)
 open C.Views.Program (first last)
-variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory} {pc : Nat}
 variable {t : C.Views.Product} {get : C.Scalar.Lookup} {useWide : Bool}
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Body.Progress
+import ViveProofs.CoreSyntax.Call.Mode
 
 /-! Body directives and byte-layout operand expansion preserve the
     label read from the author's original line. -/
@@ -18,7 +19,8 @@ private theorem no_fault (h : ByteFields.operands? layouts recv "fault" args = .
     cases args with
     | nil => cases yes
     | cons =>
-      simp only [ByteFields.extentArgs] at ok
+      have no := Call.not_direct "fault" (by decide) (by decide)
+      simp only [ByteFields.extentArgs,if_neg no,pure_bind] at ok
       rw [List.mapM_cons] at ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Invocation
+import Vive.C.Floating.WorkerCall
 import Vive.Core.IR.Program
 
 /-!
@@ -15,13 +15,14 @@ numeric provider preserves all live inputs on both exits.
 
 namespace Vive.Core.Native.FloatingC.Wiring
 
-open C.Scalar (Variable Invocation Address)
+open C.Scalar (Variable Address)
+open C.Floating (WorkerCall)
 
 structure Layout where
   vars : Nat → Option Variable
   addr : Address
   args : List Nat
-  site : Invocation
+  site : WorkerCall
   params : List Variable
   decl : Proc
 
@@ -29,9 +30,10 @@ namespace Layout
 variable (w : Layout)
 
 abbrev Binding (kept : Nat → Prop) (j : Nat) (parent child : Variable) (s : Slot) :=
-  parent.ty = child.ty ∧ w.site.args[j]? = some ⟨parent.place,child.pointer⟩ ∧
-  (child.pointer = false → s.live ∧ kept j) ∧
-  w.site.referent w.addr (w.addr parent.place) = if child.pointer then some j else none
+  parent.ty = child.ty ∧ w.site.args[j]? = some ⟨parent.place,w.site.borrowed j child⟩ ∧
+  (w.site.borrowed j child = false → s.live ∧ kept j) ∧
+  (w.site.referent w.addr (w.addr parent.place) = if w.site.borrowed j child then some j else none) ∧
+  w.site.usable j child
 
 def Route (kept : Nat → Prop) (i j : Nat) :=
   match w.vars i,w.params[j]?,w.decl.args[j]? with
@@ -72,8 +74,13 @@ theorem route_at (h : w.Connected kept) (inside : j < w.params.length) :
   exact ⟨_,pos,route h pos⟩
 
 theorem Link.referent (path : w.Link kept i j) :
-    w.site.referent w.addr (w.addr path.parent.place) = if path.child.pointer then some j else none :=
-  path.valid.2.2.2
+    w.site.referent w.addr (w.addr path.parent.place) = if w.site.borrowed j path.child then some j else none :=
+  path.valid.2.2.2.1
+
+theorem Link.private_cell (path : w.Link kept i j) (temp : w.site.copies.lookup j = some ty) (old child : C.Scalar.Store) :
+    w.site.restore w.addr old child (w.addr path.parent.place) = old (w.addr path.parent.place) := by
+  have mode : w.site.borrowed j path.child = false := by simp [C.Floating.WorkerCall.borrowed,temp]
+  simp [C.Scalar.Invocation.restore,path.referent,mode]
 
 theorem separate (h : w.Connected kept) (idx : w.Distinct) (loc : w.vars i = some t) (apart : i ∉ w.args) :
     w.site.referent w.addr (w.addr t.place) = none := by

@@ -35,10 +35,10 @@ theorem resolved (home : ctx.home i = some p) :
 def Eval (ctx : Scope) (c : Cells) (e : Expr) (ty : CType) (v : Int) :=
   e.eval (C.Objects.Machine.lookup ctx.vars c) = some ⟨ty,v⟩
 
-theorem Store.number (st : Store n ctx bases m slots c) (slot : liveAt slots i = .ok x)
+theorem Store.number (st : Match ctx bases m slots c) (slot : liveAt slots i = .ok x)
     (shape : ctx.cell k i) (home : ctx.home i = some p) :
     ∃ raw, Carrier x raw ∧ Normal k raw ∧ Eval ctx c (.load (.outer p)) (ctype k) ((ctype k).convert raw.toNat) := by
-  obtain ⟨u,here,rep⟩ := st.live slot
+  obtain ⟨u,here,rep⟩ := st.live (Scope.bound home) slot
   rw [shape.1] at rep
   cases rep with
   | @number _ bits _ val normalized =>
@@ -46,17 +46,17 @@ theorem Store.number (st : Store n ctx bases m slots c) (slot : liveAt slots i =
     simp only [Eval,Expr.eval,resolved home,C.Objects.Machine.scalar,Scope.typeAt shape home,location home here,
       bind,Option.bind,pure,C.Objects.Machine.contents]
 
-theorem Store.view {size : Nat} (st : Store n ctx bases m slots c) (slot : readByteView slots i = .ok v)
+theorem Store.view {size : Nat} (st : Match ctx bases m slots c) (slot : readByteView slots i = .ok v)
     (shape : ctx.kind i = .view size) (home : ctx.home i = some p) :
     ∃ d, logical d = v ∧ Live ctx.alignments bases m d size ∧ C.Objects.Machine.descriptor ctx.vars c p = some d := by
   obtain ⟨_,live,read⟩ := Result.bind_ok slot
-  obtain ⟨_,pos,eq⟩ := st.live live
+  obtain ⟨_,pos,eq⟩ := st.live (Scope.bound home) live
   rw [shape] at eq
   cases eq with
   | view valid =>
     exact ⟨_,Except.ok.inj read,valid,by simp [C.Objects.Machine.descriptor,location home pos]⟩
 
-theorem Store.arg (st : Store n ctx bases m slots c) (slot : readArg slots a = .ok x)
+theorem Store.arg (st : Match ctx bases m slots c) (slot : readArg slots a = .ok x)
     (expr : ctx.words.arg a = some t) : Eval ctx c t .u64 x.toNat := by
   cases a with
   | lit val =>
@@ -77,10 +77,10 @@ theorem Store.arg (st : Store n ctx bases m slots c) (slot : readArg slots a = .
     change Eval _ _ _ .u64 (CType.u64.convert _) at value
     rwa [convert_word] at value
 
-theorem Store.length (st : Store n ctx bases m slots c) (slot : readLength slots i = .ok n_)
+theorem Store.length (st : Match ctx bases m slots c) (slot : readLength slots i = .ok n_)
     (expr : ctx.len i t) : Eval ctx c t .u64 n_.toUInt64.toNat := by
   obtain ⟨_,live,eq⟩ := Result.bind_ok slot
-  obtain ⟨_,pos,val⟩ := st.live live
+  obtain ⟨_,pos,val⟩ := st.live (Scope.visible (fun eq => by have := expr.1; simp [eq,Kind.descriptor] at this)) live
   have valid := expr.1
   generalize ctx.kind i = k at val valid
   cases val with

@@ -31,7 +31,9 @@ def state : Represent State
 
 def modes (alias : String) (k : Nat) : List Mode := [⟨.record alias k,true⟩,⟨.bytes,false⟩,⟨.word,true⟩]
 
-def Linked.alias (l : Linked text u sym s t) := l.image.signature.receiver.ty.base
+def Port.alias (l : Port u sym s t) := l.image.signature.receiver.ty.base
+
+abbrev Linked.alias (l : Linked text u sym s t) := l.toPort.alias
 
 def machine (u : TranslationUnit) (n : Nat) : Machine Pointer State := fun target values ctx => do
   let [.view ptr size] := values | none
@@ -41,14 +43,14 @@ def machine (u : TranslationUnit) (n : Nat) : Machine Pointer State := fun targe
   let result_ := out.returned
   return (⟨result_.status,(←result_.slots.getLast?).word?⟩,result_.slots.take ctx.length)
 
-structure Frame (l : Linked text u sym s t) (count : Nat) : Prop where
+structure Frame (l : Port u sym s t) (count : Nat) : Prop where
   callback : Workers.endpoint (Workers.layout u.declarations) l.image.signature = some (modes l.alias count)
   enclosing : Workers.endpoint (Workers.layout u.declarations) l.image.adapter.worker = some (modes l.alias count)
 
 instance : Decidable (Frame l k) := decidable_of_iff' _
   ⟨fun h => And.intro h.callback h.enclosing,fun ⟨a,b⟩ => ⟨a,b⟩⟩
 
-variable {l : Linked text u sym s t}
+variable {l : Port u sym s t}
 
 theorem Frame.call (h : Frame l k) {before_ after_ : State} (same : before_.length = after_.length)
     (ran : Workers.invoke u Workers.pure_ n t.worker (modes l.alias k) (args before_ (descriptor part)) =

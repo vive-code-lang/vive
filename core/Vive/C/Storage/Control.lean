@@ -16,6 +16,7 @@ structure Binding where
   ty : Ty
   index : Nat
   readOnly : Bool
+  table : Option (Array UInt8) := none
   deriving DecidableEq, Repr
 
 abbrev Bindings := List Binding
@@ -27,6 +28,7 @@ structure Declaration where
   ty : Ty
   init : Option Term
   readOnly : Bool
+  table : Option (Array UInt8) := none
 
 inductive Statement (α : Type) where
   | nil
@@ -79,7 +81,7 @@ private structure Loop where
 private def declaration (seen : Bindings) (d : Declaration) : Generate α Bindings := do
   let id := (← get).temps
   modify fun b => {b with temps := id+1}
-  let v := Binding.mk d.name d.ty id false
+  let v := Binding.mk d.name d.ty id false d.table
   let actions := d.init.toList.map (Action.assign (.name d.name))
   emit (v::seen) (.fallthrough actions) (some id)
   return {v with readOnly := d.readOnly}::seen

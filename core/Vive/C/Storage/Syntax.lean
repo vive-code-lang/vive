@@ -20,6 +20,7 @@ mutual
     | logical (and_ : Bool) (lhs rhs : Term)
     | cast (ty : Ty) (src : Term)
     | size (ty : Ty)
+    | offset (ty : Ty) (path : List String)
     | bump (value : Term) (increment after : Bool)
     | invoke (name : String) (args : Arguments)
     | initializer (name : String) (names : List (Option String)) (parts : Arguments)
@@ -54,7 +55,7 @@ mutual
     | .initializer _ _ args => args.calls p
     | .logical _ x y | .binary _ x y | .index x y => x.calls p || y.calls p
     | .unary _ x | .deref x | .address x | .field x _ | .cast _ x | .bump x .. => x.calls p
-    | .literal _ | .name _ | .null | .size _ => false
+    | .literal _ | .name _ | .null | .size _ | .offset .. => false
 
   def Arguments.calls (p : String → Bool) : Arguments → Bool
     | .nil => false

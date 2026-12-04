@@ -22,12 +22,12 @@ def output (fallback word : W) : Status → Option W
   | .failure => some fallback
   | .success => some word
 
-def path (l : Linked text u symbol s t) (name : String) (fallback : UInt64) (code : Status) : Path :=
+def path (l : Port u symbol s t) (name : String) (fallback : UInt64) (code : Status) : Path :=
   let result := Term.cell 0
   let offer := Workers.Offer.mk (modes l.alias 0) (leaf s.worker self self 0 code (total code result))
   callPath name none offer (returned code) (output (.word fallback) result code)
 
-structure Client (l : Linked text u sym s t) (name : String) (fallback : UInt64) : Prop where
+structure Client (l : Port u sym s t) (name : String) (fallback : UInt64) : Prop where
   callback : Stop l
   success : (path l name fallback .success).check (Workers.program u)
   refused : (path l name fallback .failure).check (Workers.program u)
@@ -42,7 +42,8 @@ def issued (key : String) (d : Descriptor) (code : Status) (word : UInt64) :=
 def answer (key : String) (d : Descriptor) (code : Status) (fallback word : UInt64) : Workers.Answer UInt64 Descriptor :=
   ⟨⟨returned code,publicArgs d none (output fallback word code)⟩,[issued key d code word]⟩
 
-variable {l : Linked text u sym s t} (ready : Ready u n) (c : Client l name fallback)
+section
+variable {l : Port u sym s t} (ready : Ready u n) (c : Client l name fallback)
 
 include ready c in
 theorem Client.reply {h : Workers.Host UInt64 Descriptor} (code : Status) (word : UInt64)
@@ -65,8 +66,12 @@ theorem Client.reply {h : Workers.Host UInt64 Descriptor} (code : Status) (word 
 
 def status (v : Core.Reference.ByteView) := if v.length = 0 then Status.success else .fault
 
-include ready in
-theorem supplied (callback : Stop l) (t_ : Trigger p q)
+end
+
+variable {l : Linked text u sym s t} (ready : Ready u n) (c : Client l.toPort name fallback)
+include ready
+
+theorem supplied (callback : Stop l.toPort) (t_ : Trigger p q)
     (ag : Reads heap d v (VisitLines.contents mem v)) (policy : Core.RunPolicy) :
     host text u n heap s.worker (modes l.alias 0) (args emptyCell d) = some (issued s.worker d (status v) 0).returned := by
   cases h : VisitLines.views mem v with
@@ -74,7 +79,7 @@ theorem supplied (callback : Stop l) (t_ : Trigger p q)
     rw [status,if_pos (VisitLines.empty.mp h)]
     have ran : VisitLines.walk p policy q 2 receiver v mem = .ok ⟨[],.returned receiver (some 0),mem⟩ := by
       rw [VisitLines.walk,h]; rfl
-    exact callback.frame.supplies (callback.scan ready t_ ag (fuel := 0) ran)
+    exact callback.frame.supplies (callback.scan (l := l) ready t_ ag (fuel := 0) ran)
   | cons part tail =>
     have present : v.length ≠ 0 := by intro z; rw [VisitLines.empty.mpr z] at h; cases h
     rw [status,if_neg present]

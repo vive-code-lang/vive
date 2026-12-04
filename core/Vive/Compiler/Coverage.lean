@@ -9,7 +9,7 @@ import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
 import Vive.Compiler.Coverage.Service
-import Vive.Compiler.Coverage.Granted
+import Vive.Compiler.Coverage.GrantedViews
 import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.Libraries
 import Vive.Compiler.Coverage.Protocols
@@ -203,6 +203,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (service.map ServiceReports.worker).toList.map ("serviceWorker", ·) ++
     publicReports p graph target checks.types units ++
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
+    (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
     (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
     links ++ protocolReports graph name ++

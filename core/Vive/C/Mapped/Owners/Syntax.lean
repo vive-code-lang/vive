@@ -16,4 +16,7 @@ inductive Operation where
   | drop (owner : Nat) (next : String)
   deriving Repr, DecidableEq
 
+def Operation.destination : Operation → Nat
+  | .allocate _ d .. | .fromWords d .. | .store d .. | .load d .. | .drop d .. => d
+
 end Vive.C.Mapped.Owners

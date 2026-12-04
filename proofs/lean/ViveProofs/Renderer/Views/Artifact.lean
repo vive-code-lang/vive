@@ -33,14 +33,16 @@ theorem completed_path (path : Path source root graph) (orig : source.findProc? 
   | direct => cases Option.some.inj (orig.symm.trans worker); rfl
   | optimized h => exact Renderer.Optimization.completed_certificate h orig worker inputs
 
+def WorkerReceipt (g : Checked) (q : CheckedProc) (width : Nat) (ok : Bool) (slots : C.Views.Slots)
+    (result : Optimization.Observation) (m : Reference.Memory) :=
+  ∃ s, Compiler.Optimization.observed q.decl.args.length (.returned ok s) = result ∧
+    Typed.Parameters g.records q.decl (q.decl.liveOnExit ok) s ∧ Storage width m s slots
+
 namespace Artifact
 variable (a : Artifact req source root origin profile) {args out : C.Views.Slots}
 
-def represents (a : Artifact req source root origin profile) (ok : Bool) (slots : C.Views.Slots) (result : Optimization.Observation)
-    (m : Reference.Memory) :=
-  ∃ s, Compiler.Optimization.observed a.image.proc.decl.args.length (.returned ok s) = result ∧
-    Typed.Parameters a.graph.records a.image.proc.decl (a.image.proc.decl.liveOnExit ok) s ∧
-    Storage a.image.definition.worker.vars.length m s slots
+abbrev represents (a : Artifact req source root origin profile) :=
+  WorkerReceipt a.graph a.image.proc a.image.definition.worker.vars.length
 
 structure Entry (a : Artifact req source root origin profile) (m : Reference.Memory) (args : Reference.Slots) (values : C.Views.Slots) : Prop where
   original : Inputs source.records a.original.decl args

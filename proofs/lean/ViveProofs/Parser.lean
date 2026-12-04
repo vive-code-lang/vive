@@ -5,7 +5,7 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
-import ViveProofs.Parser.Family.Grammar.Sentence
+import ViveProofs.Parser.Family.Grammar.Checked
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
 import ViveProofs.Parser.Family.Loader.Origin

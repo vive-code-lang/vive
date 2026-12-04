@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Fresh
 import Vive.Core.SSA.Build
 import Vive.Core.Instantiation.Callees
 import Vive.Core.TypeBindings
@@ -12,40 +13,12 @@ namespace Vive.Core.AdmissionInstances
 
 private abbrev Names := List (ProcInstance × String)
 
-
-private noncomputable def longest : List String → Nat
-  | [] => 0
-  | name :: names => max name.length (longest names)
-
-private theorem member_length (member : value ∈ names) : value.length ≤ longest names := by
-  induction names with
-  | nil => simp at member
-  | cons name names ih =>
-    rcases List.mem_cons.mp member with same | tail
-    · subst value
-      exact Nat.le_max_left ..
-    · exact Nat.le_trans (ih tail) (Nat.le_max_right ..)
-
-/-- Follow the existing printed-name convention until the symbol is unused. The
-    maximum length of the finite occupied set occurs only in the termination proof. -/
 def freshName (used : Std.HashSet String) (name : String) : String :=
-  if _occupied : used.contains name then freshName used (name ++ "'") else name
-termination_by longest used.toList + 1 - name.length
-decreasing_by
-  have bound := member_length (Std.HashSet.mem_toList.mpr (Std.HashSet.mem_iff_contains.mpr _occupied))
-  rw [String.length_append]
-  have one : "'".length = 1 := rfl
-  omega
+  Identifier.fresh used.inner '\'' name
 
 theorem freshName_unused (used : Std.HashSet String) (name : String) :
-    freshName used name ∉ used := by
-  fun_induction freshName used name with
-  | case1 current occupied ih =>
-    rw [freshName,dif_pos occupied]
-    exact ih
-  | case2 current free =>
-    rw [freshName,dif_neg free]
-    exact fun present => free (Std.HashSet.mem_iff_contains.mp present)
+    freshName used name ∉ used :=
+  Identifier.fresh_unused used.inner '\'' name
 
 def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.run do
   let mut used := p.procs.foldl (init := ({} : Std.HashSet String)) fun names proc => names.insert proc.decl.name

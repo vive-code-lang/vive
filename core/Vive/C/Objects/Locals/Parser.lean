@@ -6,6 +6,7 @@ open Machine (Code)
 open Scalar (Tokens Expr)
 
 inductive Block where
+  | flagField (owner offset : Nat) (value : Bool) (next : String)
   | flag (dst : Nat) (v : Bool) (yes : String)
   | build (dst width : Nat) (pieces : List Piece) (yes : String)
   | copy (dst : Nat) (from_ : Source) (width : Nat) (numeric : Option Storage) (yes : String)
@@ -18,7 +19,7 @@ def Block.needs : Block → Option Nat
   | _ => none
 
 def Block.gives (ok : Bool) : Block → Option Nat
-  | .copy .. | .build .. | .flag .. => none
+  | .copy .. | .build .. | .flag .. | .flagField .. => none
   | .borrow dst .. => some dst
   | .cell dst .. => if ok then some dst else none
 
@@ -95,6 +96,11 @@ private def fill (c : Code) (ts : Tokens) : Option Block := do
 private def flag (c : Code) (ts : Tokens) : Option Block := do
   let (dst,.symbol "=" :: .name b :: .symbol ";" :: rest) ← exterior ts | none
   guard (b == "true" || b == "false")
+  if let .field .. := dst then
+    let x ← source c dst
+    let parent ← c.worker.vars[x.slot]?
+    guard (!x.indirect && !parent.constant && x.ty == "bool")
+    return .flagField x.slot x.offset (b == "true") (← jump rest)
   let (i,v) ← home c dst
   guard (!v.constant && v.ty == "bool")
   return .flag i (b == "true") (← jump rest)

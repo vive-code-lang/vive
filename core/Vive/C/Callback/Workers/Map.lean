@@ -13,6 +13,7 @@ variable (f : Map W V X Y)
 
 def cell : Cell W V → Cell X Y
   | .vacant => .vacant
+  | .loan i => .loan i
   | .word v => .word (f.word v)
   | .bytes v => .bytes (f.view v)
 
@@ -33,6 +34,12 @@ theorem set : put (f.store s) i (f.cell v) = f.store (put s i v) := by
   simp only [put,store,Function.comp_apply]
   split <;> rfl
 
+theorem borrowed : put (f.store s) i (.loan j) = f.store (put s i (.loan j)) := f.set (v := .loan j)
+
+@[simp] theorem home (v : Cell W V) : (f.cell v).home? = v.home? := by cases v <;> rfl
+theorem deref : peek (f.store s) i = f.cell (peek s i) := by simp [peek,store]
+theorem scope : isolated (f.store s) xs = isolated s xs := by simp [isolated,store]
+
 theorem params : gather (f.store s) k = f.slots (gather s k) := by simp [gather,store,slots,List.map_map]
 
 @[simp] theorem live (c : Cell W V) : (f.cell c).live = c.live := by cases c <;> rfl
@@ -44,7 +51,7 @@ theorem capture : pass (f.store s) args = (pass s args).map f.slots := by
   | nil => rfl
   | cons pair rest ih =>
     obtain ⟨p,i⟩ := pair
-    simp only [pass,show (f.store s i).live = (s i).live from f.live _,ih]
+    simp only [pass,f.deref,f.live,ih]
     split <;> cases pass s rest <;> rfl
 
 theorem restore : retain (f.store s) args (f.slots vs) = (retain s args vs).map f.store := by

@@ -32,8 +32,10 @@ def Matches (op : Operation Pointer σ) (repr_ : Represent σ) (exceptional : Bo
 variable {op : VisitLines.Operation} {m : Machine Pointer σ} {repr_ : Represent σ}
 variable (l : Linked text u sym s t)
 
-def Linked.corresponds (m : Machine Pointer σ) (repr_ : Represent σ) (j : VisitLines.Journal) :=
+def Port.corresponds (l : Port u sym s t) (m : Machine Pointer σ) (repr_ : Represent σ) (j : VisitLines.Journal) :=
   ∀ e ∈ j.turns, Matches (m t.worker) repr_ l.image.signature.exceptional e
+
+abbrev Linked.corresponds (m : Machine Pointer σ) := l.toPort.corresponds m
 
 private theorem Linked.finish (l : Linked text u sym s t) :
     Lines.finish l.image.adapter old sum ctx false ok =
