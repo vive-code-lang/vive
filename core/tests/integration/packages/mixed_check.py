@@ -249,6 +249,7 @@ def package_codes(tmp):
     (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
                                   'record Sizes<T> Small:T Large:T derive copy forget\n'
                                   'private record Hidden Large:word derive copy forget\n'
+                                  'codes Limit\n  columns id:u8 a:f32 b:f64\n  Low 7 -0.0 0.5\nend\n'
                                   'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
@@ -320,6 +321,9 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
 fn reported() -> value:word
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
+  low = Limit_a[Limit::Low]
+  high = Limit_b[Limit::Low]
+  guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
   guard token_key("Black")? == 0
   guard index_key("ink")? == 0

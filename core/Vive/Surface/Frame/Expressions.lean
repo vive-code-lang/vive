@@ -540,7 +540,7 @@ private def integerConstructor (name : String) : Compile Bool := do
 private def tableKind? (t : Token) : Compile (Option TableKind) := do
   if (← placeType t.text).isSome then return none
   if let some kind := (← get).tables[t.text]? then return some kind
-  byteColumn? t
+  column? t
 
 partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty

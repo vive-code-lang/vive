@@ -64,7 +64,10 @@ def typeFor : Expr → Read String
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
   | e@(.index base ..) => do
     if let some ty ← hostStorage? e then return ty
-    if (← byteColumn? base).isSome then return "bytes"
+    match ← tableKind? base with
+    | some (.bytes _) => return "bytes"
+    | some (.floating p) => return p.spelling
+    | _ => pure ()
     return ((← selected? e).map Selected.ty).getD "word"
   | .binary op a b => do
     if (Surface.comparison? op.text).isNone then
@@ -169,17 +172,23 @@ def packed (site : Site) (receiver selector : String)
   mark site end_
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
-  if let some pool ← byteColumn? base then
-    return ← indexedBytes site (← liftM pool.get) (← index) target
   let (root, fields) ← address base
+  if let some kind ← tableKind? base then
+    if let .bytes pool := kind then
+      return ← indexedBytes site (← liftM pool.get) (← index) target
+    let bits ← if kind matches .floating _ then temporary else result target
+    let i ← index
+    let args := if i == bits then [root, i] else [root, i, "=>", bits]
+    effect site "call" args .propagate
+    if let .floating p := kind then
+      let value ← temporary p.spelling
+      effect site "fp.from_bits" [value,bits] (if p == .binary32 then .propagate else .next)
+      return ← put site target value
+    return bits
   let dst ← result target
   let i ← index
   match fields with
-  | [] =>
-    if (← typeOf root).isNone && (← read).source.environment.tables.contains root then
-      let args := if i == dst then [root, i] else [root, i, "=>", dst]
-      effect site "call" args .propagate
-    else effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
+  | [] => effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
   | [fmt] =>
     discard <| liftM (Core.ByteLayout.parse fmt)
     effect site "bytes.read" [dst, root, i, fmt] .propagate
