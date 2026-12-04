@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Buffer.Checked
+import ViveProofs.CoreSyntax.StorageOp.Integer.Checked
+import ViveProofs.CoreSyntax.StorageOp.Lane
 import ViveProofs.CoreSyntax.StorageOp.Sparse.Checked
 
 /-! Relational meanings of typed storage instructions and their
