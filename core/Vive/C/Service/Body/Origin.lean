@@ -39,7 +39,7 @@ theorem translation_found (h : find? (translationAt u p) name = some f) :
     f.symbol = name ∧ ∃ w, Declared u p w ∧ bindCleanup u w = f := by
   refine ⟨by simpa using List.find?_some h,?_⟩
   have m := List.mem_of_find?_eq_some h
-  unfold translationAt compile at m
+  unfold translationAt compile compileWith at m
   cases walker : hasWalker u
   · simp only [walker,Bool.false_eq_true,↓reduceIte] at m
     exact ⟨f,workerMember m,by simp [bindCleanup,walker]⟩
