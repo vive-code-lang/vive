@@ -3,6 +3,7 @@ import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
 import ViveProofs.Diagnostics.Editor.Projects.GoTo
+import ViveProofs.Diagnostics.Editor.Projects.Message
 import ViveProofs.Diagnostics.Editor.Projects.Lexical
 import ViveProofs.Diagnostics.Editor.Projects.Client
 import ViveProofs.Packages.Loader.Checked
@@ -154,6 +155,12 @@ including rows recovered after a lexical failure.
 callable’s own site. Forwarding parameters use generated ordinals.
 `Origins.forward` and `Origins.frame_signature` characterize the sites
 introduced by those transformations.
+
+`Editor.Projects.lexical_path` separates an authored manifest spelling
+from an identical package-qualified Core label. `addressed` follows the
+selected address through canonical path lookup, and `presented` joins
+that result to the original code, range and open document version.
+The path recognition uses the longest valid label in the known files.
 
 `Editor.Projects.project_definition` identifies the source of a typed
 local definition across a configured project’s actual request history.

@@ -150,6 +150,21 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       distinct := distinct.push p
   return ⟨modules.toList,distinct.toList,direct,lexical⟩
 
+def SourceRequest.logicalFiles (r : SourceRequest) :=
+  (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
+
+/-- A relative manifest spelling can itself start with the package's
+    identity. Distinguish it from a later package-qualified Core label
+    when returning a logical source failure to an overlay client. -/
+def SourceRequest.logicalIssue (r : SourceRequest) (root : System.FilePath) (overlay : Bool) (e : IO.Error) : IO.Error :=
+  match e with
+  | .userError message =>
+    if overlay && message.startsWith (r.identity ++ "/") &&
+        r.logicalFiles.any (fun file => !(System.FilePath.mk file).isAbsolute && message.startsWith (file ++ ":")) then
+      .userError (root.toString ++ "/" ++ message)
+    else e
+  | _ => e
+
 private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
     IO (List Source.Module × List String × Surface.Package.Prepared) := do
   let root ← IO.FS.realPath r.directory
@@ -159,12 +174,13 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
   let specs := r.logicalModules.getD []
   let dependencies ← IO.ofExcept (dependencyCalls deps)
-  let prepared ← if specs.isEmpty then pure {} else do
-    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
-    let provider ← if inputs.usesProvider then
-      pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
-    else pure none
-    IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
+  let prepared ← if specs.isEmpty then pure {} else
+    EStateM.adaptExcept (r.logicalIssue root overlay.isSome) do
+      let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
+      let provider ← if inputs.usesProvider then
+        pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
+      else pure none
+      IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared
   return (files.modules,files.paths,{prepared with direct := files.direct,lexical := files.lexical})
 

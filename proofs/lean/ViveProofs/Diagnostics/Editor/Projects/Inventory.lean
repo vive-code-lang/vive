@@ -78,7 +78,8 @@ theorem Admissible.refresh (before_ : Admissible p) (ok : Returned (p.refresh te
       · obtain ⟨_,_,actual,eq⟩ := then_.mp read
         cases Except.ok.inj (given.mp eq).1
         exact published known actual
-      · split at bad <;> cases (given.mp bad).1
+      · obtain ⟨_,_,_,bad⟩ := then_.mp bad
+        cases (given.mp bad).1
 
 end Projects
 

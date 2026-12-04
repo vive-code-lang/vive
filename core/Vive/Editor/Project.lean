@@ -46,9 +46,22 @@ private def label (r : SourceRequest) (disk : String) := r.identity ++ "/" ++ di
 def documentKey (r : SourceRequest) (file : String) :=
   label r ((FilePath.mk r.directory / file).toString.drop (r.directory.length+1))
 
-private def onDisk (r : SourceRequest) (file : String) : String :=
+def onDisk (r : SourceRequest) (file : String) : String :=
   let local_ := if file.startsWith (r.identity ++ "/") then file.drop (r.identity.length+1) else file
   (FilePath.mk r.directory / local_).toString
+
+def locations (r : SourceRequest) (active : List String) : List String :=
+  let files := active ++ r.sources ++ r.logicalFiles ++ r.contract.toList ++ r.providers.flatMap fun (a,b) => [a,b]
+  files.flatMap fun file => [file,documentKey r file,(FilePath.mk r.directory / file).toString]
+
+/-- Resolve a package diagnostic to the same canonical name as the
+    client's buffer. Preserve the address, code and reason after it. -/
+def locate (r : SourceRequest) (active : List String) (message : String) : IO String := do
+  let file := (Problem.inFiles (locations r active) message).file
+  if file.isEmpty || !message.startsWith file then return message
+  let path := onDisk r file
+  let target ← try pure (← Surface.ModuleGraph.overlayPath path).toString catch _ => pure path
+  return target ++ message.drop file.length
 
 /-- Index definitions by the linker's physical identity. A caller's lexical
     qualifier is applied later, so two aliases still navigate to one body. -/
@@ -148,12 +161,7 @@ def refresh (project : Project) (texts : Std.HashMap String String) (changed : O
       | .error e => pure (.error e)
       | .ok deps => do
         try pure (.ok (← check spec deps old texts))
-        catch e =>
-          let message := e.toString
-          let file := (Problem.read message).file
-          if !file.isEmpty && message.startsWith file then
-            pure (.error (onDisk r file ++ message.drop file.length))
-          else pure (.error message)
+        catch e => pure (.error (← locate r texts.keys e.toString))
     images := images.insert r.identity result
   return {project with images}
 
