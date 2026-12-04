@@ -37,16 +37,26 @@ def keeps (plan : Plan) (i : Nat) (ok : Bool) : Op → Bool
     | some changed => !changed.contains i
     | none => ScalarInputs.primitiveKeeps i op
 
+/-- The provider supplies opaque protocol signals. For ordinary
+    operations only a possible refusal contributes a path. -/
+def canRefuse : Op → Bool
+  | .protocol _ => true
+  | op => op.canTakeFailure
+
+theorem allowed {op : Op} (h : op.canTakeFailure) : canRefuse op := by
+  unfold canRefuse
+  split <;> first | rfl | exact h
+
 def advance (code : Array Instr) (plan : Plan) (i pc : Nat) (held : Bool) : List (Nat × Bool) :=
   match code[pc]? with
   | some (.jump dst) => [(dst,held)]
   | some (.step op yes no) =>
-    [(yes,held && keeps plan i true op),(no,held && keeps plan i false op)]
+    (yes,held && keeps plan i true op) :: (if canRefuse op then [(no,held && keeps plan i false op)] else [])
   | _ => []
 
 open Analysis.Reachable
 
-/-- Two states per PC suffice. Both outcomes are considered even if
+/-- Two states per PC suffice. Both possible outcomes are considered even if
     only one of them retains the actual. -/
 def edges (code : Array Instr) (plan : Plan) (i : Nat) (at_ : Nat × Bool) :=
   Except.ok (ε := String) (advance code plan i at_.1 at_.2)
