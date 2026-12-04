@@ -2,6 +2,7 @@
 import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
 import ViveProofs.Expressions.Structured
+import ViveProofs.Expressions.PublicDomains
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Packages
