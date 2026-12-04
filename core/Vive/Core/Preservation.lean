@@ -141,6 +141,18 @@ private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwar
       simpa using And.intro (has _ use present) plain
     · simp [same]
 
+theorem edge (atPC : code[pc]? = some (.step op yes no)) (legal : ok = true ∨ canRefuse op) :
+    ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held := by
+  cases ok <;> simp_all [advance]
+
+theorem step_edge (atPC : code[pc]? = some (.step op yes no)) (passed : v ∈ advance code plan i pc held) :
+    ∃ ok, (ok = true ∨ canRefuse op) ∧ v = ((if ok then yes else no),held && keeps plan i ok op) := by
+  simp only [advance,atPC,List.mem_cons] at passed
+  rcases passed with eq | no
+  · exact ⟨true,.inl rfl,eq⟩
+  split at no <;> try contradiction
+  exact ⟨false,.inr (by assumption),List.mem_singleton.mp no⟩
+
 private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
     (visit : Path code t i a) :
     ∃ held, Path code s i (a.1,held) ∧ (held = true → a.2 = true) := by
@@ -161,17 +173,10 @@ private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
         exact ⟨before,.step prior rfl (by simp [advance,hit]),cmp⟩
       | fault | ret _ => simp [advance,hit] at mem
       | step op y n =>
-        have follow (ok) :
-            let dst := if ok then y else n
-            ∃ h, Path code s i (dst,h) ∧ (h = true → (here.2 && keeps t i ok op) = true) := by
-          refine ⟨before && keeps s i ok op,.step prior rfl ?_,?_⟩
-          · cases ok <;> simp [advance,hit]
-          · simp only [Bool.and_eq_true]
-            exact fun h => ⟨cmp h.1,more_kept more hit h.2⟩
-        simp only [advance,hit,List.mem_cons,List.not_mem_nil,or_false] at mem
-        rcases mem with rfl | rfl
-        · exact follow true
-        · exact follow false
+        obtain ⟨ok,legal,rfl⟩ := step_edge hit mem
+        refine ⟨before && keeps s i ok op,.step prior rfl (edge hit legal),?_⟩
+        simp only [Bool.and_eq_true]
+        exact fun kept => ⟨cmp kept.1,more_kept more hit kept.2⟩
 
 theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
     checks lookup t k = true := by

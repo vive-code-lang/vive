@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Preservation
+import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Provider.History
 import Vive.Core.ScalarForwarding
 
@@ -44,9 +45,13 @@ inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :
       (ok : Bool) (same : ∀ i, keeps plan i ok (.call name types args ws) = true → after[i]? = s[i]?) :
       Step plan proc policy pc s (if ok then yes else no) after
 
-private theorem edge (atPC : code[pc]? = some (.step op yes no)) :
-    ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held := by
-  cases ok <;> simp [advance,atPC]
+theorem ordinary (ran : runOp policy s m op = .ok out) : out.ok = true ∨ CallFrame.canRefuse op :=
+  (runOp_outcome ran).imp_right allowed
+
+theorem denied (h : MayDeny op) : CallFrame.canRefuse op := by cases h <;> rfl
+
+theorem scheduled (event : Provider.Observed d op s ok t) : ok = true ∨ CallFrame.canRefuse op := by
+  cases event <;> first | exact .inl rfl | exact .inr rfl
 
 private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc slots) (i : Nat) :
     ∃ held, Path proc.code plan i (pc,held) ∧ (held = true → slots[i]? = start[i]?) := by
@@ -57,15 +62,15 @@ private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc 
     cases step with
     | jump atPC => exact ⟨held,.step seen rfl (by simp [advance,atPC]),valid⟩
     | op atPC raw =>
-      exact ⟨_,.step seen rfl (edge atPC),fun kept => (primitive_frame raw (Bool.and_eq_true_iff.mp kept).2).trans
+      exact ⟨_,.step seen rfl (edge atPC (ordinary raw)),fun kept => (primitive_frame raw (Bool.and_eq_true_iff.mp kept).2).trans
         (valid (Bool.and_eq_true_iff.mp kept).1)⟩
-    | denied atPC _ =>
-      exact ⟨_,.step seen rfl (edge (ok := false) atPC),fun kept => valid (Bool.and_eq_true_iff.mp kept).1⟩
+    | denied atPC eligible =>
+      exact ⟨_,.step seen rfl (edge (ok := false) atPC (.inr (denied eligible))),fun kept => valid (Bool.and_eq_true_iff.mp kept).1⟩
     | scheduled atPC obs =>
-      exact ⟨_,.step seen rfl (edge atPC),fun kept => (scheduled_frame obs (Bool.and_eq_true_iff.mp kept).2).trans
+      exact ⟨_,.step seen rfl (edge atPC (scheduled obs)),fun kept => (scheduled_frame obs (Bool.and_eq_true_iff.mp kept).2).trans
         (valid (Bool.and_eq_true_iff.mp kept).1)⟩
     | call atPC exit same =>
-      exact ⟨_,.step seen rfl (edge atPC),fun kept => (same _ (Bool.and_eq_true_iff.mp kept).2).trans
+      exact ⟨_,.step seen rfl (edge atPC (.inr rfl)),fun kept => (same _ (Bool.and_eq_true_iff.mp kept).2).trans
         (valid (Bool.and_eq_true_iff.mp kept).1)⟩
 
 theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
@@ -82,13 +87,13 @@ theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i
 
 /-- Values promised unchanged on the selected return are restored to
     their original caller positions. -/
-theorem returned_frame (accepted : validates p plan)
-    (prepared : prepareCall s args ws = .ok (some (values, savedViews)))
+theorem returned_frame {parents : List (Nat × ByteView)} (accepted : validates p plan)
+    (prepared : prepareCall s args ws = .ok (some (values, parents)))
     (found : p.procs.find? (·.decl.name == name) = some callee)
     (child : Analysis.Visit (Step plan callee policy) (entrySlots callee values) ret returned)
     (exits : callee.code[ret]? = some (.ret ok)) :
     ∀ i, keeps plan i ok (.call name types args ws) →
-      (restoreArgs (moveArgs s args) args (restoreParents savedViews returned))[i]? = s[i]? := by
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
   intro i test
   apply ScalarInputs.restore_plain (callee := callee) prepared
   intro j pair
@@ -99,11 +104,11 @@ theorem returned_frame (accepted : validates p plan)
 
 /-- A validated plan restricts promises about native leaves to
     positions outside their actual arguments. -/
-theorem native_frame (accepted : validates p plan)
+theorem native_frame {parents : List (Nat × ByteView)} (accepted : validates p plan)
     (found : p.procs.find? (·.decl.name == name) = some callee)
     (leaf : callee.decl.nativeLeaf = some provider) :
     ∀ i, keeps plan i ok (.call name types args ws) →
-      (restoreArgs (moveArgs s args) args (restoreParents savedViews returned))[i]? = s[i]? := by
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
   intro i test
   apply Range.call_other
   intro hit
