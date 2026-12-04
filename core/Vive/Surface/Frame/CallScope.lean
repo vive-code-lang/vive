@@ -57,6 +57,21 @@ def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal
   let some scope := s.aliasScope | return matched
   c.inferStorage evidence s.associated (← scope.get) s.parameters
 
+def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
+  let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
+  (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+
+structure ResultPlace where
+  ty : String
+  direct : Bool
+
+/-- A loan is installed directly by a call edge. Its local has no formal
+    origin. A scoped product instead keeps its anchors in the caller's names. -/
+def resultPlace (s : Callables) (ty : String) (actual : String → String := id) : ResultPlace :=
+  if !ty.contains '@' then ⟨ty, false⟩
+  else if (s.storageType? ty).any Core.Ty.isLoan then ⟨(ty.splitOn "@").head!, true⟩
+  else ⟨reanchor ty actual, false⟩
+
 def withResolver (s : Callables) (resolver : String → Option Callable)
     (hiddenResolver : String → Option Source.Line := fun _ => none) :=
   {s with package := some ⟨resolver,hiddenResolver⟩}
