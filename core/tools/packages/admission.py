@@ -307,6 +307,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
             for (idx, _), (checked, reused, admitted, refreshed, state) in zip(batch, list(results)):
                 visibility.publish(idx, state)
+                images.files.update(state["files"])
                 stats["checked"].extend(checked)
                 stats["reused"].extend(reused)
                 stats["admitted_packages"].extend(admitted)

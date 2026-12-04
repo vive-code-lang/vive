@@ -736,6 +736,13 @@ If an opaque worker’s contract rules out ordinary refusal, the caller can skip
 
 ## What the compiler reuses
 
+To build the same sources with several native toolchains, use one manifest
+path, Vive installation and cache for `package emit` or `vive.stage`.
+Each client can have its own output directory. If one client is already
+generating C, another that needs the same project waits and reopens the
+cache. Clients with current inputs can read concurrently. Separate
+checkouts have independent cache entries.
+
 Repeat a build with the same cache and inspect its JSON report. The default cache is `$XDG_CACHE_HOME/vive/packages` or `~/.cache/vive/packages`. Use `--cache DIR` to choose another. For a no-op build the driver can validate the output with a file stat and report `cache_hit`.
 
 | Report fields | What caused work |

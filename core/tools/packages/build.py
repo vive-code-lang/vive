@@ -499,9 +499,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         sources["runtime"] = []
 
     if emit_only:
-        inputs = {str(p.path) for p in packages}
+        inputs = images.files | {str(p.path) for p in packages}
         for p in packages:
-            inputs.update(store.json("admission", p.key)["files"])
             if p.contract:
                 inputs.add(str(p.path.parent / p.contract))
         if args.locked:
@@ -640,11 +639,13 @@ def targets(args, root):
 
 
 def compile_project(args, packages, binary, compiler, outputs):
+    waited = 0
     while True:
         store = Store(args.cache, packages[-1].path, binary)
         try:
+            invoke = store.emitter(compiler) if args.action == "emit" else compiler
             with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
-                result, product = build(args, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])
+                result, product = build(args, packages, store, Path(tmp), invoke, [str(binary), stamp(binary)])
             expected = {kind: store.expected(kind, product) for kind in outputs}
             store.commit()
             if outputs:
@@ -655,10 +656,13 @@ def compile_project(args, packages, binary, compiler, outputs):
                     result["header"] = str(args.header)
             break
         except CacheRace:
+            waited += store.waited or 0
             continue
         finally:
             store.close()
     if args.action == "emit":
+        result["wait_seconds"] = waited
+        result["check_seconds"] -= waited
         # Retire our old inline definitions when exports disappear.
         for path in [args.output / "package-decls.h", *(args.output / "inline").rglob("*.h")]:
             if path.relative_to(args.output).as_posix() not in product and path.is_file():
