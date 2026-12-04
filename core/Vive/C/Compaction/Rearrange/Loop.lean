@@ -24,14 +24,14 @@ theorem Registers.down (h : Registers s b i (j+1)) : Registers (write s s5 j) b 
 theorem Registers.next (s : State α) (b : Buffer α) (i j : Nat) : Registers (next s b i j) b (i+1) j := by
   constructor <;> simp [Rearrange.next,write,ready,holds,a0,s4,s5]
 
-private theorem stop (f : Reverses w e) (regs : Registers s b i i) (fit : i < UInt64.size) :
+private theorem stop (f : Reverses w e skip) (regs : Registers s b i i) (fit : i < UInt64.size) :
     Publishes w lookup "L5" s true 2 b := by
   have action := below (yes := "L6") (no := "L11") regs.left regs.right fit fit
   rw [if_neg (Nat.lt_irrefl i)] at action
   have done_ : Publishes w lookup "L11" s true 1 b := .ret f.fetch regs.live
   exact done_.before f.fetch action
 
-private theorem begin_ (f : Reverses w e) (regs : Registers s b i (j+1)) (le : i ≤ j) (fit : j+1 < UInt64.size)
+private theorem begin_ (f : Reverses w e skip) (regs : Registers s b i (j+1)) (le : i ≤ j) (fit : j+1 < UInt64.size)
     (tail : Publishes w lookup (if i < j then "L8" else "L11") (write s s5 j) true n result) :
     Publishes w lookup "L5" s true (n+3) result := by
   have head := below (yes := "L6") (no := "L11") regs.left regs.right (by omega) fit
@@ -41,13 +41,13 @@ private theorem begin_ (f : Reverses w e) (regs : Registers s b i (j+1)) (le : i
   have second := third.before (pc := "L6") f.fetch (dec regs.right)
   exact second.before f.fetch head
 
-private theorem oneItem (f : Reverses w e) (regs : Registers s b i (i+1)) (fit : i+1 < UInt64.size) :
+private theorem oneItem (f : Reverses w e skip) (regs : Registers s b i (i+1)) (fit : i+1 < UInt64.size) :
     Publishes w lookup "L5" s true 4 b := by
   apply begin_ (n := 1) f regs (by omega) fit
   rw [if_neg (Nat.lt_irrefl i)]
   exact .ret f.fetch regs.down.live
 
-private theorem pair (f : Reverses w e) (regs : Registers s b i (j+1))
+private theorem pair (f : Reverses w e skip) (regs : Registers s b i (j+1))
     (lt : i < j) (hi : j < b.len) (fit : j+1 < UInt64.size) (left : b.data i = some x) (right : b.data j = some y)
     (tail : Publishes w lookup "L5" (next s (swapped b i j x y) i j) true n out) :
     Publishes w lookup "L5" s true (n+6) out := by
@@ -64,7 +64,7 @@ private theorem pair (f : Reverses w e) (regs : Registers s b i (j+1))
 
 /-- The interval is reversed in the original allocation. Its external
 cells preserve even their prior uninitialized contents. -/
-theorem Reverses.loop (f : Reverses w e) {b : Buffer α} {s : State α} (pre mid post : List α)
+theorem Reverses.loop (f : Reverses w e skip) {b : Buffer α} {s : State α} (pre mid post : List α)
     (bound : pre.length + mid.length < UInt64.size)
     (model : b.Models cap (pre ++ mid ++ post).toArray)
     (regs : Registers s b pre.length (pre.length+mid.length)) :

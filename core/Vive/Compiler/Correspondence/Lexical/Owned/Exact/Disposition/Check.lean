@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Disposition.Stop
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Disposition.Cells
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Disposition.Survey
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Disposition.Vacant
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Disposition.Fault
 
 /-!
@@ -58,7 +58,8 @@ def probe (p : Program) (g : Checked) (notes : Typing.Notes) (q : CheckedProc) (
 def checkSite (p : Program) (g : Checked) (notes : Typing.Notes) (names : Typing.Faults.Set) (q : CheckedProc)
     (pc : Nat) : Instr → Bool
   | .step (.call child _ args _) .. =>
-    !names.contains child || (probe p g notes q child (cells g notes q pc args)).isOk
+    let kept := cells g notes q pc args
+    !names.contains child || (probe p g notes q child kept).isOk || (kept.isEmpty && vacant p q.decl.name (.procedure child))
   | _ => true
 
 def Valid (p : Program) (g : Checked) (notes : Typing.Notes) :=
@@ -86,7 +87,13 @@ theorem Valid.conforms (ok : Valid p g ctx.notes) : Conforms p ctx (lexical p) :
   have site := List.all_eq_true.mp sites _ at_
   rw [Std.HashSet.mem_iff_contains] at potential
   let positions := cells g ctx.notes a.proc a.pc sent
-  have response : (probe p g ctx.notes a.proc key positions).isOk := by simpa [checkSite,potential] using site
+  have checked : (probe p g ctx.notes a.proc key positions).isOk ∨
+      positions = [] ∧ vacant p a.name (.procedure key) := by simpa [checkSite,potential,caller] using site
+  rcases checked with response | checked
+  case inr =>
+    obtain ⟨none,empty⟩ := checked
+    rw [remaining live sent m, show cells g ctx.notes a.proc a.pc sent = [] from none]
+    simp [Order.current,Location.expose,unheld empty]
   cases picked : probe p g ctx.notes a.proc key positions with
   | error why => rw [picked] at response; contradiction
   | ok cert =>

@@ -34,7 +34,7 @@ theorem of_exact (ok : e.Model) (time : e.Exact bits n tag m rest) : Limit e bit
     obtain ⟨_,_,_,go,_⟩ := time.complete le
     exact ⟨_,_,go,by cases tag <;> intro h <;> cases h⟩
 
-private theorem unused (no : asked i t = false) (a b : Bits) : take d p cfg policy i s t a = take d p cfg policy i s t b :=
+theorem unused (no : asked i t = false) (a b : Bits) : take d p cfg policy i s t a = take d p cfg policy i s t b :=
   select_iff (fun _ loc needed => by simp [asked,loc,needed] at no)
 
 /-- A finite hosted path consumes exactly a prefix of its

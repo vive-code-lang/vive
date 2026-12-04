@@ -43,11 +43,11 @@ def increment := Operation.binary s4 .add (load s4) one
 def decrement := Operation.binary s5 .sub (load s5) one
 def swap (e : Exchange) := Operation.swap ⟨a0,s4,s5,e⟩
 
-def reverse (e : Exchange) : Profile where
+def reverse (e : Exchange) (ordered := false) : Profile where
   params := [buffer,word "a1",word "a2"]
   locals := [word "s3",word "s4",word "s5"]
   blocks :=
-    [("L0",.test (.len s3 a0) "L1" "L1"),("L1",.test (comparison .le a1 a2) "L2" "L12"),
+    [("L0",.test (.len s3 a0) "L1" "L1"),("L1",if ordered then .jump "L2" else .test (comparison .le a1 a2) "L2" "L12"),
     ("L2",.test (comparison .le a2 s3) "L3" "L12"),("L3",.test (.copy s4 a1) "L4" "L4"),
     ("L4",.test (.copy s5 a2) "L5" "L5"),("L5",.test (comparison .lt s4 s5) "L6" "L11"),
     ("L6",.test decrement "L7" "L7"),("L7",.test (comparison .lt s4 s5) "L8" "L11"),
@@ -66,7 +66,7 @@ def rotate (child : String) : Profile where
     ("L6",.apply_ child (half a1 a2) "L7" "L10"),("L7",.apply_ child (half a2 a3) "L8" "L10"),
     ("L8",.apply_ child (half a1 a3) "L9" "L10"),("L9",.ret true),("L10",.ret false)]
 
-abbrev Reverses (w : Worker) (e : Exchange) := Form w (reverse e)
+abbrev Reverses (w : Worker) (e : Exchange) (ordered := false) := Form w (reverse e ordered)
 
 structure Rotation (lookup : Lookup) (w : Worker) (e : Exchange) where
   child : Worker

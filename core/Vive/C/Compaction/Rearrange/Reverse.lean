@@ -15,27 +15,36 @@ theorem Pair.counted (h : Pair s b i j) : Pair (write s s3 b.len) b i j := by
   obtain ⟨x,y,z⟩ := h
   constructor <;> simp [ready,holds,write,s3,a0,a1,a2] at * <;> assumption
 
-private theorem inspect (f : Reverses w e) (input : Pair s b i j) (fit : i < UInt64.size) (bound : j < UInt64.size)
+private theorem inspect (f : Reverses w e skip) (fact : skip = true → i ≤ j) (input : Pair s b i j) (fit : i < UInt64.size) (bound : j < UInt64.size)
     (tail : Publishes w lookup (if i ≤ j then "L2" else "L12") (write s s3 b.len) ok n t) :
     Publishes w lookup w.entry s ok (n+2) t := by
-  have mid := tail.before (pc := "L1") f.fetch (through input.counted.left input.counted.right fit bound)
+  have mid : Publishes w lookup "L1" (write s s3 b.len) ok (n+1) t := by
+    cases skip
+    · exact tail.before f.fetch (through input.counted.left input.counted.right fit bound)
+    · rw [if_pos (fact rfl)] at tail
+      exact tail.jump f.fetch
   rw [f.entry]
   exact mid.before f.fetch (size input.live)
 
-theorem Reverses.refuses (f : Reverses w e) (input : Pair s b i j) (hi : i < UInt64.size) (hj : j < UInt64.size)
+theorem Reverses.refusesWhen (f : Reverses w e skip) (fact : skip = true → i ≤ j) (input : Pair s b i j) (hi : i < UInt64.size) (hj : j < UInt64.size)
     (len : b.len < UInt64.size) (bad : ¬(i ≤ j ∧ j ≤ b.len)) :
     Publishes w lookup w.entry s false (if i ≤ j then 4 else 3) b := by
   have done_ : Publishes w lookup "L12" (write s s3 b.len) false 1 b := .ret f.fetch input.counted.live
   by_cases le : i ≤ j
   · rw [if_pos le]
-    apply inspect (n := 2) f input hi hj
+    apply inspect (n := 2) f fact input hi hj
     rw [if_pos le]
     have call := through (yes := "L3") (no := "L12") (y_ := s3) input.counted.right (State.here _) hj len
     rw [if_neg (show ¬ j ≤ b.len by omega)] at call
     exact done_.before f.fetch call
   · rw [if_neg le]
-    apply inspect (n := 1) f input hi hj
+    apply inspect (n := 1) f fact input hi hj
     rwa [if_neg le]
+
+theorem Reverses.refuses (f : Reverses w e) (input : Pair s b i j) (hi : i < UInt64.size) (hj : j < UInt64.size)
+    (len : b.len < UInt64.size) (bad : ¬(i ≤ j ∧ j ≤ b.len)) :
+    Publishes w lookup w.entry s false (if i ≤ j then 4 else 3) b :=
+  f.refusesWhen (by simp) input hi hj len bad
 
 def entered (s : State α) (n i j : Nat) := write (write (write s s3 n) s4 i) s5 j
 
@@ -43,7 +52,7 @@ theorem Pair.entered (h : Pair s b i j) : Registers (entered s b.len i j) b i j 
   obtain ⟨x,y,z⟩ := h
   constructor <;> simp [Rearrange.entered,ready,holds,write,s3,s4,s5,a0] at *; assumption
 
-private theorem accept (f : Reverses w e) (input : Pair s b i j) (le : i ≤ j) (inside : j ≤ b.len)
+private theorem accept (f : Reverses w e skip) (input : Pair s b i j) (le : i ≤ j) (inside : j ≤ b.len)
     (len : b.len < UInt64.size)
     (tail : Publishes w lookup "L5" (entered s b.len i j) true n out) :
     Publishes w lookup w.entry s true (n+5) out := by
@@ -53,11 +62,11 @@ private theorem accept (f : Reverses w e) (input : Pair s b i j) (le : i ≤ j) 
   have next := save.before (pc := "L3") f.fetch (copied input.counted.left)
   have call := through (yes := "L3") (no := "L12") (y_ := s3) input.counted.right (State.here _) (by omega) len
   rw [if_pos inside] at call
-  apply inspect f input (by omega) (by omega)
+  apply inspect f (fun _ => le) input (by omega) (by omega)
   rw [if_pos le]
   exact next.before f.fetch call
 
-theorem Reverses.block (f : Reverses w e) (pre mid post : List α) (len : b.len < UInt64.size)
+theorem Reverses.block (f : Reverses w e skip) (pre mid post : List α) (len : b.len < UInt64.size)
     (model : b.Models cap (pre ++ mid ++ post).toArray) (input : Pair s b pre.length (pre.length+mid.length)) :
     ∃ t, Publishes w lookup w.entry s true (cost mid.length+5) t ∧
       t.Models cap (pre ++ mid.reverse ++ post).toArray ∧ Frame pre.length (pre.length+mid.length) b t := by
@@ -65,7 +74,7 @@ theorem Reverses.block (f : Reverses w e) (pre mid post : List α) (len : b.len 
   obtain ⟨t,tail,rest⟩ := f.loop (lookup := lookup) pre mid post (by omega) model input.entered
   exact ⟨t,accept f input (by omega) inside len tail,rest⟩
 
-theorem Reverses.accepts (f : Reverses w e) (input : Pair s b i j)
+theorem Reverses.accepts (f : Reverses w e skip) (input : Pair s b i j)
     (model : b.Models cap xs.toArray) (valid : i ≤ j ∧ j ≤ xs.length) (len : b.len < UInt64.size) :
     ∃ t, Publishes w lookup w.entry s true (cost (j-i)+5) t ∧ t.Models cap (reversed xs i j).toArray ∧ Frame i j b t := by
   let pre := xs.take i

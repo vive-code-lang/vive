@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
+import Vive.C.Views.Seeking.Path
 import Vive.C.Views.SpanCopy.Program
 import Vive.C.Views.Lanes.Path
 import Vive.C.Views.Tiling.Run
@@ -183,6 +184,19 @@ def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved)
   | none => .undefined
   | some label => ordinary find w {f with label} stack host
 
+/-- Charge the internal scalar path for each skipped byte before
+    resuming with the physical post-search slots. -/
+def charge (frame : Frame) (result : Next) (cost : Nat) : Nat → Next
+  | 0 => result
+  | n+1 => pause frame (charge frame result cost n) cost
+
+def openSeeking (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Seeking.Plan) :=
+  match p.capture w.vars f.slots f.heap with
+  | none => Next.undefined
+  | some (n,s) =>
+    let final := {f with label := p.direct,slots := s}
+    charge final (ordinary find w final ks host) (Seeking.cost w p) n
+
 def openSpanCopy (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : SpanCopy.Plan) :=
   match p.capture w.vars f.slots with
   | none => Next.undefined
@@ -219,6 +233,7 @@ def opening (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
   | some (.calculation (.batch p)) => openBatch find w f stack host p
+  | some (.seeking p) => openSeeking find w f stack host p
   | some (.spanCopy p) => openSpanCopy find w f stack host p
   | some (.lanes p) => openLanes find w f stack host p
   | some (.scan p) => openScan find w f stack host p

@@ -560,6 +560,16 @@ the declared Core signature and its instruction body to the parsed C
 worker and its callees. Each exchange moves every declared leaf once,
 including the complete owner descriptor when receipts are enabled.
 
+For a private `vector_reverse`, C can omit the first comparison if
+every call from the selected root has ordered endpoints. The report
+then lists `sourceEntry` and `selectedEntry`. Each graph gets an
+independent interval proof. `ordered endpoints` gives `first ≤ stop`
+on every arrival, including sibling calls and arbitrary provider
+replies. `unreachable` means that this root has no path into the
+worker in that graph. The specialized result below applies to reached
+invocations. Try `./dev coverage core/bench/order-statistics/workload.vive words_run`.
+[Entry analysis](../Vive/Compiler/Rendered/Compaction/Drain/Ordered.lean) · [Specialized reversal](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Ordered.lean)
+
 | Operation | C blocks | Result |
 | --- | --- | --- |
 | `vector_reverse` | \(7+6\lfloor w/2\rfloor+2(w\bmod 2)\) on success | Reverse the selected interval of width \(w\) in place. Invalid bounds preserve the vector. |

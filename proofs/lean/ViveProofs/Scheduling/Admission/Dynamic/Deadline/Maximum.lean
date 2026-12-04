@@ -19,16 +19,16 @@ open Dynamic.History (pack marker)
 variable {e : Session σ}
 
 
-def Maximum (e : Session σ) (cases_ : List (List Bool)) (n : Nat) :=
-  (∃ pre ∈ cases_, Span e pre n) ∧ ∀ pre ∈ cases_, ∃ k ≤ n, Span e pre k
+def Maximum (e : Session σ) (cases_ : List (List Bool)) (n : Nat) (time := Span e) :=
+  (∃ pre ∈ cases_, time pre n) ∧ ∀ pre ∈ cases_, ∃ k ≤ n, time pre k
 
 def Covers (cases_ : List (List Bool)) := ∀ b : Bits, ∃ pre ∈ cases_, ∃ t, b = pack pre t
 
-structure Inventory (e : Session σ) (cases_ : List (List Bool)) : Prop where
-  all : ∀ pre ∈ cases_, ∃ k, Span e pre k
+structure Inventory (e : Session σ) (cases_ : List (List Bool)) (time : List Bool → Nat → Prop := Span e) : Prop where
+  all : ∀ pre ∈ cases_, ∃ k, time pre k
   covers : Covers cases_
 
-theorem Inventory.exists_ (known : Inventory e cases_) : ∃ n, Maximum e cases_ n := by
+theorem Inventory.exists_ (known : Inventory e cases_ time) : ∃ n, Maximum e cases_ n time := by
   obtain ⟨_,member,_⟩ := known.covers marker
   exact maximum cases_ (List.ne_nil_of_mem member) known.all
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Bounded
+import ViveProofs.Renderer.Views.Group.Seeking
 import ViveProofs.Renderer.Views.Group.SpanCopy
 import ViveProofs.Renderer.Views.Group.Lanes
 import ViveProofs.Renderer.Views.Group.Mapping
@@ -50,6 +51,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     exact ⟨l,arm,provided,by rw [eq]; exact .standard .same⟩
   simp only [advance,fetch]
   cases h with
+  | seeking h => exact ⟨_,.inl rfl,rfl,seeking typed cur h⟩
   | spanCopy h => exact ⟨_,.inl rfl,rfl,spanCopy typed cur h⟩
   | lanes h => exact ⟨_,.inl rfl,rfl,lanes typed cur h⟩
   | scan check =>

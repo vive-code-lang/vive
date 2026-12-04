@@ -29,6 +29,7 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .seeking p => .seeking p
   | .spanCopy p => .spanCopy p
   | .lanes p => .lanes p
   | .scan p => .scan p

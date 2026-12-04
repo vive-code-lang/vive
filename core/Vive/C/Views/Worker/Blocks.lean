@@ -12,6 +12,7 @@ import Vive.C.Views.Worker.Capacity
 import Vive.C.Views.Tiling.Syntax
 import Vive.C.Views.Worker.Calculation
 import Vive.C.Views.Motion.Syntax
+import Vive.C.Views.Seeking.Syntax
 import Vive.C.Views.SpanCopy.Syntax
 import Vive.C.Views.Lanes.Syntax
 import Vive.C.Views.Worker.Product
@@ -25,6 +26,7 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 inductive Block where
+  | seeking (p : Seeking.Plan)
   | spanCopy (p : SpanCopy.Plan)
   | lanes (p : Lanes.Plan)
   | scan (p : Scan.Plan)
@@ -135,10 +137,12 @@ private def bindFlags (w : Worker) :=
 def proposals (w : Worker) : Worker :=
   let w := bindFlags (arrange w)
   let base := w.blocks.map fun (l,b) => match b with
+    | .seeking p => (l,Block.seeking {p with head := l})
     | .scan p => (l,Block.scan {p with head := l})
     | .memmove p => (l,Block.memmove {p with fallback := l})
     | b => (l,b)
   let extra := base.flatMap fun (_,b) => match b with
+    | .seeking p => [(p.direct,Block.branch p.test p.yes p.no)]
     | .scan p => Scan.stages w p
     | .memmove p => (p.entries (fun l => (w.fetch l).bind candidate) w.blocks.length).map (fun (l,b) => (l,b.block))
     | .counted t => t.entries
@@ -173,6 +177,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (t,tail) := Preheader.Dispatch.parse ts then return (.preheader t,tail)
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
+    if let some (p,tail) := Seeking.parse ts then return (.seeking p,tail)
     if let some (p,tail) := SpanCopy.read ts then return (.spanCopy p,tail)
     if let some (p,tail) := Lanes.read ts then return (.lanes p,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
@@ -369,7 +374,7 @@ def Numeric.form : Block → Option Floating.Fragment
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .seeking _ | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

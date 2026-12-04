@@ -13,7 +13,7 @@ private def height (rs : List Record) (rank : Array Nat) (n : String) :=
 
 private theorem earlier (unique : (rs.map Record.name).Nodup) (h : Check.dependencyLevels rs = some rank)
     (m : r ∈ rs) (f : a ∈ r.fields) (n : k ∈ Check.recordDeps a.ty) :
-    height rs rank k < height rs rank r.name := by
+    k ∈ rs.map Record.name ∧ height rs rank k < height rs rank r.name := by
   obtain ⟨i,hit⟩ := List.getElem?_of_mem m
   obtain ⟨hi,e⟩ := List.getElem?_eq_some_iff.mp hit
   have valid : i < rs.toArray.size := by simpa
@@ -21,25 +21,34 @@ private theorem earlier (unique : (rs.map Record.name).Nodup) (h : Check.depende
   obtain ⟨j,_,child,before⟩ := Vive.ControlFlow.Levels.ranks h i valid k
     (by change k ∈ rs.toArray[i]!.fields.flatMap (fun f=>Check.recordDeps f.ty); rw [row]; exact List.mem_flatMap.mpr ⟨a,f,n⟩)
   change (ids rs)[k]? = some j at child
+  constructor
+  · have present : k ∈ ids rs := by
+      apply Classical.byContradiction
+      intro no
+      rw [getElem?_neg _ _ no] at child
+      contradiction
+    simpa [ids,Std.HashMap.mem_ofList] using present
   simp only [height,position unique hit,child,Option.getD_some]
   exact before
 
-private theorem header (unique : (rs.map Record.name).Nodup) (h : Check.dependencyLevels rs = some rank) (n : String) :
-    Parametric rs n := by
-  cases lookup_ : findDecl? rs Record.name n
-  · exact missing lookup_
-  rename_i r
-  obtain ⟨m,same⟩ := findDecl?_member lookup_
+private theorem header (unique : (rs.map Record.name).Nodup) (h : Check.dependencyLevels rs = some rank)
+    (embed : Embeds rs target) (n : String) (has : n ∈ rs.map Record.name) : Parametric target n := by
+  obtain ⟨r,m,same⟩ := List.mem_map.mp has
   intro ts args
-  apply nominal lookup_
+  rw [←same]
+  apply (embed _ m).nominal
   intro slot known_
   apply instantiate (assigned r.params args)
   intro k dep
-  exact header unique h k
+  exact header unique h embed k (earlier unique h m known_ dep).1
 termination_by height rs rank n
-decreasing_by rw [←same];exact earlier unique h m known_ dep
+decreasing_by rw [←same];exact (earlier unique h m known_ dep).2
+
+theorem dependency_in (unique : (rs.map Record.name).Nodup) (h : Check.dependencyLevels rs = some rank)
+    (embed : Embeds rs target) : Supplies rs target :=
+  fun _ m => header unique h embed _ (List.mem_map_of_mem m)
 
 theorem dependency (unique : (rs.map Record.name).Nodup) (h : Check.dependencyLevels rs = some rank) : Layouts rs :=
-  layouts (header unique h)
+  (dependency_in unique h (.self unique)).layouts
 
 end ViveProofs.Cost.Inline

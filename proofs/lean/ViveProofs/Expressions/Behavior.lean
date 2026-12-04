@@ -6,8 +6,8 @@ import ViveProofs.Expressions.Behavior.Owned
 /-! Public behavior of a captured lexical entry and its selected
     Reference worker. `Values.guarantee` handles copied values and
     borrowed views. `Values.hosted` uses the declared source provider
-    frames. `Owned.guarantee` handles resources under the source
-    contracts and the check for inert suspended callers.
+    frames. `Owned.ordered` handles resources under the source
+    contracts and the order of releases in suspended callers.
 
     These guarantees equate every reported observation. A finite
     prefix identifies its prepared native request. A result, refusal,
@@ -78,10 +78,18 @@ private theorem covers (c : Certificate t built name target) :
   intro bit roles _ _ _
   exact ⟨(bit,c.meaning.program.publicSlots name roles),rfl,_,Text.authored c.read,rfl⟩
 
+private theorem verified (claim : Protocol c) {cleanup : Cleanup} (order : cleanup.verified c) (valid : t.accepts name xs o) :
+    Guarantee o (source t name policy o xs w cleanup) (compiled built target (ports t name xs) policy o w) :=
+  Behavior.guarantee (covers c) (functional t name xs _) (fun _ => compiled_iff claim order valid)
+    (fun _ => Behavior.selected c.built c.selected c.verified.selected)
+
 theorem guarantee (claim : Protocol c) (inert : c.inert) (valid : t.accepts name xs o) :
     Guarantee o (source t name policy o xs w) (compiled built target (ports t name xs) policy o w) :=
-  Behavior.guarantee (covers c) (functional t name xs _) (fun _ => compiled_iff claim inert valid)
-    (fun _ => Behavior.selected c.built c.selected c.verified.selected)
+  verified claim (cleanup := .immediate) inert valid
+
+theorem ordered (claim : Protocol c) (order : c.ordered) (valid : t.accepts name xs o) :
+    Guarantee o (source t name policy o xs w .ordered) (compiled built target (ports t name xs) policy o w) :=
+  verified claim (cleanup := .ordered) order valid
 
 end Owned
 
