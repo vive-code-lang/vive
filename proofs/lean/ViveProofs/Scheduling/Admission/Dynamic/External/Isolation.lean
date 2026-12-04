@@ -66,6 +66,10 @@ theorem solo (law : c.Separated xs) : outside p := law.1
 
 def Coherent (xs : Actuals) (poll : Poller σ) := Arranged p poll ∧ c.Admissible xs
 
+def Shareable (xs : Actuals) (poll : Poller σ) := Arranged p poll ∧ c.Protected xs
+
+theorem shareable (law : c.Coherent xs poll) : c.Shareable xs poll := ⟨law.1,c.protected_ law.2⟩
+
 theorem outer (law : c.Separated xs) : c.Coherent xs poll := ⟨.inl law.1,law.2⟩
 
 theorem errors (law : c.Coherent xs poll) : c.Separated xs ∨ NoErrors poll :=

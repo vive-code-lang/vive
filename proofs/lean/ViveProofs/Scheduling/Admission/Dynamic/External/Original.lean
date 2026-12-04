@@ -60,7 +60,7 @@ def Compatible (xs : Vive.Compiler.Correspondence.Lexical.Borrowed.Actuals) (pol
 /-- The supplier and memory admit permutations of successful
     worker steps with each launch choice following its actor. -/
 def Permutable (xs : Vive.Compiler.Correspondence.Lexical.Borrowed.Actuals) (poll : Poller σ) :=
-  Arranged p (postponed poll) ∧ c.Protected xs
+  c.Shareable xs (postponed poll)
 
 theorem permutable (law : c.Compatible xs poll) : c.Permutable xs poll :=
   ⟨law.1,c.protected_ law.2⟩

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.External.Sequence
 import ViveProofs.Scheduling.Admission.Dynamic.External.Root
+import ViveProofs.Scheduling.Admission.Dynamic.External.Ballots.Arrival
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
 open Vive.Core Reference
@@ -53,25 +54,40 @@ theorem register {x : Store σ} (f : Notice σ) (found : seeks (source src pol (
   obtain ⟨k,all⟩ := (c.positions (cfg := cfg) ok service law fit (watch f)).mp found
   exact ⟨k,fun _ fresh time => at_turn fresh (all _ time)⟩
 
+omit law ok in
+theorem queried (solo : outside p) (reach : SelectedAt (c.session d cfg pol xs m h) f ticks vote) :
+    AtTurn (c.session d cfg pol xs m h) f ticks vote := by
+  obtain ⟨t,w,h',i,a,go,chosen,q,hit⟩ := reach
+  have saw : (c.session d cfg pol xs m h).Seen t (w,h') := ⟨ticks,vote,go⟩
+  have root := outside.root solo (c.visits fit service.replies saw) chosen q
+  subst t
+  exact ⟨a,w,h',go,q,hit⟩
+
+omit law in
 /-- Lexically reachable native polls, including the current
     host state after prior waits, are precisely those some actual
     schedule and voter can issue. A stock order always suffices. -/
-theorem issued (f : Notice σ) :
+theorem requests (solo : outside p) (apart : c.Protected xs) (f : Notice σ) :
     (∃ b, seeks (source src pol (settled poll)) (during poll (watch f)).intent name xs (m,b,h)) ↔
       Occurred (c.session d cfg pol xs m h) f := by
+  let e := c.session d cfg pol xs m h
+  have moves : Ballots.Movable e poll := Ballots.mobility c fit service apart (.inl solo)
+  have model : Model e poll := c.coupled fit service
   constructor
   · rintro ⟨b,seen_⟩
-    obtain ⟨i,every⟩ := c.register (cfg := cfg) ok service law fit f seen_
-    obtain ⟨vote,hit⟩ := every (List.range i) List.nodup_range (by simp)
+    obtain ⟨i,reached⟩ := (c.probes_left (cfg := cfg) ok service solo fit (watch f)).mp seen_
+    obtain ⟨_,at_⟩ := Ballots.probe (ys := List.range i) model moves reached (by simp)
+    obtain ⟨vote,hit⟩ := at_turn List.nodup_range at_
     exact ⟨_,vote,hit.selected⟩
-  · rintro ⟨ticks,vote,t,w,h',i,a,go,chosen,q,hit⟩
-    let e := c.session d cfg pol xs m h
-    have saw : e.Seen t (w,h') := ⟨ticks,vote,go⟩
-    have root := outside.root (c.solo law) (c.visits fit service.replies saw) chosen q
-    subst t
-    have past : AtTurn e f ticks vote := ⟨a,w,h',go,q,hit⟩
-    obtain ⟨b,run⟩ := tracked past
-    exact ⟨b,(c.probe_iff (x := (m,b,h)) (cfg := cfg) ok service law fit _).mpr ⟨ticks,run⟩⟩
+  · rintro ⟨ticks,vote,hit⟩
+    obtain ⟨b,run⟩ := tracked (c.queried service fit solo hit)
+    obtain ⟨b',at_⟩ := Ballots.probe (ys := List.replicate ticks.length 0) model moves run (by simp)
+    exact ⟨b',(c.probes_left (x := (m,b',h)) (cfg := cfg) ok service solo fit _).mpr ⟨_,at_⟩⟩
+
+theorem issued (f : Notice σ) :
+    (∃ b, seeks (source src pol (settled poll)) (during poll (watch f)).intent name xs (m,b,h)) ↔
+      Occurred (c.session d cfg pol xs m h) f :=
+  c.requests ok service fit law.1 (c.protected_ law.2) f
 
 end Workers
 
