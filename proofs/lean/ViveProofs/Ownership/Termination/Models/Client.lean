@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.Models.Body
+import ViveProofs.Ownership.Termination.Propagation.Builtin
 import ViveProofs.Ownership.Termination.Models.Erase
 import ViveProofs.Ownership.Termination.Models.MapCursors
 import ViveProofs.Ownership.Termination.Models.RingCursors
@@ -91,6 +92,10 @@ private def memo (names : List String) (f : Methods src represented) : Methods s
     | some result => result.get
     | none => f n
 
+theorem physical (quiet : ∀ a : Slots, a.size = (src.program.contracts name).width → QuietAt src.suppliers name a) :
+    Implements src represented name empty :=
+  fun args _ size => ⟨quiet args size,fun _ => emptySlots⟩
+
 def workers (library : LibraryCheck) (src : Meaning) (quiet : Exact.Termination.Names (Quiet src.suppliers)) :
     Methods src represented := fun n =>
   match opaque_ : src.program.definition n with
@@ -101,7 +106,10 @@ def workers (library : LibraryCheck) (src : Meaning) (quiet : Exact.Termination.
     | none =>
       match quiet n with
       | .ok ⟨proof⟩ => ⟨empty,(plain proof).claim opaque_⟩
-      | .error _ => unavailable src represented n
+      | .error _ =>
+        match Propagation.prove src.suppliers n (src.program.contracts n).width with
+        | .ok ⟨proof⟩ => ⟨empty,(physical proof).claim opaque_⟩
+        | .error _ => unavailable src represented n
 
 private def extend (previous : Methods src represented) (services : Methods src represented) : Methods src represented :=
   fun n =>

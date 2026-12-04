@@ -100,6 +100,13 @@ run_cmd do
   if (decideLoop zeroStart).isOk then throwError "accepted a repeated zero"
   let wraps := doubling.withCode (doubling.code.set! 1 (.jump 2))
   if (decideLoop wraps).isOk then throwError "accepted an unguarded wrapping double"
+  -- A selected tag determines whether a syntactic refusal cycle is reachable.
+  let tagged := method.withCode #[.step (.inject 1 0 [0]) 1 1,.step (.caseOf 1 0 [0] false) 2 1,.ret true]
+  let propagate := fun q => (Propagation.inspect (checkWorkers body.suppliers) Propagation.builtin 8 q 0
+    #[.any,.vacant]).run.run' 16
+  let _ ← IO.ofExcept (propagate tagged)
+  let mismatch := tagged.withCode (tagged.code.set! 0 (.step (.inject 1 1 [0]) 1 1))
+  if (propagate mismatch).isOk then throwError "accepted an unmatched tag repeating forever"
   -- Re-entering the same source phase with identical bindings has no descent.
   let cyclic : Marked.Protocol := .enter ⟨[.literal 1],[]⟩ fun _ => .again [⟨0,.input 0⟩]
   let loop := {src.program with source := fun _ => none,operations := fun _ => some cyclic}
