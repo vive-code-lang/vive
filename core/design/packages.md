@@ -74,6 +74,35 @@ guarded_read = "vive_guarded_read"
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
 
+### Group public procedures
+
+Use one or more `[[exports]]` tables to name a set
+of C symbols and select their [native placement](#compile-a-host-export-with-its-callees)
+together. A manifest can use either this form or the flat `[exports]` table.
+
+```toml
+[[exports]]
+prefix = "vive_packet_"
+procedures = ["read", "write"]
+local = true
+
+[[exports]]
+inline = true
+[exports.aliases]
+checksum = "vive_crc"
+```
+
+This exports `read` as `vive_packet_read`, `write` as `vive_packet_write`
+and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
+are complete symbols. A group can contain both procedures and
+aliases. Each procedure and each C symbol must occur only once.
+
+The optional booleans `local`, `inline` and `call_sites` apply to every
+symbol in their group, including aliases. The corresponding `[native]`
+symbol lists remain additive. Source placement and authority still come
+from `[native].separate` and `[native].trust`. Group order has no effect
+on the generated units.
+
 ### Mix Surface and Core procedures
 
 In the [packet module](../tests/integration/packages/mixed/vive.toml), the Core caller `accept` invokes the Surface policy `valid`, which calls the Core reader `read`. The [interface](../tests/integration/packages/mixed/interface.vive) declares the types shared by the implementations. `[exports]` selects the entry for C callers.
