@@ -93,7 +93,7 @@ theorem returned_frame {parents : List (Nat × ByteView)} (accepted : validates 
     (child : Analysis.Visit (Step plan callee policy) (entrySlots callee values) ret returned)
     (exits : callee.code[ret]? = some (.ret ok)) :
     ∀ i, keeps plan i ok (.call name types args ws) →
-      (restoreArgs (moveArgs s args) args (restoreParents savedViews returned))[i]? = s[i]? := by
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
   intro i test
   apply ScalarInputs.restore_plain (callee := callee) prepared
   intro j pair
@@ -108,7 +108,7 @@ theorem native_frame {parents : List (Nat × ByteView)} (accepted : validates p 
     (found : p.procs.find? (·.decl.name == name) = some callee)
     (leaf : callee.decl.nativeLeaf = some provider) :
     ∀ i, keeps plan i ok (.call name types args ws) →
-      (restoreArgs (moveArgs s args) args (restoreParents savedViews returned))[i]? = s[i]? := by
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
   intro i test
   apply Range.call_other
   intro hit

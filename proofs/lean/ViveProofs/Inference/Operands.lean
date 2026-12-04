@@ -64,12 +64,12 @@ def unaryRule (op : Token) (arg : Expr) : One :=
     if op.text = "!" then ty = boolTy ∧ result = ty ∧ ds = []
     else result = ty ∧ ds = [⟨path, op.toSite, negationKind arg, ty⟩]
 
-private def unaryAction (op : Token) (arg : Expr) (i : Var) : Solve Var := do
+def unaryAction (op : Token) (arg : Expr) (i : Var) : Solve Var := do
   if op.text == "!" then specify op.toSite i boolTy
   else require ((negationKind arg).test op.toSite i)
   note op.toSite i
 
-private theorem unary_equation (t : Token) (a : Expr) :
+theorem unary_equation (t : Token) (a : Expr) :
     expression (.unary t a) = expression a >>= unaryAction t a := by
   rw [expression_none, expressionCore.eq_def]
   unfold unaryAction

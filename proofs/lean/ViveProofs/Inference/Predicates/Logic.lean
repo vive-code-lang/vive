@@ -10,15 +10,15 @@ import ViveProofs.Scheduling.Scope.Pending
 namespace ViveProofs.Inference.Predicates
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-private def right (s : Site) (b : Expr) (v : Var) : Solve Var := do
+def right (s : Site) (b : Expr) (v : Var) : Solve Var := do
   let pending := (←get).pending
   discard <| expression b (some v)
   samePending b.site pending
   note s v
 
-private def operands (s : Site) (a b : Expr) (v : Var) := expression a (some v) >>= fun _ => right s b v
+def operands (s : Site) (a b : Expr) (v : Var) := expression a (some v) >>= fun _ => right s b v
 
-private theorem method {t : Token} (ok : logical t.text) :
+theorem method {t : Token} (ok : logical t.text) :
     expression (.binary t a b) = (fresh (some boolTy) >>= fun v => operands t.toSite a b v) := by
   unfold logical at ok
   rw [expression_none,expressionCore,binaryExpr.eq_def]

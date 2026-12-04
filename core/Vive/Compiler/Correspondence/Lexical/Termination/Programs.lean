@@ -27,6 +27,11 @@ theorem enters (p : Borrowed.Program) (d : Definition) (admit : Admission) (c : 
     exact covered name (by simp [names]) k found admit c xs
   all_goals obtain ⟨_,_,rfl⟩ := hit; exact .done True.intro
 
+theorem Settled.absent {p : Borrowed.Program} (absent : p key = none) : Settled p key := by
+  intro admit c xs
+  have found : ((p.scheduled admit).on c) key = none := absent
+  simpa only [start,found] using (Ends.blocked (send := dispatch ((p.scheduled admit).on c)) (Q := fun _ : Option Packet => True))
+
 theorem Settled.intro {p : Borrowed.Program} {d : Definition} (found : p key = some d) (body : Bounded (Child p d) d.decl.body.body) :
     Settled p key := by
   intro admit c xs

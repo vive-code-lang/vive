@@ -18,6 +18,7 @@ run_cmd
   let text ← IO.FS.readFile path
   let name := "evaluation_order"
   let cert ← IO.ofExcept (Document.certifyText text name)
+  let _ ← IO.ofExcept (Convergence.certify (.ok (Borrowed.Program.ofModule cert.front.checked)) "control" cert.graph.procs.length)
   let original := Program.ofModule cert.front.checked
   unless original.execute 2 (some name) [10] == some ([⟨"bump",[10],none⟩],none) do
     throwError "expected refusal from the first operand"

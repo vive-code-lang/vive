@@ -21,22 +21,38 @@ def Act.site? : Act → Option Site
 
 inductive Clause where
   | plain (part : Act)
+  | nullable (elem : String) (path : Path) (tag : Nat) (body : List Act)
   | tagged (elem : String) (path : Path) (tag : Nat) (body : List Act)
   deriving Repr,DecidableEq
 
 def Clause.parts : Clause → List Act
   | .plain a => [a]
-  | .tagged _ _ _ ops => ops
+  | .nullable _ _ _ ops | .tagged _ _ _ ops => ops
 
 def Clause.path : Clause → Path
   | .plain a => a.place.2
-  | .tagged _ path _ _ => path
+  | .nullable _ path _ _ | .tagged _ path _ _ => path
 
 structure Loop where
   mode : Mode
   actions : List Clause
   dispatch : List Nat
   deriving Repr,DecidableEq
+
+def Loop.safe (s : Loop) := match s.mode with
+  | .cell _ n => decide (n = max 1 s.dispatch.length ∧ n < 2^64)
+  | _ => true
+
+theorem Loop.zero (s : Loop) (ok : s.safe) : s.mode.accepts 0 := by
+  cases eq : s.mode <;> simp [Mode.accepts]
+  simp [safe,eq] at ok
+  omega
+
+theorem Loop.allowed (s : Loop) (ok : s.safe) (key : s.dispatch[i]? = some pc) : s.mode.accepts i := by
+  have bound := (List.getElem?_eq_some_iff.mp key).1
+  cases eq : s.mode <;> simp [Mode.accepts]
+  simp [safe,eq] at ok
+  omega
 
 def Loop.parts (s : Loop) := s.actions.flatMap Clause.parts
 def Loop.sites (s : Loop) := s.parts.filterMap Act.site?
@@ -53,7 +69,11 @@ def Program.returns (p : Program) (e : Site) := do
   s.dispatch[e.ticket]?
 
 def Program.closed (p : Program) :=
-  decide ((p.sites.map (·.pc)).Nodup) && p.sites.all fun e => p.returns e == some e.pc
+  p.loops.all Loop.safe && decide ((p.sites.map (·.pc)).Nodup) && p.sites.all fun e => p.returns e == some e.pc
+
+theorem Program.safe {p : Program} (ok : p.closed) (stage : s ∈ p.loops) : s.safe := by
+  have a := (Bool.and_eq_true_iff.mp ok).1
+  exact List.all_eq_true.mp (Bool.and_eq_true_iff.mp a).1 _ stage
 
 theorem Program.destination {p : Program} (ok_ : p.closed) (used : e ∈ p.sites) :
     ∃ child, p.loops[e.target]? = some child ∧ child.dispatch[e.ticket]? = some e.pc := by

@@ -23,7 +23,7 @@ private theorem arity_max (code : Array Instr) (plan : Plan) (i : Nat) (x : Nat 
     degree (edges code plan i) x ≤ 2 := by
   change (advance code plan i x.1 x.2).length ≤ 2
   unfold advance
-  split <;> simp
+  repeat' first | split | simp
 
 private theorem support (code : Array Instr) (plan : Plan) (i : Nat) :
     Worklist.Supported (edges code plan i) (points code.size) := by
