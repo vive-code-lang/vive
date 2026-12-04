@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Intervals
-import Vive.Core.Native.ScalarC.Words
+import Vive.Core.Native.ScalarC.Low.Reduced
 import Vive.Core.StoredWordThreshold
 
 /-! Reuse the scalar word validator for arithmetic, shifts, eager
@@ -55,7 +55,7 @@ inductive ScalarWith (rows : Rows) (q : CheckedProc) (pc : Nat) (vars : Vars) : 
       (binding : C.Views.number? vars target = some dst) (input : presented vars arg val) :
       ScalarWith rows q pc vars (.step (.set dst arg) yes no) (.assign target val (C.label yes))
   | assigned (w : ScalarC.Workers.Write op) (plan : Bounds q) (stores : storableWith rows plan vars yes w.dst)
-      (rule : Generated q pc vars w.formula e)
+      (rule : Generated q pc vars w.formula e ∨ C.Views.word32 vars w.dst ∧ ScalarC.Low.reducedAt (raw vars) w.formula = some e)
       (binding : C.Views.number? vars target = some w.dst) :
       ScalarWith rows q pc vars (.step op yes no) (.assign target e (C.label yes))
 
@@ -79,9 +79,11 @@ def inspectScalarWith (rows : Rows) (bounds : Bounds q) (pc : Nat) (vars : Vars)
   | .step op yes _,.assign target e label => do
     let w ← ScalarC.Workers.writes op
     if ok : C.Views.number? vars target = some w.dst ∧ storableWith rows bounds vars yes w.dst ∧ C.label yes = label then
-      let rule ← formula bounds pc vars w.formula e
-      return ⟨ok.2.2 ▸ ScalarWith.assigned w bounds ok.2.1 rule.down ok.1⟩
-    else none
+      if let some rule := formula bounds pc vars w.formula e then
+        return ⟨ok.2.2 ▸ ScalarWith.assigned w bounds ok.2.1 (.inl rule.down) ok.1⟩
+      if projected : C.Views.word32 vars w.dst ∧ ScalarC.Low.reducedAt (raw vars) w.formula = some e then
+        return ⟨ok.2.2 ▸ ScalarWith.assigned w bounds ok.2.1 (.inr projected) ok.1⟩
+    none
   | _,_ => none
 
 def inspectScalar (bounds : Bounds q) := inspectScalarWith blank bounds

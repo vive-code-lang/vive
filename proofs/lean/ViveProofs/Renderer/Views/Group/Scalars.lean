@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Facts
 import ViveProofs.Renderer.Words.Step
+import ViveProofs.Renderer.Low.Reduced
 import ViveProofs.Renderer.WordHelpers
 
 /-! A typed activation supplies every operand of the C formula,
@@ -159,6 +160,7 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact assignedWithin state bind_ fit (converted term)
   | assigned w plan permits expr bind_ =>
+    rename_i value_ _
     obtain ⟨dst,form,rfl⟩ := w
     obtain ⟨n,got⟩ := Words.formula_reads_of (formulaReadable typed here form site)
     have values : Words.OperandValues (homes vars) (C.Views.lookup vars c) s form :=
@@ -167,12 +169,15 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
       intro _ _ _ _ h val
       obtain ⟨_,term,_⟩ := rawOperand state norm h val
       exact ⟨_,term⟩
-    obtain ⟨_,term⟩ := expr.elim
-      (fun h => Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) values physical h got)
-      (fun h => Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) values
-        (fun a mem _ _ place val => ⟨.u64,values a mem place val⟩) h got)
     have written := Words.formula_run (policy := policy) (m := m) (dst := dst) got
     have fit := fitting correct permits (history.op site written) (stored (state.width.symm ▸ number_bound bind_) n)
+    have eval_ : ∃ t, Eval (C.Views.lookup vars c) value_ t n.toNat := by
+      rcases expr with (full | wide) | ⟨low,reduced⟩
+      · exact Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) values physical full got
+      · exact Words.Narrow.rendered_of (fun plan => plan.upper_on_visit seen) values
+          (fun a mem _ _ place val => ⟨.u64,values a mem place val⟩) wide got
+      · exact Low.reduced_exact physical reduced got (fit low)
+    obtain ⟨_,term⟩ := eval_
     rw [written] at ran
     cases ran
     exact assignedWithin state bind_ fit (converted term)
