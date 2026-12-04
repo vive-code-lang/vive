@@ -1091,6 +1091,37 @@ publication. The ordinary and conversion-aware body checkers share
 the proof of occurrence collection and the decision for each
 constant-admissible chart.
 
+### Intervals admitted by a numeric package definition
+
+`Bodies.Rigid.checkScheme_iff` characterizes `Elaboration.checkScheme`
+for a single public definition with a valid numeric package header and a
+body in `Rigid.Profile`. Preparation assigns the written type to every
+parameter and the result. The numeric positions share one rigid nominal
+type, and the fixed positions retain their declared types. The lexical
+body judgment uses that single signature and begins with empty locals.
+It gathers every operand demand and conversion suggestion. Applying the
+suggestions that are active across the possible typings must leave exactly
+one demand list and one report of site types, call targets, local types,
+stored values and signature. Some legal interval must permit all those
+demands and the constant evaluations at the reported sites.
+
+`Rigid.checked` proves that for one principal report and every legal
+interval, the returned requirement admits the interval exactly when this
+source judgment does. `Rigid.Judgment.unique` identifies the reports
+across different admissible intervals. `Rigid.archive_domains` applies
+the same criterion to the definition recovered by `Interface.fromApi`.
+`Rigid.archive_replacement` identifies numeric requirement implication
+with inclusion between the two sets of source-admitted legal intervals.
+
+The body profile uses `Blocks.Forms` on the rigid substitution. Calls
+select the binder conversion, and local annotations satisfy
+`Blocks.OrdinaryNote`. Expressions cover names, literals, Boolean
+terms, the `NumericOperator` arithmetic, order and bitwise operations,
+logical and equality predicates, and conversions. Statements cover
+bindings, replacement, returns, branches, loops, counts and transfers.
+The separate `Package.Intervals` correspondence over solved annotations
+and operation constraints covers the broader package expression syntax.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted

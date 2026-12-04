@@ -23,7 +23,7 @@ def block (row : Inferred) : Array Stmt := match row.work.function.body with | .
 def context (row : Inferred) (q : Problem) (sites : SiteMap ExprInfo) : Constants :=
   ⟨row.work.path,q.env,row.stored,sites,q.binder?,q.needs⟩
 
-private theorem collected {row : Inferred} (check : Reads (Elaboration.finish row) q f z) (symbolic : q.binder?.isSome) :
+theorem collected {row : Inferred} (check : Reads (Elaboration.finish row) q f z) (symbolic : q.binder?.isSome) :
     ∃ sites state out,
       Reads row.resolveSites {q with path := row.work.path} sites state ∧
       constants (context row q sites) (block row) = .ok out ∧ z.needs = out.needs ∧ f.exprs = out.exprs := by
