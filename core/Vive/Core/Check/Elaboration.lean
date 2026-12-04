@@ -88,6 +88,12 @@ inductive LoanForm where
 abbrev LoanKey := Nat × LoanForm
 abbrev CallLoans := Std.HashMap LoanKey Nat
 
+private def elementForm? (src dst : Ty) (w : Option CallWindow) (records : List Record) : Option LoanForm := do
+  let (extent,_) ← src.elementLoan? dst records
+  guard (w.isNone || (extent matches .fixed ..))
+  if dst.isByteView then return .bytes
+  return if extent matches .place _ then .place else .elements
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) : Result Builder := do
@@ -137,8 +143,8 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       let src := b.slots[i]!
       let ty := loanType callee types src formal w
       let slice := sliceBounds? b.slots src.ty ty w formal.live
-      let extent := src.ty.elementLoan? ty p.records
-      let elements := extent.any fun loan => w.isNone || (loan.1 matches .fixed ..)
+      let loan := elementForm? src.ty ty w p.records
+      let elements := loan.isSome
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!
@@ -160,8 +166,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       else if formal.live && (elements || src.ty.lendsOctets ty) then
         if elements && roots.get.contains formal.name then
           throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
-        let key : LoanKey := (i,if ty.isByteView then .bytes
-          else if extent matches some (.place _,_) then .place else .elements)
+        let key : LoanKey := (i,loan.getD .bytes)
         let j := callLoans.getD key b.slots.size
         if j == b.slots.size then
           let temp := if elements then s!"element loan {j}" else s!"octet loan {j}"
