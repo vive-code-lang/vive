@@ -153,7 +153,12 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A modular affine recurrence identifies the precise byte offset
     at each [reached access](Views/Ordinal/Access.lean), and the
     span check bounds the complete field. An early exit ends the
-    captured path. Each re-entry captures fresh operands. For a
+    captured path. Each re-entry captures fresh operands. A
+    [hoisted flag](Views/Hoisted/Transition.lean) stores the
+    preheader result for individual accesses within the original
+    loop. A true flag proves the full span is accessible at the
+    current ordinal. A false flag selects the ordinary bounds
+    test. Stored values retain their independent width checks. For a
     [loop with private C objects](Views/Iteration/Opening.lean),
     the proof tracks its lap, bound and cached words through
     nested calls and increments. The [clock test](Views/Iteration/Clock.lean)

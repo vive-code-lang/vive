@@ -39,9 +39,9 @@ private theorem window {g : C.Views.Preheader.Guard} (ready : Ready f pc g)
   exact ⟨x,y,start,extent,window_exact (integer e) (integer b) pass⟩
 
 include typed cur in
-theorem opened {d : C.Views.Preheader.Dispatch} (ready : Ready f pc d.toGuard)
-    (entered : Entered d.toGuard (C.Views.lookup f.worker.vars cs) k)
-    (known : Schedule.parse? f.worker.vars d.toGuard = some spec) : ∃ x y, Opened spec s x y k := by
+theorem opened {g : C.Views.Preheader.Guard} (ready : Ready f pc g)
+    (entered : Entered g (C.Views.lookup f.worker.vars cs) k)
+    (known : Schedule.parse? f.worker.vars g = some spec) : ∃ x y, Opened spec s x y k := by
   obtain ⟨_,first,more⟩ := Option.bind_eq_some.mp known
   obtain ⟨_,last,done⟩ := Option.bind_eq_some.mp more
   cases done

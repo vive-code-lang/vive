@@ -186,6 +186,11 @@ def openBatch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (h
 
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
+def mark (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Hoisted.Set) : Next :=
+  match p.run w.vars f.slots with
+  | some s => ordinary find w ⟨p.target,s,f.heap⟩ stack host
+  | none => .undefined
+
 def opening (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (o : Iteration.Opening) : Next :=
   match o.pick w.vars f.slots with
   | some (l,s) => ordinary find w ⟨l,s,f.heap⟩ stack host
@@ -204,6 +209,7 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
   | some (.memmove r) => openMove find w f stack host r
   | some (.relocate r) => openRelocation find w f stack host r
+  | some (.mark p) => mark find w f stack host p
   | some (.opening o) => opening find w f stack host o
   | some (.preheader g) => decideBranch find w f stack host (g.choose (lookup w.vars f.slots))
   | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))

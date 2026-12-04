@@ -21,7 +21,7 @@ def carrier (d : Dispatch) : Option (List Memo) → Block
 
 def primary (b : Block) := b matches .jump .. | .assign .. | .packed .. | .byte .. | .branch .. | .call ..
 
-def single (b : Block) := !(b matches .product _ | .increment _ | .opening _)
+def single (b : Block) := !(b matches .mark _ | .product _ | .increment _ | .opening _)
 
 def inside (head : Nat) (dst : String) (b : Block) : Option (List Memo) → Bool
   | none => single b

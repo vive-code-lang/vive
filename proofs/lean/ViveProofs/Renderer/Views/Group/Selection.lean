@@ -50,8 +50,9 @@ theorem Offered.extents (ok : Offered f start s l b) : Allowed (C.Views.offered 
   cases b <;> first | exact ok | rfl
 
 theorem Offered.ordinals (ok : Offered f start s l b) (cur : Current im notes policy scope m f start pc s cs loc)
-    (fetch : f.worker.fetch loc = some b) (edge : l ∈ b.targets) : Renderer.Views.Ordinal.Running f.proc f.worker policy l pc s cs := by
-  refine cur.ordinals.choose cur.live cur.frameWidth fetch edge (by intro o eq; cases eq; cases ok) ?_
+    (fetch : f.worker.fetch loc = some b) (edge : l ∈ b.targets) (ordinary : Hoisted.skips b) : Renderer.Views.Ordinal.Tracking f.proc f.worker policy l pc s cs := by
+  refine ⟨?_,Hoisted.Running.absent fetch edge ordinary⟩
+  refine cur.ordinals.counted.choose cur.live cur.frameWidth fetch edge (by intro o eq; cases eq; cases ok) ?_
   intro r eq pick
   subst b
   exact ok r rfl pick
