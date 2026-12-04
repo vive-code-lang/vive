@@ -47,7 +47,7 @@ private def describe {v : C.Views.Foreign.Protocol} (a : Rendered.Views.Provider
   let folds := if accelerated then
     ["Each invoked arithmetic region uses its shape check to choose a validated data loop or the ordinary worker before committing any result"] else []
   let alias_ := if accelerated then
-    ["The native packed alias implements aligned(1) and may_alias loads. Its per-expression arithmetic follows the declared driver policy, including permitted contraction and host effects"] else []
+    ["The native packed alias implements aligned(1) and may_alias loads and stores. Its per-expression arithmetic follows the declared driver policy, including permitted contraction and host effects"] else []
   let result := conditional (names ++ ViewCopies.names copies)
     (["The source and public C function agree on each completed reply, including the final provider state, the status and every published result word",
       "The parsed provider adapters capture the specified arguments and publish the declared stages for the selected exit",
@@ -118,3 +118,4 @@ def grantedViews (input graph : Checked) (q : CheckedProc) (units : Products) : 
   grantReport input graph q (inspect graph d.name units)
 
 end Vive.Compiler.Coverage
+
