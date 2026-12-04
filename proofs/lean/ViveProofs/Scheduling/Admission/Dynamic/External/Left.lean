@@ -13,14 +13,17 @@ open Interleaving
 open Scheduler (Activation)
 variable {p : Checked} {d : Hosted.Driver σ} {poll : Poller σ}
 
+def ResultAt (p : Checked) (q : CheckedProc) (d : Hosted.Driver σ) (cfg : RunOptions) (pol : RunPolicy) (xs : Actuals)
+    (m : Memory) (h : σ) (out : Option Packet) (n : Memory) (k : σ)
+    (ticks : List Nat) (vote : Nat → Activation → Bool) :=
+  aligned q xs ∧ ∃ slots hs bs w,
+    (Session.boot p cfg pol q (Lexical.Borrowed.callArgs xs (resultWidth q)) m d h).run ticks vote = .ok (.returned (.returned out.isSome slots) hs bs,w,k) ∧
+    w.memory = n ∧ emitted xs.length (resultWidth q) out slots ∧ returned xs slots
+
 namespace Workers
 variable (c : Workers src p name target nominal)
 
-def ResultAt (d : Hosted.Driver σ) (cfg : RunOptions) (pol : RunPolicy) (xs : Actuals)
-    (m : Memory) (h : σ) (out : Option Packet) (n : Memory) (k : σ)
-    (ticks : List Nat) (vote : Nat → Activation → Bool) :=
-  aligned c.proc xs ∧ ∃ slots hs bs w, (c.session d cfg pol xs m h).run ticks vote = .ok (.returned (.returned out.isSome slots) hs bs,w,k) ∧
-    w.memory = n ∧ emitted xs.length (resultWidth c.proc) out slots ∧ returned xs slots
+abbrev ResultAt := @External.ResultAt σ p c.proc
 
 variable (ok : c.valid xs) (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d)
 include c ok service yes

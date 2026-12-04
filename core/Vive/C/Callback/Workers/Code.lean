@@ -21,6 +21,24 @@ def Call.exit (s : Call) : Status → String
   | .success => s.yes
   | .fault => s.fault.getD s.yes
 
+structure Arm where
+  symbol : String
+  args : List Actual
+  deriving Repr, DecidableEq
+
+structure Fork where
+  left : Arm
+  right : Arm
+  declined : String
+  both : String
+  leftOnly : String
+  rightOnly : String
+  neither : String
+  deriving Repr, DecidableEq
+
+def Fork.next (f : Fork) (a b : Bool) :=
+  if a then (if b then f.both else f.leftOnly) else if b then f.rightOnly else f.neither
+
 abbrev Assignment := Nat × Term
 
 inductive Predicate where
@@ -37,11 +55,13 @@ inductive Block where
   | head (dst view : Nat) (yes no : String)
   | branch (p : Predicate) (x y : Term) (yes no : String)
   | call (s : Call)
+  | fork (f : Fork)
   deriving Repr, DecidableEq
 
 structure Code where
   syntax_ : Scalar.Worker Block Formal
   modes : List Mode
+  extent : Nat
   exceptional : Bool
   deriving Repr, DecidableEq
 

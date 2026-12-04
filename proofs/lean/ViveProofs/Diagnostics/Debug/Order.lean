@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Sites
+import Vive.Core.SSA.GraphOrigin
 
 /-! Track the source-ordered subsequence of workers retained after call pruning. -/
 namespace ViveProofs.Diagnostics.Debug
@@ -13,11 +14,12 @@ def declarations (xs : List CheckedProc) := xs.map (·.decl)
 structure Revision (before after_ : CheckedProc) : Prop where
   decl : after_.decl = before.decl
   sites : SourcePC before.code after_.code
+  graph : after_.graph.From before.graph
 
-theorem Revision.refl (q : CheckedProc) : Revision q q := ⟨rfl,.refl _⟩
+theorem Revision.refl (q : CheckedProc) : Revision q q := ⟨rfl,.refl _,.self⟩
 
 theorem Revision.trans (x : Revision p q) (y : Revision q r) : Revision p r :=
-  ⟨y.decl.trans x.decl,x.sites.trans y.sites⟩
+  ⟨y.decl.trans x.decl,x.sites.trans y.sites,x.graph.trans y.graph⟩
 
 /-- A source-ordered selection whose retained workers have the
     same declarations and PC extents. -/

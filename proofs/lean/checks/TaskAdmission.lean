@@ -217,3 +217,67 @@ run_cmd
         fun _ _ _ => abi.unavailable err
       Lean.logInfo m!"The manifest determines all public run results and the choose diagnostic for every command argument. {why}"
   else throwError "unexpected interference requirements"
+
+namespace Delayed
+open Dynamic.External
+
+private def src := repeated ++ "
+report(n:Word)->Result[Word,SpawnError];
+pub driven(n:Word)->Result[Word,SpawnError] !{spawn} {
+  flag := bit(n);
+  return report(flag);
+}
+"
+
+private def lib := "
+private foreign trusted nounwind proc raw c task_probe in n:word out?:word ok n out err n out
+
+proc report in n:word out?:word ok n out err n out
+  call raw n out -> yes no
+yes:
+  return ok
+no:
+  return err
+end
+"
+
+private def files : Result ViveProofs.Supplied.Snapshot := do
+  let path := "task.vive"
+  let graph := Vive.Surface.ModuleGraph.single path src (← Vive.Surface.parseModule path src)
+  return .ofGraph {texts := [("library.vive",lib)]} graph
+
+private def frames : Native.ScalarC.Hosted.Catalog :=
+  fun name => if name = "task_probe" then some [⟨true,true,true⟩,⟨false,true,true⟩] else none
+
+private def sender : WordService.Generator Nat := fun _ args count =>
+  if count < 2 then (none,count+1)
+  else (some (true,fun _ => 10 + ((args[0]?).join.getD 0)),count+1)
+
+private abbrev supplier := WordService.build frames sender
+
+private def Reached (s : ViveProofs.Supplied.Snapshot) (expected : UInt64) :=
+  ∃ final, Occurs (ViveProofs.Expressions.Clients.compiled s) "driven" (driver supplier) {} policy [.word 0] memory 0
+    (some [0,expected]) final 3
+
+private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph) (bit : Bool) (expected : UInt64) :
+    Result (PLift (Reached s expected)) := do
+  let state : Store Nat := (memory,(fun _ => bit),0)
+  let answer := some [0,expected]
+  match read : interpret (ViveProofs.Expressions.Clients.program s) policy supplier 100 3 "driven" [.word 0] state with
+  | some (log,v,z) =>
+    if ok : v = answer ∧ z.2.2 = 3 then
+      have hit := Translation.word_run (cfg := {}) (gen := sender) c (by intro h; cases h) cover read
+      return ⟨z.1,by rw [ok.1,ok.2] at hit; exact hit⟩
+    throw "unexpected value or number of provider polls"
+  | none => throw "the delayed request did not receive its reply"
+
+run_cmd
+  let s ← IO.ofExcept files
+  let c ← IO.ofExcept (client s "driven")
+  if cover : WordService.covers frames c.graph then
+    let _ ← IO.ofExcept (check c cover true 11)
+    let _ ← IO.ofExcept (check c cover false 10)
+    Lean.logInfo "After a task scope, two waiting polls and a reply, the linked hosted caller can return 10 or 11 with supplier state 3."
+  else throwError "the provider signature differs from its staged implementation"
+
+end Delayed
