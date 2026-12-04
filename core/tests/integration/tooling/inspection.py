@@ -1,5 +1,6 @@
 """Query admitted frames and proof boundaries on real library calls."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,7 +10,8 @@ VIVE = CORE / ".lake/build/bin/vive"
 
 
 def query(*args):
-    return json.loads(subprocess.check_output([VIVE, *args], cwd=CORE))
+    env = {**os.environ, "LEAN_ABORT_ON_PANIC": "1"}
+    return json.loads(subprocess.check_output([VIVE, *args], cwd=CORE, env=env))
 
 
 def inspect(file, procedure, statement, *trials):
@@ -102,6 +104,21 @@ def check():
         row, = query("coverage", live, "main")["exports"]
         assert row["proofs"]["protocolExecution"]["status"] == "proved"
         assert row["proofs"]["protocolRetirement"]["status"] == "unsupported"
+        # The first call of a one-slot join uses the name of a library method with a different arity.
+        caller = Path(tmp) / "caller.vive"
+        caller.write_text("""places: word
+private fn shared_release(n) -> v
+  return 22
+private fn idle()
+  return
+fn enclosing() -> n
+  shared_release(1, n) either
+  parallel idle() | idle() -> done, done, done, done, done
+  done:
+  return n
+""")
+        row, = query("coverage", caller, "enclosing")["exports"]
+        assert row["proofs"]["scheduledReturn"]["status"] == "proved", row
     assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
     assert main["proofs"]["referenceFrame"]["status"] == "proved"
 
@@ -138,6 +155,8 @@ def check():
     sliced, = query("coverage", "bench/owned-octets/joined-slice.vive")["exports"]
     assert sliced["proofs"]["scheduledReturn"]["status"] == "proved"
 
+    schedule, = query("coverage", "std/sha1_rounds.vive", "sha1_schedule")["exports"]
+    assert schedule["proofs"]["referenceFrame"]["status"] == "proved", schedule
     lock, = query("coverage", "std/tests/sync/lock.vive", "after_error")["exports"]
     assert lock["proofs"]["progress"]["status"] == "proved", lock
     lane, = query("coverage", "std/tasks.vive", "task_lane")["exports"]

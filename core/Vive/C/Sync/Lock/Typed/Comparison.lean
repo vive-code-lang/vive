@@ -24,7 +24,8 @@ structure Checked (p : Core.Checked) (q : Core.CheckedProc) (name : String) (cfg
   selected : proc.body = q
   plan : Plan proc cfg
 
-def select {name : String} (found : p.findProc? name = some q) (cfg : Config) : Option (Checked p q name cfg) :=
+def select {name : String} (found : p.findProc? name = some q) (cfg : Config) : Option (Checked p q name cfg) := do
+  guard (q.decl.args.length == input.size)
   let proc : Ref p := ⟨name,by simp only [found,Option.isSome_some]⟩
   if valid : Plan proc cfg then some ⟨proc,rfl,Option.some.inj (proc.found.symm.trans found),valid⟩ else none
 

@@ -106,6 +106,7 @@ theorem Summary.sound (summary : Summary p q s) (supplied : Supplied p oracle su
 
 private def start? (p : Checked) (q : CheckedProc) (s : Cells) (run : Local p q ending) :
     Option (Summary p q s ending) := do
+  guard (q.decl.args.length == s.size)
   let n := q.decl.locals.length
   if vacant : VacantLocals q n then
     let plan ← run 0 (s.enter n) []

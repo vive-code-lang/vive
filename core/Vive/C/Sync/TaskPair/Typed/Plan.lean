@@ -66,6 +66,7 @@ structure PlanAt (r : Ref p) (c : Config) (z : Bool) where
   joined : Answer z (fork.returns true true last.left last.right) retiring (some (total c z))
 
 def check (r : Ref p) (c : Config) (z : Bool) : Core.Result (PlanAt r c z) := do
+  unless r.body.decl.args.length == (parameters z).size do throw "expected a job input and a result slot"
   if ok : r.body.decl.capabilities.entry.used = false ∧ VacantLocals r.body r.body.decl.locals.length then
     let initial := cursor r z
     let failed ← answer z initial Recipe.denial none

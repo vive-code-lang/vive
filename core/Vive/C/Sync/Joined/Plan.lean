@@ -34,6 +34,7 @@ structure Plan (p : Core.Checked) (q : Core.CheckedProc) extends Start p q where
 def Plan.config (v : Plan p q) := v.launch.config
 
 private def start? (p : Core.Checked) (q : Core.CheckedProc) : Option (Start p q) := do
+  guard (q.decl.args.length == inputs.size)
   if ok : VacantLocals q q.decl.locals.length then
     let create ← visit? p q (first q) .newToken
     let missing ← finish? p q (create.next false) false inputs

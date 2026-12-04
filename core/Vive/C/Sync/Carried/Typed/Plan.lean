@@ -49,7 +49,8 @@ structure Selection (p : Core.Checked) (q : Core.CheckedProc) (name : String) (r
   selected : proc.body = q
   plan : Plan proc r
 
-def select {name : String} (hit : p.findProc? name = some q) (r : Role) : Option (Selection p q name r) :=
+def select {name : String} (hit : p.findProc? name = some q) (r : Role) : Option (Selection p q name r) := do
+  guard (q.decl.args.length == (inputs r).size)
   let proc : Ref p := ⟨name,by simp only [hit,Option.isSome_some]⟩
   if yes : Plan proc r then some ⟨proc,rfl,Option.some.inj (proc.found.symm.trans hit),yes⟩ else none
 

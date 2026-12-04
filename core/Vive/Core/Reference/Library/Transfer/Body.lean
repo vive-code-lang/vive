@@ -86,6 +86,7 @@ private def target? (p : Checked) (symbol : String) : Instr → Bool
 
 def inspect? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (spec : Spec W V) :
     Option (Body e p q spec) := do
+  guard (q.decl.args.length == spec.inputs.size)
   let pc ← q.code.toList.findIdx? (target? p spec.symbol)
   let start ← Cursor.seek? r q spec.inputs pc spec.initial
   match here : q.code[pc]? with

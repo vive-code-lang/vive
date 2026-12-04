@@ -42,7 +42,9 @@ theorem isZero (x : Sample z) : (x.runtime.keys.env.eval (param z) == 0) = z := 
     | .add => some ⟨.ref (.plus (term a) (term b)),fun _ => by rw [number,number]; rfl⟩
     | _ => none
 
-def cursor (q : Ref p) (z : Bool) : Cursor p := .first q #[field (param z),.vacant]
+def parameters (z : Bool) : Frame := #[field (param z),.vacant]
+
+def cursor (q : Ref p) (z : Bool) : Cursor p := .first q (parameters z)
 
 abbrev advance (z : Bool) (h : Head p) (q : Recipe) := Segments.post (sourceReader z p) h (demand q)
 def reader (z : Bool) (p : Core.Checked) : Reader (Head p) where

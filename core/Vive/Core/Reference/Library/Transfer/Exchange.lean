@@ -45,6 +45,7 @@ structure Exchange (e : World I W V) (p : Checked) (q : CheckedProc) (name : Str
 def exchange? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (name : String)
     (inputs args : Template W V) (reply : Bool → Template W V) (ret : Bool → Bool) (values : Bool → Template W V) :
     Option (Exchange e p q name inputs args reply ret values) := do
+  guard (q.decl.args.length == inputs.size)
   if h : VacantLocals q q.decl.locals.length then
     let go ← visit? r q (Point.first q inputs) name args
     let yes ← finish? r q (go.next true (reply true)) (ret true) (values true)

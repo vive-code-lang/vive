@@ -12,7 +12,8 @@ variable {p : Core.Checked}
 
 abbrev Ref := Segments.ProcRef
 abbrev Path (start : Cursor p) (rs : List Recipe) := Segments.Path env start (demands rs)
-def root (proc : Ref p) : Cursor p := .first proc #[.vacant]
+private def parameters : Frame := #[.vacant]
+def root (proc : Ref p) : Cursor p := .first proc parameters
 def value : Option UInt64 → Field | none => .vacant | some n => .word (.lit n)
 def published (v : Option UInt64) : Head p → Bool
   | .active _ => false
@@ -50,6 +51,7 @@ structure Plan (proc : Ref p) (cfg : Config) (seed : UInt64) where
   joined : Answer (fork.returns true false end_.left end_.right) (Recipe.after_ cfg) (some cfg.final_)
 
 def certify (proc : Ref p) (cfg : Config) (seed : UInt64) : Core.Result (Plan proc cfg seed) := do
+  unless proc.body.decl.args.length == parameters.size do throw "expected a single result slot"
   if ok : proc.body.decl.capabilities.entry.used = false ∧ VacantLocals proc.body proc.body.decl.locals.length then
     let cur := root proc
     let denied ← answer cur Recipe.denial none
