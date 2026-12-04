@@ -12,7 +12,7 @@ abbrev Names := List (ProcInstance × String)
 def numbered (entry : String) (all : List ProcInstance) :=
   all.mapIdx fun n i => (i,if i == Instances.concrete entry then entry else Naming.instanceName entry n)
 
-theorem labels (h : ConcreteImage.build p entry all req = .ok image) : image.named = numbered entry all := by
+theorem labels (h : ConcreteImage.build p entry all req imageLayout = .ok image) : image.named = numbered entry all := by
   obtain ⟨_,_,more⟩ := Result.bind_ok h
   obtain ⟨_,_,done⟩ := Result.bind_ok more
   cases done
@@ -44,18 +44,32 @@ theorem marked {named : Names} (within : Within (named.map Prod.fst) reads) : ma
   have n := within i (List.mem_map.mpr ⟨(i,s),member,rfl⟩)
   simp only [h.excludes n]
 
+theorem concurrent {named : Names} (within : Within (named.map Prod.fst) reads) :
+    KeyLower.concurrent p named = KeyLower.concurrent q named := by
+  unfold KeyLower.concurrent
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.any_eq_true]
+  have eq (x : ProcInstance × String) (mem : x ∈ named) :=
+    h.find (within x.1 (List.mem_map.mpr ⟨x,mem,rfl⟩))
+  constructor <;> rintro ⟨⟨i,s⟩,mem,ok⟩ <;> refine ⟨(i,s),mem,?_⟩
+  · rwa [←eq (i,s) mem]
+  · rwa [eq (i,s) mem]
+
 theorem names {named : Names} (cover : Instances.Covers p roots (named.map Prod.fst)) (within : Within (named.map Prod.fst) reads) (nameAt : Nat → String)
-    (key : Keys.Kind → Ty → String) :
-    named.mapM (fun (i,s) => KeyLower.clone p named nameAt i s key) =
-      named.mapM (fun (i,s) => KeyLower.clone q named nameAt i s key) := by
+    (key : Keys.Kind → Ty → String) (imageLayout : ImageLayout := .entry) :
+    named.mapM (fun (i,s) => KeyLower.clone p named nameAt i s key (imageLayout.clock p named)) =
+      named.mapM (fun (i,s) => KeyLower.clone q named nameAt i s key (imageLayout.clock q named)) := by
   apply mapM_same
   rintro ⟨i,s⟩ member
+  have eq : imageLayout.clock q named = imageLayout.clock p named := by
+    cases imageLayout <;> simp only [ImageLayout.clock,h.concurrent within]
+  rw [eq]
   exact h.clone cover within (List.mem_map.mpr ⟨(i,s),member,rfl⟩)
 
-theorem image (cover : Instances.Covers p roots all) (within : Within all reads) : ConcreteImage.build p entry all req = ConcreteImage.build q entry all req := by
+theorem image (cover : Instances.Covers p roots all) (within : Within all reads) : ConcreteImage.build p entry all req imageLayout = ConcreteImage.build q entry all req imageLayout := by
   have vis : Within ((numbered entry all).map Prod.fst) reads := by rw [originals]; exact within
   have full : Instances.Covers p roots ((numbered entry all).map Prod.fst) := by rw [originals]; exact cover
-  have copy := h.names full vis (Naming.instanceName entry) (keySymbol entry req)
+  have copy := h.names full vis (Naming.instanceName entry) (keySymbol entry req) imageLayout
   have flags := h.marked vis
   unfold marks excluded numbered Instances.concrete Naming.instanceName at flags
   unfold numbered Instances.concrete Naming.instanceName at copy
@@ -83,7 +97,7 @@ theorem resident {named : Names} (within : Within (named.map Prod.fst) reads) (r
         simp [Except.toOption,Option.bind,pure,Except.pure,found]
 
 theorem generated (cover : Instances.Covers p start all) (within : Within all reads) :
-    lowerInstances p entry all false roots = lowerInstances q entry all false roots := by
+    lowerInstances p entry all false roots imageLayout = lowerInstances q entry all false roots imageLayout := by
   unfold lowerInstances
   simp only [Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind,←h.requests within]
   apply bind_same
@@ -95,7 +109,7 @@ theorem generated (cover : Instances.Covers p start all) (within : Within all re
   simp only [h.residents,h.resident vis]
 
 theorem specialize (scan : p.instancesFrom (roots.map Instances.concrete) = .ok all) (within : Within all reads) :
-    p.specializeRoots roots = q.specializeRoots roots := by
+    p.specializeRoots roots imageLayout = q.specializeRoots roots imageLayout := by
   have next := h.search scan within
   have root (n) (wanted : n ∈ roots) := within (Instances.concrete n)
     ((Instances.covers scan).roots _ (List.mem_map.mpr ⟨n,wanted,rfl⟩))
@@ -116,8 +130,8 @@ theorem specialize (scan : p.instancesFrom (roots.map Instances.concrete) = .ok 
     · funext _
       simp only [scan,next,bind,Except.bind,h.source within,h.generated cover within]
 
-theorem specialized (ran : p.specializeRoots roots = .ok (graph,named)) (within : Within (Instances.inventory graph named) reads) :
-    q.specializeRoots roots = .ok (graph,named) := (h.specialize (Instances.specialized ran) within).symm.trans ran
+theorem specialized (ran : p.specializeRoots roots imageLayout = .ok (graph,named)) (within : Within (Instances.inventory graph named) reads) :
+    q.specializeRoots roots imageLayout = .ok (graph,named) := (h.specialize (Instances.specialized ran) within).symm.trans ran
 
 end Revision
 end ViveProofs.Packages.Replay

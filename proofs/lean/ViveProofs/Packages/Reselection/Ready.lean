@@ -16,7 +16,7 @@ theorem policy_iff (g : Checked) (x : CallPolicy) : (∃ r, g.callRestrictions [
 
 def Materialized (g : Checked) := ∀ q ∈ g.procs, q.decl.params = [] ∧ q.callSites.isOk
 
-theorem materialized {p : Checked} (selected : p.specializeRoots roots = .ok (g,[])) : Materialized g := by
+theorem materialized {p : Checked} (selected : p.specializeRoots roots imageLayout = .ok (g,[])) : Materialized g := by
   intro q m
   obtain ⟨ok,live⟩ := (KeyLower.sourceGraphWith_results (search selected)).2.2.2 q m
   simp only [KeyLower.reusableBody,Bool.and_eq_true,List.isEmpty_iff] at ok
