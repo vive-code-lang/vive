@@ -8,7 +8,7 @@ import Vive.C.Views.Worker.Control
     equation, and ordinary scalar validation checks that expression. -/
 namespace Vive.Core.Native.ViewC.Motion
 open C.Views (Vars)
-open C.Views.Motion (Use Reload Primary)
+open C.Views.Motion (Use Reload Spelling)
 open C.Scalar (Expr)
 open C.Scalar.Motion (Need)
 open ViewC.Group (ScalarRule)
@@ -17,21 +17,23 @@ def assignment (u : Use) (e : Expr) := C.Views.Block.assign u.dst e (C.Views.Con
 
 structure Source (q : CheckedProc) (pc : Nat) (n : Need) (vars : Vars) (ins : Instr) (u : Use) where
   value : Expr
-  ordinary : Primary vars value
-  reload : Reload n u value
+  memo : Expr
+  ordinary : Spelling vars memo value
+  reload : Reload n u memo
   effect : ScalarRule false Group.blank q pc vars ins (assignment u value)
 
 private def proposed (vars : Vars) (ins : Instr) : Option Expr := do
   let .step op .. := ins | none
   let v ← ScalarC.Workers.writes op
-  v.formula.targetAt (Group.homes vars)
+  v.formula.targetAt (Group.raw vars)
 
 def read (q : CheckedProc) (pc : Nat) (n : Need) (vars : Vars) (ins : Instr) (u : Use) :
     Option (Source q pc n vars ins u) := do
   let m ← n.previous u.key fun _ => true
   let e := n.projection (proposed vars ins) m
-  if proof : Primary vars e ∧ Reload n u e then
-    let effect ← Group.inspectScalar (ScalarC.Workers.bounds q) pc vars ins (assignment u e)
-    return ⟨e,proof.1,proof.2,effect.down⟩
+  if proof : Reload n u e then
+    let actual ← C.Views.Motion.extend vars e
+    let effect ← Group.inspectScalar (ScalarC.Workers.bounds q) pc vars ins (assignment u actual.val)
+    return ⟨actual.val,e,actual.property,proof,effect.down⟩
   none
 end Vive.Core.Native.ViewC.Motion

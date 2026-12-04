@@ -64,6 +64,23 @@ where
       let t ← each xs
       return ⟨List.forall_mem_cons.mpr ⟨h.down,t.down⟩⟩
 
+/-- A private equation holds a full word. Its ordinary expression
+    explicitly extends any 32-bit object before computing at word width. -/
+inductive Spelling (vars : Vars) : Expr → Expr → Prop where
+  | plain (ok : Primary vars e) : Spelling vars e e
+  | widen (ok : physical vars p) : Spelling vars (.load (.outer p)) (.cast .u64 (.load (.outer p)))
+  | binary (x : Spelling vars a a') (y : Spelling vars b b') : Spelling vars (.binary op a b) (.binary op a' b')
+
+def extend (vars : Vars) (e : Expr) : Option {v // Spelling vars e v} :=
+  if h : Primary vars e then some ⟨e,.plain h⟩ else
+  match e with
+  | .load (.outer p) => if h : physical vars p then some ⟨_,.widen h⟩ else none
+  | .binary op x y => do
+    let a ← extend vars x
+    let b ← extend vars y
+    return ⟨.binary op a.val b.val,.binary a.property b.property⟩
+  | _ => none
+
 abbrev Reload (n : Need) (u : Use) (e : Expr) := ∃ m ∈ n.saved, m.key = u.key ∧ n.projection (some e) m = e
 
 end Vive.C.Views.Motion

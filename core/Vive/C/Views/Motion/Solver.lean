@@ -9,8 +9,9 @@ namespace Vive.C.Views.Motion
 open Scalar (Place Expr)
 open Scalar.Motion (Memo Need)
 
-def variable_ (v : Variable) : Scalar.Variable :=
-  ⟨if v.word32 then .u32 else .u64,v.name,v.mode.pointer⟩
+/-- Propose equations at the logical word width. A narrowed copy
+    is checked for exact storage at the assignment that creates it. -/
+def variable_ (v : Variable) : Scalar.Variable := ⟨.u64,v.name,v.mode.pointer⟩
 
 private def declarations : Block → List Scalar.Variable
   | .calculation (.batch b) =>
@@ -97,9 +98,11 @@ instance : Decidable (Fits vars o) := by cases o <;> unfold Fits <;> infer_insta
 
 abbrev Primary (vars : Vars) (term : Expr) := ∀ o ∈ Scalar.Scoped.references term, Fits vars o
 
+abbrev physical (vars : Vars) (p : Place) := (number? vars p).isSome ∧ ordinal p = none
+
 def produces (vars : Vars) (p : Place) : Block → Prop
   | .assign dst .. => dst = p ∧ ordinary vars p
-  | .calculation (.saved u) => u.dst = p ∧ ordinary vars p
+  | .calculation (.saved u) => u.dst = p ∧ physical vars p
   | _ => False
 
 instance : Decidable (produces vars p b) := by unfold produces; split <;> infer_instance
@@ -112,7 +115,7 @@ def creates (vars : Vars) (n : Need) (m : Memo) : Block → Prop
   | .assign p e next =>
     Computable vars n p e ∧
       Scalar.Motion.Renews (address vars) (transfer p e next) n m
-  | .calculation (.saved u) => ordinary vars u.dst ∧ (ordinal u.key).isSome ∧ m = Scalar.Motion.Memo.copy u.key u.dst
+  | .calculation (.saved u) => physical vars u.dst ∧ (ordinal u.key).isSome ∧ m = Scalar.Motion.Memo.copy u.key u.dst
   | _ => False
 
 instance : Decidable (creates vars n m b) := by unfold creates; split <;> infer_instance
