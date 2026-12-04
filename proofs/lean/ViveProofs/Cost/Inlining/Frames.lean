@@ -67,10 +67,8 @@ theorem local_refs (g : Calls) (rate : String → Nat) (ls : List Line)
     simp only [Export.calls,List.flatMap_cons,List.filter_append,Worklist.weight_append]
     exact Nat.add_le_add one ih
 
-theorem smaller {xs : List α} {f g : α → Nat} (le_ : ∀ x ∈ xs, f x ≤ g x) : weight f xs ≤ weight g xs := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih => exact Nat.add_le_add (le_ x List.mem_cons_self) (ih (List.forall_mem_cons.mp le_).2)
+theorem smaller {xs : List α} {f g : α → Nat} (le_ : ∀ x ∈ xs, f x ≤ g x) : weight f xs ≤ weight g xs :=
+  Worklist.weight_mono le_
 
 /-- A raw direct call is one occurrence in the normalized physical
     graph whenever its exact spelling names a local declaration. -/

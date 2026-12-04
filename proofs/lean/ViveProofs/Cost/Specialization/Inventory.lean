@@ -11,7 +11,7 @@ namespace ViveProofs.Cost.Specialization
 open Vive.Core Vive.Core.TypeGrowth Vive.Analysis.Reachable
 open ViveProofs.Packages.Instances (Needed)
 open Origins (Site)
-open Worklist (weight)
+open Worklist (weight weight_mono)
 
 def target (p : Checked) (c : Call) (env : TypeBindings.Env) : ProcInstance :=
   let instance_ := ProcInstance.ofCall c.1 c.2 env
@@ -194,13 +194,6 @@ private theorem charge (p roots es) (f : Nat → Nat) (mono : ∀ i j, i ≤ j �
   unfold candidates groups
   rw [Worklist.weight_append,Worklist.weight_append]
   exact Nat.add_le_add (Nat.le_of_eq (constant _)) (many _)
-
-private theorem weight_mono {xs : List α} (h : ∀ x ∈ xs, f x ≤ g x) : weight f xs ≤ weight g xs := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    obtain ⟨a,b⟩ := List.forall_mem_cons.mp h
-    exact Nat.add_le_add a (ih b)
 
 def Counted (v : Inventory) (run : reachableFromRoots roots next = .ok (xs : List ProcInstance)) :=
   xs.Nodup ∧ (∀ i ∈ xs, depths i.types ≤ v.height) ∧ xs.length ≤ v.visits ∧ Worklist.Bounded run v.probes v.pending

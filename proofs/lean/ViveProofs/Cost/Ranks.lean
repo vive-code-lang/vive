@@ -89,20 +89,12 @@ private theorem ordered (slots : Array Slot) : (List.range slots.size).map (slot
   simp only [List.length_map,List.length_range] at h
   simp [getElem!_pos slots i h]
 
-private theorem monotone (xs : List α) {f g : α → Nat} (all : ∀ i ∈ xs, f i ≤ g i) :
-    weight f xs ≤ weight g xs := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp all
-    exact Nat.add_le_add first (ih rest)
-
 theorem frame_lt (slots : Array Slot) (values : Live) : frame slots values < capacity slots.toList := by
   simp only [frame,capacity,Array.length_toList]
   conv => rhs; rw [←ordered slots]
   simp only [weight,List.map_map,Function.comp_def]
   apply Nat.lt_succ_of_le
-  exact monotone _ (fun _ _ => slot_bound slots.size _ _)
+  exact Worklist.weight_mono (fun _ _ => slot_bound slots.size _ _)
 
 private theorem strict (xs : List α) {f g : α → Nat} (all : ∀ i ∈ xs, f i ≤ g i)
     (mem : a ∈ xs) (drop : f a < g a) : weight f xs < weight g xs := by
@@ -111,7 +103,7 @@ private theorem strict (xs : List α) {f g : α → Nat} (all : ∀ i ∈ xs, f 
   | cons x xs ih =>
     obtain ⟨first,rest⟩ := List.forall_mem_cons.mp all
     rcases List.mem_cons.mp mem with rfl | h
-    · exact Nat.add_lt_add_of_lt_of_le drop (monotone _ rest)
+    · exact Nat.add_lt_add_of_lt_of_le drop (Worklist.weight_mono rest)
     · exact Nat.add_lt_add_of_le_of_lt first (ih rest h)
 
 /-- Every accepting revision lowers the role-sensitive frame rank. -/

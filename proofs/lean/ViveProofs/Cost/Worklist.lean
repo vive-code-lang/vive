@@ -20,16 +20,23 @@ def weight (f : α → Nat) (xs : List α) := (xs.map f).sum
 @[simp] theorem weight_cons (f : α → Nat) (x : α) (xs : List α) :
     weight f (x :: xs) = f x + weight f xs := rfl
 
-@[simp] theorem weight_one (xs : List α) : weight (fun _ => 1) xs = xs.length := by
-  induction xs <;> simp_all [Nat.add_comm]
+theorem weight_const (xs : List α) (n : Nat) : weight (fun _ => n) xs = xs.length * n := by
+  simp [weight, List.map_const']
 
-theorem weight_le (f : α → Nat) (xs : List α) (bound : ∀ x ∈ xs, f x ≤ n) :
-    weight f xs ≤ xs.length * n := by
+theorem weight_mono {xs : List α} {f g : α → Nat} (le : ∀ x ∈ xs, f x ≤ g x) : weight f xs ≤ weight g xs := by
   induction xs with
   | nil => simp
   | cons x xs ih =>
-    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp bound
-    simpa [Nat.succ_mul,Nat.add_comm] using Nat.add_le_add first (ih rest)
+    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp le
+    exact Nat.add_le_add first (ih rest)
+
+@[simp] theorem weight_one (xs : List α) : weight (fun _ => 1) xs = xs.length := by
+  simp [weight_const]
+
+theorem weight_le (f : α → Nat) (xs : List α) (bound : ∀ x ∈ xs, f x ≤ n) :
+    weight f xs ≤ xs.length * n := by
+  rw [← weight_const xs n]
+  exact weight_mono bound
 
 theorem weight_append (f : α → Nat) (xs ys : List α) :
     weight f (xs ++ ys) = weight f xs + weight f ys := by
@@ -45,17 +52,11 @@ theorem total_congr {f g : Nat → Nat} (eq : ∀ i < n, f i = g i) : total n f 
 private theorem total_next (f : Nat → Nat) (n : Nat) : total (n+1) f = total n f + f n := by
   simp [total,List.range_succ,weight_append]
 
-theorem total_le {f g : Nat → Nat} (le : ∀ i < n, f i ≤ g i) : total n f ≤ total n g := by
-  induction n with
-  | zero => simp [total]
-  | succ n ih =>
-    rw [total_next,total_next]
-    exact Nat.add_le_add (ih (fun i hi => le i (by omega))) (le n (by omega))
+theorem total_le {f g : Nat → Nat} (le : ∀ i < n, f i ≤ g i) : total n f ≤ total n g :=
+  weight_mono (fun i hi => le i (List.mem_range.mp hi))
 
 @[simp] theorem total_const (n cost : Nat) : total n (fun _ => cost) = n * cost := by
-  induction n with
-  | zero => simp [total]
-  | succ n ih => simp [total_next,ih,Nat.succ_mul]
+  simp [total, weight_const]
 
 theorem total_scale (n k : Nat) (cost : Nat → Nat) : total n (fun i => k * cost i) = k * total n cost := by
   induction n with

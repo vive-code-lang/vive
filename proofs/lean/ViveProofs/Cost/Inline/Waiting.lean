@@ -9,12 +9,8 @@ open Vive.Core Vive.Core.Check.Inline
 
 open Worklist (weight weight_cons)
 
-theorem weight_mono {f g : α → Nat} (sub : ∀ a ∈ xs, f a ≤ g a) : weight f xs ≤ weight g xs := by
-  induction xs with
-  | nil => exact Nat.le_refl _
-  | cons a xs ih =>
-    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp sub
-    exact Nat.add_le_add one (ih rest)
+theorem weight_mono {f g : α → Nat} (sub : ∀ a ∈ xs, f a ≤ g a) : weight f xs ≤ weight g xs :=
+  Worklist.weight_mono sub
 
 def deps (r : Record) := r.fields.flatMap fun f=>Check.recordDeps f.ty
 
