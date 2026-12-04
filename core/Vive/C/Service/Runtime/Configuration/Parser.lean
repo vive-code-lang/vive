@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Runtime.Parser.Literals
 import Vive.C.Service.Runtime.Configuration.Syntax
 import Vive.C.Service.Runtime.Banking.Source
 
@@ -17,27 +18,10 @@ open Vive.Runtime.Service (RunOptions)
 namespace Parser
 open Scalar (Tokens)
 open Scalar.Header
-open Runtime.Parser (definition)
-
-private def characters : List String → Option Tokens
-  | [piece] => Scalar.Lexer.tokenize piece
-  | piece::char::rest => do
-    let [c] := char.toList | none
-    guard (c.isDigit)
-    return (← Scalar.Lexer.tokenize piece) ++ [.number c.toNat] ++ (← characters rest)
-  | _ => none
-
-private def literals : List String → Option Tokens
-  | [piece] => characters (piece.splitOn "'")
-  | piece::raw::rest => do
-    guard (raw.startsWith "--" && raw.all (fun c => c.isLower || c == '-'))
-    return (← characters (piece.splitOn "'")) ++ [.symbol raw] ++ (← literals rest)
-  | _ => none
-
-def tokens (line : String) := literals (line.splitOn "\"")
+open Runtime.Parser (definition literals)
 
 def decimal (ls : List String) : Option Decimal := do
-  let ts ← definition ls "static bool decimal" "const char *text, uint64_t *out" tokens
+  let ts ← definition ls "static bool decimal" "const char *text, uint64_t *out" literals
   let .number lo :: ts ← consume "if (*text <" ts | none
   let .number hi :: ts ← consume "|| *text >" ts | none
   guard (lo < 128 && hi < 128)

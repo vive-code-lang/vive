@@ -19,7 +19,7 @@ abbrev Source := Banking.Source
 namespace Parser
 open Scalar (Tokens)
 open Scalar.Header
-open Runtime.Parser (chunk definition)
+open Runtime.Parser (chunk definition literal literals)
 
 private def denial (ts : Tokens) : Option Unit := do
   let ts ← consume "&& !vive_allocation_policy.deny_identity && argc - i >= 3) {" ts
@@ -30,7 +30,7 @@ private def denial (ts : Tokens) : Option Unit := do
 private def branches : Nat → Tokens → Option (List Flag × String)
   | 0,_ => none
   | k+1,ts => do
-    let .symbol name :: ts ← consume "if (!strcmp(argv[i]," ts | none
+    let (name,ts) ← literal (← consume "if (!strcmp(argv[i]," ts)
     guard (name.startsWith "--")
     let ts ← consume ")" ts
     if let some ts := consume ")" ts then
@@ -42,7 +42,7 @@ private def branches : Nat → Tokens → Option (List Flag × String)
 
 def argumentLoop (ls : List String) : Option Kernel := do
   let conversion ← decimal ls
-  let ts ← definition ls "bool vive_config" "int argc, char **argv" tokens
+  let ts ← definition ls "bool vive_config" "int argc, char **argv" literals
   let (defaults,ts) := initial ts.length ts
   let ts ← consume "for (int i = 1; i < argc; i++) {" ts
   let (opts,identity) ← branches ts.length ts

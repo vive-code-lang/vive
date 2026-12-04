@@ -120,6 +120,7 @@ end NativeBankOrder
 
 run_cmd
   let channel ← IO.FS.readFile "../../core/runtime/channel.h"
+  let txn ← IO.FS.readFile "../../core/runtime/transaction.h"
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
   let header ← IO.FS.readFile "../../core/runtime/runtime.h"
   let body ← IO.FS.readFile "../../core/runtime/runtime.c"
@@ -129,6 +130,7 @@ run_cmd
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
     discard <| IO.ofExcept (Vive.C.Service.Runtime.Banking.certify ⟨header,body⟩ mode)
     discard <| IO.ofExcept (Vive.C.Service.Runtime.Configuration.certify ⟨header,body⟩ mode)
+    discard <| IO.ofExcept (Vive.C.Service.Runtime.Transaction.certify txn mode)
 
 private def native (files : Vive.Source.Files) : IO Unit := do
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
@@ -154,6 +156,19 @@ run_cmd
     throwError "mandatory pthread failure did not end the process"
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
+
+-- A lost acknowledgement followed by cancellation still resolves
+-- the delivered application and issues its finish receipt.
+run_cmd
+  let src ← Vive.Source.load "../../core/examples/defradb/transaction-pending-cancel.vive"
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles src)
+  let c ← IO.ofExcept (Vive.Compiler.Service.product p)
+  let proof ← IO.ofExcept (Vive.Compiler.Service.Worker.Transaction.certify c)
+  let drive := Vive.Compiler.Service.Worker.orderAt .effect id (Vive.Compiler.Service.Worker.backend c.unit).defs
+  let response ← IO.ofExcept (Vive.Compiler.Service.Worker.target drive proof.body {ack := false,cancel := true} 40)
+  let some r := response.bind (·.report) | throwError "missing transaction report"
+  unless !r.ok && r.transaction == some ⟨1,[(17,"finish")]⟩ do
+    throwError "lost acknowledgement erased a delivered application"
 
 -- This optional launch takes a different source continuation when
 -- creation fails. The paired reader covers both observed words.
