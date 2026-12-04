@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Behavior.Determinism
+import ViveProofs.Expressions.Behavior.Replay
 import ViveProofs.Expressions.Behavior.Text
 import ViveProofs.Expressions.Behavior.Owned
 
@@ -14,7 +14,10 @@ import ViveProofs.Expressions.Behavior.Owned
     fault or block records the entire preceding native history and
     final world. An infinite execution has the same complete receipt
     sequence. A common maximal behavior always exists, and a
-    single-valued provider selects it uniquely. -/
+    single-valued provider selects it uniquely. For each recorded
+    behavior, `Guarantee.replay` characterizes the replacement
+    providers that can reproduce it, and `Guarantee.next` shows
+    that its history identifies the next prepared request. -/
 namespace ViveProofs.Expressions.Behavior
 open Vive.Core Reference Vive.Compiler.Correspondence
 open Lexical.SmallStep.Requested (Watcher Pending)
