@@ -99,6 +99,21 @@ class PackageSignatures(unittest.TestCase):
             result = self.invoke(folder, 'run', folder, '--entry', 'client.run', '--inputs', '3', '7')
             self.assertEqual(result['result'], 7)
 
+    def test_file_private_body_shadows_public_physical_worker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+                '[[module]]\nname="mixed"\nsurface=["source.vive"]\ncore=["physical.vive"]\n')
+            (folder / 'physical.vive').write_text('proc h in input:word output?:word ok input output err input\n'
+                                                  '  set output 13\n  return ok\nend\n')
+            (folder / 'source.vive').write_text('module mixed; pub domain Word=0..18446744073709551615;\n'
+                'h(input:Word)->Word {return input+1;}\n'
+                'pub run(x:Word)->Word {return h(x);}\n'
+                'pub via_core(x:Word)->Word {return mixed.h(x);}\n')
+            for entry, expected in [('mixed.run', 4), ('mixed.via_core', 13)]:
+                result = self.invoke(folder, 'run', folder, '--entry', entry, '--inputs', '3')
+                self.assertEqual(result['result'], expected)
+
     def test_file_local_helper_and_dependency_member_have_distinct_symbols(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
