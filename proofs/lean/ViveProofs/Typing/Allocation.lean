@@ -20,20 +20,11 @@ theorem built (d : Proc) (code : Array Instr) (calls : SSA.Signatures) (retained
     Allocates code (SSA.build d code calls retained).frame := SSA.build_reads d code calls retained
 
 theorem Allocates.size (h : Allocates before after) : after.size = before.size := by
-  have every (pc) : pc < after.size ↔ pc < before.size := by
-    obtain ⟨r, same⟩ := h pc
-    constructor
-    · intro ha
-      apply Decidable.byContradiction
-      intro hb
-      simp [getElem?_pos after pc ha, getElem?_neg before pc hb] at same
-    · intro hb
-      apply Decidable.byContradiction
-      intro ha
-      simp [getElem?_pos before pc hb, getElem?_neg after pc ha] at same
-  have a := every before.size
-  have b := every after.size
-  omega
+  have absent (pc : Nat) : after[pc]? = none ↔ before[pc]? = none := by
+    obtain ⟨r, eq⟩ := h pc
+    simp [eq]
+  simp only [Array.getElem?_eq_none_iff] at absent
+  exact Nat.le_antisymm ((absent _).mpr (Nat.le_refl _)) ((absent _).mp (Nat.le_refl _))
 
 def Key : Op → Prop
   | .hash .. | .compareKeys .. | .equal .. => True

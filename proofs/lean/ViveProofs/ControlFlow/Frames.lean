@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Origin
 import ViveProofs.ControlFlow.Lifetime
+import ViveProofs.Typing.Allocation
 
 /-! Relate the final checked procedure to the frame whose source
     admission supplied its masks. Register allocation may rename
@@ -12,14 +13,8 @@ open Vive.Core Check
 private theorem transferred (r : ReadMap) (h : Within n ins) : Within n (r.instruction ins) := by
   cases ins <;> exact h
 
-theorem same_count {o : Admission.Origin} (frame : o.Frame q b) : q.code.size = b.code.size := by
-  have both (i : Nat) : q.code[i]? = none ↔ b.code[i]? = none := by
-    obtain ⟨r,eq⟩ := frame.reads i
-    rw [eq]; simp
-  simp only [Array.getElem?_eq_none_iff] at both
-  have := both q.code.size
-  have := both b.code.size
-  omega
+theorem same_count {o : Admission.Origin} (frame : o.Frame q b) : q.code.size = b.code.size :=
+  Typing.Allocation.Allocates.size frame.reads
 
 theorem same_header {o : Admission.Origin} (frame : o.Frame q b)
     (leaf : q.decl.nativeLeaf.isNone) (normal : q.decl.isMethod = false) :
@@ -46,20 +41,9 @@ theorem aligned_frame {o : Admission.Origin} (frame : o.Frame q b) (input : Alig
   rw [width]
   exact transferred read (input.edges item (Array.mem_iff_getElem?.mpr ⟨i,here⟩))
 
-private theorem read_can (r : ReadMap) (op : Op) :
-    (r.operation op).canTakeFailure = op.canTakeFailure := by
-  cases op <;> try rfl
-  case destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
-  case scalar d expr =>
-    cases expr <;> try rfl
-    case fromBits width val => cases width <;> cases val <;> rfl
-    case octetOfWord val => cases val <;> rfl
-  case divmod a b lhs rhs => cases rhs <;> rfl
-  case compactOpen a b arg => cases arg <;> rfl
-
 theorem read_successors (r : ReadMap) (ins : Instr) :
-    (r.instruction ins).successors = ins.successors := by
-  cases ins <;> simp [ReadMap.instruction,Instr.successors,Instr.edges,read_can]
+    (r.instruction ins).successors = ins.successors :=
+  Typing.Allocation.successors_eq r ins
 
 theorem same_edges {o : Admission.Origin} (frame : o.Frame q b) (i : Nat) (bound : i < b.code.size) :
     q.code[i]!.successors = b.code[i]!.successors := by

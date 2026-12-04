@@ -83,15 +83,12 @@ theorem Frame.bind (valid : ConcreteCalls p q) : Frame q (bindCalls (dispatchFor
   rw [same] at at_
   exact ⟨m,types,at_⟩
 
-private theorem successors (m : ReadMap) (ins : Instr) : Instr.successors (m.instruction ins) = Instr.successors ins := by
-  cases ins <;> simp [ReadMap.instruction,Instr.successors,Instr.edges,Allocation.canTakeFailure_eq]
-
 theorem Frame.visit (align : Frame q r) (seen : Visited q.code pc) : Visited r.code pc := by
   induction seen with
   | entry => exact .entry
   | edge live hit next ih =>
     obtain ⟨m,_,read_⟩ := align.scan _ _ live hit
-    exact .edge ih read_ (by rwa [successors])
+    exact .edge ih read_ (by rwa [Allocation.successors_eq])
 
 def Matches (g s : Checked) := ∀ q ∈ g.procs, ∃ r, s.findProc? q.decl.name = some r ∧ Frame q r
 

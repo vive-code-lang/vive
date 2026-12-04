@@ -99,15 +99,6 @@ private theorem unguarded (off : SSA.scopedReads g.slots = false) : Separates g 
   have flat : g.slots.any (·.placeHome.isSome) = false := Array.any_eq_false.mpr fun i h => by simp [(limits i h).1]
   simp [flat]
 
-private theorem partitioned_map (r : ReadMap) (op : Op) : partitioned g (r.operation op) = partitioned g op := by
-  cases op <;> try rfl
-  case destination v | object v | host v | protocol v | bank v => cases v <;> rfl
-  all_goals simp [ReadMap.operation,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,ReadMap.operand,partitioned]
-  all_goals
-    rename_i dst fields
-    change Check.partition g.slot dst (List.map id fields) = _
-    rw [List.map_id]
-
 theorem Issued.separates {pc : Nat} {r : ReadMap} (made : Issued q c t) (links : Links p q c)
     (raw : c.code[pc]? = some (.step op y n)) (target : q.code[pc]? = some (.step (r.operation op) y n))
     (legal : Check.MergeableFrame (env p q.decl plan).slots f) (passed : Inspection c pc f op) :
@@ -120,7 +111,7 @@ theorem Issued.separates {pc : Nat} {r : ReadMap} (made : Issued q c t) (links :
     · exact .inl ((Allocated.restore _ _).trans ret)
     exact .inr (fun h mem exclusive a src => ok h mem exclusive a (sub src))
   rcases checked_places (plan:=plan) made links (made.form_iff.mp legal) passed with part | none_ | sites
-  · exact .inl ((partitioned_map _ _).trans part)
+  · exact .inl ((Allocated.preserved r op).partition.trans part)
   · exact .inr (.inl none_)
   right; right
   dsimp only [PlaceAccess]

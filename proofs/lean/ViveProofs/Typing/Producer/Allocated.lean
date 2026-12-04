@@ -27,17 +27,41 @@ def popped : Op → Option Nat
   | .take _ i | .stake _ _ i | .compactNext _ i | .compactNextBack _ i => some i
   | _ => none
 
-theorem popped_eq (r : ReadMap) (op : Op) : popped (r.operation op) = popped op := by
-  cases op <;> try rfl
-  case destination v | object v | host v | protocol v | bank v => cases v <;> rfl
-
 def mutable : Op → Option Nat
   | .reverseRange i .. => some i
   | op => popped op
 
-theorem mutable_eq (r : ReadMap) (op : Op) : mutable (r.operation op) = mutable op := by
-  cases op <;> try rfl
-  case destination v | object v | host v | protocol v | bank v => cases v <;> rfl
+/-- Renaming a read keeps the checker’s classification of the instruction,
+    including the slots involved in mutation, guarding and loan creation. -/
+structure Preserved (op mapped : Op) : Prop where
+  popped : popped mapped = popped op
+  mutable : mutable mapped = mutable op
+  restores : restoresOctets mapped = restoresOctets op
+  standard : standard mapped = standard op
+  grouped : grouped mapped = grouped op
+  guarded {ty} : Check.Flow.AccessFacts.guard ty mapped = Check.Flow.AccessFacts.guard ty op
+  roots {g i} : writeRoots g mapped i = writeRoots g op i
+  partition {g} : partitioned g mapped = partitioned g op
+
+theorem preserved (r : ReadMap) (op : Op) : Preserved op (r.operation op) := by
+  cases op
+  case' destination o | object o | host o | protocol o | bank o | caseOf _ _ _ o => cases o
+  all_goals constructor <;> intros <;> try rfl
+  all_goals
+    simp [ReadMap.operation, Operation.mapOperands, Operation.traverse, Id.run, List.mapM_id,
+      show r.operand .take = id from rfl, show r.operand .write = id from rfl, partitioned]
+
+theorem popped_eq (r : ReadMap) (op : Op) : popped (r.operation op) = popped op :=
+  (preserved r op).popped
+
+theorem mutable_eq (r : ReadMap) (op : Op) : mutable (r.operation op) = mutable op :=
+  (preserved r op).mutable
+
+theorem restore (op : Op) (r : ReadMap) : restoresOctets (r.operation op) = restoresOctets op :=
+  (preserved r op).restores
+
+theorem standard_eq (op : Op) (r : ReadMap) : standard (r.operation op) = standard op :=
+  (preserved r op).standard
 
 /-- A range mutation that uses the disjoint-child permission retains
     the exact pair of bound slots selected by the source. -/
@@ -102,15 +126,6 @@ theorem slots (op : Op) (r : ReadMap) :
   intro a x y eq
   cases a <;> exact eq
 
-theorem restore (op : Op) (r : ReadMap) : restoresOctets (r.operation op) = restoresOctets op := by
-  cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
-
-private theorem guard_ (op : Op) (r : ReadMap) :
-    Check.Flow.AccessFacts.guard ty (r.operation op) = Check.Flow.AccessFacts.guard ty op := by
-  cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
-
 theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (h : Queries c f op)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
     (duty : Obligations g f (r.operation op)) (plain : restoresOctets op = false)
@@ -120,7 +135,7 @@ theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (
     Reads g f (r.operation op) := by
   refine (queries h r s w).reads duty ((restore op r).trans plain) roots reuse width ?_ types guards sep
   intro i need
-  rw [guard_] at need
+  rw [(preserved r op).guarded] at need
   have free := guard_free (pc:=pc) (s:=f) c g ty need
   unfold Result.Ensures at free
   exact free _ ok
@@ -142,29 +157,16 @@ private theorem duty (one : simple op) (r : ReadMap) (home : ticket (r.operation
       rfl
   case object o | host o | protocol o | bank o => cases o <;> rfl
 
-theorem standard_eq (op : Op) (r : ReadMap) : standard (r.operation op) = standard op := by
-  cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
-
-private theorem grouped_eq (op : Op) (r : ReadMap) : grouped (r.operation op) = grouped op := by
-  cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
-
 private theorem end_eq (r : ReadMap) (ids : List Nat) : r.operation (.endLoans ids) = .endLoans ids := by
   simp [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]
   exact List.map_id _
-
-private theorem loan_map (r : ReadMap) (op : Op) : writeRoots g (r.operation op) i = writeRoots g op i := by
-  cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
-  case caseOf _ _ _ b => cases b <;> rfl
 
 theorem sources_map (r : ReadMap) (issued : Sources g f op) : Sources g f (r.operation op) := by
   intro ref mem write src get
   rw [slots] at mem
   obtain ⟨⟨role,i⟩,use_,rfl⟩ := List.mem_map.mp mem
   cases role <;> try contradiction
-  rw [loan_map] at get
+  rw [(preserved r op).roots] at get
   exact issued _ use_ rfl src get
 
 def Backing (c : Check.TransferScope) (g : Env) (op : Op) :=
@@ -184,7 +186,7 @@ theorem Backing.duties (h : Backing c g op) (one : simple op) :
 
 theorem Backing.grouped (h : Backing c g op) (r : ReadMap) (one : grouped op) : Obligations g f (r.operation op) := by
   rcases h with plain | ⟨_,direct_,_⟩
-  · exact grouped_duties plain ((grouped_eq op r).trans one)
+  · exact grouped_duties plain ((preserved r op).grouped.trans one)
   unfold Check.Flow.AccessFacts.grouped at one
   split at one <;> first | contradiction | trivial
 
