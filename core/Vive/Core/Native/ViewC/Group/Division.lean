@@ -17,9 +17,15 @@ def zeroEdge (w : Worker) (arg : Arg) (fail : Nat) : Option String → Prop
 
 instance : Decidable (zeroEdge w arg fail test_) := by cases test_ <;> unfold zeroEdge <;> infer_instance
 
+def placed (w : Worker) (i : Nat) : Option C.Scalar.Place → Prop
+  | some p => C.Views.word? w.vars p = some i
+  | none => w.params.length ≤ i ∧ ¬C.Views.namedAt w.vars i
+
+instance : Decidable (placed w i p) := by cases p <;> unfold placed <;> infer_instance
+
 abbrev Divides (w : Worker) (q r : Nat) (x y : Arg) (yes no : Nat) (t : Division) :=
   ViewC.reads w.vars x t.left ∧ ViewC.reads w.vars y t.right ∧
-    t.quotient.bind (C.Views.word? w.vars) = some q ∧ t.remainder.bind (C.Views.word? w.vars) = some r ∧
+    placed w q t.quotient ∧ placed w r t.remainder ∧
     Attached w t.finish yes ∧ zeroEdge w y no t.zero
 
 end Vive.Core.Native.ViewC.Group
