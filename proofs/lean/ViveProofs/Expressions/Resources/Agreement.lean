@@ -10,22 +10,13 @@ open Vive.Core Vive.Compiler.Correspondence
 
 open Reference
 
-private theorem names {p q : Checked} {cert : Alignment.Certificate p q root} (h : Alignment.certify p q root = .ok cert) :
-    cert.names = p.procs.map (·.decl.name) := by
-  unfold Alignment.certify at h
-  dsimp only at h
-  split at h
-  · obtain ⟨_,_,done⟩ := Result.bind_ok h
-    cases done; rfl
-  · cases h
-
 def Covers (p q : Checked) := ∀ {n a}, p.findProc? n = some a →
   ∃ b, q.findProc? n = some b ∧ a.decl.nativeLeaf = b.decl.nativeLeaf ∧ Nonempty (Alignment.Certificate p q n)
 
 private theorem allNames (proof : Alignment.certify p q root = .ok c) : Covers p q := by
   intro n a found
   have hit : n ∈ c.names := by
-    rw [names proof]
+    rw [Alignment.certify_names proof]
     rw [Checked.findProc?_eq] at found
     have key := List.find?_some found
     exact List.mem_map.mpr ⟨a,List.mem_of_find?_eq_some found,by simpa using key⟩

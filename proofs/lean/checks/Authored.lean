@@ -18,6 +18,11 @@ run_cmd
   let cert ← IO.ofExcept (Catalog.utf8.certify req)
   IO.println s!"utf8_validate: {cert.proof.cost.rate} instructions per byte"
 
+  let lib ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/slice_natural_order.vive"))
+  let req ← IO.ofExcept (lib.query "slice_sort_unstable" [.word])
+  let worker ← IO.ofExcept (select req)
+  discard <| IO.ofExcept (Instances.certify worker)
+
   let src ← Vive.Source.load "../../core/std/owned_vector.vive"
   let lib ← IO.ofExcept (discover src)
   for name in ["vector_init","vector_get"] do
