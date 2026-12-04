@@ -31,7 +31,7 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
   | .fragment f => f.body.all fun action => match action with
     | .assign (.outer p) _ | .overflow _ _ _ (.outer p) _ => writable vs p
     | _ => true
-  | .byte .. => false
+  | .byte _ t => C.Objects.Machine.kind vs t.view == some "vv_mutbytes"
 
 def declarations (q : CheckedProc) (c : Code) :=
   let vars := c.worker.vars

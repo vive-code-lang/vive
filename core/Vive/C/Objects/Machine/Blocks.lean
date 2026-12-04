@@ -84,7 +84,10 @@ def access (vars : Vars) (values : Slots) (m : Memory) (bases : Bases)
   | .load p =>
     let b ← loadByte v m i
     return ⟨t.success,← put vars values p b.toNat,m⟩
-  | .store _ => none
+  | .store src =>
+    guard (kind vars t.view == some "vv_mutbytes")
+    let value ← (env vars values bases).word src
+    return ⟨t.success,values,← Views.Packed.store Views.Packed.portable (ptr v) m i 0 .u8 value⟩
 
 def Block.eval (vars : Vars) (values : Slots) (m : Memory) (bases : Bases) : Block → Option Status
   | .ret ok => some (.returned ok values m)

@@ -29,7 +29,7 @@ theorem within (history : Reference.History p policy q start pc s) (plan : GapPl
     simpa [GapPlan.values,Range.seen at_,GapPlan.extent,len,Except.toOption] using
       plan.gap_on_visit history.toRaw (show plan.proveGap pc (.extent src) (.word i) 1 = true from gap)
 
-private theorem load (h : ObjectC.Resident m d 1) (ok : i.toNat < (ObjectC.logical d).length) :
+theorem getByte (h : ObjectC.Resident m d 1) (ok : i.toNat < (ObjectC.logical d).length) :
     loadByte d m.regions i = some (Library.Bytes.byte m (ObjectC.logical d) i.toNat) := by
   have room := h.valid.2.1
   simp only [Interleaving.Objects.scale,ObjectC.logical,Nat.mul_one] at room ok
@@ -55,7 +55,7 @@ theorem byteLoad (history : Reference.History p policy q start pc s) (plan : Gap
   obtain ⟨target,shape,place,index,pc_⟩ := body
   obtain ⟨dest,addr,act⟩ := Option.map_eq_some'.mp target
   obtain ⟨d,logical_,live,view⟩ := h.view old shape place
-  have byte_ := load live.resident (logical_.symm ▸ hit)
+  have byte_ := getByte live.resident (logical_.symm ▸ hit)
   rw [logical_] at byte_
   have idx_ := ObjectC.Machine.Eval.word (base := base) (h.arg read index)
   have write_ := h.put addr x.prior
