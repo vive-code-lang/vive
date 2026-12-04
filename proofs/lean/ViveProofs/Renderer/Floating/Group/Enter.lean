@@ -47,7 +47,7 @@ theorem passed (valid : b.Valid claims) (args : Flow.Arguments b.callee.view (ar
       some (entered b store) := by
   have ar := valid.2.2.2.1.trans valid.2.2.1
   have ready := Wiring.available (Wiring.transferred valid.connected (wiringKinds b) args (wired b before))
-  unfold Invocation.enter
+  unfold Vive.C.Floating.WorkerCall.enter Invocation.enter
   rw [if_pos ⟨valid.2.1,ar,ready⟩]
   rfl
 

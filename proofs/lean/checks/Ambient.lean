@@ -75,7 +75,7 @@ run_cmd do
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
 
 run_cmd do
-  let clients := [("ambient_f32/operations","evaluate")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  let clients := [("ambient_f32/operations","evaluate"),("ambient_f32/wide","evaluate64")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
   for (path,name) in clients do
     let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
     let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
@@ -106,7 +106,8 @@ run_cmd do
   let service : Vive.Source.Files := { texts := [("mixed.vive",serviceProgram)] }
   let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
-  for (files,root) in [(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
+  let wide ← Vive.Source.load "../../core/tests/integration/ambient_f32/wide.vive"
+  for (files,root) in [(wide,"evaluate64"),(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
     let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
     let t := public_.artifact.call

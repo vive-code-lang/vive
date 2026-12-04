@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
-import Vive.Core.IR.ReadMap
+import Vive.Core.SSA.Homes
 import Vive.Core.SSA.Substitution
 import Vive.Core.ValueInputs
 import Vive.ControlFlow
@@ -186,10 +186,15 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
     .value i (if info.reads.contains i then some (atSlot i) else none) (result true) (result false)
   else .place ⟨i⟩
 
-@[noinline] def bindWord (fixed : Array Bool) (row : Std.TreeMap Nat Value)
-    (reachable : Bool) : Arg → Word
-  | .reg i => if reachable then .use ((valueIn fixed row i).getD .vacant) else .load ⟨i⟩
-  | .lit n => .literal n
+private def SiteEffects.bindHome (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value)
+    (live : Bool) (permit : Naming) (role : IR.Role) (i : Nat) : Binding :=
+  (info.bindSlot fixed row live role i).atHome permit role
+
+private theorem SiteEffects.original {info : SiteEffects} : (info.bindSlot fixed row live role i).home = i := by
+  cases live <;> rfl
+
+private theorem SiteEffects.originalHome {info : SiteEffects} : (info.bindHome fixed row live perm role i).home = i :=
+  Binding.original.trans SiteEffects.original
 
 private def nameValues (cfg : CFG) (size : Nat) : Values × Array Parameter := runST fun s => do
   let effects := cfg.effects
@@ -237,19 +242,20 @@ private def namedWords (fixed : Array Bool) (row : Std.TreeMap Nat Value) (homes
     | _ => reachable
   else reachable
 
-private def assign (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
+private def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
     (info : SiteEffects) (reachable snapshot : Bool) (ins : Core.Instr) : Site := Id.run do
   let lookup := valueIn fixed row
   let atSlot := fun i => (lookup i).getD .vacant
   let use := fun i => (⟨i,atSlot i⟩ : Use)
-  let binding := info.bindSlot fixed row reachable
   match ins with
   | .step op yes no =>
     let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
       | .value v@(.result ..) => some v
       | _ => none
     let homes := assignedHomes fixed row info snapshot
-    let word := bindWord fixed row (namedWords fixed row homes reachable snapshot op)
+    let active := namedWords fixed row homes reachable snapshot op
+    let binding := info.bindHome fixed row reachable (nameable layout homes)
+    let word := bindWord fixed row (selectWords active layout homes)
     return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
   | .jump dst => return ⟨.jump dst, [], [], []⟩
   | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
@@ -264,11 +270,11 @@ private def preserveHome (children : Bool) (body : Array Line) (slots : Array Sl
   | .step (.len _ i) .. => slots[i]?.any (fun s => s.ty.hostElement?.isSome)
   | _ => false
 
-private def assemble (preserve : Nat → Core.Instr → Bool) (cfg : CFG) (live : Array Bool) (returns : Core.Instr → List Nat)
+private def assemble (layout : Array Slot) (preserve : Nat → Core.Instr → Bool) (cfg : CFG) (live : Array Bool) (returns : Core.Instr → List Nat)
     (code : Array Core.Instr) (calls : Signatures) : Graph :=
   let named := nameValues cfg code.size
   let sites := code.mapIdx fun pc ins =>
-    assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
+    assign layout cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
   Graph.ofSites sites cfg.heads named.2 named.1 calls cfg.fixedInputs
 
 /-- Name slot contents independently of their storage. An address operand
@@ -300,7 +306,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
       effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
       for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
     return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
-  return assemble (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
+  return assemble slots (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
 
 private theorem signature_read (pc : Nat) (ins : Core.Instr) (a b : Signatures)
     (same : ∀ name ts args windows yes no, ins = .step (.call name ts args windows) yes no → a.get! name = b.get! name) :
@@ -328,25 +334,25 @@ theorem build_frame_congr (a b : Signatures) (d : Proc) (code : Array Core.Instr
     row and retains each slot's original storage index in its binding. -/
 def Encodes (g : Graph) (code : Array Core.Instr) :=
   ∀ (pc : Nat) op y n, code[pc]? = some (.step op y n) →
-    ∃ (site : Site) (s : IR.Role → Nat → Binding) (live : Bool),
+    ∃ (site : Site) (s : IR.Role → Nat → Binding) (live : Naming),
       g.sites[pc]? = some site ∧ (∀ r i, (s r i).home = i) ∧
       site.instruction = .step (op.mapOperands s (bindWord g.fixedInputs g.values[pc]! live)) y n
 
-private theorem assemble_encodes : Encodes (assemble preserve cfg live returns code calls) code := by
+private theorem assemble_encodes : Encodes (assemble layout preserve cfg live returns code calls) code := by
   intro pc op y n hit
   let row := (nameValues cfg code.size).1[pc]!
   let active := live[pc]?.getD false
-  let binding := cfg.effects[pc]!.bindSlot cfg.fixedInputs row active
-  let make := fun (i : Nat) ins => assign cfg.fixedInputs returns (nameValues cfg code.size).1[i]!
+  let make := fun (i : Nat) ins => assign layout cfg.fixedInputs returns (nameValues cfg code.size).1[i]!
     cfg.effects[i]! (live[i]?.getD false) (preserve i ins) ins
   let lock := preserve pc (.step op y n)
   let homes := assignedHomes cfg.fixedInputs row cfg.effects[pc]! lock
-  refine ⟨make pc (.step op y n),binding,namedWords cfg.fixedInputs row homes active lock op,?_,?_,rfl⟩
+  let allowed := namedWords cfg.fixedInputs row homes active lock op
+  let binding := cfg.effects[pc]!.bindHome cfg.fixedInputs row active (nameable layout homes)
+  refine ⟨make pc (.step op y n),binding,selectWords allowed layout homes,?_,?_,rfl⟩
   · change (code.mapIdx make)[pc]? = _
     rw [Array.getElem?_mapIdx,hit]; rfl
   intro r i
-  unfold binding SiteEffects.bindSlot
-  split <;> rfl
+  exact SiteEffects.originalHome
 
 theorem build_encodes (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     (retained : String → List Nat) : Encodes (build d code calls retained) code := by
@@ -360,79 +366,90 @@ theorem build_encodes (d : Proc) (code : Array Core.Instr) (calls : Signatures)
   exact assemble_encodes
 
 private theorem assign_reads :
-    ∃ r : ReadMap, (assign fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
-  cases ins <;> try exact ⟨⟨id,id⟩,rfl⟩
+    ∃ r : ReadMap, r.Typed layout ∧
+      (assign layout fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
+  cases ins <;> try exact ⟨⟨id,id⟩,ReadMap.Typed.identity _,rfl⟩
   rename_i op y n
-  let site := assign fixed returns row info reachable snapshot (.step op y n)
-  let named := namedWords fixed row site.homes reachable snapshot op
-  let binding := info.bindSlot fixed row reachable
-  let word := bindWord fixed row named
-  let r : ReadMap :=
-    ⟨fun i => site.lowerBinding .read (binding .read i),
-      fun i => if named then site.homeOf ((valueIn fixed row i).getD .vacant) else i⟩
+  let site := assign layout fixed returns row info reachable snapshot (.step op y n)
+  let active := namedWords fixed row site.homes reachable snapshot op
+  let permit := selectWords active layout site.homes
+  let binding := info.bindHome fixed row reachable (nameable layout site.homes)
+  let word := bindWord fixed row permit
+  let r : ReadMap := ⟨fun i => site.lowerBinding .read (binding .read i),wordHome site fixed row permit⟩
   have slots : (fun role i => site.lowerBinding role (binding role i)) = r.operand := by
     funext role i
-    cases role <;> cases reachable <;> rfl
-  have words : site.lowerWord ∘ word = r.argument := by
-    funext a
-    by_cases use_ : named <;> cases a <;> simp [word,r,bindWord,ReadMap.argument,Site.lowerWord,use_]
-  refine ⟨r, ?_⟩
+    cases role <;> first | rfl | exact SiteEffects.originalHome
+  have words : site.lowerWord ∘ word = r.argument := word_lower _
+  refine ⟨r,⟨?_,words_type site⟩,?_⟩
+  · intro i
+    exact (binding_type site _).trans (congrArg (ReadMap.typeAt layout) SiteEffects.original)
   change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
-  rw [Operation.mapOperands_comp, slots, words]
+  rw [Operation.mapOperands_comp,slots,words]
   rfl
 
 private theorem assemble_reads {pc : Nat} :
-    ∃ r : ReadMap, (assemble preserve cfg live returns code calls).frame[pc]? = code[pc]?.map r.instruction := by
+    ∃ r : ReadMap, r.Typed layout ∧ (assemble layout preserve cfg live returns code calls).frame[pc]? = code[pc]?.map r.instruction := by
   let named := nameValues cfg code.size
-  let make := fun (pc : Nat) ins => assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
-  change ∃ r : ReadMap, ((code.mapIdx make).map Site.lower)[pc]? = _
-  rw [Array.getElem?_map, Array.getElem?_mapIdx]
+  let make := fun (pc : Nat) ins => assign layout cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false)
+    (preserve pc ins) ins
+  change ∃ r : ReadMap, r.Typed layout ∧ ((code.mapIdx make).map Site.lower)[pc]? = _
+  simp only [Array.getElem?_map,Array.getElem?_mapIdx]
   cases code[pc]? with
-  | none => exact ⟨⟨id, id⟩, rfl⟩
+  | none => exact ⟨⟨id,id⟩,ReadMap.Typed.identity _,rfl⟩
   | some ins =>
-    obtain ⟨r, bound⟩ : ∃ r : ReadMap, (make pc ins).lower = r.instruction ins := assign_reads
-    exact ⟨r, congrArg some bound⟩
+    obtain ⟨r,typed,bound⟩ : ∃ r : ReadMap, r.Typed layout ∧ (make pc ins).lower = r.instruction ins := assign_reads
+    exact ⟨r,typed,congrArg some bound⟩
 
-/-- The actual allocated frame differs from its input only at value
-    reads. This holds at every PC, even outside the instruction array. -/
-theorem build_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
+/-- Every selected read has its declared type in the original frame.
+    This law also holds for instructions on a suppressed edge. -/
+theorem build_typed_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     (retained : String → List Nat) (pc : Nat) :
-    ∃ r : ReadMap, (build d code calls retained).frame[pc]? = code[pc]?.map r.instruction := by
+    ∃ r : ReadMap, r.Typed d.slots.toArray ∧ (build d code calls retained).frame[pc]? = code[pc]?.map r.instruction := by
   unfold build
   split
   · rename_i empty
     have eq : code = #[] := by simpa using empty
     subst code
-    exact ⟨⟨id, id⟩, by simp [Id.run, Graph.ofSites]⟩
+    exact ⟨⟨id,id⟩,ReadMap.Typed.identity _,by simp [Id.run,Graph.ofSites]⟩
   · exact assemble_reads
+
+theorem build_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
+    (retained : String → List Nat) (pc : Nat) :
+    ∃ r : ReadMap, (build d code calls retained).frame[pc]? = code[pc]?.map r.instruction := by
+  obtain ⟨r,_,code⟩ := build_typed_reads d code calls retained pc
+  exact ⟨r,code⟩
 
 private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value) (seen : Bool)
     (returns : Core.Instr → List Nat) :
     let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
-    (assign fixed returns row info seen true (.step op y n)).lower = .step op y n := by
+    (assign layout fixed returns row info seen true (.step op y n)).lower = .step op y n := by
   let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
-  let site := assign fixed returns row info seen true (.step op y n)
+  let site := assign layout fixed returns row info seen true (.step op y n)
   let named := namedWords fixed row site.homes seen true op
+  let available := selectWords named layout site.homes
   let home := fun i => site.homeOf ((valueIn fixed row i).getD .vacant)
   have identity_ (i : Nat) (keep : named → home i = i) :
-      site.lowerWord (bindWord fixed row named (.reg i)) = .reg i := by
-    unfold bindWord
-    by_cases h : named <;> simp [h,Site.lowerWord,←show home i = site.homeOf _ from rfl,keep]
+      site.lowerWord (bindWord fixed row available (.reg i)) = .reg i := by
+    simp only [bindWord,available,selectWords]
+    split
+    · rename_i allowed
+      exact congrArg (fun j => (.reg j : Arg)) (keep (Bool.and_eq_true_iff.mp allowed).1)
+    · rfl
   have both : named → home first = first ∧ home count = count := by
     change (seen && home first == first && home count == count) = true → _
     simp only [Bool.and_eq_true,beq_iff_eq]
     exact fun h => ⟨h.1.2,h.2⟩
-  let binding := info.bindSlot fixed row seen
+  let binding := info.bindHome fixed row seen (nameable layout site.homes)
   change IR.Instruction.step (Operation.openSlice (binding .write dst).home (binding .address 0).home
-    (site.lowerWord (bindWord fixed row named (.reg first))) (site.lowerWord (bindWord fixed row named (.reg count)))) y n = _
+    (site.lowerWord (bindWord fixed row available (.reg first))) (site.lowerWord (bindWord fixed row available (.reg count)))) y n = _
   rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
   cases seen <;> rfl
 
 private theorem assemble_child {pc : Nat} (hit : code[pc]? = some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n)) :
-    (assemble (preserveHome true body slots) cfg live returns code calls).frame[pc]? =
+    (assemble slots (preserveHome true body slots) cfg live returns code calls).frame[pc]? =
       some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n) := by
   let named := nameValues cfg code.size
-  let make := fun pc ins => assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false)
+  let make := fun pc ins => assign slots cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false)
     (preserveHome true body slots pc ins) ins
   change ((code.mapIdx make).map Site.lower)[pc]? = _
   rw [Array.getElem?_map,Array.getElem?_mapIdx,hit]

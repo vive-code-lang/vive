@@ -42,6 +42,12 @@ ordinary calls, including their argument routing and result writes.
 nested calls, using the checked costs at each site. Cyclic control
 flow is covered by the prefix and completed-result theorems.
 
+The mixed worker parser recognizes `vv_arg_address(VV_LITERAL(T){x})`
+for either 32-bit or 64-bit unsigned carriers. Its physical model
+loads `x` into a private cell for one reference argument. The
+retention proof covers that input in the child, and the caller's
+slot is outside the writeback map of these temporaries.
+
 The mixed call proof relates each surviving C object to its logical
 slot, including workers with omitted temporaries. A dead arithmetic
 result may have no assignment. In two-result division, the C block

@@ -6,6 +6,7 @@ import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Paint
+import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers
 import ViveProofs.Renderer.Views.Services.UTF8
@@ -61,6 +62,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     the fallback](Views/Paint/Machine.lean) uses a private cursor
     during the bulk operation. Both routes complete with the same
     worker slots and shared bytes.
+    A helper can also [compare two ranges](Views/Scan/Order.lean)
+    with `memcmp`. Its first unequal unsigned byte pair determines
+    the sign, and the enclosing caller receives the same parameter
+    prefix after the helper's automatic slots go out of scope.
     [Fused multiplication](Views/Group/Products.lean) retains the
     full product between its two assignment steps. The two fields
     agree with both implementations in the supplied runtime header.

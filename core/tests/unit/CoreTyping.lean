@@ -391,3 +391,24 @@ end"
   return (Typing.certify same "run").isOk && !(Vive.Compiler.check [caller,target]).isOk
 
 #guard methodFrame
+
+/-- A suppressed refusal can leave distinct types vacant at the
+    same time. Their reads must still refer to compatible homes. -/
+private def vacantHomes : Bool := Id.run do
+  let .ok p := Vive.Compiler.fromSource "proc quiet in - ok - err -
+  return ok
+end
+proc main in - ok - err -
+  locals cells:slots<word> index:word mask:word
+  call quiet -> done missing
+missing:
+  slots.mask mask cells index
+done:
+  return ok
+end" | return false
+  let some q := p.findProc? "main" | return false
+  return q.code.all fun ins => match ins with
+    | .step op .. => decide (Typing.HasOperands (Typing.env p q.decl {}) op)
+    | _ => true
+
+#guard vacantHomes
