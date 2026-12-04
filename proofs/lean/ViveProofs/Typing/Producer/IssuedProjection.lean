@@ -198,12 +198,15 @@ theorem specialized (library : Templates.Library) (accepted : Vive.Core.check ra
   exact src.certified (Packages.WorkerLookup.specialized run) (Packages.Preparation.selected_names library run)
     reported grants meta (fun _ mem b => specialized_source (check_published accepted) run mem b) entry impl
 
-theorem inputs (loaded : Vive.Compiler.fromFiles files = .ok p) : Inputs p := by
-  have meta := Protocol.Callback.Lexical.files loaded
-  refine ⟨meta.external,fun _ h => Packages.Resolution.Roles.fromFiles loaded h,?_⟩
+theorem Inputs.ofLexical (meta : Protocol.Callback.Lexical p) (roles : Packages.Resolution.Roles.CheckedForms p) :
+    Inputs p := by
+  refine ⟨meta.external,roles,?_⟩
   intro name all wanted image g mk run
   have next_ := meta.rechecked mk run
   exact ⟨next_.external,fun _ m => next_.unlinked m⟩
+
+theorem inputs (loaded : Vive.Compiler.fromFiles files = .ok p) : Inputs p :=
+  Inputs.ofLexical (Protocol.Callback.Lexical.files loaded) (fun _ h => Packages.Resolution.Roles.fromFiles loaded h)
 
 /-- Every concrete local root successfully prepared from ordinary
     source files admits a declarative typing certificate. -/
