@@ -128,6 +128,7 @@ run_cmd
   for mode in [false,true] do
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
     discard <| IO.ofExcept (Vive.C.Service.Runtime.Banking.certify ⟨header,body⟩ mode)
+    discard <| IO.ofExcept (Vive.C.Service.Runtime.Configuration.certify ⟨header,body⟩ mode)
 
 private def native (files : Vive.Source.Files) : IO Unit := do
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
