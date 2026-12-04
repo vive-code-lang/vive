@@ -14,26 +14,20 @@ theorem resolved_same (h : Check.resolveInteger scope fn out args = .ok (.scalar
   have hd : (fn == .bits) = false := by cases fn <;> first | rfl | contradiction
   unfold Check.resolveInteger at h
   obtain ⟨dst, _, h⟩ := Result.bind_ok h
-  simp only [hc, hd, Bool.false_or, Bool.or_false, Bool.false_eq_true, ↓reduceIte,
-    checked, Bool.true_or, pure_bind] at h
   obtain ⟨d, domain, h⟩ := Result.bind_ok h
   by_cases count : (args.length == (if fn.unary then 1 else 2)) = true
   case neg => simp only [count, ↓reduceIte] at h; contradiction
-  simp only [count, ↓reduceIte] at h
-  by_cases cast : (fn == .cast) = true
-  · have fnCast : fn = .cast := by cases fn <;> first | rfl | contradiction
-    simp only [cast, ↓reduceIte] at h
-    split at h <;> try contradiction
-    obtain ⟨_, _, h⟩ := Result.bind_ok h
-    obtain ⟨_, _, h⟩ := Result.bind_ok h
-    obtain ⟨_, _, h⟩ := Result.bind_ok h
-    cases h
-    exact ⟨rfl, fun no => (no fnCast).elim⟩
-  · simp only [cast, ↓reduceIte, pure_bind, domain] at h
-    obtain ⟨_, eq, h⟩ := Result.bind_ok h
-    cases eq
-    obtain ⟨_, _, h⟩ := Result.bind_ok h
-    cases h
-    exact ⟨rfl, fun _ => rfl⟩
+  simp only [count, checked, Bool.true_or, ↓reduceIte, pure_bind] at h
+  obtain ⟨src, origin, h⟩ := Result.bind_ok h
+  obtain ⟨rep, found, h⟩ := Result.bind_ok h
+  obtain ⟨_, _, h⟩ := Result.bind_ok h
+  cases h
+  refine ⟨rfl, fun different => ?_⟩
+  have cast : (fn == .cast) = false := by cases fn <;> first | rfl | contradiction
+  simp only [Check.integerSource, hc, hd, cast, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at origin
+  cases origin
+  simp only [Check.integerTarget, hc, Bool.false_eq_true, ↓reduceIte] at domain
+  cases Except.ok.inj (found.symm.trans domain)
+  rfl
 
 end ViveProofs.Compiler

@@ -27,8 +27,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                     | family-header, NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
                     | family-instance, NEWLINE
-                    | "static", "for", family-parameters, "in", family-rows,
-                      NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
+                    | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
 template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
@@ -56,6 +55,7 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
+static-header = "static", "for", family-parameters, "in", family-rows ;
 fragment-header = "fragment", template-head ;
 template-head = IDENT, "(", [ family-names ], ")" ;
 family-names = IDENT, { ",", IDENT } ;
@@ -63,14 +63,14 @@ family-parameters = IDENT | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ family-constant, { ",", family-constant } ], ")" ;
-(* Brackets delimit a table. Its physical lines contribute NEWLINE,
-   and the first line after the table resumes the header's indentation. *)
-family-rows = "[", [ family-row, { ",", family-row } ], "]"
+(* Within a literal table, breaks after "[" and before "]" contribute
+   NEWLINE. Other breaks between items and their tokens are whitespace.
+   A declaration continues when "[" ends its opening physical line. *)
+family-rows = "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
-family-lines = family-line-row, { ",", [ NEWLINE ], family-line-row } ;
-family-line-row = family-constant | "(", family-constant, { ",", [ NEWLINE ], family-constant }, ")" ;
+family-lines = family-row, { ",", family-row } ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)

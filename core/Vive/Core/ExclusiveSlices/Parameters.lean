@@ -13,9 +13,9 @@ theorem regular_args {a b : Proc} (shape : a.args = b.args) : NoChildren a ↔ N
   simp only [NoChildren,children,shape]
 
 private theorem generated {d r : Proc} (h : ValueInputs.addGenerated d names = .ok r) :
-    r.args = d.args := by
+    r.args = d.args ∧ r.params = d.params := by
   obtain ⟨⟨_,_⟩,_,h⟩ := bind_ok h
-  cases h; rfl
+  cases h; exact ⟨rfl,rfl⟩
 
 set_option maxHeartbeats 1200000 in
 private theorem edit_regular (done : editWorker n sourceName name d kind = .ok (v,r)) : NoChildren v := by
@@ -81,7 +81,7 @@ private theorem optional (flag : Bool) (a b : Proc) (first : NoChildren a) (seco
 
 set_option maxHeartbeats 1200000 in
 private theorem group_all (done : lowerProc records scope ids edits n pairs bound d = .ok group) :
-    ∀ q ∈ group.members, NoChildren q := by
+    group.worker.params = d.params ∧ ∀ q ∈ group.members, NoChildren q := by
   by_cases ready : NoChildren d
   · have h : (children d).isEmpty = true := ready
     simp only [lowerProc,pure_bind,h,↓reduceIte] at done
@@ -90,6 +90,7 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
     obtain ⟨_,_,done⟩ := bind_ok done
     obtain ⟨_,_,done⟩ := bind_ok done
     cases done
+    refine ⟨rfl,?_⟩
     simp only [Group.members,List.mem_singleton,forall_eq]
     exact ready
   · have h : (children d).isEmpty = false := Bool.eq_false_iff.mpr ready
@@ -107,10 +108,11 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
     split at done <;> try contradiction
     obtain ⟨_,_,done⟩ := bind_ok done
     obtain ⟨worker,hdr,done⟩ := bind_ok done
-    have marked : NoChildren worker := by
+    have marked : worker.params = d.params ∧ NoChildren worker := by
       split at hdr
-      · exact (regular_args (generated (of_mapError hdr))).mpr (by rfl)
-      · cases hdr; rfl
+      · obtain ⟨args,ps⟩ := generated (of_mapError hdr)
+        exact ⟨ps,(regular_args args).mpr (by rfl)⟩
+      · cases hdr; exact ⟨rfl,rfl⟩
     obtain ⟨windows,_,done⟩ := bind_ok done
     split at done
     · cases done
@@ -119,9 +121,20 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
     · split at done <;> cases done
       all_goals
         simp only [Group.members,List.forall_mem_cons]
-        refine ⟨marked,by rfl,?_⟩
+        refine ⟨marked.1,marked.2,by rfl,?_⟩
         first | refine ⟨by rfl,?_⟩ | skip
         exact optional _ _ _ (by rfl) (by rfl)
+
+/-- A worker replacing an authored entry takes the same type parameters. -/
+theorem worker_params (run : lowerProc records scope ids edits n pairs bound d = .ok group) :
+    group.worker.params = d.params := (group_all run).1
+
+theorem optionalHead {P : Proc → Prop} (flag : Bool) (op : Proc) (ops : List Proc)
+    (head : P op) (rest : ∀ d ∈ ops, P d) :
+    ∀ d ∈ (if flag then op :: ops else ops), P d := by
+  split
+  · exact List.forall_mem_cons.mpr ⟨head,rest⟩
+  · exact rest
 
 private theorem retagged (ops : List Proc) (ns : String) (h : ∀ d ∈ ops, NoChildren d) :
     ∀ d ∈ (if ns.isEmpty then ops else ops.map fun q =>
@@ -154,14 +167,14 @@ theorem lower_noChildren (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
       intro d inside
       obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp inside
       obtain ⟨_,_,made⟩ := mapM_produced run mem
-      exact group_all made d hit
+      exact (group_all made).2 d hit
     have edited : ∀ d ∈ edits.map Prod.fst, NoChildren d := by
       intro d inside
       obtain ⟨pair,mem,rfl⟩ := List.mem_map.mp inside
       exact edit_all added pair mem
     cases done
     rw [List.forall_mem_append]
-    refine ⟨retagged _ _ ?_,workers⟩
+    refine ⟨optionalHead _ _ _ (by rfl) (retagged _ _ ?_),workers⟩
     simp only [List.forall_mem_cons,List.forall_mem_append]
     refine ⟨by rfl,?_,edited⟩
     split

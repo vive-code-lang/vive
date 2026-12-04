@@ -114,7 +114,7 @@ private theorem distinct_subset {f : α → β} {all selected : List α}
 
 namespace Admission
 
-private theorem expanded (h : lowerSlices mode p [] {} memo = .ok (q,ws,some src,edits)) :
+theorem lowerSlices_expanded (h : lowerSlices mode p [] {} memo = .ok (q,ws,some src,edits)) :
     ExclusiveSlices.lower p [] [] ((memo.map (·.package)).getD "") = .ok (q,ws,some src,edits) := by
   cases mode
   · exact h
@@ -146,7 +146,7 @@ theorem bound_methodNames (done : bindBodies p concrete {} memo = .ok bound) :
     exact ⟨known,known⟩
   | some authored =>
     obtain ⟨methods,converted,done⟩ := bind_ok done
-    obtain ⟨orig,known,sub⟩ := ExclusiveSlices.lower_names (expanded lowered) lex
+    obtain ⟨orig,known,sub⟩ := ExclusiveSlices.lower_names (lowerSlices_expanded lowered) lex
     have unique := Methods.link_unique linked known.unique empty
     have within := Methods.link_names linked orig
     have renamed := ExclusiveSlices.Authored.linkMethods_keys converted

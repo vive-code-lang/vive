@@ -159,10 +159,15 @@ theorem term_written (e : Expr) : (term e).term = e := by
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
 
-private theorem index_coordinates (hit : PlacePath.parse e = some path) :
-    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+private theorem index_term (hit : PlacePath.parse e = some path) :
+    term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) := by
   rw [term.eq_def]
   cases e <;> first | rfl | contradiction
+
+private theorem index_coordinates (hit : PlacePath.parse e = some path) :
+    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+  rw [index_term hit]
+  rfl
 
 /-- Nested reads and writes take their coordinates in the original
     lexical order, before deciding which required a saved value. -/
@@ -179,6 +184,86 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
     rw [index_coordinates seen]
     simp [PlacePath.coordinates,ih seen,term_written]
   | case4 => simp [PlacePath.parse] at hit
+
+def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).tail.any mayWrite
+
+/-- A direct typed index and a subscript whose inner computation may
+    edit an enclosing element both record the original expression
+    and result. The second form requests a snapshot of its parent. -/
+theorem cell_recorded (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
+    (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
+    (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
+    (use : path.coordinates.isEmpty || path.later i)
+    (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
+    CapturedLookup (.index parent site i) (!path.coordinates.isEmpty) dst out := by
+  have hit : PlacePath.parse (.index parent site i) = some (.index path site i []) := by simp [PlacePath.parse,parsed]
+  obtain ⟨len,step,last,fields⟩ := selected_fields hit typed
+  have simple : singleIndex p step = path.coordinates.isEmpty := by
+    simp only [singleIndex,len,fields,List.reverse_nil,List.map_nil,List.isEmpty_nil,Bool.and_true]
+    cases path.coordinates <;> simp
+  have order : snapshotNeeded ((term parent).coordinates.push (term i).toInput) = path.later i := by
+    have keys := path_coordinates hit
+    rw [index_coordinates parsed] at keys
+    change _ = path.coordinates ++ [i] at keys
+    unfold snapshotNeeded PlacePath.later
+    rw [←keys]
+    generalize ((term parent).coordinates.push (term i).toInput).toList = xs
+    cases xs <;> simp [List.any_map,Function.comp_def]
+  rw [←simple,←order] at use
+  unfold value at ran
+  rw [index_term parsed] at ran
+  have taken := selection_recorded _ _ host typed last use ran
+  simpa only [term_written,Expr.site,simple] using taken
+
+theorem inner_snapshot (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
+    (indexed : path.coordinates ≠ []) (effectful : mayWrite i)
+    (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
+    (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
+    (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
+    CapturedLookup (.index parent site i) true dst out := by
+  have use : path.later i := by
+    unfold PlacePath.later
+    cases xs : path.coordinates with
+    | nil => contradiction
+    | cons => simp [effectful]
+  have chosen := cell_recorded parent i path parsed host typed (by simp [use]) ran
+  cases h : path.coordinates with
+  | nil => contradiction
+  | cons => simpa [h] using chosen
+
+def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
+  let target := requested origin.target
+  match parsed : PlacePath.parse target with
+  | some (.index base site_ x fields) =>
+    let path := PlacePath.index base site_ x fields
+    let some p ← path.resolve | return false
+    let source := ResidentSource.mk origin path (by simp [path,PlacePath.coordinates]) parsed
+    let store := Indexed.Inputs.mk source (term origin.value).toInput (term_written origin.value)
+      (term target).coordinates.toList (path_coordinates parsed)
+    replaceCell site p store
+    return true
+  | _ => return false
+
+/-- The typed indexed assignment is recorded with the exact parser
+    and source phrase that produced it. -/
+theorem indexed_recorded {origin : WrittenStore} (parsed : PlacePath.parse (requested origin.target) = some (.index base at_ x fields))
+    (selected : ((PlacePath.resolve (.index base at_ x fields)).run ctx).run before = .ok (some place,state))
+    (wrote : ((replaceCell? site origin).run ctx).run before = .ok (ok,done)) :
+    ok = true ∧ ∃ store ∈ done.program.stores.toList, store.toWrittenStore = origin := by
+  unfold replaceCell? at wrote
+  dsimp only at wrote
+  split at wrote
+  · rename_i b site_ c fs h
+    simp only [parsed,Option.some.injEq,PlacePath.index.injEq] at h
+    obtain ⟨rfl,rfl,rfl,rfl⟩ := h
+    obtain ⟨⟨_,_⟩,hit,next⟩ := Core.Result.bind_ok wrote
+    cases Except.ok.inj (selected.symm.trans hit)
+    obtain ⟨⟨⟨⟩,t⟩,act,eq⟩ := Core.Result.bind_ok next
+    cases eq
+    obtain ⟨store,mem,original⟩ := replaceCell_recorded act
+    exact ⟨rfl,store,mem,congrArg ResidentSource.toWrittenStore original⟩
+  · rename_i excluded
+    exact (excluded _ _ _ _ parsed).elim
 
 theorem branch_recorded (e : Expr) (route : Route)
     (ok : ((branch e route).run ctx).run initial_ = .ok (value_,done)) :

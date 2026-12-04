@@ -12,7 +12,7 @@ open Vive.C.Mapped.Body (Cells Space Point Block)
 open Vive.C.Mapped.Owners (Flavor Buffer Data Ledger Allocator)
 open ABI.Mapped.Bodies (Holds Rep)
 
-private theorem view (xs : Array UInt64) (i : Nat) (hit : xs[i]? = some v) : xs.toSubarray[i]? = some v := by
+theorem view (xs : Array UInt64) (i : Nat) (hit : xs[i]? = some v) : xs.toSubarray[i]? = some v := by
   obtain ⟨valid,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
   have bound : i < xs.toSubarray.size := by simpa [Array.toSubarray,Subarray.size] using valid
   rw [getElem?_pos xs.toSubarray i bound]
@@ -56,12 +56,13 @@ theorem load (site : w.proc.code[pc]? = some (.step (.load dst d (.lit i)) y n))
     (Holds.restrict (Holds.overwrite c.held room_ (.word (n := v))) next.2) rfl c.paired
     (c.balance.atNext flow_.1) (by rw [flow_.2]; trivial)
 
-private theorem removed (dst : Nat) : Holds schema space mem (erase (w.row pc) dst)
+omit c in
+theorem removed (held : Holds schema space mem row cells slots) (dst : Nat) : Holds schema space mem (erase row dst)
     (Vive.C.Mapped.Owners.put cells dst .empty) (slots.set! dst none) := by
   intro i ty has
   have neq : i ≠ dst := bne_iff_ne.mp (List.mem_filter.mp has).2
   rw [Vive.C.Mapped.Owners.put,Body.put,if_neg (by simpa using neq)]
-  exact Holds.lost c.held none has
+  exact Holds.lost held none has
 
 theorem drop (site : w.proc.code[pc]? = some (.step (.drop d) y n))
     (fetch : w.worker.fetch (Vive.C.label pc) = some (.owner (.drop d (Vive.C.label y))))
@@ -80,7 +81,7 @@ theorem drop (site : w.proc.code[pc]? = some (.step (.drop d) y n))
     simp [Vive.C.Mapped.Owners.Operation.execute,fetched src,Vive.C.Mapped.Owners.Helpers.specified,book]
   rw [←rep.physical] at was
   exact advance (dst := y) c site raw rfl physical next.1 (by simp)
-    (transport (Holds.restrict (removed c d) next.2) kept) kept
+    (transport (Holds.restrict (removed c.held d) next.2) kept) kept
     (released c.paired (rep.physical.trans rep.logical.symm)) (c.balance.freed was) (by rw [clear]; trivial)
 
 end ViveProofs.ABI.Mapped.Owners

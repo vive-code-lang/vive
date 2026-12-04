@@ -13,7 +13,7 @@ variable {p : Checked} {q : CheckedProc} {w : Code}
     and each live source value agree. -/
 def Outcome (p : Checked) (q : CheckedProc) (policy : RunPolicy) (w : Code) (base : Bases)
     (result : Nat → Result (Reference.Machine.Stop × Memory)) : Status → Prop
-  | .undefined => False
+  | .undefined | .fault .. => False
   | .running f => ∃ pc s m, f.label = C.label pc ∧ f.heap = m.regions ∧
       Match (scope q p.records w) base m s f.slots ∧
       ∀ more, result more = Reference.Machine.exec p policy more ⟨q,pc,s⟩ [] m
@@ -84,7 +84,7 @@ theorem Outcome.defined (ok : Outcome p q policy w base result c) : c ≠ .undef
 theorem Outcome.finished (ok : Outcome p q policy w base result c) (done : result 0 = .ok (.returned flag s,m)) :
     ∃ values, c = .returned flag values m.regions ∧ Match (scope q p.records w) base m s values := by
   cases c with
-  | undefined => contradiction
+  | undefined | fault => contradiction
   | running f =>
     obtain ⟨_,_,_,_,_,_,more⟩ := ok
     rw [more 0] at done

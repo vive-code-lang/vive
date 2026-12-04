@@ -104,8 +104,8 @@ private theorem unary_action_generates (t : Token) (a : Expr) :
     have rule := demand_then_note (negationKind a) t.toSite ready hi id _ (fun _ => rfl) scope
     exact rule.congr (by simp [unaryRule, h])
 
-theorem unary_generates (inner : Generates (expression a) spec) (t : Token) :
-    Generates (expression (.unary t a)) (spec.unary (unaryRule t a)) := by
+theorem unary_generates {basis : Basis γ} (inner : Generates (expression a) spec basis) (t : Token) :
+    Generates (expression (.unary t a)) (spec.unary (unaryRule t a)) basis := by
   rw [unary_equation]
   exact inner.unary (unary_action_generates t a)
 

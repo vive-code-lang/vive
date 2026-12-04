@@ -13,6 +13,10 @@ open scoped ViveProofs.Scheduling.Scope.Usage
   unfold viewArgument
   preserve
 
+@[usage_steps] theorem checkValue_still (arg required mode) : Still (checkValue arg required mode) keep := by
+  unfold checkValue
+  preserve
+
 @[usage_steps] theorem slot_still (v ty) : Still (slot @fresh v ty) keep := by
   unfold slot
   preserve

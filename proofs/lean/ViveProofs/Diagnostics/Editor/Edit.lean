@@ -29,7 +29,7 @@ namespace Proposal
 variable (p : Proposal s params)
 
 def doc := p.file.index.doc
-def proposed := (Lean.Server.applyDocumentChange p.doc.map (.rangeChange p.range p.text)).source
+def proposed := (Document.applyChange p.doc.map (.rangeChange p.range p.text)).source
 def overlay := s.texts.insert p.doc.path p.proposed
 def refresh := s.project.mapM (·.refresh p.overlay (some p.doc.path))
 def inspect (project : Option Project) := validate (Document.parse p.doc.path p.proposed) p.overlay {s with project}

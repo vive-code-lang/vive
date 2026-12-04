@@ -38,13 +38,16 @@ structure Preview (r : Request) (input graph : Checked) (root : String) where
   product : C.Export
   checked : (r.withGrants names).emit input root = .ok product
 
+def preview (r : Request) (input graph : Checked) (root : String) (needs : required graph = .ok names) :
+    Result (Preview r input graph root) :=
+  match hit : (r.withGrants names).emit input root with
+  | .error why => .error why
+  | .ok product => .ok ⟨names,needs,product,hit⟩
+
 def inspect (r : Request) (input graph : Checked) (root : String) : Result (Preview r input graph root) :=
   match h : required graph with
   | .error why => .error why
-  | .ok names =>
-    match hit : (r.withGrants names).emit input root with
-    | .error why => .error why
-    | .ok product => .ok ⟨names,h,product,hit⟩
+  | .ok _ => preview r input graph root h
 
 end Authority
 end Vive.Compiler.Rendered

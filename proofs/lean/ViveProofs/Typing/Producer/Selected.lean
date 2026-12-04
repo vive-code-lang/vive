@@ -11,9 +11,9 @@ open Vive.Core Vive.Core.Typing
 
 theorem WorkerSource.recognized (origin : WorkerSource graph b) (form : Inspectable graph b plan) :
     Recognized (env graph b.decl plan) b := by
-  obtain ⟨p,a,made,old,body_,same,both⟩ := origin
+  obtain ⟨p,a,made,old,body_,same,portable,both⟩ := origin
   have context := both plan
-  have real := context.inspectable same.symm form
+  have real := context.inspectable same.symm (portable plan) form
   have back := context.symm
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code

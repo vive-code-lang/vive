@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Prefixes
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Inert
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Custody
 import ViveProofs.Ownership.Divergence
 
 /-!
@@ -115,6 +116,47 @@ keeps the current call pending and follows its selected helper.
 of responses and descents in the selected graph.
 `Exact.Certificate.located` provides the reached physical frame and
 a `Provider.Prefix` from the actual invocation.
+
+`Exact.Certificate.interruptions` supplies a full account of
+faults and blocked requests. Its `origin_iff` identifies the
+prepared request, operands and previous public responses at each
+depth. Its `blocked_iff` equates a lexical interruption with a
+reached `Provider.Prefix` admitting no step with the same memory
+and host state. A text comparison needs both byte regions and an
+indexed exchange needs the prescribed operands. A native request
+needs a reply at its particular inputs. An opaque local worker
+can supply a blocked execution or an explicit Core fault.
+
+At an explicit fault, `fault_iff` gives the same diagnostic and
+host state. `unwind_iff` locates its origin in the opaque worker
+with its own fault execution and memory. Replaying the lexical
+events identifies each pending caller, its prior replies and the
+operands passed to its callee. `Interruption.Unwind.paired` gives
+the corresponding held frames, innermost first. `Handoff.left`
+gives the value of every saved slot after the transferred operands
+have left. The final memory applies `ParallelReturn.unwind` to
+these frames in that order, starting from the supplier’s memory.
+`Exact.InertCallers` checks the slots left in each caller at a
+potentially faulting call. When these slots are inert,
+`Exact.Certificate.fault_iff` equates the physical fault and
+its entire final memory with the lexical request followed by
+its supplier’s fault. `Provider.Execution.fault_potential`
+justifies limiting the check to the inferred fault set.
+
+For suspended callers holding resources, `Exact.Custody.reserves`
+computes the quantity at each owner identity, host handle and
+storage capacity. Each caller starts with its original inputs
+and allocator state. At the pending call, earlier receipts and
+the transferred arguments leave precisely the reserved amounts.
+`Exact.Certificate.receipts_iff` checks this account against the
+actual inventories in caller order. It assumes ordinary frame
+storage, enough capacity for the supplied inputs and native
+replies accounting for the assets they receive. When each caller
+holds at most one distinct ID of each kind, `Custody.exact_iff`
+also identifies the order of all receipts. In the nested lease
+case in `checks/LexicalOwned.lean`, the inner invocation holds
+owner 1 and its caller holds owner 0. The provider’s explicit
+fault records their release in the order `[1,0]`.
 
 `ViveProofs.Ownership.Divergence.lexical_iff` equates lexical
 may-divergence with the existence of an infinite serial Reference

@@ -21,7 +21,7 @@ You choose the license for your own program. If compilation embeds portions of V
 | `vive-compiler` Python wheel | The wheel’s `.dist-info/licenses/` directory contains Vive’s `LICENSE` and `NOTICE` and Lean’s `lean/LICENSE` and `lean/LICENSES`. [Wheel builder](../python/backend.py) |
 | C sources from `python -m vive.stage` | The output directory contains Vive’s `LICENSE` and `NOTICE` beside `sources.cmake`. Carry them with the staged runtime and add the terms for the modules you export. [Python integration](../python/README.md) |
 
-For example, the AV1 header reader declares `LGPL-2.1-or-later`. Its benchmark copied the FFmpeg license alongside the SDK and counted both sets of notices in the installed size. [Source](../surface/tests/algorithms/av1-sized-header/source.vive) · [FFmpeg license](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1) · [Installation record](../benchmarks/results/2026-11-15-surface-native-groups-lto/README.md)
+For example, the AV1 header reader declares `LGPL-2.1-or-later`. Its benchmark copied the FFmpeg license alongside the SDK and counted both sets of notices in the installed size. [Source](../surface/tests/algorithms/av1-sized-header/source.vive) · [FFmpeg license](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1) · [Installation record](../benchmarks/results/2026-11-15-surface-native-groups-lto/README.md)
 
 ## Bundled fonts
 
@@ -29,7 +29,7 @@ Keep each font’s copyright notice and **SIL Open Font License 1.1** with the f
 
 ## Retained upstream research material
 
-**FFmpeg.** Read the file header and any adjacent `NOTICE` for each provider in your build. For example, the AES implementation carries `LGPL-2.1-or-later` and the H.264 DCT scoring function from FFmpeg’s `CONFIG_GPL` section carries `GPL-2.0-or-later`. The integration guide explains the license selection for the G.711 build. [AES notice](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/avutil/aes/NOTICE) · [DCT source](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/me_cmp/encoder_gpl.vive) · [G.711 integration](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/upstream/README.md)
+**vivempeg.** The standalone media project distributes original code under Apache 2.0 with the LLVM exception. The historical compiler fixtures carry their individual notices. [Project notice](https://github.com/vive-code-lang/vivempeg/blob/main/NOTICE)
 
 **DefraDB.** The Rust query substitution patch retains source from `sourcenetwork/defradb.rs` at `76e33a06a85d4e5108a59f2aac92070df70e51de`. The workspace manifest and README declare `Apache-2.0 OR MIT`, and the query crate inherits the workspace license. Vive retains three license documents from the same revision. Confirm which terms cover the files you plan to reuse because their scope is unresolved in the retained records. [Query patch](../core/bench/defradb-ordering/integration/query-substitution.patch) · [Provenance](third-party/defradb-rust-76e33a06/provenance.json)
 

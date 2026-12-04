@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Owners.Model
+import Vive.C.Copying.Model
 import Vive.C.Scalar.Header
 
 /-! Stages of the C owner helpers. The size check and optional
@@ -26,11 +27,22 @@ structure Acquire where
   length : Expr
   deriving Repr, DecidableEq
 
+structure Supply where
+  nonempty : Expr
+  tooLarge : Expr
+  bytes : Expr
+  failed : Expr
+  length : Expr
+  deriving Repr, DecidableEq
+
 inductive Action where
   | receipt | free | clearPointer | clearLength
   deriving Repr, DecidableEq
 
 structure Library where
+  index : Expr
+  supply : Supply
+  copying : Copying.Library
   acquire : Acquire
   zeroed : Bool
   overwrite : Bool
@@ -65,11 +77,30 @@ def publish (l : Ledger) (kind : Flavor) (len : Nat) (data : Option Buffer) : Op
 def Acquire.run (a : Acquire) (alloc : Allocator) (l : Ledger) (kind : Flavor) (overwrite : Bool) (n : UInt64) :
     Option Outcome := do
   let get := input n overwrite false
-  if ← flag get a.tooLarge then return (none,l)
+  if ← flag get a.tooLarge then return (none,oversize l)
   let (data,book) ← a.perform alloc l get
   let get := input n overwrite data.isSome
   if ← flag get a.failed then return (none,book)
   publish book kind (← unsigned get a.length) data
+
+def inputs (n : UInt64) (present : Bool) : Lookup :=
+  Scalar.Header.environment [("count",⟨.u64,n.toNat⟩),("data",Scalar.truth present)]
+
+def Supply.run (h : Supply) (copying : Copying.Library) (alloc : Allocator) (l : Ledger)
+    (n : UInt64) (xs : Array UInt64) : Option Outcome := do
+  let get := inputs n false
+  if !(← flag get h.nonempty) then publish l .overwrite (← unsigned get h.length) none
+  else
+    if ← flag get h.tooLarge then return (none,oversize l)
+    let bytes ← unsigned get h.bytes
+    guard (bytes = n.toNat*8)
+    let (ok,book) := ask alloc l .copy n.toNat
+    let get := inputs n ok
+    if ← flag get h.failed then return (none,book)
+    guard ok
+    guard (n.toNat ≤ xs.size)
+    let data := copying.words (2^64-1) (xs.extract 0 n.toNat)
+    publish book .overwrite (← unsigned get h.length) (some ⟨some book.created,data⟩)
 
 structure Descriptor where
   pointer : Option Nat
@@ -96,6 +127,6 @@ def Library.select (l : Library) : Flavor → Bool
   | .overwrite => l.overwrite
 
 def Library.link (l : Library) : Helpers :=
-  ⟨fun alloc book kind n => l.acquire.run alloc book kind (l.select kind) n,drop l.release⟩
+  ⟨fun alloc book kind n => l.acquire.run alloc book kind (l.select kind) n,l.supply.run l.copying,drop l.release⟩
 
 end Vive.C.Mapped.Owners.Runtime

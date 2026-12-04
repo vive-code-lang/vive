@@ -12,6 +12,8 @@ inductive Tail where
 /-- Data slots use the types in the checked IR. A worker also takes bank
     addresses when it or a callee can observe allocation identity or saved words. -/
 structure Frames where
+  reportBanks : Bool := false
+  arms : Std.HashSet String := {}
   banks : Std.HashSet String := {}
   runtime : Bool := false
   channel : Bool := false
@@ -24,11 +26,19 @@ structure Frames where
 
 def Frames.banked (frames : Frames) (name : String) := frames.banks.contains name
 
-def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true) : Frames := Id.run do
+/-- Count the private identities an arm receives at its launch. -/
+def Frames.forkLocals (frames : Frames) (name : String) : Nat :=
+  if frames.reportBanks then frames.privateBanks.getD name 0 else 0
+
+def Frames.reserves (frames : Frames) (name : String) : Bool :=
+  frames.arms.contains name && frames.forkLocals name != 0
+
+def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true)
+    (reportBanks := false) : Frames := Id.run do
   let graph := optimized.graph
   let saves := !freshBanks || graph.procs.any fun p => p.code.any fun i => i matches .step (.bank (.save ..)) ..
   let procedures := graph.proceduresByName
-  let mut frames : Frames := {saved := optimized.saved, silent := optimized.silent}
+  let mut frames : Frames := {reportBanks, saved := optimized.saved, silent := optimized.silent}
   let mut callers : Std.HashMap String (List String) := {}
   for p in graph.procs do
     let arity := p.decl.args.length
@@ -40,12 +50,22 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
       if let .step op _ _ := ins then
         if let .call name .. := op then
           callers := callers.alter name fun xs => some (p.decl.name :: xs.getD [])
-        let needsBank := BankEffects.needsBank arity observe saves op
+        let needsBank := BankEffects.needsBank arity (observe || reportBanks) saves op
         if op matches .protocol (.recvWord ..) | .protocol (.sendWord ..) | .protocol (.channel _) then
           frames := {frames with channel := true}
         if needsBank then frames := {frames with banks := frames.banks.insert p.decl.name}
         let callsRuntime := op matches .bank (.copy ..) | .bank (.views ..) | .choice | .protocol _
         if needsBank || callsRuntime then frames := {frames with runtime := true}
+  -- Each reached activation contributes its locals to the service's bank
+  -- sequence. An earlier helper can affect a later allocation's identity
+  -- even when the helper itself never allocates.
+  if reportBanks && !frames.banks.isEmpty then
+    for p in graph.procs do
+      unless p.decl.locals.isEmpty do
+        frames := {frames with banks := frames.banks.insert p.decl.name}
+      for pc in Parallel.gates p do
+        if let .ok s := Parallel.site p pc then
+          frames := {frames with arms := (frames.arms.insert s.left.name).insert s.right.name}
   let mut pending := frames.banks.toList
   for _ in [:graph.procs.length] do
     let name :: rest := pending | break

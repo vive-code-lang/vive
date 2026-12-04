@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC.Flow
-import ViveProofs.Renderer.Floating.Objects
+import ViveProofs.Renderer.Floating.Flow.Initial
 import ViveProofs.Renderer.Words.Narrow
 
 /-!
@@ -18,52 +18,50 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference
 open Vive.C.Floating (Worker Fragment Platform)
 open Vive.C.Scalar (Variable Address Store)
-open Native.FloatingC.Workers (layout Signature)
+open Native.FloatingC.Flow (Places homes)
 open Native.ScalarC.Workers (Formula)
 open Arithmetic.Floating (read_word_iff)
 open Renderer.Workers (WordVal)
 
-variable {w : Worker} {addr : Address} {store : Store} {slots : Slots} {form : Formula}
+variable {w : Worker} {vs : Places} {addr : Address} {store : Store} {slots : Slots} {form : Formula}
 
-theorem size (sig : Signature q w) : w.vars.length = q.decl.slots.length := by
-  have params := congrArg List.length sig.1
-  have locals := congrArg List.length sig.2
-  simp only [List.length_map] at params locals
-  simp [Vive.C.Scalar.Worker.vars, Proc.slots, params, locals]
-
-theorem arg {arg : Arg} (obj : Objects w addr store slots) (actual : (layout w).arg arg = some e)
+theorem arg {arg : Arg} (obj : Space vs addr store slots) (actual : (homes vs).arg arg = some e)
     (read : readArg slots arg = .ok v) : WordVal (lookup addr store) e v := by
-  obtain ⟨_, emitted, val⟩ := obj.values.word ((read_word_iff ..).mp read)
+  obtain ⟨_, emitted, val⟩ := obj.word ((read_word_iff ..).mp read) (by
+    rintro i rfl
+    cases hit : vs i
+    · simp [ScalarC.Homes.arg,homes,hit] at actual
+    · rfl)
   cases Option.some.inj (emitted.symm.trans actual)
   exact val
 
-theorem exactWord {get : Vive.C.Scalar.Lookup} (ops : Words.OperandValues (layout w) get slots form)
-    (expression : FloatingC.Flow.Exact w form e) (value : Words.value slots form = .ok n) :
+theorem exactWord {get : Vive.C.Scalar.Lookup} (ops : Words.OperandValues (homes vs) get slots form)
+    (expression : FloatingC.Flow.Exact vs form e) (value : Words.value slots form = .ok n) :
     ∃ t, Eval get e t n.toNat := by
   rcases expression with wide | blend | mask
   · exact Words.formula_eval_of ops wide value
   · exact ⟨.u64,Words.blend_eval_of ops blend value⟩
   · exact ⟨.u32,Words.Narrow.mask_eval_of (fun a h _ _ hit val => ⟨.u64,ops a h hit val⟩) mask value⟩
 
-theorem assign (obj : Objects w addr store slots) (inside : dst < slots.size) (place : w.vars[dst]? = some var)
-    (type_ : var.ty = .u64) (expression : FloatingC.Flow.Exact w form e) (value : Words.value slots form = .ok n)
+theorem assign (obj : Space vs addr store slots) (apart : Separate (homes vs) addr dst) (place : vs dst = some var)
+    (type_ : var.ty = .u64) (expression : FloatingC.Flow.Exact vs form e) (value : Words.value slots form = .ok n)
     (site : w.fetch label = some (FloatingC.Flow.assignment var e next)) :
     ∃ after, w.step host addr ⟨label, store⟩ = .running ⟨Vive.C.label next, after⟩ ∧
-      Objects w addr after (slots.set! dst (some (.word n))) := by
-  obtain ⟨cell, exists_, kind, writable⟩ := obj.allocated dst var place
-  have ops : Words.OperandValues (layout w) (lookup addr store) slots form := fun _ _ {_ _} => arg obj
+      Space vs addr after (slots.set! dst (some (.word n))) := by
+  obtain ⟨cell, exists_, kind, writable⟩ := obj.allocated place
+  have ops : Words.OperandValues (homes vs) (lookup addr store) slots form := fun _ _ {_ _} => arg obj
   obtain ⟨t, eval⟩ := exactWord ops expression value
   let f : Fragment := ⟨none, var.place, .integer e, Vive.C.label next⟩
   have computed : Performs host (lookup addr store) f.rhs f.branch "" .u64 (some (.word n)) :=
     .assign rfl eval rfl
   have ran := Performs.exec computed exists_ (kind.trans type_) writable
-  refine ⟨install addr store var.place (some (.word n)), ?_, obj.install place inside type_ rfl⟩
+  refine ⟨install addr store var.place (some (.word n)), ?_, obj.install apart place type_ rfl⟩
   change w.fetch label = some (.transfer f) at site
   simp only [Worker.step, site, ran]
   rfl
 
-theorem test (obj : Objects w addr store slots)
-    (lhs : (layout w).arg x = some a) (rhs : (layout w).arg y = some b)
+theorem test (obj : Space vs addr store slots)
+    (lhs : (homes vs).arg x = some a) (rhs : (homes vs).arg y = some b)
     (left : readArg slots x = .ok u) (right : readArg slots y = .ok v)
     (site : w.fetch label = some (FloatingC.Flow.branch cmp a b yes no)) :
     w.step host addr ⟨label, store⟩ = .running ⟨Vive.C.label (if cmp.eval u v then yes else no), store⟩ := by

@@ -93,23 +93,66 @@ private def residents (site : Site) (p : Selected) (out : String) (coordinates :
   resident site view out steps
   effect site "drop" [view]
 
+private def content (step : Subscript) : Indexed.Cells.Kind :=
+  match step.kind,step.element with
+  | "view", _ => .view
+  | "slice", "bytes" => .descriptor
+  | _, _ => .resident
+
+private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Input) (first row out : String)
+    (snapshot borrowed : Bool) : Read {q : Indexed.Cells.Query // q.expr = .index base site pos.term ∧ q.snapshot = snapshot} := do
+  let before ← checkpoint pos.term.site
+  let state ← get
+  let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
+  let index ← pos.word
+  let ready ← checkpoint pos.term.site
+  cell site step row index out borrowed
+  if snapshot then effect site "clear" [row]
+  let coord := Windows.Coordinate.mk pos.term scope index index before ready ready
+  let query := Indexed.Cells.Query.mk base site coord (content step) first row out snapshot
+  return ⟨query,rfl,rfl⟩
+
+private def readCell (step : Subscript) (site : Site) (base : Expr) (pos : Input) (first row out : String)
+    (snapshot borrowed : Bool) : Read String := do
+  let q ← cellQuery step site base pos first row out snapshot borrowed
+  modify fun s => {s with program := {s.program with lookups := s.program.lookups.push q.val}}
+  return q.val.output
+
+private theorem readCell_recorded (pos : Input)
+    (read_ : ((readCell step site base pos first row out snapshot borrowed).run ctx).run s = .ok (dst,done)) :
+    ∃ q ∈ done.program.lookups.toList, q.expr = .index base site pos.term ∧ q.snapshot = snapshot ∧ q.output = dst := by
+  obtain ⟨⟨q,st⟩,_,eq⟩ := Core.Result.bind_ok read_
+  cases eq
+  exact ⟨q.val,by simp,q.property.1,q.property.2,rfl⟩
+
+private def singleCell (step : Subscript) (site : Site) (base : Term) (pos : Input)
+    (target : Option String) (ty : String) : Read String := do
+  let first ← checkpoint base.term.site
+  let (root,fields) ← address base.term
+  let place ← if fields.isEmpty then pure root else borrow site base.term none
+  let out ← result target ty
+  readCell step site base.term pos first place out false (!fields.isEmpty)
+
+private def snapshotCell (step : Subscript) (site : Site) (base : Term) (pos : Input) (out : String) : Read String := do
+  let first ← checkpoint base.term.site
+  let row ← base.toInput.word
+  readCell step site base.term pos first row out true false
+
+def snapshotNeeded (coordinates : Array Input) := coordinates.toList.tail.any (mayWrite ·.term)
+
+def singleIndex (p : Selected) (step : Subscript) := p.steps.size == 1 && step.fields.isEmpty
+
 private def selectedRead (site : Site) (p : Selected) (base : Term)
     (index : Option Input) (coordinates : Array Input) (target : Option String) : Read String := do
   let some step := p.steps.back? | throw "missing subscript"
-  if p.steps.size == 1 && step.fields.isEmpty then
+  if singleIndex p step then
     let some pos := index | throw "missing coordinate"
-    let (root,fields) ← address base.term
-    let place ← if fields.isEmpty then pure root else borrow site base.term none
-    let out ← result target p.ty
-    cell site step place (← pos.word) out (!fields.isEmpty)
-    return out
+    return ← singleCell step site base pos target p.ty
   let out ← result target p.ty
-  let late := coordinates.toList.tail.any (mayWrite ·.term)
-  if late then
-    -- Observe the enclosing value before any inner index can edit it.
-    let row ← if index.isSome then base.toInput.word else (base.element?.getD base.toInput).word
-    if let some pos := index then cell site step row (← pos.word) out
-    else effect site "read.place" ([out,row] ++ step.fields)
+  if snapshotNeeded coordinates then
+    if let some pos := index then return ← snapshotCell step site base pos out
+    let row ← (base.element?.getD base.toInput).word
+    effect site "read.place" ([out,row] ++ step.fields)
     effect site "clear" [row]
   else if p.steps[0]?.any (·.kind == "view") then
     viewPath site p.ty (.read out) p.root (p.steps.toList.zip (coordinates.toList.map Input.word))
@@ -128,15 +171,72 @@ def selection (e : Expr) (base : Term) (index : Option Input) : Term :=
   let whole := if index.isSome then none else some (base.element?.getD base.toInput)
   {scalar e (readPlace e base index coordinates) with coordinates, element? := whole}
 
-private def positions (xs : List Input) (rhs : Expr) : Read (List Surface.Frame.ScalarRead) := do
-  let mut remaining := xs.countP (mayWrite ·.term)
-  let mut reads := #[]
-  for x in xs do
-    if mayWrite x.term then remaining := remaining - 1
+def CapturedLookup (e : Expr) (snapshot : Bool) (dst : String) (s : Environment) :=
+  ∃ q ∈ s.program.lookups.toList, q.expr = e ∧ q.snapshot = snapshot ∧ q.output = dst
+
+private theorem selected_recorded (base : Term) (pos : Input) {p : Selected} (last : p.steps.back? = some step)
+    (category : singleIndex p step || snapshotNeeded coordinates)
+    (ran : ((selectedRead site p base (some pos) coordinates target).run ctx).run state = .ok (dst,out)) :
+    CapturedLookup (.index base.term site pos.term) (!singleIndex p step) dst out := by
+  unfold selectedRead at ran
+  rw [last] at ran
+  unfold singleIndex at *
+  cases h : p.steps.size == 1 && step.fields.isEmpty
+  · simp only [h,Bool.false_or] at category
+    simp only [h,Bool.false_eq_true,category,↓reduceIte,bind_pure] at ran
+    obtain ⟨⟨_,_⟩,_,tail_⟩ := Core.Result.bind_ok ran
+    obtain ⟨⟨_,_⟩,_,tail_⟩ := Core.Result.bind_ok tail_
+    obtain ⟨⟨_,_⟩,_,tail_⟩ := Core.Result.bind_ok tail_
+    exact readCell_recorded pos tail_
+  · simp only [h,↓reduceIte,bind_pure] at ran
+    obtain ⟨⟨_,_⟩,_,tail_⟩ := Core.Result.bind_ok ran
+    obtain ⟨⟨⟨_,_⟩,_⟩,_,tail_⟩ := Core.Result.bind_ok tail_
+    dsimp only at tail_
+    split at tail_
+    all_goals
+      obtain ⟨⟨_,_⟩,_,tail_⟩ := Core.Result.bind_ok tail_
+      try exact readCell_recorded pos tail_
+    obtain ⟨⟨_,_⟩,_,tail_⟩ := Core.Result.bind_ok tail_
+    exact readCell_recorded pos tail_
+
+theorem selection_recorded (base : Term) (pos : Input)
+    (host : ((hostPath? e).run ctx).run state = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
+    (last : p.steps.back? = some step)
+    (category : singleIndex p step || snapshotNeeded (base.coordinates.push pos))
+    (ran : (((selection e base (some pos)).eval target).run ctx).run state = .ok (dst,out)) :
+    CapturedLookup (.index base.term e.site pos.term) (!singleIndex p step) dst out := by
+  change ((readPlace e base (some pos) (base.coordinates.push pos) target).run ctx).run state = _ at ran
+  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
+  cases Except.ok.inj (host.symm.trans seen)
+  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
+  cases Except.ok.inj (typed.symm.trans place)
+  dsimp only at tail_
+  simp only [bind_pure] at tail_
+  exact selected_recorded base pos last category tail_
+
+structure Indexed.Inputs extends ResidentSource where
+  rhs : Input
+  source : rhs.term = value
+  terms : List Input
+  positions : terms.map Input.term = path.coordinates
+
+private abbrev Pairing := Surface.Frame.ScalarRead × Windows.Coordinate
+
+private def positions (rhs : Expr) (remaining : Nat) : (xs : List Input) →
+    Read {ps : List Pairing // (ps.map Prod.snd).map Windows.Coordinate.expr = xs.map Input.term}
+  | [] => pure ⟨[],rfl⟩
+  | x :: xs => do
+    let count := if mayWrite x.term then remaining - 1 else remaining
+    let state ← get
+    let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
+    let first ← checkpoint x.term.site
     let index ← x.word
-    let r ← if remaining > 0 then hold x.term index true else holdBefore x.term index rhs
-    reads := reads.push r
-  return reads.toList
+    let ready ← checkpoint x.term.site
+    let r ← if count > 0 then hold x.term index true else holdBefore x.term index rhs
+    let c := Windows.Coordinate.mk x.term scope index r.saved first ready ready
+    let rest ← positions rhs count xs
+    return ⟨(r,c)::rest.val,by simp only [List.map_cons,c,rest.property]⟩
 
 /-- Replace a nested value by rebuilding its enclosing elements from
     the inside out. Each exchange occurs after its child succeeded. -/
@@ -158,9 +258,8 @@ private def exchange (site : Site) (value root : String) : List (Subscript × St
 /-- Body of a resident edit, in the lexical context of its assignment.
     Its arguments are the borrowed row, the remaining coordinates and
     the replacement. The replacement slot receives the old value. -/
-private def editor (site : Site) (origin : WrittenStore) (first : Subscript)
+private def editor (site : Site) (writing : ResidentSource) (first : Subscript)
     (tail : List Subscript) (ty : String) : Read Program := do
-  let writing ← liftM origin.resident
   let indices := writing.arguments
   let slots := writing.slots first.element ty
   let place := ".".intercalate ("row" :: first.fields)
@@ -176,33 +275,49 @@ private def editor (site : Site) (origin : WrittenStore) (first : Subscript)
   return {out.program with scopePath := from_, origin := .resident writing first.element ty}
 
 private def edit (site : Site) (first : Subscript) (tail : List Subscript) (p : Selected)
-    (coords : List Surface.Frame.ScalarRead) (value : String) (origin : Option WrittenStore) : Read Unit := do
+    (coords : List Surface.Frame.ScalarRead) (value : String) (origin : ResidentSource) : Read Unit := do
   let selectors := (first :: tail).map (fun step => ".".intercalate step.fields)
   let key := "_".intercalate ((first.element :: selectors).map Identifier.component)
   let (w,created) ← intern "exchange" key
   if created then
-    if let some src := origin then
-      let body ← editor site src first tail p.ty
-      modify fun s => {s with workers := s.workers.push (w.declaration,body)}
+    let body ← editor site origin first tail p.ty
+    modify fun s => {s with workers := s.workers.push (w.declaration,body)}
   let args ← coords.mapM fun x => do
     let dst ← temporary
     effect site "set" [dst,x.saved]
     return dst
   effect site "edit.call" ([w.target,p.root] ++ args ++ [value]) .propagate
 
-def replaceCell? (site : Site) (target : Term) (rhs : Input) (origin : Option WrittenStore := none) : Read Bool := do
-  let some p ← selected? target.term | return false
-  let coords ← positions target.coordinates.toList rhs.term
+private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
+    Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do
+  let rhs := target.rhs
+  let names := (← get).scope.names
+  let saved ← positions rhs.term (target.terms.countP (mayWrite ·.term)) target.terms
+  let coords := saved.val.map Prod.fst
+  let start ← checkpoint rhs.term.site
   let item ← temporary p.ty
   discard <| rhs.eval (some item)
+  let ready ← checkpoint rhs.term.site
   consumes coords
   let first :: tail := p.steps.toList | throw "missing indexed path"
   if first.kind == "buffer" && (!tail.isEmpty || !first.fields.isEmpty) then
-    edit site first tail p coords item origin
+    edit site first tail p coords item target.toResidentSource
   else if first.kind == "view" then
     viewPath site p.ty (.write item) p.root (p.steps.toList.zip (coords.map (pure ·.saved)))
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
   effect site "clear" [item]
-  return true
+  let store := Indexed.Store.mk target.toResidentSource names (saved.val.map Prod.snd)
+    (saved.property.trans target.positions) first.kind item start ready
+  return ⟨store,rfl⟩
+
+def replaceCell (site : Site) (place : Selected) (target : Indexed.Inputs) : Read Unit := do
+  let r ← replacement site place target
+  modify fun s => {s with program := {s.program with stores := s.program.stores.push r.val}}
+
+theorem replaceCell_recorded (h : ((replaceCell site p lhs).run ctx).run s = .ok ((),done)) :
+    ∃ store ∈ done.program.stores.toList, store.toResidentSource = lhs.toResidentSource := by
+  obtain ⟨⟨r,state⟩,_,eq⟩ := Core.Result.bind_ok h
+  cases eq
+  exact ⟨r.val,by simp,r.property⟩
 
 end Vive.Compiler.Correspondence.Framed

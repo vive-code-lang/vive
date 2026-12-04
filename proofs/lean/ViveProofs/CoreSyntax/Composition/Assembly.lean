@@ -1,0 +1,87 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Composition.Decision
+import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.Composition.Rows
+
+/-! With calls admitted, a block has the original header and ordered
+    target/member rows. After expansion, each member comes directly
+    from the physical grammar. -/
+namespace ViveProofs.CoreSyntax.Composition
+open Ebnf (Reference Segments Grouped Accepts)
+open Grammar.Rule (ref)
+open Vive.Source (Signature)
+open Grammar (Closed Sentence Rules)
+
+def SignatureForm (cg : Grammar.Rules) (args : List String) :=
+  ∃ s : Segments, s.words = args ∧ s.canonical ∧ Grouped cg (ref "storage-signature") s.groups
+
+def signatureForm (r : Reference md) (ws) : Decidable (SignatureForm r.rules ws) :=
+  letI := existsOk (Signature.parse ws)
+  decidable_of_iff _ r.methods.signature_iff
+
+def AssemblyHead (cg : Grammar.Rules) : List String → Prop
+  | "private"::"asm"::"proc"::n::args => Header.Name n ∧ SignatureForm cg args
+  | _ => False
+
+def assemblyHead (r : Reference md) (ws) : Decidable (AssemblyHead r.rules ws) := by
+  unfold AssemblyHead
+  split
+  · rename_i n args
+    letI := signatureForm r args
+    letI : Decidable (Header.Name n) := decidable_of_iff (Vive.Identifier.valid n true) (Grammar.Lexical.name_iff n true)
+    infer_instance
+  · infer_instance
+
+theorem assembly_pieces (head : AssemblyHead cg ws) :
+    ∃ n, ∃ s : Segments, ws = ["private","asm","proc",n] ++ s.words ∧ Header.Name n ∧ s.canonical ∧
+      Grouped cg (ref "storage-signature") s.groups := by
+  unfold AssemblyHead at head
+  split at head
+  · obtain ⟨n,s,e,ok,d⟩ := head
+    exact ⟨_,s,by rw [e]; rfl,n,ok,d⟩
+  · contradiction
+
+def Target (cg : Grammar.Rules) (s : String) :=
+  match words true s with
+  | "target"::ws => Accepts cg (.ref "assembly-target") ws
+  | _ => False
+
+instance : Decidable (Target cg s) := by unfold Target; split <;> infer_instance
+
+def Member (cg : Grammar.Rules) (s : String) := Accepts cg (.ref "assembly-member") (words true s)
+
+instance : Decidable (Member cg s) := inferInstanceAs (Decidable (Accepts _ _ _))
+
+def Item (sg cg : Grammar.Rules) (path s : String) :=
+  Member cg s ∨ Sentence sg "fragment-call" path s .mixed
+
+def item (c : Closed sg) (cg : Grammar.Rules) (path s : String) : Decidable (Item sg cg path s) :=
+  letI := sentence c "fragment-call" path s .mixed
+  inferInstanceAs (Decidable (_ ∨ _))
+
+def Sections (cg : Grammar.Rules) (member : String → Prop) : List String → Prop
+  | x::xs => Target cg x ∧ ∀ v ∈ xs, Target cg v ∨ member v
+  | [] => False
+
+instance [DecidablePred p] : Decidable (Sections cg p xs) :=
+  match xs with
+  | [] => .isFalse id
+  | _::_ => inferInstanceAs (Decidable (_ ∧ ∀ v ∈ _, Target cg v ∨ p v))
+
+def CoreSections (cg : Grammar.Rules) := Sections cg (Member cg)
+
+def Assembly (cg : Rules) (member : String → Prop) (hd : String) (xs : List String) :=
+  AssemblyHead cg (words false hd) ∧ Ended true xs (Sections cg member)
+
+def assembly (r : Reference md) (p : String → Prop) [DecidablePred p] (hd xs) :
+    Decidable (Assembly r.rules p hd xs) :=
+  letI := assemblyHead r (words false hd)
+  letI := ended true xs (Sections r.rules p) (fun _ => inferInstance)
+  inferInstanceAs (Decidable (_ ∧ _))
+
+def mixedAssembly (s : Closed sg) (r : Reference md) (path hd : String) (xs : List String) :
+    Decidable (Assembly r.rules (Item sg r.rules path) hd xs) :=
+  letI : DecidablePred (Item sg r.rules path) := item s r.rules path
+  assembly r _ hd xs
+
+end ViveProofs.CoreSyntax.Composition

@@ -7,10 +7,29 @@ import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Packages
 import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Resources
+import ViveProofs.Expressions.Results
+import ViveProofs.Expressions.Execution
+import ViveProofs.Expressions.Progress
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Execution.selected_iff` compares individual
+      lexical transitions with the results of the selected worker.
+      `Lexical.SmallStep.Tick` enters a callee, unfolds a loop or
+      continues a suspended expression. `SmallStep.finite` proves
+      agreement with the fuelled source evaluator at completion.
+      `SmallStep.Diverges` requires one infinite path of transitions.
+    * `Expressions.Results.Certificate.source` proves the declared
+      nominal result domain directly from the source program. The
+      lexical proof checks assignments, scopes, loop transfers,
+      propagated errors and joined values, and discharges recursive
+      callee assumptions by induction on source execution. Every
+      successful scalar lies in its signed or unsigned interval.
+      Products and tagged alternatives carry the declared fields and
+      canonical padding. `Certificate.compiled`, `Certificate.hosted`
+      and `Manifest.compiled` transfer the result through the selected
+      worker and the corresponding deployment assumptions.
     * `Expressions.Resources.source_iff` and `files_iff` cover
       ownership, grants and host records. `Text.program` interprets
       typed declarations under their original names. For calls to

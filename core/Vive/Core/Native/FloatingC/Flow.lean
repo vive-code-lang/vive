@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC
-import Vive.Core.Native.ScalarC.Words
+import Vive.Core.Native.FloatingC.Flow.Locations
+import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Typing
 
 /-!
@@ -19,7 +20,6 @@ namespace Vive.Core.Native.FloatingC.Flow
 open C.Floating (Block Worker)
 open C.Scalar (Expr Variable)
 open ScalarC.Workers (Formula compare)
-open Workers (layout Signature)
 
 def assignment (dst : Variable) (e : Expr) (yes : Nat) : Block :=
   .transfer ⟨none, dst.place, .integer e, C.label yes⟩
@@ -29,84 +29,101 @@ def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
 
 def transfer (take : Bool) (i j : Nat) : Op := if take then .move i j else .scalar j (.copy i)
 
+abbrev Full (v : Option Variable) := ∀ x ∈ v.toList, x.ty = Vive.C.Scalar.CType.u64
+
 /-- Supported expressions whose exact word value depends only on the operands. -/
-abbrev Exact (w : Worker) (f : Formula) (e : Expr) :=
-  f.targetAt (layout w) = some e ∨ f.blendAt (layout w) = some e ∨ f.mask32At (layout w) = some e
+abbrev Exact (vars : Places) (f : Formula) (e : Expr) :=
+  f.targetAt (homes vars) = some e ∨ f.blendAt (homes vars) = some e ∨ f.mask32At (homes vars) = some e
 
 /-- The expression, target variable and successors of a single
     parsed C block implement the corresponding Core instruction. -/
-inductive Rule (w : Worker) : Instr → Block → Prop where
-  | ret : Rule w (.ret ok) (.ret ok)
-  | jump : Rule w (.jump pc) (.control none (C.label pc))
-  | clear : Rule w (.step (.clear i) yes no) (.control none (C.label yes))
-  | drop (place : w.vars[i]? = some v) : Rule w (.step (.drop i) yes no) (.control none (C.label yes))
-  | copy (take : Bool) (src : w.vars[i]? = some x) (dst : w.vars[j]? = some y) (carrier : y.ty = x.ty) :
-      Rule w (.step (transfer take i j) yes no) (assignment y (.load (.outer x.place)) yes)
-  | reflexive : Rule w (.step (.cmp cmp x x) yes no) (.control none (C.label (if cmp.eval 0 0 then yes else no)))
-  | test (left : (layout w).arg x = some a) (right : (layout w).arg y = some b) :
-      Rule w (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
-  | assign {f : Formula} (target : Exact w f e)
-      (place : w.vars[dst]? = some out) (type_ : out.ty = .u64) :
-      Rule w (.step (f.source dst) yes no) (assignment out e yes)
-  | fp (floating : op.floating) (place : w.vars[dst]? = some out) (type_ : resultType op = some out.ty)
-      (same : Match (layout w) dst op (C.label yes) (C.label no) statement) :
-      Rule w (.step (.scalar dst op) yes no) (.transfer statement)
+inductive Rule (vars : Places) : Instr → Block → Prop where
+  | ret : Rule vars (.ret ok) (.ret ok)
+  | jump : Rule vars (.jump pc) (.control none (C.label pc))
+  | clear : Rule vars (.step (.clear i) yes no) (.control none (C.label yes))
+  | drop : Rule vars (.step (.drop i) yes no) (.control none (C.label yes))
+  | copy (take : Bool) (src : vars i = some x) (dst : vars j = some y) (carrier : y.ty = x.ty) :
+      Rule vars (.step (transfer take i j) yes no) (assignment y (.load (.outer x.place)) yes)
+  | reflexive : Rule vars (.step (.cmp cmp x x) yes no) (.control none (C.label (if cmp.eval 0 0 then yes else no)))
+  | test (left : (homes vars).arg x = some a) (right : (homes vars).arg y = some b) :
+      Rule vars (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
+  | ignore {f : Formula} (dead : vars dst = none) : Rule vars (.step (f.source dst) yes no) (.control none (C.label yes))
+  | assign {f : Formula} (target : Exact vars f e)
+      (place : vars dst = some out) (type_ : out.ty = .u64) :
+      Rule vars (.step (f.source dst) yes no) (assignment out e yes)
+  | div (lhs : (homes vars).arg x = some a) (rhs : (homes vars).arg y = some b)
+      (first : Full (vars q)) (second : Full (vars r)) :
+      Rule vars (.step (.divmod q r x y) yes no)
+        (.compound (ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) a b (vars q) (vars r) (C.label yes) (C.label no)))
+  | fp (named : Named vars op) (floating : op.floating) (place : vars dst = some out) (type_ : resultType op = some out.ty)
+      (same : Match (homes vars) dst op (C.label yes) (C.label no) statement) :
+      Rule vars (.step (.scalar dst op) yes no) (.transfer statement)
 
 private def assigned : Block → Option Expr
   | .transfer ⟨_,_,.integer e,_⟩ => some e
   | _ => none
 
-private def assign? (w : Worker) (f : Formula) (dst y z : Nat) (b : Block) :
-    Option (PLift (Rule w (.step (f.source dst) y z) b)) := do
+private def assign? (vars : Places) (f : Formula) (dst y z : Nat) (b : Block) :
+    Option (PLift (Rule vars (.step (f.source dst) y z) b)) := do
+  if dead : vars dst = none ∧ Block.control none (C.label y) = b then
+    return ⟨dead.2 ▸ Rule.ignore dead.1⟩
   let e ← assigned b
-  let ⟨v, place⟩ ← (w.vars[dst]?).attach
-  if same : Exact w f e ∧ v.ty = .u64 ∧ assignment v e y = b then
+  let ⟨v, place⟩ ← (vars dst).attach
+  if same : Exact vars f e ∧ v.ty = .u64 ∧ assignment v e y = b then
     return ⟨same.2.2 ▸ Rule.assign same.1 place same.2.1⟩
   else none
 
-private def copy? (w : Worker) (take : Bool) (i j y z : Nat) (b : Block) :
-    Option (PLift (Rule w (.step (transfer take i j) y z) b)) := do
-  let ⟨v, src⟩ ← (w.vars[i]?).attach
-  let ⟨u, dst⟩ ← (w.vars[j]?).attach
+private def copy? (vars : Places) (take : Bool) (i j y z : Nat) (b : Block) :
+    Option (PLift (Rule vars (.step (transfer take i j) y z) b)) := do
+  let ⟨v, src⟩ ← (vars i).attach
+  let ⟨u, dst⟩ ← (vars j).attach
   if h : u.ty = v.ty ∧ assignment u (.load (.outer v.place)) y = b then
     return ⟨h.2 ▸ Rule.copy take src dst h.1⟩
   else none
 
-def checkRule (w : Worker) (i : Instr) (b : Block) : Option (PLift (Rule w i b)) :=
+def checkRule (vars : Places) (i : Instr) (b : Block) : Option (PLift (Rule vars i b)) :=
   match i, b with
   | .ret ok, b => if h : Block.ret ok = b then some ⟨h ▸ Rule.ret⟩ else none
   | .jump pc, b => if h : Block.control none (C.label pc) = b then some ⟨h ▸ Rule.jump⟩ else none
   | .step (.clear _) y _, b => if h : Block.control none (C.label y) = b then some ⟨h ▸ Rule.clear⟩ else none
-  | .step (.drop i) y _, b => do
-    let ⟨_, place⟩ ← (w.vars[i]?).attach
-    if h : Block.control none (C.label y) = b then return ⟨h ▸ Rule.drop place⟩ else none
-  | .step (.move i j) y z, b => copy? w true i j y z b
-  | .step (.scalar j (.copy i)) y z, b => copy? w false i j y z b
+  | .step (.drop _) y _, b => do
+    if h : Block.control none (C.label y) = b then return ⟨h ▸ Rule.drop⟩ else none
+  | .step (.move i j) y z, b => copy? vars true i j y z b
+  | .step (.scalar j (.copy i)) y z, b => copy? vars false i j y z b
   | .step (.cmp op x y) a z, b => do
     if h : x = y ∧ Block.control none (C.label (if op.eval 0 0 then a else z)) = b then
       return ⟨by cases h.1; cases h.2; exact .reflexive⟩
-    let ⟨l, hl⟩ ← ((layout w).arg x).attach
-    let ⟨r, hr⟩ ← ((layout w).arg y).attach
+    let ⟨l, hl⟩ ← ((homes vars).arg x).attach
+    let ⟨r, hr⟩ ← ((homes vars).arg y).attach
     if same : branch op l r a z = b then return ⟨same ▸ Rule.test hl hr⟩ else none
-  | .step (.set dst x) y z, b => assign? w (.word x) dst y z b
-  | .step (.countZeros side dst x) y z, b => assign? w (.zeros side x) dst y z b
-  | .step (.bin op dst u v) y z, b => assign? w (.binary op u v) dst y z b
-  | .step (.select op dst u v t f) y z, b => assign? w (.select op u v t f) dst y z b
+  | .step (.set dst x) y z, b => assign? vars (.word x) dst y z b
+  | .step (.countZeros side dst x) y z, b => assign? vars (.zeros side x) dst y z b
+  | .step (.bin op dst u v) y z, b => assign? vars (.binary op u v) dst y z b
+  | .step (.divmod q r x y) yes no, b => do
+    let ⟨l, left⟩ ← ((homes vars).arg x).attach
+    let ⟨t, right⟩ ← ((homes vars).arg y).attach
+    let out := vars q
+    let mod_ := vars r
+    let block := ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) l t out mod_ (C.label yes) (C.label no)
+    if h : Full out ∧ Full mod_ ∧ Block.compound block = b then
+      return ⟨h.2.2 ▸ Rule.div left right h.1 h.2.1⟩
+    else none
+  | .step (.select op dst u v t f) y z, b => assign? vars (.select op u v t f) dst y z b
   | .step (.scalar d op) y z, .transfer s => do
-    let ⟨out, place⟩ ← (w.vars[d]?).attach
-    if h : op.floating ∧ resultType op = some out.ty ∧ Match (layout w) d op (C.label y) (C.label z) s then
-      return ⟨Rule.fp h.1 place h.2.1 h.2.2⟩
+    let ⟨out, place⟩ ← (vars d).attach
+    if h : Named vars op ∧ op.floating ∧ resultType op = some out.ty ∧ Match (homes vars) d op (C.label y) (C.label z) s then
+      return ⟨Rule.fp h.1 h.2.1 place h.2.2.1 h.2.2.2⟩
     else none
   | _, _ => none
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
-  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule w i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
+  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule (locations q w) i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
 
 private def checkPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :
     Option (PLift (Point q w pcs pc)) := do
   let ⟨i, ins⟩ ← (q.code[pc]?).attach
   let ⟨b, body⟩ ← (w.fetch (C.label pc)).attach
-  let rule ← checkRule w i b
+  let rule ← checkRule (locations q w) i b
   if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨i, b, ins, body, rule.down, h⟩ else none
 
 /-- A direct call paired with its concrete mixed C invocation. -/
@@ -150,19 +167,24 @@ private def checkPoints (q : CheckedProc) (w : Worker) (pcs : List Nat) (openCal
     let rest ← checkPoints q w pcs openCalls more
     return ⟨List.forall_mem_cons.mpr ⟨site.down, rest.down⟩⟩
 
+abbrev Shape (q : CheckedProc) (w : Worker) (calls : Bool) :=
+  Signature q w ∧ (calls = false → Workers.Signature q w)
+
 structure Body (q : CheckedProc) (w : Worker) (openCalls := false) where
   pcs : List Nat
-  signature : Signature q w
+  shape : Shape q w openCalls
   entry : w.entry = C.label 0
   starts : 0 ∈ pcs
   sites : ∀ i ∈ pcs, Site q w pcs i openCalls
+
+theorem Body.signature (h : Body q w) : Workers.Signature q w := h.shape.2 rfl
 
 theorem Body.points (h : Body q w) (i : Nat) (pc : i ∈ h.pcs) : Point q w h.pcs i :=
   (h.sites i pc).resolve_right (fun x => Bool.false_ne_true x.1)
 
 def certify (q : CheckedProc) (w : Worker) (openCalls := false) : Result (Body q w openCalls) := do
   let pcs := (← q.reachable).map Prod.snd
-  if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
+  if h : Shape q w openCalls ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     return ⟨pcs, h.1, h.2.1, h.2.2, (← checkPoints q w pcs openCalls pcs).down⟩
   else throw "unsupported mixed worker parameter, local layout or entry label"
 
@@ -182,16 +204,31 @@ abbrev Issued (p : Checked) (l : Lowering) (name : String) := Image p name (l.to
 
 abbrev Image.worker (c : Image p name symbol output openCalls) : Worker := c.definition.worker
 
+/-- All entries in a group use one validation of the common graph and local annotations. -/
+abbrev Typed (p : Checked) := (name : String) → Result { n // Typing.WellTyped p name n }
+
+def types (p : Checked) : Typed p := fun name => (Typing.certify p name).mapError (fun err => err.reason)
+
+def family (p : Checked) (root : String) : Typed p :=
+  let initial := Thunk.mk fun _ => types p root
+  fun name => do
+    let evidence ← initial.get
+    let some ⟨q,hit⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
+    if h : Typing.body q then
+      return ⟨evidence.val,{ evidence.property with entry := ⟨q,hit,h⟩ }⟩
+    else throw s!"'{name}' has no ordinary worker"
+
 def inspectImage (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
-    (rendered : output = .ok unit) (d : Workers.Definition unit symbol) (openCalls := false) :
+    (rendered : output = .ok unit) (d : Workers.Definition unit symbol) (openCalls := false)
+    (check : Typed p := types p) :
     Result (Image p name symbol output openCalls) := do
   let some ⟨q, selected⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
   let body ← certify q d.worker openCalls
-  let t ← (Typing.certify p name).mapError (fun err => err.reason)
+  let t ← check name
   return ⟨t.val, t.property, q, selected, unit, rendered, d, body⟩
 
-theorem worker_at {d : Workers.Definition unit symbol} {v : Image p name symbol output allow}
-    (h : inspectImage p name symbol unit issued d allow = .ok v) : v.worker = d.worker := by
+theorem worker_at {check : Typed p} {d : Workers.Definition unit symbol} {v : Image p name symbol output allow}
+    (h : inspectImage p name symbol unit issued d allow check = .ok v) : v.worker = d.worker := by
   unfold inspectImage at h
   split at h
   · rename_i q hit
@@ -214,6 +251,8 @@ def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l na
     let some d := Workers.locate? unit (l.toModule.symbol name)
       | throw s!"'{name}' has no complete C definition in the mixed worker grammar"
     inspectDefinition p l name unit rendered d
+
+abbrev Image.places (c : Image p name symbol output openCalls) := locations c.proc c.worker
 
 /-- Any such worker returns within its number of instruction sites. -/
 abbrev Image.Forward (c : Image p name symbol output) :=

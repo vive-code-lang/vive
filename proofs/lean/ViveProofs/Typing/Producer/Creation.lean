@@ -45,9 +45,10 @@ private theorem child (bound : Unbounded d op) : Creation.noChild d op := by
   exact Unbounded.window bound
 
 theorem Issued.create (sent : Issued q c t) (names : Names q.decl) (r : ReadMap)
-    (creates_ : Created q.decl (r.operation op)) (stable : Stationary q.decl (r.operation op))
+    (creates_ : Created q.decl (r.operation op))
     (bound : Unbounded q.decl (r.operation op))
     (apart : Plain.Apart (r.operation op)) (pt : Point) (row : Check.Flow.Payload)
+    (promoted : Check.Flow.Retirement.Ready (env p q.decl plan) row.live (r.operation op))
     (ran : Check.transfer c.scope pc blocked (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
     b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
@@ -57,11 +58,11 @@ theorem Issued.create (sent : Issued q c t) (names : Names q.decl) (r : ReadMap)
   have raw := (direct_map r op).symm.trans local_
   rw [Plain.apart_eq] at apart
   have use_ := Creation.computes (g:=g) (sent.parents names) raw apart (child bounded)
-    (s:=row.live) (pc:=pc) (blocked:=blocked)
-  rw [stable.promoted sent] at ran
+    (s:=retire g row.live (r.operation op)) (pc:=pc) (blocked:=blocked)
+  rw [sent.retired promoted] at ran
   unfold Result.Ensures at use_
   obtain ⟨yes,no⟩ := Prod.mk.inj (use_ _ ran)
-  simp only [advance,stable.retired]
+  simp only [advance]
   rw [Creation.result local_ (creates_.writes bound),Plain.failure (Creation.direct_local local_),run_map]
   exact ⟨yes,no⟩
 

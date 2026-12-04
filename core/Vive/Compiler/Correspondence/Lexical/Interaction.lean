@@ -62,8 +62,8 @@ private theorem ordinary {q : CheckedProc} (loc : q.code[pc]? = some (.step op y
 theorem Query.issue (q : Query proc pc s root kind ts) (allow : Imports.access imp root kind) (a : Agreement imp p policy oracle calls meaning (Valuation.roots v))
     (seen : s.Valid v slots proc.decl.slots.length)
     (rest : ∀ {out x y}, receipt proc q.modes q.next v out x y →
-      Follows (activation p policy oracle calls) meaning (k out) x y post (cost-1)) :
-    Follows (activation p policy oracle calls) meaning (.ask (.access root kind) (ts.eval v) k)
+      Follows (activation p policy oracle calls) meaning (imp.Allows (Valuation.roots v)) (k out) x y post (cost-1)) :
+    Follows (activation p policy oracle calls) meaning (imp.Allows (Valuation.roots v)) (.ask (.access root kind) (ts.eval v) k)
       world ((Site.here pc).pack proc slots world) post cost := by
   obtain ⟨d,known,step⟩ := q.step seen
   obtain ⟨run,r,match_,works⟩ := step policy world.1
@@ -75,7 +75,7 @@ theorem Query.issue (q : Query proc pc s root kind ts) (allow : Imports.access i
     simpa only [loc,next,Node.here,Site.target,frame,Access.effect,works.flag] using ordinary (p := p) q.location run
   have receive : receipt proc q.modes q.next v out.1 state (loc.pack proc frame state) :=
     ⟨r,match_,works,frame,marked (seen.received q.room works) known rfl works,rfl⟩
-  refine Follows.ask (P := receipt proc q.modes q.next v) (k := k) (fun h => h) ?_ ?_ rest
+  refine Follows.ask (P := receipt proc q.modes q.next v) (k := k) (.access allow known) (fun h => h) ?_ ?_ rest
   · intro result x h
     obtain ⟨eq,same⟩ := (a.access allow known).mp h
     change out = (result,x.1) at eq
@@ -108,7 +108,7 @@ private def launch (g n : String) (w : Worker) (pc : Nat) (s : State) (tasks : w
         launchMode,h,Node.here,Site.target,bind,Except.bind,pure,Except.pure]
   have seen : receipt w.proc choices next v answer world (dest.pack w.proc slots world) :=
     ⟨mode,mem,fit,_,valid.receive fit,rfl⟩
-  refine Follows.ask (P := receipt w.proc choices next v) (k := k) (fun e => e) ?_ ?_ cont
+  refine Follows.ask (P := receipt w.proc choices next v) (k := k) .launch (fun e => e) ?_ ?_ cont
   · rintro result t reply
     obtain ⟨rfl,eq⟩ := (a.launch tasks).mp reply
     subst t

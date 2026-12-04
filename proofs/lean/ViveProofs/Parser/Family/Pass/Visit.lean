@@ -1,0 +1,75 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Pass.Step
+
+/-! Both directions of the single-step correspondence. Successful
+    execution gives a uniquely determined state after the event. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamilies StaticBlock)
+open Vive.Surface.Frame.FamilyPass
+open Vive.Surface.Frame.DeclarationFamily (Use)
+open Vive.Core.Result (bind_ok)
+
+namespace Pass
+open Vive.Surface.Frame.FamilyOutput (named selected)
+
+theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
+    (h : Step path lines mask fs s e t) : visit path lines hidden fs s = .ok t := by
+  simp only [visit,route_eq ok]
+  cases h with
+  | hidden at_ => rw [at_]; simp [append,copy,pure,Except.pure]
+  | lookup at_ out =>
+    have gen := (Lookup.expand_iff (out:=List.toArray _)).mpr out
+    rw [at_]
+    simp [gen,append,bind,Except.bind,pure,Except.pure]
+  | definition at_ extent => rw [at_]; dsimp only; rw [Body.limit_iff.mpr extent]; rfl
+  | instance_ at_ call emit state =>
+    have made := Output.named_iff.mpr ⟨_,emit,state⟩
+    rw [at_]; dsimp only
+    rw [Declared.application_iff.mpr call]
+    simp only [bind,Except.bind,made]; rfl
+  | selection at_ block emit state =>
+    have made := Output.selected_iff.mpr ⟨_,emit,state⟩
+    rw [at_]; dsimp only
+    rw [(Block.read_iff live).mpr block]
+    simp only [bind,Except.bind,made]; rfl
+  | literal at_ state => rw [at_,←Output.flow_iff.mpr state]; rfl
+
+theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size) :
+    visit path lines hidden fs s = .ok t ↔ ∃ e, Step path lines mask fs s e t := by
+  refine ⟨?_,fun ⟨_,h⟩ => h.run ok live⟩
+  intro h
+  simp only [visit,route_eq ok] at h
+  cases at_ : route mask lines s.pos <;> rw [at_] at h
+  case hidden =>
+    cases h
+    have step := Step.hidden (s:=s) (path:=path) (fs:=fs) at_
+    simp only [append,copy] at step
+    exact ⟨_,step⟩
+  case lookup =>
+    obtain ⟨rows,read,eq⟩ := bind_ok h
+    cases eq
+    have step := Step.lookup (fs:=fs) at_ (Lookup.expand_iff.mp read)
+    simp only [append,←Array.toList_map,Array.toArray_toList] at step
+    exact ⟨_,step⟩
+  case definition =>
+    cases h
+    exact ⟨_,.definition at_ (Body.limit_extent ..)⟩
+  case instance_ =>
+    obtain ⟨u,call,pass⟩ := bind_ok h
+    obtain ⟨buf,emit,end_⟩ := bind_ok pass
+    obtain ⟨rs,plan,flow⟩ := Output.named_iff.mp emit
+    cases end_
+    exact ⟨_,.instance_ at_ (Declared.application_iff.mp call) plan flow⟩
+  case selection =>
+    obtain ⟨u,call,pass⟩ := bind_ok h
+    obtain ⟨buf,emit,end_⟩ := bind_ok pass
+    obtain ⟨rs,plan,flow⟩ := Output.selected_iff.mp emit
+    cases end_
+    exact ⟨_,.selection at_ ((Block.read_iff live).mp call) plan flow⟩
+  case literal =>
+    cases h
+    exact ⟨_,.literal at_ (Output.flow_iff.mp rfl)⟩
+
+end Pass
+
+end ViveProofs.Parser.Family

@@ -2,8 +2,10 @@
 import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Aggregates.Public
 import ViveProofs.ABI.Mapped.Host.Profile
-import ViveProofs.ABI.Mapped.Owners.Receipts
+import ViveProofs.ABI.Mapped.Owners.Words.Receipts
+import ViveProofs.Renderer.Copying.Words
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -98,6 +100,11 @@ run_cmd
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  if (Vive.C.Mapped.Owners.Runtime.inspect? true (header.replace "VV_MALLOC(bytes)" "VV_MALLOC(count)")).isSome then
+    throwError "accepted an undersized owner allocation"
+  unless Vive.C.Copying.Checked header do throwError "missing disjoint copy helpers"
+  if Vive.C.Copying.Checked (header.replace "8 * element);" "7 * element);") then
+    throwError "accepted disjoint copies with a gap at count 16"
   for mode in [true,false] do
     unless (Host.runtime? ⟨mode,mode,mode⟩ ⟨mode,mode⟩ header).isSome do throwError "missing mapped runtime"
   for (path,name,token,changed) in [
@@ -117,6 +124,13 @@ run_cmd
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)
   let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
   let code ← IO.ofExcept (ViveProofs.ABI.Aggregates.inspect graph l name)
+  let request : Vive.Compiler.Rendered.Request := {symbol := "vive_hidden"}
+  let call ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.Public.read graph l.graph name 1 1 false (request.emit source name))
+  let service : Vive.C.Scalar.Foreign.Service Nat := fun _ _ i => (⟨false,#[]⟩,i+1)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  let (.returned true none out,0) := ViveProofs.ABI.Aggregates.Public.run call service [57] (fun _ => 64) caller 0 10
+    | throwError "private aggregate failed to produce a public result"
+  unless (out 64).bind (·.contents) == some 57 do throwError "incorrect aggregate field published"
   for unit_ in [
       {code.unit with declarations := code.unit.declarations.map (·.replace "uint64_t f0" "uint32_t f0")},
       {code.unit with definitions := code.unit.definitions.map (·.replace ".f0" ".f1")}] do
@@ -190,5 +204,43 @@ run_cmd
   let inv := Vive.Core.Native.MappedC.Bodies.inventory e.graph e.binding bad
   if (Vive.Core.Native.MappedC.Owners.attach inv "stored" e.wrapper).isOk then
     throwError "accepted a forwarded load from an uninitialized cell"
+
+open Vive.Core in
+run_cmd
+  let files ← Vive.Source.load "../../core/tests/integration/initialization/owners.vive"
+  for name in ["filled","partial","gap","mostly_zero","large"] do
+    let file ← IO.ofExcept (Owners.Words.verifyFiles files name)
+    let im := file.image
+    unless (Reference.FrameOccupancy.Composition.certify (Vive.Compiler.Inspect.declarations im.selected.target) im.selected.target name).isOk do
+      throwError "owner identity check failed"
+    if name == "large" then
+      let (.returned false _,l) := Vive.C.Mapped.Owners.run .specified (fun _ _ _ => true) .specified
+        Vive.C.Mapped.Owners.vacant (Owners.Words.unit im).unit 10 (Owners.Words.start im [])
+        | throwError "expected size refusal"
+      unless l.attempts == 1 && l.events.isEmpty && l.created == 0 do
+        throwError "oversized owner reached allocator"
+    if name == "gap" then
+      let original := im.product.unit
+      let shorter := original.definitions.map (·.replace "UINT64_C(2) * sizeof(uint64_t)" "UINT64_C(1) * sizeof(uint64_t)")
+      let inv := Native.MappedC.Bodies.unitInventory im.selected.target {original with definitions := shorter}
+      if (Native.MappedC.Owners.certify inv (name,im.public_.adapter.target)).isOk then
+        throwError "accepted a dynamic load with one indeterminate cell"
+
+run_cmd
+  for (file,name) in [
+      ("bench/resource/fault-stack/frame-occupancy.vive","call_transfer"),
+      ("bench/resource/fault-stack/frame-occupancy.vive","observe_transfer"),
+      ("tests/integration/checked_optimizer/accesses.vive","repainted"),
+      ("design/read-span.vive","query"),
+      ("bench/resource/fault-stack/returns.vive","main")] do
+    let files ← Vive.Source.load ("../../core/" ++ file)
+    let proof ← IO.ofExcept (Owners.Words.verifyFiles files name)
+    if name == "repainted" then
+      let im := proof.image
+      let original := im.product.unit
+      let altered := original.definitions.map (·.replace "UINT64_C(88)" "UINT64_C(89)")
+      let inv := Vive.Core.Native.MappedC.Bodies.unitInventory im.selected.target {original with definitions := altered}
+      if (Vive.Compiler.Rendered.Owners.inspect inv (name,im.public_.adapter.target)).isOk then
+        throwError "accepted changed owner data written through a callee"
 
 end ViveChecks.Mapped

@@ -58,6 +58,29 @@ theorem select_iff (rs : List Record) (ts : List Ty) :
     simp only [List.mem_filterMap,includes_iff]
     exact ⟨fun ⟨x,m,eq,h⟩ => eq ▸ ⟨m,h⟩,fun ⟨m,h⟩ => ⟨r,m,rfl,h⟩⟩
 
+private theorem select_eq : StorageAllocator.select rs ts = rs.filterMap (includes ts) := by
+  unfold StorageAllocator.select
+  cases h : rs.any (·.allocator.isSome)
+  · have empty : ∀ r ∈ rs, r.allocator = none := by simpa using h
+    have no := List.filterMap_eq_nil_iff.mpr (show ∀ r ∈ rs, includes ts r = none from
+      fun r hr => by simp [includes,empty r hr])
+    simp only [Bool.not_false,↓reduceIte]
+    exact no.symm
+  · simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte]
+    rfl
+
+theorem select_filter {allow : String → Bool} (covered : ∀ t ∈ ts, ∀ n, resident t = some n → allow n = true) :
+    StorageAllocator.select (rs.filter (allow ·.name)) ts = StorageAllocator.select rs ts := by
+  rw [select_eq,select_eq,List.filterMap_filter]
+  congr 1
+  funext r
+  cases read : includes ts r
+  · simp
+  · rename_i row
+    obtain ⟨k,a⟩ := row
+    obtain ⟨_,_,_,ht,used⟩ := includes_iff.mp read
+    simp [covered _ ht _ used]
+
 def required (rs : List Record) (roots : List Ty) : Result Allocators :=
   (StorageAllocator.required? rs).elim (.ok []) (· roots)
 

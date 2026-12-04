@@ -17,11 +17,15 @@ def uses (rs : List Record) (d : Proc) := {d with args := d.args.map (Slot.resol
 def declaredContract (rs : List Record) (d : Proc) :=
   contract (if d.nativeLeaf.isSome || d.isMethod then d else uses rs d)
 
-def frameContract (d : Proc) := {contract d with locals := d.locals}
+def frameContract (d : Proc) := {contract d with locals := d.locals,callback := d.callback}
 
 theorem projected (eq : frameContract d = frameContract e) : contract d = contract e := by
   have x := congrArg contract eq
   exact x
+
+theorem callback_eq (eq : frameContract d = frameContract e) : d.callback = e.callback := by
+  have copied := congrArg Proc.callback eq
+  exact copied
 
 theorem storage (eq : frameContract d = frameContract e) : d.locals = e.locals := by
   have x := congrArg Proc.locals eq
@@ -54,8 +58,8 @@ theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameContract q
   simp only [Dispatch.install]
   split <;> rfl
 
-theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
-    ∃ added, contract q.decl = contract d ∧ q.decl.locals = matches_.originals d ++ added ∧
+private theorem prepared_header (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
+    q.decl.callback = d.callback ∧ ∃ added, contract q.decl = contract d ∧ q.decl.locals = matches_.originals d ++ added ∧
       checkIssued p q.decl added = .ok () := by
   unfold Elaboration.prepare at done
   split at done
@@ -67,7 +71,7 @@ theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = 
     have checked : b.validate p d out = .ok () := of_mapError tested
     unfold Elaboration.Builder.validate at checked
     split at checked <;> try contradiction
-    exact ⟨out.added,rfl,rfl,checked⟩
+    exact ⟨rfl,out.added,rfl,rfl,checked⟩
   rename_i plain
   have empty : matches_.originals? = none := by
     cases h : matches_.originals? with
@@ -75,7 +79,11 @@ theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = 
     | some xs => simp [Elaboration.needsPreparation,h] at plain
   simp only [MatchResults.originals,empty,Option.getD_none]
   cases done
-  exact ⟨[],rfl,(List.append_nil _).symm,rfl⟩
+  exact ⟨rfl,[],rfl,(List.append_nil _).symm,rfl⟩
+
+theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
+    ∃ added, contract q.decl = contract d ∧ q.decl.locals = matches_.originals d ++ added ∧
+      checkIssued p q.decl added = .ok () := (prepared_header done).2
 
 theorem expanded_frame : frameContract (expandRefusals d) = frameContract d := by
   simp only [expandRefusals]
@@ -122,6 +130,7 @@ private theorem problemAt_ok (done : problemAt loc v = .ok x) : v = .ok x := by
   cases v <;> first | contradiction | exact done
 
 structure MatchFrame (d q : Proc) : Prop where
+  callback : q.callback = d.callback
   header : contract q = contract d
   locals : ∃ added, q.locals = d.locals ++ added ∧ ∀ t ∈ added, t.placeHome = none
 
@@ -133,13 +142,13 @@ private theorem appended {d : Proc}
   have add := storage h
   change q.locals = d.locals ++ [t] at add
   obtain ⟨xs,prev,plain⟩ := old.locals
-  exact ⟨head.trans old.header,xs ++ [t],by rw [add,prev,List.append_assoc],List.forall_mem_append.mpr ⟨plain,by simp [fresh]⟩⟩
+  exact ⟨(callback_eq h).trans old.callback,head.trans old.header,xs ++ [t],by rw [add,prev,List.append_assoc],List.forall_mem_append.mpr ⟨plain,by simp [fresh]⟩⟩
 
-private theorem MatchFrame.refl (d : Proc) : MatchFrame d d := ⟨rfl,[],by simp⟩
+private theorem MatchFrame.refl (d : Proc) : MatchFrame d d := ⟨rfl,rfl,[],by simp⟩
 
 private theorem MatchFrame.relabel (h : MatchFrame d q) (ls : List (String × Nat)) (b : Array Line) :
     MatchFrame d {q with labels := ls,body := b} :=
-  ⟨h.header,h.locals⟩
+  ⟨h.callback,h.header,h.locals⟩
 
 theorem matched_frame (hit : matchCalls rs scope d = .ok (q,values)) :
     MatchFrame d q ∧ values.originals q = d.locals := by
@@ -209,6 +218,27 @@ theorem resolveBody_issued (hit : resolveBody p scope methods d = .ok b) :
   simp only [declaredContract,declaredLocals,if_neg ordinary]
   exact ⟨(projected place).trans (uses_contract (projected expand)),
     (storage place).trans (congrArg (List.map (Slot.resolveUses p.records)) (storage expand))⟩
+
+/-- A native or method callback may be redirected to a fixed implementation. -/
+theorem resolveBody_callback (run : resolveBody p scope methods d = .ok b) :
+    b.decl.callback = d.callback ∨ ∃ n ts target, d.callback = some (n,ts) ∧
+      methods.target? n ts = some target ∧ b.decl.callback = some (target,[]) := by
+  unfold resolveBody at run
+  split at run
+  · split at run <;> try {cases run; exact .inl rfl}
+    split at run <;> try {cases run; exact .inl rfl}
+    cases run
+    exact .inr ⟨_,_,_,by assumption,by assumption,rfl⟩
+  simp only [pure_bind] at run
+  obtain ⟨_,dispatch,run⟩ := bind_ok run
+  obtain ⟨⟨_,_⟩,mat,run⟩ := bind_ok run
+  obtain ⟨prepared,ready,run⟩ := bind_ok run
+  obtain ⟨code,_,run⟩ := bind_ok run
+  cases run
+  exact .inl ((callback_eq (placed_frame (d := (resolution p scope prepared).decl)
+    (scope := scope) (plan := prepared.places) (code := code))).trans
+    ((callback_eq (expanded_frame (d := prepared.decl))).trans
+      ((prepared_header ready).1.trans ((matched_frame mat).1.callback.trans (callback_eq (dispatch_frame dispatch))))))
 
 private theorem declared_same (same : contract a = contract b) : declaredContract rs a = declaredContract rs b := by
   have leaf := congrArg (fun d : Proc => d.nativeLeaf.isSome || d.isMethod) same

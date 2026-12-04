@@ -29,18 +29,11 @@ theorem source_iff (cert : Certificate snapshot name target) :
     Views.Evaluated (ofText (.capture snapshot)) name args policy m v z ↔
     Views.CompiledEmits (compiled snapshot) target args policy m v z := cert.evaluate_iff
 
-def receives (src : Clients.Text) (name : String) (args : Lexical.Borrowed.Actuals) (policy : RunPolicy)
-    (oracle : Reference.Provider.Oracle σ) (before : Reference.Memory × σ) (v : Option Lexical.Packet)
-    (after_ : Reference.Memory × σ) :=
-  ∃ p, ofText src = .ok p ∧ ((p.serial policy).on (.host true oracle)).produces name args before v after_
+def receives {σ : Type} (src : Clients.Text) := @Views.Receives σ (ofText src)
 
 theorem hosted_iff (c : Certificate s name target true) (valid : Lexical.HostFrame.conforms c.graph oracle) :
-    receives (.capture s) name args policy oracle a v z ↔ Clients.runs s target args policy oracle a v z := by
-  have read : ofText (.capture s) = .ok (meaning c.front) := c.original
-  have found := c.lexical.selected
-  simp at found
-  simp [receives,Clients.runs,read,c.built,c.selected,found]
-  exact c.lexical.hosted_iff valid
+    receives (.capture s) name args policy oracle a v z ↔ Clients.runs s target args policy oracle a v z :=
+  Views.Translation.hosted_iff c valid
 
 def standalone (d : Documents) := (Clients.standalone d).map meaning
 

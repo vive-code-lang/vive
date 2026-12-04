@@ -1,8 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Ordered.Span
+import ViveProofs.Renderer.Ordered.Trips
+import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
+import ViveProofs.Renderer.Views.Tiling.Visits
+import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Document
+import ViveProofs.Renderer.Views.Providers
 import ViveProofs.Renderer.Views.Services.UTF8
+import ViveProofs.Renderer.Views.Services.Edits
+import ViveProofs.Renderer.Views.Services.Comparison
 import ViveProofs.Renderer.Views.Services.RoundTrip
 
 /-! # Byte views in emitted C
@@ -29,8 +37,44 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     array objects. [Range dispatch](Views/Group/Dispatch.lean)
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
+    [Inside a worker](Views/Group/Bounded.lean), comparisons of the
+    remaining trips with the remaining bytes establish the exact
+    extent assumptions for a bounded copy. Every incoming edge
+    must supply the assumptions used by its destination. An
+    [ordered copy](Views/Group/Capacity.lean) can also check the
+    space available after an offset for a positive byte stride.
+    A later domain refusal retains the bytes already written.
+    The [runtime count theorem](Ordered/Trips.lean) covers all six
+    comparison operators with signed strides, displacements and
+    post-tests. It identifies the first failed comparison and the
+    value written to the output pointer even on a late rejection.
+    The [runtime span theorem](Ordered/Span.lean) reads the actual
+    signed-offset and strided-span helpers from the supplied header.
+    Acceptance establishes an in-bounds window at every lap of
+    the optimizer's span, including descending and stationary
+    accesses. The exact criterion accounts for the multiplication
+    checked before an offset is applied.
+    The [bulk fill model](Views/Paint.lean) reads the conditional
+    `memset` and the following counter update. A completed fill
+    writes the captured byte at every address of the selected
+    interval in the original allocation. Its [correspondence with
+    the fallback](Views/Paint/Machine.lean) uses a private cursor
+    during the bulk operation. Both routes complete with the same
+    worker slots and shared bytes.
+    [Fused multiplication](Views/Group/Products.lean) retains the
+    full product between its two assignment steps. The two fields
+    agree with both implementations in the supplied runtime header.
     Each completed worker returns the exact shared
     heap and public slots. An empty view can carry a null pointer.
+
+    The [standard byte edits](Views/Services/Edits.lean) prove
+    that fill and reverse return the supplied length, including
+    zero, and specify the entire memory at worker return. A fill
+    value above 255 is rejected before any write. The
+    [comparison services](Views/Services/Comparison.lean) give the
+    unsigned lexicographic and equality results for two read-only
+    views of the incoming memory. In each case `Delivered`
+    includes the subsequent public output publication.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original
@@ -45,7 +89,14 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     `Document.Call.configured_iff` relates the selected definition
     to the same lexical source. Pass `profile := some false` for
     size optimization or disabled optimization, and `some true`
-    for speed optimization.
+    for speed optimization. A [counted loop](Views/Counted/Machine.lean)
+    keeps the original statement labels, lap count and cached
+    product. Its header test is equivalent to the selected index
+    comparison, and each cached load equals the product at that
+    index. For a [tiled row](Views/Tiling/Visits.lean), the nested
+    loops visit exactly the consecutive columns. Both the final
+    short tile and the assignment of the outer limit preserve the
+    expected index.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
@@ -66,5 +117,6 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [Field codecs](Views/Services/RoundTrip.lean) prove both
     round trips through consecutive public function calls on the
     resulting host heap, even across different publication modes.
-    The maintained replay instantiates both round trips on std.be
-    and the write contract of std.le with size or no optimization. -/
+    The [replay](../../checks/ViewC.lean) obtains the reader and
+    writer certificates for std.be and both profiles of std.le
+    in both publication modes. -/

@@ -5,9 +5,10 @@ import Vive.Examples.DurableKV.Journal
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
+import Vive.Core.Reference.Library.VisitLines
 import Vive.Editor.Project
 import Vive.Compiler.Load
-import Vive.Compiler.Inspect
+import Vive.Compiler.Rendered.Callbacks.Lines
 
 open Vive Core Reference Provider
 
@@ -218,15 +219,14 @@ private def exchange (p : Checked) : IO Unit := do
     unless (failed != 0) == refused && (bank 19 matches .closed) do throw <| IO.userError "bad close"
     IO.println s!"KV exchange through Reference. {label}, journal bytes = {state.journal.length}, reply = {state.response}."
 
-private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat := fun driver inputs m turns => do
+private def runCallbacks (p : Checked) (policy : RunPolicy := {}) (second : UInt64 := 5) : Synchronous.Service Nat := fun driver inputs m turns => do
   let some (name,_) := driver.callback | throw "missing callback"
   let handler ← Machine.findProc p name
+  if driver.foreignSymbol == some "visit_lines" then
+    let (answer,mem,calls) ← Library.VisitLines.play p driver handler policy 200 inputs m []
+    return (answer,mem,turns+calls.length)
   let tails : List Slots ← match driver.foreignSymbol with
-    | some "visit_lines" => do
-      let data ← readByteView inputs 1
-      if data.length == 0 then pure [] else
-        pure <| [(0,1),(2,2),(5,3)].map fun (i,n) => #[some (.byteView ⟨data.region,i,n⟩),none]
-    | some "vv_update" => pure [#[some (.word 2)], #[some (.word 5)]]
+    | some "vv_update" => pure [#[some (.word 2)], #[some (.word second)]]
     | some "call_weigh" =>
       pure [#[some (.reference (.record [.word 7,.word 65534])),some (.slice #[.word 3,.word 1] 0 2),none]]
     | _ => throw "unexpected callback driver"
@@ -238,7 +238,7 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat :
   for tail in tails do
     let args := callbackArgs current tail
     let (result,after) ← Machine.exec p policy 200 (Machine.frame handler args) [] mem
-    let .returned ok slots := result | throw "callback fault"
+    let .returned ok slots := result | return (result,after,count+1)
     current := current.set! 0 slots[0]!
     count := count+1
     mem := after
@@ -247,13 +247,19 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat :
       break
     if tail[tail.size-1]!.isNone then total := total + (← readArg slots (.reg tail.size))
   let staged := Array.replicate inputs.size (some (.word total))
-  return (⟨success,commit driver current staged success,mem⟩,count)
+  return (.returned success (commit driver current staged success),mem,count)
 
 private def callbacks : IO Unit := do
-  let data := "a\nbb\nccc".toUTF8
+  let data := "a\nbb\nccc\n\nz\n".toUTF8
   let m : Memory := {regions := #[data]}
-  for (file,name) in [("lines","score"),("typed","weighted")] do
-    let prog ← Compiler.load ("tests/integration/foreign_callback/" ++ file ++ ".vive")
+  for (file,name) in [("lines","score"),("lines","cancel"),("typed","weighted")] do
+    let path ← IO.FS.realPath ("tests/integration/foreign_callback/" ++ file ++ ".vive")
+    let prog ← Compiler.load path
+    if file == "lines" then
+      let host ← IO.FS.readFile "tests/integration/foreign_callback/client.c"
+      let kind : Compiler.Rendered.Callbacks.Lines.Kind := if name == "score" then .score else .cancel
+      let request : Compiler.Rendered.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
+      discard (IO.ofExcept (Compiler.Rendered.Callbacks.Lines.certify kind host request prog name))
     let (p,_) ← IO.ofExcept (prog.prepareRoots name)
     let root ← IO.ofExcept (Machine.findProc p name)
     let some leaf := p.procs.find? (·.decl.callback.isSome) | throw <| IO.userError "missing driver"
@@ -263,15 +269,22 @@ private def callbacks : IO Unit := do
     let escaping := {leaf with decl := {leaf.decl with foreignMode := .localCall}}
     if (Provider.certify source p escaping).isOk then throw <| IO.userError "accepted escaping callback"
     checkFrame p root
+    if name == "cancel" then
+      let args : Slots := #[some (.byteView ⟨0,0,8⟩),none]
+      let (.fault _,_,1) ← IO.ofExcept ((runCallbacks p).run p {} 500 (Machine.frame root args) [] m 0)
+        | throw <| IO.userError "line fault entered an ordinary continuation"
+      IO.println "cancel propagated the first line fault."
+      continue
     let samples : List (Slots × Nat × Option UInt64) :=
       if file == "lines" then [
         (#[some (.byteView ⟨0,0,8⟩),some (.word 3),none],3,some 17),
+        (#[some (.byteView ⟨0,8,4⟩),some (.word 1),none],3,some 6),
         (#[some (.byteView ⟨0,0,8⟩),some (.word 2),none],3,none),
         (#[some (.byteView ⟨0,0,0⟩),some (.word 0),none],0,some 0)]
       else [(#[some (.word 21),none],1,some 42)]
     for (args,count,result) in samples do
       let run ← IO.ofExcept ((runCallbacks p).run p {} 500 (Machine.frame root args) [] m 0)
-      let (.returned ok slots,_,calls) := run.val | throw <| IO.userError "unexpected callback fault"
+      let (.returned ok slots,_,calls) := run | throw <| IO.userError "unexpected callback fault"
       unless calls == count && ok == result.isSome &&
           (readArg slots (.reg (args.size-1))).toOption == result do
         throw <| IO.userError "unexpected callback return"
@@ -284,6 +297,8 @@ private def ownedCallback : IO Unit := do
 record Stash data:buffer<word>
 private fn replace(edit bag:Stash, n:word)
   let item:buffer<word>
+  if n == 3
+    fault()
   buffer.init item n ?
   unpack bag old
   drop old
@@ -293,6 +308,9 @@ extern c noescape update(edit bag:Stash) = vv_update via replace
 
 fn use(edit bag:Stash)
   invoke update bag ?
+
+fn outer(edit bag:Stash, edit spare:Stash)
+  invoke use bag ?
 "
   let q ← IO.ofExcept (Machine.findProc p "use")
   let update ← IO.ofExcept (Machine.findProc p "update")
@@ -302,9 +320,15 @@ fn use(edit bag:Stash)
   let driver := runCallbacks p policy
   let args : Slots := #[some (.record [.buffer 1 #[]])]
   let run ← IO.ofExcept (driver.run p policy 50 (Machine.frame q args) [] {held := 1} 0)
-  let (.returned false slots,mem,2) := run.val | throw <| IO.userError "wrong callback outcomes"
+  let (.returned false slots,mem,2) := run | throw <| IO.userError "wrong callback outcomes"
   unless (slots[0]! matches some (.record [.buffer 2 _])) && mem.held == 2 do
     throw <| IO.userError "lost changes to the owned receiver on refusal"
+  let outer ← IO.ofExcept (Machine.findProc p "outer")
+  let pair := args.push (some (.record [.buffer 2 #[]]))
+  let run ← IO.ofExcept ((runCallbacks p {} 3).run p {} 50 (Machine.frame outer pair) [] {held := 8} 0)
+  let (.fault _,mem,2) := run | throw <| IO.userError "callback fault entered an ordinary continuation"
+  unless mem.held == 5 && mem.attempts == 1 do throw <| IO.userError "wrong receiver or caller disposal"
+  IO.println "Callback fault retired its replacement and the caller’s other buffer."
   IO.println "Driver refusal retained the edited buffer from a previous callback."
 
 private def windows : IO Unit := do
@@ -334,7 +358,26 @@ private def windows : IO Unit := do
       throw <| IO.userError "window refusal changed the caller outside its grant"
   IO.println "Provider refusal preserves the parent loan. Preflight refusal does not invoke the provider."
 
+private def liveEdits : IO Unit := do
+  let prog ← Compiler.load "tests/integration/object_providers/provider.vive"
+  let (p,_) ← IO.ofExcept (prog.prepareRoots "advance")
+  let q ← IO.ofExcept (Machine.findProc p "advance")
+  let window := fun n => Value.record [.word n, .record [.word 0, .word 0]]
+  let driver : Driver Unit := fun d args m _ => do
+    let ok := (← readArg args (.reg 2)) != 0
+    let current := (args.set! 0 (some (window 1))).set! 1 (some (.word 6))
+    let staged := args.set! 3 (some (.word 5))
+    return (⟨ok,commit d current staged ok,m⟩,())
+  for accept in [false,true] do
+    let args : Slots := #[some (window 0),some (.word (if accept then 1 else 0)),none]
+    let run ← IO.ofExcept (driver.run p {} 50 (Machine.frame q args) [] {} ())
+    let (.returned ok slots,_,_) := run.val | throw <| IO.userError "unexpected provider fault"
+    unless ok == accept && (slots[0]! matches some (.record [.word 1, _])) &&
+        (readArg slots (.reg 2)).toOption == (if ok then some 11 else none) do
+      throw <| IO.userError "provider lost a live edit or published on refusal"
+
 def main : IO Unit := do
+  liveEdits
   windows
   callbacks
   ownedCallback

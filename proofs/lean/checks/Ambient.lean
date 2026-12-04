@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Exports.Floating.Hosted.Source
+import ViveProofs.Exports.Floating.Tuple.Source
+import ViveProofs.Exports.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Hosted.File
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
@@ -110,3 +111,55 @@ run_cmd do
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
     let t := public_.artifact.call
     IO.println s!"Certified public {root}, input arity {t.arity}, worker count {t.image.members.length}."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/policy.vive"
+  let worker ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files "policy")
+  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_policy", options.trusted := files.texts.map Prod.fst }
+  let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.optimizedFile files "policy" req)
+  let image := public_.proof.artifact.call.image
+  unless image.primitives.isEmpty && worker.issued.artifact.image.primitives.isEmpty do throwError "unexpected ordinary IEEE operation"
+  IO.println s!"Certified the original policy source through optimized C worker and public entry ({image.root.pcs.length} root sites)."
+
+run_cmd do
+  let text := String.intercalate "\n" [
+    "places: word",
+    "private ambient add f64.add",
+    "fn ratio n d -> result",
+    "  let q r:word, x y z:f64",
+    "  divmod q r n d ?",
+    "  fp.from_bits x q",
+    "  fp.from_bits y r",
+    "  invoke add x y z ?",
+    "  return z.bits"]
+  let request : Vive.Compiler.Rendered.Request := { symbol := "vive_ratio", options.trusted := ["divide.vive"] }
+  for sparse in [false,true] do
+    let source := if sparse then text.replace "fp.from_bits y r" "fp.from_bits y n" else text
+    let files : Vive.Source.Files := { texts := [("divide.vive",source)] }
+    let certificate ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "ratio" request)
+    let w := certificate.artifact.call.image
+    unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
+      throwError "missing scoped division"
+    let size := w.root.worker.vars.length
+    unless decide (size < w.proc.decl.slots.length) == sparse do throwError "unexpected division result layout"
+    IO.println s!"Certified division feeding ambient addition ({size} physical cells for {w.proc.decl.slots.length} slots)."
+
+run_cmd do
+  let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
+  let predicate := String.intercalate "\n" [
+    "private ambient same f64.eq",
+    "proc matches in x:word y:word ok = err =",
+    "  locals a:f64 b:f64 flag:word",
+    "  fp.from_bits a x",
+    "  fp.from_bits b y",
+    "  call same a b flag ?",
+    "  eq flag 1 ?",
+    "  return ok",
+    "end"]
+  let file : Vive.Source.Files := { texts := [("test.vive",predicate)] }
+  let tuples := ["position_bits","envelope_bits","circle_bits","scaled_bits"].map (groups,·)
+  for (files,root) in (file,"matches") :: tuples do
+    let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
+    let entry ← IO.ofExcept (ViveProofs.Exports.Floating.Tuple.certifyFile files root request)
+    let c := entry.artifact.call
+    IO.println s!"Certified {root} through public tuple publication with {c.header.width} results."

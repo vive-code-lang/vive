@@ -7,19 +7,22 @@ open Vive.Core
 
 open SourceRows (All)
 
-/-- The shared slice operations have intrinsic locations. Other
-    declaration sites come from a particular submitted signature. -/
+inductive IntrinsicSite : String → Prop where
+  | exchange : IntrinsicSite "<mutslice.exchange>"
+  | swap : IntrinsicSite "<mutslice.swap>"
+  | bufferRepeat : IntrinsicSite "<buffer.repeat>"
+
+/-- Generated workers have intrinsic locations. Other declaration sites
+    come from a particular submitted signature. -/
 inductive OriginSite (sources : List Proc) : String → Prop where
   | original (d : Proc) (mem : d ∈ sources) (where_ : Position d loc) : OriginSite sources loc
-  | exchange : OriginSite sources "<mutslice.exchange>"
-  | swap : OriginSite sources "<mutslice.swap>"
+  | intrinsic (op : IntrinsicSite loc) : OriginSite sources loc
 
 theorem OriginSite.trace (x : OriginSite middle loc)
     (each : ∀ d ∈ middle, ∀ l, Position d l → OriginSite sources l) : OriginSite sources loc := by
   cases x with
   | original d m was => exact each d m _ was
-  | exchange => exact .exchange
-  | swap => exact .swap
+  | intrinsic op => exact .intrinsic op
 
 theorem OriginSite.widen (x : OriginSite middle loc) (all : middle ⊆ sources) : OriginSite sources loc :=
   x.trace (fun d m _ p => .original d (all m) p)

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Scheduling.Admission
+import ViveProofs.Scheduling.Manifest.Command
+import ViveProofs.Scheduling.Lexical.Host.Guards.Linked
 
 /-! Construct the exact worker-schedule bound for a scalar group
     and a mutable partition from the original files. Each probe
@@ -71,4 +73,76 @@ run_cmd
           HostResult (Vive.Compiler.fromSource twoGroups) "run" policy Hosted.closed {} () args m v final :=
       fun _ _ _ _ => c.results (c.valid (by simp [ViveProofs.Scheduling.Lexical.Domains]) h)
     Lean.logInfo m!"Verified lexical reports and final memory for both groups over all admissions and schedules."
+  else throwError "unexpected interference requirements"
+
+private def repeated := twoGroups ++ "
+bit(n:Word)->Word !{spawn} {
+  return match first(n) { Ok(x) => 1; Err(e) => 0; };
+}
+pub pair(n:Word)->Word !{spawn} { return bit(n)*2 + bit(n); }
+"
+
+private def expected : List (Option (List UInt64)) := [some [3],some [2],some [1],some [0]]
+
+private def Outcomes :=
+  ∀ packet, packet ∈ expected ↔ ∃ final, HostResult (Vive.Compiler.fromSource repeated) "pair"
+    policy Hosted.closed {} () [.word 0] memory packet final
+
+private def PairDeadline (n : Nat) :=
+  ∃ c : Paths.Certificate (Vive.Compiler.Correspondence.Lexical.resolveText repeated) (Vive.Compiler.fromSource repeated) "pair" "pair",
+    c.Deadline Hosted.closed {} policy () [.word 0] memory n
+
+private def choices : Result {n // Outcomes ∧ PairDeadline n} := do
+  let c ← Paths.certifyText repeated "pair"
+  if free : c.unrestricted ∧ aligned c.worker [.word 0] then
+    have valid : c.assumptions [.word 0] memory := c.groups.valid (by simp [ViveProofs.Scheduling.Lexical.Domains]) free.1
+    match h : Paths.evaluate (Vive.Compiler.Correspondence.Lexical.resolveText repeated) 50 "pair" policy [.word 0] memory with
+    | some replies =>
+      if eq : replies.map Prod.fst = expected then
+        have all : Outcomes := fun packet => by
+          rw [←eq]
+          exact c.packets valid h
+        match sample : c.horizon {} policy [.word 0] memory (List.range 300) with
+        | some n => return ⟨n,all,c,((c.measured_iff free.2 valid).mp sample).1⟩
+        | none => throw "incomplete probe for two helper calls"
+      throw "the repeated launch decisions produced unexpected words"
+    | none => throw "the lexical groups did not finish"
+  throw "unexpected interference requirements"
+
+run_cmd
+  let n ← IO.ofExcept choices
+  Lean.logInfo m!"Two calls to the same helper have exactly four hosted results and a sharp deadline of {n.val} turns."
+
+open Vive Vive.Compiler ViveProofs.Expressions ViveProofs.Scheduling in
+run_cmd
+  let mod := "task_projection"
+  let spec : Vive.Surface.Package.ModuleSpec := {name := mod,«interface» := some "api.vive",surface := some ["policy.vive"]}
+  let r : Vive.Compiler.Package.SourceRequest :=
+    { identity := mod ++ "@1"
+      directory := "../../surface/tests/package-interop/task-projection"
+      sources := []
+      logicalModules := some [spec] }
+  let t ← Packages.Text.load r
+  let admitted ← Vive.Compiler.Package.admitSources r [] []
+  let units := [admitted.product.image]
+
+  let key := t.key mod "run"
+  let c ← IO.ofExcept (Manifest.tasks t units key)
+  if free : c.unrestricted then
+    have _ : ∀ args m packet final, t.accepts key args →
+        (ViveProofs.Scheduling.Admission.SourceResult t.read key policy args m packet final ↔
+          HostResult (Vive.Compiler.Package.link units) key policy Hosted.closed {} () args m packet final) :=
+      fun _ _ _ _ valid => Manifest.scheduled c valid (c.any_memory free)
+    for name in [key,t.key mod "choose"] do
+      let _ ← IO.ofExcept (Manifest.callable t units name true)
+    let ranges ← IO.ofExcept (ViveProofs.Scheduling.Lexical.Host.Guards.emitted admitted key)
+    let _ ← IO.ofExcept (Manifest.command t units key ranges)
+    let choose := t.key mod "choose"
+    let abi ← IO.ofExcept (Manifest.readInterface t units choose)
+    match err : Manifest.codec abi.source choose with
+    | .ok _ => throwError "the command exposed mutually exclusive result slots"
+    | .error why =>
+      have _ : ∀ args bounds fuel, Vive.Compiler.Package.invokeReference units choose args bounds fuel = .error why :=
+        fun _ _ _ => abi.unavailable err
+      Lean.logInfo m!"The manifest determines all public run results and the choose diagnostic for every command argument. {why}"
   else throwError "unexpected interference requirements"

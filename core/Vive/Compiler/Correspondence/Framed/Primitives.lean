@@ -19,17 +19,18 @@ def routed (site : Site) (suffix : Suffix) (act : Continuation → Read Unit) : 
 
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
-private def freshResults (callee : Callable) (args : List String) : Read Unit := do
+private def freshResults (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
+  let skip := if store.isSome then 1 else 0
   let c ← read
-  let formals := callee.frame.formals
-  if callee.frame.entry.length != formals.length then return
-  let mut evidence := #[]
+  if callee.frame.entry.length != callee.frame.formals.length then return
+  let formals := callee.frame.formals.drop skip
+  let mut evidence := c.calls.residentEvidence callee (← store.mapM typeOf).join
   for (f, key) in formals.zip args do
     if let some ty := (← typeOf key) <|> c.source.defaults.named[key]? then
       evidence := evidence.push (f, ty)
   let callee := (c.calls.inferStorage callee evidence).toOption.getD callee
   let named := (formals.map (·.name)).zip args
-  for (f, key) in callee.frame.formals.zip args do
+  for (f, key) in (callee.frame.formals.drop skip).zip args do
     if !f.live && key != "_" && Identifier.valid key && (← typeOf key).isNone then
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
@@ -81,6 +82,16 @@ private def invoke (site : Site) (op : Operation) (target : String) (edge : Cont
   modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
 private def parts (op : String) (args : List String) : Read (List String) := do
+  if op == "edit.call" then
+    let handler :: store :: index :: written := args | throw "missing resident edit arguments"
+    let c ← read
+    unless c.source.body.logical.isSome || written.contains ".." do return args
+    let some callee ← liftM (c.calls.lookup (resolveTarget c handler))
+      | if written.contains ".." then throw s!"unknown signature for {handler}" else return args
+    let fields := (callee.frame.formals.drop 1).map (·.name)
+    let actual ← liftM (forwarded written fields id)
+    if c.source.body.logical.isSome then freshResults callee actual (some store)
+    return handler :: store :: index :: actual
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
   let some ty ← typeOf root | return args

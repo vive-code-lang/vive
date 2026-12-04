@@ -55,10 +55,8 @@ theorem Built.refuses_iff {cert : Certificate files root} (h : Built cert result
     rw [n.unique cert.source.indexed.numbered] at mem
     exact absent (List.mem_map.mpr ⟨(a.data.toArray,i),h.aligned.member_iff.mpr ⟨name,mem,same⟩,rfl⟩)
 
-theorem certified_iff (cert : Certificate files root) :
-    expand cert.proc.decl.origin (cert.source.text.splitOn "\n").toArray cert.source.index = .ok result ↔
-      ∃ ks, Built cert result.toList ks := by
-  rw [source_iff (bound cert.source)]
+theorem built_iff (cert : Certificate files root) :
+    Expansion cert.source.doc result ↔ ∃ ks, Built cert result ks := by
   constructor
   · rintro ⟨r,ks,d,h,⟨es,n,labels⟩,lib,eq⟩
     obtain ⟨op,f⟩ := h.selector cert.source.header
@@ -66,6 +64,10 @@ theorem certified_iff (cert : Certificate files root) :
     exact ⟨ks,r,d,h,op,f,labels,lib,eq⟩
   · rintro ⟨ks,r,d,h,_,f,labels,lib,eq⟩
     exact ⟨r,ks,d,h,⟨_,cert.source.indexed.numbered,f.symm ▸ labels⟩,lib,eq⟩
+
+theorem certified_iff (cert : Certificate files root) :
+    expand cert.proc.decl.origin (cert.source.text.splitOn "\n").toArray cert.source.index = .ok result ↔
+      ∃ ks, Built cert result.toList ks := (source_iff (bound cert.source)).trans (built_iff cert)
 
 end Lookup
 

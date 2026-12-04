@@ -15,8 +15,8 @@ theorem admitted (ok : checkDecl p d mode = .ok ()) (leaf : d.nativeLeaf = some 
   apply (admitted_iff leaf).mp
   unfold checkDecl at ok
   simp only [leaf,Bool.false_eq_true,if_true,if_false,pure_bind] at ok
-  repeat' obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok
-  exact ok
+  repeat' obtain ⟨_,header,ok⟩ := Vive.Core.Result.bind_ok ok
+  exact header
 
 theorem source_contract {o : Origin} (ok : o.Produces p mode excluded image) (entry : q ∈ image.procs)
     (selected : q.decl.nativeLeaf = some (.assembly vs)) :

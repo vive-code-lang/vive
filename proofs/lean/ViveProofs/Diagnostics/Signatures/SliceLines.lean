@@ -15,7 +15,7 @@ private theorem retained (same : target.location = source.location) (shape : mul
 
 theorem loweredLine (ok : lowerLine records scope ids edits n d spans line = .ok out) :
     SourceRows.Follows line out := by
-  unfold lowerLine at ok
+  unfold lowerLine lowerLine.lowerCall at ok
   repeat' first
     | (cases Except.ok.inj ok; first | exact .refl _ | exact retained rfl rfl)
     | obtain ⟨_,_,ok⟩ := Result.bind_ok ok

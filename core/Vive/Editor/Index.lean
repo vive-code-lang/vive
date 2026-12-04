@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
-import Lean.Data.Lsp.Utf16
 import Init.System.Uri
-import Vive.Source.Rows
+import Vive.Editor.Changes
 import Vive.Surface.Syntax
 
 namespace Vive.Editor
@@ -18,15 +17,6 @@ structure Document where
   map : FileMap
   rows : Array (Array Token)
   deriving Inhabited
-
-/-- The editor uses the compiler's streaming LF reader. Lean's FileMap
-    stores the start of each line and a final byte position at EOF. -/
-def Document.nextLine (row : Vive.Source.Rows.Row) : Option String.Pos :=
-  if row.slice.stopPos < row.slice.str.endPos then some ⟨row.after.byte⟩ else none
-
-def Document.fileMap (text : String) : FileMap :=
-  let starts := Vive.Source.Rows.collectWith text Document.nextLine {} #[0]
-  {source := text, positions := starts.push text.endPos}
 
 def Document.parse (path text : String) : Document := Id.run do
   let map := Document.fileMap text
@@ -54,7 +44,7 @@ def Document.row (d : Document) (line : Nat) := d.rows[line-1]?.getD #[]
 def Document.findName (d : Document) (name : String) (line column : Nat) : Option Token :=
   (d.row line).findSome? fun t => do
     guard (t.column >= column && name.startsWith t.text)
-    let at_ := d.map.lspPosToUtf8Pos (d.start t)
+    let at_ := Document.offset d.map (d.start t)
     guard (d.map.source.extract at_ (at_ + name) == name)
     return {t with text := name}
 
@@ -97,26 +87,24 @@ def Index.bind (i : Index) (s : Symbol) (scope : Range) : Index :=
 
 def contains (r : Range) (p : Position) : Bool := r.start ≤ p && p < r.end
 
-private def Index.scope (i : Index) (p : Position) : Symbols :=
+def Index.scope (i : Index) (p : Position) : Symbols :=
   i.locals.foldl (fun visible b => if contains b.scope p then visible.insert b.symbol.name b.symbol else visible) i.globals
 
-private def Index.lookup? (i : Index) (visible : Symbols) (name : String) : Option Symbol := do
+def Index.lookup? (i : Index) (visible : Symbols) (name : String) : Option Symbol := do
   if let some s := visible[name]? then return s
   let base :: fields := name.splitOn "." | none
   let mut s ← visible[base]?
   for f in fields do s ← (← i.fields[s.typeName]?)[f]?
   return s
 
-private def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
+def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
 
 /-- Include a module qualifier or place path when completing the last
     component. The returned edit replaces the qualifier as well. -/
-private def Document.before (d : Document) (p : Position) : String × Position := Id.run do
-  let text := d.map.source
-  let stop := d.map.lspPosToUtf8Pos p
-  let mut start := stop
-  while start.byteIdx > 0 && referenceChar (text.get (text.prev start)) do start := text.prev start
-  return (text.extract start stop,d.map.utf8PosToLspPos start)
+def Document.before (d : Document) (p : Position) : String × Position :=
+  let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
+  let name := prefix_.takeRightWhile referenceChar
+  (name.toString,d.map.utf8PosToLspPos name.startPos)
 
 def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
   let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p

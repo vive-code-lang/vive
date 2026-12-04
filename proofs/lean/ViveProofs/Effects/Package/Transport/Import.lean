@@ -42,7 +42,7 @@ private theorem finalizer {m : Interface} (ok : m.readFinalizer j = .ok out) : S
     simp [Stored,eq,absent]
   · simp [Stored,HashMap.getElem?_insert,eq,Ne.symm eq]
 
-private theorem stable {p : Interface → Prop} (step : Interface → Lean.Json → Result Interface)
+theorem stable {p : Interface → Prop} (step : Interface → Lean.Json → Result Interface)
     (same : ∀ {j a b}, step a j = .ok b → (p b ↔ p a))
     {xs : Array Lean.Json} (run : xs.foldlM step a = .ok b) : p b ↔ p a := by
   rw [←Array.foldlM_toList] at run

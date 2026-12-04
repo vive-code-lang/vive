@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Groups.Results
+import ViveProofs.Scheduling.Admission.Dynamic.Infinite
+import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
-import ViveProofs.Scheduling.Admission.Horizon
+import ViveProofs.Scheduling.Admission.Paths.Horizon
 import ViveProofs.Scheduling.Admission.Memory
 
 /-! S-TASK-001 and S-TASK-002. The first profile recognizes a single
@@ -30,4 +31,34 @@ import ViveProofs.Scheduling.Admission.Memory
     helper calls. `Groups.Catalog.results` matches lexical results
     under subsets of the declared denials to all possible hosted
     outcomes. The proof projects the actual history onto chains of
-    selected gate positions and checks each static case. -/
+    selected gate positions and checks each static case.
+
+    `Paths.certifyFiles` and `Paths.certifyText` distinguish
+    invocations by the call-site tokens on their lexical paths.
+    Each visit to a shared helper from a different path receives
+    its own decision. `Paths.Certificate.results` compares this
+    source model to the original scheduler under dynamic policies.
+    `Paths.Certificate.actual` also gives the chronological
+    decisions and the lexical refusal set for an actual run.
+    `Paths.evaluate` lists the possible results with their final
+    memories when each path policy completes. `Certificate.evaluated`
+    proves that list exact. Repeated visits through the same path,
+    such as a loop over one call site, require a further argument
+    that its decisions agree.
+
+    `Paths.Certificate.total_iff` relates finite enumeration
+    to a scheduler deadline that suffices under every policy.
+    The bound is necessary on schedules with distinct ticks.
+    `Paths.Certificate.horizon` measures it from a single probe
+    schedule per pattern. `measured_iff` proves the probe
+    succeeds exactly when its schedule reaches that bound.
+    `Paths.Certificate.diverges_iff` gives an infinite live
+    scheduler run exactly when the source never finishes all
+    choices. One bit per consecutive turn realizes such a run.
+
+    `Dynamic.Script` indexes decisions by conditional launches.
+    `prefix_iff` and `diverges_iff` prove this representation
+    captures every reachable state and infinite path of the
+    actual hosted graph, including repeated visits to a gate
+    and provider waits. `same_ticks` preserves the given schedule
+    when its timestamps are distinct. -/

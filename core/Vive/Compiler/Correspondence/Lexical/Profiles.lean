@@ -46,6 +46,17 @@ structure Imports where
 
 instance : CoeFun Imports (fun _ => Request → Option Profile) := ⟨Imports.lookup⟩
 
+/-- Authority at a pending request. The descriptor and input contract
+    hold at dispatch, before an internal or external reply arrives. -/
+inductive Imports.Allows (imp : Imports) (roots : Roots) : Request → Packet → Prop where
+  | call {sig : Profile} (picked : imp req = some sig)
+      (given : sig.params.provide roots req args = some xs) (typed : sig.accepts xs) :
+      imp.Allows roots req args
+  | access (allowed : imp.access name kind) (bound : roots name = some d) : imp.Allows roots (.access name kind) args
+  | launch : imp.Allows roots (.launch scope name) args
+  | foreign {f : HostFrame} (picked : imp.native target = some f) (size : args.length = f.formals.length) :
+      imp.Allows roots (.foreign f) args
+
 def isolated : Imports := {lookup := fun _ => none}
 
 structure Worker where

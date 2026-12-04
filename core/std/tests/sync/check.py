@@ -177,6 +177,20 @@ def policies(work):
         else:
             assert result.returncode == 0, result.stderr
 
+    forwarded = """private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =
+private proc adjust in x:word gate:word spare:word fd:word ok = err =
+  call read_fd fd ?
+  add x x gate
+  return ok
+end
+proc apply in x:word gate:word spare:word fd:word result?:word ok = result err =
+  call.permit[read@fd] adjust x => result gate spare fd ?
+  return ok
+end
+"""
+    check(forwarded)
+    check(forwarded.replace("[read@fd]", "[read@gate]"), "effect 'read' on fd is outside the permitted resources")
+
     callback = """module callbacks;
 interface Visitor { fn line(edit self:Self, part:bytes) -> size:word; }
 record Resource { fd:word; }

@@ -42,7 +42,7 @@ private def connect (members : List (Member p u)) (claims : List Transfers.Forma
 
 def inspect (p : Checked) (name sym : String) (u : C.TranslationUnit) : Result (Image p name sym u) := do
   let bodies := C.Scalar.DefinitionIndex.prepare C.Floating.Parser.parseWorker u.definitions
-  let ms ← Member.gather p u (name,sym) (fun key => (bodies.get (·.name) key.2).isSome)
+  let ms ← Member.gather p u (name,sym) (fun key => (bodies.get (·.name) key.2).isSome) bodies
   match hit : ms.find? (·.key == (name,sym)) with
   | none => throw "missing mixed root in the C unit"
   | some first =>

@@ -19,7 +19,7 @@ def Declaration.entry (d : Declaration) (nominal := false) : Position :=
 structure Verified (d : Declaration) (q : CheckedProc) (imports : Imports) (nominal := false) (encoding := Encoding.packet) : Prop where
   carriers : fits d.params q
   abi : ABI q d.params.length (encoding.width d.body.result)
-  sound : Implements (d.worker q imports encoding) (Destination.of (d.entry nominal)).accept (invocation d.body) ({} : Edges).resolve
+  sound : Implements (d.worker q imports encoding) (Destination.of (d.entry nominal)).accept (entryPlan d.body) ({} : Edges).resolve
 
 def validate (hints : Hints) (d : Declaration) (q : CheckedProc) (imports : Imports) (nominal := false) (encoding := Encoding.packet) :
     Result (PLift (Verified d q imports nominal encoding)) := do

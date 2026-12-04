@@ -14,18 +14,16 @@ open Diagnostics.Debug.Definition (Includes joined)
 variable {result : Observation} {l : Native.Lowering} {u : C.TranslationUnit}
 
 theorem memberDefinition (member : ObjectC.Group.Member p u) :
-    ∃ text w, Includes text u.render ∧ C.Objects.Parser.worker text = some w ∧
+    ∃ text w, Includes text u.render ∧ C.Objects.Parser.typedWorker text = some (member.worker.signed,w) ∧
       w.name = member.key.2 ∧
-      C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) (C.Objects.Machine.references u.declarations) w = member.worker := by
-  obtain ⟨w,located,built⟩ := Option.map_eq_some'.mp member.parsed
-  obtain ⟨row,hit,rfl⟩ := Option.map_eq_some'.mp located
-  obtain ⟨member,parsed,named⟩ := (C.Objects.prepare u.definitions).selected hit
-  exact ⟨row.1,row.2,(joined (List.mem_append_right _ member) _).after _,parsed,named,built⟩
+      C.Objects.Machine.build (C.Objects.Machine.support u.declarations) member.worker.signed w = member.worker := by
+  obtain ⟨text,mem,read,name,eq⟩ := C.Objects.Machine.definition member.parsed
+  exact ⟨text,member.worker.worker,(joined (List.mem_append_right _ mem) _).after _,read,name,eq⟩
 
 theorem definition (cert : Certificate p l root u) :
-    ∃ text w, Includes text u.render ∧ C.Objects.Parser.worker text = some w ∧
+    ∃ text w, Includes text u.render ∧ C.Objects.Parser.typedWorker text = some (cert.link.image.worker.signed,w) ∧
       w.name = l.toModule.symbol root ∧
-      C.Objects.Machine.build (C.Objects.Declarations.registry u.declarations) (C.Objects.Machine.references u.declarations) w = cert.link.image.worker := by
+      C.Objects.Machine.build (C.Objects.Machine.support u.declarations) cert.link.image.worker.signed w = cert.link.image.worker := by
   simpa [cert.link.image.key] using memberDefinition cert.link.image.top
 
 /-- Initial value kinds, occupied positions and physical allocation
@@ -37,7 +35,7 @@ structure Initial (c : Certificate p l root u) (base : Bases) (args : Slots) (m 
 theorem Initial.entry {c : Certificate p l root u} (h : Initial c base args m) :
     Group.Entry c.link.image base m args (arguments args) := by
   have init := c.inputs h.typed
-  refine ⟨init,?_⟩
+  refine ⟨init,?_,ObjectC.Locals.initial⟩
   rw [←c.link.image.top.layout.2.1,←init.arity]
   apply Backed.store h.backing
   rw [init.arity]; exact c.passable
@@ -53,19 +51,16 @@ theorem activations (c : Certificate p l root u) (init : Initial c base args m) 
       (C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions) :=
   Group.state c.link.image c.link.target.checked.typed init.entry fuel
 
-/-- At a reached local dereference the designated backing slot
-    still contains the bytes present when its pointer was taken. -/
-theorem referent (c : Certificate p l root u) (init : Initial c base args m)
+/-- Each physical local pointer, at any prefix, still denotes the
+    original bytes in its owner slot. The owning activation can be
+    the current one or any of its suspended callers. -/
+theorem referent {i : Nat} (c : Certificate p l root u) (init : Initial c base args m)
     (at_ : C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions = .go code f stack)
-    (step : C.Objects.Group.lookup code f.label = some (.local_ b)) (need : b.needs = some i)
-    (ptr : f.slots[i]?.join = some (.loan a)) : f.slots[a.slot]?.join = some (.inline a.captured) := by
+    (ptr : f.slots[i]?.join = some (.loan a)) :
+    C.Objects.Machine.slot f.slots (stack.map C.Objects.Group.Saved.slots) a.depth a.slot = some (.inline a.captured) := by
   obtain ⟨_,pair,_⟩ := activations c init {} fuel
   rw [at_] at pair
-  cases pair with
-  | active cur _ =>
-    have live := cur.signal
-    rw [ObjectC.Group.needs,step] at live
-    exact (live _ need _ ptr).2
+  cases pair with | active cur _ => exact (cur.frozen _ _ ptr).2.2
 
 /-- Each fuel-limited prefix of the emitted worker reaches the exact
     reference continuation in the validated optimized graph. -/
@@ -95,13 +90,43 @@ theorem defined (c : Certificate p l root u) (init : Initial c base args m) (fue
     status, observable values and region contents. This includes writes
     performed on the path to a refusal. -/
 theorem source_to_c (c : Certificate p l root u) (init : Initial c base args m)
-    (complete : Completed p c.link.original policy args m result final) :
-    ∃ fuel ok slots values, result = some (ok,slots) ∧
-      execute l root u base args m fuel = .returned ok values final.regions ∧
+    (complete : Completed p c.link.original policy args m (some (ok,slots)) final) :
+    ∃ fuel values, execute l root u base args m fuel = .returned ok values final.regions ∧
       outputs c.link.image.proc.decl ok values = represent slots := by
   obtain ⟨fuel,out,ran,seen⟩ := (Optimization.transfer c.link c.link.image.named init.typed).mp complete
-  obtain ⟨ok,s,values,rfl,done,live,st⟩ := (execution c init policy fuel).done ran
-  exact ⟨fuel,ok,_,values,seen.symm,done,observed live st c.passable⟩
+  cases out with
+  | fault => cases seen
+  | returned flag frame =>
+    obtain ⟨values,done,live,st⟩ := (execution c init policy fuel).done ran
+    cases seen
+    exact ⟨fuel,values,done,observed live st c.passable⟩
+
+theorem sourceFault (c : Certificate p l root u) (init : Initial c base args m)
+    (complete : Completed p c.link.original policy args m none final) :
+    c.link.image.worker.signed ∧ ∃ fuel values, execute l root u base args m fuel = .fault values final.regions := by
+  obtain ⟨fuel,out,ran,seen⟩ := (Optimization.transfer c.link c.link.image.named init.typed).mp complete
+  cases out with
+  | returned => cases seen
+  | fault =>
+    obtain ⟨signed,vals,done⟩ := (execution c init policy fuel).aborted ran
+    exact ⟨signed,fuel,vals,done⟩
+
+theorem targetFault (c : Certificate p l root u) (init : Initial c base args m) (policy : RunPolicy)
+    (complete : execute l root u base args m fuel = .fault values bytes) :
+    c.link.image.worker.signed ∧ ∃ final, Completed p c.link.original policy args m none final ∧ bytes = final.regions := by
+  have agree := execution c init policy fuel
+  rw [complete] at agree
+  obtain ⟨signed,_,final,done,heap⟩ := agree.faulted
+  exact ⟨signed,final,(Optimization.transfer c.link c.link.image.named init.typed).mpr ⟨fuel,_,done,rfl⟩,heap⟩
+
+theorem faults (c : Certificate p l root u) (init : Initial c base args m) (policy : RunPolicy) :
+    (∃ fuel vals, execute l root u base args m fuel = .fault vals bytes) ↔
+      ∃ final, Completed p c.link.original policy args m none final ∧ bytes = final.regions := by
+  constructor
+  · rintro ⟨_,_,done⟩
+    exact (targetFault c init policy done).2
+  · rintro ⟨_,done,rfl⟩
+    exact (sourceFault c init done).2
 
 /-- Every C return, including refusal, is realized by the original
     source graph from its entry. -/
@@ -126,8 +151,7 @@ theorem returns (c : Certificate p l root u) (init : Initial c base args m) (pol
     obtain ⟨slots,final,source,heap,same⟩ := c_to_source c init policy ran
     exact ⟨final,slots,source,heap,same.symm⟩
   · rintro ⟨_,_,source,rfl,rfl⟩
-    obtain ⟨fuel,_,_,dest,seen,done,same⟩ := source_to_c c init source
-    cases seen
+    obtain ⟨fuel,dest,done,same⟩ := source_to_c c init source
     exact ⟨fuel,dest,done,same⟩
 
 end ViveProofs.Renderer.Objects

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Resources.Input
 import ViveProofs.Surface.Frontend
+import Vive.Compiler.Correspondence.Lexical.Services.Bindings
 import Vive.Compiler.Package.Workers
 
 /-! Recover the explicitly supplied procedures under their declared
@@ -14,11 +15,17 @@ structure Labels where
   workers : Checked
   target : Link.Renaming
 
+private def Declarations.symbol (d : Declarations) (origin : String) (inst : ProcInstance) :=
+  if d.origin.any (· != origin) then Lexical.Services.serviceKey inst.spelling
+  else
+    let name := (Lexical.Services.unqualified inst).spelling
+    d.key (if d.values.contains name then name else inst.spelling)
+
 def Declarations.labels (d : Declarations) (g : Checked) (named : Selection.Names) : Labels :=
-  let originals := Std.HashMap.ofList (named.map (fun (inst,n) => (n,inst.spelling)))
+  let originals := Lexical.Services.originals named
   let names := g.procs.map fun q =>
     let n := q.decl.name
-    (n,d.key (originals.getD n n))
+    (n,d.symbol q.decl.origin (originals n))
   let index : Vive.Compiler.Package.WorkerIndex := {names := Std.HashMap.ofList names}
   let deployed := Std.HashMap.ofList (names.map Prod.swap)
   ⟨index.rename g,fun k => deployed.getD k k⟩
@@ -42,7 +49,9 @@ def Meaning.program (m : Meaning) := m.declarations.program
 
 def interpret (d : Declarations) (input : Checked × Catalog) (name : String) : Result Meaning := do
   let (g,catalog) := input
-  let source ← Surface.select g (Selection.standalone g) catalog (d.name name)
+  let base := d.name name
+  let id := d.origin.bind (fun o => (Definitions.index g).resolve o base)
+  let source ← Surface.select g (Selection.standalone g) catalog (id.getD base)
   let env := d.labels source.whole.meaning source.named
   return ⟨d,env.workers⟩
 

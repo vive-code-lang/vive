@@ -31,14 +31,13 @@ theorem Application.position (app : Application g d ts args ws) (sig : Signature
   have anchored := sig.scoped (roots_bound root) (by simp [root]) owns
   obtain ⟨type_,roots,_⟩ := header.formal (zip_formal arg)
   have shift := type_.representation.scope nom (.zip app.1 app.2.2.1)
-  rcases app.member arg with same | ⟨bad,_⟩
+  rcases app.member arg with same | shared
   · rw [same,shift.2] at anchored
     have spec := roots.named anchored
     constructor
     · simpa [formalRoots,origins] using spec
     cases ty : s.ty <;> rw [ty] at anchored <;> first | rfl | contradiction
-  rw [bad] at owns
-  contradiction
+  rcases Ty.sharedView_cases shared with ⟨bad,_⟩ | ⟨_,bad,_⟩ <;> rw [bad] at owns <;> contradiction
 
 theorem capture_position (sig : Signature g) (nom : Nominals g) (header : Signature (g.withProc d))
     (app : Application g d ts args ws) (arg : (i,s) ∈ args.zip d.args) (owns : (g.ty i).isLoan = false)

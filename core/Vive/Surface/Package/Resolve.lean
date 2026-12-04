@@ -8,21 +8,28 @@ import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Package
 
-def unitSymbol (m : Interface) (path name : String) := memberName m.origin path name
+/-- A file-local procedure has a fourth component for its source path. -/
+def unitSymbol (m : Interface) (path name : String) := physicalName [m.package,m.name,path,name]
+
+def builtinType? (label : String) (mode : ParamMode) : Option Ty :=
+  match label,mode with
+  | "Bool",_ => some (.named "Bool")
+  | "Word",_ => some (.named "Word")
+  | "Bytes",.view => some (.view .bytes)
+  | "Bytes",.edit => some (.view .mutableBytes)
+  | "Words",.view => some (.view .words)
+  | _,_ => none
+
+def Scope.named (s : Scope) (m : Interface) (mode : ParamMode) (name : String) : Result Ty := do
+  if let some ty := (s.builtin? m name).bind (fun (_,label) => builtinType? label mode) then return ty
+  let (owner,decl) ← s.type m name
+  return Ty.named (memberName owner.package owner.name decl.name.text)
 
 def Scope.resolveTy (s : Scope) (m : Interface) (t : TypeRef) (mode := ParamMode.value) : Result Ty := do
-  let named := fun (n : Token) => do
-    if n.text == "Bool" then return Ty.named "Bool"
-    if n.text == "Word" && !m.types.contains n.text then return Ty.named "Word"
-    if n.text == "Bytes" && !m.types.contains n.text && (mode == .view || mode == .edit) then
-      return .view (if mode == .edit then .mutableBytes else .bytes)
-    if n.text == "Words" && !m.types.contains n.text && mode == .view then return .view .words
-    let (owner,decl) ← s.type m n.text
-    return Ty.named (memberName owner.package owner.name decl.name.text)
   match t with
-  | .named t => named t
-  | .host t => return .host t.text
-  | .result a b => return .result (← named a) (← named b)
+  | .named n => s.named m mode n.text
+  | .host n => return .host n.text
+  | .result a b => return .result (← s.named m mode a.text) (← s.named m mode b.text)
 
 def Scope.resolveRef (s : Scope) (m : Interface) (r : TypeRef) (mode := ParamMode.value) : Result TypeRef := do
   let ty ← s.resolveTy m r mode

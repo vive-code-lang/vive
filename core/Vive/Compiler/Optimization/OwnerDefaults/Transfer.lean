@@ -3,7 +3,7 @@ import Vive.Compiler.Optimization.OwnerDefaults.Effects
 import Vive.Core.Reference.CallCustody
 
 /-! Patching an owner commutes with transferring its unique argument
-    into a helper and restoring a unique formal on either return. -/
+    into a helper and restoring a returned formal on either return. -/
 namespace Vive.Compiler.Optimization.OwnerDefaults
 open Core Reference
 
@@ -73,50 +73,91 @@ theorem entered (d : Patch) (inside : j < s.size) :
     rw [show (d.slots j (s ++ locals s))[k]? = (s ++ locals s)[k]? from Visibility.get (by simp; omega)]
     rw [Array.getElem?_append_right right]
 
-theorem entered_args (d : Patch) (one : args.count i = 1) (at_ : args[j]? = some i) :
-    entrySlots proc (gather (d.slots i s) args) = d.slots j (entrySlots proc (gather s args)) := by
-  rw [gather_slots d one at_,entered]
-  simpa [gather] using (List.getElem?_eq_some_iff.mp at_).1
+private theorem byteView (d : Patch) (s : Slots) (i k : Nat) :
+    readByteView (d.slots i s) k = readByteView s k := by
+  by_cases hit : k = i
+  · subst k
+    by_cases eq : d.slots i s = s
+    · rw [eq]
+    obtain ⟨_,held⟩ := held eq
+    obtain ⟨a,b⟩ := live held
+    simp only [readByteView,a,b]
+    rfl
+  · rw [readByteView,readByteView,show liveAt (d.slots i s) k = liveAt s k from Visibility.live (by simp [hit])]
+
+private theorem narrow (d : Patch) (i : Nat) (s : Slots) (k : Nat) (v : ByteView) :
+    (d.slots i s).set! k (some (.byteView v)) = d.slots i (s.set! k (some (.byteView v))) := by
+  symm
+  by_cases h : k = i
+  · exact Visibility.hidden_write (by simp [h])
+  · exact Visibility.write (by simp [h])
+
+theorem prepare (d : Patch) (one : args.count i = 1) (at_ : args[j]? = some i) :
+    prepareCall (d.slots i s) args ws =
+      (prepareCall s args ws).map (Option.map (fun (vs,parents) => (d.slots j vs,parents))) := by
+  apply prepare_map _ (d.gather_slots one at_) (narrow d j) (fun _ _ => (byteView d s i _).symm)
+  apply List.map_congr_left
+  intro w _
+  simp only [windowRead,Patch.readArg]
+
+theorem parents (d : Patch) (ps : List (Nat × ByteView)) :
+    restoreParents ps (d.slots i s) = d.slots i (restoreParents ps s) := by
+  induction ps generalizing s with
+  | nil => rfl
+  | cons x xs ih =>
+    change restoreParents xs ((d.slots i s).set! x.1 (some (.byteView x.2))) =
+      d.slots i (restoreParents xs (s.set! x.1 (some (.byteView x.2))))
+    rw [narrow,ih]
 
 private abbrev restore (s out : Slots) (xs : List (Nat × Nat)) :=
   xs.foldl (fun (s : Slots) (x,k) => s.set! x out[k]!) s
 
-private theorem overwrite (d : Patch) (out : Slots) (xs : List (Nat × Nat)) (mem : (i,j) ∈ xs) :
-    restore (d.slots i s) out xs = restore s out xs := by
-  induction xs generalizing s with
-  | nil => contradiction
-  | cons pair xs ih =>
-    rcases pair with ⟨x,k⟩
-    change restore ((d.slots i s).set! x out[k]!) out xs = restore (s.set! x out[k]!) out xs
-    by_cases e : x = i
-    · subst x; rw [d.replace]
-    · rw [show (d.slots i s).set! x out[k]! = d.slots i (s.set! x out[k]!) from (Visibility.write (by simp [e])).symm]
-      apply ih
-      exact (List.mem_cons.mp mem).resolve_left (fun h => e (congrArg Prod.fst h).symm)
+variable {d : Patch}
 
-private theorem restore_slots (d : Patch) (out : Slots) (xs : List (Nat × Nat))
-    (mapping : ∀ p ∈ xs, p.1 = i ↔ p.2 = j) :
-    restore (d.slots i s) (d.slots j out) xs = d.slots i (restore s out xs) := by
-  induction xs generalizing s with
-  | nil => rfl
+private def Related (d : Patch) (i : Nat) (s t : Slots) := t = s ∨ t = d.slots i s
+
+private theorem install_slot (h : Related d i s t) (mapping : k = j → x = i) (out : Slots) :
+    Related d i (s.set! x out[k]!) (t.set! x (d.slots j out)[k]!) := by
+  rw [slot]
+  by_cases target : x = i
+  · subst x
+    have same (v) : t.set! i v = s.set! i v := by
+      rcases h with rfl|rfl <;> first | rfl | exact d.replace _ _ _
+    rw [same]
+    split
+    · right
+      rw [slots,Visibility.hidden_write (m := (· != i)) (i := i) (by simp)]
+      exact (d.replace _ _ _).symm
+    · exact .inl rfl
+  · rw [if_neg (mt mapping target)]
+    rcases h with rfl|rfl
+    · exact .inl rfl
+    · right; symm; exact Visibility.write (by simp [target])
+
+private theorem restore_slots (h : Related d i s t) (out : Slots) (xs : List (Nat × Nat))
+    (mapping : ∀ p ∈ xs, p.2 = j → p.1 = i) :
+    Related d i (restore s out xs) (restore t (d.slots j out) xs) := by
+  induction xs generalizing s t with
+  | nil => exact h
   | cons pair xs ih =>
     rcases pair with ⟨x,k⟩
     obtain ⟨here,rest⟩ := List.forall_mem_cons.mp mapping
-    have map : x = i ↔ k = j := here
-    change restore ((d.slots i s).set! x (d.slots j out)[k]!) _ _ = d.slots i (restore (s.set! x out[k]!) out xs)
-    rw [← ih rest,slot]
-    by_cases hit : x = i
-    · rw [if_pos (map.mp hit)]
-      rw [show d.slots i (s.set! x out[k]!) = (d.slots i s).set! x (out[k]!.bind d.edit) from
-        Visibility.hidden_write (by simp [hit])]
-    · rw [if_neg (mt map.mpr hit)]
-      rw [show d.slots i (s.set! x out[k]!) = (d.slots i s).set! x out[k]! from Visibility.write (by simp [hit])]
+    exact ih (install_slot h here out) rest
 
-theorem restoreArgs (d : Patch) (one : args.count i = 1) (at_ : args[j]? = some i) :
-    Reference.restoreArgs s args (d.slots j out) = d.slots i (Reference.restoreArgs s args out) := by
-  change restore s (d.slots j out) args.zipIdx = d.slots i (restore s out args.zipIdx)
-  rw [← restore_slots d out args.zipIdx (i := i) (j := j),overwrite d _ _ (List.mem_zipIdx_iff_getElem?.mpr at_)]
-  exact fun ⟨_,_⟩ h => route one at_ (List.mem_zipIdx_iff_getElem?.mp h)
+/-- A later write to the same actual may replace the patch entirely. -/
+theorem restoreArgs (d : Patch) (at_ : args[j]? = some i) (ok : d.SafeAt g ⟨name,pc,i,cs⟩) :
+    Changes g name pc cs (Reference.restoreArgs s args out) (Reference.restoreArgs s args (d.slots j out)) := by
+  have mapping (pair : Nat × Nat) (h : pair ∈ args.zipIdx) (formal : pair.2 = j) : pair.1 = i := by
+    obtain ⟨x,k⟩ := pair
+    change k = j at formal
+    subst k
+    exact Option.some.inj ((List.mem_zipIdx_iff_getElem?.mp h).symm.trans at_)
+  have rel := restore_slots (d := d) (s := s) (.inl rfl) out args.zipIdx mapping
+  rcases rel with same|changed
+  · change Reference.restoreArgs s args (d.slots j out) = Reference.restoreArgs s args out at same
+    rw [same]; exact .same
+  · change Reference.restoreArgs s args (d.slots j out) = d.slots i (Reference.restoreArgs s args out) at changed
+    rw [changed]; exact .patch ok
 
 end Patch
 

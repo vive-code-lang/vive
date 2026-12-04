@@ -3,6 +3,7 @@ import Vive.Core.Native.MappedC.Owners.Checker
 import Vive.C.Mapped.Owners.Execution
 import ViveProofs.ABI.Mapped.Bodies.Frames
 import Vive.Core.Reference.Machine
+import ViveProofs.Renderer.Owners.Runtime
 
 /-! Physical initialized words represent the corresponding logical
 owner elements. Changes to the allocator ledger preserve every
@@ -26,6 +27,7 @@ theorem moved (rep : Rep schema space mem ty cell value) (preserve : other.regio
   | flag => exact .flag
   | product eq => exact .product eq
   | owner h => exact .owner h
+  | fullOwner fit => exact .fullOwner fit
   | text valid size seek data =>
     exact .text valid size (by unfold Bodies.bytes; rw [preserve]; exact seek) data
   | object alive members _ ih => exact .object alive members ih
@@ -40,27 +42,53 @@ theorem retained (current : Holds schema space mem row c slots) (live : (d,.owne
   obtain ⟨_,_,phys,seen,rep⟩ := current.get live
   cases rep with | owner h => exact ⟨_,_,_,phys,seen,h⟩
 
-theorem fresh (mode : Flavor) (id n : Nat) :
-    (Contents.new mode n).Supplied (Vive.C.Mapped.Owners.fresh mode id n).data (Array.replicate n 0) := by
+open Vive.C.Mapped.Owners (Setup)
+open Vive.C.Owners.Allocation (Store clearWords)
+open Vive.Compiler.Optimization.OwnerDefaults (Covered Includes)
+
+private theorem known_before (p : Contents) (xs : List Store)
+    (known : (p.initialized xs).knows i) (miss : ¬Covered (xs.map Store.range) i) : p.knows i := by
+  induction xs generalizing p with
+  | nil => exact known
+  | cons x xs ih =>
+    have absent : ¬Includes x.range i ∧ ¬Covered (xs.map Store.range) i := by simpa [Covered] using miss
+    exact Contents.prior_known (ih _ known absent.2) absent.1
+
+private theorem clear_size (xs : List Store) (data : Data) : (xs.foldl clearWords data).size = data.size := by
+  induction xs generalizing data with
+  | nil => rfl
+  | cons x xs ih => simp [ih,clearWords]
+
+theorem fresh (mode : Setup) (id n : Nat) :
+    (Contents.new mode n).Supplied (mode.apply (Vive.C.Mapped.Owners.fresh mode.flavor id n)).data
+      (Array.replicate n 0) := by
   constructor
-  · simp [Contents.new,Vive.C.Mapped.Owners.fresh]
-  · simp [Contents.new]
+  · simp [Contents.new,Contents.initialized_count,Contents.bare,Setup.apply,Vive.C.Mapped.Owners.fresh,clear_size]
+  · simp [Contents.new,Contents.initialized_count,Contents.bare]
   · intro i known
-    have zero : mode = .zeroed := by simpa [Contents.knows,Contents.new] using known
-    by_cases lt : i < n <;> simp [Vive.C.Mapped.Owners.fresh,zero,lt]
+    simp only [Setup.apply,Renderer.Owners.fill]
+    by_cases lt : i < n
+    · by_cases hit : Covered (mode.stores.map Store.range) i
+      · simp [Vive.C.Mapped.Owners.fresh,lt,hit]
+      · have zero : mode.flavor = .zeroed := Contents.bare_known (known_before _ _ known hit) lt
+        simp [Vive.C.Mapped.Owners.fresh,lt,hit,zero]
+    · simp [Vive.C.Mapped.Owners.fresh,lt]
+
+theorem copied (data : Array UInt64) : (Contents.bare .zeroed data.size).Supplied (data.map some) data :=
+  ⟨by simp [Contents.bare],rfl,by simp⟩
 
 theorem updated (old : plan.Supplied data words) (lt : i < plan.count) (word : UInt64) :
     (plan.store i).Supplied (data.set! i (some word)) (words.set! i word) := by
   have left : i < data.size := old.physical ▸ lt
   have right : i < words.size := old.logical ▸ lt
   constructor
-  · simpa [Contents.store] using old.physical
-  · simpa [Contents.store] using old.logical
+  · simpa [Contents.store,Contents.cover] using old.physical
+  · simpa [Contents.store,Contents.cover] using old.logical
   intro j hit
   by_cases eq : i = j
   · subst j
     simp [left,right,Array.set!_eq_setIfInBounds]
-  have known : plan.knows j := by simpa [Contents.knows,Contents.store,eq,Ne.symm eq] using hit
+  have known : plan.knows j := Contents.prior_known (cut := (i,i+1)) hit (by unfold Contents.contains; omega)
   simpa [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne eq] using old.reads j known
 
 theorem read (h : plan.Supplied data words) (lt : i < plan.count) (known : plan.knows i) :

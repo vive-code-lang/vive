@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Program
 import ViveProofs.Renderer.Views.Counted.Advance
+import ViveProofs.Renderer.Views.Paint.State
 
 /-! Relate a physical scoped C activation to its ordinary control
     projection. At a loop header the lap test equals the original
@@ -18,7 +19,7 @@ theorem At.evaluates (h : At c w f i j x n) (hit : c.loop.rows.lookup f.label = 
     unfold Loop.begin at row
     split at row <;> try contradiction
     have test_ := h.check top
-    by_cases go : c.lap < c.laps <;> simp [Cursor.statement,Loop.proposal,Loop.project,Statement.block,Block.eval,top,go,row.1,test_]
+    by_cases go : c.lap < c.laps <;> simp [Cursor.statement,Loop.proposal,Loop.project,Statement.block,Block.eval,top,h.live,go,row.1,test_]
   cases raw with
   | assign p expr l =>
     have cache := h.cached (by simp [Loop.tail,hit])
@@ -31,7 +32,7 @@ theorem At.evaluates (h : At c w f i j x n) (hit : c.loop.rows.lookup f.label = 
 private theorem noReturn (b : Statement) (h : b.block.eval vars slots m = some (.returned ok s heap)) : False := by
   cases b <;> simp [Statement.block,Block.eval,Option.bind_eq_some] at h
 
-private def next (w : C.Views.Worker) (stack : List Program.Saved) : Option Status → Program.Next
+def next (w : C.Views.Worker) (stack : List Program.Saved) : Option Status → Program.Next
   | some (.running f) => .go w f stack
   | _ => .undefined
 
@@ -43,7 +44,7 @@ theorem Tracked.ordinary (h : Tracked c w f) :
   rw [Program.advance,fetched]
   cases c.loop.project f.label raw <;> rfl
 
-private theorem project {b : Statement} (found : w.fetch f.label = some b.block) :
+theorem project {b : Statement} (found : w.fetch f.label = some b.block) :
     Program.advance get w f ks = next w ks (b.block.eval w.vars f.slots f.heap) := by
   have ordinary : Program.advance get w f ks = match step w f with
     | .running t => .go w t ks
@@ -59,6 +60,7 @@ private theorem project {b : Statement} (found : w.fetch f.label = some b.block)
 
 inductive Follows : Program.Next → Program.Next → Prop where
   | same : Follows src src
+  | painting {c : C.Views.Paint.Cursor} {w : C.Views.Worker} {f base : Frame} (track : Paint.Tracked w c f base) : Follows (.go w base ks) (.painting w f c ks)
   | active {c : Cursor} {w : C.Views.Worker} {f : Frame} (tracked : Tracked c w f) : Follows (.go w f ks) (.inside w f c ks)
 
 theorem interior (tracked : Tracked c w f) : Follows (Program.advance get w f ks) (Program.inside w f c ks) := by
@@ -68,7 +70,7 @@ theorem interior (tracked : Tracked c w f) : Follows (Program.advance get w f ks
   have simple := project (get := get) (ks := ks) (b := c.loop.project f.label raw) fetched
   change Program.advance get w f ks = next w ks ((c.loop.proposal f.label raw).eval w.vars f.slots f.heap) at simple
   rw [simple]
-  simp only [Program.inside,Cursor.step,hit,h.evaluates hit,Option.bind_eq_bind,Option.some_bind]
+  simp only [Program.inside,Cursor.step,hit,h.assign,h.evaluates hit,Option.bind_eq_bind,Option.some_bind]
   cases e : (c.loop.proposal f.label raw).eval w.vars f.slots f.heap with
   | none => exact .same
   | some out =>

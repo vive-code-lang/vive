@@ -58,7 +58,7 @@ def infer (reg : Registry) (w : Worker) : Fragment → Option Context
   | .fill .. => some .fill
   | .window dst _ _ _ ty .. => do return .window (← layout reg ty) (← binding reg w dst.dst).ty
   | .project dst _ _ addr .. => do return .project (← layout reg addr.unit) (← binding reg w dst.dst).ty
-  | .read dst .. => do return .read (← layout reg (← binding reg w dst).ty)
+  | .read dst .. | .readLocal dst .. => do return .read (← layout reg (← binding reg w dst).ty)
   | .write _ (some (ty,src)) .. => do return .write (← layout reg ty) src
   | .write _ none moves _ => do
     let m ← moves.findSome? earliest

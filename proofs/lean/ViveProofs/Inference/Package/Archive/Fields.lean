@@ -16,7 +16,7 @@ def field (rows : Array Lean.Json) : Option Lean.Json := if rows.isEmpty then no
 
 theorem required_field (m : Interface) : Json.field? m.api "sourceSchemes" = field m.schemeRows := by
   suffices h : Json.Carries "sourceSchemes" (field m.schemeRows) m.api from h.2
-  unfold Interface.api field
+  unfold Interface.api Interface.encode field
   dsimp only [Id.run,Bind.bind,Pure.pure]
   repeat' first | apply insert_when | apply append_when | apply set_when | decide
   refine ⟨Json.object _,?_⟩

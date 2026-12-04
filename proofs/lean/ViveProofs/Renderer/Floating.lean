@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Hosted.File
+import ViveProofs.Renderer.Floating.Adoption
+import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Renderer.Floating.Group.Worker
@@ -40,6 +41,12 @@ ordinary calls, including their argument routing and result writes.
 `Group.Paired.terminates` bounds the entire execution, including
 nested calls, using the checked costs at each site. Cyclic control
 flow is covered by the prefix and completed-result theorems.
+
+The mixed call proof relates each surviving C object to its logical
+slot, including workers with omitted temporaries. A dead arithmetic
+result may have no assignment. In two-result division, the C block
+takes operand snapshots, refuses a zero divisor, and stores exactly
+the surviving quotient and remainder fields before continuing.
 
 `Vive.Core.Native.FloatingC.inspect?` reads the actual text from the
 scalar instruction emitter and validates the operands, operations,

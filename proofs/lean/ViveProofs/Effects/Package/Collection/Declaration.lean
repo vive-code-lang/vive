@@ -55,8 +55,13 @@ private theorem noted (m : Interface) (n p s b) : Extends m [] (m.noteProcedure 
   unfold Interface.noteProcedure
   split <;> exact untouched rfl rfl (fun _ => rfl) id
 
-private theorem scheme (m : Interface) (k v) : Extends m [] {m with schemes := m.schemes.insert k v} :=
-  untouched rfl rfl (fun _ => rfl) id
+private theorem scheme (m : Interface) (k v) (absent : ¬m.schemes.contains k) : Extends m [] {m with schemes := m.schemes.insert k v} := by
+  refine untouched rfl rfl (fun _ => rfl) id (schemes := ?_)
+  intro n t old
+  have key_ : k ≠ n := by
+    rintro rfl
+    simp [Std.HashMap.contains_eq_isSome_getElem?,old] at absent
+  simp [Std.HashMap.getElem?_insert,key_,old]
 
 theorem imported (read : Interface.collectImport path m i = .ok out) : Extends m [] out := by
   unfold Interface.collectImport at read
@@ -66,10 +71,10 @@ theorem imported (read : Interface.collectImport path m i = .ok out) : Extends m
     | (cases read; exact untouched rfl rfl (fun _ => rfl) id)
 
 theorem declaration (read : Interface.collectDeclaration u path body text state d = .ok out) :
-    Shape body d ∧ Extends state.1 (entry? body d).toList out.1 := by
+    Shape body d ∧ Extends state.1 (entry? body d).toList out.1 (if nominal d.value then [d] else []) := by
   obtain ⟨m,doc⟩ := state
   unfold Interface.collectDeclaration at read
-  cases val : d.value <;> simp only [val,Shape,entry?] at read ⊢
+  cases val : d.value <;> simp only [val,Shape,entry?,nominal,Bool.false_eq_true,↓reduceIte] at read ⊢
   case function f =>
     have record := noted m d.name.text path d.name.toSite (!d.isPublic)
     split at read <;> rename_i private_
@@ -84,9 +89,10 @@ theorem declaration (read : Interface.collectDeclaration u path body text state 
       try simp only [pure_bind] at read
       split at read <;> try contradiction
       try simp only [pure_bind] at read
+      rename_i fresh
       obtain ⟨x,_,read⟩ := bind_ok read
       cases read
-      exact record.append (scheme _ _ x)
+      exact record.append (scheme _ _ x (fun seen => fresh (by simp [seen])))
     have active := included (d := d) (f := f) private_ params
     simp only [active,true_implies,↓reduceIte]
     try simp only [pure_bind] at read
@@ -114,6 +120,7 @@ theorem declaration (read : Interface.collectDeclaration u path body text state 
     repeat' first
       | split at read
       | contradiction
-      | (cases read; exact ⟨True.intro,untouched rfl rfl (fun _ => rfl) id⟩)
+      | (cases read; exact ⟨True.intro,Extends.refl _⟩)
+      | (rename_i fresh; cases read; refine ⟨True.intro,Catalog.declared m d ?_⟩; simp only [Bool.or_eq_true,not_or] at fresh; exact fresh.1)
 
 end ViveProofs.Effects.Package.Collection
