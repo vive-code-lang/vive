@@ -2,7 +2,7 @@
 import Vive.C.Service.Body.Scheduling.Termination
 import Vive.C.Service.Body.Scheduling.Checker
 import Vive.C.Service.Body.Scheduling.Solo
-import Vive.C.Service.Body.Scheduling.Shield
+import Vive.C.Service.Body.Scheduling.Publishing.Result
 
 /-!
 # Public observations of a checked native schedule
@@ -33,8 +33,20 @@ structure Profile where
 
 def Profile.fine : Profile := ⟨.effect,true⟩
 
+def Profile.secure (p : Profile) (defs : Definitions) (s : State) :=
+  !p.separate || ((Inventory.check s.2 s.1 && guardPeers defs s) &&
+    (p.granularity == .label || Publishing.inspect defs s))
+
 def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) : Goal :=
-  ⟨matching main expected,fun s => !p.separate || (Inventory.check s.2 s.1 && guardPeers defs s)⟩
+  ⟨matching main expected,p.secure defs⟩
+
+theorem Profile.storage {p : Profile} (wanted : p.separate) (safe : p.secure defs s) :
+    Inventory.Separated s.2 s.1 ∧ Shield defs s := by
+  simp only [secure,wanted,Bool.not_true,Bool.false_or,Bool.and_eq_true] at safe
+  exact ⟨Inventory.sound safe.1.1,shield safe.1.2⟩
+
+theorem Profile.checked (ok : Profile.fine.secure defs s) : Publishing.Checked defs s :=
+  Publishing.checked (Bool.and_eq_true_iff.mp ok).2
 
 def examine (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (fuel : Nat) (g : Granularity) : Option Nat := do
   let a ← defs.start main.input
@@ -96,7 +108,18 @@ theorem Examined.throughout (ok : Examined defs cfg main goal budget g) (ticks :
   rw [from_boot start]
   exact ready.walk
 
+theorem Examined.publication (ok : Examined defs cfg main goal budget .effect)
+    (safe : Publishing.Protects defs goal) (ticks : Nat → Nat) (count : Nat) :
+    ∃ es s, execution defs cfg main ticks count .effect = some s ∧ Publishing.Recorded defs main.input cfg ticks count es s := by
+  obtain ⟨a,start,plan⟩ := ok
+  obtain ⟨es,s,trace,log⟩ := Publishing.from_entry start plan safe ticks count
+  exact ⟨es,s,(from_boot start).trans trace.visited,a,start,trace,log⟩
+
 namespace Resolved
+
+theorem publication (ok : Resolved defs cfg main expected budget .fine) (ticks : Nat → Nat) (count : Nat) :
+    ∃ es s, execution defs cfg main ticks count .effect = some s ∧ Publishing.Recorded defs main.input cfg ticks count es s :=
+  Examined.publication ok (fun _ h => Profile.checked h) ticks count
 
 /-- All finite schedules stay within the interpreter and the same
     resolution invariant. -/
@@ -108,9 +131,7 @@ theorem protection (ok : Resolved defs cfg main expected budget profile) (requir
     (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 ∧ Shield defs s := by
   obtain ⟨_,hit,plan⟩ := ok.throughout ticks k
   cases Option.some.inj (hit.symm.trans seen)
-  have good : Inventory.check s.2 s.1 ∧ guardPeers defs s := by
-    simpa [Profile.goal,require_] using plan.invariant
-  exact ⟨Inventory.sound good.1,shield good.2⟩
+  exact Profile.storage require_ plan.invariant
 
 theorem separated (ok : Resolved defs cfg main expected budget profile) (require_ : profile.separate)
     (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 :=
