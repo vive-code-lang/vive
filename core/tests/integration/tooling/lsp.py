@@ -103,6 +103,10 @@ def session(work):
               "}\n")
     ask(16, "definition", "caller", 5, 4)
     ask(17, "hover", "caller", 5, 4)
+    open_file("inline", "module inline; domain N=0..9; pub run(x:N)->N !{} {return x;} pub next()->N {return 2;}\n")
+    comment = "{return 1;} // selected"
+    calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
+                                               "entry": "run", "text": comment}, 18))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -111,6 +115,7 @@ def session(work):
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
+    assert values[18]["documentChanges"][0]["edits"][0]["newText"] == comment + "\n"
     proposal, = values[13]["documentChanges"]
     assert proposal["textDocument"]["version"] == 1 and proposal["edits"][0]["newText"] == "{ return x; }"
     assert values[2]["uri"] == doc("arithmetic")["uri"] and values[2]["range"]["start"] == at(2, 4), values

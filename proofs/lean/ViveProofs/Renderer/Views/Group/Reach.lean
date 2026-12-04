@@ -24,6 +24,7 @@ theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
   obtain ⟨_,_,rule⟩ := im.call caller hit
   cases rule with
   | primitive _ h => have := primitiveAtom h; contradiction
+  | reload r => have := scalarAtom r.effect; contradiction
   | loan h => have := Loans.atomic h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
@@ -35,6 +36,7 @@ private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f �
   · obtain ⟨_,_,rule⟩ := regular
     cases rule with
     | primitive _ h => have := primitiveAtom h; contradiction
+    | reload r => have := scalarAtom r.effect; contradiction
     | loan h => have := Loans.atomic h; contradiction
     | call f mem path => exact ⟨rfl,.inl ⟨f,mem,rfl⟩⟩
   · cases given with | call resolved native cb _ => exact ⟨rfl,.inr ⟨_,resolved,native,cb⟩⟩

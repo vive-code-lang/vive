@@ -10,10 +10,10 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 def Finishes (c : Config) (xs : List Stmt) : Rule World (Unit × World) :=
   fun w out ds => Block c w xs true out.2 ds
 
-private def requireReturn (w : Work) (exit : Bool) : Solve Unit := do
+def requireReturn (w : Work) (exit : Bool) : Solve Unit := do
   unless exit do atSite w.decl.name.toSite "S_RETURN" "function can finish without returning a value"
 
-private theorem check_eq {w : Work} (has : w.function.body = .statements xs) :
+theorem check_eq {w : Work} (has : w.function.body = .statements xs) :
     w.checkBody = (statements xs true >>= requireReturn w) := by
   unfold Work.checkBody requireReturn
   rw [has]

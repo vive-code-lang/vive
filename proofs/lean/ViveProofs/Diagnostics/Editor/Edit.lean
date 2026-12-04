@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Version
+import ViveProofs.Effects.Api.Edits.Fragment
 
 /-! A checked body edit validates one revision and returns one proposed replacement. -/
 namespace ViveProofs.Diagnostics.Editor
@@ -18,17 +19,23 @@ structure Proposal (s : Server) (params : Json) where
   current : Current s params arg file
   entry : String
   nameRead : params.getObjValAs? String "entry" = .ok entry
-  text : String
-  textRead : params.getObjValAs? String "text" = .ok text
+  requested : String
+  textRead : params.getObjValAs? String "text" = .ok requested
   range : Range
   body : file.index.bodies[entry]? = some range
-  parsed : Vive.Surface.Authoring.fragment file.index.doc.path text = .ok ()
+  openLine : Bool
+  parsed : Vive.Surface.Authoring.fragmentBoundary file.index.doc.path requested = .ok openLine
 
 namespace Proposal
 
 variable (p : Proposal s params)
 
 def doc := p.file.index.doc
+def text := p.doc.replacement p.range p.requested p.openLine
+
+theorem boundary : Grammar.Lexer.Boundary p.requested.toList p.openLine :=
+  (Effects.Api.Edits.fragment_iff.mp p.parsed).2
+
 def proposed := (Document.applyChange p.doc.map (.rangeChange p.range p.text)).source
 def overlay := s.texts.insert p.doc.path p.proposed
 def refresh := s.project.mapM (·.refresh p.overlay (some p.doc.path))
@@ -44,13 +51,14 @@ theorem others {path : String} (diff : p.doc.path ≠ path) : p.overlay[path]? =
   simp [overlay,Std.HashMap.getElem?_insert,diff]
 
 theorem unique (other : Proposal s params) : p = other := by
-  obtain ⟨id,f,h,name,n,text,t,r,dir,_⟩ := p
-  obtain ⟨id',f',h',name',n',text',t',r',dir',_⟩ := other
+  obtain ⟨id,f,h,name,n,text,t,r,dir,flag,parse⟩ := p
+  obtain ⟨id',f',h',name',n',text',t',r',dir',flag',parse'⟩ := other
   cases Except.ok.inj (h.request.symm.trans h'.request)
   cases Except.ok.inj (h.lookup.symm.trans h'.lookup)
   cases Except.ok.inj (n.symm.trans n')
   cases Except.ok.inj (t.symm.trans t')
   cases Option.some.inj (dir.symm.trans dir')
+  cases Except.ok.inj (parse.symm.trans parse')
   rfl
 
 def result (i : Index) : IO Json := do
@@ -72,8 +80,8 @@ theorem proposed (run : Returned (s.bodyEdit params) start answer stop) : Nonemp
   obtain ⟨text,textRead,rest⟩ := before.mp rest
   split at rest <;> try contradiction
   rename_i range body
-  obtain ⟨⟨⟩,parsed,_⟩ := before.mp rest
-  exact ⟨⟨arg,file,current,name,nameRead,text,textRead,range,body,parsed⟩⟩
+  obtain ⟨flag,parsed,_⟩ := before.mp rest
+  exact ⟨⟨arg,file,current,name,nameRead,text,textRead,range,body,flag,parsed⟩⟩
 
 structure Validated (p : Proposal s params) (start stop : IO.RealWorld) where
   middle : IO.RealWorld

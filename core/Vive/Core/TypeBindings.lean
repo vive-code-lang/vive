@@ -3,6 +3,10 @@ import Vive.Core.IR.Declarations
 
 namespace Vive.Core
 
+def Ty.sliceElement? : Ty → Option Ty
+  | .array _ t | .ref (.array _ t) | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => some t
+  | _ => none
+
 namespace TypeBindings
 
 abbrev Env := List (String × Ty)
@@ -25,9 +29,13 @@ mutual
       collectMany bindings fs ts
     | .view u f, .view v a => if !u || v then collect bindings f a else pure bindings
     | .array m f, .array n a => if m == n then collect bindings f a else pure bindings
+    | .view _ f, .array _ a | .view false f, .ref (.array _ a)
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
-    | .ref f, .ref a | .slice f, .slice a => collect bindings f a
+    | .ref f, .ref a => collect bindings f a
+    | .slice f, parent =>
+      let some a := parent.sliceElement? | return bindings
+      collect bindings f a
     | _, _ => return bindings
 
   /-- Process nominal arguments or override types together, in declaration order. -/

@@ -286,6 +286,46 @@ the parent and child descriptors, permissions, interval and
 optional indexed series. The lexical proofs recover a `Form`
 under `Names`.
 
+`StorageOp.Fields.route_iff` identifies the complete visibility-checked
+member path and its emitted ordinals. `StorageOp.Object.select_iff`
+relates the compiler’s projected window to matching paths in the
+nominal type and physical object layout. `Object.frontend_iff` derives
+the extent bound from accepted record declarations. `Object.admitted_law`
+gives the storage law for every object made in that environment.
+
+`StorageOp.Arrays.checked_iff` specifies the direct array, slice and
+typed view commands. It includes descriptor mutability, source
+element types, the exact `view.project` route, and the local byte
+descriptor used by `slice.get`. `Arrays.lexical` obtains all projection
+labels from the declared fields of source products.
+
+`StorageOp.ReferenceOp.checked_iff` covers the direct cell and
+reference operations. `ReferenceOp.read_iff` distinguishes copying
+a declared place from measuring a built-in descriptor. `apart`
+proves these readings disjoint for the same receiver and path.
+
+`StorageOp.Data.checked_iff` specifies every direct data command.
+`Data.fields_iff` and `Data.variant_iff` identify the declaration,
+concrete types, case ordinal, visibility, loan mode and assignment
+of distinct slots. `Data.host_iff` gives the declared field and both
+typed slots for a host accessor. `nominalNames` supplies all required
+product, variant and host names from frontend declaration admission.
+
+`StorageOp.Resolver.resolve_iff` is the complete characterization of
+`Vive.Core.Check.resolveOp` on every word list. `Resolver.Meaning`
+contains typed values, generated loans and joins, imported protocol
+operations, and bank commands. It specifies the exact instruction
+from the record table and operand scope. `Resolver.refused_iff` gives
+the complementary failure result. `Resolver.Value.lexical` derives
+the physical value grammar from every checked value under valid slot
+and declaration names.
+
+`StorageOp.Resolver.line_iff` covers every source line, prepared
+call, control instruction, literal lookup and continuation. `code_iff`
+lifts the specification to `Admission.Resolution.code` at every
+position in a prepared body. `Resolver.Projection.blame_iff` names
+the last prohibited write, update or take of a projected argument.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers

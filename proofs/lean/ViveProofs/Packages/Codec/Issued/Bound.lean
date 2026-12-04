@@ -18,7 +18,7 @@ theorem Form.read (ok : Form d) : Select.HeaderForm d := by
   rcases keeps with leaf | ⟨_,floating⟩
   · rcases ok.foreign with h|empty
     · simp [h] at leaf
-    · simp [Select.Printed,empty]
+    · simp [Select.Printed,empty.1]
   · rw [ok.resolved] at floating
     contradiction
 
@@ -31,8 +31,8 @@ private theorem floating (raw : Bare d) (ok : Check.floatImplementations scope d
   refine ⟨?_,rfl⟩
   rcases raw with leaf|empty
   · exact .inl leaf
-  rw [empty] at rows
-  cases rows; exact .inr rfl
+  rw [empty.1] at rows
+  cases rows; exact .inr ⟨rfl,empty.2⟩
 
 private theorem published (raw : Bare src) (sent : Admission.Publication scope src dst) : Form dst := by
   cases sent with

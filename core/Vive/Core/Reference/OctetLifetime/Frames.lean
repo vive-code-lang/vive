@@ -6,7 +6,7 @@ open Counts Machine
 open Interleaving.Hosted (SameSlots)
 variable {p : Checked} {q : CheckedProc} {f : Frame} {live : Counts} {args out : Slots} {post : Slots → Prop}
 
-def resident (f : Frame) := locals f.slots (active f.proc f.pc)
+def resident (f : Frame) := locals f.proc f.slots (active f.proc f.pc)
 
 structure Ready (p : Checked) (f : Frame) : Prop where
   body : Body p f.proc

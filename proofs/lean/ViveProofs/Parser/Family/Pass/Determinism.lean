@@ -23,7 +23,13 @@ private theorem same_cause (h : Step path lines mask fs s e t) (k : Step path li
     Except.ok.inj ((Declared.application_iff.mpr a).symm.trans (Declared.application_iff.mpr b))
   have select {x y} (a : Block path lines s.pos x) (b : Block path lines s.pos y) : x = y :=
     Except.ok.inj (((Block.read_iff live).mpr a).symm.trans ((Block.read_iff live).mpr b))
-  cases h <;> cases k <;> try {rfl} <;> simp_all
+  have exclusive {x y} (off : ¬ Vive.Surface.Frame.FamilyOutput.composed (masked mask) x)
+      (on : Vive.Surface.Frame.FamilyOutput.composed (masked mask) y)
+      (a : Block path lines s.pos x) (b : Block path lines s.pos y) : False :=
+    off ((select a b).symm ▸ on)
+  cases h <;> cases k <;> try {rfl}
+  case selection.instances | instances.selection => exfalso; apply exclusive <;> assumption
+  all_goals simp_all
   all_goals first | apply lookup <;> assumption | apply named <;> assumption | apply select <;> assumption
 
 theorem Step.unique {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask)

@@ -26,7 +26,7 @@ structure Readings (g : Registers) (j : Job) (s : Slots) : Prop where
 
 structure At (c : Cursor) (w : C.Views.Worker) (p : Path) (g : Registers) (real target : Slots) : Prop where
   shape : Shape w c.job.plan p g
-  width : target.size = w.vars.length
+  width : w.vars.length ≤ target.size
   shared : Shared w.params.length real target
   read : Readings g c.job target
   index : readWord target g.index = some c.pos
@@ -68,14 +68,14 @@ theorem At.updated (h : At c w p g real target) (slot_ : i ∈ g.scratch)
 
 theorem At.left (h : At c w p g real target) (x : UInt8) :
     At {c with phase := .right x} w p g real (Paint.slot target g.a x.toUInt64) := by
-  have ok : g.a < target.size := h.width.symm ▸ word_bound h.shape.vars.2.1
+  have ok : g.a < target.size := Nat.lt_of_lt_of_le (word_bound h.shape.vars.2.1) h.width
   exact h.updated (by simp [Registers.scratch])
     (by simpa [Paint.slot,readWord,h.shape.distinct.2.1] using h.index)
     (by simp [temps,Paint.slot,readWord,ok]) (by simp [Phase.point,Plan.points])
 
 theorem At.right (h : At c w p g real target) (x : UInt8) (at_ : readWord target g.a = some a.toUInt64) :
     At {c with phase := .check a x} w p g real (Paint.slot target g.b x.toUInt64) := by
-  have ok : g.b < target.size := h.width.symm ▸ word_bound h.shape.vars.2.2.1
+  have ok : g.b < target.size := Nat.lt_of_lt_of_le (word_bound h.shape.vars.2.2.1) h.width
   apply h.updated (by simp [Registers.scratch]) (by simpa [Paint.slot,readWord,h.shape.distinct.2.2.1] using h.index)
   · exact ⟨by simpa [Paint.slot,readWord,Ne.symm h.shape.distinct.1] using at_,by simp [Paint.slot,readWord,ok]⟩
   · simp [Phase.point,Plan.points]

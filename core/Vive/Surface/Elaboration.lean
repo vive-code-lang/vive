@@ -98,6 +98,8 @@ def importedFormals (f : FunctionType) : Solve Signature := do
 
 def registerWork (w : Work) : Solve Unit := do
   modify fun q => {q with path := w.path}
+  if (← get).signatures.contains w.decl.name.text then
+    atSite w.decl.name.toSite "S_DUPLICATE" "duplicate callable declaration"
   let f ← formals w
   modify fun q => {q with signatures := q.signatures.insert w.decl.name.text f}
 

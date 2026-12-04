@@ -42,7 +42,7 @@ private def unrollHint :=
 /-- Read the source of one function. The conditional group may decorate
     the declaration or give an unrolling hint for an infinite loop. -/
 def Lexer.functionSource (source : String) : Option String :=
-  let source := if source.contains '#' then source.replace unrollHint "\nfor (;;) {" else source
+  let source := if source.contains '#' then source.trimLeft.replace unrollHint "\nfor (;;) {" else source
   match source.splitOn "\n" with
   | condition :: attr@"__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" :: "#endif" :: rest => do
     guard (attribute? condition attr == some .clone)

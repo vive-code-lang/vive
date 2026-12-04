@@ -155,6 +155,7 @@ run_cmd
   -- comparison borrows both prefixes and reaches the later byte.
   let snap ← ViveProofs.Supplied.Snapshot.load "../../surface/std/bytes.vive" "../../core/std/byte_order.vive"
   let proof ← IO.ofExcept (Components.certify snap "compare")
+  let _ ← IO.ofExcept (Convergence.certify (Components.program snap) "compare" proof.graph.procs.length)
   let model := Components.meaning proof.front
   let xs : Borrowed.Actuals := [.view (.bytes ⟨0,1,24⟩),.view (.bytes ⟨1,0,24⟩)]
   let mem : Vive.Core.Reference.Memory := {regions := #["$abcdefghijklmnopqrstuvwx".toUTF8,"abcdefghijklmnopqrStuvwx".toUTF8]}

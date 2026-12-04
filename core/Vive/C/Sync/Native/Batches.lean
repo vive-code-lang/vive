@@ -15,16 +15,16 @@ def terminal (x : Keys) (c : Joined.Config) (h : Heap) (seed : UInt64) := (x.pai
 
 theorem refusal (h : Heap) : Batch h (allocations x false keep) (notes x Recipe.denial) h := .next rfl rfl .done
 
-private theorem create (h : Heap) (k : UInt64) : Sends h (created n (some k)) (put h k (some ⟨1,n⟩)) := rfl
-private theorem failed (h : Heap) : Sends h (created n none) h := rfl
+theorem create (h : Heap) (k : UInt64) : Sends h (created n (some k)) (put h k (some ⟨1,n⟩)) := rfl
+theorem failed (h : Heap) : Sends h (created n none) h := rfl
 
-private theorem add (held : h k = some ⟨1,v⟩) : Sends h (cloned k) (put h k (some ⟨2,v⟩)) := by
+theorem add (held : h k = some ⟨1,v⟩) : Sends h (cloned k) (put h k (some ⟨2,v⟩)) := by
   simp [Sends,Joined.query,cloned,Joined.ack,Atomic.Request.op,Atomic.Code.eval,Atomic.Op.expected,held,Atomic.increased]
 
 private theorem sub (held : h k = some ⟨2,v⟩) : Sends h (dropped k) (put h k (some ⟨1,v⟩)) := by
   simp [Sends,Joined.query,dropped,Joined.ack,Atomic.Request.op,Atomic.Code.eval,Atomic.Op.expected,held,Atomic.decreased]
 
-private theorem drop (held : h k = some ⟨1,v⟩) : Sends h (dropped k) (put h k none) := by
+theorem drop (held : h k = some ⟨1,v⟩) : Sends h (dropped k) (put h k none) := by
   simp [Sends,Joined.query,dropped,Joined.ack,Atomic.Request.op,Atomic.Code.eval,Atomic.Op.expected,held,Atomic.decreased]
 
 theorem undo (unused : h x.token = none) : Batch h (allocations x true false) (notes x (Recipe.undo seed)) h := by

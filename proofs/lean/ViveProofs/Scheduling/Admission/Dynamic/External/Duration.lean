@@ -33,9 +33,9 @@ def Exact (e : Session σ) (bits : Bits) (n : Nat) (out : Machine.Stop) (x : Sto
 theorem Exact.ready (h : Exact e bits n out x) (le : n ≤ ticks.length) : Finished e bits ticks out x :=
   (h _ _ _).mpr ⟨le,rfl,rfl⟩
 
-theorem duration (ok : Consistent e poll) (ready : e.ready e.start e.initial) (done : Finished e bits ticks out x) :
+theorem duration (ok : Consistent e poll) (all_ : e.AllOrders) (done : Finished e bits ticks out x) :
     ∃ n ≤ ticks.length, Exact e bits n out x := by
-  obtain ⟨n,le,all⟩ := ok.timing ready (reply_iff.mpr done)
+  obtain ⟨n,le,all⟩ := ok.time all_ (reply_iff.mpr done)
   exact ⟨n,le,fun ticks ans z => reply_iff.symm.trans (all ticks ans z)⟩
 
 end ViveProofs.Scheduling.Admission.Dynamic.External
