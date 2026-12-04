@@ -11,7 +11,9 @@ def name (l : String) : String :=
   if !l.contains '_' then l else
     match l.splitOn "_" with
     | [head,"@move"] | [head,"@compare"] | [head,"@fallback"] | [head,"entry"] => head
-    | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
+    | [head,"motion","init"] => "L" ++ toString (((head.drop 1).toNat?).getD 0 + 1)
+    | [head,"motion","advance"] => head
+    | [_,"motion","lap",pc] | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
     | [head,"bounded",_] | [head,"lap",_] => head
     | _ => l
 

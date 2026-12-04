@@ -85,7 +85,8 @@ theorem multiplication (typed : Core.Typing.WellTyped p root notes)
   have finish : Current im notes policy scope m f start pair.finish (Product.results s pair a b) out t.finish :=
     ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,live,act,.op (.op cur.history site one) at_ two,pinned cur.pins fetch hi lo,
       C.Views.Normalized.put (C.Views.Normalized.put cur.normalized first_) last_,store.updated (number_bound (wide lo).1) .word,
-      fun r i h => cur.permits r i ((Effects.assign (m:=m) pair.high top).permits r i ((Effects.assign (m:=m) pair.low bottom).permits r i h))⟩
+      fun r i h => cur.permits r i ((Effects.assign (m:=m) pair.high top).permits r i ((Effects.assign (m:=m) pair.low bottom).permits r i h)),
+      Renderer.Views.Ordinal.Running.pair fetch (.head _)⟩
   refine ⟨_,Library.advance_step site one,?_⟩
   simp only [first,snapshot]
   refine .writing ?_ (next := .next ⟨f.proc,pair.finish,Product.results s pair a b⟩ ks m) ?_

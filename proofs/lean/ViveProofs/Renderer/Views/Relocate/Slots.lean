@@ -79,13 +79,13 @@ structure Inputs (j : Job) (s : C.Views.Slots) : Prop where
   read : readWord s (c.index .read) = some j.src
   write : readWord s (c.index .write) = some j.dst
   laps : readWord s (c.index .laps) = some j.laps
-  size : s.size = w.vars.length
+  size : w.vars.length ≤ s.size
   order : p.down = j.down
 
 variable {c} (a : Inputs c j s) (t : Cells)
 include a
 
-theorem Inputs.bound (u : Port) : c.index u < s.size := a.size.symm ▸ word_bound (c.word u)
+theorem Inputs.bound (u : Port) : c.index u < s.size := Nat.lt_of_lt_of_le (word_bound (c.word u)) a.size
 
 theorem Inputs.descriptor : readView (board c s t) c.view = some j.view := by
   have h := a.view
