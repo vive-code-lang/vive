@@ -6,6 +6,7 @@ import ViveProofs.ABI.Aggregates.Public
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
 import ViveProofs.Renderer.Copying.Words
+import ViveProofs.Renderer.Copying.Range
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -102,7 +103,9 @@ run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
   if (Vive.C.Mapped.Owners.Runtime.inspect? true (header.replace "VV_MALLOC(bytes)" "VV_MALLOC(count)")).isSome then
     throwError "accepted an undersized owner allocation"
-  unless Vive.C.Copying.Checked header do throwError "missing disjoint copy helpers"
+  unless Vive.C.Copying.RangeChecked header do throwError "missing disjoint copy helpers"
+  if Vive.C.Copying.RangeChecked (header.replace "(stop - first) * width" "stop * width") then
+    throwError "accepted a copy extending beyond the end of the range"
   if Vive.C.Copying.Checked (header.replace "8 * element);" "7 * element);") then
     throwError "accepted disjoint copies with a gap at count 16"
   for mode in [true,false] do
