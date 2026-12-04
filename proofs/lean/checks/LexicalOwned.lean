@@ -180,6 +180,16 @@ run_cmd do
   let invoke ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat "run")
   let cert ← IO.ofExcept invoke.equivalence
   if decide (Lexical.Owned.Exact.InertCallers cert.source invoke.graph) then throwError "missed suspended lease"
+  if decide (Lexical.Owned.Exact.InertContexts cert.source invoke.graph cert.original.notes) then
+    throwError "classified a live suspended owner as inert"
+  let earlier := nested.replace "  using keep a := open_a();\n  val := inner()?;" "  val := explode()?;\n  using keep a := open_a();"
+  let parsed ← IO.ofExcept (Vive.Surface.parseModule path earlier)
+  let before ← IO.ofExcept (lib.bind (Vive.Surface.ModuleGraph.single path earlier parsed))
+  let .client original := before.evidence | throwError "missing early fault client"
+  let site ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify before.program original "run")
+  let image ← IO.ofExcept site.equivalence
+  unless decide (Lexical.Owned.Exact.InertContexts image.source site.graph image.original.notes) do
+    throwError "missed the vacant lease before its acquisition"
   let args := cert.worker.decl.args.toArray.map fun _ => none
   let ran := Reference.Machine.exec invoke.graph {} 400 (Reference.Machine.frame cert.worker args) [] {}
   let .ok (.fault _,mem) := ran | throwError "missing declared provider fault"

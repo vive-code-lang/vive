@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Ownership.Results.Deployment
+import ViveProofs.Ownership.Results.HostInputs
 
 open Vive.Compiler.Correspondence
 open ViveProofs.Expressions.Resources (Text)
@@ -33,12 +33,15 @@ run_cmd do
     let src := proof.selected.proof.src
     if src.fn.decl.name.text != name then throwError "read the wrong declaration"
     unless Marked.physical src.types src.fn.result == !copy do throwError "wrong stored layout"
-    if path.startsWith nested || path.startsWith "resources/" then
+    if path.startsWith nested || path.startsWith "resources/" || name == "ready" || name == "select" then
       let meaning := input.read name
       let compiled := input.prepare.map Prod.fst
       let worker ← IO.ofExcept (ViveProofs.Expressions.Resources.check meaning compiled name name)
       let issued ← IO.ofExcept (ViveProofs.Ownership.Results.endorse proof worker)
-      unless issued.needs == (name == "forward") do throwError "wrong stored input requirements"
+      unless issued.needs == (name == "forward" || name == "ready") do throwError "wrong stored input requirements"
+      if name == "ready" then
+        let _ ← IO.ofExcept (ViveProofs.Ownership.Results.endorseHost proof worker)
+        pure ()
     if path.startsWith "collections/" then
       unless proof.selected.mode == Assumption.arbitrary && !proof.selected.proof.typed do
         throwError "lost the unconditional loop result"
