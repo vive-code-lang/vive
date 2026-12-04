@@ -149,7 +149,7 @@ theorem rechecked (src : Recorded p) (h : ConcreteImage.build p key all needs_ =
 private theorem unchanged (sh : Rescoped a q) (keep : Provider a.decl ∧ a.excludesExplicitFault = false) :
     Provider q.decl ∧ q.excludesExplicitFault = false := by induction sh <;> assumption
 
-private theorem pruned (src : Recorded p) (cut : Pruned p g) : Recorded g := by
+theorem pruned (src : Recorded p) (cut : Pruned p g) : Recorded g := by
   have both q (m : q ∈ g.procs) : Provider q.decl ∧ q.excludesExplicitFault = false := by
     obtain ⟨_,h,sh⟩ := cut.worker m
     exact unchanged sh ⟨src.providers _ h,src.faults _ h⟩

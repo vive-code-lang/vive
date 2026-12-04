@@ -87,6 +87,18 @@ theorem Produced.forced (lib : Specialization.Library) (source : Specialization.
   rw [same] at typed
   exact ⟨n,typed.typed,code.mono,code.keys,code.methods,forms.perm (lowerKeys_records lower),lowerKeys_interned lower⟩
 
+theorem Produced.forced_files {files : Vive.Source.Files} (lib : Specialization.Library)
+    (src : Vive.Compiler.fromFiles files = .ok p) (lower : lowerKeys p root = .ok g)
+    (found : g.findProc? root = some q) (leaf : q.decl.nativeLeaf = none) : ∃ n, Produced g root n := by
+  have forms := Vive.Compiler.file_forms src
+  have origin : Specialization.Source p := by
+    obtain ⟨_,_,src⟩ := Result.bind_ok src
+    obtain ⟨_,_,checked⟩ := Result.bind_ok src
+    exact .of_check checked
+  have code := forced_code lib origin lower
+  obtain ⟨n,typed⟩ := (ViveProofs.Typing.Producer.IssuedProjection.forced src lower found (localBody code found leaf)).1
+  exact ⟨n,typed,code.mono,code.keys,code.methods,forms.perm (lowerKeys_records lower),lowerKeys_interned lower⟩
+
 theorem Produced.accounting (h : Produced g root n) (tags : Typed.WordTags g.records)
     (ordinary : Typed.Accounting.NoPools g root n) : Typed.Accounting.Program g root n :=
   ⟨h.typed,h.dispatch,h.instantiated,h.records,tags,ordinary⟩

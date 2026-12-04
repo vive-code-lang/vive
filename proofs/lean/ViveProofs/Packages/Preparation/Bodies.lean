@@ -11,17 +11,20 @@ open Vive.Core KeyLower Vive.Compiler.Package
 open ViveProofs.Typing.Producer.Templates (Library)
 open Reselection (Materialized)
 
-theorem sites {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
+theorem inventory_sites (known : Instances.Workers g roots) (exact_ : WorkerLookup.Exact g) :
     ∀ q ∈ g.procs, q.callSites.isOk := by
   intro q m
-  have known := (Instances.native ran).workers
   obtain ⟨i,reached,name⟩ := (known.members q.decl.name).mp ⟨q,m,rfl⟩
   obtain ⟨used,run,_⟩ := known
   have ready := Instances.covers run
   obtain ⟨_,lookup,sites⟩ := (ready.resolved i (ready.needed reached)).1
-  rw [name,WorkerLookup.specialized ran q m] at lookup
+  rw [name,exact_ q m] at lookup
   cases lookup
   exact (CheckedProc.callSites_ok_iff q).mpr sites
+
+theorem sites {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
+    ∀ q ∈ g.procs, q.callSites.isOk :=
+  inventory_sites (Instances.native ran).workers (WorkerLookup.specialized ran)
 
 theorem selected {p : Checked} (library : Library) (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
     Materialized g :=

@@ -231,6 +231,44 @@ theorem prepared (loaded : Vive.Compiler.fromFiles files = .ok p)
   rw [←eq]
   exact workers loaded sel member impl
 
+open Packages
+
+private theorem inventory (run : lowerKeys p name = .ok graph) :
+    ∃ roots, Instances.Workers graph roots ∧ WorkerLookup.Exact graph := by
+  obtain ⟨all,_,run⟩ := Result.bind_ok run
+  obtain ⟨_,made,eq⟩ := Result.bind_ok run
+  cases eq
+  rcases lowerInstances_prune made with ⟨bad,_⟩ | ⟨_,img,base,_,built,ok,_,pruned⟩
+  · contradiction
+  obtain ⟨roots,workers⟩ := Instances.prune_inventory pruned
+  exact ⟨roots,workers,WorkerLookup.pruned pruned⟩
+
+theorem forced (src : Vive.Compiler.fromFiles files = .ok p)
+    (run : lowerKeys p root = .ok graph) (entry : graph.findProc? root = some q) (impl : body q) :
+    (∃ n, WellTyped graph root n) ∧ (certify graph root).isOk := by
+  have lib := Templates.supplied
+  obtain ⟨all,wanted,image,r,made,again,cut⟩ := lowerKeys_build run
+  obtain ⟨_,workers,known⟩ := inventory run
+  have targets := Preparation.lowered_targets run
+  have inputs := IssuedProjection.inputs src
+  have cb := (Protocol.Callback.Lexical.files src).toRecorded
+  obtain ⟨_,_,src⟩ := Result.bind_ok src
+  obtain ⟨_,_,accepted⟩ := Result.bind_ok src
+  have distinct := image.recheck_unique again
+  have pick := selection_pruned distinct cut
+  have fresh := inputs.rebuilt _ _ _ _ _ made again
+  have plain := Resolution.Roles.recheck inputs.roles (.inr lib) made again
+  have methods := pick.methods.trans plain
+  have source_ := IssuedProjection.rechecked lib accepted made again plain fresh
+  have before := Protocol.Issuer.rechecked again
+  obtain ⟨_,reported,grants⟩ := Protocol.pruned before (fun _ mem => before.unboundGates (image.recheck_unbound made again) mem)
+    cut (Preparation.inventory_sites workers known) targets
+  obtain ⟨sig,mono⟩ := Images.pruned cut (Images.fromSource accepted made (.inr lib) again)
+  have meta := Protocol.Callback.pruned (Protocol.Callback.rechecked cb made again) cut
+  have projected := source_.project pick (IssuedProjection.project_pruned cut distinct) targets known mono sig
+    meta.providers.calls methods workers reported
+  exact projected.certified known (Preparation.lowered_names lib run) reported grants meta (fun _ mem b => lowered_source run mem b) entry impl
+
 end IssuedProjection
 
 end ViveProofs.Typing.Producer

@@ -57,7 +57,7 @@ private theorem same (records_ : p.records = g.records) : Signature (env p d pla
 
 private theorem public_ : Signature (env g (unhide q).decl plan) ↔ Signature (env g q.decl plan) := by rfl
 
-private theorem pruned (h : Pruned p g) (sig : Concrete p) : Concrete g := by
+theorem pruned (h : Pruned p g) (sig : Concrete p) : Concrete g := by
   constructor
   · intro q mem plan
     obtain ⟨v,inside,frame⟩ := h.worker mem
