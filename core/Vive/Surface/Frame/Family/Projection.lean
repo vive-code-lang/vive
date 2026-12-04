@@ -1,0 +1,91 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Lookup
+
+namespace Vive.Surface.Frame.CodeProjection
+open scoped Vive.Analysis.ResultOrder
+
+/-- Previous output can include expanded family instances. Index only the
+    rows emitted since the last projection, and only on demand. -/
+structure Prefix where
+  stop : Nat := 0
+  codes : Codes := {}
+
+private def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
+  let src := rows.extract p.stop rows.size
+  let lines := src.map (·.text)
+  let expanded := Expansion.pack src
+  let hidden := Source.Comments.hidden expanded.source
+  let mut codes := p.codes
+  for i in [:lines.size] do
+    let row := lines[i]!
+    if hidden.contains (i+1) || !Source.RowHead.begins row.toSubstring ["codes"] then continue
+    let d := CodeLookup.capture path lines i (Source.tokens row)
+    let book ← CodeColumns.qualify {d with header := expanded.locate d.header, body := d.body.map expanded.locate} id
+    let (updated,_) ← CodeColumns.declare codes book
+    codes := updated
+  return ⟨rows.size,codes⟩
+
+private def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
+    Except String Family := do
+  let template := rowTemplate (← lexFrame path row.text row.origin.number)
+  let tokens := template.map fun t =>
+    if t.text.contains '{' then {t with text := Substitution.text t.text env} else t
+  return (← Pass.finish (familyHeader (some codes) <* expect "<eof>") {path,tokens}).1
+
+private def indent (row : ExpandedRow) := FamilyBody.padding row.text
+
+private def emit (codes : Codes) (path : String) (env : Substitution.Bindings)
+    (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+  let row :: tail := rows | return out
+  let site := Site.atPosition row.origin.number (indent row+1)
+  unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
+  if FamilyDirective.selection row.text.toSubstring.trimLeft then
+    let f ← select codes path row env
+    let (body,next) := tail.span (fun r => margin < indent r)
+    let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
+    let out ← f.rows.foldlM (fun acc values =>
+      emit codes path (env.insertMany (f.names.zip values)) (indent first) body acc) out
+    emit codes path env margin next out
+  else
+    let bound := Substitution.instantiate row.origin row.text margin env "  "
+    emit codes path env margin tail (out.push bound)
+partial_fixpoint
+
+structure Result (pos size : Nat) where
+  next : Nat
+  progress : pos < next ∧ next ≤ size
+  rows : Array ExpandedRow
+  books : Prefix
+
+def expand (path : String) (lines : Array String) (pos : Nat)
+    (previous : Array ExpandedRow) (p : Prefix) : Except String (Result pos lines.size) := do
+  let site := Site.atPosition (pos+1) 1
+  let stop := FamilyBody.next lines (fun r => !r.front.isWhitespace && Source.tokens r == ["end"]) (pos+1)
+  if h : stop < lines.size then
+    let head := (Source.tokens lines[pos]!).drop 1
+    let header : ExpandedRow := ⟨String.intercalate " " head,{number:=pos+1}⟩
+    let body := (lines.extract (pos+1) stop).toList.zipIdx (pos+2)
+    let rows := body.filterMap fun (text,number) =>
+      if !FamilyBody.content text then none else some ({text,origin:={number}} : ExpandedRow)
+    let schema :: rest := rows | failAt path site "S_SYNTAX" "expected columns after static codes"
+    let fields := Source.tokens schema.text
+    unless fields.head? == some "columns" && fields.tail.any (·.contains ':') do
+      failAt path site "S_SYNTAX" "expected columns after static codes"
+    let sorted := rest.head?.any fun row => Source.tokens row.text == ["order","by","name"]
+    let index ← p.advance path previous
+    let expanded ← emit index.codes path {} (indent schema) (if sorted then rest.drop 1 else rest) #[]
+    let entries := if sorted then
+      let keyed := expanded.map fun r => ((Source.tokens r.text).head!.takeWhile (· != '='),r)
+      (keyed.qsort (·.1 < ·.1)).map Prod.snd
+      else expanded
+    let data := (#[schema] ++ entries).push ⟨"end",{number:=stop+1}⟩
+    let intro_ ← if (head.drop 2).contains "lookup" then do
+      let src := #[header] ++ data
+      let lookup ← (CodeLookup.expand path (src.map (·.text)) 0).mapError ((Expansion.pack src).locateError (some path))
+      pure (lookup.map fun text => {header with text})
+      else pure #[header]
+    have := FamilyBody.next_ge lines (fun r => !r.front.isWhitespace && Source.tokens r == ["end"]) (pos+1)
+    return ⟨stop+1,by omega,intro_ ++ data,index⟩
+  else failAt path site "S_SYNTAX" "expected end after static codes"
+
+end Vive.Surface.Frame.CodeProjection

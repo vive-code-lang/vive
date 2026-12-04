@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.Models.Claims
 import Vive.Core.Reference.Library.WordVector.Model
+import Vive.Core.Reference.Library.WordMap.Model
 
 /-!
 # Named collection representations and public positions
@@ -24,11 +25,15 @@ variable {src : Meaning} {owner : Nominal}
 open Library.WordVector (Buffer)
 
 def vector := "std.vector.Vector"
+def mapModel := "std.hashmap.Map"
 
 def wordVector (v : Value) := ∃ b : Buffer, b.Valid ∧ v = b.owner
 
+def wordMap (v : Value) := ∃ t : Library.WordMap.Table, t.Valid ∧ v = t.owner
+
 def represented : Nominal
-  | .named n,v => n = vector ∧ wordVector v
+  | .named "std.vector.Vector",v => wordVector v
+  | .named "std.hashmap.Map",v => wordMap v
   | _,_ => False
 
 structure Requirement where
@@ -36,12 +41,13 @@ structure Requirement where
   model : String
   deriving DecidableEq, Repr
 
-def Requirement.fact (r : Requirement) : Results.Fact Place := ⟨r.place,.nominal (.named r.model)⟩
+def Requirement.fact (r : Requirement) : Results.Fact Place :=
+  ⟨r.place,if r.model = "word" then .word .word else .nominal (.named r.model)⟩
 
 def shape (rs : List Requirement) : Shape := rs.map (fun r => [[r.fact]])
 
 def Requirement.holds (r : Requirement) (xs : Slots) :=
-  ∃ v, r.place.read xs = some v ∧ represented (.named r.model) v
+  r.fact.holds represented (Place.read xs)
 
 def Satisfies (rs : List Requirement) (xs : Slots) := ∀ r ∈ rs, r.holds xs
 
@@ -53,10 +59,10 @@ def contains (name : String) (i : Nat) : Requirement := ⟨.slot i,name⟩
 
 theorem holds_vector : (contains vector i).holds xs ↔ ∃ b : Buffer, b.Valid ∧ xs[i]! = some b.owner := by
   constructor
-  · rintro ⟨_,hit,_,b,valid,rfl⟩
+  · rintro ⟨_,hit,b,valid,rfl⟩
     exact ⟨b,valid,hit⟩
   · rintro ⟨b,valid,hit⟩
-    exact ⟨b.owner,hit,rfl,b,valid,rfl⟩
+    exact ⟨b.owner,hit,b,valid,rfl⟩
 
 theorem pair {xs : Slots} (size : xs.size = 2) (a : xs[0]! = x) (b : xs[1]! = y) : (xs : Slots) = #[x,y] := by
   apply Array.ext (by simp [size])

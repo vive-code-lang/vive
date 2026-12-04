@@ -18,10 +18,10 @@ theorem check_eq {w : Work} (has : w.function.body = .statements xs) :
   unfold Work.checkBody requireReturn
   rw [has]
 
-private def stop (done : Bool) : Rule World (Unit × World) :=
+def stop (done : Bool) : Rule World (Unit × World) :=
   Rule.guarded (fun _ => done = true) (Rule.value ((),·))
 
-private theorem checked (ctx : Context allowed q) (exit : Bool) :
+theorem checked (ctx : Context allowed q) (exit : Bool) :
     Tracks q (world q) (stop exit) (requireReturn w exit) := by
   cases exit
   · exact failed rfl (by simp [stop,Rule.guarded])

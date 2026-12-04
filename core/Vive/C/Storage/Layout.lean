@@ -13,6 +13,7 @@ namespace Vive.C.Storage
 inductive Ty where
   | named (name : String)
   | ptr (target : Ty) (readOnly : Bool)
+  | array (element : Ty) (length : Nat)
   deriving DecidableEq, Repr
 
 def Ty.sizeT := Ty.named "size_t"
@@ -29,6 +30,7 @@ structure Field where
 inductive Form where
   | number (ty : Scalar.CType)
   | pointer (target : Ty) (readOnly : Bool)
+  | array (element : Ty) (length : Nat)
   | record (name : String) (fields : List Field)
   deriving DecidableEq, Repr
 
@@ -72,6 +74,9 @@ def initial (observed : Bool) : Types := if observed then [] else [("vv_owner",d
 def Types.traced (ts : Types) := (ts.lookup "vv_owner").isNone
 
 def Types.layout (ts : Types) : Ty → Option Layout
+  | .array elem n => do
+    let l ← ts.layout elem
+    return ⟨n*l.size,l.align,.array elem n⟩
   | .ptr target flag => some (.ptr target flag)
   | .named "vv_owner" => ts.lookup "vv_owner" <|> intrinsic "vv_owner"
   | .named id => intrinsic id <|> ts.lookup id
@@ -98,14 +103,18 @@ private def subobject (ts : Types) (wanted : Ty) : Nat → Ty → Nat → Bool
   | 0,_,_ => false
   | n+1,ty,off =>
     if off == 0 && ts.same ty wanted then true else
-    (ts.fields ty).any fun fs => fs.any fun f =>
+    match ts.layout ty with
+    | some {form := .array elem count,..} =>
+      (ts.size elem).any fun size => off < count*size && subobject ts wanted n elem (off%size)
+    | some {form := .record _ fields,..} => fields.any fun f =>
       f.offset ≤ off && off < f.offset + (ts.size f.ty).getD 0 && subobject ts wanted n f.ty (off-f.offset)
+    | _ => false
 
 /-- A struct may contain a chain of distinct declared struct types
 followed by the intrinsic descriptors. Byte access is permitted
 through the unsigned character type. -/
 def Types.allows (ts : Types) (root : Ty) (off : Nat) (wanted : Ty) : Bool :=
-  (wanted == .u8 && off < (ts.size root).getD 0) || subobject ts wanted (ts.length+3) root off
+  (wanted == .u8 && off < (ts.size root).getD 0) || subobject ts wanted (2*ts.length+3) root off
 
 def aligned (k a : Nat) := ((k+a-1)/a)*a
 

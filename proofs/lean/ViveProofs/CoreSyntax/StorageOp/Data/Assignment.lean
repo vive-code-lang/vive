@@ -22,12 +22,15 @@ theorem length (h : Assignment s ts ws ids) : ws.length = ts.length ∧ ids.leng
     cases ws <;> cases ids <;> try contradiction
     simpa using ih h.2
 
-theorem lexical (registers : Names s) (h : Assignment s ts ws ids) : ∀ w ∈ ws, Place w := by
+theorem lexical_on (registers : NamesOn s ws) (h : Assignment s ts ws ids) : ∀ w ∈ ws, Place w := by
   induction ts generalizing ws ids with
   | nil => cases ws <;> cases ids <;> first | contradiction | simp
   | cons _ _ ih =>
     cases ws <;> cases ids <;> try contradiction
-    exact List.forall_mem_cons.mpr ⟨registers.typed h.1,ih h.2⟩
+    exact List.forall_mem_cons.mpr ⟨(registers.get _).typed h.1,ih registers.tail h.2⟩
+
+theorem lexical (registers : Names s) (h : Assignment s ts ws ids) : ∀ w ∈ ws, Place w :=
+  lexical_on (registers.on _) h
 
 theorem combined (xs : List α) (ty : α → Ty) (s : OperandScope) :
     (ws.length = xs.length ∧ (xs.zip ws).mapM (fun (f,n) => s.typed n (ty f)) = .ok ids) ↔

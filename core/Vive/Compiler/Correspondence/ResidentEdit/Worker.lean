@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.ResidentEdit.Call
 import Vive.Compiler.Correspondence.ResidentEdit.Return
+import Vive.Compiler.Correspondence.ResidentEdit.Arguments
 
 /-! Recognize the actual selected resident adapter by checking its
     refusal before dispatch and each ordinary handler continuation. -/
@@ -43,8 +44,6 @@ def worker? (k : Kind) (n : Nat) (p : Checked) (q : CheckedProc) : Option (Worke
   if h : Keeps call.handler n then return ⟨miss,call,h,fun | true => yes | false => no⟩
   none
 
-def Kind.width : Kind → Nat | .child => 4 | _ => 2
-
 def candidates (g : Checked) (q : CheckedProc) : List Kind := match (q.decl.args.head?.map (·.ty) : Option Ty) with
   | some (.buf _) => [.buffer,.child]
   | some (.array ..) => [.array]
@@ -55,12 +54,15 @@ def candidates (g : Checked) (q : CheckedProc) : List Kind := match (q.decl.args
 structure Selected (p : Checked) (q : CheckedProc) where
   kind : Kind
   states : Nat
+  header : Header p.records q.decl kind states
   proof : Worker kind states p q
 
 def selected? (p : Checked) (q : CheckedProc) : Option (Selected p q) :=
   (candidates p q).findSome? fun k => do
     let n := q.decl.args.length - k.width
-    let proof ← worker? k n p q
-    return ⟨k,n,proof⟩
+    if h : Header p.records q.decl k n then
+      let proof ← worker? k n p q
+      return ⟨k,n,h,proof⟩
+    none
 
 end Vive.Compiler.Correspondence.ResidentEdit

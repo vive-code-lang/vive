@@ -1,5 +1,5 @@
 import Vive.Core.Check
-import Vive.Core.KeyLower.SourceGraph
+import Vive.Core.KeyLower.Requests
 
 /-! Resolve finite generic instances and derive key operations before either
     execution or native rendering. The ordinary checker validates generated
@@ -11,42 +11,6 @@ open KeyLower (keyOperand? concreteInstances sourceGraph?)
 def ProcInstance.spelling (i : ProcInstance) : String :=
   if i.types.isEmpty then i.name else
     i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
-
-private partial def request (records : List Record) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
-    Result (List (Keys.Kind × Ty)) := do
-  if seen.contains (kind,t) then return seen
-  let found ← match kind.borrowed? with
-    | some read => request records seen read t
-    | none => if kind == .hashRef then request records seen .foldRef t else match t with
-      | .word | .octet | .integer _ | .owner => pure seen
-      | .named name args => do
-        let some record := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-        let fields := if kind == .compareRef then record.orderFieldsAt args else record.fieldsAt args
-        fields.foldlM (fun found f => request records found kind f.ty) seen
-      | _ => throw s!"unresolved key type '{t.spelling}'"
-  return found ++ [(kind,t)]
-
-private def Keys.Kind.isBorrowedOp : Keys.Kind → Bool
-  | .hashRef | .equalRef | .compareRef => true
-  | _ => false
-
-/-- Dependency order used to number the concrete structural key workers. -/
-def KeyLower.requests (p : Checked) (all : List ProcInstance) : Result (List (Keys.Kind × Ty)) := do
-  let mut requests := []
-  for at_ in all do
-    let proc ← p.procedure at_.name
-    -- Instance discovery already validated this body's reachable graph.
-    if !proc.code.any (fun ins => (keyOperand? ins).isSome) then continue
-    let bindings := proc.decl.params.zip at_.types
-    for (ins, _) in ← proc.reachable do
-      if let some (kind, slot) := keyOperand? ins then
-        let ty := (Check.slotAt proc.decl slot).ty.subst bindings
-        let t ← if kind.isBorrowedOp then do
-          let .ref t := ty | throw "expected a borrowed key"
-          pure t
-        else pure ty
-        requests ← request p.records requests kind t
-  return requests
 
 /-- Keep the workers reached after deriving key operations. Restore the
     lexical visibility of their source declarations. -/

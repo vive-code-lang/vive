@@ -21,7 +21,7 @@ def payload (b : Dense) : Payload := .storage b.storage (.ofList (b.values.toLis
 theorem destroys (api : Helpers) (book : Ledger) (b : Dense) (live : b.Valid) :
     (Plan.store .buffer none .done).execute api (payload b) book =
       some (payload ⟨b.storage.cleared,#[]⟩,freeStorage book b.storage.allocation) := by
-  have kind : b.storage.kind = .buffer := by simp [Storage.kind,live.1,Phase.kind]
+  have kind : b.storage.kind = .buffer := by simp [Storage.kind,live.phase,Phase.kind]
   simp [Plan.execute,Plan.follow,payload,kind,Storage.dispose,retire,Storage.atFree,
     Trace.replay,Release.record,Payloads.ofList,guard]
 
@@ -40,7 +40,7 @@ theorem linked_drop (member : w ∈ im.selected.body.cert.workers)
     (Callee.mk "vv_buffer" (some symbol)).link im.product.unit.declarations header observe (payload b) book =
       some (payload ⟨b.storage.cleared,#[]⟩,freeStorage book b.storage.allocation) := by
   have body := issued_drop im member call
-  simp only [Callee.link,rt.owners.read,rt.frees.parsed,Header.links,Option.bind_eq_bind,Option.bind,Callee.invoke,Callee.plan,body]
+  simp only [Callee.link,rt.owners.read,rt.vectors.frees.parsed,Header.links,Option.bind_eq_bind,Option.bind,Callee.invoke,Callee.plan,body]
   exact destroys _ book b live
 
 end ViveProofs.ABI.Mapped.Vectors

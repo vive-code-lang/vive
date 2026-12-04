@@ -13,12 +13,6 @@ structure Payload where
   heap : Heap
   last : Option Reply
 
-def Timed.charge (fee : Nat) (t : Timed α) : Timed α := {t with steps := t.steps + fee}
-def Timed.bind (t : Timed α) (f : α → Timed β) : Timed β :=
-  match t.result with
-  | none => ⟨t.steps,none⟩
-  | some a => (f a).charge t.steps
-
 def fits (limit : Option UInt64) (value : UInt64) := limit.all (value ≤ ·)
 
 def Plan.load (p : Plan) (host : ByteIO.Host) (j : Job) (m : Heap) (i : Nat) :=

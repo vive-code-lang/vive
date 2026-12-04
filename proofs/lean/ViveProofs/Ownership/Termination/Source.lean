@@ -59,7 +59,7 @@ def inspect (src : Meaning) (names : Exact.Termination.Names safe) (name : Strin
 def client (src : Meaning) := inspect src (safe := fun _ => True) (fun _ => .ok ⟨True.intro⟩)
 
 def check (src : Meaning) (name : String) : Result (PLift (Normalized src name)) := do
-  let names := supplied src.suppliers (loops falling)
+  let names := checkWorkers src.suppliers
   let ⟨ok⟩ ← inspect src names name
   return ⟨ok.normalized⟩
 

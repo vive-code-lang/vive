@@ -16,6 +16,7 @@ import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
+import ViveProofs.CoreSyntax.Policy.Transport.Checked
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -325,6 +326,11 @@ lifts the specification to `Admission.Resolution.code` at every
 position in a prepared body. `Resolver.Projection.blame_iff` names
 the last prohibited write, update or take of a projected argument.
 
+`StorageOp.Resolver.Value.lexical_on` needs lexical names only for
+registers occurring in the input word list. Compiler-created slots
+can share that scope. The `NamesOn` predicate records this restriction
+and `Names.on` obtains it from global name validity.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -425,6 +431,19 @@ and ordered, typed field projections. The call either has a safe isolation
 verdict or every event in its inferred flow matches a permit with the
 same effect and input, at the named field path or a descendant. The
 claim concerns the checker’s inferred effects.
+
+`Policy.Transport.checked` recovers the actual body-checking input
+after declaration binding. Every ordinary worker there has a
+`Published` worker with the same name, origin and type parameters.
+`Published.route` follows each direct invocation through dispatch,
+variant matching, argument preparation, field placement, loan
+release and SSA allocation. It identifies the requested and selected
+target, the bound input list, the selected types and the argument
+indices in the final instruction. `Route.same` preserves every
+annotation on the source row. `Published.restriction` recovers the
+solver’s review of the policy at its final PC. `Restriction.resources`
+discharges that policy when the caller has no type parameters.
+These results follow from successful closed admission.
 
 `Policy.Origin.fromFiles_iff` and `fromSource_iff` describe a
 proof-side reader that retains the frontend declarations during

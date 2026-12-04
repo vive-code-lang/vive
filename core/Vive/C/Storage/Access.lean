@@ -72,7 +72,10 @@ def Context.read (ctx : Context α) (l : Location) : Code α Value := fun (s,t) 
 
 def Context.val (ctx : Context α) (m : Code α Result) : Code α Value := do
   match ← m with
-  | .lvalue l => ctx.read l
+  | .lvalue l =>
+    match l.ty with
+    | .array elem _ => return .pointer {l with ty := elem}
+    | _ => ctx.read l
   | .rvalue x => pure x
 
 def Context.write (ctx : Context α) (l : Location) (x : Value) (assignment : Bool) : Code α Unit := fun (s,t) => do

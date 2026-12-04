@@ -63,11 +63,14 @@ def BankSharing (p : Checked) (on : String → Nat → Bool) :=
     ∀ slot index, (slot,index) ∈ args.zipIdx → 1 < args.count slot → ((env p q.decl {}).ty slot).isByteView →
       ∃ held, (name,index) ∈ held ∧ Retains p on held
 
+def Offer (p : Checked) (on : String → Nat → Bool) (key : Input) :=
+  ReadPlan p key ∨ ∃ held, key ∈ held ∧ Retains p on held
+
 private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (scope_ : ScalarScope p) (bank : BankSharing p on) (passed : Scanned p)
+    (bank : BankSharing p on) (passed : Scanned p)
     (member : q ∈ p.procs) (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
     (seed : key ∈ repeated (.step (.call name ts args ws) y z)) :
-    ∃ held, key ∈ held ∧ Retains p on held := by
+    Offer p on key := by
   simp only [repeated] at seed
   split at seed <;> try contradiction
   rename_i manyArgs
@@ -82,25 +85,33 @@ private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode exclu
     have visible : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isScalar := by
       rw [ValueInputs.body_type]
       cases read : q.decl.slots[slot]? <;> simpa [env,Env.ty,Env.slot,getElem!_def,read] using scalar
-    exact (repeated_plan p done len member hit manyArgs pos many visible found).shares scope_
-  exact bank q member pc name ts args ws y z hit slot index pos many bytes
+    exact .inl (repeated_plan p done len member hit manyArgs pos many visible found)
+  exact .inr (bank q member pc name ts args ws y z hit slot index pos many bytes)
 
-theorem produced_shares {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (scope_ : ScalarScope p) (bank : BankSharing p on) (passed : Scanned p)
-    (distinct : (p.procs.map (·.decl.name)).Nodup) : Contracts.Shares p on (sharedInputs p plan) := by
-  apply Contracts.Shares.collect
+theorem produced_offers {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (bank : BankSharing p on) (passed : Scanned p)
+    (distinct : (p.procs.map (·.decl.name)).Nodup) : ∀ key ∈ sharedInputs p plan, Offer p on key := by
   intro key h
   obtain ⟨q,mem,either⟩ := List.mem_flatMap.mp h
   rcases List.mem_append.mp either with header | calls
   · obtain ⟨_,_,_,guard_⟩ := passed
-    exact (guarded_plan guard_ distinct mem header).shares scope_
+    exact .inl (guarded_plan guard_ distinct mem header)
   obtain ⟨ins,loc,seed⟩ := List.mem_flatMap.mp calls
   obtain ⟨pc,bound,at_⟩ := List.getElem_of_mem loc
   have hit : q.code[pc]? = some ins :=
     Array.getElem?_eq_some_iff.mpr ⟨by simpa using bound,by simpa using at_⟩
   unfold repeated at seed
   split at seed <;> try contradiction
-  exact at_call ok scope_ bank passed mem hit seed
+  exact at_call ok bank passed mem hit seed
+
+theorem produced_shares {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (scope_ : ScalarScope p) (bank : BankSharing p on) (passed : Scanned p)
+    (distinct : (p.procs.map (·.decl.name)).Nodup) : Contracts.Shares p on (sharedInputs p plan) := by
+  apply Contracts.Shares.collect
+  intro key h
+  rcases produced_offers ok bank passed distinct key h with read | preserves
+  · exact read.shares scope_
+  exact preserves
 
 theorem check_sharing (ok : Vive.Core.check raw = .ok p) (mono : Monomorphic p) (plain : ScalarInputs.Direct p)
     (bank : BankSharing p (fun _ _ => true)) : Sharing p plan := by
@@ -110,17 +121,16 @@ theorem check_sharing (ok : Vive.Core.check raw = .ok p) (mono : Monomorphic p) 
 
 
 private theorem produced_byte {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (mono : Monomorphic p) (member : q ∈ p.procs)
+    (member : q ∈ p.procs)
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y no))
     (pos : (slot,index) ∈ args.zipIdx) (ty : ((env p q.decl {}).ty slot).isByteView) :
     BankEffects.Byte p (name,index) := by
   rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
   obtain ⟨_,callee,app⟩ := typed.1
   obtain ⟨f,found,rfl⟩ := Option.map_eq_some'.mp callee
-  exact ⟨f,found,app.formal_byte (mono _ (findDecl?_member found).1) pos ty⟩
+  exact ⟨f,found,app.formal_byte pos ty⟩
 
-private theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (mono : Monomorphic p) : BankEffects.ForwardsBytes p := by
+private theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) : BankEffects.ForwardsBytes p := by
   intro q member i s slot ty ins loc k carried
   obtain ⟨pc,bound,at_⟩ := List.getElem_of_mem loc
   have hit : q.code[pc]? = some ins :=
@@ -131,7 +141,7 @@ private theorem carries {o : Admission.Origin} (ok : o.Produces input mode exclu
   by_cases same : j = i <;> simp [same] at eq
   subst j
   subst k
-  exact produced_byte ok mono member hit pos (by rw [formal slot]; exact ty)
+  exact produced_byte ok member hit pos (by rw [formal slot]; exact ty)
 
 private theorem visited {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (visits : Requirements.Visits p notes) : BankEffects.Reached p notes.active := by
@@ -157,7 +167,7 @@ private theorem counted (slot : Nat) (args : List Nat) (h : args.Nodup) : args.c
     simpa [List.count_cons,same] using ih rest
 
 theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (mono : Monomorphic p) (plain : p.methods = []) (reached : BankEffects.Reached p on)
+    (plain : p.methods = []) (reached : BankEffects.Reached p on)
     (scanned : Scanned p) : BankSharing p on := by
   intro q member pc name ts args ws y z hit slot index pos many ty
   have repeated_ : ¬args.Nodup := fun d => Nat.not_lt_of_ge (counted slot args d) many
@@ -166,14 +176,14 @@ theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode exclud
     cases read : q.decl.slots[slot]? <;> simpa [env,Env.ty,Env.slot,getElem!_def,read] using ty
   obtain ⟨sources,len,run,_⟩ := scanned
   have plan := repeated_bank p run len member hit repeated_ pos many actual (by simp [BankEffects.needsSelection,plain])
-  exact plan.shares (produced_byte ok mono member hit pos ty) plain reached (carries ok mono)
+  exact plan.shares (produced_byte ok member hit pos ty) plain reached (carries ok)
 
 theorem scanned_shares {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (mono : Monomorphic p) (plain : p.methods = []) (scanned : Scanned p)
     (distinct : (p.procs.map (·.decl.name)).Nodup) (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w))
     (visits : Requirements.Visits p notes) : Contracts.Shares p notes.active (sharedInputs p plan) := by
   exact produced_shares ok (produced_scalar_scope ok mono links)
-    (produced_banks ok mono plain (visited ok visits) scanned) scanned distinct
+    (produced_banks ok plain (visited ok visits) scanned) scanned distinct
 
 theorem check_shares (ran : Vive.Core.check raw = .ok p) (mono : Monomorphic p)
     (plain : Admission.Ordinary p) (visits : Requirements.Visits p notes) :
