@@ -27,6 +27,10 @@ run_cmd
   discard <| IO.ofExcept (pair.read embedded (← IO.FS.readFile embedded))
   let comment := "proc run in slot:word ok = err =\n  surface frame {\n    /*\nend\n    */\n    return ok;\n  }\nend\n"
   discard <| IO.ofExcept (pair.read "comment" comment)
+  let propagate := "proc test in a:word ok = err =\n  eq a a ?\nelse: return ok\nend"
+  discard <| IO.ofExcept (Vive.Compiler.fromSource propagate)
+  if (Vive.Compiler.fromSource (propagate.replace "eq a a ?" "eq a a -> ?")).isOk then
+    throwError "a malformed branch target became a branch to the source label named else"
   let requests := "import channel
 record Box part:word data:owner
 proc send in box:Box target:owner count?:word @tx ok box target count err box target
