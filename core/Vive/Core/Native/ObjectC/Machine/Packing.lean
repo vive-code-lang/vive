@@ -19,7 +19,7 @@ def arguments (s : Slots) : Cells := s.mapIdx fun i x => x.bind (physical i)
 
 theorem Holds.physical (h : Holds as base m k v x) (flat : k.passes i) : Machine.physical i v = some x := by
   cases h with
-  | «section» | sectionEmpty | element | packed | loan | slice | empty => contradiction
+  | «section» | sectionEmpty | element | packed | loan | slice | empty | incoming => contradiction
   | @external d idx _ xs live origin start len fields =>
     have same := eq_of_beq flat
     cases d

@@ -2,6 +2,8 @@
 import ViveProofs.Renderer.Objects.Configured
 import ViveProofs.Renderer.Objects.Slices
 import ViveProofs.Renderer.Objects.Buffers.Wrapper
+import ViveProofs.Renderer.Objects.Incoming.Public
+import ViveProofs.Renderer.Objects.Incoming.Runtime
 import ViveProofs.Renderer.Objects.Bulk.Public
 import ViveProofs.Renderer.Objects.Bulk.Runtime
 import ViveProofs.Diagnostics.Debug.Definition
