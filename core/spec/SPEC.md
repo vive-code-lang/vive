@@ -841,6 +841,8 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 
 #### Records and recursive storage
 
+A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
+
 In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Every group must end in a typed field. All names must be distinct across the product.
 
 A leading `read` or `order` applies to every name in the group. For example, `read a b:word c:u8` marks only `a` and `b` as readable. Existing restrictions on origins and field types apply to each expanded field. The bare names `read`, `order`, `derive`, `repr`, `align`, `allocator`, `anchored`, `paired` and `vtable` are reserved for declaration syntax. Write the type directly on such a field, as in `read:word`. Variant payloads and vtable members retain their own syntax.

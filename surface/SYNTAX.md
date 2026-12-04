@@ -72,6 +72,19 @@ the two words keep their names and positions in the C layout. A leading
 marker applies to the whole group. For example, `read x y:word z:word`
 makes only `x` and `y` readable outside a private record's module.
 
+For longer declarations, keep the layout on the header and indent complete
+field groups below it. Put any `derive` clause on the last indented line.
+
+```vive
+record Cursor repr C
+  start count:word
+  tag:u8
+  derive copy forget
+```
+
+The [record sorting example](../core/tests/integration/object_views/access.vive)
+uses an `order` group followed by a separate field.
+
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.
