@@ -235,8 +235,9 @@ def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
+    located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     images, indices, installed, body_versions, structure = admit(
-        packages, compiler, compiler_id, store, work, stats)
+        packages, compiler, compiler_id, store, work, stats, located=located)
     if args.action == "contract":
         header = images.header(root)
         query = dict(image=header, logical=header.get("logical", {}), entry=args.entry)
@@ -332,7 +333,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     prior = store.json("plan-reads", plan_key, {})
     # Breakpoints, loop profiles and bounds remarks use physical sites.
     # Keep a separate receipt for reports that share the ordinary native plan.
-    report_sites = not args.debug_info and (args.action == "loops" or bool(args.emit_dir))
+    report_sites = located and not args.debug_info
 
     def reads(names, sites=args.debug_info):
         versions = {n: body_versions.get(n) for n in names}

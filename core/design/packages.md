@@ -750,7 +750,9 @@ Vive still reads the changed package and compares its resolved inputs.
 An editor compares the normalized inputs in memory. The build cache stores
 the same inputs as text. If an edit leaves their encoding unchanged, the
 driver keeps the existing copy in the database. It tracks dependencies
-by procedure and type name. An unchanged build skips admission.
+by procedure and type name. Changing only the source line of a record field
+preserves the native plan while debug builds and reports use the new
+location. An unchanged build skips admission.
 
 When checking a package resolves generic calls, the compiler uses the
 same concrete call graph to publish worker permissions and effects.
