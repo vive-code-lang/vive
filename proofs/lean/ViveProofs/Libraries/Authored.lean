@@ -56,6 +56,12 @@ callee to its public declaration and concrete method dispatch.
 `Client.issued` recovers the certificate for the reported worker.
 `Client.Certificate.returns` establishes a finite functional
 return in the original caller’s graph for any modeled input.
+The `instanceExecution` field uses one shared interpretation of the
+client’s graph. `Client.execution_issued` supplies the instance proof
+for the particular installed binding. `Client.Installed.Instance.original`
+traces the instantiated instructions to that binding’s admitted
+implementation in the captured closure. The response equivalence
+below applies at the installed worker with the client’s own provider.
 The inventory describes workers available in that graph. Runtime
 branches determine which of them execute on a particular call.
 
