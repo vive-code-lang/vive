@@ -21,7 +21,7 @@ def nominals (f : Files) (env : FamilyMap) (base : Types) (key : String) :=
   (((f.names[key]?.map Vive.Source.FileNames.types).getD {}).insertMany (base key)).insertMany ((f.dimensions (f.expansions env) {}).getD key {})
 
 def Candidate (f : Files) (env : FamilyMap) (types : Types) (key : String) (item : String × String) (p : FrameSource) :=
-  item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (nominals f env types key) p
+  item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (nominals f env types key) p (f.declarationCodes {} key)
 
 def Prepared (f : Files) (env : FamilyMap) (types : Types) (key : String) (p : FrameSource) :=
   Last (Candidate f env types key) f.texts p
@@ -35,7 +35,7 @@ def callers (f : Files) (focus : Option String) (seed : Callables) :=
     if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src values then some file else none
 
 private theorem insert {f : Files} (notDeclared : f.declaredModule? file = none)
-    (hit : prepareFrame src (some file) (f.importedFamilies env file) false (nominals f env ty file) = .ok loaded) (cache : Frames) :
+    (hit : prepareFrame src (some file) (f.importedFamilies env file) false (nominals f env ty file) (f.declarationCodes {} file) = .ok loaded) (cache : Frames) :
     (cache.insert file loaded)[key]? = some p ↔ Prefer (Candidate f env ty key (file,src)) (cache[key]? = some ·) p := by
   by_cases self : file = key
   · subst file; simp [Candidate,Prefer,Scope.Empty,notDeclared,←prepare_iff,hit]

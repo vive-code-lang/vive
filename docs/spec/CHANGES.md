@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 378 / contract 391 — generate workers from imported codes
+
+Under [VC-012](../../core/spec/SPEC.md#vc-012) and
+[VC-017](../../surface/spec/SPEC.md#vc-017), top-level loops and
+`static codes` can read authored groups through source imports and
+resolved groups in package headers. Each consumer owns the workers
+it generates. [One list can serve several compilation units](../../core/design/packages.md#compile-a-host-export-with-its-callees).
+Existing callers need no changes.
+
 ## Draft 377 / contract 390 — read through nested storage in inline entries
 
 [VC-013](../../core/spec/SPEC.md#vc-013) and

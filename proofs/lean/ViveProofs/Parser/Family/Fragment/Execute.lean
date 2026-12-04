@@ -18,7 +18,7 @@ open Collection (Mask)
 
 def examined (source : String) (p : Prepared) := if p.expanded then joined p.rows.toList else source
 
-theorem mask (h : Pass.Record path src imports p) : Mask (hidden p) (Masked (examined src p)) := by
+theorem mask (h : Pass.Record path src imports p codes) : Mask (hidden p) (Masked (examined src p)) := by
   obtain ⟨_,_,_,doc⟩ := h
   unfold hidden examined
   split
@@ -63,12 +63,12 @@ def Roots (file src : String) (p : Prepared) :=
 def Interrupted (file src : String) (p : Prepared) :=
   Failure file p.families (Masked (examined src p)) 1 p.rows.toList
 
-theorem execute_iff (h : Pass.Record path source imports p) :
+theorem execute_iff (h : Pass.Record path source imports p codes) :
     execute path p = .ok out ↔ ∃ ts, Roots path source p ts ∧ out = extend (initial p) ts := by
   rw [execute_eq,walk_iff (mask h)]
   rfl
 
-theorem interrupted_iff (h : Pass.Record path source imports p) :
+theorem interrupted_iff (h : Pass.Record path source imports p codes) :
     execute path p = .error msg ↔ Interrupted path source p msg := by
   rw [execute_eq,failure_iff (mask h)]
   rfl

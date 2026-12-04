@@ -21,6 +21,7 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
       row.size = n ∧ row[0]? = group.members[i]?.map Prod.fst := by
   unfold Frame.CodeColumns.bindings at h
   split at h <;> try contradiction
+  obtain ⟨_,_,h⟩ := Vive.Core.Result.bind_ok h
   obtain ⟨fields,_,h⟩ := Vive.Core.Result.bind_ok h
   dsimp only at h
   split at h <;> try contradiction

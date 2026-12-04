@@ -77,10 +77,11 @@ structure Prepared where
   expanded : Bool
   rows : Array ExpandedRow
 
-def prepare (path source : String) (imports : DeclarationFamilies) : Except String Prepared := do
+def prepare (path source : String) (imports : DeclarationFamilies)
+    (codes : Codes := {}) : Except String Prepared := do
   let (lines,hidden) := Source.Comments.templateRows source
   let families ← Collection.scope path lines hidden imports
-  let out ← run path lines hidden families
+  let out ← run path lines hidden families {books := {codes}}
   return ⟨families,hidden,out.expanded,out.output.rows⟩
 
 end FamilyPass

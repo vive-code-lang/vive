@@ -32,13 +32,13 @@ private theorem Step.generated (h : Step path lines mask fs s e t) (pick : e.cau
   cases h <;> cases pick
   exact ⟨by assumption,rfl⟩
 
-theorem Document.direct (h : Document path text deps p lines es last) (at_ : e ∈ es) (same : ¬e.cause.changed) :
+theorem Document.direct (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (same : ¬e.cause.changed) :
     e.rows = [copy lines e.first] := by
   obtain ⟨_,_,_,hit⟩ := h.event at_
   cases hit <;> first | rfl | exact (same rfl).elim
 
 theorem Document.named {files : Vive.Source.Files}
-    (h : Document path text (files.importedFamilies inventory path) p lines es last)
+    (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
     (loaded : files.availableFamilies = .ok inventory) (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
     Declared.Document (Declared.UseSpec p.families false) path lines[e.first]! (e.first+1) u ∧
       Scope.Resolved files path text u.name u.family ∧ ∃ mode, Output.Named u (e.first+1) mode e.rows := by
@@ -47,7 +47,7 @@ theorem Document.named {files : Vive.Source.Files}
   exact ⟨call,(h.elected loaded).mp call.resolves.1,_,rows⟩
 
 theorem Document.provider {files : Vive.Source.Files}
-    (h : Document path text (files.importedFamilies inventory path) p lines es last)
+    (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
     (loaded : files.availableFamilies = .ok inventory) (stored : (path,text) ∈ files.texts)
     (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
     ∃ src mode, (u.family.file,src) ∈ files.texts ∧ Origin u.family.file src u.name u.family ∧
@@ -58,24 +58,24 @@ theorem Document.provider {files : Vive.Source.Files}
   obtain ⟨src,mem,origin,all⟩ := rows.provider chosen stored
   exact ⟨src,m,mem,origin,rows,all⟩
 
-theorem Document.copied (h : Document path text deps p lines es last) (at_ : e ∈ es) (pick : e.cause = .selection b) :
+theorem Document.copied (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (pick : e.cause = .selection b) :
     Block path lines e.first b ∧ Output.Selection path b e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   exact step.copied pick
 
-theorem Document.ordinal (h : Document path text deps p lines es last) (at_ : e ∈ es)
+theorem Document.ordinal (h : Document path text deps p lines es last codes) (at_ : e ∈ es)
     (pick : e.cause = .selection b) (hit : e.rows[k]? = some r) :
     ∃ i j, ∃ (hi : i < b.family.rows.size) (hj : j < b.body.rows.size), k = i*b.body.rows.size+j ∧
       SelectedRow path b b.family.rows[i] j r ∧ Located text b.body.rows[j] {number:=b.body.first+j+1} r := by
   obtain ⟨region,rows⟩ := h.copied at_ pick
   exact rows.source region h.input hit
 
-theorem Document.lookup (h : Document path text deps p lines es last) (at_ : e ∈ es) (pick : e.cause = .lookup rs) :
+theorem Document.lookup (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (pick : e.cause = .lookup rs) :
     Lookup.Expansion (Lookup.block path lines e.first) rs ∧ e.rows = rs.map (original (e.first+1)) := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   exact step.generated pick
 
-theorem Document.worker (h : Document path text deps p lines es last) (at_ : e ∈ es) (pick : e.cause = .lookup rs)
+theorem Document.worker (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (pick : e.cause = .lookup rs)
     (cert : Certificate files root) (same : Lookup.block path lines e.first = cert.source.doc) :
     ∃ keys, Lookup.Built cert rs keys := by
   obtain ⟨exp,_⟩ := h.lookup at_ pick

@@ -47,6 +47,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   split at h <;> try contradiction
   rename_i a hit
   obtain ⟨src,rfl,clean⟩ := ok.cells a hit
+  obtain ⟨_,qual,h⟩ := bind_ok h
   obtain ⟨fields,_,h⟩ := bind_ok h
   dsimp only at h
   split at h <;> try contradiction
@@ -58,7 +59,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   obtain ⟨pair,hit,eq⟩ := Option.map_eq_some.mp k
   cases eq
   have first := ok.names _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))
-  have data := raw clean i
+  have data := raw (qualify_items clean qual) i
   dsimp only at entry
   split at entry <;> try contradiction
   obtain ⟨rest,vs,entry⟩ := bind_ok entry

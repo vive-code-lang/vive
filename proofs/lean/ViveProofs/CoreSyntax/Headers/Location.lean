@@ -49,7 +49,7 @@ theorem Bound.point (b : Bound text file exports types locate p) (hit : p.header
   rw [num] at point
   exact ⟨r,index,num,point⟩
 
-theorem Prepared.point (b : Prepared text file deps exports types p) (hit : p.headers[n]? = some h) :
+theorem Prepared.point (b : Prepared text file deps exports types p codes) (hit : p.headers[n]? = some h) :
     SourcePoint (input text p) file n h.declaration.header := by
   rcases b with ⟨_,bound⟩|⟨e,raw,_,bound,rfl⟩
   · have plain : p.expansion = none := by obtain ⟨_,_,rfl⟩ := bound; rfl
@@ -57,7 +57,7 @@ theorem Prepared.point (b : Prepared text file deps exports types p) (hit : p.he
     exact bound.point hit
   · exact bound.point hit
 
-theorem header_site (run : Vive.Source.prepareFrame text file deps exports types = .ok p)
+theorem header_site (run : Vive.Source.prepareFrame text file deps exports types codes = .ok p)
     (hit : p.headers[n]? = some h) : SourcePoint (input text p) file n h.declaration.header :=
   (prepareFrame_iff.mp run).point hit
 

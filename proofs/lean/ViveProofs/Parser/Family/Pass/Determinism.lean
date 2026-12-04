@@ -60,7 +60,7 @@ theorem Walk.unique (ok : Collection.Mask hidden mask) (h : Walk path lines mask
       obtain ⟨rfl,rfl⟩ := ih d same
       exact ⟨rfl,rfl⟩
 
-theorem Document.unique (h : Document path text deps a left es last) (k : Document path text deps b right ds final) :
+theorem Document.unique (h : Document path text deps a left es last codes) (k : Document path text deps b right ds final codes) :
     a = b ∧ left = right ∧ es = ds ∧ last = final := by
   have eq := Except.ok.inj (h.prepare.symm.trans k.prepare)
   have input := (CoreSyntax.Comments.rows_iff.mpr h.input).symm.trans (CoreSyntax.Comments.rows_iff.mpr k.input)

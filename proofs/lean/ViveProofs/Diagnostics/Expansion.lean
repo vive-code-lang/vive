@@ -29,10 +29,10 @@ theorem declaration_line (e : Expansion) (decl : Declaration) (i : Nat) :
 /-- Expansion also runs before type and signature checking. If the
     header parser rejects a generated token, the reported location
     comes from that token's source-map entry. -/
-theorem header (expanded : expandFrame file raw families = .ok (some e))
+theorem header (expanded : expandFrame file raw families codes = .ok (some e))
     (bad : frameHeaders e.source file exports types = Vive.Surface.failAt (file.getD "<source>") at_ code why)
     (site : e.site? at_.line = some orig) :
-    prepareFrame raw file families exports types =
+    prepareFrame raw file families exports types codes =
       Vive.Surface.failAt ((orig.file <|> file).getD "<source>")
         {at_ with line := orig.number, column := orig.column at_.column} code why := by
   simp only [prepareFrame,Vive.Source.expandedHeaders,expanded,bad,Address.surface e file at_ site,bind,Except.bind]

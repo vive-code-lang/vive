@@ -73,19 +73,21 @@ theorem failed_iff (ok : Collection.Mask hidden mask) :
 open Vive.Source.Comments (templateRows)
 open CoreSyntax.Comments (Input Masked rows_iff hidden_rows)
 
-def Refusal (path text : String) (deps : DeclarationFamilies) (msg : String) :=
+def Refusal (path text : String) (deps : DeclarationFamilies) (msg : String)
+    (codes : Vive.Surface.Frame.Codes := {}) :=
   Scope.prepare path text deps = .error msg ∨
-    ∃ fs lines, Scope.Layers path text deps fs ∧ Input text lines ∧ Failed path lines (Masked text) fs {} msg
+    ∃ fs lines, Scope.Layers path text deps fs ∧ Input text lines ∧ Failed path lines (Masked text) fs {books := {codes}} msg
 
-theorem refused_iff : prepare path text deps = .error msg ↔ Refusal path text deps msg := by
+theorem refused_iff : prepare path text deps codes = .error msg ↔ Refusal path text deps msg codes := by
   have mask : Collection.Mask (templateRows text).2 (Masked text) := fun _ => hidden_rows
-  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateRows text).2 fs >>= _) =
+  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateRows text).2 fs {books := {codes}} >>= _) =
     .error msg ↔ _
   simp [bind_failed,Refusal,Scope.layers_iff,failed_iff mask,←rows_iff,pure,Except.pure]
 
-theorem outcomes (path text : String) (deps : DeclarationFamilies) :
-    (∃ p, Record path text deps p) ∨ (∃ msg, Refusal path text deps msg) := by
-  cases h : prepare path text deps with
+theorem outcomes (path text : String) (deps : DeclarationFamilies)
+    (codes : Vive.Surface.Frame.Codes := {}) :
+    (∃ p, Record path text deps p codes) ∨ (∃ msg, Refusal path text deps msg codes) := by
+  cases h : prepare path text deps codes with
   | ok p => exact .inl ⟨p,prepare_iff.mp h⟩
   | error msg => exact .inr ⟨msg,refused_iff.mp h⟩
 

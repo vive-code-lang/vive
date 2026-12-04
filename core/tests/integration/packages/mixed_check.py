@@ -393,7 +393,9 @@ codes(Labels) {
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
-    reporting = """private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
+    reporting = """static for (member,wire,fallback,text) in Channel
+  private fn reported_{member}() -> n:word = wire
+private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
 private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
 private fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n = 0
@@ -423,6 +425,7 @@ fn reported() -> value:word
     guard fallback == Kind::Other
     guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
+    guard reported_{member}()? == wire
     sum = sum * 100 + wire
   let counts:array<Counts,3>, cells:array<word,Kind.len>
   array.fill cells sum

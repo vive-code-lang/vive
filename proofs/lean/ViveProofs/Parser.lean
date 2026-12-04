@@ -191,7 +191,11 @@ calls to a recursive forest. Descent consumes an unused template
 name. `outcome` proves a finite forest or refusal for any initial
 stack, including recursive calls. `rejected_iff` characterizes
 its exact diagnostic. `Family.Expansion.source_iff`, `original_iff`
-and `error_iff` specify every result of `Vive.Source.expandFrame`.
+and `error_iff` specify every result of `Vive.Source.expandFrame`
+for any imported code catalog. Tracing a physical line requires
+members and source cells that fit on one line. `Loader.text_books`
+proves this for text files. `Lines.Projection.declarationCodes` also
+accepts parsed modules whose code rows obey that condition.
 The declaration events and recursive trees determine the unique
 sequence of emitted rows, its joined text and all origin entries.
 Any invocation left among those rows came from a masked source line.

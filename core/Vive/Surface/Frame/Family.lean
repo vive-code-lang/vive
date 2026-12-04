@@ -14,7 +14,8 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
 
 /-- Emit each row together with the template and columns it came from. -/
-def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
-  FamilyFragment.finish path (← FamilyPass.prepare path source imports)
+def expandFamilies (path source : String) (imports : DeclarationFamilies := {})
+    (codes : Codes := {}) : Except String (Option Expansion) := do
+  FamilyFragment.finish path (← FamilyPass.prepare path source imports codes)
 
 end Vive.Surface.Frame

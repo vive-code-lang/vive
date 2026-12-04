@@ -15,29 +15,34 @@ open Vive.Source.Rows (all)
 open Expansion (Reached)
 open Fragment (leaves packed)
 
-theorem trace (h : Expansion.Trace path text deps p ts) (defs : Providers deps) : OutputRows (leaves ts) := by
-  obtain ⟨emitted,fs⟩ := pass h.declarations defs
+theorem trace (h : Expansion.Trace path text deps p ts codes) (defs : Providers deps)
+    (books : Projection.Books codes := by exact Projection.init) : OutputRows (leaves ts) := by
+  obtain ⟨emitted,fs⟩ := pass h.declarations defs books
   exact series h.fragments fs emitted
 
-theorem file (h : Expansion.File key text deps rows) (defs : Providers deps) : OutputRows rows := by
+theorem file (h : Expansion.File key text deps rows codes) (defs : Providers deps)
+    (books : Projection.Books codes := by exact Projection.init) : OutputRows rows := by
   obtain ⟨_,_,_,plan,_,rfl⟩ := h
-  exact trace plan defs
+  exact trace plan defs books
 
-theorem reached_iff (defs : Providers deps) (src : expandFrame key text deps = .ok (some e)) :
-    Mapped e i r ↔ ∃ address, Reached key text deps i address r := by
+theorem reached_iff (defs : Providers deps) (src : expandFrame key text deps codes = .ok (some e))
+    (books : Projection.Books codes := by exact Projection.init) :
+    Mapped e i r ↔ ∃ address, Reached key text deps i address r codes := by
   obtain ⟨rows,plan,rfl⟩ := Expansion.source_iff.mp src
-  rw [mapped_iff (file plan defs),Expansion.reached_iff plan]
+  rw [mapped_iff (file plan defs books),Expansion.reached_iff plan]
 
-theorem physical_iff (defs : Providers deps) (src : expandFrame key text deps = .ok (some e)) :
-    Visited e i r ↔ (∃ address, Reached key text deps i address r) ∧ Active e i r := by
+theorem physical_iff (defs : Providers deps) (src : expandFrame key text deps codes = .ok (some e))
+    (books : Projection.Books codes := by exact Projection.init) :
+    Visited e i r ↔ (∃ address, Reached key text deps i address r codes) ∧ Active e i r := by
   obtain ⟨rows,plan,rfl⟩ := Expansion.source_iff.mp src
-  rw [visited_iff (file plan defs),Expansion.reached_iff plan]
+  rw [visited_iff (file plan defs books),Expansion.reached_iff plan]
 
-theorem address {i : Nat} (defs : Providers deps) (src : expandFrame key text deps = .ok (some e))
-    (row : (all e.source)[i]? = some raw) :
-    ∃ addr r, Reached key text deps i addr r ∧ r.text = raw.slice.toString ∧ e.site? raw.number = some r.origin := by
+theorem address {i : Nat} (defs : Providers deps) (src : expandFrame key text deps codes = .ok (some e))
+    (row : (all e.source)[i]? = some raw)
+    (books : Projection.Books codes := by exact Projection.init) :
+    ∃ addr r, Reached key text deps i addr r codes ∧ r.text = raw.slice.toString ∧ e.site? raw.number = some r.origin := by
   obtain ⟨rows,plan,rfl⟩ := Expansion.source_iff.mp src
-  obtain ⟨r,hit,text,site⟩ := actual (file plan defs) row
+  obtain ⟨r,hit,text,site⟩ := actual (file plan defs books) row
   obtain ⟨addr,sub⟩ := (Expansion.reached_iff plan).mp hit
   exact ⟨addr,r,sub,text,site⟩
 

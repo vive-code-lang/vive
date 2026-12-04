@@ -187,7 +187,8 @@ def byteToken (hex : String) : String :=
 
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | throw "a code family without columns binds one name"
-  let d := attrs.declaration
+  -- An imported source header can precede elaboration of its own columns.
+  let d ← qualify attrs.declaration id
   let fields ← columns d id
   unless arity == fields.size + 1 do
     throw s!"bind the member name and {fields.size} columns of '{d.header.words[1]!}'"

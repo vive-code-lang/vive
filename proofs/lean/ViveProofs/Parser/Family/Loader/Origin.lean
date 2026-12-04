@@ -15,7 +15,7 @@ open Expansion (Reached)
 
 theorem Stored.addresses_iff (h : Stored files table path text ty p) (generated : p.expansion = some e) :
     e.site? (i+1) = some origin ↔ ∃ addr r,
-      Reached (some path) text (files.importedFamilies table path) i addr r ∧ r.origin = origin ∧
+      Reached (some path) text (files.importedFamilies table path) i addr r (fileCodes files path) ∧ r.origin = origin ∧
         ∀ hop ∈ addr.hops, Authored files path text hop := by
   rw [h.ready.addresses_iff generated]
   constructor
@@ -25,7 +25,7 @@ theorem Stored.addresses_iff (h : Stored files table path text ty p) (generated 
 
 def Location (files : Files) (path : String) (p : FrameSource) (i : Nat) (origin : RowOrigin) :=
   ∃ table src ty, Stored files table path src ty p ∧ ∃ addr r,
-    Reached (some path) src (files.importedFamilies table path) i addr r ∧ r.origin = origin ∧
+    Reached (some path) src (files.importedFamilies table path) i addr r (fileCodes files path) ∧ r.origin = origin ∧
       ∀ hop ∈ addr.hops, Authored files path src hop
 
 theorem Selected.site_iff (h : Selected files path p) (has_ : p.expansion = some e) :

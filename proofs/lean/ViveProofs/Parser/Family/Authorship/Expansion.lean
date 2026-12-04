@@ -54,7 +54,7 @@ structure Trail (texts : Texts) (path : String) (addr : Address) (row : Expanded
   hops : ∀ x ∈ addr.hops, Linked texts path x
   final : Original texts path row
 
-theorem reached (hit : Reached file src deps i a row) (member : (file.getD "<source>",src) ∈ texts)
+theorem reached (hit : Reached file src deps i a row codes) (member : (file.getD "<source>",src) ∈ texts)
     (imports : Scope texts deps) : Trail texts (file.getD "<source>") a row := by
   obtain ⟨p,lines,events,_,doc,at_,chain⟩ := hit.start
   have defs := layers doc.scope member imports
@@ -69,11 +69,12 @@ theorem Scope.lines (defs : Scope texts deps) : Lines.Providers deps := by
   obtain ⟨_,_,source⟩ := defs _ _ hit
   exact Lines.definition source
 
-theorem address {i : Nat} (src : expandFrame file text deps = .ok (some e))
-    (member : (file.getD "<source>",text) ∈ texts) (imports : Scope texts deps) (idx : (all e.source)[i]? = some line) :
-    ∃ addr r, Reached file text deps i addr r ∧ r.text = line.slice.toString ∧ e.site? line.number = some r.origin ∧
+theorem address {i : Nat} (src : expandFrame file text deps codes = .ok (some e))
+    (member : (file.getD "<source>",text) ∈ texts) (imports : Scope texts deps) (idx : (all e.source)[i]? = some line)
+    (books : Lines.Projection.Books codes := by exact Lines.Projection.init) :
+    ∃ addr r, Reached file text deps i addr r codes ∧ r.text = line.slice.toString ∧ e.site? line.number = some r.origin ∧
       Trail texts (file.getD "<source>") addr r := by
-  obtain ⟨addr,r,hit,same,site⟩ := Lines.address imports.lines src idx
+  obtain ⟨addr,r,hit,same,site⟩ := Lines.address imports.lines src idx books
   exact ⟨addr,r,hit,same,site,reached hit member imports⟩
 
 theorem standalone {i : Nat} (src : expandFrame file text {} = .ok (some e)) (idx : (all e.source)[i]? = some line) :

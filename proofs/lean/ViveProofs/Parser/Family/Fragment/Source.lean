@@ -35,7 +35,7 @@ def Authored (files : Files) (path text : String) (x : Hop) :=
     Origin d.file src x.use.name d ∧ ∃ live : x.index < d.body.size, Output.Located src d.body[x.index] (site d x.index) x.child
 
 theorem Edge.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
-    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last) (edge : Edge path p.families a x) :
+    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes) (edge : Edge path p.families a x) :
     Authored files path src x := by
   obtain ⟨hit,kind⟩ := edge.use.resolved
   have chosen := (h.elected loaded).mp hit
@@ -54,7 +54,7 @@ theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g
   exact ⟨source,lines,ts,name,stored,input,same,scan,sig,syntax_⟩
 
 theorem Chain.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
-    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last)
+    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes)
     (chain : Chain path p.families a r hs leaf) (mem : x ∈ hs) : Authored files path src x := by
   obtain ⟨pre,after_,eq⟩ := List.append_of_mem mem
   exact (chain.item eq).authored loaded stored h

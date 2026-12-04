@@ -79,7 +79,7 @@ private theorem Clean.empty : Clean key ∅ := by simp [Clean,CoreSyntax.File.Or
 def native (docs : Texts) (key : String) := ∀ t, (key,t) ∈ docs → CoreSyntax.File.direct t
 
 private theorem Clean.insert (old : Clean key cache) (raw : native docs key) (member : (path,src) ∈ docs)
-    (make : prepareFrame src file fam exports types = .ok p) : Clean key (cache.insert path p) := by
+    (make : prepareFrame src file fam exports types imported = .ok p) : Clean key (cache.insert path p) := by
   unfold Clean
   rw [Std.HashMap.getElem?_insert]
   split

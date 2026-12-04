@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Loader.Cache
+import ViveProofs.Parser.Family.Lines.Projection.Imports
 import ViveProofs.Diagnostics.Captured.Binding
 
 /-! A newly installed frame comes from a retained input file
@@ -21,21 +22,40 @@ private theorem imports (h : Installed before after_) :
   unfold Files.importedFamilies
   rw [h.2]
 
+def fileCodes (files : Files) (path : String) :=
+  (files.bindFileNames.toOption.getD files).declarationCodes {} path
+
+/-- A textual source inventory needs no additional premise on imported rows. -/
+theorem text_books {f : Files} (frames : f.frames.isEmpty) (modules : f.surfaceModules.isEmpty)
+    (path : String) : Lines.Projection.Books (fileCodes f path) := by
+  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,pure,Except.pure]
+  unfold fileCodes
+  rw [bind_]
+  change Lines.Projection.Books (f.declarationCodes {} path)
+  apply Lines.Projection.declarationCodes _ Lines.Projection.init
+  intro file m h
+  simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames,
+    Std.HashMap.getElem?_of_isEmpty modules] at h
+
 structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : TypeNames) (p : FrameSource) : Prop where
   inventory : files.availableFamilies = .ok table
   present : (path,src) ∈ files.texts
-  ready : Ready src (some path) (files.importedFamilies table path) false ty p
+  ready : Ready src (some path) (files.importedFamilies table path) false ty p (fileCodes files path)
 
 def Selected (files : Files) (path : String) (p : FrameSource) := ∃ env src types, Stored files env path src types p
 
-private theorem selected (names : Installed start linked) (loaded : linked.availableFamilies = .ok env)
+private theorem selected (bound_ : start.bindFileNames = .ok linked) (loaded : linked.availableFamilies = .ok env)
     (chosen : Prepared linked env ty key p) : Selected start key p := by
-  obtain ⟨⟨_,src⟩,mem,eq,_,ready⟩ := Scope.Last.hit chosen
+  obtain ⟨⟨file,src⟩,mem,eq,_,ready⟩ := Scope.Last.hit chosen
   cases eq
+  have names := installed bound_
   rw [available names] at loaded
   rw [names.1.1] at mem
   rw [imports names] at ready
-  exact ⟨env,src,_,loaded,mem,ready⟩
+  refine ⟨env,src,nominals linked env ty file,loaded,mem,?_⟩
+  unfold fileCodes
+  rw [bound_]
+  exact ready
 
 theorem cached {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
     (hit : result.preparedFrames[key]? = some p) :
@@ -44,7 +64,7 @@ theorem cached {files : Files} {key : String} (binding : files.bindFrameImports 
   · rw [keep.2,(installed linked).1.2.1] at hit
     exact .inl hit
   · obtain ⟨_,_,env,table,_⟩ := fresh
-    exact .inr (selected (installed linked) env ((table key p).mp hit))
+    exact .inr (selected linked env ((table key p).mp hit))
 
 theorem fresh {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
     (empty : files.preparedFrames[key]? = none) (hit : result.preparedFrames[key]? = some p) : Selected files key p := by
@@ -78,7 +98,7 @@ theorem requested {files : Files} {key : String} (binding : files.bindFrameImpor
     rw [←text] at member
     exact (populated member req keep.1).elim
   · obtain ⟨_,_,env,table,_⟩ := fresh
-    exact selected (installed linked) env ((table key p).mp hit)
+    exact selected linked env ((table key p).mp hit)
 
 theorem imported_iff {files : Files} (binding : files.bindFrameImports focus seed symbol types = .ok result)
     (member : (file,src) ∈ files.texts) (req : Directive.Requested src) :

@@ -53,13 +53,14 @@ private theorem walk (h : Pass.Walk path lines mask fs s events t) (input : Writ
   | here => exact old
   | next _ one _ ih => exact ih (forward one input defs old)
 
-theorem pass (h : Pass.Record path text deps p) (imports : Providers deps) :
+theorem pass (h : Pass.Record path text deps p codes) (imports : Providers deps)
+    (books : Projection.Books codes := by exact Projection.init) :
     OutputRows p.rows.toList ∧ Providers p.families := by
   obtain ⟨_,events,_,read⟩ := h
   have defs := layers read.scope imports
   refine ⟨?_,defs⟩
   rw [read.emitted]
-  exact (walk read.walk (resolved read.input) defs ⟨by simp [OutputRows],Projection.init⟩).1
+  exact (walk read.walk (resolved read.input) defs ⟨by simp [OutputRows],books⟩).1
 
 end Lines
 

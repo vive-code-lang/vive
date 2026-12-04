@@ -13,17 +13,17 @@ namespace Loader
 open CoreSyntax.Headers (Bound mapped)
 open Fragment (packed joined)
 
-def Original (file : Option String) (text : String) (deps : DeclarationFamilies) :=
-  ¬Directive.Requested text ∨ Expansion.Plain (file.getD "<source>") text deps
+def Original (file : Option String) (text : String) (deps : DeclarationFamilies) (codes : Vive.Surface.Frame.Codes := {}) :=
+  ¬Directive.Requested text ∨ Expansion.Plain (file.getD "<source>") text deps codes
 
 inductive Ready (text : String) (file : Option String) (deps : DeclarationFamilies) (exports : Bool) (types : TypeNames) :
-    FrameSource → Prop
-  | authored (original : Original file text deps) (headers : Bound text file exports types id p) :
-      Ready text file deps exports types p
-  | generated (changed : Expansion.File file text deps rows) (headers : Bound (joined rows) file exports types id raw) :
-      Ready text file deps exports types (mapped (packed rows) raw)
+    FrameSource → optParam Vive.Surface.Frame.Codes {} → Prop
+  | authored (original : Original file text deps codes) (headers : Bound text file exports types id p) :
+      Ready text file deps exports types p codes
+  | generated (changed : Expansion.File file text deps rows codes) (headers : Bound (joined rows) file exports types id raw) :
+      Ready text file deps exports types (mapped (packed rows) raw) codes
 
-theorem prepare_iff : prepareFrame text file deps exports types = .ok p ↔ Ready text file deps exports types p := by
+theorem prepare_iff : prepareFrame text file deps exports types codes = .ok p ↔ Ready text file deps exports types p codes := by
   rw [CoreSyntax.Headers.prepareFrame_iff]
   constructor
   · rintro (⟨plain,body⟩|⟨_,_,res,body,rfl⟩)
@@ -35,23 +35,23 @@ theorem prepare_iff : prepareFrame text file deps exports types = .ok p ↔ Read
     | authored original headers => exact .inl ⟨Expansion.original_iff.mpr original,headers⟩
     | generated changed headers => exact .inr ⟨_,_,Expansion.source_iff.mpr ⟨_,changed,rfl⟩,headers,rfl⟩
 
-theorem Ready.expand (prep : Ready text file deps exports types p) :
-    Vive.Source.expandFrame file text deps = .ok p.expansion := by
+theorem Ready.expand (prep : Ready text file deps exports types p codes) :
+    Vive.Source.expandFrame file text deps codes = .ok p.expansion := by
   cases prep with
   | authored no headers =>
     obtain ⟨_,_,rfl⟩ := headers
     exact Expansion.original_iff.mpr no
   | generated changed => exact Expansion.source_iff.mpr ⟨_,changed,rfl⟩
 
-theorem Ready.selected (prep : Ready text file deps exports types p) (hit : p.expansion = some e) :
-    ∃ rows headers, Expansion.File file text deps rows ∧ packed rows = e ∧
+theorem Ready.selected (prep : Ready text file deps exports types p codes) (hit : p.expansion = some e) :
+    ∃ rows headers, Expansion.File file text deps rows codes ∧ packed rows = e ∧
       Bound (joined rows) file exports types id headers ∧ mapped e headers = p := by
   cases prep with
   | authored _ headers => obtain ⟨_,_,rfl⟩ := headers; cases hit
   | generated site hd => cases hit; exact ⟨_,_,site,rfl,hd,rfl⟩
 
-theorem Ready.addresses_iff (prep : Ready text file deps exports types p) (loaded : p.expansion = some e) :
-    e.site? (i+1) = some site ↔ ∃ addr r, Expansion.Reached file text deps i addr r ∧ r.origin = site :=
+theorem Ready.addresses_iff (prep : Ready text file deps exports types p codes) (loaded : p.expansion = some e) :
+    e.site? (i+1) = some site ↔ ∃ addr r, Expansion.Reached file text deps i addr r codes ∧ r.origin = site :=
   Expansion.addresses_iff (prep.expand.trans (congrArg Except.ok loaded))
 
 end Loader

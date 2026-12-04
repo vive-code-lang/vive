@@ -249,11 +249,15 @@ eight. Both loops expand in declaration order. A literal list such as
 `[Red, Blue]` selects a subset. Use braces to insert part of a name,
 as in `Color::Dark{name}`.
 
-The top-level loop reads a family defined earlier in the same file.
-It can use a derived family, bind its columns as a tuple, and generate
-declarations with their own arithmetic mode. After the loop, the
-original mode resumes. A loop inside a procedure also sees imported
-families. See [tuple iteration](#attach-attributes-to-named-codes).
+A top-level loop can read a family declared earlier in the file, a
+`codes` declaration from an imported file, or a family from a compiled
+package header. It can bind the name or [the name and columns](#attach-attributes-to-named-codes).
+Each row generates ordinary declarations. The incoming arithmetic mode
+resumes after the loop.
+
+If another source file generates the family itself, its rows become
+available to procedures after expansion. To use those rows for further
+declarations, generate both in the same file or import the compiled header.
 
 The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Three byte probes select a range of names for binary search. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
@@ -360,7 +364,7 @@ constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
 
 ### Derive a lookup from several code families
 
-To combine earlier code families in the same file, write `static codes` and
+To combine visible code families, write `static codes` and
 specify the columns you want to keep. This example sorts names across two
 groups while retaining the original group and wire values.
 
@@ -492,27 +496,25 @@ share the list of operations and generate each group in its own
 source file. For example, put this declaration in `ops.vive`.
 
 ```text
-family Declare(Table)
-  codes Table
-    columns amount:u8
-    Red 2
-    Blue 3
-  end
+codes Steps
+  columns amount:u8
+  Red 2
+  Blue 3
+end
 ```
 
-In the scalar source, write the following.
+In `scalar.vive`, generate one worker for each row.
 
 ```text
 import ops.vive
-instantiate Declare(ScalarOps)
-static for (member, step) in ScalarOps
+static for (member, step) in Steps
   fn add_{member}(x:word) -> out:word = x +% step
 ```
 
-The vector source can instantiate `Declare(VectorOps)` and generate
-its workers from the same rows. List only the vector source in
-`separate`. The module that **instantiates** a family owns its
-workers. Renaming an import does not change that ownership.
+The vector source can import `ops.vive` and iterate over `Steps` too.
+List only the vector source in `separate`. The file that runs a
+declaration loop owns the workers it generates, even when the list
+or the template comes from another file.
 
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.

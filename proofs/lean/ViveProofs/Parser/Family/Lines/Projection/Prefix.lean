@@ -20,7 +20,7 @@ open Vive.Surface.Frame.CodeColumns (declare schema? vocabulary)
 
 structure Book (g : CodeGroup) : Prop where
   names : ∀ item ∈ g.members.toList, Single item.1
-  cells : ∀ a, g.attributes = some a → ∃ d, a = .source d ∧ Items d.get
+  cells : ∀ a, g.attributes = some a → ∃ d, a = .source d ∧ Raw d.get.body
 
 def Books (codes : Library) := ∀ key g, codes.group? key = some g → Book g
 
@@ -44,7 +44,7 @@ private theorem overlay {env : Library} (old : Books env) (valid : Book g) (k : 
   · cases hit; exact valid
   · exact old _ _ hit
 
-private theorem declared (old : Books env) (input : Items d) (h : declare env d = .ok (out,g)) : Books out := by
+theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok (out,g)) : Books out := by
   unfold declare Library.declare at h
   split at h <;> try contradiction
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -87,7 +87,7 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact declared inv (qualify_items (located _ (capture (slice input _))) qual) dec
+  exact declared inv (qualify_rows (located _ (capture (slice input _))) qual) dec
 
 end Projection
 

@@ -22,11 +22,12 @@ structure Address where
   root : ExpandedRow
   hops : List Fragment.Hop
 
-def Reached (file : Option String) (src : String) (deps : DeclarationFamilies) (i : Nat) (a : Address) (r : ExpandedRow) :=
-  Directive.Requested src ∧ ∃ p ts, Trace (file.getD "<source>") src deps p ts ∧ Changed src p ∧
+def Reached (file : Option String) (src : String) (deps : DeclarationFamilies) (i : Nat) (a : Address) (r : ExpandedRow)
+    (codes : Vive.Surface.Frame.Codes := {}) :=
+  Directive.Requested src ∧ ∃ p ts, Trace (file.getD "<source>") src deps p ts codes ∧ Changed src p ∧
     Track ts i a.index a.root a.hops r
 
-theorem reached_iff {i : Nat} (f : File file text deps rows) : rows[i]? = some x ↔ ∃ a, Reached file text deps i a x := by
+theorem reached_iff {i : Nat} (f : File file text deps rows codes) : rows[i]? = some x ↔ ∃ a, Reached file text deps i a x codes := by
   obtain ⟨requested,p,ts,trace,change_,rfl⟩ := f
   constructor
   · intro hit
@@ -36,7 +37,7 @@ theorem reached_iff {i : Nat} (f : File file text deps rows) : rows[i]? = some x
     rw [(trace.unique h).2]
     exact path.leafAt
 
-theorem Reached.unique (h : Reached file text deps i a x) (k : Reached file text deps i b y) : a = b ∧ x = y := by
+theorem Reached.unique (h : Reached file text deps i a x codes) (k : Reached file text deps i b y codes) : a = b ∧ x = y := by
   obtain ⟨_,_,_,p,_,path⟩ := h
   obtain ⟨_,_,_,q,_,other⟩ := k
   rw [(p.unique q).2] at path
@@ -45,28 +46,28 @@ theorem Reached.unique (h : Reached file text deps i a x) (k : Reached file text
   cases i; cases root; cases steps
   exact ⟨rfl,eq⟩
 
-theorem Reached.start (h : Reached file src deps i a r) :
+theorem Reached.start (h : Reached file src deps i a r codes) :
     let path := file.getD "<source>"
-    ∃ p lines es last, Pass.Document path src deps p lines es last ∧
+    ∃ p lines es last, Pass.Document path src deps p lines es last codes ∧
       Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p.families [] a.root a.hops r := by
   obtain ⟨_,p,_,trace,_,track⟩ := h
   obtain ⟨lines,es,last,doc⟩ := trace.declarations
   obtain ⟨at_,chain⟩ := Fragment.Series.chain trace.fragments track
   exact ⟨p,lines,es,last,doc,doc.origin_iff.mp (by simpa using at_),chain⟩
 
-theorem Reached.authored {files : Files} (h : Reached (some path) src (files.importedFamilies inventory path) i a r)
+theorem Reached.authored {files : Files} (h : Reached (some path) src (files.importedFamilies inventory path) i a r codes)
     (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts) (mem : x ∈ a.hops) :
     Authored files path src x := by
   obtain ⟨_,_,_,_,doc,_,chain⟩ := h.start
   exact chain.authored loaded stored doc mem
 
-theorem Reached.last (h : Reached file src deps i a r) :
+theorem Reached.last (h : Reached file src deps i a r codes) :
     r = (a.hops.getLast?.map Fragment.Hop.child).getD a.root := by
   obtain ⟨_,_,_,_,_,_,chain⟩ := h.start
   exact chain.finish
 
-theorem addresses_iff (generated : expandFrame file text deps = .ok (some out)) :
-    out.site? (i+1) = some site ↔ ∃ a r, Reached file text deps i a r ∧ r.origin = site := by
+theorem addresses_iff (generated : expandFrame file text deps codes = .ok (some out)) :
+    out.site? (i+1) = some site ↔ ∃ a r, Reached file text deps i a r codes ∧ r.origin = site := by
   obtain ⟨rows,f,_⟩ := source_iff.mp generated
   rw [site_iff f generated]
   constructor

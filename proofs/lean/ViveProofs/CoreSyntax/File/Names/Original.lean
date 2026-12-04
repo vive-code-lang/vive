@@ -8,7 +8,7 @@ namespace ViveProofs.CoreSyntax.File
 open Vive.Source
 
 theorem expand_original (raw : needsFrameImports text = false) :
-    expandFrame file text families = .ok none := by
+    expandFrame file text families codes = .ok none := by
   obtain ⟨rows,stop,doc⟩ := Document.exists text
   unfold expandFrame
   split
@@ -45,7 +45,7 @@ theorem Original.ofHeaders (raw : needsFrameImports text = false)
     rw [raw] at bad
     contradiction
 
-theorem Original.prepared (h : direct text) (cached : prepareFrame text file families exports types = .ok p) :
+theorem Original.prepared (h : direct text) (cached : prepareFrame text file families exports types codes = .ok p) :
     Original (some p) := by
   have raw : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
   rcases ViveProofs.CoreSyntax.Headers.prepareFrame_iff.mp cached with ⟨_,bound⟩ | ⟨e,_,expanded,_⟩

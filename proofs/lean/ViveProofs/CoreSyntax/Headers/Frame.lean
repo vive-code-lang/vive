@@ -53,14 +53,14 @@ def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
     codes := p.scope.codes.mapOrigins (Vive.Source.locateDeclaration e)}}
 
 def Prepared (text : String) (file : Option String) (families : DeclarationFamilies) (exports : Bool)
-    (types : TypeNames) (p : FrameSource) :=
-  (expandFrame file text families = .ok none ∧ Bound text file exports types id p) ∨
-    ∃ e raw, expandFrame file text families = .ok (some e) ∧ Bound e.source file exports types id raw ∧ mapped e raw = p
+    (types : TypeNames) (p : FrameSource) (codes : Vive.Surface.Frame.Codes := {}) :=
+  (expandFrame file text families codes = .ok none ∧ Bound text file exports types id p) ∨
+    ∃ e raw, expandFrame file text families codes = .ok (some e) ∧ Bound e.source file exports types id raw ∧ mapped e raw = p
 
 theorem prepareFrame_iff :
-    prepareFrame text file families exports types = .ok p ↔ Prepared text file families exports types p := by
+    prepareFrame text file families exports types codes = .ok p ↔ Prepared text file families exports types p codes := by
   simp only [prepareFrame,Vive.Source.expandedHeaders,Prepared,←frameHeaders_iff]
-  cases expandFrame file text families with
+  cases expandFrame file text families codes with
   | error e => simp [bind,Except.bind]
   | ok maybe =>
     cases maybe with
@@ -72,13 +72,13 @@ theorem prepareFrame_iff :
 
 def input (text : String) (p : FrameSource) := (p.expansion.map (·.source)).getD text
 
-theorem Prepared.recorded (prep : Prepared text file families exports types p) :
+theorem Prepared.recorded (prep : Prepared text file families exports types p codes) :
     Recorded (input text p) (start (input text p) file exports types id) p.headers p.interfaces := by
   rcases prep with ⟨_,out,walk,rfl⟩ | ⟨e,raw,_,bound,rfl⟩
   · exact walk.recorded
   · exact bound.recorded
 
-theorem Prepared.ready (prep : Prepared text file families exports types p) : File.Ready text p :=
+theorem Prepared.ready (prep : Prepared text file families exports types p codes) : File.Ready text p :=
   prep.recorded.aligned
 
 end ViveProofs.CoreSyntax.Headers

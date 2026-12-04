@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Projection.Constants
+import ViveProofs.Text.Pattern
 
 /-! The source attributes available to a tuple loop contain
     whole cells. Qualification can prefix a member with its
@@ -50,17 +51,48 @@ private theorem qualified_row (h : Each Assign labels fields) (ok : CodeColumns.
   · rwa [tag]
   · rw [tag.2]; exact ((family h kind).append (by decide : Single "::")).append clean
 
-theorem qualify_items (in_ : Raw d.body) (read : qualify d locate = .ok out) : Items out := by
+private theorem pieces (s : Single raw) (h : raw.splitOn sep = [a,b]) : Single a ∧ Single b := by
+  rw [Text.Pattern.two h] at s
+  change '\n' ∉ (a.toList ++ sep.toList) ++ b.toList at s
+  simp only [List.mem_append,not_or] at s
+  exact ⟨s.1.1,s.2⟩
+
+private theorem assigned (h : Assign raw col) (s : Single raw) : Single col.1 := by
+  obtain ⟨n,ty,split_,rfl⟩ := h
+  obtain ⟨label,kind⟩ := pieces s split_
+  apply (label.append (by decide : Single ":")).append
+  unfold Vive.Surface.Frame.CodeColumns.storage
+  split
+  · rename_i eq
+    dsimp only
+    split
+    · exact (pieces kind eq).1
+    · exact kind
+  · exact kind
+
+theorem qualify_rows (in_ : Raw d.body) (read : qualify d locate = .ok out) : Raw out.body := by
   have head := fill in_
   have tail : Items (filled d) := fun _ m => head _ (List.mem_of_mem_drop m)
   by_cases present : ∃ fields, Schema (filled d) fields ∧ fields.any (·.contains '<')
   · obtain ⟨fields,ok,yes⟩ := present
     obtain ⟨labels,rows,names,data,rfl⟩ := (ViveProofs.CodeColumns.Scope.qualify_iff ok yes).mp read
-    exact handed data tail (fun _ _ => qualified_row names)
+    obtain ⟨_,r,idx,words,_⟩ := ok
+    have cols := head _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? idx))
+    rw [words] at cols
+    have labels_ : ∀ f ∈ labels, Single f.1 :=
+      handed names (List.forall_mem_cons.mp cols).2 (fun _ _ => assigned)
+    unfold Raw
+    rw [List.toList_toArray]
+    refine List.forall_mem_cons.mpr ⟨?_,handed data tail (fun _ _ => qualified_row names)⟩
+    change Written ("columns" :: labels.map Prod.fst)
+    simpa [Written] using And.intro (by decide : Single "columns") labels_
   · have eq := ViveProofs.CodeColumns.Scope.unchanged (d:=d) (locate:=locate)
       (fun f h => Bool.eq_false_iff.mpr (fun yes => present ⟨f,h,yes⟩))
     rw [eq] at read
-    cases read; exact tail
+    cases read; exact head
+
+theorem qualify_items (in_ : Raw d.body) (read : qualify d locate = .ok out) : Items out :=
+  fun _ m => qualify_rows in_ read _ (List.mem_of_mem_drop m)
 
 theorem capture (input : Written lines.toList) : Raw (Lookup.block path lines pos).body := by
   apply fill
