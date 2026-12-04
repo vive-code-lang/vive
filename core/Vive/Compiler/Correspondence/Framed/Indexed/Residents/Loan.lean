@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Intervals
+import Vive.Compiler.Correspondence.Framed.Indexed.Operations.Retention
 import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 import Vive.Compiler.Correspondence.Framed.FieldLoans
 
@@ -21,24 +21,12 @@ def Loan.edge (lo hi n : Nat) : Loan → Bool
   | .cell _ => decide (n ≤ lo ∨ hi < n)
   | .member _ => true
 
-structure Held (p : Frame.Order.Program) (q : CheckedProc) (lo hi dst src : Nat) (loan : Loan) : Prop where
-  site : ∃ y n, p.read lo = some (.step (loan.op dst src) y n) ∧ loan.edge lo hi n
-  order : Increasing p lo hi
-  forward : lo < hi
-  width : dst < q.decl.slots.length
-  stable : Throughout p q lo hi (Frame.Homes.stable · dst)
+abbrev Held (p : Frame.Order.Program) (q : CheckedProc) (lo hi dst src : Nat) (loan : Loan) :=
+  Operations.Held p q lo hi dst (loan.op dst src) (fun n => loan.edge lo hi n)
 
 def hold (p : Frame.Order.Program) (q : CheckedProc) (sites : Sites p q) (lo hi dst src : Nat) (loan : Loan) :
     Result (PLift (Held p q lo hi dst src loan)) :=
-  match h : p.read lo with
-  | some (.step op y n) => do
-    if site : op = loan.op dst src ∧ loan.edge lo hi n then
-      if timed : Increasing p lo hi ∧ lo < hi ∧ dst < q.decl.slots.length then
-        let stable ← Frame.Order.throughout sites.pcs lo hi (Frame.Homes.stable · dst)
-        return ⟨⟨y,n,by rwa [site.1] at h,site.2⟩,timed.1,timed.2.1,timed.2.2,stable.down⟩
-      else throw s!"invalid loan interval from {lo} to {hi}"
-    else throw s!"different acquisition at {lo}"
-  | _ => .error s!"missing loan at {lo}"
+  Operations.hold p q sites lo hi dst (loan.op dst src) (fun n => loan.edge lo hi n)
 
 def element : Ty → Option Ty
   | .array _ t | .buf t | .slots t | .slice t => some t

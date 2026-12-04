@@ -12,6 +12,7 @@ open Reference (VacantLocals)
 def declaration (ty : Ty) (name : String) := match ty with
   | .bytes | .view false _ => name == "vv_bytes"
   | .mutbytes | .view true _ => name == "vv_mutbytes"
+  | .slice _ => name == "vv_slice"
   | .array .. | .named .. | .ref .. => (C.Objects.Storage.named name).isNone
   | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some k)
 

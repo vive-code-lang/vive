@@ -21,6 +21,16 @@ private theorem operand {get : C.Scalar.Lookup} {e : C.Scalar.Expr} {n : UInt64}
 private theorem read (n : UInt64) : C.Views.toWord (Words.number n) = n := by
   simp [C.Views.toWord,Words.number,Workers.word_cast]
 
+def put (vars : Vars) (s : C.Views.Slots) (dst : Option C.Scalar.Place) (value : UInt64) :=
+  match dst with
+  | none => some s
+  | some p => C.Views.putWord vars s p value
+
+private theorem stored {op : C.Scalar.Binary} {value : UInt64} (dst : Option C.Scalar.Place)
+    (eval : C.Scalar.binary op (Words.number a) (Words.number b) = some (Words.number value)) :
+    C.Views.Division.store vars c op (Words.number a) (Words.number b) dst = put vars c dst value := by
+  cases dst <;> simp [put,C.Views.Division.store,eval,read]
+
 variable (left : WordVal (C.Views.lookup vars c) t.left a) (right : WordVal (C.Views.lookup vars c) t.right b)
 include left right
 
@@ -29,8 +39,8 @@ theorem refuses (zero : b = 0) (test_ : t.zero = some fail) : t.step vars c = so
   rw [zero]
   rfl
 
-theorem writes (nonzero : b ≠ 0) (q : t.quotient = some hi) (r : t.remainder = some lo)
-    (x : C.Views.putWord vars c hi (a/b) = some mid) (y : C.Views.putWord vars mid lo (a%b) = some final) :
+theorem writes (nonzero : b ≠ 0)
+    (x : put vars c t.quotient (a/b) = some mid) (y : put vars mid t.remainder (a%b) = some final) :
     t.step vars c = some (t.finish,final) := by
   have nz : (Words.number b).val ≠ 0 := by
     intro eq
@@ -40,7 +50,7 @@ theorem writes (nonzero : b ≠ 0) (q : t.quotient = some hi) (r : t.remainder =
     change b.toNat = 0
     omega
   simp only [C.Views.Division.step,operand left,operand right,Option.bind_eq_bind,Option.some_bind]
-  cases t.zero <;> simp only [beq_iff_eq,if_neg nz,C.Views.Division.store,q,r,quotient nonzero,
-    remainder nonzero,Option.bind_eq_bind,Option.some_bind,read,x,y] <;> rfl
+  cases t.zero <;> simp only [beq_iff_eq,if_neg nz,stored _ (quotient nonzero),
+    stored _ (remainder nonzero),Option.bind_eq_bind,Option.some_bind,x,y] <;> rfl
 
 end ViveProofs.Renderer.Views.Division

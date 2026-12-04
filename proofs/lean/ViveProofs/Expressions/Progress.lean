@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Progress.Local
+import ViveProofs.Expressions.Progress.Relink
 import ViveProofs.Expressions.Progress.Nondeterminism
 
 /-! A lexical program read from retained documents diverges precisely
@@ -27,18 +28,18 @@ private theorem selected (c : Views.Translation meaning src built name target en
   simp [-Checked.findProc?_eq,Compiled,c.built,c.selected,c.lexical.selected]
 
 theorem compiled_iff (c : Views.Translation meaning src built name target false nominal format)
-    (w : Worker c.graph target) (input : Execution.Accepted (src.map meaning) name xs nominal) :
+    (input : Execution.Accepted (src.map meaning) name xs nominal) :
     Execution.Unending (src.map meaning) name xs policy mem ↔ Compiled built target policy oracle xs mem host := by
   rw [selected c]
   simpa [Execution.Unending,c.original] using
-    provider_iff (oracle := oracle) (host := host) (mem := mem) (policy := policy) ((Execution.accepted_iff c).mp input) w
+    provider_iff (oracle := oracle) (host := host) (mem := mem) (policy := policy) ((Execution.accepted_iff c).mp input)
 
 theorem hosted_iff (c : Views.Translation meaning src built name target true nominal format)
-    (w : Worker c.graph target) (input : Execution.Accepted (src.map meaning) name xs nominal)
-    (service : Supplier c.graph true oracle) :
+    (input : Execution.Accepted (src.map meaning) name xs nominal)
+    (service : Lexical.HostFrame.conforms c.graph oracle) :
     Hosted (src.map meaning) name policy oracle xs mem host ↔ Compiled built target policy oracle xs mem host := by
   rw [selected c]
   simpa [Hosted,c.original] using may_iff (mem := mem) (state := host) (policy := policy)
-    c.lexical ((Execution.accepted_iff c).mp input) service w
+    c.lexical ((Execution.accepted_iff c).mp input) (fun _ => service)
 
 end ViveProofs.Expressions.Progress

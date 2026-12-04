@@ -7,27 +7,39 @@ namespace Vive.C.Resources
 
 mutual
 def Payload.cleared : Payload → Payload
+  | .vacant => .vacant
+  | .storage s _ => .storage s.cleared .nil
   | .word n => .word n
   | .owner _ => .owner .empty
   | .aggregate xs => .aggregate xs.cleared
+  | .tagged tag start xs => .tagged tag start xs.cleared
 
 def Payloads.cleared : Payloads → Payloads
   | .nil => .nil
   | .cons x xs => .cons x.cleared xs.cleared
 end
 
+def Storage.snapshot (s : Storage) (xs : List Payload) := adjusted Payload.cleared s.mask xs
+def Storage.released (s : Storage) (xs : List Payload) := Release.storage s.allocation (s.snapshot xs)
+
+def join (xs : List Trace) : Trace := xs.foldr (fun x more => more ++ x) []
+
 mutual
 def Payload.trace : Payload → Trace
-  | .word _ => []
-  | .owner b => [b]
-  | .aggregate xs => xs.trace
+  | .vacant | .word _ => []
+  | .owner b => [.owner b]
+  | .aggregate xs | .tagged _ _ xs => join xs.traces
+  | .storage s xs => join (s.select xs.traces) ++ [s.released xs.toList]
 
-def Payloads.trace : Payloads → Trace
+def Payloads.traces : Payloads → List Trace
   | .nil => []
-  | .cons x xs => xs.trace ++ x.trace
+  | .cons x xs => x.trace :: xs.traces
 end
 
-def collect (xs : List Payload) : Trace := xs.foldr (fun x more => more ++ x.trace) []
+theorem Payloads.ofList_traces (xs : List Payload) : (Payloads.ofList xs).traces = xs.map Payload.trace := by
+  induction xs <;> simp_all [ofList,traces]
+
+def collect (xs : List Payload) : Trace := join (xs.map Payload.trace)
 
 @[simp] theorem Payload.pack_cleared (xs : List Payload) : (Payload.pack xs).cleared = Payload.pack (xs.map Payload.cleared) := by
   have same : (Payloads.ofList xs).cleared = Payloads.ofList (xs.map Payload.cleared) := by
@@ -35,7 +47,10 @@ def collect (xs : List Payload) : Trace := xs.foldr (fun x more => more ++ x.tra
   exact congrArg Payload.aggregate same
 
 @[simp] theorem Payload.pack_trace (xs : List Payload) : (Payload.pack xs).trace = collect xs := by
-  change (Payloads.ofList xs).trace = _
-  induction xs <;> simp_all [collect,Payloads.ofList,Payloads.trace]
+  simp [pack,trace,Payloads.ofList_traces,collect]
+
+@[simp] theorem Payload.storage_trace (s : Storage) (xs : List Payload) :
+    (Payload.storage s (.ofList xs)).trace = collect (s.select xs) ++ [s.released xs] := by
+  simp [trace,Payloads.ofList_traces,collect,s.select_map]
 
 end Vive.C.Resources

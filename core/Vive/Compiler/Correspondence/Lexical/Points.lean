@@ -48,7 +48,7 @@ theorem visit (m : Move q pc s)
   obtain ⟨c,mem,t,after_,exec⟩ := m.valid seen
   have ran := exec p policy world.1
   apply Across.advance (y := c.site.pack q t world)
-  · exact SmallStep.quiet ran c.site.zero
+  · exact ok.signals.quiet ran c.site.zero
   · exact fun h => h
   · exact Local.direct (.ordinary ran) c.site.zero
   · intro z r; exact (Local.unique ran c.site.zero r).2
@@ -78,7 +78,7 @@ theorem push (a : Waiting) (site : a.parent.code[a.pc]? = some (.step (.call nam
   let call := Machine.Frame.mk a.parent a.pc slots
   obtain ⟨_,_,pre,child⟩ := selected.prepared a.ready scope seen
   refine Across.enter (f := call) (q := a.child) (w := world) site pre (ok.routes known)
-    ((SmallStep.raised_here (f := call) site pre).trans (ok.signals.routes known)) ?_
+    ((probe.tested (f := call) site pre).trans (ok.signals.routes known)) ?_
   rw [←stack.tick]
   exact h _ _ _ _ _ _ _ (.push a stack seen (FrameTransfer.recovery pre)) ok child
 

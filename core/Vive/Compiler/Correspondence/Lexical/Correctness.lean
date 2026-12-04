@@ -102,7 +102,7 @@ theorem Implements.notices (body : Implements w at_ (entryPlan proc) ({} : Edges
     rcases v.backward marked with here|⟨_,_,_,_,_,_,end_,_,seen,_⟩
     · exact .first here
     · obtain ⟨_,_,_,_,_,rfl⟩ := finalized end_.1
-      rcases SmallStep.Detects.first seen with bad|⟨_,_,bad,_⟩ <;> contradiction
+      rcases SmallStep.Detects.first seen with (bad|bad)|⟨_,_,bad,_⟩ <;> contradiction
 
 theorem Implements.safe (body : Implements w at_ (entryPlan proc) ({} : Edges).resolve)
     (agreement : Agreement w.imports graph policy oracle calls meaning roots)

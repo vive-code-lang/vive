@@ -13,27 +13,30 @@ open Region (Walk)
 open Region.Reference (step withStack ended depth stacked)
 variable {σ : Type} {oracle : Provider.Oracle σ} {watch : Watcher σ}
 
-def current (p : Checked) (watch : Watcher σ) : Region.Reference.State σ → Prop
-  | (.next f _ m,t) => raisedAt (native p watch) (.next f [] m,t)
+def current (p : Checked) (policy : RunPolicy) (watch : Watcher σ) : Region.Reference.State σ → Prop
+  | (.next f _ m,t) => directAt p policy watch (.next f [] m,t)
   | _ => False
 
-private theorem same (h : ¬ended x) : current p watch (withStack ks x) ↔ current p watch x := by
+private theorem same (h : ¬ended x) : current p policy watch (withStack ks x) ↔ current p policy watch x := by
   rcases x with ⟨_|_,_⟩ <;> first | rfl | exact (h True.intro).elim
 
-private theorem active (h : current p watch x) : ¬ended x := by
+private theorem active (h : current p policy watch x) : ¬ended x := by
   rcases x with ⟨_|_,_⟩ <;> first | contradiction | exact id
 
-private theorem enter_current (h : raisedAt (native p watch) x) : current p watch x := by
-  rcases x with ⟨_|⟨f,ks,m⟩,t⟩ <;> try contradiction
-  cases ks <;> first | exact h | contradiction
+private theorem enter_current (h : directAt p policy watch x) : current p policy watch x := by
+  rcases x with ⟨_|⟨f,ks,m⟩,t⟩
+  · exact h.elim id id
+  cases ks
+  · exact h
+  · exact (h.elim id id).elim
 
-private theorem base_current (h : current p watch x) (base : depth x.1 = 0) : raisedAt (native p watch) x := by
+private theorem base_current (h : current p policy watch x) (base : depth x.1 = 0) : directAt p policy watch x := by
   rcases x with ⟨_|⟨f,ks,m⟩,t⟩ <;> try contradiction
   cases ks <;> first | exact h | contradiction
 
 def Possible (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (watch : Watcher σ)
     (x : Region.Reference.State σ) :=
-  ∃ n y, Walk (step p policy oracle) n x [] y ∧ current p watch y
+  ∃ n y, Walk (step p policy oracle) n x [] y ∧ current p policy watch y
 
 theorem Finds.possible (h : Finds p policy oracle names watch n x) : Possible p policy oracle watch x := by
   induction h with
@@ -50,7 +53,7 @@ theorem Finds.possible (h : Finds p policy oracle names watch n x) : Possible p 
 
 private theorem resume_depth : depth (stacked [k] (.stop out mem)) = 0 := by cases out <;> rfl
 
-private theorem fold (path : Walk (step p policy oracle) n x events z) (here : current p watch z)
+private theorem fold (path : Walk (step p policy oracle) n x events z) (here : current p policy watch z)
     (base : depth x.1 = 0) : ∃ j, Finds p policy oracle names watch j x := by
   induction n using Nat.strongRecOn generalizing x events z with
   | ind n ih =>

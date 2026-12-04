@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Copying.Ordered
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
+import ViveProofs.Renderer.Views.Positions
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
@@ -27,6 +29,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     mixed word and byte workers. It supports scalar arithmetic,
     branches, length reads, guarded or proven in-bounds fields in all
     11 byte layouts, whole operands and scoped windows.
+    A single masked assignment can implement two literal arms of a
+    comparison. The optimizer replays the chosen arm to its join,
+    and the word proof evaluates the parsed C mask. A [word move](Views/Group/Scalars.lean)
+    transfers the source value and vacates its logical slot.
     [Demand validation](../Optimization/BitDemand.lean) checks each shortened
     read against the bits observed across both local and call exits.
     The call parser interprets
@@ -50,6 +56,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [ordered copy](Views/Group/Capacity.lean) can also check the
     space available after an offset for a positive byte stride.
     A later domain refusal retains the bytes already written.
+    The [ordered copy theorem](Copying/Ordered.lean) links the runtime
+    helper to forward or descending snapshots of whole elements.
+    Overlapping copies observe writes made by earlier iterations.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the

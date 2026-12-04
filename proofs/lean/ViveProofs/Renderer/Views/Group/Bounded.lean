@@ -61,8 +61,8 @@ theorem bounded (h : BoundedCheck f d i j) (a : readArg s (.reg i) = .ok x) (b :
       (l = d.edges.yes ∨ l = d.edges.no) ∧ Allowed (C.Views.offered f.worker.vars l (.bounded d)) start := by
   have same := h.limit.kept (cur.history.preserves h.limit) (h.limit.seed (.head [])) f.found
   have limit := (Range.word_eq same).symm.trans (Range.seen b)
-  have left := Views.cell h.index (cur.storage.word a)
-  have right := Views.cell h.bound (cur.storage.word b)
+  have left := Views.cell h.index (cur.storage.wideWord h.index a)
+  have right := Views.cell h.bound (cur.storage.wideWord h.bound b)
   obtain ⟨flag,matches_,ok⟩ := valid cur left right limit h.views
   have test_ : C.Views.test (C.Views.lookup f.worker.vars cs) d.cond_ = some flag := by rw [h.exact_]; exact condition matches_
   cases flag with

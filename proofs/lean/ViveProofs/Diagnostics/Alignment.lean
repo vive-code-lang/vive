@@ -11,6 +11,9 @@ private def compareSites : Inspect SameSite := fun a i b j => do
   if agrees : (siteAt a i).procedure = (siteAt b j).procedure ∧ (siteAt a i).location = (siteAt b j).location then return ⟨agrees⟩
   else throw s!"{a.decl.name}: {(siteAt a i).message} becomes {(siteAt b j).message}"
 
+def locate (p q : Checked) : Result (PLift (Located p q)) :=
+  inspectFaults p q compareSites
+
 variable {v : Selection.Validation src linked graph named root}
 
 /-- A translation has the same diagnostic for each corresponding
@@ -20,8 +23,8 @@ structure Certificate (t : Whole.Certificate catalog v) : Prop where
   backward : Located graph t.meaning
 
 def check (t : Whole.Certificate catalog v) : Result (PLift (Certificate t)) := do
-  let left ← inspectFaults t.meaning graph compareSites
-  let right ← inspectFaults graph t.meaning compareSites
+  let left ← locate t.meaning graph
+  let right ← locate graph t.meaning
   return ⟨⟨left.down,right.down⟩⟩
 
 /-- The expanded source and selected graph have identical possible

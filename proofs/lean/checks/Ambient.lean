@@ -126,6 +126,24 @@ run_cmd do
 run_cmd do
   let text := String.intercalate "\n" [
     "places: word",
+    "table value u32",
+    "  0 1065353216 2147483648",
+    "end",
+    "private ambient add f32.add",
+    "fn indexed val i -> result",
+    "  let x z:f32",
+    "  invoke value(i) ?",
+    "  fp.from_bits x i ?",
+    "  invoke add x x z ?",
+    "  bits = z.bits",
+    "  return bits >> 31"]
+  let files : Vive.Source.Files := { texts := [("indexed.vive",text)] }
+  let request : Vive.Compiler.Rendered.Request := { symbol := "vive_table", options.trusted := ["indexed.vive"] }
+  discard <| IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "indexed" request)
+
+run_cmd do
+  let text := String.intercalate "\n" [
+    "places: word",
     "private ambient add f64.add",
     "fn ratio n d -> result",
     "  let q r:word, x y z:f64",
@@ -190,3 +208,24 @@ run_cmd do
   let edge := BitVec.ofNat 32 0x387ff800
   unless (Half.raised .nearest .before cast edge).underflow && !(Half.raised .nearest .after cast edge).underflow do
     throwError "wrong binary16 tininess at the first normal binade"
+
+run_cmd do
+  let text := String.intercalate "\n" [
+    "places: word",
+    "private ambient add f32.add",
+    "fn pair n -> first second",
+    "  let x y z:f32",
+    "  fp.from_bits x n ?",
+    "  invoke add x x y ?",
+    "  fp.add z y x",
+    "  return y.bits, z.bits"]
+  let files : Vive.Source.Files := { texts := [("pair.vive",text)] }
+  for mode in [true,false] do
+    let symbol := "vive_pair"
+    let request : Vive.Compiler.Rendered.Request :=
+      { symbol, options := {trusted := ["pair.vive"], valueRoots := if mode then [symbol] else []} }
+    let entry ← IO.ofExcept (ViveProofs.Exports.Floating.Tuple.certifyFile files "pair" request)
+    let h := entry.artifact.call.header
+    unless h.strict do throwError "expected IEEE admission before the pair's native addition"
+    let swapped := h.text.replace "(!vv_ieee_admitted())" "(vv_ieee_admitted())"
+    if (Vive.C.Floating.Parser.parseTuple swapped).isSome then throwError "accepted inverted IEEE admission"

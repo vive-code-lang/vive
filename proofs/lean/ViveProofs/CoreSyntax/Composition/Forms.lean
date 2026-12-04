@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Composition.Assembly
 import ViveProofs.CoreSyntax.Composition.Templates
 import ViveProofs.CoreSyntax.Composition.Table
 import ViveProofs.CoreSyntax.Composition.Procedure
+import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Block
 
 /-! Standalone Core headers and blocks, and Surface declaration
     templates carrying physical rows. -/
@@ -19,7 +20,7 @@ structure Context where
   stage : Stage := .original
 
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
-  | .original => Assembly cg (Item sg cg path) hd rest ∨ Fragment sg cg path hd rest ∨ Static sg cg path hd rest
+  | .original => SourceAssembly sg cg path hd rest ∨ Fragment sg cg path hd rest ∨ Static sg cg path hd rest
   | .prepared => Assembly cg (Member cg) hd rest
 
 def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
@@ -34,12 +35,14 @@ def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
 
 def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
   hd.trimLeft = hd ∧ ((rest = [] ∧ OneLine cg ctx.types path hd) ∨ FrameBlock cg (hd::rest) ∨
-    TableBlock cg hd rest ∨ ProcedureBlock cg hd rest ∨ Body sg cg path hd rest ctx.stage)
+    TableBlock cg hd rest ∨ ProcedureBlock cg hd rest ∨
+    SurfaceRegion.Block sg path hd rest ∨ Body sg cg path hd rest ctx.stage)
 
 def physical (c : Closed sg) (r : Reference md) (ctx : Context) (path hd rest) :
     Decidable (Physical sg r.rules ctx path hd rest) :=
   letI := oneLine r ctx.types path hd
+  letI := SurfaceRegion.block c path hd rest
   letI := body c r path hd rest ctx.stage
-  inferInstanceAs (Decidable (_ ∧ ((_ ∧ _) ∨ _ ∨ _ ∨ _ ∨ _)))
+  inferInstanceAs (Decidable (_ ∧ ((_ ∧ _) ∨ _ ∨ _ ∨ _ ∨ _ ∨ _)))
 
 end ViveProofs.CoreSyntax.Composition

@@ -111,10 +111,14 @@ def child : Operand → Option Views.Call.Window
   | .child _ _ w => some w
   | _ => none
 
+/-- A read-only slice passes the descriptor of a caller-owned
+    array. Its relative frame depth is meaningful in the child. -/
+def restores (v : Variable) := !(v.constant && v.ty == "vv_slice")
+
 def bindActual (vs : Vars) (arg : Operand) (formal : Variable) : Option Route := do
   let i ← index vs (parent arg).place
   guard (compatible (← vs[i]?) formal arg)
-  return ⟨i,(parent arg).pointer,child arg⟩
+  return ⟨i,(parent arg).pointer && restores formal,child arg⟩
 
 theorem boundWindow {vs : Vars} (h : bindActual vs a v = some r) : r.window = child a := by
   simp [bindActual,guard,Option.bind_eq_some] at h
@@ -122,17 +126,19 @@ theorem boundWindow {vs : Vars} (h : bindActual vs a v = some r) : r.window = ch
   rfl
 
 theorem bound {vs : Vars} (h : bindActual vs a v = some r) :
-    (parent a).pointer = r.pointer ∧ index vs (parent a).place = some r.slot := by
+    ((parent a).pointer && restores v) = r.pointer ∧ index vs (parent a).place = some r.slot := by
   simp [bindActual,guard,Option.bind_eq_some] at h
   obtain ⟨i,loc,_,_,_,rfl⟩ := h
   exact ⟨rfl,loc⟩
 
 /-- The value/result convention is sound for distinct reference
-    arguments. Pointees stored in descriptors share the byte heap. -/
+    arguments. A const pointee keeps its caller cell. Bytes reached
+    through a mutable descriptor still share the caller heap. -/
 def routes (vs formals : Vars) (site : Invocation) : Option (List Route) := do
   guard (site.args.length == formals.length)
   let rs ← (site.args.zip formals).mapM fun (a,v) => bindActual vs a v
-  guard (decide (((rs.filter Route.pointer).map Route.slot).Nodup))
+  let direct_ := (site.args.map parent).filter Scalar.Actual.pointer
+  guard (decide ((direct_.map Scalar.Actual.place).Nodup))
   return rs
 
 /-- Execute both fields of the parsed literal. A zero count leaves

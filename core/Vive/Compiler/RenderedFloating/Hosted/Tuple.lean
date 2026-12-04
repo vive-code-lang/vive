@@ -2,6 +2,7 @@
 import Vive.Compiler.ValueABI.Rendered.Adapter
 import Vive.Compiler.ValueABI.Preflight
 import Vive.Compiler.RenderedFloating.Hosted.Optimized
+import Vive.C.Floating.Adapter
 
 /-!
 # Binding the public word tuple to its mixed numerical workers
@@ -26,16 +27,16 @@ structure TupleHeader (prod : C.Export) where
   byValue : Bool
   text : String
   member : text ∈ prod.unit.definitions
-  view : ValueABI.Rendered.Image text prod.symbol byValue inputs width []
-
-abbrev TupleHeader.adapter (h : TupleHeader prod) := h.view.adapter
+  strict : Bool
+  adapter : C.Scalar.TupleAdapter
+  parsed : C.Floating.Parser.parseTuple text = some (strict,adapter)
+  shape : ValueABI.Rendered.Shape adapter prod.symbol byValue inputs width []
 
 def header? (prod : C.Export) : Option (TupleHeader prod) :=
   prod.unit.definitions.reverse.attach.findSome? fun ⟨text,member⟩ => do
-    let a ← C.Scalar.Parser.Tuple.parse text
-    guard (a.name == prod.symbol)
-    let view ← (ValueABI.Rendered.inspect text prod.symbol a.byValue a.inputs.length a.count).toOption
-    return ⟨_,_,_,text,List.mem_reverse.mp member,view⟩
+    let ⟨(strict,a),read⟩ ← (C.Floating.Parser.parseTuple text).attach
+    let shape ← ValueABI.Rendered.checkShape a prod.symbol a.byValue a.inputs.length a.count []
+    return ⟨_,_,_,text,List.mem_reverse.mp member,strict,a,read,shape.down⟩
 
 structure IssuedTuple (p : Checked) (root : String) (out : Result C.Export) where
   product : C.Export

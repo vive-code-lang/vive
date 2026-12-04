@@ -41,20 +41,15 @@ private theorem necessary (fits : aligned c.worker xs) (fresh : ticks.Nodup)
 /-- At the deadline every schedule finishes under every voter.
     On any shorter schedule with distinct timestamps, a voter
     can keep a worker live by selecting the worst pattern. -/
-structure Deadline (d : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (h : σ) (xs : Actuals) (m : Memory) (n : Nat) : Prop where
-  sufficient : ∀ ticks, n ≤ ticks.length → ∀ vote, Stops (c.run d cfg policy h xs m vote ticks)
-  necessary : ∀ ticks, ticks.Nodup → (∀ vote, Stops (c.run d cfg policy h xs m vote ticks)) → n ≤ ticks.length
+abbrev Deadline (d : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (h : σ) (xs : Actuals) (m : Memory) (n : Nat) := Threshold (fun ticks => ∀ vote, Stops (c.run d cfg policy h xs m vote ticks)) n
 
 theorem sharp (fits : aligned c.worker xs) (time : c.groups.Maximum cfg policy xs m n) : c.Deadline d cfg policy h xs m n where
   sufficient _ n := c.enough ((c.groups.sharp (c.fits.mp fits) time).mp n)
   necessary _ fresh all := (c.groups.sharp (c.fits.mp fits) time).mpr (c.necessary fits fresh all)
 
 theorem Deadline.unique {c : Certificate src compiled root target nominal}
-    (left : c.Deadline d cfg policy h xs m n) (right : c.Deadline d cfg policy h xs m k) : n = k := by
-  have l := left.necessary (List.range k) List.nodup_range (right.sufficient (List.range k) (by simp))
-  have r := right.necessary (List.range n) List.nodup_range (left.sufficient (List.range n) (by simp))
-  simp only [List.length_range] at l r
-  omega
+    (left : c.Deadline d cfg policy h xs m n) (right : c.Deadline d cfg policy h xs m k) : n = k :=
+  Threshold.unique left right
 
 /-- The source can enumerate all results at some finite depth
     exactly when the actual callable has a uniform deadline. -/

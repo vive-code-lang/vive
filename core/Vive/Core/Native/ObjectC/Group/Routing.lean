@@ -101,7 +101,7 @@ def edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (y n : Nat) 
   if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length ∧
       (callee.worker.signed → caller.worker.signed) then
     let source (i : Nat) := match caller.proc.decl.slots[i]? with | some s => .ok s.ty | _ => .error "missing slot"
-    let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer then none else some i
+    let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer && C.Objects.Group.restores v then none else some i
     match made : arguments source values callee.proc.decl.args xs ws with
     | .error why => throw why
     | .ok plan =>

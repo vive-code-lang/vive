@@ -4,6 +4,7 @@ import Vive.Core.Destination.Steps
 import Vive.Core.KeyLower
 import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
+import Vive.C.Sync.Joined.Public
 
 open Vive.Core Destination.Worker
 
@@ -18,12 +19,16 @@ private def selected (program : Checked) (name : String) : IO Unit := do
 open Vive.C.Sync in
 private def synchronization : IO Unit := do
   let text ← IO.FS.readFile "runtime/sync.c"
-  unless Atomic.Checked text do throw (IO.userError "sync.c is outside the atomic provider contract")
+  unless Runtime.Installed text do throw (IO.userError "sync.c is outside the atomic and shared-cell provider contract")
   let program ← Vive.Compiler.load "std/sync.vive"
   for op in Atomic.all do
     selected program (Atomic.Public.name op)
   for name in ["cancel_new","cancel_clone","cancel_request","cancel_requested","cancel_check","cancel_release"] do
     selected program name
+  let p := (← IO.ofExcept ((← Vive.Compiler.load "std/tests/sync/stop.vive").reachable "cancel_join")).declineAssembly
+  let some q := p.findProc? "cancel_join" | throw (IO.userError "missing joined client")
+  let some plan := Joined.certify? p q | throw (IO.userError "unrecognized cancellation handshake")
+  IO.println s!"After the winning exchange, cancellation and cleanup, the parent reads {plan.config.final_}."
   IO.println "The atomic word and cancellation wrappers agree with their emitted C workers and parsed provider effects."
 
 def main : IO Unit := do

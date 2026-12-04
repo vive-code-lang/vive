@@ -25,7 +25,7 @@ private theorem savedWord (cur : Current im notes policy scope m f start pc s cs
     rw [eq,entrySlots,Array.getElem?_append_left valid] at same
     exact ⟨n,by simpa only [readArg,liveAt,same] using read⟩
 
-private theorem stable (h : Storage len m s cs) (read : readArg s arg = .ok n) (ok : steady vars i arg expr) :
+private theorem stable (h : Storage len m s cs locs) [Named locs vars] (read : readArg s arg = .ok n) (ok : steady vars i arg expr) :
     ∀ x, WordVal (C.Views.lookup vars (Paint.slot cs i x)) expr n := by
   intro x
   unfold steady at ok
@@ -33,7 +33,7 @@ private theorem stable (h : Storage len m s cs) (read : readArg s arg = .ok n) (
   · cases ok; cases read; exact eval_literal (word_range _)
   · obtain ⟨key,ne⟩ := ok
     apply Renderer.Views.cell key
-    simpa [C.Views.readWord,Paint.slot,Ne.symm ne] using h.word read
+    simpa [C.Views.readWord,Paint.slot,Ne.symm ne] using h.wideWord key read
   · contradiction
 
 theorem paint (cur : Current im notes policy scope m f start pc s cs loc) (ok : PaintCheck f t i arg)
@@ -42,7 +42,7 @@ theorem paint (cur : Current im notes policy scope m f start pc s cs loc) (ok : 
       (C.Views.Program.openPaint resolve f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable t) := by
   obtain ⟨key,put,field,apart,limit_,color,min_,_⟩ := ok.operands
   let vars := f.worker.vars
-  have idx := cur.storage.word read
+  have idx := cur.storage.wideWord key read
   have projected := Paint.retain idx
   obtain ⟨b,get⟩ := savedWord cur ok.ready
   have high := stable cur.storage upper limit_

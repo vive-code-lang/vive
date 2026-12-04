@@ -17,22 +17,51 @@ def read (texts : List String) : Registry :=
 
 def Registry.find? (r : Registry) (name : String) := r.functions.find? (·.1.name == name)
 
+private abbrev Link := String → String → Option Plan
+
+private def memberPlan (link : Link) (types : List String) (origin : Nat) (base : String) (item : FieldCall) := do
+  guard (item.base = base ∧ origin ≤ item.position)
+  let pos := item.position - origin
+  let child ← link (← types[pos]?) item.callee
+  return Plan.field pos child
+
+private def armAt (position : Nat) : List (List String) → Nat → Option (Nat × List String)
+  | [],_ => none
+  | ts :: more,i => if position < i+ts.length then some (i,ts) else armAt position more (i+ts.length)
+
+private def switchPlan (link : Link) (types : List (List String)) (arms : List Arm) :=
+  arms.foldrM (fun arm (tail : Plan) => do
+    let first ← arm.calls.head?
+    let (offset,fields) ← armAt first.position types 0
+    let program ← arm.calls.foldlM (fun (head : Plan) call =>
+      (memberPlan link fields offset "p" call).map head.followedBy) .done
+    return program.arm arm.tag offset tail) .done
+
 def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
   | _, "vv_owner","vv_owner_drop" => some .owner
   | n+1,ty,callee => do
     let (f,_) ← r.find? callee
     guard (f.pointee = ty)
+    if let [.store k body] := f.body then
+      guard (ty = k.cType ∧ f.parameter = "p")
+      match body with
+      | none => return .store k none .done
+      | some call => return .store k (some call.cast) (← r.resolve n call.cast call.callee)
     match ← r.types.lookup ty with
     | .product fields =>
       f.body.foldlM (fun (plan : Plan) item => do
-        let .field base i fn := item | none
-        guard (base = f.parameter)
-        let child ← r.resolve n (← fields[i]?) fn
-        return plan.followedBy (.field i child)) .done
+        let .field call := item | none
+        return plan.followedBy (← memberPlan (r.resolve n) fields 0 f.parameter call)) .done
+    | .tagged _ arms =>
+      if f.body.isEmpty then return .done
+      let [.cases clauses] := f.body | none
+      guard (f.parameter = "p")
+      switchPlan (r.resolve n) arms clauses
     | .array count elem =>
+      if f.body.isEmpty then return .done
       let [.reverse base len fn] := f.body | none
       guard (base = f.parameter ∧ len = count)
-      return .array len (← r.resolve n elem fn)
+      return .repeat len (← r.resolve n elem fn)
   | _,_,_ => none
 
 def Registry.plan (r : Registry) := r.resolve r.functions.length

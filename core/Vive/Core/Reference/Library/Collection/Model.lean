@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Value
+import Vive.Core.Reference.Library.Collection.Packed.Write
 
 /-! A collection contract describes values in the public frame using
     named inputs and operations on their contents. The result tree
@@ -9,11 +10,13 @@ namespace Vive.Core.Reference.Library.Collection
 open Adapter (Payload Formula Diagram)
 
 inductive Action where
+  | write (w : FieldWrite)
   | drop (t : Term)
   | free (s : Source)
   | request (plan : Demand) (granted : Bool)
   deriving DecidableEq
 def Action.apply (r : Input) (m : Memory) : Action → Memory
+  | .write w => w.apply r m
   | .drop t => Reference.release (value r t) m
   | .free s => {m with held := m.held-s.cap r}
   | .request d granted => d.paid r m granted
@@ -25,6 +28,7 @@ inductive Question where
   | range (s : Source) (i n : Scalar)
   | fits (s : Source) (i n : Scalar)
   | empty (s : Source)
+  | writable (w : FieldWrite)
   | edit (request : Mutation.Request)
   | admit (before : List Action) (plan : Demand)
   deriving DecidableEq
@@ -34,6 +38,7 @@ def Question.test (r : Input) : Question → Bool
   | .range s i n => Store.inside (r.store s) (index r i) (index r n)
   | .fits s i n => decide (index r i + index r n ≤ s.len r)
   | .empty s => decide (s.len r = 0)
+  | .writable w => w.ready r
   | .edit d => (d.result r).ok
   | .admit before d => (d.ask r (before.foldl (Action.apply r) r.mem)).1
 

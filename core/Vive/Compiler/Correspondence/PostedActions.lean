@@ -93,6 +93,14 @@ theorem Issued.accepted (issue : Issued a p policy oracle worker first last op y
   have range := issue.next
   cases h : a.ok <;> simp_all; omega
 
+theorem Interior.effects (history : Interior a p q policy oracle first last slots log m h) :
+    ∃ suffix, a.prior.events ++ (a.event::suffix) = log ∧ Effects p.graph policy oracle suffix a.mem a.host m h := by
+  induction history with
+  | start => exact ⟨[],rfl,.nil⟩
+  | act _ _ _ _ _ effect ih =>
+    obtain ⟨xs,seen,past⟩ := ih
+    exact ⟨xs++[_],by simp only [←seen,List.append_assoc,List.cons_append],past.append (.cons effect .nil)⟩
+
 theorem Interior.before (history : Interior a p worker.proc policy oracle first last slots log m h)
     (issue : Issued a p policy oracle worker first last op y n) :
     Visit.Before p.graph policy oracle a.prior ⟨pc,slots,log,m,h⟩ := by

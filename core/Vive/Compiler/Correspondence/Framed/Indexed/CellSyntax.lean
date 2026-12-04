@@ -20,6 +20,7 @@ structure Query where
   input : String
   output : String
   snapshot : Bool
+  published : String
 
 def Query.expr (q : Query) := Surface.Expr.index q.owner q.site q.coordinate.expr
 

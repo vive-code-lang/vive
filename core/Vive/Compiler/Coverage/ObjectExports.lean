@@ -21,9 +21,12 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
     else if mode == .motion then
     ["In both speed settings the actual macro definitions select the validated C workers. Motion inside a worker preserves the public call result and every output byte"]
     else []
+  let guardRule := if e.wrapper.header.tests.isEmpty then
+      "The public call passes its scalar inputs and stages the result under the writable result pointer contract"
+    else "Preflight accepts exactly representable counts and addresses, alignment for nonempty typed inputs and disjoint ranges involving a writer. Rejection returns false before the worker with the original bytes"
   let body := proved (methods ++ common.map public_) (extra ++
     ["The public C definition, pointer element types, nested worker declarations and labeled bodies are parsed from the complete export",
-     "Preflight accepts exactly representable counts and addresses, alignment for nonempty typed inputs and disjoint ranges involving a writer. Rejection returns false before the worker with the original bytes",
+     guardRule,
      "An admitted public call publishes the original selected source's return flag. Source faults propagate through negative worker statuses and become public refusal. Earlier view edits remain visible on every exit",
      "Success publishes each live scalar result to its own pointer in little-endian order. Publication preserves the source's final input bytes, including other spans of the same allocation",
      "Every finite invocation in the model has defined behavior"])
@@ -39,12 +42,14 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
     ("geometry",encode w.geometry.length),("ranges",encode w.tests.length)]
   counted body (if mode != .plain then ("profiles",encode (2 : Nat)) :: entries else entries)
 
-/-- The public pointer-and-count ABI for a graph using object views. -/
+/-- Public C wrappers for a graph using typed objects. -/
 def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Export)) : Option Value := do
-  guard (Native.ObjectC.applicable g && q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..)))
+  guard (Native.ObjectC.applicable g)
   let name := q.decl.name
+  let missing (why : String) := if q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..))
+    then some (unsupported g name none why) else none
   let req : Rendered.Request := {symbol := "vive_entry"}
-  let .ok callable := req.prepare g name | return unsupported g name none "missing public lowering"
+  let .ok callable := req.prepare g name | missing "missing public lowering"
   let raw := product.get
   if raw.toOption.any (C.Preprocessor.Projection.sensitive ·.unit) then
     match Rendered.ObjectProfiles.readArtifact g callable.lowering name "vive_entry" raw with
@@ -52,9 +57,9 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
     | .error why =>
       match Rendered.ObjectCopies.readArtifact g callable.lowering name "vive_entry" raw with
       | .ok both => return exportReport both.base .copy
-      | .error _ => return unsupported g name none why
-  match Rendered.ObjectExports.readArtifact g callable.lowering name "vive_entry" raw with
-  | .error why => return unsupported g name none why
+      | .error _ => missing why
+  else match Rendered.ObjectExports.readArtifact g callable.lowering name "vive_entry" raw with
+  | .error why => missing why
   | .ok e => return exportReport e .plain
 
 end Vive.Compiler.Coverage
