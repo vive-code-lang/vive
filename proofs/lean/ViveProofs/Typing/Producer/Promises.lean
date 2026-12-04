@@ -16,11 +16,7 @@ private theorem map_eq (h : Allocates src dst) (f : Instr → α) (same : ∀ (r
   simp only [Array.getElem?_map,hit]
   cases src[i]? <;> simp [same]
 
-private def note (ins : Instr) (s : Std.HashSet Nat) : Std.HashSet Nat :=
-  match ins with
-  | .step (.sinit i (.lit _)) _ _ => s.insert i
-  | .step (.compactKeep i _) _ _ => s.insert i
-  | _ => s
+private def note (ins : Instr) (s : Std.HashSet Nat) := CallFrame.track s ins
 
 private def arguments (wanted : Nat → Bool) (ins : Instr) : List CallFrame.Formal :=
   match ins with
@@ -45,15 +41,12 @@ theorem Allocates.forwards (h : Allocates src dst) : CallFrame.forwards src f = 
   change (src.toList.map (arguments f)).flatten = (dst.toList.map (arguments f)).flatten
   simpa using congrArg (fun xs => xs.toList.flatten) same
 
-private def seeds (c : Array Instr) := c.foldl (init := ({} : Std.HashSet Nat)) fun s x => note x s
+theorem Allocates.tracked (h : Allocates src dst) : CallFrame.tracked src = CallFrame.tracked dst := by
+  have e := map_eq h note noted
+  simpa only [CallFrame.tracked,Array.foldl_map,note] using congrArg (fun xs => xs.foldl (fun s g => g s) {}) e
 
 theorem Allocates.demands (h : Allocates src dst) : CallFrame.demands src = CallFrame.demands dst := by
-  have same : seeds src = seeds dst := by
-    have e := map_eq h note noted
-    simpa only [seeds,Array.foldl_map] using congrArg (fun xs => xs.foldl (fun s g => g s) {}) e
-  change (if (seeds src).isEmpty then [] else CallFrame.forwards src (seeds src).contains) =
-    (if (seeds dst).isEmpty then [] else CallFrame.forwards dst (seeds dst).contains)
-  rw [same,h.forwards]
+  simp only [CallFrame.demands,h.tracked,h.forwards]
 
 end ViveProofs.Typing.Allocation
 
@@ -96,6 +89,12 @@ theorem Preserving.keeps {pc : Nat} (valid : Preserving q) (enc : SSA.Encodes q.
   have eq := IR.Instruction.step.inj (Option.some.inj (target.symm.trans actual))
   rw [eq.1]
 
+theorem refusal_eq (r : ReadMap) (op : Op) : CallFrame.canRefuse (r.operation op) = CallFrame.canRefuse op := by
+  have both := Allocation.canTakeFailure_eq r op
+  cases op <;> try exact both
+  case protocol a => cases a <;> rfl
+  case destination a | object a | host a | bank a => cases a <;> exact both
+
 theorem Preserving.edges (valid : Preserving q) (enc : SSA.Encodes q.graph raw) (map_ : Allocation.Allocates raw q.code) :
     CallFrame.edges raw plan i = CallFrame.edges q.code plan i := by
   funext point
@@ -105,7 +104,7 @@ theorem Preserving.edges (valid : Preserving q) (enc : SSA.Encodes q.graph raw) 
   · simp [CallFrame.edges,CallFrame.advance,input,hit]
   rename_i ins
   cases ins <;> simp only [CallFrame.edges,CallFrame.advance,input,hit,Option.map,ReadMap.instruction]
-  rw [valid.keeps enc r input hit,valid.keeps enc r input hit]
+  rw [refusal_eq,valid.keeps enc r input hit,valid.keeps enc r input hit]
 
 theorem Preserving.checks (valid : Preserving q) (enc : SSA.Encodes q.graph raw) (map_ : Allocation.Allocates raw q.code)
     (before : src key.1 = some raw) (after : dst key.1 = some q.code) :

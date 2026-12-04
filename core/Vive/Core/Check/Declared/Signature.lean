@@ -23,7 +23,8 @@ structure Header (d : Proc) : Prop where
 def Claims (g : Env) :=
   (∀ s ∈ g.caller.slots, SlotType g.records g.caller.params s.ty ∧ RootsMatch g s) ∧
   (∀ s ∈ g.caller.args, ∀ n ∈ s.roots, n ∈ g.caller.args.map (·.name)) ∧
-  (∀ s ∈ g.caller.locals, s.ty.scopedRoots? g.records = none → s.origins = none)
+  (∀ s ∈ g.caller.locals, s.ty.scopedRoots? g.records = none → s.origins = none) ∧
+  (g.caller.slots.map (·.name)).Nodup
 
 def Homes (g : Env) : Prop :=
   ∀ a ∈ g.slots.toList.zipIdx, ∀ parent ∈ a.1.placeHome.toList, parent.1 < a.2 ∧
@@ -137,9 +138,13 @@ theorem claims_append (checked : checkDeclarations p ds mode = .ok out.records)
     Signature.Claims (env out {d with locals := d.locals ++ xs} plan) := by
   let e := {d with locals := d.locals ++ xs}
   have old := decl_slots (local_decl (declaration_local checked member)).1
-  have added := (growth ok).2
+  obtain ⟨names,added⟩ := growth ok
+  have distinct : (e.slots.map (·.name)).Nodup := by
+    rcases names with rfl|ok
+    · simpa [e] using declaration_slots_distinct checked member
+    · exact ok
   have lookup := declaration_lookup checked
-  refine ⟨?_,?_,?_⟩
+  refine ⟨?_,?_,?_,distinct⟩
   · intro s exists_
     change s ∈ e.slots at exists_
     have in_ : s ∈ d.slots ∨ s ∈ xs := by simpa [e,Proc.slots,or_assoc] using exists_
@@ -168,12 +173,8 @@ theorem signature_append (checked : checkDeclarations p ds mode = .ok out.record
   have valid := (local_decl (declaration_local checked member)).1
   obtain ⟨ps,ks,scope,y,n,exits⟩ := decl_header valid
   have old := decl_slots valid
-  obtain ⟨names,added⟩ := growth ok
-  have distinct : (e.slots.map (·.name)).Nodup := by
-    rcases names with rfl|ok
-    · simpa [e] using declaration_slots_distinct checked member
-    · exact ok
-  have slots := (claims_append (plan:=plan) checked member xs ok).1
+  have added := (growth ok).2
+  obtain ⟨slots,_,_,distinct⟩ := claims_append (plan:=plan) checked member xs ok
   refine ⟨ps,distinct,ks,scope,y,n,exits,?_⟩
   rintro ⟨s,i⟩ idx
   have found : e.slots[i]? = some s := List.mem_zipIdx_iff_getElem?.mp idx

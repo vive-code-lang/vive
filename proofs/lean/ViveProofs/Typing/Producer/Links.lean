@@ -9,7 +9,7 @@ import ViveProofs.Typing.Producer.Exits
 import ViveProofs.Typing.Producer.Records
 import ViveProofs.Typing.Producer.Operands
 import ViveProofs.Typing.Producer.Forwarding
-import ViveProofs.Typing.Producer.FramePlan
+import ViveProofs.Typing.Producer.TablePolicy
 import Vive.Compiler.Load
 import ViveProofs.ControlFlow
 
@@ -36,7 +36,8 @@ structure Links (p : Checked) (q : CheckedProc) (c : Check.Flow.Config) : Prop w
   calls : Admission.Binds c.scope.program p
   names : ∀ d ∈ c.scope.program.procs, (d.args.map (·.name)).Nodup
   inputs : ∀ d ∈ c.scope.program.procs, Vive.Core.Typing.Described c.scope.program.records d
-  policy : ∃ plan, c.possible = predicate (env p q.decl plan) c.code ∧ ∀ known, Supply.Includes (supported p q known) plan.contains
+  policy : ∃ plan, c.possible = predicate (env p q.decl plan) c.code ∧
+    (∀ known, Supply.Includes (supported p q known) plan.contains) ∧ (Sparse q.decl → Tables.Agrees q.code plan (CallFrame.infer p))
 
 def Published (p : Checked) := ∀ q ∈ p.procs, body q → ∃ c t, Issued q c t ∧ Links p q c
 
@@ -50,7 +51,7 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   have local_ : q.LocalBody := by simpa [Typing.body,CheckedProc.LocalBody] using impl
   have origins := Names.produced made mem
   refine ⟨o.config raw,t,sent,graph,origins,ExitNames.produced made mem,Retained.produced made mem,
-    fun _ => Check.Join.Source.produced made mem local_,fun _ => candidate_operands made decl resolved frame impl origins,?_,?_,?_,made.binds,
+    fun _ => Check.Join.Source.produced made mem local_,fun _ => candidate_operands made decl resolved frame,?_,?_,?_,made.binds,
     fun _ mem => Check.declaration_args_distinct made.declarations mem,fun _ mem => Check.declaration_origins made.declarations mem,?_⟩
   · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
     exact Check.declaration_lookup made.declarations
@@ -60,7 +61,7 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
     exact Check.declaration_roles made.declarations
   let plan := o.batch.plan raw
   have quiet := quiet_names (d:=q.decl) (plan:=plan) made names methods
-  refine ⟨plan,?_,?_⟩
+  refine ⟨plan,?_,?_,Tables.agreed made names decl resolved frame⟩
   · change VacantSuffix.possible (VacantSuffix.analyze raw.code plan (raw.input.mayRefuse o.batch.withoutErr.contains)) = _
     rw [quiet]
     rfl
@@ -74,7 +75,7 @@ theorem Links.initial (links : Links p q c) :
 
 theorem Links.produces {pc : Nat} (links : Links p q c) (made : Issued q c t)
     (fetch : q.code[pc]? = some (.step op y n)) : Check.Produces (env p q.decl plan) op :=
-  (links.scope plan).produces (made.resolved (links.operands plan) fetch)
+  (links.scope plan).produces (made.resolved (links.operands plan) fetch).resolved
 
 theorem check_published (hit : check program = .ok q) : Published q := by
   obtain ⟨_,made⟩ := check_bodies hit
@@ -101,15 +102,34 @@ theorem Links.feasible (h : Links p q c) (sent : Issued q c t) (stable : StableP
     (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code a) (hit : a pc = some f) (r : ReadMap)
     (source : c.code[pc]? = some (.step op y n)) (target : q.code[pc]? = some (.step (r.operation op) y n)) :
     c.possible pc op = Producer.feasible (env p q.decl plan) pc f (r.operation op) := by
-  obtain ⟨pre,eq,known⟩ := h.policy
+  obtain ⟨pre,eq,known,_⟩ := h.policy
   rw [eq]
   exact stable.agrees (known plan) supported_plan sent.graph best hit r source target
 
-theorem Links.branch (h : Links p q c) (sent : Issued q c t) (stable : StablePolicy q.code (supported p q plan))
+/-- Calls either carry a preservation proof for every observed
+    occurrence, or consult the exact claims inferred for this graph. -/
+def FramePolicy (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan) :=
+  StablePolicy q.code (supported p q plan) ∨ Tables.Matching q.code (CallFrame.infer p) plan
+
+theorem FramePolicy.inferred (p : Checked) (q : CheckedProc) : FramePolicy p q (CallFrame.infer p) :=
+  .inr (Tables.Matching.refl _ _)
+
+theorem Links.frame_policy (h : Links p q c) (sent : Issued q c t) (policy : FramePolicy p q plan)
+    (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code a) (hit : a pc = some f) (r : ReadMap)
+    (source : c.code[pc]? = some (.step op y n)) (target : q.code[pc]? = some (.step (r.operation op) y n)) :
+    c.possible pc op = Producer.feasible (env p q.decl plan) pc f (r.operation op) := by
+  rcases policy with stable | matches_
+  · exact h.feasible sent stable best hit r source target
+  obtain ⟨pre,eq,_,known⟩ := h.policy
+  rw [eq]
+  exact Tables.Matching.feasible sent (sent.resolved (h.operands plan))
+    (fun sparse => (known sparse).matching.trans matches_) best hit source target
+
+theorem Links.branch (h : Links p q c) (sent : Issued q c t) (policy : FramePolicy p q plan)
     (best : PrincipalAssignment (env p q.decl plan) q.code a) (atPC : a pc = some s) (r : ReadMap)
     (source : c.code[pc]? = some (.step op y n)) (target : q.code[pc]? = some (.step (r.operation op) y n)) :
     c.possible pc op = Vive.Core.Typing.refuses (env p q.decl plan) pc s (r.operation op) := by
-  exact h.feasible sent stable (Vacancies.principal_facts best)
+  exact h.frame_policy sent policy (Vacancies.principal_facts best)
     (show Vacancies.project a pc = some s.vacancy by simp [Vacancies.project,atPC]) r source target
 
 end ViveProofs.Typing.Producer

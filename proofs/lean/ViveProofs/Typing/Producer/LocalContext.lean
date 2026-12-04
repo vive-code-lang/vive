@@ -59,6 +59,8 @@ theorem Context.contract (c : Context g h code) (ok : SiteContract g code cfg ro
   · intro pc op y n active hit
     rw [←c.resolved active hit]
     exact ok.resolved active hit
+  · intro pc op y n hit
+    simpa only [Check.OperandScope.Copies,Env.ty,Env.slot,c.slots,c.records] using ok.copies hit
   · intro pc op y n reached hit
     rw [←c.operands (seen pc reached) hit]
     exact ok.operands reached hit
@@ -137,7 +139,7 @@ private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide
   simp only [Homes,Placed,←frame,←graph,c.predicates,c.placement]
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
+    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
   obtain ⟨form,window,orig⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
@@ -146,7 +148,7 @@ private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env 
   rwa [c.tracking,code] at window
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
+    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   refine ⟨c.inspectedBody same carry ok.1,code ▸ c.aggregates ok.2.1,?_,?_⟩

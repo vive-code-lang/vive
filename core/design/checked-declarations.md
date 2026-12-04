@@ -202,7 +202,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. For a speed-dependent body, `profiles.sizeOrUnoptimized` and `profiles.speed` report the two macro settings when either validates. Both must validate for a complete claim across profiles. The worker proof follows loop copies and checks that every transfer into a body with omitted bounds establishes its required extents. It covers counted and tiled visits and fused product stores. [Worker proof](../../proofs/lean/ViveProofs/Renderer/Views.lean), [target selection](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Profile.lean), [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean), [captured files](../../proofs/lean/ViveProofs/Renderer/Views/Document.lean) |
 | `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
 | `renderedHost` | Does the complete default C export for immutable host records, typed slices or text agree with `runHostObserved`? Checks the public record declarations, range and alias guards, worker bodies, omitted bounds checks and ordered result stores. Both preprocessor profiles are checked for versioned loops, including their affine indices and guard failure paths. The private-owner proof checks initialization, forwarded loads and release order, with matching allocator decisions on reached requests. A direct comparison preserves the instruction budget. An optimized comparison preserves finite replies. The caller supplies initialized storage matching the nested `HostInput` values and a checked runtime header. `ViveProofs.ABI.Mapped.Host.certifyFiles` accepts an application mapping for `--c-host`. [Reader](../Vive/Compiler/Rendered/Host.lean), [host input and reply proof](../../proofs/lean/ViveProofs/ABI/Mapped/Host.lean), [optimizer link](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Optimization.lean), [linked header](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean), [versioned loops](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Profile.lean), [private owners](../../proofs/lean/ViveProofs/ABI/Mapped/Owners/Link.lean) |
-| `renderedDestruction` | Does every named destructor selected by the default C export release its represented owners in reverse field or live index order? The reader covers nested records, tagged unions, arrays, buffers, compaction cursors and sparse stores with occupancy bytes. It proves the backing contents at each free, including untouched holes, and the exact receipt and capacity changes. Each helper has a source type, C type, symbol and zero-based declaration section and ordinal. An incomplete report identifies the first unresolved helper. | [selection](../Vive/Compiler/Rendered/Resources.lean), [release and declaration proofs](../../proofs/lean/ViveProofs/ABI/Resources/Public.lean) |
+| `renderedDestruction` | Does every named destructor selected by the default C export release its represented owners in reverse field or live index order? The reader covers nested records, tagged and pointer-encoded unions, boxed cells, arrays, buffers, compaction cursors and sparse stores with occupancy bytes. It proves the backing contents at each free, including untouched holes, and the exact receipt and capacity changes. For certified recursive stores it recovers the caller, allocation, index and continuation label from the threaded descriptor, including the encoded pointer and ticket of a boxed cell. Each helper has a source type, C type, symbol and zero-based declaration section and ordinal. An incomplete report identifies the first unresolved helper. | [selection](../Vive/Compiler/Rendered/Resources.lean), [release and declaration proofs](../../proofs/lean/ViveProofs/ABI/Resources/Public.lean), [recursive walker](../../proofs/lean/ViveProofs/ABI/Resources/Threaded/Public.lean) |
 | [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
@@ -487,6 +487,44 @@ and for elements that themselves own storage. Cells outside the moved
 interval retain their old representations. Run the same finish example
 above to see the helper and its caller in one report.
 [Reader](../Vive/Compiler/Rendered/Compaction/Product.lean) · [Reference worker](../Vive/Core/Reference/Library/Compaction/Finish.lean) · [C interpreter](../Vive/C/Compaction/Worker.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Finish/Correspondence.lean)
+
+`renderedVectorInto` checks the complete consuming-vector operations
+in the emitted unit. Try
+`./dev coverage core/bench/vector-cursor-slice/workload.vive cursor_owner`
+to see each source name, type, native symbol and operation. The reader
+checks the wrapper's single cursor field, the pointer typedefs for a
+shared view, the full worker bodies and the linked finish helper.
+The input consists of initialized elements in a valid backing with
+capacity and byte extent representable in the target's `size_t`.
+
+| Operation | C blocks | Result |
+| --- | --- | --- |
+| `iter` | 3 | The cursor owns the input allocation with the read position at zero. |
+| `next`, `next_back` | 4 | Success transfers the first or last unread item. Exhaustion preserves the iterator and the result pointer's old contents. |
+| `len` | 4 | The count is the number of unread elements. |
+| `slice` | 6 | The shared view starts at the first unread element. An empty view has a null data pointer. |
+| `remaining` | 3 plus the finish cost above | The same backing and capacity hold the kept prefix followed by the unread suffix. |
+| `release_empty` | 6 on success, 5 on refusal | For a consuming iterator with no kept prefix, exhaustion frees its original backing exactly once. A premature call returns the live iterator. |
+
+These are the exact thresholds of the C interpreter, counting calls
+and returns. Each budget suffices for the same selected Reference
+operation. `C.Compaction.Header.inspect?` takes the runtime header
+and checks the descriptor declarations, length subtraction,
+slice construction and release. `helpers` connects the parsed
+functions to the model, including the byte offset with the element
+stride. The compiler, pointer validity, typed assignment, byte copy
+and allocator hook have the same host assumptions as for finish.
+[Source contract](../Vive/Core/Reference/Library/VectorInto/Model.lean) · [Product reader](../Vive/Compiler/Rendered/Compaction/Into/Product.lean) · [Runtime](../Vive/C/Compaction/Header/Execution.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Into.lean)
+
+For a unit with all seven methods at the same wrapper and element
+types, `Family.read?` returns their joint certificate. `Family.roundTrip`
+allows any sequence of front and back requests, with length and slice
+observations at every prefix. The original sequence equals the front
+deliveries followed by the recovered middle and the back deliveries
+in reverse. The native descriptor advances its read index by exactly
+the front count and lowers its length by exactly the back count.
+Both recovery and empty release have their stated outcomes at each
+prefix. [Session proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Into/Session.lean)
 
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload

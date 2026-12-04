@@ -17,7 +17,7 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
       "Vive.Compiler.Rendered.ObjectExports.readArtifact" ::
       ["definition","declined","entered","execution","defined","produces","returns"].map public_
   let extra := if mode == .copy then
-    ["In both speed settings a terminal range copy or its scalar fallback preserves all public results and byte effects"]
+    ["In both speed settings a terminal range copy, uniform fill or scalar fallback preserves all public results and byte effects"]
     else if mode == .motion then
     ["In both speed settings the actual macro definitions select the validated C workers. Motion inside a worker preserves the public call result and every output byte"]
     else []
@@ -30,7 +30,7 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
      "An admitted public call publishes the original selected source's return flag. Source faults propagate through negative worker statuses and become public refusal. Earlier view edits remain visible on every exit",
      "Success publishes each live scalar result to its own pointer in little-endian order. Publication preserves the source's final input bytes, including other spans of the same allocation",
      "Every finite invocation in the model has defined behavior"])
-    (mode.assumptions ++ ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",
+    (mode.assumptions e.worker.link.image.scope.alignments.borrowed ++ ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",
      "Region sizes fit size_t, addresses do not wrap, and allocation bases support the alignments of typed window openings inside the worker",
      "The range helpers implement the specified policy, as proved for a checked active runtime header",
      "LP64 little-endian C ABI, valid restrict and typed pointers, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and active C layout assertions. The C frontend, compilation and machine execution are trusted"])
@@ -58,6 +58,7 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
       match Rendered.ObjectCopies.readArtifact g callable.lowering name "vive_entry" raw with
       | .ok both => return exportReport both.base .copy
       | .error _ => missing why
+  else if (Rendered.BufferFactories.readArtifact g name "vive_entry" raw).isSome then return factoryReport true
   else match Rendered.ObjectExports.readArtifact g callable.lowering name "vive_entry" raw with
   | .error why => missing why
   | .ok e => return exportReport e .plain

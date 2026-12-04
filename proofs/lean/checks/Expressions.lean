@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Expressions.Convergence
 import Lean
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
@@ -17,6 +18,7 @@ run_cmd
   let text ← IO.FS.readFile path
   let name := "evaluation_order"
   let cert ← IO.ofExcept (Document.certifyText text name)
+  let _ ← IO.ofExcept (Convergence.certify (.ok (Borrowed.Program.ofModule cert.front.checked)) "control" cert.graph.procs.length)
   let original := Program.ofModule cert.front.checked
   unless original.execute 2 (some name) [10] == some ([⟨"bump",[10],none⟩],none) do
     throwError "expected refusal from the first operand"
@@ -29,6 +31,7 @@ run_cmd
   -- The saved count survives assignment to the variable supplying it.
   let files ← Vive.Source.load "../../surface/tests/count-iteration/program.vive"
   let counted ← IO.ofExcept (Document.certifyFiles files "capture_bound")
+  let _ ← IO.ofExcept (Convergence.certify (Components.standalone (.capture files)) "capture_bound" counted.graph.procs.length)
   let model := Program.ofModule counted.front.checked
   unless model.execute 6 (some "capture_bound") [4,0,0] == some ([],some 4) do
     throwError "expected four visits to the captured range"

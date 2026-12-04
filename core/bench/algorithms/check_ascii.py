@@ -1,4 +1,4 @@
-"""Exercise both decimal overflow policies through the native API."""
+"""Exercise decimal and explicit-radix readers through the native API."""
 import argparse
 import ctypes as C
 from pathlib import Path
@@ -13,9 +13,13 @@ MAX = 2**64 - 1
 def check(native, cc, tmp):
     subprocess.run([native, "export-many", CORE / "std/ascii.vive", tmp,
                     "ascii_uint", "vive_uint", "ascii_uint_exact", "vive_exact"], check=True)
+    subprocess.run([native, "export-many", CORE / "std/ascii_unsigned.vive", tmp,
+                    "ascii_unsigned", "vive_unsigned", "ascii_unsigned_decimal", "vive_decimal"], check=True)
+    subprocess.run([native, "export-many", CORE / "std/ascii_signed.vive", tmp,
+                    "ascii_signed", "vive_signed"], check=True)
     library = tmp / "ascii.so"
     subprocess.run([cc, "-O2", "-std=c11", "-shared", "-fPIC", "-I", CORE / "runtime",
-                    tmp / "vive_uint.c", tmp / "vive_exact.c", "-o", library], check=True)
+                    *sorted(tmp.glob("vive_*.c")), "-o", library], check=True)
     lib = C.CDLL(str(library))
     for function, outputs in ((lib.vive_uint, 3), (lib.vive_exact, 2)):
         function.argtypes = [C.c_char_p, C.c_size_t, WORD, WORD] + [C.POINTER(WORD)] * outputs
@@ -33,6 +37,33 @@ def check(native, cc, tmp):
             ok = function(data, len(data), start, limit, *map(C.byref, outputs))
             assert ok == (want is not None), data
             assert tuple(out.value for out in outputs) == (want or (73,) * count), data
+
+    def scan(fn, data, *inputs):
+        fn.argtypes = [C.c_char_p, C.c_size_t] + [WORD] * len(inputs) + [C.POINTER(WORD)] * 3
+        fn.restype = C.c_bool
+        outputs = [WORD(73) for _ in range(3)]
+        ok = fn(data, len(data), *inputs, *map(C.byref, outputs))
+        result = tuple(out.value for out in outputs)
+        assert ok or result == (73, 73, 73)
+        return result if ok else None
+
+    for data, start, radix, mask, expected in (
+        (b"x\t-0XfF!", 1, 16, 255, (7, 1, 0)),
+        (b"-0x10000!", 0, 16, 255, (8, 255, 1)),
+        (b" +0xg", 0, 16, MAX, (3, 0, 0)),
+        (b"x \t-", 1, 16, MAX, (1, 0, 0)),
+        (b"0B1012", 0, 2, MAX, (5, 5, 0)),
+        (b"aZ\x00b", 0, 36, MAX, (2, 395, 0)),
+        (b"ffffffffffffffff", 0, 16, MAX, (16, MAX, 0)),
+        (b"10000000000000000", 0, 16, MAX, (17, MAX, 1)),
+        (b"8", 0, 0, MAX, None),
+        (b"8", 0, 37, MAX, None),
+        (b"8", 2, 10, MAX, None),
+    ):
+        assert scan(lib.vive_unsigned, data, start, radix, mask) == expected, data
+    assert scan(lib.vive_decimal, b"-256", 0, 255) == (4, 255, 1)
+    assert scan(lib.vive_signed, b"-8000000000000000", 0, 16) == (17, 1 << 63, 0)
+    assert scan(lib.vive_signed, b"8000000000000000", 0, 16) == (16, (1 << 63) - 1, 1)
 
 
 if __name__ == "__main__":

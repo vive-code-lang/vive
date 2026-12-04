@@ -21,16 +21,9 @@ def Scheme (x y : String × NumericScheme) := x.1 = y.1 ∧ x.2.decl = y.2.decl
 
 abbrev Schemes := Paired Scheme
 
-private theorem mapped {r : α → β → Prop} {xs : Array α} {ys : Array β} {f : α → γ} {g : β → γ}
-    (h : Paired r xs ys) (each : ∀ x y, r x y → f x = g y) : xs.map f = ys.map g := by
-  apply Array.ext (by simp [h.1])
-  intro i a b
-  simp only [Array.getElem_map]
-  exact each _ _ (h.2 i _ _)
-
 private theorem flat {r : α → β → Prop} {xs : Array α} {ys : Array β} {f : α → Array γ} {g : β → Array γ}
     (h : Paired r xs ys) (each : ∀ x y, r x y → f x = g y) : xs.flatMap f = ys.flatMap g := by
-  rw [Array.flatMap_def,Array.flatMap_def,mapped h each]
+  rw [Array.flatMap_def,Array.flatMap_def,h.map_eq each]
 
 theorem Procedures.args (h : Procedures i j xs ys) (get : Array (String × Ty) → Ty → Array α) :
     (xs.map Prod.snd).flatMap (fun f => get f.params f.result) = (ys.map Prod.snd).flatMap (fun f => get f.params f.result) := by
@@ -65,7 +58,7 @@ private def row (x : String × NumericScheme) := (x.1,SyntaxJson.numericScheme x
 theorem Schemes.syntax (h : Schemes xs ys) : xs.toList.map row = ys.toList.map row := by
   rw [←Array.toList_map,←Array.toList_map]
   congr 1
-  exact mapped h (fun x y eq => by unfold row; rw [eq.1,eq.2])
+  exact h.map_eq (fun x y eq => by unfold row; rw [eq.1,eq.2])
 
 theorem Context.extra (h : Context i j bulk) (ts : Array Ty) :
     (if bulk then ts ++ i.publicTypes.toArray.map Ty.named else ts) = (if bulk then ts ++ j.publicTypes.toArray.map Ty.named else ts) := by

@@ -9,34 +9,61 @@ namespace Vive.Core.Native.Resources
 
 open Vive.C.Resources (Shape Shapes Registry)
 
-private def store (kind : C.Resources.Kind) (name : String) (elem : Shape) :=
-  Shape.store kind name (decide (elem ≠ .word)) elem
+private def visits : Shape → Bool
+  | .word | .atom _ => false
+  | _ => true
 
-def describe (rs : List Record) (ctype : Ty → String) : Nat → Ty → Option Shape
-  | _,.word => some .word
-  | _,.owner => some .owner
-  | n+1,.array m elem => (describe rs ctype n elem).map (.array m)
-  | n+1,.buf elem => (describe rs ctype n elem).map (store .buffer (ctype elem))
-  | n+1,.slots elem => (describe rs ctype n elem).map (store .slots (ctype elem))
-  | n+1,.compact elem => (describe rs ctype n elem).map (store .compact (ctype elem))
-  | n+1,.named name args => do
-    let d ← rs.find? (·.name == name)
-    guard (!d.isHostOwned && d.params.length == args.length)
-    let row := fun (ts : List Ty) => (ts.mapM (describe rs ctype n)).map (Shape.product ∘ Shapes.ofList)
-    if d.cases.isEmpty then row ((d.fieldsAt args).map (·.ty)) else
-      let cases_ ← (List.range d.cases.length).mapM fun t => row ((d.caseFields args t).map (·.1.ty))
-      return .tagged (.ofList cases_)
-  | _,_ => none
+private def store (kind : C.Resources.Kind) (name : String) (elem : Shape) :=
+  Shape.store kind name (visits elem) elem
+
+private def leaf (ctype : Ty → String) (ty : Ty) : Option Shape :=
+  match ty with
+  | .word => some .word
+  | .owner => some .owner
+  | .boolean | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ =>
+    some (.atom (ctype ty))
+  | _ => none
+
+def record (rs : List Record) (l : Layout) (name : String) (args : List Ty) (get : Nat → Ty → Option Shape) : Option Shape := do
+  let d ← rs.find? (·.name == name)
+  guard (!d.isHostOwned && d.params.length == args.length)
+  let row := fun (fields : List (Field × Nat)) =>
+    (fields.mapM (fun (member : Field × Nat) => get member.2 member.1.ty)).map (Shape.product ∘ Shapes.ofList)
+  if let some (tag,key) := l.nullable[Ty.named name args]? then
+    guard (d.cases.length = 2 ∧ tag < 2 ∧ (d.caseFields args (1-tag)).isEmpty)
+    let path ← C.Resources.Path.pointer key
+    let .product contents ← row (d.caseFields args tag) | none
+    return .nullable path tag contents
+  if d.cases.isEmpty then row (d.fieldsAt args).zipIdx else
+    let arms ← (List.range d.cases.length).mapM fun tag => row (d.caseFields args tag)
+    return .tagged (.ofList arms)
+
+private def component (rs : List Record) (l : Layout) (next : Ty → Option Shape) : Ty → Option Shape
+  | .array n elem => (next elem).map (.array n)
+  | .cell elem => (next elem).map fun s => .cell (l.ctype elem) (visits s) s
+  | .buf elem => (next elem).map (store .buffer (l.ctype elem))
+  | .slots elem => (next elem).map (store .slots (l.ctype elem))
+  | .compact elem => (next elem).map (store .compact (l.ctype elem))
+  | .named name args => record rs l name args (fun _ => next)
+  | t => leaf l.ctype t
+
+def describeWith (rs : List Record) (l : Layout) (links : Ty → Option Nat) : Nat → Ty → Option Shape
+  | 0,t => leaf l.ctype t
+  | n+1,t =>
+    if let some id := links t then some (.link id (l.ctype t))
+    else component rs l (describeWith rs l links n) t
+
+def describe (rs : List Record) (l : Layout) := describeWith rs l (fun _ => none)
 
 structure Checked (r : Registry) (records : List Record) (l : Layout) (ty : Ty) where
   shape : Shape
-  logical : describe records l.ctype l.types.length ty = some shape
+  logical : describe records l l.types.length ty = some shape
   physical : r.types.fits shape (l.ctype ty)
   destructor : r.plan (l.ctype ty) (l.dropName ty) = some shape.plan
 
 def check (r : Registry) (records : List Record) (l : Layout) (ty : Ty) :
     Option (Checked r records l ty) :=
-  match hit : describe records l.ctype l.types.length ty with
+  match hit : describe records l l.types.length ty with
   | none => none
   | some t =>
     if h : r.types.fits t (l.ctype ty) ∧ r.plan (l.ctype ty) (l.dropName ty) = some t.plan then

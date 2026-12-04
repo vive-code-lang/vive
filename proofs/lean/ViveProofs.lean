@@ -43,6 +43,7 @@ import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Calls.Lowering
 import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Optimization.BitDemand.Worklist.Native
+import ViveProofs.Optimization.Parameters.Roots
 import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
 import ViveProofs.Packages
@@ -71,6 +72,7 @@ import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views
+import ViveProofs.Renderer.Views.Copy.Addresses
 import ViveProofs.Renderer.Views.Packed.Memory
 import ViveProofs.Renderer.Words.Demand
 import ViveProofs.Renderer.Workers.Parameters

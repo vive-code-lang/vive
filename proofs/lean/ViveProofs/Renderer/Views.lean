@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Copying.Ordered
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Views.Positions
+import ViveProofs.Renderer.Views.Copy.Native
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
@@ -59,6 +60,15 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     The [ordered copy theorem](Copying/Ordered.lean) links the runtime
     helper to forward or descending snapshots of whole elements.
     Overlapping copies observe writes made by earlier iterations.
+    The [allocation correspondence](Copying/Allocations.lean) identifies
+    flat addresses with live array cells. For a [guarded scan](Views/Group/Relocate.lean),
+    the two span checks cover the full traversal. A fitted copy
+    runs all but the last lane in the helper, then reloads its
+    final sample from the resulting heap. The remaining labels
+    give the same caller-visible words as the ordinary scan.
+    A [memmove branch](Views/Group/Memmove.lean) tests for
+    a direction that preserves all future reads. Its saved byte
+    equals the last sample of the ordinary traversal.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the

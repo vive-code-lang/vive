@@ -152,9 +152,9 @@ theorem step (sup : Connection src v logic host) (same : Related im notes policy
   | painting cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Paint.no_call track)
     exact ⟨_,rfl,pure_match ran rfl (after_.follow (Paint.advance track))⟩
-  | delayed cur stack bounds trail =>
+  | delayed cur stack bounds trail finish =>
     obtain ⟨next,ran,after_⟩ := internalStep typed cur stack bounds trail.closed
-    exact ⟨_,rfl,pure_match ran rfl (after_.defer trail.rest)⟩
+    exact ⟨_,rfl,pure_match ran rfl (after_.hold trail.rest finish)⟩
   | writing more after_ =>
     simp only [Native.ViewC.Group.Fields.read,ViveProofs.Optimization.BitDemand.advance_whole] at more
     exact ⟨_,rfl,pure_match more rfl after_⟩

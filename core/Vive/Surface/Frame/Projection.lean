@@ -34,7 +34,7 @@ def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
 private def fieldList (tokens : List String) : Option (List (String × String)) := do
   let mut shape := #[]
   for field in tokens do
-    if ["read","order"].contains field then continue
+    if Source.RecordMembers.isMarker field then continue
     let [key,ty] := field.splitOn ":" | none
     shape := shape.push (key,ty)
   return shape.toList
@@ -110,7 +110,7 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
     return shapes.insert name {parameters := params, fields := [], alternatives := cases, anchored}
-  let some fs := fieldList tokens | return shapes
+  let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
   return shapes.insert name {parameters := params, fields := fs, hostName, anchored}
 

@@ -39,7 +39,7 @@ include sup
 theorem visits (has : Source a policy logic h m st obs final last) :
     ∃ reply heap, Visit v a.product host h m.regions st hlp (.returned reply heap) last ∧
       Effect (wrapper a) h m obs final reply heap := by
-  obtain ⟨flag,slots,trace,rep,area⟩ := source_to_trace a ok.args sup has
+  obtain ⟨flag,slots,trace,rep,area⟩ := source_to_trace a ok.args sup ok.admitted has
   obtain ⟨reply,heap,result_,match_⟩ := exposure a ok rep area
   exact ⟨reply,heap,(entered a ok.admitted link).mpr ⟨_,trace,result_⟩,match_⟩
 
@@ -49,7 +49,7 @@ theorem history_iff :
   · intro ran
     obtain ⟨worker,hit,e⟩ := (entered a ok.admitted link).mp ran
     cases worker <;> try contradiction
-    obtain ⟨seen,final,source,rfl,rep,area⟩ := trace_to_source a ok.args sup hit policy
+    obtain ⟨seen,final,source,rfl,rep,area⟩ := trace_to_source a ok.args sup ok.admitted hit policy
     obtain ⟨_,_,same,effect_⟩ := exposure a ok rep area
     cases same.symm.trans e
     exact ⟨seen,final,source,effect_⟩
@@ -61,9 +61,9 @@ theorem history_iff :
 theorem history_defined (ran : Visit v a.product host h m.regions st hlp result last) : result ≠ .undefined := by
   obtain ⟨state,hit,rfl⟩ := (entered a ok.admitted link).mp ran
   cases state <;> try {intro e; cases e}
-  case undefined => exact (trace_defined a ok.args sup hit rfl).elim
+  case undefined => exact (trace_defined a ok.args sup ok.admitted hit rfl).elim
   case stop =>
-    obtain ⟨_,_,_,rfl,rep,area⟩ := trace_to_source a ok.args sup hit {}
+    obtain ⟨_,_,_,rfl,rep,area⟩ := trace_to_source a ok.args sup ok.admitted hit {}
     obtain ⟨_,_,done,_⟩ := exposure a ok rep area
     rw [done]
     intro neq

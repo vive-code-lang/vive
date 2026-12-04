@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.C.Copying.Fill
 import Vive.Compiler.Rendered.Objects
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
@@ -28,18 +29,28 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
-  let name := "copy_span"
+  -- A padded record still takes the ordered path after opening a slice.
+  let name := "copy_frames"
   let graph ← IO.ofExcept (Objects.specialize r input name)
   let worker ← IO.ofExcept (r.prepare graph name)
   let raw ← IO.ofExcept (r.emit input name)
-  let readCopy := ObjectCopies.readArtifact graph worker.lowering name r.symbol
-  let _ ← IO.ofExcept (readCopy (.ok raw))
-  let definitions := raw.unit.definitions.map (·.replace ", UINT64_C(4))) {" ", UINT64_C(8))) {")
-  let wrong := {raw with unit := {raw.unit with definitions}}
-  if (readCopy (.ok wrong)).isOk then throwError "accepted a copy at twice the element width"
+  let _ ← IO.ofExcept (ObjectExports.readArtifact graph worker.lowering name r.symbol (.ok raw))
+  for (name,width) in [("copy_span",4),("copy_pairs",8),("fill_pairs",8)] do
+    let graph ← IO.ofExcept (Objects.specialize r input name)
+    let worker ← IO.ofExcept (r.prepare graph name)
+    let raw ← IO.ofExcept (r.emit input name)
+    let read := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+    let _ ← IO.ofExcept (read (.ok raw))
+    let argument := fun (n : Nat) => ", UINT64_C(" ++ toString n ++ "))) {"
+    let definitions := raw.unit.definitions.map (·.replace (argument width) (argument (2*width)))
+    let wrong := {raw with unit := {raw.unit with definitions}}
+    if (read (.ok wrong)).isOk then throwError "accepted {name} at twice the element width"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless decide (Vive.C.Copying.FillChecked header) do throwError "unresolved uniform fill helper"
+  let ignoresTail := header.replace "(diff | (tail ^ pattern)) == 0" "diff == 0"
+  if decide (Vive.C.Copying.FillChecked ignoresTail) then throwError "accepted an unchecked fill tail"
   unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
   unless (Vive.C.Scalar.Ordered.Trips.inspect? header).isSome do throwError "unresolved trip count helper"
   let skips := header.replace "if (distance % step)" "if (distance / step)"
@@ -146,6 +157,14 @@ run_cmd
   if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
     throwError "accepted a range version with a different loop limit"
 
+  -- The adjacent slices reach the fused copy through a nested call.
+  let copy ← Vive.Compiler.load "../../core/bench/byte-copy/copy.vive"
+  let (graph,_) ← IO.ofExcept (copy.prepareRoots "copy_adjacent")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "copy_adjacent" (origin := copy) (profile := some true))
+  let broken := hot.product.unit.definitions.map (·.replace "vv_copy_disjoint(a1.data, a0.data," "vv_copy_disjoint(a1.data, a1.data,")
+  if (Native.ViewC.Group.readGroup hot.graph "copy_adjacent" hot.header.wrapper.target {hot.product.unit with definitions := broken}).isOk then
+    throwError "accepted a fused copy that reads from its destination"
+
   -- A four-range cached preflight, two of them read-only.
   -- remap_plane consumes a remainder after the unused quotient local.
   -- Substituting the quotient must break the source correspondence.
@@ -180,6 +199,7 @@ run_cmd
   if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
     throwError "accepted missing shift helper"
 
+run_cmd
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
@@ -262,6 +282,19 @@ end")
     let changed := {e.product.unit with definitions := masks}
     if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
       throwError "accepted the wrong bit in the byte classification"
+
+  -- The helper copies all but the last lane. The caller observes
+  -- the updated cursors and last load even when the scan refuses.
+  let scans ← Vive.Compiler.load "../../core/bench/byte-ranges/scan.vive"
+  for name in ["observe_up","observe_down"] do
+    for speed in [false,true] do
+      let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some speed))
+      let broken := checked.product.unit.definitions.map fun text =>
+        if speed then text.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;"
+        else text.replace "memmove(" "memcpy("
+      let wrong := {checked.product.unit with definitions := broken}
+      if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
+        throwError "accepted a different copy of overlapping bytes"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.

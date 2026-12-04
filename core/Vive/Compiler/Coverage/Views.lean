@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Coverage.ViewNumeric
+import Vive.Compiler.Coverage.ViewCopies
 import Vive.Compiler.Rendered.Views.Profile
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 
@@ -26,7 +27,8 @@ private def selection : List Bool → List String
   | _ => []
 
 private def describe (c : Rendered.Views.Artifact req graph name output)
-    (lexical : Option (Correspondence.Lexical.Borrowed.Certificate program graph name name)) (profiles : List Bool := []) (also : List String := []) : Value :=
+    (lexical : Option (Correspondence.Lexical.Borrowed.Certificate program graph name name)) (profiles : List Bool := []) (also : List String := []) (copies := false) : Value :=
+  let copies := copies || ViewCopies.used c.image.all
   let w := c.header.wrapper
   let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
   let configured := if profiles.isEmpty then [] else
@@ -38,14 +40,14 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
     ["The resolved lexical program and public C call admit exactly the same finite results, including all byte edits and every result word"]
     else []
   let report := proved (preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ source)
+    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ source ++ ViewCopies.names copies)
     (ranges ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
-      "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ semantics)
+      "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ semantics ++ ViewCopies.guarantees copies)
     (header ++ ViewNumeric.assumptions c.image.all also ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles)
+      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies)
   let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
   counted (withField report "comparison" (encode mode))
     [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),
@@ -80,7 +82,7 @@ def renderedViews (catalog : Catalog) (input graph : Checked) (q : CheckedProc) 
         | .ok c => describe c lexical.get [true]
         | .error reason => unsupported graph name none reason
       let report := match cold,hot with
-        | .ok c,.ok both => describe c lexical.get [false,true] (ViewNumeric.primitives both.image.all)
+        | .ok c,.ok both => describe c lexical.get [false,true] (ViewNumeric.primitives both.image.all) (ViewCopies.used both.image.all)
         | _,_ => gap
       return withField report "profiles" (.object [("sizeOrUnoptimized",first),("speed",second)])
 

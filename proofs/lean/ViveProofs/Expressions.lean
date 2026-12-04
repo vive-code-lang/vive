@@ -10,7 +10,7 @@ import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
 import ViveProofs.Expressions.Execution
-import ViveProofs.Expressions.HostContracts
+import ViveProofs.Expressions.Convergence
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
 
@@ -33,6 +33,13 @@ import ViveProofs.Expressions.Progress
       canonical padding. `Certificate.compiled`, `Certificate.hosted`
       and `Manifest.compiled` transfer the result through the selected
       worker and the corresponding deployment assumptions.
+    * `Convergence.certify` checks a call order over the lexical
+      declarations. Counted loops consume the saved cursor's finite
+      range after each continuing iteration. `Convergence.Ranked.finite`
+      excludes every infinite path under arbitrary grants and partial
+      providers. `total` gives a result for admitted inputs with
+      responsive providers. `stable` gives an instruction budget after
+      which the closed reference worker always returns the same result.
     * `Expressions.Resources.source_iff` and `files_iff` cover
       ownership, grants and host records. `Text.program` interprets
       typed declarations under their original names. For calls to
@@ -42,8 +49,7 @@ import ViveProofs.Expressions.Progress
       matches possible faults, blocked requests and infinite execution
       under the typed roles of the text. `HostContracts.compiled_iff`
       checks native word contracts against their source declarations.
-      A completed source
-      invocation and the selected worker agree on its return edge,
+      A completed source invocation and the selected worker agree on its return edge,
       public values, final memory and host state. The initial frame
       and native replies satisfy the deployed declaration types.
     * `Expressions.Components.source_iff` starts with client and

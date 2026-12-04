@@ -12,7 +12,7 @@ CC=gcc python3 bench/algorithms/check_indexed.py --sanitize
 CC=gcc python3 bench/algorithms/check_stable.py --sanitize
 ```
 
-For decimal parsing, run `python3 bench/algorithms/check_ascii.py`. It calls both exported C functions on the same inputs and checks how they handle overflow. [Native parser check](check_ascii.py)
+Run `python3 bench/algorithms/check_ascii.py` to check decimal overflow policies and signed and unsigned radix readers through the native API. [Native parser check](check_ascii.py)
 
 ## Compare complete operations
 

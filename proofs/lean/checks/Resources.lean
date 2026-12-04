@@ -1,12 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.ABI.Resources.Public
+import ViveProofs.ABI.Resources.Threaded.Public
+import Vive.C.Compaction.Header.Reader
 
 open Vive Core
 open ViveProofs.ABI.Resources
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless (C.Compaction.Header.inspect? header).isSome do throwError "unrecognized cursor measure or slice opening"
   unless (C.Resources.Header.inspect? header).isSome do throwError "unrecognized storage helpers"
   if (C.Resources.Header.inspect? (header.replace "VV_FREE(buf->data);" "VV_FREE(NULL);")).isSome then
     throwError "accepted a free helper that lost the original pointer"
@@ -23,3 +25,20 @@ run_cmd
     let wrong := C.Resources.read (parts.map (·.replace old changed))
     if (Compiler.Rendered.Resources.inspect wrong f.entry.lowering ty).isOk then
       throwError "accepted an incorrect member traversal"
+  let badStore := [(" - index;"," + index;"),("->data = base","->data = up"),
+                   ("\n  resume = 0;","\n  resume = 1;")]
+  let badCell := [("data == NULL","data != NULL"),("_Alignof(void *) - (uintptr_t)1","_Alignof(void *) + (uintptr_t)1"),
+                  ("link[9 > _Alignof(void *)]","link[0]")]
+  for (file,root,ty,edits) in [
+      ("tests/integration/place_values/values.vive","release_chain",Ty.slots (.named "Chain" []),badStore),
+      ("bench/owned-vector/recursive.vive","dispose_forest",Ty.slots (.named "Forest" []),badStore),
+      ("bench/owned-vector/recursive.vive","detach",Ty.slots (.named "Node" [.owner]),badStore),
+      ("tests/integration/objects/storage.vive","fan",Ty.cell (.named "Fan" []),badCell)] do
+    let files ← Source.load ("../../core/" ++ file)
+    let f ← IO.ofExcept (Threaded.verifyFiles files root ty)
+    let before := f.product.unit.declarations
+    for (old,next) in edits do
+      let wrong := C.Resources.read (before.map fun (t : String) => t.replace old next)
+      let linked := Compiler.Rendered.Resources.threaded wrong f.entry.lowering
+      if (Compiler.Rendered.Resources.inspectWith linked ty).isOk then
+        throwError "accepted an invalid continuation or backing pointer"

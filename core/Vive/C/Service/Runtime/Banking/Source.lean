@@ -27,7 +27,7 @@ private def layout (ls : List String) (mode : Bool) : Option Unit := do
   let ts ← if mode then consume "struct vive_node *receipts;" ts else some ts
   complete "};" ts
 
-def read (text : Source) (mode : Bool) : Option Kernel := do
+def lines (text : Source) (mode : Bool) : Option (List String) := do
   let define := [("VIVE_OBSERVE",if mode then "1" else "0")]
   let settings : C.Preprocessor.Settings := {builtin := fun _ => none}
   let header ← C.Preprocessor.selectFrom settings define text.header
@@ -38,7 +38,11 @@ def read (text : Source) (mode : Bool) : Option Kernel := do
   guard (body.macros == define && body.names == define.map Prod.fst)
   let includes := body.includes.map Prod.fst
   guard (includes.contains "\"runtime.h\"" && includes.contains "<stdatomic.h>" && includes.contains "<pthread.h>")
-  return ⟨← counter body.lines,← claim body.lines,← initializer body.lines⟩
+  return body.lines
+
+def read (text : Source) (mode : Bool) : Option Kernel := do
+  let ls ← lines text mode
+  return ⟨← counter ls,← claim ls,← initializer ls⟩
 
 end Parser
 

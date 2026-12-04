@@ -9,7 +9,7 @@ open C.Objects.Group (childView)
 open ObjectC.Machine (Match Holds Live Cells)
 open Renderer.Views.Group (Windows)
 variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation}
-variable {req xs : List Nat} {ws : List CallWindow} (e : Edge f g req site xs ws y n)
+variable {req : ObjectC.Machine.Requirements} {xs : List Nat} {ws : List CallWindow} (e : Edge f g req site xs ws y n)
 variable {s : Slots} {c : Cells} {a : Native.Argument} {j : Nat}
 open Renderer.Views.Group (Defined Clear rejection testWindow)
 variable (st : Match (f.scope req) base m s c) (ready : Windows s xs ws)

@@ -133,6 +133,33 @@ Surface saved 35.6% of body tokens, 21.3% of complete procedure tokens and
 0.96% across the 92 containing files. Choose the scope that corresponds to
 what the agent actually writes or reads.
 
+### Compare an incremental port
+
+Keep two counts. The whole program tells you whether a new contributor has
+more code to read. A matched operation tells you which part of the change a
+language feature could remove.
+
+1. For the whole program, pin both revisions and separate implementation,
+   host bindings and build files. Count shared source once, including any
+   host implementation still present. Note new behavior and removed code.
+2. For the operation, keep the same entry points, error behavior and host
+   effects. Count the caller, helpers and changed library code. Show shared
+   library costs separately so a reader can see the cost of the first use
+   and of adding another caller.
+3. Count tokens per file with the same tokenizer. Exclude comments and blank
+   lines, preserving literal contents. List any excluded generated data.
+   Count symbolic tables, hand-written assembly and repeated declarations.
+4. Compare the checked procedures, exports and native code using one compiler
+   build. If the code changes, measure the complete operation and check both
+   success and refusal. Record compiler upgrades separately.
+
+Try [grouped fields and argument forwarding](SYNTAX.md) for repeated declarations.
+Use [code families](../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+for repeated labels and [grouped exports](../core/design/packages.md#declare-dependencies-and-exports)
+for repeated host symbol names. When these changes save little, trace the
+operation across the host boundary. Look for an intermediate record that both
+sides construct, a duplicated decoder or a result the caller could fill directly.
+
 ### Runtime and compile-time guardrails
 
 Check both implementations against independent behavior tests through the

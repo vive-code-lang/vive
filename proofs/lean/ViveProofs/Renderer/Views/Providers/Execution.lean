@@ -34,12 +34,12 @@ theorem simulation (sup : Connection src v logic host) :
     Hosted.Simulation p policy logic (v.move u.definitions) host (Related im notes policy limit m) :=
   ⟨fun align => step typed sup align,fun h => by cases h; rfl⟩
 
-variable (args : Inputs p.records im.proc.decl s) (held : Storage im.definition.worker.params.length m s values)
-include typed args held
+variable (ranges : im.ranges s) (args : Inputs p.records im.proc.decl s) (held : Storage im.definition.worker.params.length m s values)
+include typed ranges args held
 
 theorem beginAt : Related im notes policy (scope im values) m (.next (Machine.frame im.proc s) [] m)
     (start u.definitions symbol values m) := by
-  obtain ⟨_,choose,rel⟩ := Group.beginAt (policy := policy) im typed args held
+  obtain ⟨_,choose,rel⟩ := Group.beginAt (policy := policy) im typed ranges args held
   simp only [start,C.Views.Provider.start,im.resolved,Option.some_bind,choose]
   exact rel
 
@@ -49,17 +49,17 @@ include sup
 theorem realizes (source : Provider.Execution p policy logic (Machine.frame im.proc s) [] m st r out final) :
     ∃ ok slots c, r = .returned ok slots ∧ TraceFrom v u host symbol values m st (.stop ok c out.regions) final ∧
       Published im values m out ok slots c := by
-  obtain ⟨_,trace,rel⟩ := (simulation im typed sup).realizes source (beginAt im typed args held)
+  obtain ⟨_,trace,rel⟩ := (simulation im typed sup).realizes source (beginAt im typed ranges args held)
   cases rel with | done t store confined_ => exact ⟨_,_,_,rfl,trace,t,store,confined_⟩
 
 theorem reflects (done : TraceFrom v u host symbol values m st (.stop ok c heap) final) :
     ∃ slots out, heap = out.regions ∧ Provider.Execution p policy logic (Machine.frame im.proc s) [] m st
       (.returned ok slots) out final ∧ Published im values m out ok slots c := by
-  obtain ⟨_,rel,ref⟩ := (simulation (policy := policy) im typed sup).reflects done (beginAt im typed args held)
+  obtain ⟨_,rel,ref⟩ := (simulation (policy := policy) im typed sup).reflects done (beginAt im typed ranges args held)
   cases rel with | done t store confined_ => exact ⟨_,_,rfl,ref rfl,t,store,confined_⟩
 
 theorem safe (done : TraceFrom v u host symbol values m st state final) : state ≠ .undefined := by
-  obtain ⟨_,rel,_⟩ := (simulation (policy := {}) im typed sup).reflects done (beginAt im typed args held)
+  obtain ⟨_,rel,_⟩ := (simulation (policy := {}) im typed sup).reflects done (beginAt im typed ranges args held)
   exact defined rel
 
 end ViveProofs.Renderer.Views.Providers

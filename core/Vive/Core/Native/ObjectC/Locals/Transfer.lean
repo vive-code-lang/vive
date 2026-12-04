@@ -82,6 +82,24 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
     have bound := form.form.2.2.1
     refine ⟨_,rfl,?_,st.updated bound ok,silent rfl,.set trivial⟩
     simp [Block.eval,C.Objects.Locals.write,assemble_,st.size,bound]
+  | incoming source spec via shape path_ dst bound =>
+    simp only [runOp,readExpr source] at ran
+    obtain ⟨_,got,_⟩ := Result.bind_ok ran
+    obtain ⟨_,h,_⟩ := Result.bind_ok got
+    obtain ⟨_,live⟩ := present h
+    obtain ⟨_,where_,held⟩ := st.live (Machine.Scope.named spec) live
+    rw [spec] at held
+    cases held with
+    | element _ region one fit fields =>
+      obtain ⟨val,read,image⟩ := path_.load fields
+      obtain ⟨aligned,space⟩ := path_.form shape
+      simp [scalarResult,readPlace,readRoot,live,via.1,read,bind,Except.bind,pure,Except.pure] at ran
+      cases ran
+      have put := materializeAt (req := ctx.alignments) (base := base) (m := m) image aligned (by omega)
+      refine ⟨_,rfl,?_,st.updated bound (dst.symm ▸ put),silent rfl,.set ?_⟩
+      · rw [C.Objects.Locals.copy_incoming via.2 where_ one region (by omega)]
+        simp [C.Objects.Locals.write,st.size,bound]
+      · unfold C.Objects.Locals.copyAt; split <;> trivial
   | copy source spec dst bound =>
     simp only [runOp,readExpr source] at ran
     obtain ⟨_,got,_⟩ := Result.bind_ok ran

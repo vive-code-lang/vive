@@ -37,16 +37,26 @@ def keeps (plan : Plan) (i : Nat) (ok : Bool) : Op → Bool
     | some changed => !changed.contains i
     | none => ScalarInputs.primitiveKeeps i op
 
+/-- The provider supplies opaque protocol signals. For ordinary
+    operations only a possible refusal contributes a path. -/
+def canRefuse : Op → Bool
+  | .protocol _ => true
+  | op => op.canTakeFailure
+
+theorem allowed {op : Op} (h : op.canTakeFailure) : canRefuse op := by
+  unfold canRefuse
+  split <;> first | rfl | exact h
+
 def advance (code : Array Instr) (plan : Plan) (i pc : Nat) (held : Bool) : List (Nat × Bool) :=
   match code[pc]? with
   | some (.jump dst) => [(dst,held)]
   | some (.step op yes no) =>
-    [(yes,held && keeps plan i true op),(no,held && keeps plan i false op)]
+    (yes,held && keeps plan i true op) :: (if canRefuse op then [(no,held && keeps plan i false op)] else [])
   | _ => []
 
 open Analysis.Reachable
 
-/-- Two states per PC suffice. Both outcomes are considered even if
+/-- Two states per PC suffice. Both possible outcomes are considered even if
     only one of them retains the actual. -/
 def edges (code : Array Instr) (plan : Plan) (i : Nat) (at_ : Nat × Bool) :=
   Except.ok (ε := String) (advance code plan i at_.1 at_.2)
@@ -74,12 +84,15 @@ def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
       args.zipIdx.filterMap fun (a,j) => if wanted a then some (name,j) else none
     | _ => []
 
+def track (slots : Std.HashSet Nat) : Instr → Std.HashSet Nat
+  | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => slots.insert i
+  | _ => slots
+
+def tracked (code : Array Instr) := code.foldl track {}
+
 def demands (code : Array Instr) : List Formal :=
-  let tracked := code.foldl (init := ({} : Std.HashSet Nat)) fun slots instr =>
-    match instr with
-    | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => slots.insert i
-    | _ => slots
-  if tracked.isEmpty then [] else forwards code tracked.contains
+  let slots := tracked code
+  if slots.isEmpty then [] else forwards code slots.contains
 
 def children (lookup : Bodies) (k : Formal) :=
   (lookup k.1).elim [] (fun code => forwards code (· == k.2))
@@ -89,7 +102,7 @@ abbrev Parents := Std.HashMap Formal (List Formal)
 def exits (k : Formal) : List Claim := [(k.1,k.2,true),(k.1,k.2,false)]
 def formal (k : Claim) : Formal := (k.1,k.2.1)
 
-private def parents (lookup : Bodies) (work : List Formal) : Parents := Id.run do
+def parents (lookup : Bodies) (work : List Formal) : Parents := Id.run do
   let mut back := {}
   for key in work do
     for child in children lookup key do
@@ -98,7 +111,7 @@ private def parents (lookup : Bodies) (work : List Formal) : Parents := Id.run d
 
 /-- The scheduling index affects which claim we check next. It has no
     authority to add or invalidate a claim. -/
-private def revisit (back : Parents) (k : Claim) (todo : List Claim) (queued : Plan) :=
+def revisit (back : Parents) (k : Claim) (todo : List Claim) (queued : Plan) :=
   (back.getD (formal k) []).foldl (init := (todo,queued)) fun acc parent =>
     (exits parent).foldl (init := acc) fun (rest,seen) key =>
       if seen.contains key then (rest,seen) else (key::rest,seen.insert key)
@@ -157,9 +170,9 @@ def infer (p : Checked) : Plan :=
 def projected (plan : Plan) (needs : List Formal) : List Claim :=
   needs.flatMap fun (name,i) => [(name,i,true),(name,i,false)].filter plan.contains
 
-theorem inferredFrom_valid (p : Checked) (needs : List Formal) :
-    validates p (inferFrom (bodies p) needs) = true := by
-  have empty : validates p {} = true := by
+theorem inferredFrom_closed (lookup : Bodies) (needs : List Formal) :
+    closed lookup (inferFrom lookup needs) = true := by
+  have empty : closed lookup {} = true := by
     apply List.all_eq_true.mpr
     intro k member
     simp at member
@@ -167,6 +180,9 @@ theorem inferredFrom_valid (p : Checked) (needs : List Formal) :
   split
   · exact empty
   · exact solve_closed
+
+theorem inferredFrom_valid (p : Checked) (needs : List Formal) :
+    validates p (inferFrom (bodies p) needs) = true := inferredFrom_closed _ _
 
 theorem inferred_valid (p : Checked) : validates p (infer p) = true :=
   inferredFrom_valid p _

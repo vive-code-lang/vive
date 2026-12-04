@@ -11,13 +11,20 @@ open Scalar (Tokens)
 open Scalar.Header (consume)
 
 inductive Action where
+  | cell (call : Option Call)
+  | walk (name : String) (selector : Nat) (base : String)
   | field (invoke : FieldCall)
+  | nullable (path : Path) (tag : Nat) (calls : List FieldCall)
   | cases (arms : List Arm)
   | store (kind : Kind) (visit : Option Call)
   | reverse (base : String) (count : Nat) (callee : String)
   deriving Repr,DecidableEq
 
 def action (ts : Tokens) : Option (Action × Tokens) := do
+  if let .name fn :: .symbol "(" :: .number which :: .symbol "," :: .name base ::
+      .symbol ")" :: .symbol ";" :: rest := ts then return (.walk fn which base,rest)
+  if let some (call,tail) := cell ts then return (.cell call,tail)
+  if let some (path,tag,calls,rest) := nullableSwitch ts then return (.nullable path tag calls,rest)
   if let some (arms,tail) := switch_ ts then return (.cases arms,tail)
   if let some (k,call,ts) := storage ts then return (.store k call,ts)
   if let some rest := consume "for (size_t" ts then

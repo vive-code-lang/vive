@@ -8,11 +8,14 @@ namespace Vive.C.Resources
 
 inductive Plan where
   | done
+  | link (key : Nat)
   | owner
+  | nullable (key : Path) (full : Nat) (chosen : Plan)
   | branch (tag start : Nat) (chosen next : Plan)
   | member (position : Nat) (value : Plan)
   | then_ (first second : Plan)
   | array (count : Nat) (elem : Plan)
+  | cell (cast : Option String) (elem : Plan)
   | store (kind : Kind) (cast : Option String) (value : Plan)
   deriving Repr,DecidableEq,Inhabited
 
@@ -30,11 +33,14 @@ def Plan.guardType (elem : Plan) (ty : String) (visit : Bool) :=
 
 mutual
 def Shape.plan : Shape → Plan
-  | .word => .done
+  | .link key _ => .link key
+  | .word | .atom .. => .done
   | .owner => .owner
-  | .product fields => fields.plan 0
+  | .product fields | .fixed fields => fields.plan 0
+  | .nullable key tag row => .nullable key tag (row.plan 0)
   | .tagged xs => xs.choose 0 0
   | .array n t => .repeat n t.plan
+  | .cell cast visit t => .cell (t.plan.guardType cast visit) t.plan
   | .store kind cast visit t => .store kind (t.plan.guardType cast visit) t.plan
 
 def Shapes.choose : Shapes → Nat → Nat → Plan

@@ -80,15 +80,21 @@ private def Visit (plan : CallFrame.Plan) (p : CheckedProc) (entry : Slots) (pc 
   ∀ i, ∃ held, CallFrame.Path (p.code.map addressInstr) plan i (pc,held) ∧
     (held = true → observe s i = observe entry i)
 
+private theorem declared (op : Op) : CallFrame.canRefuse (addressOp op) = CallFrame.canRefuse op := by
+  unfold addressOp
+  split <;> rfl
+
 private theorem Visit.step (prior : Visit plan p entry pc s)
     (site : p.code[pc]? = some (.step op yes no))
+    (legal : ok = true ∨ CallFrame.canRefuse op)
     (kept : ∀ i, addressKept plan i ok op → observe t i = observe s i) :
     Visit plan p entry (if ok then yes else no) t := by
   intro i
   obtain ⟨h,trace,same⟩ := prior i
   refine ⟨h && addressKept plan i ok op,.step trace rfl ?_,fun hit =>
     (kept i (Bool.and_eq_true_iff.mp hit).2).trans (same (Bool.and_eq_true_iff.mp hit).1)⟩
-  cases ok <;> simp [CallFrame.advance,site,addressInstr,addressKept]
+  have hit : (p.code.map addressInstr)[pc]? = some (.step (addressOp op) yes no) := by simp [site,addressInstr]
+  exact CallFrame.edge hit (by rwa [declared])
 
 private theorem restored (valid : Authorized prog plan)
     (prepared : prepareCall s args ws = .ok (some (actual,parents)))
@@ -129,15 +135,16 @@ private theorem visit (valid : Authorized prog plan) (path : Provider.History pr
     intro i
     obtain ⟨h,trace,eq⟩ := prev i
     exact ⟨h,.step trace rfl (by simp [CallFrame.advance,site,addressInstr]),eq⟩
-  | op _ site raw prev => exact prev.step site (fun _ h => observed_op raw h)
+  | op _ site raw prev => exact prev.step site (CallFrame.ordinary raw) (fun _ h => observed_op raw h)
   | scheduled _ site event prev =>
-    apply prev.step site
+    apply prev.step site (CallFrame.scheduled event)
     intro i held
     cases event <;> first | rfl | contradiction
-  | denied _ site _ prev | windowRefused _ site _ prev => exact prev.step (ok := false) site (fun _ _ => rfl)
-  | call _ site prep found _ exits prev body => exact prev.step site (fun _ => restored valid prep found body exits)
+  | denied _ site h prev => exact prev.step (ok := false) site (.inr (CallFrame.denied (Provider.mayDeny h))) (fun _ _ => rfl)
+  | windowRefused _ site _ prev => exact prev.step (ok := false) site (.inr rfl) (fun _ _ => rfl)
+  | call _ site prep found _ exits prev body => exact prev.step site (.inr rfl) (fun _ => restored valid prep found body exits)
   | native _ site _ found leaf _ prev =>
-    apply prev.step site
+    apply prev.step site (.inr rfl)
     intro i checked
     unfold observe
     rw [Range.call_other _ _ _ i (external_call valid found leaf checked)]
