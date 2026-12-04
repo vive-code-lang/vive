@@ -18,14 +18,9 @@ def movable (code : Array Instr) (pc : Nat) := match code[pc]? with
 def readableSlot (t : Residence.Table) (code : Array Instr) (pc i : Nat) :=
   movable code pc && t.defined pc i && t.free pc i
 
-def writable (t : Residence.Table) (code : Array Instr) (pc : Nat) :=
-  match code[pc]? with
-  | some (.step op ..) => (Allocated.mutable op).all (t.available pc)
-  | _ => true
-
 def Placed (g : Env) (q : CheckedProc) (t : Residence.Table) :=
   Placement g t q.code ∧
-    ∀ pc ∈ List.range q.code.size, SSA.allows q.graph pc (readableSlot t q.code pc) (t.defined pc) ∧ writable t q.code pc
+    ∀ pc ∈ List.range q.code.size, SSA.allows q.graph pc (readableSlot t q.code pc) (t.defined pc)
 
 instance : Decidable (Placed g q t) := by unfold Placed; infer_instance
 
@@ -79,7 +74,7 @@ structure Remapping (c : Check.Flow.Config) (g : Env) (pc : Nat) (f : Frame) (op
   selected : r.operation raw = op
   slots : Ready f r.slot
   words : Ready f r.word
-  output : Allocated.Unclaimed f raw
+  bounds : Allocated.Coordinates c.scope g raw r
   tickets : ticket op → r.slot = id
   separates : Inspection c pc f raw → Separates g f op
 
@@ -92,7 +87,7 @@ theorem Homes.projection (homes : Homes (env p q.decl plan) q) (ok : FormedBody 
   have formed := (ok.closed made links facts).1 pc row active
   have window := ok.ready formed fetch
   have bound := List.mem_range.mpr formed.bound
-  obtain ⟨raw,r,found,slots,words,eq⟩ := made.projection (homes.2 pc bound).1 fetch
+  obtain ⟨raw,r,found,slots,words,eq⟩ := made.projection (homes.2 pc bound) fetch
   have live (i) (test : Residence.live g q.code pc i) : Check.Flow.AccessFacts.Present (retire g row.live op) i true := by
     unfold Check.Flow.AccessFacts.Present
     rw [window.live (Residence.resident ok made links facts active test)]; rfl
@@ -100,10 +95,7 @@ theorem Homes.projection (homes : Homes (env p q.decl plan) q) (ok : FormedBody 
   have homes_ (i) : r.slot i = i ∨ (!ticket op ∧ Residence.live g q.code pc (r.slot i) ∧ unlocked g q.code pc (r.slot i)) := by
     simpa only [readableSlot,movable,fetch,Bool.and_eq_true,and_assoc] using slots i
   refine ⟨raw,r,found,eq,fun i => (homes_ i).imp_right (fun h => live _ h.2.1),fun i => (words i).imp_right (live _),?_,?_,?_⟩
-  · intro i pop
-    have saw := (homes.2 pc bound).2
-    simp only [writable,fetch,←eq,Allocated.mutable_eq,pop,Option.all_some] at saw
-    exact window.free formed.legal (Residence.available ok made links facts active saw)
+  · exact Allocated.coordinates made found (eq ▸ fetch)
   · intro fixed
     funext i
     exact (homes_ i).resolve_right (fun h => by simp [fixed] at h)

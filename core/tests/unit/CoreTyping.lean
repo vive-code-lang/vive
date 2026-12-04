@@ -135,6 +135,37 @@ end"
 
 #guard nestedWindows.toOption == some true
 
+-- An in-place unpack vacates the aggregate slot while a reader of its
+-- storage can survive. Taking another element into that slot needs
+-- the ordinary write permission as well as a vacant destination.
+private def replaceBorrowed := "private record Box x:word
+proc main in result?:word ok = result err =
+  locals p:Box item:Box z:word f:ref<Box> t:ref<word> buf:buffer<Box>
+  buffer.init buf 1 ?
+  set z 99
+  pack item z
+  buffer.put buf item else unpushed
+  set z 42
+  pack p z
+  ref.local f p
+  unpack p p.x
+  buffer.take buf p else bad
+  ref.field t f x
+  ref.word result t
+  drop p
+  drop buf
+  return ok
+unpushed:
+  drop item
+bad:
+  drop buf
+  return err
+end"
+
+#guard match Vive.Compiler.fromSource replaceBorrowed with
+  | .error reason => (reason.splitOn "'p' has a live read span or reference").length > 1
+  | .ok _ => false
+
 private def loop := "proc loop in n:word ok = err =
   locals scratch:word
   set scratch 7
