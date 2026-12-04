@@ -5,7 +5,7 @@ namespace ViveProofs.Grammar
 
 /-- Categories supplied by Surface lexing and indentation. -/
 def lexicalClasses : List String :=
-  ["IDENT", "INT", "FLOAT", "STRING", "BYTE-STRING", "CORE-NAME", "NEWLINE", "INDENT", "DEDENT"]
+  ["IDENT", "INT", "FLOAT", "STRING", "BYTE-STRING", "CORE-NAME", "GROUP-NAME", "GROUP-TAIL", "NEWLINE", "INDENT", "DEDENT"]
 
 /-- The entry production and lexical classes of a published grammar. -/
 structure Dialect where

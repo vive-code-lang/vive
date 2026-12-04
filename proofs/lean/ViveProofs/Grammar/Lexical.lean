@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
+import Vive.Source.RecordSyntax
 import ViveProofs.Grammar.Derivation
 import ViveProofs.Grammar.Identifier
 import ViveProofs.Grammar.Integer
@@ -40,6 +41,8 @@ def vocabulary : Vocabulary Token where
     | "STRING" => stringLiteral t.text
     | "BYTE-STRING" => ByteLiterals.byteString t.text
     | "CORE-NAME" => physicalName t.text
+    | "GROUP-NAME" => Vive.Source.RecordMembers.bare t.text true
+    | "GROUP-TAIL" => Vive.Source.RecordMembers.bare t.text false
     | _ => false
 
 theorem int_iff (t : Token) : vocabulary.token "INT" t ↔ Lexer.Numeral t.text.toList := by
@@ -52,6 +55,18 @@ theorem string_iff (t : Token) : vocabulary.token "STRING" t ↔ ∃ value, Text
   text_literal_iff _
 
 theorem core_name_iff (t : Token) : vocabulary.token "CORE-NAME" t ↔ PhysicalName t.text := physical_iff _
+
+/-- A shorthand group has a distinct first name. Subsequent names
+    may use marker spellings up to the permissions delimiter. -/
+def groupMarkers := ["read","order","repr","align","allocator","anchored","paired","vtable"]
+
+theorem group_name_iff (t : Token) :
+    vocabulary.token "GROUP-NAME" t ↔ Name t.text true ∧ t.text ≠ "derive" ∧ t.text ∉ groupMarkers := by
+  simp [vocabulary,Vive.Source.RecordMembers.bare,groupMarkers,name_iff]
+
+theorem group_tail_iff (t : Token) :
+    vocabulary.token "GROUP-TAIL" t ↔ Name t.text true ∧ t.text ≠ "derive" := by
+  simp [vocabulary,Vive.Source.RecordMembers.bare,name_iff]
 
 /-- Physical operands use the same escape decoder as Core. -/
 theorem byte_string_iff (t : Token) :

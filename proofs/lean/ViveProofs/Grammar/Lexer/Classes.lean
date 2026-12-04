@@ -64,4 +64,20 @@ theorem LocatedStream.classes (s : LocatedStream mode site src ts) (m : t ∈ ts
   rw [Lexical.float_iff,Lexical.core_name_iff]
   exact ⟨h.float_mode,h.quoted_mode,h.physical⟩
 
+theorem Lexeme.unquoted {text : String} (h : Lexeme mode text.toList) :
+    Lexical.Name text true ↔ Lexical.Name text := by
+  refine ⟨?_,name_hyphen⟩
+  intro name_
+  rcases text with ⟨_ | ⟨c,cs⟩⟩
+  · contradiction
+  · exact h.as_name name_.1
+
+theorem LocatedStream.group_name (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
+    Lexical.vocabulary.token "GROUP-NAME" t ↔ Lexical.Name t.text ∧ t.text ≠ "derive" ∧ t.text ∉ Lexical.groupMarkers := by
+  rw [Lexical.group_name_iff,((s.tokens.2 _ m).2.form).unquoted]
+
+theorem LocatedStream.group_tail (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
+    Lexical.vocabulary.token "GROUP-TAIL" t ↔ Lexical.Name t.text ∧ t.text ≠ "derive" := by
+  rw [Lexical.group_tail_iff,((s.tokens.2 _ m).2.form).unquoted]
+
 end ViveProofs.Grammar.Lexer

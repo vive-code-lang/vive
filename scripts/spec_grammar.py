@@ -4,7 +4,8 @@ from collections import defaultdict, deque
 import ast
 import re
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'NEWLINE', 'INDENT', 'DEDENT'}
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'GROUP-NAME', 'GROUP-TAIL', 'NEWLINE', 'INDENT', 'DEDENT'}
+GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
 META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
 SOURCE = re.compile(r'\s+|#[^\n]*|`(?:[^`\\\n]|\\[^\n])*`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
 
@@ -239,6 +240,9 @@ class Grammar:
                         charts[position + 2].add((lhs, rhs, dot + 1, origin))
                     if kind == 'quoted' and symbol in ('STRING', 'BYTE-STRING'):
                         matches = True
+                    elif symbol in ('GROUP-NAME', 'GROUP-TAIL'):
+                        matches = (re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', value) and value != 'derive'
+                                   and (symbol == 'GROUP-TAIL' or value not in GROUP_PREFIXES))
                     elif symbol == 'CORE-NAME':
                         matches = value.startswith('`') or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value)
                     else:
