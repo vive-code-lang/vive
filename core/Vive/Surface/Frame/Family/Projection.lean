@@ -10,7 +10,7 @@ structure Prefix where
   stop : Nat := 0
   codes : Codes := {}
 
-private def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
+def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
   let src := rows.extract p.stop rows.size
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
@@ -25,16 +25,16 @@ private def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRo
     codes := updated
   return ⟨rows.size,codes⟩
 
-private def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
+def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
     Except String Family := do
   let template := rowTemplate (← lexFrame path row.text row.origin.number)
   let tokens := template.map fun t =>
     if t.text.contains '{' then {t with text := Substitution.text t.text env} else t
   return (← Pass.finish (familyHeader (some codes) <* expect "<eof>") {path,tokens}).1
 
-private def indent (row : ExpandedRow) := FamilyBody.padding row.text
+def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
-private def emit (codes : Codes) (path : String) (env : Substitution.Bindings)
+def emit (codes : Codes) (path : String) (env : Substitution.Bindings)
     (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
@@ -50,6 +50,12 @@ private def emit (codes : Codes) (path : String) (env : Substitution.Bindings)
     let bound := Substitution.instantiate row.origin row.text margin env "  "
     emit codes path env margin tail (out.push bound)
 partial_fixpoint
+
+def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
+
+def byName (rows : Array ExpandedRow) :=
+  let keys := rows.toList.map fun r => (label r,r)
+  ((keys.mergeSort (·.1 ≤ ·.1)).map Prod.snd).toArray
 
 structure Result (pos size : Nat) where
   next : Nat
@@ -74,10 +80,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let sorted := rest.head?.any fun row => Source.tokens row.text == ["order","by","name"]
     let index ← p.advance path previous
     let expanded ← emit index.codes path {} (indent schema) (if sorted then rest.drop 1 else rest) #[]
-    let entries := if sorted then
-      let keyed := expanded.map fun r => ((Source.tokens r.text).head!.takeWhile (· != '='),r)
-      (keyed.qsort (·.1 < ·.1)).map Prod.snd
-      else expanded
+    let entries := if sorted then byName expanded else expanded
     let data := (#[schema] ++ entries).push ⟨"end",{number:=stop+1}⟩
     let intro_ ← if (head.drop 2).contains "lookup" then do
       let src := #[header] ++ data

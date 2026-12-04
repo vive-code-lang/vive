@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Trigger
-import ViveProofs.Parser.Family.Lookup.Expand
+import ViveProofs.Parser.Family.Projection.Expansion
 import ViveProofs.Parser.Family.Composed.Reader
 
 /-! A declaration pass step records the consumed physical interval
@@ -77,6 +77,12 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
         ⟨b.body.stop,{buf with rows := s.output.rows ++ buf.rows},true,s.books⟩
   | literal (at_ : route mask lines s.pos = .literal) (state : Output.Flow s.output [copy lines s.pos] b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.literal,[copy lines s.pos]⟩ ⟨s.pos+1,b,s.expanded,s.books⟩
+
+/-- A projection event carries a derivation of its rows and any requested lookup. -/
+theorem Step.projected (step : Step path lines mask fs s e t) (cause : e.cause = .project) :
+    Projection.Expansion path lines s.pos s.output.rows s.books t.books e.stop e.rows := by
+  cases step <;> try contradiction
+  exact Projection.expanded (by assumption)
 
 theorem Step.span (h : Step path lines mask fs s e t) : e.first = s.pos ∧ e.stop = t.pos := by
   cases h <;> exact ⟨rfl,rfl⟩
