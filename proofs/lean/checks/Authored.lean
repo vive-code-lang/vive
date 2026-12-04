@@ -30,7 +30,7 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
-  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","slice_chunk_by","slice_split_inclusive","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
+  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","byte_buffer","slice_chunk_by","slice_split_inclusive","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
     let src ← Vive.Source.load ("../../core/std/"++family++".vive")
     let lib ← IO.ofExcept (discover src)
     let requests := Requests.withTypes lib fun e => e.val.proc.params.map (fun _ => .owner)
@@ -100,7 +100,9 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/utf8_view.vive"
   let lib ← IO.ofExcept (discover src)
-  discard <| IO.ofExcept (TextViews.certify lib .string)
+  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/utf8.vive")
+    | throwError "missing text construction module"
+  discard <| IO.ofExcept (TextViews.owned lib origin)
   let query ← IO.ofExcept (lib.query "utf8_str_get")
   let c ← IO.ofExcept (Closed.certify (← IO.ofExcept (select query)))
   let bytes := Vive.Core.Reference.Value.buffer 8 #[.octet 32,.octet 0xc3,.octet 0xa9,.octet 10]
