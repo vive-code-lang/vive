@@ -5,6 +5,7 @@
 #include "vive_observe.abi.h"
 #include "vive_observe.providers.h"
 #include "vive_split.abi.h"
+#include "vive_at_row.abi.h"
 #include "vive_split.providers.h"
 
 static uintptr_t previous;
@@ -53,6 +54,8 @@ int main(void) {
     row.field_flags.data[2] = 255;
     row.field_offsets.data[3] = -7;
     uint64_t matched;
+    assert(vive_at_row(&row, 1, 0, 2));
+    assert(!vive_at_row(&row, 1, 1, 2));
     assert(vive_split(row.field_offsets.data, 4, 2, &matched) && matched);
     assert(vive_split(row.field_offsets.data, 4, UINT64_MAX, &matched) && !matched);
     assert(vive_observe(&row, &matched) && matched);

@@ -501,26 +501,25 @@ private def borrowIndexed (site : Site) (kind elem root idx : String) : Compile 
   emit site [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,idx,"?"]
   return cell
 
-/-- Follow typed residents by reference. Only the selected value needs
-    duplication permission. Each child loan ends before its parent. -/
-private def readResident (site : Site) (root : String) (steps : Array IndexedStep)
-    (index : Expr → Compile String) (out : String) : Compile Unit := do
-  let mut place := root
+/-- Follow addressed elements once. A snapshot releases the loans in reverse
+    order. A call keeps the final place borrowed through its last use. -/
+private def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile String) :
+    Compile (Place × List String) := do
+  let site := e.site
+  let base ← resolvePlace (site.token "[") path.base
+  captureUse base.root .read
+  let mut place := base
   let mut loans := []
-  for h : i in [:steps.size] do
-    let step := steps[i]
-    let cell ← borrowIndexed site step.kind step.elem place (← index step.index)
+  for step in path.steps do
+    let mut parent := place.root
+    if !place.fields.isEmpty then
+      parent ← freshSlot (← place.borrowType (site.token "["))
+      emit site (["borrow.place",parent,place.root] ++ place.fields)
+      loans := parent :: loans
+    let cell ← borrowIndexed site step.kind step.elem parent (← index step.index)
     loans := cell :: loans
-    if i+1 == steps.size then
-      if step.fields.isEmpty then emit site ["dup",out,cell]
-      else emit site (["read.place",out,cell] ++ step.fields)
-    else if step.fields.isEmpty then place := cell
-    else
-      let ty ← liftM <| (← get).shapes.project step.elem step.fields
-      place ← freshSlot ("ref<" ++ ty ++ ">")
-      emit site (["borrow.place",place,cell] ++ step.fields)
-      loans := place :: loans
-  for loan in loans do emit site ["drop",loan]
+    place := ⟨cell,step.fields⟩
+  return (place,loans)
 
 private def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
   if kind == "view" || (kind == "slice" && elem == "bytes") then
@@ -740,6 +739,24 @@ private def windowActual (eval : Expr → Compile String) (root : String) (first
     bounds := bounds.push bound
   return (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]",saved)
 
+private def sharedArray? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
+  unless (e matches .field .. | .index ..) &&
+      ((← get).calls.storageType? formal).any (fun dst => dst matches .bytes | .view false _ | .slice _) do
+    return none
+  let shapes := (← get).shapes
+  let array := fun ty => (shapes.indexed? ty).any (·.1 == "array")
+  if (placePath e).isSome then
+    let place ← resolvePlace (e.site.token "") e
+    let path := String.intercalate "." (place.root :: place.fields)
+    unless (← placeType path).any array do return none
+    captureUse place.root .read
+    return some path
+  let some path ← indexedPath? e | return none
+  unless array path.ty && !path.steps[0]?.any (·.kind == "view") &&
+      !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) do return none
+  let (place,_) ← residentPlace e path index
+  return some (String.intercalate "." (place.root :: place.fields))
+
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
       bool at the use that needs its zero-or-one word representation. -/
@@ -755,14 +772,15 @@ mutual
     -- An effectful inner index sees the already-read outer element. Do
     -- not hold a loan across the effect or reload the row after it.
     if !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) then
-      let place ← resolvePlace (e.site.token "[") path.base
       if path.steps[0]?.any (·.kind == "view") then
+        let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)
         accessView e.site root path.ty path.steps (fun _ idx => word idx) false out
       else
-        let root ← if place.fields.isEmpty then pure place.root else borrowValue (e.site.token "[") path.base none
-        readResident e.site root path.steps (fun idx => word idx) out
-        if root != place.root then emit e.site ["drop",root]
+        let (place,loans) ← residentPlace e path (word ·)
+        if place.fields.isEmpty then emit e.site ["dup",out,place.root]
+        else emit e.site (["read.place",out,place.root] ++ place.fields)
+        for loan in loans do emit e.site ["drop",loan]
     else
       let (item,fields) := fieldPath e
       if fields.isEmpty then
@@ -1023,15 +1041,7 @@ mutual
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
     if let some t := ty then
-      -- Resolve both sides before choosing between a snapshot and a loan.
-      if (e matches .field ..) && (placePath e).isSome &&
-          ((← get).calls.storageType? t).any (fun dst => dst matches .bytes | .view false _ | .slice _) then
-        let place ← resolvePlace (e.site.token "") e
-        let path := String.intercalate "." (place.root :: place.fields)
-        let shapes := (← get).shapes
-        if ((← placeType path).bind shapes.indexed?).any (·.1 == "array") then
-          captureUse place.root .read
-          return path
+      if let some path ← sharedArray? e t (word ·) then return path
       if (← isFloatType t) && decimalOnly e then
         return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
@@ -1074,9 +1084,11 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let place ← resolvePlace (site.token "[") root
-          captureUse place.root (callee.mode f)
-          let name := String.intercalate "." (place.root :: place.fields)
+          let name ← if let some path ← sharedArray? root (f.type.getD "") (word ·) then pure path else do
+            let place ← resolvePlace (site.token "[") root
+            captureUse place.root (callee.mode f)
+            pure (String.intercalate "." (place.root :: place.fields))
+          if mayEdit root then saved := {}
           let (value,next) ← windowActual (word ·) name first count (edits > 0) saved
           saved := next
           names := names.insert f.name name

@@ -2267,7 +2267,15 @@ compaction cursor, reference to one of these, or another slice.
 The caller evaluates the bounds in argument order, opens each range
 with `slice.open` and takes the call's refusal branch if any range
 is invalid. The slices share the parent's storage and cannot escape
-the call. [Example](../../core/tests/integration/object_providers/provider.vive)
+the call.
+
+For an addressed record in an array, buffer or slice, a logical call like
+`scan(rows[i].samples, rows[i].samples[first,count])?` borrows the inline
+array field directly. Each index is evaluated once per argument. Shared
+byte and typed view inputs can also borrow the entire field. To edit
+the parent in the same call, first take a snapshot with
+`saved = rows[i].samples` and lend `saved`.
+[Examples](../../core/tests/integration/object_providers/provider.vive)
 
 A synchronous call can borrow `array<T,N>` as a `slice<T>` or, for scalars
 that admit all bit patterns, as a `view<T>` or `mutview<T>`. An array

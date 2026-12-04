@@ -57,3 +57,7 @@ fn split(parts:slice<i64>, width:word) -> matched:word
   if try inspect_parts(parts[0,2], parts[2,width])
     return 1
   return 0
+
+fn at_row(rows:slice<Row>, i width:word)
+  inspect_row(rows[i].items, rows[i].flags, rows[i].offsets)?
+  inspect_parts(rows[i].offsets[0,2], rows[i].offsets[2,width])?
