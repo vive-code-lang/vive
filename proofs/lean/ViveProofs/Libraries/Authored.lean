@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Client.Certificate
 import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
+import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
 import ViveProofs.Libraries.Authored.Boxed
@@ -288,6 +289,22 @@ digits. `ByteIO.accepted` gives the width and range checks.
 `Signed.sign` interprets a signed halfword as a full signed
 word. `ByteFields.Match.found` characterizes byte-pattern matches
 at a supplied offset, including the empty pattern at the end.
+
+`Cursors.certify` checks a byte cursor, fork, commit, length,
+front and back peeks, and consuming reads. `Cursors.Family.trial`
+proves that an arbitrary history of such reads on a forked cursor
+can be committed. Each endpoint moves by the sum of successful
+consuming widths at its end. `ByteCursor.Request.read_bytes`
+identifies every returned byte in the original view.
+Opening a bit cursor scales the byte extent by eight and checks
+representability before forming the interval.
+
+`BytePlane.Shape.valid_at` verifies the physical address of an
+indexed row for either sign of pitch. `Shape.project` identifies
+the exact logical or padded view after validation, for read-only
+and mutable planes. A zero-width readable row retains the backing
+pointer. When a zero logical width crops a positive readable
+width, it retains that row’s base.
 
 The `instanceExecution` field relates the requested source method
 to its selected Reference worker. For example, run the following
