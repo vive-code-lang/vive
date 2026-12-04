@@ -108,7 +108,7 @@ theorem Certified.selected (src : Certified p) (workers : Capabilities.Projectio
   obtain ⟨original,reported,rights⟩ := src
   exact rights.selected map_ targets (Protocol.subset workers map_.methods reported run)
 
-theorem Rights.positions (source : Rights g names) (nom : Typing.Nominals.Admitted g.records)
+theorem Delivery.positions (source : Delivery g support) (nom : Typing.Nominals.Admitted g.records)
     (sig : Images.Signatures g) (mem : q ∈ g.procs) (impl : body q) :
     PositionPermissions (env g q.decl plan) q.code := by
   let scope_ := env g q.decl plan
@@ -120,9 +120,9 @@ theorem Rights.positions (source : Rights g names) (nom : Typing.Nominals.Admitt
     exact sig target (findDecl?_member hit).1 _
   exact ⟨secure,fun pc op y z live hit => decide_eq_true ⟨calls.atOp op,source.copies plan q mem impl pc op y z live hit⟩⟩
 
-theorem Rights.permits {n : Notes} (source : Rights g names) (nom : Typing.Nominals.Admitted g.records)
+theorem Delivery.permits {n : Notes} (source : Delivery g support) (nom : Typing.Nominals.Admitted g.records)
     (unique : (g.procs.map (·.decl.name)).Nodup) (ctx : Contexts g n.plan g.procs n.frames)
-    (local_ : Bodies g n.plan) (subset : ∀ x ∈ n.faulty, x ∈ Std.HashSet.ofList names) :
+    (local_ : Bodies g n.plan) (subset : support n) :
     Contracts.Authorizes g.records (Contracts.roots g n declaredUses needs) := by
   have seen := Protocol.visits (n:=n) ctx (fun _ m => findDecl?_named unique m)
   apply Requirements.authorizes nom

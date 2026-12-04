@@ -72,7 +72,7 @@ private theorem requests (run : checkRequiredReadOnly p = .ok ()) :
   cases found
   simpa [scalar] using ok
 
-theorem guarded_plan (run : checkRequiredReadOnly p = .ok ()) (names : (p.procs.map (·.decl.name)).Nodup)
+theorem guarded_lookup (run : checkRequiredReadOnly p = .ok ()) (found : p.findProc? q.decl.name = some q)
     (member : q ∈ p.procs) (guard_ : key ∈ Contracts.guarded (env p q.decl plan)) : ReadPlan p key := by
   obtain ⟨idx,asked,hit⟩ := List.mem_flatMap.mp guard_
   change key ∈ (if q.decl.args[idx]?.any (·.ty.isScalar) then [(q.decl.name,idx)] else []) at hit
@@ -80,7 +80,11 @@ theorem guarded_plan (run : checkRequiredReadOnly p = .ok ()) (names : (p.procs.
   rename_i scalar
   cases List.mem_singleton.mp hit
   cases at_ : q.decl.args[idx]? <;> simp [at_] at scalar
-  exact accepts_plan (findDecl?_named names member) (indexed_lookup _) (requests run _ member _ asked _ at_ scalar)
+  exact accepts_plan found (indexed_lookup _) (requests run _ member _ asked _ at_ scalar)
+
+theorem guarded_plan (run : checkRequiredReadOnly p = .ok ()) (names : (p.procs.map (·.decl.name)).Nodup)
+    (member : q ∈ p.procs) (guard_ : key ∈ Contracts.guarded (env p q.decl plan)) : ReadPlan p key :=
+  guarded_lookup run (findDecl?_named names member) member guard_
 
 end ScalarInputs
 end Vive.Core
