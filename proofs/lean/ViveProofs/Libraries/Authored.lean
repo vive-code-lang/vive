@@ -4,6 +4,7 @@ import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Boundaries
 import ViveProofs.Libraries.Authored.TextViews
+import ViveProofs.Libraries.Authored.TextConstruction
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -326,6 +327,18 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+`TextViews.owned` checks the imported string constructor and
+the shared view interface together. `TextViews.Maker.created`
+establishes that construction succeeds exactly on a valid
+UTF-8 sequence of representable capacity whose allocation
+request is granted. The string carries the original bytes
+and costs the least backing capacity divisible by eight.
+The opened view can use the same scalar-boundary and substring
+theorems as borrowed bytes. `ByteCopy` also proves ordinary
+buffer copying, byte-vector copying and zero initialization,
+including the current `BufferRepeat.Zeroed` worker and its
+constant bound of 395 Reference instructions.
 
 `TextViews.borrowed` connects UTF-8 validation to the shared
 view returned from arbitrary bytes. `TextViews.certify` also
