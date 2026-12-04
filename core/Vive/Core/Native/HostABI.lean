@@ -128,10 +128,10 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let forRows := fun (checks : String → List String) => slices.flatMap fun (_,i) =>
     let extent := s!"p{i}[at].data, p{i}[at].len"
     [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{"] ++ checks extent ++ ["  }"]
-  -- Across rows, reuse the endpoints of edited regions. If only fixed-size
-  -- results can alias a row, keep their widths constant in the overlap test.
+  -- Across rows, reuse endpoints for variable-size writes. For fixed-size
+  -- writes, leave the width constant so the native compiler can fold it.
   let reuse := if slices.isEmpty then regions.length ≥ 2 && pairs > regions.length + results.length
-    else regions.any Prod.fst
+    else views.any (·.1.ty.isExclusiveView)
   if reuse then
     let rangeName := fun name => "range_" ++ name
     let openRange := fun name extent =>
@@ -167,8 +167,9 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
   let separate := guards ++ viewGuards (results.map wordRange)
   unless slices.isEmpty do
+    let writes := results.map wordRange ++ (regions.filter Prod.fst).map Prod.snd
     return separate ++ forRows fun extent =>
-      [reject (String.intercalate " || " (invalid extent :: results.map (overlaps extent ∘ wordRange)))]
+      [reject (String.intercalate " || " (invalid extent :: writes.map (overlaps extent)))]
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate

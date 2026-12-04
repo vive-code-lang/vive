@@ -556,9 +556,9 @@ and its element count. In Vive, `block = entries[i]` borrows one
 immutable byte view. Keep the array and every nonempty region live for
 the entire call. Read-only regions may overlap each other. On entry
 the wrapper checks the array and its regions against every writable
-argument and output. When an input is writable, the wrapper computes
-its endpoints once and reuses them for every row. If you only need a few adjacent
-rows, lending that subspan reduces the number of descriptors to check.
+argument and output. For a mutable view, the wrapper computes the
+endpoints once and reuses them for every row. If you only need a few
+adjacent rows, lend just those descriptors.
 A zero-length region can have a null pointer.
 Byte accesses still check the selected region's length.
 
