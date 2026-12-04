@@ -971,6 +971,23 @@ results in the compiler’s retained source index.
 [External signatures](../../proofs/lean/ViveProofs/Effects/Environment/Entry.lean) ·
 [Registry and index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Registry.lean)
 
+For documents built from source, `Grants.input_masks` and
+`Grants.index_masks` identify the complete effect array in each
+installed public signature. It equals the header’s array of names,
+either `[]` or `["spawn"]`. The premise `FromSource` describes a
+finite graph of successful package builds. Each dependency document
+comes from a producer whose own inputs satisfy the same condition.
+The proof follows each public header to its parsed terminal,
+through physical implementation selection, logical publication
+and archive decoding. `Consumer.package_masks` then compares two
+actual builds. When the consumer loads the emitted module document
+at its external origin, both final registries install the same
+array at the same physical key. This requires only the member’s
+own document to match in the consumer.
+[Source documents](../../proofs/lean/ViveProofs/Effects/Package/Grants/Emitted.lean) ·
+[Installed arrays](../../proofs/lean/ViveProofs/Effects/Package/Grants/Masks.lean) ·
+[Consumer arrays](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Masks.lean)
+
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
 and `a` keep their own names in either manifest order.
