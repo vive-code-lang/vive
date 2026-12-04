@@ -32,7 +32,7 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : c.workers.Separated xs) (fit : aligned c.workers.proc xs)
+  (ok : c.workers.valid xs) (separated : c.workers.Coherent xs poll) (fit : aligned c.workers.proc xs)
 include c ok separated fit
 variable (service : Supplies c.graph c.workers.names d poll)
 include service

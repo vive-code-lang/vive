@@ -25,18 +25,10 @@ theorem finished_at {e : Session σ} (path : e.path b ticks task z r) (ends : ph
   cases task <;> try contradiction
   exact ⟨_,_,_,z.1,path,rfl⟩
 
-theorem NoErrors.accepts (reply : NoErrors poll) (linked : Linked p d poll) : Runnable.Accepts p names d := by
-  intro q reg has args _ m h
-  obtain ⟨n,_,hit⟩ := reg
-  have found : Machine.findProc p n = .ok q := by rw [Machine.findProc,hit]
-  obtain ⟨_,leaf⟩ := Option.isSome_iff_exists.mp has
-  rw [linked found leaf]
-  exact reply _ _ _ _
-
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : c.Separated xs) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : c.Coherent xs poll) (fit : aligned c.proc xs)
 
 include c ok service yes law fit
 

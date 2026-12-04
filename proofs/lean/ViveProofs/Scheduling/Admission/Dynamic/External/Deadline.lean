@@ -27,7 +27,7 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : c.workers.Separated xs)
+  (ok : c.workers.valid xs) (separated : c.workers.Coherent xs poll)
 
 variable {rows : Rows (Output σ)} {tries fuel : Nat} {h : σ} {m : Memory} {pol : RunPolicy}
 variable (service : Supplies c.graph c.workers.names d poll)

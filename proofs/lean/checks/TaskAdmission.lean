@@ -288,12 +288,12 @@ private def explore {α : Type} [DecidableEq α] (c : Client s name name) (args 
         constructor
         · intro v
           rw [←eq,List.map_map]
-          exact Translation.observed c valid apart service table f
+          exact Translation.observed c valid (c.workers.outer apart) service table f
         · intro bs v
           rw [←eq]
-          exact Translation.projection c valid apart service table f
+          exact Translation.projection c valid (c.workers.outer apart) service table f
       match time : Dynamic.Deadline.measure (SessionAt c args) (rows.map Prod.fst) (List.range 300) with
-      | some n => return ⟨n,results,((c.measure_iff valid apart service table).mp time).1⟩
+      | some n => return ⟨n,results,((c.measure_iff valid (c.workers.outer apart) service table).mp time).1⟩
       | none => throw "the scheduler probe has not reached the deadline"
     throw "unexpected final values or memory"
 
@@ -306,7 +306,7 @@ private theorem sleeps (c : Client s "driven" "driven") (cover : WordService.cov
   have valid : c.workers.valid [.word 0] := by intro h; cases h
   have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
   obtain ⟨v,n,k,seen,eq⟩ := (ranges.results (some [0,10],3)).mp List.mem_cons_self
-  obtain ⟨b,r,fuel,tries,log,done⟩ := (c.results valid apart service).mpr seen
+  obtain ⟨b,r,fuel,tries,log,done⟩ := (c.results valid (c.workers.outer apart) service).mpr seen
   have host : k = 3 := (Prod.mk.inj eq).2
   exact Translation.parked (cfg := {}) (advance := Nat.succ) c valid apart cover done (by simp [host])
 
@@ -332,7 +332,7 @@ private def confirmTimeout (c : Client s "driven" "driven") (apart : c.workers.S
     if ok : why = diagnostic then
       have actual : Fails session diagnostic := ⟨_,_,ok ▸ seen⟩
       return ⟨by
-        obtain ⟨b,hit⟩ := (c.workers.diagnostics (by intro h; cases h) silent apart fit).mpr actual
+        obtain ⟨b,hit⟩ := (c.workers.diagnostics (by intro h; cases h) silent (c.workers.outer apart) fit).mpr actual
         exact ⟨_,b,c.origin,hit⟩⟩
     throw why
   | .ok _ => throw "the failing poll did not reach the hosted caller"

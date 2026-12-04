@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Quiet
-import ViveProofs.Scheduling.Admission.Dynamic.External.Progress
-import ViveProofs.Scheduling.Admission.Dynamic.External.Assignment
+import ViveProofs.Scheduling.Admission.Dynamic.External.WordPeers
 import ViveProofs.Scheduling.Admission.Dynamic.Consistent
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
@@ -26,38 +24,51 @@ abbrev Consistent (e : Session σ) (poll : Poller σ) := e.Consistent Projection
 namespace Workers
 variable (c : Workers src p name target nominal)
 
-/-- Disjoint writes, a single concurrent consumer of the
-    launch stream and native requests owned by the parent. -/
+/-- Structural layout of concurrent writes and callers of
+    the grant stream. Provider effects are treated separately. -/
 structure Isolation where
-  solo : outside p
   one : single p
   plan : Interference.Plan p c.names (parallelBytes p)
 
 def isolation : Result c.Isolation := do
-  if h : outside p then
-    if one : single p then return ⟨h,one,← Interference.plan? c.scope (parallelBytes p)⟩
-    throw "both children can consume launch decisions"
-  throw "a concurrent child can reach a native supplier"
+  if one : single p then return ⟨one,← Interference.plan? c.scope (parallelBytes p)⟩
+  throw "both children can consume launch decisions"
 
-def Separated (xs : Actuals) := ∃ i : c.Isolation, i.plan.input c.scope.proc (c.args xs) {}
+def Admissible (xs : Actuals) := ∃ i : c.Isolation, i.plan.input c.scope.proc (c.args xs) {}
 
-def unrestricted := c.isolation.toOption.any (·.plan.unrestricted c.scope.proc)
+def universal := c.isolation.toOption.any (·.plan.unrestricted c.scope.proc)
 
-theorem any_input (h : c.unrestricted) : c.Separated xs := by
-  cases case_ : c.isolation <;> simp only [unrestricted,case_,Except.toOption,Option.any] at h
+theorem inputs (h : c.universal) : c.Admissible xs := by
+  cases case_ : c.isolation <;> simp only [universal,case_,Except.toOption,Option.any] at h
   · contradiction
   exact ⟨_,Interference.Plan.any_memory h⟩
 
-theorem solo (law : c.Separated xs) : outside p := law.choose.solo
+def Separated (xs : Actuals) := outside p = true ∧ c.Admissible xs
+def unrestricted := outside p && c.universal
 
-variable (fit : aligned c.proc xs) (service : Supplies p c.names d poll) (law : c.Separated xs)
+theorem any_input (h : c.unrestricted) : c.Separated xs :=
+  (Bool.and_eq_true_iff.mp h).imp_right (c.inputs ·)
+
+theorem solo (law : c.Separated xs) : outside p := law.1
+
+def Coherent (xs : Actuals) (poll : Poller σ) := Arranged p poll ∧ c.Admissible xs
+
+theorem outer (law : c.Separated xs) : c.Coherent xs poll := ⟨.inl law.1,law.2⟩
+
+theorem errors (law : c.Coherent xs poll) : c.Separated xs ∨ NoErrors poll :=
+  law.1.errors.imp_left (fun ok => ⟨ok,law.2⟩)
+
+theorem single_service (input : c.Admissible xs) (one : WordService.alone p) (g : WordService.Generator σ) :
+    c.Coherent xs (WordService.build frames g) := ⟨WordService.lone one g,input⟩
+
+variable (fit : aligned c.proc xs) (service : Supplies p c.names d poll) (law : c.Coherent xs poll)
 include c fit service law
 
 private theorem base (seen_ : (c.session d cfg policy xs m host).Seen t s) :
     Independent (Interference.advance p cfg policy) s.1.memory (job t) := by
   have known := c.visits fit service.replies seen_
   have act := (Interference.known known).2
-  obtain ⟨⟨own,_,plan⟩,input⟩ := law
+  obtain ⟨profile,⟨_,plan⟩,input⟩ := law
   cases plan with
   | shared all =>
     apply Interference.pairs
@@ -66,17 +77,27 @@ private theorem base (seen_ : (c.session d cfg policy xs m host).Seen t s) :
   | independent _ jobs =>
     exact Interference.gates.independent jobs known (fun h => by cases h)
   | partitioned all jobs grants plan =>
-    have tree := c.assigned fit service own all grants plan input seen_
+    have tree := c.assigned fit service profile.effects all grants plan input seen_
     exact Interference.gates.independent jobs known fun _ => tree.compatible fun a v => Hosted.has_rights grants (act a v).1
 
-theorem consistent : Consistent (c.session d cfg policy xs m h) poll where
+theorem orders : (c.session d cfg policy xs m h).AllOrders := by
+  rcases law.1.errors with h | strong
+  · exact c.all fit service h
+  intro t s bits i _ _ past _ j
+  exact (past.ready (c.available fit service.replies (strong.accepts service.linked))).now j bits
+
+theorem coordinated : Consistent (c.session d cfg policy xs m h) poll where
   toTracks := c.coupled fit service
   clean := by rintro _ ⟨_,_,_,seen_,rfl⟩; exact (c.safe fit service.replies seen_).1
   independent := by
     rintro _ ⟨_,_,_,seen_,rfl⟩
     have known := c.visits fit service.replies seen_
     have basic := c.base fit service law seen_
-    exact stable (c.solo law) known (Dynamic.independent law.choose.one known basic)
+    exact law.1.stable_ known (Dynamic.independent law.2.choose.one known basic)
+
+omit law in
+theorem consistent (apart : c.Separated xs) : Consistent (c.session d cfg policy xs m h) poll :=
+  c.coordinated fit service (c.outer apart)
 
 end Workers
 
