@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration
+import ViveProofs.CoreSyntax.Policy.Transport.Arguments.Stages
 import ViveProofs.CoreSyntax.Call.Binding
 
 /-! Resolve the requested name, binding and types before selecting
@@ -67,10 +67,15 @@ structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodTable)
   named : Named d ln inv.target key spelled
   lookup : scope.resolve d.origin key = .ok decl
   bound : inv.binding.bind key (ValueInputs.bindings d) decl.args.length = .ok inputs
-  typed : ∃ frame args, callTypes decl frame spelled args methods = .ok inferred
+  wiring : Arguments.Wired p.records d ln methods decl inputs spelled inferred
   arity : actuals.length = inputs.length
   selected : callTarget p methods decl inferred = .ok (target,types)
   issued : ∃ frame, resolveCall p methods frame decl inferred actuals = .ok (operation target types actuals)
+
+theorem Choice.typed (c : Choice p scope methods d ln inv) :
+    ∃ frame args, callTypes c.decl frame c.spelled args methods = .ok c.inferred := by
+  obtain ⟨_,_,_,_,_,h⟩ := c.wiring
+  exact ⟨_,_,h⟩
 
 def Choice.op (c : Choice p scope methods d ln inv) := operation c.target c.types c.actuals
 
