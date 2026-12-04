@@ -7,6 +7,7 @@ import ViveProofs.Libraries.Authored.LinkedOwned
 import ViveProofs.Libraries.Authored.LinkedRemoval
 import ViveProofs.Libraries.Authored.LinkedSequence
 import ViveProofs.Libraries.Authored.LinkedExtract
+import ViveProofs.Libraries.Authored.LinkedTransfer
 
 /-!
 # Authored Core library contracts
@@ -176,6 +177,16 @@ untouched suffix, while the history records each removed item in
 order. `complete` identifies the final surviving sequence.
 `suspended` allows early recovery with an edited current item
 through `list_visit_close` and `list_cursor_close`.
+
+For transfers between lists, `Linked.division` checks
+`list_append` and `list_split_off`. `Append.concatenates` gives
+both surviving sequences on either exit, and `Split.parts`
+identifies the prefix and suffix on success. The selected helpers
+reserve capacity before moving items. Their instruction budgets
+are linear in the shorter input or partition. After a successful
+split, `Division.roundTrip` proves that appending the two pieces
+under the same policy succeeds and restores the original sequence
+with a empty donor and the same allocation ledger.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
