@@ -195,6 +195,29 @@ run_cmd
   if (Native.ViewC.Group.readGroup loop.graph "row_pair" loop.header.wrapper.target exit).isOk then
     throwError "accepted a premature return at a loop continuation"
 
+  -- The selected bit goes to the byte allocation and then moves
+  -- into the output slot. Changing that bit affects both results.
+  let classify ← IO.ofExcept (Vive.Compiler.fromSource "proc classify in dst:mutbytes result?:word ok = result err =
+  locals tag:word octet:word
+  bytes.load octet dst 0 ?
+  lt octet 128 -> low high
+low:
+  set tag 7
+  jump finish
+high:
+  set tag 135
+finish:
+  bytes.store dst 0 tag ?
+  move tag result
+  return ok
+end")
+  for mode in [false,true] do
+    let e ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) classify "classify")
+    let masks := e.product.unit.definitions.map (·.replace "& UINT64_C(128)" "& UINT64_C(64)")
+    let changed := {e.product.unit with definitions := masks}
+    if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
+      throwError "accepted the wrong bit in the byte classification"
+
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
   let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"

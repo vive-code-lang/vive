@@ -27,6 +27,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     mixed word and byte workers. It supports scalar arithmetic,
     branches, length reads, guarded or proven in-bounds fields in all
     11 byte layouts, whole operands and scoped windows.
+    A single masked assignment can implement two literal arms of a
+    comparison. The optimizer replays the chosen arm to its join,
+    and the word proof evaluates the parsed C mask. A [word move](Views/Group/Scalars.lean)
+    transfers the source value and vacates its logical slot.
     [Demand validation](../Optimization/BitDemand.lean) checks each shortened
     read against the bits observed across both local and call exits.
     The call parser interprets
