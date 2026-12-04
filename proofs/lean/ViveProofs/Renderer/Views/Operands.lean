@@ -53,11 +53,21 @@ theorem condition (v : Renderer.Test get e b) : C.Views.test get e = some b := b
 
 theorem asWord (v : WordVal get e x) : ByteAccess.Parsing.Word get e x := ⟨.u64,v,(word_range x).2⟩
 
+theorem lookup_number {p : Place} (pos : C.Views.number? vars p = some i) (hit : readWord c i = some n) :
+    C.Views.lookup vars c (.outer p) = some (C.Views.integerCell n (C.Views.word32 vars i)) := by
+  cases p with
+  | field => simp [C.Views.number?] at pos
+  | name | deref => simp [C.Views.lookup, pos, hit]
+
+theorem lookup_word {p : Place} (pos : word? vars p = some i) (hit : readWord c i = some n) :
+    C.Views.lookup vars c (.outer p) = some (C.Views.integerCell n) := by
+  obtain ⟨slot,ty⟩ := wide pos
+  simpa [ty] using lookup_number slot hit
+
 theorem numberCell {p : Place} (pos : C.Views.number? vars p = some i) (x : readWord c i = some n) :
     Eval (C.Views.lookup vars c) (.load (.outer p)) (if C.Views.word32 vars i then .u32 else .u64) n.toNat := by
-  cases p
-  case field => simp [C.Views.number?] at pos
-  all_goals simp [Eval,Expr.eval,C.Views.lookup,pos,x]; rfl
+  rw [Eval, Expr.eval, lookup_number pos x]
+  rfl
 
 theorem cell {p : Place} (pos : word? vars p = some i) (x : readWord c i = some n) :
     WordVal (C.Views.lookup vars c) (.load (.outer p)) n := by
@@ -67,6 +77,29 @@ theorem cell {p : Place} (pos : word? vars p = some i) (x : readWord c i = some 
 theorem sizeField (found : getView vars c p = some d) :
     WordVal (C.Views.lookup vars c) (.load (.outer (.field p "len"))) d.len := by
   simp [WordVal,Eval,Expr.eval,C.Views.lookup,found]; rfl
+
+theorem test_lt (a : WordVal get left x) (b : WordVal get right y) :
+    C.Views.test get (.binary .lt left right) = some (decide (x < y)) :=
+  condition ((asWord a).lt (asWord b))
+
+theorem test_eq (a : WordVal get left x) (b : WordVal get right y) :
+    C.Views.test get (.binary .eq left right) = some (decide (x = y)) :=
+  condition ((asWord a).equal (asWord b))
+
+/-- A byte load with an optional length test reads the descriptor at the
+    current index and places the widened byte in the destination. -/
+theorem load_byte {b : C.Views.Transfer} {a : C.Views.Descriptor} {heap : C.Views.Heap} {idx : UInt64} {x : UInt8}
+    (load : b.view = src ∧ b.index = cursor ∧ b.action = .load dst ∧
+      (g = none ∨ g = some (.binary .lt cursor (.load (.outer (.field src "len"))))))
+    (source : getView vars c src = some a) (pos : WordVal (C.Views.lookup vars c) cursor idx)
+    (inside : idx < a.len) (read : a.load? heap idx = some x) (store : putWord vars c dst x.toUInt64 = some out) :
+    (C.Views.Block.byte g b).eval vars c heap = some (.running ⟨b.success,out,heap⟩) := by
+  obtain ⟨view,addr,act,guard_⟩ := load
+  have allow : C.Views.enabled (C.Views.lookup vars c) g = some true := by
+    rcases guard_ with rfl | rfl
+    · rfl
+    · exact (test_lt pos (sizeField source)).trans (by simp [inside])
+  simp [C.Views.Block.eval, C.Views.access, allow, view, addr, act, integer pos, source, read, store]
 
 theorem Storage.arg (h : Storage n m s c homes) [Named homes vars] (read : readArg s operand = .ok x) (source : ViewC.reads vars operand e) :
     WordVal (C.Views.lookup vars c) e x := by

@@ -11,44 +11,13 @@ open Vive C.Views C.Views.Lanes
 variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len : UInt64} {a : Descriptor} {heap : Heap}
 variable {k : Shape w p} {x : UInt8}
 variable (h : At k s a i end_)
-include h
-
-private theorem below : C.Views.test (lookup w.vars s) (less p) = some (decide (i < end_)) :=
-  condition ((asWord h.index).lt (asWord h.stopAt))
-
-private theorem equal : C.Views.test (lookup w.vars s) (done p) = some (decide (i = end_)) :=
-  condition ((asWord h.index).equal (asWord h.stopAt))
-
-private theorem fits : C.Views.test (lookup w.vars s) (within p) = some (decide (i < a.len)) :=
-  condition ((asWord h.index).lt (asWord (sizeField h.descriptor)))
-
-private theorem loaded (spec : loads p g b) (in_ : i < a.len) (read : a.load? heap i = some x) :
-    (Block.byte g b).eval w.vars s heap = some (.running ⟨b.success,temp k s x,heap⟩) := by
-  obtain ⟨v,idx,act,guard_⟩ := spec
-  have allow : enabled (lookup w.vars s) g = some true := by
-    rcases guard_ with rfl | rfl
-    · rfl
-    · simp [enabled,fits h,in_]
-  have index_ := integer h.index
-  simp [Block.eval,C.Views.access,allow,v,idx,act,index_,h.descriptor,read,Paint.storeSlot k.valid.2.1 h.ix]
-
-omit h
-
-private theorem sensor (hit : readWord s k.pos.last = some x.toUInt64) :
-    lookup w.vars s (.outer p.last) = some (integerCell x.toUInt64) := by
-  have raw := k.valid.2.1
-  obtain ⟨num,size⟩ := wide raw
-  generalize p.last = q at num ⊢
-  cases q with
-  | field => simp [C.Views.number?] at num
-  | name | deref => simp [lookup,num,size,hit]
 
 private theorem accepted (hit : readWord s k.pos.last = some x.toUInt64) (pass : p.trial x = some true) (yes : takes p e dir) :
     C.Views.test (lookup w.vars s) e = some dir := by
   have eq : e.eval (lookup w.vars s) = e.eval (C.Views.Lanes.ordinary p x) := by
     apply Scoped.reads_value
     intro o mem
-    rw [yes.1 _ mem,sensor hit]
+    rw [yes.1 _ mem,lookup_word k.valid.2.1 hit]
     simp [C.Views.Lanes.ordinary]
   unfold C.Views.test
   rw [eq]
@@ -89,11 +58,13 @@ theorem move (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x
     b.eval w.vars (frame k s i x status) heap = some (.running ⟨lbl,frame k s i x next,heap⟩) := by
   cases act with
   | jump => rfl
-  | below => simp [Block.eval,frame,below h,span]
+  | below => simp [Block.eval,frame,less,test_lt h.index h.stopAt,span]
   | equal =>
     have ne : i ≠ end_ := by intro e; simp [e] at span
-    simp [Block.eval,frame,equal h,ne]
-  | sample rule => rw [opened]; exact loaded h rule fit read
+    simp [Block.eval,frame,done,test_eq h.index h.stopAt,ne]
+  | sample rule =>
+    rw [opened]
+    exact load_byte rule h.descriptor h.index fit read (Paint.storeSlot k.valid.2.1 h.ix)
   | take here rule => simp [Block.eval,accepted (present h here) ok rule]
   | skip here rule => simp [Block.eval,accepted (present h here) ok rule]
   | reduce hit => exact adds (h.keep x) hit (present h (ph:=.receiving) rfl)

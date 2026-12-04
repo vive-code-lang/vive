@@ -29,6 +29,18 @@ theorem retain (hit : readWord s i = some x) : slot s i x = s := by
 theorem replace (a b : UInt64) (ok : i < s.size) : slot (slot s i a) i b = slot s i b := by
   simp [slot,Array.set!_eq_setIfInBounds,Array.setIfInBounds,ok]
 
+theorem replace_pair (a b x y : UInt64) (first : i < s.size) (second : j < s.size) :
+    slot (slot (slot (slot s i a) j b) i x) j y = slot (slot s i x) j y := by
+  apply Array.ext_getElem?
+  intro n
+  by_cases hj : j = n
+  · subst n
+    simp [slot, second]
+  by_cases hi : i = n
+  · subst n
+    simp [slot, hj, first]
+  · simp [slot, hi, hj]
+
 theorem storeSlot (where_ : word? vars key = some i) (ok : i < s.size) :
     putWord vars s key x = some (slot s i x) := by
   simp [putWord,(wide where_).1,(wide where_).2,ok,convert,guard,slot]

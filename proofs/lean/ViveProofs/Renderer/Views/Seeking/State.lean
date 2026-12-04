@@ -74,14 +74,7 @@ theorem At.wrote (x j) : At k (written k s x j) a j end_ key := (h.keep x).incre
 theorem At.commit (x j) : p.commit w.vars s x j = some (written k s x j) := by
   simp [Plan.commit,Paint.storeSlot k.valid.2.1 h.ix,Paint.storeSlot k.valid.1 (h.keep x).idx]
 
-theorem At.replaced (b x j t) : written k (written k s b j) x t = written k s x t := by
-  have neq : k.pos.cursor ≠ k.pos.last := k.valid.2.2.2.2.2.1
-  apply Array.ext_getElem?
-  intro n
-  by_cases h₁ : k.pos.cursor = n
-  · subst n; simp [written,temp,slot,h.idx]
-  by_cases h₂ : k.pos.last = n
-  · subst n; simp [written,temp,slot,h.ix,neq]
-  · simp [written,temp,slot,h₁,h₂]
+theorem At.replaced (b x j t) : written k (written k s b j) x t = written k s x t :=
+  Paint.replace_pair b.toUInt64 j x.toUInt64 t h.ix h.idx
 
 end ViveProofs.Renderer.Views.Seeking
