@@ -25,23 +25,23 @@ theorem encoded : execution defs cfg main (packed ∘ pick) k g .either = run de
   have eq : session defs (packed ∘ pick) g .either = driver defs pick g := by simp [session]
   simp only [execution,eq,run]
 
-abbrev Plan (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (budget : Nat)
-    (profile : Profile := .fine) := Resolved defs cfg main expected budget profile .either
+abbrev Plan (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (predicate : State → Bool) (budget : Nat)
+    (profile : Profile := .fine) := Examined defs cfg main (profile.observing defs predicate .either) budget profile.granularity .either
 
-theorem Plan.throughout (ok : Plan defs cfg main expected budget profile) (pick : Decisions) (k : Nat) :
+theorem Plan.throughout (ok : Plan defs cfg main predicate budget profile) (pick : Decisions) (k : Nat) :
     ∃ s, run defs cfg main pick k profile.granularity = some s ∧
-      Resolves defs cfg .either (profile.goal defs main expected .either) budget s := by
+      Resolves defs cfg .either (profile.observing defs predicate .either) budget s := by
   rw [←encoded]
   exact Examined.throughout ok (packed ∘ pick) k
 
-theorem Plan.protection (ok : Plan defs cfg main expected budget profile) (sep : profile.separate)
+theorem Plan.protection (ok : Plan defs cfg main predicate budget profile) (sep : profile.separate)
     (seen : run defs cfg main pick k profile.granularity = some s) (created : Bool) :
     Inventory.Separated s.2 s.1 ∧ Shield defs s created := by
   obtain ⟨_,got,proof⟩ := ok.throughout pick k
   cases Option.some.inj (got.symm.trans seen)
   exact Profile.storage sep (Profile.creation proof.invariant created).1
 
-theorem Plan.publication (ok : Plan defs cfg main expected budget) (pick : Decisions) (k : Nat) :
+theorem Plan.publication (ok : Plan defs cfg main predicate budget) (pick : Decisions) (k : Nat) :
     ∃ events s, run defs cfg main pick k = some s ∧
       Publishing.Recorded defs main.input cfg (packed ∘ pick) k events s .either := by
   rw [←encoded]

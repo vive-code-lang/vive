@@ -21,7 +21,7 @@ open Runnable (grants)
 export Vive.Compiler.Service.Launch (args memory text encode)
 
 def input (p : Checked) (q : CheckedProc) : Input (Result String) :=
-  ⟨p,Runnable.boot q (args q) (memory p),encode q⟩
+  ⟨p,Runnable.boot q (args q) (memory p),encode q,true⟩
 
 private theorem permits (r : Plan src p name) (typed : Inputs p.records r.scope.proc.decl (args r.scope.proc)) (cfg : RunOptions) :
     Permission ((input p r.scope.proc).source cfg) ∧ Safe ((input p r.scope.proc).source cfg) := by

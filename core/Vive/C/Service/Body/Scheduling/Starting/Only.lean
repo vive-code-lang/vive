@@ -19,12 +19,12 @@ open Vive.Runtime.Service (RunOptions)
   rfl
 
 private theorem forced {profile : Profile}
-    (ok : Resolves defs cfg .either (profile.goal defs main expected .either) n s) (alive : Failure.halted s = false) :
-    Resolves defs cfg true (profile.goal defs main expected) n s := by
+    (ok : Resolves defs cfg .either (profile.observing defs predicate .either) n s) (alive : Failure.halted s = false) :
+    Resolves defs cfg true (profile.observing defs predicate) n s := by
   induction ok with
   | settled safe quiet out =>
     refine .settled (Profile.creation safe true).1 (fun i => by simpa using quiet (packed (i,true))) ?_
-    change (Failure.halted _ || matching main expected _) = true at out
+    change (Failure.halted _ || predicate _) = true at out
     simpa only [alive,Bool.false_or] using out
   | work safe valid ready _ ih =>
     obtain ⟨secure,rule⟩ := Profile.creation safe true
@@ -38,8 +38,8 @@ private theorem forced {profile : Profile}
       refine ih t ⟨packed (k,true),by simpa⟩ ?_
       simpa [Failure.refused,alive] using rule _ _ _ step_
 
-theorem Plan.fixed (ok : Plan defs cfg main expected budget profile) :
-    Resolved defs cfg main expected budget profile := by
+theorem Plan.fixed (ok : Plan defs cfg main predicate budget profile) :
+    Examined defs cfg main (profile.observing defs predicate) budget profile.granularity := by
   obtain ⟨a,start,ready⟩ := ok
   exact ⟨a,start,forced ready rfl⟩
 
