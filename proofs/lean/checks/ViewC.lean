@@ -496,3 +496,18 @@ run_cmd do
   let some r := arg.route [v] v | throwError "unresolved initial word"
   unless r.slot == 0 && !r.writes do throwError "unexpected writeback into the temporary source"
   if (arg.route [v] {v with word32:=false}).isSome then throwError "accepted a temporary with the wrong formal width"
+
+run_cmd
+  let input ← Vive.Compiler.load "../../core/tests/integration/ambient_region/energy.vive"
+  let name := "seeded_energy"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let r := request false
+  let prod := (← IO.ofExcept (Authority.inspect r input p name)).product
+  let lower := (← IO.ofExcept (r.prepare p name)).lowering
+  let selected := Vive.Compiler.Rendered.Views.Arithmetic.emit false (some false) (.ok prod)
+  let _ ← IO.ofExcept (Vive.Compiler.Rendered.Views.Providers.read r p lower.graph name selected (Vive.Compiler.Optimization.choices lower) .ambient)
+  let region := fun (t : String) => (t.splitOn "_region_data(").length > 1
+  let active ← IO.ofExcept (Vive.Compiler.Rendered.Views.Arithmetic.emit true (some false) (.ok prod))
+  let inactive ← IO.ofExcept selected
+  unless active.unit.definitions.any region && !inactive.unit.definitions.any region do
+    throwError "incorrect region selection for the energy reduction"
