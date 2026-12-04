@@ -26,7 +26,8 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
   | .binding key true => introduce key ty
   | .binding key false => ensure key ty
 
-private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination) : Read Callable := do
+private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination)
+    (expected : Option String) : Read Callable := do
   if sig.typeParams.isEmpty then return sig
   let inputs ← sig.inputs.filterMapM fun f => do
     let place := (actual.lookup f.name).get!
@@ -34,7 +35,7 @@ private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destin
     return ty.map (f, ·)
   let results ← (sig.successResults.zip dest).filterMapM fun (f, d) => do
     return (← d.type?).map (f, ·)
-  liftM ((← read).calls.inferStorage sig (inputs ++ results).toArray)
+  liftM ((← read).calls.inferExpression sig (inputs ++ results).toArray expected)
 
 structure CallFrame where
   signature : Callable
@@ -54,8 +55,9 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
     cs.row[i]? = some place := by
   simp [CallFrame.row, formal, CallFrame.slot, found]
 
-private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List Destination)) : Read CallFrame := do
-  let callee ← instanceFor sig inputs (outs.getD [])
+private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
+    (expected : Option String) : Read CallFrame := do
+  let callee ← instanceFor sig inputs (outs.getD []) expected
   let calls := (← read).calls
   let storage := fun (f : Source.Formal) =>
     calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word")
@@ -167,9 +169,10 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
 def Callee.symbol (callee : Callee) (ctx : Context) :=
   (ctx.localCalls[callee.target.text]?).elim callee.target.text (·.target)
 
-def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination)) : Read (List String) := do
+def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String := none) : Read (List String) := do
   let supplied ← callee.evaluate given
-  let frame ← prepare callee.signature supplied.val.row dest
+  let frame ← prepare callee.signature supplied.val.row dest expected
   let span ← frame.invoke callee.target
   let results ← frame.accepted callee.target.toSite
   unless results.names = callee.signature.successResults.map (·.name) ∧
@@ -182,7 +185,7 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
 /-- Each successful call binding records the original callee token,
     the symbol selected in its scope, the supplied arguments (including
     the receiver) and the exact expansion of positional forwarding. -/
-theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest).run ctx).run start = .ok (value,done)) :
+theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expected).run ctx).run start = .ok (value,done)) :
     ∃ site ∈ done.program.calls.toList, site.target = callee.written ∧ site.symbol = callee.symbol ctx ∧
       site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧

@@ -76,8 +76,15 @@ fn length(edit data:mutbytes) -> n:word
 fn caller(edit data:mutbytes)
   change(edit data[0,1])?
 '''
+    ambiguous = """record T repr C n:word derive copy forget
+fn borrow<R>(data:bytes) -> rows:view<R>@data
+  view.open rows data 0 1 ?
+fn count<T>(rows:view<T>) -> n:word = rows.len
+fn run(data:bytes) -> n:word = count(borrow(data)?)?
+"""
     probe = root / 'loans.vive'
     for text, accepted in ((fields, True), (escape, True), (window, True),
+                           (ambiguous, False), (ambiguous.replace("count(borrow", "count<T>(borrow"), True),
                            (window.replace('edit data[', 'data['), False),
                            (window.replace('0,1', '0..1'), False),
                            (fields.replace('row.y', 'row.x'), False),

@@ -29,6 +29,17 @@ structure Callables where
   parameters : List String := []
   deriving Inhabited
 
+partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
+  if params.isEmpty then return false
+  let .ok (name,args) := Core.typeApplication ty | return false
+  return params.contains name || args.any (needsTypeArgument params)
+
+/-- A parameter from the enclosing call can constrain a produced value
+    only when its type is known in the caller's scope. -/
+def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
+  if c.typeParams.isEmpty then f.type
+  else f.type.filter fun ty => !needsTypeArgument c.typeParams (ty.splitOn "@").head!
+
 namespace Callables
 
 def withAlias (s : Callables) (d : Source.Declaration) : Callables :=
@@ -56,6 +67,21 @@ def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal
   if matched.typeParams.isEmpty then return matched
   let some scope := s.aliasScope | return matched
   c.inferStorage evidence s.associated (← scope.get) s.parameters
+
+def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String))
+    (expected : Option String) : Except String Callable := do
+  -- A nested call has no destination yet. Supply the consuming parameter's
+  -- type as the last piece of evidence without creating a temporary.
+  let mut evidence := evidence
+  if let some ty := expected then
+    if let [f] := c.successResults then evidence := evidence.push (f,ty)
+  let resolved ← s.inferStorage c evidence
+  unless resolved.typeParams.isEmpty do
+    for f in resolved.frame.formals do
+      let ty := (f.type <|> resolved.frame.resultType f.name).getD "word"
+      if !f.live && needsTypeArgument resolved.typeParams (ty.splitOn "@").head! then
+        throw s!"cannot infer the type of '{f.name}'. Declare the result type or supply type arguments"
+  return resolved
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}

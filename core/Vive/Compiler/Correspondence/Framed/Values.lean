@@ -49,7 +49,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst
-  match ← callee.bind args (dst.map (fun n => [.place n])) with
+  match ← callee.bind args (dst.map (fun n => [.place n])) expected with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
