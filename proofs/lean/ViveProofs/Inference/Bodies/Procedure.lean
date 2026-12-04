@@ -51,33 +51,6 @@ theorem captureContract {t : Token} (ctx : Context allowed q) (found : q.signatu
   have p := congrArg (fun w => w.procedures t.text) same
   exact Option.some.inj ((lookup_contract found _).symm.trans (p.trans (lookup_contract found _)))
 
-theorem invokes {t : Token} {f : Signature} (ctx : Context allowed q) (found : q.signatures[t.text]? = some f)
-    (plain : ∀ slot ∈ f.params, Copyable q slot.2.1)
-    (recur : ∀ a ∈ args, InContext a (typing a) (basis allowed)) :
-    Defines variableRead q (world q) (typing (.call t args) q.path) (invoke t args f q) := by
-  by_cases eq : args.size = f.params.size
-  · rw [sized eq]
-    obtain ⟨bound,params⟩ := ctx.allocated _ _ found
-    have safe : Inputs q f.params.toList :=
-      fun slot h => ⟨params _ (Array.mem_toList.mp h),plain _ (Array.mem_toList.mp h)⟩
-    let first : Rule (World × Contract) Unit := fun g _ ds => Args q.path g.1 args.toList g.2.inputs ds
-    have old : Defines (ignored Calls.Roots) q (contractAt q f) first (Traversal.foldPairsM (actual t) {} args f.params q) :=
-      (arguments args f.params eq ctx safe recur).congr fun _ _ _ => Iff.rfl
-    let pick := fun g : (World × Contract) × Unit => g.1.2.result
-    have all := Defines.bind (next := fun _ => mark t f.result) (after := Rule.value pick) (captureContract ctx found)
-      old (fun _ _ _ h => mark_defines t h.state.ready (Nat.lt_of_lt_of_le bound h.state.size) (fun _ => rfl))
-    refine all.congr ?_
-    intro σ v ds
-    unfold typing
-    rw [procedure_iff (lookup_contract found σ)]
-    simp [Rule.then,first,Rule.value,pick,contractAt,and_assoc]
-    exact and_comm
-  obtain ⟨msg,z,err⟩ := mismatched (t := t) eq q
-  rw [err]
-  intro σ v ds _ typed
-  have h := (procedure_iff (lookup_contract found σ)).mp typed
-  exact eq (by simpa [contract] using h.2.length)
-
 theorem invocation (start : Ready q) (head : Calls.Named (scope q) t (.procedure f)) (hint : Option Var) :
     ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧ z = {q with store := z.store} ∧
       expressionCore (.call t args) hint q = invoke t args f z := by
@@ -98,15 +71,65 @@ theorem invocation (start : Ready q) (head : Calls.Named (scope q) t (.procedure
     simp only [eq,choose ty ordinary]
     rfl
 
-theorem procedure_core (ctx : Context allowed q) (available : allowed t) (expected : Option Var)
-    (recur : ∀ a ∈ args, InContext a (typing a) (basis allowed)) :
-    Defines variableRead q (world q) (typing (.call t args) q.path) (expressionCore (.call t args) expected q) := by
-  obtain ⟨f,target,params⟩ := ctx.calls t available
-  obtain ⟨z,step,preserve,_,run⟩ := invocation (args := args) ctx.ready target expected
+/-- A matching ground signature determines the call’s result type
+    and the expected type of each actual argument. -/
+def CallRules.Resolves (r : CallRules allowed) (t : Token) :=
+  ∀ {path w es f u ds}, w.procedures t.text = some f →
+    (r.term (.call t es) path w u ds ↔ u = f.result ∧ r.actuals path w es.toList f.inputs ds)
+
+namespace CallRules
+
+variable (rules : CallRules allowed)
+
+theorem invokes {t : Token} {f : Signature} (resolve : rules.Resolves t)
+    (ctx : rules.supports q) (found : q.signatures[t.text]? = some f)
+    (plain : ∀ slot ∈ f.params, Copyable q slot.2.1)
+    (recur : ∀ a ∈ args, InContext a (rules.term a) rules.basis) :
+    Defines variableRead q (world q) (rules.term (.call t args) q.path) (invoke t args f q) := by
+  by_cases eq : args.size = f.params.size
+  · rw [sized eq]
+    obtain ⟨bound,params⟩ := (rules.basic ctx).allocated _ _ found
+    have safe : Inputs q f.params.toList :=
+      fun slot h => ⟨params _ (Array.mem_toList.mp h),plain _ (Array.mem_toList.mp h)⟩
+    let first : Rule (World × Contract) Unit := fun g _ ds => rules.actuals q.path g.1 args.toList g.2.inputs ds
+    have old : Defines (ignored Calls.Roots) q (contractAt q f) first (Traversal.foldPairsM (actual t) {} args f.params q) :=
+      (rules.arguments args f.params eq ctx safe recur).congr fun _ _ _ => Iff.rfl
+    let pick := fun g : (World × Contract) × Unit => g.1.2.result
+    have all := Defines.bind (next := fun _ => mark t f.result) (after := Rule.value pick) (captureContract (rules.basic ctx) found)
+      old (fun _ _ _ h => mark_defines t h.state.ready (Nat.lt_of_lt_of_le bound h.state.size) (fun _ => rfl))
+    refine all.congr ?_
+    intro σ v ds
+    rw [resolve (lookup_contract found σ)]
+    simp [Rule.then,first,Rule.value,pick,contractAt,and_assoc]
+    exact and_comm
+  obtain ⟨msg,z,err⟩ := mismatched (t := t) eq q
+  rw [err]
+  intro σ v ds _ typed
+  have h := (resolve (lookup_contract found σ)).mp typed
+  exact eq (by simpa [contract] using rules.length h.2)
+
+theorem procedure_core (resolve : rules.Resolves t) (ctx : rules.supports q) (available : allowed t) (expected : Option Var)
+    (recur : ∀ a ∈ args, InContext a (rules.term a) rules.basis) :
+    Defines variableRead q (world q) (rules.term (.call t args) q.path) (expressionCore (.call t args) expected q) := by
+  obtain ⟨f,target,params⟩ := (rules.basic ctx).calls t available
+  obtain ⟨z,step,preserve,_,run⟩ := invocation (args := args) (rules.basic ctx).ready target expected
   have found : z.signatures[t.text]? = some f := by rw [step.same.signatures]; exact target.2.2
-  have done := invokes (ctx.after step) found (fun x hit => (params x hit).after step) recur
+  have done := rules.invokes resolve (rules.after ctx step) found (fun x hit => (params x hit).after step) recur
   rw [same_world step.same,step.same.path] at done
   rw [run]
   exact done.enter step preserve
+
+end CallRules
+
+theorem invokes {t : Token} {f : Signature} (ctx : Context allowed q) (found : q.signatures[t.text]? = some f)
+    (plain : ∀ slot ∈ f.params, Copyable q slot.2.1)
+    (recur : ∀ a ∈ args, InContext a (typing a) (basis allowed)) :
+    Defines variableRead q (world q) (typing (.call t args) q.path) (invoke t args f q) :=
+  (callRules allowed).invokes (fun h => procedure_iff h) ctx found plain recur
+
+theorem procedure_core (ctx : Context allowed q) (available : allowed t) (expected : Option Var)
+    (recur : ∀ a ∈ args, InContext a (typing a) (basis allowed)) :
+    Defines variableRead q (world q) (typing (.call t args) q.path) (expressionCore (.call t args) expected q) :=
+  (callRules allowed).procedure_core (fun h => procedure_iff h) ctx available expected recur
 
 end ViveProofs.Inference.Bodies
