@@ -44,27 +44,27 @@ def init := project (model "Init.Request.spec" "Creates an empty ring at the lea
   (packed [none,some 0] 1) Init.Request.spec Init.cases_
 def reserve (q : Reserve.Operation) (mode : String) : Rule :=
   ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account,
-    _,q.spec true,fun p proc => Reserve.worker? p proc q⟩
+    _,.counted,q.spec true,fun p proc => Reserve.worker? p proc q⟩
 def read (q : Read.Query) (result : String) (layout : Layout) :=
   project (model "Read.Query.spec" result (if q=.get then bad else always) (if q=.release then dispose else readOnly))
     layout q.spec (fun p => Read.cases_ p q)
 def endpoint (s : Side) : Rule :=
   ⟨model "Endpoint.observed" ("Returns a loan of the "++s.name++" word") exhausted readOnly,
-    _,Endpoint.observed s,fun p => (Endpoint.paths p s).certify?⟩
+    _,.counted,Endpoint.observed s,fun p => (Endpoint.paths p s).certify?⟩
 def isEmpty : Rule :=
   ⟨model "Endpoint.isEmpty" "Returns 1 iff the ring is empty" always readOnly,
-    _,Endpoint.isEmpty,fun p => (Endpoint.emptyPaths p).certify?⟩
+    _,.counted,Endpoint.isEmpty,fun p => (Endpoint.emptyPaths p).certify?⟩
 def runs : Rule :=
   ⟨model "Runs.spec" "Returns two disjoint contiguous runs whose concatenation is the logical sequence" always readOnly,
-    _,Runs.spec,fun p => (Runs.Open.paths p).certify?⟩
+    _,.counted,Runs.spec,fun p => (Runs.Open.paths p).certify?⟩
 private def piece := "A contiguous window of a valid word ring"
 def runLen : Rule :=
   ⟨model "Runs.Input.length" "Returns the length of the run" always readOnly (input:=piece),
-    _,Runs.Input.length,fun p => (Runs.Read.lengths p).certify?⟩
+    _,.counted,Runs.Input.length,fun p => (Runs.Read.lengths p).certify?⟩
 def runGet : Rule :=
   ⟨model "Runs.Input.get" "Returns a loan of the indexed logical item of the run"
     "Refuses an out-of-range index within the run" readOnly (input:=piece),
-    _,Runs.Input.get,fun p => (Runs.Read.paths p).certify?⟩
+    _,.counted,Runs.Input.get,fun p => (Runs.Read.paths p).certify?⟩
 
 def push (q : Insert.Operation) (n : Nat) (where_ : String) :=
   project (model "Insert.Operation.spec" ("Inserts the supplied word "++where_) (alloc++" or an invalid insertion point")
@@ -73,7 +73,7 @@ def push (q : Insert.Operation) (n : Nat) (where_ : String) :=
 def pop (q : Pop.Operation) : Rule :=
   ⟨model "Pop.Operation.spec" ("Removes and returns the "++q.side.name++" item") exhausted local_
     (input:=if q.kind=.deque then ring else "An iterator owning a valid word ring"),
-    _,q.spec true,fun p proc => Pop.raw? p proc q⟩
+    _,.counted,q.spec true,fun p proc => Pop.raw? p proc q⟩
 def remove := project (model "Remove.spec" "Removes and returns the indexed item, preserving the order of the others"
   bad local_ cost) (scalar 2 true) Remove.spec Remove.cases_
 def swap (q : Swap.Operation) (success : String) :=
@@ -88,14 +88,14 @@ def contiguous := project (model "Contiguous.spec" "Moves the complete sequence 
 def resize (k : Resize.Kind) (success : String) : Rule :=
   ⟨model "Resize.Kind.raw" success (if k=.cut then always else alloc)
     "Preserves the owner's prefix and scalar inputs. Tracks exact allocation effects" "items inserted or removed",
-    _,k.raw,fun p proc => Resize.raw? p proc k⟩
+    _,.counted,k.raw,fun p proc => Resize.raw? p proc k⟩
 def clear := project (model "Resize.Operation.spec" "Removes all items and resets the head" always local_ "input length")
   (scalar 1) Resize.Operation.clear.spec (fun p => Resize.Public.paths p .clear)
 
 def acquire (q : Acquire.Operation) : Rule :=
   ⟨model "Acquire.Operation.spec" (if q=.iter then "Borrows the whole sequence" else "Borrows the requested half-open interval")
     (if q=.iter then always else "Refuses reversed or out-of-range endpoints") readOnly,
-    _,q.spec true,fun p proc => (Acquire.provider? p proc q).map (fun c => c.worker)⟩
+    _,.counted,q.spec true,fun p proc => (Acquire.provider? p proc q).map (fun c => c.worker)⟩
 def iter (q : Iter.Operation) (success : String) :=
   project (model "Iter.Operation.spec" success (if q=.len then always else exhausted)
     "Retains the underlying ring and memory, returning the precise remaining window"
@@ -117,15 +117,15 @@ def drainLen := project (model "Drain.length" "Returns the number of remaining s
   (scalar 1 true) Drain.length Drain.Read.lenPaths
 def drainNext (s : Side) : Rule :=
   ⟨model "Drain.advanceRaw" ("Returns the "++s.name++" selected word, advancing that endpoint") exhausted local_ (input:=cursor),
-    _,Drain.advanceRaw s,fun p proc => Drain.Read.next? p proc s true⟩
+    _,.counted,Drain.advanceRaw s,fun p proc => Drain.Read.next? p proc s true⟩
 def finish : Rule :=
   ⟨model "Drain.Close.spec" "Closes the gap and returns the ring with the entire selected interval removed"
     "Refuses a drain with live items, retaining the drain" "Transfers custody of the ring. Preserves capacity and memory" cost cursor,
-    _,Drain.Close.spec,Drain.Close.raw?⟩
+    _,.counted,Drain.Close.spec,Drain.Close.raw?⟩
 def closeAll : Rule :=
   ⟨model "Drain.Dispose.closeAll" "Disposes every unread selected item and returns the survivor ring"
     always "Transfers the ring with its original capacity and preserves memory"
-    "remaining items and shorter side of the gap" cursor,_,Drain.Dispose.closeAll,Drain.Dispose.closeAll?⟩
+    "remaining items and shorter side of the gap" cursor,_,.counted,Drain.Dispose.closeAll,Drain.Dispose.closeAll?⟩
 def discard := project (model "Drain.discard" "Consumes remaining items, closes the gap and drops the ring" always dispose
   "remaining items and shorter side of the gap" cursor) (scalar 1) Drain.discard Drain.Dispose.releasePaths
 
