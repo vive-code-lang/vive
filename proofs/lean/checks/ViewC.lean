@@ -612,6 +612,8 @@ run_cmd
     Vive.Compiler.Rendered.Views.Region.read r p lower.graph name (.ok {active with unit})
       (Vive.Compiler.Optimization.choices lower)
   discard <| IO.ofExcept (public_ active.unit)
+  let hot ← IO.ofExcept (Vive.Compiler.Rendered.Views.Arithmetic.emit true (some true) (.ok prod))
+  discard <| IO.ofExcept (public_ hot.unit)
   let ordinary := active.unit.definitions.map (·.replace "s9 + UINT64_C(1)" "s9 + UINT64_C(2)")
   if (public_ {active.unit with definitions:=ordinary}).isOk then
     throwError "accepted a skipped sample in the fallback after shape refusal"

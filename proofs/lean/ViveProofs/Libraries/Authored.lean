@@ -336,6 +336,16 @@ concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
 
+    `Catalog.Numbers` binds the numerical IEEE order, binary16 and
+    bfloat16 conversion laws to the complete public slots of each
+    selected worker. `Numbers.kept` checks the input projections through
+    nested calls. `Numbers.Unsigned.build` additionally proves the
+    result slot stays vacant on a refused floating conversion.
+    `Numbers.Rows.Windows.output_map` states the exact bfloat16 conversion
+    of each original little-endian input field and confines all writes to the
+    destination. The selected loops check both lengths before the first
+    write, and the imported wrappers have the same contract.
+
     `Joining.Family.session` proves that the concat and join roles lend
     the original sequence in row order. A separator occurs between
     every adjacent pair, including empty rows. Arbitrary prefixes can
