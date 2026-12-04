@@ -241,6 +241,14 @@ width change in `fp.convert`, and all three inputs to `fp.fma`.
 `Floating.syntax_iff` derives its complete C0 production from this
 meaning and valid register names.
 
+`StorageOp.Storage.resolve_iff`, `WordOp.resolve_iff` and
+`Key.resolve_iff` specify the three delegated readers for every
+input list. Each select records its condition and both alternatives.
+Borrowed comparison requires the order property, and owned comparison
+requires the key property. `Key.checked_iff` places these results in
+the production dispatcher for all delegated names. `Key.syntax_iff`
+adds a complete C0 derivation under valid register and field names.
+
 `StorageOp.Buffer.resolve_iff` characterizes the 16 direct buffer
 instructions with their exact typed slots, word operands and IR
 constructors. `checked_iff` connects every `buffer.` opcode to the
