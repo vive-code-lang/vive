@@ -13,7 +13,7 @@ private def leaf (p : Program) (r : Registry) (ty : String) : Act → Option Pla
   | .drop _ _ name => r.plan ty name
   | .descend e => do
     let stage ← p.loops[e.target]?
-    guard (ty = stage.mode.kind.cType)
+    guard (ty = stage.mode.cType)
     return .link (p.loops.length + e.pc)
 
 private def groups (depth : Nat) : List Clause → Option (List (Selector × List Clause))
@@ -65,16 +65,27 @@ private def instructions (p : Program) (r : Registry) (base : String) : Nat → 
       if part.place = (base,path) then return ← leaf p r name part
     let down := instructions p r base fuel
     match ← r.types.lookup name with
+    | .cell _ => none
     | .product fields => lifted down (memberAt fields 0) path xs
+    | .nullable fields =>
+      let [.nullable elem key tag calls] := xs | none
+      guard (elem = base ∧ key.take path.length = path)
+      let active ← lifted down (memberAt fields 0) path (calls.map Clause.plain)
+      return .nullable (key.drop path.length) tag active
     | .tagged _ arms => tagged down base arms path xs
     | .array n elem => lifted down (indexAt n elem) path xs
 
+private def layout (s : Loop) (r : Registry) :=
+  if let .cell name routes := s.mode then decide (r.types.lookup name = some (Layout.cell routes)) else true
+
 private def compileLoop (p : Program) (r : Registry) (s : Loop) : Option Stage := do
+  guard (layout s r)
   let id := (← s.parts.head?).place.1
   return ⟨s,id,← instructions p r id (r.types.length+1) id [] s.actions⟩
 
 private theorem isLoop (h : compileLoop p r lp = some entry) : entry.loop = lp := by
   unfold compileLoop at h
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
   obtain ⟨_,_,ok⟩ := Option.bind_eq_some.mp h
   obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp ok
   rw [←Option.some.inj eq]

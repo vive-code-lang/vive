@@ -44,6 +44,13 @@ def Kind.finish : Kind → String
   | .slots => "vv_slots_free(p);"
   | .compact => "vv_buffer_free(&p->storage);"
 
+def cellFree (ptr : String) := "vv_buffer_free(&(vv_buffer){" ++ ptr ++ ",1,1});"
+
+def cell (ts : Tokens) : Option (Option Call × Tokens) := do
+  if let some tail := consume (cellFree "p->data") ts then return (none,tail)
+  let (call,ts) ← invocation "(*p)" "0" ts
+  return (some call,← consume (cellFree "p->data") ts)
+
 def storage (ts : Tokens) : Option (Kind × Option Call × Tokens) :=
   let checked := fun (k : Kind) (parse : Tokens → Option (Call × Tokens)) => do
     let (visit,rest) ← parse ts

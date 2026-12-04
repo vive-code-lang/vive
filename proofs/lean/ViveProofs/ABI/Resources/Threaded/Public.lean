@@ -51,10 +51,10 @@ theorem File.walker :
 
 theorem File.restoration (site : Site) (call_ : site ∈ f.image.program.sites)
     (g : Geometry) (stack : Parents) (caller : Resident) (input : Storage)
-    (saved : stack frame = some (caller.pick index)) :
+    (usable : caller.mode.position index = index) (saved : stack frame = some (caller.pick index)) :
     ∃ child, f.image.program.loops[site.target]? = some child ∧
       Vive.C.Resources.Threaded.visit g child stack frame base index site input = some ⟨frame,base,index,site.pc⟩ :=
-  f.image.returned site call_ g stack caller input saved
+  f.image.returned site call_ g stack caller input usable saved
 
 theorem File.steps (frame : Frame) (rt : Header.Checked header) (rep : f.Holds n x value) :
     Threaded.steps (req.emit f.source root) header frame f.targets n x = some (x.cleared,x.trace) := by

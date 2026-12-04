@@ -35,18 +35,19 @@ theorem Resident.finished (r : Resident) (s : Storage) :
 def visit (g : Geometry) (stage : Loop) (parents : Address → Option Resident)
     (parent base : Address) (index : Nat) (site : Site) (payload : Storage) :=
   let child := member g base site.elem index site.path
-  let entered := Resident.enter stage.mode payload (some parent) site.ticket
-  let left := (entered.pick 0).leave child
+  let entered := Resident.enter g stage.mode payload (some parent) site.ticket
+  let left := (entered.pick 0).leave g child
   resume g parents stage.dispatch site left
 
 theorem Image.returned (artifact : Image texts name) (e : Site) (edge : e ∈ artifact.program.sites)
     (g : Geometry) (parents : Address → Option Resident) (saved : Resident) (s : Storage)
-    (previous : parents parent = some (saved.pick index)) :
+    (usable : saved.mode.position index = index) (previous : parents parent = some (saved.pick index)) :
     ∃ stage, artifact.program.loops[e.target]? = some stage ∧
       visit g stage parents parent base index e s = some ⟨parent,base,index,e.pc⟩ := by
   obtain ⟨child,target,route⟩ := Program.destination artifact.routes edge
   refine ⟨child,target,?_⟩
-  simp only [visit,Resident.back]
-  exact resume_site g parents e child.dispatch saved route previous
+  have ok := child.allowed (Program.safe artifact.routes (List.mem_of_getElem? target)) route
+  simp only [visit,Resident.back _ _ _ _ _ _ _ ok]
+  exact resume_site g parents e child.dispatch saved route usable previous
 
 end Vive.C.Resources.Threaded

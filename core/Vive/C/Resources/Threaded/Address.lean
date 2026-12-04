@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Path
+import Vive.C.Resources.Threaded.Packing
 
 /-! Member addresses retain the containing allocation and an offset in
 bytes. Geometry gives the target's element size and field offsets. -/
@@ -15,6 +16,9 @@ def Address.start (ptr : Option Nat) := Address.mk ptr 0
 structure Geometry where
   size : String → Nat
   offset : String → Path → Nat
+  encoded : Address → Aligned
+
+def Geometry.word (g : Geometry) (x : Option Address) := x.elim Aligned.zero g.encoded
 
 def Geometry.distance (g : Geometry) (elem : String) (path : Path) :=
   if path.isEmpty then 0 else g.offset elem path
