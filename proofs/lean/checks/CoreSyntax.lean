@@ -94,7 +94,12 @@ run_cmd
   let verbs := CoreSyntax.SystemOp.families.flatMap CoreSyntax.SystemOp.Family.verbs
   let mut procedures := 0
   let mut system := 0
-  for m in [split,service] do
+  let mut examples := [split,service]
+  for path in ["examples/dispatch.vive","examples/dispatch-miss.vive","examples/handoff.vive","bench/native/callback.vive"] do
+    examples := (← source ("../../core/" ++ path)) :: examples
+  let tail := "proc pass in a:word ok a:word err -\n  tail finish with a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
+  discard <| IO.ofExcept (Vive.Compiler.fromSource tail)
+  for m in (← IO.ofExcept (Vive.Source.parse tail)) :: examples do
     for d in m.declarations do
       if d.procedure.isSome then
         discard <| IO.ofExcept (reference.readProcedure d)
