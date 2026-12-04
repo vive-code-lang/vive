@@ -355,7 +355,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let canBorrow := contract.argument.isEmpty || (contract.argument == "edit" && f.type.any (·.startsWith "ref<"))
   let marker := if !callee.logical || (mode == "&" && canBorrow) then mode else contract.argument
   if marker.isEmpty && mode.isEmpty then return none
-  let place := placePath arg
+  let place := placePath (match arg with | .window root .. => root | _ => arg)
   let reason ← match place with
     | some (n,_) =>
       if marker.isEmpty || marker == "&" then pure none
@@ -366,7 +366,9 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let formal := declared ++ f.name ++ f.type.elim "" (":" ++ ·)
   let hint := if marker.isEmpty then s!" Remove '{mode}' from the argument."
     else match place with
-      | some (n,fields) => if mode == marker then "" else
+      | some (n,fields) => if mode == marker then "" else if arg matches .window .. then
+          s!" Prefix the window with '{marker}'."
+        else
           let path := String.intercalate "." (n.text :: fields)
           s!" Pass '{marker} {path}'."
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."
@@ -666,6 +668,7 @@ def mayEdit : Expr → Bool
   | .unary op e => op.text == "move" || mayEdit e
   | .propagate _ e | .field e _ => mayEdit e
   | .index a _ b | .binary _ a b => mayEdit a || mayEdit b
+  | .window a _ b c => mayEdit a || mayEdit b || mayEdit c
   | _ => false
 
 /-- A plain scalar name still denotes its place. Read it now when
@@ -697,6 +700,28 @@ private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String 
       let (_,moved,_) ← transfer op item
       return ← hold e src ((src.splitOn ".").head? == (moved.splitOn ".").head?)
   hold e src (mayEdit next)
+
+/-- Preserve shared bounds for adjacent windows until an expression may
+    change their values. Core later checks the windows together. -/
+private def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
+    (later : Bool) (saved : Std.HashMap String String) : Compile (String × Std.HashMap String String) := do
+  let mut saved := saved
+  let mut bounds := #[]
+  for (e,keep) in [(first,later || mayEdit count),(count,later)] do
+    let src ← eval e
+    if mayEdit e then saved := {}
+    let mut bound := src
+    if keep && src.toNat?.isNone then
+      if let some copy := saved[src]? then bound := copy
+      else
+        bound ← Observe.read src do
+          let dst ← freshWord
+          emit e.site ["set",dst,src]
+          return dst
+        saved := saved.insert src bound
+    else bound ← Observe.read src (pure src)
+    bounds := bounds.push bound
+  return (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]",saved)
 
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
@@ -1001,8 +1026,10 @@ mutual
     let mut fresh := #[]
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
-    let mut names ← Observe.group do
+    let (names,windows) ← Observe.group do
       let mut names : Std.HashMap String String := {}
+      let mut windows : Std.HashMap String String := {}
+      let mut saved : Std.HashMap String String := {}
       let mut i := 0
       let mut edits := args.countP mayEdit
       for f in inputs do
@@ -1011,6 +1038,20 @@ mutual
         let (arg,mode) := match a with
           | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
           | _ => (a,"")
+        if let .window root site first count := arg then
+          unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
+            problem (site.token "[") "expected a byte window argument with offset and count"
+          discard <| callInputPlace? t callee f a.site arg mode
+          let place ← resolvePlace (site.token "[") root
+          captureUse place.root (callee.mode f)
+          let name := String.intercalate "." (place.root :: place.fields)
+          let (value,next) ← windowActual (word ·) name first count (edits > 0) saved
+          saved := next
+          names := names.insert f.name name
+          windows := windows.insert f.name value
+          i := i+1
+          continue
+        if mayEdit a then saved := {}
         let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg f.type none else pure none
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
@@ -1035,7 +1076,8 @@ mutual
           else if mode.isEmpty then hold arg v (edits > 0) else pure v
         names := names.insert f.name value
         i := i+1
-      return names
+      return (names,windows)
+    let mut names := names
     let callee ← inferResultStorage callee names dests
     let formals := callee.frame.formals
     let success := callee.successResults
@@ -1051,7 +1093,7 @@ mutual
         bound := bound.insert f.name n
         destinations := destinations.push n
     for f in formals do
-      if f.live then actuals := actuals.push (names.get! f.name)
+      if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
       else
         let ty := typeOf f
         let dst := bound[f.name]?
@@ -1156,24 +1198,10 @@ def callOperands : Compile (List String) := Observe.group do
     match arg with
     | .place name => actuals := actuals.push name
     | .window root first count =>
-      let mut bounds := #[]
-      for e in [first,count] do
-        let src ← word e
-        if mayEdit e then
-          saved := {}
-          edits := edits - 1
-        let mut bound := src
-        if edits > 0 && src.toNat?.isNone then
-          if let some copy := saved[src]? then bound := copy
-          else
-            bound ← Observe.read src do
-              let dst ← freshWord
-              emit e.site ["set",dst,src]
-              return dst
-            saved := saved.insert src bound
-        else bound ← Observe.read src (pure src)
-        bounds := bounds.push bound
-      actuals := actuals.push (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]")
+      edits := edits - (mayEdit first).toNat - (mayEdit count).toNat
+      let (value,next) ← windowActual (word ·) root first count (edits > 0) saved
+      saved := next
+      actuals := actuals.push value
   return actuals.toList
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
@@ -1303,7 +1331,7 @@ private def storeIndexed (t : Token) : Compile Unit := do
   -- An explicit ? on an index uses the same refusal edge as an implicit one.
   let mut lhs := Expr.name t
   repeat
-    lhs ← syntaxP (Surface.Parser.postfix lhs)
+    lhs ← syntaxP (Surface.Parser.postfix (← get).cursor.logicalFrame lhs)
     let .propagate _ inner := lhs | break
     lhs := inner
   let some path ← indexedPath? lhs | problem t "expected an indexed place"

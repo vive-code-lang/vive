@@ -41,7 +41,7 @@ theorem reference (f : Children child) : Emits Term (Reference child) := by
     obtain ⟨end_,ok⟩ := actuals f args ((ctx.step.next links.span).step.next (recording_span ..))
     exact ⟨end_,.call ok⟩
 
-private theorem selector (f : Children child) : Add Term (Selector child) := by
+private theorem selector (f : Children child) : Add Term (Selector logical child) := by
   intro _ _ _ _ h _ ctx base
   cases h with
   | stop => exact ⟨ctx,base⟩
@@ -60,7 +60,7 @@ private theorem question : Add Term Question := by
   | stop => exact ⟨ctx,base⟩
   | add => exact ⟨ctx.step,.propagate base⟩
 
-theorem suffix (f : Children child) (v : Suffix child base s e t) (ctx : Input ts s) (src : Term ts base) :
+theorem suffix (f : Children child) (v : Suffix logical child base s e t) (ctx : Input ts s) (src : Term ts base) :
     Input ts t ∧ Term ts e := by
   obtain ⟨_,_,sel,qs⟩ := v
   obtain ⟨next,ok⟩ := loop_ (selector f) sel ctx src

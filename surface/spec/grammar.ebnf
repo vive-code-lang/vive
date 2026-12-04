@@ -233,7 +233,7 @@ logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", cod
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
-               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, "]" | "?" } ;
+               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, [ ",", logical-value ], "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | ".." ;
 frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | "if", logical-value, "then", logical-value, "else", logical-value

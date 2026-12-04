@@ -51,6 +51,10 @@ def inline_arrays(dll, root):
             after[12:12+size] = bytes([7]) * size
         edit(before, (index, size), int(ok), bytes(after))
 
+    adjacent = byte_probe(dll, 'adjacent', c.c_uint64, c.c_uint64)
+    adjacent(before, (2,), 3, before[:2] + before[:1] + before[3:])
+    adjacent(before, (16,), None, before)
+
     fields = """record Row repr C x:array<u32,2> y:array<u32,2> derive copy forget
 private fn update(edit a:mutview<u32>, edit b:mutview<u32>)
   a[0] = 3
@@ -67,8 +71,15 @@ fn length(edit data:mutbytes) -> n:word
   invoke borrow data child ?
   return child.len
 """
+    window = '''private fn change(edit view:mutbytes)
+  view[0] = 9
+fn caller(edit data:mutbytes)
+  change(edit data[0,1])?
+'''
     probe = root / 'loans.vive'
-    for text, accepted in ((fields, True), (escape, True),
+    for text, accepted in ((fields, True), (escape, True), (window, True),
+                           (window.replace('edit data[', 'data['), False),
+                           (window.replace('0,1', '0..1'), False),
                            (fields.replace('row.y', 'row.x'), False),
                            (fields.replace('edit row:Row', 'row:ref<Row>'), False),
                            (fields.replace('y:array<u32', 'y:array<u16'), False),
@@ -83,7 +94,7 @@ def main():
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
-                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span', 'packet_edit')
+                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span', 'packet_edit', 'adjacent')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'

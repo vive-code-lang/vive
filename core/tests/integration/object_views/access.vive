@@ -200,7 +200,7 @@ private fn shade(edit tags:mutbytes)
 private fn mark_packet(edit packet:Packet, i n:word)
   mark(edit packet.data, edit packet.tags, i)?
   marked(packet.data, packet.tags, i)?
-  invoke shade packet.tags[0,n] ?
+  shade(edit packet.tags[0,n])?
 
 fn packet_edit(edit raw:mutbytes, i n:word) -> result:word
   let packets:mutview<Packet>
@@ -211,3 +211,16 @@ fn packet_edit(edit raw:mutbytes, i n:word) -> result:word
     return 1
   packets[0] = packet
   return 0
+
+private fn advance_cut(edit cut:word) -> count:word
+  cut = cut + 1
+  return 1
+
+private fn copy_first(before:word, left:bytes, edit right:mutbytes)
+  guard left.len == before
+  right[0] = left[0]
+
+fn adjacent(edit data:mutbytes, n:word) -> next:word
+  cut = n
+  copy_first(cut, data[0,cut], edit data[cut,advance_cut(edit cut)?])?
+  return cut

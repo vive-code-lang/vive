@@ -827,7 +827,7 @@ logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", cod
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
-               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, "]" | "?" } ;
+               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, [ ",", logical-value ], "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | ".." ;
 frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | "if", logical-value, "then", logical-value, "else", logical-value
@@ -2212,6 +2212,13 @@ The durable key-value server uses anchors to enforce two different application r
 #### Lending bytes to a call
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes`. Of these three, only a directly held exclusive buffer can lend `mutbytes`. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
+
+An indented logical call can use `scan(data[at,count])?` for a shared
+byte input or `shade(edit packet.tags[0,n])?` for an edit. The second
+coordinate is a byte count. The caller evaluates both coordinates in
+argument order before lending storage. With one index, `data[at]` still
+reads one element. Ordinary braced Source calls use `data[first..stop]`
+with an exclusive endpoint.
 
 A synchronous call can also borrow an inline scalar array of the same
 element type as `view<T>` or `mutview<T>`. The elements must admit all bit

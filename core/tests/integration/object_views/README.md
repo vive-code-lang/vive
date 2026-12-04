@@ -32,6 +32,12 @@ generated C are verified. When the worker has two build configurations,
 `renderedObjects` checks the reached object statements in both. See
 `renderedWorker` and `renderedExport` for control flow and public entry.
 
+In an indented logical call, `shade(edit packet.tags[0,n])?` lends the
+first `n` bytes of an inline byte array. A shared input takes the same
+form without `edit`, as in `scan(data[at,count])?`. Both coordinates
+are evaluated in order. All windows must fit before the callee starts.
+See [mark_packet and adjacent](access.vive).
+
 A read-only helper can accept the whole view. For example, `touch` passes
 its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
 [access.vive](access.vive). The call lends the existing bytes and element
