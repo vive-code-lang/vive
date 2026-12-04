@@ -60,10 +60,11 @@ private theorem reservation (view : View d data xs v)
     obtain ⟨x,member,rfl⟩ := List.mem_map.mp hit
     exact each x member
 
-theorem Represents.inventory (h : Represents t x v) : Destruction.Holds v (inventory x.trace) := by
+theorem RepresentsIn.inventory (h : RepresentsIn family depth t x v) : Destruction.Holds v (inventory x.trace) := by
   induction h with
+  | link _ _ ih => exact ih
   | word => exact .node _ [] rfl (by simp)
-  | @owner id xs _ =>
+  | @owner level id xs _ =>
     have leaf := Destruction.Holds.node (.owner id xs) [] rfl (by simp)
     simpa [Payload.trace,ViveProofs.ABI.Resources.inventory,Destruction.collect,
       Destruction.localInventory,Release.id,Release.capacity] using leaf
@@ -77,8 +78,15 @@ theorem Represents.inventory (h : Represents t x v) : Destruction.Holds v (inven
     simpa [head,n,Payload.trace,Payloads.ofList_traces,collect,join] using fields
   | store d data xs v view _ _ _ ih => exact reservation view ih
 
-theorem Represents.releases (h : Represents t x v) (m : Vive.Core.Reference.Memory) :
+theorem Represents.inventory (h : Represents t x v) : Destruction.Holds v (ViveProofs.ABI.Resources.inventory x.trace) :=
+  RepresentsIn.inventory h
+
+theorem RepresentsIn.releases (h : RepresentsIn family depth t x v) (m : Vive.Core.Reference.Memory) :
     Vive.Core.Reference.release v m = (ViveProofs.ABI.Resources.inventory x.trace).apply m :=
   Destruction.release_inventory h.inventory m
+
+theorem Represents.releases (h : Represents t x v) (m : Vive.Core.Reference.Memory) :
+    Vive.Core.Reference.release v m = (ViveProofs.ABI.Resources.inventory x.trace).apply m :=
+  RepresentsIn.releases h m
 
 end ViveProofs.ABI.Resources
