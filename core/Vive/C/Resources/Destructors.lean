@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Switch
-import Vive.C.Resources.Traversal
+import Vive.C.Resources.Aligned.Endpoint
 
 /-! Destructors call a named helper on a member address or
 iterate over a fixed array in descending order. Retain the raw
@@ -11,6 +11,7 @@ open Scalar (Tokens)
 open Scalar.Header (consume)
 
 inductive Action where
+  | object (op : Aligned.Endpoint)
   | cell (call : Option Call)
   | walk (name : String) (selector : Nat) (base : String)
   | field (invoke : FieldCall)
@@ -27,6 +28,7 @@ def action (ts : Tokens) : Option (Action × Tokens) := do
   if let some (path,tag,calls,rest) := nullableSwitch ts then return (.nullable path tag calls,rest)
   if let some (arms,tail) := switch_ ts then return (.cases arms,tail)
   if let some (k,call,ts) := storage ts then return (.store k call,ts)
+  if let some (op,tail) := Aligned.endpoint ts then return (.object op,tail)
   if let some rest := consume "for (size_t" ts then
     let .name i :: .symbol "=" :: .number count :: ts := rest | none
     let ts ← consume (";" ++ i ++ "-- > 0;) {") ts

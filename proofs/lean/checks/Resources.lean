@@ -1,12 +1,24 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.ABI.Resources.Threaded.Public
+import ViveProofs.ABI.Resources.Aligned.Public
 
 open Vive Core
 open ViveProofs.ABI.Resources
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let host ← IO.FS.readFile "../../core/runtime/host_owned_storage.h"
+  unless (C.Resources.Aligned.inspect? host).isSome do throwError "unrecognized aligned allocator helpers"
+  if (C.Resources.Aligned.inspect? (host.replace "VV_FREE(base);" "VV_FREE(data);")).isSome then
+    throwError "accepted release of the adjusted payload pointer"
+  let files ← Source.load "../../core/tests/integration/objects/packets.vive"
+  let profile := C.Resources.Aligned.Profile.mk .slots "vv_obj_Packet"
+  let ty := Ty.slots (.named "Packet" [])
+  let f ← IO.ofExcept (Aligned.verify profile files "reserve" ty)
+  let ds := f.product.unit.declarations.map (·.replace "_Alignof(vv_obj_Packet)" "_Alignof(vv_slots)")
+  if (Vive.Compiler.Rendered.Resources.aligned profile (C.Resources.read ds) f.entry.lowering ty).isSome then
+    throwError "accepted an inconsistent element alignment argument"
   unless (C.Resources.Header.inspect? header).isSome do throwError "unrecognized storage helpers"
   if (C.Resources.Header.inspect? (header.replace "VV_FREE(buf->data);" "VV_FREE(NULL);")).isSome then
     throwError "accepted a free helper that lost the original pointer"

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.Resources.Aligned.Certificate
 import Vive.Core.Native.Resources.Threaded.Certificate
 import Vive.Compiler.Rendered.Export
 
@@ -14,7 +15,11 @@ abbrev Law := Registry → Native.Lowering → Ty → Type
 
 abbrev ordinary : Law := fun r l => Native.Resources.Checked r l.graph.records l.layout
 abbrev recursive : Law := fun r l => Native.Resources.Threaded.Checked r l.graph.records l.layout
+abbrev objects (p : C.Resources.Aligned.Profile) : Law := fun r l => Native.Resources.Aligned.Checked p r l.graph.records l.layout
 abbrev Reader (test : Law) (r : Registry) (l : Native.Lowering) := (ty : Ty) → Option (test r l ty)
+
+def aligned (p : C.Resources.Aligned.Profile) (r : Registry) (l : Native.Lowering) : Reader (objects p) r l :=
+  Native.Resources.Aligned.check p r l.graph.records l.layout
 
 def direct (r : Registry) (l : Native.Lowering) : Reader ordinary r l := Native.Resources.check r l.graph.records l.layout
 
