@@ -51,7 +51,7 @@ theorem Seen.after (h : e.Seen t s) (act : e.step i s t bits = .ok (u,z)) : e.Se
   obtain ⟨_,before⟩ := scripted actual bits
   exact seen (e := e) (before.append (.cons act .nil))
 
-private theorem after (r : e.follows t s b ticks u z rest) (ok : e.ready t s) : e.ready u z := by
+private theorem later (r : e.follows t s b ticks u z rest) (ok : e.ready t s) : e.ready u z := by
   induction r with
   | nil => exact ok
   | cons one _ ih => exact ih (ok.next one)
@@ -61,10 +61,12 @@ structure Model (e : Session σ) : Prop where
   available : e.ready e.start e.initial
   safe : ∀ {t s}, e.Seen t s → Clean (job t) ∧ ∀ a ∈ leaves (job t), supports a
 
-theorem Model.ready (m : e.Model) (saw : e.Seen t s) : e.ready t s := by
+theorem Seen.ready (saw : e.Seen t s) (ready_ : e.ready e.start e.initial) : e.ready t s := by
   obtain ⟨_,_,run⟩ := saw
   obtain ⟨_,past⟩ := scripted run (fun _ => true)
-  exact after (e := e) past m.available
+  exact later (e := e) past ready_
+
+theorem Model.ready (m : e.Model) (saw : e.Seen t s) : e.ready t s := saw.ready m.available
 
 theorem Model.advance (m : e.Model) (seen_ : e.Seen t s) (live : phase t = .live)
     (go : e.step i s t bits = .ok (u,z)) :

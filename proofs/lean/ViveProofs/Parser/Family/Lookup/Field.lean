@@ -20,48 +20,12 @@ open Codes.Lookup (ByteField)
 private def matchColumn (fam field : String) (col : Column) :=
   col.name == fam ++ "_" ++ field && (col.encoding matches .bytes)
 
-private theorem spelled_bytes : typeName enc = "bytes" ↔ enc = .bytes := by
-  cases enc with
-  | bytes => simp [typeName]
-  | unsigned w => cases w <;> simp [typeName,CodeColumns.suffix]
-  | floating p => cases p <;> simp [typeName,CodeColumns.suffix]
-
-private theorem delimiter {xs a ys b : List Char} (l : ':' ∉ a) (r : ':' ∉ b)
-    (same : xs ++ ':' :: a = ys ++ ':' :: b) : xs = ys ∧ a = b := by
-  have unique (src ty : List Char) (no : ':' ∉ ty) :
-      ((src ++ ':' :: ty).reverse.takeWhile (· != ':')) = ty.reverse := by
-    have clean : ∀ c ∈ ty.reverse, c != ':' := fun c hit =>
-      bne_iff_ne.mpr fun eq => no (eq ▸ List.mem_reverse.mp hit)
-    rw [List.reverse_append,List.reverse_cons,List.append_assoc,List.takeWhile_append_of_pos clean]
-    simp
-  have cut := congrArg (fun cs : List Char => cs.reverse.takeWhile (· != ':')) same
-  dsimp only at cut
-  rw [unique xs a l,unique ys b r] at cut
-  have : a = b := List.reverse_inj.mp cut
-  subst b
-  exact ⟨List.append_left_inj _ |>.mp same,rfl⟩
-
 private theorem matches_iff (h : Field fam raw col) :
     matchColumn fam field col ↔ raw = field ++ ":bytes" := by
-  obtain ⟨k,split,_,key⟩ := h
-  obtain ⟨text,_,clean⟩ := (Text.splitOn_two raw ':').mp split
-  have named : col.name = fam ++ "_" ++ field ↔ k = field := by
-    rw [key]
-    change String.mk (_ ++ k.toList) = String.mk (_ ++ field.toList) ↔ _
-    cases k; cases field; simp
-  have select : matchColumn fam field col ↔ k = field ∧ typeName col.encoding = "bytes" := by
-    rw [spelled_bytes]
-    unfold matchColumn
-    rw [Bool.and_eq_true,beq_iff_eq,named]
-    cases col.encoding <;> simp
-  rw [select]
-  constructor
-  · rintro ⟨rfl,ty⟩; rw [ty] at text; exact congrArg String.mk text
-  · intro eq
-    have join : k.toList ++ ':' :: (typeName col.encoding).toList = field.toList ++ ':' :: "bytes".toList :=
-      text.symm.trans (congrArg String.toList eq)
-    obtain ⟨a,b⟩ := delimiter clean (by decide) join
-    exact ⟨congrArg String.mk a,congrArg String.mk b⟩
+  rw [← h.bytes_iff]
+  unfold matchColumn
+  rw [Bool.and_eq_true,beq_iff_eq]
+  cases col.encoding <;> simp
 
 private theorem pos_eq (h : Shape fam fs cs) :
     cs.findIdx? (matchColumn fam field) = fs.findIdx? (· == field ++ ":bytes") := by

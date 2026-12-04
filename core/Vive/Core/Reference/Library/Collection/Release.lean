@@ -37,13 +37,14 @@ private theorem released (x : Given b) (l : Located f i) (h : l.shared=false ∧
   rw [free h.2 (owner x l h.1),z,Adapter.Env.put,follow x effect]; rfl
 
 private def scalarDrop (t : Term) : Bool := match t with
-  | .atom (.part ..) => true | .atom (.source s) => decide (s.kind=Form.slice) | _ => false
+  | .atom (.region ..) | .atom (.part ..) => true | .atom (.source s) => decide (s.kind=Form.slice) | _ => false
 private theorem loan (r : Input) (h : scalarDrop t) : Reference.release (value r t) m=m := by
   rcases t with _|(_|⟨k,id⟩|_|_|_|_|_)|_|_ <;> try contradiction
   · have eq : k=.slice := of_decide_eq_true h
     subst k
     simp only [value,Adapter.Payload.value,base,Object.value,Source.encode,Store.raw,Store.slice,Reference.release]
   · simp only [value,Adapter.Payload.value,base,Object.value,Store.part,Reference.release]
+  · simp only [value,Adapter.Payload.value,base,Object.value,Reference.release]
 
 private theorem forget (x : Given b) {f : Frame} (slot : f.slot i=some t) (h : scalarDrop t) :
     runOp policy ((world b x).slots f) m (.drop i)=.ok ⟨true,(world b x).slots (f.set! i .vacant),m⟩ := by

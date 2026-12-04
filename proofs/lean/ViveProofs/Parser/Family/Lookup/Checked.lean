@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Lookup.Expand
-import ViveProofs.Codes.Lookup
+import ViveProofs.Parser.Family.Lookup.Producer
 
 /-! Connect the producer and the selected graph. For a certified
     procedure, its observed reference result is determined by the

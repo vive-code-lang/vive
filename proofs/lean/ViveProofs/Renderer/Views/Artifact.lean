@@ -43,6 +43,12 @@ theorem forReceipt (f : ViewC.Group.Member p texts) (st : FrameStore f.worker m 
   have eq : f.proc.decl.args.length = f.worker.params.length := f.endpoint.arity
   rwa [eq]
 
+theorem receive (f : ViewC.Group.Member p texts) (seen : Compiler.Optimization.observed f.proc.decl.args.length (.returned ok s) = obs)
+    (typed : Typed.Parameters p.records f.proc.decl (f.proc.decl.liveOnExit ok) s)
+    (store : Projection.Published f.worker m s c) : WorkerReceipt p f.proc f.worker.vars ok c obs m :=
+  ⟨_,(Projection.observation (w := f.worker) f.endpoint.arity).trans seen,Projection.outputs (w := f.worker) f.endpoint.arity typed,
+    forReceipt f store.resident⟩
+
 namespace Artifact
 variable (a : Artifact req source root origin profile) {args out : C.Views.Slots}
 
@@ -68,7 +74,7 @@ theorem source_to_c (e : a.Entry m values args) (run : Completed source a.origin
   case returned status slots heap =>
     obtain ⟨logical,_,reply,promised,rfl,held,edit⟩ := agree
     cases reply
-    exact ⟨fuel,status,slots,c,⟨logical,seen,promised,forReceipt a.image.top held⟩,edit⟩
+    exact ⟨fuel,status,slots,c,receive a.image.top seen promised held,edit⟩
 
 theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
     (run : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions = .returned status out heap) :
@@ -80,7 +86,7 @@ theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
   obtain ⟨logical,final,ran,promised,rfl,held,edit⟩ := agree
   obtain ⟨_,src,seen⟩ := (Group.sameResult a.fields a.image.found policy values m fuel).mpr ⟨_,ran,rfl⟩
   exact ⟨_,final,(completed_path a.path a.selected a.image.found e.original).mpr ⟨fuel,_,src,seen⟩,
-    rfl,⟨logical,rfl,promised,forReceipt a.image.top held⟩,edit⟩
+    rfl,receive a.image.top rfl promised held,edit⟩
 
 theorem defined (e : a.Entry m values args) (policy : RunPolicy) (fuel : Nat) :
     C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions ≠ .undefined := by

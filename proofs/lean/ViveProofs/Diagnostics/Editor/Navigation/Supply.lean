@@ -25,7 +25,7 @@ inductive Supplies (d : Document) (tab : Overlay) (s : Server) (u v : IO.RealWor
   | project (owner : s.project = some project) (spec : pkg ∈ project.packages)
       (image : project.images[pkg.request.identity]? = some (.ok img)) (received : img.admitted = some a)
       (owns : img.docs.toList.any (·.2.path == d.path)) (src : a.sources.index? = some info)
-      (member : fn ∈ info.functions) (path : fn.path = disk pkg d)
+      (member : fn ∈ info.functions) (path : Nonempty (AuthoredFile pkg img d info fn.path))
   | scalar (loaded : Returned (load d tab) u g t) (plain : g.frames.isEmpty)
       (accepted : Returned (Vive.Surface.Program.ofGraph g {provider := s.provider}) t prog v) (selected : owned prog fn)
   | mixed (loaded : Returned (load d tab) u g t) (mixed : ¬g.frames.isEmpty)
