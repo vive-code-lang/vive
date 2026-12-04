@@ -121,7 +121,7 @@ theorem bound (done : Admission.bindBodies p true {} none = .ok unit) (initial :
   have ok : Batch t.expanded := by
     intro q hit
     obtain ⟨d,mem,read⟩ := mapM_produced t.expand hit
-    exact expanded (initial d mem) read
+    exact expanded ⟨(initial d mem).1,(initial d mem).2.1⟩ read
   have bind_ := t.bind
   rw [t.rechecked.1] at bind_
   have ready := parallel ok t.providers

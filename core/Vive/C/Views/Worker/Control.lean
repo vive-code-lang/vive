@@ -30,6 +30,7 @@ def target : Block → Block
   | .scan p => .scan p
   | .copying p => .copying p
   | .fill p => .fill p
+  | .preheader p => .preheader p
   | .capacity c => .capacity c
   | .memmove p => .memmove p
   | .relocate p => .relocate p

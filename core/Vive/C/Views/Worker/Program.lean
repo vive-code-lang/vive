@@ -167,6 +167,7 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
   | some (.memmove r) => openMove find w f stack host r
   | some (.relocate r) => openRelocation find w f stack host r
+  | some (.preheader g) => decideBranch find w f stack host (g.choose (lookup w.vars f.slots))
   | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))
   | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host

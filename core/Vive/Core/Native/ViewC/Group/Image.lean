@@ -120,7 +120,7 @@ inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Membe
   | projected (cert : Projection.Body cfg f)
   | direct (run : At cfg all f pc ins loc)
   | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
-      (count : Choice root f ins b t)
+      (count : Choice root f pc ins b t)
       (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
       (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
 
@@ -138,7 +138,7 @@ private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
     (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
   match get : f.worker.fetch loc with
   | some b => do
-    if let some ⟨t,valid⟩ := choice? root f ins b then
+    if let some ⟨t,valid⟩ := choice? root f pc ins b then
       if ok : C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
         let y ← ordinaryAt cfg all f plan pc ins t.yes
         let n ← ordinaryAt cfg all f plan pc ins t.no
