@@ -19,7 +19,7 @@ private theorem Matched.visible (m : Matched d g) : Ensures (fun i => i < g.slot
   intro i hit
   exact ⟨(m.typed hit).1,(m.typed hit).2,(m.index (typed_index hit)).2⟩
 
-private theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
+theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
   simp only [Check.refElem,m.ty]
   split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
 
