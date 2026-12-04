@@ -5,7 +5,7 @@ import ViveProofs.Renderer.Objects.Group.Reach
 
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
-open ObjectC.Machine (Match Store Cells Keeps)
+open ObjectC.Machine (Match InitialCells Cells Keeps)
 open C.Objects.Machine (Bases)
 open C.Objects.Group (Saved)
 variable {p : Checked} {u : C.TranslationUnit}
@@ -32,6 +32,7 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
   history : Reference.History p policy f.proc start pc s
   store : Match (im.context f) base m s c
   frozen : ObjectC.Locals.Frozen (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
+  fields : ObjectC.Partition.Ready (im.context f) (ObjectC.Partition.phase f.aliases pc) s c
 
 /-- A suspended invocation retains its live storage with respect to
     the *current* heap. Its values may describe byte ranges edited by
@@ -59,12 +60,16 @@ theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : K
   induction st with
   | root => exact .root
   | push e site permit cur prep older ih =>
-    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid cur.store,cur.frozen⟩ prep ih
+    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid cur.store,cur.frozen,cur.fields⟩ prep ih
 
-theorem frame (g : Member p u) (st : Store g.worker.worker.params.length (g.scope req) base m args c) :
+theorem frame (g : Member p u) (st : InitialCells g.worker.worker.params.length (g.scope req) base m args c) :
     Match (g.scope req) base m (entrySlots g.proc args) (c ++ Array.replicate g.worker.worker.locals.length none) := by
-  have out := st.enter g.layout.2.2.1
-  rw [←List.length_append] at out
-  exact out
+  exact st.frame g.layout rfl (by simp [Member.scope,ObjectC.Machine.scope])
+
+theorem freshFields (g : Member p u) (st : InitialCells g.worker.worker.params.length (g.scope req) base m args c) :
+    ObjectC.Partition.Ready (g.scope req) (ObjectC.Partition.phase g.aliases 0) (entrySlots g.proc args) cells := by
+  apply ObjectC.Partition.initial g.layout.2.2.1
+  rw [st.width]
+  simp [Member.scope,ObjectC.Machine.scope,C.Scalar.Worker.vars]
 
 end ViveProofs.Renderer.Objects.Group

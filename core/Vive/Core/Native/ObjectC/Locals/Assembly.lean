@@ -11,7 +11,8 @@ variable {s : Slots} {t : ObjectShape} {ctx : Scope}
     selected by the C declaration and carries its logical leaves. -/
 private theorem bytes (st : Match ctx base m s c) (loc : liveAt s i = .ok v) (shape : ctx.kind i = target t) :
     ∃ data, (piece ((t,k),i)).data c = some data ∧ data.size = t.layout.size ∧ Packed data t 0 v := by
-  obtain ⟨_,hit,h⟩ := st.live loc
+  have vis := Machine.Scope.named shape (by unfold target; cases stage t <;> intro e <;> cases e)
+  obtain ⟨_,hit,h⟩ := st.live vis loc
   rw [shape] at h
   cases sel : stage t <;> simp only [target,sel,Option.map_none,Option.map_some',Option.getD_some,Option.getD_none] at h
   case none =>

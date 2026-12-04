@@ -31,13 +31,13 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
 
 def declarations (q : CheckedProc) (c : Code) :=
   let vars := c.worker.vars
-  decide ((vars.map (·.name)).Nodup) && vars.length == q.decl.slots.length &&
+  decide ((vars.map (·.name)).Nodup) && (q.decl.slots.drop vars.length).all (·.placeHome.isSome) &&
     (q.decl.slots.zip vars).all (fun (s,v) => declaration s.ty v.ty) &&
     c.blocks.all (fun (_,b) => b.all (writes vars))
 
 def layout (q : CheckedProc) (c : Code) :=
   c.worker.entry = C.label 0 ∧ q.decl.args.length = c.worker.params.length ∧
-    VacantLocals q c.worker.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c
+    VacantLocals q q.decl.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c ∧ c.worker.locals.length ≤ q.decl.locals.length
 
 instance : Decidable (layout q c) := by unfold layout; infer_instance
 

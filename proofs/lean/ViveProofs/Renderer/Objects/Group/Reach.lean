@@ -15,6 +15,7 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all) (vis : ProcF
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.site caller vis hit
   cases rule with
+  | field h _ => cases h
   | access h _ => cases h
   | atom _ h => have := Objects.allowed h; contradiction
   | call f mem path _ => exact ⟨f,mem,rfl,rfl⟩
