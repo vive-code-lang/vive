@@ -218,11 +218,15 @@ def compare(before, after):
     changes = defaultdict(list)
     details = defaultdict(Counter)
     missing = claim('absent')
+    paired = defaultdict(lambda: defaultdict(lambda: dict(before=Counter(), after=Counter())))
     for key in sorted(common):
         old, new = entries[key], candidates[key]
         for name in old.keys() | new.keys():
             left, was_assumed, was_shown = old.get(name, missing)
             right, now_assumed, now_shown = new.get(name, missing)
+            counts = paired[key[0]][name]
+            counts['before'][left] += 1
+            counts['after'][right] += 1
             if left != right:
                 changes[(key[0], name, left, right)].append(key[1:])
             elif (was_assumed, was_shown) != (now_assumed, now_shown):
@@ -232,6 +236,7 @@ def compare(before, after):
     return dict(
         before=a, after=b,
         pairedEntries=dict(Counter(k[0] for k in common)),
+        pairedClaims={k: dict(sorted(v.items())) for k, v in sorted(paired.items())},
         contextChanges=differences(contexts, other),
         compositionChanges=differences(captures['composition'], other_captures['composition']),
         grammarChanges=differences(syntax, other_syntax),
