@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.365 / contract 378.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df767079afcffe9852f6b12512c4d8963d607fcc`.
+> **Paired edition 0.1-draft.366 / contract 379.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `37f4eb6750698e0848f5ca80b384da944eb902af`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -947,7 +947,7 @@ frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME }
    module styles. A declaration may also name a Core operation directly. *)
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-type ], ">" ;
-array-type = "array", "<", place-type, ",", INT, ">" ;
+array-type = "array", "<", place-type, ",", ( INT | code-value | code-name, ".", "len" ), ">" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = integer-type | range-type | array-type | object-view
            | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;
