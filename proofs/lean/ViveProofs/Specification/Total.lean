@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Fuel
 import ViveProofs.Divergence
 import ViveProofs.Divergence.Stuck
 import Vive.Core.Reference.Scheduler
@@ -127,20 +128,6 @@ theorem total_iff (cert : Whole.Certificate catalog v) :
       exact ok _ _ _ actual
   rw [partials]
 
-private theorem enoughFuel (ran : exec p policy fuel f ks m = .ok result) (more : fuel ≤ count) :
-    exec p policy count f ks m = .ok result := by
-  induction fuel generalizing count f ks m with
-  | zero => simp [exec,throw] at ran
-  | succ fuel ih =>
-    cases count with
-    | zero => omega
-    | succ count =>
-      obtain ⟨step,first,rest⟩ := Result.bind_ok ran
-      simp only [exec,first,bind,Except.bind]
-      cases step with
-      | stop _ _ => exact rest
-      | next _ _ _ => exact ih rest (by omega)
-
 /-- A total source proof with no provider replies yields a result from
     the executable Reference runner whenever it selects the serial
     machine. Every sufficient instruction budget gives the same result. -/
@@ -154,6 +141,6 @@ theorem total_callable (cert : Whole.Certificate catalog v) (selected : graph.fi
   obtain ⟨out,final,last,run,ok⟩ := total.completes
   obtain ⟨rfl,need,ran⟩ := run.closed
   refine ⟨need,out,final,ok,fun fuel more => ?_⟩
-  simp [Scheduler.callable,serial,enoughFuel ran more]
+  simp [Scheduler.callable,serial,Machine.exec_mono ran more]
 
 end ViveProofs.Specification

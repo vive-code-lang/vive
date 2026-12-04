@@ -22,13 +22,8 @@ theorem lexical (valid : Grammar.Lexical.Name s h) : Simple s := by
 theorem simple (valid : validName s) : Simple s :=
   lexical ((Grammar.Lexical.name_iff s).mp (Bool.and_eq_true_iff.mp valid).1)
 
-theorem avoids (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList := by
-  have start : Text.Suffix s (0 : String.Pos).byteIdx s.toList := Text.Suffix.start s
-  have fact := start.all (fun x => x != c)
-  simp only [bne,Bool.not_not,bne_iff_ne,beq_iff_eq] at fact
-  rw [String.contains,String.any,fact]
-  simp
-  exact ⟨fun h mem => h c mem rfl,fun h _ mem eq => h (eq ▸ mem)⟩
+theorem avoids (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList :=
+  Text.contains_false s c
 
 private theorem segment {as bs : List Char} (xs ys : List Char) (a : '.' ∉ xs) (b : '.' ∉ ys)
     (eq : xs ++ '.'::as = ys ++ '.'::bs) : xs = ys ∧ as = bs := by

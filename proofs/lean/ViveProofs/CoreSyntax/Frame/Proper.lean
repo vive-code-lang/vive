@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SourceScope.Bindings
 import ViveProofs.CoreSyntax.Frame.Clause
 
 /-! Invariants of the collected schema. State names and live layouts
@@ -45,16 +46,8 @@ theorem Clause.proper (ok : Proper f) (h : Clause f ws g) : Proper g := by
       · exact ok.active _ _ prior
 
 theorem projected {xs : List α} {view : α → β} (distinct : (xs.map view).Nodup)
-    (a : x ∈ xs) (b : y ∈ xs) (same : view x = view y) : x = y := by
-  induction xs with
-  | nil => contradiction
-  | cons z zs ih =>
-    simp only [List.map_cons,List.nodup_cons] at distinct
-    rcases List.mem_cons.mp a with rfl | left <;> rcases List.mem_cons.mp b with rfl | right
-    · rfl
-    · exact False.elim (distinct.1 (List.mem_map.mpr ⟨_,right,same.symm⟩))
-    · exact False.elim (distinct.1 (List.mem_map.mpr ⟨_,left,same⟩))
-    · exact ih distinct.2 left right
+    (a : x ∈ xs) (b : y ∈ xs) (same : view x = view y) : x = y :=
+  Vive.Core.ProcedureScope.distinct_images distinct a b same
 
 theorem Proper.exposure (ok : Proper f) (field_ : field ∈ f.fields) (seen : field.name ∈ f.exposed) :
     field.kind = .word := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.PlaceLoans.Counts
 import Vive.Core.Typing.Positions.Surviving
 
 /-!
@@ -324,17 +325,12 @@ private theorem fit_result (fit : Fits g a b) : Fits g (result g a op ok) (resul
   | nil => exact fit
   | cons x xs ih => exact ih (fit_set fit _ _)
 
-private theorem retains_iff (s : SlotState) : s.retains i = true ↔ i ∈ s.parents := by
-  cases s <;> simp [SlotState.parents, SlotState.retains]
-  rename_i origin
-  cases origin <;> simp [LoanOrigin.roots, or_assoc]
-
 private theorem retained (fit : Fits g a b) (inA : i < a.size) (h : a[i]!.retains root) :
     b[i]!.retains root := by
   have inB : i < b.size := by simpa [fit.1, fit.2.1] using inA
   have weak := fit.get i
   simp [getElem!_pos, inA, inB] at h weak ⊢
-  exact (retains_iff _).mpr (States.parents weak ((retains_iff _).mp h))
+  exact (Vive.Core.Check.PlaceLoans.retained _).mpr (States.parents weak ((Vive.Core.Check.PlaceLoans.retained _).mp h))
 
 private theorem has_loan (fit : Fits g a b) (h : SlotState.hasLoan a root) : SlotState.hasLoan b root := by
   obtain ⟨i, hi, held⟩ := Array.any_eq_true.mp h

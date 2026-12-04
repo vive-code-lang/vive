@@ -136,18 +136,6 @@ theorem Plan.Ready.size (h : Plan.Ready .owner x) : (cells x).length < UInt64.si
   obtain ⟨_,_,rfl,h⟩ := h
   simpa [cells] using h
 
-private theorem separate {a b l r : List α} (eq : a ++ l = b ++ r) (size : a.length = b.length) :
-    a = b ∧ l = r := by
-  induction a generalizing b with
-  | nil => cases b <;> simp_all
-  | cons x xs ih =>
-    cases b with
-    | nil => simp at size
-    | cons y ys =>
-      obtain ⟨rfl,tail⟩ := List.cons.inj eq
-      obtain ⟨rfl,rfl⟩ := ih tail (by simpa using size)
-      exact ⟨rfl,rfl⟩
-
 /-- For a fixed key type, the stream consumed by one value is
     self-delimiting even when an owner precedes more record fields. -/
 theorem Plan.separate (a : k.Ready x) (b : k.Ready y) (eq : k.stream x ++ l = k.stream y ++ r) :
@@ -161,7 +149,7 @@ theorem Plan.separate (a : k.Ready x) (b : k.Ready y) (eq : k.stream x ++ l = k.
     have left : (cells x).length.toUInt64.toNat = (cells x).length := Nat.mod_eq_of_lt a.size
     have right : (cells y).length.toUInt64.toNat = (cells y).length := Nat.mod_eq_of_lt b.size
     have fit : (cells x).length = (cells y).length := left.symm.trans ((congrArg UInt64.toNat len).trans right)
-    obtain ⟨same_,tail⟩ := StructuralKeys.separate parts fit
+    obtain ⟨same_,tail⟩ := List.append_inj parts fit
     exact ⟨by simp [same,same_],tail⟩
   | field i part next ih ih' =>
     simp only [stream,List.append_assoc] at eq

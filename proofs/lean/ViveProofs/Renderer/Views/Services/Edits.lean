@@ -37,12 +37,6 @@ def content (q : Query) (h : Caller) (m : Memory) : Nat → UInt8 := match q wit
 
 def updated (q : Query) (h : Caller) (m : Memory) := Library.Bytes.paint (Services.view h) m (content q h m)
 
-private theorem narrow (ok : (x:UInt64) ≤ 255) : x.toUInt8.toUInt64 = x := by
-  rw [UInt64.le_iff_toNat_le] at ok
-  apply UInt64.toNat_inj.mp
-  simp only [UInt8.toNat_toUInt64,UInt64.toNat_toUInt8]
-  exact Nat.mod_eq_of_lt (by change x.toNat ≤ 255 at ok; omega)
-
 namespace Certificate
 variable (c : Certificate s root req q profile) {h : Caller} {m : Memory} {env : Environment}
 
@@ -65,7 +59,7 @@ private theorem args (ok : ABI.Supplied c.wrapper h m) (range : valid q h) :
   rw [inputs ok.args c.layout.1,c.layout.2]
   cases q
   · change Fill.inputs _ (word h 1) = Fill.inputs _ (word h 1).toUInt8.toUInt64
-    rw [narrow (range rfl)]; rfl
+    rw [Vive.Core.Reference.Library.Bytes.Access.narrow (range rfl)]; rfl
   · rfl
 
 private theorem count : c.wrapper.inputs.length = (kinds q).length := by

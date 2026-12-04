@@ -14,14 +14,6 @@ open Vive.Frontend (Vocabulary Inputs locatedLine)
 open Vive.Source (Declaration)
 open Header (Name)
 
-private theorem identifier (v : Types.Head chars n args) : Name n := by
-  cases v with
-  | slice =>
-    open Grammar.Lexical in
-      change Initial 's' ∧ ∀ c ∈ ['l','i','c','e'], Subsequent c true
-      simp [Initial,Subsequent] <;> decide
-  | atom _ h | app _ h _ => exact h.2.2
-
 def WorkerTag (d : Declaration) :=
   d.words.headD "" ∈ ["proc","method","table","map","ambient","asm","foreign"]
 
@@ -139,7 +131,7 @@ private theorem checked (tag : WorkerTag d) (src : Pending (locatedLine f.path d
   obtain ⟨q,head,run⟩ := Result.bind_ok run
   obtain ⟨_,frame⟩ := Resolved.read_iff.mp (problem_iff.mp head)
   obtain ⟨_,_,_,_,h,_⟩ := frame.parameters
-  have valid : Name q.name := identifier h
+  have valid : Name q.name := h.name
   have file := congrArg Proc.origin frame.result
   have line := (congrArg Proc.location frame.result).trans loc
   have privacy := (congrArg Proc.isPrivate frame.result).trans src.privacy

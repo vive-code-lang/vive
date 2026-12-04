@@ -8,11 +8,8 @@ This connects source tokens to selectors and import resolution. -/
 namespace ViveProofs.Parser
 open Vive.Surface (Token Cursor validName)
 
-theorem no_char : s.contains c = false ↔ c ∉ (s : String).toList := by
-  have all := Text.Suffix.all (i := 0) (Text.Suffix.start s) (fun x => x != c)
-  simp [String.contains,String.any,bne] at all ⊢
-  rw [all]
-  exact ⟨fun h mem => h _ mem rfl,fun h _ mem e => h (e ▸ mem)⟩
+theorem no_char : s.contains c = false ↔ c ∉ (s : String).toList :=
+  Text.contains_false s c
 
 private theorem component (valid : validName word) : '.' ∉ word.toList := by
   have first : ¬Grammar.Lexical.Initial '.' := by unfold Grammar.Lexical.Initial; decide

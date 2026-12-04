@@ -8,9 +8,8 @@ namespace ViveProofs.Inputs.Scalar
 open Vive.Core
 open ScalarInputs (Forwarding Formal)
 
-theorem indexed (g : Checked) : Forwarding.indexed g = Forwarding.direct g := by
-  have eq : (fun n : String => g.proceduresByName[n]?) = g.findProc? := funext (Typing.Contracts.indexed g)
-  exact congrArg (fun lookup => ({find? := lookup} : Forwarding g)) eq
+theorem indexed (g : Checked) : Forwarding.indexed g = Forwarding.direct g :=
+  Typing.Contracts.forwarding_indexed g
 
 def enqueue (seen todo : List Formal) (child : Formal) :=
   if seen.contains child || todo.contains child then todo else child :: todo

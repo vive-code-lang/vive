@@ -16,15 +16,10 @@ open Vive.Surface.Frame (Pending Entry)
 
 def NoWorker (p : Pending) := ∀ d ∈ p.unit.declarations, d.procedure = none
 
-private theorem directive_ (h : Frames.Directives.Directive file marks s d t) : d.procedure = none := by
-  cases h with
-  | dep _ read => cases read; rfl
-  | formed => rfl
-
 private theorem directive (h : Directive file marks s x t) (kw : Frames.Directives.ungroupedImport s) :
     x.declaration.procedure = none := by
   cases h with
-  | raw head _ => exact directive_ head
+  | raw head _ => exact head.raw
   | foreign head marker _ =>
     cases head with
     | dep _ read => cases read; change some "import" = some "foreign" at marker; simp at marker

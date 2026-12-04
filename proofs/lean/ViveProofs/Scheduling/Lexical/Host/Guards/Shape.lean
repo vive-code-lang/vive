@@ -6,12 +6,6 @@ namespace ViveProofs.Scheduling.Lexical.Host.Guards
 open Vive.Compiler.Correspondence.Lexical (Row Shape Domain)
 open Vive.Compiler.Correspondence.SignedWord (integer)
 
-private theorem signed (x : UInt64) :
-    integer x = if x.toNat < 2^63 then (x.toNat : Int) else (x.toNat : Int)-2^64 := by
-  unfold integer BitVec.toInt
-  change (if 2*x.toNat < 2^64 then (x.toNat : Int) else _) = _
-  split <;> split <;> first | rfl | omega
-
 private def between (slot : Nat) (lo hi : Int) :=
   (Formula.lt slot lo.toNat).neg.both (Formula.lt slot (hi+1).toNat)
 
@@ -28,7 +22,7 @@ private def scalar (slot : Nat) (d : Domain) : Formula :=
   else positive
 
 private theorem exact_scalar (d : Domain) : (scalar i d).holds ws ↔ d.contains (ws i) := by
-  cases h : d.signed <;> simp [scalar,h,bounds,Domain.contains,Domain.value,Domain.number,signed]
+  cases h : d.signed <;> simp [scalar,h,bounds,Domain.contains,Domain.value,Domain.number,Vive.Compiler.Correspondence.SignedWord.integer_eq]
   split <;> omega
 
 abbrev Raw := List (Option UInt64)

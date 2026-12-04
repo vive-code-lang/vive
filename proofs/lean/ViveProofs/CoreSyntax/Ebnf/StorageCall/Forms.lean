@@ -53,19 +53,12 @@ theorem Inputs.written (args : Inputs g ws) : Written g (many item) ws := by
   obtain ⟨ts,rule,spell⟩ := args w m
   exact ⟨[ts],.cons (.inl spell.symm) .nil,by simpa using rule⟩
 
-private theorem copied (h : Accepts g r ws) : Written g r ws := by
-  have ok (words : List String) : Types.Each Spells words (words.map (fun s => [s])) := by
-    induction words with
-    | nil => exact .nil
-    | cons x xs ih => exact .cons (.inl (pack_one x)) ih
-  exact ⟨_,ok ws,by change Accepts g r (ws.flatMap fun s => [s]); simpa using h⟩
-
 def Suffix (ws : List String) := ws = [] ∨ ∃ e, Vive.Core.Check.Continuation.parse ws = .ok e ∧ Ebnf.Named true e
 
 theorem Suffix.written (edge : Ebnf.Edges g) (s : Suffix ws) : Written g StorageCall.edges ws := by
   rcases s with rfl|read
   · exact .absent
-  · exact (copied ((edges_iff edge).mpr read)).present
+  · exact (Written.ofTokens ((edges_iff edge).mpr read)).present
 
 end Forms
 

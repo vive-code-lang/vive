@@ -55,16 +55,13 @@ private theorem byteXor (a b : UInt8) : Method.xor8.step a.toUInt64 b = some (a 
   rw [convert_id (intFit a),convert_id (intFit b),pattern a,pattern b,←UInt8.toNat_xor,convert_id (intFit _),convert_id (bytesFit _)]
   simp
 
-private theorem remember (h : t.Fits x) : arithmetic t x = some ⟨t,x⟩ := by
-  simp [arithmetic,h,converted,convert_id h]
-
 private theorem packedSum (op : Method) (a : UInt64) (b : UInt8) (ok : op.op = .add)
     (t : CType) (promote : op.type.common octet = t) (x : t.Fits a.toNat) (y : t.Fits b.toNat)
     (r : t.Fits ((a.toNat + b.toNat : Nat) : Int)) (s : op.type.Fits ((a.toNat+b.toNat : Nat) : Int)) :
     op.step a b = some (a+b.toUInt64) := by
   have val : binary op.op ⟨op.type,a.toNat⟩ ⟨octet,b.toNat⟩ = some ⟨t,(a.toNat + b.toNat : Nat)⟩ := by
     rw [ok]
-    simp only [binary,promote,convert_id x,convert_id y,←Int.natCast_add,remember r]
+    simp only [binary,promote,convert_id x,convert_id y,←Int.natCast_add,Renderer.arithmetic_fit r]
   simp only [Method.step,val,bind,Option.bind,convert_id s]
   change some (a.toNat+b.toNat).toUInt64 = _
   rw [show (a.toNat+b.toNat).toUInt64 = a.toNat.toUInt64+b.toNat.toUInt64 from UInt64.ofNat_add ..]

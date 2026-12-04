@@ -7,27 +7,12 @@ import ViveProofs.Renderer.Selection
 namespace ViveProofs.Renderer.Selection
 open Vive.Core Native
 
-theorem planned (p : Checked) : (CallBounds.plan p).map (·.proc) = p.procs := by
-  rw [CallBounds.plan,List.map_map]
-  apply Eq.trans _ (List.map_id' _)
-  apply List.map_congr_left
-  intro q _
-  simp only [Function.comp_apply]
-  conv => lhs; arg 1; whnf
-  cases q.decl.nativeLeaf.isSome <;> dsimp only [Id.run,bind,pure,Id.instMonad]
-  all_goals repeat' first | rfl | split
+theorem planned (p : Checked) : (CallBounds.plan p).map (·.proc) = p.procs :=
+  CallBounds.plan_procedures p
 
 theorem optimized (ran : Optimizer.run graph root fresh policy options ctx = .ok result) :
-    result.procedures.map (·.proc) = result.graph.procs := by
-  apply Eq.trans _ (planned result.graph)
-  obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok ran
-  cases done
-  dsimp only
-  split <;> simp only [List.map_map]
-  all_goals
-    change List.map _ ((CallBounds.plan _).map _) = _
-    rw [List.map_map]
-    rfl
+    result.procedures.map (·.proc) = result.graph.procs :=
+  Optimizer.run_procedures ran
 
 theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧

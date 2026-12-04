@@ -10,13 +10,9 @@ namespace ViveProofs.Packages.Acceptance
 open Vive.Core Vive.Compiler.Package
 variable {req : LinkRequest} {units : List Vive.Compiler.Package.Unit}
 
-private theorem stages : req.compile units = (Receipts.before req units >>= fun l => l.link req.exports (req.options units)) := by
-  unfold LinkRequest.compile Receipts.before plan
-  cases link units <;> rfl
-
 theorem planned (ran : Receipts.before req units = .ok l) :
     (∃ out, req.compile units = .ok out) ↔ Ready l req.exports (req.options units) := by
-  rw [stages,ran]
+  rw [Receipts.run,ran]
   exact accepts
 
 def Accepted (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) :=
@@ -29,7 +25,7 @@ theorem criterion (preflight : Preparation.Law) : Law := by
   constructor
   · rintro ⟨out,ok⟩
     refine ⟨?_,fun _ h => (planned h).mp ⟨out,ok⟩⟩
-    rw [stages] at ok
+    rw [Receipts.run] at ok
     obtain ⟨l,ran,_⟩ := Result.bind_ok ok
     exact (preflight request images).mp ⟨l,ran⟩
   · rintro ⟨yes,after⟩

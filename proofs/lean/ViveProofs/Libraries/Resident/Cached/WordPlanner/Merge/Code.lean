@@ -77,11 +77,8 @@ structure Data where
   left : Chain v.order v.values l 0 mid
   right : Chain v.order v.values r mid v.n
 
-theorem sub_ {i j : Nat} (le : j ≤ i) : i.toUInt64 - j.toUInt64 = (i-j).toUInt64 := by
-  have eq : i = i-j+j := by omega
-  calc
-    _ = (i-j+j).toUInt64 - j.toUInt64 := congrArg (fun k : Nat => k.toUInt64 - j.toUInt64) eq
-    _ = _ := by simp
+theorem sub_ {i j : Nat} (le : j ≤ i) : i.toUInt64 - j.toUInt64 = (i-j).toUInt64 :=
+  Vive.Core.Reference.Library.word_sub le
 
 namespace Data
 

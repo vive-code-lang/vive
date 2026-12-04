@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.KeyLower.Defaults
 import ViveProofs.Packages.Resolution.Renaming
 import Vive.Core.SourceScope.Visibility
 
@@ -18,15 +19,6 @@ theorem Scoped.private_owner (scope_ : Scoped scope) (found : scope.resolve orig
 theorem Authorizes.private_owner (scope_ : Scoped scope) (h : Authorizes rs scope b n i m d) :
     (m.isPrivate → m.origin = b.origin) ∧ (d.isPrivate → d.origin = b.origin) :=
   ⟨scope_.private_owner h.method,scope_.private_owner h.target⟩
-
-private theorem parallel (hit : Check.parallelProviders p headers = .ok q) : q.bindings = p.bindings := by
-  have rule : Ensures (fun q => q.bindings = p.bindings) (Check.parallelProviders p headers) := by
-    simp only [Check.parallelProviders,pure_bind]
-    split
-    · split <;> simp only [ensures_bind,ensures_pure] <;> intros <;> trivial
-    · simp [ensures_pure]
-  unfold Ensures at rule
-  exact rule _ hit
 
 private theorem lower (hit : Admission.lowerSlices mode p headers deps memo = .ok (q,workers,authored,residents)) :
     q.bindings = p.bindings ∧ ∀ a, authored = some a → Scoped a.scope := by
@@ -70,7 +62,7 @@ theorem bound (hit : Admission.bindBodies p rechecking imports memo = .ok unit) 
   obtain ⟨_,_,hit⟩ := bind_ok hit
   obtain ⟨methods,installed,hit⟩ := bind_ok hit
   obtain ⟨unchanged,original⟩ := lower lowered
-  have inputs := unchanged.trans (parallel expanded)
+  have inputs := unchanged.trans (Check.parallel_bindings expanded)
   cases source with
   | none =>
     simp only [pure_bind] at hit

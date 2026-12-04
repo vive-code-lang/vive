@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link.Typed
 import ViveProofs.Exports.Arguments
 import Vive.Compiler.Rendered.Export
 
@@ -70,28 +71,6 @@ theorem supplied (sig : Signature q adapter ds out) (bound : Carriers ds xs) :
   · intro i slot hit on
     exact (active sig bound hit on).2
 
-private theorem corresponding (same : Link.SameFrame a b) {i : Nat} (found : a.args[i]? = some slot) :
-    ∃ other, b.args[i]? = some other ∧ other.ty = slot.ty ∧ other.live = slot.live := by
-  have first := (List.getElem?_eq_some_iff.mp found).1
-  have second : i < b.args.length := same.1 ▸ first
-  have next : b.args[i]? = some b.args[i] := getElem?_pos ..
-  have h := congrArg (fun l : List Link.Place => (l[i]?).map fun place => (place.ty,place.entry)) same.2.1.symm
-  simp only [Link.places, List.getElem?_map, Proc.slots,
-    List.getElem?_append_left first, List.getElem?_append_left second, found, next] at h
-  exact ⟨_, next, Prod.mk.inj (Option.some.inj h)⟩
-
-private theorem inputs_of_frame (same : Link.SameFrame a b) (typed : Inputs rs b args) : Inputs rs a args := by
-  refine ⟨typed.arity.trans same.1.symm,?_,?_,?_⟩
-  · intro i s hit
-    obtain ⟨_,found,_,live⟩ := corresponding same hit
-    exact (typed.present _ _ found).trans live
-  · intro i s hit live view
-    obtain ⟨_,found,layout,holds⟩ := corresponding same hit
-    exact typed.views _ _ found (by rw [holds]; exact live) (by rw [layout]; exact view)
-  · intro i s hit live
-    obtain ⟨_,found,layout,holds⟩ := corresponding same hit
-    simpa only [layout] using typed.stored _ _ found (by rw [holds]; exact live)
-
 theorem same_frame (path : Path source root target policyKind)
     (left : source.findProc? root = some a) (right : target.findProc? root = some b) :
     Link.SameFrame a.decl b.decl := by
@@ -114,6 +93,6 @@ theorem same_frame (path : Path source root target policyKind)
 
 theorem source_inputs (c : Artifact source root action family policyKind) (bound : Carriers c.call.inputs xs) :
     Inputs source.records c.original.decl (arguments c.call.inputs xs) :=
-  inputs_of_frame (same_frame c.path c.found c.call.image.selected) (supplied c.call.shape bound)
+  (same_frame c.path c.found c.call.image.selected).inputs (supplied c.call.shape bound)
 
 end ViveProofs.Exports

@@ -50,18 +50,7 @@ theorem map_chars (s : String) (f : Char → Char) : (s.map f).toList = s.toList
   congrArg String.toList (map_from f [] s.toList)
 
 
-theorem contains_false_iff (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList := by
-  have fn : (fun x : Char => !!(x == c)) = (· == c) := by funext x; simp
-  have h := (Suffix.start s).all (fun x => !(x == c))
-  rw [fn] at h
-  change s.contains c = false ↔ _ at h
-  rw [h]
-  constructor
-  · intro all found
-    have := all c found
-    simp at this
-  · intro absent a hit
-    simp only [Bool.not_eq_true', beq_eq_false_iff_ne]
-    exact fun eq => absent (eq ▸ hit)
+theorem contains_false_iff (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList :=
+  contains_false s c
 
 end ViveProofs.Text
