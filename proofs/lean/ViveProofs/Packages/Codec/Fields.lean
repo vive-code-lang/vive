@@ -78,4 +78,24 @@ elab "unpack_fields" : conv => withMainContext do
 macro "restore_fields" : tactic =>
   `(tactic| ((conv => lhs; unpack_fields); simp [field,Roundtrip.restored,read_optional,List.lookup_cons,Except.mapError,Except.bind,bind,pure,Except.pure]))
 
+open Lean Meta Elab Tactic Conv in
+elab "unpack_reader" : conv => withMainContext do
+  let .app reader input ← getLhs | throwError "expected an archive reader"
+  changeLhs ((mkApp (← whnf reader) input).headBeta)
+
+/- For a large record, compute the literal key in each generated lookup
+   before simplifying the field's own reader. `field` justifies the
+   reduction directly from the writer without expanding its whole
+   object at every continuation. -/
+open Lean Meta in
+simproc_decl project (Json.getObjValAs? (toJson _) _ _) := fun e => withTransparency .default do
+  let_expr Json.getObjValAs? input ty reader key := e | return .continue
+  let writer := (mkApp (← whnf input.appFn!) input.appArg!).headBeta
+  let_expr Json.mkObj fields := writer | return .continue
+  let proof := mkAppN (mkConst ``field) #[ty,reader,fields,key]
+  let some (_,_,post) := (← inferType proof).eq? | return .continue
+  let_expr Option.getD _ lookup _ := post.appArg! | return .continue
+  let_expr some _ item := (← whnf lookup) | return .continue
+  return .visit { expr := mkApp post.appFn! item, proof? := some proof }
+
 end ViveProofs.Packages.Codec

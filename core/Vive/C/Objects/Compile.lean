@@ -56,7 +56,7 @@ def checks (no : String) (f : Scope → α → Option Checks) (avoid : List Stri
     loop indices until execution. -/
 inductive Command where
   | fill (dst src : Place) (count : Nat) (yes : String)
-  | window (dst src : Place) (off count : Expr) (width alignment : Nat) (yes no : String)
+  | window (dst src : Place) (off count : Expr) (width alignment : Nat) (byElement : Bool) (yes no : String)
   | project (dst : Place) (g : Guard) (width : Nat) (tests : Checks) (offset count : Nat) (yes : String)
   | read (dst : Place) (g : Guard) (width : Nat) (copies : Copies) (tests : Checks) (yes : String)
   | write (src : Place) (g : Guard) (width : Nat) (stage : Option Storage) (copies : Copies) (yes : String)
@@ -67,9 +67,9 @@ inductive Command where
 def compile (ctx : Context) (f : Fragment) : Option Command := do
   match ctx,f with
   | .fill,.fill dst src n yes => return .fill dst src n yes
-  | .window l descriptor,.window dst src off count ty yes no =>
+  | .window l descriptor,.window dst src off count ty byElement yes no =>
     guard (dst.type_ == descriptor && ty == l.name)
-    return .window dst.dst src off count l.size l.alignment yes no
+    return .window dst.dst src off count l.size l.alignment byElement yes no
   | .project l descriptor,.project dst g validation addr count yes =>
     guard (dst.type_ == descriptor)
     let .member .root off ← addr.relative g l.name [] | none

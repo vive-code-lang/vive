@@ -64,6 +64,13 @@ def Checked.proceduresByName (p : Checked) : Std.HashMap String CheckedProc :=
     p.findProc? name = p.procs.find? (·.decl.name == name) :=
   List.findM?_id _ _
 
+theorem Checked.proceduresByName_eq (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name := by
+  rw [Checked.findProc?_eq,Checked.proceduresByName]
+  induction p.procs with
+  | nil => simp
+  | cons q rest ih =>
+    by_cases h : q.decl.name = name <;> simp [Std.HashMap.getElem?_insert,h,ih]
+
 def Checked.entry (p : Checked) (name : String) : Result CheckedProc :=
   (p.findProc? name).elim (.error (if name == "main" then "expected a main procedure" else s!"unknown procedure '{name}'")) pure
 

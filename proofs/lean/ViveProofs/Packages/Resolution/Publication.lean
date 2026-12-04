@@ -57,13 +57,11 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
   obtain ⟨combined,merged_,run⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,run⟩ := Result.bind_ok run
   obtain ⟨lib,loaded,run⟩ := Result.bind_ok run
-  obtain ⟨_,checked_,run⟩ := Result.bind_ok run
-  obtain ⟨s,snapshot,eq⟩ := Publication.snapshot checked_
-  rw [←eq] at run
+  obtain ⟨s,snapshot,run⟩ := Result.bind_ok run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   cases run
-  obtain ⟨unit,_,ok,end_⟩ := Admission.prepared_output snapshot
+  obtain ⟨unit,_,_,ok,end_⟩ := Admission.prepared_output snapshot
   obtain ⟨b,_,facts,_,_,same⟩ := prepared ok
   have m : s.checked.methods = b.methods := by rw [←end_]; exact same
   have bs := unchanged source.program origins edits

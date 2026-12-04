@@ -113,6 +113,44 @@ run_cmd
   let n ← IO.ofExcept choices
   Lean.logInfo m!"Two calls to the same helper have exactly four hosted results and a sharp deadline of {n.val} turns."
 
+private def revisited := repeated ++ "
+pub loop(n:Word)->Word !{spawn} {
+  i:=Word(0);
+  value:=Word(0);
+  while i<n {
+    value=value*2+bit(i);
+    i=i+1;
+  }
+  return value;
+}
+"
+
+private def looped := Vive.Compiler.Correspondence.Lexical.resolveText revisited
+
+private def stream : Dynamic.Bits := fun k => k == 0 || k == 2
+
+private def Computed (v : Option (List UInt64)) :=
+  ∃ n, HostResult (Vive.Compiler.fromSource revisited) "loop" policy Hosted.closed {} () [.word 3] memory v n
+
+private def dynamic : Result (PLift (Computed (some [5]))) := do
+  let c ← Dynamic.certifyText revisited "loop"
+  if free : c.unrestricted then
+    let p := Dynamic.source (Origin.program c.front) policy
+    match v : p.evaluate 100 "loop" [.word 3] (memory,stream) with
+    | none => throw "the three lexical calls did not finish"
+    | some (_log,packet,final,rest) =>
+      if eq : packet = some [5] then
+        have got := Vive.Compiler.Correspondence.Lexical.Borrowed.Program.evaluate_iff.mpr ⟨_,_,v⟩
+        have sent : Dynamic.Produced looped "loop" policy [.word 3] memory stream packet final rest := c.produced.mpr got
+        have completed := (c.results (d := Hosted.closed) (cfg := {}) (host := ()) (c.any_memory free)).mp ⟨_,_,sent⟩
+        return ⟨⟨final,eq ▸ completed⟩⟩
+      throw "unexpected result of three launches"
+  throw "unexpected interference requirements"
+
+run_cmd
+  let _ ← IO.ofExcept dynamic
+  Lean.logInfo "Three visits to one launch site with grants true, false, true yield 5 in the hosted worker."
+
 open Vive Vive.Compiler ViveProofs.Expressions ViveProofs.Scheduling in
 run_cmd
   let mod := "task_projection"
@@ -127,6 +165,13 @@ run_cmd
   let units := [admitted.product.image]
 
   let key := t.key mod "run"
+  let stream ← IO.ofExcept (Manifest.streams t units key)
+  if free : stream.unrestricted then
+    have _ : ∀ args m packet final, t.accepts key args →
+        (ViveProofs.Scheduling.Admission.Dynamic.Produces t.read key policy args m packet final ↔
+          HostResult (Vive.Compiler.Package.link units) key policy Hosted.closed {} () args m packet final) :=
+      fun _ _ _ _ valid => Manifest.successive stream valid (stream.workers.any_memory free)
+  else throwError "unexpected input separation requirement"
   let c ← IO.ofExcept (Manifest.tasks t units key)
   if free : c.unrestricted then
     have _ : ∀ args m packet final, t.accepts key args →

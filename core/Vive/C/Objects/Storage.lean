@@ -19,6 +19,11 @@ def View.window (v : View) (base off count : UInt64) (width alignment : Nat) : O
     (count != 0 && (base + v.start + off) % alignment.toUInt64 != 0) then none
   else some ⟨v.region,if count == 0 then v.start else v.start + off,count⟩
 
+def View.opening (v : View) (base off count : UInt64) (width alignment : Nat) (byElement : Bool) : Option View :=
+  if !byElement then v.window base off count width alignment
+  else if off > v.length || count > v.length - off then none
+  else some ⟨v.region,if count == 0 then v.start else v.position off width,count⟩
+
 def View.project (v : View) (i : UInt64) (width offset count : Nat) : View :=
   ⟨v.region, v.position i width + offset.toUInt64, count.toUInt64⟩
 

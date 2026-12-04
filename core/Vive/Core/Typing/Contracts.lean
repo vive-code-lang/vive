@@ -198,12 +198,8 @@ theorem Authorizes.leaves (growth : Nominals.Admitted rs)
   intro v hv
   exact ⟨[],allowed _ ((known _).mp (Std.HashSet.mem_toList.mp hv)),by simp⟩
 
-theorem indexed (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name := by
-  rw [Checked.findProc?_eq,Checked.proceduresByName]
-  induction p.procs with
-  | nil => simp
-  | cons q rest ih =>
-    by_cases h : q.decl.name = name <;> simp [Std.HashMap.getElem?_insert,h,ih]
+theorem indexed (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name :=
+  p.proceduresByName_eq name
 
 /-- Sharing the lookup and search bound preserves every forwarding query. -/
 theorem forwarding_indexed (p : Checked) :
