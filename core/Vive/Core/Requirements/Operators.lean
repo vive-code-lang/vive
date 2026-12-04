@@ -41,7 +41,7 @@ theorem site (proc : q ∈ p.procs) (seen : q.LocalBody) (live : ProcFlow.Visite
 
 end Inference
 
-private def Emits (ctx : Context) (q : CheckedProc) (pc : Nat) (ins : Instr) (duty : Permit) :=
+def Emits (ctx : Context) (q : CheckedProc) (pc : Nat) (ins : Instr) (duty : Permit) :=
   ∃ s u, at_ ctx ins pc = some s ∧ u ∈ s.uses q ctx.program ∧ u.goal = .property duty.1.property duty.2
 
 private theorem bulk {ctx : Context} {q : CheckedProc} {op : Op}
@@ -56,7 +56,7 @@ private theorem bulk {ctx : Context} {q : CheckedProc} {op : Op}
   simp only [copies,buf,bind,Option.bind,pure,Option.getD_some]
   exact List.mem_map_of_mem has
 
-private theorem emits {ctx : Context} {q : CheckedProc} (use_ : d ∈ Typing.usedBy (Typing.env ctx.program q.decl plan) op) :
+theorem emits {ctx : Context} {q : CheckedProc} (use_ : d ∈ Typing.usedBy (Typing.env ctx.program q.decl plan) op) :
     (∃ n ts args windows, op = .call n ts args windows) ∨ Emits ctx q pc (.step op yes no) d := by
   unfold Typing.usedBy at use_
   split at use_
