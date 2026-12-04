@@ -23,12 +23,13 @@ def run(*args):
 def worker_cuts(path):
     vive = TOOLS / "vive"
     # Names in either partition retain their lexical identity through lowering.
-    probe = """frame Inputs with:word else:word
-end
-private proc inc in n:word out?:word ok n out err n
+    ordinary = """private proc inc in n:word out?:word ok n out err n
   add out n 1
   return ok
+end"""
+    probe = """frame Inputs with:word else:word
 end
+{worker}
 private proc keep in v:word ok v err v
   return ok
 end
@@ -44,8 +45,13 @@ end
     for statement in ("dispatch tag in inc with with else -> done bad",
                       "parallel inc %Inputs | keep -> done bad bad bad bad",
                       "fork keep inc with tag -> done bad"):
-        path.write_text(probe.format(statement=statement))
+        path.write_text(probe.format(worker=ordinary, statement=statement))
         assert json.loads(run(vive, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
+
+    # The native provider also names its own formals with these same markers.
+    provider = "private foreign trusted threadsafe nounwind proc inc c increase in with:word else?:word ok with else err with"
+    path.write_text(probe.format(worker=provider, statement="parallel inc %Inputs | keep -> done bad bad bad bad"))
+    run(vive, "check", path)
 
     # A grant-only cut supplies zero slots, even when the caller has a live tag.
     grant = """import transaction
