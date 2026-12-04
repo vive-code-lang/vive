@@ -161,6 +161,12 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     predicate. A committed group replays exactly the physical scalar
     path, including its private last-byte and cursor assignments.
     A failed group resumes at the scalar head with its entry slots.
+    [Reduction arithmetic](Views/Lanes/Arithmetic.lean) interprets
+    each partial update with the C integer promotions and assignment
+    conversion. XOR stays within one byte. Summing into a 16- or
+    32-bit partial preserves every carry when the maximum group
+    length times 255 fits the destination. A 64-bit accumulator
+    wraps at the source word modulus.
 
     [Loop motion](Views/Group/Motion.lean) follows the private word
     declarations of each physical traversal. A batch establishes

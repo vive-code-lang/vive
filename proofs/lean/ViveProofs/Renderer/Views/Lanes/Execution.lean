@@ -21,16 +21,18 @@ theorem iterate (valid : Readable a heap) (h : At k s a i end_) (allowed : Guard
     · rename_i cond_
       have fit := allowed (by omega)
       have part := smaller fit cond_.2
-      obtain ⟨xs,read,_⟩ := samples_exist valid part
+      obtain ⟨xs,read,size⟩ := samples_exist valid part
       obtain ⟨test_,ok,every⟩ := tested k.defined xs
-      simp only [bind,Option.bind,read,ok]
+      have bound : Budget p.method 0 xs.length := size.symm ▸ reserve k.budget
+      have sub : p.method.subtotal xs = some (fold p.method xs) := by simpa [Method.subtotal] using subtotal bound
+      simp only [bind,Option.bind,read,sub,ok]
       cases test_
       · exact ⟨0,s,rfl,by simpa using (show Tour get w ks heap p 0 s s from .done)⟩
       · obtain ⟨last,hit,trail⟩ := group (get:=get) (ks:=ks) h cond_.1 part read (every.mp rfl)
-        let next := cursor i p.width
-        obtain ⟨m,t,run_,pass⟩ := ih (n-p.width) (by omega) (h.wrote last next) (fun _ => tail fit cond_.2)
-        refine ⟨p.width+m,t,?_,?_⟩
-        · change p.iterate w.vars a heap (written k s last (i+p.width.toUInt64)) (i+p.width.toUInt64) (n-p.width) = some (m,t) at run_
+        let next := cursor i (p.batch.size n)
+        obtain ⟨m,t,run_,pass⟩ := ih (n-p.batch.size n) (by omega) (h.published last (fold p.method xs) next) (fun _ => tail fit cond_.2)
+        refine ⟨p.batch.size n+m,t,?_,?_⟩
+        · change p.iterate w.vars a heap (publish k s last (fold p.method xs) (i+(p.batch.size n).toUInt64)) (i+(p.batch.size n).toUInt64) (n-p.batch.size n) = some (m,t) at run_
           simp [hit,h.commit,run_]
         · rw [Nat.add_mul,Nat.add_comm]
           exact trail.then_ pass

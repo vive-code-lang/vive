@@ -1040,6 +1040,27 @@ ordinary procedure language through its specialization at empty
 conversion targets. The statement-body grammar and contract policy
 are identical in the two formulations.
 
+### Declaration order with competing conversion contexts
+
+`Bodies.Conversions.Permutation.reorders` proves that permuting the
+monomorphic worklist preserves successful preparation and shared
+solving, with the same optional type at **every** parameter and
+result position. `decision` gives the two-way success criterion.
+The premises are those of `DiscoveryRules.decision`. `tables`
+identifies the signature tables from successful publications over
+the same declaration set and input schema.
+
+The number of suggestions and requirements in each procedure is
+fixed by its lexical syntax. `individual` splits a joint vector at
+the boundary of a body. The possible operand types at each local
+position come from precisely the worlds that can type every body.
+`selected` rewrites the global default rule as a conjunction of these
+per-body rules. `per_body` then factors the final permission check
+into one uniquely permitted demand list per procedure. The raw
+worlds, local selection rule and selected worlds all depend only
+on membership of the declarations, so moving a conversion to a
+different worklist position keeps its operand's choice.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted

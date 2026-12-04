@@ -15,7 +15,8 @@ def readable (f : Member p texts) (pc : Nat) : Limit → Prop
 instance : Decidable (readable f pc l) := by cases l <;> unfold readable <;> infer_instance
 
 abbrev supplies (f : Member p texts) (pc : Nat) (shape : Shape f.worker plan) :=
-  occupiedSlot f pc shape.pos.source .bytes ∧ occupiedSlot f pc shape.pos.cursor .word ∧ readable f pc plan.range.limit
+  occupiedSlot f pc shape.pos.source .bytes ∧ occupiedSlot f pc shape.pos.cursor .word ∧ readable f pc plan.range.limit ∧
+    (plan.target.isSome → occupiedSlot f pc shape.acc .word)
 
 structure Ready (f : Member p texts) (pc : Nat) (plan : Plan) where
   shape : Shape f.worker plan

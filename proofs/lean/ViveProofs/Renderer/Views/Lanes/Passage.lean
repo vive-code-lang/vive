@@ -29,7 +29,7 @@ abbrev Tour (get : Program.Resolver) (w : Worker) (ks : List Program.Saved) (hea
 theorem path (h : At k s a i end_) (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x)
     (ok : p.trial x = some true) (chain : C.Views.Lanes.Path w p loc status n) :
     Passage get Packed.portable n (.go w ⟨loc,frame k s i x status,heap⟩ ks)
-      (.go w ⟨p.fallback,written k s x (i+1),heap⟩ ks) := by
+      (.go w ⟨p.fallback,publish k s x x.toUInt64 (i+1),heap⟩ ks) := by
   induction chain with
   | done => exact .done
   | more hit op _ ih =>
@@ -44,7 +44,7 @@ theorem positive (k : Shape w p) : 0 < cost w p := by
 
 theorem group (h : At k s a i end_) (positive : 0 < n) (fit : Space i end_ a.len n)
     (samples_ : samples a heap i n = some xs) (ok : ∀ b ∈ xs, p.trial b = some true) :
-    ∃ b, xs.getLast? = some b ∧ Tour get w ks heap p (n*cost w p) s (written k s b (cursor i n)) := by
+    ∃ b, xs.getLast? = some b ∧ Tour get w ks heap p (n*cost w p) s (publish k s b (fold p.method xs) (cursor i n)) := by
   induction n generalizing xs i s with
   | zero => omega
   | succ n ih =>
@@ -52,16 +52,16 @@ theorem group (h : At k s a i end_) (positive : 0 < n) (fit : Space i end_ a.len
     obtain ⟨b,got,more⟩ := Option.bind_eq_some.mp samples_
     obtain ⟨ys,read,eq⟩ := Option.bind_eq_some.mp more
     cases Option.some.inj eq
-    have first : Tour get w ks heap p (cost w p) s (written k s b (i+1)) :=
+    have first : Tour get w ks heap p (cost w p) s (publish k s b b.toUInt64 (i+1)) :=
       path h (bound fit positive).1 (bound fit positive).2 got (ok b (.head _)) k.steps
     by_cases zero : n = 0
     · subst n
       cases Option.some.inj read
-      exact ⟨b,rfl,by simpa [cursor] using first⟩
+      exact ⟨b,rfl,by simpa [cursor,fold] using first⟩
     · have span : Space (i+1) end_ a.len n := tail fit (k:=1) (by omega)
-      obtain ⟨v,last,pass⟩ := ih (h.wrote b (i+1)) (by omega) span read (fun b hb => ok b (.tail _ hb))
+      obtain ⟨v,last,pass⟩ := ih (h.published b b.toUInt64 (i+1)) (by omega) span read (fun b hb => ok b (.tail _ hb))
       have total := first.then_ pass
       have e : cursor (i+1) n = cursor i (n+1) := by rw [Nat.add_comm n 1,cursor_add]; rfl
-      rw [h.replaced,e] at total
-      exact ⟨v,by rw [List.getLast?_cons,last]; rfl,by simpa [Nat.succ_mul] using total⟩
+      rw [h.overwrite,e] at total
+      exact ⟨v,by rw [List.getLast?_cons,last]; rfl,by simpa [fold,Nat.succ_mul] using total⟩
 end ViveProofs.Renderer.Views.Lanes
