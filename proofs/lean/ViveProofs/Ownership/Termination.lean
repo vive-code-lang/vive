@@ -12,7 +12,9 @@ ending at an opaque procedure that itself diverges.
 
 `client` uses the actual supplied responses when checking local
 termination. A positive pop decreases the receiver’s initialized
-length. Its captured public reply provides the rank if the client
+length. For a deque the rank counts occupied indexed cells in
+the receiver’s first field, including across a forwarding helper.
+Its captured public reply provides the rank if the client
 restores that receiver for the next visit. `Relative.external`
 again identifies possible divergence with a reached supplier.
 
