@@ -61,10 +61,10 @@ run_cmd
   if (Native.ViewC.Group.readGroup fast.code.graph "read" fast.code.header.wrapper.target changed).isOk then
     throwError "accepted the wrong stride for a cached bit position"
   let writer ← IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some true))
-  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= aff_column_start;")
+  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= 0;")
   let bad := {writer.code.product.unit with definitions := defs}
   if (Native.ViewC.Group.readGroup writer.code.graph "write" writer.code.header.wrapper.target bad).isOk then
-    throwError "accepted a tile that writes each byte at the first column"
+    throwError "accepted a loop that writes each byte at the first column"
 
   for wide in [false,true] do
     unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
@@ -113,6 +113,17 @@ run_cmd
     throwError "accepted a range version with a different loop limit"
 
   -- A four-range cached preflight, two of them read-only.
+  -- remap_plane consumes a remainder after the unused quotient local.
+  -- Substituting the quotient must break the source correspondence.
+  let plane ← Vive.Compiler.load "../../core/spec/examples/storage-byte-map-context.vive"
+  let mapped ← IO.ofExcept (certify (request false) plane "remap_plane")
+  let swapped := mapped.product.unit.definitions.map (·.replace " = n % d;" " = n / d;")
+  let bad := {mapped.product.unit with definitions := swapped}
+  if (Native.ViewC.Group.readGroup mapped.graph "remap_plane" mapped.header.wrapper.target bad).isOk then
+    throwError "accepted a quotient in place of the required remainder"
+  let decimal ← Vive.Compiler.load "../../core/std/ascii.vive"
+  discard <| IO.ofExcept (certify (request true) decimal "ascii_write_decimal")
+
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
 
@@ -185,6 +196,15 @@ run_cmd
   let swapped := {cmp.code.product.unit with definitions := reversed}
   if (Native.ViewC.Group.readGroup cmp.code.graph "compare" cmp.wrapper.target swapped).isOk then
     throwError "accepted reversed operands in the byte comparison tail"
+
+  -- Continue returns to the lexical header of the current row's
+  -- traversal. The two loops operate on the same byte allocation.
+  let affine ← Vive.Compiler.load "../../core/tests/integration/loop_affine/kernels.vive"
+  let loop ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) affine "row_pair" (profile:=some false))
+  let early := loop.product.unit.definitions.map (·.replace "continue;" "return true;")
+  let exit := {loop.product.unit with definitions := early}
+  if (Native.ViewC.Group.readGroup loop.graph "row_pair" loop.header.wrapper.target exit).isOk then
+    throwError "accepted a premature return at a loop continuation"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
@@ -293,6 +313,45 @@ run_cmd
   let m := #[ByteArray.mk #[0xff],ByteArray.mk (Array.replicate 8 5)]
   let host : Vive.C.Scalar.Foreign.Service (List UInt64) := fun _ args sent =>
     (⟨sent.isEmpty,#[]⟩,sent ++ [(args[1]?).join.getD 9])
-  let (.returned (.flag false) out,[0,2]) := ViveProofs.Renderer.Views.Providers.run prod host h m [] 500
+  let (.returned (.flag false) out,[0,2]) := ViveProofs.Renderer.Views.Providers.run .words prod host h m [] 500
     | throwError "different UTF-8 meter result or service history"
   unless out[1]!.data == m[1]!.data do throwError "refusing meter published a result"
+
+open Vive.C.Views (Descriptor) in
+run_cmd
+  -- The service edits the borrowed byte before refusing. The caller
+  -- handles that refusal by loading the updated byte as its result.
+  let name := "observed"
+  let input ← Vive.Compiler.load "../../core/bench/foreign/writable-view/writes.vive"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let req := request false
+  let prod := (← IO.ofExcept (Authority.inspect req input p name)).product
+  let lower := (← IO.ofExcept (req.prepare p name)).lowering
+  let read := fun raw => Vive.Compiler.Rendered.Views.Providers.read req p lower.graph name (.ok raw)
+    (Vive.Compiler.Optimization.choices lower) .borrowed
+  let _ ← IO.ofExcept (read prod)
+  let decls := prod.unit.declarations.map (·.replace "ff_fill(uint8_t *" "ff_fill(const uint8_t *")
+  if (read {prod with unit := {prod.unit with declarations := decls}}).isOk then
+    throwError "accepted an immutable prototype for a mutable provider"
+  let src : Descriptor := ⟨some ⟨0,0⟩,1⟩
+  let h : ABI.Caller := ⟨fun i => 16 + i.toUInt64 * 16,[.view src,.word 3],fun _ => some ⟨1,0⟩,false⟩
+  let expected := ByteArray.mk #[17]
+  let m := #[ByteArray.mk #[5],ByteArray.mk (Array.replicate 8 0)]
+  let host : Vive.C.Views.Foreign.Service Bool := fun sym sent _ =>
+    (⟨⟨false,#[]⟩,sent.heap.set! 0 expected⟩,sym == "ff_fill" && sent.args == #[some (.view src),some (.word 3),none])
+  let (.returned (.flag true) out,true) := ViveProofs.Renderer.Views.Providers.run .borrowed prod host h m false 20
+    | throwError "lost the foreign refusal or its borrowed arguments"
+  unless out[0]!.data == expected.data && out[1]!.data == #[17,0,0,0,0,0,0,0] do
+    throwError "missed a host edit visible on refusal"
+
+run_cmd
+  -- The accumulator can wrap a full word while the final signed
+  -- shift observes its low 32 bits. A second client observes the
+  -- high bits on one exit and needs a full-width object there.
+  let input ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/accumulators.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "accumulate" (profile := some false))
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "observe_high")
+  let unit := a.product.unit
+  let defs := unit.definitions.map (·.replace "uint64_t s4;" "uint32_t s4;")
+  if (Native.ViewC.Group.readGroup a.graph "observe_high" a.header.wrapper.target {unit with definitions := defs}).isOk then
+    throwError "discarded high bits used on the full-word exit"

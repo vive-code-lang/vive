@@ -47,6 +47,11 @@ run_cmd
   let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
   if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
+  let orders := "../../core/std/byte_layouts.vive"
+  discard <| IO.ofExcept (pair.read orders (← IO.FS.readFile orders))
+  let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
+  let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
+  if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   let modules ← IO.ofExcept destination.modules
   let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2

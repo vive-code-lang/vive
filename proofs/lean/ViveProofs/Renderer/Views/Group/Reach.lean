@@ -11,30 +11,31 @@ variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p un
 theorem source (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = some f.proc := by
   simpa using f.found
 
+theorem primitiveAtom {f : Member p texts} {plan : AccessPlan p root f.proc} (rule : Primitive mode f plan pc loc (.step op y n) b) : atom op := by
+  cases rule with
+  | plain h => exact atomic h
+  | access h => exact byteAtom h.1
+  | field h => obtain ⟨_,_,spec,_⟩ := h; exact packedAtom spec
+  | scalar h => exact scalarAtom h
+
 theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.call caller hit
   cases rule with
-  | plain h => have := atomic h; contradiction
+  | primitive _ h => have := primitiveAtom h; contradiction
   | loan h => have := Loans.atomic h; contradiction
-  | access _ h => have := byteAtom h.1; contradiction
-  | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
-  | scalar _ h => have := scalarAtom h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
 private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f ∈ im.all)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ts = [] ∧ ((∃ child ∈ im.all, child.key.1 = name) ∨
       ∃ q, p.findProc? name = some q ∧ q.decl.nativeLeaf.isSome ∧ q.decl.callback.isNone) := by
-  rcases im.callWith caller hit with regular | given
+  rcases im.callWith caller hit with regular | ⟨_,given⟩
   · obtain ⟨_,_,rule⟩ := regular
     cases rule with
-    | plain h => have := atomic h; contradiction
+    | primitive _ h => have := primitiveAtom h; contradiction
     | loan h => have := Loans.atomic h; contradiction
-    | access _ h => have := byteAtom h.1; contradiction
-    | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
-    | scalar _ h => have := scalarAtom h; contradiction
     | call f mem path => exact ⟨rfl,.inl ⟨f,mem,rfl⟩⟩
   · cases given with | call resolved native cb _ => exact ⟨rfl,.inr ⟨_,resolved,native,cb⟩⟩
 

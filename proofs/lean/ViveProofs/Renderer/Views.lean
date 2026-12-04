@@ -1,12 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
+import ViveProofs.Renderer.Views.Positions
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Scan.Order
+import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers
 import ViveProofs.Renderer.Views.Services.UTF8
@@ -38,6 +40,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     array objects. [Range dispatch](Views/Group/Dispatch.lean)
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
+    [Lexical loop scopes](Views/Forever.lean) connect every
+    `continue` to its enclosing unconditional loop. The source
+    validation follows the physical label used by each call and
+    its status-dependent destinations throughout those loops.
     [Inside a worker](Views/Group/Bounded.lean), comparisons of the
     remaining trips with the remaining bytes establish the exact
     extent assumptions for a bounded copy. Every incoming edge

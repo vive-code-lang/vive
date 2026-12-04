@@ -106,7 +106,10 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
     · resolve Total.After.expect
     · apply Total.After.bind _ _ Total.After.identifier
       intro n
-      cases codes.group? n.text <;> resolve Total.After.expect
+      cases codes.group? n.text with
+      | none => resolve Total.After.expect
+      | some rows =>
+        cases hit : Frame.CodeColumns.bindings codes rows arity <;> simp only [hit] <;> resolve Total.After.expect
 
 theorem ends (scope) : Ends (Frame.familyHeader scope) := by
   intro base term

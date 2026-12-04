@@ -21,6 +21,9 @@ private theorem fromSource_next (step : ViveProofs.Optimization.BitDemand.advanc
   rw [fromSource,ViveProofs.Optimization.BitDemand.exec,step]
   cases next <;> rfl
 
+abbrev Outcome (p : Checked) (q : CheckedProc) (w : C.Views.Worker) :=
+  OutcomeFor (Projection.Published w) p q
+
 private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : Related im notes policy scope initial src tgt) (fuel : Nat) :
     Outcome p im.proc im.definition.worker initial scope (fromSource cfg policy fuel src)
       (C.Views.Program.runFrom (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable fuel tgt) := by

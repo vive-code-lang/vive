@@ -34,11 +34,11 @@ theorem solved (hit : check p = .ok ()) (required : scheduled p) : ∃ names, So
 
 theorem admitted (hit : Vive.Core.check p = .ok checked) : check checked = .ok () := by
   unfold Vive.Core.check withChecked withCheckedBindings at hit
-  obtain ⟨_,_,_,granted,rfl⟩ := Admission.prepared_schedule hit
+  obtain ⟨_,_,_,_,granted,rfl⟩ := Admission.prepared_schedule hit
   exact granted
 
 theorem rechecked {img : KeyLower.ConcreteImage} (hit : img.recheck = .ok checked) : check checked = .ok () := by
-  obtain ⟨_,_,_,granted,rfl⟩ := Admission.prepared_schedule hit
+  obtain ⟨_,_,_,_,granted,rfl⟩ := Admission.prepared_schedule hit
   exact granted
 
 theorem checked_grants (src : Vive.Core.check program = .ok p) (effects : scheduled p) : ∃ names, Solved p names :=

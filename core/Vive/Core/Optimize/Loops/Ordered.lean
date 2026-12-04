@@ -5,6 +5,7 @@ import Vive.Core.Optimize.Loops.FieldRanges
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Elements
 import Vive.Core.Optimize.Loops.Bulk
+import Vive.Core.Optimize.Loops.Objects
 import Vive.Core.Optimize.Loops.Motion
 
 namespace Vive.Core.Loops.Ordered
@@ -218,13 +219,14 @@ instance : CoeOut (Shared p r) (Approved p r) := ⟨Shared.toApproved⟩
 
 inductive Plan (p : CheckedProc) where
   | elements (region : Region) (map : Elements)
+  | objects (region : Region) (transfer : ObjectTransfer) (accepted : objectTransfer? p region.header = some transfer)
   | counted (region : Region) (variants : Array (Approved p region))
   | shared (region : Region) (preflight : Shared p region)
   | motion (region : Region) (scratch : Motion.Plan)
   deriving Inhabited
 
 def Plan.region : Plan p → Region
-  | .elements r _ | .counted r _ | .motion r _ | .shared r _ => r
+  | .objects r _ _ | .elements r _ | .counted r _ | .motion r _ | .shared r _ => r
 
 def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Plan p) := do
   match plan with
@@ -314,6 +316,9 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
     (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool)
     (ranges : Thunk SSA.WordFacts.Context) (descriptors : Thunk CallFrame.Plan) : Decision p := Id.run do
   if let some map := elements? program p r.header then return {offer := some (.elements r map)}
+  match accepted : objectTransfer? p r.header with
+  | some transfer => return {offer := some (.objects r transfer accepted)}
+  | none => pure ()
   unless scalarRegion p r do return {}
   let motion := fun (m : Motion.Plan) => if m.items.isEmpty then none else some (Plan.motion (p := p) r m)
   if let some c := counted? p r f defs proved ranges then

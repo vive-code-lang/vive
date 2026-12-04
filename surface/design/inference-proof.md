@@ -704,6 +704,54 @@ only the written signatures and the lexical body judgment.
 [Conservativity](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Conservative.lean) ·
 [Elaboration theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Inference.lean)
 
+### A syntactic profile for ordinary procedure inference
+
+`Checking.Profile` requires distinct procedure names, ordinary
+written types (including Bool), and supported bodies whose calls
+are unambiguous. Each called argument position must either name a
+written nonresource type or belong to an environment free of
+resource declarations. The statement forms are local binding
+and value return. Expression forms are literals, booleans, locals,
+negation, arithmetic, bitwise operators, ordered comparisons and
+nested procedures. Local annotations must resolve to ordinary types.
+These conditions concern the declarations and the input environment.
+
+`Checking.produced` derives a simultaneous typing from a successful
+shared solve in this profile. It bounds every type introduced by
+private discovery using the original annotations and Bool. The
+bound also holds when a worklist equation conflicts. A successful
+body check witnesses its contract at the point where the compiler
+visits that body. This gives a joint typing and proves that the
+solved positions satisfy the header policies. The group itself
+therefore supplies the compatibility and readiness facts used in
+the preceding results.
+
+`Checking.decision` assumes additionally that scalar types in the
+environment are eligible for private discovery. It characterizes
+success through the first shared constraint closure by three source
+conditions. Every header must be legal, the positions forced by
+joint typings must meet the header policies, and a joint typing must
+exist with a fixed permitted list of operand requirements. All
+families respecting the written annotations participate in that
+judgment. `Checking.order` proves permutation invariance under the
+same assumptions.
+
+`Checking.restored` reaches a successful ordinary `Frontend.admit`
+on a restored graph. Restoration and linking establish distinct
+names. With ordinary written types and the supported syntax, the
+parameter and result table returned by the frontend is the unique
+table that types every declaration under its written annotations.
+`Output.Exact.body` gives a typing of each actual returned body.
+The forward results derive their claims for every input environment
+meeting the syntax and annotation profile. Scalar eligibility is
+needed for the converse and the permutation theorem.
+[Syntax profile](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Profile.lean) ·
+[Worklist anchor provenance](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Initial.lean) ·
+[Header availability](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Infer.lean) ·
+[Joint derivation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Models.lean) ·
+[Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
+[Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
@@ -992,11 +1040,17 @@ declarations, private implementations paired with a header, and
 the source stubs of external callees. The proof derives the table
 entry at each hop from the actual file and registry. All checked
 rows sharing a physical name have the same reported permission.
-`Grants.index_grants` gives the reported mask directly in the
-compiler’s retained source index.
+`Grants.input_registry` establishes the same permission at the
+final signature for every public key, including external providers.
+`pipeline_external` proves that environment construction, provider
+binding, ownership metadata and effect checking preserve the entire
+incoming signature at keys outside the compiled function array.
+`Grants.index_grants` and `Grants.index_registry` expose both
+results in the compiler’s retained source index.
 [Physical table](../../proofs/lean/ViveProofs/Effects/Package/Grants/Agreement.lean) ·
 [Checked permission](../../proofs/lean/ViveProofs/Effects/Package/Grants/Pipeline.lean) ·
-[Retained index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Index.lean)
+[External signatures](../../proofs/lean/ViveProofs/Effects/Environment/Entry.lean) ·
+[Registry and index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Registry.lean)
 
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`

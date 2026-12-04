@@ -108,7 +108,7 @@ theorem Operands.storage (ok : Operands w h m) :
     Storage (w.inputs.length+n) m (h.logical n) (h.actuals n) := by
   have len : (h.logical n).size = w.inputs.length+n := by simp [Caller.logical,ok.size]
   refine ⟨len,by simp [Caller.actuals,ok.size],?_⟩
-  intro i v found
+  intro i v found _
   by_cases hi : i < h.inputs.length
   · have x := List.getElem?_eq_getElem hi
     obtain ⟨source,target⟩ := input (n := n) x

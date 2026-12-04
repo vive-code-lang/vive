@@ -26,6 +26,7 @@ def question? (past : List Action) (f : Frame) : Op → Option Question
   | .byteLoad _ i a layout => do return .fits (← locate? f i).source (← word? f a) (Load.width layout)
   | .openSpan _ i a z | .openWindow ⟨_,i,a,z,none⟩ => do
     return .fits (← locate? f i).source (← word? f a) (← word? f z)
+  | .scalar _ (.octetOfWord a) => do return .cmp .lt (← word? f a) 256
   | .divmod _ _ _ d => do return .cmp .eq (← word? f d) 0
   | .releaseEmpty i => do return .empty (← locate? f i).source
   | op => (demand? f op).map (.admit past) <|> Mutation.query? f op

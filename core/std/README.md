@@ -41,7 +41,7 @@ This example requests maps, formatting, OS operations, and synchronization. The 
 | Look up a key and borrow a field | [Generic maps](map.md) |
 | Move or edit values in a collection | [Vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), [ordered maps and sets](btree.md) |
 | Walk a collection without copying it | [Borrowed iteration](borrowed-iteration.md), [slice operations](coverage/SLICE.md) |
-| Work with text, numbers, or bytes | [UTF-8 and UTF-16](coverage/TEXT.md), [numeric and byte primitives](primitives.md), [packed words](packed-words.md), [word collections](word-collections.md) |
+| Work with text, numbers, or bytes | [UTF-8 and UTF-16](coverage/TEXT.md), [byte buffers](owned-vector.md#copy-bytes-into-a-fresh-buffer), [numeric and byte primitives](primitives.md), [packed words](packed-words.md), [word collections](word-collections.md) |
 | Read or write a data format | [Decimal, JSON strings, and binary frames](serialization.md) |
 | Pass behavior to a library | [Associated types, callable state, and dispatch](accumulate.md) |
 | Choose a storage layout | [Fixed integers and ranges](../tests/integration/integers/README.md), [arrays and boxes](../tests/integration/objects/README.md), [object views](../tests/integration/object_views/README.md), [allocators](../tests/integration/allocators/README.md) |

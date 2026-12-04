@@ -75,7 +75,10 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut tables := {}
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
-    codes ← codes.add (Surface.Frame.CodeColumns.vocabulary d)
+    if d.header.words.head? == some "codes" then
+      let (updated,group) ← Surface.Frame.CodeColumns.declare codes d
+      let _ ← Surface.Frame.CodeColumns.header group d id
+      codes := updated
     calls := (calls.withAlias d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
@@ -103,7 +106,9 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
   let mut declarations := #[]
   for d in p.unit.declarations do
     let group ← match p.bodies[(d.header.number,d.header.column)]? with
-      | none => Surface.Frame.Interface.elaborate env.calls d
+      | none =>
+        if d.words.head? == some "codes" then Surface.Frame.CodeColumns.elaborate env.codes d id
+        else Surface.Frame.Interface.elaborate env.calls d
       | some body =>
         Surface.Frame.lower path p.unit.file d body.tokens body.logical
           (shapes := env.shapes) (calls := env.calls) (tables := env.tables)
@@ -140,7 +145,8 @@ def prepareFrame (source : String) (file : Option String)
   let some e := expansion | return ← frameHeaders source file exportsOnly types
   let parsed ← (frameHeaders e.source file exportsOnly types).mapError (e.locateError file)
   let calls := parsed.scope.calls.mapOrigins e.locate
-  return {parsed with expansion, scope := {parsed.scope with calls}}
+  let codes := parsed.scope.codes.mapOrigins (locateDeclaration e)
+  return {parsed with expansion, scope := {parsed.scope with calls,codes}}
 
 def hasEmbedded (src : String) :=
   Rows.any src Braced.starts

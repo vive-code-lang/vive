@@ -23,11 +23,11 @@ private def published (slots : Slots) (m : Memory) (dst : Nat) : Option ByteView
   | some child => ⟨true,slots.set! dst (some (.byteView child)),m⟩
   | none => ⟨false,slots,m⟩
 
-private theorem ref_window (size : 0 < l.size) (src : readByteView slots a = .ok parent)
+private theorem ref_window {l : ObjectShape.Layout} (size : 0 < l.size) (src : readByteView slots a = .ok parent)
     (start : readArg slots off = .ok o) (len : readArg slots n = .ok count) :
-    runOp policy slots m (.object (.view dst a off n l)) =
+    runOp policy slots m (.object (.view dst a off n ⟨l,false⟩)) =
       .ok (published slots m dst (opened 0 parent o.toNat count.toNat l)) := by
-  simp only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,opened,ByteView.window]
+  simp only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,opened,ByteView.window,Bool.false_eq_true,↓reduceIte]
   by_cases bound : o.toNat + count.toNat*l.size > parent.length
   · simp [bound,published]
   by_cases empty : count.toNat = 0
@@ -36,15 +36,23 @@ private theorem ref_window (size : 0 < l.size) (src : readByteView slots a = .ok
   have nz := Nat.mul_ne_zero empty (show l.size ≠ 0 by omega)
   by_cases aligned : (parent.start+o.toNat) % l.alignment = 0 <;> simp [bound,empty,nz,aligned,published]
 
-theorem window {v : View} (place : h.place dst = some target)
+theorem window {v : View} {l : ObjectShape.Opening} (place : h.place dst = some target)
     (src : readByteView slots a = .ok (logical v)) (start : readArg slots off = .ok o)
-    (len : readArg slots n = .ok count) (geo : Geometric l)
-    (span : b.toNat+v.start.toNat+v.length.toNat ≤ 2^64) (base : b.toNat % l.alignment = 0) :
+    (len : readArg slots n = .ok count) (geo : Geometric l.layout)
+    (span : b.toNat+v.start.toNat+v.length.toNat*l.parentStride ≤ 2^64)
+    (base : l.byElement = false → b.toNat % l.layout.alignment = 0) :
     Paired policy h yes no slots m (.view dst a off n l)
-      (C.Objects.window m.regions target v b o count l.size l.alignment yes no) := by
-  have ref := ref_window (policy := policy) (m := m) (dst := dst) geo.1 src start len
-  rw [← equivalent geo span base] at ref
-  cases opened : v.window b o count l.size l.alignment <;> rw [opened] at ref
+      (C.Objects.window m.regions target v b o count l.layout.size l.layout.alignment l.byElement yes no) := by
+  have ref : runOp policy slots m (.object (.view dst a off n l)) =
+      .ok (published slots m dst ((v.opening b o count l.layout.size l.layout.alignment l.byElement).map logical)) := by
+    rcases l with ⟨layout,_ | _⟩
+    · simp only [ObjectShape.Opening.parentStride, Bool.false_eq_true, ↓reduceIte, Nat.mul_one] at span
+      rw [ref_window geo.1 src start len, ← equivalent geo span (base rfl)]
+      rfl
+    · rw [elements geo.1 span]
+      simp only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,↓reduceIte,narrowed]
+      split <;> rfl
+  cases opened : v.opening b o count l.layout.size l.layout.alignment l.byElement <;> rw [opened] at ref
   · refine ⟨_,_,ref,?_,.refused⟩
     simp [C.Objects.window,guard,geo.1,geo.2.1,geo.2.2.1,geo.2.2.2,opened]
   · refine ⟨_,_,ref,?_,.publish place .window⟩
