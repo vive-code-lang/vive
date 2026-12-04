@@ -278,6 +278,33 @@ private def check (c : Client s "driven" "driven") (cover : WordService.covers f
     throw "unexpected value or number of provider polls"
   | none => throw "the delayed request did not receive its reply"
 
+private def diagnostic := "task_probe timed out"
+
+private def timeout : Dynamic.Poller Nat := fun _ _ _ count =>
+  if count < 2 then .ok (none,count+1) else .error diagnostic
+
+private theorem silent : Supplies p names (driver timeout) timeout := by
+  apply Supplies.silent
+  intro _ _ _ _ _ _
+  unfold immediate timeout
+  split <;> simp
+
+private def TimedOut (s : ViveProofs.Supplied.Snapshot) :=
+  Diagnostics (ViveProofs.Expressions.Clients.program s) "driven" timeout policy [.word 0] memory 0 diagnostic
+
+private def confirmTimeout (c : Client s "driven" "driven") (apart : independent c.graph)
+    (fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0]) : Result (PLift (TimedOut s)) := do
+  let session := c.workers.session (driver timeout) {} policy [.word 0] memory 0
+  match seen : session.run (List.range 100) (fun _ _ => true) with
+  | .error why =>
+    if ok : why = diagnostic then
+      have actual : Fails session diagnostic := ⟨_,_,ok ▸ seen⟩
+      return ⟨by
+        obtain ⟨b,hit⟩ := (c.workers.diagnostics (by intro h; cases h) silent apart fit).mpr actual
+        exact ⟨_,b,c.origin,hit⟩⟩
+    throw why
+  | .ok _ => throw "the failing poll did not reach the hosted caller"
+
 run_cmd
   let s ← IO.ofExcept files
   let c ← IO.ofExcept (client s "driven")
@@ -286,6 +313,10 @@ run_cmd
     let _ ← IO.ofExcept (check c ok.1 ok.2 false 10)
     Lean.logInfo "After a task scope, two waiting polls and a reply, the linked hosted caller can return 10 or 11 with supplier state 3."
     Lean.logInfo "An indefinitely waiting probe yields an infinite hosted execution of the same linked task caller."
+    if fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0] then
+      let _ ← IO.ofExcept (confirmTimeout c ok.2 fit)
+      Lean.logInfo "The hosted timeout after two waits matches a supplier diagnostic in the original source."
+    else throwError "unexpected argument layout"
   else throwError "the provider signature differs from its staged implementation"
 
 end Delayed
