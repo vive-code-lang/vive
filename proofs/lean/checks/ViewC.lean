@@ -173,8 +173,18 @@ run_cmd
     for fast in [false,true] do
       discard <| IO.ofExcept (Services.Edits.certify bytes "fill" (request mode) .fill (some fast))
       discard <| IO.ofExcept (Services.Edits.certify bytes "reverse" (request mode) .reverse (some fast))
-    discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some false))
-    discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some false))
+      discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some fast))
+      discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some fast))
+
+  -- The private comparison helper chooses a destination from the
+  -- sign of memcmp on the remaining bytes after packed words.
+  let cmp ← IO.ofExcept (Services.Comparison.certify bytes "compare" (request true) .compare (some true))
+  let reversed := cmp.code.product.unit.definitions.map fun s =>
+    (s.replace "end <= a0.len && end <= a1.len" "end <= a1.len && end <= a0.len").replace
+      "a0.data+s5, a1.data+s5" "a1.data+s5, a0.data+s5"
+  let swapped := {cmp.code.product.unit with definitions := reversed}
+  if (Native.ViewC.Group.readGroup cmp.code.graph "compare" cmp.wrapper.target swapped).isOk then
+    throwError "accepted reversed operands in the byte comparison tail"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.

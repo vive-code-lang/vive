@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
 import Vive.C.Views.Paint.Syntax
+import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
 import Vive.C.Views.Tiling.Syntax
 import Vive.C.Views.Worker.Product
@@ -14,6 +15,7 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 inductive Block where
+  | scan (p : Scan.Plan)
   | fill (p : Paint.Plan)
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
@@ -52,12 +54,28 @@ def uniqueLabels (w : Worker) : Bool :=
 
 def Counted.Loop.entries (t : Counted.Loop) := t.rows.map fun (l,b) => (l,t.proposal l b)
 
+private def candidate : Block → Option Counted.Statement
+  | .byte g t => some (.byte g t)
+  | .branch e y n => some (.branch e y n)
+  | .assign d v l => some (.assign d v l)
+  | _ => none
+
+def Scan.hint (w : Worker) (p : Scan.Plan) := Scan.infer? (fun l => (w.fetch l).bind candidate) p.body
+
+def Scan.stages (w : Worker) (p : Scan.Plan) :=
+  let steps := (Scan.hint w p).elim [] fun c => (c.entries p).map (fun (l,b) => (l,b.block))
+  (p.direct,p.plain.block) :: steps
+
 def proposals (w : Worker) : Worker :=
-  let extra := w.blocks.flatMap fun (_,b) => match b with
+  let base := w.blocks.map fun (l,b) => match b with
+    | .scan p => (l,Block.scan {p with head := l})
+    | b => (l,b)
+  let extra := base.flatMap fun (_,b) => match b with
+    | .scan p => Scan.stages w p
     | .counted t => t.entries
     | .tiled s => s.loop.entries
     | _ => []
-  {w with blocks := w.blocks ++ extra}
+  {w with blocks := base ++ extra}
 
 namespace Parser
 private def block : Tokens → Option (Block × Tokens)
@@ -71,6 +89,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
+    if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
@@ -153,7 +172,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .fill _ | .capacity _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ => none
+  | .scan _ | .fill _ | .capacity _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

@@ -112,7 +112,7 @@ private def checkAt (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
       else throw "unproved shortened field access"
     | _,_ => throw "inconsistent selected field"
 
-def plain (b : Block) := !(b matches .fill _ | .capacity _ | .bounded _ | .gate _ | .counted _ | .tiled _)
+def plain (b : Block) := !(b matches .scan _ | .fill _ | .capacity _ | .bounded _ | .gate _ | .counted _ | .tiled _)
 
 def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
   ∃ b, plain b ∧ f.worker.fetch loc = some b ∧ RuleAt cfg all f pc loc ins (C.Views.Control.target b)
@@ -120,7 +120,7 @@ def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) 
 inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
   | direct (run : At cfg all f pc ins loc)
   | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
-      (count : Choice f ins b t)
+      (count : Choice root f ins b t)
       (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
       (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
 
@@ -138,7 +138,7 @@ private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
     (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
   match get : f.worker.fetch loc with
   | some b => do
-    if let some ⟨t,valid⟩ := choice? f ins b then
+    if let some ⟨t,valid⟩ := choice? root f ins b then
       if ok : C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
         let y ← ordinaryAt cfg all f plan pc ins t.yes
         let n ← ordinaryAt cfg all f plan pc ins t.no
