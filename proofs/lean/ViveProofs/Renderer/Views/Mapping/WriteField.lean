@@ -11,11 +11,12 @@ open ByteCopy (Locals board)
 variable {find : Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job} {ks : List Saved}
 variable {v : ByteView} {m : Memory} {i : Nat} {x : UInt64}
 variable (c : Check find w p) (a : Inputs w s p j) (t : Locals)
+variable (fit : fits c.route.limit.bound x)
 variable (same : Encodes j.output v) (ok : Backed m v)
 
 def committing (t : Locals) (i : Nat) (last : Option Value) := {t with written := i.toUInt64,element := last}
 
-include c a same ok in
+include c a fit same ok in
 private theorem advance (hit : i+p.target.bytes ≤ v.length) (go : k ≤ p.target.bytes)
     (sample : t.sample = atom x) (at_ : t.written = i.toUInt64) :
     ∃ last, Steps find w s ks (4*k) (c.route.label (c.route.writeLane p 0)) t m.regions (c.route.label (c.route.writeLane p k))
@@ -37,17 +38,17 @@ private theorem advance (hit : i+p.target.bytes ≤ v.length) (go : k ≤ p.targ
     have write := same.store valid lt (lane p.target x k)
     unfold out at write
     rw [round,moreField live.1] at write
-    have path' := oneWrite (ks:=ks) c a u (k:=k) (x:=x) go write sample
+    have path' := oneWrite (ks:=ks) c a u (k:=k) (x:=x) fit go write sample
     refine ⟨atom (lane p.target x k).toUInt64,?_⟩
     rw [show 4*(k+1) = 4+4*k by omega]
     have end_ : (i+(k+1)).toUInt64 = (i+k).toUInt64+1 := by rw [←Nat.add_assoc]; simp
     simpa only [committing,u,end_] using path.then_ path'
 
-include c a same ok in
+include c a fit same ok in
 theorem writeField (hit : i+p.target.bytes ≤ v.length) (sample : t.sample = atom x) (at_ : t.written = i.toUInt64) :
     ∃ last, Steps find w s ks (4*p.target.bytes) (c.route.label (c.route.writeLane p 0)) t m.regions
       (c.route.label (c.route.writeLane p p.target.bytes)) (committing t (i+p.target.bytes) last)
       (Core.RepeatedStores.writeField v m i x p.target).regions :=
-  advance c a t same ok hit (Nat.le_refl _) sample at_
+  advance c a t fit same ok hit (Nat.le_refl _) sample at_
 
 end ViveProofs.Renderer.Views.Mapping

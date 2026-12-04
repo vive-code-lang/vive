@@ -11,11 +11,11 @@ open ByteCopy (Locals board)
 variable {find : Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job} {ks : List Saved}
 variable {src dst : ByteView} {m : Memory} {i : Nat} {st : Payload} {t : Locals}
 variable (c : Check find w p) (a : Inputs w s p j) (start : Closed w s) (b : Bounds p j src dst)
-variable (host : C.ByteIO.Host)
+variable (allow : bounded p j.cap) (host : C.ByteIO.Host)
 
 def walk (c : Check find w p) (host : C.ByteIO.Host) (j : Job) := c.method.walk host j c.route.limit.steps
 
-include a start b in
+include a start b allow in
 theorem trace (n : Nat) (len : i+n = j.size p) (span : Window j src dst m)
     (at_ : Cursor p t i) (same : st.heap = m.regions) (shown : Shown p st) :
     ∃ out, Passage find Packed.portable (walk c host j i n st).steps (running p w s ks t m.regions) out ∧
@@ -28,7 +28,7 @@ theorem trace (n : Nat) (len : i+n = j.size p) (span : Window j src dst m)
     exact success c a t start (at_.done b) shown
   | succ n ih =>
     have more : i < j.size p := by omega
-    obtain ⟨next,pass,after_⟩ := iteration (ks:=ks) c a b span at_ more host
+    obtain ⟨next,pass,after_⟩ := iteration (ks:=ks) c a b span at_ more allow host
     have unfold_ : walk c host j i (n+1) st = (elem c host j m i).bind (fun (ok,u) =>
         if ok then walk c host j (i+1) n u else ⟨1,some (false,u)⟩) := by
       unfold walk elem
@@ -56,7 +56,7 @@ theorem nonzero (n) : 0 < (walk c host j i n st).steps := by
     unfold Timed.bind
     split <;> simp [Timed.charge,bump] <;> omega
 
-include c a b start in
+include c a b start allow in
 theorem replay (span : Window j src dst m) :
     let r := p.finish find host j w ⟨loc,s,m.regions⟩
     0 < r.steps ∧ ∃ out, Passage find Packed.portable r.steps (.go w ⟨p.fallback,s,m.regions⟩ ks) out ∧
@@ -65,7 +65,7 @@ theorem replay (span : Window j src dst m) :
   let head : Payload := ⟨m.regions,none⟩
   have fresh : Cursor p origin 0 := by constructor <;> simp [origin,lo,hi,ByteCopy.origin]
   have no : Shown p head := by intro _ h; contradiction
-  have run := trace (ks:=ks) (st:=head) c a start b host (j.size p) (by simp) span fresh rfl no
+  have run := trace (ks:=ks) (st:=head) c a start b allow host (j.size p) (by simp) span fresh rfl no
   have begin_ : running p w s ks origin m.regions = .go w ⟨p.fallback,s,m.regions⟩ ks := by
     unfold running point origin
     rw [start]

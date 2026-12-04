@@ -91,6 +91,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     establishes the input count and output capacity. The scalar
     labels produce the same bytes in either byte order, including
     writes that precede a helper or value-range refusal.
+    [Known word facts](Views/Mapping/Bound.lean) propagate the
+    field width and preheader constraints through the actual C
+    helper to justify omitted result checks and narrow shifts.
     A helper can also [compare two ranges](Views/Scan/Order.lean)
     with `memcmp`. Its first unequal unsigned byte pair determines
     the sign, and the enclosing caller receives the same parameter

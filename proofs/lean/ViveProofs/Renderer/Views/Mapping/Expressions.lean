@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Mapping.Route
+import Vive.C.Views.Mapping.Rows
 import ViveProofs.Renderer.Views.Copy.Rows
 
 /-! Evaluate the scalar shift and mask selected for each byte lane
@@ -15,14 +15,16 @@ theorem literal (v : UInt64) : WordVal get (constant v) v := eval_literal (word_
 def move (x : UInt64) (k : Nat) (left : Bool) :=
   if left then x <<< k.toUInt64 else x >>> k.toUInt64
 
+theorem smallShift (ok : k < 64) : k.toUInt64 % 64 = k.toUInt64 := by
+  apply UInt64.toNat_inj.mp
+  rw [UInt64.toNat_mod]
+  change k % 2^64 % 64 = k % 2^64
+  omega
+
 theorem shifted_word (arg : WordVal get (operand v) x) (ok : k < 64) (left : Bool) :
     WordVal get (shift v k left) (move x k left) := by
   have amount := Words.eval_masked (literal (get:=get) k.toUInt64)
-  have same : k.toUInt64 % 64 = k.toUInt64 := by
-    apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_mod]
-    change k % 2^64 % 64 = k % 2^64
-    omega
+  have same := smallShift ok
   by_cases zero : k=0
   · subst k; cases left <;> simpa [shift,move] using arg
   · cases left
