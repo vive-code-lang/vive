@@ -1,0 +1,95 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.WordOps
+import Vive.Surface.Frame.CodeNames
+
+/-! Read the actions for a spelling or an indexed byte column. The literal
+    data come from the lexical vocabulary. Each bounds test, read, branch and
+    window enters the ordinary script with its own continuation. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Surface (Site Expr)
+open Surface.Frame (BytePool)
+
+def intrinsicName (ctx : Context) (target : String) : Bool :=
+  target == "nameof" && ctx.source.body.logical.isSome && !ctx.calls.contains target &&
+    (ctx.source.environment.shapes.lookup? (ctx.calls.nominals.resolve target)).isNone
+
+def byteColumn? (base : Expr) : Read (Option (Thunk (Except String BytePool))) := do
+  let .name n := base | return none
+  let env := (← read).source.environment
+  if env.tables.contains n.text || (← typeOf n.text).isSome then return none
+  let some (.bytes data) ← liftM (env.codes.byteColumn? n.text) | return none
+  return some data
+
+private def windowAt (s : Site) (pool : BytePool) (dst pos : String) : Read String := do
+  let start ← temporary
+  let count ← temporary
+  effect s "bytes.read" [start,pool.offsets,pos,pool.layout.spelling] .propagate
+  effect s "add" [pos,pos,toString pool.layout.bytes]
+  effect s "bytes.read" [count,pool.offsets,pos,pool.layout.spelling] .propagate
+  effect s "sub" [count,count,start]
+  effect s "bytes.window" [dst,pool.payload,start,count] .propagate
+  return dst
+
+def indexedBytes (s : Site) (pool : BytePool) (i : String) (target : Option String) : Read String := do
+  let dst ← result target "bytes"
+  let pos ← temporary
+  effect s "lt" [i,toString pool.size] .propagate
+  effect s "mul" [pos,i,toString pool.layout.bytes]
+  windowAt s pool dst pos
+
+private def namedLiteral (s : Site) (text : String) (target : Option String) : Read String := do
+  let bytes := "\"" ++ text ++ "\""
+  let some dst := target | return bytes
+  effect s "bytes.window" [dst,bytes,"0",toString text.utf8ByteSize] .propagate
+  return dst
+
+def fieldName (site : Site) (arg : Expr) (target : Option String) : Read String := do
+  let some (root :: fields) := components arg | throw "expected a record place"
+  let some last := fields.getLast? | throw "expected a field"
+  let s ← get
+  let some ty := s.types[s.scope.names.place root]? | throw "missing record type"
+  discard <| liftM ((← read).source.environment.shapes.project ty fields)
+  namedLiteral site last target
+
+private def search (s : Site) (keys : Array Nat) (tag pos : String) : Read Unit := do
+  let lo ← temporary
+  let hi ← temporary
+  let mid ← temporary
+  let key ← temporary
+  let loop_ ← label
+  let hit ← label
+  let smaller ← label
+  let compare ← label
+  effect s "set" [lo,"0"]
+  effect s "set" [hi,toString keys.size]
+  mark s loop_
+  effect s "lt" [lo,hi] .propagate
+  effect s "sub" [mid,hi,lo]
+  effect s "shr" [mid,mid,"1"]
+  effect s "add" [mid,lo,mid]
+  effect s "mul" [pos,mid,"8"]
+  effect s "bytes.read" [key,Surface.Frame.packedWords keys,pos,"u64le"] .propagate
+  effect s "eq" [tag,key] (.branch hit compare)
+  mark s compare
+  effect s "lt" [key,tag] (.otherwise smaller)
+  effect s "add" [lo,mid,"1"]
+  goto s loop_
+  mark s smaller
+  effect s "set" [hi,mid]
+  goto s loop_
+  mark s hit
+
+def codeName (s : Site) (book tag : String) (target : Option String) : Read String := do
+  let some g := (← read).source.environment.codes.group? book | throw "unknown code family"
+  if let some text := g.spelling? tag then return ← namedLiteral s text target
+  let (keys,pool) := g.spellings
+  let dst ← result target "bytes"
+  let pos ← temporary
+  if keys.back! - keys[0]! + 1 == keys.size then
+    effect s "sub" [pos,tag,toString keys[0]!]
+    effect s "lt" [pos,toString keys.size] .propagate
+    effect s "mul" [pos,pos,"8"]
+  else search s keys tag pos
+  windowAt s pool dst pos
+
+end Vive.Compiler.Correspondence.Framed

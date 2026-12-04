@@ -14,11 +14,6 @@ def forwardPlaces (site : Token) (args fields : List α) (spelling : α → Stri
     problem site "expected one forwarded argument range within the declared places"
   return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
 
-private partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
-  if params.isEmpty then return false
-  let .ok (name,args) := Core.typeApplication ty | return false
-  return params.contains name || args.any (needsTypeArgument params)
-
 /-- Places and literals can participate in full-frame forwarding. Modes
     and computations instead forward the logical inputs of the call. -/
 def evaluatesInput : Expr → Bool

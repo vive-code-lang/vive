@@ -537,9 +537,10 @@ private def integerConstructor (name : String) : Compile Bool := do
   unless ← isFixedInteger name do return false
   return !(← hasCall name)
 
-private def tableKind? (name : String) : Compile (Option TableKind) := do
-  if (← placeType name).isSome then return none
-  return (← get).tables[name]?
+private def tableKind? (t : Token) : Compile (Option TableKind) := do
+  if (← placeType t.text).isSome then return none
+  if let some kind := (← get).tables[t.text]? then return some kind
+  byteColumn? t
 
 partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
@@ -553,7 +554,10 @@ partial def bindingType (e : Expr) : Compile String := do
     if let some ty ← fieldType? e then return ty
   | .index base .. =>
     if let .name t := base then
-      if let some (.floating p) ← tableKind? t.text then return p.spelling
+      match ← tableKind? t with
+      | some (.floating p) => return p.spelling
+      | some (.bytes _) => return "bytes"
+      | _ => pure ()
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty
@@ -638,8 +642,8 @@ private def Destination.expectedType : Destination → Compile (Option String)
     let declared ← if lexical then pure none else placeType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
 
-private def inferResultStorage (c : Callable) (args : Std.HashMap String String)
-    (dests : Option (Array Destination)) : Compile Callable := do
+private def inferResultStorage (t : Token) (c : Callable) (args : Std.HashMap String String)
+    (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
   if c.typeParams.isEmpty then return c
   let mut evidence := #[]
   for f in c.inputs do
@@ -649,7 +653,9 @@ private def inferResultStorage (c : Callable) (args : Std.HashMap String String)
   if let some ds := dests then
     for (f,d) in c.successResults.toArray.zip ds do
       if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
-  liftM ((← get).calls.inferStorage c evidence)
+  match (← get).calls.inferExpression c evidence expected with
+  | .ok resolved => pure resolved
+  | .error why => problem t s!"{t.text}: {why}"
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
@@ -760,8 +766,8 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
       bool at the use that needs its zero-or-one word representation. -/
-  private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
-    let result ← value e dest
+  private partial def word (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
+    let result ← value e dest expected
     if dest.isSome || (← placeType result) != some "bool" then return result
     let dst ← freshWord
     emit e.site ["bool-word",dst,result]
@@ -822,7 +828,7 @@ mutual
     choose e.site (branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
     return dst
 
-  private partial def value (e : Expr) (dest : Option String := none) : Compile String := do
+  private partial def value (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
     if e matches .field .. | .index .. then
       if let some path ← hostPath? e then
         let out ← readHost (word ·) path dest
@@ -830,7 +836,7 @@ mutual
         return ← assignSlot e.site dest out
     match e with
     | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
-    | .propagate _ arg => value arg dest
+    | .propagate _ arg => value arg dest expected
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
       assignSlot s dest (toString n)
@@ -910,7 +916,11 @@ mutual
           return out
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let .name t := base then
-        if let some kind ← tableKind? t.text then
+        if let some kind ← tableKind? t then
+          if let .bytes pool := kind then
+            match pool.get with
+            | .error msg => problem t msg
+            | .ok data => return ← byteCell s data (← word idx) dest
           let r ← if kind matches .floating _ then freshWord else resultPlace dest
           let index ← word idx
           -- An out-of-range lookup preserves the index. Other destinations publish on success.
@@ -1019,7 +1029,7 @@ mutual
           emit t.toSite ["int.cast",dst,x,"?"]
           return dst
         return ← assignSlot t.toSite target x
-      if let some result ← application? (.call t args) none dest then return result
+      if let some result ← application? (.call t args) expected dest then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])
       return results[0]!
@@ -1032,7 +1042,7 @@ mutual
     | .propagate _ arg => application? arg expected dest
     | .call t args =>
       if let some call ← resolveCall? t args then
-        let results ← callResults call (dest.map fun n => #[Destination.place n])
+        let results ← callResults call (dest.map fun n => #[Destination.place n]) expected
         match results.toList with
         | [] => return some ""
         | [result] => return some result
@@ -1043,17 +1053,18 @@ mutual
       construct? (fun e d => value e d) t args expected dest
     | _ => return none
 
-  private partial def input (e : Expr) (ty : Option String) : Compile String := do
-    if ty == some "word" then return ← word e
+  private partial def input (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
+    if ty == some "word" then return ← word e none expected
     if let some t := ty then
       if let some path ← sharedSequence? e t (word ·) then return path
       if (← isFloatType t) && decimalOnly e then
         return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
     if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
-    value e
+    value e none expected
 
-  private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination)) : Compile (Array String) := do
+  private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))
+      (expected : Option String := none) : Compile (Array String) := do
     let ⟨t,args,callee⟩ := call
     let inputs := callee.inputs
     let forwarded := fun (arg : Expr) => match arg with
@@ -1101,7 +1112,7 @@ mutual
           i := i+1
           continue
         if mayEdit a then saved := {}
-        let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg f.type none else pure none
+        let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg (callee.inputHint f) none else pure none
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
           let c ← get
@@ -1113,7 +1124,7 @@ mutual
           else
             let path := String.intercalate "." (n.text :: fields)
             pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
-        else input arg (f.type <|> some "word")
+        else input arg (f.type <|> some "word") (callee.inputHint f)
         let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
           else match f.type with
             | some ty => pure (ty == "word")
@@ -1127,7 +1138,7 @@ mutual
         i := i+1
       return (names,windows)
     let mut names := names
-    let callee ← inferResultStorage callee names dests
+    let callee ← inferResultStorage t callee names dests expected
     let formals := callee.frame.formals
     let success := callee.successResults
     let mut destinations := #[]
