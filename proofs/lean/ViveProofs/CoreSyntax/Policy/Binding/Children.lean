@@ -89,8 +89,16 @@ theorem group (ok : lowerProc records scope ids edits n pairs bound d = .ok out)
   obtain ⟨_,_,ok⟩ := bind_ok ok
   rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> cases Except.ok.inj ok <;> exact ready
 
-theorem children (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
-    ∃ w ∈ out.procs, Translated d w := by
+def Visible (src dst : Proc) := dst.args = src.args ∨ dst.childWindows ≠ []
+
+theorem visibility (ok : lowerProc records scope ids edits n pairs bound d = .ok out) : Visible d out.worker := by
+  obtain ⟨frames,windows⟩ := Children.layout ok
+  rcases frames with ⟨_,same⟩ | ⟨width,_⟩
+  · exact .inl same
+  · exact .inr (windows.present (by intro h; simp [h] at width))
+
+theorem child_slots (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+    ∃ w ∈ out.procs, Translated d w ∧ Visible d w := by
   simp only [lower,pure_bind] at ok
   split at ok
   · obtain ⟨_,_,ok⟩ := bind_ok ok
@@ -101,8 +109,13 @@ theorem children (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : 
     obtain ⟨groups,run,ok⟩ := bind_ok ok
     obtain ⟨g,made,work⟩ := Result.mapM_keeps run member
     cases Except.ok.inj ok
-    exact ⟨g.worker,List.mem_append_right _ (List.mem_flatMap.mpr ⟨g,made,List.mem_cons_self⟩),group work⟩
+    exact ⟨g.worker,List.mem_append_right _ (List.mem_flatMap.mpr ⟨g,made,List.mem_cons_self⟩),group work,visibility work⟩
   · cases Except.ok.inj ok
-    exact ⟨d,member,Translated.refl _⟩
+    exact ⟨d,member,Translated.refl _,.inl rfl⟩
+
+theorem children (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+    ∃ w ∈ out.procs, Translated d w := by
+  obtain ⟨w,here,link,_⟩ := child_slots ok member
+  exact ⟨w,here,link⟩
 
 end ViveProofs.CoreSyntax.Policy.Binding

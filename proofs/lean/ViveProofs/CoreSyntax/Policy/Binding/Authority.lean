@@ -22,11 +22,11 @@ theorem named (h : q ∈ permissions count ps) : ∃ p ∈ ps, count ≤ p.slot 
   obtain ⟨raw,ord⟩ := List.mem_filter.mp hit
   exact ⟨p,raw,of_decide_eq_true ord,rfl⟩
 
-private theorem same (ps) : permissions 0 ps = ps := by
+theorem permissions_self (ps) : permissions 0 ps = ps := by
   have id_ : physical 0 = id := by funext _; rfl
   simp [permissions,id_]
 
-private theorem child (nz : c ≠ 0) (h : Children.Projection c ps qs) : permissions c ps = qs := by
+theorem permissions_projected (nz : c ≠ 0) (h : Children.Projection c ps qs) : permissions c ps = qs := by
   unfold permissions
   induction h with
   | nil => rfl
@@ -35,10 +35,10 @@ private theorem child (nz : c ≠ 0) (h : Children.Projection c ps qs) : permiss
 
 theorem Corresponds.permissions (h : Corresponds d v inv ps qs) : ∃ n, n ≤ 2 ∧ qs = Binding.permissions n ps := by
   cases h with
-  | same => exact ⟨0,by decide,(Binding.same ps).symm⟩
+  | same => exact ⟨0,by decide,(permissions_self ps).symm⟩
   | child n _ _ _ _ _ _ _ _ schedule projected =>
     have range : n ≠ 0 ∧ n ≤ 2 := by cases schedule <;> decide
-    exact ⟨n,range.2,(Binding.child range.1 projected).symm⟩
+    exact ⟨n,range.2,(permissions_projected range.1 projected).symm⟩
 
 theorem Receipt.authority {w : AuthoredWorker ms v m d p} {out : Published raw g p}
     {site : PolicySite w i row op dst args} (r : Receipt out site.emitted site.policy) (mono : p.params = []) :
