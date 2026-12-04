@@ -41,4 +41,49 @@ public:
 };
 
 }
+
+namespace vive::detail {
+struct bound_access {
+  template<class Site>
+  static auto const& frame(const Site& site) noexcept { return site.frame_; }
+};
+}
+
+namespace vive::borrowed {
+namespace detail {
+
+template<class T> struct watched { T value; };
+
+template<class T>
+struct binding {
+  T value;
+  bool varying;
+
+  template<class U> requires (std::is_constructible_v<T, U&&> &&
+                            (std::is_pointer_v<T> || std::ranges::borrowed_range<U>))
+  binding(U&& u) : value(std::forward<U>(u)), varying(false) {}
+
+  template<class U> requires std::is_constructible_v<T, U>
+  binding(watched<U> arg) : value(arg.value), varying(true) {}
+
+  template<class Saved>
+  bool changed(const Saved& saved) const noexcept {
+    if (!varying) return false;
+    if constexpr (std::is_pointer_v<T>)
+      return value != saved;
+    else
+      return value.size() != saved.len || static_cast<const void*>(value.data()) != saved.data;
+  }
+};
+}
+
+// Compare the current address and extent to the ones saved by bind.
+template<class T> requires (std::is_pointer_v<std::remove_cvref_t<T>> || std::ranges::borrowed_range<T>)
+auto watch(T&& input) {
+  if constexpr (std::is_pointer_v<std::remove_cvref_t<T>>)
+    return detail::watched{input};
+  else
+    return detail::watched{std::span{std::forward<T>(input)}};
+}
+}
 #endif

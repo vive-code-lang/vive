@@ -93,6 +93,22 @@ static void check_bound_calls() {
     assert(copy() && out == 7);
     copy.reset();
     assert(!copy());
+
+    namespace v = vive::borrowed;
+    auto read = [&](std::span<const uint8_t> source, uint64_t *to) {
+        return v::call_bound(copy, dst, v::watch(source), &key, v::watch(to));
+    };
+    key.field_index = 1;
+    assert(read(src, &out) && out == 9);
+    assert(!read({src, 1}, &out) && out == 9);
+    assert(!read(dst, &out) && !copy());
+    uint64_t other = 0;
+    assert(read(src, &other) && other == 9);
+    key.field_index = 0;
+    assert(read(src, &out) && out == 7 && other == 9);
+    assert(vive_take_note(notes.get(), &note));
+    assert(v::call_bound(append, 0, left.get(), 3, notes.get(), right.get(), &out));
+    assert(out == 7 && vive_take_note(notes.get(), &note) && note == 3);
 }
 
 int main(int argc, char **) {

@@ -732,6 +732,29 @@ address. Give each concurrent invocation its own frame and exclusive
 access to its writable storage. If the ranges change often, use
 `call_site` or the ordinary entry.
 
+### Watch the arguments that can change
+
+When most addresses are stable, `vive::borrowed::call_bound` can do
+both steps. Pass the original arguments in order. Wrap each pointer or
+range that can change in `watch`. The first call binds every address.
+A changed watched address or count triggers a full bind before the
+worker runs. Failure to bind returns `false` without calling the worker.
+
+```cpp
+namespace v = vive::borrowed;
+vive::bound_call<&vive_copy_byte> copy;
+uint64_t value;
+for (auto input : packets) {
+    if (!v::call_bound(copy, dst, v::watch(input), &key, &value)) return false;
+}
+```
+
+Here `packets` supplies live spans. **Every unmarked pointer and range
+must remain fixed** while the frame is bound. The contents may change.
+Each invocation reads the new by-value arguments. Use this C++20 adapter
+with `VIVE_CPP_SPANS`. Reset the frame before switching which arguments
+you watch or ending the lifetime of the fixed storage.
+
 Lean proves [why shrinking ranges preserves separation](../Vive/Core/ByteRanges/AddressWord.lean)
 and [where each requested entry encloses the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)
 when the worker requires a cancellation scope. These proofs assume
