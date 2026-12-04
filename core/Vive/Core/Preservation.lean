@@ -118,7 +118,7 @@ theorem discovered (p : Checked) (roots : List Formal) : ∃ found, discovery (b
 
 /-- Only forwarded inputs on a route out of this procedure can affect
     the rule. A stronger set of callee facts can only retain more values. -/
-private def Extends (scope : List Formal) (s t : Plan) : Prop :=
+def Extends (scope : List Formal) (s t : Plan) : Prop :=
   ∀ k, formal k ∈ scope → k ∈ s → k ∈ t
 
 private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwards code (· == i)) s t)
@@ -173,7 +173,7 @@ private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
         · exact follow true
         · exact follow false
 
-private theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
+theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
     checks lookup t k = true := by
   obtain ⟨code,hit,ok⟩ := checks_iff.mp h
   refine checks_iff.mpr ⟨code,hit,?_⟩
@@ -218,10 +218,46 @@ private theorem solve_greatest (good : closed lookup a)
     rw [solve,dif_neg h]
     exact ih initial
 
-theorem inferFrom_greatest (discovery_ : discovery lookup needs = .ok work) (asked : formal k ∈ needs)
+/-- A formal is demanded at a site or by forwarding a demanded formal. -/
+abbrev Demanded (lookup : Bodies) (needs : List Formal) := Reach needs fun k => .ok (children lookup k)
+
+abbrev Requested (p : Checked) := Demanded (bodies p) (p.procs.flatMap fun q => demands q.code)
+
+private theorem nonempty_roots (h : Demanded lookup needs f) : needs.isEmpty = false := by
+  induction h with
+  | root mem => cases needs <;> simp_all
+  | step _ _ _ ih => exact ih
+
+private theorem solve_subset : k ∈ solve lookup back plan todo queued → k ∈ plan := by
+  fun_induction solve lookup back plan todo queued
+  · rename_i h
+    rw [solve,h]; exact id
+  · rename_i h ih
+    rw [solve,h]; exact fun m => (Std.HashSet.mem_erase.mp (ih m)).2
+  · rename_i h _ ih
+    rw [solve,dif_pos h]; exact fun m => (Std.HashSet.mem_erase.mp (ih m)).2
+  · rename_i h ih
+    rw [solve,dif_neg h]; exact ih
+
+/-- No successful claim can arise outside the discovered forwarding graph. -/
+theorem inferFrom_reached (hit : k ∈ inferFrom lookup needs) : Demanded lookup needs (formal k) := by
+  unfold inferFrom at hit
+  split at hit
+  · simp at hit
+  have found := solve_subset hit
+  simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem] at found
+  obtain ⟨i,mem,out⟩ := List.mem_flatMap.mp found
+  cases d : discovery lookup needs with
+  | error _ => simp [d,Except.toOption] at mem
+  | ok xs =>
+    simp only [d,Except.toOption,Option.getD_some] at mem
+    have asked := ((reachableFromRoots_exact d).2.1 i).mp mem
+    rcases (by simpa [exits] using out : k = (i.1,i.2,true) ∨ k = (i.1,i.2,false)) with rfl|rfl <;> exact asked
+
+theorem inferFrom_greatest_reached (discovery_ : discovery lookup needs = .ok work) (asked : Demanded lookup needs (formal k))
     (valid : closed lookup plan) (contains : k ∈ plan) : k ∈ inferFrom lookup needs := by
   obtain ⟨_,exact_,more⟩ := reachableFromRoots_exact discovery_
-  have nonempty : needs.isEmpty = false := by cases needs <;> simp_all
+  have nonempty := nonempty_roots asked
   have initial : Extends work plan (Std.HashSet.ofList (work.flatMap exits)) := by
     rintro ⟨name,i,side⟩ needed _
     simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_flatMap]
@@ -232,18 +268,30 @@ theorem inferFrom_greatest (discovery_ : discovery lookup needs = .ok work) (ask
     cases Except.ok.inj ok
     exact subs
   simp only [inferFrom,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
-  exact solve_greatest valid closed_ initial _ ((exact_ _).mpr (.root asked)) contains
+  exact solve_greatest valid closed_ initial _ ((exact_ _).mpr asked) contains
+
+theorem inferFrom_greatest (discovery_ : discovery lookup needs = .ok work) (asked : formal k ∈ needs)
+    (valid : closed lookup plan) (contains : k ∈ plan) : k ∈ inferFrom lookup needs :=
+  inferFrom_greatest_reached discovery_ (.root asked) valid contains
+
+theorem inferFrom_full : k ∈ inferFrom (bodies p) needs ↔ Demanded (bodies p) needs (formal k) ∧
+    ∃ plan, validates p plan ∧ k ∈ plan := by
+  constructor
+  · exact fun hit => ⟨inferFrom_reached hit,_,inferredFrom_valid _ _,hit⟩
+  rintro ⟨reached,_,ok,mem⟩
+  obtain ⟨_,done⟩ := discovered p needs
+  exact inferFrom_greatest_reached done reached ok mem
+
+theorem infer_full : k ∈ infer p ↔ Requested p (formal k) ∧ ∃ plan, validates p plan ∧ k ∈ plan :=
+  inferFrom_full
 
 /-- A promise survives the worklist exactly when *some* closed set of
     preservation facts establishes it. This includes mutually recursive
     forwarding; there is no iteration or call-depth bound. -/
 theorem inferFrom_iff (asked : formal k ∈ needs) :
     k ∈ inferFrom (bodies p) needs ↔ ∃ plan, validates p plan ∧ k ∈ plan := by
-  constructor
-  · exact fun h => ⟨_,inferredFrom_valid _ _,h⟩
-  · rintro ⟨plan,valid,contains⟩
-    obtain ⟨work,discovery_⟩ := discovered p needs
-    exact inferFrom_greatest discovery_ asked valid contains
+  rw [inferFrom_full]
+  exact and_iff_right (.root asked)
 
 theorem infer_iff (site : q ∈ p.procs) (needed : formal k ∈ demands q.code) :
     k ∈ infer p ↔ ∃ plan, validates p plan ∧ k ∈ plan :=

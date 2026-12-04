@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Bodies.Checking.Policy
+import ViveProofs.Inference.Bodies.Replacements.Reports
 import ViveProofs.Inference.Bodies.Checking.Entry
 
 /-! Successful generation supplies its own compatible joint
@@ -28,7 +29,7 @@ structure Proved (s : Headers.Schema) (work : Array Work) (q : Problem) : Prop w
   policy : Contracts s work
   evidence : Output.Evidence s work (Declared s) q
 
-theorem produced (form : Plain (specification work env ts) work) (run : Computes work env ext ts rows out) :
+theorem produced (form : Plain (specification work env ts) work r) (run : Computes work env ext ts rows out) :
     Proved (specification work env ts) work out := by
   let s := specification work env ts
   obtain ⟨c,q,prep,load,read⟩ := run
@@ -38,26 +39,21 @@ theorem produced (form : Plain (specification work env ts) work) (run : Computes
   obtain ⟨made,headers,e⟩ := build init read
   have admit := (Group.closes made clean).mp ⟨rows,out,read⟩
   have upper : Setup.Admissible s work (Known q) := (Setup.criterion prep ins rfl) ▸ admit
-  have inc : Output.Includes s (Known q) := fun _ _ h => Setup.annotated prep ins h
-  have exists_ := compatible inc upper
-  have proposal_ := Setup.answers (Declarations.supplies form.program exists_) prep load
-  have valid : Declarations.Admissible s work := by
-    change Known q = Declarations.Proposal s work at proposal_
-    rw [proposal_,Declarations.decision] at upper
-    exact upper
-  have exact_ := Setup.produced prep ins proposal_ init.ready.inputs.captures made read
-  rw [Declarations.position] at exact_
+  have basis := Replacements.conservative prep form load
+  have valid : Declarations.Admissible s work := basis.decision ▸ upper
+  have exact_ := Setup.produced prep ins rfl init.ready.inputs.captures made read
+  rw [basis.position] at exact_
   have entries := headers.policies
   rw [exact_,e,Setup.environment prep ins] at entries
   have req := Output.produced_requests made clean read
   have empty := congrArg Problem.templateCalls (Setup.background prep ins)
   exact ⟨entries,valid,exact_,headers.names,req.trans empty⟩
 
-theorem position (src : Plain (specification work env ts) work) (run : Computes work env ext ts rows out) :
+theorem position (src : Plain (specification work env ts) work r) (run : Computes work env ext ts rows out) :
     Known out = Declarations.Required (specification work env ts) work :=
   (produced src run).evidence.answers
 
-theorem verifies (h : Plain (specification work env ts) work) :
+theorem verifies (h : Plain (specification work env ts) work r) :
     Output.Verifies work env ts (Declared (specification work env ts)) := fun ok => (produced h ok).evidence
 
 end ViveProofs.Inference.Bodies.Checking

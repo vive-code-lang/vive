@@ -1,0 +1,136 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Group.Transition
+import ViveProofs.Renderer.Views.Projection.Scalar
+import ViveProofs.Renderer.Views.Projection.Access
+
+/-! Primitive steps in an exact or demand-checked projected frame.
+    Each projected instruction takes the original edge and makes
+    the original memory edits under the actual C assignment width. -/
+namespace ViveProofs.Renderer.Views.Group
+open Vive Vive.Core Reference Native ViewC.Group
+open C.Views (Worker Block)
+open C.Views.Control (target)
+open Interleaving (Addresses Confined)
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
+variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory} {pc : Nat}
+
+variable {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes)
+variable (cur : Current im notes policy scope m f start pc s c loc mode)
+variable (stack : Stack im notes policy scope m f start ks ls)
+variable (edits : Confined scope initial m)
+
+variable {plan : AccessPlan p root f.proc}
+
+private theorem translate (mode : Option (ViewC.Projection.Body cfg f)) (site : f.proc.code[pc]? = some (.step op y n))
+    (seen : StagedPath p policy f.proc start pc s) (ran : runOp policy s m op = .ok effect) :
+    ∃ alt, runOp policy (representedBy mode s) m op = .ok alt ∧ display mode alt = display mode effect := by
+  cases mode with
+  | none => exact ⟨effect,ran,rfl⟩
+  | some b => exact Projection.substitute (b.width site) seen.toRaw ran
+
+private theorem convertedStep (mode : Option (ViewC.Projection.Body cfg f)) (norm : C.Views.Normalized f.worker.vars c)
+    (raw : Follows b f.worker.vars m c y n e locs) : Follows b f.worker.vars m c y n (display mode e) locs := by
+  cases mode with
+  | none => exact raw
+  | some _ => exact Projection.finish raw norm
+
+private theorem position (mode : Option (ViewC.Projection.Body cfg f)) (fits : Positioned s op) :
+    Positioned (representedBy mode s) op := by
+  cases mode with
+  | none => exact fits
+  | some _ => exact Projection.positioned fits
+
+private theorem boundedWord (mode : Option (ViewC.Projection.Body cfg f)) (fits : Narrow s op) :
+    Narrow (representedBy mode s) op := by
+  cases mode with
+  | none => exact fits
+  | some _ => exact Projection.bounded fits
+
+include typed cur stack in
+private theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
+    (rule : Primitive mode.isSome f plan pc loc (.step op y n) b) (ran : runOp policy s m op = .ok effect) :
+    Follows b f.worker.vars m c y n (display mode effect) (some ⟨f.worker.params.length,f.worker.vars⟩) := by
+  obtain ⟨alt,pref,eq⟩ := translate mode site cur.history ran
+  cases rule with
+  | plain h =>
+    rw [←eq]
+    exact convertedStep mode cur.normalized (follows cur.storage h pref)
+  | access h =>
+    rw [←eq]
+    exact convertedStep mode cur.normalized <| testedByte cur.storage h.1 h.2.1 h.2.2.1
+      (fun off => position mode (positioned cur stack plan (h.2.2.2.1 off)))
+      (fun off => boundedWord mode (narrow cur plan (h.2.2.2.2 off))) pref
+  | field h =>
+    rw [←eq]
+    obtain ⟨_,_,field,room,size⟩ := h
+    exact convertedStep mode cur.normalized <| (Packed.transfer cur.storage field
+      (fun off => position mode (positioned cur stack plan (room off)))
+      (fun off => boundedWord mode (narrow cur plan (size off))) pref).follows
+  | scalar h =>
+    obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack anyResponse
+    have check : Accurate plan.words.rows p policy f.proc start := plan.words.valid im.found entered
+    cases mode with
+    | none => exact scalarWith check typed cur.typed site cur.storage cur.normalized h cur.history ran
+    | some _ => exact Projection.scalar check typed cur.typed site cur.storage cur.normalized h cur.history ran pref eq
+
+variable {projected : Bool}
+
+private theorem jump {k : Nat} (rule : Primitive projected f plan pc loc (.jump k) b) : b = .jump (C.label k) := by
+  cases rule with
+  | plain h => cases b <;> first | contradiction | cases h; rfl
+  | scalar h => cases h
+
+private theorem returnAt {flag : Bool} (rule : Primitive projected f plan pc loc (.ret flag) b) : b = .ret flag := by
+  cases rule with
+  | plain h => cases b <;> first | contradiction | cases h; rfl
+  | scalar h => cases h
+
+private theorem noFault (rule : Primitive projected f plan pc loc .fault b) : False := by
+  cases rule with
+  | plain h => cases b <;> contradiction
+  | scalar h => cases h
+
+include typed in
+theorem primitiveStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
+    (rule : Primitive mode.isSome f plan pc loc ins b) : Ordinary cur stack edits := by
+  cases ins with
+  | fault => exact (noFault rule).elim
+  | ret flag =>
+    obtain ⟨next,go,match_⟩ := returning typed cur stack site edits
+    have returned : rawBlock = .ret flag := by
+      rw [returnAt rule] at same
+      cases rawBlock <;> first | contradiction | exact same
+    rw [returned] at fetch
+    exact ⟨next,go,by simpa [C.Views.Program.ordinary,C.Views.step,fetch,Block.eval] using match_⟩
+  | jump k =>
+    have src : (target rawBlock).eval f.worker.vars c m.regions = some (.running ⟨C.label k,c,m.regions⟩) := by rw [same,jump rule]; rfl
+    obtain ⟨l,ran,mark⟩ := Targets.running src
+    have live := nextLabel fetch ran mark
+    have next : Current im notes policy scope m f start k s c l mode :=
+      ⟨cur.member,continueAt cur.gates fetch ran,cur.received,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
+        Loans.stay fetch (Block.successor ran).1 cur.pins,cur.normalized,cur.storage,cur.permits⟩
+    refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
+    rw [advanced fetch ran]
+    exact .next next stack edits
+  | step op y n =>
+    exact transfer typed cur stack edits site fetch same (primitiveAtom rule) (fun _ => followPrimitive typed cur stack site rule)
+
+variable {body : ViewC.Projection.Body cfg f}
+
+include typed in
+theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc (some body))
+    (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
+    (site : f.proc.code[pc]? = some ins) : AdvancesWith cur stack edits := by
+  obtain ⟨b,plain_,fetch,h⟩ := body.atLabel site cur.live
+  unfold AdvancesWith
+  rw [ViveProofs.Optimization.BitDemand.intact (f := ⟨f.proc,pc,s⟩) site (body.intact site),direct fetch plain_]
+  exact primitiveStep typed cur stack edits site fetch rfl h
+
+theorem Current.noProjection (cur : Current im notes policy scope m f start pc s c loc mode)
+    (site : f.proc.code[pc]? = some (.step (.call name ts xs ws) y n)) : mode = none := by
+  cases mode with
+  | none => rfl
+  | some body => have h := body.width site; cases h
+
+end ViveProofs.Renderer.Views.Group

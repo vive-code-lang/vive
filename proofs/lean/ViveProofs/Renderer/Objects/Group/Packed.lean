@@ -30,7 +30,7 @@ private theorem keep (edit : Interleaving.Confined range_ m m') : Keeps m m' := 
   | number val normalized => exact .number val normalized
   | packed width val => exact .packed width val
   | empty z => exact .empty z
-  | slice h => exact .slice h
+  | slice h live => exact .slice h live
   | loan extent val => exact .loan extent val
   | view live =>
     exact .view ⟨⟨edit.valid live.resident.valid,by rw [edit.extent]; exact live.resident.extent⟩,

@@ -107,13 +107,23 @@ macro "operandsOf" m:ident lookup:ident origin:ident : tactic => `(tactic| (
   all_goals apply Or.inl
   all_goals try split
 ))
+theorem Matched.keyOrWord (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.origin = g.caller.origin)
+    (lookup : SameLookup p.records g.records) :
+    Ensures (Resolved g) (resolveKeyOrWordOp p d words) := by
+  opcodeCases resolveKeyOrWordOp
+  case fallback => exact present (m.wordOp tickets origin lookup)
+  all_goals operandsOf m lookup origin
+  all_goals apply operands
+  all_goals try simp_all [Typing.Shape,Typing.Scalar]
+  all_goals repeat' first | assumption | rfl | constructor
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.origin = g.caller.origin)
     (lookup : SameLookup p.records g.records) :
     Ensures (Resolved g) (resolveOrdinaryOp p d words) := by
   opcodeCases resolveOrdinaryOp
-  case fallback => exact present (m.wordOp tickets origin lookup)
+  case fallback => exact m.keyOrWord tickets origin lookup
   case pack | unpack =>
     unfold Ensures; exact fun _ hit => .inl (m.product lookup origin hit)
   case inject | «case» =>

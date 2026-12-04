@@ -56,7 +56,7 @@ def Scope.problem (s : Scope) (t : Token) (code msg : String) : Except String α
 
 /-- Resolve an imported member against the named import, never by searching the
     global declaration table. A local missing spelling can still be an outcome tag. -/
-private def member (names : Names) (scope : Scope) (t : Token) : Except String (Scope × String × Option Decl) := do
+def member (names : Names) (scope : Scope) (t : Token) : Except String (Scope × String × Option Decl) := do
   match t.text.splitOn "." with
   | [n] => return (scope,n,scope.declarations[n]?)
   | [alias,n] =>
@@ -87,11 +87,11 @@ def typeRef (names : Names) (s : Scope) : TypeRef → Except String TypeRef
 
 /-- A template binder is lexical type syntax, never a global domain declaration.
     Free references still pass through the ordinary visibility/name authority. -/
-private def scopedTypeName (names : Names) (s : Scope) (parameters : Array Token)
+def scopedTypeName (names : Names) (s : Scope) (parameters : Array Token)
     (t : Token) : Except String Token :=
   if parameters.any (·.text == t.text) then pure t else typeName names s t
 
-private def scopedTypeRef (names : Names) (s : Scope) (parameters : Array Token) :
+def scopedTypeRef (names : Names) (s : Scope) (parameters : Array Token) :
     TypeRef → Except String TypeRef
   | .named t => .named <$> scopedTypeName names s parameters t
   | .host t => pure (.host t)

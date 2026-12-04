@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.TypeSyntax
 import Vive.Core.ScalarInputs
 import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
@@ -19,7 +20,28 @@ def nominalIdentities (records : List Record) : Ty → List String
   | _ => []
 termination_by t => sizeOf t
 
-def typeComponents (records : List Record) (t : Ty) := t.spelling :: nominalIdentities records t
+/-- Keep the source spelling as the ABI label for ordinary type names.
+    Constructor tags and argument separators have distinct encodings
+    when a programmatic declaration uses them as a nominal name. -/
+def literalTag (name : String) : Bool :=
+  !reservedTypeName name && name != "slice.str" && !name.isEmpty && !name.startsWith "!" &&
+    name.all fun c => !c.isWhitespace && c != ',' && c != '<' && c != '>'
+
+def symbolEscape (tag : Char) (s : String) := "!".push tag ++ Identifier.component s
+
+def symbolSpellings : Ty.Spellings := {
+  integer := fun d => if d == .octet then symbolEscape 'i' "" else d.spelling
+  nominal := fun n => if literalTag n then n else symbolEscape 'n' n
+  parameter := fun n => symbolEscape 'v' n
+  host := fun
+    | .record n => symbolEscape 'h' n
+    | .slice (.record n) => symbolEscape 's' n
+    | h => h.spelling
+}
+
+def typeLabel := Ty.spell symbolSpellings
+
+def typeComponents (records : List Record) (t : Ty) := typeLabel t :: nominalIdentities records t
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
   let types := i.types.flatMap (typeComponents records)

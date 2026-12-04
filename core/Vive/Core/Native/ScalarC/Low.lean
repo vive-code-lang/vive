@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC
+import Vive.Core.Native.ScalarC.Low.Reduced
 import Vive.Core.WordDemand
 
 /-! Reconstruct a projected worker's storage from its actual local C
@@ -22,15 +23,7 @@ instance (mask w x) : Decidable (Word mask w x) := by cases x <;> unfold Word <;
 
 abbrev Inputs (mask : Mask) (w : Worker) (f : Formula) := ∀ x ∈ f.args, Word mask w x
 
-/-- Two expressions produced specifically for a narrow destination.
-    Low literals can be truncated at compilation time. Modular
-    computations can use 32-bit arithmetic on 32-bit operands. -/
-def reduced (w : Worker) : Formula → Option Expr
-  | .word (.lit n) => some (.literal .u64 n.toUInt32.toNat)
-  | .binary op x y => do
-    guard (LowWord.modular op)
-    return Workers.wordBinary op (Workers.small (← (layout w).arg x)) (Workers.small (← (layout w).arg y))
-  | _ => none
+abbrev reduced (w : Worker) := reducedAt (layout w)
 
 inductive Expression (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (dst : Nat) (f : Formula) (e : Expr) : Prop where
   | original (known : Workers.Rendered q pc (homes mask w) (layout w) f e)

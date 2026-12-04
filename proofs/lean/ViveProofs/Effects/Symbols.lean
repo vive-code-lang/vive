@@ -17,7 +17,7 @@ theorem function_key (names : Names) : names.canonical mod n false = canonical n
 
 theorem root (g : ModuleGraph) : (Names.collect g).root = g.root := rfl
 
-private theorem accumulated {α β : Type} {act : α → β → Id (ForInStep β)} {xs : Array α} {init : β}
+theorem accumulated {α β : Type} {act : α → β → Id (ForInStep β)} {xs : Array α} {init : β}
     (P : β → Prop) (adds : α → Prop)
     (step : ∀ x prev, ∃ v, act x prev = .yield v ∧ (P v ↔ P prev ∨ adds x)) :
     P (Id.run (forIn xs init act)) ↔ P init ∨ ∃ x ∈ xs, adds x := by
@@ -35,7 +35,7 @@ private theorem accumulated {α β : Type} {act : α → β → Id (ForInStep β
 
 private abbrev State := MProd (Std.HashMap String Scope) (MProd Bool (Std.HashSet String))
 
-private def Owns (name : String) (modules : Std.HashMap String Scope) :=
+def Owns (name : String) (modules : Std.HashMap String Scope) :=
   ∃ entry, modules[name]? = some entry ∧ entry.unit.parsed.name.text = name
 
 private theorem inserted (modules : Std.HashMap String Scope) (entry : Scope) (key : String)
@@ -44,7 +44,7 @@ private theorem inserted (modules : Std.HashMap String Scope) (entry : Scope) (k
   cases defn
   by_cases h : entry.unit.parsed.name.text = name <;> simp [Owns,Std.HashMap.getElem?_insert,h]
 
-private theorem collected (u : UnitSource) {g : ModuleGraph} (h : u ∈ g.modules) :
+theorem collected (u : UnitSource) {g : ModuleGraph} (h : u ∈ g.modules) :
     Owns u.parsed.name.text (Names.collect g).modules := by
   refine (accumulated (xs := g.modules) (fun s : State => Owns u.parsed.name.text s.1)
     (fun v => v.parsed.name.text = u.parsed.name.text) ?_).mpr (.inr ⟨u,h,rfl⟩)

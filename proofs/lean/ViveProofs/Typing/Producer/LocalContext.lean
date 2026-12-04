@@ -59,6 +59,8 @@ theorem Context.contract (c : Context g h code) (ok : SiteContract g code cfg ro
   · intro pc op y n active hit
     rw [←c.resolved active hit]
     exact ok.resolved active hit
+  · intro pc op y n hit
+    simpa only [Check.OperandScope.Copies,Env.ty,Env.slot,c.slots,c.records] using ok.copies hit
   · intro pc op y n reached hit
     rw [←c.operands (seen pc reached) hit]
     exact ok.operands reached hit

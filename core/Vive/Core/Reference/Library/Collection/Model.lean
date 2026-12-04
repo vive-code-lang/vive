@@ -28,6 +28,7 @@ inductive Question where
   | range (s : Source) (i n : Scalar)
   | fits (s : Source) (i n : Scalar)
   | empty (s : Source)
+  | opens (w : Region)
   | writable (w : FieldWrite)
   | edit (request : Mutation.Request)
   | admit (before : List Action) (plan : Demand)
@@ -38,6 +39,7 @@ def Question.test (r : Input) : Question → Bool
   | .range s i n => Store.inside (r.store s) (index r i) (index r n)
   | .fits s i n => decide (index r i + index r n ≤ s.len r)
   | .empty s => decide (s.len r = 0)
+  | .opens w => (w.borrow r).isSome
   | .writable w => w.ready r
   | .edit d => (d.result r).ok
   | .admit before d => (d.ask r (before.foldl (Action.apply r) r.mem)).1

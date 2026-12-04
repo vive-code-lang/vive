@@ -70,6 +70,7 @@ theorem fallible_symm : fallible p q = fallible q p := by
   rw [Bool.and_comm]
 
 def Scope.refusal (scope : Scope) : Op → Bool
+  | op@(.scalar ..) | op@(.divmod ..) => op.canTakeFailure
   | .call name _ _ [] => scope.mayRefuse name
   | _ => true
 

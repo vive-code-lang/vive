@@ -160,8 +160,9 @@ def publication (decl : Option ResultType) (outputs locals : List Variable) (ts 
 
 /-- Parse the complete word wrapper, binding comparison operands to
 input positions and each private result local to one destination. -/
-def parse (text : String) : Option TupleAdapter := do
-  let (decl,name,params,ts) ← functionWith (variable? .ordinary) text
+def signature (text : String) := functionWith (variable? .ordinary) text
+
+def body (decl : Option ResultType) (name : String) (params : List Variable) (ts : Tokens) : Option TupleAdapter := do
   let (xs,ptrs) := params.span (!·.pointer)
   guard (ptrs.all (·.pointer) && (decl.isNone || ptrs.isEmpty))
   let ys := decl.elim ptrs ResultType.fields
@@ -178,6 +179,10 @@ def parse (text : String) : Option TupleAdapter := do
   let passed := xs.zipWith (fun v arg => {v with pointer := arg.pointer}) call.actuals
   guard (publication decl ys vars (← decline decl ts))
   return ⟨name,passed,outputs,decl.map (·.tag),tests,regions,call.target⟩
+
+def parse (text : String) : Option TupleAdapter := do
+  let (decl,name,params,ts) ← signature text
+  body decl name params ts
 
 end Parser.Tuple
 end Vive.C.Scalar
