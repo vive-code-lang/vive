@@ -204,6 +204,11 @@ fn fill_pairs(dst:mutview<Pair>, first stop:word)
 
 record Packet repr C data:array<u32,3> tags:array<u8,2> id:u16 derive copy forget
 
+fn broadcast(columns:array<u32,3>, edit rows:mutview<Packet>)
+  static for i in [0,1,2,3,4,5,6,7]
+    static for j in [0,1,2]
+      rows[i].data[j] = columns[j]
+
 private fn mark(edit data:mutview<u32>, edit tags:mutbytes, i:word)
   data[i] = u32(0x87654321)
   tags[i] = 9

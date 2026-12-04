@@ -338,7 +338,11 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
     -- Direct array writes replace inline values without changing the array's
     -- extent. Calls already distinguish these from writes to detached copies.
     let during := if arrays == 0 || (p.code[pc]! matches .step (.call ..) ..) then row.during
-      else {row.during with descriptors := row.during.descriptors ||| (arrays &&& row.during.writes)}
+      else
+        -- Read the mask before the record update. Lean 4.19 can otherwise
+        -- release a boxed Nat while the updated footprint still refers to it.
+        let changed := arrays &&& row.during.writes
+        {row.during with descriptors := row.during.descriptors ||| changed}
     result := {result with
       during := result.during.join during
       mayFault := result.mayFault || row.mayFault

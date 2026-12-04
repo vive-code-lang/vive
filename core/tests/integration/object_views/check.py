@@ -40,6 +40,17 @@ def byte_probe(dll, name, result_type, *inputs):
 def inline_arrays(dll, root):
     edit = byte_probe(dll, 'packet_edit', c.c_uint64, c.c_uint64, c.c_uint64)
     before = bytes(range(16))
+    # Expanded field writes need a multiword effect mask.
+    class Columns(c.Structure):
+        _fields_ = [('data', c.c_uint32 * 3)]
+
+    columns = Columns((31, 123, 4095))
+    rows = (c.c_uint32 * 32).from_buffer_copy(before * 8)
+    broadcast = dll.vive_broadcast
+    broadcast.argtypes, broadcast.restype = [Columns, c.c_void_p, c.c_size_t], c.c_bool
+    assert broadcast(columns, rows, 8)
+    assert bytes(rows) == (bytes(columns) + before[12:]) * 8
+
     for index, size in ((0, 0), (1, 1), (0, 2), (1, 3), (2, 2), (3, 0), (2**64 - 1, 2)):
         after = bytearray(before)
         if index < 3:
@@ -106,7 +117,8 @@ def main():
         root = Path(tmp)
         names = ('replace', 'increment', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
-                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span', 'packet_edit', 'adjacent')
+                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
+                 'broadcast', 'packet_edit', 'adjacent')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
