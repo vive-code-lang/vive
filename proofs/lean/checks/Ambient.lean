@@ -135,7 +135,8 @@ run_cmd do
     "  invoke value(i) ?",
     "  fp.from_bits x i ?",
     "  invoke add x x z ?",
-    "  return z.bits"]
+    "  bits = z.bits",
+    "  return bits >> 31"]
   let files : Vive.Source.Files := { texts := [("indexed.vive",text)] }
   let request : Vive.Compiler.Rendered.Request := { symbol := "vive_table", options.trusted := ["indexed.vive"] }
   discard <| IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "indexed" request)
