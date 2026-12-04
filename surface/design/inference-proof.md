@@ -1128,6 +1128,28 @@ bindings, replacement, returns, branches, loops, counts and transfers.
 The separate `Package.Intervals` correspondence over solved annotations
 and operation constraints covers the broader package expression syntax.
 
+### Record constructors and projections in ordinary expressions
+
+`Bodies.Records.Typed` specifies record constructors and field reads
+together with ordinary procedure calls and scalar expressions. A
+constructor checks one actual for each member in declaration order.
+A field lookup follows the receiver's nominal type, including paths
+rooted at a parameter, a local alias, a constructor or a procedure
+result. `Records.infer_ground_iff` and `infer_ascribed_iff` give
+the exact principal-typing criterion for the production expression
+reader and solver. The criterion requires a unique result type and
+list of permitted operand demands.
+
+The entering scope and procedure table agree across models, the
+available call heads select ordinary procedures or records, and
+the field types are ordinary nominal types. The layout excludes
+host declarations and resident projections. The grammar requires
+a grounded receiver for each field. `Grounded.unique` proves that
+the lexical receiver types agree, and `known_result` shows that
+the solver already knows that exact type when it looks up the
+field. Thus an absent member or an incompatible nominal context
+makes the production read fail.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1401,6 +1423,23 @@ words whenever the output has the declared carrier width.
 [Source widths](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Positive.lean) ·
 [Contract bounds](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Bounds.lean) ·
 [Physical checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Checked.lean)
+
+For a member whose exits have the parser’s name coverage,
+`Allocation.member_packet` describes the exact assembled header.
+Entry checks start at successive carrier widths. A resident loan
+uses the provider contract, an ordinary result starts after the
+inputs, and a split result supplies both constructor projections,
+their live names, and separate checks. Each projected lane points
+to a formal with its assigned name and declared carrier.
+`Packet.position` bounds every check and guard by the final
+frame size given a complete source layout. `Packet.registered`
+equates Core’s validation predicate on the corresponding
+registered contract with the structural check for the selected
+entry or exit, including noncontiguous result groups.
+[Frame and registry](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Packet.lean) ·
+[Split projections](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Branch.lean) ·
+[Payload checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Payload.lean) ·
+[Parameter offsets](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Entry.lean)
 
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on

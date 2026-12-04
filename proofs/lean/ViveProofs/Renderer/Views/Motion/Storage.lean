@@ -51,7 +51,7 @@ theorem assigned (bound : i < s.size) :
 
 theorem position (known : ordinary vars p) : word? vars p = some (addr vars p) := by
   obtain ⟨i,hit⟩ := Option.isSome_iff_exists.mp known.1
-  simp [addr,C.Views.Motion.address,known.2,hit]
+  simp [addr,C.Views.Motion.address,known.2,hit,(wide hit).1]
 
 theorem primary (known : ordinary vars p) : get vars s (.outer p) = lookup vars s (.outer p) := by
   have hp := position known
@@ -82,14 +82,42 @@ theorem spill (in_ : (ordinal p).isSome) : vars.length ≤ addr vars p := by
 theorem toWord_number (n : UInt64) : C.Views.toWord (Words.number n) = n := by
   simp [C.Views.toWord,Words.number,Workers.word_cast]
 
-theorem reload (ok : Facts vars n s) (assigned_ : Reload n u e) (regular : Primary vars e) :
-    readWord s (addr vars u.key) = C.Views.value (lookup vars s) e := by
+theorem keyed (known : physical vars p) : C.Views.number? vars p = some (addr vars p) := by
+  obtain ⟨i,hit⟩ := Option.isSome_iff_exists.mp known.1
+  simp [addr,C.Views.Motion.address,known.2,hit]
+
+theorem localCell (known : physical vars p) : addr vars p < vars.length := number_bound (keyed known)
+
+private theorem expanded (known : physical vars p) :
+    (Expr.load (.outer p)).eval (get vars s) = (Expr.cast .u64 (.load (.outer p))).eval (lookup vars s) := by
+  have num := keyed known
+  have ptr : get vars s (.outer p) = (readWord s (addr vars p)).map (fun w => integerCell w) := by
+    change store vars s (addr vars p) = _
+    rw [store,if_pos (localCell known)]
+  simp only [Expr.eval,ptr]
+  cases p with
+  | field => simp [C.Views.number?] at num
+  | name id =>
+    cases hit : readWord s (addr vars (.name id)) <;>
+      simp [lookup,num,hit,integerCell,C.Scalar.converted,Workers.word_cast]
+  | deref base =>
+    cases hit : readWord s (addr vars (.deref base)) <;>
+      simp [lookup,num,hit,integerCell,C.Scalar.converted,Workers.word_cast]
+
+theorem spelling (ok : Spelling vars e v) : e.eval (get vars s) = v.eval (lookup vars s) := by
+  induction ok with
+  | plain h => exact evaluation h
+  | widen h => exact expanded h
+  | binary _ _ a b => simp [Expr.eval,a,b]
+
+theorem reload (ok : Facts vars n s) (assigned_ : Reload n u e) (regular : Spelling vars e actual) :
+    readWord s (addr vars u.key) = C.Views.value (lookup vars s) actual := by
   obtain ⟨m,hit,key,same⟩ := assigned_
   obtain ⟨v,found,got⟩ := (ok.saved m hit).value
   have want := Renderer.Motion.projected (want := some e) ok hit
   rw [same] at want
   change (e.eval (get vars s)).map C.Scalar.Number.val = _ at want
-  rw [evaluation regular,Renderer.Motion.value,got] at want
+  rw [spelling regular,Renderer.Motion.value,got] at want
   obtain ⟨q,endpoint,match_⟩ := Option.map_eq_some'.mp want
   rw [←key,extract found]
   simp [C.Views.value,endpoint,C.Views.toWord,match_,Words.number,Workers.word_cast]

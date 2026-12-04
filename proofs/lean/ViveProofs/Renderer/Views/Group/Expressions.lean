@@ -60,11 +60,12 @@ theorem converted {get : C.Scalar.Lookup} {x : UInt64} (term : Eval get e t x.to
   rw [C.Views.value,term]
   simp [C.Views.toWord,Workers.word_cast]
 
-theorem computed (state : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c)
+theorem computedWithin (state : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c)
     (upper : ∀ plan : StoredWord.Plan q, Words.Narrow.Bounded plan pc s)
     (expr : Output q pc vars i form e) (got : Words.value s form = .ok n) :
     ∃ v, C.Views.value (C.Views.lookup vars c) e = some v ∧
-      C.Views.convert (C.Views.word32 vars i) v = C.Views.convert (C.Views.word32 vars i) n := by
+      C.Views.convert (C.Views.word32 vars i) v = C.Views.convert (C.Views.word32 vars i) n ∧
+      (C.Views.Fits vars i n → v = n) := by
   have values : Words.OperandValues (homes vars) (C.Views.lookup vars c) s form :=
     fun _ _ _ _ read val => state.arg val (operandSource read)
   have physical : Words.Narrow.Operands (raw vars) (C.Views.lookup vars c) s form := by
@@ -73,13 +74,23 @@ theorem computed (state : Storage vars.length m s c locs) [Named locs vars] (nor
     exact ⟨_,term⟩
   rcases expr with (full | wide) | ⟨low,reduced⟩
   · obtain ⟨_,term⟩ := Words.Narrow.rendered_of upper values physical full got
-    exact ⟨_,converted term,rfl⟩
+    exact ⟨_,converted term,rfl,fun _ => rfl⟩
   · obtain ⟨_,term⟩ := Words.Narrow.rendered_of upper values
       (fun a mem _ _ place val => ⟨.u64,values a mem place val⟩) wide got
-    exact ⟨_,converted term,rfl⟩
+    exact ⟨_,converted term,rfl,fun _ => rfl⟩
   · obtain ⟨t,term⟩ := Low.reduced_eval physical reduced got
     have seen : Eval (C.Views.lookup vars c) e t n.toUInt32.toUInt64.toNat := by simpa using term
-    exact ⟨_,converted seen,by simp only [low,C.Views.convert,if_true,UInt32.toUInt32_toUInt64]⟩
+    refine ⟨_,converted seen,by simp only [low,C.Views.convert,if_true,UInt32.toUInt32_toUInt64],?_⟩
+    intro fits
+    simpa [C.Views.convert,low] using fits.exact
+
+theorem computed (state : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c)
+    (upper : ∀ plan : StoredWord.Plan q, Words.Narrow.Bounded plan pc s)
+    (expr : Output q pc vars i form e) (got : Words.value s form = .ok n) :
+    ∃ v, C.Views.value (C.Views.lookup vars c) e = some v ∧
+      C.Views.convert (C.Views.word32 vars i) v = C.Views.convert (C.Views.word32 vars i) n := by
+  obtain ⟨v,read,eq,_⟩ := computedWithin state norm upper expr got
+  exact ⟨v,read,eq⟩
 
 theorem assignedAs (state : Storage vars.length m s c locs) (dst : C.Views.number? vars target = some i)
     (read : C.Views.value (C.Views.lookup vars c) e = some value_) :

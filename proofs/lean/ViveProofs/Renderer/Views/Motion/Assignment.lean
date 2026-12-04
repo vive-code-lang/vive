@@ -67,15 +67,32 @@ theorem assignment (facts : Facts vars n s) (ran : value (lookup vars s) e = som
   · rintro m ⟨known,renew⟩
     exact Renderer.Motion.rebased renew facts (scalarWrite facts known ran wrote)
 
-theorem saved {u : Use} (read : readWord s (addr vars u.key) = some v) (wrote : putWord vars s u.dst v = some t) :
+theorem exactPut (place_ : physical vars dst) (wrote : putWord vars s dst v = some t)
+    (fits : ∀ i, C.Views.number? vars dst = some i → C.Views.Fits vars i v) :
+    addr vars dst < s.size ∧ s.set! (addr vars dst) (some (.word v)) = t := by
+  have pos := keyed place_
+  by_cases bound : addr vars dst < s.size
+  · exact ⟨bound,by simpa [putWord,pos,guard,bound,(fits _ pos).exact] using wrote⟩
+  · simp [putWord,pos,guard,bound] at wrote
+    cases wrote
+
+theorem exactStore (place_ : physical vars dst) (wrote : putWord vars s dst v = some t)
+    (fits : ∀ i, C.Views.number? vars dst = some i → C.Views.Fits vars i v) :
+    store vars t (addr vars dst) = some (scalar v) := by
+  obtain ⟨bound,rfl⟩ := exactPut place_ wrote fits
+  rw [assigned bound]
+  simp [C.Scalar.put]
+
+theorem saved {u : Use} (read : readWord s (addr vars u.key) = some v) (wrote : putWord vars s u.dst v = some t)
+    (fits : ∀ i, C.Views.number? vars u.dst = some i → C.Views.Fits vars i v) :
     Record vars n (.calculation (.saved u)) s t := by
   refine ⟨stablePut (fun _ hit => by simp [touched,Calculation.touched,hit]) wrote,?_,?_⟩
   · rintro dst ⟨rfl,reg⟩
-    exact ⟨v,output reg wrote⟩
+    exact ⟨v,exactStore reg wrote fits⟩
   · rintro m ⟨reg,aux,rfl⟩
-    have pos := output reg wrote
-    have diff : addr vars u.dst ≠ addr vars u.key := Nat.ne_of_lt <| Nat.lt_of_lt_of_le (origin reg) (spill aux)
-    obtain ⟨ix,rfl⟩ := actual reg wrote
+    have pos := exactStore reg wrote fits
+    have diff : addr vars u.dst ≠ addr vars u.key := Nat.ne_of_lt <| Nat.lt_of_lt_of_le (localCell reg) (spill aux)
+    obtain ⟨ix,rfl⟩ := exactPut reg wrote fits
     refine ⟨?_,v,?_,Renderer.Motion.load pos⟩
     · intro a ha
       have e : a = u.dst := by simpa [Memo.copy,C.Scalar.Motion.sources,C.Scalar.Scoped.references,C.Scalar.Motion.source] using ha

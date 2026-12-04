@@ -82,7 +82,9 @@ theorem link_image (us : List Image) : link (us.map image) = (link us).map graph
     change coalesce (us.map image) = .ok (image u) at other
     rw [Loaded.project other,Loaded.project h]
     have same : mergeMethods [image u] = mergeMethods [u] := table [u]
-    rw [same]
+    rw [same,show (image u).records = u.records from rfl]
+    cases Loaded.validate u.records <;> try rfl
+    simp only [bind,Except.bind]
     cases mergeMethods [u] with
     | error => rfl
     | ok ms => simp only [Except.map,materialized,relocated]

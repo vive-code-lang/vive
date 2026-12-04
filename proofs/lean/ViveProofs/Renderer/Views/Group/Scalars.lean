@@ -83,11 +83,25 @@ theorem formulaReadable (typed : Core.Typing.WellTyped p root notes) (here : Typ
   apply Typed.word_registers.mp
   exact fun j hj => args j (List.mem_flatMap.mpr ⟨x,List.mem_reverse.mpr mem,hj⟩)
 
-theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
+def FitsWrite (vars : C.Views.Vars) (c : C.Views.Slots) : C.Views.Block → Prop
+  | .assign target e _ => ∀ (v : UInt64) i, C.Views.value (C.Views.lookup vars c) e = some v →
+      C.Views.number? vars target = some i → C.Views.Fits vars i v
+  | _ => True
+
+private theorem exactWrite {v : UInt64} (pos : C.Views.number? vars target = some i)
+    (read : C.Views.value (C.Views.lookup vars c) e = some v) (fit : C.Views.Fits vars i v) :
+    FitsWrite vars c (.assign target e l) := by
+  intro _ _ seen idx
+  rw [←Option.some.inj (pos.symm.trans idx),←Option.some.inj (read.symm.trans seen)]
+  exact fit
+
+/-- The full-value rule justifies each narrowing before a later
+    motion equation uses that physical object as a full word. -/
+theorem scalarStores (correct : Accurate rows p policy q start) (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
     (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c)
     (rule : ScalarWith rows q pc vars (.step op yes no) b)
     (history : StagedPath p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
-    Follows b vars m c yes no effect locs := by
+    Follows b vars m c yes no effect locs ∧ FitsWrite vars c b := by
   have seen := history.toRaw
   cases rule with
   | measured enabled => contradiction
@@ -96,12 +110,12 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     obtain ⟨y,right,e⟩ := Result.bind_ok rest
     cases e
     have found := decidedWith correct history valid left right
-    exact ⟨c,by simp [Block.eval,found],state,.refl⟩
+    exact ⟨⟨c,by simp [Block.eval,found],state,.refl⟩,True.intro⟩
   | @compared cmp x y e yes no rule =>
     obtain ⟨a,left,rest⟩ := Result.bind_ok ran
     obtain ⟨b,right,eq⟩ := Result.bind_ok rest
     cases eq
-    refine ⟨_,?_,state,.refl⟩
+    refine ⟨⟨_,?_,state,.refl⟩,True.intro⟩
     simp [Block.eval,compare_values state norm rule left right]
     cases cmp.eval a b <;> rfl
   | copied plan perm bind_ value_ =>
@@ -109,7 +123,7 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     cases eq
     have fit := fitting correct perm (history.op site ran) (stored (state.inside (number_bound bind_)) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
-    exact assignedWithin state bind_ fit (converted term)
+    exact ⟨assignedWithin state bind_ fit (converted term),exactWrite bind_ (converted term) fit⟩
   | @moved yes dst target src val no plan perm bind_ value_ ty =>
     obtain ⟨x,read⟩ := readWordUse typed here site (role := .take) (by operand_facts at ⊢) rfl ty
     obtain ⟨v,live,eq⟩ := Result.bind_ok read
@@ -120,16 +134,24 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     have cleared := state.clear src
     have fit := fitting correct perm trace (stored (cleared.inside (number_bound bind_)) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
-    exact assignedWithin cleared bind_ fit (converted term)
+    exact ⟨assignedWithin cleared bind_ fit (converted term),exactWrite bind_ (converted term) fit⟩
   | assigned w plan permits expr bind_ =>
     obtain ⟨dst,form,rfl⟩ := w
     obtain ⟨n,got⟩ := Words.formula_reads_of (formulaReadable typed here form site)
     have written := Words.formula_run (policy := policy) (m := m) (dst := dst) got
     have fit := fitting correct permits (history.op site written) (stored (state.inside (number_bound bind_)) n)
-    obtain ⟨v,read,eq⟩ := computed state norm (fun plan => plan.upper_on_visit seen) expr got
+    obtain ⟨v,read,eq,full⟩ := computedWithin state norm (fun plan => plan.upper_on_visit seen) expr got
     rw [written] at ran
     cases ran
+    refine ⟨?_,exactWrite bind_ read (by rw [full fit];exact fit)⟩
     simpa only [eq,fit.exact] using assignedAs state bind_ read
+
+theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
+    (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c)
+    (rule : ScalarWith rows q pc vars (.step op yes no) b)
+    (history : StagedPath p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
+    Follows b vars m c yes no effect locs :=
+  (scalarStores correct typed here site state norm rule history ran).1
 
 theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q start pc s)
     (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c)

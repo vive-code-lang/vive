@@ -106,13 +106,23 @@ def image (img : Vive.Compiler.Package.Unit) (methods : MethodTable) : Checked :
 
 def literalPool (img : Vive.Compiler.Package.Unit) := finalPool (image img [])
 
+def validate (rs : List Record) := Check.checkDeclarations {records := rs,procs := []}
+
 /-- Pure linker projection over a successfully coalesced unit. -/
 theorem project (merged : coalesce units = .ok img) :
-    link units = (mergeMethods [img]).map (fun methods => ByteLiterals.intern (image img methods)) := by
+    link units = (validate img.records >>= fun _ =>
+      (mergeMethods [img]).map (fun methods => ByteLiterals.intern (image img methods))) := by
   unfold link
-  simp only [merged,bind,Except.bind,imported,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  simp only [merged,bind,Except.bind,linkedImports,imported,validate,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  cases Check.checkDeclarations {records := img.records,procs := []} <;> try rfl
   cases mergeMethods [img] <;> simp only [pure,Except.pure,Except.map,List.map_map]
   rfl
+
+theorem validated (linked : link units = .ok g) (merged : coalesce units = .ok img) :
+    ∃ rs, validate img.records = .ok rs := by
+  rw [project merged] at linked
+  obtain ⟨_,ok,_⟩ := Result.bind_ok linked
+  exact ⟨_,ok⟩
 
 structure Bundle (units : Units) (out : Checked) (img : Vive.Compiler.Package.Unit) (pool : Pool) : Prop where
   combined : coalesce units = .ok img
@@ -125,6 +135,7 @@ structure Bundle (units : Units) (out : Checked) (img : Vive.Compiler.Package.Un
 theorem supplied (ran : link units = .ok graph) (merged : coalesce units = .ok img) :
     Bundle units graph img (literalPool img) := by
   rw [project merged] at ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases selected : mergeMethods [img] with
   | error e => rw [selected] at ran; contradiction
   | ok ms =>

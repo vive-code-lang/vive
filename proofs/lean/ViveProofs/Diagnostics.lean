@@ -2,6 +2,7 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
+import ViveProofs.Diagnostics.Editor.Navigation.Headers.Procedure
 import ViveProofs.Diagnostics.Editor.Projects.Globals.Receipts
 import ViveProofs.Diagnostics.Editor.Projects.GoTo
 import ViveProofs.Diagnostics.Editor.Projects.Refresh.Client
@@ -176,6 +177,14 @@ canonical path. `Published.visible` identifies the open target URI,
 version, source text, reported code and UTF-16 region for the longest
 recognized absolute label. Manifest ordering, OS path resolution and
 stream writes cross the external adapter boundary.
+
+`Navigation.Headers.procedure` starts with the actual frame lexer and
+a successful braced procedure read at any cursor. It derives the
+displayed site of the full declared name. `ordered_rows` and `aligned`
+recover the exact suffix after that keyword in the row index, including
+headers sharing a line. `opening` recovers the declaration's lexical
+parts across generic names and placement hints. No registration or
+binding premise is needed for this header result.
 
 `Navigation.Headers.span_iff` and `after_iff` characterize the
 consecutive frame-word parts immediately following a procedure keyword.

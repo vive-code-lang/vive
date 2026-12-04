@@ -64,7 +64,8 @@ theorem relink (before : link a = .ok p) (left : coalesce a = .ok x) (right : co
     (agreement : Agreement x y reads) : ∃ q, link b = .ok q ∧ Revision p q reads := by
   have binding := (merge agreement.methods).symm.trans (Loaded.supplied before left).methods
   have loaded : link b = .ok (ByteLiterals.intern (Loaded.image y p.methods)) := by
-    rw [Loaded.project right,binding]
+    obtain ⟨_,checked⟩ := Loaded.validated before left
+    rw [Loaded.project right,binding,←agreement.records,checked]
     rfl
   exact ⟨_,loaded,revision before loaded left right agreement⟩
 
