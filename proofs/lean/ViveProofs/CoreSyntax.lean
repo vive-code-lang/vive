@@ -13,8 +13,7 @@ import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
-import ViveProofs.CoreSyntax.Call.Installation
-import ViveProofs.CoreSyntax.Physical.Bytes.CallLine
+import ViveProofs.CoreSyntax.Linked.CapturedPolicy
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -238,7 +237,11 @@ private places for writebacks, and `policy` gives the original root of
 each resulting permit. `Forwarding.line` proves that the accepted statement
 emits the specified limit on a call at the same location. `Installed.bindings`
 relates the selected policy to the input order in both the type constraints
-and the actual emitted instruction.
+and the actual emitted instruction. `Linked.fromFiles_policy` yields the
+assigned PC in the worker supplied to configuration. Its `PolicySite`
+records the same source address and each operand after frame expansion,
+byte-layout resolution, and scalar staging. `PolicySite.read` and
+`policy_eq` tie the selected limit to the metadata at that PC.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under
@@ -433,6 +436,22 @@ its exact expansion in a successful `Source.prepareFrame` result
 using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
+
+`Physical.Maps.set_iff` gives each layout set’s nonempty ordered
+members and distinct tags. `grid_iff` and `grid_length` characterize
+the Cartesian product, taking one tag per bound parameter. The
+expanded name replaces each matching marker in assignment order.
+`render_iff` gives its exact UTF-8 substitution and
+`Renders.spelling` preserves the balanced template name class.
+
+`Physical.Maps.expand_iff` characterizes the complete map header,
+resolved source and destination, visibility, reversal and context.
+`linked` obtains the actual set inventory and every generated
+worker from successful frontend declaration admission.
+`Published.count` gives the product size and locates each of its
+instances. `formals` describes the worker’s slots and both exits.
+`mapper_iff` and `checked` give its contract at Core declaration
+checking, including the separate destination required for reversal.
 
 `Ebnf.Tables.Rules.table_iff` identifies the literal table header,
 optional offsets clause, rows and closing marker in the linked
