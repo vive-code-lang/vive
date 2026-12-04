@@ -19,7 +19,7 @@ instance : Decidable (Template d) := by unfold Template CommandsOf; infer_instan
 
 def Library := ∀ parsed, Vive.Frontend.fromFiles files = .ok parsed → ∀ d ∈ parsed.program.procs, Template d ∧ Templates.Header d
 
-theorem Library.headers (lib : Library) : Templates.Library := fun p seen d mem => (lib p seen d mem).2
+theorem Library.headers (_lib : Library) : Templates.Library := Templates.supplied
 
 def read : Result (PLift Library) :=
   match h : Vive.Frontend.fromFiles files with
@@ -82,6 +82,7 @@ theorem generated (h : Keys.generate records req name helpers = .ok workers) (me
     cases h; contradiction
   rcases Diagnostics.KeySources.generated h with ⟨_,rfl⟩|⟨lib,parsed,built⟩
   · contradiction
+  rw [Templates.recipes_eq (fun d mem => (sources lib parsed d mem).2)] at built
   rcases built.member member with ⟨_,_,recipe⟩|⟨d,src,rfl⟩
   · exact derived (fun d m => (sources lib parsed d m).1) recipe
   exact helper_ (sources lib parsed d src).1

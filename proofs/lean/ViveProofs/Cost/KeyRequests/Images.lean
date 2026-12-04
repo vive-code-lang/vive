@@ -38,7 +38,7 @@ private theorem shape (built : ConcreteImage.build p entry all keys layout = .ok
 def Emitted (p : Checked) (entry : String) (img : ConcreteImage) (pc : Nat) (k : Key) :=
   ∃ library, Vive.Frontend.fromFiles KeySources.files = .ok library ∧
     ∃ worker, img.program.procs[pc]? = some worker ∧ worker.name = img.keyName k.1 k.2 ∧
-      KeySources.Derived library.program p.records img.keyName (helperSymbol entry) k worker
+      KeySources.Derived (Keys.recipes library.program) p.records img.keyName (helperSymbol entry) k worker
 
 /-- Every structurally demanded worker has its exact position after
     the selected instances. A dependency therefore occurs at a smaller

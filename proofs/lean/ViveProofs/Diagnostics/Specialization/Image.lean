@@ -21,7 +21,7 @@ inductive Producer (p : Program) (requests : List Request) (img : KeyLower.Concr
       (parent : d ∈ lib.program.procs) (shape : Retains d worker)
   | direct (requested : request ∈ requests) (shape : KeySources.Direct (img.keyName request.1 request.2) worker)
 
-private theorem fromTemplate (t : KeySources.Renamed d q targets) : Retains d q := by
+private theorem fromTemplate (t : KeySources.Renamed (Keys.recipe d) q targets) : Retains d q := by
   refine ⟨⟨t.origin,t.lexical,t.location⟩,?_⟩
   intro row member
   obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp member
