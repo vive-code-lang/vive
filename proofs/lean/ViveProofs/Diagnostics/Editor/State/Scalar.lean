@@ -8,14 +8,19 @@ open Vive.Core
 namespace State
 open Vive.Editor
 
-@[simp] theorem locals (idx : Index) : (idx.scalarLocals fs).doc = idx.doc := by
+def review (idx : Index) := (idx.doc,idx.error)
+
+@[simp] theorem locals_review (idx : Index) : review (idx.scalarLocals fs) = review idx := by
   unfold Index.scalarLocals; index_loops
-  apply kept
+  apply fixed review
   intro f i
-  apply kept
+  apply fixed review
   rintro ⟨⟨l,c⟩,o⟩ j
   simp only [Id.run]
   repeat' first | rfl | split
+
+@[simp] theorem locals (idx : Index) : (idx.scalarLocals fs).doc = idx.doc :=
+  congrArg Prod.fst (locals_review idx)
 
 @[simp] theorem scalarMembers (idx : Index) : (idx.scalarMembers p).doc = idx.doc := by
   unfold Index.scalarMembers; index_loops

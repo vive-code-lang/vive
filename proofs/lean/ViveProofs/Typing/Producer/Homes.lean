@@ -7,7 +7,7 @@ import ViveProofs.Typing.Producer.Places
     as a value must also be clear of any exclusive loan. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
-open Check.Flow (inspectedRole Inspection)
+open Check.Flow (Inspection)
 open Residence (unlocked Unlocked)
 open Allocated (ticket Ready)
 
@@ -28,23 +28,6 @@ def Homes (g : Env) (q : CheckedProc) := Placed g q (Residence.predicates g q.co
 
 instance : Decidable (Homes g q) :=
   decidable_of_iff (Placed g q (Residence.prepare g q.code)) (by rw [Residence.prepare_eq]; rfl)
-
-def unheldInputs (t : Residence.Table) (code : Array Instr) (pc : Nat) :=
-  match code[pc]? with
-  | some (.step op ..) => (operands op).1.all fun a => !inspectedRole a.1 || t.free pc a.2
-  | _ => true
-
-def Unheld (t : Residence.Table) (code : Array Instr) := ∀ pc ∈ List.range code.size, unheldInputs t code pc
-
-instance : Decidable (Unheld t code) := by unfold Unheld; infer_instance
-
-/-- When the compiler elides the mutable loan index, reaching
-    definitions can establish that the tested inputs are unheld. -/
-def Tracking (g : Env) (code : Array Instr) :=
-  WindowIndex g ∨ Unheld (Residence.predicates g code) code
-
-instance : Decidable (Tracking g code) :=
-  decidable_of_iff (WindowIndex g ∨ Unheld (Residence.prepare g code) code) (by rw [Residence.prepare_eq]; rfl)
 
 private theorem separate (ok : ExclusiveReads g f op) (r : ReadMap)
     (lands : ∀ i, r.slot i = i ∨ Unlocked g f (r.slot i)) : ExclusiveReads g f (r.operation op) := by
@@ -79,7 +62,6 @@ structure Remapping (c : Check.Flow.Config) (g : Env) (pc : Nat) (f : Frame) (op
   separates : Inspection c pc f raw → Separates g f op
 
 theorem Homes.projection (homes : Homes (env p q.decl plan) q) (ok : FormedBody p q plan)
-    (tracking : Tracking (env p q.decl plan) q.code)
     (made : Issued q c t) (links : Links p q c) (facts : Vacancies.PrincipalFacts (env p q.decl plan) q.code values)
     (active : t pc = some row) (fetch : q.code[pc]? = some (.step op y n)) :
     ∃ raw r, c.code[pc]? = some (.step raw y n) ∧ Remapping c (env p q.decl plan) pc (retire (env p q.decl plan) row.live op) op raw r := by
@@ -105,16 +87,7 @@ theorem Homes.projection (homes : Homes (env p q.decl plan) q) (ok : FormedBody 
   · exact ending_exclusive end_
   have same : Stationary q.decl op := .inl (Bool.eq_false_iff.mpr end_)
   rw [same.retired] at src ⊢
-  rcases tracking with enabled | all
-  · rw [←eq]
-    exact separate (made.exclusiveReads enabled formed.width src) r (fun i => (homes_ i).imp_right (fun h => free _ h.2.2))
-  right
-  intro h mem unique a arg needed
-  have checked := all pc bound
-  simp only [unheldInputs,fetch,List.all_eq_true] at checked
-  have test := checked a arg
-  have yes : inspectedRole a.1 := needed
-  simp only [yes,Bool.not_true,Bool.false_or] at test
-  exact free _ test h mem unique
+  rw [←eq]
+  exact separate (made.exclusiveReads formed.width src) r (fun i => (homes_ i).imp_right (fun h => free _ h.2.2))
 
 end ViveProofs.Typing.Producer

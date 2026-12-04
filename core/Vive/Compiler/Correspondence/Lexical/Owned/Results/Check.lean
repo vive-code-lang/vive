@@ -31,7 +31,8 @@ private def derive (sigs : Contracts) (rules : Rules) (name : String) (turn : Op
     let ⟨ok⟩ ← ensure k (lane (Exact.outputs (sigs name) bit bs)) ((rules name).output bit) "result"
     return ⟨.returns ok⟩
   | .call target bs fn =>
-    let ⟨args⟩ ← ensure k (lane (Exact.inputs sigs target bs)) (rules.request target) "call"
+    let key := match target with | .procedure n => n | _ => "call"
+    let ⟨args⟩ ← ensure k (lane (Exact.inputs sigs target bs)) (rules.request target) key
     let branches := fun b => derive sigs rules name turn (k.after (rules.reply target b)) (fn b)
     if release : target = .release then
       let ⟨tail⟩ ← branches true
@@ -61,7 +62,7 @@ def check (sigs : Contracts) (rules : Rules) (name : String) (turn : Option (Pro
     (plan : Protocol) : Result (PLift (Safe sigs rules name turn k plan)) :=
   (derive sigs rules name turn k plan).mapError Gap.text
 
-private def scripts (sigs : Contracts) (rules : Rules) (name : String) (k : Knowledge) (body : Exact.Scripts) :
+def scripts (sigs : Contracts) (rules : Rules) (name : String) (k : Knowledge) (body : Exact.Scripts) :
     Result (PLift (Safe sigs rules name none k (body.protocol (sigs name)))) :=
   match body with
   | .body plan => check sigs rules name none k plan

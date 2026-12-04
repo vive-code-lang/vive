@@ -21,12 +21,16 @@ theorem primitive_iff (h : Active wordOps k) :
 theorem primitive_tagged (h : Primitive s ws op) : Tagged wordOps ws := by
   prove_tagged Primitive via Primitive.match_1 with h on ws
 
-theorem primitive_form (names : Names s) : Primitive s ws op → Form ws := by
+theorem primitive_form_on (names : NamesOn s ws) : Primitive s ws op → Form ws := by
   form_cases Primitive via Primitive.match_1 on ws as h
   all_goals simp only [Args.two,Args.three,Args.four] at h
   all_goals repeat' rcases h with ⟨_,h⟩
   all_goals repeat' apply And.intro
   all_goals try rfl
-  all_goals solve_by_elim [names.typed,names.word,Width.valid]
+  all_goals expose_names names
+  all_goals solve_by_elim [Named.typed,Named.word,Width.valid]
+
+theorem primitive_form (names : Names s) : Primitive s ws op → Form ws :=
+  primitive_form_on (names.on _)
 
 end ViveProofs.CoreSyntax.StorageOp.WordOp

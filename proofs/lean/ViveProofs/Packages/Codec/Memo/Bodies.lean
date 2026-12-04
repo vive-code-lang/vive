@@ -73,16 +73,18 @@ def Distinct (xs : List Member) := (xs.map (·.signature.name)).Nodup
 private theorem unique (h : Distinct ms) : Distinct (ms.map member) := by
   unfold Distinct; rw [List.map_map]; exact h
 
-theorem available (ok : Returned (admitSources req deps prior overlay) u p v) :
-    Reusable (image p.product.image) (publication p.product c inc) := by
+theorem available_body (ok : Returned (admitSources req deps prior overlay) u p v)
+    (seen : x ∈ publication p.product c inc) : priorBody (image p.product.image) x.entry.1 = (member x.worker).body := by
   have names_ := (Packages.Memo.coherent Packages.Memo.ordinary (Loader.admitted_product ok)).1
   obtain ⟨_,workers,choose⟩ := inventory (c := c) (inc := inc) (aligned ok)
-  intro x seen _
   have m : x.worker ∈ p.product.image.members := workers ▸ List.mem_map.mpr ⟨x,seen,rfl⟩
   have found := findDecl?_named (unique names_) (List.mem_map.mpr ⟨x.worker,m,rfl⟩)
   rw [(choose x seen).1]
   change (findDecl? (p.product.image.members.map member) (·.signature.name) (member x.worker).signature.name).bind _ = _
   rw [found];rfl
+
+theorem available (ok : Returned (admitSources req deps prior overlay) u p v) :
+    Reusable (image p.product.image) (publication p.product c inc) := fun _ h _ => available_body ok h
 
 /-- If no body is omitted the driver can start with any store. -/
 theorem complete_reply (ok : Returned (admitSources req deps prior overlay) u p v) (no : incremental r = false)

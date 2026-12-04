@@ -14,6 +14,8 @@ inductive Settles (ask : σ → Result (Option Effect × σ)) : σ → Effect �
   | reply (hit : ask s = .ok (some val,z)) : Settles ask s val z
   | wait (hold : ask s = .ok (none,u)) (next : Settles ask u val z) : Settles ask s val z
 
+def NoErrors (poll : Poller σ) := ∀ name args m h, (poll name args m h).isOk
+
 def settled (poll : Poller σ) : Provider.Oracle σ := fun key args m => Settles (poll key args m)
 
 def immediate (poll : Poller σ) : Provider.Oracle σ :=

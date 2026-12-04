@@ -7,7 +7,7 @@ import Vive.Core.Check.Contract
 namespace Vive.Core.Check.Working
 open Result ValueInputs
 
-private theorem no_map (ok : floatImplementations scope d = .ok vs) : ¬ d.byteMap.isSome := by
+theorem no_map (ok : floatImplementations scope d = .ok vs) : ¬ d.byteMap.isSome := by
   obtain ⟨_,get,_⟩ := bind_ok ok
   have pass := of_mapError (show Except.mapError _ _ = .ok _ from get)
   obtain ⟨_,_,pass⟩ := bind_ok pass

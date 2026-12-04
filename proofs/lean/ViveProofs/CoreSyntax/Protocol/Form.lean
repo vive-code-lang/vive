@@ -26,9 +26,9 @@ def Operand (words : List String) := ∀ k n, words = [k,n] → k ∈ slotComman
 
 def Names (xs : List String) := ∀ n ∈ xs, Name n
 
-private theorem indexed (h : Index slots w i) (names_ : Names slots) : Name w := by
+private theorem indexed (h : Index slots w i) : w ∈ slots := by
   obtain ⟨lt,eq,_⟩ := h
-  exact names_ w (eq ▸ List.getElem_mem lt)
+  exact eq ▸ List.getElem_mem lt
 
 theorem Command.form (h : Command slots ws op) (valid : Operand ws) : Form ws := by
   obtain ⟨lib,verb,args,rfl,rule⟩ := h
@@ -40,17 +40,20 @@ theorem Command.form (h : Command slots ws op) (valid : Operand ws) : Form ws :=
     all_goals exact .action (by decide)
   all_goals exact .action (by decide)
 
-theorem Command.operand (h : Command slots ws op) (names_ : Names slots) : Operand ws := by
+theorem Command.operand_of_mem (h : Command slots ws op) (names_ : ∀ n ∈ ws, n ∈ slots → Name n) : Operand ws := by
   obtain ⟨lib,verb,args,rfl,rule⟩ := h
   intro k n eq who
   cases rule
   case channel one =>
     cases one <;> cases eq
-    all_goals exact indexed (by assumption) names_
+    all_goals exact names_ _ (by simp) (indexed (by assumption))
   case publish =>
     cases eq
     exact False.elim (absurd who (by decide))
   all_goals cases eq
+
+theorem Command.operand (h : Command slots ws op) (names_ : Names slots) : Operand ws :=
+  h.operand_of_mem (fun n _ => names_ n)
 
 private theorem slot (key : k ∈ slotCommands) (n : String) : ∃ op, Command [n] [k,n] op := by
   have index : Index [n] n 0 := ⟨by simp,rfl,by simp⟩
@@ -97,4 +100,3 @@ theorem form_iff : Form ws ↔ ∃ slots op, Names slots ∧ lower Library.all s
     exact cmd.form (cmd.operand valid)
 
 end ViveProofs.CoreSyntax.Protocol
-

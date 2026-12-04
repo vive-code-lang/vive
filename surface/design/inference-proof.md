@@ -966,6 +966,101 @@ vectors with the images of the equality solver's models.
 `Issued.extends_` realizes each selected source derivation in a model after
 defaulting, retaining the assignment to the initial cells.
 
+### Resolving conversion operands across callable bodies
+
+`Bodies.Conversions.Groups.checkPrepared_table` identifies the actual
+returned signature table with the unique selected lexical typing of
+the entire monomorphic group. `frontend` carries the result through
+ordinary graph admission and the effect and ownership passes.
+The language includes local annotations, scalar replacements in a
+record-free environment, both branch arms, loops, count indices,
+transfers, returns, shared calls and conversions. `Scripts.block_iff`
+and `Scripts.body_iff` give the isolated block and complete body rules.
+
+`Groups.Joint` types all bodies in the same procedure table. Each
+body starts with its own parameter names, and the group concatenates
+its restrictions and its conversion suggestions. The first family
+includes every joint typing consistent with the entry contracts.
+`Groups.before` collects the positions determined across that family.
+They satisfy the contract policies enforced before defaulting, including
+the scalar restriction on omitted results. `Groups.after` collects
+the positions determined across the selected family, where each
+previously open conversion operand has its target type.
+`raw_positions` and `final_positions` prove the respective lookup
+equivalences at the actual compiler states. The first role can be
+visible when an explicitly typed function returns `Tiny(x)`. A wider
+caller fixes `x` before defaulting. When `x` is open at the end of
+the shared constraints, the conversion selects `Tiny`.
+
+`Groups.Supported` uses an explicit written signature table or a
+recognized lexical private-discovery judgment, distinct work keys,
+ordinary types for the inherited answers and the stated source grammar.
+`decision` additionally assumes the header policies hold at group
+entry. It gives an equivalence for the actual preparation, private
+discovery and first shared solve. `disagreement` proves rejection for
+competing targets on a shared unresolved operand, including across
+procedures. A successful `checkPrepared` supplies the policies through
+its actual header checks. The table theorem describes the returned
+signatures, their parameter names and positions, and all inherited
+signatures. It applies to a successful emission.
+
+### Private discovery and conversion defaults from the same lexical typings
+
+`Bodies.Conversions.DiscoveryRules.restored` gives a source criterion
+for the emitted signatures of monomorphic declarations. Its premise
+after graph restoration and ordinary frontend admission is a lexical
+grammar with ordinary written types. Each head denotes an unambiguous
+copyable procedure or a numeric domain, and assignment uses the
+record-free profile. `checkPrepared_table` and `checkProgram_table`
+take distinct declaration keys as a premise. The theorem identifies
+the unique **selected** signature table and proves that the **raw**
+table of required positions satisfies each early header policy.
+
+The raw family types the complete bodies under just their written
+and imported contracts. `scalar_iff` proves that, for a nonempty raw
+family, the prepass reports a scalar exactly when that type is shared
+by every raw typing. The worklist includes revisited assignment pairs,
+their local aliases and cyclic calls. `conservative` proves that its
+installed facts leave the raw family, possible conversion operands,
+selected family and requirement checks intact. The source rule for
+an inferred result requires its position and each of its inputs to
+be scalar before conversion defaults. An explicit result permits
+otherwise open scalar inputs to learn their conversion targets at
+the later stage.
+
+`DiscoveryRules.decision` proves the equivalence for the actual
+preparation, private discovery and first shared solve from this single
+source family. The additional premises for the reverse direction
+are that scalars are eligible to be inferred and the readonly resource
+view parameters are annotated. `shared_position` characterizes both
+known and open positions after solving. `disagreement` proves rejection
+of incompatible conversion contexts on a common open operand across
+the lexical bodies. The private worklist proof is shared with the
+ordinary procedure language through its specialization at empty
+conversion targets. The statement-body grammar and contract policy
+are identical in the two formulations.
+
+### Declaration order with competing conversion contexts
+
+`Bodies.Conversions.Permutation.reorders` proves that permuting the
+monomorphic worklist preserves successful preparation and shared
+solving, with the same optional type at **every** parameter and
+result position. `decision` gives the two-way success criterion.
+The premises are those of `DiscoveryRules.decision`. `tables`
+identifies the signature tables from successful publications over
+the same declaration set and input schema.
+
+The number of suggestions and requirements in each procedure is
+fixed by its lexical syntax. `individual` splits a joint vector at
+the boundary of a body. The possible operand types at each local
+position come from precisely the worlds that can type every body.
+`selected` rewrites the global default rule as a conjunction of these
+per-body rules. `per_body` then factors the final permission check
+into one uniquely permitted demand list per procedure. The raw
+worlds, local selection rule and selected worlds all depend only
+on membership of the declarations, so moving a conversion to a
+different worklist position keeps its operand's choice.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1209,6 +1304,43 @@ through the actual inference and effect passes.
 [Linked input query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inputs.lean) ·
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
+
+`Layout.Positions.record_at` and `arm_at` locate every field and
+variant at its declaration index. A record starts at offset zero.
+Each variant’s tag occupies word zero, and its fields start at
+offset one. Field offsets add the widths of preceding fields,
+their intervals are disjoint, and every arm fits its carrier.
+`record_value` and `alternative_value` follow the constructor’s
+actual evaluations and build state in source order. Given the
+declared widths for those argument vectors, `record_encoded`
+and `alternative_encoded` prove the returned operands contain
+the entire payload and the variant’s declaration ordinal,
+followed by zero in each unused word. `projection` proves the
+registered record field selects its original operand vector.
+The constructor and projection results describe lowering before
+the emitted Core program executes.
+[Field positions](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Fields.lean) ·
+[Arm ordinals](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Arms.lean) ·
+[Constructors](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Constructors.lean) ·
+[Projection](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Projection.lean)
+
+`Layout.Representation.program` certifies the type table returned by
+the filesystem program loader for the ordinary procedure frontend.
+`loaded` allows supplied file overlays, and `restored` covers replay
+of a captured graph. In each case, `Certified.equations` and
+`Certified.unique` identify the table as the unique solution of
+the layout equations on the declarations. `Certified.product`
+adds the field owner counts. If that sum is zero, the product’s
+word count is the sum of its field widths. An owning product uses
+one physical carrier. `Certified.variant` gives one word for the
+tag plus the largest arm width, the maximum number of owners in
+any arm, and whether a payload contains a record. `Certified.result`
+gives the corresponding equations for the built-in `Result` type.
+The name derivation ensures aggregate keys are distinct from
+resource keys.
+[Program loader](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Frontend.lean) ·
+[Layout equations](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Metrics.lean) ·
+[Uniqueness](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Installed.lean)
 
 `Layout.Order.acyclic_iff` specifies the layout pass for distinct
 record and sum names. It accepts exactly when every field or payload

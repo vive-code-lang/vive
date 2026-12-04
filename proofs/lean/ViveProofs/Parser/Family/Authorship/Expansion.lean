@@ -1,0 +1,79 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Authorship.Composed
+import ViveProofs.Parser.Family.Lines.Expansion
+
+/-! Each addressed expansion has an authored root in the first
+    pass. Every subsequent fragment hop inherits a valid caller
+    and a valid child. The final row's location is therefore in
+    its named input file, including when no fragment was involved. -/
+namespace ViveProofs.Parser.Family
+open Vive.Source (Files Texts)
+open Vive.Surface.Frame (RowOrigin ExpandedRow DeclarationFamily DeclarationFamilies FamilyBody)
+namespace Authorship
+open CoreSyntax.Comments (Input)
+open Expansion (Address Reached)
+open Fragment (Hop Chain)
+open Vive.Source (expandFrame)
+open Vive.Source.Rows (all)
+
+theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size)
+    (defs : Scope texts fs) (src : (path,text) ∈ texts) (read : Input text lines) : All texts path e.rows := by
+  obtain ⟨raw,where_,_⟩ := authored read live
+  cases h with
+  | hidden | literal =>
+    intro r hit
+    rw [List.mem_singleton.mp hit]
+    exact direct src read live
+  | definition => simp [All]
+  | lookup _ exp => exact lookup exp src read live
+  | instance_ _ call emit _ => exact named emit defs call.resolves.1 src ⟨raw,where_⟩
+  | selection _ region _ emit _ => exact selection emit region read src
+  | instances _ region _ built => exact composed built.1 region read defs src
+
+def Linked (texts : Texts) (path : String) (hop : Hop) := Original texts path hop.caller ∧ Original texts path hop.child
+
+private theorem successors (h : Chain path fs active first hops r) (defs : Scope texts fs)
+    (initial : Original texts path first) : (∀ hop ∈ hops, Linked texts path hop) ∧ Original texts path r := by
+  induction h with
+  | nil => simp [initial]
+  | next edge _ ih =>
+    have child := namedRow (path:=path) defs edge.use.resolved.1 edge.row edge.live
+    obtain ⟨more,done⟩ := ih child
+    exact ⟨List.forall_mem_cons.mpr ⟨⟨initial,child⟩,more⟩,done⟩
+
+structure Trail (texts : Texts) (path : String) (addr : Address) (row : ExpandedRow) : Prop where
+  root : Original texts path addr.root
+  hops : ∀ x ∈ addr.hops, Linked texts path x
+  final : Original texts path row
+
+theorem reached (hit : Reached file src deps i a row) (member : (file.getD "<source>",src) ∈ texts)
+    (imports : Scope texts deps) : Trail texts (file.getD "<source>") a row := by
+  obtain ⟨p,lines,events,_,doc,at_,chain⟩ := hit.start
+  have defs := layers doc.scope member imports
+  obtain ⟨_,e,_,_,eq,_,index⟩ := at_
+  obtain ⟨_,_,live,phase⟩ := doc.event (e:=e) (by rw [eq]; simp)
+  have origin := step phase live defs member doc.input _ (List.mem_of_getElem? index)
+  obtain ⟨hops,finish⟩ := successors chain defs origin
+  exact ⟨origin,hops,finish⟩
+
+theorem Scope.lines (defs : Scope texts deps) : Lines.Providers deps := by
+  intro n d hit
+  obtain ⟨_,_,source⟩ := defs _ _ hit
+  exact Lines.definition source
+
+theorem address {i : Nat} (src : expandFrame file text deps = .ok (some e))
+    (member : (file.getD "<source>",text) ∈ texts) (imports : Scope texts deps) (idx : (all e.source)[i]? = some line) :
+    ∃ addr r, Reached file text deps i addr r ∧ r.text = line.slice.toString ∧ e.site? line.number = some r.origin ∧
+      Trail texts (file.getD "<source>") addr r := by
+  obtain ⟨addr,r,hit,same,site⟩ := Lines.address imports.lines src idx
+  exact ⟨addr,r,hit,same,site,reached hit member imports⟩
+
+theorem standalone {i : Nat} (src : expandFrame file text {} = .ok (some e)) (idx : (all e.source)[i]? = some line) :
+    let path := file.getD "<source>"
+    ∃ addr r, Reached file text {} i addr r ∧ r.text = line.slice.toString ∧ e.site? line.number = some r.origin ∧
+      Trail [(path,text)] path addr r :=
+  address src (by simp) empty idx
+
+end Authorship
+
+end ViveProofs.Parser.Family

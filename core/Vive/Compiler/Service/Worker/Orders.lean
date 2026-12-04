@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Service.Worker.Schedules
+import Vive.Compiler.Service.Worker.Creation
 
 /-!
 # Schedule guarantees of a closed C service
@@ -21,11 +21,24 @@ inductive Orders (c : Product p trusted opts) (model : Backend := backend c.unit
   | joined (fixed : Certificate c (orderAt schedule.granularity id) model) (all : Schedules.Certificate c model schedule)
   | fixed (checked : Certificate c (orderAt schedule.granularity id) model)
 
-def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : C.Service.Body.Scheduling.Profile := {}) : Result (Orders c model schedule) := do
-  if let .ok solo := read c (C.Service.Body.Scheduling.soloAt schedule.granularity) model then return .solo solo
+def withCreation (c : Product p trusted opts) (model : Backend) (schedule : C.Service.Body.Scheduling.Profile)
+    (checkStarts := true) : Result (Orders c model schedule × Creation c model schedule) := do
+  if let .ok solo := read c (C.Service.Body.Scheduling.soloAt schedule.granularity) model then
+    return (.solo solo,⟨.solo,solo⟩)
   let checked ← read c (orderAt schedule.granularity id) model
-  if let .ok proof := Schedules.certify c model schedule then return .joined checked proof
-  return .fixed checked
+  if checkStarts then
+    if let .ok all := Schedules.certify c model schedule .either then
+      return (.joined checked (Schedules.Independent.fixed all),⟨.independent,all⟩)
+  let order := match Schedules.certify c model schedule with
+    | .ok all => Orders.joined checked all
+    | .error _ => Orders.fixed checked
+  if checkStarts then
+    if let .ok variants := Outcomes.byAdmission c model schedule then
+      return (order,⟨.admission,variants⟩)
+  return (order,⟨.assumed,()⟩)
+
+def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : C.Service.Body.Scheduling.Profile := {}) : Result (Orders c model schedule) :=
+  (withCreation c model schedule false).map Prod.fst
 
 namespace Orders
 

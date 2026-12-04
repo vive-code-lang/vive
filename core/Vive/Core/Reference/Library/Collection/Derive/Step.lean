@@ -21,7 +21,9 @@ def question? (past : List Action) (f : Frame) : Op → Option Question
     return .cmp op (← word? f a) (← word? f b)
   | .openSlice _ i start size => do
     return .range (← locate? f i).source (← word? f start) (← word? f size)
-  | .borrowCell _ i pos => do return .has (← locate? f i).source (← word? f pos)
+  | .borrowCell dst i pos => do
+    if let some l := locate? f i then return .has l.source (← word? f pos)
+    Mutation.query? f (.borrowCell dst i pos)
   | .load _ i a => do return .fits (← locate? f i).source (← word? f a) 1
   | .byteStore dst i val layout => do return .writable (← Packed.prepare? f dst i val layout).request
   | .octetLoad _ i a layout => do return (← Octets.find? f i).val.question (← word? f a) layout

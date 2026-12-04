@@ -1,0 +1,82 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Ambient.Region.Step
+import Vive.Core.Reference.Provider.Caller
+
+/-!
+# Composing ordinary steps in the actual provider machine
+
+A verified straight-line path has a single resulting slot array.
+Its input and output positions admit the same completed executions,
+with the same return frames, allocations and host states.
+-/
+
+namespace ViveProofs.Arithmetic.Ambient.Region
+
+open Vive Core Reference
+open Vive.Core.Reference.Ambient.Region
+open Provider (Execution)
+variable {d : Plan} {ctx : Point d} {s : Slots} {facts : Facts} {q : CheckedProc}
+
+structure State (ctx : Point d) (q : CheckedProc) (s : Slots) (facts : Facts) : Prop where
+  size : s.size = q.decl.slots.length
+  known : Holds ctx s facts
+
+abbrev At (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (q : CheckedProc) (pc : Nat) (s : Slots) (m : Memory) :=
+  Execution p policy oracle ⟨q,pc,s⟩ [] m
+
+def Same (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (q : CheckedProc) (m : Memory)
+    (start : Nat) (s : Slots) (finish : Nat) (t : Slots) :=
+  ∀ host result final last, At p policy oracle q start s m host result final last ↔ At p policy oracle q finish t m host result final last
+
+private theorem jump (hit : q.code[pc]? = some (.jump next_)) :
+    Machine.advance p policy ⟨q,pc,s⟩ [] mem = .ok (.next ⟨q,next_,s⟩ [] mem) := by
+  simp [Machine.advance,hit,pure,Except.pure]
+
+private theorem step {r : Rule} (hit : q.code[pc]? = some (.step (r.op d) yes no))
+    (ok : r.ready ctx) (read : Holds ctx s (r.needs d)) :
+    Machine.advance p policy ⟨q,pc,s⟩ [] ctx.x.mem =
+      .ok (.next ⟨q,yes,s.set! (r.write d).1 ((r.write d).2.eval ctx)⟩ [] ctx.x.mem) := by
+  have h := instruction (policy := policy) r ok read
+  cases r <;> simp only [Rule.op] at h hit <;> simp [Machine.advance,hit,h,bind,Except.bind,pure,Except.pure]
+
+def Safe (ctx : Point d) (rs : List Rule) := ∀ r ∈ rs, r.ready ctx
+
+theorem walk (proof : Walk d q pc facts rs finish target)
+    (ok : Safe ctx rs) (from_ : State ctx q s facts) :
+    ∃ t, State ctx q t target ∧ Same p policy oracle q ctx.x.mem pc s finish t := by
+  induction proof generalizing s with
+  | done h => exact ⟨s,⟨from_.size,keep from_.known h⟩,fun _ _ _ _ => Iff.rfl⟩
+  | jump hit _ ih =>
+    obtain ⟨t,passed,eq⟩ := ih ok from_
+    exact ⟨t,passed,fun a b c e => (Execution.after (jump hit)).trans (eq a b c e)⟩
+  | alias always hit chosen place _ ih =>
+    have read := keep from_.known chosen
+    rw [← from_.size] at place
+    obtain ⟨t,passed,eq⟩ := ih ok ⟨by simpa using from_.size,put from_.known place⟩
+    exact ⟨t,passed,fun a b c e => (Execution.after (step hit (always ctx) read)).trans (eq a b c e)⟩
+  | step hit chosen place _ ih =>
+    have read := keep from_.known chosen
+    have ok_ := ok _ (.head _)
+    rw [← from_.size] at place
+    obtain ⟨t,passed,eq⟩ := ih (fun r hr => ok r (.tail _ hr)) ⟨by simpa using from_.size,put from_.known place⟩
+    exact ⟨t,passed,fun a b c e => (Execution.after (step hit ok_ read)).trans (eq a b c e)⟩
+
+theorem prepare (ok : d.seedFits x) : Safe (d.start x) [.seed,.init] := by
+  simp [Safe,Rule.ready,Plan.start,ok]
+
+theorem loads (ok : Ready d ctx.x) (lower : ctx.x.word d.initial ≤ ctx.i) (upper : ctx.i < ctx.x.words d.limit) :
+    Safe ctx d.read := by
+  intro r used
+  rcases List.mem_append.mp used with load|cast
+  · obtain ⟨s,member,h⟩ := List.mem_flatMap.mp load
+    rcases (by simpa using h : r = .offset s ∨ r = .load s) with rfl|rfl
+    · trivial
+    · exact ok.read _ lower upper _ member
+  · obtain ⟨s,member,rfl⟩ := List.mem_map.mp cast
+    exact ok.read _ lower upper _ member
+
+theorem commits : Safe ctx d.commit := by
+  simp [Safe,Plan.commit,Rule.ready]
+  rintro _ (⟨x,_,rfl⟩|rfl|rfl) <;> trivial
+
+end ViveProofs.Arithmetic.Ambient.Region

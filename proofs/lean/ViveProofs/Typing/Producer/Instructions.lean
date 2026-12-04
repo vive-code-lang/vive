@@ -25,14 +25,14 @@ instance : Decidable (Original q) := by unfold Original; infer_instance
 /-- Policy, placement and availability for coalesced reads. -/
 def InspectedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  Linked p q plan ∧ Tracking g q.code ∧ Homes g q
+  Linked p q plan ∧ Homes g q
 
 instance : Decidable (InspectedBody p q plan) := by unfold InspectedBody; infer_instance
 
-/-- Physical storage and active mutable descriptor tracking. -/
+/-- Physical placement and availability for the selected worker. -/
 def Storage (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := CallFrame.infer p) :=
   let g := env p q.decl plan
-  Tracking g q.code ∧ Homes g q
+  Homes g q
 
 instance : Decidable (Storage p q plan) := by unfold Storage; infer_instance
 
@@ -82,7 +82,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
     LocalAt (env p q.decl plan) q (assignment facts t) := by
   have formed := ok.formed
-  obtain ⟨⟨_,tracking,homes⟩,_,secure,allowed⟩ := ok
+  obtain ⟨⟨_,homes⟩,_,secure,allowed⟩ := ok
   intro pc pt ins hit fetch
   cases ins
   case fault => exact .fault
@@ -92,7 +92,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   have types := made.allocated_operand (links.operands plan) here fetch
   have guards := formed.guarded made links fetch types.1
-  obtain ⟨raw,r,source,map_⟩ := homes.projection formed tracking made links best here fetch
+  obtain ⟨raw,r,source,map_⟩ := homes.projection formed made links best here fetch
   have same := map_.selected
   subst op
   have original := (formed.closed made links best).1 _ _ here

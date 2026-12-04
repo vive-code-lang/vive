@@ -8,6 +8,8 @@ import Vive.Surface.Frame.Family.Directive
     is invisible to these passes, even at column zero. -/
 namespace Vive.Source
 
+def staticCodes (row : Substring) := RowHead.begins row ["static","codes"]
+
 namespace Comments
 open Surface.Frame
 open Surface.Lexer (BlockRange LineInfo)
@@ -20,7 +22,7 @@ inductive Region where
 
 def enter (row : Rows.Row) : Region :=
   if FamilyDirective.selection row.slice then .family true
-  else if FamilyDirective.defines row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
+  else if staticCodes row.slice || FamilyDirective.defines row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
   else if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
   else if Braced.starts row.slice then
     match Braced.ending row "" true with

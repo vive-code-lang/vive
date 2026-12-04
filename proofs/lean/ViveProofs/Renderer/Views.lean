@@ -13,7 +13,7 @@ import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
-import ViveProofs.Renderer.Views.Region.Artifact
+import ViveProofs.Renderer.Views.Region.Linked
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -88,10 +88,14 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     during the bulk operation. Both routes complete with the same
     worker slots and shared bytes.
     An [element map](Views/Mapping/Trace.lean) combines a packed
-    read, an acyclic helper call and a packed store. The guard
+    read, a scalar helper call and a packed store. The guard
     establishes the input count and output capacity. The scalar
     labels produce the same bytes in either byte order, including
-    writes that precede a helper or value-range refusal.
+    writes that precede a helper or value-range refusal. Each
+    [nested call](Views/Mapping/Kernel.lean) follows the selected
+    definition, including guarded table reads and a
+    [literal-counted loop](Views/Mapping/Fixed.lean) with its own
+    private counter.
     [Known word facts](Views/Mapping/Bound.lean) propagate the
     field width and preheader constraints through the actual C
     helper to justify omitted result checks and narrow shifts.
@@ -150,6 +154,19 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     at each [reached access](Views/Ordinal/Access.lean), and the
     span check bounds the complete field. An early exit ends the
     captured path. Each re-entry captures fresh operands.
+
+    [Speculative scans](Views/Lanes/Execution.lean) read a capped
+    group of bytes and test predicates over each byte. The capacity
+    proof covers every speculative read, even past the first failed
+    predicate. A committed group replays exactly the physical scalar
+    path, including its private last-byte and cursor assignments.
+    A failed group resumes at the scalar head with its entry slots.
+    [Reduction arithmetic](Views/Lanes/Arithmetic.lean) interprets
+    each partial update with the C integer promotions and assignment
+    conversion. XOR stays within one byte. Summing into a 16- or
+    32-bit partial preserves every carry when the maximum group
+    length times 255 fits the destination. A 64-bit accumulator
+    wraps at the source word modulus.
 
     [Loop motion](Views/Group/Motion.lean) follows the private word
     declarations of each physical traversal. A batch establishes

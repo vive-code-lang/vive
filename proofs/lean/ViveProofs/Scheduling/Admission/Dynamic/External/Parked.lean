@@ -39,7 +39,7 @@ theorem parked (coverage : WordService.covers layouts c.graph) {advance : σ →
   have run := c.reads.mp ⟨_,_,_,r⟩
   have fit := shaped c.workers.toSequential run
   have signal_ := first_request (WordService.paused advance layouts) run changed
-  apply (c.word_unbounded ok separated fit coverage _).mp
+  apply (c.word_unbounded ok fit separated coverage _).mp
   exact ⟨_,x.2.1,c.origin,.inr signal_⟩
 
 end Translation

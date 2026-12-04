@@ -163,35 +163,49 @@ theorem build_encodes (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     simp at hit
   exact assemble_encodes
 
-private theorem assigned_keys (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : SiteEffects) (snapshot : Bool) :
-    Representatives (keyAt fixed row) (assignedHomes fixed row info snapshot) := by
+def RecordedHomes (key : Nat → Value) (reads : List Nat) (homes : List (Value × Nat)) :=
+  ∀ v j, (v,j) ∈ homes → key j = v ∧ ∃ i ∈ reads, key i = v ∧ (j = i ∨ v.home? = some j)
+
+private theorem assigned_from {info : Builder.SiteEffects} :
+    RecordedHomes (keyAt fixed row) info.reads (assignedHomes fixed row info snapshot) := by
   intro v j found
-  obtain ⟨i,_,pair⟩ := List.mem_map.mp found
+  obtain ⟨i,use_,pair⟩ := List.mem_map.mp found
   let key := keyAt fixed row
   let choose := (key i).home?.filter fun home => home == i || valueIn fixed row home == some (key i)
-  change (key i,(if snapshot then none else choose).getD i) = (v,j) at pair
+  let home := (if snapshot then none else choose).getD i
+  change (key i,home) = (v,j) at pair
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj pair
-  cases snapshot <;> try rfl
-  change key (choose.getD i) = key i
-  cases h : choose
-  · rfl
-  rename_i home
-  obtain ⟨_,test⟩ := Option.filter_eq_some.mp h
-  rcases Bool.or_eq_true_iff.mp test with eq | same
-  · simp [eq_of_beq eq]
-  change (valueIn fixed row home).getD .vacant = key i
-  rw [eq_of_beq same]; rfl
+  have origin : home = i ∨ ((key i).home? = some home ∧ key home = key i) := by
+    unfold home
+    cases snapshot <;> try exact .inl rfl
+    change choose.getD i = i ∨ ((key i).home? = some (choose.getD i) ∧ key (choose.getD i) = key i)
+    cases h : choose
+    · exact .inl rfl
+    rename_i chosen
+    obtain ⟨where_,test⟩ := Option.filter_eq_some.mp h
+    rcases Bool.or_eq_true_iff.mp test with eq | same
+    · exact .inl (eq_of_beq eq)
+    refine .inr ⟨where_,?_⟩
+    change (valueIn fixed row chosen).getD .vacant = key i
+    rw [eq_of_beq same]; rfl
+  rcases origin with eq | ⟨candidate,same⟩
+  · rw [eq]; exact ⟨rfl,i,use_,rfl,.inl rfl⟩
+  exact ⟨same,i,use_,rfl,.inr candidate⟩
 
-private theorem assign_keys (ins : Core.Instr) :
-    Representatives (keyAt fixed row) (assign layout fixed returns row info live snapshot ins).homes := by
+private theorem reads_from {info : Builder.SiteEffects} (ins : Core.Instr) :
+    RecordedHomes (keyAt fixed row) info.reads (assign layout fixed returns row info live snapshot ins).homes := by
   cases ins
-  case step => exact assigned_keys _ _ _ _
+  case step => exact assigned_from
   case ret =>
     intro v j found
-    obtain ⟨i,_,pair⟩ := List.mem_map.mp found
+    obtain ⟨i,mem,pair⟩ := List.mem_map.mp found
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj pair
-    rfl
-  all_goals intro _ _ found; exact (List.not_mem_nil found).elim
+    exact ⟨rfl,_,mem,rfl,.inl rfl⟩
+  all_goals intro _ _ h; contradiction
+
+private theorem assign_keys (ins : Core.Instr) :
+    Representatives (keyAt fixed row) (assign layout fixed returns row info live snapshot ins).homes :=
+  fun _ _ member => (reads_from ins _ _ member).1
 
 private theorem Builder.SiteEffects.selects (info : SiteEffects) (site : Site) :
     Selects (keyAt fixed row) site.homes
@@ -448,5 +462,27 @@ theorem build_origins (d : Proc) (code : Array Core.Instr) (calls : Signatures) 
     rw [Builder.row_lookup] at lookup
     simp [Values.lookup] at lookup
   exact assembly_origins
+
+def Provenance (g : Graph) (cfg : Builder.CFG) :=
+  ∀ pc : Nat, RecordedHomes (g.key pc) cfg.effects[pc]!.reads ((g.sites[pc]?.map (·.homes)).getD [])
+
+private theorem assembled_from : Provenance (assemble layout preserve cfg live returns code calls) cfg := by
+  intro pc
+  let named := Builder.nameValues cfg code.size
+  let read := fun (i : Nat) ins => assign layout cfg.fixedInputs returns named.1.val[i]!
+    cfg.effects[i]! (live[i]?.getD false) (preserve i ins) ins
+  change RecordedHomes (keyAt cfg.fixedInputs named.1.val[pc]!) cfg.effects[pc]!.reads
+    (((code.mapIdx read)[pc]?.map (·.homes)).getD [])
+  rw [Array.getElem?_mapIdx]
+  cases code[pc]?
+  · simp [RecordedHomes]
+  exact reads_from _
+
+theorem build_provenance (d : Proc) (code : Array Core.Instr) (calls keep) :
+    Provenance (build d code calls keep) (Builder.configuration d code calls keep) := by
+  unfold build
+  split
+  · simp [Provenance,RecordedHomes,Id.run,Graph.ofSites]
+  exact assembled_from
 
 end Vive.Core.SSA

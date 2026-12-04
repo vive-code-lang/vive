@@ -1,0 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Bindings
+import ViveProofs.Parser.Family.Named.Source
+import ViveProofs.Grammar.Lexer
+
+/-! Family arguments preserve their token spelling, including
+    quoted bytes. Tokens and reconstructed dotted paths exclude LF. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+namespace Lines
+open Vive.Surface
+
+structure Stream (s : Cursor) : Prop where
+  safe : ∀ {t : Cursor}, t.tokens = s.tokens → Single (token t).text
+
+theorem Stream.here (h : Stream s) : Single (token s).text := h.safe rfl
+
+theorem Stream.span (h : Stream s) (move : Span s t) : Stream t := ⟨fun eq => h.safe (eq.trans move.tokens)⟩
+
+theorem Stream.advance (h : Stream s) : Stream (advance s) := h.span .advance
+
+theorem stream (scan : Scanned path row n ts) : Stream {path,tokens:=ts} := by
+  constructor
+  intro s eq
+  have same : s.tokens = ts := eq
+  have at_ : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ scan.terminal)
+  rcases Grammar.Lexer.lexMixed_member (scanned_iff.mpr scan) at_ with eof | lex
+  · rw [eof]; exact (by decide : Single "<eof>")
+  · exact fun h => lex.line _ h rfl
+
+private theorem dotted (fields : Fields s xs t) (h : Stream s) (base_ : Single first) :
+    Single (spelling first xs) := by
+  induction fields generalizing first with
+  | stop => exact base_
+  | cons _ _ _ ih => exact ih h.advance.advance ((base_.append (by decide : Single ".")).append h.advance.here)
+
+private theorem qualified (q : Qualified stem s v t) (head : Single stem) (h : Stream s) : Single v := by
+  unfold Qualified at q
+  split at q
+  · rw [←q.2.2.1]; exact (head.append (by decide : Single "::")).append h.advance.advance.here
+  · rw [←q.1]; exact head
+
+theorem value (v : Value s w t) (h : Stream s) : Single w := by
+  unfold Value at v
+  dsimp only at v
+  split at v
+  · rw [←v.2.1]; exact h.here
+  split at v
+  · obtain ⟨_,_,fields,q⟩ := v
+    exact qualified q (dotted fields h.advance h.here) (h.advance.span fields.span)
+  · rw [←v.2.1]; exact h.here
+
+theorem cells (values : Cells flag s xs t) (h : Stream s) : Written xs := by
+  induction values with
+  | nil => simp [Written]
+  | cons req v _ ih =>
+    have here := h.span req.span
+    exact List.forall_mem_cons.mpr ⟨value v here,ih (here.span v.span.1)⟩
+
+theorem arguments (doc : Declared.Document (Declared.UseSpec fs mode) path row n u) : Environment u.bindings := by
+  obtain ⟨ts,scan,t,spec,_⟩ := doc
+  obtain ⟨xs,_,hs,_,_,_,eq⟩ := spec.2.2.2.2
+  rw [eq]
+  exact environment _ (cells hs ((stream scan).span Declared.start_span))
+
+end Lines
+
+end ViveProofs.Parser.Family

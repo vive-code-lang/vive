@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.Models.Body
-import ViveProofs.Ownership.Termination.Models.Append
+import ViveProofs.Ownership.Termination.Models.Erase
+import ViveProofs.Ownership.Termination.Models.MapCursors
+import ViveProofs.Ownership.Termination.Models.RingCursors
+import ViveProofs.Ownership.Termination.Models.Set
 
 /-!
 # Inferring the required collection representations of a client
@@ -29,19 +32,34 @@ structure Proposed where
 
 def Proposed.contract (p : Proposed) : Contract := ⟨shape p.inputs,p.output⟩
 
+def model (at_ : Place) : Vive.Core.Ty → Option Requirement
+  | .buf .word => some ⟨at_, vector⟩
+  | .named "Deque" [.word] => some ⟨at_,ringModel⟩
+  | .named "HashSet" [.word] => some ⟨at_,setModel⟩
+  | .named "HashMap" [.word,.word] => some ⟨at_,mapModel⟩
+  | .named "DequeIntoIter" [.word] => some ⟨at_,ringIterModel⟩
+  | .named "DequeDrain" [.word] => some ⟨at_,ringDrainModel⟩
+  | .named "HashMapIntoIter" [.word,.word] => some ⟨at_,tableIterModel⟩
+  | .named "HashMapDrain" [.word,.word] => some ⟨at_,tableDrainModel⟩
+  | .ref t => model (.deref at_) t
+  | .word => some ⟨at_,"word"⟩
+  | _ => none
+
 def expect (src : Meaning) (key : String) (active : Nat → Bool) :=
   match src.suppliers.findProc? key with
   | none => []
   | some q => q.decl.args.zipIdx.filterMap fun (slot,i) =>
-    if active i && (((slot : Vive.Core.Slot).ty : Vive.Core.Ty) matches .buf .word) then some (contains vector i) else none
+    if active i then model (.slot i) (slot : Vive.Core.Slot).ty else none
+
+def owners (xs : List Requirement) := xs.filter (·.model != "word")
 
 def proposals (src : Meaning) (name : String) (strong : Bool) : List Proposed :=
   let sig := src.program.contracts name
   let requirements := expect src name sig.input
-  let inputs := if requirements.isEmpty then [[]] else [[],requirements]
-  let both := fun b => shape (expect src name ((sig.exit b).active))
+  let inputs := [[],owners requirements,requirements].eraseDups
+  let all := fun b => expect src name ((sig.exit b).active)
   let simple := fun (_ : Bool) => []
-  let outputs := if strong && !((both true).isEmpty && (both false).isEmpty) then [both,simple] else [simple]
+  let outputs := if strong then [shape ∘ all,shape ∘ owners ∘ all,simple] else [simple]
   outputs.flatMap fun post => inputs.map fun pre => ⟨pre,post⟩
 
 def attempt (previous : Methods src represented) (name : String) (p : Proposed)
@@ -133,7 +151,24 @@ def certify (library : LibraryCheck) (g : Meaning) (name : String)
       exact checked.claims.reached owned fits path called⟩
   throw "missing source entry"
 
+private def receiverModel (src : Meaning) (name : String) : Option String := do
+  let q ← src.suppliers.findProc? name
+  let arg ← q.decl.args.head?
+  return (← model (.slot 0) arg.ty).model
+
+def libraryOffer : LibraryCheck := fun src name =>
+  let vectors := fun (_ : Unit) => vectorOffer src name <|> find Erasing.entries src name
+  let maps := fun (_ : Unit) => find (Mapping.methods ++ Mapping.Iteration.entries) src name
+  let rings := fun (_ : Unit) => find (Rings.entries ++ Rings.Iteration.entries ++ Rings.Draining.entries) src name
+  let sets := fun (_ : Unit) => find Keys.entries src name
+  match receiverModel src name with
+  | some "std.vector.Vector" => vectors ()
+  | some "std.hashmap.Map" | some "std.hashmap.Drain" | some "std.hashmap.MapInto" => maps ()
+  | some "std.deque.Deque" | some "std.deque.Drain" | some "std.deque.IntoIter" => rings ()
+  | some "std.hashset.Set" => sets ()
+  | _ => vectors () <|> maps () <|> rings () <|> sets ()
+
 def check (src : Meaning) (name : String) :=
-  certify Append.offer src name (Termination.supplied src.suppliers (loops falling))
+  certify libraryOffer src name (Termination.checkWorkers src.suppliers)
 
 end ViveProofs.Ownership.Termination.Models
