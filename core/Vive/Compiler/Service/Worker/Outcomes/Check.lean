@@ -1,0 +1,69 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Worker.Outcomes.Included
+import Vive.Compiler.Service.Worker.Outcomes.Source
+import Vive.Compiler.Service.Worker.Schedules.Verify
+
+/-!
+# Refinement of the reference service's possible responses
+
+Sample the reference scheduler with supplied selectors. For each
+launch configuration, check that every native schedule resolves
+within this set. The reference witnesses use the compiled service
+entry and its exact initial world.
+-/
+namespace Vive.Compiler.Service.Worker.Outcomes
+
+open Core Launch
+open C.Service (Response)
+open Runtime.Service (RunOptions)
+
+open C.Service.Body.Scheduling (Profile)
+
+abbrev Probe := List Response × Option Nat
+
+def probe (x : Source p) (y : Native) (xs : Samples) (cfg : RunOptions) : Probe :=
+  let values := x.observed xs cfg
+  (values,y.cost values xs.budget cfg)
+
+def profiles (x : Source p) (y : Native) (xs : Samples) : Profiles {} (probe x y xs) [] :=
+  sample (x.read xs.budget) (x.inspect xs.budget) xs.routes {} (fun scope values _ sampled =>
+    Schedules.examineAt y.defs y.main (y.goal values) xs.budget y.profile.granularity scope fun t n sub checked =>
+      Profiles.single t (values,n) (fun cfg ok => by
+        have eq : x.observed xs cfg = values := sampled cfg (sub cfg ok)
+        simp only [probe,eq,Native.cost,checked cfg ok])) []
+
+structure Inclusion (x : Source p) (y : Native) (xs : Samples) where
+  explored : Profiles {} (probe x y xs) []
+  works : ∀ cfg, y.Included (x.observed xs cfg) (Schedules.maximum explored.values) cfg
+
+def includeAll (x : Source p) (y : Native) (xs : Samples) : Result (Inclusion x y xs) :=
+  let cases := profiles x y xs
+  if ok : cases.values.all (·.2.2.isSome) then
+    .ok ⟨cases,fun cfg => by
+      obtain ⟨r,mem,same⟩ := cases.complete cfg
+      obtain ⟨n,test⟩ := Option.isSome_iff_exists.mp (List.all_eq_true.mp ok r mem)
+      refine y.within ((congrArg Prod.snd same).trans test) ?_
+      simpa [test] using Schedules.room mem⟩
+  else .error "native orders exceed the sampled reference outcomes or the search budget"
+
+def native (model : Backend) (main : C.Service.Wrapper) (profile : Profile) : Native :=
+  ⟨model.defs,main,profile⟩
+
+structure Certificate (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := .fine)
+    extends Wrapper.Image c.unit c.workers model.observe where
+  source : Source c.graph
+  mode : source.observe = model.observe
+  samples : Samples
+  evidence : Inclusion source (native model body profile) samples
+
+def certify (c : Product p trusted opts) (samples : Samples) (model : Backend := backend c.unit)
+    (profile : Profile := .fine) : Result (Certificate c model profile) := do
+  let image ← Wrapper.read c.unit c.workers model.observe
+  match h : Service.entry c.graph.declineAssembly with
+  | .error msg => throw msg
+  | .ok (root,grants) =>
+    let src : Source c.graph := ⟨root,grants,h,model.observe⟩
+    let incl ← includeAll src (native model image.body profile) samples
+    return ⟨image,src,rfl,samples,incl⟩
+
+end Vive.Compiler.Service.Worker.Outcomes

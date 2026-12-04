@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable
 import Vive.Core.Typing.Check
+import Vive.Core.Typing.Visits
 import Vive.Core.Check.PlaceLoans.Counts
 import ViveProofs.Typing.Producer.Definitions
 
@@ -14,17 +15,27 @@ open Vive.Analysis.Reachable
 abbrev Key := Nat × Bool
 
 def visited (roots : List Key) (children : Key → Result (List Key)) :=
-  (foldFromRoots roots id children (fun _ _ => ()) ()).toOption.map (·.members)
+  (foldFromRoots roots children id (fun _ _ => ()) ()).toOption.map (·.members)
 
 private theorem visited_contains (found : visited roots children = some seen) (path_ : Reach roots children v) :
     seen.contains v := by
   unfold visited at found
-  cases walk : foldFromRoots roots id children (fun _ _ => ()) () <;> rw [walk] at found
+  cases walk : foldFromRoots roots children id (fun _ _ => ()) () <;> rw [walk] at found
   · contradiction
   obtain ⟨order,run,eq,_⟩ := foldFromRoots_order walk
   cases Option.some.inj found
   rw [eq]
   exact List.contains_iff_mem.mpr (((reachableFromRoots_exact run).2.1 _).mpr path_)
+
+private theorem visited_replay (found : visited roots children = some seen)
+    (same : ∀ x, Reach roots children x → next x = children x) : visited roots next = some seen := by
+  unfold visited at found ⊢
+  cases ran : foldFromRoots roots children id (fun _ _ => ()) () <;> rw [ran] at found
+  · contradiction
+  obtain ⟨order,run,eq,_⟩ := foldFromRoots_order ran
+  rw [foldFromRoots_replay ran (fun x mem => same x (((reachableFromRoots_exact run).2.1 x).mp
+    (by simpa [Std.HashSet.mem_iff_contains,eq] using mem)))]
+  exact found
 
 section
 variable (prop : SlotState → Bool)
@@ -58,6 +69,66 @@ private theorem choices {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
     satisfying the slot predicate. Sparse refusal suppression is conservatively omitted. -/
 def every (g : Env) (code : Array Instr) (pc i : Nat) :=
   i < g.slots.size && (visited (seed prop g i) (edges prop g code i)).any fun qs => !qs.contains (pc,false)
+
+private theorem enabled (d : Proc) (can : d.mayRefuse quiet pc op) : op.canTakeFailure := by
+  unfold Proc.mayRefuse at can
+  split at can <;> first | rfl | assumption
+
+private theorem destination_member {pc : Nat} (hit : code[pc]? = some ins) (mem : item ∈ destinations g code pc) :
+    item.1 ∈ Instr.successors ins := by
+  simp only [destinations,hit] at mem
+  cases ins <;> try contradiction
+  case jump =>
+    cases List.mem_singleton.mp mem
+    exact List.mem_cons_self
+  rename_i op y n
+  rcases List.mem_append.mp mem with ordinary | prior
+  · rcases List.mem_cons.mp ordinary with same | failed
+    · cases same
+      exact List.mem_cons_self
+    split at failed <;> try contradiction
+    rename_i can
+    cases List.mem_singleton.mp failed
+    simp [Instr.successors,Instr.edges,enabled g.caller can]
+  split at prior <;> try contradiction
+  rename_i yes
+  cases List.mem_singleton.mp prior
+  exact (preflight_edge (g:=g) (s:=⟨#[],none⟩) (pc:=pc) yes).member
+
+private theorem reachable (p : Reach (seed prop g i) (edges prop g code i) key) : ProcFlow.Visited code key.1 := by
+  induction p with
+  | root h => cases List.mem_singleton.mp h; exact .entry
+  | @step from_ _ _ _ edge move ih =>
+    cases Except.ok.inj edge
+    obtain ⟨⟨k,rebased,writes⟩,mem,rfl⟩ := List.mem_map.mp move
+    cases hit : code[from_.1]?
+    · simp [destinations,hit] at mem
+    exact ih.edge hit (destination_member hit mem)
+
+private theorem replay (initial : entry g = entry h)
+    (choices : ∀ pc, ProcFlow.Visited code pc → destinations g code pc = destinations h code pc)
+    (ran : visited (seed prop g i) (edges prop g code i) = some seen) :
+    visited (seed prop h i) (edges prop h code i) = some seen := by
+  have same : seed prop h i = seed prop g i := by simp only [seed,initial]
+  rw [same]
+  apply visited_replay ran
+  intro x visit
+  simp only [edges,exits,choices _ (reachable prop visit)]
+
+/-- Reaching definitions use effects of structurally reachable instructions. -/
+theorem every_eq (slots : g.slots = h.slots) (initial : entry g = entry h)
+    (choices : ∀ pc, ProcFlow.Visited code pc → destinations g code pc = destinations h code pc) :
+    every prop g code = every prop h code := by
+  funext pc i
+  have same : visited (seed prop g i) (edges prop g code i) = visited (seed prop h i) (edges prop h code i) := by
+    cases left : visited (seed prop g i) (edges prop g code i)
+    · cases right : visited (seed prop h i) (edges prop h code i)
+      · rfl
+      have bad := replay prop initial.symm (fun k v => (choices k v).symm) right
+      rw [left] at bad
+      contradiction
+    exact (replay prop initial choices left).symm
+  simp only [every,same,slots]
 
 private def path (g : Env) (code : Array Instr) (i pc : Nat) (flag : Bool) :=
   Reach (seed prop g i) (edges prop g code i) (pc,flag)

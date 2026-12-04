@@ -20,6 +20,9 @@ theorem value (term : Term allowed e) (map : Resolves allowed hs w) :
   | binary op left right ih i2 =>
     simp only [Discovery.value_binary,←ih,←i2]
     exact typed_binary op
+  | predicate op left right ih i2 =>
+    simp only [Discovery.value_binary,←ih,←i2]
+    exact typed_predicate op
   | @call fn args call_ inputs ih =>
     have each (ts : List Ty) :
         (∃ ds, Args path w args.toList ts ds) ↔ args.size = ts.length ∧

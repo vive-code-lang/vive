@@ -24,11 +24,8 @@ theorem output_named (sig : Signature (g.withProc d)) (slot : dst ∈ d.args)
 private theorem from_actual {xs : List Nat} {k : Nat} (read : Reads g f (.call name [] xs ws)) (callee : g.callee name = some d)
     (actual : xs[k]? = some i) (formal : d.args[k]? = some dst)
     (ty : readType dst.ty) (roots : formalRoots d xs dst = some src) : From g f i src := by
-  have pair : (i,dst) ∈ xs.zip d.args := by
-    apply List.mem_of_getElem? (i:=k)
-    simp [List.zip,List.getElem?_zipWith,actual,formal]
   have loan := loan_borrowed (read_loan ty)
-  have made := ((read.arguments callee) _ pair).2.2.2 _ (Option.mem_toList.mpr roots)
+  have made := (actual_rule callee read actual formal).2.2.2 _ (Option.mem_toList.mpr roots)
   simpa only [loan,if_true] using made
 
 theorem Links.resume [Resources] (links : Links g f s) (frame : Realizes g f s)
@@ -73,7 +70,7 @@ theorem Links.resume [Resources] (links : Links g f s) (frame : Realizes g f s)
       exact issue_parents kind
     have derived : Derived g s out src.roots i := by
       intro base support v held
-      have got : slots[k]! = some v := ((unwindowed app actual formal ty prep).2.symm.trans value.symm).trans held
+      have got : slots[k]! = some v := ((unwindowed app actual formal (read_window ty) prep).2.symm.trans value.symm).trans held
       obtain ⟨root,old_,edge⟩ := returned formal ty named active _ got
       obtain ⟨parent,mem,read_,start⟩ := old_.actual app prep origin
       exact projected ((support parent mem).2 read_ root start) edge

@@ -1,0 +1,57 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ABI.Resources.View
+
+/-! A represented resource retains the source member's value
+and type at each declaration ordinal. Every owner has an issued
+identity and a complete initialized word array. -/
+namespace ViveProofs.ABI.Resources
+
+open Vive.C.Resources
+open Vive.Core.Reference (Value)
+
+inductive RepresentsIn (family : Family) : Nat → Shape → Payload → Value → Prop where
+  | word : RepresentsIn family depth .word (.word n) (.word n)
+  | owner {id : Nat} {xs : Array UInt64} (fit : xs.size.toUInt64.toNat = xs.size) :
+      RepresentsIn family depth .owner (.owner ⟨some id,xs.map some⟩) (.owner id xs)
+  | product (xs : List Entry) (all : ∀ e ∈ xs, RepresentsIn family depth e.ty e.item e.value) :
+      RepresentsIn family depth (.product (.ofList (xs.map Entry.ty))) (.pack (xs.map Entry.item)) (.record (xs.map Entry.value))
+  | tagged (before after_ : List Shape) (xs : List Entry)
+      (fit : before.length.toUInt64.toNat = before.length)
+      (all : ∀ e ∈ xs, RepresentsIn family depth e.ty e.item e.value) :
+      RepresentsIn family depth (.tagged (.ofList (before ++ .product (.ofList (xs.map Entry.ty)) :: after_)))
+        (.tagged before.length (offset before) (.ofList (xs.map Entry.item)))
+        (.record (.word before.length.toUInt64 :: xs.map Entry.value))
+  | array (xs : List Entry) (each : ∀ e ∈ xs,e.ty = elem) (all : ∀ e ∈ xs, RepresentsIn family depth e.ty e.item e.value) :
+      RepresentsIn family depth (.array xs.length elem) (.pack (xs.map Entry.item)) (.record (xs.map Entry.value))
+  | store (d : Storage) (data : List Payload) (xs : List Entry) (v : Value)
+      (view : View d data xs v) (ready : d.readable data.length)
+      (same : ∀ e ∈ xs,e.ty = elem) (all : ∀ e ∈ xs, RepresentsIn family depth e.ty e.item e.value) :
+      RepresentsIn family depth (.store d.kind elemName visit elem) (.storage d (.ofList data)) v
+
+  | link (rule : family position = some t) (child : RepresentsIn family depth t x v) :
+      RepresentsIn family (depth+1) (.link position alias) x v
+
+theorem RepresentsIn.extend (h : RepresentsIn family depth t x val) (extra : Nat) :
+    RepresentsIn family (extra+depth) t x val := by
+  induction h with
+  | word => exact .word
+  | owner size => exact .owner size
+  | product xs _ ih => exact .product xs ih
+  | tagged before after_ xs fit _ ih => exact .tagged before after_ xs fit ih
+  | array xs same _ ih => exact .array xs same ih
+  | store s data xs v view ready same _ ih => exact .store s data xs v view ready same ih
+  | link matched _ ih => exact .link matched ih
+
+theorem RepresentsIn.deeper (h : RepresentsIn family depth t x v) (ok : depth ≤ n) :
+    RepresentsIn family n t x v := by
+  simpa only [Nat.sub_add_cancel ok] using h.extend (n-depth)
+
+abbrev Represents := RepresentsIn (fun _ => none) 0
+
+namespace Represents
+export RepresentsIn (word owner product tagged array store)
+end Represents
+
+def Performs (t : Shape) (x : Payload) (go : Handler := absent) := t.plan.under go x = some (x.cleared,x.trace)
+
+end ViveProofs.ABI.Resources

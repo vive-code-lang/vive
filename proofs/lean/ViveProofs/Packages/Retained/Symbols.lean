@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Retained.Names
+import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Retained.Namespace
 import ViveProofs.Packages.Preparation.Names
 import ViveProofs.Packages.WorkerLookup
@@ -71,14 +72,18 @@ theorem distinct_iff (lib : Library) : Distinct w.graph ↔ Decodable xs := by
     intro q r m t ne eq
     exact ne (congrArg (fun q : CheckedProc => q.decl.name) (basis.exclusive known q m r t eq))
 
-/-- Applies to generic source deployments when their same-name instances
-    have a fixed arity and unambiguous concrete type spellings. -/
-theorem typed_names (lib : Library)
-    (types : ∀ i j, Instances.Needed p (roots.map Instances.concrete) i → Instances.Needed p (roots.map Instances.concrete) j →
-      i.name = j.name → i.types.length = j.types.length ∧ Symbol.Labels i.types j.types) : Distinct w.graph := by
-  apply (basis.distinct_iff lib).mpr
+/-- The compiler issues a fixed number of type arguments for every
+    selected instance of a declaration. At that arity its native
+    symbol recovers both the type tuple and the provider vector. -/
+theorem source_decodable (ok : check raw = .ok p) : Decodable xs := by
   intro a m
-  exact basis.typed_identity m (fun _ hit same => types _ _ hit (basis.origin m).instance_ same)
+  apply basis.typed_identity m
+  intro i hit same
+  exact (Resolution.source_arity ok basis.selected hit).agree
+    (Resolution.source_arity ok basis.selected (basis.origin m).instance_) same
+
+theorem source_names (lib : Library) (ok : check raw = .ok p) : Distinct w.graph :=
+  (basis.distinct_iff lib).mpr (basis.source_decodable ok)
 
 /-- A graph that needs only concrete source instances may still use the
     numbered path when it synthesizes helpers or prunes dead PCs. -/

@@ -54,18 +54,17 @@ theorem input_workers (read : runtime.Returns (inputFiles dir pkg ordinary specs
   obtain ⟨m,mem,origin_,gap,t,issued_⟩ := source_.issued_header member parsed decl want
   rw [←origin_] at sent
   have chosen := Emission.selects mem (Emission.owned source_.exported.2.1.loaded mem)
-  have field := Consumer.emitted source_ run mem
-  have received := sent.2
-  rw [Inventory.document?,if_pos (source_.own mem),field] at received
-  obtain ⟨recv,load,lookup⟩ := target_.available sent.1 received
-  have key_ := (Inference.Package.Nominal.snapshot load).origin
+  obtain ⟨recv,_,delivery⟩ := Consumer.delivery source_ run target_ mem sent
+  have field := delivery.emitted
+  have load := delivery.read
+  have key_ := (Inference.Package.Nominal.received source_ run mem field load).origin
   have external_ : recv.origin ∉ j.localModules := by
     rw [key_,Inference.Package.Workers.local_iff]
     rintro ⟨a,local_,addr⟩
     exact sent.1 (addr ▸ target_.own local_)
-  have known : Known j.scope recv := by rw [Known,key_]; exact lookup
+  have known := delivery.registered
   obtain ⟨step,next,stored,z,p,run',checked,got⟩ :=
-    Inference.Package.Workers.package_transfer produce chosen issued_ field load lookup external_ accept
+    Inference.Package.Workers.package_transfer produce chosen issued_ field load delivery.selected external_ accept
   have fresh := Grants.external_fresh (n := next.name.text) target_ run' known external_
   refine ⟨m,mem,recv,_,gap,t,origin_,issued_,field,load,known,step,next,stored,z,p,run',checked,got,got.unit run' fresh,?_⟩
   rw [←checked.name] at got ⊢

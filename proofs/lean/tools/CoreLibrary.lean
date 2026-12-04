@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Client.Certificate
 
 /-! One JSON line per captured authored library. A directory
     input includes its top-level modules and native variants. -/
@@ -23,6 +23,12 @@ private def report (path : FilePath) : IO String := do
   return (reportModule i).compress
 
 def main (args : List String) : IO UInt32 := do
+  if let "--client" :: rest := args then
+    let [path,root] := rest | throw (.userError "expected --client FILE ROOT")
+    let files ← Vive.Source.load path
+    let lib ← IO.ofExcept (discover files)
+    IO.println (← IO.ofExcept (Client.report lib root)).compress
+    return 0
   let paths := if args.isEmpty then ["../../core/std"] else args
   let files := (←paths.mapM fun path => modules (System.FilePath.mk path)).flatten
   let files := files.mergeSort (fun p q => p.toString ≤ q.toString)

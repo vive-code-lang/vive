@@ -44,11 +44,14 @@ theorem routes (found : (src.imports d).routes n = some q) : ((relink src dst).i
   simp [-Checked.findProc?_eq,Borrowed.Family.imports,Borrowed.Family.routes,relink,Routes.fromGraph,memo,local_,other]
   simpa using other
 
-theorem agrees (a : Agreement ((relink src dst).imports d) p policy oracle calls r env) :
-    Agreement (src.imports d) p policy oracle calls r env := by
+theorem agrees (a : Agreement ((relink src dst).imports d) p policy oracle calls r env probe) :
+    Agreement (src.imports d) p policy oracle calls r env probe := by
   have lookup := ok.service closed d
+  have monitor := a.signals
+  have signal : Listening (src.imports d) p policy oracle calls env probe :=
+    ⟨monitor.clear,fun e => monitor.call (lookup ▸ e),monitor.native,monitor.launch,monitor.access,fun h => monitor.routes (ok.routes h)⟩
   exact ⟨fun e => a.exits (lookup ▸ e),a.native,fun h => a.routes (ok.routes h),a.launch,a.controller,a.access,a.runs,
-    fun e => a.produce (lookup ▸ e),fun e => a.observe (lookup ▸ e)⟩
+    fun e => a.produce (lookup ▸ e),fun e => a.observe (lookup ▸ e),signal⟩
 
 theorem allows (d : Borrowed.Definition) : (src.imports d).Allows roots = ((relink src dst).imports d).Allows roots := by
   have lookup := ok.service closed d
@@ -77,7 +80,7 @@ def member (m : Borrowed.Member src n plan) : Borrowed.Member (relink src dst) n
   internal := m.internal
   valid := by
     refine ⟨m.valid.carriers,m.valid.abi,?_⟩
-    intro σ p policy oracle calls r roots a
+    intro σ p policy oracle calls r roots probe a
     have h := m.valid.sound σ p policy oracle calls r roots (ok.agrees closed a)
     simp only [Borrowed.Declaration.worker,ok.allows closed] at h
     exact h
@@ -90,6 +93,6 @@ end Extends
 
 def transfer (c : Borrowed.Certificate p g name target denials false nominal format) (ok : Extends g dst) :
     Borrowed.Certificate p dst name target denials false nominal format :=
-  ⟨c.symbol,c.members,c.plans,ok.member c.closed c.entry,select_iff.mp (ok.retains (select_iff.mpr c.selected) c.entry.internal),ok.family c.closed⟩
+  ⟨c.symbol,c.members,c.plans,c.reserved,ok.member c.closed c.entry,select_iff.mp (ok.retains (select_iff.mpr c.selected) c.entry.internal),ok.family c.closed⟩
 
 end ViveProofs.Expressions.Progress

@@ -21,29 +21,32 @@ theorem Next.member (edge : Next g pc s ins k t) : k ∈ Instr.successors ins :=
 
 namespace Flow
 
+noncomputable def restrict (code : Array Instr) (a : AtPC) (pc : Nat) := by
+  classical
+  exact if ProcFlow.Visited code pc then a pc else none
+
+theorem restrict_some {pc : Nat} : restrict code a pc = some s ↔ ProcFlow.Visited code pc ∧ a pc = some s := by
+  classical
+  unfold restrict
+  split <;> simp_all
+
+theorem Solution.restrict (ok : Solution g code a) : Solution g code (Flow.restrict code a) := by
+  classical
+  constructor
+  · intro pc hi v h
+    exact ok.scope pc hi v (Option.mem_toList.mpr (restrict_some.mp (Option.mem_toList.mp h)).2)
+  · simpa only [Accepts,Flow.restrict,ProcFlow.Visited.entry,if_true] using ok.entry
+  intro i v ins at_ fetch k out next
+  obtain ⟨visit,hit⟩ := restrict_some.mp at_
+  have seen := visit.edge fetch next.member
+  simpa only [Accepts,Flow.restrict,seen,if_true] using ok.next i v ins hit fetch k out next
+
 /-- A principal assignment can have no extraneous sites. Restricting
     any solution to the sites visited from entry yields a solution. -/
 theorem Solution.visited (ok : Solution g code a) (least : ∀ u, Solution g code u → Finer g code a u)
     (hi : pc < code.size) (active : a pc = some s) : ProcFlow.Visited code pc := by
-  classical
-  let u := fun i => if ProcFlow.Visited code i then a i else none
-  have only_ : Solution g code u := by
-    constructor
-    · intro i b t mem
-      unfold u at mem
-      split at mem
-      · exact ok.scope i b t mem
-      contradiction
-    · simpa only [Accepts,u,ProcFlow.Visited.entry,if_true] using ok.entry
-    intro i v ins at_ fetch k out next
-    unfold u at at_
-    split at at_ <;> try contradiction
-    rename_i visit
-    have seen := visit.edge fetch next.member
-    simpa only [Accepts,u,seen,if_true] using ok.next i v ins at_ fetch k out next
-  obtain ⟨_,hit,_⟩ := least _ only_ pc hi s active
-  unfold u at hit
-  split at hit <;> first | assumption | contradiction
+  obtain ⟨_,hit,_⟩ := least _ ok.restrict pc hi s active
+  exact (restrict_some.mp hit).1
 
 theorem Principal.visited (best : Principal g code t) (hi : pc < code.size) (active : lookup t pc = some s) :
     ProcFlow.Visited code pc := best.1.visited best.2 hi active

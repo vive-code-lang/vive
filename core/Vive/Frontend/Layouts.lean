@@ -31,12 +31,36 @@ def bindArguments (frames : List FrameSyntax.Frame) (names : List (String × Str
     return (← FrameSyntax.cutTokens frames [token]).map fun name => (names.lookup name).getD name
   return [token]
 
-def bindWords (frames : List FrameSyntax.Frame) (names : List (String × String)) (words : List String) :
+def bindPrefix (frames : List FrameSyntax.Frame) (names : MemberNames) (operand : String → Bool)
+    (words : List String) : Except String (List String) := do
+  let (args, edges) := words.span operand
+  return (← bindArguments frames names args) ++ edges
+
+/-- Only the operand cuts can include a frame reference. Preserve
+    the target names, the dispatch tag and the continuation labels. -/
+def bindInputs (frames : List FrameSyntax.Frame) (names : MemberNames) (op : String)
+    (words : List String) : Except String (List String) := do
+  if Vive.Source.Call.direct op then
+    let target :: args := words | return []
+    return target :: (← bindPrefix frames names (fun w => !["->","else","?"].contains w) args)
+  let untilArrow := bindPrefix frames names (· != "->")
+  match op, words with
+  | "fork", left :: right :: "with" :: rest =>
+    return left :: right :: "with" :: (← untilArrow rest)
+  | "dispatch", tag :: "in" :: rest =>
+    let (targets, suffix) := rest.span (· != "with")
+    let "with" :: args := suffix | return words
+    return tag :: "in" :: (targets ++ "with" :: (← untilArrow args))
+  | "parallel", left :: rest =>
+    let (inputs, suffix) := rest.span (· != "|")
+    let "|" :: right :: args := suffix | return words
+    return left :: ((← bindArguments frames names inputs) ++ "|" :: right :: (← untilArrow args))
+  | _, _ => return words
+
+def bindWords (frames : List FrameSyntax.Frame) (names : MemberNames) (words : List String) :
     Except String (List String) := do
   let op :: rest := words | return []
-  if Vive.Source.Call.direct op || ["fork","dispatch","taildispatch","parallel"].contains op then
-    return op :: (← bindArguments frames names rest)
-  return words
+  return op :: (← bindInputs frames names op rest)
 
 def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
     (line : Source.Line) : Except String Source.Line := do

@@ -64,6 +64,12 @@ fn byte_move(edit data, src dst count)
 
 namespace byte
 
+# Succeed exactly when the two borrowed ranges have the same bytes.
+fn equal(left right:bytes)
+  let same:word
+  bytes.equal same left right
+  guard same
+
 private fn fill_view data value
   n = data.len
   if n == 8

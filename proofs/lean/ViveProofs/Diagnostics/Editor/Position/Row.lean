@@ -17,7 +17,11 @@ open Vive.Surface (Token lexFrame)
     spelled at their stated coordinates in the original text. -/
 structure Row (text : String) (line : Nat) (tokens : Array Token) : Prop where
   sorted : tokens.toList.Pairwise Before
-  source : ∀ t ∈ tokens, Nonempty (Spelling text t) ∧ t.line = line
+  picked : ∀ t ∈ tokens, Nonempty (Scanned text t) ∧ t.line = line
+
+theorem Row.source (r : Row text line ts) (t) (mem : t ∈ ts) : Nonempty (Spelling text t) ∧ t.line = line :=
+  let ⟨v,n⟩ := r.picked t mem
+  ⟨Scanned.exists_spelling v,n⟩
 
 private theorem Row.empty : Row text n #[] := ⟨by simp,by simp⟩
 
@@ -33,7 +37,7 @@ private theorem Row.lexed (ok : lexFrame path text 1 = .ok ts) :
     simp
   · intro t mem
     obtain ⟨found,real,line⟩ := (token_iff ok (by omega)).mp mem
-    exact ⟨emitted ok found real,line⟩
+    exact ⟨emitted_token ok found real,line⟩
 
 private theorem Row.recovered (r : Fragment path text i ts) : Row text (i+1) ts := by
   rcases r with rfl|⟨line,terms,part,ok,rfl⟩
@@ -45,7 +49,7 @@ private theorem Row.recovered (r : Fragment path text i ts) : Row text (i+1) ts 
   · intro t mem
     have earlier := Array.mem_toList.mpr mem
     rw [Array.toList_pop] at earlier
-    exact piece.spelling ((Grammar.Lexer.lexMixed_located ok).tokens.2 _ earlier).2
+    exact piece.scanned ((Grammar.Lexer.lexMixed_located ok).tokens.2 _ earlier).2
 
 /-- The document can contain unfinished tokens or syntax errors.
     Every token that the editor retained still has its original range. -/

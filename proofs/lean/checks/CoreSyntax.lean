@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
+import ViveProofs.CoreSyntax.Ebnf.StorageCall
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -20,6 +21,15 @@ run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
   let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let embedded := "../../core/tests/integration/typed_modules/places.vive"
+  discard <| IO.ofExcept (pair.read embedded (← IO.FS.readFile embedded))
+  let comment := "proc run in slot:word ok = err =\n  surface frame {\n    /*\nend\n    */\n    return ok;\n  }\nend\n"
+  discard <| IO.ofExcept (pair.read "comment" comment)
+  let siblings := "../../core/spec/examples/storage-live-sibling-view.vive"
+  let worker ← IO.FS.readFile siblings
+  discard <| IO.ofExcept (pair.read siblings worker)
+  if (pair.read siblings (worker.replace "slice.view view left ?" "slice.view 0 left ?")).isOk then
+    throwError "accepted a numeric destination for slice.view"
   let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
   discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
   let tables ← source tableFile
@@ -39,6 +49,16 @@ run_cmd
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throwError "the second substitution produces a table entry outside the Core grammar"
+  let half := "../../core/std/binary16_rows.vive"
+  let halfSource ← IO.FS.readFile half
+  discard <| IO.ofExcept (pair.read half halfSource)
+  discard <| IO.ofExcept (pair.prepare half halfSource)
+  let lanes := "../../core/tests/integration/native_assembly/lanes.vive"
+  let raw ← IO.FS.readFile lanes
+  discard <| IO.ofExcept (pair.read lanes raw)
+  discard <| IO.ofExcept (pair.prepare lanes raw)
+  if (pair.read lanes (raw.replace "{wide}" "{absent}")).isOk then
+    throwError "accepted an unbound parameter in a marked assembly row"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)
@@ -52,6 +72,17 @@ run_cmd
   let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
   let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
   if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"
+  discard <| IO.ofExcept (CoreSyntax.Ebnf.StorageCall.Forms.link reference.rules)
+  unless decide (CoreSyntax.Ebnf.StorageCall.Variant.Linked reference.rules) do
+    throwError "the typed variant branches must match the maintained grammar"
+  for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
+               "match call find_x row.pair.first else refuse with Missing -> none | Present x -> yes",
+               "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do
+    unless decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) do
+      throwError "missing typed call '{call}'"
+  for call in ["call visit input [ pos , n ] ?", "ranges.call visit xs 0 a b else fail"] do
+    if decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) then
+      throwError "accepted malformed typed call '{call}'"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   let modules ← IO.ofExcept destination.modules
   let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2
@@ -69,7 +100,12 @@ run_cmd
   let verbs := CoreSyntax.SystemOp.families.flatMap CoreSyntax.SystemOp.Family.verbs
   let mut procedures := 0
   let mut system := 0
-  for m in [split,service] do
+  let mut examples := [split,service]
+  for path in ["examples/dispatch.vive","examples/dispatch-miss.vive","examples/handoff.vive","bench/native/callback.vive"] do
+    examples := (← source ("../../core/" ++ path)) :: examples
+  let tail := "proc pass in a:word ok a:word err -\n  tail finish with a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
+  discard <| IO.ofExcept (Vive.Compiler.fromSource tail)
+  for m in (← IO.ofExcept (Vive.Source.parse tail)) :: examples do
     for d in m.declarations do
       if d.procedure.isSome then
         discard <| IO.ofExcept (reference.readProcedure d)

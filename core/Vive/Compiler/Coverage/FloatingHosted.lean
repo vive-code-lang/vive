@@ -27,7 +27,11 @@ private def numerical (p : Checked) := p.procs.filterMap fun q =>
 private inductive Boundary where
   | worker
   | single (strict : Bool)
-  | tuple (inputs outputs : Nat) (byValue : Bool)
+  | tuple (inputs outputs : Nat) (byValue strict : Bool)
+
+private def Boundary.strict : Boundary → Bool
+  | .worker => false
+  | .single check | .tuple _ _ _ check => check
 
 private def theorems (b : Boundary) (changed raw forward : Bool) :=
   let worker := "ViveProofs.Renderer.Floating.Hosted."
@@ -38,7 +42,7 @@ private def theorems (b : Boundary) (changed raw forward : Bool) :=
     | .worker,true => (worker,["optimized_iff"],"optimized_bits")
     | .single _,false => (scalar,["issued_iff","refusal"],"source_bits")
     | .single _,true => (scalar,["optimized_iff"],"optimized_bits")
-    | .tuple ..,_ => (tuple,["artifact_iff","ranges","delivery"],"source_bits")
+    | .tuple _ _ _ check,_ => (tuple,["artifact_iff","ranges","delivery"] ++ (if check then ["controlled_iff","rejected_iff"] else []),"source_bits")
   names.map (folder ++ ·) ++
     (if changed then [worker ++ "comparison",worker ++ "supplies_values"] else []) ++
     (if raw then [folder ++ last] else []) ++
@@ -46,25 +50,21 @@ private def theorems (b : Boundary) (changed raw forward : Bool) :=
 
 private def publicationFacts : Boundary → List String
   | .worker => []
-  | .single strict =>
-    ["The public C wrapper emits the source result on success and preserves the caller store on refusal"] ++
-      if strict then ["A failed control preflight preserves both the caller store and the host state"] else []
-  | .tuple _ 0 _ => ["The public C wrapper returns the same status and final service state and preserves the caller store"]
-  | .tuple _ _ true => ["The public C wrapper returns the declared result words in field order, with zeroed fields on refusal"]
-  | .tuple _ _ false =>
+  | .single _ => ["The public C wrapper emits the source result on success and preserves the caller store on refusal"]
+  | .tuple _ 0 _ _ => ["The public C wrapper returns the same status and final service state and preserves the caller store"]
+  | .tuple _ _ true _ => ["The public C wrapper returns the declared result words in field order, with zeroed fields on refusal"]
+  | .tuple _ _ false _ =>
     ["The public result pointer checks enforce the declared disjoint output ranges and precede all service calls",
      "Success writes each declared result word to its supplied address and preserves every other cell",
      "Refusal preserves every caller cell"]
 
 private def publicationPremises : Boundary → List String
-  | .single strict =>
-    ["The public result pointer names a writable object of its declared type"] ++
-      if strict then ["The control helper supplies the current thread's admission result"] else []
-  | .tuple _ (_+1) false => ["The admitted public result pointers name writable word objects"]
+  | .single _ => ["The public result pointer names a writable object of its declared type"]
+  | .tuple _ (_+1) false _ => ["The admitted public result pointers name writable word objects"]
   | _ => []
 
 private def parameters : Boundary → List (String × Value)
-  | .tuple inputs outputs style => [("inputs",encode inputs),("outputs",encode outputs),("byValue",encode style)]
+  | .tuple inputs outputs style _ => [("inputs",encode inputs),("outputs",encode outputs),("byValue",encode style)]
   | _ => []
 
 private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Native.FloatingC.Hosted.Image source name sym unit)
@@ -78,12 +78,14 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
     (if changed then ["The optimizer certificate compares the reconstructed mixed graph to the selected source under the same numerical and word provider environment"] else []) ++
     (if numeric.isEmpty then [] else ["Ambient services compute the declared arithmetic or expressions and stage their results in the declared order"]) ++
     (if ext.isEmpty then [] else ["External calls use the same symbols, ordered word arguments and host responses"]) ++
+    (if mode.strict then ["A failed control preflight preserves both the caller store and the host state"] else []) ++
     publicationFacts mode
   let assumptions := ["Arguments have their declared types and live positions",
       "C object layout, helper macros, calling conventions, compilation and machine execution realize the modeled C operations"] ++
     (if ops.isEmpty then [] else ["For ordinary floating instructions between calls the listed primitives return the reference encodings"]) ++
     (if numeric.isEmpty then [] else ["The host supplies the numerical and library operations under the declared ambient policies"]) ++
     (if ext.isEmpty then [] else ["Each word provider initializes the outputs specified for its chosen return status"]) ++
+    (if mode.strict then ["The control helper supplies the current thread's admission result"] else []) ++
     publicationPremises mode
   let fields := parameters mode ++ [("workers",encode w.members.length),("blocks",encode (w.members.map (·.pcs.length)).sum),
     ("providers",encode ext),("ambient",encode numeric),("primitives",encode ops),("forward",encode forward),("optimized",encode changed)]
@@ -112,6 +114,6 @@ def mixedTuple? (graph : Checked) (q : CheckedProc) (output : Thunk (Result C.Ex
   guard (RenderedFloating.Group.usesFloating graph q)
   let c ← (RenderedFloating.Hosted.tupleProduct graph q.decl.name output.get candidate).toOption
   let h := c.call.header
-  return describeMixed c.call.image (.tuple h.inputs h.width h.byValue) c.origin.changed
+  return describeMixed c.call.image (.tuple h.inputs h.width h.byValue h.strict) c.origin.changed
 
 end Vive.Compiler.Coverage

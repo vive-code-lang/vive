@@ -37,7 +37,7 @@ theorem FormedBody.inspectedAt (ok : FormedBody p q plan) (made : Issued q c t) 
   refine ⟨source,r,located,rfl,ready,checked,?_⟩
   obtain ⟨⟨a,b⟩,ran⟩ := checked.accepted
   rw [legal_holders cfg (made.form_iff.mp (ready.formed formed.legal))] at ran
-  have action := ok.1.action made links r located fetch (ok.instruction fetch).1 (ok.aggregate fetch)
+  have action := ok.1.action made links r located fetch (links.applicable made fetch) (ok.aggregate made links fetch)
     (view facts pc row.live) row ready formed.width (a:=a) (b:=b) (held:=SlotState.hasLoan (retire (env p q.decl plan) row.live (r.operation source)))
   rw [promoted] at action
   obtain ⟨yes,no⟩ := action ran
@@ -67,12 +67,12 @@ theorem FormedBody.maintains (ok : FormedBody p q plan) (made : Issued q c t) (l
     have inspect := ok.inspectedAt made links here.1 ⟨carried,xs,sent⟩ fetch
     refine (ok.sendingWith made links best here.1 fetch sent _ order ?_).forward
     intro k next edge
-    exact ⟨ok.follows best here.1 fetch _ _ edge,rule.step here.1.legal here.1.view here.2 fetch inspect _ _ edge⟩
+    exact ⟨ok.follows made links best here.1 fetch _ _ edge,rule.step here.1.legal here.1.view here.2 fetch inspect _ _ edge⟩
   have start : ∀ s, c.slots.mapM (Check.entrySlot c.scope.decl) = .ok s → good 0 s := by
     intro s init
     obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
-    rw [made.start ok.1.1 init (p:=p) (plan:=plan)]
-    exact ⟨⟨links.graph.entry,by simp [here],ok.2.1,.start⟩,rule.start⟩
+    rw [made.start links.origins init (p:=p) (plan:=plan)]
+    exact ⟨⟨links.graph.entry,by simp [here],links.initial,.start⟩,rule.start⟩
   exact (made.recorded.trace.establishes holds start hit).2
 
 end ViveProofs.Typing.Producer

@@ -3,7 +3,7 @@ import Vive.Core.KeyLower.Workers
 import ViveProofs.Typing.Producer.Inferred
 
 /-! Only the callee and refusal promise named by an instruction can
-    affect its flow constraints. Matching these at each instruction
+    affect its flow constraints. Matching these at reachable instructions
     preserves the complete principal assignment. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
@@ -26,19 +26,6 @@ private theorem focused_updates (g : Env) (op : Op) : updates (focus g op) f op 
   simp only [focus,name?,Option.bind]
   cases g.callee n <;> rfl
 
-private theorem focused_arity (g : Env) (op : Op) : arityMatches (focus g op) op = arityMatches g op := by
-  unfold arityMatches
-  split <;> try rfl
-  rename_i n ts args ws
-  simp only [focus,name?,Option.bind]
-  cases g.callee n <;> simp [Found,header]
-
-private theorem focused_forms (g : Env) (op : Op) : forms (focus g op) op = forms g op := by
-  have valid : Applicable (focus g op) op ∧ Check.Produces (focus g op) op ↔ Applicable g op ∧ Check.Produces g op := by
-    simp only [Applicable,Check.Produces,focused_arity,focused_updates]
-    rfl
-  simp only [forms,valid]
-
 private theorem focused_refuses (g : Env) (op : Op) : refuses (focus g op) pc pt op = refuses g pc pt op := by
   unfold refuses Proc.mayRefuse
   split <;> rfl
@@ -49,7 +36,7 @@ private theorem focused_advance (g : Env) (op : Op) : advance (focus g op) pt op
   rfl
 
 def Mentions (code : Array Instr) (name : String) :=
-  ∃ (pc : Nat), ∃ ts args ws y n, code[pc]? = some (.step (.call name ts args ws) y n)
+  ∃ ts, ProcFlow.Direct code name ts
 
 structure Context (g h : Env) (code : Array Instr) : Prop where
   records : g.records = h.records
@@ -58,45 +45,40 @@ structure Context (g h : Env) (code : Array Instr) : Prop where
   plan : g.plan = h.plan
   calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
 
-theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
+theorem Context.focus (c : Context g h code) (active : ProcFlow.Visited code pc) (read : code[pc]? = some (.step op y n)) :
     Producer.focus g op = Producer.focus h op := by
   simp only [Producer.focus,c.records,c.caller,c.slots,c.plan]
   unfold name?
   split <;> try rfl
   rename_i name ts args ws
-  obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,read⟩
+  obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,active,read⟩
   simp only [Option.bind,Option.any_some,sig,policy]
 
-theorem Context.effects (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+theorem Context.effects (c : Context g h code) (active : ProcFlow.Visited code pc) (hit : code[pc]? = some (.step op y n)) :
     updates g f op b = updates h f op b := by
-  rw [←focused_updates,c.focus hit,focused_updates]
+  rw [←focused_updates,c.focus active hit,focused_updates]
 
-theorem Context.policy (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+theorem Context.policy (c : Context g h code) (active : ProcFlow.Visited code pc) (hit : code[pc]? = some (.step op y n)) :
     g.caller.mayRefuse g.withoutErr pc op = h.caller.mayRefuse h.withoutErr pc op := by
   have reduced (g : Env) : (Producer.focus g op).caller.mayRefuse (Producer.focus g op).withoutErr pc op =
       g.caller.mayRefuse g.withoutErr pc op := by
     unfold Proc.mayRefuse
     split <;> rfl
-  rw [←reduced g,c.focus hit,reduced]
+  rw [←reduced g,c.focus active hit,reduced]
 
 theorem Context.symm (c : Context g h code) : Context h g code :=
   ⟨c.records.symm,c.caller.symm,c.slots.symm,c.plan.symm,fun n m => ⟨(c.calls n m).1.symm,(c.calls n m).2.symm⟩⟩
 
-theorem Context.forms (c : Context g h code) (ok : Every code (Producer.forms g)) : Every code (Producer.forms h) := by
-  intro pc op y n hit
-  rw [←focused_forms,←c.focus hit,focused_forms]
-  exact ok _ _ _ _ hit
-
-theorem Context.next (c : Context g h code) (hit : code[pc]? = some ins) (step : Next g pc s ins k t) : Next h pc s ins k t := by
+theorem Context.next (c : Context g h code) (active : ProcFlow.Visited code pc) (hit : code[pc]? = some ins) (step : Next g pc s ins k t) : Next h pc s ins k t := by
   cases step with
   | jump => exact .jump
   | preflight ws => exact .preflight ws
   | success =>
-    rw [←focused_advance,c.focus hit,focused_advance]
+    rw [←focused_advance,c.focus active hit,focused_advance]
     exact .success
   | refusal ok =>
-    rw [←focused_advance,c.focus hit,focused_advance]
-    rw [←focused_refuses,c.focus hit,focused_refuses] at ok
+    rw [←focused_advance,c.focus active hit,focused_advance]
+    rw [←focused_refuses,c.focus active hit,focused_refuses] at ok
     exact .refusal ok
 
 theorem Context.entry (c : Context g h code) : Typing.entry g = Typing.entry h := by
@@ -109,14 +91,12 @@ private theorem Context.windows (c : Context g h code) : returnedWindows g = ret
 
 theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
     Residence.every prop g code = Residence.every prop h code := by
-  have choices : Residence.destinations g code = Residence.destinations h code := by
-    funext pc
-    unfold Residence.destinations
-    split <;> try rfl
-    rename_i hit
-    simp only [Residence.writes,Residence.rebasing,c.windows,c.entry,c.policy hit,c.effects hit]
-  funext pc i
-  simp only [Residence.every,Residence.seed,c.slots,c.entry,Residence.edges,choices]
+  apply Residence.every_eq prop c.slots c.entry
+  intro pc active
+  unfold Residence.destinations
+  split <;> try rfl
+  rename_i hit
+  simp only [Residence.writes,Residence.rebasing,c.windows,c.entry,c.policy active hit,c.effects active hit]
 
 theorem Context.retirement (c : Context g h code) : WindowPlan g code = WindowPlan h code := by
   simp only [WindowPlan,windowSource,Residence.clear,c.reaching,c.slots,c.windows]
@@ -125,38 +105,29 @@ theorem Context.weaker (c : Context g h code) : Weaker g = Weaker h := by
   funext a b
   simp only [Weaker,Fits,Env.slot,c.slots]
 
-theorem Context.solution (c : Context g h code) (valid : Flow.Solution g code a) : Flow.Solution h code a := by
+def Grounded (code : Array Instr) (a : Flow.AtPC) :=
+  ∀ {pc : Nat} {s}, pc < code.size → a pc = some s → ProcFlow.Visited code pc
+
+theorem grounded (best : PrincipalAssignment g code a) : Grounded code a :=
+  fun bound hit => best.1.visited best.2 bound hit
+
+theorem Context.solution (c : Context g h code) (valid : Flow.Solution g code a) (seen : Grounded code a) :
+    Flow.Solution h code a := by
   constructor
   · simpa only [Flow.Bounded,Flow.Scoped,c.slots] using valid.scope
   · simpa only [Flow.Accepts,c.weaker,c.entry] using valid.entry
   intro pc s ins at_ fetch k t move
-  simpa only [Flow.Accepts,c.weaker] using valid.next _ _ _ at_ fetch _ _ (c.symm.next fetch move)
+  have active := seen (Array.getElem?_eq_some_iff.mp fetch).1 at_
+  simpa only [Flow.Accepts,c.weaker] using valid.next _ _ _ at_ fetch _ _ (c.symm.next active fetch move)
 
 theorem Context.principal (c : Context g h code) (best : PrincipalAssignment g code a) : PrincipalAssignment h code a := by
-  refine ⟨c.solution best.1,fun u b => ?_⟩
-  simpa only [Flow.Finer,Flow.Accepts,c.weaker] using best.2 _ (c.symm.solution b)
+  refine ⟨c.solution best.1 (grounded best),?_⟩
+  intro u b pc bound s hit
+  have clipped := c.symm.solution b.restrict (fun _ read => (Flow.restrict_some.mp read).1)
+  obtain ⟨v,at_,fit⟩ := best.2 _ clipped pc bound s hit
+  exact ⟨v,(Flow.restrict_some.mp at_).2,c.weaker ▸ fit⟩
 
-private theorem unhide_names (a : CheckedProc) :
-    Names (unhide a).decl = Names a.decl := by
-  unfold Names
-  have same : (ValueInputs.bodyScope (unhide a).decl).slots = (ValueInputs.bodyScope a.decl).slots := by
-    unfold ValueInputs.bodyScope unhide
-    dsimp
-    split <;> rfl
-  simp only [Check.names,same]
-  rfl
-
-private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) s windows = LinkedBody a s windows := by
-  have retained : Retained (unhide a).decl = Retained a.decl := by
-    unfold Retained ValueInputs.bodyScope unhide
-    dsimp
-    split <;> rfl
-  have same : linkedOp (unhide a).decl = linkedOp a.decl := by
-    funext op
-    simp only [linkedOp,retained]
-    rfl
-  simp only [LinkedBody,unhide_names,same]
-  rfl
+private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) s windows = LinkedBody a s windows := rfl
 
 theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : AggregateBody h code := by
   have same : localRegistry g = localRegistry h := by simp only [localRegistry,c.records,c.caller,c.slots]
@@ -172,15 +143,17 @@ theorem support_transfer (same : unhide a = unhide b) (carry : Portable p plan �
   simp only [supported_iff,slots,code] at has ⊢
   exact ⟨has.1,carry has.2.1,has.2.2⟩
 
+theorem Context.linked {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
+    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (sites : Linked p a plan) : Linked q b plan := by
+  have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
+  unfold Linked at sites
+  rw [c.retirement,code,←unhide_linked a,same,unhide_linked] at sites
+  exact sites.more (support_transfer same carry)
+
 theorem Context.formed {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (formed : FormedBody p a plan) : FormedBody q b plan := by
-  obtain ⟨linked,entry_,steps,fields⟩ := formed
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
-  rw [c.retirement,code,←unhide_linked a,same,unhide_linked] at linked
-  rw [c.entry,c.slots] at entry_
-  refine ⟨linked.more (support_transfer same carry),entry_,?_⟩
-  rw [←code]
-  exact ⟨c.forms steps,c.aggregates fields⟩
+  exact ⟨c.linked same carry formed.1,code ▸ c.aggregates formed.2⟩
 
 theorem Context.report (c : Context g h a.code) (same : unhide a = unhide b) (r : Reports g a t) : Reports h b t := by
   have code : a.code = b.code := by have eq := congrArg CheckedProc.code same; exact eq
@@ -212,29 +185,46 @@ private theorem order (same : Producer.Context g h code) :
   funext a b
   simp only [Flow.tables,Propagation.tables,Domain.arrays_iff,same.domain]
 
-private theorem edge (same : Producer.Context g h code) (s : Propagation.ClosedInto (Flow.rules g) code a b) :
-    Propagation.ClosedInto (Flow.rules h) code a b := by
+private theorem earlier (seen : Grounded code (Flow.lookup b)) (le : (Flow.tables g).le a b) :
+    Grounded code (Flow.lookup a) := by
+  intro pc s bound read
+  have hit : a[pc]? = some (some s) := by
+    unfold Flow.lookup at read
+    cases found : a[pc]? <;> rw [found] at read
+    · contradiction
+    exact congrArg some read
+  obtain ⟨v,at_,fit⟩ := Propagation.at_index (g:=Flow.rules g) le hit
+  cases v
+  · contradiction
+  rename_i v
+  exact seen (s:=v) bound (by simp [Flow.lookup,at_])
+
+private theorem edge (same : Producer.Context g h code) (s : Propagation.ClosedInto (Flow.rules g) code a b)
+    (ground : Grounded code (Flow.lookup a)) : Propagation.ClosedInto (Flow.rules h) code a b := by
   intro pc point ins hit fetch k out step
-  obtain ⟨v,hit,le⟩ := s pc point ins hit fetch k out (same.symm.next fetch step)
+  have here := ground (s:=point) (Array.getElem?_eq_some_iff.mp fetch).1 (by simp [Flow.lookup,hit])
+  obtain ⟨v,hit,le⟩ := s pc point ins hit fetch k out (same.symm.next here fetch step)
   exact ⟨v,hit,same.domain ▸ le⟩
 
-private theorem layer (same : Producer.Context g h code) (s : Propagation.Layer (Flow.rules g) code a b) :
-    Propagation.Layer (Flow.rules h) code a b := by
+private theorem layer (same : Producer.Context g h code) (s : Propagation.Layer (Flow.rules g) code a b)
+    (ground : Grounded code (Flow.lookup a)) : Propagation.Layer (Flow.rules h) code a b := by
   have eq : (Propagation.tables (Flow.rules g)).le = (Propagation.tables (Flow.rules h)).le := same.order
-  refine ⟨eq ▸ s.includes,same.edge s.edges,fun c le closed => ?_⟩
+  refine ⟨eq ▸ s.includes,same.edge s.edges ground,fun c le closed => ?_⟩
   rw [←eq] at le ⊢
-  exact s.least c le (same.symm.edge closed)
+  exact s.least c le (same.symm.edge closed ground)
 
-private theorem saturates (same : Producer.Context g h code) (s : Propagation.Saturates (Flow.rules g) code a b) :
-    Propagation.Saturates (Flow.rules h) code a b := by
+private theorem saturates (same : Producer.Context g h code) (s : Propagation.Saturates (Flow.rules g) code a b)
+    (ground : Grounded code (Flow.lookup b)) : Propagation.Saturates (Flow.rules h) code a b := by
   induction s with
-  | stable s => exact .stable (same.edge s)
-  | grow l neq _ ih => exact .grow (same.layer l) neq ih
+  | stable s => exact .stable (same.edge s ground)
+  | grow l neq more ih =>
+    exact .grow (same.layer l (earlier (g:=g) ground (Propagation.Saturates.grow l neq more).closed.1)) neq (ih ground)
 
-theorem table (same : Producer.Context g h code) (ok : Flow.Inferred g code t) : Flow.Inferred h code t := by
+theorem table (same : Producer.Context g h code) (ok : Flow.Inferred g code t) (best : PrincipalAssignment g code (Flow.lookup t)) :
+    Flow.Inferred h code t := by
   have start : Propagation.start (Flow.rules g) code = Propagation.start (Flow.rules h) code := by
     simp only [Propagation.start,Flow.rules,same.entry]
-  have run := same.saturates ok
+  have run := same.saturates ok (grounded best)
   rwa [start] at run
 
 end Context

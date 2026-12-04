@@ -13,15 +13,32 @@ def Retained (d : Proc) := ∀ i ∈ List.range d.args.length, ValueInputs.retai
 
 instance : Decidable (Retained d) := by unfold Retained; infer_instance
 
-theorem Retained.noStaging (h : d.stagedResults = []) : Retained d := by
-  intro i _
-  simp only [ValueInputs.bodyScope,h,Id.run,pure]
+theorem Retained.of_staging (valid : ValueInputs.validStaging d) : Retained d := by
+  intro i range
+  have bound := List.mem_range.mp range
+  let s := d.args[i]
+  have at_ : d.args[i]? = some s := getElem?_pos d.args i bound
+  have member : s ∈ d.args := List.getElem_mem _
+  simp only [ValueInputs.bodyScope,ValueInputs.formalName,Id.run,pure]
   split <;> try rfl
   unfold ValueInputs.retained
-  cases read : d.args[i]? with
-  | none => simp [read]
-  | some s =>
-    by_cases take : s.name ∈ d.valueInputs <;> simp [read,take]
+  by_cases take : s.name ∈ d.valueInputs
+  · simp [at_,take]
+  by_cases result : s.name ∈ d.stagedResults
+  · have empty : d.stagedResults ≠ [] := fun h => by simp [h] at result
+    simp only [ValueInputs.validStaging,Bool.or_eq_true,List.isEmpty_iff,empty,false_or,List.all_eq_true] at valid
+    have slot := valid s member
+    simp [take,result] at slot
+    rcases slot with ⟨role,empty | key⟩
+    · simpa [at_,empty,result] using role
+    · simpa [at_,take,result,key] using role
+  simp [at_,take,result]
+
+theorem Retained.noStaging (h : d.stagedResults = []) : Retained d :=
+  Retained.of_staging (by simp [ValueInputs.validStaging,h])
+
+theorem Retained.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (member : q ∈ p.procs) : Retained q.decl := Retained.of_staging (ok.scopeNames member).staging
 
 theorem Issued.retained (made : Issued q c t) (same : Retained q.decl) (i : Nat) :
     ValueInputs.retained c.scope.decl i = ValueInputs.retained q.decl i := by

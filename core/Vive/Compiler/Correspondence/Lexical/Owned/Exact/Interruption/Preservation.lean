@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Failure
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Contexts
 
 /-!
 # Unwinding inert suspended frames
@@ -29,21 +29,23 @@ private theorem held (live : Active p ctx a) : a.proc ∈ g.procs ∧ (p.definit
     simp [Program.plan,Program.scripts,e] at src
   · rfl
 
-private theorem cell {a : Location σ} (inert : InertCallers p g) (live : Active p ctx a)
+private theorem cell {a : Location σ} (inert : InertContexts p g ctx.notes) (live : Active p ctx a)
     (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z)) (potential : name ∈ Typing.Faults.potential g)
-    (i : Nat) (inside : i < a.slots.size) (retained : i ∉ args) : borrowedOrWord a.proc i := by
+    (i : Nat) (inside : i < a.slots.size) (retained : i ∉ args) : inertSlot g ctx.notes a.proc a.pc i := by
   obtain ⟨mem,src⟩ := held live
   have sites := inert _ mem src
-  have valid := Array.all_eq_true'.mp sites _ (Array.mem_of_getElem? fetch)
+  have at_ : (.step (.call name ts args ws) y z,a.pc) ∈ a.proc.code.toList.zipIdx :=
+    List.mem_zipIdx_iff_getElem?.mpr (by simpa using fetch)
+  have valid := List.all_eq_true.mp sites _ at_
   rw [Std.HashSet.mem_iff_contains] at potential
-  simp only [inertAt,potential,Bool.not_true,Bool.false_or] at valid
+  simp only [inertSite,potential,Bool.not_true,Bool.false_or] at valid
   obtain ⟨_,physical⟩ := live.running.reached.active
   have width : a.slots.size = a.proc.decl.slots.length := by
     simpa [Typing.env] using physical.physical.size.trans physical.physical.width
   rw [width] at inside
   simpa [retained] using List.all_eq_true.mp valid i (List.mem_range.mpr inside)
 
-private theorem savedValue {a : Location σ} (inert : InertCallers p g) (live : Active p ctx a)
+private theorem savedValue {a : Location σ} (inert : InertContexts p g ctx.notes) (live : Active p ctx a)
     (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z)) (potential : name ∈ Typing.Faults.potential g)
     (hit : v ∈ (moveArgs a.slots args).toList.filterMap id) : ∀ m, Reference.release v m = m := by
   obtain ⟨_,mem,rfl⟩ := List.mem_filterMap.mp hit
@@ -57,8 +59,7 @@ private theorem savedValue {a : Location σ} (inert : InertCallers p g) (live : 
   rename_i retain
   rw [moveArgs_size] at inside
   have ok := cell inert live fetch potential i inside retain
-  rw [CallInventory.value_eq_join] at at_
-  exact live.running.reached.inert i v ok (by simp only [liveAt,at_])
+  exact live.running.reached.harmless v at_ ok
 
 private theorem dispose (vs : List Value) (each : ∀ v ∈ vs, ∀ m, Reference.release v m = m) (m : Memory) :
     vs.foldl (fun s v => Reference.release v s) m = m := by
@@ -68,7 +69,7 @@ private theorem dispose (vs : List Value) (each : ∀ v ∈ vs, ∀ m, Reference
     rw [List.foldl_cons,each v (.head _)]
     exact ih (fun x h => each x (.tail _ h))
 
-private theorem same {a : Location σ} (inert : InertCallers p g) (live : Active p ctx a)
+private theorem same {a : Location σ} (inert : InertContexts p g ctx.notes) (live : Active p ctx a)
     (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z)) (potential : name ∈ Typing.Faults.potential g)
     (m : Memory) : ParallelReturn.unwind [Provider.save a.frame args parents y z] m = m := by
   apply dispose
@@ -76,7 +77,7 @@ private theorem same {a : Location σ} (inert : InertCallers p g) (live : Active
   apply savedValue inert live fetch potential
   simpa [Destruction.unwindValues,Provider.save,Location.frame] using hit
 
-private theorem At.inert (cut : At p ctx a origin ks) (live : Active p ctx a) (inert : InertCallers p g)
+private theorem At.inert (cut : At p ctx a origin ks) (live : Active p ctx a) (inert : InertContexts p g ctx.notes)
     (cause : origin.cause = .fault why) : origin.final ks = origin.mem := by
   cases cut with
   | native => cases cause
@@ -87,8 +88,8 @@ private theorem At.inert (cut : At p ctx a origin ks) (live : Active p ctx a) (i
     have carried := (Provider.Interrupted.fault_iff.mp run).fault_potential found
     exact same inert live fetch carried _
 
-theorem Explained.inert (cut : Explained p ctx a events origin ks) (family : Family p g)
-    (live : Active p ctx a) (valid : InertCallers p g) (cause : origin.cause = .fault why) :
+theorem Explained.inertContexts (cut : Explained p ctx a events origin ks) (family : Family p g)
+    (live : Active p ctx a) (valid : InertContexts p g ctx.notes) (cause : origin.cause = .fault why) :
     origin.final ks = origin.mem := by
   induction cut with
   | here stop => exact stop.inert live valid cause
@@ -105,5 +106,10 @@ theorem Explained.inert (cut : Explained p ctx a events origin ks) (family : Fam
       unfold Origin.final
       rw [Incident.settle_append,← Origin.final,stable,suspended_enter fetch prep,cause]
       exact same valid live fetch carried _
+
+theorem Explained.inert (cut : Explained p ctx a events origin ks) (family : Family p g)
+    (live : Active p ctx a) (valid : InertCallers p g) (cause : origin.cause = .fault why) :
+    origin.final ks = origin.mem :=
+  cut.inertContexts family live valid.contexts cause
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact.Interruption

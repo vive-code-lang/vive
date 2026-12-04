@@ -710,10 +710,10 @@ only the written signatures and the lexical body judgment.
 written types (including Bool), and supported bodies whose calls
 are unambiguous. Each called argument position must either name a
 written nonresource type or belong to an environment free of
-resource declarations. The statement forms are local binding
-and value return. Expression forms are literals, booleans, locals,
-negation, arithmetic, bitwise operators, ordered comparisons and
-nested procedures. Local annotations must resolve to ordinary types.
+resource declarations. The statement forms are local bindings, value
+returns, conditionals, while and count loops, and loop transfers. Expression forms are literals, booleans, locals,
+negation, arithmetic, bitwise operators, ordered comparisons, scalar
+equality, logical conjunction and disjunction, and nested procedures. Local annotations must resolve to ordinary types.
 These conditions concern the declarations and the input environment.
 
 `Checking.produced` derives a simultaneous typing from a successful
@@ -751,6 +751,111 @@ needed for the converse and the permutation theorem.
 [Joint derivation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Models.lean) ·
 [Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
 [Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
+
+Logical conjunction and disjunction check both operands against one
+fresh Boolean cell. `Predicates.logic_generates` proves the resulting
+equations and ordered operand requirements, including the compiler's
+check that the right operand preserves the pending observations.
+Equality and inequality require both operands to have the same scalar
+type and return Bool. `Predicates.nonhost` justifies selection of the
+ordinary comparison path from the type profile. These operators can
+occur within the expressions, calls and conditions in all the shared
+solver and emitted signature theorems.
+[Logical operands](../../proofs/lean/ViveProofs/Inference/Predicates/Logic.lean) ·
+[Scalar comparison](../../proofs/lean/ViveProofs/Inference/Predicates/Equality.lean)
+
+### Lexical control flow
+
+Each conditional contributes the requirements of its Boolean test
+and both arms. The arms begin with the enclosing bindings and a fresh
+set of locally introduced names. They share their inferred equations
+and restore the enclosing bindings for the continuation. A conditional
+transfers control exactly when both arms do. `Blocks.Arms.branches_spec`
+relates the compiler's general branch traversal to this conjunction
+of terminal flags when all arms have empty task obligations.
+
+Each while loop checks its condition against Bool. A count checks the
+endpoint against a zero-based numeric domain and binds its index at
+the endpoint type in the loop body. Both loops increase the transfer
+depth while checking their body, restore it on exit, and allow the
+enclosing block to continue. A transfer requires positive loop depth
+and ends its block. These rules are part of `Blocks.Step`. Nested
+blocks contribute their constraints to the same inference problem.
+The worklist model, shared decision, permutation and unique table
+theorems above include these forms at arbitrary nesting depths.
+[Lexical and loop scopes](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Nested.lean) ·
+[Branch joins](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Branches.lean) ·
+[While](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/While.lean) ·
+[Count](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Count.lean) ·
+[Transfers](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Transfer.lean)
+
+### Assignment in ordinary bodies
+
+The lexical assignment rule requires an existing mutable binding.
+It types the replacement expression at the destination's type,
+adds the assignability requirement and keeps the current lexical
+environment. A count index is immutable. `Blocks.Assign.statement`
+proves that this rule describes the compiler's checks for lookup,
+incoming values, inferred type and storage when the environment
+has ordinary anchors and no declared records. The shared solver
+and output theorems using `Setup.Profile` cover this form.
+`Checking.replacing` also bounds the type of each worklist probe,
+whether the destination is known or its equation is deferred.
+The syntax-only decision in `Checking.decision` uses the grammar
+without assignments.
+[Replacement checks](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Assign.lean) ·
+[Worklist action](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Actions.lean)
+
+The deferred worklist keeps one set of replacement pairs per
+procedure. `Replacements.script` shows that a lexical typing of a
+body extends to a model of its probes and new pairs. Every model
+of the resulting forest that satisfies the current procedure's
+pairs gives a typing of that procedure. Rescanning clears exactly
+that procedure's pairs. `Replacements.step` maintains the invariant
+that each body is either scheduled or justified by its current
+pairs. At exhaustion the trial propagates every scalar forced by
+the union of the pairs and the forest.
+
+`Replacements.report` proves every reported signature position
+agrees with all joint typings under the written headers. Given
+one joint typing, `Replacements.scalar_iff` also proves that the
+worklist reports each common scalar position. This applies to
+arbitrarily many writes and rescans, including nested scopes and
+cycles between procedures. The worklist preserves the entire set
+of solutions for the subsequent shared solve.
+
+With assignments enabled in `Checking.SyntaxOnly`,
+`Checking.restored` gives the exact emitted table and contract
+policies for every successful ordinary frontend run in this
+profile. `Replacements.decision` also proves the converse through
+the first shared solve when scalar types are eligible for private
+inference and resource view parameters in eligible headers are
+annotated. `Replacements.order` then permits any permutation of
+the worklist and gives the same types by name and position.
+[Lexical scan](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Control.lean) ·
+[Rescan invariant](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Round.lean) ·
+[Worklist reports](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Reports.lean) ·
+[Decision](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Decision.lean) ·
+[Order](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Order.lean)### Written public signatures
+
+`Persistence.Written.checkPrepared_row` covers each emitted
+function under a distinct source name outside the instance
+namespace. Its parameter labels and every explicitly written
+parameter type agree with the resolved declaration. The result
+agrees whenever the declaration supplies its own result or the
+environment supplies one. This applies independently at each
+position, including in declarations with other omitted types.
+It covers all bodies accepted by the compiler.
+
+For fully annotated signatures, `Written.Matches.exact` gives
+the entire ordered parameter and result contract. It uses the
+resolved mode for each input, including mutable byte views.
+`Written.restored` establishes the position facts for every
+linked declaration and every emitted row of that name in an
+ordinary restored graph. `Written.Registry.header` equates the
+resulting table entry with the resolved written header.
+[Positional types](../../proofs/lean/ViveProofs/Inference/Persistence/Written/Contract.lean) ·
+[Restored declarations](../../proofs/lean/ViveProofs/Inference/Persistence/Written.lean)
 
 ## Solver theorems
 
@@ -864,6 +969,71 @@ the original bound at the nested field `functions[name].effects`.
 `Api.public_field` also handles a forwarding declaration, tracing the
 field to a terminal bound in the original graph.
 [Source-to-API proof](../../proofs/lean/ViveProofs/Effects/Api/Frontend.lean)
+
+The query reads a specific part of the checked program.
+`Api.Edits.named` proves that two requests for the same entry
+produce identical semantic contracts and returned APIs, including
+the fingerprint, when their selected headers agree. The header
+contains typed parameters and result, access modes, resident
+parent indices and the optional ordered effect names. The queries
+share a module name, provider, byte-view profile, type declarations,
+layouts and ownership classification. Checked bodies, call lists,
+source positions, unrelated loans and the other procedures may
+all vary. `Edits.preserve` applies to any selection with matching
+ordered headers and scheme declarations, including bulk queries
+with the same public type set. For a named query whose surrounding
+signature matches, `Edits.identical_iff` proves that the contract
+and returned JSON are each identical exactly when the two bounds
+agree. It recovers the optional grant by decoding the nested field.
+[Query identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Preserve.lean) ·
+[Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
+[Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
+
+For provider-free ordinary graphs of any size,
+`Edits.graph_query` derives named API identity from the original
+declarations. The builds share a root name and the ordered value
+schemas interpreted in each unit’s lexical namespace, including
+framed results. The selected public concrete procedure has the
+same explicit, resolved signature and optional annotation. This
+covers direct procedures in graphs with imports, public record
+types and other forwarding declarations. The projection reads
+member names and import bindings to qualify each nominal type
+and resource finalizer. It also handles a built-in spelling
+shadowed by a declared name. `Directory.linked` proves that the
+resulting inventory is exactly what enters type inference, even
+after the linker materializes a chain of aliases. Successful
+provider-free admission excludes projection groups because each
+parsed group has a member that requires a provider.
+[Graph query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Graph.lean) ·
+[Lexical bindings](../../proofs/lean/ViveProofs/Effects/Link/Directory/Owner.lean) ·
+[Linked type inventory](../../proofs/lean/ViveProofs/Effects/Link/Directory/Inventory.lean) ·
+[Projection groups](../../proofs/lean/ViveProofs/Effects/Api/Edits/Projections.lean)
+
+On the direct linking path, `Edits.source_query` compares the
+original unqualified declarations. `Edits.input_query` compares
+linked input declarations before inference, including the
+materialized signatures of aliases. `Declarations.environment`
+derives all the value tables and layouts from this projection.
+`Written.claimed` supplies the selected parameter types and result
+through the actual inference and effect passes.
+[Direct source query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Query.lean) ·
+[Linked input query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inputs.lean) ·
+[Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
+[Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
+
+The type layout in that contract uses the production word count.
+`Layout.measure_iff` characterizes this recursive read by a finite
+derivation. A cached layout supplies its stored width. Expanding
+a product adds its field widths, and expanding an alternative
+reserves its tag and the largest payload. `Layout.finite_iff`
+equates a successful read with well-founded field expansion at the
+queried type. With all aggregate names cached, `Complete.width`
+reduces every width to the stored sizes and the tags of nested
+results. `Edits.Shapes.positions` derives equal native field
+offsets and widths from the declared type tables and layouts.
+[Word counts](../../proofs/lean/ViveProofs/Surface/Layout/Reader.lean) ·
+[Finite expansion](../../proofs/lean/ViveProofs/Surface/Layout/Finite.lean) ·
+[Cached sizes](../../proofs/lean/ViveProofs/Surface/Layout/Cached.lean)
 
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing
@@ -1051,6 +1221,23 @@ results in the compiler’s retained source index.
 [Checked permission](../../proofs/lean/ViveProofs/Effects/Package/Grants/Pipeline.lean) ·
 [External signatures](../../proofs/lean/ViveProofs/Effects/Environment/Entry.lean) ·
 [Registry and index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Registry.lean)
+
+For documents built from source, `Grants.input_masks` and
+`Grants.index_masks` identify the complete effect array in each
+installed public signature. It equals the header’s array of names,
+either `[]` or `["spawn"]`. The premise `FromSource` describes a
+finite graph of successful package builds. Each dependency document
+comes from a producer whose own inputs satisfy the same condition.
+The proof follows each public header to its parsed terminal,
+through physical implementation selection, logical publication
+and archive decoding. `Consumer.package_masks` then compares two
+actual builds. When the consumer loads the emitted module document
+at its external origin, both final registries install the same
+array at the same physical key. This requires only the member’s
+own document to match in the consumer.
+[Source documents](../../proofs/lean/ViveProofs/Effects/Package/Grants/Emitted.lean) ·
+[Installed arrays](../../proofs/lean/ViveProofs/Effects/Package/Grants/Masks.lean) ·
+[Consumer arrays](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Masks.lean)
 
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`

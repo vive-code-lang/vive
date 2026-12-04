@@ -78,6 +78,32 @@ private theorem raw_plan (site : SmallStep.Activation) :
   rw [eq]
   rfl
 
+private theorem publish_silent {result : Flow} : ¬SmallStep.Notices supply mark (SmallStep.publish result) w := by
+  intro h
+  rcases result with _|(_|_|_) <;> cases h
+
+theorem Implements.notices (body : Implements w at_ (entryPlan proc) ({} : Edges).resolve)
+    (agreement : Agreement w.imports graph policy oracle calls meaning roots probe)
+    (env : SmallStep.Listener SmallStep.Activation probe.focus meaning)
+    (ready : (at_ (rawVars args)).rep w graph policy roots before x) :
+    SmallStep.Notices env.supply env.marks (SmallStep.invoke env.site proc args) before ↔
+      ∃ i, SmallStep.Detects (Region.Reference.activation graph policy oracle calls) probe.focus.location i x := by
+  let ok := body _ graph policy oracle calls meaning roots agreement
+  have v := ok.visible env (a := rawVars args) ready
+  unfold SmallStep.invoke
+  change SmallStep.Notices _ _ (((syntaxPlan.procedure proc).code env.site args).seq _) _ ↔ _
+  rw [←raw_plan env.site]
+  constructor
+  · intro seen
+    rcases SmallStep.Notices.seq.mp seen with here|⟨_,_,_,last⟩
+    · exact v.forward here
+    · exact (publish_silent last).elim
+  · rintro ⟨_,marked⟩
+    rcases v.backward marked with here|⟨_,_,_,_,_,_,end_,_,seen,_⟩
+    · exact .first here
+    · obtain ⟨_,_,_,_,_,rfl⟩ := finalized end_.1
+      rcases SmallStep.Detects.first seen with (bad|bad)|⟨_,_,bad,_⟩ <;> contradiction
+
 theorem Implements.safe (body : Implements w at_ (entryPlan proc) ({} : Edges).resolve)
     (agreement : Agreement w.imports graph policy oracle calls meaning roots)
     (env : SmallStep.Environment SmallStep.Activation (w.imports.Allows roots) meaning)

@@ -1,0 +1,56 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import ViveProofs.Libraries.BTree
+
+open ViveProofs.Libraries.BTree
+
+private def queries := "
+import ../../std/btree_set.vive
+
+proc read in map:ref<BTreeMap<owner,owner>> set:ref<BTreeSet<owner>> needle:ref<owner> strict:word back:word ok = err =
+  locals pair:ref<KeyValue<owner,owner>> item:ref<owner> cursor:BTreeReadCursor<owner,owner>@map copy:BTreeReadCursor<owner,owner>@map
+  call btree_get_key_value<owner,owner> map needle pair ?
+  drop pair
+  call btree_get<owner,owner> map needle item ?
+  drop item
+  call btree_set_get<owner> set needle item ?
+  drop item
+  call btree_bound<owner,owner> map needle strict back pair ?
+  drop pair
+  call btree_set_bound<owner> set needle strict back item ?
+  drop item
+  call btree_first_key_value<owner,owner> map pair ?
+  drop pair
+  call btree_last_key_value<owner,owner> map pair ?
+  drop pair
+  call btree_set_first<owner> set item ?
+  drop item
+  call btree_set_last<owner> set item ?
+  drop item
+  call btree_read_empty<owner,owner> map cursor ?
+  drop cursor
+  call btree_read_start<owner,owner> map back cursor ?
+  drop cursor
+  call btree_read_from<owner,owner> map needle strict back cursor ?
+  call btree_read_try_clone<owner,owner> map cursor copy else dispose
+  drop copy
+  call btree_read_peek<owner,owner> map cursor pair else dispose
+  drop pair
+  call btree_read_next<owner,owner> map cursor pair else dispose
+  drop pair
+  drop cursor
+  return ok
+  dispose:
+  drop cursor
+  return err
+end
+"
+
+run_cmd
+  let path ← IO.FS.realPath "../../core/bench/borrowed-tree/borrowed_map.vive"
+  let files ← Vive.Source.load path [(path.toString,queries)]
+  let proof ← IO.ofExcept (certify files "read")
+  for op in family.ordinary :: family.supplied :: family.extra do
+    unless proof.workers.any (·.decl.sourceName == op.name) do
+      throwError "missing public ordered query {op.name}"
+  IO.println s!"Borrowed B-tree queries: {proof.workers.length} workers"

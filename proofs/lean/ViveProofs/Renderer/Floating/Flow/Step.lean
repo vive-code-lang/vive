@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WorkerExecution
 import ViveProofs.Renderer.Floating.Flow.Division
+import ViveProofs.Renderer.Floating.Flow.Tables
 import ViveProofs.Renderer.Floating.Flow.Objects
 import ViveProofs.Arithmetic.Floating.Sequence
 
@@ -33,6 +34,7 @@ structure Here (c : Image p name symbol generated openCalls) (pc : Nat) (slots :
   listed : pc ∈ c.body.pcs
   physical : AtPhysicalFrame p name c.notes (frameAt c pc slots)
   cells : Space c.places c.worker.address store slots
+  narrow : WordNarrow.Frame c.proc slots
 
 theorem Here.inside (here : Here c pc slots store) (v : c.places dst = some x) : dst < slots.size := by
   rw [width here.physical]
@@ -81,6 +83,39 @@ inductive Motion (c : Image p name symbol generated openCalls) (policy : RunPoli
       (source : Move p policy choose m (frameAt c pc slots) (frameAt c j next))
       (here : Here c j next final) : Motion c policy choose m pc slots (.running ⟨Vive.C.label j, final⟩)
 
+theorem movingBounds (h : WordNarrow.Frame f.proc f.slots)
+    (step : Machine.Permitted p policy f [] m (.next g [] out)) : WordNarrow.Frame g.proc g.slots := by
+  cases step with
+  | scalar site action =>
+    cases action with
+    | canonical run => exact h.op site run
+    | nan => exact h.float
+  | ordinary run =>
+    unfold Machine.advance at run
+    split at run <;> try contradiction
+    split at run <;> try contradiction
+    · cases run
+    · cases run
+    · cases run
+      exact h
+    · obtain ⟨values,_,after⟩ := Result.bind_ok run
+      cases values with
+      | none => cases after; exact h
+      | some values =>
+        obtain ⟨_,_,after⟩ := Result.bind_ok after
+        split at after <;> cases after
+    · obtain ⟨eff,raw,eq⟩ := Result.bind_ok run
+      cases eq
+      exact h.op (by assumption) raw
+
+private theorem proceed {j : Nat} (small : WordNarrow.Frame c.proc slots)
+    (instr : c.proc.code[pc]? = some ins) (edge : j ∈ Instr.successors ins)
+    (source : Move p policy choose m (frameAt c pc slots) (frameAt c j after))
+    (target : j ∈ c.body.pcs ∧ AtPhysicalFrame p name c.notes (frameAt c j after) ∧
+      Space c.places c.worker.address final after) :
+    Motion c policy choose m pc slots (.running ⟨Vive.C.label j, final⟩) :=
+  .next instr edge source ⟨target.1,target.2.1,target.2.2,movingBounds small source.allowed⟩
+
 private theorem on_yes : y ∈ Instr.successors (.step op y z) := by simp [Instr.successors, Instr.edges]
 
 private theorem on_no (h : Operation.canTakeFailure op) : z ∈ Instr.successors (.step op y z) := by
@@ -98,21 +133,21 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
   | @jump dst =>
     simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none]
     have edge : dst ∈ Instr.successors (.jump dst) := List.mem_cons_self
-    refine .next fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, here.cells⟩
+    refine proceed here.narrow fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, here.cells⟩
     simp [Machine.advance, fetch, pure, Except.pure]
   | clear =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     obtain ⟨run,after⟩ := clearing c.typed here.physical fetch
-    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,here.cells.vacate _⟩
+    exact proceed here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,here.cells.vacate _⟩
   | drop =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     obtain ⟨run,after⟩ := dropping c.typed here.physical c.body.shape.1 fetch
-    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,here.cells.vacate _⟩
+    exact proceed here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,here.cells.vacate _⟩
   | copy take src dst kind =>
     obtain ⟨v,n,got,rep,run,after⟩ := passing c.typed here.physical c.body.shape.1 fetch
     obtain ⟨_,done,obj⟩ := copied take (host := platform) here.cells (apart _) src dst kind got rep target
     rw [done]
-    exact .next fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
+    exact proceed here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
   | @reflexive op x ypc npc =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     cases Except.ok.inj (lread.symm.trans rread)
@@ -120,23 +155,23 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
       split <;> first | exact on_yes | exact on_no rfl
     have same : op.eval 0 0 = op.eval u u := by cases op <;> simp [IR.Cmp.eval]
     simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none, same]
-    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨covered _ chosen, after, here.cells⟩
+    exact proceed here.narrow fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨covered _ chosen, after, here.cells⟩
   | @test x a y b op ypc npc left right =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     have chosen : (if op.eval u v then ypc else npc) ∈ Instr.successors (.step (.cmp op x y) ypc npc) := by
       split <;> first | exact on_yes | exact on_no rfl
     have tested := test (host := platform) here.cells left right lread rread target
     rw [tested]
-    exact .next fetch chosen (.ordinary (Words.branch_advance fetch lread rread)) ⟨covered _ chosen, after, here.cells⟩
+    exact proceed here.narrow fetch chosen (.ordinary (Words.branch_advance fetch lread rread)) ⟨covered _ chosen, after, here.cells⟩
   | ignore omitted =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     obtain ⟨v,got,after⟩ := assignment c.typed here.physical fetch
-    exact .next fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes,after,here.cells.skip omitted _⟩
+    exact proceed here.narrow fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes,after,here.cells.skip omitted _⟩
   | assign expr place type_ =>
     obtain ⟨v, got, after⟩ := assignment c.typed here.physical fetch
-    obtain ⟨final, run, obj⟩ := assign (host := platform) here.cells (apart _) place type_ expr got target
+    obtain ⟨final, run, obj⟩ := assign (host := platform) here.cells (apart _) place type_ here.narrow expr got target
     rw [run]
-    exact .next fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes, after, obj⟩
+    exact proceed here.narrow fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes, after, obj⟩
   | @div x lhs_ y rhs_ q r yes no lx ry first second =>
     obtain ⟨a,b,left,right,after⟩ := division c.typed here.physical fetch
     have ran := Words.Division.advance_div (graph := p) (policy := policy) (m := m) fetch left right
@@ -147,11 +182,25 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
     by_cases z : b = 0
     · simp only [if_pos z] at ran after ⊢
       have edge := zero_divisor (x := x) (i := q) (j := r) (right.trans (congrArg Except.ok z))
-      exact .next fetch (on_no edge) (.ordinary ran) ⟨covered _ (on_no edge),after,here.cells⟩
+      exact proceed here.narrow fetch (on_no edge) (.ordinary ran) ⟨covered _ (on_no edge),after,here.cells⟩
     · simp only [if_neg z] at ran after ⊢
       have first_ := saving here.cells (apart _) first (a/b)
       have second_ := saving first_ (apart _) second (a%b)
-      exact .next fetch on_yes (.ordinary ran) ⟨covered _ on_yes,after,second_⟩
+      exact proceed here.narrow fetch on_yes (.ordinary ran) ⟨covered _ on_yes,after,second_⟩
+  | @table idx var t yes no place word size =>
+    obtain ⟨k,read_,after⟩ := tabulated c.typed here.physical fetch
+    have done := tabulation_exec (yes:=yes) (no:=no) platform here.cells place word size read_
+    simp only [Worker.step,target,done]
+    cases found : t.words[k.toNat]? with
+    | none =>
+      rw [found] at after
+      refine proceed here.narrow fetch (on_no rfl) (.ordinary ?_) ⟨covered _ (on_no rfl),after,here.cells⟩
+      simp [Machine.advance,frameAt,fetch,runOp,read_,found,bind,Except.bind,pure,Except.pure]
+    | some value =>
+      rw [found] at after
+      have obj := here.cells.install (v := .word value) (apart _) place word rfl
+      refine proceed here.narrow fetch on_yes (.ordinary ?_) ⟨covered _ on_yes,after,obj⟩
+      simp [Machine.advance,frameAt,fetch,runOp,read_,found,bind,Except.bind,pure,Except.pure]
   | fp named floating place type_ matched =>
     obtain ⟨pred, _, input, _, _, preserves⟩ :=
       reachable_floating (policy := policy) (stack := []) (mem := m) c.typed here.physical fetch floating
@@ -165,13 +214,13 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
     cases v with
     | none =>
       have refused := Arithmetic.Floating.Sequence.refused input permit
-      exact .next fetch (on_no refused) source ⟨covered _ (on_no refused), after, here.cells⟩
+      exact proceed here.narrow fetch (on_no refused) source ⟨covered _ (on_no refused), after, here.cells⟩
     | some val =>
       obtain ⟨_, _, repr, ty⟩ := produced (rs := p.records) (row := #[]) (args := #[]) input permit
       have same := Option.some.inj (type_.symm.trans ty)
       have obj := here.cells.install (apart _) place same repr
       rw [Option.some.inj (matched.1.symm.trans (home place))]
-      exact .next fetch on_yes source ⟨covered _ on_yes, after, obj⟩
+      exact proceed here.narrow fetch on_yes source ⟨covered _ on_yes, after, obj⟩
 
 theorem step {c : Image p name symbol generated} (here : Here c pc slots store) (model : Contract platform choose) :
     Motion c policy choose m pc slots (c.worker.step platform c.worker.address ⟨Vive.C.label pc, store⟩) :=

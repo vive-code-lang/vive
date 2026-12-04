@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Rendered.Objects
+import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
@@ -8,6 +10,33 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
+
+run_cmd
+  let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
+  let root := "copy_pairs"
+  let r : Request := {symbol := "vive_entry"}
+  let graph ← IO.ofExcept (Objects.specialize r input root)
+  let worker ← IO.ofExcept (r.prepare graph root)
+  let raw ← IO.ofExcept (r.emit input root)
+  let accepts := fun unit => (Objects.inspectProfiles worker.lowering root unit).isOk
+  unless accepts raw.unit do throwError "uncertified pair store"
+  for fast in [false,true] do
+    let definitions := raw.unit.definitions.map fun text =>
+      let bad := text.replace "sizeof(vv_obj_Pair) + 4" "sizeof(vv_obj_Pair) + 0"
+      if bad == text then text else
+        "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n" ++
+          (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
+    if accepts {raw.unit with definitions} then
+      throwError "accepted a shifted pair store in one optimization profile"
+  let name := "copy_span"
+  let graph ← IO.ofExcept (Objects.specialize r input name)
+  let worker ← IO.ofExcept (r.prepare graph name)
+  let raw ← IO.ofExcept (r.emit input name)
+  let readCopy := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+  let _ ← IO.ofExcept (readCopy (.ok raw))
+  let definitions := raw.unit.definitions.map (·.replace ", UINT64_C(4))) {" ", UINT64_C(8))) {")
+  let wrong := {raw with unit := {raw.unit with definitions}}
+  if (readCopy (.ok wrong)).isOk then throwError "accepted a copy at twice the element width"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
@@ -159,6 +188,7 @@ run_cmd
   if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
     throwError "accepted missing shift helper"
 
+run_cmd
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")

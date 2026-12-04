@@ -166,6 +166,12 @@ x86 immediate `$16`. Bind an integer or a bare identifier. Bare words on
 the line remain literal. Ordinary `|` lines preserve all assembly text.
 Review the expanded instructions and clobbers for every granted variant.
 
+To vary the clobber list, pass a fragment name as a family argument.
+The [lane example](../tests/integration/native_assembly/lanes.vive) uses
+`expand registers()` after the target. A fragment containing `clobber`
+adds no registers. A line such as `clobber k1 xmm15` adds both.
+This keeps unused registers available to the host compiler.
+
 Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. DefraDB’s UUIDv5 worker selects the [native SHA-1 adapter](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
 
 In the [byte reversal example](../tests/integration/native_assembly/main.vive), the entry and its assembly helper share one file. Grant it when exporting the C worker.

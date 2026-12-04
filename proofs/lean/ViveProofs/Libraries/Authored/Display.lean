@@ -43,12 +43,18 @@ def update (op : Mutation.Edit) (src : String) (i : Scalar) (v : String) :=
   let fields := match op with
     | .vacate => [src,scalar i] | .push => [src,v] | .pop => [src] | _ => [src,scalar i,v]
   edit op ++ "(" ++ String.intercalate ", " fields ++ ")"
+def region : Region → String
+  | .source s => s.name
+  | .range s a n => "window("++region s++", "++scalar a++", "++scalar n++")"
+  | .row s a n pitch rows i =>
+    "row("++region s++", "++String.intercalate ", " ([a,n,pitch,rows,i].map scalar)++")"
 mutual
 def item : Object → String
   | .arg name => "value("++name++")"
   | .source s => form s.kind++"("++s.name++")"
   | .item s i => s.name++"["++scalar i++"]"
-  | .part s a n | .wordPart s a n | .bytePart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
+  | .region v => region v
+  | .part s a n | .wordPart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
   | .acquired d id => if d.creates=0 then demand d else demand d ++ s!" at owner(next+{id})"
   | .bits n => scalar n
   | .octet n => "u8("++scalar n++")"
@@ -69,11 +75,16 @@ def members : Reference.Library.Adapter.Fields Scalar Object → List String
   | .nil => [] | .cons t ts => token t :: members ts
 end
 
+def field (w : FieldWrite) :=
+  s!"write{w.layout.bytes*8}{if w.layout.bigEndian then "be" else "le"}({w.target.name}, {scalar w.offset}, {scalar w.word})"
 def action : Action → String
+  | .write w => field w
   | .drop x => "release("++token x++")"
   | .free s => "free("++s.name++")"
   | .request d status => demand d++(if status then " granted" else " refused")
 def test : Question → String
+  | .opens w => "fits("++region w++")"
+  | .writable w => "fits(" ++ field w ++ ")"
   | .cmp f a b => scalar a++" "++op f++" "++scalar b
   | .range s i n | .fits s i n => "inside("++s.name++", "++scalar i++", "++scalar n++")"
   | .has s i => "present("++s.name++", "++scalar i++")"

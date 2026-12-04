@@ -46,4 +46,25 @@ theorem promised {o : Origin} (made : o.Produces source concrete exclude p)
   rw [needs,←exists_,if_pos sparse,(allocates frame).demands]
   exact needed
 
+theorem reached_keys {o : Origin} (made : o.Produces src concrete exclude p)
+    (unique : (p.procs.map (·.decl.name)).Nodup) (b : Body) (k : CallFrame.Claim) (mem : k ∈ (o.batch.plan b).toList) :
+    CallFrame.Requested p (CallFrame.formal k) :=
+  made.emitted_demand unique (fun _ _ f => by simp [(allocates f).demands])
+    (fun _ _ f _ => by simp [(allocates f).forwards])
+    (Std.HashSet.mem_toList.mp mem)
+
+/-- Every claim of the pre-allocation plan, including transitively
+    demanded formals, belongs to the inferred emitted plan. -/
+theorem emitted_keys {o : Origin} (made : o.Produces src concrete exclude p)
+    (unique : (p.procs.map (·.decl.name)).Nodup) (carry : o.PreservesPlan p (o.batch.plan b))
+    (mem : k ∈ o.batch.plan b) : k ∈ CallFrame.infer p :=
+  CallFrame.infer_full.mpr ⟨reached_keys made unique _ _ (Std.HashSet.mem_toList.mpr mem),_,made.emitted_plan unique carry,mem⟩
+
+theorem preservesPlan {o : Origin} (sites : ∀ k ∈ plan.toList, ∀ q, p.findProc? k.1 = some q → Preserving q) :
+    o.PreservesPlan p plan := by
+  intro k mem q found raw frame ok
+  have keeps := sites k mem q found
+  rw [←keeps.checks (encodes frame) (allocates frame) (src := fun _ => some raw.code) rfl rfl]
+  exact ok
+
 end ViveProofs.Typing.Producer

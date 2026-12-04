@@ -329,12 +329,12 @@ private theorem history (trace : History p policy proc start pc s)
       apply leaf_history body hit.2
       simpa using enter_single (proc := _) (priorH i mark)
 
-private structure Plan (p : Checked) (proc : CheckedProc) where
+private structure Plan (callee : String → Bool) (proc : CheckedProc) where
   slots : List Nat
   localSlot : ∀ i ∈ slots, proc.decl.args.length ≤ i
-  closed : ∀ i ∈ slots, allowed proc slots (leaf p) i = true
+  closed : ∀ i ∈ slots, allowed proc slots callee i = true
 
-private def empty (p : Checked) (proc : CheckedProc) : Plan p proc :=
+private def empty (callee : String → Bool) (proc : CheckedProc) : Plan callee proc :=
   ⟨[],by simp,by simp⟩
 
 private def writes : Op → Option (List Nat)
@@ -408,9 +408,9 @@ private theorem validated (valid : validates slots f op = true) (mark : i ∈ sl
       simpa [List.contains_iff_mem,mark] using List.all_eq_true.mp all i mem
     · exact not_written known mem
 
-private def verify (p : Checked) (proc : CheckedProc) (slots : List Nat)
-    (locals : ∀ i ∈ slots, proc.decl.args.length ≤ i) : Plan p proc :=
-  if proof : proc.code.all (fun | .step op .. => validates slots (leaf p) op | _ => true) then
+private def verify (callee : String → Bool) (proc : CheckedProc) (slots : List Nat)
+    (locals : ∀ i ∈ slots, proc.decl.args.length ≤ i) : Plan callee proc :=
+  if proof : proc.code.all (fun | .step op .. => validates slots callee op | _ => true) then
     ⟨slots,locals,by
       intro i mark
       apply Array.all_eq_true.mpr
@@ -418,22 +418,24 @@ private def verify (p : Checked) (proc : CheckedProc) (slots : List Nat)
       have valid := Array.all_eq_true.mp proof pc bound
       cases ins : proc.code[pc] <;> simp [ins] at valid ⊢
       exact validated valid mark⟩
-  else empty p proc
+  else empty callee proc
 
-private def plan (p : Checked) (proc : CheckedProc) : Plan p proc := Id.run do
-  unless proc.code.any (fun
-    | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
-    | _ => false) do return empty p proc
-  let some g := index proc | return empty p proc
+private def analyze (callee : String → Bool) (proc : CheckedProc) : Plan callee proc := Id.run do
+  let some g := index proc | return empty callee proc
   let locals := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
     if s.ty == .word then some (proc.decl.args.length + j) else none
-  let slots := removeWide g (leaf p) (locals.length + g.edges) locals locals
-  if slots.isEmpty then return empty p proc
-  return verify p proc slots (by
+  let slots := removeWide g callee (locals.length + g.edges) locals locals
+  if slots.isEmpty then return empty callee proc
+  return verify callee proc slots (by
     intro i hi
     obtain ⟨⟨s,j⟩,_,picked⟩ := List.mem_filterMap.mp (remaining _ _ _ _ _ hi)
     change (if s.ty == .word then some (proc.decl.args.length + j) else none) = some i at picked
     split at picked <;> simp_all <;> omega)
+
+private def plan (p : Checked) (proc : CheckedProc) : Plan (leaf p) proc :=
+  if proc.code.any (fun
+    | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
+    | _ => false) then analyze (leaf p) proc else empty (leaf p) proc
 
 def select (p : Checked) (proc : CheckedProc) := (plan p proc).slots
 
@@ -461,5 +463,55 @@ theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
   split at hit <;> rename_i count <;> cases Option.some.inj hit
   · exact ⟨count,shift_eq fit count⟩
   · exact shift_zero fit (by omega)
+
+/-- A closed set of locals whose word values fit the 32-bit datapath.
+    This analysis uses the procedure alone, so external replies can
+    supply arbitrary values to their listed arguments. -/
+abbrev Locals (proc : CheckedProc) := Plan (fun _ => false) proc
+
+def locals (proc : CheckedProc) : Locals proc := analyze (fun _ => false) proc
+
+def Locals.upper? (c : Locals proc) : Arg → Option Nat
+  | .lit n => some n.toNat
+  | .reg i => if i ∈ c.slots then some (2^32-1) else none
+
+def Frame (proc : CheckedProc) (slots : Slots) := ∀ c : Locals proc, Holds slots c.slots
+
+theorem Frame.entry (arity : args.size = proc.decl.args.length) : Frame proc (entrySlots proc args) := by
+  intro c j mark w seen
+  have localSlot := c.localSlot j mark
+  exact False.elim (entry_local_not_word proc args j (by omega) w seen)
+
+theorem Frame.read {a : Arg} (h : Frame proc slots) (plan : Locals proc) (cap : plan.upper? a = some bound)
+    (seen : readArg slots a = .ok w) : w.toNat ≤ bound := by
+  cases a with
+  | lit n => cases seen; cases cap; exact Nat.le_refl _
+  | reg i =>
+    change (if i ∈ plan.slots then some (2^32-1) else none) = some bound at cap
+    split at cap <;> try contradiction
+    rename_i marked
+    have fit := arg_fits (h plan) (by simpa [arg] using marked) seen
+    unfold Fits at fit
+    cases cap
+    omega
+
+theorem Frame.op {pc : Nat} {op : Op} (h : Frame proc slots) (site : proc.code[pc]? = some (.step op yes no))
+    (ran : runOp policy slots m op = .ok out) : Frame proc out.slots :=
+  fun c i mark => op_preserves (h c) mark (at_pc (c.closed i mark) site) ran
+
+theorem Frame.float (h : Frame proc slots) {d : Nat} : Frame proc (slots.set! d (some (.fp p bits))) := by
+  intro c i mark w seen
+  by_cases eq : d = i
+  · subst d
+    have inside : i < slots.size := by simpa using (Array.getElem?_eq_some_iff.mp seen).1
+    simp [inside] at seen
+  · exact h c i mark w (by simpa [eq] using seen)
+
+theorem Frame.call {pc : Nat} (h : Frame proc slots) (site : proc.code[pc]? = some (.step (.call name types args ws) yes no))
+    (untouched : ∀ i, i ∉ args → out[i]? = slots[i]?) : Frame proc out := by
+  intro c i mark w seen
+  have condition := at_pc (c.closed i mark) site
+  have away : i ∉ args := by simpa [keeps] using condition
+  exact h c i mark w ((untouched i away).symm.trans seen)
 
 end Vive.Core.WordNarrow

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Language
+import Vive.Compiler.Correspondence.Lexical.Owned.Results.HostValues.Model
 import Vive.Compiler.Correspondence.Lexical.Alternatives
 
 /-!
@@ -23,6 +23,7 @@ abbrev Nominal := Surface.Ty → Value → Prop
 inductive Kind where
   | word (bounds : Domain)
   | packed (size : Nat)
+  | host (decls : HostValues.Catalog) (ty : HostValues.Form)
   | nominal (ty : Surface.Ty)
   | vacant
   deriving DecidableEq, Repr, Inhabited
@@ -31,6 +32,7 @@ def Kind.holds (s : Kind) (owner : Nominal) (v : Option Value) : Prop :=
   match s with
   | .word d => ∃ w, v = some (Value.word w) ∧ d.contains w
   | .packed n => ∃ fields, v = some (Value.record fields) ∧ fields.length = n
+  | .host decls t => ∃ x, v = some x ∧ HostValues.Holds decls t x
   | .nominal t => ∃ x, v = some x ∧ owner t x
   | .vacant => v = none
 

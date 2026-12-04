@@ -27,9 +27,11 @@ def Next.visible : Next W → Status
 
 def invoke (code : W → Code) (resolve : String → Option W) (self : W) (s : Slots) (m : Memory) (ks : List (Saved W))
     (site : Invocation) (handles := false) : Option (Next W) := do
+  if ← site.rejected (Machine.lookup (code self).worker.vars s) then
+    return .go self ⟨site.refusal,s,m⟩ ks
   let next ← resolve site.symbol
   let ps ← routes (code self).worker.vars (code next).worker.params site
-  let supplied ← gather s ps
+  let supplied ← gather (code self).worker.vars s ps
   return .go next (Machine.initial (code next) (Machine.inherit supplied) m) (⟨self,s,ps,site,handles⟩ :: ks)
 
 abbrev enter := invoke (id : Code → Code)

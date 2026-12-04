@@ -15,6 +15,7 @@ inductive Kind where
   | number (kind : Storage)
   | view (width : Nat)
   | object (shape : ObjectShape)
+  | slice (shape : ObjectShape)
   | reference (shape : ObjectShape)
   | other
   deriving DecidableEq, Repr
@@ -25,11 +26,18 @@ def kind (rs : List Record) (t : Ty) := match t with
     | .ok shape => .view shape.layout.size
     | _ => .other
   | .array .. | .named .. => ((ObjectShape.ofType rs t).toOption.map Kind.object).getD .other
+  | .slice elem => ((ObjectShape.ofType rs elem).toOption.map Kind.slice).getD .other
   | .ref elem => ((ObjectShape.ofType rs elem).toOption.map Kind.reference).getD .other
   | _ => ((stage (.scalar t)).map Kind.number).getD .other
 
 def Kind.flat : Kind → Bool
   | .view .. | .number .. => true
+  | _ => false
+
+abbrev sized (t : ObjectShape) (n : Nat) := n < 2^64 ∧ n*t.layout.size < 2^64
+
+def Kind.points : Kind → Bool
+  | .slice _ | .reference _ => true
   | _ => false
 
 def Kind.descriptor : Kind → Bool

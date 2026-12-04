@@ -15,6 +15,7 @@ structure Loan where
   off : Nat
   captured : ByteArray
   depth : Nat
+  length : Nat := 1
 
 /-- Scalars carry their complete low representation in a machine
     word. Loads interpret it at the physical C declaration's type. -/
@@ -22,6 +23,7 @@ inductive Datum where
   | number (bits : UInt64)
   | descriptor (v : View)
   | inline (bytes : ByteArray)
+  | emptySlice
   | loan (p : Loan)
   | array (items : List Datum)
 

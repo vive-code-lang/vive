@@ -72,6 +72,7 @@ decreasing_by
   omega
 
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
+  let d ← Frame.CodeColumns.qualify d ctx.locate
   let (codes,group) ← Frame.CodeColumns.declare s.codes d
   let mut tables := s.tables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind

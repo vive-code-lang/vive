@@ -20,6 +20,38 @@ def run(*args):
     return result.stdout
 
 
+def dispatch_cut(path):
+    vive = TOOLS / "vive"
+    path.write_text("""private proc inc in n:word out?:word ok n out err n
+  add out n 1
+  return ok
+end
+proc probe in tag:word with:word else?:word ok else err -
+  dispatch tag in inc with with else -> done bad
+done: drop tag
+  drop with
+  return ok
+bad: cleanup
+  return err
+end
+""")
+    assert json.loads(run(vive, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
+
+    # A grant-only cut supplies zero slots, even when the caller has a live tag.
+    path.write_text("""import transaction
+proc work in x:word @txn:fresh ok x:word @txn:fresh err x:word @txn:fresh
+  return ok
+end
+proc ask in tag:word @txn:fresh ok tag:word @txn:fresh err tag:word @txn:fresh
+  dispatch tag in work with @txn:left -> done bad
+done: return ok
+bad: return err
+end
+""")
+    result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+    assert result.returncode and "'work' expects 1 arguments" in result.stderr, result
+
+
 def main():
     vive, native = TOOLS / "vive", TOOLS / "nativeC"
     run(vive, "check-exe", ROOT)
@@ -34,6 +66,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
+        dispatch_cut(work / "dispatch.vive")
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"
@@ -104,6 +137,8 @@ def main():
 
         units = work / "exports"
         run(native, "export-many", ROOT, units, "bump", "vive_bump", "run_twice", "vive_twice")
+        saved = FIXTURES / "saved-result.vive"
+        run(native, "export-many", saved, units, "saved_result", "vive_saved_result")
         lib = work / "calls.so"
         run(cc, *flags, "-fPIC", "-shared", *sorted(units.glob("*.c")), runtime, "-o", lib)
         api = ctypes.CDLL(str(lib))
@@ -115,6 +150,13 @@ def main():
         out = word(0)
         assert api.vive_twice(99, ctypes.byref(out)) and out.value == 198
         assert not api.vive_twice(100, ctypes.byref(out)) and out.value == 198
+        api.vive_saved_result.argtypes = api.vive_twice.argtypes
+        api.vive_saved_result.restype = ctypes.c_bool
+        for divisor, expected in [(2, None), (0, 73)]:
+            assert json.loads(run(vive, "run", saved, "saved_result", str(divisor)))["result"] == expected
+            previous = out.value
+            assert api.vive_saved_result(divisor, ctypes.byref(out)) == (expected is not None)
+            assert out.value == (previous if expected is None else expected)
         backing = (word * 2)(41, 99)
         assert api.vive_bump(backing, 2, ctypes.byref(out)) and out.value == 42
         assert tuple(backing) == (41, 99)

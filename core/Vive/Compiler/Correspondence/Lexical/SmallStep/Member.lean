@@ -15,10 +15,10 @@ def Responsive (g : Checked) (oracle : Provider.Oracle σ) :=
   ∀ {n f}, HostFrame.offered g n = some f → ∀ args, args.length = f.formals.length →
     ∀ w, ∃ v z, f.response oracle args w v z
 
-private def permission (b : Borrowed.Family enabled arbiter) : Offers Activation :=
+def permission (b : Borrowed.Family enabled arbiter) : Offers Activation :=
   fun site => (b.imports site.local_).Allows site.roots
 
-private def answersOf (b : Borrowed.Family enabled arbiter) (oracle : Provider.Oracle σ) : Responses Activation (World σ) :=
+def answersOf (b : Borrowed.Family enabled arbiter) (oracle : Provider.Oracle σ) : Responses Activation (World σ) :=
   replies (b.model oracle) (b.model oracle).produces
 
 variable {arbiter : Option String} {enabled : Bool} {b : Borrowed.Family enabled arbiter} {oracle : Provider.Oracle σ} {policy : RunPolicy}
@@ -39,8 +39,11 @@ private theorem member (ok : b.Closed) (m : Borrowed.Member b key plan) (host : 
   have ready := m.valid.initial (graph := b.graph) (policy := policy) (m := mem) (host := x) (Borrowed.Formals.given args) domain
   exact m.valid.sound.safe agreement e ready
 
-private theorem available (ok : b.Closed) (native : enabled → Responsive b.graph oracle) (choose : Launch.Responsive oracle arbiter)
-    (allows : permission b site req args) : ∃ child z, dispatch (b.model oracle) site req args x child z := by
+theorem canAsk (ok : b.Closed) (allows : permission b site req args) {x : World σ}
+    (native : ∀ {name f}, enabled → req = .foreign f → HostFrame.offered b.graph name = some f →
+      args.length = f.formals.length → ∃ v z, f.response oracle args x v z)
+    (choose : ∀ g n, req = .launch g n → ∃ v z, Launch.provider oracle arbiter (b.program.grant g n) x v z) :
+    ∃ child z, dispatch (b.model oracle) site req args x child z := by
   cases allows
   case call _ picked provided =>
     obtain ⟨n,loans,k,rfl,src,m,lends,rfl⟩ := ok.imported picked
@@ -49,13 +52,17 @@ private theorem available (ok : b.Closed) (native : enabled → Responsive b.gra
     let pair := (Borrowed.Channel.host enabled oracle).perform kind d x args
     exact ⟨_,pair.2,pair.1,⟨yes,d,given,rfl⟩,rfl⟩
   case launch g n =>
-    obtain ⟨v,t,h⟩ := choose.answer x (b.program.grant g n)
+    obtain ⟨v,t,h⟩ := choose g n rfl
     exact ⟨.done v,t,v,h,rfl⟩
   case foreign picked size =>
     cases enabled
     · cases picked
-    · obtain ⟨val,z,found⟩ := native rfl picked args size x
+    · obtain ⟨val,z,found⟩ := native rfl rfl (HostFrame.public_service picked).1 size
       exact ⟨.done val,z,val,⟨rfl,found⟩,rfl⟩
+
+private theorem available (ok : b.Closed) (native : enabled → Responsive b.graph oracle) (choose : Launch.Responsive oracle arbiter)
+    (allows : permission b site req args) : ∃ child z, dispatch (b.model oracle) site req args x child z := by
+  exact canAsk ok allows (fun en _ picked size => native en picked args size x) (fun g n _ => choose.answer x (b.program.grant g n))
 
 private theorem child (ok : b.Closed) (host : b.admits oracle) (grant : b.program.agrees policy b.denials)
     (allows : permission b site req args) (open_ : dispatch (b.model oracle) site req args x c s) :
@@ -75,6 +82,13 @@ private theorem child (ok : b.Closed) (host : b.admits oracle) (grant : b.progra
   all_goals
     obtain ⟨_,_,rfl⟩ := open_
     exact .done
+
+theorem prefix_safe (ok : b.Closed) (m : Borrowed.Member b key plan) (host : b.admits oracle)
+    (grant : b.program.agrees policy b.denials) (fits : m.profile.accepts xs) (args : Borrowed.aligned m.proc xs)
+    (run : Path (dispatch (b.model oracle)) (start (b.model oracle) key xs) w c z) :
+    Safe (permission b) (answersOf b oracle) c z := by
+  obtain ⟨⟨vals,roots⟩,given⟩ := Option.isSome_iff_exists.mp (m.valid.carriers.aligned.mpr args)
+  exact Safe.reaches (send := dispatch (b.model oracle)) (child ok host grant) answers (member ok m host grant fits given) run
 
 theorem controlled_member (choose : Launch.Responsive oracle arbiter) (ok : b.Closed) (m : Borrowed.Member b key plan) (host : b.admits oracle)
     (active : enabled → Responsive b.graph oracle) (grant : b.program.agrees policy b.denials)

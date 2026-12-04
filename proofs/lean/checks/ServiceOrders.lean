@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Service.Worker.Schedules
+import Vive.C.Service.Runtime
 import ViveProofs.Concurrency.Communication.Service
 
 /-! A transaction waits for a word from a nested publisher. The
@@ -88,11 +89,14 @@ private def second := List.replicate 30 1
 
 private def words (r : Vive.C.Service.Response) := r.report.map (·.rows.map (·.word))
 
+private abbrev Exact (c : Product p trusted opts) := ViveProofs.Concurrency.Communication.Service.Outcomes.Certificate c
+
 private def Disagreement :=
   ∃ p, Vive.Compiler.fromSource program = .ok p ∧ ∃ c, product p = .ok c ∧
     ∃ conflict : Worker.Schedules.Conflict c deny first second,
       words conflict.first = some [some 1,some 12] ∧ words conflict.second = some [some 12,some 1] ∧
-        ¬Nonempty (Worker.Schedules.Certificate c)
+        ¬Nonempty (Worker.Schedules.Certificate c) ∧ ∃ exact_ : Exact c,
+          ∀ r, exact_.forward.source.Permits deny r ↔ r = conflict.first ∨ r = conflict.second
 
 def witness : Result (PLift Disagreement) :=
   match source : Vive.Compiler.fromSource program with
@@ -102,10 +106,26 @@ def witness : Result (PLift Disagreement) :=
     | .ok c => do
       let conflict ← Worker.Schedules.conflict c deny first second
       if hit : words conflict.first = some [some 1,some 12] ∧ words conflict.second = some [some 12,some 1]
-        then return ⟨p,source,c,issued,conflict,hit.1,hit.2,conflict.refutes⟩
+        then
+          let exact_ ← ViveProofs.Concurrency.Communication.Service.Outcomes.certify c (.pair 40) (.pair 40)
+          let xs := exact_.values deny
+          if h : conflict.first ∈ xs ∧ conflict.second ∈ xs ∧ ∀ r ∈ xs, r = conflict.first ∨ r = conflict.second then
+            return ⟨p,source,c,issued,conflict,hit.1,hit.2,conflict.refutes,exact_,fun r => by
+              rw [exact_.source]
+              exact ⟨h.2.2 r,fun out => out.elim (fun a => a.symm ▸ h.1) (fun b => b.symm ▸ h.2.1)⟩⟩
+          throw "unexpected set of complete source and native service responses"
       throw "unexpected nested allocation identities"
 
 end NativeBankOrder
+
+run_cmd
+  let channel ← IO.FS.readFile "../../core/runtime/channel.h"
+  let publication ← IO.FS.readFile "../../core/runtime/publication.h"
+  let header ← IO.FS.readFile "../../core/runtime/runtime.h"
+  let body ← IO.FS.readFile "../../core/runtime/runtime.c"
+  for mode in [false,true] do
+    discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
+    discard <| IO.ofExcept (Vive.C.Service.Runtime.Banking.certify ⟨header,body⟩ mode)
 
 private def native (files : Vive.Source.Files) : IO Unit := do
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
