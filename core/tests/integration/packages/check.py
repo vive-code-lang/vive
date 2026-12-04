@@ -1158,6 +1158,11 @@ int main(void) {
                             client, *options, "-lm", "-o", app/"client"], check=True)
             subprocess.run([app/"client"], check=True)
 
+    # A cached inline wrapper must not discard edits to a nested resident.
+    src.write_text(src.read_text().replace("edit bank:Counters", "bank:Counters"))
+    error = invoke(app, work/"cache", "build", success=False)
+    assert "edit bank" in error and "val bank" in error, error
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
