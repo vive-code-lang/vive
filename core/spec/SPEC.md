@@ -592,6 +592,8 @@ Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed thro
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
+A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input can borrow a `buffer<T>` field with explicit element bounds.
+
 A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
 `T` is a scalar admitting every bit pattern, the array can also supply
 `view<T>` or `mutview<T>`. An array of octets can supply `bytes` or

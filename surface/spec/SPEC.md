@@ -2256,6 +2256,8 @@ The durable key-value server uses anchors to enforce two different application r
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes`. Of these three, only a directly held exclusive buffer can lend `mutbytes`. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
 
+A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input can borrow a `buffer<T>` field with explicit element bounds.
+
 An indented logical call can use `scan(data[at,count])?` for a shared
 byte input or `shade(edit packet.tags[0,n])?` for an edit. The second
 coordinate is a byte count. The caller evaluates both coordinates in
