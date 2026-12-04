@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Lexer.Leading
+import ViveProofs.Grammar.Lexer.Observer
 
 /-! Connect one production scanner step to the maximal scalar span of the
     selected category. Each recursive continuation is at the exact byte
@@ -128,7 +129,7 @@ theorem transition (h : Suffix s pos (c :: cs)) :
     scanTokens s path mode i l c (match spelling with | some text => out.push (site.token text) | none => out)
   have step : scanTokens s path mode pos line col out =
       scanStep s path mode pos line col h.inside (fun i => k i.val) := by
-    rw [scanTokens,dif_pos h.inside]; rfl
+    rw [scan_tokens,dif_pos h.inside]; rfl
   rw [step]
   rcases scanStep_effect (path := path) (mode := mode) (line := line) (col := col) h k with error | ok
   · exact .inl error

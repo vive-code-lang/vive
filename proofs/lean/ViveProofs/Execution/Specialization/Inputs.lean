@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Specialization.Built
 import ViveProofs.Diagnostics.Signatures.ByteMap
+import ViveProofs.Diagnostics.Captured.Targets
 
 /-! Expansion adds private value bindings and emits the ordinary byte-map loop. -/
 namespace ViveProofs.Execution.Specialization
@@ -84,6 +85,29 @@ theorem expanded (flags : d.floatFamily = false ∧ Draft d) (run : Admission.ex
   cases run
   exact ordinary_map _ _
 
+private theorem head_ (same : Diagnostics.Captured.Same ("call" :: xs) ys) : ys.headD "" = "call" := by
+  have read := CoreSyntax.Body.statement_plain (ws:=xs) (w:="call") (by decide)
+  have mark := same.mark
+  have op := same.op
+  rw [Diagnostics.Captured.opcode,Diagnostics.Captured.opcode,Diagnostics.Captured.command,Diagnostics.Captured.command,read] at op
+  rw [read] at mark
+  cases ys with
+  | nil => contradiction
+  | cons n rest =>
+    unfold Vive.Source.statement at op mark
+    by_cases label_ : n.endsWith ":"
+    · simp [label_] at mark
+    simpa [label_] using op
+
+private theorem retargeted (written : Check.Retargeted row) : Fresh row := by
+  cases written with
+  | @call target args name line called =>
+    have same := Diagnostics.Captured.instruction line.content (fun _ => pure name)
+    change Diagnostics.Captured.Same line.words (retargetWorker name line).words at same
+    rw [called] at same
+    simp only [Fresh,head_ same]
+    decide
+
 private theorem parallel (src : Batch p.procs) (run : parallelProviders p [] = .ok q) : Batch q.procs := by
   intro dst mem
   obtain ⟨d,base,role⟩ := parallel_origin run dst mem
@@ -97,7 +121,7 @@ private theorem parallel (src : Batch p.procs) (run : parallelProviders p [] = .
     intro x at_
     obtain same|fresh := rows _ at_
     · exact .inl same
-    exact .inr (by simp only [Fresh,fresh]; decide)
+    exact .inr (retargeted fresh)
   | forward _ _ _ _ kind _ _ made =>
     refine ⟨kind,.inr ?_⟩
     intro x where_

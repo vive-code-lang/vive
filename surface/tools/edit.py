@@ -2,6 +2,7 @@
 """Experimental source-revision-checked edits of one scalar function body."""
 import argparse
 from contextlib import contextmanager
+from dataclasses import dataclass
 import fcntl
 import json
 import os
@@ -185,9 +186,26 @@ def publish(path, updated, info, verify):
     return publish_many({path: (None, updated, info)}, verify)
 
 
+@dataclass(frozen=True)
+class BodyReplacement:
+    text: str
+    open_comment: bool
+
+    @classmethod
+    def parse(cls, body, *, experimental_failure_scopes=False):
+        open_comment = request('authoring-fragment', path='', source=body, reportBoundary=True,
+                               experimental_failure_scopes=experimental_failure_scopes)
+        return cls(body, open_comment)
+
+    def splice(self, source, start, end):
+        suffix = source[end:]
+        continued = self.open_comment and suffix.partition('\n')[0].strip(' \t\r')
+        separator = '\n' if continued else ''
+        return (source[:start] + self.text + separator + suffix).encode('utf-8')
+
+
 def apply(path, entry, expected, body):
-    # Parsing one block to EOF prevents injecting sibling declarations.
-    request('authoring-fragment', path='', source=body)
+    replacement = BodyReplacement.parse(body)
     with edit_lock():
         data, info = read_source(path)
         graph, root = source_graph(path, data)
@@ -195,7 +213,7 @@ def apply(path, entry, expected, body):
             raise EditError('E_STALE', 'source changed; inspect it again before editing')
         source = data.decode('utf-8')
         start, end = parsed_body_span(source, root.functions, entry)
-        updated = (source[:start] + body + source[end:]).encode('utf-8')
+        updated = replacement.splice(source, start, end)
         new_graph = Graph(path, data, source=updated.decode('utf-8'))
         new_root = new_graph.root
         new_graph.selection(entry)
