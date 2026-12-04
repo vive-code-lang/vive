@@ -101,7 +101,7 @@ run_cmd
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
-  if (Vive.C.Mapped.Owners.Runtime.inspect? true (header.replace "VV_MALLOC(bytes)" "VV_MALLOC(count)")).isSome then
+  if (Vive.C.Mapped.Owners.Runtime.inspect? true (header.replace "vv_payload_alloc(bytes)" "vv_payload_alloc(count)")).isSome then
     throwError "accepted an undersized owner allocation"
   unless Vive.C.Copying.RangeChecked header do throwError "missing disjoint copy helpers"
   if Vive.C.Copying.RangeChecked (header.replace "(stop - first) * width" "stop * width") then
