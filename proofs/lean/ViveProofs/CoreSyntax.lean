@@ -302,6 +302,13 @@ reference operations. `ReferenceOp.read_iff` distinguishes copying
 a declared place from measuring a built-in descriptor. `apart`
 proves these readings disjoint for the same receiver and path.
 
+`StorageOp.Data.checked_iff` specifies every direct data command.
+`Data.fields_iff` and `Data.variant_iff` identify the declaration,
+concrete types, case ordinal, visibility, loan mode and assignment
+of distinct slots. `Data.host_iff` gives the declared field and both
+typed slots for a host accessor. `nominalNames` supplies all required
+product, variant and host names from frontend declaration admission.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
