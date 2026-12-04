@@ -11,6 +11,7 @@ import ViveProofs.Effects.Package
 import ViveProofs.Parser.Declarations.EffectDiagnostics
 import ViveProofs.Surface.Layout.Order.Declarations
 import ViveProofs.Surface.Layout.Order.Refusal
+import ViveProofs.Surface.Layout.Representation.Frontend
 
 /-! S-EFFECT-001, the production transitive spawn-authority check for
     resolved Surface value functions and its module-admission path. -/
