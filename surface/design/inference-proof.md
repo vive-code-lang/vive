@@ -950,6 +950,25 @@ parsed group has a member that requires a provider.
 [Linked type inventory](../../proofs/lean/ViveProofs/Effects/Link/Directory/Inventory.lean) ·
 [Projection groups](../../proofs/lean/ViveProofs/Effects/Api/Edits/Projections.lean)
 
+`Routes.preserved` derives the same identity for the query of
+a forwarded name. Each step on the source route has an immediate
+target and the labels bound in the forwarding declaration. The
+caller sees the target’s result and optional effect names, and
+its parameters are the ordered residual list after removing
+those labels. `Routes.required` derives a finite route with
+a complete signature from successful provider-free admission of
+a public concrete root. `Walk.unique` proves the signature is unique. Every public parameter has an explicit
+type. For a missing result, the registration pass would leave
+that key vacant and the public header check would fail. Two
+accepted graphs with the same root and nominal catalogue can
+therefore vary outside the selected route while preserving the
+full API and fingerprint. `Routes.paired` also allows different
+routes when their resulting signatures agree.
+[Forwarded query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Routes/Compare.lean) ·
+[Source routes](../../proofs/lean/ViveProofs/Effects/Api/Edits/Routes/Walk.lean) ·
+[Bound parameters](../../proofs/lean/ViveProofs/Effects/Api/Edits/Routes/Arguments.lean) ·
+[Public annotations](../../proofs/lean/ViveProofs/Effects/Api/Edits/Explicit.lean)
+
 On the direct linking path, `Edits.source_query` compares the
 original unqualified declarations. `Edits.input_query` compares
 linked input declarations before inference, including the
