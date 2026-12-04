@@ -52,7 +52,7 @@ private structure PublicAt (name : String) (want : List Port) (d : Proc) : Prop 
   params : d.params = []
   published : d.isPrivate = false
   plain : (ExclusiveSlices.children d).isEmpty
-  shape : ports d = want
+  shape : DistinctPorts d → ports d = want
 
 private theorem PublicAt.kept (ok : PublicAt name want d) (kept : Kept d qs) :
     ∃ q ∈ qs, PublicAt name want q := by
@@ -71,7 +71,7 @@ private def WillPublish (name : String) (want : List Port) (d : Proc) :=
   ∀ e, Admission.expandInput true d = .ok e → PublicAt name want e
 
 private theorem bound_name (done : Admission.bindBodies p true {} none = .ok bound)
-    (h : d ∈ p.procs) (ok : WillPublish name want d) : ∃ d ∈ bound.source.procs, d.name = name ∧ d.params = [] ∧ ports d = want := by
+    (h : d ∈ p.procs) (ok : WillPublish name want d) : ∃ d ∈ bound.source.procs, d.name = name ∧ d.params = [] ∧ (DistinctPorts d → ports d = want) := by
   obtain ⟨trace⟩ := Admission.scope_trace done
   obtain ⟨a,ha,ea⟩ := mapM_keeps trace.expand h
   obtain ⟨b,hb,ready⟩ := (ok a ea).kept (parallel_keeps trace.providers ha)
@@ -79,12 +79,24 @@ private theorem bound_name (done : Admission.bindBodies p true {} none = .ok bou
   obtain ⟨t,member,same⟩ := trace.published _ (scope_keeps trace.bind hb ready.published) (.inr ready.params)
   have key := congrArg Proc.name same
   have size := congrArg Proc.params same
-  exact ⟨t,member,key.trans ready.eq,size.trans ready.params,(public_ports same).trans ready.shape⟩
+  have unique := congrArg DistinctPorts same
+  change DistinctPorts t = DistinctPorts b at unique
+  exact ⟨t,member,key.trans ready.eq,size.trans ready.params,fun h => (public_ports same).trans (ready.shape (unique ▸ h))⟩
 
 private theorem declared_shape (rs : List Record) (d : Proc) :
     (Admission.declaredContract rs d).name = d.name ∧ (Admission.declaredContract rs d).params = d.params := by
   unfold Admission.declaredContract
   split <;> exact ⟨rfl,rfl⟩
+
+private theorem bound_distinct {img : ConcreteImage} (ok : img.recheck = .ok checked)
+    (done : Admission.bindBodies img.program true {} none = .ok b) (mem : d ∈ b.source.procs) : DistinctPorts d := by
+  obtain ⟨_,made⟩ := img.recheck_bodies ok
+  obtain ⟨_,issued,same,_⟩ := made.bound
+  cases Except.ok.inj (issued.symm.trans done)
+  rw [same] at mem
+  have slots := Check.declaration_slots_distinct made.declarations mem
+  rw [Proc.slots,List.map_append] at slots
+  exact (List.pairwise_append.mp slots).1
 
 private theorem checked_name (image : ConcreteImage) (done : image.recheck = .ok checked)
     (hit : d ∈ image.program.procs) (published : WillPublish root want d) :
@@ -93,6 +105,7 @@ private theorem checked_name (image : ConcreteImage) (done : image.recheck = .ok
   have contracts := Admission.prepared_contracts prepared
   obtain ⟨bound,got,prepared⟩ := bind_ok prepared
   obtain ⟨body,mem,matched,closed,shape_⟩ := bound_name got hit published
+  have shape_ := shape_ (bound_distinct done got mem)
   obtain ⟨⟨_,_⟩,_,prepared⟩ := bind_ok prepared
   cases prepared
   have owned := List.mem_map_of_mem (f := Admission.declaredContract image.program.records) mem
@@ -177,20 +190,26 @@ private theorem public_inputs (h : ValueInputs.recheck d = .ok r) (ok : PublicAt
   obtain ⟨_,made,h⟩ := bind_ok h
   obtain ⟨valid,_⟩ := stages made ok
   simp only [pure_bind] at h
-  repeat' first | split at h | contradiction | obtain ⟨_,_,h⟩ := bind_ok h
-  all_goals cases h; exact ⟨valid.eq,valid.params,valid.published,valid.plain,valid.shape⟩
+  split at h
+  · cases h; exact valid
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  have ports_ := copied_ports h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  cases h
+  exact ⟨valid.eq,valid.params,valid.published,valid.plain,fun unique => (ports_ unique).trans (valid.shape unique)⟩
 
 private theorem map_public (spec : MapSpec) (name origin loc source : String) :
     PublicAt name (mapPorts spec) { (spec.elaborate name origin loc false) with sourceName := source } := by
   have eq := map_ports spec name origin loc false true
-  refine ⟨?_,?_,?_,?_,eq⟩
+  refine ⟨?_,?_,?_,?_,fun _ => eq⟩
   all_goals cases hp : spec.inPlace <;> simp only [MapSpec.elaborate,MapSpec.procedure,Id.run,hp,Bool.false_eq_true,↓reduceIte]
   all_goals rfl
 
 private theorem expand_after (shape : CloneShape root source d) (plain : (ExclusiveSlices.children source).isEmpty) :
     WillPublish root (declaredPorts source) { d with isPrivate := false } := by
   let pub := { d with isPrivate := false }
-  have original : PublicAt root (ports pub) pub := ⟨shape.symbol,shape.params,rfl,(same_first (a := pub) shape.types).trans plain,rfl⟩
+  have original : PublicAt root (ports pub) pub := ⟨shape.symbol,shape.params,rfl,(same_first (a := pub) shape.types).trans plain,fun _ => rfl⟩
   have goal : declaredPorts pub = declaredPorts source := shape.layout
   rw [←goal]
   intro t made

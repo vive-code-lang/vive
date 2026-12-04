@@ -19,7 +19,7 @@ private theorem Binding.transfer (h : Binding rs ty x start v added) (same : Che
   all_goals constructor <;> assumption
 
 private theorem Arguments.transfer (h : Arguments rs ss xs start args extra) (same : Check.SameLookup rs ts)
-    (layout : ss.map port = ds.map port) : Arguments ts ds xs start args extra := by
+    (layout : ss.map (port a) = ds.map (port b)) : Arguments ts ds xs start args extra := by
   induction h generalizing ds with
   | nil =>
     cases ds
