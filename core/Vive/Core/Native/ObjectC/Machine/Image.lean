@@ -12,6 +12,7 @@ open Reference (VacantLocals)
 def declaration (ty : Ty) (name : String) := match ty with
   | .bytes | .view false _ => name == "vv_bytes"
   | .mutbytes | .view true _ => name == "vv_mutbytes"
+  | .slice _ => name == "vv_slice"
   | .array .. | .named .. | .ref .. => (C.Objects.Storage.named name).isNone
   | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some k)
 
@@ -24,6 +25,9 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
   | .assign p .. | .byte _ {action := .load p, ..} |
     .object (.fill p ..) | .object (.window p ..) | .object (.project p ..) | .object (.read p ..) => writable vs p
   | .object (.write _ g ..) => C.Objects.Machine.kind vs g.view == some "vv_mutbytes"
+  | .packed t => match t.action with
+    | .load p => writable vs p
+    | .store _ => C.Objects.Machine.kind vs t.view == some "vv_mutbytes"
   | .fragment f => f.body.all fun action => match action with
     | .assign (.outer p) _ | .overflow _ _ _ (.outer p) _ => writable vs p
     | _ => true

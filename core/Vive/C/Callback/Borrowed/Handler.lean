@@ -21,7 +21,7 @@ def path (l : Port k u sym s t) (has : Bool) : Path :=
   let bias := Term.cell 0
   let args := cells k has
   let val := prediction k has
-  let test := if k = .read then none else some (Workers.Test.mk (.length 0) (.word 0) (!has))
+  let test := if k = .read then none else some (Workers.Test.mk .le (.length 0) (.word 0) (!has))
   ⟨t.worker,l.names.inner k,frame bias args,test,none,⟨.ofBool val.isSome,frame bias args val⟩⟩
 
 def Handler (l : Port k u sym s t) := (path l true).check (Workers.program u) ∧ (path l false).check (Workers.program u)

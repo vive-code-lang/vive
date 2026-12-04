@@ -46,7 +46,7 @@ theorem FileWorker.initial {i : Nat} {w : AuthoredWorker ms v m d p} (f : FileWo
 theorem FileWorker.policy {target : String} {i : Nat} {w : AuthoredWorker ms v m d p} (f : FileWorker text path w)
     (at_ : f.lexical.raw.body[i]? = some ln) (words : (statement ln.words).2 = op :: target :: args)
     (perm : op.startsWith "call.permit[") :
-    ∃ row dst, Diagnostics.Captured.Row ln row ∧ (¬Schemas.marked '%' dst → Nonempty (PolicySite w i row op dst args)) := by
+    ∃ row dst, Diagnostics.Captured.Row ln row ∧ Nonempty (PolicySite w i row op dst args) := by
   obtain ⟨row,to_,hit,same,shape⟩ := f.target at_ (.inr ((Text.startsWith_iff ..).mp perm)) words
   exact ⟨row,to_,same,w.policy hit shape perm⟩
 

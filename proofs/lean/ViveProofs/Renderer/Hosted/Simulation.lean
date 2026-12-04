@@ -10,14 +10,14 @@ open Vive.Core Reference
 open Vive.C.Scalar.Foreign (Dispatch Host Trace)
 
 structure Simulation (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
-    (move : Dispatch α) (host : Host σ) (rel : Machine.Next → α → Prop) : Prop where
+    (move : Dispatch α A R) (host : Host σ A R) (rel : Machine.Next → α → Prop) : Prop where
   step : ∀ {f ks m t st}, rel (.next f ks m) t → ∃ op, move t = some op ∧
     Matched (Provider.Step p policy oracle f ks m st) (Vive.C.Scalar.Foreign.Step host op st) rel
   stop : ∀ {r m t}, rel (.stop r m) t → move t = none
 
 namespace Simulation
 variable {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ}
-  {move : Dispatch α} {host : Host σ} {rel : Machine.Next → α → Prop}
+  {move : Dispatch α A R} {host : Host σ A R} {rel : Machine.Next → α → Prop}
 
 def From (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (s : Machine.Next)
     (st : σ) (r : Machine.Stop) (m : Memory) (last : σ) :=

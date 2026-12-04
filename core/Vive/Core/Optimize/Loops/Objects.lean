@@ -57,9 +57,12 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
   let back ← followJumps? p step.yes
   guard (step.slot == i && step.delta == 1 && back == head)
   let slots := p.decl.slots
+  -- The preheader evaluates the descriptors even on a zero-trip entry.
+  guard (p.occupiedAt head dst)
   let .view true elem := (← slots[dst]?).ty | none
   match src.input with
   | .copy source =>
+    guard (p.occupiedAt head source)
     let ty := (← slots[source]?).ty
     guard (ty == .slice elem || ty == .view false elem || ty == .view true elem)
   | .fill item => guard (item != i && p.occupiedAt head item && (← slots[item]?).ty == elem)

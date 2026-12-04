@@ -38,7 +38,7 @@ theorem closed_supply (p : Checked) (source : Memory) : Supplies p source (@Prov
   unfold Supplies
   intros; contradiction
 
-private theorem operand_step (stores : Stores r p source m) (typed : WellTyped p root n)
+theorem Stores.step (stores : Stores r p source m) (typed : WellTyped p root n)
     (dispatch : Dispatch p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (h : Active p root n policy q input pc s) (fetch : q.code[pc]? = some (.step op y z))
     (ran : runOp policy s m op = .ok out) :
@@ -61,7 +61,7 @@ theorem world_rules (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (supplied : Supplies p source oracle) :
     (world p root n policy source).Rules p policy oracle where
   jump h site := Active.jump h typed dispatch site
-  op h site valid ran := operand_step valid typed dispatch forms tags h site ran
+  op h site valid ran := Stores.step valid typed dispatch forms tags h site ran
   preflight h site no := Active.preflight h typed dispatch site no
   call h site prep found ordinary stores := by
     obtain ⟨entry, ret⟩ := Active.call h typed dispatch concrete site prep found ordinary

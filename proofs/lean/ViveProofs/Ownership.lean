@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Marked.Graph
 import Vive.Compiler.Correspondence.Marked.Body.Sites
 import ViveProofs.Ownership.Operations
 import ViveProofs.Ownership.Lexical
-import ViveProofs.Ownership.Results.Deployment
+import ViveProofs.Ownership.Results.HostInputs
 
 /-!
 # Source ownership and settlement, S-OWNER-001 through S-OWNER-016

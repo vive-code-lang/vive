@@ -15,7 +15,7 @@ def Bound (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (p : 
     slot c outer p.depth p.slot = some (.inline p.captured)
 
 def Placed (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (i : Nat) (p : Loan) :=
-  (∃ t, ctx.kind i = .reference t) ∧ Bound ctx c outer pins p
+  (ctx.kind i).points ∧ Bound ctx c outer pins p
 
 def Signal (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (idx : Option Nat) :=
   ∀ i, idx = some i → ∀ p, c[i]?.join = some (.loan p) → Placed ctx c outer pins i p
@@ -73,7 +73,7 @@ theorem Frozen.update (h : Frozen ctx c outer pins) (change : Change c modified 
       exact ⟨decl,old.retain extends_ held⟩
 
 def origin : Core.Op → Option Nat
-  | .borrow _ src _ | .borrowCell _ src _ => some src
+  | .borrow _ src _ | .borrowCell _ src _ | .openSlice _ src .. => some src
   | _ => none
 
 def after (pins : List Nat) (op : Core.Op) (ok : Bool) :=

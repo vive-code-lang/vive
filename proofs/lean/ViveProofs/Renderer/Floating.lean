@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Ambient.Half.Feature
+import ViveProofs.Renderer.Floating.Ambient.Half.Profiled
 import ViveProofs.Renderer.Floating.Adoption
 import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Conversion.Signed
@@ -35,6 +35,12 @@ through `ieee.h` and `ieee_half.h` inspects the active feature,
 pragmas, size assertion, and representation-copy macros.
 `Ambient.Half.denied` characterizes a refusal by the capability
 and widening domain, with the caller store and host state preserved.
+`Ambient.Half.profiled_iff` supplies a mathematical cast model for
+an inspected feature profile. It covers all four rounding modes,
+strict and driver mode selection, optional binary32 input flushing,
+exact widening, quiet NaN payloads, and saturation or infinity on
+overflow. Each completed cast updates the five sticky flags, and
+`ordinary` characterizes the absence of an enabled trap.
 
 `Ambient.profiled_iff` applies the four-mode mathematical provider
 profile to the parsed C call. It specifies the exact arithmetic

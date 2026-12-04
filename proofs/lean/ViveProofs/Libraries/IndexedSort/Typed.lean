@@ -22,6 +22,12 @@ structure Typed (files : Vive.Source.Files) (root : String) (mode : Form) where
   layout : ObjectShape.ofType program.graph.records ty = .ok shape
   projection : Keys.Declared program.graph.records ty shape key
 
+def inspect (p : Checked) (q : CheckedProc) (shape : ObjectShape) (key : Key) : Result (Sorter p q shape key.order) := do
+  let some g := kernel? p q | throw "sort: unsupported ordering algorithm"
+  let some workers := workers? g shape | throw "sort: unsupported element access"
+  let some cmp := Keys.inspect p workers.reference.proc key shape | throw "sort: unsupported comparison"
+  return ⟨g,workers,cmp.down.comparator⟩
+
 def certify (files : Vive.Source.Files) (root : String) (mode : Form := .borrowed) : Result (Typed files root mode) := do
   let s ← caller files root mode
   match signature : type? s.callee.proc with
@@ -31,10 +37,7 @@ def certify (files : Vive.Source.Files) (root : String) (mode : Form := .borrowe
     | .ok shape =>
       let some k := Keys.readKey s.graph.records shape ty | throw s!"sort: unsupported key type '{ty.spelling}'"
       let body ← s.body mode shape
-      let some g := kernel? s.graph s.callee.proc | throw "sort: unsupported ordering algorithm"
-      let some workers := workers? g shape | throw "sort: unsupported element access"
-      let some cmp := Keys.inspect s.graph workers.reference.proc k.val shape | throw "sort: unsupported comparison"
-      let sorter : Sorter s.graph s.callee.proc shape k.val.order := ⟨g,workers,cmp.down.comparator⟩
+      let sorter ← inspect s.graph s.callee.proc shape k.val
       return ⟨ty,shape,k.val,⟨s,body.down,sorter⟩,signature,layout,k.property⟩
   | _ => throw "sort: expected a mutable typed view"
 

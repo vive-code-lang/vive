@@ -42,10 +42,6 @@ private def statement (ctx : Context) (ts : Tokens) : Option (Block × Tokens) :
   if let some names := ctx.visible then guard (bound names b)
   return (b,tail)
 
-private def loopHeader? : Tokens → Option Tokens
-  | .name "for" :: .symbol "(" :: .symbol ";" :: .symbol ";" :: .symbol ")" :: .symbol "{" :: ts => some ts
-  | _ => none
-
 private structure Initial where
   locals : List Variable
   values : List Action
@@ -92,10 +88,14 @@ private def afterNull : Tokens → Tokens
   | .symbol ";" :: ts => ts
   | ts => ts
 
+def loopHeader? (tokens : Tokens) : Option Tokens := match afterNull tokens with
+  | .name "for" :: .symbol "(" :: .symbol ";" :: .symbol ";" :: .symbol ")" :: .symbol "{" :: ts => some ts
+  | _ => none
+
 private def point (ctx : Context) (enclosing : List Context) (label : String) (ts : Tokens) : Option Point := do
   if ctx.visible.isSome then
     if let [name,_] := label.splitOn "_motion_" then guard (ctx.region == some name)
-  if let some tail := loopHeader? (afterNull ts) then
+  if let some tail := loopHeader? ts then
     let ctx' := {ctx with continueAt := some label, region := none}
     let (b,rs) ← statement ctx' tail
     return ⟨b,rs,ctx',ctx :: enclosing,[]⟩

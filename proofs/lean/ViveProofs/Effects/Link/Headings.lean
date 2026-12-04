@@ -29,7 +29,7 @@ theorem path_clean (path : ViveProofs.Parser.Path s n t) (names : PlainNames s) 
 
 private theorem retained (r : Retained pos s f t) : Mask (mask f.effects) := by rw [r.2]; exact .inl rfl
 
-private theorem callable (h : Call forms pub pos role s f t) : Mask (mask f.effects) := by
+theorem call_mask (h : Call forms pub pos role s f t) : Mask (mask f.effects) := by
   cases h with
   | redirect _ route =>
     cases route with
@@ -60,7 +60,7 @@ theorem item_heading (read : Item completeBodies path role s d t) (names : Plain
   | projection _ read => cases read; cases val
   | callable _ key tail =>
     cases DeclValue.function.inj val
-    exact ⟨Symbols.simple (plain _ key),callable tail⟩
+    exact ⟨Symbols.simple (plain _ key),call_mask tail⟩
   | implementation _ read => cases read; cases val
   | frame _ read =>
     cases read with

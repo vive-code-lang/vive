@@ -72,31 +72,6 @@ theorem Translation.replay (t : Translation files root configure) : certify file
     simp only [witness_ok loaded,bind,Except.bind,pure,s.replay]
     rfl
 
-private theorem alignment_names (h : Alignment.certify left right root = .ok cert) :
-    cert.names = left.procs.map (·.decl.name) := by
-  unfold Alignment.certify at h
-  dsimp only at h
-  split at h
-  · obtain ⟨lookup, _, proof⟩ := Result.bind_ok h
-    cases proof
-    rfl
-  · contradiction
-
-private theorem selection_names {s : Selection.Validation src linked graph named root}
-    (done : Selection.validate src linked graph named root = .ok s) :
-    s.forward.names = s.meaning.procs.map (·.decl.name) ∧ s.backward.names = graph.procs.map (·.decl.name) := by
-  unfold Selection.validate at done
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  obtain ⟨_,_,done⟩ := Result.bind_ok done
-  split at done <;> try contradiction
-  obtain ⟨_,_,done⟩ := Result.bind_ok done
-  obtain ⟨_,_,done⟩ := Result.bind_ok done
-  obtain ⟨_,left,done⟩ := Result.bind_ok done
-  obtain ⟨_,right,done⟩ := Result.bind_ok done
-  cases done
-  exact ⟨alignment_names left,alignment_names right⟩
-
 private theorem whole_names {selection : Selection.Validation src input graph named root}
     {whole : Whole.Certificate catalog selection} (h : Whole.certify catalog selection = .ok whole) :
     whole.forward.names = whole.meaning.procs.map (·.decl.name) ∧
@@ -106,7 +81,7 @@ private theorem whole_names {selection : Selection.Validation src input graph na
   obtain ⟨forward, left, rest⟩ := Result.bind_ok rest
   obtain ⟨backward, right, made⟩ := Result.bind_ok rest
   cases made
-  exact ⟨alignment_names left, alignment_names right⟩
+  exact ⟨Alignment.certify_names left, Alignment.certify_names right⟩
 
 private theorem in_table {graph : Checked} (found : graph.findProc? name = some q) :
     name ∈ graph.procs.map (·.decl.name) := by
@@ -138,11 +113,11 @@ theorem specializeRoots : input.specializeRoots [root] = .ok (t.graph, t.named) 
 /-- Membership in both alignments of the reconstructed Core specialization. -/
 theorem selection_covered (found : t.graph.findProc? name = some q) :
     name ∈ t.selection.forward.names ∧ name ∈ t.selection.backward.names :=
-  membership _ _ (selection_names t.validated) found
+  membership _ _ (Selection.validate_names t.validated) found
 
 theorem reconstructed_covered (found : t.selection.meaning.findProc? name = some q) :
     name ∈ t.selection.forward.names := by
-  rw [(selection_names t.validated).1]
+  rw [(Selection.validate_names t.validated).1]
   exact in_table found
 
 /-- Both alignments cover every named procedure selected by the compiler. -/

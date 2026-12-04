@@ -31,7 +31,7 @@ def Writes.env (mode : Writes) (e : Env) (slots : Slots) := match mode with
 
 theorem Writes.policy (mode : Writes) (e : Env) : (mode.env e out).policy = e.policy := by cases mode <;> rfl
 
-private theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (SlotTransfer.actuals s xs) out) :
+theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (SlotTransfer.actuals s xs) out) :
     restoreArgs (moveArgs s xs) xs out = s := by
   change SlotTransfer.restored s xs out = s
   apply Array.ext (by simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size])

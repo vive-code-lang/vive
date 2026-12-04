@@ -62,6 +62,7 @@ inductive Stage where
   | shiftRight (mask : Nat)
   | quotient
   | remainder (zeroOnNegOne : Bool)
+  | convert
 
 inductive Precheck where
   | none
@@ -77,10 +78,18 @@ structure CheckedPlan where
   precheck : Precheck
   compute : Stage
 
+/-- A conversion checks the source value unchanged against the result domain. -/
+def CheckedPlan.checksSource (p : CheckedPlan) : Bool :=
+  (p.compute matches .convert) && p.src.bits <= p.dst.rep.bits
+
+/-- Only tighter bounds need a test. An empty intersection rejects every input. -/
+def CheckedPlan.sourceDomain (p : CheckedPlan) : IntDomain :=
+  ⟨p.src, max p.src.lower p.dst.lo, min p.src.upper p.dst.hi⟩
+
 def checkedPlan? (op : IntOp) : Option CheckedPlan :=
   let plan := fun guard stage => some (CheckedPlan.mk op.src op.dst guard stage)
   match op.fn with
-  | .cast => plan .none (.overflow .add .left .zero)
+  | .cast => plan .none .convert
   | .neg => plan .none (.overflow .sub .zero .left)
   | .add => plan .none (.overflow .add .left .right)
   | .sub => plan .none (.overflow .sub .left .right)
@@ -104,6 +113,7 @@ def reject (refused : C.Statement) (test : String) : C.Statement :=
 def Stage.render (s : Stage) (a b : String) (refused : C.Statement) : C.Statement :=
   let store := fun (expr : String) => C.Statement.text ("value = " ++ expr ++ "; ")
   match s with
+  | .convert => reject refused s!"__builtin_add_overflow({a}, 0, &value)"
   | .overflow fn lhs rhs => reject refused s!"__builtin_{fn.name}_overflow({lhs.render a b}, {rhs.render a b}, &value)"
   | .shiftRight mask => store (Integer.shiftRight mask a b)
   | .quotient => store (Integer.quotient a b)
@@ -124,9 +134,11 @@ def Precheck.render (g : Precheck) (a b : String) (refused compute : C.Statement
 def CheckedPlan.render (p : CheckedPlan) (x y dst : String) (refused : C.Statement) : C.Statement :=
   let a := cast p.src x
   let b := cast p.src y
-  let compute := p.compute.render a b refused
-  let guarded := p.precheck.render a b refused compute
-  "{ " ++ p.dst.rep.ctype ++ " value; " ++ guarded ++
-    C.Statement.join "" ((invalid p.dst "value").map (reject refused)) ++ dst ++ " = value; }"
+  let tests := fun d value => C.Statement.join "" ((invalid d value).map (reject refused))
+  let checked := if p.checksSource then
+      tests p.sourceDomain a ++ C.Statement.text ("value = " ++ a ++ "; ")
+    else
+      p.precheck.render a b refused (p.compute.render a b refused) ++ tests p.dst "value"
+  "{ " ++ p.dst.rep.ctype ++ " value; " ++ checked ++ dst ++ " = value; }"
 
 end Vive.Core.Native.Integer

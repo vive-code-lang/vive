@@ -1,0 +1,123 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Types.Rendering.Arguments
+import ViveProofs.CoreSyntax.Types.Resolve
+import ViveProofs.Wire.Decimal
+
+/-! Canonical type labels are complete lexical tokens. Array counts
+    and bounded integer endpoints use canonical decimal numerals. -/
+namespace ViveProofs.CoreSyntax.Types.Rendering
+open Vive.Core
+
+structure Printed (scope : TypeScope) (t : Ty) : Prop where
+  token : Token t.spelling
+  means : Denotes scope [] t.spelling t
+
+theorem Printed.read (h : Printed scope t) : scope.resolve [] t.spelling = .ok t := (resolve_iff _).mpr h.means
+
+theorem Printed.unique (h : Printed scope t) (k : Printed scope u) (same : t.spelling = u.spelling) : t = u :=
+  Except.ok.inj (h.read.symm.trans (same ▸ k.read))
+
+def Scope (s : TypeScope) := match s with
+  | ⟨aliases,_,hosts⟩ => aliases = ∅ ∧ ∀ r : IntRep, ¬hosts.contains r.spelling
+
+theorem Scope.default : Scope {} := by simp [Scope]
+
+private theorem numeric (h : Text.Digit c) : Literal c := by
+  unfold Literal
+  refine ⟨?_,?_,?_,?_⟩
+  · apply Bool.eq_false_iff.mpr
+    intro bad
+    simp only [Char.isWhitespace,Bool.or_eq_true,decide_eq_true_eq] at bad
+    rcases bad with (((rfl|rfl)|rfl)|rfl) <;> unfold Text.Digit at h <;> contradiction
+  all_goals rintro rfl; unfold Text.Digit at h; contradiction
+
+theorem Token.natural (h : Text.Natural n v) : Token n :=
+  .literal h.present fun c m => numeric (h.digits c m)
+
+theorem Token.signed (h : Text.Signed n v) : Token n := by
+  cases h with
+  | plain m => exact .natural m
+  | minus digits =>
+    apply Token.literal
+    · change (_ :: _) ≠ []; simp
+    intro c m
+    rcases List.mem_cons.mp m with rfl|hit
+    · unfold Literal; decide
+    · exact numeric (digits.digits c hit)
+
+private theorem nat (n : Nat) : Text.Natural (toString n) n :=
+  (Text.toNat_iff _).mp (Wire.Numeral.rendered n).parse
+
+private theorem int (n : Int) : Text.Signed (toString n) n := by
+  cases n with
+  | ofNat v => exact .plain (nat v)
+  | negSucc v => exact .minus (nat (v+1))
+
+private instance named (s : String) : Decidable (Header.Name s) := by
+  unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+  split <;> infer_instance
+
+private theorem arrayName : Header.Name "array" := by decide
+private theorem rangeName : Header.Name "range" := by decide
+private theorem repName (r : IntRep) : Header.Name r.spelling := by
+  rcases r with ⟨s,w⟩
+  cases s <;> cases w <;> decide
+
+theorem Printed.array (h : Printed scope elem) (positive : n > 0) : Printed scope (.array n elem) := by
+  have number := nat n
+  let args := [elem.spelling,toString n]
+  have shape : (Ty.array n elem).spelling = applied "array" args := by
+    rw [Ty.spelling,Ty.spell]
+    simp [applied,args,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
+  have parts_ : ∀ a ∈ args, Token a := by simpa [args] using And.intro h.token (Token.natural number)
+  constructor <;> rw [shape]
+  · exact Token.applied (.name arrayName) parts_
+  obtain ⟨_,form,sem⟩ := h.means
+  exact ⟨_,.array (application arrayName parts_) number positive form,.array sem⟩
+
+private theorem full_label (r : IntRep) : (Ty.ofIntDomain (.full r)).spelling = r.spelling := by
+  simp only [Ty.ofIntDomain]
+  split
+  · rename_i h
+    have rep := congrArg IntDomain.rep (eq_of_beq h)
+    change r = _ at rep
+    rw [rep,Ty.spelling,Ty.spell]; rfl
+  · simp [Ty.spelling,Ty.spell,IntDomain.spelling,IntDomain.unrestricted,IntDomain.full]
+
+private theorem full_lookup (r : IntRep) : TypeExpr.builtinAtom r.spelling = some (Ty.ofIntDomain (.full r)) := by
+  rcases r with ⟨s,w⟩
+  cases s <;> cases w <;> decide
+
+private theorem full (scope : TypeScope) (ok : Scope scope) (r : IntRep) : Printed scope (.ofIntDomain (.full r)) := by
+  constructor <;> rw [full_label]
+  · exact Token.name (repName r)
+  refine ⟨_,simple (repName r) ?_,.app .nil ?_⟩
+  · rcases r with ⟨s,w⟩
+    cases s <;> cases w <;> decide
+  rcases scope with ⟨aliases,rs,hosts⟩
+  have no := ok.2 r
+  simp only [TypeScope.resolveApp,List.map_nil,List.lookup_nil,no,full_lookup]
+  rfl
+
+private theorem bounded (d : IntDomain) (h : ¬ d.unrestricted) :
+    (Ty.ofIntDomain d).spelling = applied "range" [toString d.lo,toString d.hi,d.rep.spelling] := by
+  have byte : d ≠ .octet := by rintro rfl; exact h (by decide)
+  rw [Ty.ofIntDomain,if_neg (mt eq_of_beq byte),Ty.spelling,Ty.spell]
+  change d.spelling = _
+  rw [IntDomain.spelling,if_neg h]
+  simp [applied,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
+
+theorem Printed.integer (ok : Scope scope) (valid : Arithmetic.Representable d) : Printed scope (.ofIntDomain d) := by
+  by_cases wide : d.unrestricted
+  · rw [show d = .full d.rep from eq_of_beq wide]
+    exact full scope ok d.rep
+  have l := int d.lo
+  have r := int d.hi
+  have name := repName d.rep
+  let args := [toString d.lo,toString d.hi,d.rep.spelling]
+  have each : ∀ a ∈ args, Token a := by simp [args,Token.signed l,Token.signed r, Token.name name]
+  constructor <;> rw [bounded d wide]
+  · exact Token.applied (.name rangeName) each
+  exact ⟨_,.range (application rangeName each) ⟨l,r,valid,rfl⟩,.integer⟩
+
+end ViveProofs.CoreSyntax.Types.Rendering

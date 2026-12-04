@@ -60,6 +60,10 @@ theorem inputs_at (selected : p.findProc? r.name = some q) (call : f.request pc 
   obtain ⟨name, types, reads, ready⟩ := application_at selected call before
   exact ready.arguments types name reads SlotTransfer.prepare
 
+theorem returnedBounds (fetch : f.request pc = some r) (here : Here f pc s store) :
+    WordNarrow.Frame f.proc (restored s r.args out) :=
+  here.narrow.call (Native.FloatingC.Flow.request_spec fetch).1 fun _ away => outside away
+
 theorem resumed_at {ok : Bool} (selected : p.findProc? r.name = some q) (call : f.request pc = some r) (before : Here f pc s store)
     (promised : q.decl.fixedExit q.code → ok)
     (returned : Typed.Parameters p.records q.decl (q.decl.liveOnExit ok) out) :

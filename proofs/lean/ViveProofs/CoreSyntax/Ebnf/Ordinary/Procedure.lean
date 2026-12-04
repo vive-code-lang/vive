@@ -32,17 +32,22 @@ private theorem printed (ok : ∀ n, mark = some n → Name n) : Written g (.opt
   | none => exact Written.absent
   | some n => exact (Written.packed ((Packed.name (ok n rfl)).seq (Packed.lit ":"))).present
 
-theorem Syntax.row (s : Syntax g) (src : BodyRow g ws) : Written g (ref "line") (ws ++ ["\n"]) := by
+theorem labeled (valid : ∀ n, (statement ws).1 = some n → Name n)
+    (body_ : (statement ws).2 = [] ∨ Written g t (statement ws).2) :
+    Written g (.seq (.optional label) (.seq (.optional t) (.token "NL"))) (ws ++ ["\n"]) := by
   cases h : statement ws with
   | mk mark body =>
-    rw [BodyRow,h] at src
-    have name_ := printed (g := g) src.1
-    have command : Written g (.optional (ref "instruction")) body := by
-      rcases src.2 with rfl | ok
+    rw [h] at valid body_
+    have name_ := printed (g := g) valid
+    have command : Written g (.optional t) body := by
+      rcases body_ with rfl | ok
       · exact .absent
       · exact ok.present
     rw [full (Body.statement_iff.mp h),List.append_assoc]
-    exact .ref s.rules.line (name_.seq (command.seq Written.nl))
+    exact name_.seq (command.seq Written.nl)
+
+theorem Syntax.row (s : Syntax g) (src : BodyRow g ws) : Written g (ref "line") (ws ++ ["\n"]) :=
+  .ref s.rules.line (labeled src.1 src.2)
 
 theorem Syntax.body (s : Syntax g) (lines : ∀ ws ∈ rows, BodyRow g ws) : Written g block (FrameRules.block rows) := by
   have all : ∀ ws ∈ rows.map FrameRules.printed, Written g (ref "line") ws := by

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Rendered.Objects
+import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
@@ -8,6 +10,33 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
+
+run_cmd
+  let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
+  let root := "copy_pairs"
+  let r : Request := {symbol := "vive_entry"}
+  let graph ← IO.ofExcept (Objects.specialize r input root)
+  let worker ← IO.ofExcept (r.prepare graph root)
+  let raw ← IO.ofExcept (r.emit input root)
+  let accepts := fun unit => (Objects.inspectProfiles worker.lowering root unit).isOk
+  unless accepts raw.unit do throwError "uncertified pair store"
+  for fast in [false,true] do
+    let definitions := raw.unit.definitions.map fun text =>
+      let bad := text.replace "sizeof(vv_obj_Pair) + 4" "sizeof(vv_obj_Pair) + 0"
+      if bad == text then text else
+        "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n" ++
+          (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
+    if accepts {raw.unit with definitions} then
+      throwError "accepted a shifted pair store in one optimization profile"
+  let name := "copy_span"
+  let graph ← IO.ofExcept (Objects.specialize r input name)
+  let worker ← IO.ofExcept (r.prepare graph name)
+  let raw ← IO.ofExcept (r.emit input name)
+  let readCopy := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+  let _ ← IO.ofExcept (readCopy (.ok raw))
+  let definitions := raw.unit.definitions.map (·.replace ", UINT64_C(4))) {" ", UINT64_C(8))) {")
+  let wrong := {raw with unit := {raw.unit with definitions}}
+  if (readCopy (.ok wrong)).isOk then throwError "accepted a copy at twice the element width"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
@@ -32,6 +61,11 @@ run_cmd
 
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
+    unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
+  let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
+  if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
+  if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
@@ -113,6 +147,17 @@ run_cmd
     throwError "accepted a range version with a different loop limit"
 
   -- A four-range cached preflight, two of them read-only.
+  -- remap_plane consumes a remainder after the unused quotient local.
+  -- Substituting the quotient must break the source correspondence.
+  let plane ← Vive.Compiler.load "../../core/spec/examples/storage-byte-map-context.vive"
+  let mapped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) plane "remap_plane")
+  let swapped := mapped.product.unit.definitions.map (·.replace " = n % d;" " = n / d;")
+  let bad := {mapped.product.unit with definitions := swapped}
+  if (Native.ViewC.Group.readGroup mapped.graph "remap_plane" mapped.header.wrapper.target bad).isOk then
+    throwError "accepted a quotient in place of the required remainder"
+  let decimal ← Vive.Compiler.load "../../core/std/ascii.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) decimal "ascii_write_decimal")
+
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
 
@@ -185,6 +230,38 @@ run_cmd
   let swapped := {cmp.code.product.unit with definitions := reversed}
   if (Native.ViewC.Group.readGroup cmp.code.graph "compare" cmp.wrapper.target swapped).isOk then
     throwError "accepted reversed operands in the byte comparison tail"
+
+  -- Continue returns to the lexical header of the current row's
+  -- traversal. The two loops operate on the same byte allocation.
+  let affine ← Vive.Compiler.load "../../core/tests/integration/loop_affine/kernels.vive"
+  let loop ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) affine "row_pair" (profile:=some false))
+  let early := loop.product.unit.definitions.map (·.replace "continue;" "return true;")
+  let exit := {loop.product.unit with definitions := early}
+  if (Native.ViewC.Group.readGroup loop.graph "row_pair" loop.header.wrapper.target exit).isOk then
+    throwError "accepted a premature return at a loop continuation"
+
+  -- The selected bit goes to the byte allocation and then moves
+  -- into the output slot. Changing that bit affects both results.
+  let classify ← IO.ofExcept (Vive.Compiler.fromSource "proc classify in dst:mutbytes result?:word ok = result err =
+  locals tag:word octet:word
+  bytes.load octet dst 0 ?
+  lt octet 128 -> low high
+low:
+  set tag 7
+  jump finish
+high:
+  set tag 135
+finish:
+  bytes.store dst 0 tag ?
+  move tag result
+  return ok
+end")
+  for mode in [false,true] do
+    let e ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) classify "classify")
+    let masks := e.product.unit.definitions.map (·.replace "& UINT64_C(128)" "& UINT64_C(64)")
+    let changed := {e.product.unit with definitions := masks}
+    if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
+      throwError "accepted the wrong bit in the byte classification"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
@@ -293,6 +370,33 @@ run_cmd
   let m := #[ByteArray.mk #[0xff],ByteArray.mk (Array.replicate 8 5)]
   let host : Vive.C.Scalar.Foreign.Service (List UInt64) := fun _ args sent =>
     (⟨sent.isEmpty,#[]⟩,sent ++ [(args[1]?).join.getD 9])
-  let (.returned (.flag false) out,[0,2]) := ViveProofs.Renderer.Views.Providers.run prod host h m [] 500
+  let (.returned (.flag false) out,[0,2]) := ViveProofs.Renderer.Views.Providers.run .words prod host h m [] 500
     | throwError "different UTF-8 meter result or service history"
   unless out[1]!.data == m[1]!.data do throwError "refusing meter published a result"
+
+open Vive.C.Views (Descriptor) in
+run_cmd
+  -- The service edits the borrowed byte before refusing. The caller
+  -- handles that refusal by loading the updated byte as its result.
+  let name := "observed"
+  let input ← Vive.Compiler.load "../../core/bench/foreign/writable-view/writes.vive"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let req := request false
+  let prod := (← IO.ofExcept (Authority.inspect req input p name)).product
+  let lower := (← IO.ofExcept (req.prepare p name)).lowering
+  let read := fun raw => Vive.Compiler.Rendered.Views.Providers.read req p lower.graph name (.ok raw)
+    (Vive.Compiler.Optimization.choices lower) .borrowed
+  let _ ← IO.ofExcept (read prod)
+  let decls := prod.unit.declarations.map (·.replace "ff_fill(uint8_t *" "ff_fill(const uint8_t *")
+  if (read {prod with unit := {prod.unit with declarations := decls}}).isOk then
+    throwError "accepted an immutable prototype for a mutable provider"
+  let src : Descriptor := ⟨some ⟨0,0⟩,1⟩
+  let h : ABI.Caller := ⟨fun i => 16 + i.toUInt64 * 16,[.view src,.word 3],fun _ => some ⟨1,0⟩,false⟩
+  let expected := ByteArray.mk #[17]
+  let m := #[ByteArray.mk #[5],ByteArray.mk (Array.replicate 8 0)]
+  let host : Vive.C.Views.Foreign.Service Bool := fun sym sent _ =>
+    (⟨⟨false,#[]⟩,sent.heap.set! 0 expected⟩,sym == "ff_fill" && sent.args == #[some (.view src),some (.word 3),none])
+  let (.returned (.flag true) out,true) := ViveProofs.Renderer.Views.Providers.run .borrowed prod host h m false 20
+    | throwError "lost the foreign refusal or its borrowed arguments"
+  unless out[0]!.data == expected.data && out[1]!.data == #[17,0,0,0,0,0,0,0] do
+    throwError "missed a host edit visible on refusal"

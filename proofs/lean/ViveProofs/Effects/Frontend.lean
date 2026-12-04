@@ -9,16 +9,25 @@ open Vive.Surface
 
 open Vive.Core.Result (bind_ok)
 
+def providerView (p : Option Provider.Catalog) (o : Frontend.Options) :=
+  p.map fun c => {c with access := Provider.Access.ofJson o.providerOptions}
+
+structure Invoked (graph : ModuleGraph) (p : Option Provider.Catalog) (o : Frontend.Options) (f : Frontend) : Prop where
+  graph_ : f.graph = graph
+  provider : f.provider = providerView p o
+  run : ∃ flag single, Pipeline.checkUnits f.linked.units {contextualPositions := flag} (providerView p o) f.linked.publicDeclarations
+    {} single o.refusalEvidence = .ok f.toPipeline
+
 abbrev Expanded (g : ModuleGraph) (provider : Option Provider.Catalog) (options : Frontend.Options) (xs : Array UnitSource) :=
-  Visibility.Expansion g xs (provider.map fun c => {c with access := Provider.Access.ofJson options.providerOptions})
+  Visibility.Expansion g xs (providerView provider options)
     (Operations.Options.ofWire options.features options.providerOptions)
 
-theorem prepared_link (ok : Frontend.admit graph provider options = .ok front)
+theorem invoked_link (ok : Frontend.admit graph provider options = .ok front)
     (ordinary : front.operations = none) :
     ∃ expanded linked, Expanded graph provider options expanded ∧
       linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
       front.linked.publicNames = linked.publicNames ∧ front.linked.publicDeclarations = linked.publicDeclarations ∧ front.linked.units = linked.units ∧
-      Admits linked.units {} linked.publicDeclarations front.checked := by
+      Invoked graph provider options front := by
   unfold Frontend.admit at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
@@ -49,7 +58,28 @@ theorem prepared_link (ok : Frontend.admit graph provider options = .ok front)
     split at ok <;>
       obtain ⟨_,_,ok⟩ := bind_ok ok <;>
       cases Except.ok.inj ok <;>
-      exact ⟨expanded,linked,expand,by simpa using found,same.1,same.2.1,same.2.2,pipeline checked⟩
+      refine ⟨expanded,linked,expand,by simpa using found,same.1,same.2.1,same.2.2,rfl,rfl,?_⟩
+    all_goals
+      change ∃ flag single, Pipeline.checkUnits result.units {contextualPositions := flag} (providerView provider options) result.publicDeclarations
+        {} single options.refusalEvidence = .ok p
+      rw [same.2.2,same.2.1]
+      exact ⟨_,single,checked⟩
+
+theorem invocation (ok : Frontend.admit graph provider options = .ok front) (ordinary : front.operations = none) :
+    Invoked graph provider options front := by
+  obtain ⟨_,_,_,_,_,_,_,run⟩ := invoked_link ok ordinary
+  exact run
+
+theorem prepared_link (ok : Frontend.admit graph provider options = .ok front)
+    (ordinary : front.operations = none) :
+    ∃ expanded linked, Expanded graph provider options expanded ∧
+      linkGraph {graph with modules := expanded} provider.isSome = .ok linked ∧
+      front.linked.publicNames = linked.publicNames ∧ front.linked.publicDeclarations = linked.publicDeclarations ∧ front.linked.units = linked.units ∧
+      Admits linked.units {} linked.publicDeclarations front.checked := by
+  obtain ⟨expanded,linked,read,run,names,exports,units,inv⟩ := invoked_link ok ordinary
+  obtain ⟨_,_,check_⟩ := inv.run
+  rw [exports,units] at check_
+  exact ⟨expanded,linked,read,run,names,exports,units,pipeline check_⟩
 
 theorem prepared_units (ok : Frontend.admit graph provider options = .ok front)
     (ordinary : front.operations = none) :

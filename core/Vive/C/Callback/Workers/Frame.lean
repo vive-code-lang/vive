@@ -41,9 +41,9 @@ structure Algebra (W V : Type) where
   length : V → W
   plus : W → W → W
   times : W → W → W
-  test : W → W → Option Bool
+  test : Predicate → W → W → Option Bool
 
-def concrete : Algebra UInt64 Views.Descriptor := ⟨id,Views.Descriptor.len,(·+·),(·*·),fun x y => some (decide (x≤y))⟩
+def concrete : Algebra UInt64 Views.Descriptor := ⟨id,Views.Descriptor.len,(·+·),(·*·),fun p x y => some (p.holds x y)⟩
 
 def Term.eval (a : Algebra W V) (s : Store W V) : Term → Option W
   | .word n => some (a.word n)
@@ -52,8 +52,8 @@ def Term.eval (a : Algebra W V) (s : Store W V) : Term → Option W
   | .plus x y => do return a.plus (←x.eval a s) (←y.eval a s)
   | .times x y => do return a.times (←x.eval a s) (←y.eval a s)
 
-def branch (a : Algebra W V) (s : Store W V) (x y : Term) := do
-  a.test (←x.eval a s) (←y.eval a s)
+def branch (a : Algebra W V) (s : Store W V) (p : Predicate) (x y : Term) := do
+  a.test p (←x.eval a s) (←y.eval a s)
 
 def assign (a : Algebra W V) (s : Store W V) : List Assignment → Option (Store W V)
   | [] => some s

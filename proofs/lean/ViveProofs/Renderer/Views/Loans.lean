@@ -23,31 +23,17 @@ private theorem loanBound (h : C.Views.loan? vars p = some i) : i < vars.length 
   | none => simp [get] at ok
   | some v => exact (List.getElem?_eq_some_iff.mp get).1
 
-private theorem survives (slots : List Nat) (state : Storage n m s c) :
-    Storage n m (slots.foldl (fun a i => a.set! i none) s) c := by
+private theorem survives (slots : List Nat) (state : Storage n m s c homes) :
+    Storage n m (slots.foldl (fun a i => a.set! i none) s) c homes := by
   induction slots generalizing s with
   | nil => exact state
   | cons i _ ih => exact ih (state.clear i)
 
-private theorem value (h : Storage n m s c) (seen : liveAt s i = .ok (.reference v)) :
+private theorem value (h : Storage n m s c homes) (seen : liveAt s i = .ok (.reference v)) :
     ∃ x home, v = .word x ∧ c[i]? = some (some (.loan home x)) := by
-  obtain ⟨u,entry,pair⟩ := h.has (Workers.live_cell seen)
+  obtain ⟨u,entry,pair⟩ := h.paired (Workers.live_cell seen) (by intro _; simp)
   cases pair
   exact ⟨_,_,rfl,entry⟩
-
-private theorem read (typed : WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
-    (site : q.code[pc]? = some (.step (.borrow dst src ⟨false,[]⟩) y n)) (ty : (q.decl.slots[src]?).map (·.ty) = some .word) :
-    ∃ x, readArg s (.reg src) = .ok x := by
-  have req := (Typed.local_operands typed here.position.reached site).2
-  have refs := Typed.sources req
-  operand_facts at refs
-  obtain ⟨v,loc,form⟩ := Option.map_eq_some.mp ty
-  have hty : (Typing.env p q.decl notes.plan).ty src = .word := by
-    simp [Typing.Env.ty,Typing.Env.slot,Typing.env,loc,form]
-  apply (here.physical.retire (.borrow dst src ⟨false,[]⟩)).forget.facts (args := #[]) |>.word
-  rw [hty] at refs
-  unfold WordOperand
-  simp [refs,layout,Typed.data_fits]
 
 private theorem refer (ran : runOp policy s m (.scalar dst (.project src ⟨true,[]⟩)) = .ok effect) :
     ∃ v, liveAt s src = .ok (.reference v) ∧ effect = ⟨true,s.set! dst (some v),m⟩ := by
@@ -62,15 +48,15 @@ private theorem refer (ran : runOp policy s m (.scalar dst (.project src ⟨true
   exact ⟨_,live,rfl⟩
 
 theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
-    (site : q.code[pc]? = some (.step op y n)) (state : Storage vars.length m s c)
+    (site : q.code[pc]? = some (.step op y n)) (state : Storage vars.length m s c homes) [Named homes vars]
     (pins : Pinned worker label c) (rule : ViewC.Group.loan q vars y op b) (ran : runOp policy s m op = .ok effect) :
-    Follows b vars m c y n effect := by
+    Follows b vars m c y n effect homes := by
   unfold ViewC.Group.loan at rule
   split at rule
   · rename_i dst src place a l
     obtain ⟨ty,to_,from_,rfl⟩ := rule
-    obtain ⟨x,get⟩ := read typed here site ty
-    have hit := state.word get
+    obtain ⟨x,get⟩ := readWordUse typed here site (role := .address) (by operand_facts at ⊢) rfl ty
+    have hit := state.wideWord from_ get
     obtain ⟨v,live,res⟩ := Result.bind_ok get
     cases v <;> cases res
     simp [runOp,readPlace,readRoot,readFields,live,bind,Except.bind,pure,Except.pure] at ran

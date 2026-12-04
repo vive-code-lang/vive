@@ -453,11 +453,30 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
   modify fun s => {s with lines := s.lines.modify at_ fun l => {l with content := .text dispatch}}
   emit site [done_ ++ ":"]
 
+private inductive StoreForm where
+  | field | indexed | other
+  deriving BEq
+
+/-- A dotted path may name a field, a collection or a byte selector.
+    Other dotted names remain available to calls and primitive operations. -/
+private def dottedStore : Compile StoreForm := do
+  let mut i := 1
+  while (← peekAt i).text == "." do
+    let field ← peekAt (i+1)
+    i := i+2
+    if (← peekAt i).text == "(" && ["u16","u24","u32","u48","u64"].contains field.text then
+      return .indexed
+  match (← peekAt i).text with
+  | "=" => return .field
+  | "[" => return .indexed
+  | _ => return .other
+
 mutual
   private partial def statement : Compile Unit := do
     let t ← peek
     let next := (← peekAt 1).text
     let logical := (← get).logical
+    let form ← if next == "." then dottedStore else pure .other
     if next == ":" then
       let n ← name; expect ":"
       let s ← get
@@ -476,15 +495,15 @@ mutual
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
       assignLocals
-    else if logical.isSome && next == "." && (← peekAt 3).text == "=" then
-      discard take; discard take
-      let field ← name
+    else if logical.isSome && form == .field then
+      let mut target := (← take).text
+      while ← accept "." do target := target ++ "." ++ (← name).text
       expect "="
-      let dst ← resolve (t.text ++ "." ++ field.text)
+      let dst ← resolve target
       expressionInto dst
       expect ";"
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
-    else if next == "[" || (next == "." && (← indexedStore)) then
+    else if next == "[" || form == .indexed then
       store
     else if logical.isSome && ["fail","return"].contains t.text then
       discard take; logicalExit t logical.get!

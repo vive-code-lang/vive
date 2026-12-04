@@ -3,6 +3,7 @@ import ViveProofs.Surface.Rewrite
 import ViveProofs.Inference.Bodies.Blocks.Aliases
 import ViveProofs.Inference.Bodies.Blocks.Body
 import ViveProofs.Inference.Bodies.Checking.Frontend
+import ViveProofs.Inference.Persistence.Written
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples

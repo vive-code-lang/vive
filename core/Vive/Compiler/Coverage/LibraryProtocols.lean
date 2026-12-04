@@ -2,6 +2,8 @@
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Inspect
 import Vive.Core.Reference.Library.Protocols
+import Vive.C.Sync.Cancel.History
+import Vive.C.Sync.Joined.Public
 
 /-! Check source-library protocols in the selected graph. Each
     instance names the body and the bindings to which its claim applies. -/
@@ -26,6 +28,16 @@ private def workerClaim : Client → String
   | .cancelAndJoin => "Both cancellation replies lead to one join of the original handle, which can still supply a read"
   | .readJobs => "The two-job client joins each started handle in start order, including when the second start or first join refuses. Success publishes both corresponding pairs"
 
+private def atomicSupply := [
+  "For the parsed runtime, supply active C definitions accepted by Vive.C.Sync.Atomic.Checked. The modeled primitives execute at a linearized order, with unsigned 64-bit size_t and pointer handles, fresh nonzero allocation or failure, live borrowed handles and representable reference counts"]
+
+private def atomic (op : C.Sync.Atomic.Op) : Details :=
+  let ns := "Vive.C.Sync.Atomic."
+  ⟨[op.symbol],["Public.correct","Checked.refines","Checked.seqCst","Checked.exchange","Checked.final_release"].map (ns ++ ·),
+    ["The source wrapper returns with the status, word slots and state transition of the corresponding parsed atomic C operation. This holds for every admitted input at every sufficiently large instruction budget",
+     "Value accesses use sequential consistency. Each update and strong compare-exchange publishes the previous word. Release frees exactly the last reference"],
+    atomicSupply⟩
+
 private def cancellationClaim : Reference.Library.Cancellation.Operation → String
   | .create => "One atomic creation with initial value zero. Success returns a token with the supplied identity"
   | .clone => "One clone of the token's atomic handle. Both resulting tokens carry that handle"
@@ -44,7 +56,32 @@ private def targets (p : Checked) : Script → List String
       | .procedure n => ((p.findProc? n).map (·.decl.sourceName)).getD n
     (label :: targets p y ++ targets p n).eraseDups
 
-private def sharedSupply := ["Shared providers publish through the selected ABI, confine memory edits to mutable byte arguments and implement the typed bank's transfer law. Receiving operations require any ready cell at the key to contain a one-element buffer"]
+private def pthreadSupply := [
+  "For the supplied C runtime, active definitions satisfy Vive.C.Sync.Runtime.Installed. The interpreter models valid handle operations, fresh allocation or failure, 64-bit counts, C11 atomic operations, mutex ownership and whole descriptor transfers. The actor corresponds to the invoking thread. A zero observed by close is current by unique root ownership and C11 coherence"]
+
+private def handshake (s : C.Sync.Joined.Certificate p q) : Details :=
+  let ns := "Vive.C.Sync.Joined."
+  let c := s.config
+  ⟨[s.launch.signal.op.method.name,s.launch.left.decl.sourceName,s.launch.right.decl.sourceName,s.launch.worker.cleanup.method.name],
+    ["Certificate.exact_","Plan.result","Journal.ordered","Exact.word"].map (ns ++ ·),
+    ["A failed allocation refuses. Failure of the second allocation releases the first. An unstarted launch returns zero. Every completed schedule restores both physical provider tables",
+     s!"On a completed launch the first increment takes the count from {s.seed} to {c.start}. The winning compare-exchange writes {c.goal} before signalling the token. The next set-token read selects failure cleanup, which increments by {c.cleanup} and releases the worker's clone",
+     s!"The parent reads and returns {c.final_} after the join, then retires both pairs of handles. Removing failed comparisons and clear-token reads from the actor log leaves exactly seven ordered operations"],
+    atomicSupply⟩
+
+private def nativeTask (p : Checked) (method : String) (info : Details) : Details :=
+  if C.Sync.Runtime.Profiles p then
+    let goal := "Vive.C.Sync.Runtime.Installed."
+    let restored := if method == "group" then [] else [
+      "The client restores its complete physical atomic and shared allocation tables when the initial shared table is unlocked"]
+    {info with
+      theorems := info.theorems ++ [goal ++ "service",goal ++ method]
+      claims := info.claims ++ [
+        "The parsed pthread and atomic provider supplies the group's raw contract at every answered call. The same result claims hold for each completed hosted schedule with this provider"] ++ restored
+      assumptions := info.assumptions ++ pthreadSupply}
+  else info
+
+private def sharedSupply := ["Shared providers publish through the selected ABI, confine memory edits to mutable byte arguments and implement the typed bank's transfer law. Receiving operations require any ready cell at the key to contain a one-element buffer"] ++ pthreadSupply
 
 private def shared (p : Checked) (q : CheckedProc) (called : List String) : Details :=
   let ns := "Vive.Core.Reference.Library.SharedCell.Edit."
@@ -55,7 +92,7 @@ private def shared (p : Checked) (q : CheckedProc) (called : List String) : Deta
       "On both editor exits the share keeps its original handle. The caller receives the context and status actually returned by the editor"]
     let supplied := sharedSupply
     if (Reference.Library.SharedCell.Edit.verify? (Inspect.declarations p) linked).isSome then
-      ⟨targets,[ns ++ "Verified.returns",ns ++ "Verified.recorded",ns ++ "Verified.editor_iff",ns ++ "Verified.update"],
+      ⟨targets,[ns ++ "Verified.returns",ns ++ "Verified.recorded",ns ++ "Verified.editor_iff",ns ++ "Verified.update","Vive.C.Sync.Runtime.Installed.edit"],
        claims ++ ["The editor runs as an ordinary isolated Reference call and determines the final Reference memory. All other bank entries retain their contents. The raw transcript consists exactly of lock refusals and one acquisition, then unlock refusals and one release"],
        supplied ++ ["The caller's context and the actual resident payload satisfy the editor's declared input layout"]⟩
     else
@@ -73,9 +110,11 @@ private def details (p : Checked) (instance_ : Instance p q) : Details :=
   | .cancellation op _ =>
     let ns := "Vive.Core.Reference.Library.Cancellation."
     ⟨called,[ns ++ "Operation.recorded",ns ++ "Operation.effect",ns ++ "Uses.history",
-             ns ++ "History.balance",ns ++ "History.monotone",ns ++ "check_after_request"],
-      [cancellationClaim op, "In a sequence of token operations, each reference is accounted for. After a request every surviving clone observes one and its check returns refusal"],
-      ["The logical ABI stages the declared word outputs. For the history claims, the provider implements fresh creation, reference counting and atomic loads and stores in one order. A surviving token addresses the same cell throughout"]⟩
+             ns ++ "History.balance",ns ++ "History.monotone",ns ++ "check_after_request",
+             "Vive.C.Sync.Cancel.correct","Vive.C.Sync.Cancel.Invocations.replay","Vive.C.Sync.Cancel.requested"],
+      [cancellationClaim op, "In a sequence of token operations, each reference is accounted for. After a request every surviving clone observes one and its check returns refusal",
+       "An admitted sequence through the parsed C runtime produces exactly such a registry history, with the corresponding statuses and source frames"],
+      ["The logical ABI stages the declared word outputs. For the history claims, the provider implements fresh creation, reference counting and atomic loads and stores in one order. A surviving token addresses the same cell throughout"] ++ atomicSupply⟩
   | .shared .. => shared p q called
   | .construction .. =>
     ⟨called,["Vive.Core.Reference.Library.Construction.publish_or_discard"],
@@ -102,13 +141,14 @@ private def transferClaim : Reference.Library.SharedCell.Operation → String
 
 private def transfers (c : Reference.Library.SharedCell.Handler p q) : Details :=
   let ns := "Vive.Core.Reference.Library.SharedCell."
-  ⟨[c.operation.symbol],[ns ++ "Binding.returns",ns ++ "Binding.recorded",ns ++ "Binding.memory"],
+  ⟨[c.operation.symbol],[ns ++ "Binding.returns",ns ++ "Binding.recorded",ns ++ "Binding.memory",
+       "Vive.C.Sync.Runtime.Installed.method","Vive.C.Sync.Runtime.Installed.direct","Vive.C.Sync.Shared.Ordering.Lifetime.acquires"],
     [transferClaim c.operation, "Every completed call corresponds to the exact raw transcript, including the number of retries and their operands. The Reference memory effect is the retirement of one reserved element on successful close"],
     sharedSupply⟩
 
 private def created : Details :=
   let ns := "Vive.Core.Reference.Library.SharedCell.Creation.Certificate."
-  ⟨["vv_shared_new"],[ns ++ "recorded",ns ++ "returns",ns ++ "balance"],
+  ⟨["vv_shared_new"],[ns ++ "recorded",ns ++ "returns",ns ++ "balance","Vive.C.Sync.Runtime.Installed.creation"],
     ["Allocation denial leaves the item with the caller. If allocation succeeds, one request offers its one-element buffer to the creation provider",
      "Provider refusal recovers the original item. Success transfers the buffer to a fresh key, returning a root and share with that identity",
      "The entire Reference memory effect is one allocation attempt and, on successful creation, one retained element"],sharedSupply⟩
@@ -252,6 +292,7 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
         "All successful schedules agree on final provider state. They preserve every indexed callback result of the successful serial run. Extra positions can be occupied only when the serial run ended on a failing job"]
       assumptions := serial.assumptions ++ [
         "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
+    let info := nativeTask p "group" info
     if let some c := Reference.Library.TaskGroup.Repeated.link? ⟨l,plan⟩ then return repeated c.task info
     if let some c := Reference.Library.TaskGroup.Preserving.link? ⟨l,plan⟩ then return preserving c.task info
     return info
@@ -269,12 +310,17 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+    else if let some s := C.Sync.Joined.certify? p q then some (q,.ok (handshake s))
+    else if let some op := C.Sync.Atomic.all.find? (C.Sync.Atomic.Public.name · == q.decl.sourceName) then
+      let outcome := if (C.Sync.Atomic.Public.select op p q).isSome then .ok (atomic op)
+        else .error "the atomic wrapper needs the declared raw symbol and matching public and provider slots on both exits"
+      some (q,outcome)
     else if let some s := Reference.Library.BorrowedCallback.select? .weigh src p q then some (q,.ok (borrowed s))
     else if let some s := Reference.Library.BorrowedCallback.select? .read src p q then some (q,.ok (borrowed s))
     else if let some s := Reference.Library.VisitLines.Cancel.select? src p q then some (q,.ok (lineCancel s))
     else if let some s := Reference.Library.VisitLines.Score.select? src p q then some (q,.ok (lineScore s))
-    else if let some s := Reference.Library.TaskGroup.Aggregate.select? src p q then some (q,.ok (aggregate s))
-    else if let some s := Reference.Library.TaskGroup.Checksum.select? src p q then some (q,.ok (checksum s))
+    else if let some s := Reference.Library.TaskGroup.Aggregate.select? src p q then some (q,.ok (nativeTask p "aggregate" (aggregate s)))
+    else if let some s := Reference.Library.TaskGroup.Checksum.select? src p q then some (q,.ok (nativeTask p "checksum" (checksum s)))
     else if let some client := Reference.Library.TaskPair.Client.select? p q then some (q,.ok (pairClient client))
     else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
     else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)

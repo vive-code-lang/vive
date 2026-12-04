@@ -6,8 +6,8 @@ open Vive Vive.Core Reference Native
 open C.Views (Vars Block Worker)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {b : Block} {q : CheckedProc} {w : Worker}
 
-theorem follows (h : Storage vars.length m s c) (rule : ViewC.operation vars y n op b)
-    (ran : runOp policy s m op = .ok effect) : Follows b vars m c y n effect := by
+theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (rule : ViewC.operation vars y n op b)
+    (ran : runOp policy s m op = .ok effect) : Follows b vars m c y n effect homes := by
   unfold ViewC.operation at rule
   split at rule
   · obtain ⟨v,live,e⟩ := Result.bind_ok ran

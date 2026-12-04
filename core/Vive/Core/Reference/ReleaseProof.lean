@@ -229,6 +229,20 @@ private theorem count_once [BEq α] [LawfulBEq α] {xs : List α} (h : xs.Nodup)
     · have ne : x ≠ a := by intro eq; subst x; exact fresh later
       exact (List.count_cons_of_ne ne).trans (ih rest later)
 
+/-- Applying a separated inventory returns every live receipt exactly once and restores
+    the reservation's entire capacity. -/
+theorem Separated.returned (sep : Separated m t) :
+    (∀ id ∈ t.owners, (t.apply m).released.toList.count id = 1) ∧
+    (∀ key ∈ t.handles, (t.apply m).hostReleased.toList.count key = 1) ∧
+    (t.apply m).held + t.capacity = m.held := by
+  refine ⟨?_,?_,Nat.sub_add_cancel sep.capacity⟩
+  · intro id live
+    simp [Inventory.apply, List.count_append, List.count_eq_zero.mpr (sep.liveOwners id live),
+      count_once sep.uniqueOwners id live]
+  · intro key live
+    simp [Inventory.apply, List.count_append, List.count_eq_zero.mpr (sep.liveHandles key live),
+      count_once sep.uniqueHandles key live]
+
 /-- Under separate starting ownership, each initially owned identity has exactly one receipt
     at a fault. The specified capacities are returned in full. -/
 theorem fault_exactly_once (p : Checked) (policy : RunPolicy) (f : Machine.Frame)
@@ -240,13 +254,7 @@ theorem fault_exactly_once (p : Checked) (policy : RunPolicy) (f : Machine.Frame
       (∀ key ∈ (total entries).handles, final.hostReleased.toList.count key = 1) ∧
       final.held + (total entries).capacity = m.held := by
   obtain ⟨message, step⟩ := fault_inventory p policy f stack m fault held
-  refine ⟨message, _, step, rfl, ?_, ?_, Nat.sub_add_cancel sep.capacity⟩
-  · intro id live
-    simp [Inventory.apply, List.count_append, List.count_eq_zero.mpr (sep.liveOwners id live),
-      count_once sep.uniqueOwners id live]
-  · intro key live
-    simp [Inventory.apply, List.count_append, List.count_eq_zero.mpr (sep.liveHandles key live),
-      count_once sep.uniqueHandles key live]
+  exact ⟨message, _, step, rfl, sep.returned⟩
 
 /-- Subtracting the backing capacity commutes with each child's release. The
     Reference records ordered owner/handle receipts and one total of live capacity. -/

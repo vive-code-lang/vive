@@ -25,7 +25,7 @@ theorem take_zero : takeElements s input output src dst 0 = output := by
   intro i
   exact memcpy_out (by simp)
 
-private theorem next (ok : aligned s) (plain : s.bytePlain)
+theorem prefix_update (ok : aligned s) (plain : s.bytePlain)
     (source : src+(k+1)*s.layout.size ≤ input.size)
     (target : dst+(k+1)*s.layout.size ≤ output.size)
     (value : Image Pattern (fetch input) s (src+k*s.layout.size) item) :
@@ -57,7 +57,7 @@ theorem ordered_elements (ok : aligned s) (plain : s.bytePlain)
   have shape : aligned row := by simpa [row,aligned] using ok
   have unrestricted : row.bytePlain := by simpa [row,ObjectShape.bytePlain] using plain
   have width : row.layout.size = count*s.layout.size := by simp [row,ObjectShape.layout]
-  have updated := next (input := input) (output := output) (src := src) (dst := dst)
+  have updated := prefix_update (input := input) (output := output) (src := src) (dst := dst)
     (k := 0) (item := .record xs) shape unrestricted
     (by simpa [width] using source) (by simpa [width] using target) (by simpa using values)
   simp only [take_zero,Nat.zero_mul,Nat.add_zero] at updated
@@ -134,7 +134,7 @@ theorem store_step (ok : aligned s) (plain : s.bytePlain) (index : readArg slots
     simpa [takeElements,Nat.succ_mul,Nat.add_assoc] using fit
   apply (writing ok backing view index get (value.forget 0)).mpr
   rw [Writing,if_pos inside,position,before]
-  exact ⟨_,next ok plain source target value,rfl⟩
+  exact ⟨_,prefix_update ok plain source target value,rfl⟩
 
 /-- A view reads the same element even when the previous destination writes
     are in the same allocation, provided they have left this interval intact. -/

@@ -62,12 +62,12 @@ structure Paid (before after : State) (own : Nat) (budget : Estimate) : Prop whe
   width : after.locals.size + own ≤ before.locals.size + budget.slots
   length : after.body.size + 3*own + 6 ≤ before.body.size + budget.lines
 
-private def row (ctx : Context) (f : Frame) (line : Line) : Build Unit := do
+def row (ctx : Context) (f : Frame) (line : Line) : Build Unit := do
   if let some (child,call) ← prepare ctx f line then
     expand ctx child call.bindings.slots (some call.cleanup)
     retire line call
 
-private theorem expand_eq (ctx : Context) (d : Declaration) (names ret) :
+theorem expand_eq (ctx : Context) (d : Declaration) (names ret) :
     expand ctx d names ret = (do
       let frame := contents ctx d ret
       let f ← activate d frame.1 frame.2 names ret
