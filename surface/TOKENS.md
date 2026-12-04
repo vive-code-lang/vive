@@ -161,6 +161,8 @@ an abstraction.
 | Element type or comparison | Write one generic procedure. If callers need distinct exits or borrow different storage, keep those decisions with the caller. |
 | Concrete operations, widths or symbols | [Instantiate a family](../core/design/packages.md#share-a-private-helper-across-modules) over the supported combinations. Check the generated code size as well as the source size. |
 | Report keys or wire labels | [Reflect declared names](../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller). List the fields in the required output order. Keep explicit labels when renaming a field must preserve the wire format. |
+| A lookup spanning several tables | [Derive the index](../core/design/packages.md#derive-a-lookup-from-several-code-families) from the original declarations. Keep stable wire values in columns. |
+| A dispatcher with several hot paths | [Compile each worker with its callees](../core/design/packages.md#compile-a-host-export-with-its-callees). Give callers one entry and check each path's runtime and code size. |
 | A repeated set of inputs | Splice an input-only `signature` into the headers and [forward matching places](SYNTAX.md) at the call. Keep edit and failure obligations visible. |
 | Storage and the host interface | [Borrow fields and windows](SYNTAX.md#parameter-access-and-writeback) and [pass ranges from C++](../core/design/packages.md#pass-borrowed-ranges-from-c20). Check that the pointer still reaches the original storage. |
 

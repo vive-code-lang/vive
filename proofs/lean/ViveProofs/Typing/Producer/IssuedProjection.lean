@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Selected
 import ViveProofs.Packages.Resolution.Roles.Table
-import ViveProofs.Typing.Producer.PermissionProjection
+import ViveProofs.Typing.Producer.SafetySharing
+import ViveProofs.Typing.Producer.SafetyRights
 
 /-! Assemble declaration, permission and sharing evidence from the
     admission unit whose checked workers survived root selection. -/
@@ -40,9 +41,35 @@ theorem rechecked (library : Templates.Library) (accepted : Vive.Core.check raw 
 private def ReturnsLive (q : CheckedProc) :=
   ∀ i ∈ q.decl.requiredReadOnly, Found q.decl.args[i]? fun s => s.live
 
+private def BoundCallbacks (g : Checked) :=
+  ∀ q ∈ g.procs, ∀ name ts, q.decl.callback = some (name,ts) → ∃ b, g.findProc? name = some b
+
+private theorem bound_callbacks (known : Packages.WorkerLookup.Exact g) (cb : Requirements.Callbacks g)
+    (plain : g.methods = []) (workers : Packages.Instances.Workers g roots) : BoundCallbacks g := by
+  intro q mem name ts seen
+  have call : q.Invokes name ts := .inr ⟨cb q mem (by simp [seen]),seen⟩
+  exact Packages.Preparation.retained_call workers (known q mem) call (by rw [plain]; rfl)
+
+private theorem kept_callbacks {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok unit.checked)
+    (stage : Admission.Safety unit s supplied_) (keep : sourceGraph? unit.checked all = .ok (some g))
+    (known : Packages.WorkerLookup.Exact g) (cb : Requirements.Callbacks g) (workers : Packages.Instances.Workers g roots) :
+    BoundCallbacks g := by
+  have eq := (SafetyAgreement.methods stage).trans (selection_reused keep).methods.symm
+  have chooses := (SafetyAgreement.routes src stage keep).selects
+  intro q mem name ts seen
+  have zero := SafetyAgreement.callback keep mem seen
+  subst ts
+  have call : q.Invokes name [] := .inr ⟨cb q mem (by simp [seen]),seen⟩
+  obtain ⟨_,dst,child,sel,found⟩ := Packages.Preparation.invocation workers (known q mem) call
+  have same := Packages.Resolution.requested (chooses _ mem _ call)
+  rw [eq] at same
+  have picked := Packages.Resolution.requested sel
+  change g.methods.select (SafetyAgreement.mono name) = .ok dst at picked
+  rw [Except.ok.inj (picked.symm.trans same)] at found
+  exact ⟨child,found⟩
+
 private theorem interfaces (old : ∀ plan q, q ∈ p.procs → Interface p plan q) (retain : Selection p g)
-    (types : Images.Signatures g) (known : Packages.WorkerLookup.Exact g) (cb : Requirements.Callbacks g)
-    (plain : g.methods = []) (workers : Packages.Instances.Workers g roots) :
+    (types : Images.Signatures g) (bound : BoundCallbacks g) :
     ∀ plan q, q ∈ g.procs → Interface g plan q := by
   intro plan q mem
   obtain ⟨a,src,same⟩ := retain.worker q mem
@@ -52,8 +79,7 @@ private theorem interfaces (old : ∀ plan q, q ∈ p.procs → Interface p plan
   have seen : q.decl.callback = some (name,ts) := Option.mem_toList.mp hit
   have contract := congrArg (fun q : CheckedProc => q.decl.callback) same
   change a.decl.callback = q.decl.callback at contract
-  have call : q.Invokes name ts := .inr ⟨cb q mem (by simp [seen]),seen⟩
-  obtain ⟨child,found⟩ := Packages.Preparation.retained_call workers (known q mem) call (by rw [plain]; rfl)
+  obtain ⟨child,found⟩ := bound q mem name ts seen
   obtain ⟨cm,cn⟩ := findDecl?_member found
   obtain ⟨orig,used,eq⟩ := retain.worker child cm
   rw [cn] at used
@@ -79,20 +105,16 @@ structure Ready (p : Checked) (names : List String) : Prop where
   records : ViveProofs.Typing.Nominals p.records
   interfaces : ∀ plan q, q ∈ p.procs → Interface p plan q
   shares : ∀ n : Notes, Requirements.Visits p n → Contracts.Shares p n.active (activeInputs p n)
-  rights : PermissionProjection.Rights p names
+  rights : PermissionProjection.Chosen p names
 
 theorem Source.project (src : Source p) (pick : Selection p g) (paths : Capabilities.Projection p g)
     (targets : Packages.Preparation.Targets g) (known : Packages.WorkerLookup.Exact g)
     (mono : Monomorphic g) (typed : Images.Signatures g) (cb : Requirements.Callbacks g) (plain : g.methods = [])
     (workers : Packages.Instances.Workers g roots) (reported : g.faultingProcs = .ok names) :
     Ready g names := by
-  have faces := IssuedProjection.interfaces src.interfaces pick typed known cb plain workers
-  refine ⟨pick.records.symm ▸ src.layout,pick.records.symm ▸ src.records,faces,?_,src.rights.selected paths pick targets reported⟩
+  have faces := IssuedProjection.interfaces src.interfaces pick typed (bound_callbacks known cb plain workers)
+  refine ⟨pick.records.symm ▸ src.layout,pick.records.symm ▸ src.records,faces,?_,(src.rights.selected paths pick targets reported).chosen⟩
   exact fun _ vis => src.inputs.selected pick mono targets known (fun b m => (faces (CallFrame.infer g) b m).2.2.2) vis
-
-private theorem project_reuse (used : sourceGraph? p all = .ok (some g)) : Capabilities.Projection p g := by
-  obtain ⟨_,kept⟩ := Packages.WorkerLookup.reused used
-  exact fun q m => ⟨q,kept q m,.same⟩
 
 private theorem project_pruned (done : Pruned p g) (unique : (p.procs.map (·.decl.name)).Nodup) : Capabilities.Projection p g := by
   intro q mem
@@ -105,13 +127,26 @@ private theorem project_pruned (done : Pruned p g) (unique : (p.procs.map (·.de
     supplier and of the concrete declarations rebuilt from its headers. -/
 structure Inputs (p : Checked) : Prop where
   initial : Requirements.External p
+  roles : Packages.Resolution.Roles.CheckedForms p
   rebuilt : ∀ name all wanted image g, ConcreteImage.build p name all wanted = .ok image → image.recheck = .ok g → Suppliers g
 
 
 
+theorem reused (src : Vive.Core.check raw = .ok p) (ext : Requirements.External p)
+    (keep : sourceGraph? p all = .ok (some g)) (targets : Packages.Preparation.Targets g) (known : Packages.WorkerLookup.Exact g)
+    (sig : Images.Signatures g) (cb : Requirements.Callbacks g) (workers : Packages.Instances.Workers g roots) :
+    Ready g names := by
+  obtain ⟨unit,rfl,s,visits,stage,infer_,scan,includes⟩ := SafetyAgreement.admission src
+  have pick := selection_reused keep
+  have bound := kept_callbacks src stage keep known cb workers
+  have faces := interfaces (fun _ _ m => check_interface src m _) pick sig bound
+  have claims := SafetyAgreement.rights (names:=names) src stage keep targets cb ext includes infer_
+  exact ⟨pick.records.symm ▸ check_nominals src,pick.records.symm ▸ admitted_nominal src,faces,
+    fun _ seen => SafetyAgreement.sharing src stage keep targets seen scan,claims⟩
+
 theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (inputs : Inputs p)
-    (run : p.specializeRoots roots = .ok (g,named)) (reused : named = [] → Admission.Ordinary p)
-    (methods : g.methods = []) (cb : Requirements.Callbacks g) (reported : g.faultingProcs = .ok names)
+    (run : p.specializeRoots roots = .ok (g,named))
+    (cb : Requirements.Callbacks g) (reported : g.faultingProcs = .ok names)
     (mem : q ∈ g.procs) : Ready g names := by
   have known := Packages.WorkerLookup.specialized run
   have targets := Packages.Preparation.targets run
@@ -119,13 +154,13 @@ theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw =
   have workers := (Packages.Instances.native run).workers
   rcases Images.paths run with absent | ⟨all,unnumbered,keep⟩ | ⟨key,all,wanted,image,r,made,again,cut⟩
   · simp [absent] at mem
-  · have pick := selection_reused keep
-    have src := checked accepted (reused unnumbered) inputs.initial
-    exact src.project pick (project_reuse keep) targets known mono sig cb methods workers reported
+  · exact reused accepted inputs.initial keep targets known sig cb workers
   have distinct := image.recheck_unique again
   have pick := selection_pruned distinct cut
   have fresh := inputs.rebuilt _ _ _ _ _ made again
-  have src := rechecked library accepted made again (pick.methods.symm.trans methods) fresh
+  have plain := Packages.Resolution.Roles.recheck inputs.roles (.inr library) made again
+  have methods := pick.methods.trans plain
+  have src := rechecked library accepted made again plain fresh
   exact src.project pick (project_pruned cut distinct) targets known mono sig cb methods workers reported
 
 theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact g)
@@ -148,44 +183,40 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
   have chosen : Faults.collect g n = .ok n.faulty := run
   obtain ⟨policy,least⟩ := Faults.collected chosen
   have sub := least _ (Requirements.named_policy reported see cb.providers.calls (cb.visible n))
-  have permits := r.rights.permits (n:=n) r.layout unique ctx bodies sub
+  have permits := r.rights.permits (n:=n) r.layout unique ctx bodies ⟨sub,see,chosen⟩
   have issued : IssuedPolicy g n := ⟨permits,r.shares n see,policy,fun _ => supplied.narrow sub,r.interfaces plan⟩
   obtain ⟨_,cert⟩ := issued.implicit ctx bodies (CallFrame.inferred_valid g) r.records unique ⟨q,entry,impl⟩
   exact ⟨⟨_,cert.typed⟩,certify_iff.mpr ⟨_,cert⟩⟩
 
 theorem specialized (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Callback.Declared raw.procs)
-    (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p) (reused : named = [] → Admission.Ordinary p) (methods : g.methods = [])
+    (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p)
     (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,reported,grants⟩ := Protocol.source accepted run
   have meta := (Protocol.Callback.checked accepted cb).selected run
-  have src := selected library accepted inputs run reused methods meta.providers.calls reported (findDecl?_member entry).1
+  have src := selected library accepted inputs run meta.providers.calls reported (findDecl?_member entry).1
   exact src.certified (Packages.WorkerLookup.specialized run) (Packages.Preparation.selected_names library run)
     reported grants meta (fun _ mem b => specialized_source (check_published accepted) run mem b) state entry impl
 
-theorem inputs (meta : Protocol.Callback.Lexical p) : Inputs p := by
-  refine ⟨meta.external,?_⟩
+theorem inputs (loaded : Vive.Compiler.fromFiles files = .ok p) : Inputs p := by
+  have meta := Protocol.Callback.Lexical.files loaded
+  refine ⟨meta.external,fun _ h => Packages.Resolution.Roles.fromFiles loaded h,?_⟩
   intro name all wanted image g mk run
   have next_ := meta.rechecked mk run
   exact ⟨next_.external,fun _ m => next_.unlinked m⟩
 
-/-- Source loading and public selection, with a declaration restriction
-    on the unnumbered path. Generated graphs derive their method-free
-    table from the disjointness of lexical methods and providers. -/
+/-- Every concrete root selected after normal source admission has
+    a declarative typing certificate if its workers satisfy the
+    remaining storage predicates. -/
 theorem prepared (library : Templates.Library) (loaded : Vive.Compiler.fromFiles files = .ok p)
-    (picked : p.prepareRoots root = .ok (g,named)) (ordinary : named = [] → Admission.Ordinary p)
+    (picked : p.prepareRoots root = .ok (g,named))
     (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,_,run⟩ := Result.bind_ok loaded
   obtain ⟨_,decl,run⟩ := Result.bind_ok run
   rw [Surface.RootSelection.cached_eq] at picked
   have sel := (Surface.RootSelection.singleton_iff p root).mpr picked
-  have methods : g.methods = [] := by
-    rcases Packages.Resolution.Roles.files_specialized loaded library sel with ⟨eq,same⟩|empty
-    · exact eq.trans (ordinary same).1
-    exact empty
-  exact specialized library run (Protocol.Callback.modules decl) sel
-    (inputs (Protocol.Callback.Lexical.files loaded)) ordinary methods state entry impl
+  exact specialized library run (Protocol.Callback.modules decl) sel (inputs loaded) state entry impl
 
 end IssuedProjection
 

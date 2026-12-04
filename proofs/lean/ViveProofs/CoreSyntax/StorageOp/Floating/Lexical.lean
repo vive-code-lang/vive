@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.StorageOp.Cases
     places in the physical operand grammar. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Floating
 
-private theorem expression (s : Names scope) (dst : Place out) :
+private theorem expression (s : NamesOn scope args) (dst : Place out) :
     Expression scope p i key args op → floatOps.accepts (key::out::args) := by
   delta Expression
   delta Expression.match_1
@@ -18,16 +18,20 @@ private theorem expression (s : Names scope) (dst : Place out) :
     Fits,Role.valid,Args.one,Args.two,Args.three,Convert,and_imp,dst]
   all_goals intros
   all_goals repeat' apply And.intro
-  all_goals solve_by_elim [s.typed,s.word]
+  all_goals expose_names s
+  all_goals solve_by_elim [Named.typed,Named.word]
 
-theorem lexical (names : Names s) (h : Meaning s key out args op) : floatOps.accepts (key::out::args) := by
+theorem lexical_on (names : NamesOn s (key::out::args)) (h : Meaning s key out args op) : floatOps.accepts (key::out::args) := by
   unfold Meaning at h
   split at h
   · subst key
     obtain ⟨_,_,_,_,rfl,src,dst,_⟩ := h
     refine ⟨_,.tail _ (.head _),.head _,?_⟩
-    exact ⟨names.typed dst,names.typed src,rfl⟩
+    exact ⟨(names.get _).typed dst,(names.get _).typed src,rfl⟩
   · obtain ⟨_,_,dst,read⟩ := h
-    exact expression names (names.typed dst) read
+    exact expression names.tail.tail ((names.get _).typed dst) read
+
+theorem lexical (names : Names s) (h : Meaning s key out args op) : floatOps.accepts (key::out::args) :=
+  lexical_on (names.on _) h
 
 end ViveProofs.CoreSyntax.StorageOp.Floating

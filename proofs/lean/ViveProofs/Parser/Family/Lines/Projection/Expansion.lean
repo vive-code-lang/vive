@@ -1,0 +1,65 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Projection.Selection
+import ViveProofs.Parser.Family.Projection.Origin
+import ViveProofs.Parser.Family.Composed.Binding
+
+/-! A static code projection preserves physical lines, including
+    previously declared fields and optional lookup synthesis. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+namespace Lines
+open Vive.Source (Line)
+namespace Projection
+open Parser.Family.Projection (Binds intro row_origin)
+open Diagnostics.Substitution (output)
+
+private theorem binds (books : Books codes) : Binds Environment codes path := by
+  intro r env f ok use_ vs hit
+  have values := selected use_ books ok vs hit
+  rw [Composed.insert_array,Array.toList_zip]
+  apply many ok
+  intro pair m
+  obtain ⟨i,h⟩ := List.mem_iff_getElem?.mp m
+  cases pair
+  exact values.value (List.getElem?_zip_eq_some.mp h).2
+
+private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : intro path lines pos row) : Single row.text := by
+  obtain ⟨data,rs,title_,mem⟩ := h
+  have seen := words (input.at_ pos)
+  have rest : Written ((Vive.Source.tokens lines[pos]!).drop 1) := fun _ m => seen _ (List.mem_of_mem_drop m)
+  have head := rest.join (by decide : Single " ")
+  unfold Parser.Family.Projection.Intro at title_
+  split at title_
+  · obtain ⟨labels,plan,rfl⟩ := title_
+    have intro_ : Written labels.toList := lookup plan (by
+      have front (x : String) (xs : Array String) : (#[x] ++ xs)[0]! = x := by
+        rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left (by simp)]; rfl
+      simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using words head)
+    rw [Array.toList_map] at mem
+    obtain ⟨_,hit,rfl⟩ := List.mem_map.mp mem
+    exact intro_ _ hit
+  · rw [title_] at mem
+    cases List.mem_singleton.mp mem
+    exact head
+
+theorem file (h : Parser.Family.Projection.Expansion path lines pos previous books index stop ys)
+    (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes) :
+    OutputRows ys ∧ Books index.codes := by
+  have scope : Books index.codes := by
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,ok,_⟩ := h
+    exact advance input known ok
+  refine ⟨?_,scope⟩
+  intro x m
+  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨j,hj,rfl⟩|⟨j,hj,env,k,valid,rfl⟩
+  · exact title rows hd
+  · exact (by decide : Single "end")
+  · exact rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))
+  · unfold Single
+    simp only [String.toList,output]
+    exact ordinary (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) (by decide : Single "  ") valid
+
+end Projection
+
+end Lines
+
+end ViveProofs.Parser.Family

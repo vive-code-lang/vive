@@ -37,6 +37,10 @@ private def visit (base index : Term) (how : Ty → Visit) : Parse Storage.Clean
   return (⟨name,how ty⟩,← consume "}" rest)
 
 private def loop : Parse Storage.Cleanup := fun ts => do
+  if let some (.number n :: rs) := consume "for (size_t i =" ts then
+    let ((name,.address (.index src idx)),tail) ← call (← consume "; i-- > 0;) {" rs) | none
+    guard (src == .field object "data" && idx == .name "i")
+    return (⟨name,.array n⟩,← consume "}" tail)
   if let some ts := consume "while (p->len) {" ts then
     return ← visit object (.bump (.field object "len") false false) .dense ts
   let i := Term.name "i"
@@ -58,7 +62,7 @@ private def body : Nat → Parse (List Storage.Cleanup)
 
 def destructor : Parse Destructor := fun ts => do
   let .name name :: .symbol "(" :: ts ← consume "static inline void" ts | none
-  guard (name.startsWith "vv_drop_")
+  guard (name.startsWith "vv_drop_" || name.startsWith "drop_")
   let (.ptr ty false,ts) ← Storage.Parser.ctype ts | none
   let rest ← consume "p) {" ts
   let (actions,tail) ← body rest.length rest

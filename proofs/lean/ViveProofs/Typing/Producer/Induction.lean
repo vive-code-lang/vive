@@ -31,14 +31,15 @@ theorem FormedBody.inspectedAt (ok : FormedBody p q plan) (made : Issued q c t) 
   obtain ⟨rfl,rfl,rfl⟩ := IR.Instruction.step.inj eq
   have cfg := made.recorded.trace.configured
   have ready := ok.ready formed fetch
-  have promoted := made.retired (y:=next) (n:=fail_) ready
+  have observed := Check.Flow.Retirement.observed visit located
+  have promoted := made.retired (p:=p) (plan:=plan) (r:=r) observed
   have checked := visit.inspection cfg located
   rw [promoted] at checked
   refine ⟨source,r,located,rfl,ready,checked,?_⟩
   obtain ⟨⟨a,b⟩,ran⟩ := checked.accepted
   rw [legal_holders cfg (made.form_iff.mp (ready.formed formed.legal))] at ran
   have action := links.action made r located fetch (ok.aggregate made links fetch)
-    (view facts pc row.live) row ready formed.width (a:=a) (b:=b) (held:=SlotState.hasLoan (retire (env p q.decl plan) row.live (r.operation source)))
+    (view facts pc row.live) row observed formed.width (a:=a) (b:=b) (held:=SlotState.hasLoan (retire (env p q.decl plan) row.live (r.operation source)))
   rw [promoted] at action
   obtain ⟨yes,no⟩ := action ran
   rw [yes,no] at ran

@@ -14,6 +14,10 @@ import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
 import ViveProofs.CoreSyntax.Types.Rendering
 import ViveProofs.Cost
+import ViveProofs.Cost.Inline.Budget
+import ViveProofs.Cost.KeyRequests.Images
+import ViveProofs.Cost.KeyRequests.Layouts
+import ViveProofs.Cost.NativeLayout.Profile
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines
 import ViveProofs.Diagnostics.Editor.Position.Units
@@ -33,8 +37,8 @@ import ViveProofs.Grammar.Lexer
 import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.HostEntry.Confluence
+import ViveProofs.HostEntry.Lexical
 import ViveProofs.HostEntry.ObjectCodec
-import ViveProofs.HostEntry.Parameters
 import ViveProofs.HostEntry.Schedules
 import ViveProofs.Inference
 import ViveProofs.Libraries
@@ -44,7 +48,10 @@ import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Calls.Lowering
 import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Optimization.BitDemand.Worklist.Native
+import ViveProofs.Optimization.Naming.Dynamic.Chosen
+import ViveProofs.Optimization.Naming.Predecessors
 import ViveProofs.Optimization.Naming.Producer
+import ViveProofs.Optimization.Naming.Semantics
 import ViveProofs.Optimization.Parameters.Roots
 import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
@@ -95,4 +102,6 @@ import ViveProofs.Typing.Producer.Induction
 import ViveProofs.Typing.Producer.Positions
 import ViveProofs.Typing.Producer.Products
 import ViveProofs.Typing.Producer.Promises
+import ViveProofs.Typing.Producer.SafetyAgreement.Guards
+import ViveProofs.Typing.Producer.SafetyScalar
 import ViveProofs.Wire

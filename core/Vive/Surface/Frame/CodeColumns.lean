@@ -74,13 +74,13 @@ def Column.read (family : String) (site : Line) (field : String) : Except String
 
 /-- Take one authored cell for each varying column. Preserve extra cells
     and leave missing cells absent for the ordinary arity check. -/
-private def interleave : List (Option String) → List String → List String
+def interleave : List (Option String) → List String → List String
   | [], cells => cells
   | some value :: rest, cells => value :: interleave rest cells
   | none :: rest, x :: cells => x :: interleave rest cells
   | none :: _, [] => []
 
-private def constants : List String → List (String × Option String)
+def constants : List String → List (String × Option String)
   | [] => []
   | field :: "=" :: value :: rest => (field,some value) :: constants rest
   | field :: rest =>

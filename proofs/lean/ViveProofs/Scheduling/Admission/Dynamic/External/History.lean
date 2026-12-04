@@ -33,7 +33,7 @@ theorem logged {e : Session σ} (fresh : ticks.Nodup) (hit : Finished e (pack pr
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (law : c.Separated xs) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (law : c.Compatible xs poll) (fit : aligned c.proc xs)
 
 include c ok service law fit
 

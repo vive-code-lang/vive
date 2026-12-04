@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Occurrence
+import ViveProofs.Scheduling.Admission.Dynamic.External.Cause
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
 open Vive.Core Reference
@@ -16,14 +16,6 @@ open Vive.Compiler.Correspondence.Scheduling (phase turn forms Branch)
 variable {s z : World × σ} {bits : Bits}
 open Provider.Replay (Request)
 
-def rejected (poll : Poller σ) (msg : String) : Notice σ := fun leaf args m h => poll leaf args m h = .error msg
-
-theorem submitted_error (q : Request p a.frame) (service : Linked p d poll) :
-    take d p cfg policy i (w,h) (.active a) bits = .error msg ↔ rejected poll msg q.leaf q.values w.memory h := by
-  rw [submitted q service]
-  unfold rejected
-  cases poll _ _ _ _ <;> simp [Except.map]
-
 open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned)
 
 namespace Workers
@@ -36,15 +28,8 @@ include c fit service solo
 theorem rejected_at (past : (c.session d cfg policy xs m host).Seen t (w,h))
     (bad : take d p cfg policy i (w,h) t bits = .error msg) :
     ∃ a, t = .active a ∧ ∃ q : Request p a.frame, rejected poll msg q.leaf q.values w.memory h := by
-  by_cases req : ∃ a, pick i t = some a ∧ Nonempty (Request p a.frame)
-  · obtain ⟨a,sel,⟨q⟩⟩ := req
-    have root := outside.root solo (c.visits fit service.replies past) sel q
-    subst t
-    exact ⟨a,rfl,q,(submitted_error q service.linked).mp bad⟩
-  · have eq : take d p cfg policy i (w,h) t bits = take (deferred d) p cfg policy i (w,h) t bits :=
-      same_turn (fun a sel q => (req ⟨a,sel,⟨q⟩⟩).elim)
-    obtain ⟨_,_,ok⟩ := c.deferred_now fit service.replies past i bits
-    cases bad.symm.trans (eq.trans ok)
+  obtain ⟨a,sel,q,hit⟩ := c.cause fit service past bad
+  exact ⟨a,outside.root solo (c.visits fit service.replies past) sel q,q,hit⟩
 
 end Workers
 

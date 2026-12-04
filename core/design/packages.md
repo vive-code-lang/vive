@@ -200,9 +200,12 @@ codes Event c VIVE_CODES_EVENT
   Stop=0xff
 end
 
+fn event_count() -> count:word = Event.len
 fn known tag:word -> yes:word = tag in Event::*
 fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
+
+`Event.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
 
 `known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
@@ -318,6 +321,40 @@ build a constant array of the labels.
 constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
 #undef LABEL
 ```
+
+### Derive a lookup from several code families
+
+To combine earlier code families in the same file, write `static codes` and
+specify the columns you want to keep. This example sorts names across two
+groups while retaining the original group and wire values.
+
+```text
+codes Kinds
+  Warm=4 Cool=9
+end
+codes HueWarm
+  Red=12
+end
+codes HueCool
+  Blue=64 Green
+end
+static codes Hue c VIVE_CODES_HUE lookup hue
+  columns group:u8<Kinds> wire:u16
+  order by name
+  static for kind in Kinds
+    static for member in Hue{kind}
+      member kind Hue{kind}::{member}
+end
+```
+
+Here `hue("Blue")?` returns 0. `Hue_group[0]` is 9 and `Hue_wire[0]` is 64.
+Without `order by name`, the first row is `Red`. Duplicates are errors in
+either order. The result is an ordinary code family available to later
+projections and importers.
+
+Adding a name can shift the indexes of all names that sort after it.
+Use the original group and wire value when an external identifier must
+stay stable.
 
 ## Build two clients of one library
 
@@ -483,6 +520,23 @@ the entire call. Read-only regions may overlap each other. On entry
 the wrapper checks the array and its regions against every writable
 argument and output. A zero-length region can have a null pointer.
 Byte accesses still check the selected region's length.
+
+For a table of native objects, include the standard module `byte_views`.
+Once the host supplies the regions, one expression borrows the selected
+region without an element count or copy.
+
+```vive
+record Entry repr C key:word active:bool derive copy forget
+
+fn read_key(parts:slice<bytes>, i j:word) -> key:word
+  rows = byte_view<Entry>(parts[i])?
+  row = rows[j]
+  return row.key
+```
+
+The region must start at an aligned address and contain a whole number of
+entries. The read checks the selected entry’s fields. The descriptor table and
+its nonempty regions must remain live and immutable during the call.
 
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline

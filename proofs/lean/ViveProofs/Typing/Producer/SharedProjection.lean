@@ -54,7 +54,7 @@ def retain (p : Checked) (inputs : Shared) : Shared :=
 theorem kept : i ∈ retain p s ↔ i ∈ s ∧ (p.findProc? i.1).isSome := by
   simp [retain,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,Std.HashSet.mem_toList]
 
-private theorem source_ (at_ : i ∈ repeated ins ∨ ∃ j, i ∈ forwards j ins) :
+theorem invoked (at_ : i ∈ repeated ins ∨ ∃ j, i ∈ forwards j ins) :
     ∃ ts args ws y no, ins = .step (.call i.1 ts args ws) y no := by
   rcases at_ with rep | ⟨j,ref⟩
   · unfold repeated at rep
@@ -76,7 +76,7 @@ private theorem source_ (at_ : i ∈ repeated ins ∨ ∃ j, i ∈ forwards j in
 theorem target {pc : Nat} (calls : Packages.Preparation.Targets g) (mem : b ∈ g.procs)
     (impl : b.LocalBody) (visit : ProcFlow.Visited b.code pc) (hit : b.code[pc]? = some ins)
     (key : i ∈ repeated ins ∨ ∃ j, i ∈ forwards j ins) : (g.findProc? i.1).isSome := by
-  obtain ⟨ts,_,_,_,_,rfl⟩ := source_ key
+  obtain ⟨ts,_,_,_,_,rfl⟩ := invoked key
   exact (calls _ mem impl _ _ ⟨pc,_,_,_,_,visit,hit⟩).2
 
 theorem local_ (shape : CodeShape q) {pc : Nat} (hit : q.code[pc]? = some ins) : q.LocalBody := by
@@ -117,7 +117,7 @@ private theorem retained {n : Notes} (map_ : Selection p g) (targets : Packages.
   refine ⟨(congrArg (fun x : CheckedProc => Vive.Core.Typing.Keeps x.decl key.2 slot.ty ins) same).mp keeps,?_⟩
   exact fun child forwarded => kept.mpr ⟨next_ child forwarded,target targets member impl visit fetch (.inr ⟨_,forwarded⟩)⟩
 
-private theorem head_ {g : Env} (m : i ∈ Contracts.guarded g) : i.1 = g.caller.name := by
+theorem head_ {g : Env} (m : i ∈ Contracts.guarded g) : i.1 = g.caller.name := by
   obtain ⟨j,_,hit⟩ := List.mem_flatMap.mp m
   split at hit <;> try contradiction
   cases List.mem_singleton.mp hit

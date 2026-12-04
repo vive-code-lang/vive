@@ -156,7 +156,7 @@ structure Term extends Input where
 def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
-  let input := Input.mk e eval none
+  let input := ({term:=e,eval} : Input)
   let test := Test.nonzero input
   {toInput := input, test, inspect := inspectTest e test}
 
@@ -174,7 +174,7 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
   let eval := fun dst => do
     if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
     (← test).select dst 1 0
-  {toInput := ⟨e, eval, none⟩, test, inspect}
+  {toInput := {term:=e,eval}, test, inspect}
 
 def negation (e : Expr) (arg : Term) : Term :=
   let inspect := fun ctx => arg.inspect (.negate ctx)

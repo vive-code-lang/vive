@@ -13,7 +13,7 @@ namespace States
 
 def collect (n : Nat) (ps : List Nat) : SlotState :=
   match (List.range n).filter ps.contains with
-  | [] => .vacant
+  | [] => .unresolved
   | p :: rest => .fromOrigins p rest
 
 theorem parents_collect :
@@ -34,11 +34,17 @@ theorem collect_eq (agree : ∀ i < n, i ∈ ps ↔ i ∈ qs) :
   unfold collect
   rw [eq]
 
-theorem reader_parent (h : reader s) : ∃ i, i ∈ s.parents := by
+theorem reader_parent (h : reader s) (known : s ≠ .unresolved) : ∃ i, i ∈ s.parents := by
   cases s with
   | child k _ => exact ⟨k,by simp [SlotState.parents]⟩
   | loan o => cases o <;> simp [SlotState.parents,LoanOrigin.roots]
   | _ => contradiction
+
+theorem lost (h : reader s) (nil : s.parents = []) : s = .unresolved := by
+  apply Decidable.byContradiction
+  intro bad
+  obtain ⟨_,m⟩ := reader_parent h bad
+  rw [nil] at m; contradiction
 
 theorem unprojected_reader (h : unprojected s) : reader s := by
   unfold unprojected at h
@@ -50,38 +56,52 @@ theorem parents (h : Weakens slot a b) : a.parents ⊆ b.parents := by
   · simp [nil]
   · exact sub
 
-theorem empty (h : Weakens slot a b) : a.parents = [] ↔ b.parents = [] := by
-  rcases h with rfl | ⟨_,rfl,nil⟩ | ⟨r,_,p,_⟩
-  · rfl
-  · exact ⟨fun _ => rfl, fun _ => nil⟩
-  obtain ⟨_,here⟩ := reader_parent r
-  obtain ⟨_,there⟩ := reader_parent (unprojected_reader p)
-  constructor <;> intro e <;> simp_all
+theorem empty (h : Weakens slot a b) (none_ : b.parents = []) : a.parents = [] := by
+  cases eq : a.parents <;> try rfl
+  have bad := parents h (eq ▸ List.mem_cons_self)
+  rw [none_] at bad; contradiction
+
+def terminal (a : SlotState) := a.parents = [] ∧ a ≠ .unresolved
+
+theorem terminal_widens (h : Weakens slot a b) (t : terminal a) : terminal b := by
+  rcases h with rfl | ⟨_,rfl,_⟩ | ⟨r,_,_,_⟩
+  · exact t
+  · exact ⟨rfl,by intro h; contradiction⟩
+  exact (t.2 (lost r t.1)).elim
 
 theorem compose (h : Weakens slot a b) (k : Weakens slot b c) : Weakens slot a c := by
   rcases k with rfl | ⟨f,eq,no⟩ | ⟨r,t,p,sub⟩
   · exact h
-  · exact .inr (.inl ⟨f,eq,(empty h).mpr no⟩)
+  · exact .inr (.inl ⟨f,eq,empty h no⟩)
   rcases h with rfl | ⟨_,rfl,_⟩ | ⟨s,_,_,sub'⟩
   · exact .inr (.inr ⟨r,t,p,sub⟩)
   · contradiction
   exact .inr (.inr ⟨s,t,p,fun _ hi => sub (sub' hi)⟩)
 
-private theorem reader_collect (h : i ∈ (collect n ps).parents) : reader (collect n ps) := by
-  rw [parents_collect] at h
+theorem reader_collect (n : Nat) (ps : List Nat) : reader (collect n ps) := by
   unfold collect
-  generalize (List.range n).filter ps.contains = xs at *
-  cases xs with
-  | nil => contradiction
-  | cons x rest => cases rest <;> rfl
+  generalize (List.range n).filter ps.contains = xs
+  cases xs <;> try rfl
+  rename_i i rest
+  cases rest <;> rfl
 
 def Plain (n : Nat) (s : SlotState) : Prop :=
   reader s ∧ s = collect n s.parents
 
 private instance : Decidable (Plain n s) := by unfold Plain; infer_instance
 
-theorem plain_collect (h : i ∈ (collect n ps).parents) : Plain n (collect n ps) :=
-  ⟨reader_collect h, collect_eq fun _ lt => by simp [mem_collect,lt]⟩
+theorem collected_plain (n : Nat) (ps : List Nat) : Plain n (collect n ps) :=
+  ⟨reader_collect n ps,collect_eq fun _ lt => by simp [mem_collect,lt]⟩
+
+theorem plain_collect (_h : i ∈ (collect n ps).parents) : Plain n (collect n ps) := collected_plain _ _
+
+theorem Plain.bare (p : Plain n b) : unprojected b := by
+  rw [p.2]
+  unfold collect
+  generalize (List.range n).filter b.parents.contains = xs
+  cases xs <;> try rfl
+  rename_i i rest
+  cases rest <;> rfl
 
 theorem plain_bound (p : Plain n s) (h : i ∈ s.parents) : i < n := by
   rw [p.2] at h
@@ -97,15 +117,7 @@ theorem weakens (h : Below slot n a b) : Weakens slot a b := by
   rcases h with eq | forget | ⟨read,t,p,sub⟩
   · exact .inl eq
   · exact .inr (.inl forget)
-  refine .inr (.inr ⟨read,t,?_,sub⟩)
-  obtain ⟨i,hi⟩ := reader_parent p.1
-  rw [p.2,parents_collect] at hi
-  rw [p.2]
-  unfold collect
-  generalize (List.range n).filter b.parents.contains = xs at *
-  cases xs with
-  | nil => contradiction
-  | cons x rest => cases rest <;> rfl
+  exact .inr (.inr ⟨read,t,p.bare,sub⟩)
 
 /-- Represent an unordered set of read parents in slot order. This
     normalization is confined to the comparison with arbitrary solutions. -/
@@ -119,8 +131,7 @@ theorem to_normal (h : Weakens slot a b) (valid : Bounded n b) : Below slot n a 
   split
   · rename_i both
     obtain ⟨loan,read⟩ := Bool.and_eq_true_iff.mp both
-    obtain ⟨i,hi⟩ := reader_parent (unprojected_reader read)
-    have target := plain_collect (mem_collect.mpr ⟨valid i hi,hi⟩)
+    have target := collected_plain n b.parents
     have r : reader a := by
       rcases h with rfl | ⟨_,rfl,_⟩ | ⟨r,_⟩
       · exact unprojected_reader read
@@ -134,20 +145,19 @@ theorem to_normal (h : Weakens slot a b) (valid : Bounded n b) : Below slot n a 
     · exact .inr (.inl f)
     simp [r,p] at no
 
-theorem from_normal (valid : Bounded n b) : Weakens slot (normalize slot n b) b := by
+theorem from_normal (_valid : Bounded n b) : Weakens slot (normalize slot n b) b := by
   unfold normalize
   split
   · rename_i both
     obtain ⟨loan,read⟩ := Bool.and_eq_true_iff.mp both
-    obtain ⟨i,hi⟩ := reader_parent (unprojected_reader read)
-    exact .inr (.inr ⟨reader_collect (mem_collect.mpr ⟨valid i hi,hi⟩),loan,read,
+    exact .inr (.inr ⟨reader_collect n b.parents,loan,read,
       fun _ hit => (mem_collect.mp hit).2⟩)
   · exact .inl rfl
 
 private theorem trans (h : Below slot n a b) (k : Below slot n b c) : Below slot n a c := by
   rcases k with rfl | ⟨f,e,no⟩ | ⟨r,t,p,sub⟩
   · exact h
-  · exact .inr (.inl ⟨f,e,(empty (weakens h)).mpr no⟩)
+  · exact .inr (.inl ⟨f,e,empty (weakens h) no⟩)
   rcases h with rfl | ⟨_,rfl,_⟩ | ⟨s,_,_,sub'⟩
   · exact .inr (.inr ⟨r,t,p,sub⟩)
   · contradiction
@@ -215,7 +225,7 @@ theorem read_target (p : Plain n b) (h : Below slot n a b) :
 theorem upper (diff : a ≠ b) (left : Below slot n a u) (right : Below slot n b u) :
     (forgettable slot ∧ u = .maybeScalar ∧ a.parents = [] ∧ b.parents = []) ∨ (slot.ty.isLoan ∧ Plain n u) := by
   have both (e : u = .maybeScalar) : a.parents = [] ∧ b.parents = [] :=
-    ⟨(empty (weakens left)).mpr (by rw [e]; rfl),(empty (weakens right)).mpr (by rw [e]; rfl)⟩
+    ⟨empty (weakens left) (by rw [e]; rfl),empty (weakens right) (by rw [e]; rfl)⟩
   rcases left with eq | ⟨f,k,_⟩ | ⟨_,loan,p,_⟩
   · rcases right with eq' | ⟨f,k,_⟩ | ⟨_,loan,p,_⟩
     · exact (diff (eq.trans eq'.symm)).elim
@@ -233,14 +243,11 @@ theorem collect_least (eq : a ≠ b) (loan : slot.ty.isLoan) (ha : BoundedRead n
     mem_collect.mpr ⟨ha.2 _ hi,List.mem_append_left _ hi⟩
   have right : b.parents ⊆ both.parents := fun _ hi =>
     mem_collect.mpr ⟨hb.2 _ hi,List.mem_append_right _ hi⟩
-  have p : Plain n both := by
-    obtain ⟨i,hi⟩ := reader_parent ha.1
-    exact plain_collect (left hi)
+  have p : Plain n both := collected_plain _ _
   exact ⟨.inr (.inr ⟨ha.1,loan,p,left⟩),.inr (.inr ⟨hb.1,loan,p,right⟩),by
     intro u l r
-    rcases upper eq l r with ⟨_,_,bad,_⟩ | ⟨loan,q⟩
-    · obtain ⟨_,h⟩ := reader_parent ha.1
-      simp [bad] at h
+    rcases upper eq l r with ⟨_,_,ba,bb⟩ | ⟨loan,q⟩
+    · exact (eq ((lost ha.1 ba).trans (lost hb.1 bb).symm)).elim
     refine .inr (.inr ⟨p.1,loan,q,fun _ hi => ?_⟩)
     exact (List.mem_append.mp (mem_collect.mp hi).2).elim
       (fun hit => (read_target q l).2 hit) (fun hit => (read_target q r).2 hit)⟩

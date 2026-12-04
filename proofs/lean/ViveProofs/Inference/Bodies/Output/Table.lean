@@ -60,22 +60,23 @@ theorem absent (h : Aligned work out.functions) (no : Headers.authored work.toLi
   have name := (location_key n).symm.trans eq
   exact (List.find?_eq_none.mp no) w (by simpa using mem) (by simp [name])
 
-theorem assembled (ok : checkPrepared units env ext pub = .ok out) (inc : Includes (schema units env) answer)
-    (record : Contracts (workList units) (Setup.Required (schema units env) (workList units) answer) out.functions)
-    (whole : Typing (schema units env) (workList units) answer w) : w = ofEnv out.types := by
+theorem assemble_world (ok : checkPrepared units env ext pub = .ok out) (inc : Includes (schema units env) answer)
+    (rows : Aligned (workList units) out.functions)
+    (whole : Environments (schema units env) answer w)
+    (value : ∀ f ∈ out.functions, w.procedures f.decl.name.text = some (returned f)) : w = ofEnv out.types := by
   let s := schema units env
   have plan : s.plans = Headers.planned (workList units) env := rfl
-  obtain ⟨ρ,family,rfl⟩ := whole.1
+  obtain ⟨ρ,family,rfl⟩ := whole
   have slots := respects inc family
   have table (k : String) : (incoming s.plans ρ).procedures k = (ofEnv out.types).procedures k := by
     cases src : Headers.authored (workList units).toList k with
     | some x =>
       have mem : x ∈ workList units := by simpa using List.mem_of_find?_eq_some src
       have eq : x.decl.name.text = k := by simpa using List.find?_some src
-      obtain ⟨f,m,loc⟩ := record.aligned.emitted mem
-      rw [←eq,←location_key loc,interpreted record m whole,loaded ok record.aligned m]
+      obtain ⟨f,m,loc⟩ := rows.emitted mem
+      rw [←eq,←location_key loc,value f m,loaded ok rows m]
     | none =>
-      have old := Effects.incoming ok (absent record.aligned src)
+      have old := Effects.incoming ok (absent rows src)
       have here : s.plans k = env.signatures[k]?.map Headers.imported := by simp [plan,Headers.planned,src]
       show _ = out.types.signatures[k]?.map signature
       rw [old]
@@ -85,6 +86,11 @@ theorem assembled (ok : checkPrepared units env ext pub = .ok out) (inc : Includ
         rw [g] at here
         exact inherited here slots
   exact congrArg (fun ps => {ofEnv out.types with procedures := ps}) (funext table)
+
+theorem assembled (ok : checkPrepared units env ext pub = .ok out) (inc : Includes (schema units env) answer)
+    (record : Contracts (workList units) (Setup.Required (schema units env) (workList units) answer) out.functions)
+    (whole : Typing (schema units env) (workList units) answer w) : w = ofEnv out.types :=
+  assemble_world ok inc record.aligned whole.1 (fun _ m => interpreted record m whole)
 
 structure Exact (s : Headers.Schema) (work : Array Work) (answer : Setup.Answer) (out : CheckedModule) : Prop where
   contracts : Principal s work answer out.functions

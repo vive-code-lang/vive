@@ -19,7 +19,7 @@ private theorem Binding.transfer (h : Binding rs ty x start v added) (same : Che
   all_goals constructor <;> assumption
 
 private theorem Arguments.transfer (h : Arguments rs ss xs start args extra) (same : Check.SameLookup rs ts)
-    (layout : ss.map port = ds.map port) : Arguments ts ds xs start args extra := by
+    (layout : ss.map (port a) = ds.map (port b)) : Arguments ts ds xs start args extra := by
   induction h generalizing ds with
   | nil =>
     cases ds
@@ -40,18 +40,22 @@ private theorem Arguments.transfer (h : Arguments rs ss xs start args extra) (sa
     rw [←type_]
     exact bound.transfer same
 
-structure Parameters (p : Checked) (source : Proc) (g : Checked) (d : Proc) : Prop where
-  records : Check.SameLookup p.records g.records
+structure Parameters (rs : List Record) (source : Proc) (ts : List Record) (d : Proc) : Prop where
+  records : Check.SameLookup rs ts
   formals : ports source = ports d
 
-theorem Parameters.reverse (h : Parameters p source g d) : Parameters g d p source :=
+theorem Parameters.trans (l : Parameters rs source ts d) (r : Parameters ts d us target) :
+    Parameters rs source us target :=
+  ⟨l.records.trans r.records,l.formals.trans r.formals⟩
+
+theorem Parameters.reverse (h : Parameters rs source ts d) : Parameters ts d rs source :=
   ⟨h.records.symm,h.formals.symm⟩
 
-theorem Parameters.arguments (h : Parameters p source g d) : Arguments p.records source.args xs start slots data ↔
-    Arguments g.records d.args xs start slots data :=
+theorem Parameters.arguments (h : Parameters rs source ts d) : Arguments rs source.args xs start slots data ↔
+    Arguments ts d.args xs start slots data :=
   ⟨fun yes => yes.transfer h.records h.formals,fun yes => yes.transfer h.records.symm h.formals.symm⟩
 
-theorem Parameters.valid (h : Parameters p source g d) : ValidInputs p.records source.args xs ↔ ValidInputs g.records d.args xs := by
+theorem Parameters.valid (h : Parameters rs source ts d) : ValidInputs rs source.args xs ↔ ValidInputs ts d.args xs := by
   constructor
   · intro inputs
     obtain ⟨_,_,bound⟩ := inputs.bind 0
@@ -65,7 +69,7 @@ private theorem declined (q : CheckedProc) : ports q.declineAssembly.decl = port
   split <;> rfl
 
 theorem Prepared.parameters (h : Prepared p name g proc) (compiled : check src = .ok p)
-    (root : p.findProc? name = some q) (local_ : q.decl.nativeLeaf = none) : Parameters p q.decl g proc.decl := by
+    (root : p.findProc? name = some q) (local_ : q.decl.nativeLeaf = none) : Parameters p.records q.decl g.records proc.decl := by
   obtain ⟨base,lower,rfl⟩ := h.specialized
   have seen := h.resolved
   rw [Checked.declined_find] at seen
@@ -76,11 +80,18 @@ theorem Prepared.parameters (h : Prepared p name g proc) (compiled : check src =
 
 theorem file_parameters (src : Vive.Compiler.fromFiles files cfg = .ok p)
     (root : p.findProc? name = some q) (local_ : q.decl.nativeLeaf = none)
-    (prepared : prepareHostEntry p name = .ok entry) : Parameters p q.decl entry.program entry.proc.decl := by
+    (prepared : prepareHostEntry p name = .ok entry) : Parameters p.records q.decl entry.program.records entry.proc.decl := by
   obtain ⟨_,_,src⟩ := Result.bind_ok src
   obtain ⟨_,_,src⟩ := Result.bind_ok src
   obtain ⟨_,_,checked⟩ := Result.bind_ok src
   exact (Prepared.checked prepared).parameters checked root local_
+
+theorem Parameters.bound {e : Vive.Core.HostEntry} (h : Parameters rs d e.program.records e.proc.decl)
+    (made : prepareHostEntry p name = .ok e) :
+    e.bind xs = .ok (args,m) ↔ ∃ added, Arguments rs d.args xs e.program.byteData.size args.toList added ∧
+      m = {regions := e.program.byteData.map ByteArray.mk ++ added} := by
+  rw [HostEntry.bound made,Initial]
+  simp only [h.arguments]
 
 /-- The public binder accepts exactly the inputs of the original
     declaration. Its descriptors start after the selected literal
@@ -89,8 +100,7 @@ theorem file_arguments (src : Vive.Compiler.fromFiles files cfg = .ok p)
     (root : p.findProc? name = some q) (local_ : q.decl.nativeLeaf = none) (made : prepareHostEntry p name = .ok e) :
     e.bind xs = .ok (args,m) ↔ ∃ added, Arguments p.records q.decl.args xs e.program.byteData.size args.toList added ∧
       m = {regions := e.program.byteData.map ByteArray.mk ++ added} := by
-  rw [bound made,Initial]
-  simp only [(file_parameters src root local_ made).arguments]
+  exact (file_parameters src root local_ made).bound made
 
 /-- Any data matching the source signature give the actual public
     response or exhaustion under the selected ordinary policy. -/

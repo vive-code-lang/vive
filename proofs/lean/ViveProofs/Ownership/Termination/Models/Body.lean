@@ -94,13 +94,14 @@ theorem Reads.claimed (ok : Reads table name pre) (owned : (src.program.definiti
     exact Reads.reach (f := .start name args m h) ok start.1 (by simp [Results.Prior,Focus.start])
 
 def read (table : Methods src owner) (name : String) (pre : Shape) : Result (PLift (Reads table name pre)) := do
-  match found : src.program.plan name with
+  match found : src.program.scripts name with
   | none => throw "missing lexical method"
   | some plan =>
-    let ⟨ok⟩ ← Results.check src.program.contracts table.rules name none (.initial pre) plan
+    let ⟨ok⟩ ← Results.scripts src.program.contracts table.rules name (.initial pre) plan
     return ⟨by
       rintro _ _ _ ⟨_,lookup,path⟩ init past
-      cases Option.some.inj (lookup.symm.trans found)
+      simp [Exact.Program.plan,found] at lookup
+      cases lookup
       exact Results.query path ok .none (Results.initial init) past⟩
 
 end ViveProofs.Ownership.Termination.Models

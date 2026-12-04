@@ -14,7 +14,7 @@ def ctype : Read Ty := fun ts => do
   let (t,ts) ← match ts with
     | .name "unsigned" :: .name "char" :: rest => some (Ty.u8,rest)
     | .name name :: rest => do
-      guard (name.startsWith "vv_" || name == "void" || (integer? name).isSome)
+      guard (name.startsWith "type_" || name.startsWith "ref_" || name.startsWith "vv_" || name == "void" || (integer? name).isSome)
       some (Ty.named name,rest)
     | _ => none
   if let .symbol "*" :: rest := ts then return (.ptr t ro,rest)
@@ -23,7 +23,13 @@ def ctype : Read Ty := fun ts => do
 private def members : Nat → Read (List (String × Ty))
   | _,.symbol "}" :: rest => some ([],rest)
   | n+1,ts => do
-    let (ty,.name id :: .symbol ";" :: rest) ← ctype ts | none
+    let (ty,.name id :: tail) ← ctype ts | none
+    let (ty,rest) ← match tail with
+      | .symbol ";" :: rest => some (ty,rest)
+      | .symbol "[" :: .number n :: .symbol "]" :: .symbol ";" :: rest => do
+        guard (n > 0)
+        some (Ty.array ty n,rest)
+      | _ => none
     let (fs,rest) ← members n rest
     return ((id,ty)::fs,rest)
   | 0,_ => none

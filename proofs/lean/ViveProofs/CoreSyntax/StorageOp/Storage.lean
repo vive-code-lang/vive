@@ -64,8 +64,11 @@ theorem resolve_iff : resolveStorageOp rs s ws = .ok op ↔ Meaning rs s ws op :
     · obtain ⟨_,_,rfl,pre⟩ := Buffer.tagged buf
       exact (Buffer.selected_iff pre).mpr ⟨buf,bulk⟩
 
+theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) (h : Meaning rs s ws op) : Form ws :=
+  h.elim (Sparse.form_on names fields) (fun b => Buffer.form_on names b.1)
+
 theorem lexical (names : Names s) (fields : FieldsNamed rs) (h : Meaning rs s ws op) : Form ws :=
-  h.elim (Sparse.form names fields) (fun b => Buffer.form names b.1)
+  lexical_on (names.on _) fields h
 
 end Storage
 end ViveProofs.CoreSyntax.StorageOp

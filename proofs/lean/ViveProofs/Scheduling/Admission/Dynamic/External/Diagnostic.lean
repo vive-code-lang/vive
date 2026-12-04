@@ -28,17 +28,56 @@ def Diagnostic (src : Lexical.Borrowed.Program) (pol : RunPolicy) (poll : Poller
     (xs : Actuals) (x : Store σ) (msg : String) :=
   seeks (source src pol (settled poll)) (reporting poll msg).intent name xs x
 
+private theorem NoErrors.excluded (no : NoErrors poll) (bad : Reports (poll name args m) h msg) : False := by
+  induction bad with
+  | @error s _ hit => have ok := no name args m s; rw [hit] at ok; cases ok
+  | wait _ _ ih => exact ih
+
+private theorem NoErrors.unmarked (no : NoErrors poll)
+    (bad : Lexical.SmallStep.Current (fun (_ : Lexical.SmallStep.Activation) => (reporting poll msg).intent) c x) : False := by
+  induction bad with
+  | @request _ req _ _ _ _ hit =>
+    cases req <;> try contradiction
+    exact no.excluded hit
+  | enter _ ih => exact ih
+
+theorem NoErrors.absent (no : NoErrors poll) (err : Diagnostic src pol poll name xs x msg) : False := by
+  obtain ⟨_,_,_,hit⟩ := err
+  exact no.unmarked hit
+
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (law : c.Separated xs) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (law : c.Coherent xs poll) (fit : aligned c.proc xs)
 
 include c ok service law fit
+
+omit ok law in
+theorem no_step (no : NoErrors poll) (fail : FailsAt (c.session d cfg pol xs m h) b ts i msg) : False := by
+  obtain ⟨_,_,rest,run,err⟩ := fail
+  have ready := c.available (cfg := cfg) (policy := pol) (m := m) (h := h) fit service.replies (no.accepts service.linked)
+  obtain ⟨_,_,go⟩ := ((Session.seen run).ready ready).now i rest
+  cases err.symm.trans go
+
+omit ok law in
+theorem no_run (no : NoErrors poll) (fail : Fails (c.session d cfg pol xs m h) msg) : False := by
+  obtain ⟨ts,f,err⟩ := fail
+  have ready := c.available (cfg := cfg) (policy := pol) (m := m) (h := h) fit service.replies (no.accepts service.linked)
+  obtain ⟨_,_,go⟩ := ready.all ts f
+  cases err.symm.trans go
+
+omit ok fit service in
+theorem root_iff (L : NoErrors poll → ¬P) (R : NoErrors poll → ¬Q) (alone : c.Separated xs → (P ↔ Q)) : P ↔ Q := by
+  rcases c.errors law with own|no
+  · exact alone own
+  · exact ⟨fun h => (L no h).elim,fun h => (R no h).elim⟩
 
 /-- With admission decisions fixed, every worker order fails
     with the same diagnostic on the same turn. -/
 theorem error_time {x : Store σ} : Diagnostic src pol poll name xs x msg ↔
     ∃ n, ∀ ticks : List Nat, ticks.length = n → ∀ i, FailsAt (c.session d cfg pol xs x.1 x.2.2) x.2.1 ticks i msg := by
+  refine c.root_iff law NoErrors.absent (fun no ⟨n,r⟩ => c.no_step service fit no (r (List.range n) (by simp) 0)) ?_
+  intro law
   rw [Diagnostic,reporting_eq,c.positions (cfg := cfg) ok service law fit]
   simp only [c.fails fit service (c.solo law)]
   constructor
@@ -49,10 +88,12 @@ theorem error_time {x : Store σ} : Diagnostic src pol poll name xs x msg ↔
 
 theorem error_iff {x : Store σ} : Diagnostic src pol poll name xs x msg ↔
     ∃ ticks i, FailsAt (c.session d cfg pol xs x.1 x.2.2) x.2.1 ticks i msg := by
+  refine c.root_iff law NoErrors.absent (fun no ⟨_,_,err⟩ => c.no_step service fit no err) ?_
+  intro law
   rw [Diagnostic,reporting_eq,c.probe_iff (cfg := cfg) ok service law fit]
   simp only [c.fails fit service (c.solo law),exists_const]
 
-omit ok in
+omit ok law in
 theorem fails_voted : Fails (c.session d cfg pol xs m h) msg ↔ Occurred (c.session d cfg pol xs m h) (rejected poll msg) := by
   let e := c.session d cfg pol xs m h
   constructor
@@ -60,19 +101,18 @@ theorem fails_voted : Fails (c.session d cfg pol xs m h) msg ↔ Occurred (c.ses
     obtain ⟨pre,i,_,t,⟨w,host⟩,_,run,err⟩ := run_failed.mp err
     have past : e.Seen t (w,host) := ⟨pre,vote,run⟩
     have step : e.step i (w,host) t (record i t (vote i) (fun _ => true)) = .error msg := recorded.trans err
-    obtain ⟨a,rfl,q,hit⟩ := c.rejected_at fit service (c.solo law) past step
-    exact ⟨pre,vote,_,w,host,i,a,run,rfl,q,hit⟩
+    obtain ⟨a,loc,q,hit⟩ := c.cause fit service past step
+    exact ⟨pre,vote,_,w,host,i,a,run,loc,q,hit⟩
   · rintro ⟨ticks,vote,t,w,host,i,a,run,picked,q,hit⟩
-    have past : e.Seen t (w,host) := ⟨ticks,vote,run⟩
-    have solo := outside.root (c.solo law) (c.visits fit service.replies past) picked q
-    subst t
-    have step : e.step i (w,host) (.active a) (record i (.active a) (vote i) (fun _ => true)) = .error msg :=
-      (submitted_error q service.linked).mpr hit
+    have step : e.step i (w,host) t (record i t (vote i) (fun _ => true)) = .error msg :=
+      (declined picked q service.linked).mpr hit
     exact ⟨ticks ++ [i],vote,run_failed.mpr ⟨ticks,i,[],_,_,rfl,run,recorded.symm.trans step⟩⟩
 
 theorem diagnostics :
     (∃ b, Diagnostic src pol poll name xs (m,b,h) msg) ↔ Fails (c.session d cfg pol xs m h) msg := by
-  rw [c.fails_voted service law fit,←c.issued ok service law fit]
+  refine c.root_iff law (fun no ⟨_,hit⟩ => no.absent hit) (c.no_run service fit) ?_
+  intro law
+  rw [c.fails_voted service fit,←c.issued ok service law fit]
   simp only [Diagnostic,reporting_eq]
 
 end Workers

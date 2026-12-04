@@ -10,7 +10,7 @@ open Core Analysis.Reachable
 structure Consumer (α : Type) where
   slot : Nat
   start : α
-  tick : Op → α → α
+  tick : Op → Bool → α → α
   ready : α → Bool
 
 namespace Consumer
@@ -20,8 +20,8 @@ def next (m : Consumer α) (g : Checked) (q : CheckedProc) (s : Nat × α) : Lis
   match (q.code[s.1]? : Option Instr) with
   | some (.jump y) => [(y,s.2)]
   | some (.step op y n) =>
-    let t := m.tick op s.2
-    if Alignment.refusal g g op then [(y,t),(n,t)] else [(y,t)]
+    let t := m.tick op true s.2
+    if Alignment.refusal g g op then [(y,t),(n,m.tick op false s.2)] else [(y,t)]
   | _ => []
 
 abbrev Seen (m : Consumer α) (g : Checked) (q : CheckedProc) (pc : Nat) (state : α) :=
@@ -34,7 +34,7 @@ theorem Seen.jump (prev : m.Seen g q pc x) (hit : q.code[pc]? = some (.jump j)) 
 
 theorem Seen.act (prev : m.Seen g q pc x) (hit : q.code[pc]? = some (.step op y n))
     (ran : Frame.Order.Performs g q.decl policy s op sample ok t) :
-    m.Seen g q (if ok then y else n) (m.tick op x) := by
+    m.Seen g q (if ok then y else n) (m.tick op ok x) := by
   refine .step prev rfl ?_
   cases ok with
   | true => simp [next,hit]; split <;> simp

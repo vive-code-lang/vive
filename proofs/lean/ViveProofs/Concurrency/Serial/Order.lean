@@ -36,13 +36,19 @@ private theorem later (step : pulse act x y) : pulse act (after a site l ls x) (
   rw [Interference.turn,step.live]
   rfl
 
+theorem in_left (r : Steps act (left,m) i (u,v)) :
+    Steps act (.join a site left (.live right),m) i (.join a site u (.live right),v) :=
+  r.map (before a site right) (fun h => prefer h)
+
+theorem in_right (lrun : Steps act (left,m) i (stop l ls m₁)) (rrun : Steps act (.live right,m₁) j (u,v)) :
+    Steps act (.join a site left (.live right),m) (i+j) (.join a site (.done (.returned l ls)) u,v) :=
+  (in_left lrun).append (rrun.map (after a site l ls) (fun h => later h))
+
 theorem collected (lrun : Steps act (.live left,m) i (stop l ls m₁)) (rrun : Steps act (.live right,m₁) j (stop r rs m₂))
     (more : Steps act (Confluence.resume a site l r ls rs,m₂) k target) :
     Steps act (.join a site (.live left) (.live right),m) (i+j+(k+1)) target := by
-  have first := lrun.map (before a site right) (S := pulse act) (fun h => prefer h)
-  have second := rrun.map (after a site l ls) (S := pulse act) (fun h => later h)
   have release : pulse act (after a site l ls (stop r rs m₂)) (Confluence.resume a site l r ls rs,m₂) := .collect
-  exact (first.append second).append (.next release more)
+  exact (in_right lrun rrun).append (.next release more)
 
 def enabled (policy : RunPolicy) (f : Machine.Frame) := policy.admitParallel || f.proc.decl.body[f.pc]!.totalFork
 

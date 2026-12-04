@@ -15,7 +15,7 @@ open Interference (Move)
 open Serial (pulse Steps current final stop parked resumed enabled)
 variable {cfg : RunOptions} {x : Memory × σ}
 
-private theorem equal_ (s : pulse op state_ y) (r : pulse op state_ z) : y = z :=
+theorem same_next (s : pulse op state_ y) (r : pulse op state_ z) : y = z :=
   Prod.ext (s.unique r).1 (s.unique r).2
 
 /-- A scheduled path ending at a single active worker has
@@ -45,13 +45,13 @@ theorem trace (ok : Serial.replayable p) (inside : Children p) (known : Known p 
         cases pc.symm.trans (ParallelReturn.site_calls _ _ _ at_).2.1
         have send := dispatch (e := e) (p := p) (pol := pol) (ks := stack) (x := x) at_ guard
         cases launch_ : e.accepts pol x f
-        · rw [equal_ step (declined at_ launch_)] at tail
+        · rw [same_next step (declined at_ launch_)] at tail
           have ready : Known p {f with pc := site.unstarted} stack := known
           obtain ⟨k,le,cost,rest⟩ := ih n (by omega) ready tail
           simp only [launch_,Bool.false_eq_true,if_false] at send
           exact ⟨k+1,by omega,by omega,.next send rest⟩
         · obtain ⟨lp,rp,lf,rf⟩ := Serial.arms_found at_ launch_ go
-          rw [equal_ step (start at_ launch_ lf rf)] at tail
+          rw [same_next step (start at_ launch_ lf rf)] at tail
           obtain ⟨i,j,k,l,r,ls,rs,u,v,size,left,right,rest⟩ := Serial.split_index tail
           obtain ⟨a,al,ap,one⟩ := reconstruct ok inside (Known.entry lf) left
           obtain ⟨b,bl,bp,two⟩ := reconstruct ok inside (Known.entry rf) right

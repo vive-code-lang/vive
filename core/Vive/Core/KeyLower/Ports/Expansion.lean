@@ -66,10 +66,10 @@ private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) : 
   split at done <;> try contradiction
   cases kind <;> cases done <;> exact Coherent.plain rfl
 
-private theorem generated (h : Coherent d) (run : atSource site (ValueInputs.addGenerated d ns) = .ok q) : Coherent q := by
+private theorem generated (h : ∀ spec, d.byteMap = some spec → d.floatFamily = false → False) (run : atSource site (ValueInputs.addGenerated d ns) = .ok q) : Coherent q := by
   obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok (of_mapError run)
   cases done
-  exact h
+  exact fun s m f => (h s m f).elim
 
 private theorem guard_ {c : Prop} [Decidable c] {next : Result α}
     (done : (if c then Except.error reason else next) = .ok v) : ¬c ∧ next = .ok v := by
@@ -91,8 +91,8 @@ private theorem group_ports (run : lowerProc records scope ids edits n pairs bou
     simp only [All,Group.members,List.mem_singleton,forall_eq]
     exact plain
   rename_i children_
-  have keep (as_) : Coherent {d with args := as_} :=
-    fun s mapped family => (children_ (plain s mapped family).2).elim
+  have keep : ∀ spec, d.byteMap = some spec → d.floatFamily = false → False :=
+    fun s mapped family => children_ (plain s mapped family).2
   have run := (guard_ run).2
   split at run <;> try contradiction
   obtain ⟨spans,_,run⟩ := bind_ok run
@@ -103,9 +103,9 @@ private theorem group_ports (run : lowerProc records scope ids edits n pairs bou
   have first : Coherent worker := by
     split at hdr
     · apply generated _ hdr
-      exact keep _
+      exact keep
     · cases hdr
-      exact keep _
+      exact fun s m f => (keep s m f).elim
   obtain ⟨windows,_,run⟩ := bind_ok run
   split at run
   · cases run
@@ -118,7 +118,6 @@ private theorem group_ports (run : lowerProc records scope ids edits n pairs bou
     · exact Coherent.plain rfl
     first | refine ⟨Coherent.plain rfl,?_⟩ | skip
     exact optional _ _ _ (Coherent.plain rfl) (Coherent.plain rfl)
-
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : All p.procs) : All q.procs :=
   generation done input (fun made => Coherent.plain made.mapped)
