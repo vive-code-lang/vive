@@ -19,26 +19,26 @@ private def scalar (name : String) (xs : List Value) : Option Value := do
   | _,[x] => return .number ((← Scalar.Counter.parse? name).apply x)
   | _,_ => none
 
-private def library (cat : Storage.Catalog) (w : World) (allow : Bool) (name : String)
+def library (cat : Storage.Catalog) (w : World) (allow : Bool) (name : String)
     (args : Arguments) (xs : List Value) : Outcome := do
   let ts := cat.types
   if Views.Search.known name then return ← byteSearch cat w name xs
   if let some (k,m) := resize? name then return ← resize ts w allow k m args xs
+  if name == "vv_compact_unread" || name == "vv_compact_slice_open" then return ← compact ts w name xs
+  if name == "vv_slice_open" then return ← slice ts w xs
+  if let [.pointer p] := xs then return (.object "void" #[],← release cat name w p)
   match name,xs with
   | "memcpy",[.pointer dst,.pointer src,n] | "memmove",[.pointer dst,.pointer src,n] =>
     copyBytes ts w dst src (← n.asNat) (name == "memcpy")
   | "VV_LITTLE_WORD",[bits,x] | "VV_BIG_WORD",[bits,x] => return (← wordOrder (name == "VV_BIG_WORD") (← bits.asNat) x,w)
   | "vv_word_slices_equal",[.pointer l,.pointer r] => wordEqual ts w l r
-  | "vv_compact_unread",_ | "vv_compact_slice_open",_ => compact ts w name xs
   | "vv_copy_disjoint",[.pointer x,.pointer y,n] =>
     guard (x.ty == .u8 && y.ty == .u8)
     return (.object "void" #[],← bulk ts w w x 0 y 0 (← n.asNat) true)
-  | "vv_slice_open",_ => slice ts w xs
   | "vv_slots_change_one",[.pointer p,i,put] => occupancy ts w name p (← i.asNat) (← put.truth)
   | "vv_slots_has",[.pointer p,i] | "vv_slots_vacant",[.pointer p,i] | "vv_slots_vacate",[.pointer p,i] =>
     occupancy ts w name p (← i.asNat) false
   | "vv_slots_occupy",[.pointer p,i] => occupancy ts w name p (← i.asNat) true
-  | _,[.pointer p] => return (.object "void" #[],← release cat name w p)
   | _,_ =>
     if name.startsWith "vv_buffer_" then return ← dense ts w name args xs
     if name.startsWith "vv_slots_" then return ← sparse ts w name args xs

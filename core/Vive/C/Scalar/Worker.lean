@@ -23,6 +23,8 @@ private def blocks (readBlock : Tokens → Option (B × Tokens)) : Nat → Token
     return (label,b) :: (← blocks readBlock n rest)
   | _,_ => none
 
+def labelledBlocks (read : Tokens → Option (B × Tokens)) (ts : Tokens) := blocks read ts.length ts
+
 /-- The typed declaration grammar for a worker. A mixed worker can
     reuse the same lexer, entry and labeled block reader. -/
 structure Declarations (V : Type) where
@@ -72,13 +74,13 @@ def readFunction (decls : Declarations V) (entries : List V → Tokens → Optio
     jump. The returned worker and prologue come from one definition. -/
 def parseWorkerParts (decls : Declarations V) (pre : Prologue V P) (readBlock : Tokens → Option (B × Tokens))
     (text : String) (lex := Lexer.functionTokens) : Option (Worker B V × P) :=
-  readWith pre decls (fun _ ts => (blocks readBlock ts.length ts).map ([],·)) text id lex
+  readWith pre decls (fun _ ts => (labelledBlocks readBlock ts).map ([],·)) text id lex
 
 /-- The statement grammar can resolve identifiers in the original
     parameter and local declaration order. -/
 def parseWorkerIn (decls : Declarations V) (readBlock : List V → Tokens → Option (B × Tokens))
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
-  readFunction decls (fun vars ts => (blocks (readBlock vars) ts.length ts).map ([],·)) text expand lex
+  readFunction decls (fun vars ts => (labelledBlocks (readBlock vars) ts).map ([],·)) text expand lex
 
 def parseWorkerAs (decls : Declarations V) (readBlock : Tokens → Option (B × Tokens))
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
