@@ -28,7 +28,7 @@ private theorem captured {plan : Plan} (c : C.Views.Mapping.Check find f.worker 
     rw [h] at at_
     obtain ⟨_,key,room,_⟩ := at_
     obtain ⟨v,value⟩ := presentWord typed cur (word (by simp [h])) key
-    exact ⟨some v,fun _ => cur.storage.size.symm ▸ room,by simp [C.Views.Mapping.Binding.value,h,C.Views.Copy.word,key,value]⟩
+    exact ⟨some v,fun _ => cur.storage.physical_bound room,by simp [C.Views.Mapping.Binding.value,h,C.Views.Copy.word,key,value]⟩
 
 include typed cur in
 theorem mapping (stack : Stack im notes policy scope m f start ks ls)
@@ -46,7 +46,7 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
   obtain ⟨cap,space,ready⟩ := captured typed cur c word
   let job : Job := ⟨⟨d,e,count⟩,cap⟩
   have columns : Mapping.Inputs f.worker cs plan job :=
-    ⟨⟨src,dst,size,by rw [cur.storage.size]; exact c.places.space⟩,space,ready⟩
+    ⟨⟨src,dst,size,cur.storage.physical_bound c.places.space⟩,space,ready⟩
   have span : Mapping.Window job u v m := ⟨enc,rep,has,live⟩
   have pick := Mapping.open_ c columns rd wr
   unfold openMap

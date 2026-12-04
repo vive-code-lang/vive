@@ -33,12 +33,19 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
     return ← put token.toSite dst out
   if ["word", "Word"].contains target then
     let [arg] := args | throw "expected one word conversion input"
-    if ← fixed (← typeFor arg.term) then
-      let d ← result dst
-      effect token.toSite "int.cast" [d, ← arg.eval none] .propagate
+    let called ← arg.produce?.elim (pure none) (·.word? dst)
+    let fixedInput ← if called.isNone then fixed (← typeFor arg.term) else pure false
+    if called.isNone && !fixedInput && !(arg.term matches .binary ..) then
+      let d ← arg.eval dst
+      if dst.isSome then return d else return ← boolWord token.toSite d
+    let dest ← if fixedInput then pure (some (← result dst)) else pure dst
+    let x ← called.elim arg.word pure
+    if dest == some x then return x
+    if fixedInput || (← fixedDestination? (some x)).isSome then
+      let d ← result dest
+      effect token.toSite "int.cast" [d,x] .propagate
       return d
-    let d ← arg.eval dst
-    if dst.isSome then return d else return ← boolWord token.toSite d
+    return ← put token.toSite dest x
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst
@@ -55,7 +62,13 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       conditional t.toSite test yes.toInput no.toInput dst
-  else {scalar e (application t inputs none) with produce? := some (fun expected => application t inputs expected none)}
+  else
+    let word? := fun (dst : Option String) => do
+      let some callee ← callee? t | return none
+      let [out] ← callee.bind inputs (dst.map (fun n => [.word n])) | throw "expected one call result"
+      return some out
+    {scalar e (application t inputs none) with
+      produce? := some ⟨fun expected => application t inputs expected none,word?⟩}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs

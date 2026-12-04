@@ -15,6 +15,7 @@ structure Wrapper where
   target : String
   parameters : List Shape
   pointers : List Bool
+  slices : List Nat
   geometry : List Nat
   tests : List Views.Test
   status : Scalar.StatusTest
@@ -58,34 +59,35 @@ private def cast (edit : Bool) (elem : String) : Tokens → Option Tokens
   | .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: tail => if edit then none else some tail
   | ts => if elem == "uint8_t" then some ts else none
 
-private def locals : List Formal → Tokens → Option (List String × List String × Tokens)
-  | [],ts => some ([],[],ts)
+private def locals (i : Nat) : List Formal → Tokens → Option (List String × List String × List Nat × Tokens)
+  | [],ts => some ([],[],[],ts)
   | ⟨.number _,name,_⟩::more,ts => do
-    let (operands,defs,tail) ← locals more ts
-    return (name::operands,defs,tail)
+    let (operands,defs,slices,tail) ← locals (i+1) more ts
+    return (name::operands,defs,slices,tail)
   | ⟨.span edit elem ..,ptr,some len⟩::more,
       .name kind :: .name id :: .symbol "=" :: .symbol "{" :: ts => do
-    let .name p :: .symbol "," :: .name n :: .symbol "}" :: .symbol ";" :: ts ← cast edit elem ts | none
-    guard (kind == (if edit then "vv_mutbytes" else "vv_bytes") && Scalar.Lexer.identifier id && p == ptr && n == len)
-    let (operands,defs,tail) ← locals more ts
-    return (id::operands,id::defs,tail)
+    let .name p :: .symbol "," :: .name n :: .symbol "}" :: .symbol ";" :: ts ← if kind == "vv_slice" then some ts else cast edit elem ts | none
+    guard (if edit then kind == "vv_mutbytes" else kind == "vv_bytes" || kind == "vv_slice")
+    guard (Scalar.Lexer.identifier id && p == ptr && n == len)
+    let (operands,defs,slices,tail) ← locals (i+1) more ts
+    return (id::operands,id::defs,if kind == "vv_slice" then i::slices else slices,tail)
   | _,_ => none
 
-private def reserved := Views.Guards.helpers ++ ["vv_bytes","vv_mutbytes","vv_addr_range","uint8_t","size_t","uintptr_t","SIZE_MAX","alignof"]
+private def reserved := Views.Guards.helpers ++ ["vv_slice","vv_bytes","vv_mutbytes","vv_addr_range","uint8_t","size_t","uintptr_t","SIZE_MAX","alignof"]
 
 def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (name,params,ts) ← signature reg text
   let (args,outs) := params.span (!·.shape.output)
   let outputs ← outs.mapM Formal.result?
   let (ids,shape,tests,tail) := guards params ts.length [] ts
-  let (operands,defs,ts) ← locals args tail
+  let (operands,defs,slices,ts) ← locals 0 args tail
   let (call,end_) ← Scalar.Parser.Tuple.caller ts
   let temps := call.staged
   let names := [name,call.target] ++ params.flatMap Formal.names ++ defs ++ ids ++ temps.map Scalar.Variable.name
   guard (decide (names ++ reserved).Nodup)
   guard (temps.map Scalar.Variable.ty == outputs.map Scalar.Variable.ty && call.supplied operands)
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
-  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,shape,tests,call.status⟩
+  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status⟩
 
 end Parser
 

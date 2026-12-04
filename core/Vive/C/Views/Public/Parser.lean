@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Public.Grouped
+import Vive.C.Floating.Adapter
 
 /-! Parse a complete public byte-view wrapper, binding the actual pointer
     and size to their descriptor, the descriptor to its worker position
@@ -8,6 +9,26 @@ namespace Vive.C.Views
 
 namespace Public
 open Scalar (Tokens)
+
+/-- The closing IEEE pragma is a translation-unit boundary. The
+    preceding entry is the final function definition in that scope. -/
+def lastDefinition (texts : List String) : Option String :=
+  match texts.reverse with
+  | "VV_IEEE_STRICT_END" :: tail => tail.head?
+  | rest => rest.head?
+
+theorem member (h : lastDefinition texts = some text) : text ∈ texts := by
+  apply List.mem_reverse.mp
+  unfold lastDefinition at h
+  cases eq : texts.reverse with
+  | nil => simp [eq] at h
+  | cons a tail =>
+    rw [eq] at h
+    by_cases end_ : a = "VV_IEEE_STRICT_END"
+    · rw [end_] at h
+      cases tail <;> simp_all
+    · simp [end_] at h
+      simp [h]
 
 structure Wrapper where
   name : String
@@ -18,7 +39,12 @@ structure Wrapper where
   tests : List Test
   grouped : Option Grouped
   status : Scalar.StatusTest
+  strict : Bool
   deriving Repr, DecidableEq
+
+def Wrapper.permits (w : Wrapper) (control : Bool) := control || !w.strict
+
+@[simp] theorem Wrapper.permits_true (w : Wrapper) : w.permits true := rfl
 
 def Wrapper.byValue (w : Wrapper) := w.resultType.isSome
 def Wrapper.regions (w : Wrapper) := Views.regions (w.inputs.map Mode.kind) (if w.byValue then 0 else w.outputs.length)
@@ -48,6 +74,8 @@ private def distinct (sig : Signature) (target : String) (descriptors tmp cached
 
 def parse (text : String) : Option Wrapper := do
   let (sig,ts) ← declaration text
+  let args := sig.inputs.flatMap Input.names ++ sig.outputs.map Scalar.Variable.name
+  let (strict,ts) ← Floating.Parser.admission sig.result sig.name args ts
   let decline := Scalar.Parser.Tuple.decline sig.result
   let (grouped,cached,tests,ts) := tests sig decline ts
   let (inputs,descriptors,ts) ← locals sig.inputs ts
@@ -60,7 +88,7 @@ def parse (text : String) : Option Wrapper := do
   guard (call.supplied inputs)
   guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out (← decline ts))
   let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
-  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status⟩
+  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status,strict⟩
 
 end Parser
 end Public

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Providers.Resume
-import ViveProofs.Renderer.Views.Foreign.Match
+import ViveProofs.Renderer.Views.Ambient.Match
 import Vive.Core.Native.ViewC.Providers.Protocol
 import ViveProofs.Renderer.Views.Group.Execution
 
@@ -94,6 +94,14 @@ private theorem internalStep (h : C.Views.Program.ClosedAt (C.Views.Program.reso
       obtain ⟨b⟩ := given
       have known := h _ b.found
       simp [b.unresolved] at known
+    | ambient =>
+      cases given with
+      | numeric b =>
+        have known := h _ b.found
+        simp [b.unresolved] at known
+      | data b _ =>
+        have known := h _ b.found
+        simp [b.unresolved] at known
 
 include typed in
 private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Group.Advances cur stack bounds :=
@@ -109,11 +117,12 @@ private theorem offered {w : C.Views.Worker} {x : C.Views.Frame}
   cases v with
   | words => exact ordinary ok
   | borrowed => exact Foreign.ordinary ok
+  | ambient => exact Ambient.ordinary ok
 
 include typed in
-theorem step (sup : contract v src host) (same : Related im notes policy scope before (.next frame_ parents m) state) :
+theorem step (sup : Connection src v logic host) (same : Related im notes policy scope before (.next frame_ parents m) state) :
     ∃ op, v.move u.definitions C.Views.Packed.portable state = some op ∧
-      Matched (Provider.Step p policy (semantics v src host) frame_ parents m st) (C.Scalar.Foreign.Step host op st)
+      Matched (Provider.Step p policy logic frame_ parents m st) (C.Scalar.Foreign.Step host op st)
         (Related im notes policy scope before) := by
   cases same with
   | next cur stack bounds =>
@@ -125,14 +134,15 @@ theorem step (sup : contract v src host) (same : Related im notes policy scope b
     · cases provided with | call resolved _ _ given =>
       cases cur.noProjection site
       rw [←named resolved] at site
-      cases v with
-      | words =>
+      cases sup with
+      | words sup =>
         obtain ⟨rfl,⟨b⟩⟩ := given
         exact query_match b.adapter sup site (requested b cur.storage (inputs typed cur b site))
           (fun _ writes => resume typed cur stack bounds b site writes)
-      | borrowed =>
+      | borrowed sup =>
         obtain ⟨b⟩ := given
         exact Foreign.matchCall typed cur stack bounds b site sup
+      | ambient env sup => exact Ambient.matchCall typed cur stack bounds site given env sup
   | inside cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (CountedLoop.Tracked.no_call track)
     exact ⟨_,rfl,pure_match ran rfl (after_.follow (CountedLoop.interior track))⟩

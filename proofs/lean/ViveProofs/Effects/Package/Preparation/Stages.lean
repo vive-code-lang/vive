@@ -23,7 +23,7 @@ def Stages.published (t : Stages) (inputs : Inputs) := Publication.build inputs.
 structure Run (inputs : Inputs) (provider : Option Provider.Catalog) (retain : Bool)
     (deps : Frame.Callables) (t : Stages) (out : Prepared) : Prop where
   imported : ImportedTypes.load inputs.scope = .ok t.imported
-  required : RequiredUnits.load inputs.scope inputs.localModules = .ok t.required
+  required : RequiredUnits.load inputs.scope inputs.localModules inputs.occupied = .ok t.required
   localUnits : LocalUnits.load inputs t.imported.env deps t.required.units = .ok t.sources
   checked : CheckedSources.read inputs.scope t.sources.sources t.imported provider t.required.names = .ok t.checked
   prototypes : t.sources.prototypes.forM (Prototype.check inputs.scope t.checked.env) = .ok ()

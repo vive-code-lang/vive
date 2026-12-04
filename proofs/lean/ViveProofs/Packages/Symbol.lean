@@ -62,38 +62,34 @@ theorem reverse (key : a ∈ assignments p g w.named providers) :
   exact ⟨i,get,Symbol.kinds (id.symm.trans eq)⟩
 
 omit h in
-def Recoverable (xs : List Assignment) (a : Assignment) :=
-  ∀ b ∈ xs, b.symbol = a.symbol → b.instance_ = a.instance_
+private theorem required (req : Providers.Requires p named n key) : Symbol.Encoding.Provider key := by
+  induction req with
+  | own mem =>
+    obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := mem
+    exact Symbol.Encoding.provider _ _ _ _
+  | call _ _ ih => exact ih
 
-theorem concrete_identity (m : a ∈ assignments p g w.named providers) (empty : a.instance_.types = []) :
-    Recoverable (assignments p g w.named providers) a := by
-  intro b mb key
-  obtain ⟨_,_,xa⟩ := (h.origin m).identity
+private theorem providerNames (m : a ∈ assignments p g w.named providers) :
+    Symbol.ProviderNames (if a.instance_.types.isEmpty then [] else a.providers) := by
+  split
+  · intro k hit; contradiction
+  exact fun k hit => required (((h.origin m).bindings k).mp hit)
+
+theorem recover (ma : a ∈ assignments p g w.named providers) (mb : b ∈ assignments p g w.named providers)
+    (eq : b.symbol = a.symbol) : b.instance_ = a.instance_ := by
+  obtain ⟨_,_,xa⟩ := (h.origin ma).identity
   obtain ⟨_,_,xb⟩ := (h.origin mb).identity
-  obtain ⟨name,mode⟩ := Symbol.kinds (xb.symm.trans (key.trans xa))
-  have none_ : b.instance_.types = [] := by simpa [empty] using mode
-  cases i : a.instance_; cases j : b.instance_; simp_all
+  exact ((Symbol.assigned (h.providerNames mb) (h.providerNames ma)).mp (xb.symm.trans (eq.trans xa))).2.1
 
-theorem typed_identity (m : a ∈ assignments p g w.named providers)
-    (forms : ∀ i, Instances.Needed p (roots.map concrete) i → i.name = a.instance_.name →
-      i.types.length = a.instance_.types.length) :
-    Recoverable (assignments p g w.named providers) a := by
-  intro b mb key
-  obtain ⟨_,_,xa⟩ := (h.origin m).identity
-  obtain ⟨_,_,xb⟩ := (h.origin mb).identity
-  have names := xb.symm.trans (key.trans xa)
-  have arity := forms _ (h.origin mb).instance_ (Symbol.kinds names).1
-  exact ((Symbol.typed arity).mp names).2.1
-
-theorem binding (ma : a ∈ assignments p g w.named providers) (aligned : Recoverable (assignments p g w.named providers) a) :
+theorem binding (ma : a ∈ assignments p g w.named providers) :
     w.index.instances[a.symbol]? = some a.instance_ ∧ w.index.bindings.getD a.symbol [] = a.providers := by
   constructor
   · obtain ⟨i,found⟩ := h.table.indexed ma
     obtain ⟨b,m,eq,rfl⟩ := h.table.origin found
-    rw [found,aligned _ m eq]
+    rw [found,h.recover ma m eq]
   · apply h.table.providers_eq ma
     intro b m label
-    have local_ := (h.same (h.origin m).index (h.origin ma).index).mpr (aligned _ m label)
+    have local_ := (h.same (h.origin m).index (h.origin ma).index).mpr (h.recover ma m label)
     rw [(h.origin m).providers,(h.origin ma).providers,local_]
 
 theorem root_binding (asked : n ∈ roots) :
@@ -101,8 +97,7 @@ theorem root_binding (asked : n ∈ roots) :
       (∀ key, key ∈ w.index.bindings.getD (w.root n) [] ↔ Providers.Requires p w.named (workerName w.named n) key) := by
   obtain ⟨a,m,eq,inst⟩ := h.localRoot asked
   obtain ⟨_,_,_,_,target,_⟩ := h.root asked
-  have identity := h.concrete_identity m (by rw [inst]; rfl)
-  have entry := h.binding m identity
+  have entry := h.binding m
   rw [target,←eq,h.change m,entry.1,entry.2,inst]
   exact ⟨rfl,(h.origin m).bindings⟩
 

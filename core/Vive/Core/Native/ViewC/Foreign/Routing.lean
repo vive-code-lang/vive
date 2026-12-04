@@ -26,6 +26,7 @@ structure Adapter (reg : Catalog) (ds : List String) (p : Checked) (texts : List
   registered : reg handler.body.symbol = some (profile q.decl)
   direct : Direct q.decl
   fit : shape handler q.decl
+  wide : C.Views.Wide handler.params
 
 abbrev Adapter.endpoint (a : Adapter reg ds p texts q sym) : Endpoint p :=
   ⟨(q.decl.name,sym),q,a.selected,[],a.handler.params,[],by
@@ -51,13 +52,13 @@ private def adapter (idx : Index texts) (reg : Catalog) (ds : List String)
   match got : idx.handlers.get (·.name) sym with
   | some h =>
     if check : C.Views.Foreign.declaration ds h.body.symbol = some h.types ∧ ScalarC.Hosted.external q h.body ∧
-        reg h.body.symbol = some (profile q.decl) ∧ Direct q.decl ∧ shape h q.decl then
+        reg h.body.symbol = some (profile q.decl) ∧ Direct q.decl ∧ shape h q.decl ∧ C.Views.Wide h.params then
       .ok ⟨selected,h,(idx.handlers.first (·.name) sym).symm.trans got,check.1,ScalarC.Hosted.external_eq check.2.1,
-        check.2.2.1,check.2.2.2.1,check.2.2.2.2⟩
+        check.2.2.1,check.2.2.2.1,check.2.2.2.2.1,check.2.2.2.2.2⟩
     else .error s!"{q.decl.name}: incompatible borrowed-byte provider adapter"
   | none => .error s!"{q.decl.name}: missing borrowed-byte provider adapter {sym}"
 
-private def binding (idx : Index texts) (reg : Catalog) (ds : List String) (f : Member p texts) (loc : String)
+def binding (idx : Index texts) (reg : Catalog) (ds : List String) (f : Member p texts) (loc : String)
     (q : CheckedProc) (selected : p.findProc? q.decl.name = some q) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
     Result (Binding reg ds f loc q xs ws y n) :=
   match found : f.worker.fetch loc with

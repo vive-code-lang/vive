@@ -16,7 +16,7 @@ def targets (ws : List String) := ws.dropWhile StorageCall.operand
 def Value (g : Rules) (ws : List String) := Form (operands ws) ∧ Accepts g tail_ (targets ws)
 
 def Operation (g : Rules) (ws : List String) :=
-  Value g ws ∨ Accepts g (.ref "instruction") (ws.map (Ordinary.splitWord false)).flatten ∨
+  Value g ws ∨ Ordinary.Attached ws ∧ Accepts g (.ref "instruction") (ws.map (Ordinary.splitWord false)).flatten ∨
     StorageCall.Source g ws
 
 instance : Decidable (Value g ws) := by unfold Value; infer_instance
@@ -32,7 +32,7 @@ theorem Link.op (s : Link g) (h : Operation g ws) : Written g op ws := by
   refine Written.ref (s.forms "storage-instruction" instruction (by simp [shapes])) ?_
   rcases h with value | plain | special
   · exact (value.written s).right.right
-  · have packed := Written.ofParts plain
+  · have packed := Written.ofParts plain.2
     simp [List.map_map,Function.comp_def,Ordinary.split_packs] at packed
     exact packed.left
   · exact special.written.left.right

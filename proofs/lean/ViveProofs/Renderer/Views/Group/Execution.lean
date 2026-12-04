@@ -77,10 +77,10 @@ theorem beginAt {rule : ExternalRule p unit.definitions} (im : Image p root sym 
   have storage : Storage f.worker.params.length m s c := by rwa [form.params]
   rw [←form.proc] at allowed
   let start := entrySlots f.proc s
+  have wide : C.Views.Wide f.worker.params := by rw [form.params]; exact im.params
   have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (C.Views.inherit c ++ Array.replicate f.worker.locals.length none) f.worker.entry :=
-    ⟨member,initialScope allowed,⟨_,valid,rfl⟩,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial f.params storage.inherit.size,
-      frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h),
-      Renderer.Views.Ordinal.Running.begin_ _ _ _ _⟩
+    ⟨member,initialScope allowed,⟨_,valid,rfl⟩,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial (C.Views.Normalized.wide wide) storage.inherit.size,
+      frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h),Renderer.Views.Ordinal.Running.begin_ _ _ _ _⟩
   have rel : Related im notes policy (footprint f.worker.params c) m (.next (Machine.frame f.proc s) [] m)
       (.go f.worker (C.Views.initial f.worker c m.regions) []) := .next cur (.root form (by dsimp only [start]; rw [form.proc]; exact ranges)) .refl
   rw [form.proc,form.params] at rel

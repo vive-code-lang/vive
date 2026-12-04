@@ -22,7 +22,7 @@ def At (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : 
 
 private def point (f : Member p texts) (plan : AccessPlan p root f.proc) (row : Nat × String) :
     Result (PLift (∃ ins, f.proc.code[row.1]? = some ins ∧ At f plan row.1 row.2 ins)) :=
-  match hit : f.proc.code[row.1]?, fetch : f.worker.fetch row.2 with
+  match f.proc.code[row.1]?, fetch : f.worker.fetch row.2 with
   | some i,some b => do
     if simple : Group.plain b then
       if let some spec := Group.checkPrimitive true f plan row.1 row.2 i (C.Views.Control.target b) then
@@ -32,6 +32,7 @@ private def point (f : Member p texts) (plan : AccessPlan p root f.proc) (row : 
 
 structure Body (cfg : Fields p root) (f : Member p texts) where
   plan : AccessPlan p root f.proc
+  wide : C.Views.Wide f.worker.params
   widths : (List.range f.proc.code.size).all (fun pc => WordDemand.valid (mask f.worker.vars) plan.stored.get pc f.proc.code[pc]!)
   fields : ∀ pc ∈ List.range f.proc.code.size, BitDemand.Flow.original cfg.read f.proc.decl.name pc f.proc.code[pc]!
   rows : ∀ row ∈ Group.locations f, ∃ ins, f.proc.code[row.1]? = some ins ∧ At f plan row.1 row.2 ins
@@ -39,10 +40,11 @@ structure Body (cfg : Fields p root) (f : Member p texts) where
 def inspect (cfg : Fields p root) (f : Member p texts) (plan : AccessPlan p root f.proc) : Option (Body cfg f) := do
   guard (f.worker.vars.any (·.word32))
   let storage := mask f.worker.vars
-  if widths : (List.range f.proc.code.size).all (fun pc => WordDemand.valid storage plan.stored.get pc f.proc.code[pc]!) then
-    if fields : ∀ pc ∈ List.range f.proc.code.size, BitDemand.Flow.original cfg.read f.proc.decl.name pc f.proc.code[pc]! then
-      let rows ← (ScalarC.Workers.each (point f plan) (Group.locations f)).toOption
-      return ⟨plan,widths,fields,rows.down⟩
+  if wide : C.Views.Wide f.worker.params then
+    if widths : (List.range f.proc.code.size).all (fun pc => WordDemand.valid storage plan.stored.get pc f.proc.code[pc]!) then
+      if fields : ∀ pc ∈ List.range f.proc.code.size, BitDemand.Flow.original cfg.read f.proc.decl.name pc f.proc.code[pc]! then
+        let rows ← (ScalarC.Workers.each (point f plan) (Group.locations f)).toOption
+        return ⟨plan,wide,widths,fields,rows.down⟩
   none
 
 variable {pc : Nat} {ins : Instr} {cfg : Fields p root} (h : Body cfg f) (site : f.proc.code[pc]? = some ins)

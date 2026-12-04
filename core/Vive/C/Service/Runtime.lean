@@ -5,3 +5,4 @@ import Vive.C.Service.Runtime.Mutex
 import Vive.C.Service.Runtime.Channel.Receipts
 import Vive.C.Service.Runtime.Publication.History
 import Vive.C.Service.Runtime.Banking
+import Vive.C.Service.Runtime.Receipts

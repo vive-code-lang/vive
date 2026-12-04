@@ -86,8 +86,11 @@ theorem Current.exitStore (cur : Current im notes policy scope m f start pc s c 
   | some _ => exact cur.storage
 
 theorem Current.published (cur : Current im notes policy scope m f start pc s c loc mode) :
-    Projection.Published f.worker m s c :=
-  ⟨cur.storage.size,Projection.shared f.params cur.exitStore⟩
+    Projection.Published f.worker m s c := by
+  refine ⟨cur.storage.size,?_⟩
+  cases mode with
+  | none => exact Projection.fromResident cur.storage (by simp [C.Scalar.Worker.vars])
+  | some body => exact Projection.shared body.wide cur.storage
 
 theorem Current.project (cur : Current im notes policy scope m f start pc s c loc) (body : ViewC.Projection.Body cfg f) :
     Current im notes policy scope m f start pc s c loc (some body) :=

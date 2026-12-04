@@ -10,11 +10,15 @@ import ViveProofs.CoreSyntax.Ebnf.StorageOp.Catalog
 namespace ViveProofs.CoreSyntax.StorageOp.Sparse
 open Vive.Core.Check (resolveOp resolveStorageOp)
 
+theorem selected_iff (tag : Prefix "slots." k) :
+    resolveStorageOp rs s (k::args) = .ok op ↔ Meaning rs s (k::args) op := by
+  simp only [resolveStorageOp,List.headD_cons,tag.starts,↓reduceIte,bind_pure]
+  exact resolve_iff
+
 theorem checked_iff (tag : Prefix "slots." k) :
     resolveOp p s (k::args) = .ok op ↔ Meaning p.records s (k::args) op := by
   rw [Container.resolve (.inr tag)]
-  simp only [resolveStorageOp,List.headD_cons,tag.starts,↓reduceIte,bind_pure]
-  exact resolve_iff
+  exact selected_iff tag
 
 theorem syntax_iff (r : Ebnf.StorageOp.Link g) (tag : Prefix "slots." k) (names : Names s) (data : FieldsNamed p.records) :
     resolveOp p s (k::args) = .ok op ↔ Ebnf.Accepts g (.ref "storage-slot-op") (k::args) ∧

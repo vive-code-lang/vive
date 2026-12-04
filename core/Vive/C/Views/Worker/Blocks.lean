@@ -9,6 +9,7 @@ import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
 import Vive.C.Views.Tiling.Syntax
 import Vive.C.Views.Worker.Calculation
+import Vive.C.Views.Motion.Syntax
 import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
@@ -144,10 +145,12 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     if let some (b,tail) := Bounded.parse ts then return (.bounded b,tail)
-    let (f,tail) ← Scalar.Parser.fragment ts
-    if let some op := Counted.Statement.scalar f then return (op.block,tail)
-    if let some d := Calculation.read f then return (.calculation d,tail)
-    return (.product (← Product.read f),tail)
+    if let some (f,tail) := Scalar.Parser.fragment ts then
+      if let some op := Counted.Statement.scalar f then return (op.block,tail)
+      if let some d := Calculation.read f then return (.calculation d,tail)
+      if let some prod := Product.read f then return (.product prod,tail)
+    let (f,tail) ← Floating.Parser.fragment ts
+    return (.calculation (.numeric f),tail)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/
@@ -161,6 +164,37 @@ private def unlabeled : Nat → Tokens → Tokens
 def labeled (ts : Tokens) : Option (Block × Tokens) := do
   let (b,rest) ← block ts
   return (b,unlabeled rest.length rest)
+
+namespace Motion
+
+private def consumption (scope : String) (len : Nat) : Block → Block
+  | b@(.assign dst (.load (.outer key)) next) =>
+    if Views.Motion.declared scope len key then .calculation (.saved ⟨dst,key,next⟩) else b
+  | b => b
+
+private def body (scope : String) (len : Nat) : Nat → Tokens → Option (List (String × Block) × Tokens)
+  | fuel+1,.name label :: .symbol ":" :: ts => do
+    if label == scope ++ "_motion_advance" then
+      let .symbol ";" :: tail := ts | none
+      let (batch,.symbol "}" :: after_) ← Views.Motion.increment scope len tail | none
+      return ([(label,.calculation (.batch batch))],after_)
+    guard (label.startsWith (scope ++ "_motion_lap_") && Scalar.Lexer.identifier label)
+    let (b,rest) ← labeled ts
+    let (tail,after_) ← body scope len fuel rest
+    return ((label,consumption scope len b)::tail,after_)
+  | _,_ => none
+
+def region (label : String) : Tokens → Option (List (String × Block) × Tokens)
+  | .symbol "{" :: source => do
+    let (head,.name init :: .symbol ":" :: .symbol ";" :: ts) ← labeled source | none
+    let scope := (label.splitOn "_").headD ""
+    guard (label == scope ++ "_entry" && init == scope ++ "_motion_init")
+    let (batch,rest) ← Views.Motion.initial scope ts
+    let (rows,tail) ← body scope batch.count rest.length rest
+    return ((label,head) :: (init,.calculation (.batch batch)) :: rows,tail)
+  | _ => none
+
+end Motion
 
 namespace Forever
 
@@ -184,13 +218,16 @@ def rows : Nat → List String → Tokens → Option (List (String × Block))
   | n+1,_::outer,.symbol "}" :: rest => rows n outer (skip rest)
   | n+1,scope,.name l :: .symbol ":" :: ts => do
     guard (Scalar.Lexer.identifier l)
-    match Scalar.Parser.loopHeader? ts with
-    | some body =>
-      let (b,tail) ← transfer (l::scope) body
-      return (l,header b) :: (← rows n (l::scope) tail)
+    match Motion.region l ts with
+    | some (region,tail) => return region ++ (← rows n scope (skip tail))
     | none =>
-      let (b,tail) ← transfer scope ts
-      return (l,b) :: (← rows n scope tail)
+      match Scalar.Parser.loopHeader? ts with
+      | some body =>
+        let (b,tail) ← transfer (l::scope) body
+        return (l,header b) :: (← rows n (l::scope) tail)
+      | none =>
+        let (b,tail) ← transfer scope ts
+        return (l,b) :: (← rows n scope tail)
   | _,_,_ => none
 
 end Forever
@@ -198,7 +235,7 @@ end Forever
 def contents (_ : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block Variable) :=
   (Forever.rows ts.length [] ts).map ([],·)
 
-def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text id Packed.tokens
+def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text Floating.Parser.expandLimits Packed.tokens
 end Parser
 
 abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker
@@ -256,6 +293,12 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
   match ← Packed.failure t.refusal (Packed.locals get offset arg) with
   | some label => return ⟨label,s,m⟩
   | none => t.apply profile vars s m offset arg
+def Numeric.form : Block → Option Floating.Fragment
+  | .assign dst e next => some ⟨none,dst,.integer e,next⟩
+  | .calculation (.guarded g) => some ⟨some (g.condition,g.refusal),g.dst,.integer g.expr,g.finish⟩
+  | .calculation (.numeric f) => some f
+  | _ => none
+
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩

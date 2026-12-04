@@ -4,6 +4,7 @@ import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Convergence
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
+import ViveProofs.Ownership.Termination
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Packages.Capture
 import ViveProofs.Expressions.Packages.Execution
@@ -152,6 +153,11 @@ private def observations (c : Resources.Certificate text built name key) : Claim
        ("protocolInputs",encode "ViveProofs.Expressions.Resources.Text.accepts")] ++ exact_
   {resource with result := "Resources.Certificate.diverges_iff", attributes := attrs}
 
+private def resourceOrder (src : Resources.Meaning) (name : String) : Result Claim := do
+  let _ ← ViveProofs.Ownership.Termination.check src name
+  let theorem_ := "ViveProofs.Ownership.Termination.Normalized"
+  return {resource with result := theorem_ ++ ".deployed", attributes := [("sourceTheorem",encode (theorem_ ++ ".source"))]}
+
 private def owning (text : Resources.Text) : Probe p :=
   let syntax_ := text.declarations
   let read := text.interpreter syntax_
@@ -162,7 +168,7 @@ private def owning (text : Resources.Text) : Probe p :=
     let proof : Result (Resources.Certificate text (.ok p) name key) := s.resource (read name) name
     let worker ← proof
     let domains := profiles.bind fun r => r.check name
-    return ⟨resource,.ok (observations worker),domains.map (nominal worker),.error "missing resource call order"⟩
+    return ⟨resource,.ok (observations worker),domains.map (nominal worker),resourceOrder worker.meaning name⟩
 
 def probe (text : Resources.Text) : Probe p :=
   let plain := Thunk.mk fun _ => match text with

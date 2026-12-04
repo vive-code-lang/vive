@@ -32,7 +32,7 @@ private theorem primitive (cur : Current im notes policy base m f init pc s c ls
       ObjectC.Partition.carry cur.fields free.2 ran changes⟩
   simp only [Image.context,Member.scope,ObjectC.Machine.scope] at read
   simp only [read,Option.getD_some,C.Objects.Group.update]
-  exact ⟨_,Reference.Library.advance_step pos ran,.active parent (st.after valid)⟩
+  exact ⟨_,Reference.Library.advance_step pos ran,.active parent (st.after (@valid))⟩
 
 private theorem indexed {b : C.Objects.Locals.Block}
     (cur : Current im notes policy base m f init pc s c ls) (st : Stack im notes policy base m f init ks ls)

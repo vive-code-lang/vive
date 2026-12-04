@@ -15,6 +15,7 @@ structure Declaration (g : ModuleGraph) (u : UnitSource) (d : Decl) (src : Funct
   visible : d.isPublic → out.isPublic ∨ out.name.text ∈ exports
   value : out.value = .function actual
   origin : Origin g u d src actual
+  root : u.parsed.name.text = g.root → out.isPublic = d.isPublic
 
 theorem unqualified {g : ModuleGraph} (ok : linkGraph g hasLibrary = .ok linked)
     (direct : (Names.collect g).qualifiedTypes = false) : ∃ pre, Collect g pre ∧ linked = pre.linked := by
@@ -36,7 +37,7 @@ theorem linked (ok : linkGraph g hasLibrary = .ok out) (unit : u ∈ g.modules)
     cases made
     have direct : ¬forwarding fn := fun h => by have := (req fn shape h).1; simp [q] at this
     have raw : Renamed g u d fn := ⟨d,by simp [rename,q,pure,Except.pure],shape⟩
-    exact ⟨_,_,place,by simp [outputName,q],rfl,Or.inl,shape,.self direct raw⟩
+    exact ⟨_,_,place,by simp [outputName,q],rfl,Or.inl,shape,.self direct raw,fun _ => rfl⟩
   | true =>
     obtain ⟨pre,state,run,checked,eq⟩ := Forward.member ok q
     obtain ⟨r,made,place,req⟩ := collected run u unit d source
@@ -45,7 +46,9 @@ theorem linked (ok : linkGraph g hasLibrary = .ok out) (unit : u ∈ g.modules)
     let entry := Resolve.replace g.root u.parsed.name.text state r
     have label : entry.name = r.name := same_name ..
     have name : entry.name.text = outputName g u d := by rw [label,hdr.1]
-    refine ⟨entry,actual,?_,name,by rw [label,hdr.2.1],?_,body,origin⟩
+    have home (eq : u.parsed.name.text = g.root) : entry.isPublic = d.isPublic := by
+      cases local_ : state.resolved[r.name.text]? <;> simpa [entry,eq,Resolve.replace,forwardedDecl,local_] using hdr.2.2.1
+    refine ⟨entry,actual,?_,name,by rw [label,hdr.2.1],?_,body,origin,home⟩
     · rw [eq]
       exact place.replace
     intro public_

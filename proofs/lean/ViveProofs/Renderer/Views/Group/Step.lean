@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Selection
 import ViveProofs.Renderer.Views.Group.Division
+import ViveProofs.Renderer.Views.Group.Numeric
+import ViveProofs.Renderer.Views.Numeric.Transfer
 import ViveProofs.Renderer.Views.Group.Tables
 import ViveProofs.Renderer.Views.Group.Targets
 import ViveProofs.Renderer.Views.Group.Primitive
@@ -29,6 +31,11 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
   cases rule with
   | primitive _ h => exact primitiveStep typed cur stack edits site fetch same h
+  | numericCopy h =>
+    exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=false) typed cur.typed site cur.storage h)
+  | numericMove h =>
+    exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=true) typed cur.typed site cur.storage h)
+  | numeric h => exact numerical typed cur stack edits site fetch h
   | @division _ _ _ _ _ _ t spec =>
     have b : rawBlock = .calculation (.division t) := by cases rawBlock <;> first | contradiction | exact same
     rw [b] at fetch

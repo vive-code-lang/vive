@@ -33,10 +33,14 @@ def Operand.route (vars : Vars) (m : Mode) : Operand → Option Route
     guard (m == ⟨.bytes edit,ptr⟩)
     return ⟨← view? vars w.parent edit,false,some w⟩
 
+abbrev matchesWidths (vars params : Vars) (rs : List Route) :=
+  ∀ row ∈ rs.zipIdx, (word32 params row.2 → word32 vars row.1.slot) ∧
+    (row.1.writes → word32 vars row.1.slot = word32 params row.2)
+
 def Site.routes (s : Site) (vars params : Vars) : Option (List Route) := do
   guard (s.args.length = params.length)
   let bindings ← (s.args.zip params).mapM fun (arg,p) => arg.route vars p.mode
-  guard ((bindings.filterMap Route.pointer).Nodup ∧ ∀ r ∈ bindings, r.writes → word32 vars r.slot = false)
+  guard ((bindings.filterMap Route.pointer).Nodup ∧ matchesWidths vars params bindings)
   return bindings
 
 theorem Operand.addressable {a : Operand} (h : a.route vars mode = some r) : namedAt vars r.slot := by

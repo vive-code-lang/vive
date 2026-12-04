@@ -28,6 +28,13 @@ private theorem needs (o : Origin) (b : Body) :
   simp only [Origin.candidate,Body.elaborate,Sparse,Proc.slots,List.any_append]
   rfl
 
+theorem needed {o : Origin} (frame : o.Frame q (o.candidate b)) (sparse : Sparse q.decl)
+    (mem : key ∈ CallFrame.demands q.code) : key ∈ (o.candidate b).needs := by
+  have exists_ := congrArg Sparse frame.decl
+  simp only [sparse_before] at exists_
+  rw [needs,←exists_,if_pos sparse,(allocates frame).demands]
+  exact mem
+
 /-- Any portable plan's requested formal, on either exit, belongs
     to the actual original sparse plan of this resolved body. -/
 theorem promised {o : Origin} (made : o.Produces source concrete exclude p)
@@ -36,15 +43,11 @@ theorem promised {o : Origin} (made : o.Produces source concrete exclude p)
     (frame : o.Frame q (o.candidate b)) (sparse : Sparse q.decl) (proved : Portable p plan)
     (needed : CallFrame.formal k ∈ CallFrame.demands q.code) (present : plan.contains k) :
     (o.batch.plan (o.candidate b)).contains k := by
-  have exists_ := congrArg Sparse frame.decl
-  simp only [sparse_before] at exists_
-  apply made.promise unique decl resolved _ proved.1 present
-  · intro key mem q named body issued checked_
-    have keeps := proved.2 key mem q (Option.mem_toList.mpr named)
-    rw [keeps.checks (encodes issued) (allocates issued) (dst := fun _ => some q.code) rfl rfl]
-    exact checked_
-  rw [needs,←exists_,if_pos sparse,(allocates frame).demands]
-  exact needed
+  apply made.promise unique decl resolved (Producer.needed frame sparse needed) proved.1 present
+  intro key mem q named body issued checked_
+  have keeps := proved.2 key mem q (Option.mem_toList.mpr named)
+  rw [keeps.checks (encodes issued) (allocates issued) (dst := fun _ => some q.code) rfl rfl]
+  exact checked_
 
 theorem reached_keys {o : Origin} (made : o.Produces src concrete exclude p)
     (unique : (p.procs.map (·.decl.name)).Nodup) (b : Body) (k : CallFrame.Claim) (mem : k ∈ (o.batch.plan b).toList) :
