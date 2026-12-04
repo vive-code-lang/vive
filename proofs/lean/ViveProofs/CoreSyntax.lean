@@ -360,6 +360,13 @@ derives C0 syntax for every direct text row in the resulting prepared
 body whose words are individually source-spellable, before propagation
 is rewritten. Literal tables and prebound calls carry separate witnesses.
 
+`StorageOp.Bound.fromSource` and `Bound.fromFiles` trace ordinary physical
+headers through successful public compilation. For each non-family worker
+without a leading exclusive child, `Bound.Observed` locates its expanded
+header in the binding scope and connects the actual prepared rows to
+`storage-instruction`. The witness includes the inspected worker in the
+raw checked program before method decoration and literal interning.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
