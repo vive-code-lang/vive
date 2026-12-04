@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Retained.Names
+import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Retained.Namespace
 import ViveProofs.Packages.Preparation.Names
 import ViveProofs.Packages.WorkerLookup
@@ -79,6 +81,14 @@ theorem typed_names (lib : Library)
   apply (basis.distinct_iff lib).mpr
   intro a m
   exact basis.typed_identity m (fun _ hit same => types _ _ hit (basis.origin m).instance_ same)
+
+theorem source_names (lib : Library) (ok : check raw = .ok p)
+    (labels : ∀ i j, Instances.Needed p (roots.map Instances.concrete) i → Instances.Needed p (roots.map Instances.concrete) j →
+      i.name = j.name → Symbol.Labels i.types j.types) : Distinct w.graph := by
+  apply basis.typed_names lib
+  intro i j a b same
+  exact ⟨(Resolution.source_arity ok basis.selected a).agree (Resolution.source_arity ok basis.selected b) same,
+    labels i j a b same⟩
 
 /-- A graph that needs only concrete source instances may still use the
     numbered path when it synthesizes helpers or prunes dead PCs. -/
