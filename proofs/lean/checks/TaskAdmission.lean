@@ -429,7 +429,13 @@ run_cmd
           intro v
           rw [←eq]
           exact c.observe_all valid free (WordService.realizes ok.1 sender) table Prod.fst
-        Lean.logInfo m!"Two siblings calling the same launch helper yield six distinct response packets across ten lexical grant prefixes."
+        let e := SessionAt sender 0 c [.word 0]
+        match time : Dynamic.Deadline.measure e (rows.map Prod.fst) (List.replicate 300 0) with
+        | none => throwError "incomplete nested schedule"
+        | some n =>
+          have _ : Dynamic.Deadline.Budget e n :=
+            ((c.measure_left_iff valid free (WordService.realizes ok.1 sender) table).mp time).1
+          Lean.logInfo m!"Two siblings calling the same launch helper yield six distinct packets across ten lexical grant prefixes. All orders have a sharp deadline of {n} turns."
       else throwError "unexpected results with two launching siblings"
   else throwError "unexpected launch sites"
 
