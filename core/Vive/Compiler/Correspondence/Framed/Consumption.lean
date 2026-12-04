@@ -48,17 +48,28 @@ def needs (m : Consumer α) (q : CheckedProc) (pc : Nat) : Bool :=
 abbrev Valid (m : Consumer α) (g : Checked) (q : CheckedProc) :=
   ∀ pc state, m.Seen g q pc state → m.needs q pc = true → m.ready state = true
 
-def check [BEq α] [LawfulBEq α] [Hashable α] (m : Consumer α) (g : Checked) (q : CheckedProc) (message : String) :
-    Result (PLift (m.Valid g q)) :=
+theorem history (m : Consumer α) (run : Frame.Order.Actual g q policy initial pc s log) :
+    ∃ state, m.Seen g q pc state := by
+  induction run with
+  | start => exact ⟨_,.initial⟩
+  | jump _ op ih => obtain ⟨_,seen⟩ := ih; exact ⟨_,seen.jump op⟩
+  | act _ op ran ih => obtain ⟨_,seen⟩ := ih; exact ⟨_,seen.act op ran⟩
+  | localTransfer _ no => contradiction
+
+def checkAt [BEq α] [LawfulBEq α] [Hashable α] (m : Consumer α) (g : Checked) (q : CheckedProc) (required : Nat → Bool) (message : String) :
+    Result (PLift (∀ pc state, m.Seen g q pc state → required pc = true → m.ready state = true)) :=
   match scan : reachableFromRoots [(0,m.start)] (fun s => .ok (m.next g q s)) with
   | .error e => .error e
   | .ok all =>
-    if v : ∀ s ∈ all, m.needs q s.1 = true → m.ready s.2 = true then
+    if v : ∀ s ∈ all, required s.1 = true → m.ready s.2 = true then
       .ok ⟨by
         intro pc depth seen
         obtain ⟨_,exactly,_⟩ := reachableFromRoots_exact scan
         exact v _ ((exactly _).mpr seen)⟩
     else .error message
+
+def check [BEq α] [LawfulBEq α] [Hashable α] (m : Consumer α) (g : Checked) (q : CheckedProc) (message : String) :
+    Result (PLift (m.Valid g q)) := m.checkAt g q (m.needs q) message
 
 theorem Valid.accepts (valid : m.Valid g q) (seen : m.Seen g q pc x)
     (call : q.code[pc]? = some (.step (.call name ts args ws) y n)) (used : m.slot ∈ args) :

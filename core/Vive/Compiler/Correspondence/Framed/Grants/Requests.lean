@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Grants.Borrowing
+import Vive.Compiler.Correspondence.Framed.Grants.Retirement
 import Vive.Compiler.Correspondence.Framed.Windows.Read
 import Vive.Compiler.Correspondence.Framed.Addresses
 
@@ -73,7 +73,11 @@ def locate (p : Frame.Order.Program) (name : String) :
     | _ => .error s!"missing grant place '{base}'"
 
 def Lexical (scope : PlaceScope) (expr : Surface.Expr) (name : String) :=
-  (scope.path? (parent expr)).all (fun path => Address.key path == name)
+  (scope.path? (parent expr)).all (fun path => name.splitOn "." == path.1 :: path.2)
+
+def Suitable (inv : Invocation) := (inv.windows.map (·.position)).Nodup ∧ ∀ w ∈ inv.windows, w.position < inv.args.length
+
+instance : Decidable (Suitable inv) := by unfold Suitable; infer_instance
 
 def accepts (mode : Option Method) (want : Option Bounds) (pos : Nat) (call : Invocation) :=
   let windows := call.windows.filter (·.position == pos)

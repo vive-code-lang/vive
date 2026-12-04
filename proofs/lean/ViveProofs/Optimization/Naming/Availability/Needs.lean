@@ -46,7 +46,7 @@ theorem opened (ok : Check.transfer c pc (SlotState.hasLoan f) f (.unpack src fi
   obtain ⟨_,do_,_⟩ := Result.bind_ok ok
   obtain ⟨_,tested,_⟩ := Result.bind_ok do_
   simp only [Needs,Traversal.unpacking,List.forall_mem_append,List.forall_mem_map,List.forall_mem_cons,Requested]
-  simpa using required tested
+  simpa using required (Check.readOpening_source tested)
 
 private theorem register {w : Arg} (ok : Check.Flow.AccessFacts.Word f w) :
     ∀ i ∈ Traversal.registers w, Present f i true := by cases w <;> simp_all [Traversal.registers,Check.Flow.AccessFacts.Word]

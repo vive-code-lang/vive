@@ -25,6 +25,7 @@ inductive Rule where
   | rowOffset (row dst : Nat) (bytes : UInt64)
   | base (g : Grid)
   | position (g : Grid)
+  | translate (t : IEEE.Ambient.Reduction.Translation)
   | offset (s : Lane)
   | load (s : Lane)
   | decode (s : Lane)
@@ -39,9 +40,15 @@ def Plan.seedOp (d : Plan) : ScalarInstr :=
   | .scalar i => .copy i
   | .bits a => .fromBits d.p a
 
-def Lane.index (s : Lane) (counter : Nat) := s.grid.elim counter Grid.pos
+def Lane.index (s : Lane) (counter : Nat) := match s.path with
+  | .direct => counter
+  | .row g => g.pos
+  | .shifted t => t.dest
 
-def Lane.location (s : Lane) := s.grid.elim Atom.index Atom.pos
+def Lane.location (s : Lane) := match s.path with
+  | .direct => Atom.index
+  | .row g => Atom.pos g
+  | .shifted t => Atom.shifted t
 
 def Rule.op (d : Plan) : Rule → Op
   | .seed => .scalar d.accumulator d.seedOp
@@ -55,6 +62,8 @@ def Rule.op (d : Plan) : Rule → Op
   | .rowOffset row dst bytes => .bin .mul dst (.reg row) (.lit bytes)
   | .base g => .bin .mul g.base (.reg g.row) (.reg g.cols)
   | .position g => .bin .add g.pos (.reg g.base) (.reg d.counter)
+  | .translate t => .bin (if t.minus then .sub else .add) t.dest
+      (.reg (if t.minus then d.counter else t.origin)) (.reg (if t.minus then t.origin else d.counter))
   | .offset s => .bin .mul s.offset (.reg (s.index d.counter)) (.lit s.layout.bytes.toUInt64)
   | .load s => .byteLoad s.raw s.view (.reg s.offset) s.layout
   | .decode s => .scalar s.value (.fromBits d.p (.reg s.raw))
@@ -81,6 +90,7 @@ def Rule.needs (d : Plan) : Rule → Facts
   | .beginRow _ => []
   | .base g => [(g.row,.row),(g.cols,.word g.cols)]
   | .position g => [(g.base,.base g),(d.counter,.index)]
+  | .translate t => [(t.origin,.word t.origin),(d.counter,.index)]
   | .offset s => [(s.index d.counter,s.location)]
   | .increment => [(d.counter,.index)]
   | .load s => [(s.view,.view s.view),(s.offset,.offset s)]
@@ -100,6 +110,7 @@ def Rule.write (d : Plan) : Rule → Name
   | .rowOffset _ dst bytes => (dst,.resultOffset bytes)
   | .base g => (g.base,.base g)
   | .position g => (g.pos,.pos g)
+  | .translate t => (t.dest,.shifted t)
   | .offset s => (s.offset,.offset s)
   | .load s => (s.raw,.raw s)
   | .decode s => (s.value,.sample s)
@@ -116,9 +127,10 @@ def Rule.ready (ctx : Point d) : Rule → Prop
   | _ => True
 
 def Lane.preflight (s : Lane) : List Rule :=
-  match s.grid with
-  | some g => [.base g,.position g,.offset s,.load s]
-  | none => [.offset s,.load s]
+  match s.path with
+  | .row g => [.base g,.position g,.offset s,.load s]
+  | .shifted t => [.translate t,.offset s,.load s]
+  | .direct => [.offset s,.load s]
 
 def Plan.read (d : Plan) : List Rule :=
   d.lanes.flatMap Lane.preflight ++ d.lanes.map Rule.decode

@@ -37,8 +37,7 @@ private theorem kept {pair : Nat × Atom} (v : IEEE.Raw d.p) (use_ : pair ∈ d.
   rcases List.mem_cons.mp use_ with rfl | tail
   · rfl
   rcases List.mem_append.mp tail with sample | port
-  · obtain ⟨_,_,rfl⟩ := List.mem_map.mp sample
-    rfl
+  · rcases List.mem_append.mp sample with h|h <;> obtain ⟨_,_,rfl⟩ := List.mem_map.mp h <;> rfl
   · exact stable_context rfl port
 
 include code in

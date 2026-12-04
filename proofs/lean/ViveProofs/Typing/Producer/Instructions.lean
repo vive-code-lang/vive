@@ -22,33 +22,14 @@ def Original (q : CheckedProc) := ∀ pc ∈ List.range q.code.size, SSA.origina
 
 instance : Decidable (Original q) := by unfold Original; infer_instance
 
-/-- Policy, placement and availability for coalesced reads. -/
-def InspectedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
-  let g := env p q.decl plan
-  Linked p q plan ∧ DescriptorHomes g
-
-instance : Decidable (InspectedBody p q plan) := by unfold InspectedBody; infer_instance
-
-/-- Physical placement and availability for the selected worker. -/
-def Storage (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := CallFrame.infer p) :=
-  let g := env p q.decl plan
-  DescriptorHomes g
-
-instance : Decidable (Storage p q plan) := by unfold Storage; infer_instance
-
-theorem Storage.inspected (h : Storage p q) : InspectedBody p q (CallFrame.infer p) :=
-  ⟨FramePolicy.inferred p q,h⟩
-
-theorem InspectedBody.storage (h : InspectedBody p q plan) : Storage p q plan := h.2
-
 /-- Standalone procedure premise. In a program, the existing structural
     permissions and declarations supply the aggregate and position claims. -/
 def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
-  InspectedBody p q plan ∧ AggregateBody (env p q.decl plan) q.code ∧ PositionPermissions (env p q.decl plan) q.code
+  FramePolicy p q plan ∧ AggregateBody (env p q.decl plan) q.code ∧ PositionPermissions (env p q.decl plan) q.code
 
 instance : Decidable (Inspectable p q plan) := by unfold Inspectable; infer_instance
 
-theorem Inspectable.formed (ok : Inspectable p q plan) : FormedBody p q plan := ⟨ok.1.1,ok.2.1⟩
+theorem Inspectable.formed (ok : Inspectable p q plan) : FormedBody p q plan := ⟨ok.1,ok.2.1⟩
 
 private theorem direct_local (one : direct op) : Plain.localOp op := by
   unfold Plain.localOp
@@ -82,7 +63,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
     LocalAt (env p q.decl plan) q (assignment facts t) := by
   have formed := ok.formed
-  obtain ⟨⟨_,homes⟩,_,secure,allowed⟩ := ok
+  obtain ⟨_,_,secure,allowed⟩ := ok
   intro pc pt ins hit fetch
   cases ins
   case fault => exact .fault
@@ -117,7 +98,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
     rw [Check.Flow.Product.locations r one] at fetch guards sep ran ⊢
     have stays := (stationary_composite (d:=q.decl) one).retired (p:=p) (plan:=plan) (f:=row.live)
     simp only [view,stays] at sep ran ⊢
-    exact formed.group_reads made links best here fetch named one homes secure allowed guards sep ran
+    exact formed.group_reads made links best here fetch named one secure allowed guards sep ran
   exact Allocated.call_reads links made links.origins legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a

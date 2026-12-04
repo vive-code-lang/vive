@@ -10,7 +10,7 @@ open Core
 inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) : Option Method → Prop where
   | same (held : slot = dst) (root : path = {}) : Carrier g q slot path dst none
   | issued (r : Route) (held : r.slot = slot) (root : r.path = path) (borrowed : r.target = dst)
-      (flow : r.Valid g q) : Carrier g q slot path dst (some r.method)
+      (flow : r.Valid g q) (closed : Sealed r g q) : Carrier g q slot path dst (some r.method)
 
 private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.array n t) else none
@@ -25,7 +25,8 @@ private def carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Pl
     let (src,kind) ← source? dst ins
     let r : Route := ⟨⟨slot,path,src⟩,dst,kind⟩
     let ok ← r.check g q
-    return ⟨some kind,.issued r rfl rfl rfl ok.down⟩
+    let ends ← r.seal g q
+    return ⟨some kind,.issued r rfl rfl rfl ok.down ends.down⟩
 
 structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) (x : NamedInput) where
   slot : Nat
@@ -34,6 +35,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   pos : Nat
   descriptor : Nat
   window : Option Bounds
+  suitable : Suitable inv
   named : Lexical plan.arguments.scope e x.actual
   origin : Addressed p x.actual slot path
   actual : inv.Argument plan.signature x.formal pos descriptor
@@ -49,12 +51,14 @@ def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q
   | .error why => throw why
   | .ok (pos,dst) =>
     let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
-    if form : Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then
-      return ⟨slot,path,method,pos,dst,window,form.1,source,Invocation.position h,issued,req,form.2⟩
+    if form : Suitable inv ∧ Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then
+      return ⟨slot,path,method,pos,dst,window,form.1,form.2.1,source,Invocation.position h,issued,req,form.2.2⟩
     throw s!"different grant to '{x.formal}'"
 
+abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true
+
 def Granted (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (x : Surface.Expr × NamedInput) :=
-  x.2.grant?.isSome = true → Nonempty (Bound plan inv p q x.1 x.2)
+  Needed x → Nonempty (Bound plan inv p q x.1 x.2)
 
 def inputs (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
     (xs : List (Surface.Expr × NamedInput)) → Result (PLift (∀ x ∈ xs, Granted plan inv p q x))
@@ -62,7 +66,10 @@ def inputs (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) 
   | x::xs => do
     let tail_ ← inputs plan inv p q xs
     match h : x.2.grant? with
-    | none => return ⟨List.forall_mem_cons.mpr ⟨(by simp [Granted,h]),tail_.down⟩⟩
+    | none =>
+      if seen : (range? x.1).isNone then
+        return ⟨List.forall_mem_cons.mpr ⟨(by simp [Granted,Needed,h,Option.isNone_iff_eq_none.mp seen]),tail_.down⟩⟩
+      throw "missing grant for a window operand"
     | some w =>
       let ok ← bind plan inv p q _ _ w
       return ⟨List.forall_mem_cons.mpr ⟨fun _ => ⟨ok⟩,tail_.down⟩⟩
