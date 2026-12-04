@@ -69,8 +69,8 @@ theorem encoded (shape : @Shaped r rs (layout rs t) v) (h : Denotes t v) (held :
 
 def published (d : Proc) := (ports d).zipIdx.filter (·.1.publishes)
 
-def Results (d : Proc) (output : List (String × UInt64)) :=
-  Each (fun p word => p.1.name = word.1 ∧ Encodes p.1.ty word.2) (published d) output
+def Results (d : Proc) (output : List (String × UInt64)) (meaning : Ty → UInt64 → Prop := Encodes) :=
+  Each (fun p word => p.1.name = word.1 ∧ meaning p.1.ty word.2) (published d) output
 
 theorem Values.outputs (valid : Values rs d.args.toArray slots) (typed : @Typed.Parameters r rs d live slots) (ran : resultValues d slots = .ok out) :
     Results d out := by
@@ -87,7 +87,7 @@ theorem Values.outputs (valid : Values rs d.args.toArray slots) (typed : @Typed.
   have held := slot_value live
   exact encoded ((typed _ _ hit).typed _ held) (valid i slot (by simpa using hit) value held).value held read
 
-theorem Results.source (params : Parameters rs d gs target) (valid : Results target out) : Results d out := by
+theorem Results.source (params : Parameters rs d gs target) (valid : Results target out meaning) : Results d out meaning := by
   simpa only [Results,published,params.formals] using valid
 
 end ViveProofs.Execution.Domains

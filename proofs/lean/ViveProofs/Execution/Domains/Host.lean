@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Domains.Execution
-import ViveProofs.Execution.Domains.Reports
+import ViveProofs.Execution.Domains.Declared
 import ViveProofs.HostEntry.Lexical
 
 /-! Mathematical integer and Boolean postconditions for the actual public host report, expressed in the original linked declaration. -/
@@ -44,10 +44,12 @@ theorem lexical (lib : Specialization.Library) (read : Vive.Frontend.fromFiles f
     (compiled : Vive.Compiler.fromFiles files = .ok p) (hit : d ∈ source.program.procs) (header : KeyLower.Ports.Entry d)
     (made : prepareHostEntry p d.name = .ok e) (fragment : ViveProofs.Typing.Producer.Fragment e.program)
     (ordinary : Typed.Unscheduled e.program) (tags : Typed.WordTags source.program.records)
-    (seen : runHostObserved p d.name xs fuel policy = .ok (out,regions)) (success : out.ok) : Results d out.outputs := by
+    (seen : runHostObserved p d.name xs fuel policy = .ok (out,regions)) (success : out.ok) : Results d out.outputs ValueOf := by
   have prep := Prepared.checked made
   obtain ⟨n,derived⟩ := prep.fromFiles lib compiled fragment ordinary
-  exact (report prep derived ordinary (declared_tags read compiled made tags) seen success).source (lexical_parameters read compiled hit header made)
+  have params := lexical_parameters read compiled hit header made
+  have values := (report prep derived ordinary (declared_tags read compiled made tags) seen success).source params
+  exact values.declared (CoreSyntax.Types.Intervals.fromFiles read hit) params.formals prep.signature
 
 /-- Complete serial behavior at the original public declaration, including the
     mathematical result refinements on success and the exact fuel diagnostic. -/
@@ -58,7 +60,7 @@ theorem run (lib : Specialization.Library) (read : Vive.Frontend.fromFiles files
     (valid : ValidInputs source.program.records d.args xs) :
     runHostObserved p d.name xs fuel policy = .error "value execution exhausted its instruction fuel" ∨
       ∃ report regions, runHostObserved p d.name xs fuel policy = .ok (report,regions) ∧
-        DeclaredRun source.program.records d e xs fuel policy report regions ∧ (report.ok → Results d report.outputs) := by
+        DeclaredRun source.program.records d e xs fuel policy report regions ∧ (report.ok → Results d report.outputs ValueOf) := by
   rcases run_public (fuel:=fuel) (policy:=policy) lib read compiled hit header made fragment ordinary tags valid with failure|⟨report,regions,seen,trace⟩
   · exact .inl failure
   exact .inr ⟨report,regions,seen,trace,lexical lib read compiled hit header made fragment ordinary tags seen⟩
