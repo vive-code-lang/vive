@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Motion.Record
 import ViveProofs.Renderer.Motion.Rebase
+import ViveProofs.Renderer.Motion.Bindings
 
 /-! An ordinary assignment preserves the required private cells and
     may establish a rebased affine equation. A reload also records
@@ -35,37 +36,36 @@ theorem output (place_ : ordinary vars p) (wrote : putWord vars s p v = some t) 
   rw [assigned bound]
   simp [C.Scalar.put]
 
-private theorem increased (place_ : ordinary vars p)
-    (eq : C.Scalar.Action.assign (.outer p) e = bump p delta) (ran : value (lookup vars s) e = some v)
-    (put : putWord vars s p v = some t) :
+private theorem scalarWrite (facts : Facts vars n s) (known : Computable vars n p e)
+    (ran : value (lookup vars s) e = some v) (put : putWord vars s p v = some t) :
     (C.Scalar.Fragment.mk [] [.assign (.outer p) e] next).exec (addr vars) (store vars s) =
       some ⟨next,store vars t⟩ := by
-  let expr := C.Scalar.Expr.binary .add (.load (.outer p)) (C.Scalar.Motion.literal delta)
-  have form : e = expr := (C.Scalar.Action.assign.inj eq).2
-  have reg : Primary vars expr := by simpa [Primary,expr,C.Scalar.Motion.literal,C.Scalar.Scoped.references,C.Views.Motion.Fits] using place_
-  rw [form,value,←evaluation reg] at ran
-  obtain ⟨ix,rfl⟩ := actual place_ put
-  rw [eq,assigned ix]
-  cases first : readWord s (addr vars p) with
-  | none =>
-    have no : get vars s (.outer p) = none := by
-      change store vars s (addr vars p) = none
-      simp [store,origin place_,first]
-    simp [expr,C.Scalar.Expr.eval,no] at ran
-  | some x =>
-    have slot := resident (vars:=vars) first
-    have add_ : expr.eval (get vars s) = some (Words.number (x+delta)) := Renderer.Motion.sum slot delta
-    simp [add_,toWord_number] at ran
-    rw [←ran]
-    exact Renderer.Motion.bump_effect slot delta
+  obtain ⟨bound,mem,primary_,good,req⟩ := known
+  obtain ⟨op,_⟩ := Option.isSome_iff_exists.mp good
+  obtain ⟨_,slot⟩ := Renderer.Motion.cells facts p mem
+  obtain ⟨x,eval⟩ := Renderer.Motion.total (ops:=.specified) op.down (fun i hit => Renderer.Motion.cells facts i (req hit))
+  have read : e.eval (get vars s) = some (Words.number x) := eval
+  have value_ : C.Views.value (lookup vars s) e = some x := by
+    simp [C.Views.value,←evaluation primary_,read,toWord_number]
+  have same := Option.some.inj (value_.symm.trans ran)
+  subst v
+  obtain ⟨ix,rfl⟩ := actual bound put
+  rw [assigned ix]
+  change (C.Scalar.Action.assign (.outer p) e).exec _ _ (C.Scalar.State.enter [] (store vars s)) = _
+  rw [C.Scalar.Action.exec]
+  change ((e.eval (get vars s)).bind _) = _
+  rw [read,Option.some_bind]
+  change (((C.Scalar.State.enter [] (store vars s)).write (addr vars) (.outer p) x.toNat).bind _) = _
+  rw [Renderer.Motion.wrote slot,Option.some_bind]
+  rfl
 
 theorem assignment (facts : Facts vars n s) (ran : value (lookup vars s) e = some v)
     (wrote : putWord vars s p v = some t) : Record vars n (.assign p e next) s t := by
   refine ⟨stablePut (fun _ hit => by simp [touched,Block.output,hit]) wrote,?_,?_⟩
   · rintro dst ⟨rfl,known⟩
     exact ⟨v,output known wrote⟩
-  · rintro m ⟨known,eq,renew⟩
-    exact Renderer.Motion.rebased renew facts (increased known eq ran wrote)
+  · rintro m ⟨known,renew⟩
+    exact Renderer.Motion.rebased renew facts (scalarWrite facts known ran wrote)
 
 theorem saved {u : Use} (read : readWord s (addr vars u.key) = some v) (wrote : putWord vars s u.dst v = some t) :
     Record vars n (.calculation (.saved u)) s t := by

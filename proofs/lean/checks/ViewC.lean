@@ -547,3 +547,11 @@ run_cmd
   let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
   if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
     throwError "accepted a cached index with the wrong induction variable"
+
+  -- Either branch increments the same base before the latch.
+  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
+  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted the wrong affine increment on a backedge"

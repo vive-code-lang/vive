@@ -12,7 +12,7 @@ def released (s : State α) (c : Cursor α) := (counted s c).write tmp (.buffer 
 def receipt (c : Cursor α) : Receipt := ⟨c.storage.base,c.storage.cap⟩
 
 def dispose (s : State α) (c : Cursor α) : Exit α :=
-  if c.count = 0 then ⟨true,released s c,6,[receipt c]⟩ else ⟨false,retained s c,5,[]⟩
+  if c.count = 0 then ⟨true,released s c,6,[.release (receipt c)]⟩ else ⟨false,retained s c,5,[]⟩
 
 private theorem loaded (s : State α) (c : Cursor α) : counted s c addr = some (.cursor c) := by
   simp [counted,show addr ≠ count by decide]
@@ -33,7 +33,7 @@ private theorem close (done : c.read = c.storage.len) :
 
 private theorem free (kept : c.kept = 0) (empty_ : c.read = c.storage.len) :
     (Operation.release tmp).step ((counted s c).write tmp (.buffer c.close)) "L8" "L5" =
-      some (.go "L8" (released s c) [receipt c]) := by
+      some (.go "L8" (released s c) [.release (receipt c)]) := by
   simp [Operation.step,Cursor.close,kept,empty_,released,receipt]
 
 theorem Form.release (f : Form w t .release) (ready : s resident = some (.cursor c))
@@ -45,7 +45,7 @@ theorem Form.release (f : Form w t .release) (ready : s resident = some (.cursor
     let post := released s c
     have ret : w.Completes lookup "L8" post ⟨true,post,1,[]⟩ := .ret f.fetch
     have give := ret.test (pc := "L4") f.fetch (free (s := s) kept empty_)
-    have stop : w.Completes lookup pc (counted s c) ⟨true,post,3,[receipt c]⟩ := by
+    have stop : w.Completes lookup pc (counted s c) ⟨true,post,3,[.release (receipt c)]⟩ := by
       rw [show pc = "L3" by simp [pc,n]]
       exact give.transfer f.fetch (close empty_)
     rw [dispose,if_pos n]

@@ -1,0 +1,101 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Compaction.Drain.Product
+import Vive.C.Compaction.Drain.Close
+import Vive.C.Compaction.Drain.View
+import ViveProofs.Renderer.Compaction.Into
+
+/-! The external descriptor holds two nested records in C. Its cursor
+leaf and the Core compaction value describe the same physical interval. -/
+namespace ViveProofs.Renderer.Compaction.Drain
+open Vive Core Core.Reference Reference.Library
+open VectorInto (Request Sized)
+open Compiler.Rendered.Compaction.Drain (Image)
+open C.Compaction.Drain (resident Delivers Reads Recovered Retained Publishes destroyed)
+open C.Compaction.Into (dst full positionAt advanced)
+abbrev Token := C.Compaction.Cursor Value
+abbrev State := C.Compaction.State Value
+
+variable (im : Image g l name) {c : Token} {s : State} {layout : C.Compaction.Layout}
+
+def Yield (im : Image g l name) (move : Adapter.Call) (c d : Token) (item : Option Value) :=
+  move.ok = item.isSome ∧ move.runs g im.input.proc 8 ∧
+    ∀ s : State, s resident = some (.cursor c) →
+      Delivers im.worker im.lookup s item.isSome d (item.map C.Compaction.Local.item <|> s dst)
+
+theorem take (kind : im.input.kind = .pop back) (r : Request) (model : c.Models r.cap r.value) (fit : layout.Fits r.cap) :
+    let (next,v) := VectorInto.visit back r.value
+    ∃ d : Token, d.Models r.cap next ∧ d.storage.base = c.storage.base ∧ d.storage.data = c.storage.data ∧
+      Yield im (VectorDrain.pop back r) c d v ∧
+      (∀ x, v = some x → layout.Access r.cap (positionAt c back) ∧ c.storage.data (positionAt c back) = some x) := by
+  have target := im.implements kind
+  have src := (im.body kind).executes r
+  cases h : VectorInto.pop back r.value with
+  | none =>
+    simp only [VectorInto.visit,h]
+    have eq : c.read = c.storage.len := by simpa [Into.empty _ h] using model.len_eq.symm
+    exact ⟨c,model,rfl,rfl,⟨by simp [VectorDrain.pop,VectorInto.visit,h],src,fun _ arg => target.exhausted arg eq⟩,by simp⟩
+  | some pair =>
+    obtain ⟨x,v⟩ := pair
+    simp only [VectorInto.visit,h]
+    obtain ⟨lt,cell,valid⟩ := Into.projected model h
+    have access : layout.Access r.cap (positionAt c back) := by
+      have := model.order
+      apply fit.access
+      unfold positionAt; split <;> omega
+    refine ⟨advanced c back,valid,?_,?_,⟨by simp [VectorDrain.pop,VectorInto.visit,h],src,?_⟩,?_⟩
+    · cases back <;> rfl
+    · cases back <;> rfl
+    · exact fun _ arg => target.delivers arg lt model.room cell
+    · intro y e; cases e; exact ⟨access,cell⟩
+
+theorem length (kind : im.input.kind = .count) (r : Request) (model : c.Models r.cap r.value) (arg : s resident = some (.cursor c)) :
+    (VectorDrain.length r).runs g im.input.proc 7 ∧ Reads im.worker im.lookup s 7 (.word r.value.pending.size.toUInt64) := by
+  rw [← model.unread]
+  exact ⟨(im.body kind).down.executes r,C.Compaction.Drain.Measures.length (im.implements kind).down arg⟩
+
+def Projection (layout : C.Compaction.Layout) (r : Request) (c : Token) :=
+  (full c).len = r.value.unread.length ∧ ((full c).first = none ↔ r.value.unread = []) ∧
+    ∀ i x, r.value.unread[i]? = some x → (full c).first = some ⟨c.storage,c.read⟩ ∧
+      c.storage.data (c.read+i) = some x ∧ layout.Access r.cap (c.read+i)
+
+theorem slice (kind : im.input.kind = .view) (r : Sized) (model : c.Models r.val.cap r.val.value)
+    (fit : layout.Fits r.val.cap) (arg : s resident = some (.cursor c)) :
+    (VectorDrain.slice r).runs g im.input.proc 11 ∧ Reads im.worker im.lookup s 11 (.view (full c)) ∧
+      Projection layout r.val c := by
+  have size : c.count < 2^64 := by unfold C.Compaction.Cursor.count; rw [model.unread]; exact r.property
+  exact ⟨(im.body kind).executes r,(im.implements kind).slice arg size model.order.2.1,C.Compaction.Into.view_window model fit⟩
+
+theorem survivors {cur : C.Compaction.Cursor α} (model : cur.Models cap logical) : cur.finish.Models cap logical.kept :=
+  ⟨model.cap_eq,model.kept_eq,by have := model.order; change cur.kept ≤ cur.storage.cap; have := model.room; omega,model.front⟩
+
+def Settlement (im : Image g l name) (r : Sized) (c : Token) (s : State) :=
+  (VectorDrain.finish r).runs g im.input.proc (VectorDrain.finishSteps r) ∧
+    if r.val.value.pending.size = 0 then
+      Recovered im.worker im.lookup s c.finish ∧ c.finish.Models r.val.cap r.val.value.kept
+    else Retained im.worker im.lookup s
+
+theorem finish (kind : im.input.kind = .finish) (r : Sized) (model : c.Models r.val.cap r.val.value)
+    (arg : s resident = some (.cursor c)) : Settlement im r c s := by
+  have target := im.implements kind
+  have eq : c.count = r.val.value.pending.size := model.unread
+  refine ⟨(im.body kind).counted r,?_⟩
+  split
+  · rename_i no
+    have := model.order
+    unfold C.Compaction.Cursor.count at eq
+    exact ⟨target.complete arg model (by omega),survivors model⟩
+  · rename_i some_
+    exact target.retained arg (eq.symm ▸ some_) (eq.symm ▸ r.property)
+
+def Disposal (im : Image g l name) (kind : im.input.kind = .close) (r : Request) (c : Token) (s : State) :=
+  let n := 25+11*r.value.unread.length
+  let drop := (im.implements kind).release.callee.symbol
+  (VectorDrain.close r).runs g im.input.proc n ∧
+    Publishes im.worker im.lookup im.worker.entry s c.finish n (destroyed drop r.value.unread) ∧
+      c.finish.Models r.cap r.value.kept
+
+theorem close (kind : im.input.kind = .close) (r : Request) (model : c.Models r.cap r.value) (arg : s resident = some (.cursor c)) :
+    Disposal im kind r c s :=
+  ⟨(im.body kind).executes r,(im.implements kind).body.complete model arg,survivors model⟩
+
+end ViveProofs.Renderer.Compaction.Drain
