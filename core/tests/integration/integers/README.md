@@ -106,6 +106,13 @@ For this ABI, the caller passes C integers by value followed by one writable poi
 
 The model treats the generated clone and inline attributes as preserving function meaning. Applying the result to machine code requires the platform to implement the specified C integer operations, headers and builtins, and the supplied pointer to designate a valid typed object. [C function reader](../../../Vive/C/Scalar/Function.lean) · [Wrapper model](../../../Vive/C/Scalar/Adapter.lean)
 
+For several word results, the [tuple reader](../../../Vive/Compiler/ValueABI/Rendered.lean)
+reads the public adapter to find its worker. If that worker combines a
+literal branch with narrow arithmetic, the reader reconstructs the
+conditional assignment and checks it against the original branch. The
+[tuple example](../../../../proofs/lean/checks/ABI.lean) returns the low
+32 bits of a sum and a separate range flag.
+
 ### Start at the original brace source
 
 `Exports.Document.certifyFiles files "quotient" {symbol := "vive_quotient"}` starts with the files captured by `Vive.Source.load`. `Document.certifyText` accepts a single module string. The source interpreter resolves function names and evaluates their lexical bodies before physical layout planning. `Document.files_iff` and `Document.text_iff` prove that the interpreter returns an answer exactly when the public C function returns the corresponding status and value, for every word tuple of the declared arity and every writable result object. The source and C budgets may differ. `Call.issued` identifies both C definitions in the product of compiling that same input and invoking the requested export. [Document call theorems](../../../../proofs/lean/ViveProofs/Exports/Document.lean)

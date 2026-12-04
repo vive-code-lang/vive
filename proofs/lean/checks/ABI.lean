@@ -160,6 +160,16 @@ run_cmd
           throwError "incorrect publication in a profiled tuple"
 
 
+-- Narrow arithmetic and a converted branch can occur in the same tuple worker.
+run_cmd
+  let text := "fn pair(a b:word) -> sum flag:word
+  low = (a +% b) & 0xffffffff
+  valid = if 0 < b && b <= 1024 then 1 else 0
+  return low, valid"
+  let p ← IO.ofExcept (Vive.Compiler.fromSource text)
+  let req : ViveProofs.Exports.Request := {symbol := "vive_pair"}
+  discard <| IO.ofExcept (Vive.Compiler.ValueABI.Rendered.readExport (.framed 2 2) p p "pair" req)
+
 private def supplied := "private foreign trusted nounwind proc obtain c vv_obtain in x:word a?:word b?:word ok = a b err =
 proc pair in x:word a?:word b?:word ok = a b err =
   call obtain x a b ?

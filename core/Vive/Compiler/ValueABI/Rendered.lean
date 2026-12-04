@@ -71,31 +71,13 @@ structure Call (sig : Schema) (graph : Checked) (root : String) (value : Bool) (
   body : Body public_.adapter sig.arity sig.width graph root product.unit mode
   input : sig.Input body.image.proc
 
-def inspectCall (sig : Schema) (graph : Checked) (root : String) (value : Bool)
-    (action : Result C.Export) (types := Typing.certify graph root) (mode : Mode := .single) : Result (Call sig graph root value action mode) := do
-  match action with
-  | .error why => throw why
-  | .ok product =>
-    match last : product.unit.definitions.getLast? with
-    | none => throw "missing public definition"
-    | some text =>
-      let public_ ← inspect text product.symbol value sig.arity sig.width
-      let body ← inspectBody public_.adapter sig.arity sig.width graph root product.unit types mode
-      let input ← sig.check body.image.proc
-      return ⟨product,rfl,text,last,public_,body,input⟩
-
-/-- Reconstruct initialization evidence on the lowered graph before
-matching its instructions to the actual C function. -/
+/-- Reconstruct the same literal selections as the isolated worker reader.
+    The public adapter identifies the worker in the emitted unit. -/
 structure Lowered (sig : Schema) (graph : Checked) (root : String) (value : Bool) (action : Result C.Export) (mode : Mode := .single) where
-  target : Typing.Reconstruction graph root (CallFrame.infer graph)
+  proposal : Checked
+  target : Typing.Reconstruction proposal root (CallFrame.infer proposal)
   call : Call sig target.graph root value action mode
-
-def lowered (sig : Schema) (graph : Checked) (root : String) (value : Bool) (action : Result C.Export) (mode : Mode := .single) :
-    Result (Lowered sig graph root value action mode) := do
-  let target ← (Typing.reconstruct graph root (CallFrame.infer graph)).mapError (·.reason)
-  let typed := target.checked
-  let call ← inspectCall sig target.graph root value action (.ok ⟨target.notes,typed.typed⟩) mode
-  return ⟨target,call⟩
+  recovered : proposal = Compiler.Rendered.Literals.candidate graph root call.public_.adapter.target call.product.unit
 
 variable {sig : Schema}
 
@@ -137,11 +119,27 @@ inductive Witness (sig : Schema) (source target : Checked) (root : String)
 def verify (sig : Schema) (source target : Checked) (root : String)
     (style : Bool) (action : Result C.Export) (types := Typing.certify source root) (mode : Mode := .single)
     (choices : List Optimization.Worker := []) : Result (Witness sig source target root style action mode) := do
-  if let .ok c := inspectCall sig source root style action types mode then return .direct c
-  let code ← lowered sig target root style action mode
-  match link code source choices with
-  | .ok proof => return .optimized code proof
-  | .error why => return .intermediate code why
+  match action with
+  | .error why => throw why
+  | .ok product =>
+    match last : product.unit.definitions.getLast? with
+    | none => throw "missing public definition"
+    | some text =>
+      let pub_ ← inspect text product.symbol style sig.arity sig.width
+      let read := fun g notes => inspectBody pub_.adapter sig.arity sig.width g root product.unit notes mode
+      let issue (g : Checked) (body : Body pub_.adapter sig.arity sig.width g root product.unit mode)
+          (input : sig.Input body.image.proc) : Call sig g root style (.ok product) mode :=
+        ⟨product,rfl,text,last,pub_,body,input⟩
+      if let .ok body := read source types then
+        if let .ok input := sig.check body.image.proc then return .direct (issue source body input)
+      let proposal := Compiler.Rendered.Literals.candidate target root pub_.adapter.target product.unit
+      let typed ← (Typing.reconstruct proposal root (CallFrame.infer proposal)).mapError (·.reason)
+      let body ← read typed.graph (.ok ⟨typed.notes,typed.checked.typed⟩)
+      let call := issue typed.graph body (← sig.check body.image.proc)
+      let code : Lowered sig target root style (.ok product) mode := ⟨proposal,typed,call,rfl⟩
+      match link code source choices with
+      | .ok proof => return .optimized code proof
+      | .error why => return .intermediate code why
 
 def Witness.product : Witness sig s t root style action mode → C.Export
   | .direct c => c.product
