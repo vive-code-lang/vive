@@ -2,6 +2,7 @@
 import Lean
 import Vive.Compiler.Coverage.File
 import ViveProofs.Ownership.Lexical
+import ViveProofs.Expressions.Resources
 
 open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 
@@ -202,6 +203,10 @@ run_cmd do
     let .client cat := files.evidence | throwError "missing leased client"
     let invoke ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat "run")
     let cert ← IO.ofExcept invoke.equivalence
+    let snapshot := ViveProofs.Supplied.Snapshot.ofGraph { texts := [("leases.vive",source)] } client
+    let captured ← IO.ofExcept (ViveProofs.Expressions.Resources.certify snapshot "run")
+    let _ ← IO.ofExcept captured.protocol
+    unless captured.ordered do throwError "missing captured release order"
     unless decide (Lexical.Owned.Exact.Disposition.Valid cert.source invoke.graph cert.original.notes) do
       throwError "missing source order for suspended leases"
     let args := cert.worker.decl.args.toArray.map fun _ => none
