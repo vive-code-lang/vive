@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.362 / contract 375.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b872901fcf16e21243394ad48da7e948b1bf63ba`.
+> **Paired edition 0.1-draft.363 / contract 376.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dac983c024fa51a496d4dd69dd6556cab07070c2`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1480,6 +1480,8 @@ On a hit, `btree_entry_recover_key` returns the incoming key and resident value 
 
 The selected Reference lookup, bound and extremum workers terminate on a valid balanced degree-five representation. Its separator ranks describe strictly ordered key-value pairs in distinct live slots. Lookup borrows the unique tied key, its payload or its whole pair. A bound borrows the closest eligible resident in the requested direction, using any nonzero flag for exclusive or reverse. The extrema borrow the first or last rank from a single spine. All these readers preserve the map and memory and refuse with a vacant result for absence. The representation is a premise at the start of each query. [Source-linked readers](../../proofs/lean/ViveProofs/Libraries/BTree.lean)
 
+The selected shared range starts at the two cuts determined by the caller’s key bounds. The interval contains exactly the residents satisfying both bounds, with nonzero flags selecting exclusion. Reversed bounds or doubly excluded equal bounds are accepted for an empty tree and refused for a nonempty tree. Each end of a nonempty tree requests two words per level. Refusal of the second allocation retires the first path. Any sequence of front and back reads borrows the selected pairs once in the requested order and leaves exactly the intervening ranks. Further reads of an exhausted range refuse and preserve its state. Cloning copies both active paths, with the original preserved on both exits. These statements use the same initial representation and key-order premises as lookup. [Range history](../../proofs/lean/ViveProofs/Libraries/BTree/Range/History.lean) · [Bound admission](../../proofs/lean/ViveProofs/Libraries/BTree/Range/Both/Worker.lean)
+
 `btree_read_try_clone` copies a reader's remaining position on the same map view. An active reader keeps its direction. `btree_set_algebra_try_clone` copies an algebra cursor on the same ordered pair of set views. The original and its copy advance independently. If a stack allocation fails, the original remains usable and the call returns no copy. A fully exhausted position needs no new stack. [Cursor APIs](../std/btree.md)
 
 `BTreeSet` also provides `btree_set_range_all`, `btree_set_range_from`, `btree_set_range_to` and `btree_set_range`. Its private range wraps the map range through the set's fixed `map` field under VC-005. `btree_set_range_next` and `btree_set_range_next_back` share one unvisited interval and stay exhausted after meeting. A returned key remains tied to the shared set view and may outlive the range while that view stays live. Opening can refuse allocation while retaining the set; advancing reuses the two traversal stacks. The same endpoint and valid-tree premises apply. The typed hash-map iterator instead scans occupancy groups with `slots.mask` and `ctz`, retaining an exact remaining count and obtaining residents through ordinary checked borrows. These library changes establish no later-source timing result. [Set range API](../std/btree.md#shared-set-ranges) · [Mask study](../bench/slot-search/MASK.md)
@@ -1524,6 +1526,8 @@ In the [two-worker example](examples/storage-parallel.vive), each worker adds on
 #### Joined workers in typed storage
 
 A storage procedure can write `parallel left args | right args -> both left_only right_only neither unstarted`. Each arm names a procedure. A worker may be defined in Vive or supplied by a foreign declaration with the concurrent-call contract in VC-013. The checker applies each procedure’s existing argument types, ownership rules and two exit summaries.
+
+An explicit `parallel` arm names its slots directly. In `parallel inc with result | idle -> ...`, `with` and `result` are slot names. An omitted operand list uses the worker’s leading formals. A grant-only arm supplies zero slots. A `fork` has one `with` after its two targets and assigns its written slots to the two partitions, including names such as `with` and `else`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Parallel/Binding.lean)
 
 Slots that transfer custody must occur only once across both arms. A Source scalar value may supply several inputs only through distinct physical capture slots. Scalar and exclusive-custody actual slots must be pairwise disjoint, including within one arm; readonly certification does not waive scalar capture snapshots. The immutable incoming Bytes sharing rule below is a distinct typed exception. Materialize separate snapshots for repeated scalar names and repeated word literals, which ordinary elaboration otherwise interns into one slot.
 
@@ -3350,10 +3354,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b872901fcf16e21243394ad48da7e948b1bf63ba/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/dac983c024fa51a496d4dd69dd6556cab07070c2/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show b872901fcf16e21243394ad48da7e948b1bf63ba:core/Vive/Core/Check.lean
+git show dac983c024fa51a496d4dd69dd6556cab07070c2:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
