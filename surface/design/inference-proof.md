@@ -704,8 +704,8 @@ only the written signatures and the lexical body judgment.
 written types (including Bool), and supported bodies whose calls
 are unambiguous. Each called argument position must either name a
 written nonresource type or belong to an environment free of
-resource declarations. The statement forms are local binding
-and value return. Expression forms are literals, booleans, locals,
+resource declarations. The statement forms are local bindings, value
+returns, conditionals, while and count loops, and loop transfers. Expression forms are literals, booleans, locals,
 negation, arithmetic, bitwise operators, ordered comparisons and
 nested procedures. Local annotations must resolve to ordinary types.
 These conditions concern the declarations and the input environment.
@@ -745,6 +745,31 @@ needed for the converse and the permutation theorem.
 [Joint derivation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Models.lean) ·
 [Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
 [Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
+
+### Lexical control flow
+
+Each conditional contributes the requirements of its Boolean test
+and both arms. The arms begin with the enclosing bindings and a fresh
+set of locally introduced names. They share their inferred equations
+and restore the enclosing bindings for the continuation. A conditional
+transfers control exactly when both arms do. `Blocks.Arms.branches_spec`
+relates the compiler's general branch traversal to this conjunction
+of terminal flags when all arms have empty task obligations.
+
+Each while loop checks its condition against Bool. A count checks the
+endpoint against a zero-based numeric domain and binds its index at
+the endpoint type in the loop body. Both loops increase the transfer
+depth while checking their body, restore it on exit, and allow the
+enclosing block to continue. A transfer requires positive loop depth
+and ends its block. These rules are part of `Blocks.Step`. Nested
+blocks contribute their constraints to the same inference problem.
+The worklist model, shared decision, permutation and unique table
+theorems above include these forms at arbitrary nesting depths.
+[Lexical and loop scopes](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Nested.lean) ·
+[Branch joins](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Branches.lean) ·
+[While](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/While.lean) ·
+[Count](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Count.lean) ·
+[Transfers](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Transfer.lean)
 
 ### Written public signatures
 
