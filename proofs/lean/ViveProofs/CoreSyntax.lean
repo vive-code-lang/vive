@@ -18,6 +18,7 @@ import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Checked
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
+import ViveProofs.CoreSyntax.Policy.Children.Wrappers
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -438,6 +439,13 @@ proves each projected permit selects the same actual operand and
 declared formal across the shift. `Children.frames` gives that
 formal correspondence for every lowered worker. `Children.provider`
 proves no native leaf has an exclusive child in an accepted lowering.
+`Children.Wrappers.adapters` identifies the invocation in every
+generated split and range wrapper, including its PC, callee and
+coordinates followed by the authored ordinary formals. `editor`
+gives the resident editor's callback, with the original slot names
+in declaration order and both continuations. `read` retrieves the
+complete selected arguments even when a slot is named `else` or
+`with`.
 
 `Policy.Transport.checked` recovers the actual body-checking input
 after declaration binding. Every ordinary worker there has a
