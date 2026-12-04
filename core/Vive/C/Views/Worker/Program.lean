@@ -20,7 +20,7 @@ inductive Next where
   | go (worker : Worker) (f : Frame) (stack : List Saved)
   | inside (worker : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved)
   | comparing (worker : Worker) (f : Frame) (scan : Option Scan.Cursor) (stack : List Saved)
-  | delayed (worker : Worker) (f : Frame) (stack : List Saved) (tail : Nat)
+  | delayed (f : Frame) (resume : Next) (tail : Nat)
   | painting (worker : Worker) (f : Frame) (c : Paint.Cursor) (stack : List Saved)
   | writing (worker : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved)
   | stop (ok : Bool) (slots : Slots) (heap : Heap)
@@ -86,9 +86,11 @@ def paint (w : Worker) (f : Frame) (c : Paint.Cursor) (ks : List Saved) : Next :
 
 /-- Charge a fused branch the cost of its corresponding labeled
     instructions. The result is resumed when the budget covers them. -/
-def delay (w : Worker) (f : Frame) (ks : List Saved) : Nat → Next
-  | 0 => .go w f ks
-  | n+1 => .delayed w f ks n
+def pause (f : Frame) (resume : Next) : Nat → Next
+  | 0 => resume
+  | n+1 => .delayed f resume n
+
+def delay (w : Worker) (f : Frame) (ks : List Saved) := pause f (.go w f ks)
 
 def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Copy.Plan) : Next :=
   match p.open? w.vars f.slots with
@@ -97,7 +99,7 @@ def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (ho
   | some (some job) =>
     match p.finish job w f with
     | none => .undefined
-    | some target => delay w target stack (job.count.toNat*14)
+    | some target => pause target (leave true target.slots target.heap stack) (job.count.toNat*14+2)
 
 def openPaint (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Paint.Plan) : Next :=
   match p.open? w.vars f.slots with
@@ -151,13 +153,13 @@ def runFrom (find : Resolver) (host : ByteIO.Host) (fuel : Nat) (current : Next)
   match fuel,current with
   | _,.stop ok s m => .returned ok s m
   | _,.undefined => .undefined
-  | 0,.go _ f _ | 0,.inside _ f .. | 0,.comparing _ f .. | 0,.delayed _ f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
+  | 0,.go _ f _ | 0,.inside _ f .. | 0,.comparing _ f .. | 0,.delayed f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
   | n+1,.go w f stack => match prelude w f with
     | none => .undefined
     | some staged => runFrom find host n (advance find w staged stack host) prelude
   | n+1,.inside w f c stack => runFrom find host n (inside w f c stack host) prelude
   | n+1,.comparing w f c stack => runFrom find host n (scan w f c stack host) prelude
-  | n+1,.delayed w f ks k => runFrom find host n (delay w f ks k) prelude
+  | n+1,.delayed f next k => runFrom find host n (pause f next k) prelude
   | n+1,.painting w f c stack => runFrom find host n (paint w f c stack) prelude
   | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack) prelude
 

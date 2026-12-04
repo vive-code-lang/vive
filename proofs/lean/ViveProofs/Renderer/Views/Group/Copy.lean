@@ -65,7 +65,7 @@ private theorem accepts {p : Plan} {job : Job} {s : C.Views.Slots} (c : C.Views.
 include typed cur in
 theorem copying (stack : Stack im notes policy scope m f start ks ls)
     (site : f.proc.code[pc]? = some (.step (.cmp .lt (.reg i) (.reg k)) y n)) (fetch : f.worker.fetch loc = some (.copying p_)) (ok : CopyCheck f p_ i k) :
-    Adjustment (resolve unit.definitions)
+    Adjustment (resolve unit.definitions) im.definition.worker.params.length
       (ordinary (resolve unit.definitions) f.worker ⟨p_.fallback,cs,m.regions⟩ ls)
       (openCopy (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable p_) := by
   have inputs := ok.supplies pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1) (by simp [copySite,site])
@@ -85,12 +85,12 @@ theorem copying (stack : Stack im notes policy scope m f start ks ls)
     have mem : ByteCopy.Holds job m.regions :=
       ⟨ByteCopy.lives enc has (UInt64.le_of_eq len),ByteCopy.lives rep live space⟩
     have sep := disjoint job enc rep (UInt64.le_of_eq len) space (pairAt cur stack fetch _ _ su sv)
-    obtain ⟨out,finish,pass⟩ := ByteCopy.replay (loc:=loc) (ks:=ls) c columns rd wr mem sep
+    obtain ⟨out,visible,finish,pass,equal⟩ := ByteCopy.replay (loc:=loc) (ks:=ls) c columns rd wr mem sep
     have block : f.worker.fetch p_.fallback = some (c.route.row p_ 0) := by rw [c.path.1]; exact ByteCopy.row c 0 (by decide)
     have trail := pass.rest
     rw [advance,block] at trail
     simp only [finish]
-    exact .fused trail
+    exact .deliver trail (stack.delivers equal)
   · rw [if_neg h]
     exact .standard .same
 

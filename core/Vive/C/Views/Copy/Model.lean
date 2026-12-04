@@ -40,19 +40,17 @@ def scratch? (t : Plan) (w : Worker) : Option Scratch := do
   let .load element := transfer.action | none
   return ⟨sample,element⟩
 
-/-- Fill private slots for the interpretation that counts the source
-    traversal's steps. The suffix observes the counters and the heap. -/
-def Scratch.complete (a : Scratch) (vars : Vars) (s : Slots) : Option UInt8 → Option Slots
-  | none => some s
-  | some b => do
-    let s ← putWord vars s a.sample b.toUInt64
-    putWord vars s a.element b.toUInt64
-
-def Plan.finish (t : Plan) (job : Job) (w : Worker) (f : Frame) : Option Frame := do
+def Plan.perform (t : Plan) (job : Job) (w : Worker) (f : Frame) : Option Frame := do
   guard job.disjoint
   let payload ← job.copy f.heap
   let slots ← t.counters job.count w.vars f.slots
-  let a ← scratch? t w
-  return ⟨t.exit,← a.complete w.vars slots payload.last,payload.heap⟩
+  return ⟨t.exit,slots,payload.heap⟩
+
+/-- Execute the publication and return at the fast exit. -/
+def Plan.finish (t : Plan) (job : Job) (w : Worker) (f : Frame) : Option Frame := do
+  let out ← t.perform job w f
+  let .running last := step w out | none
+  let .returned true slots heap := step w last | none
+  return {last with slots,heap}
 
 end Vive.C.Views.Copy

@@ -37,7 +37,7 @@ private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Cur
 theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
     (stack : Stack im notes policy scope m f start ks ls) (site : f.proc.code[pc]? = some ins)
     (fetch : f.worker.fetch loc = some b) (h : Choice root f ins b t) :
-    ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ Adjustment (C.Views.Program.resolve unit.definitions)
+    ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ Adjustment (C.Views.Program.resolve unit.definitions) im.definition.worker.params.length
       (ordinary (C.Views.Program.resolve unit.definitions) f.worker ⟨l,cs,m.regions⟩ ls)
       (advance (C.Views.Program.resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls) := by
   let get := C.Views.Program.resolve unit.definitions

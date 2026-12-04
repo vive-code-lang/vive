@@ -51,10 +51,10 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
       exact ih (follow.follow (Paint.advance track))
-    | delayed cur stack edits trail =>
+    | delayed cur stack edits trail finish =>
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
-      exact ih (follow.defer trail.rest)
+      exact ih (follow.hold trail.rest finish)
     | writing more follow =>
       rw [fromSource_next more]
       exact ih follow
