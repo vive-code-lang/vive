@@ -15,18 +15,24 @@ def Required (s : Headers.Schema) (work : Array Work) (answer : Answer) (addr : 
 
 variable {work : Array Work} {env : TypeEnv} {ts : Headers.Templates} {answer : Answer}
 
+theorem produced (prep : prepare work env ext ts = .ok checker) (ins : Installation checker.problem z)
+    (ans : Known z = answer) (ctx : Captures z.store.size (world z)) (built : Group.Builds z work)
+    (read : Group.solve work z = .ok rows out) : Known out = Required (specification work env ts) work answer := by
+  funext a t
+  apply propext
+  rw [built_positions ctx built (fresh prep ins) read,language prep ins]
+  unfold Determines Solution
+  rw [alternatives prep ins ans]
+  exact ⟨fun all w ds h j => all w () ds ⟨h,j⟩,fun all w _ ds h => all w ds h.1 h.2⟩
+
 theorem principal (supply : Headers.Supplies work env ts answer)
     (src : Profile (specification work env ts) work answer) (run : Computes work env ext ts rows out) :
     Known out = Required (specification work env ts) work answer := by
   obtain ⟨checker,z,prep,load,read⟩ := run
   have ins := installation (Headers.prepared prep).catalog load
   have ans := answers supply prep load
-  funext a t
-  apply propext
-  rw [solved_positions (profile prep ins ans src) (fresh prep ins) read,language prep ins]
-  unfold Determines Solution
-  rw [alternatives prep ins ans]
-  exact ⟨fun all w ds h j => all w () ds ⟨h,j⟩,fun all w _ ds h => all w ds h.1 h.2⟩
+  have p := profile prep ins ans src
+  exact produced prep ins ans p.start.inputs.captures (Group.generates p) read
 
 def initialAnswer (s : Headers.Schema) (work : Array Work) := Headers.Guarded.Principal s (declarations work)
 

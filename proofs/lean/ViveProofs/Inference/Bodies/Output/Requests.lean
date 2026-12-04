@@ -13,15 +13,19 @@ open ViveProofs.Parser (reads_bind)
 open Headers (specification)
 open Inference.Templates (Table Visible Demanded checkUsed)
 
-theorem requests (src : Group.Profile allowed q work) (fresh_ : FreshBody q) (ok : Parser.Reads (Group.solve work) q rows z) :
+theorem produced_requests (creation : Group.Builds q work) (fresh_ : FreshBody q) (ok : Parser.Reads (Group.solve work) q rows z) :
     z.templateCalls = q.templateCalls := by
   obtain ⟨mid,build,check_⟩ := (Group.stages ..).mp ok
-  have creation := Group.generates src
+  unfold Group.Builds at creation
   change work.mapM infer q = _ at build
   rw [build] at creation
   obtain ⟨_,h⟩ := creation
   have empty := h.state.same.defaults.trans fresh_.noHints
   exact (closed check_ empty).requests.trans h.state.same.requests
+
+theorem requests (src : Group.Profile allowed q work) (fresh_ : FreshBody q) (ok : Parser.Reads (Group.solve work) q rows z) :
+    z.templateCalls = q.templateCalls :=
+  produced_requests (Group.generates src) fresh_ ok
 
 theorem empty (supply : Headers.Supplies work env ts answer) (src : Setup.Profile (specification work env ts) work answer)
     (run : Setup.Computes work env ext ts rows out) : out.templateCalls = #[] := by
