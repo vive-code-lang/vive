@@ -17,7 +17,7 @@ def adapter (h : Handler) : Code :=
   let call_ := Call.mk ⟨h.symbol,args,"yes","no"⟩ none
   let blocks := [("request",Block.call call_),("yes",.set (assign_ true) "success"),("no",.set (assign_ false) "failure"),
     ("success",.ret .success),("failure",.ret .failure)]
-  ⟨{name := h.name,params := h.params.map formal,locals := [],entry := "request",blocks},modes_,false⟩
+  ⟨{name := h.name,params := h.params.map formal,locals := [],entry := "request",blocks},modes_,start + h.operands.length,false⟩
 
 def parseAdapter (declarations : List String) (source : String) : Option Code := do
   let h ← Scalar.Foreign.Parser.read source
