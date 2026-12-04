@@ -706,8 +706,8 @@ are unambiguous. Each called argument position must either name a
 written nonresource type or belong to an environment free of
 resource declarations. The statement forms are local bindings, value
 returns, conditionals, while and count loops, and loop transfers. Expression forms are literals, booleans, locals,
-negation, arithmetic, bitwise operators, ordered comparisons and
-nested procedures. Local annotations must resolve to ordinary types.
+negation, arithmetic, bitwise operators, ordered comparisons, scalar
+equality, logical conjunction and disjunction, and nested procedures. Local annotations must resolve to ordinary types.
 These conditions concern the declarations and the input environment.
 
 `Checking.produced` derives a simultaneous typing from a successful
@@ -745,6 +745,18 @@ needed for the converse and the permutation theorem.
 [Joint derivation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Models.lean) ·
 [Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
 [Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
+
+Logical conjunction and disjunction check both operands against one
+fresh Boolean cell. `Predicates.logic_generates` proves the resulting
+equations and ordered operand requirements, including the compiler's
+check that the right operand preserves the pending observations.
+Equality and inequality require both operands to have the same scalar
+type and return Bool. `Predicates.nonhost` justifies selection of the
+ordinary comparison path from the type profile. These operators can
+occur within the expressions, calls and conditions in all the shared
+solver and emitted signature theorems.
+[Logical operands](../../proofs/lean/ViveProofs/Inference/Predicates/Logic.lean) ·
+[Scalar comparison](../../proofs/lean/ViveProofs/Inference/Predicates/Equality.lean)
 
 ### Lexical control flow
 
