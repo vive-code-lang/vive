@@ -264,7 +264,7 @@ private abbrev sleeper := WordService.build frames (WordService.parked Nat.succ)
 private def Sleeping (s : ViveProofs.Supplied.Snapshot) :=
   Dynamic.External.Running (ViveProofs.Expressions.Clients.compiled s) "driven" (driver sleeper) {} policy [.word 0] memory 0
 
-private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph) (apart : independent c.graph)
+private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph) (apart : c.workers.Separated [.word 0])
     (bit : Bool) (expected : UInt64) : Result (PLift (Reached s expected ∧ Sleeping s)) := do
   let state : Store Nat := (memory,(fun _ => bit),0)
   let answer := some [0,expected]
@@ -292,7 +292,7 @@ private theorem silent : Supplies p names (driver timeout) timeout := by
 private def TimedOut (s : ViveProofs.Supplied.Snapshot) :=
   Diagnostics (ViveProofs.Expressions.Clients.program s) "driven" timeout policy [.word 0] memory 0 diagnostic
 
-private def confirmTimeout (c : Client s "driven" "driven") (apart : independent c.graph)
+private def confirmTimeout (c : Client s "driven" "driven") (apart : c.workers.Separated [.word 0])
     (fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0]) : Result (PLift (TimedOut s)) := do
   let session := c.workers.session (driver timeout) {} policy [.word 0] memory 0
   match seen : session.run (List.range 100) (fun _ _ => true) with
@@ -308,15 +308,58 @@ private def confirmTimeout (c : Client s "driven" "driven") (apart : independent
 run_cmd
   let s ← IO.ofExcept files
   let c ← IO.ofExcept (client s "driven")
-  if ok : WordService.covers frames c.graph ∧ independent c.graph then
-    let _ ← IO.ofExcept (check c ok.1 ok.2 true 11)
-    let _ ← IO.ofExcept (check c ok.1 ok.2 false 10)
+  if ok : WordService.covers frames c.graph ∧ c.workers.unrestricted then
+    let _ ← IO.ofExcept (check c ok.1 (c.workers.any_input ok.2) true 11)
+    let _ ← IO.ofExcept (check c ok.1 (c.workers.any_input ok.2) false 10)
     Lean.logInfo "After a task scope, two waiting polls and a reply, the linked hosted caller can return 10 or 11 with supplier state 3."
     Lean.logInfo "An indefinitely waiting probe yields an infinite hosted execution of the same linked task caller."
     if fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0] then
-      let _ ← IO.ofExcept (confirmTimeout c ok.2 fit)
+      let _ ← IO.ofExcept (confirmTimeout c (c.workers.any_input ok.2) fit)
       Lean.logInfo "The hosted timeout after two waits matches a supplier diagnostic in the original source."
     else throwError "unexpected argument layout"
   else throwError "the provider signature differs from its staged implementation"
+
+private def caller := "
+report(n:Number)->Result[Number,Failure];
+pub sample(edit data:Bytes,low:Number,high:Number)->Result[Number,Failure] !{spawn} {
+  base := report(low)?;
+  total := run(data,low,high)?;
+  return Ok(base+total);
+}
+"
+
+private def params : Actuals := [.view (.bytes ⟨0,0,5⟩),.word 2,.word 4]
+private def entryState : Store Nat := (memory,(fun _ => true),0)
+
+private def Painted (s : ViveProofs.Supplied.Snapshot) :=
+  ∃ z : Store Nat, z.1.regions[0]!.data = #[1,1,2,2,3] ∧ z.2.2 = 3 ∧
+    Dynamic.External.Execution (ViveProofs.Expressions.Clients.compiled s) "sample" (driver supplier) {} policy params entryState
+      (.returned (some [0,233]) z)
+
+private def paint (c : Client s "sample" "sample") (cover : WordService.covers frames c.graph)
+    (law : c.workers.Separated params) : Result (PLift (Painted s)) := do
+  match read : interpret (ViveProofs.Expressions.Clients.program s) policy supplier 100 3 "sample" params entryState with
+  | some (_,v,z) =>
+    if ok : v = some [0,233] ∧ z.1.regions[0]!.data = #[1,1,2,2,3] ∧ z.2.2 = 3 then
+      have done := c.reads.mp ⟨_,_,_,read⟩
+      have fit := shaped c.workers.toSequential done
+      return ⟨z,ok.2.1,ok.2.2,by
+        rw [Dynamic.External.Execution,c.at_root]
+        apply (c.workers.describes_iff (by intro h; cases h) (WordService.realizes cover sender) law fit).mp
+        rw [←ok.1]
+        exact done⟩
+    throw "unexpected partition bytes or supplier response"
+  | none => throw "incomplete lexical partition probe"
+
+run_cmd
+  let path := "../../surface/tests/concurrency/scopes/partition.vive"
+  let txt := (← IO.FS.readFile path) ++ caller
+  let source := Vive.Surface.ModuleGraph.single path txt (← IO.ofExcept (Vive.Surface.parseModule path txt))
+  let s : ViveProofs.Supplied.Snapshot := .ofGraph {texts := [("library.vive",lib)]} source
+  let c ← IO.ofExcept (client s "sample")
+  if h : c.workers.unrestricted ∧ WordService.covers frames c.graph then
+    let _ ← IO.ofExcept (paint c h.2 (c.workers.any_input h.1))
+    Lean.logInfo "The supplier and three editing workers yield 233, bytes [1,1,2,2,3] and host state 3 on every order with all grants."
+  else throwError "incompatible worker or native declarations"
 
 end Delayed

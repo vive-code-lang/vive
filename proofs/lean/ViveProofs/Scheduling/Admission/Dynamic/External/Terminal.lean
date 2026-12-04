@@ -28,7 +28,7 @@ private theorem answer_ (c : Sequential src p name target nominal true) (ok : c.
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (law : independent p) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (law : c.Separated xs) (fit : aligned c.proc xs)
 
 include c ok service law fit
 
@@ -37,7 +37,7 @@ include c ok service law fit
 theorem terminal {x z : Store σ} (done : Finished (c.session d cfg pol xs x.1 x.2.2) x.2.1 ticks out z) :
     ∃ v slots, (source src pol (settled poll)).produces name xs x v z ∧ out = .returned v.isSome slots ∧
       emitted xs.length (resultWidth c.proc) v slots ∧ returned xs slots := by
-  obtain ⟨k,_,limit⟩ := duration (c.consistent fit service law) (c.all fit service (independent.outside law)) done
+  obtain ⟨k,_,limit⟩ := duration (c.consistent fit service law) (c.all fit service (c.solo law)) done
   have target_ := limit.ready (ticks := List.replicate k 0) (by simp)
   obtain ⟨_,_,route⟩ := finished (c.coupled fit service) target_
   have known : Known p (entry c.proc xs) [] := Known.entry (selected c.toSequential)

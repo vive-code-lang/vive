@@ -25,7 +25,7 @@ private theorem lacks {f : Machine.Frame} (no : Provider.Replay.request? p f = n
   rw [call.selected] at no
   cases no
 
-private theorem absent {f : Machine.Frame} (closed : Closed p) : Provider.Replay.request? p f = none := by
+theorem Closed.absent {f : Machine.Frame} (closed : Closed p) : Provider.Replay.request? p f = none := by
   cases Provider.Replay.request? p f
   · rfl
   rename_i call
@@ -56,7 +56,7 @@ theorem select_empty {a : Activation} (ok : Provider.Replay.request? p a.frame =
     exact advance ok
 
 theorem select (ok : Closed p) : Hosted.select driver p cfg policy vote a (w,h) =
-    (Scheduler.active p cfg (adjust policy a (vote a)) a w).map (attach h) := select_empty (absent ok)
+    (Scheduler.active p cfg (adjust policy a (vote a)) a w).map (attach h) := select_empty (Closed.absent ok)
 
 def issued : Scheduler.Task → Bool
   | .joining .. => true

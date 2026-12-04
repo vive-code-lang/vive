@@ -44,7 +44,7 @@ theorem tracked {e : Session σ} {f : Notice σ} (go : AtTurn e f ticks vote) : 
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (law : independent p) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (law : c.Separated xs) (fit : aligned c.proc xs)
 
 include c ok service law fit
 
@@ -67,7 +67,7 @@ theorem issued (f : Notice σ) :
   · rintro ⟨ticks,vote,t,w,h',i,a,go,chosen,q,hit⟩
     let e := c.session d cfg pol xs m h
     have saw : e.Seen t (w,h') := ⟨ticks,vote,go⟩
-    have root := outside.root (independent.outside law) (c.visits fit service.replies saw) chosen q
+    have root := outside.root (c.solo law) (c.visits fit service.replies saw) chosen q
     subst t
     have past : AtTurn e f ticks vote := ⟨a,w,h',go,q,hit⟩
     obtain ⟨b,run⟩ := tracked past

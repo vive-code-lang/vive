@@ -21,7 +21,7 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : independent c.graph)
+  (ok : c.workers.valid xs) (separated : c.workers.Separated xs)
 include c ok separated
 
 /-- All observed outcomes in the physical selected graph agree

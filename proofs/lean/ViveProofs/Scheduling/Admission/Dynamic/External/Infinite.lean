@@ -36,7 +36,7 @@ theorem NoErrors.accepts (reply : NoErrors poll) (linked : Linked p d poll) : Ru
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : independent p) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : c.Separated xs) (fit : aligned c.proc xs)
 
 include c ok service yes law fit
 

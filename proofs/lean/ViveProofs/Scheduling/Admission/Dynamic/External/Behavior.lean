@@ -48,7 +48,7 @@ private theorem equal_value {step : Lexical.SmallStep.Dispatch ι ω} (det : Lex
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (law : independent p) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (law : c.Separated xs) (fit : aligned c.proc xs)
 
 include c ok service law fit
 
@@ -104,7 +104,7 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : independent c.graph) (fit : aligned c.workers.proc xs)
+  (ok : c.workers.valid xs) (separated : c.workers.Separated xs) (fit : aligned c.workers.proc xs)
 include c ok separated fit
 
 /-- For a fixed launch stream, the original source specifies a
