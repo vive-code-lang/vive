@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.373 / contract 386.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65e91c9345e1f62a64577980ffab022db51fe4ce`.
+> **Paired edition 0.1-draft.374 / contract 387.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65e91c9345e1f62a64577980ffab022db51fe4ce`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4306,7 +4306,7 @@ An inline export can reach a private assembly leaf under that exact origin grant
 
 A `local` entry such as `"read.vive#compact"` selects a concrete worker by its package-relative file and procedure name. When reachable from a C export, it has a separate worker unit with the same local import policy. Selecting a worker adds no C entry and leaves the procedure’s visibility unchanged. Callers may still import eligible definitions.
 
-Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds its closure in the header.
+Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds eligible bodies in the header up to any linked store worker.
 
 For an optimized C export, `[native] local` selects host workers that can import eligible callees across packages. For inline exports, `[native] split_headers` puts declarations and code macros in `package-decls.h` and groups inline bodies by declaring source. `package.h` includes the full set. [Core placement and header rules](../../core/spec/SPEC.md#native-export-metadata)
 
@@ -4427,6 +4427,18 @@ views and typed references, slices or views of C values. A direct
 uses the library symbol. To pass the local header function to a callback,
 use `VIVE_INLINE_FN(vive_scale)`.
 [Eligible workers and caller requirements](../../core/spec/SPEC.md#native-export-metadata)
+
+An inline entry can forward a live `slots<T>` argument on a call.
+Keep the store live on both ordinary exits. In the
+[queue example](../../core/tests/integration/packages/queue/lib.vive),
+the entry can test `mode` and call `queue_length(edit state)?`.
+Reading the store length directly in the header fails admission.
+Select the worker with `local = ["lib.vive#queue_length"]` under
+`[native]` and link the matching library. The worker must be callable
+without saved banks. Even when `mode` is zero, the entry performs
+the [ordinary handle checks](#vc-013). Refusal preserves prior edits.
+A fault disposes live stores and disables their handles.
+[Forward a store from an inline entry](../../core/design/packages.md#forward-a-store-from-an-inline-entry)
 
 **Native projects.** A root `vive.toml` can select programs in `[bin]` and tests in `[test]`. Each entry takes no inputs. Success with no result exits zero. A single result word supplies an exit code from 0 to 255. Refusal and larger values exit 1. The host supplies arguments as bytes. A `std` dependency selects installed modules. Foreign authority still comes from the final host. [Project commands](../../core/design/packages.md) · [Formatting and serialization](../../core/std/serialization.md)
 

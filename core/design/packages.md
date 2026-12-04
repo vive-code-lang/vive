@@ -485,8 +485,7 @@ To preserve the C compilation settings of another source file, add
 paths shown by `VIVE_ORIGIN`. Calls from other sources to that file's
 shared workers keep their external ABI, even under `local`. Within the
 file, ordinary imports still apply. The setting governs generated C
-units, so an explicit `inline` export still embeds its full closure in
-the caller's header.
+units. It does not change which workers go into an `inline` header.
 
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
@@ -522,15 +521,16 @@ scale = "vive_scale"
 inline = ["vive_scale"]
 ```
 
-The generated header includes the checked procedure and its callees. Each
+The generated header includes the checked procedure and its local callees. Each
 may use scalars, fixed arrays, `repr C` products, references, slices
 and typed views of those values, and borrowed byte views. Plain records
 used only as values inside the worker need no `repr C` annotation.
 The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
-Inline procedures cannot require external providers, saved state or
-concurrent execution. Floating-point procedures retain their checked IEEE
+An inline procedure can [forward a store](#forward-a-store-from-an-inline-entry)
+to a worker in the library. It cannot require an external provider, a
+saved bank or concurrent execution. Floating-point procedures retain their checked IEEE
 environment or explicitly trusted ambient policy. The package compiler
 rejects unsupported selections. Add the runtime header directory to the
 caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
@@ -640,6 +640,45 @@ empty and reusable. Move assignment disposes the previous destination.
 The [C++ queue client](../tests/integration/packages/queue/client.cc)
 passes two queues and a note store to one call, then reads each store
 through its own export.
+
+### Forward a store from an inline entry
+
+Put a short decision in the header and keep the code that uses a
+resident in the library. This version of the [queue client](../tests/integration/packages/queue/lib.vive)
+only needs to read the queue if `ready` is set.
+
+```vive
+fn length_if(edit state:slots<Queue>, ready:word) -> out:word
+  if ready return queue_length(edit state)?
+  return 0
+```
+
+```toml
+[exports]
+length_if = "vive_length_if"
+
+[native]
+inline = ["vive_length_if"]
+local = ["lib.vive#queue_length"]
+```
+
+In the header, a store must be a live argument on both ordinary exits.
+You can pass it to other procedures. Put operations on the store,
+including reading its length, in a compiled worker like `queue_length`.
+That worker must be callable without the caller's saved banks.
+
+Link the matching package library even if every call is inline. Its
+read-only table supplies the compiled workers and the same disposer
+addresses used by the ordinary exports. The resident layout stays
+private. Even when `ready` is zero, the call checks all arguments,
+rejects failed or mismatched handles and binds empty ones. Refusal
+preserves prior edits. A fault disposes live stores and marks their
+handles failed. Rebuild callers when the header changes.
+
+If the common case needs no store, consider a separate plain
+predicate. Its caller can pass the handles to a second entry only
+when needed. This changes when admission and binding occur. Compare
+the cost of both paths with realistic inputs before combining them.
 
 ### Pass borrowed ranges from C++20
 

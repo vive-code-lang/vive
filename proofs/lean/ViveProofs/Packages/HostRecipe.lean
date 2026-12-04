@@ -3,32 +3,65 @@ import ViveProofs.Packages.Placement
 import ViveProofs.Packages.WorkerRecipe
 
 /-! VC-013/017. A host wrapper preserves the requested external name and
-    entry bounds. An inline C header contains the complete stateless
-    dependency graph of that entry, including resident callbacks. -/
+    entry bounds. An inline C header contains eligible definitions and explicit
+    links. The closure follows resident callbacks and stops at linked workers. -/
 namespace ViveProofs.Packages.HostRecipe
 open Vive.Core Vive.Compiler.Package Vive.Analysis.Reachable
 
 def procedure (l : Placement) (n : String) := l.workers.byName[n]!
 def body (l : Placement) (n : String) := Body.pack (procedure l n)
-def callsTo (l : Placement) (n : String) : Result (List String) := .ok (l.dependencies (procedure l n))
 def root (l : Placement) (entry : Export) := l.workers.exportRoot entry
-def Needed (l : Placement) (entry : Export) := Reach [root l entry] (callsTo l)
+def callsTo (l : Placement) (entry : Export) (n : String) : Result (List String) :=
+  .ok (l.headerTargets (root l entry) n)
+def included (l : Placement) (entry : Export) (n : String) := l.headerSource (root l entry) n
+theorem included_name (h : Layout.Derived l p es trusted summaries objects archive closed selection) :
+    (included l entry n).decl.name = (procedure l n).decl.name := by
+  unfold included Placement.headerSource
+  split
+  · obtain ⟨_,_,fact⟩ := h.facts
+    cases leaf : l.workers.byName[n]!.decl.nativeLeaf with
+    | some _ => rw [(fact n).installed (by simp [leaf])]; rfl
+    | none =>
+      obtain ⟨abi,_,shape⟩ := (fact n).defined leaf
+      rw [shape]
+      change (clientSignature (Admission.header (procedure l n).decl)).name = _
+      unfold clientSignature
+      dsimp only [Id.run]
+      repeat' first | rfl | split
+  · rfl
+
+theorem headerLinks_iff : n ∈ headerLinks bs ↔
+    ∃ b ∈ bs, b.decl.name = n ∧ ∃ w, b.decl.nativeLeaf = some (.linked w) := by
+  unfold headerLinks
+  rw [List.mem_filterMap]
+  apply exists_congr
+  intro b
+  cases b.decl.nativeLeaf with
+  | none => simp
+  | some leaf => cases leaf <;> simp
+
+def Needed (l : Placement) (entry : Export) := Reach [root l entry] (callsTo l entry)
 
 def Local (leaf : Option NativeLeaf) :=
   leaf = none ∨ (∃ op, leaf = some (.ambient op)) ∨ ∃ variants, leaf = some (.assembly variants)
 
+def Provider (l : Placement) (entry : Export) (n : String) :=
+  if l.headerLink (root l entry) n then
+    ∃ worker, (included l entry n).decl.nativeLeaf = some (.linked worker) ∧ worker.banks = false
+  else Local (procedure l n).decl.nativeLeaf
+
 def Values (l : Placement) (entry : Export) (n : String) :=
-  let q := procedure l n
-  ∀ item ∈ q.decl.slots.zipIdx,
+  let q := included l entry n
+  q.forwardsStores ∧ ∀ item ∈ q.decl.slots.zipIdx,
     headerType l.workers.graph (n == root l entry && item.2 < q.decl.args.length) item.1.ty
 
 def Eligible (l : Placement) (entry : Export) (n : String) :=
   let q := procedure l n
-  Local q.decl.nativeLeaf ∧ Values l entry n ∧ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0)
+  Provider l entry n ∧ Values l entry n ∧ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0)
 
 def Stateless (l : Placement) (entry : Export) (n : String) :=
   let q := procedure l n
-  Local q.decl.nativeLeaf ∧ Values l entry n ∧ saves l.closed q = false ∧
+  Provider l entry n ∧ Values l entry n ∧ saves l.closed q = false ∧
     ¬Environment.Requires l.workers.graph n 2 ∧ ¬Environment.Requires l.workers.graph n 3
 
 variable {l : Placement} {entry : Export} {bs : List Body}
@@ -50,29 +83,47 @@ private theorem slot_iff : checkHeaderSlot g context formal arity item = .ok () 
 
 private def read (l : Placement) (entry : Export) (n : String) := l.headerBody entry.symbol (root l entry) n
 
-private theorem read_iff (n : String) (b : Body) : read l entry n = .ok b ↔ Eligible l entry n ∧ b = body l n := by
+private theorem gates (allowed forwards stateless : Bool) (slots : Result _root_.Unit) (src b : Body)
+    (missing direct runtime : String) :
+    (if allowed then
+      if forwards then slots >>= (fun _ => if stateless then Except.ok src else .error runtime)
+      else .error direct
+    else .error missing) = .ok b ↔ (allowed ∧ (forwards ∧ slots = .ok ()) ∧ stateless) ∧ b = src := by
+  cases allowed <;> cases forwards <;> cases slots <;> cases stateless <;> simp [bind,Except.bind,eq_comm]
+
+private theorem read_iff (n : String) (b : Body) : read l entry n = .ok b ↔ Eligible l entry n ∧ b = included l entry n := by
   let q := procedure l n
-  let local_ := q.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
+  let src := included l entry n
+  let allowed := if l.headerLink (root l entry) n then src.headerWorker
+    else q.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
   let proc := (l.workers.index.instances[n]?).map (·.name) |>.getD n
   let context := s!"{entry.symbol} cannot inline '{proc}'"
-  let slots := q.decl.slots.zipIdx.forM (checkHeaderSlot l.workers.graph context (n == root l entry) q.decl.args.length)
+  let slots := src.decl.slots.zipIdx.forM (checkHeaderSlot l.workers.graph context (n == root l entry) src.decl.args.length)
   let stateless := !saves l.closed q && (l.convention.flags.getD n 0) &&& 12 == 0
-  have provider : local_ ↔ Local q.decl.nativeLeaf := local_iff _
-  have fields : slots = .ok () ↔ Values l entry n := by simp only [slots,visits,slot_iff,Values,q]
+  have provider : allowed ↔ Provider l entry n := by
+    unfold allowed Provider
+    split
+    · cases h : (included l entry n).decl.nativeLeaf with
+      | none => simp [src,h,Body.headerWorker]
+      | some leaf => cases leaf <;> simp [src,h,Body.headerWorker]
+    · exact local_iff _
+  have fields : src.forwardsStores ∧ slots = .ok () ↔ Values l entry n := by
+    simp only [slots,visits,slot_iff,Values,src]
   have state : stateless ↔ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0) := by
     simp only [stateless,Bool.and_eq_true,Bool.not_eq_true']
-  change (if local_ then slots >>= (fun _ => if stateless then Except.ok (body l n) else .error _) else .error _) =
-    .ok b ↔ (Local q.decl.nativeLeaf ∧ Values l entry n ∧ _) ∧ _
+  change (if allowed then
+      if src.forwardsStores then slots >>= (fun _ => if stateless then Except.ok src else .error _) else .error _
+    else .error _) = .ok b ↔ (Provider l entry n ∧ Values l entry n ∧ _) ∧ b = src
   rw [←provider,←fields,←state]
-  cases local_ <;> cases slots <;> cases stateless <;> simp [bind,Except.bind,eq_comm]
+  exact gates ..
 
 private theorem includes (ns : List String) :
-    ns.mapM (read l entry) = .ok bs ↔ (∀ n ∈ ns, Eligible l entry n) ∧ bs = ns.map (body l) :=
+    ns.mapM (read l entry) = .ok bs ↔ (∀ n ∈ ns, Eligible l entry n) ∧ bs = ns.map (included l entry) :=
   mapM_value read_iff ns
 
 def Header (l : Placement) (entry : Export) (bs : List Body) :=
   if entry.headerInline then
-    ∃ order, Scan (callsTo l) [root l entry] [] order ∧ (∀ n ∈ order, Eligible l entry n) ∧ bs = order.map (body l)
+    ∃ order, Scan (callsTo l entry) [root l entry] [] order ∧ (∀ n ∈ order, Eligible l entry n) ∧ bs = order.map (included l entry)
   else bs = []
 
 theorem header_iff : l.inlineBodies entry = .ok bs ↔ Header l entry bs := by
@@ -80,7 +131,7 @@ theorem header_iff : l.inlineBodies entry = .ok bs ↔ Header l entry bs := by
   cases h : entry.headerInline
   · simp [pure,Except.pure,eq_comm]
   · simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte]
-    change (reachableFromRoots [root l entry] (callsTo l) >>= fun xs => xs.mapM (read l entry)) = .ok bs ↔ _
+    change (reachableFromRoots [root l entry] (callsTo l entry) >>= fun xs => xs.mapM (read l entry)) = .ok bs ↔ _
     constructor
     · intro ran
       obtain ⟨order,walk,hit⟩ := Result.bind_ok ran
@@ -90,7 +141,7 @@ theorem header_iff : l.inlineBodies entry = .ok bs ↔ Header l entry bs := by
       exact (includes order).mpr all
 
 theorem Header.inlined (h : Header l entry bs) (request : entry.headerInline) :
-    (∀ n, Needed l entry n → Eligible l entry n) ∧ (∀ b, b ∈ bs ↔ ∃ n, Needed l entry n ∧ body l n = b) := by
+    (∀ n, Needed l entry n → Eligible l entry n) ∧ (∀ b, b ∈ bs ↔ ∃ n, Needed l entry n ∧ included l entry n = b) := by
   simp only [Header,request,↓reduceIte] at h
   obtain ⟨order,scan,valid,rfl⟩ := h
   have exact_ := (reachableFromRoots_exact (result_of_scan scan)).2.1
@@ -103,8 +154,13 @@ theorem admissible : (∃ bs, l.inlineBodies entry = .ok bs) ↔ (entry.headerIn
   · intro accepts
     by_cases ask : entry.headerInline
     · obtain ⟨order,ok⟩ := Contents.bounded l.workers.byName l.dependencies [root l entry]
-        (fun n => l.dependencies (procedure l n)) (fun _ _ m => m)
-      refine ⟨order.map (body l),header_iff.mpr ?_⟩
+        (l.headerTargets (root l entry)) (by
+          intro n k hit
+          unfold Placement.headerTargets at hit
+          split at hit
+          · cases hit
+          · exact hit)
+      refine ⟨order.map (included l entry),header_iff.mpr ?_⟩
       simp only [Header,ask,↓reduceIte]
       exact ⟨order,reachableFromRoots_scan ok,fun n m => accepts ask n (((reachableFromRoots_exact ok).2.1 n).mp m),rfl⟩
     · exact ⟨[],header_iff.mpr (by simp [Header,ask])⟩
@@ -122,7 +178,7 @@ structure Wrapper (l : Placement) (e : Export) (r : Recipe) (uses : UnitReads) :
   effects : r.effects = if (wrapper l e).decl.nativeLeaf.isSome then [(root l e,(l.facts.read (root l e)).effects)] else []
   reads : uses.bodies = if e.headerInline then r.inlineBodies.map (·.decl.name)
     else if l.boundaries.contains (root l e) then [] else [root l e]
-  boundaries : uses.boundaries = if l.boundaries.contains (root l e) then [root l e] else []
+  boundaries : uses.boundaries = (if l.boundaries.contains (root l e) then [root l e] else []) ++ headerLinks r.inlineBodies
   prices : uses.prices = []
 
 structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Recipe) (uses : UnitReads) : Prop where

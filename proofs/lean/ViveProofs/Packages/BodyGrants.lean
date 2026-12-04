@@ -93,7 +93,10 @@ theorem host (unit : HostRecipe.Certificate l o entry r u) :
       · exact packed (approved h _)
   · by_cases asks : entry.headerInline
     · obtain ⟨n,_,rfl⟩ := ((unit.header.inlined asks).2 _).mp mem
-      exact packed (approved h _)
+      unfold HostRecipe.included Placement.headerSource
+      split
+      · exact boundary h _
+      · exact packed (approved h _)
     · have empty : r.inlineBodies = [] := by simpa [HostRecipe.Header,asks] using unit.header
       simp [empty] at mem
 

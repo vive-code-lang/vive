@@ -54,6 +54,15 @@ private def niches (records : List Record) (types : List Ty) : Std.HashMap Ty (N
     | _ => pure ()
   return found
 
+/-- Addresses supplied by a linked package to one C or C++ header. -/
+structure HeaderImports where
+  symbol : String
+  stores : List Ty
+  workers : List (String × Nat)
+
+def workerParams (arity : Nat) :=
+  String.intercalate ", " ("struct vive_row *const *" :: List.replicate arity "void *")
+
 structure Layout where
   types : List Ty
   hosts : List (Ty × HostOwnedBinding) := []
@@ -68,6 +77,7 @@ structure Layout where
   runStores : List Ty := []
   separate : Bool := false
   viewABI : HostView.ABI := .direct none
+  imports? : Option HeaderImports := none
 
 def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   return (← Analysis.Postorder.ofRoots roots (typeDependencies p)).1
@@ -246,7 +256,10 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
   | _ =>
     return scalar (l.ctype t) left right
 
-def Layout.dropName (l : Layout) (t : Ty) := l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
+def Layout.dropName (l : Layout) (t : Ty) :=
+  match l.imports?, t with
+  | some impl, .slots _ => s!"{impl.symbol}.drop[{impl.stores.idxOf t}]"
+  | _, _ => l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
 
 /-- A vacant source is never subsequently read, so moving only transfers the
     descriptor. Only a checked explicit drop calls one of these functions. -/

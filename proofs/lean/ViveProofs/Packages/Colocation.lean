@@ -148,6 +148,7 @@ theorem placement (h : Plans.Certificate p es trust o objects archive closed non
     simp only [decision,↓reduceIte] at body
     obtain ⟨obj,u,order,hit,unit⟩ := h.units.worker (h.worker_request.mp found)
     refine .inr ⟨alone,?_,obj,u,hit,unit.internal,unit.symbol,unit.own,read unit⟩
-    simp [ViaObject,body.bodies,body.reads,body.boundaries,HostRecipe.wrapper,shared,regular]
+    have empty : r.inlineBodies = [] := by simpa [HostRecipe.Header,regular] using cert.header
+    simp [empty,headerLinks,ViaObject,body.bodies,body.reads,body.boundaries,HostRecipe.wrapper,shared,regular]
 
 end ViveProofs.Packages.Colocation

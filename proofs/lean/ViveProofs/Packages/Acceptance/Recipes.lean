@@ -18,7 +18,7 @@ def Stored (l : Placement) (o : RecipeOptions) (n : String) (b : Body) :=
 def Worker (l : Placement) (o : RecipeOptions) (n : String) := Storage l.workers.graph (Stored l o n)
 
 def Wrapped (l : Placement) (e : Export) (b : Body) :=
-  b = HostRecipe.wrapper l e ∨ (e.headerInline ∧ ∃ n, HostRecipe.Needed l e n ∧ HostRecipe.body l n = b)
+  b = HostRecipe.wrapper l e ∨ (e.headerInline ∧ ∃ n, HostRecipe.Needed l e n ∧ HostRecipe.included l e n = b)
 
 def Header (l : Placement) (e : Export) := e.headerInline → ∀ n, HostRecipe.Needed l e n → HostRecipe.Eligible l e n
 

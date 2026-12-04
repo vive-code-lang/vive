@@ -62,6 +62,31 @@ void vv_slot_state_dispose(vv_slot_state *state) {
     *state = empty;
 }
 
+typedef struct {
+    vv_slot_state *state;
+    void (*drop)(vv_slots *);
+} vv_slot_binding;
+
+/* The wrapper has checked the handle addresses and disjointness. A failed
+   admission must leave even a previously unbound handle untouched. */
+static inline bool vv_slot_states_bind(const vv_slot_binding *states, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        vv_slot_state *s = states[i].state;
+        if (s->failed || (s->drop && s->drop != states[i].drop)) return false;
+    }
+    for (size_t i = 0; i < count; ++i) states[i].state->drop = states[i].drop;
+    return true;
+}
+
+static inline bool vv_slot_states_result(const vv_slot_binding *states, size_t count, int status) {
+    if (status < 0) {
+        /* Fault unwinding has already dropped every live argument. */
+        const vv_slot_state failed = {{NULL, NULL, 0, 0}, NULL, true};
+        for (size_t i = 0; i < count; ++i) *states[i].state = failed;
+    }
+    return status == 1;
+}
+
 /* Typed, translation-unit-local entry for a selected package export. */
 #define VIVE_INLINE_FN(symbol) vv_inline_##symbol
 
@@ -939,30 +964,6 @@ static inline uint64_t vv_runs_mask(const unsigned char *p,unsigned tag,
         if (lo < hi) result |= (UINT64_MAX >> (64-(hi-lo))) << (lo-start);
     }
     return result;
-}
-
-typedef struct {
-    vv_slot_state *state;
-    void (*drop)(vv_slots *);
-} vv_slot_binding;
-
-/* The wrapper has checked the handle addresses and disjointness. A failed
-   admission must leave even a previously unbound handle untouched. */
-static inline bool vv_slot_states_bind(const vv_slot_binding *states, size_t count) {
-    for (size_t i = 0; i < count; ++i) {
-        vv_slot_state *s = states[i].state;
-        if (s->failed || (s->drop && s->drop != states[i].drop)) return false;
-    }
-    for (size_t i = 0; i < count; ++i) states[i].state->drop = states[i].drop;
-    return true;
-}
-
-static inline bool vv_slot_states_result(const vv_slot_binding *states, size_t count, int status) {
-    if (status < 0) {
-        /* Fault unwinding has already dropped every live argument. */
-        for (size_t i = 0; i < count; ++i) *states[i].state = (vv_slot_state){.failed = true};
-    }
-    return status == 1;
 }
 
 /* Only the flags need initialization. The element array comes first so it

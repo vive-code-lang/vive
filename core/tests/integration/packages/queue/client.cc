@@ -6,6 +6,8 @@
 #include <string_view>
 #include <type_traits>
 
+bool length_elsewhere(vv_slot_state *queue, uint64_t *value);
+
 template <class Call>
 static void check_pair(Call &pair) {
     vive::slot_state left, right, notes;
@@ -154,7 +156,19 @@ int main(int argc, char **) {
     assert(!moved(&dst, 1, src, 1, &key, &out));
 
     vive::slot_state queue;
-    uint64_t value = 0;
+    uint64_t value = 99;
+    assert(!vive_take_note(queue.get(), &value));
+    assert(!vive_length_if(queue.get(), 0, &value) && value == 99);
+    queue.reset();
+    assert(vive_length_if(queue.get(), 0, &value) && value == 0);
+    assert(!vive_take_note(queue.get(), &value));
+    assert(!vive_length_if(queue.get(), 1, &value) && value == 0);
+    assert(vive_queue(queue.get(), 1, 21, &value));
+    assert(vive_length_if(queue.get(), 0, &value) && value == 0);
+    assert(length_elsewhere(queue.get(), &value) && value == 1);
+    assert(!vive_length_if(queue.get(), 2, &value) && value == 1);
+    assert(queue.get()->failed && !queue.get()->drop);
+    queue.reset();
     for (unsigned i = 0; i < 17; ++i)
         assert(vive_queue(queue.get(), 1, i, &value));
     assert(vive_reserve(queue.get(), 2) == (argc == 2));

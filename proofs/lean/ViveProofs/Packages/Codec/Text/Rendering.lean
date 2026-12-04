@@ -36,9 +36,7 @@ theorem grouped (ok : (certify group rs doc).isOk) : rendered doc = renderState 
   obtain ⟨_,rfl⟩ := many typed
   unfold rendered
   rw [read]
-  simp only [bind,Except.bind,renderRequest,typed]
-  change ((renderState (rs.map recipe)).map _).map _ = _
-  cases renderState (rs.map recipe) <;> rfl
+  simp only [bind,Except.bind,renderRequest,typed,renderState,group]
 
 end Files
 

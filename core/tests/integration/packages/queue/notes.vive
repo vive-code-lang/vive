@@ -1,0 +1,4 @@
+private fn consume_note(edit notes:slots<word>) -> out:word
+  slots.take notes 0 out ?
+
+fn take_note(edit notes:slots<word>) -> out:word = consume_note(edit notes)?

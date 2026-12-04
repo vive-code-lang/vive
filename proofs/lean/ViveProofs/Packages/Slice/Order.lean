@@ -71,7 +71,9 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by
     funext e
     unfold Placement.inlineBodies Placement.headerBody
-    simp only [h.workers,h.dependencies,h.closed,h.convention]
+    simp only [Placement.headerTargets,Placement.headerSource,Placement.headerLink,h.locals,h.facts,
+      h.workers,h.dependencies,h.closed,h.convention,
+      show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
   funext e
   unfold buildWrapper
   simp only [inline,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]

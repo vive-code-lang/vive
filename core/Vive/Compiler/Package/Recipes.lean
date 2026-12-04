@@ -157,6 +157,7 @@ def headerValue (records : List Record) (ty : Ty) : Bool :=
     | t => if t.isScalar then some (.done []) else none).isSome
 
 def headerType (g : Checked) (parameter : Bool) : Ty → Bool
+  | .slots _ => true
   | .slice .bytes => true
   | .slice t | .view _ t | .ref t => plainValue g t
   | t => t.isByteView || (if parameter then plainValue g t else headerValue g.records t)
@@ -170,24 +171,62 @@ def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat
     let label := s.binding.elim s.name FormalBinding.name
     throw s!"{context} with {slot} '{label}' of type '{s.ty.spelling}'. Use repr C for plain boundary records or omit this export from native.inline"
 
+/-- A header can hand an opaque store to a separately compiled worker.
+    Its caller never needs the layout or disposer of an individual resident. -/
+def Placement.headerLink (layout : Placement) (root n : String) : Bool :=
+  n != root && layout.localRoots.contains n && layout.boundaries.contains n &&
+    layout.workers.byName[n]!.decl.args.any (·.ty matches .slots _)
+
+def Placement.headerTargets (layout : Placement) (root n : String) : List String :=
+  if layout.headerLink root n then [] else layout.dependencies layout.workers.byName[n]!
+
+def Placement.headerSource (layout : Placement) (root n : String) : Body :=
+  if layout.headerLink root n then (layout.facts.read n).body
+  else Body.pack layout.workers.byName[n]!
+
+def Body.forwardsStores (b : Body) : Bool := Id.run do
+  if b.decl.locals.any (·.ty matches .slots _) then return false
+  let stores := b.decl.args.zipIdx.filter fun (s,_) => s.ty matches .slots _
+  if stores.isEmpty then return true
+  unless stores.all (fun (s,_) => s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s) do
+    return false
+  let indices := Std.HashSet.ofList (stores.map Prod.snd)
+  return b.code.all fun
+    | .step (.call ..) .. => true
+    | .step op .. => op.foldOperands true (fun ok _ i => ok && !indices.contains i) (fun ok _ => ok)
+    | _ => true
+
+def headerLinks (bodies : List Body) : List String :=
+  bodies.filterMap fun b => if b.decl.nativeLeaf matches some (.linked _) then some b.decl.name else none
+
+def Body.headerWorker (body : Body) := match body.decl.nativeLeaf with
+  | some (.linked w) => !w.banks
+  | _ => false
+
 def Placement.headerBody (layout : Placement) (symbol root n : String) : Result Body := do
   let workers := layout.workers
   let member := workers.byName[n]!
+  let body := layout.headerSource root n
   let proc := (workers.index.instances[n]?).map (·.name) |>.getD n
   let context := s!"{symbol} cannot inline '{proc}'"
-  unless member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _) do
-    throw s!"{context} without a local implementation. Omit this export from native.inline"
-  member.decl.slots.zipIdx.forM (checkHeaderSlot workers.graph context (n == root) member.decl.args.length)
+  let supported := if layout.headerLink root n then body.headerWorker
+    else member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
+  unless supported do
+    let reason := if layout.headerLink root n then "without a bank-free compiled worker" else "without a local implementation"
+    throw s!"{context} {reason}. Omit this export from native.inline"
+  unless body.forwardsStores do
+    throw s!"{context} with direct slot storage operations. Forward the store to a worker listed in native.local"
+  body.decl.slots.zipIdx.forM (checkHeaderSlot workers.graph context (n == root) body.decl.args.length)
   unless !saves layout.closed member && (layout.convention.flags.getD n 0) &&& 12 == 0 do
     throw s!"{context} with stateful operations. Omit this export from native.inline"
-  return Body.pack member
+  return body
 
 def Placement.inlineBodies (layout : Placement) (entry : Export) : Result (List Body) := do
   if !entry.headerInline then return []
   let workers := layout.workers
   let root := workers.exportRoot entry
   let closure ← Analysis.Reachable.reachableFromRoots [root] fun n =>
-    pure (layout.dependencies workers.byName[n]!)
+    pure (layout.headerTargets root n)
   closure.mapM (layout.headerBody entry.symbol root)
 
 def headerResidents (edits : List (String × ResidentCall)) (names : List String) :=
@@ -216,7 +255,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}
   let reads := if entry.headerInline then names else if direct then [root] else []
-  return (recipe,⟨reads,if direct then [] else [root],[]⟩)
+  return (recipe,⟨reads,(if direct then [] else [root]) ++ headerLinks inlineBodies,[]⟩)
 
 /-- Always respect the global boundary set when replanning a slice. -/
 def Placement.hostDefinition (l : Placement) (entry : Export) : Bool :=

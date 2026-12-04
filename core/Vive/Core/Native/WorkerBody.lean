@@ -444,11 +444,12 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   let e := w.toEmitter
   if let some (.linked worker) := e.proc.decl.nativeLeaf then
     let slots := List.range e.proc.decl.args.length
-    let params := String.intercalate ", " ("struct vive_row *const *" :: slots.map fun _ => "void *")
     let args := slots.map fun i => (if e.valueInputs.contains i then "(void *)&a" else "(void *)a") ++ toString i
     let args := (if worker.banks then "banks" else "NULL") :: args
-    return s!"struct vive_row;\nextern int {worker.symbol}({params});\n" ++
-      C.function prototype [.text ("  return " ++ worker.symbol ++ "(" ++ String.intercalate ", " args ++ ");")]
+    let (decl,target) := match e.layout.imports? with
+      | some impl => ("", impl.symbol ++ ".call_" ++ worker.symbol)
+      | none => (s!"struct vive_row;\nextern int {worker.symbol}({workerParams slots.length});\n",worker.symbol)
+    return decl ++ C.function prototype [.text ("  return " ++ target ++ "(" ++ String.intercalate ", " args ++ ");")]
   if let some (.ambient op) := e.proc.decl.nativeLeaf then
     return ← ambientBody op (e.toModule.symbol e.proc.decl.name) prototype
       (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")

@@ -1,6 +1,7 @@
 [package]
 name = "queue"
 version = "1"
+sources = ["lib.vive", "notes.vive"]
 
 [dependencies]
 std = { modules = ["owned_deque", "slot_state"] }
@@ -8,11 +9,15 @@ std = { modules = ["owned_deque", "slot_state"] }
 [exports]
 queue = "vive_queue"
 pop = "vive_pop"
+length_if = "vive_length_if"
 reserve = "vive_reserve"
 take_note = "vive_take_note"
 append_pair = "vive_append_pair"
 copy_byte = "vive_copy_byte"
 
 [native]
+split_headers = true
+inline = ["vive_length_if", "vive_take_note"]
+local = ["lib.vive#queue_length", "notes.vive#consume_note"]
 call_sites = ["vive_append_pair", "vive_copy_byte"]
 bound_calls = ["vive_append_pair", "vive_copy_byte"]

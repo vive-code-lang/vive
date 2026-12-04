@@ -42,12 +42,12 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
     have present := Exports.wrapper_included l rendered _ (List.mem_cons_self ..)
-    refine ⟨g,l,q,w,prepared,selected,built,rfl,present,embedded,?_⟩
+    refine ⟨g,l,q,w,prepared,selected,built,rfl,List.mem_append_right _ present,embedded,?_⟩
     intro form requested
     obtain ⟨⟨code,header⟩,member,companion⟩ := Requirements.mapM_member made requested
     have included : code ∈ w.code :: extra.map Prod.fst :=
       List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,member,rfl⟩)
-    exact ⟨code,header,companion,Exports.wrapper_included l rendered code included⟩
+    exact ⟨code,header,companion,List.mem_append_right _ (Exports.wrapper_included l rendered code included)⟩
 
 /-- A successful host emission includes the external wrapper as one
 definition of the exact unit used to render the returned text. -/
@@ -68,13 +68,18 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
   by_cases empty : r.inlineBodies.isEmpty
   · simp [Recipe.inlineHost?,empty,pure,Except.pure] at found
   simp only [Recipe.inlineHost?,if_neg empty,pure_bind] at found
-  obtain ⟨⟨_,l⟩,_,found⟩ := Result.bind_ok found
   obtain ⟨_,_,found⟩ := Result.bind_ok found
   obtain ⟨_,_,found⟩ := Result.bind_ok found
-  obtain ⟨_,rendered,last⟩ := Result.bind_ok found
-  cases last
-  have present := Exports.rendered_wrapper l rendered (List.mem_cons_self ..)
-  exact ⟨rfl,present⟩
+  split at found
+  -- Only the nonempty store list requires another checked layout.
+  rotate_left
+  obtain ⟨_,_,found⟩ := Result.bind_ok found
+  all_goals
+    obtain ⟨_,_,found⟩ := Result.bind_ok found
+    obtain ⟨_,rendered,last⟩ := Result.bind_ok found
+    have present := Exports.rendered_wrapper _ rendered (List.mem_cons_self ..)
+    cases last
+    exact ⟨rfl,present⟩
 
 /-- Select an actual generated definition. Header dispatch can
 refer to a different private worker in its own translation unit. -/

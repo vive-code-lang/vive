@@ -29,6 +29,20 @@ structure InlineHost where
   fpEnvironment : Bool
   wrapper : Native.HostABI.Wrapper
   unit : C.TranslationUnit
+  imports? : Option Native.HeaderImports := none
+
+private def importType (b : Native.HeaderImports) :=
+  let fields := b.workers.map fun (name,n) => s!"  int (*call_{name})({Native.workerParams n});"
+  "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++
+    s!"  void (*drop[{b.stores.length}])(vv_slots *);\n" ++ String.intercalate "\n" fields ++ "\n};\n"
+
+/-- The package owns the worker symbols and each resident type's disposer.
+    All translation units use these same addresses, including on faults. -/
+private def importTable (layout : Native.Layout) (b : Native.HeaderImports) :=
+  let declarations := b.workers.map fun (name,n) => s!"extern int {name}({Native.workerParams n});"
+  let drops := "{ " ++ String.intercalate ", " (b.stores.map layout.dropName) ++ " }"
+  importType b ++ String.intercalate "\n" declarations ++ "\nconst struct " ++ b.symbol ++ " " ++
+    b.symbol ++ " = { " ++ String.intercalate ", " (drops :: b.workers.map Prod.fst) ++ " };"
 
 /-- Redirect direct calls only. Taking the address still names the external ABI. -/
 def InlineHost.definition (h : InlineHost) :=
@@ -81,10 +95,24 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
   let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
   let q ← graph.procedure root
+  let stores := storeTypes q.decl
+  -- The header needs all the ordinary types, but only descriptors for stores.
+  let layout ← if stores.isEmpty then pure l.layout else do
+    let workers := graph.procs.filterMap fun p => match p.decl.nativeLeaf with
+      | some (.linked w) => some (w.symbol,p.decl.args.length)
+      | _ => none
+    let roots := graph.procs.flatMap fun p => p.decl.slots.filterMap fun s =>
+      if s.ty matches .slots _ then none else some s.ty
+    let types ← Native.Layout.make graph roots
+    pure {types with namePrefix := l.layout.namePrefix, separate := true,
+                       imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
+  let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
   let unit ← l.render (wrappers := [wrapper.code])
-  return some ⟨symbol,l.fpEnvironment,wrapper,unit⟩
+  let header := layout.imports?.toList.map fun b => Native.HostABI.cLinkage
+    (importType b ++ s!"extern const struct {b.symbol} {b.symbol};")
+  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations := header ++ unit.declarations},layout.imports?⟩
 
 def Recipe.companions (recipe : Recipe) : List Native.HostABI.Form :=
   (if recipe.callSite then [.site] else []) ++ (if recipe.boundCall then [.bound] else [])
@@ -118,7 +146,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, defs⟩
+  let bindings := (embedded.bind (·.imports?)).toList.map (importTable l.layout)
+  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, bindings ++ defs⟩
   return ⟨code, host, embedded, remarks⟩
 
 def render (recipe : Recipe) : Result NativeProduct := do
@@ -147,9 +176,20 @@ def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
     let name := l.toModule.symbol entry.roots.head!.1 ++ "_" ++ toString i
     renderUnit entry g {l with layout, debugSymbols := #[name]} (if i == 0 then decls else "")
 
-def renderState (entries : List Recipe) : Result NativeFiles := do
+/-- Keep all declarations together even when the driver publishes each
+    inline definition in a different source's header. -/
+def renderStateWithSplits (entries : List Recipe) : Result (NativeFiles × List (String × Nat)) := do
   let products ← stateProducts entries
-  return ⟨String.join (products.map (·.code)), some (String.intercalate "\n"
-    (products.filterMap (·.header))), #[]⟩
+  let declarations := products.filterMap fun p => p.host?.map (·.publicHeader)
+  let mut header := String.intercalate "\n" declarations
+  let mut splits := []
+  for p in products do
+    if let some h := p.inline? then
+      splits := (h.symbol,header.utf8ByteSize) :: splits
+      header := header ++ "\n" ++ h.definition
+  return (⟨String.join (products.map (·.code)), some header, #[]⟩,splits.reverse)
+
+def renderState (entries : List Recipe) : Result NativeFiles :=
+  (renderStateWithSplits entries).map Prod.fst
 
 end Vive.Compiler.Package

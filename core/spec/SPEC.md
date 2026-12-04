@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.373 / contract 386.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65e91c9345e1f62a64577980ffab022db51fe4ce`.
+> **Paired edition 0.1-draft.374 / contract 387.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65e91c9345e1f62a64577980ffab022db51fe4ce`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2679,7 +2679,7 @@ scale = "vive_scale"
 inline = ["vive_scale"]
 ```
 
-The compiler checks every procedure reachable from `scale`. Its parameters,
+The compiler checks every procedure reachable from `scale`. Its parameters and
 results can use scalars (including `f32` and `f64`), fixed arrays and
 `repr C` products. A plain product used only inside checked workers
 can use the compiler’s internal layout. Workers can borrow `bytes`, `mutbytes`,
@@ -2687,8 +2687,8 @@ or a `ref<T>`, `slice<T>`, `view<T>` or `mutview<T>` of a C value type.
 The wrapper checks alignment and separation for each borrow. It checks
 the refinements of every initialized slice element on entry. For a raw
 view, the worker checks an element's refinements when it reads the
-element. Each reachable worker needs a checked body or an explicitly
-granted ambient or assembly leaf. A reachable assembly leaf needs
+element. Each worker embedded in the header needs a checked body or an
+explicitly granted ambient or assembly leaf. A reachable assembly leaf needs
 the exact `asm:origin` of its declaring module in `[native].trust`.
 The header compiles for the caller’s architecture and feature flags.
 Dispatch checks the declared features and selects the first eligible
@@ -2699,6 +2699,25 @@ the frame runtime or concurrency fails header admission. Typed arithmetic
 keeps its floating-point environment checks. A granted ambient operation
 uses its declared policy in the caller's environment.
 [Package planner](../Vive/Compiler/Package/Native.lean)
+
+Under [VC-013](#vc-013) and [VC-017](#vc-017), a header body can
+forward a `slots<T>` argument that is live on entry, success and
+refusal. It cannot declare a local store or use a store in an
+operation other than a call. Select a compiled worker that takes
+the store with `local = ["lib.vive#queue_length"]` under `[native]`.
+The worker must be callable without saved banks. Header expansion
+stops at that worker. One immutable table in the matching library
+supplies the worker addresses and the same store disposers used
+by ordinary exports. The resident layout stays private.
+
+The inline entry checks all arguments even on a path that skips the
+worker. It rejects failed or mismatched handles and binds empty ones.
+Ordinary refusal keeps earlier edits. A fault disposes live stores
+and disables their handles. The [Lean host recipe](../../proofs/lean/ViveProofs/Packages/HostRecipe.lean)
+establishes header eligibility and records the linked worker dependencies.
+The native table and handle checks rely on the generated code and runtime.
+[Forward a store from an inline entry](../design/packages.md#forward-a-store-from-an-inline-entry) ·
+[Queue example](../tests/integration/packages/queue/lib.vive)
 
 Include the generated header with `core/runtime` on the include path.
 A function-like macro routes `vive_scale(x, &out)` to a private
@@ -2716,7 +2735,7 @@ Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eli
 
 A `local` entry such as `"read.vive#compact"` selects a concrete worker by its package-relative file and procedure name. When reachable from a C export, it has a separate worker unit with the same local import policy. Selecting a worker adds no C entry and leaves the procedure’s visibility unchanged. Callers may still import eligible definitions.
 
-Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds its closure in the header.
+Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds eligible bodies in the header up to any linked store worker.
 
 For a package with inline exports, `split_headers = true` under `[native]` gives `vive.export_package`, `vive.stage` and `vive_generate` one body header per declaring source. `package-decls.h` holds the declarations and code macros, so an edit confined to an inline body preserves the declaration header. `inline/reader.h` includes those declarations and the bodies from `reader.vive`. Source subdirectories are preserved, and package dependencies use `inline/@name@version/`. The generator percent-encodes special characters and prefixes a runtime-header collision with `@`. Distribute these files together. `package.h` includes the complete set. `vive.build` produces a self-contained library header. [Packaging options](../../python/README.md)
 

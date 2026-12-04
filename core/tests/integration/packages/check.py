@@ -618,10 +618,12 @@ def resident_queue(work):
     # A signature edit joins and leaves the group while the other workers stay cached.
     for shared in (False, True, False):
         source.write_text(original.replace("slots<Other>", "slots<Queue>") if shared else original)
-        archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
-                         "-o", work/"queue.a")
-        subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
-                        archive["output"], "-o", work/"queue"], check=True)
+        kind, library = ("shared", "queue.so") if shared else ("static", "queue.a")
+        invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", kind, "-o", work/library)
+        invoke(src, work/"queue-cache", "emit", "-o", work/"headers")
+        subprocess.run(["c++", "-std=c++20", "-I", work, "-I", work/"headers", "-I", ROOT/"core/runtime",
+                        src/"client.cc", src/"length.cc", work/library, f"-Wl,-rpath,{work}",
+                        "-o", work/"queue"], check=True)
         subprocess.run([work/"queue", *(["shared"] if shared else [])], check=True)
 
 

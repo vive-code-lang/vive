@@ -102,16 +102,16 @@ def inline_path(origin, root):
     return "inline/" + prefix + path.as_posix()
 
 
-def split_headers(entries, codes, store, origins, root):
+def split_headers(entries, codes, store, origin_of, root):
     declarations, bodies = [], {}
-    for name, key in sorted(entries):
+    for _, key in sorted(entries):
         fragment = store.get("entry-header", key)
-        size = store.json("recipe", key)["declaration_bytes"]
-        declarations.append(fragment[:size])
-        if size is not None:
-            origin = origins[unit_filename(name)]
-            path = inline_path(origin, root)
-            bodies.setdefault(path, []).append(fragment[size:])
+        splits = store.json("recipe", key).get("inline_offsets", [])
+        declarations.append(fragment[:splits[0][1]] if splits else fragment)
+        for i, (name, start) in enumerate(splits):
+            stop = splits[i+1][1] if i+1 < len(splits) else len(fragment)
+            path = inline_path(origin_of(name), root)
+            bodies.setdefault(path, []).append(fragment[start:stop])
     headers = {"package-decls.h": SPLIT_HEADER + b"\n".join([*declarations, *codes])}
     umbrella = ['#pragma once', '#include "package-decls.h"']
     for path, fragments in sorted(bodies.items()):
@@ -437,15 +437,18 @@ def build(args, packages, store, work, compiler, compiler_id):
         started = time.perf_counter()
         compiler("emit-many", write(work / "emit-request", paths), boundaries)
         stats["render_seconds"] = time.perf_counter() - started
-        sizes = dict(json.loads(boundaries.read_bytes()))
+        offsets = dict(json.loads(boundaries.read_bytes()))
     with ThreadPoolExecutor() as pool:
         for i, code, remarks, changed in pool.map(compile_unit, tasks):
             key, _ = object_keys[i]
             reference = [plan_key, plan[i]["revision"]]
             name = plan[i]["symbol"]
             object_keys[i][1] += int(changed)
-            store.save("recipe", key, encode(dict(input=reference, compiler=compiler_id,
-                                                  generation=object_keys[i][1], declaration_bytes=sizes.get(name))))
+            saved = dict(input=reference, compiler=compiler_id, generation=object_keys[i][1])
+            splits = [(n, offsets[n]) for n in plan[i].get("members", [name]) if n in offsets]
+            if splits:
+                saved["inline_offsets"] = splits
+            store.save("recipe", key, encode(saved))
             store.save("remarks", key, remarks)
             stats["optimized"].append(name)
             if changed:
@@ -511,6 +514,12 @@ def build(args, packages, store, work, compiler, compiler_id):
         # by its linkage identity so edits and plan reorderings keep its path.
         declarations = {m["signature"]["name"]: (p.identity, m["signature"]["origin"])
                         for p in packages for m in images.header(p)["members"]}
+
+        def origin_of(symbol):
+            source = link["nodes"][link["units"][symbol]["root"]]["source"]
+            package, origin = declarations[source]
+            return {"package": package, "path": origin.removeprefix(package + "/")}
+
         units, origins, order = {}, {}, {}
         for r, (key, _) in zip(plan, object_keys):
             filename = unit_filename(r["symbol"])
@@ -520,12 +529,11 @@ def build(args, packages, store, work, compiler, compiler_id):
             # them the worker's source-specific compilation flags.
             order[filename] = (declarations.get(source, ("", "")), r["symbol"])
             if source is not None and (not r["host"] or r["uses"]["bodies"]):
-                package, origin = declarations[source]
-                origins[filename] = {"package": package, "path": origin.removeprefix(package + "/")}
+                origins[filename] = origin_of(r["symbol"])
         stats.update(sources=sorted(inputs), units=sorted(units, key=order.__getitem__), origins=origins,
                      runtime=[name + ".c" for name in sources])
         if root.split_headers:
-            return stats, {**units, **split_headers(entries, codes, store, origins, root.identity)}
+            return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity)}
         return stats, {**units, "package.h": public_header()}
 
     header = public_header()
@@ -564,6 +572,8 @@ def build(args, packages, store, work, compiler, compiler_id):
                 linker_flags.append("-fuse-ld=lld")
             if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
                 public = [e["symbol"] for e in exports]
+                public.extend("vv_link_" + e["symbol"] for e in exports
+                              if e["headerInline"] and link["units"][e["symbol"]]["states"])
                 public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])
                 public.extend(prefix + e["symbol"] for e in exports if e["boundCall"]
                               for prefix in ("vv_bind_", "vv_run_"))

@@ -24,12 +24,20 @@ fn queue(edit state:slots<Queue>, push value:word) -> out:word
 
 fn pop(edit state:slots<Queue>) -> out:word = queue(edit state, 0, 0)?
 
+private fn queue_length(edit state:slots<Queue>) -> out:word
+  let row:ref<Queue>
+  slots.borrow row state 0 ?
+  return deque_len(&row.items)?
+
+fn length_if(edit state:slots<Queue>, mode:word) -> out:word
+  if mode == 2
+    fault()
+  if mode return queue_length(edit state)?
+  return 0
+
 record Other items:Deque<owner>
 fn reserve(edit state:slots<Other>, count:word)
   slots.reserve state count ?
-
-fn take_note(edit notes:slots<word>) -> out:word
-  slots.take notes 0 out ?
 
 fn append_pair(mode:word, edit left:slots<Queue>, value:word, edit notes:slots<word>, edit right:slots<Queue>) -> out:word
   note = value

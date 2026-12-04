@@ -26,7 +26,12 @@ theorem Follows.worker (flow : Follows l r) (off : o.optimize = false)
 theorem Follows.header (flow : Follows l r) (m : Kept r (root l e)) (need : HostRecipe.Needed l e k) : Kept r k := by
   induction need with
   | root h => rw [List.mem_singleton.mp h]; exact m
-  | step _ call_ v ih => cases call_; exact flow _ ih _ v
+  | step _ call_ v ih =>
+    cases call_
+    unfold Placement.headerTargets at v
+    split at v
+    · cases v
+    · exact flow _ ih _ v
 
 theorem Inside.worker (flow : Follows l r) (off : o.optimize = false)
     (start : Kept r seed) (made : WorkerRecipe.Certificate l o seed v u order) : Inside r u := by
@@ -43,7 +48,10 @@ theorem Inside.worker (flow : Follows l r) (off : o.optimize = false)
     exact flow.worker off start path
   · exact flow.worker off start ((made.boundaries n).mp m).1
 
-def NamesMatch (l : Placement) := ∀ n, Kept l n → (source l n).decl.name = n
+def NamesMatch (l : Placement) := ∀ e n, Kept l n → (HostRecipe.included l e n).decl.name = n
+
+theorem Kept.headerName (h : Layout.Derived l p es trust sums obj pub mode sel) : NamesMatch l :=
+  fun _ _ m => (HostRecipe.included_name h).trans (m.name h)
 
 theorem Inside.host (flow : Follows l r) (sg : Subgraph l r) (names : NamesMatch l) (off : o.optimize = false)
     (start : Kept r (root l e)) (made : HostRecipe.Certificate l o e v u) : Inside r u := by
@@ -51,23 +59,29 @@ theorem Inside.host (flow : Follows l r) (sg : Subgraph l r) (names : NamesMatch
   split at m
   · obtain ⟨_,_,h,_⟩ := m
     exact .worker flow off start h
+  have included {b} (read : b ∈ v.inlineBodies) : Kept r b.decl.name := by
+    by_cases inline : e.headerInline
+    · obtain ⟨k,path,rfl⟩ := ((made.header.inlined inline).2 _).mp read
+      have inside := flow.header start path
+      rw [names _ k (sg.packed.subset inside)]
+      exact inside
+    · have empty : v.inlineBodies = [] := by simpa [HostRecipe.Header,inline] using made.header
+      simp [empty] at read
   rintro n (h | h)
   · rw [m.reads] at h
     split at h
-    · rename_i inline
-      obtain ⟨b,read,rfl⟩ := List.mem_map.mp h
-      obtain ⟨k,path,rfl⟩ := ((made.header.inlined inline).2 _).mp read
-      have inside := flow.header start path
-      change Kept r (source l k).decl.name
-      rw [names k (sg.packed.subset inside)]
-      exact inside
+    · obtain ⟨_,read,rfl⟩ := List.mem_map.mp h
+      exact included read
     split at h
     · cases h
     · rw [List.mem_singleton.mp h]; exact start
   · rw [m.boundaries] at h
-    split at h
-    · rw [List.mem_singleton.mp h]; exact start
-    · cases h
+    rcases List.mem_append.mp h with h | h
+    · split at h
+      · rw [List.mem_singleton.mp h]; exact start
+      · cases h
+    · obtain ⟨_,read,rfl,_⟩ := HostRecipe.headerLinks_iff.mp h
+      exact included read
 
 variable (old : Plans.Certificate p es trust o obj pub mode none out l ws hs)
     (plain : l.workers.named = []) (next : Layout.Derived r p es trust o.summaries obj pub mode (some s))
@@ -126,6 +140,6 @@ theorem inside (raw : p.residentEdits = []) (off : o.optimize = false)
     exact .worker flow off (start old set_ covers chosen site) make
   · obtain ⟨e,site,make⟩ := old.units.toProduced.host h
     rw [make.symbol] at chosen
-    exact .host flow small (fun _ => Kept.name old.layout) off (hostRoot old plain next small mono site chosen).2 make
+    exact .host flow small (Kept.headerName old.layout) off (hostRoot old plain next small mono site chosen).2 make
 
 end ViveProofs.Packages.Reselection

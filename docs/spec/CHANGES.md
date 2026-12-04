@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 374 / contract 387 — forward slot stores from inline exports
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013) and
+[VC-017](../../surface/spec/SPEC.md#vc-017), a C or C++ inline entry can
+[forward a live store](../../core/design/packages.md#forward-a-store-from-an-inline-entry)
+to a compiled worker selected by `[native].local`. Link the matching
+library for its worker and disposer addresses. The [queue example](../../core/tests/integration/packages/queue/lib.vive)
+keeps the store live on success and refusal and checks the handle even
+when it skips the worker. Existing callers need no migration.
+
 ## Draft 373 / contract 386 — construct fields from their declarations
 
 A [Surface constructor](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)

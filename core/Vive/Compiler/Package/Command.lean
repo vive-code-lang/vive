@@ -51,23 +51,23 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   for r in u.records do names := names.erase r.name
   return names.toList
 
-def renderRequest (request : Json) : Result (NativeFiles × Option (String × Nat)) :=
+def renderRequest (request : Json) : Result (NativeFiles × List (String × Nat)) :=
   match request with
-  | .arr _ => (fromJson? request >>= renderState).map fun files => (files,none)
+  | .arr _ => fromJson? request >>= renderStateWithSplits
   | _ => (fromJson? request >>= render).map fun p =>
     let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
-    (p.files,split)
+    (p.files,split.toList)
 
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile output product.code
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
 
-def emit (input output : String) : IO (Option (String × Nat)) := do
+def emit (input output : String) : IO (List (String × Nat)) := do
   let request ← JsonInput.readFile input
-  let (product, boundary) ← IO.ofExcept (renderRequest request)
+  let (product, offsets) ← IO.ofExcept (renderRequest request)
   writeNative output product
-  return boundary
+  return offsets
 
 structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
@@ -173,8 +173,8 @@ private def run (mode input output : String) : IO PUnit := do
     | "emit-many" => do
       let paths : List (String × String) ← read input
       let jobs ← paths.mapM fun (src,dst) => IO.asTask (emit src dst)
-      let sizes ← (jobs.map Task.get).mapM IO.ofExcept
-      return ← IO.FS.writeFile output (toJson (sizes.filterMap id)).compress
+      let offsets ← (jobs.map Task.get).mapM IO.ofExcept
+      return ← IO.FS.writeFile output (toJson offsets.flatten).compress
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
   IO.FS.writeFile output data.compress
   return
