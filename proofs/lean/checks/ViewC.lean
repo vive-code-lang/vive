@@ -267,17 +267,6 @@ end")
   -- An unsuccessful fast-path guard resumes the original stores.
   let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
   let cfg := request false
-  -- The accumulator mixes IEEE arithmetic with overlapping byte stores.
-  let (graph,_) ← IO.ofExcept (fills.prepareRoots "strided_f32")
-  let l ← IO.ofExcept (Native.Lowering.prepare graph "strided_f32" "" false (admittedByteLoans:=true))
-  let raw ← IO.ofExcept l.render
-  let some unit := Vive.C.Preprocessor.Projection.specialize false raw | throwError "missing size profile"
-  let target := l.toModule.symbol "strided_f32"
-  discard <| IO.ofExcept (Native.ViewC.Group.readGroup l.graph "strided_f32" target unit)
-  let sub := unit.definitions.map (·.replace " + vv_ieee_f32(" " - vv_ieee_f32(")
-  if (Native.ViewC.Group.readGroup l.graph "strided_f32" target {unit with definitions:=sub}).isOk then
-    throwError "accepted a subtracting float accumulator"
-
   let fill ← IO.ofExcept (ViveProofs.Renderer.Views.inspect cfg fills "fill" (profile:=some true))
   let wrong := fill.product.unit.definitions.map fun text =>
     (text.replace "if (a3 <= UINT8_MAX) {" "if (UINT64_C(0) <= UINT8_MAX) {").replace "(int)a3, bytes" "(int)UINT64_C(0), bytes"
@@ -423,3 +412,16 @@ run_cmd
   let defs := unit.definitions.map (·.replace "uint64_t s4;" "uint32_t s4;")
   if (Native.ViewC.Group.readGroup a.graph "observe_high" a.header.wrapper.target {unit with definitions := defs}).isOk then
     throwError "discarded high bits used on the full-word exit"
+
+run_cmd
+  let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  -- The accumulator mixes IEEE arithmetic with overlapping byte stores.
+  let (graph,_) ← IO.ofExcept (fills.prepareRoots "strided_f32")
+  let l ← IO.ofExcept (Native.Lowering.prepare graph "strided_f32" "" false (admittedByteLoans:=true))
+  let raw ← IO.ofExcept l.render
+  let some unit := Vive.C.Preprocessor.Projection.specialize false raw | throwError "missing size profile"
+  let target := l.toModule.symbol "strided_f32"
+  discard <| IO.ofExcept (Native.ViewC.Group.readGroup l.graph "strided_f32" target unit)
+  let sub := unit.definitions.map (·.replace " + vv_ieee_f32(" " - vv_ieee_f32(")
+  if (Native.ViewC.Group.readGroup l.graph "strided_f32" target {unit with definitions:=sub}).isOk then
+    throwError "accepted a subtracting float accumulator"
