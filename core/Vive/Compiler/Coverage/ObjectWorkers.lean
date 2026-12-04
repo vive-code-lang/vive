@@ -11,11 +11,11 @@ inductive ObjectProfile where
   deriving BEq
 
 def copyMethods (names : List String) :=
-  (names ++ ["header","linked_gate","linked_prefix"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)
+  (names ++ ["header","linked_gate","linked_prefix","linked_fill"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)
 
 def ObjectProfile.assumptions (mode : ObjectProfile) :=
   if mode == .copy then
-    ["The active range-copy helper implements the checked runtime header. Nonempty views have non-null pointers and the source and destination bytes agree with the modeled allocations"]
+    ["The active range helpers implement the checked runtime header. Nonempty views have non-null pointers, and storage and fill values have the modeled bytes"]
   else []
 
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mode : ObjectProfile) :=
@@ -32,7 +32,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
     ["Both speed settings execute the C labels selected by the incoming macro definitions. Cached words match their expressions through the inner loop and its worker calls"]
     else []
   let prefixes := if mode == .copy then
-    ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells except a private temporary match a reached scalar prefix, including after a complete range copy"]
+    ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells except private temporaries match a reached scalar prefix, including after a complete range copy or uniform fill"]
     else
     ["Every finite prefix has defined operations in the model. At its fuel limit the location, stack, live values and entire allocation table agree with the optimized reference continuation",
      "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object",

@@ -132,16 +132,20 @@ The [element proofs](../../proofs/lean/ViveProofs/Renderer/Copying/Elements.lean
 relate bulk byte effects to ordered element stores. They assume fitted,
 initialized storage.
 
-For a call-free worker that ends in one view-to-view copy, the
-[C reader](../Vive/C/Objects/Bulk/Reader.lean) also checks the guard,
-loop, and return in the emitted code. Run `vive coverage
-tests/integration/object_views/access.vive copy_span` from `core/`.
+For a call-free worker that ends in one view-to-view copy or one fill
+from a live record, the [C reader](../Vive/C/Objects/Bulk/Reader.lean)
+also checks the guard, loop and return. From `core/`, run
+`vive coverage tests/integration/object_views/access.vive copy_span`
+or replace `copy_span` with `fill_pairs`. Check `renderedWorker` and
+`renderedExport` for the individual entry.
+
 The [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Profile.lean)
-compares both build configurations. The bulk step can skip many scalar
-steps and leave a dead local untouched. It preserves the return status,
-public values and destination bytes. Slice copies and fills currently
-have the element proofs and reached-statement checks. The C toolchain
-and host memory still have to satisfy the reported assumptions.
+compares both build configurations. The [fill proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/FillRuntime.lean)
+covers both compiler choices for constant folding. If the helper declines,
+the original loop runs. A bulk step can leave private temporaries
+untouched. It preserves the return status, public values and allocation
+bytes. Slice copies have element proofs and reached-statement checks.
+The C toolchain and host memory still have to satisfy the reported assumptions.
 
 ### Reading a lane schedule
 

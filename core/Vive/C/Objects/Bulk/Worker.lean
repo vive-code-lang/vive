@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Bulk.Syntax
+import Vive.C.Objects.Group.Bindings
 import Vive.Core.Native.ObjectC.Selection
 
 namespace Vive.C.Objects.Bulk
@@ -7,20 +8,19 @@ open Machine (Code Block)
 open Scalar (Place Expr)
 open Core.Native
 
-inductive Reaches (c : Code) (b : Block) : String → Prop where
-  | here (hit : c.fetch l = some b) : Reaches c b l
-  | jump (hit : c.fetch l = some (.jump next)) (path : Reaches c b next) : Reaches c b l
+inductive Reaches (c : Code) (b : Group.Statement) : String → Prop where
+  | here (hit : Group.lookup c l = some b) : Reaches c b l
+  | jump (hit : Group.lookup c l = some (.atom (.jump next))) (path : Reaches c b next) : Reaches c b l
 
 def load (p : Place) : Expr := .load (.outer p)
 def Gate.branch (g : Gate) (start : String) : Block :=
   .branch (.binary .lt (load g.index) g.limit) start g.finish
 
-structure Cycle (c : Code) (g : Gate) where
+structure Counter (c : Code) (g : Gate) where
   (limit tmp : Place)
   (cursor bound temp src dst : Nat)
-  (start store inc back failRead failWrite : String)
+  (start store inc back failWrite : String)
   shape : Core.ObjectShape
-  mode : ObjectC.LoadMode
   printable : ObjectC.Printable shape
   plain : shape.bytePlain
   width : shape.layout.size = g.width
@@ -39,17 +39,43 @@ structure Cycle (c : Code) (g : Gate) where
   tKind : Machine.numeric c.worker.vars tmp = (ObjectC.stage shape).map Machine.ctype
   fresh : cursor ≠ temp ∧ cursor ≠ bound ∧ cursor ≠ src ∧ cursor ≠ dst ∧ temp ≠ bound ∧ temp ≠ src ∧ temp ≠ dst
   privateTmp : c.worker.params.length ≤ temp
-  first : c.fetch g.header = some (g.branch start)
-  read : Reaches c (.object (.read tmp ⟨⟨g.src,load g.index⟩,failRead⟩ g.width (ObjectC.copies mode shape) (ObjectC.block shape).checks store)) start
-  write : Reaches c (.object (.write tmp ⟨⟨g.dst,load g.index⟩,failWrite⟩ g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc)) store
-  advance : Reaches c (.assign g.index (.binary .add (load g.index) (.literal .u64 1)) back) inc
-  again : Reaches c (g.branch start) back
-  done : Reaches c (.ret true) g.finish
+  first : Group.lookup c g.header = some (.atom (g.branch start))
+  write : Reaches c (.atom (.object (.write tmp ⟨⟨g.dst,load g.index⟩,failWrite⟩ g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc))) store
+  advance : Reaches c (.atom (.assign g.index (.binary .add (load g.index) (.literal .u64 1)) back)) inc
+  again : Reaches c (.atom (g.branch start)) back
+  done : Reaches c (.atom (.ret true)) g.finish
 
-inductive Site (label header : String) : Option Block → Option Block → Prop where
+structure Cycle (c : Code) (g : Gate) extends Counter c g where
+  copy : g.fill = none
+  failRead : String
+  mode : ObjectC.LoadMode
+  read : Reaches c (.atom (.object (.read tmp ⟨⟨g.src,load g.index⟩,failRead⟩ g.width (ObjectC.copies mode shape) (ObjectC.block shape).checks store))) start
+
+structure Fill (c : Code) (g : Gate) extends Counter c g where
+  ty : String
+  fill : g.fill = some ty
+  object_ : Storage.named ty = none
+  aggregate : ObjectC.stage shape = none
+  read : Reaches c (.local_ (.copy temp ⟨src,false,0,ty⟩ g.width none store)) start
+
+inductive Loop (c : Code) (g : Gate)
+  | copy (p : Cycle c g)
+  | fill (p : Fill c g)
+
+def Loop.counter : Loop c g → Counter c g
+  | .copy p => p.toCounter
+  | .fill p => p.toCounter
+
+def Loop.temps (p : Loop c g) := [p.counter.temp]
+
+def Plain : Option Group.Statement → Prop
+  | some (.call ..) | some .fault => False
+  | _ => True
+
+inductive Site (label header : String) : Option Group.Statement → Option Group.Statement → Prop where
   | same (b) : Site label header b b
-  | jump : Site label header (some (.jump label)) (some (.jump header))
-  | assign (p e) : Site label header (some (.assign p e label)) (some (.assign p e header))
+  | jump : Site label header (some (.atom (.jump label))) (some (.atom (.jump header)))
+  | assign (p e) : Site label header (some (.atom (.assign p e label))) (some (.atom (.assign p e header)))
 
 structure Pair (h c : Code) where
   label : String
@@ -59,11 +85,15 @@ structure Pair (h c : Code) where
   params : h.worker.params = c.worker.params
   locals : h.worker.locals = c.worker.locals
   entry : h.worker.entry = c.worker.entry
-  cold : c.fetch label = none
-  absent : h.fetch label = none
-  site : ∀ l, l ≠ label → Site label gate.header (h.fetch l) (c.fetch l)
-  cycle : Cycle c gate
-  done : Reaches h (.ret true) gate.finish
+  cold : Group.lookup c label = none
+  absent : Group.lookup h label = none
+  site : ∀ l, l ≠ label → Site label gate.header (Group.lookup h l) (Group.lookup c l)
+  plain : ∀ l, Plain (Group.lookup c l)
+  coldDone : Reaches c (.atom (.ret true)) gate.finish
+  done : Reaches h (.atom (.ret true)) gate.finish
+
+structure Transfer (h c : Code) extends Pair h c where
+  cycle : Loop c gate
 
 theorem Pair.vars (p : Pair h c) : h.worker.vars = c.worker.vars := by
   rw [Scalar.Worker.vars,Scalar.Worker.vars,p.params,p.locals]

@@ -2,7 +2,8 @@
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Objects.Compiled
 import ViveProofs.Renderer.Objects.Bulk.Geometry
-import ViveProofs.Renderer.Objects.Bulk.Ready
+import ViveProofs.Renderer.Objects.Bulk.Copy
+import ViveProofs.Renderer.Objects.Bulk.Uniform
 
 namespace ViveProofs.Renderer.Objects.Bulk
 open Vive Core Reference Native
@@ -11,36 +12,48 @@ open Compiler.Rendered.ObjectCopies
 open C.Objects.Machine (Bases)
 open C.Objects.Bulk (Cycle Job)
 
-private theorem walk (a : Atomic w) (fuel : Nat) :
+private theorem walkSingle {w : C.Objects.Machine.Code} (a : ∀ l, C.Objects.Bulk.Plain (C.Objects.Group.lookup w l)) (fuel : Nat) :
     C.Objects.Group.walk resolve base fuel (.go w f []) =
-      C.Objects.Group.update w [] (C.Objects.Machine.execute w base fuel f) := by
+      C.Objects.Group.update w [] (C.Objects.Bulk.cold w base fuel f) := by
   induction fuel generalizing f with
   | zero => rfl
   | succ n ih =>
     have step : C.Objects.Group.step resolve base w f [] =
-        C.Objects.Group.update w [] (C.Objects.Machine.step w base f) := by
-      rw [C.Objects.Group.step,a,C.Objects.Machine.step]
-      cases w.fetch f.label <;> rfl
-    rw [C.Objects.Group.walk,C.Objects.Group.advance,step,C.Objects.Machine.execute]
-    cases C.Objects.Machine.step w base f with
+        C.Objects.Group.update w [] (C.Objects.Bulk.coldStep w base f) := by
+      have plain := a f.label
+      simp only [C.Objects.Bulk.coldStep,C.Objects.Group.step]
+      generalize C.Objects.Group.lookup w f.label = stmt at plain ⊢
+      cases stmt with
+      | none => rfl
+      | some b =>
+        cases b with
+        | call | fault => contradiction
+        | atom op =>
+          simp only [C.Objects.Group.perform,id_eq]
+          cases (op.eval w.worker.vars f.slots f.heap base).getD .undefined <;> rfl
+        | local_ op =>
+          simp only [C.Objects.Group.perform,id_eq,List.map_nil]
+          cases op.eval w.worker.vars f.slots [] base f.heap <;> rfl
+    rw [C.Objects.Group.walk,C.Objects.Group.advance,step,C.Objects.Bulk.cold,C.Objects.Bulk.iterate]
+    cases C.Objects.Bulk.coldStep w base f with
     | running _ => exact ih
     | returned _ _ _ | fault _ _ | undefined => cases n <;> rfl
 
 variable {p : Checked} {l : Native.Lowering} {u : C.TranslationUnit}
 variable (c : Compiler.Rendered.ObjectWorkers.Certificate p l root u)
 
-private theorem state (a : Atomic c.link.image.worker) (n : Nat) :
+private theorem state (a : ∀ l, C.Objects.Bulk.Plain (C.Objects.Group.lookup c.link.image.worker l)) (n : Nat) :
     C.Objects.Group.state u (l.toModule.symbol root) base n s heap =
       C.Objects.Group.update c.link.image.worker []
-        (C.Objects.Machine.execute c.link.image.worker base n (C.Objects.Machine.initial c.link.image.worker s heap)) := by
+        (C.Objects.Bulk.cold c.link.image.worker base n (C.Objects.Machine.initial c.link.image.worker s heap)) := by
   rw [C.Objects.Group.state_eq,C.Objects.Group.start,C.Objects.Group.begin_,c.link.image.parsed]
-  exact walk a n
+  exact walkSingle a n
 
-theorem cold (a : Atomic c.link.image.worker) (n : Nat) :
+theorem cold (a : ∀ l, C.Objects.Bulk.Plain (C.Objects.Group.lookup c.link.image.worker l)) (n : Nat) :
     Objects.execute l root u base args m n =
-      C.Objects.Machine.execute c.link.image.worker base n (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
+      C.Objects.Bulk.cold c.link.image.worker base n (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
   rw [Objects.execute,C.Objects.Group.run,state c a]
-  cases C.Objects.Machine.execute .. <;> rfl
+  cases C.Objects.Bulk.cold .. <;> rfl
 
 private theorem resident
     (cur : Group.Current c.link.image c.link.target.notes policy base m c.link.image.top start pc s cells [])
@@ -51,31 +64,54 @@ private theorem resident
   obtain ⟨d,hd,hx⟩ := cur.store.has at_.2.1 (show s[i]? = some (some x) by simpa [getElem!_pos, bound] using h)
   exact ⟨x,d,hd,at_.1 ▸ hx⟩
 
-/-- At the scalar header both ranges have complete physical extents.
-    A nonempty range additionally needs a non-null host pointer for
-    the runtime helper correspondence. -/
-def LiveJob (b : Cycle c.link.image.worker g) (base : Bases) (w : C.Objects.Machine.Frame) :=
-  ∃ (j : Job) (m : Memory), j.width = g.width ∧ Position b j w.slots j.first ∧ m.regions = w.heap ∧
-    ObjectC.Machine.Live c.link.image.scope.alignments base m j.src j.width ∧
-    ObjectC.Machine.Live c.link.image.scope.alignments base m j.dst j.width
+/-- A fill reads initialized bytes from a live value. A copy reads
+    a descriptor with a complete physical extent. -/
+def LiveInput (b : C.Objects.Bulk.Counter c.link.image.worker g)
+    (base : Bases) (m : Memory) (cells : C.Objects.Machine.Slots) (j : Job) :=
+  if g.fill.isSome then
+    j.src = j.dst ∧ ∃ val buf, cells[b.src]? = some (some (.inline buf)) ∧
+      buf.size = g.width ∧ ObjectC.ImageAt b.shape val buf
+  else
+    cells[b.src]? = some (some (.descriptor j.src)) ∧
+      ObjectC.Machine.Live c.link.image.scope.alignments base m j.src j.width
 
-private theorem ready {b : Cycle c.link.image.worker g} (layout : Layout c b)
+/-- Nonempty ranges additionally require non-null host pointers for
+    the runtime helper correspondence. -/
+def LiveJob (p : C.Objects.Bulk.Loop c.link.image.worker g) (base : Bases) (w : C.Objects.Machine.Frame) :=
+  ∃ (j : Job) (m : Memory), j.width = g.width ∧ Progress p.counter j w.slots j.first ∧ m.regions = w.heap ∧
+    LiveInput c p.counter base m w.slots j ∧
+    ObjectC.Machine.Live c.link.image.scope.alignments base m j.dst j.width ∧
+    ∀ i ∈ p.temps, i < w.slots.size
+
+private theorem ready {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : Layout c b)
     (cur : Group.Current c.link.image c.link.target.notes policy base m c.link.image.top start pc s cells [])
     (head : C.label pc = g.header) : LiveJob c b base ⟨C.label pc,cells,m.regions⟩ := by
   obtain ⟨_,_,_,hit,_⟩ := Typed.site c.link.target.checked.typed cur.typed.position.reached
   obtain ⟨idx,stop,src,dst⟩ := layout.2 ⟨pc,(Array.getElem?_eq_some_iff.mp hit).1⟩ head
   obtain ⟨_,_,i,ki⟩ := resident c cur idx
   obtain ⟨_,_,n,kn⟩ := resident c cur stop
-  obtain ⟨_,_,s,ks⟩ := resident c cur src
+  obtain ⟨val,data,s,ks⟩ := resident c cur src
   obtain ⟨_,_,d,kd⟩ := resident c cur dst
+  have room : ∀ i ∈ b.temps, i < cells.size := by rw [cur.store.size]; exact layout.1
+  have tmp := room b.counter.temp (by cases b <;> simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter])
   cases ki; cases kn
-  cases ks with | view source =>
-    cases kd with | view target =>
-      exact ⟨⟨_,_,_,_,g.width⟩,m,rfl,⟨i,n,s,d,cur.store.size.symm ▸ layout.1⟩,rfl,source,target⟩
+  cases kd with | @view dst _ target =>
+    unfold input at ks
+    split at ks
+    · rename_i fill
+      cases ks with | packed width image =>
+        refine ⟨⟨dst,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
+        rw [LiveInput,if_pos fill]
+        exact ⟨rfl,val,_,s,width.trans b.counter.width,by omega,image.raw⟩
+    · rename_i copy
+      cases ks with | @view src _ source =>
+        refine ⟨⟨src,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
+        rw [LiveInput,if_neg copy]
+        exact ⟨s,source⟩
 
-theorem header (a : Atomic c.link.image.worker) {b : Cycle c.link.image.worker g} (layout : Layout c b)
+theorem header (a : ∀ l, C.Objects.Bulk.Plain (C.Objects.Group.lookup c.link.image.worker l)) {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : Layout c b)
     (init : Initial c base args m)
-    (ran : C.Objects.Machine.execute c.link.image.worker base n
+    (ran : C.Objects.Bulk.cold c.link.image.worker base n
       (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) = .running w)
     (at_ : w.label = g.header) : LiveJob c b base w := by
   obtain ⟨_,pair,_⟩ := Objects.activations c init {} n
@@ -90,14 +126,29 @@ theorem header (a : Atomic c.link.image.worker) {b : Cycle c.link.image.worker g
       cases h
       exact ready c layout cur at_
 
-theorem safe (a : Atomic c.link.image.worker) {b : Cycle c.link.image.worker g} (layout : Layout c b)
-    (init : Initial c base args m) : Safe b base (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
-  constructor
+private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : LiveJob c b base w) :
+    Shortcut c.link.image.worker g base b.temps w.slots w.heap := by
+  obtain ⟨j,m,width,progress,heap,src,dst,room⟩ := h
+  cases b with
+  | copy p =>
+    simp only [LiveInput,p.copy,Option.isSome_none,Bool.false_eq_true,↓reduceIte] at src
+    exact copyShortcut (p := p) ⟨j,width,progress,src.1,
+      fun yes => heap ▸ fits yes src.2.resident dst.resident⟩
+  | fill p =>
+    simp only [LiveInput,p.fill,Option.isSome_some,↓reduceIte] at src
+    obtain ⟨same,v,buf,slot,len,image⟩ := src
+    exact FillReady.shortcut (p := p) ⟨j,same,width,progress,v,buf,slot,len,image,
+      fun _ _ yes => heap ▸ fill_fits yes dst.resident⟩
+
+theorem safe (pair : C.Objects.Bulk.Transfer hot c.link.image.worker) (layout : Layout c pair.cycle)
+    (init : Initial c base args m) :
+    Safe pair.toPair base pair.cycle.temps (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
+  refine ⟨?_,?_,?_⟩
+  · simpa [C.Objects.Bulk.Loop.temps] using pair.cycle.counter.privateTmp
   · intro n
-    rw [←cold c a n]
+    rw [←cold c pair.plain n]
     exact Objects.defined c init n
   · intro n w ran at_
-    obtain ⟨j,_,width,pos,heap,src,dst⟩ := header c a layout init ran at_
-    exact ⟨j,width,pos,fun yes => heap ▸ fits yes src.resident dst.resident⟩
+    exact shortcut c (header c pair.plain layout init ran at_)
 
 end ViveProofs.Renderer.Objects.Bulk

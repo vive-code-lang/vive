@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.C.Copying.Fill
 import Vive.Compiler.Rendered.Objects
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
@@ -28,18 +29,22 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
-  let name := "copy_span"
-  let graph ← IO.ofExcept (Objects.specialize r input name)
-  let worker ← IO.ofExcept (r.prepare graph name)
-  let raw ← IO.ofExcept (r.emit input name)
-  let readCopy := ObjectCopies.readArtifact graph worker.lowering name r.symbol
-  let _ ← IO.ofExcept (readCopy (.ok raw))
-  let definitions := raw.unit.definitions.map (·.replace ", UINT64_C(4))) {" ", UINT64_C(8))) {")
-  let wrong := {raw with unit := {raw.unit with definitions}}
-  if (readCopy (.ok wrong)).isOk then throwError "accepted a copy at twice the element width"
+  for (name,width) in [("copy_span",4),("fill_pairs",8)] do
+    let graph ← IO.ofExcept (Objects.specialize r input name)
+    let worker ← IO.ofExcept (r.prepare graph name)
+    let raw ← IO.ofExcept (r.emit input name)
+    let read := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+    let _ ← IO.ofExcept (read (.ok raw))
+    let argument := fun (n : Nat) => ", UINT64_C(" ++ toString n ++ "))) {"
+    let definitions := raw.unit.definitions.map (·.replace (argument width) (argument (2*width)))
+    let wrong := {raw with unit := {raw.unit with definitions}}
+    if (read (.ok wrong)).isOk then throwError "accepted {name} at twice the element width"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless decide (Vive.C.Copying.FillChecked header) do throwError "unresolved uniform fill helper"
+  let ignoresTail := header.replace "(diff | (tail ^ pattern)) == 0" "diff == 0"
+  if decide (Vive.C.Copying.FillChecked ignoresTail) then throwError "accepted an unchecked fill tail"
   unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
   unless (Vive.C.Scalar.Ordered.Trips.inspect? header).isSome do throwError "unresolved trip count helper"
   let skips := header.replace "if (distance % step)" "if (distance / step)"
