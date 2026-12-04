@@ -68,7 +68,7 @@ theorem order (perm : work.toList.Perm other.toList) (ok : Computes work env ext
   unfold Uniform at u
   rw [same_policy mem,plan] at pol
   rw [Group.uniform_order mem,plan] at u
-  obtain ⟨ys,v,run⟩ := (per_body (ext := ext) other_ copy mode).mpr ⟨by simpa only [LegalHeaders,mem] using leg,pol,u⟩
+  obtain ⟨ys,v,run⟩ := (per_body (ext := ext) other_ copy mode).mpr ⟨leg.reordered perm,pol,u⟩
   refine ⟨ys,v,run,Headers.read_eq ?_⟩
   intro a t
   change Known z a t ↔ Known v a t
