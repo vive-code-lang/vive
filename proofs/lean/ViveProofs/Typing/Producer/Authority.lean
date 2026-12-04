@@ -86,7 +86,7 @@ theorem Static.positionPermissions (ok : Static p plan) (mem : q ∈ p.procs) :
     obtain ⟨target,hit,rfl⟩ := Option.map_eq_some.mp found
     rw [Checked.findProc?_eq] at hit
     exact (ok.2.2.2 target (List.mem_of_find?_eq_some hit)).1
-  refine ⟨secure,fun pc op y n hit => decide_eq_true ?_⟩
+  refine ⟨secure,fun pc op y n _ hit => decide_eq_true ?_⟩
   exact ⟨headers.atOp op,closed.noScopedCopies (fun _ h => allowed _ (instruction_uses mem hit h))⟩
 
 private theorem boundary (interface : Interface p n.plan q) (mem : q ∈ p.procs)

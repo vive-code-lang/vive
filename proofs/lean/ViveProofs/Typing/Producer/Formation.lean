@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Join.Writes
 import ViveProofs.Typing.Producer.Linked
+import ViveProofs.Typing.Producer.Visited
 import ViveProofs.Typing.Producer.Reach
 import ViveProofs.Typing.Producer.WindowPlan
 
@@ -12,11 +13,11 @@ open Vive.Core Vive.Core.Typing Vive.Analysis
 open Check (MergeableFrame)
 open Vacancies (PrincipalFacts)
 
-def forms (g : Env) (op : Op) := decide (Applicable g op ∧ Check.Produces g op)
+def forms (g : Env) (op : Op) := decide (Check.Produces g op)
 
 def FormedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  LinkedBody q (supported p q plan) (WindowPlan g q.code) ∧ MergeableFrame g.slots (entry g) ∧ Every q.code (forms g) ∧ AggregateBody g q.code
+  LinkedBody q (supported p q plan) (WindowPlan g q.code) ∧ MergeableFrame g.slots (entry g) ∧ EveryVisited q.code (forms g) ∧ AggregateBody g q.code
 
 theorem FormedBody.any (f : FormedBody p q) : FormedBody p q plan := by
   obtain ⟨linked,init,ops,fields⟩ := f
@@ -28,12 +29,13 @@ theorem FormedBody.any (f : FormedBody p q) : FormedBody p q plan := by
 
 instance : Decidable (FormedBody p q plan) := by unfold FormedBody; infer_instance
 
-theorem FormedBody.instruction {pc : Nat} (h : FormedBody p q plan) (op_ : q.code[pc]? = some (.step op y n)) :
-    Applicable (env p q.decl plan) op ∧ Check.Produces (env p q.decl plan) op :=
-  of_decide_eq_true (h.2.2.1 _ _ _ _ op_)
+theorem FormedBody.writes {pc : Nat} (h : FormedBody p q plan) (active : ProcFlow.Visited q.code pc)
+    (op_ : q.code[pc]? = some (.step op y n)) : Check.Produces (env p q.decl plan) op :=
+  of_decide_eq_true (h.2.2.1 _ _ _ _ active op_)
 
-theorem FormedBody.aggregate {pc : Nat} (h : FormedBody p q plan) (op_ : q.code[pc]? = some (.step op y n)) :
-    AggregateSite (env p q.decl plan) op := h.2.2.2.site op_
+theorem FormedBody.aggregate {pc : Nat} (h : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (op_ : q.code[pc]? = some (.step op y n)) : AggregateSite (env p q.decl plan) op :=
+  h.2.2.2.site op_ (sent.resolved (links.operands plan))
 
 private theorem home_mergeable (s : Slot) :
     Check.Mergeable (Admission.home s) n v ↔ Check.Mergeable s n v := by
@@ -97,7 +99,7 @@ private theorem FormedBody.here (ok : FormedBody p q plan) (sent : Issued q c t)
     exact links.feasible sent ok.1.1 best valid.view r raw map
   intro k s op r y n row held a b at_ raw map fit ran
   obtain ⟨rfl,rfl⟩ := current at_
-  exact ok.1.action sent links r raw map (ok.instruction map).1 (ok.aggregate map) _ row
+  exact ok.1.action sent links r raw map (links.applicable sent map) (ok.aggregate sent links map) _ row
     ((ok.ready valid map).narrow fit) fit.1 ran
 
 theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt.vacancy)
@@ -116,7 +118,7 @@ theorem FormedBody.follows (ok : FormedBody p q plan) (best : PrincipalFacts (en
   cases next with
   | jump | preflight => exact valid.legal
   | success | refusal =>
-    exact (ok.instruction at_).2.run ((ok.ready valid at_).formed valid.legal)
+    exact (ok.writes (Vacancies.PrincipalFacts.visited best valid.bound valid.view) at_).run ((ok.ready valid at_).formed valid.legal)
 
 theorem FormedBody.sendingWith (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts)

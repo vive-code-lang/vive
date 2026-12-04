@@ -1,0 +1,114 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Window
+import ViveProofs.Grammar.Shapes
+import ViveProofs.CoreSyntax.Ebnf.Ordinary.Tokens
+import ViveProofs.CoreSyntax.Ebnf.Written
+
+/-! Derive a typed call before lexical substitution or argument
+    resolution. Window and permit punctuation stays attached to
+    the original physical word in the spelling witness. -/
+namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
+open Grammar (Rules Rule)
+open Types (Each)
+
+private def component (s : String) := if s = "" then [] else [s]
+
+private theorem component_packs : Preserves component := by
+  intro s
+  unfold component
+  split <;> simp_all
+
+def qualified := pieces '.' (pieces '<' (pieces '>' (pieces ',' component)))
+
+theorem qualified_packs : Preserves qualified :=
+  Pieces.preserves (Pieces.preserves (Pieces.preserves (Pieces.preserves component_packs)))
+
+private def dotted (w : String) :=
+  w.contains '.' && !['%','@','"'].contains w.front && !vocabulary.token "GENERIC-NAME" w
+
+def argument (w : String) :=
+  match Window.parse w with
+  | some v => v.parts
+  | none => if dotted w then qualified w else Ordinary.splitWord false w
+
+theorem argument_packs (w : String) : pack (argument w) = w := by
+  unfold argument
+  split
+  · rename_i v e
+    exact (Window.parse_iff.mp e).1.symm
+  · split
+    · exact qualified_packs w
+    · exact Ordinary.split_packs false w
+
+def parts : List String → List (List String)
+  | [] => []
+  | head::rest => Ordinary.splitWord false head :: rest.map argument
+
+theorem parts_pack (ws : List String) : (parts ws).map pack = ws := by
+  cases ws <;> simp [parts,List.map_map,Function.comp_def,argument_packs,Ordinary.split_packs]
+
+private theorem spelling (ts : List (List String)) : Each Spells (ts.map pack) ts := by
+  induction ts with
+  | nil => exact .nil
+  | cons t ts ih => exact .cons (.inl rfl) ih
+
+def coreCall := Rule.alt (.ref "storage-direct") (.ref "storage-child")
+def edges := Rule.optional (.ref "edges")
+def resumed := Rule.seq coreCall edges
+
+def operand (w : String) := !["->","else","?"].contains w
+
+def divide : List String → Option (List String × List String)
+  | op::target::args =>
+    if ["parallel","fork","tail"].contains op then none
+    else some (op :: target :: args.takeWhile operand, args.dropWhile operand)
+  | _ => none
+
+theorem divide_eq (h : divide ws = some (left,right)) : left ++ right = ws := by
+  unfold divide at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj h)
+  simp
+
+def Before (g : Rules) (ws : List String) :=
+  (Grammar.supply g [("storage-call",resumed)]).isOk ∧ Accepts g coreCall (parts ws).flatten
+
+instance : Decidable (Before g ws) := by unfold Before; infer_instance
+
+private theorem written (h : Accepts g r (parts ws).flatten) : Written g r ws :=
+  ⟨parts ws,by simpa only [parts_pack] using spelling (parts ws),h⟩
+
+private theorem continued (h : Before g left) (after_ : Accepts g edges (parts right).flatten) :
+    Written g (.ref "storage-call") (left++right) := by
+  obtain ⟨e,x⟩ := h
+  cases rule : Grammar.supply g [("storage-call",resumed)] with
+  | error _ => rw [rule] at e; contradiction
+  | ok ok => exact ((written x).seq (written after_)).grant (ok.down _ resumed (by simp))
+
+def Clauses (g : Rules) (ws : List String) :=
+  match divide ws with
+  | none => Accepts g (.ref "storage-call") (parts ws).flatten
+  | some (pre,rest) => Before g pre ∧ Accepts g edges (parts rest).flatten
+
+instance : Decidable (Clauses g ws) := by unfold Clauses; split <;> infer_instance
+
+/-- Brackets, member dots and separators belong to their physical words. -/
+def Attached (ws : List String) := ∀ w ∈ ws, w ∉ ["[","]",",",".","<",">"]
+
+instance : Decidable (Attached ws) := by unfold Attached; infer_instance
+
+def Source (g : Rules) (ws : List String) := Attached ws ∧ Clauses g ws
+
+instance : Decidable (Source g ws) := by unfold Source; infer_instance
+
+theorem Source.written (h : Source g ws) : Written g (.ref "storage-call") ws := by
+  have forms := h.2
+  unfold Clauses at forms
+  split at forms
+  · exact StorageCall.written forms
+  · rename_i pre rest cut
+    rw [←divide_eq cut]
+    exact continued forms.1 forms.2
+
+end ViveProofs.CoreSyntax.Ebnf.StorageCall

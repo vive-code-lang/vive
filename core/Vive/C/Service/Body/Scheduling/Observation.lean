@@ -36,16 +36,25 @@ def Profile.fine : Profile := ⟨.effect,true⟩
 def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) : Goal :=
   ⟨matching main expected,fun s => !p.separate || (Inventory.check s.2 s.1 && guardPeers defs s)⟩
 
-def cost (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (fuel : Nat) (profile : Profile := {}) : Option Nat := do
+def examine (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (fuel : Nat) (g : Granularity) : Option Nat := do
   let a ← defs.start main.input
-  search defs cfg true (profile.goal defs main expected) fuel [bootAt profile.granularity a]
+  search defs cfg true goal fuel [bootAt g a]
 
-def Resolved (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (budget : Nat) (profile : Profile := {}) :=
-  ∃ a, defs.start main.input = some a ∧ Resolves defs cfg true (profile.goal defs main expected) budget (bootAt profile.granularity a)
+def Examined (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (budget : Nat) (g : Granularity) :=
+  ∃ a, defs.start main.input = some a ∧ Resolves defs cfg true goal budget (bootAt g a)
 
-theorem cost_ok (ok : cost defs cfg main expected fuel profile = some budget) : Resolved defs cfg main expected budget profile := by
+theorem examined (ok : examine defs cfg main goal fuel g = some budget) : Examined defs cfg main goal budget g := by
   obtain ⟨a,start,ok⟩ := Option.bind_eq_some.mp ok
   exact ⟨a,start,search_ok ok _ (by simp)⟩
+
+def cost (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (fuel : Nat) (profile : Profile := {}) :=
+  examine defs cfg main (profile.goal defs main expected) fuel profile.granularity
+
+def Resolved (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (budget : Nat) (profile : Profile := {}) :=
+  Examined defs cfg main (profile.goal defs main expected) budget profile.granularity
+
+theorem cost_ok (ok : cost defs cfg main expected fuel profile = some budget) : Resolved defs cfg main expected budget profile :=
+  examined ok
 
 def execution (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (ticks : Nat → Nat) (budget : Nat) (g : Granularity := .label) :=
   let machine := session defs ticks g
@@ -81,15 +90,19 @@ theorem open_request (matched : matching main none s) : s.1.stopped = false := b
   · obtain ⟨_,_,bad⟩ := published matched seen
     cases bad
 
+theorem Examined.throughout (ok : Examined defs cfg main goal budget g) (ticks : Nat → Nat) (count : Nat) :
+    ∃ s, execution defs cfg main ticks count g = some s ∧ Resolves defs cfg true goal budget s := by
+  obtain ⟨a,start,ready⟩ := ok
+  rw [from_boot start]
+  exact ready.walk
+
 namespace Resolved
 
 /-- All finite schedules stay within the interpreter and the same
     resolution invariant. -/
 theorem throughout (ok : Resolved defs cfg main expected budget profile) (ticks : Nat → Nat) (count : Nat) :
-    ∃ s, execution defs cfg main ticks count profile.granularity = some s ∧ Resolves defs cfg true (profile.goal defs main expected) budget s := by
-  obtain ⟨a,start,ready⟩ := ok
-  rw [from_boot start]
-  exact ready.walk
+    ∃ s, execution defs cfg main ticks count profile.granularity = some s ∧ Resolves defs cfg true (profile.goal defs main expected) budget s :=
+  Examined.throughout ok ticks count
 
 theorem protection (ok : Resolved defs cfg main expected budget profile) (require_ : profile.separate)
     (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 ∧ Shield defs s := by
