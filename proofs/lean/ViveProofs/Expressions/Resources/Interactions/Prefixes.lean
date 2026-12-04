@@ -27,7 +27,7 @@ private theorem after_ (a : Segment p policy o x y) (b : Segment p policy o y z)
   | nil => exact b
   | cons head _ ih => exact .cons head (ih b)
 
-private theorem reach {ctx : Session g σ} (path : Paths.Walk (Paths.Step p ctx) a es b) (ks : List Machine.Continuation) :
+theorem reach {ctx : Session g σ} (path : Paths.Walk (Paths.Step p ctx) a es b) (ks : List Machine.Continuation) :
     ∃ stack, Segment g ctx.policy ctx.oracle (config a ks) (config b stack) := by
   induction path generalizing ks with
   | here => exact ⟨ks,.nil⟩

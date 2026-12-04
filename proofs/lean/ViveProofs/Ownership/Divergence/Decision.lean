@@ -21,14 +21,14 @@ variable {g : Checked} {ctx : Session g σ} {prog : Lexical.Owned.Exact.Program}
 def Dispatch (prog : Lexical.Owned.Exact.Program) (ctx : Session g σ) (a : Paths.Location σ) :=
   ∃ label b, Paths.Action ctx a label b ∧ label.visible prog ∧ Diverges g ctx.policy ctx.oracle (config b [])
 
-private def comparison : Op → Bool
+def comparison : Op → Bool
   | .exchange .. | .host .. => true
   | _ => false
 
-private theorem performed {a : Paths.Location σ} (fetch : a.proc.code[a.pc]? = some (.step op y z))
-    (valid : comparison op) (div : Diverges g policy oracle (config a [])) :
+theorem performed {a : Paths.Location σ} (fetch : a.proc.code[a.pc]? = some (.step op y z))
+    (valid : comparison op) (step : ViveProofs.Divergence.Continues g policy oracle (config a []) next_) :
     ∃ out, runOp policy a.slots a.mem op = .ok out := by
-  obtain ⟨⟨f,ks,m,h⟩,step,_⟩ := div.tail
+  obtain ⟨f,ks,m,h⟩ := next_
   change Provider.Step g policy oracle ⟨a.proc,a.pc,a.slots⟩ [] a.mem a.host (.next f ks m) h at step
   cases step with
   | ordinary raw =>
@@ -51,12 +51,14 @@ theorem operated {a : Paths.Location σ} (fetch : a.proc.code[a.pc]? = some (.st
 
 theorem compared {a : Paths.Location σ} (fetch : a.proc.code[a.pc]? = some (.step (.host (.textEq x y)) yes no))
     (div : Diverges g ctx.policy ctx.oracle (config a [])) : Dispatch prog ctx a := by
-  obtain ⟨e,run⟩ := performed fetch rfl div
+  obtain ⟨_,step,_⟩ := div.tail
+  obtain ⟨e,run⟩ := performed fetch rfl step
   exact operated fetch run rfl div
 
 theorem exchanged {a : Paths.Location σ} (fetch : a.proc.code[a.pc]? = some (.step (.exchange x (.lit i) y) yes no))
     (div : Diverges g ctx.policy ctx.oracle (config a [])) : Dispatch prog ctx a := by
-  obtain ⟨e,run⟩ := performed fetch rfl div
+  obtain ⟨_,step,_⟩ := div.tail
+  obtain ⟨e,run⟩ := performed fetch rfl step
   exact operated fetch run rfl div
 
 theorem native {a : Paths.Location σ} (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z))

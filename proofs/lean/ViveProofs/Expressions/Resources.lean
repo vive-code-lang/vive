@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Resources.Interactions
+import ViveProofs.Expressions.Resources.Requests
 import ViveProofs.Expressions.Clients
 
 /-! Use captured source documents and import bindings to interpret an
@@ -8,6 +9,8 @@ import ViveProofs.Expressions.Clients
     final memory and host state, and equivalent divergence. A protocol
     certificate also matches faults and blocked calls under the input
     roles and native contracts of the captured documents.
+    `Requests.issued_iff` identifies the native leaf, prepared
+    slots and world at any pending request before its reply.
     `Interactions.history_iff` preserves each complete native
     history on a divergent invocation, including operations
     reached inside its supplied framed helpers. -/

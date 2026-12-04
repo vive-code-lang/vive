@@ -55,7 +55,7 @@ def ReturnsTo (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (
   ∃ bit out n k, Provider.Execution p policy oracle s.frame s.stack s.memory s.host (.returned bit out) n k ∧
     Diverges p policy oracle (resume saved ks bit out n k)
 
-private theorem separated {s : Configuration σ} (step : Continues p policy oracle (s.under saved ks) t) :
+theorem Continues.separated {s : Configuration σ} (step : Continues p policy oracle (s.under saved ks) t) :
     (∃ b, Continues p policy oracle s b ∧ b.under saved ks = t) ∨
       ∃ bit out n k, Provider.Step p policy oracle s.frame s.stack s.memory s.host (.stop (.returned bit out) n) k ∧
         resume saved ks bit out n k = t := by
@@ -83,7 +83,7 @@ theorem Diverges.under_iff {s : Configuration σ} :
     apply Diverges.coinduct (live := alive) ⟨run,resumed⟩
     rintro a ⟨inf,no⟩
     obtain ⟨b,step,more⟩ := inf.tail
-    rcases separated step with ⟨t,inner,rfl⟩ | ⟨bit,out,n,k,last,rfl⟩
+    rcases step.separated with ⟨t,inner,rfl⟩ | ⟨bit,out,n,k,last,rfl⟩
     · refine ⟨t,inner,more,?_⟩
       rintro ⟨_,_,_,_,ret,after_⟩
       exact no ⟨_,_,_,_,.next inner ret,after_⟩
