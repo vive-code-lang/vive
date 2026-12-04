@@ -8,6 +8,7 @@ import Vive.Compiler.Rendered.Callbacks.Binding
 import Vive.C.Sync.Source.Comparison
 import Vive.C.Sync.Lock.Typed.Comparison
 import Vive.C.Sync.TaskPair.Comparison
+import Vive.C.Sync.Carried.Response
 
 open Vive.Core Destination.Worker
 
@@ -18,6 +19,16 @@ private def selected (program : Checked) (name : String) : IO Unit := do
   let some role := Role.named name | throw (IO.userError name)
   let (m,u,_) ← IO.ofExcept (providerUnit p name (products program p name))
   unless (connect p q u (m.symbol name) role).isSome do throw (IO.userError s!"invalid source or C worker at {name}")
+
+open Vive.C.Sync in
+private def sharedMethods (req : Vive.Compiler.Rendered.Request) (input : Checked) (root : String) : IO Unit := do
+  let g ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req input root)
+  for q in g.program.procs do
+    if let some role := Carried.role q.decl.sourceName then
+      let sym := g.module_.symbol q.decl.name
+      let some r := Source.reference g.program q.decl.name | throw (IO.userError ("missing method " ++ q.decl.name))
+      unless (Carried.link? r.found g.output.unit sym role).isSome do
+        throw (IO.userError s!"invalid shared transfer at {root}/{q.decl.name}")
 
 open Vive.C.Sync in
 private def synchronization : IO Unit := do
@@ -39,6 +50,9 @@ private def synchronization : IO Unit := do
   IO.println s!"The source handshake covers {s.plan.closure.nodes.length} paired states and finishes under fair instruction priorities."
   IO.println s!"The emitted pthread handshake covers {b.worker.closure.nodes.length} paired states, returning {b.source.config.final_} after cleanup."
   let tasks ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/tasks.vive").toString
+  sharedMethods req tasks "grouped"
+  let store ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/store.vive").toString
+  sharedMethods req store "run"
   let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req tasks "pair")
   let some r := Source.reference worker.program "pair" | throw (IO.userError "missing task caller")
   let t ← IO.ofExcept (TaskPair.select r.found TaskPair.request)

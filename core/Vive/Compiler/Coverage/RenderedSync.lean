@@ -4,6 +4,7 @@ import Vive.C.Sync.Workers.Link
 import Vive.C.Sync.Source.Comparison
 import Vive.C.Sync.Lock.Typed.Comparison
 import Vive.C.Sync.TaskPair.Comparison
+import Vive.C.Sync.Carried.Observed
 
 /-! Check the atomic and cancellation wrappers present in the
     selected graph against their emitted worker and adapter paths. -/
@@ -123,11 +124,40 @@ private def taskPair (graph : Checked) (root : String) (units : Products) : Opti
         ("typedPollingStates",encode (pl.plan true).closure.nodes.length)]
       return withField report "stage" (encode (if pub then "export" else "lowering"))
 
+open C.Sync.Carried in
+private def transferMethods (graph : Checked) (root : String) (units : Products) : Option Value := do
+  let p := graph.declineAssembly
+  let rows := p.procs.filterMap fun q => (C.Sync.Carried.role q.decl.sourceName).map (q,·)
+  guard (!rows.isEmpty)
+  match prefixedUnit graph root units with
+  | .error why => return unsupported graph root none why
+  | .ok (m,u,pub) =>
+    let mut methods := []
+    for (q,op) in rows do
+      let sym := m.symbol q.decl.name
+      let ref_ ← C.Sync.Source.reference p q.decl.name
+      let some linked := link? ref_.found u sym op
+        | return unsupported graph q.decl.name none "expected the same shared-cell transfer and live outcomes in the typed and emitted methods"
+      let name := [("procedure",encode q.decl.name),("provider",encode op.symbol),("worker",encode sym)]
+      let details := if op.payload.isSome then [("element",encode linked.target.ty.name),("elementBytes",encode linked.target.ty.size.toNat)] else []
+      methods := object (name ++ details) :: methods
+    let names := if pub then ["ViveProofs.Protocols.Sync.Transfers.Issued.serves","ViveProofs.Protocols.Sync.Transfers.Issued.invokes"] else []
+    let report := conditional (names ++ ["Vive.C.Sync.Carried.Linked.serves","Vive.C.Sync.Carried.Linked.invokes","Vive.C.Sync.Carried.Linked.observed","Vive.C.Sync.Carried.Plan.fuel","Vive.C.Sync.Carried.Packed.preserved"])
+      ["For each listed method the actual source scheduler and the emitted worker execute the same element transfers and shared provider operations. Their status and live output frames agree, and the typed handle table is the projection of the entire physical table after the call",
+       "Creation publishes a pair of handles or returns the element after refusal. Retain and release change the share count. A successful lock moves the element to the caller, and unlock installs its current value. Close returns the element and retires both allocations when it observes the final release. The journal includes any finite sequence of failed blocking acquisitions",
+       "Every live shared cell still has a distinct backing allocation holding one complete element. The logical ledger records each attempted creation and the retirement of its carrier"]
+      ["The supplied sync.c and vive_core.h satisfy the parsed provider and allocation contracts. The initial typed table is the projection of well-formed disjoint shared cells, and a returned guard keeps its original backing address",
+       "The reached raw call is enabled at the current count and owner, a new allocation fails or returns fresh storage, and a blocking lock eventually succeeds after its earlier errors. The final close observation is coherent with the current count. The source budget and provider supply match these choices, and each physical payload is interpreted as its corresponding typed object",
+       "Valid typed C storage and whole-object assignment, 64-bit size_t and handles, initialized live operands, and the modeled allocator, mutex and atomic operations"]
+    let result := withField report "stage" (encode (if pub then "export" else "lowering"))
+    return withField (counted result [("workers",encode methods.length)]) "instances" (.array methods.reverse)
+
 def renderedSyncReports (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   let p := graph.declineAssembly
   let rows := p.procs.filterMap fun q => (Role.named q.decl.sourceName).map (q,·)
   let join := (handshake graph root units).toList.map ("renderedHandshake",·) ++
-    (mutexEdit graph root units).toList.map ("renderedMutexEdit",·) ++ (taskPair graph root units).toList.map ("renderedTaskPair",·)
+    (mutexEdit graph root units).toList.map ("renderedMutexEdit",·) ++ (taskPair graph root units).toList.map ("renderedTaskPair",·) ++
+    (transferMethods graph root units).toList.map ("renderedSharedCells",·)
   if rows.isEmpty then join else
   let claim := match providerUnit graph root units with
     | .error why => unsupported graph root none why
