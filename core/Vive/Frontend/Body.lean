@@ -84,7 +84,7 @@ def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List Stri
     let line := {ln with content}
     match content with
     | .invoke call => resolveCall resolve p.params line call.target
-    | .text _ => pure line
+    | _ => pure line
   return {p with body := p.body ++ lines.toArray, labels := labels.reverse ++ p.labels}
 
 def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
