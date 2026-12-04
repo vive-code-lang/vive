@@ -1257,6 +1257,21 @@ entry or exit, including noncontiguous result groups.
 [Payload checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Payload.lean) ·
 [Parameter offsets](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Entry.lean)
 
+`Allocation.Exits.input_packets` derives the packet certificate
+for every public member in the checked scope from successful
+`inputFiles` and `prepare`, when dependency interfaces come from
+a chain of source builds. The parser accepts either an absent
+exit annotation or two distinct roles, each with a distinct live
+list covering its constructor payload. Forwarded headers use the
+ordinary return convention. `Exits.roundtrip` identifies each
+role’s ordered live list, constructor, and ordered payload in
+the split archive branch. The null branch emits no exits. The
+coverage proof holds across both branches, including reloading
+and republication by another package.
+[Parser](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Exits/Syntax.lean) ·
+[Exit codec](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Exits/Codec.lean) ·
+[Physical member origin](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Exits/Origin.lean)
+
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on
 the supplied words. On an environment with a certified layout,
