@@ -59,6 +59,7 @@ def effect (ds : List String) (w : Worker) (f : Frame) (ks : List Saved) (host :
 def dispatchWith (ds : List String) (host : ByteIO.Host) : Scalar.Foreign.Dispatch Next
   | .go w f ks => some (effect ds w f ks host)
   | .inside w f c ks => some (.pure (Program.inside w f c ks host))
+  | .comparing w f c ks => some (.pure (Program.scan w f c ks host))
   | .painting w f c ks => some (.pure (Program.paint w f c ks))
   | .writing w f low n dst ks => some (.pure (Program.last w f low n dst ks))
   | .stop .. | .undefined => none
