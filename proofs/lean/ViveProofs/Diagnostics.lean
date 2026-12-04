@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Navigation.Solver
+import ViveProofs.Diagnostics.Editor.Navigation.Document
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -120,8 +120,16 @@ initial parameter tokens. Registration selects the last matching
 authored header. A freshly generated instance uses its own header.
 For any restored graph, `restored_origin` derives the complete lexical
 path starting from the checked declaration's own parameter tokens.
-`Navigation.lexical_definition` connects this judgment to the location
-returned in an actual definition reply using the scalar file reader.
+`Origins.restored_at` traces each indexed site to a declaration in
+the original graph. Its binding path holds before template substitution,
+projection expansion, import renaming and forwarder synthesis.
+`Navigation.source_definition` connects that original syntax tree,
+parsed from the exact client buffer, to the location returned in an
+actual definition reply using the scalar file reader.
+`Bound.separate` excludes synthetic parameters attached to the
+callable’s own site. Forwarding parameters use generated ordinals.
+`Origins.forward` and `Origins.frame_signature` characterize the sites
+introduced by those transformations.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive
