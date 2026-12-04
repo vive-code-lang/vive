@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Worker.Passage
 import Vive.C.Views.Worker.Writes
 import ViveProofs.Optimization.BitDemand.Machine
 import ViveProofs.Renderer.Views.Counted.Machine
@@ -80,6 +81,11 @@ inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : Paint.Tracked f.worker cursor physical ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.painting f.worker physical cursor ls)
+  | delayed (cur : Current im notes policy scope m f start pc s c loc)
+      (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
+      (remaining : C.Views.Program.Passage (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable (k+1)
+        (.go f.worker ⟨loc,c,m.regions⟩ ls) (.go target frame saved_)) :
+      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.delayed target frame saved_ k)
   | writing (more : ViveProofs.Optimization.BitDemand.advance cfg.read p policy a ks m = .ok next)
       (final : Related im notes policy scope initial next (C.Views.Program.last w f place lo dst ls)) :
       Related im notes policy scope initial (.next a ks m) (.writing w f place lo dst ls)
@@ -96,6 +102,26 @@ theorem Related.follow (h : Related im notes policy scope m src base) (link : Co
   | comparing track => cases h with | next cur stack edit => exact .comparing cur stack edit track
   | painting track => cases h with | next cur stack edit => exact .painting cur stack edit track
   | active track => cases h with | next cur stack edit => exact .inside cur stack edit track
+
+open C.Views.Program (Passage Resolver delay)
+
+theorem Related.defer (h : Related im notes policy scope m src base)
+    (trail : Passage (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable k base (.go w frame ls)) :
+    Related im notes policy scope m src (delay w frame ls k) := by
+  cases trail with
+  | done => exact h
+  | step quiet rest => cases h with | next cur stack effects => exact .delayed cur stack effects (.step quiet rest)
+
+inductive Adjustment (find : Resolver) : C.Views.Program.Next → C.Views.Program.Next → Prop where
+  | standard (link : CountedLoop.Follows base actual) : Adjustment find base actual
+  | fused (pass : Passage find C.Views.Packed.portable k base (.go w frame ls)) : Adjustment find base (delay w frame ls k)
+
+theorem Related.adjust (h : Related im notes policy scope m src base)
+    (track : Adjustment (C.Views.Program.resolve unit.definitions) base actual) :
+    Related im notes policy scope m src actual := by
+  cases track with
+  | standard link => exact h.follow link
+  | fused pass => exact h.defer pass
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c loc :=

@@ -36,42 +36,44 @@ private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Cur
 theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
     (stack : Stack im notes policy scope m f start ks ls) (site : f.proc.code[pc]? = some ins)
     (fetch : f.worker.fetch loc = some b) (h : Choice root f ins b t) :
-    ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ CountedLoop.Follows
-      (ordinary get f.worker ⟨l,cs,m.regions⟩ ls) (advance get f.worker ⟨loc,cs,m.regions⟩ ls) := by
+    ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ Adjustment (C.Views.Program.resolve unit.definitions)
+      (ordinary (C.Views.Program.resolve unit.definitions) f.worker ⟨l,cs,m.regions⟩ ls)
+      (advance (C.Views.Program.resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls) := by
+  let get := C.Views.Program.resolve unit.definitions
   simp only [advance,fetch]
   cases h with
   | scan check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,h,step⟩ := scan cur stack check a b
-    exact ⟨l,h,rfl,step⟩
+    exact ⟨l,h,rfl,.standard step⟩
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
-    exact ⟨_,.inl rfl,rfl,paint cur check a b⟩
+    exact ⟨_,.inl rfl,rfl,.standard (paint cur check a b)⟩
   | gate ready =>
     obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready
     refine ⟨l,taken,rfl,?_⟩
     simp only [pick]
-    exact .same
+    exact .standard .same
   | loop shape =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
       (CountedLoop.opening shape (cur.storage.word a) (cur.storage.word b))
-    exact ⟨l,edge,rfl,ok⟩
+    exact ⟨l,edge,rfl,.standard ok⟩
   | tile strip match_ shape view =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
       (Tile.opening match_ shape (cur.storage.word a) (cur.storage.word b) fun item mem => lengthAvailable cur (view item mem))
-    exact ⟨l,edge,rfl,ok⟩
+    exact ⟨l,edge,rfl,.standard ok⟩
   | capacity ready spec =>
     obtain ⟨n,count⟩ := estimateRead typed (dispatch im) cur.typed site cur.storage ready
     obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
     obtain ⟨_,_,rest⟩ := Result.bind_ok raw
     obtain ⟨_,b,_⟩ := Result.bind_ok rest
     obtain ⟨l,pick,edge,extra⟩ := capacity cur spec b count
-    exact ⟨l,edge,extra,by simp only [pick]; exact .same⟩
+    exact ⟨l,edge,extra,by simp only [pick]; exact .standard .same⟩
   | bounded spec =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,pick,edge,extra⟩ := bounded cur spec a b
-    exact ⟨l,edge,extra,by simp only [pick]; exact .same⟩
+    exact ⟨l,edge,extra,by simp only [pick]; exact .standard .same⟩
 
 end ViveProofs.Renderer.Views.Group

@@ -74,13 +74,21 @@ private theorem localStep (site : f.proc.code[pc]? = some i)
     Group.ordinaryStep typed cur stack bounds site land
 
 include typed in
-private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Group.Advances cur stack bounds := by
+private theorem internalStep (h : C.Views.Program.ClosedAt (C.Views.Program.resolve u.definitions) f.worker loc) : Group.Advances cur stack bounds := by
   obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed cur.typed.position.reached
   rcases im.siteWith cur.member site cur.live with land | provided
   · exact localStep typed cur stack bounds site land
   · cases provided with | call _ _ _ given =>
     obtain ⟨_,⟨b⟩⟩ := given
-    exact (h _ b.found).elim
+    have known := h _ b.found
+    have ext_ := b.pending
+    obtain ⟨fn,hit⟩ := Option.isSome_iff_exists.mp known
+    simp [C.Views.Provider.pending,b.found,hit,guard] at ext_
+    cases ext_
+
+include typed in
+private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Group.Advances cur stack bounds :=
+  internalStep typed cur stack bounds (fun k fetch => (h k fetch).elim)
 
 private theorem named (found : p.findProc? name = some q) : q.decl.name = name := by
   have hit : p.procs.find? (·.decl.name == name) = some q := by simpa using found
@@ -112,6 +120,9 @@ theorem step (sup : Supplies reg host) (same : Related im notes policy scope bef
   | painting cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Paint.no_call track)
     exact ⟨_,rfl,ordinary_match ran rfl (after_.follow (Paint.advance track))⟩
+  | delayed cur stack bounds trail =>
+    obtain ⟨next,ran,after_⟩ := internalStep typed cur stack bounds trail.closed
+    exact ⟨_,rfl,ordinary_match ran rfl (after_.defer trail.rest)⟩
   | writing more after_ =>
     simp only [Native.ViewC.Group.Fields.read,ViveProofs.Optimization.BitDemand.advance_whole] at more
     exact ⟨_,rfl,ordinary_match more rfl after_⟩

@@ -203,7 +203,7 @@ theorem ordinaryStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im
     rw [direct fetch h]
     exact match_
   | choose t fetch ready yes no y n =>
-    obtain ⟨l,taken,premises,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
+    obtain ⟨l,taken,premises,physical⟩ := selectBranch (ls:=ls)
       typed cur stack site fetch ready
     have edge : l ∈ [t.yes,t.no] := by simpa using taken
     have edge := ready.includes edge
@@ -214,7 +214,7 @@ theorem ordinaryStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im
     let next : Current im notes policy scope m f start pc s c l :=
       {cur with live := here, gates := carryExtent cur.gates fetch edge premises, pins := Loans.stay fetch edge cur.pins}
     obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
-    exact ⟨out,run_,rel.follow physical⟩
+    exact ⟨out,run_,rel.adjust physical⟩
 
 theorem selectedStep {im : Image p root sym unit cfg} (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
