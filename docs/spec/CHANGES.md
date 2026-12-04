@@ -10,7 +10,7 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - [Compound assignments](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision) can update dotted and indexed places. Each index runs once. A failed operation leaves the destination unchanged by that operation.
 - [Static families](../../surface/SYNTAX.md#share-an-update-between-a-record-and-a-borrowed-row) accept an indexed place such as `rows[i]`. Each occurrence in the body selects the place anew. Direct field writes through a mutable view take effect as they execute. Use the [resident callback](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child) when the view must skip writeback on fault.
 
-The independent [source reader](../../core/design/checked-declarations.md#check-proof-coverage) replays the saved coordinates of compound updates and the callee, ordered arguments and exits of supported indexed edit calls.
+The independent [source reader](../../core/design/checked-declarations.md#check-proof-coverage) replays the saved coordinates of compound updates and the callee, ordered arguments and exits of supported indexed edit calls. It reads complete [indented record and resource declarations](../../core/Vive/Compiler/Correspondence/Sources.lean), so wrapping a field group onto a new line preserves its visibility in a logical procedure.
 
 These additions to S0 affect VC-001, VC-004, VC-005 and VC-007. Existing callers, Core operations and native interfaces need no changes.
 
@@ -6723,3 +6723,5 @@ Interface review at `393a891b9ec2f3731bd6239174978adfeaeb6c99`: Review selected 
 Interface review at `5605b1292e454484e497e03fb66f8b060f037e2d`: Reviewed optional coverage input frames, generated structural-key call locations and public results
 
 Interface review at `4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e`: Reviewed indexed calls, family substitution, compound updates, source witnesses, and reuse of checked frames and native plans. The reader checks call order before constructing SSA.
+
+Interface review at `55a824b2c9057058f7f53184ae3f9b2e9fa4ba51`: Reviewed the source reader for indented products. Splitting a declaration across lines now retains the same named fields for independent replay.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e",
+  "reviewed_commit": "55a824b2c9057058f7f53184ae3f9b2e9fa4ba51",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed indexed calls, family substitution, compound updates, source witnesses, and reuse of checked frames and native plans. The reader checks call order before constructing SSA."
+  "review_reason": "Reviewed the source reader for indented products. Splitting a declaration across lines now retains the same named fields for independent replay."
 }
