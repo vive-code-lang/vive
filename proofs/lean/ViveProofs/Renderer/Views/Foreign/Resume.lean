@@ -9,7 +9,8 @@ open Vive Core Core.Reference Native.ViewC.Foreign
 open Core.Native.ScalarC.Hosted (Writes ports produce)
 open C.Views.Foreign (Input Output canonical)
 open Group (Current Stack Related)
-variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {reg : Catalog} {im : Image reg p root symbol u}
+variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {reg : Catalog}
+variable {rule : Native.ViewC.Group.ExternalRule p u.definitions} {im : Native.ViewC.Group.Image p root symbol u .entire rule}
 variable {notes : Core.Typing.Notes} {policy : RunPolicy} {scope : Interleaving.Addresses}
   {m before : Memory} {f : Native.ViewC.Group.Member p u.definitions} {start s : Slots}
   {pc : Nat} {c : C.Views.Slots} {loc : String} {ks : List Machine.Continuation} {ls : List C.Views.Program.Saved}

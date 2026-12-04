@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.ViewNumeric
 import Vive.Compiler.Rendered.Views.Profile
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 
@@ -40,7 +41,7 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ semantics)
-    (header ++ [
+    (header ++ ViewNumeric.assumptions c.image.all ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
       "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles)
   let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
