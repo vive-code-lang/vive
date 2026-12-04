@@ -784,6 +784,39 @@ the original bound at the nested field `functions[name].effects`.
 field to a terminal bound in the original graph.
 [Source-to-API proof](../../proofs/lean/ViveProofs/Effects/Api/Frontend.lean)
 
+The query reads a specific part of the checked program.
+`Api.Edits.named` proves that two requests for the same entry
+produce identical semantic contracts and returned APIs, including
+the fingerprint, when their selected headers agree. The header
+contains typed parameters and result, access modes, resident
+parent indices and the optional ordered effect names. The queries
+share a module name, provider, byte-view profile, type declarations,
+layouts and ownership classification. Checked bodies, call lists,
+source positions, unrelated loans and the other procedures may
+all vary. `Edits.preserve` applies to any selection with matching
+ordered headers and scheme declarations, including bulk queries
+with the same public type set. For a named query whose surrounding
+signature matches, `Edits.identical_iff` proves that the contract
+and returned JSON are each identical exactly when the two bounds
+agree. It recovers the optional grant by decoding the nested field.
+[Query identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Preserve.lean) ·
+[Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
+[Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
+
+The type layout in that contract uses the production word count.
+`Layout.measure_iff` characterizes this recursive read by a finite
+derivation. A cached layout supplies its stored width. Expanding
+a product adds its field widths, and expanding an alternative
+reserves its tag and the largest payload. `Layout.finite_iff`
+equates a successful read with well-founded field expansion at the
+queried type. With all aggregate names cached, `Complete.width`
+reduces every width to the stored sizes and the tags of nested
+results. `Edits.Shapes.positions` derives equal native field
+offsets and widths from the declared type tables and layouts.
+[Word counts](../../proofs/lean/ViveProofs/Surface/Layout/Reader.lean) ·
+[Finite expansion](../../proofs/lean/ViveProofs/Surface/Layout/Finite.lean) ·
+[Cached sizes](../../proofs/lean/ViveProofs/Surface/Layout/Cached.lean)
+
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing
 site and group, with the scope body transformed by the exact module
