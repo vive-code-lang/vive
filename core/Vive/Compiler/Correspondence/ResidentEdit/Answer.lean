@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.PublicInvocation
 import Vive.Compiler.Correspondence.ResidentEdit.Values
 import Vive.Core.Reference.FrameOccupancy.Facts
 
@@ -29,20 +30,13 @@ theorem Answer.prefix_ (slot : liveAt s 0 = .ok v) (fits : n+1 ≤ s.size) : Lib
   | zero => simpa [getElem!_pos s 0 live] using first
   | succ k => simp [getElem!_pos s (k+1) live]
 
-def publicStop (size : Nat) : Machine.Stop → Machine.Stop
-  | .fault f => .fault f
-  | .returned tag slots => .returned tag (slots.toList.take size).toArray
+export PublicInvocation (publicStop published)
 
-theorem published (h : Library.Prefix pub slots) : publicStop pub.size (.returned ok slots) = .returned ok pub := by
-  unfold Library.Prefix at h
-  simp [publicStop,h]
-
-def Public (p : Checked) (q : CheckedProc) (oracle : Provider.Oracle σ) (x : Input) (n : Nat) (host : σ)
-    (answer : Machine.Stop) (after : Memory) (final : σ) :=
-  ∃ result, Provider.Execution p x.policy oracle (Machine.frame q (x.args n)) [] x.mem host result after final ∧
-    publicStop (x.args n).size result = answer
+abbrev Public (p : Checked) (q : CheckedProc) (oracle : Provider.Oracle σ) (x : Input) (n : Nat) :=
+  PublicInvocation.Runs p q x.policy (x.args n) x.mem oracle
 
 def Input.given {b : Case} (x : Input) (kind : x.owner.kind = b.kind) (valid : x.owner.Well) (hit : x.read.isSome = b.present) : Given b :=
   ⟨x,⟨x.old,x.state,x.mem⟩,kind,valid,hit⟩
 
 end Vive.Compiler.Correspondence.ResidentEdit
+
