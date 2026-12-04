@@ -28,7 +28,7 @@ structure Located (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (r : R
 
 def Query.Valid (x : Query) (p : Frame.Order.Program) (q : CheckedProc) := ∃ r, Located x p q r
 
-private def request (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) : Result (PLift (x.Valid p q)) := do
+def locatePath (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) : Result {r // Located x p q r} := do
   let ⟨args,labels⟩ ← x.positions p q
   match slot : Capture.operand p.script x.receiver with
   | .ok (.reg src) =>
@@ -45,6 +45,8 @@ private def request (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (tab
 
 def all (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
     (xs : List Query) → Result (PLift (∀ x ∈ xs, x.Valid p q)) :=
-  verifyPaths (Query.Valid · p q) (fun x => do request x p q (← table.get))
+  verifyPaths (Query.Valid · p q) fun x => do
+    let r ← locatePath x p q (← table.get)
+    return ⟨r.val,r.property⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Views
