@@ -45,6 +45,20 @@ theorem Formed.substitute (h : Formed readRecord ps localOK t) (bound : BindsTyp
 def Representation (rs : List Record) (ps : List String) (t : Ty) :=
   t.isBorrowed ∨ ∃ b, Formed (findDecl? rs Record.name) ps b t
 
+theorem Representation.nominal (rep : Representation rs ps (.named name args)) :
+    ∃ r, findDecl? rs Record.name name = some r ∧ args.length = r.params.length ∧
+      ∀ t ∈ args, Formed (findDecl? rs Record.name) ps false t := by
+  rcases rep with loan | ⟨_,h⟩
+  · cases loan
+  cases h
+  exact ⟨_,by assumption,by assumption,by assumption⟩
+
+theorem Representation.variable (rep : Representation rs ps (.var n)) : n ∈ ps := by
+  rcases rep with loan | ⟨_,h⟩
+  · cases loan
+  cases h
+  assumption
+
 theorem SlotType.representation (h : SlotType rs ps t) : Representation rs ps t := by
   cases t <;> first | exact .inl rfl | exact .inr ⟨_,h⟩
 

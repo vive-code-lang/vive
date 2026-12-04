@@ -60,6 +60,7 @@ def Valid (rs : List Record) (k : Duty) (t : Ty) := (k.property.parameters rs t)
 
 private def Implements (rs : List Record) (k : Duty) :=
   ∃ step, (∀ t, k.property.parameters rs t = Ty.collectParams step t) ∧
+    (∀ n, step (.var n) = some (.done [n])) ∧
     ∀ t, (ParamStep.children step t).toOption = k.children rs t
 
 private def visible : Option ParamStep → Option (List Ty)
@@ -91,7 +92,7 @@ private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements 
   all_goals simp only [Duty.property,Property.parameters,Ty.useParams,Ty.dropParams,
     show (ValueUse.duplicate == .share) = false from rfl,show (ValueUse.forget == .share) = false from rfl,
     show (ValueUse.share == .share) = true from rfl,Bool.false_eq_true,↓reduceIte]
-  all_goals refine ⟨_,fun _ => rfl,?_⟩
+  all_goals refine ⟨_,fun _ => rfl, fun _ => rfl,?_⟩
   all_goals intro t; cases t <;> try rfl
   all_goals rename_i n args
   all_goals cases h : rs.find? (·.name == n)
@@ -102,10 +103,26 @@ private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements 
   case dispose.named.some r => cases r.isResource <;> cases r.hostBinding <;> rfl
   all_goals split <;> simp_all
 
+/-- Every type variable inspected along a structural path is reported as
+    a residual obligation of the original generic use. -/
+theorem observed (read : d.property.parameters rs t = some params) (kind : d ≠ Duty.object)
+    (path : Typing.Component rs d t (.var n)) : n ∈ params := by
+  obtain ⟨step,same,vars,children⟩ := implemented d kind rs
+  have visit {u} (p : Typing.Component rs d t u) : Reach [t] (ParamStep.children step) u := by
+    induction p with
+    | here => exact .root List.mem_cons_self
+    | child _ edge mem ih =>
+      have ok := (children _).trans edge
+      cases h : ParamStep.children step _ <;> rw [h] at ok <;> try contradiction
+      cases Option.some.inj ok
+      exact .step ih h mem
+  rw [same] at read
+  exact (Ty.collectParams_covers read (visit path)).2 n (by simp [ParamStep.parameters,vars])
+
 theorem Valid.extend (valid : Valid rs k t) (kind : k ≠ .object)
     (sub : ∀ u cs, k.children rs u = some cs → k.children ts u = some cs) : Valid ts k t := by
-  obtain ⟨a,old,read⟩ := implemented k kind rs
-  obtain ⟨b,target,fetch⟩ := implemented k kind ts
+  obtain ⟨a,old,_,read⟩ := implemented k kind rs
+  obtain ⟨b,target,_,fetch⟩ := implemented k kind ts
   unfold Valid at valid ⊢
   rw [old,Ty.collectParams_iff] at valid
   rw [target,Ty.collectParams_iff]
@@ -156,7 +173,7 @@ private theorem object {rs : List Record} (valid : Valid rs .object t) :
 theorem Valid.children (h : Valid rs k t) : ∃ ts, k.children rs t = some ts ∧ ∀ u ∈ ts, Valid rs k u := by
   by_cases kind : k = .object
   · subst k; exact object h
-  obtain ⟨step,same,children⟩ := implemented k kind rs
+  obtain ⟨step,same,_,children⟩ := implemented k kind rs
   unfold Valid at *
   simp only [same] at *
   obtain ⟨cs,read_,all⟩ := Ty.collectParams_step h
@@ -178,7 +195,7 @@ theorem authorizes (admitted : Typing.Nominals.Admitted rs) (xs : List Permit) (
   exact ⟨cs,read_,fun t h => (member _).mpr ⟨complete v known t (by rw [read_]; exact h),go _ h⟩⟩
 
 theorem validates (closed : Typing.Closed rs ps) (used : (k,t) ∈ ps) (kind : k ≠ .object) : Valid rs k t := by
-  obtain ⟨step,same,children⟩ := implemented k kind rs
+  obtain ⟨step,same,_,children⟩ := implemented k kind rs
   unfold Valid
   rw [same]
   apply Ty.collectParams_iff.mpr

@@ -278,7 +278,7 @@ private theorem fields {r : Record} {f : Field} (ranked : Ranked rs rank) (cap :
     rw [eq]
     exact ⟨(known _ (self _)).2 name args rfl (x,a) arg,known.sub (argument arg)⟩
 
-private theorem named_children {k : Duty} (hit : u ∈ (k.children rs (.named name args)).getD []) :
+theorem named_children {k : Duty} (hit : u ∈ (k.children rs (.named name args)).getD []) :
     ∃ r, findDecl? rs Record.name name = some r ∧ ∃ f ∈ r.fields, f.ty.subst (r.params.zip args) = u := by
   cases h : findDecl? rs Record.name name with
   | none => simp [Duty.children,h] at hit
