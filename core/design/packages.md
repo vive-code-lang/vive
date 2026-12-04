@@ -262,7 +262,21 @@ end
 fn event_for name:bytes -> code:word
   row = action(name)?
   return Action_event[row]
+
+fn label_length row:word -> length:word
+  text = Action_label[row]
+  return text.len
 ```
+
+`Action_label[row]` borrows the exact declared bytes, including any
+embedded zero. An index outside the table refuses. Use
+`nameof(Action, row)` for the member name instead. Row 1 has the name
+`End` and the label `"end stream"`.
+
+The [framed source reader](../Vive/Compiler/Correspondence/Framed/CodeNames.lean)
+checks the instructions and refusal paths for these reads, including the
+search for a sparse tag. The reader and the compiler share the construction
+of the literal pool. The check does not independently prove its encoding.
 
 Use a tuple in a procedure to bind the member name and every column in
 declaration order. For example, this loop passes each exact label to

@@ -86,12 +86,13 @@ theorem Callee.arguments_iff (c : Callee) :
     c.arguments given = .ok args ↔ Forward Input.spelling (c.supplied given) c.formals args :=
   forwarded_iff
 
-private def pass (term : Input) (ty : String) : Read String := do
-  if ty == "word" then return ← boolWord term.term.site (← term.eval none)
+private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
+  let produce := term.produce?.elim (term.eval none) (fun app => app.produce expected)
+  if ty == "word" then return ← boolWord term.term.site (← produce)
   if decimals term.term && (← floating ty) then return ← term.eval (some (← temporary ty))
   if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
     return ← term.eval (some (← temporary ty))
-  term.eval none
+  produce
 
 private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
@@ -112,8 +113,8 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← match c.mode f, arg.produce? with
-    | .take, some app => app.produce f.type
-    | _, _ => pass arg (f.type.getD "word")
+    | .take, some app => app.produce (c.inputHint f)
+    | _, _ => pass arg (f.type.getD "word") (c.inputHint f)
   let ty := f.type <|> (← typeOf value)
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})

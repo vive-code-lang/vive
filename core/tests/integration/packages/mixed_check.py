@@ -259,10 +259,10 @@ codes Channel c VIVE_CODES_CHANNEL lookup channel by label
   Second Large "\\xffA\\07"
 end
 codes Sample c VIVE_CODES_SAMPLE
-  columns gain:f32 delay:f64
-  Zero -0.0 -5e-324
-  Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126
-  Far 1e999 -0.0
+  columns gain:f32 delay:f64 note:bytes
+  Zero -0.0 -5e-324 ""
+  Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126 "x"
+  Far 1e999 -0.0 "x"
 end
 codes Groups
   Light=17 Dark=3
@@ -322,6 +322,7 @@ fn reported() -> value:word
   guard token_key("Black")? == 0
   guard index_key("ink")? == 0
   guard Index_group[0] == 3 && Index_id[0] == 1
+  guard index_key(Index_label[2])? == 2
   guard Index_group[2] == 17 && Tokens_row[2] == 2
   sum = 0
   static for (member,text,ordinal) in Labels
@@ -373,8 +374,11 @@ fn route name:bytes -> kind:word
   id = channel(name)?
   Channel = nameof(Channel, id)
   guard Channel.len == 5 + id
+  guard channel(Channel_label[id])? == id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
+  note = Sample_note[id]
+  guard note.len == (id != 0)
   x = Sample_gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
@@ -382,7 +386,7 @@ fn sample(id:word) -> gain:word, delay:word
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
 #include <string.h>
-#define SAMPLE(name, id, a, b) {a, b},
+#define SAMPLE(name, id, a, b, note) {a, b},
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
 #define ENTRY(name, id) name = id,
 enum Kind { VIVE_CODES_KIND(ENTRY) };

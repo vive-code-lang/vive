@@ -10,6 +10,7 @@ import ViveProofs.Libraries.Authored.Unicode
 import ViveProofs.Libraries.Authored.UTF16
 import ViveProofs.Libraries.Authored.Compacting.Fill
 import ViveProofs.Libraries.Authored.Cloning
+import ViveProofs.Libraries.Authored.Within
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -333,6 +334,11 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Copying.Within.Family.session` fixes the interval of the original
+    vector before reserving the suffix. Each loan observes the corresponding
+    original resident even after appending caller-supplied clones.
+    `Cloning.Within.Copy.spec` appends the complete interval directly.
 
     `Copying.Family.build` gives the exact loan, result of appending a
     caller-supplied clone, cancellation, and partial recovery at every
