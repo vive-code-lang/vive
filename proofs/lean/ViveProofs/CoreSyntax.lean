@@ -28,6 +28,7 @@ import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
+import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
 import ViveProofs.CoreSyntax.Physical
 
@@ -237,6 +238,12 @@ and physical label targets.
 `Ebnf.Capability.reader_iff` identifies packed capability words
 with markers accepted by the standard reader. `Capability.resolved`
 provides all three boundary derivations for a linked worker.
+`Ebnf.Invocation.syntax_iff` characterizes direct, restricted, isolated, tail,
+fork and dynamic calls. `Invocation.Form.written` derives each original
+physical command with its operand groups and continuations in order.
+`Invocation.invoke`, `tail_iff` and `fork_iff` connect these shapes to
+direct binding, the pair of tail returns and the two complementary
+worker bindings in the frontend.
 `Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
 sequence of individually packed names, frame references and
 capability cuts.

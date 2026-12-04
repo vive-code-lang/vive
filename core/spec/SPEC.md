@@ -105,9 +105,10 @@ procedure = [ "private" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ], "in", 
             "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
 line = [ NAME, ":" ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
-            | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" )
-            | ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ), NAME, [ [ "with" ], cut ], [ edges ] | "tail", NAME
-            | "fork", NAME, NAME, "with", cut, [ edges ]
+            | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"
+            | ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ), NAME, [ [ "with" ], cut ], [ edges ]
+            | "tail", NAME, [ [ "with" ], cut ]
+            | "fork", NAME, NAME, "with", cut, "->", NAME, NAME
             | "dispatch", NAME, "in", NAME, { NAME }, "with", cut,
               "->", NAME, NAME, [ NAME ]
             | "taildispatch", NAME, "in", NAME, { NAME }, "->", NAME ;
@@ -1049,7 +1050,7 @@ storage-proc = storage-proc-header, storage-body, "end", NL ;
 storage-body = { storage-directive }, { storage-line } | storage-embedded ;
 storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
 storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
-storage-instruction = instruction | storage-call | "fault" | storage-value, [ edges ] ;
+storage-instruction = instruction | storage-call | storage-value, [ edges ] ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
