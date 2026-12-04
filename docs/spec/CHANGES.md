@@ -20,6 +20,14 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - The shared-cell reader relates retained method calls to typed emitted workers and runtime transfers, carrying the caller operands, represented live payload and count observation into its execution scenario. [Shared cells](../../proofs/lean/ViveProofs/Protocols/Sync/Transfers.lean)
 - For grouped record fields, the grammar uses the positional field-name rule from the production reader. A repeated leading modifier in `record Cursor order order key:word` is invalid. A name after a first field and a final name immediately before its colon may be spelled `order`, as in `order left order right:word` and `order order:word`. [Surface grammar](../../surface/spec/grammar.ebnf)
 
+### Maintenance of optional coverage readers
+
+The optional synchronization, dialogue and exchange readers compare each symbolic frame with the selected worker’s parameter count before following its instructions. This applies to both a root and a nested scheduled method. A mismatch previously caused bounds diagnostics on stderr during a successful coverage query. [Joined worker](../../core/Vive/C/Sync/Joined/Plan.lean) · [Nested method](../../core/Vive/Core/Reference/Library/Transfer/Body.lean) · [Lock](../../core/Vive/C/Sync/Lock/Typed/Comparison.lean) · [Exchange](../../core/Vive/Core/Reference/Library/Transfer/Exchange.lean)
+
+The interpreted graph retains a source row for every instruction. Expanding a structural key can append instructions to prepare operands and issue a call. Each inherits the original instruction’s source row, using the declaration site if a generated instruction lacks a row. The service reader uses that row to identify the call. `Original.body_size` gives the exact row count in the reconstructed worker. [Expansion](../../core/Vive/Compiler/Correspondence/Recipes.lean) · [Locations](../../core/Vive/Compiler/Correspondence/Origins.lean)
+
+At `4d4aeab176`, querying `coverage FILE --entries` on the 5,261 original files from `39d12f0573` produced 32,390 standalone procedure reports and 873 bounds diagnostics in 359 files. The frame mismatches accounted for 841 diagnoses. The remaining 32 came from generated key calls in three services. The tooling checks exercise a nested call with distinct arities and a service with generated keys, with Lean panics made fatal. [Reader regressions](../../core/tests/integration/tooling/inspection.py)
+
 ## Draft 366 / contract 379 — confined child storage, aggregate publication and ordered set algebra
 
 - VC-003 and VC-005 require a writable destination for a buffer, cursor or sparse-slot take. Unpacking a record can vacate its logical slot while a reference still borrows its physical storage. Reusing that vacancy for a take had returned the original 42 in Reference and the replacement 99 under both GCC and Clang. Take the replacement into a fresh place or end the loan first. SSA preserves the bound slots that justify a disjoint `buffer.reverse_range`. [Regression](../../core/tests/unit/CoreTyping.lean) · [Permission rule](../../core/Vive/Core/Check/SlotEffects.lean)
@@ -6701,3 +6709,5 @@ Interface review at `df767079afcffe9852f6b12512c4d8963d607fcc`: Review exclusive
 Interface review at `37f4eb6750698e0848f5ca80b384da944eb902af`: Review child confinement, writable takes, aggregate ABI slots, projected calls, emitted providers and ordered set algebra
 
 Interface review at `393a891b9ec2f3731bd6239174978adfeaeb6c99`: Review selected source typing, actual descriptor homes, final package layouts, emitted release and mutable B-tree traversal
+
+Interface review at `5605b1292e454484e497e03fb66f8b060f037e2d`: Reviewed optional coverage input frames, generated structural-key call locations and public results
