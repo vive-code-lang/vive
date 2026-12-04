@@ -29,6 +29,7 @@ theorem typed (h : Machine.Holds as base m k v d) : Machine.Holds as base m k v 
   | number a b => exact .number a b
   | view h => exact .view h
   | packed x y => exact .packed x y
+  | external e => cases e <;> first | exact .external (.range (by assumption)) | exact .external (.empty (by assumption)) | exact .external (.element (by assumption))
   | empty z => exact .empty z
   | slice h live => exact .slice ⟨h.length,h.bound,h.fits,h.members⟩ live
   | loan w form => exact .loan w form

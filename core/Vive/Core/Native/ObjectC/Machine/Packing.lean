@@ -17,7 +17,7 @@ def arguments (s : Slots) : Cells := s.map (Option.bind · physical)
 
 theorem Holds.physical (h : Holds as base m k v x) (flat : k.flat) : Machine.physical v = some x := by
   cases h with
-  | packed | loan | slice | empty => contradiction
+  | packed | loan | slice | empty | external => contradiction
   | number bits _ => cases bits <;> rfl
   | @view d _ ok => cases d; simp [Machine.physical,logical]
 

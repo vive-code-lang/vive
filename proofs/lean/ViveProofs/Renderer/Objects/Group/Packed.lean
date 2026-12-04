@@ -29,6 +29,7 @@ private theorem keep (edit : Interleaving.Confined range_ m m') : Keeps m m' := 
   cases ok with
   | number val normalized => exact .number val normalized
   | packed width val => exact .packed width val
+  | external e => exact .external e
   | empty z => exact .empty z
   | slice h live => exact .slice h live
   | loan extent val => exact .loan extent val

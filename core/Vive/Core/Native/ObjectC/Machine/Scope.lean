@@ -16,6 +16,7 @@ inductive Kind where
   | view (width : Nat)
   | object (shape : ObjectShape)
   | slice (shape : ObjectShape)
+  | incoming (shape : ObjectShape) (pointer : Bool)
   | reference (shape : ObjectShape)
   | other
   deriving DecidableEq, Repr
