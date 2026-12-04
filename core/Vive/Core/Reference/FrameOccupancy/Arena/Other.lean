@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Arena.Inventory
-import Vive.Core.Reference.ArrayLoan
+import Vive.Core.Reference.ElementLoan
 
 namespace Vive.Core.Reference.Ownership.Arena
 
@@ -59,11 +59,11 @@ theorem ordinary (other : ∀ t, op ≠ .destination t)
     cases op
     case lend =>
       unfold Result.Ensures; intro _ run
-      obtain ⟨_,_,rfl⟩ := ArrayLoan.lent run
+      obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent run
       exact ⟨rfl,rfl⟩
     case restore =>
       unfold Result.Ensures; intro _ run
-      obtain ⟨_,closed,_⟩ := ArrayLoan.restored run
+      obtain ⟨_,closed,_⟩ := ElementLoan.restored run
       exact restore closed
     all_goals simp only [runOp,objectOp]
   all_goals try simp only [runOp,Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]

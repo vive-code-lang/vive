@@ -59,8 +59,10 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
     let ty ← e.typeAt dst
     let ptr := if ty.isExclusiveView then "uint8_t" else "const uint8_t"
     let owner := placeExpression (r src) ⟨(← e.typeAt src) matches .ref _, []⟩
-    let data := s!"({ptr} *)&({owner}.data)"
-    return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){" ++ data ++ ", " ++ toString n ++ "}; " ++ go yes
+    let (data,count) := match n with
+      | .fixed k => (s!"&({owner}.data)",toString k)
+      | .slice => (owner ++ ".data",owner ++ ".len")
+    return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
   | .restore .. => return go yes
   | .fill dst src n =>
     return s!"for (size_t i = 0; i < {n}; ++i) {r dst}.data[i] = {r src}; " ++ go yes

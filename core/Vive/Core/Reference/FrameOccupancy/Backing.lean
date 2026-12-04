@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Memory
 import Vive.Core.Reference.ReleaseProof
-import Vive.Core.Reference.ArrayLoan
+import Vive.Core.Reference.ElementLoan
 
 namespace Vive.Core.Reference.Backing
 open Interleaving (valid)
@@ -286,13 +286,13 @@ theorem extents (raw : runOp policy s m op = .ok out)
 
 theorem lent_kept (raw : runOp policy s m (.object (.lend i src count elem)) = .ok out)
     (before : valid m view) : Unchanged m out.mem view := by
-  obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
+  obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
   exact push before
 
 theorem restored_kept (raw : runOp policy s m (.object (.restore src i count elem edit)) = .ok out)
     (safe : ∀ target, readByteView s i = .ok target → target.region ≠ view.region)
     (before : valid m view) : Unchanged m out.mem view := by
-  obtain ⟨_,ended,_⟩ := ArrayLoan.restored raw
+  obtain ⟨_,ended,_⟩ := ElementLoan.restored raw
   exact endLoan ended safe before
 
 /-- A write preserves the extent of every region. Only a loan return

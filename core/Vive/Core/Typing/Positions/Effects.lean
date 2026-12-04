@@ -118,10 +118,11 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     have buf := typed.1
     split at buf <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
   case object.restore.true =>
-    rw [Ty.arrayLoan_exclusive typed.1 typed.2.symm] at pos
+    obtain ⟨_,_,root⟩ := Ty.elementLoan_exclusive typed.1 typed.2.symm
+    rw [root] at pos
     contradiction
   case object.lend d _ _ _ =>
-    have win := (Ty.arrayLoan_spec typed).2.1
+    have win := (Ty.elementLoan_spec typed).2.1
     cases t : g.ty d <;> rw [t] at pos win <;> contradiction
   case object.project d _ _ _ =>
     have win := typed.1

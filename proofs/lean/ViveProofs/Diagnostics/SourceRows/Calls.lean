@@ -17,9 +17,9 @@ private theorem argument (parent : Accepts holds line.location) (intro_ : Accept
   have prior := literalRows intro_ ready lit
   exact prior.places (actualRows parent prior.1 resolved)
 
-private theorem loanRow (array : Bool) :
-    (if array then "lend array" else "lend octets") ∈ introduced := by
-  cases array <;> decide
+private theorem loanRow (elements : Bool) :
+    (if elements then "lend elements" else "lend octets") ∈ introduced := by
+  cases elements <;> decide
 
 local macro "complete " parent:term : tactic => `(tactic|
   simp only [Yields,Ready,Builder.addLine,All.empty,All.push,All.append] <;>

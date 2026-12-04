@@ -10,13 +10,13 @@ open Frame.Order (Actual Performs Event)
 
 inductive Method where
   | dense
-  | array (count : Nat) (elem : Ty)
+  | elements (extent : LoanExtent) (elem : Ty)
   | slice (first count : Arg)
   deriving DecidableEq
 
 def Method.operation (d h : Nat) : Method → Op
   | .dense => .lendOctets d h
-  | .array n t => .object (.lend d h n t)
+  | .elements n t => .object (.lend d h n t)
   | .slice a b => .openSlice d h a b
 
 def Method.coordinates : Method → List Arg

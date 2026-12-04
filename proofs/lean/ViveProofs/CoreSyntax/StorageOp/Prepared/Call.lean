@@ -29,9 +29,9 @@ private theorem upgraded (h : Inventory (xs : Array Slot).toList) (i : Nat) :
   rw [Array.toList_modify]
   exact h.update (fun s => {s with ty := .mutbytes}) (fun _ => rfl) i
 
-private theorem loan (array : Bool) (j : Nat) : Spelling (if array then s!"array loan {j}" else s!"octet loan {j}") := by
+private theorem loan (elements : Bool) (j : Nat) : Spelling (if elements then s!"element loan {j}" else s!"octet loan {j}") := by
   split
-  · right; reserved_word "array"
+  · right; reserved_word "element"
   · right; reserved_word "octet"
 
 set_option maxHeartbeats 800000 in

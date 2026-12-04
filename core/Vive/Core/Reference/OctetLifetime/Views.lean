@@ -21,7 +21,7 @@ theorem Session.prepared (session : Session p post base f ks m) (member : i ∈ 
   have bound : child.start + (physical f.proc i child).length ≤ bytes.size := by
     rw [extent]
     have offset := physical_ge (q := f.proc) (i := i) (v := ⟨0,0,child.start⟩)
-    cases kind : array? f.proc i with
+    cases kind : elements? f.proc i with
     | none => simpa [physical,kind]
     | some a =>
       have scaled := Nat.mul_le_mul_right (ObjectShape.scalar a.2).layout.size inside

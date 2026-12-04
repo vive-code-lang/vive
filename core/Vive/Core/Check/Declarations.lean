@@ -177,7 +177,7 @@ def Check.checkIssued (p : Program) (d : Proc) (added : List Slot) : Result Unit
 def Line.callLoanAction (l : Line) : Bool :=
   match l.content with
   | .text ("lend octets" :: _) | .text ("return octets" :: _)
-  | .text ("lend array" :: _) | .text ("return array" :: _) => true
+  | .text ("lend elements" :: _) | .text ("return elements" :: _) => true
   | _ => false
 
 def Check.checkCallLoanSource (concreteImage : Bool) (d : Proc) : Result Unit := do

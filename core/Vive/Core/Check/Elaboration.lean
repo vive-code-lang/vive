@@ -64,7 +64,7 @@ private def byteOutput : Operand × Slot → Option Nat
   | _ => none
 
 private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : Option CallWindow) : Ty :=
-  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array ..)) then formal.ty
+  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
 /-- Each typed window opens its own immutable descriptor. An unprojected
@@ -131,7 +131,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       let src := b.slots[i]!
       let ty := loanType callee types src formal w
       let slice := sliceBounds? b.slots src.ty ty w formal.live
-      let array := (src.ty.arrayLoan? ty).isSome
+      let elements := (src.ty.elementLoan? ty).any fun loan => w.isNone || loan.1 != .slice
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!
@@ -150,15 +150,15 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
         actuals := actuals.push (j,none)
         b := {b with viewInputs := true, slots := b.slots.push {name := temp, ty, location := some line.location},
                      before := b.before.push opener}
-      else if formal.live && (array || src.ty.lendsOctets ty) then
-        if array && roots.get.contains formal.name then
-          throw s!"inline array loan to '{name}.{formal.name}' cannot escape the call"
+      else if formal.live && (elements || src.ty.lendsOctets ty) then
+        if elements && roots.get.contains formal.name then
+          throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
         let key := (i,ty.isByteView)
         let j := callLoans.getD key b.slots.size
         if j == b.slots.size then
-          let temp := if array then s!"array loan {j}" else s!"octet loan {j}"
+          let temp := if elements then s!"element loan {j}" else s!"octet loan {j}"
           let loan : Slot := {name := temp, ty, location := some line.location}
-          let action := if array then "lend array" else "lend octets"
+          let action := if elements then "lend elements" else "lend octets"
           let opener : Line := {location := line.location, content := [action,temp,src.name]}
           b := {b with viewInputs := true, slots := b.slots.push loan, before := b.before.push opener}
           callLoans := callLoans.insert key j
@@ -262,7 +262,7 @@ def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
     some "reserved call literal name in procedure"
   else if b.discards && reserved ("unused result ".isPrefixOf ·) then
     some "reserved discarded result name in procedure"
-  else if b.viewInputs && reserved (fun n => "octet loan ".isPrefixOf n || "array loan ".isPrefixOf n) then
+  else if b.viewInputs && reserved (fun n => "octet loan ".isPrefixOf n || "element loan ".isPrefixOf n) then
     some "reserved call loan name in procedure"
   else none
 

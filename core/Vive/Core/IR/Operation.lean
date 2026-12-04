@@ -102,8 +102,8 @@ def ScalarOp.arithmetic : ScalarOp S W → Bool
 
 /-- A byte-backed typed view never exposes a typed pointer into its region. -/
 inductive ObjectOp (Slot Word : Type) where
-  | lend (view root : Slot) (count : Nat) (elem : Ty)
-  | restore (root view : Slot) (count : Nat) (elem : Ty) (edit : Bool)
+  | lend (view root : Slot) (count : LoanExtent) (elem : Ty)
+  | restore (root view : Slot) (count : LoanExtent) (elem : Ty) (edit : Bool)
   | fill (dst elem : Slot) (count : Nat)
   | view (dst src : Slot) (first count : Word) (layout : ObjectShape.Opening)
   | project (dst src : Slot) (index : Word) (projection : ObjectShape.Projection)

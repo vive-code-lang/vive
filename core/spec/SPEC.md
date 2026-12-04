@@ -601,6 +601,13 @@ A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
 or a shared record containing it permits only read access. An implicit
 slice borrows the same storage as `slice.open` over the full extent.
 
+A whole `slice<T>` can supply a live `view<T>` input for the same
+unrestricted scalar `T`. The view begins at the slice's first element
+and keeps its element count. It cannot confer write access or anchor
+a result on either exit. To lend fewer elements, open a narrower slice
+first. The reverse conversion would give a typed reference into
+byte-backed storage and is unavailable.
+
 For a live `slice<T>` formal, `data[first,count]` opens a temporary
 `slice.open` loan from any parent accepted by that operation. Both
 bounds count elements. Each argument gets its own descriptor. A range

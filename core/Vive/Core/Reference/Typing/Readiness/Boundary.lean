@@ -42,14 +42,27 @@ theorem object_inputs (types : HasOperands g (.object op)) (reads : Reads g f (.
   have args := wordArgs types reads rfl
   have shape := types.1
   cases op <;> operand_facts at refs args <;> simp only [ObjectOperands, refs]
-  case lend | fill => rfl
+  case fill => rfl
+  case lend dst src extent elem =>
+    refine ⟨rfl,?_⟩
+    rintro rfl
+    rw [Ty.elementLoan_slice shape]
+    exact .inr rfl
   case restore root view n elem edit =>
-    obtain ⟨_,window,plain⟩ := Ty.arrayLoan_spec shape.1
+    obtain ⟨_,window,plain⟩ := Ty.elementLoan_spec shape.1
     have rootLive : Holds f root true := by
       cases edit
       · exact (reads.2.1 (.read,root) List.mem_cons_self).1
       · exact (reads.2.1 (.write,root) List.mem_cons_self).1
     have viewLive : Holds f view true := (reads.2.1 (.read,view) (List.mem_cons_of_mem _ List.mem_cons_self)).1
+    have shared : n = .slice → edit = false := by
+      intro eq
+      cases edit
+      · rfl
+      obtain ⟨_,fixed,_⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
+      rw [eq] at fixed
+      contradiction
+    refine ⟨?_,plain,shared⟩
     simp [FrameOccupancy.Composition.returnsLoan,live_fact rootLive,live_fact viewLive,window_layout window,plain,Fact.present,data_fits]
   case view => rw [window_layout shape.2.1]; exact ⟨.inr rfl, args.2, args.1⟩
   case project => rw [typed_view_layout shape.2.1]; exact ⟨.inr rfl, args⟩

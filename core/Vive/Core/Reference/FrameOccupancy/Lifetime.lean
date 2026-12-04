@@ -61,11 +61,11 @@ theorem receipts (raw : runOp policy s m op = .ok out) : Appends m out.mem := by
   case' destination o => cases o
   case' object o => cases o
   case object.lend =>
-    obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
+    obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
     exact .same rfl rfl
   case object.restore =>
-    obtain ⟨_,closed,_⟩ := ArrayLoan.restored raw
-    rw [(ArrayLoan.readonly closed).2]
+    obtain ⟨_,closed,_⟩ := ElementLoan.restored raw
+    rw [(ElementLoan.readonly closed).2]
     exact .same rfl rfl
   all_goals
     apply ensured raw

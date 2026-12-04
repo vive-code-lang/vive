@@ -254,12 +254,12 @@ def collectLender (loans : Std.HashMap Nat Nat) (ins : Instr) :=
   else loans
 
 def restore (view root : Nat) (parent child : Ty) : Op :=
-  match parent.referent with
-  | .array count elem => .object (.restore root view count elem child.isExclusiveView)
+  match parent.elementLoan? child with
+  | some (count,elem) => .object (.restore root view count elem child.isExclusiveView)
   | _ => .returnOctets view root (child == .mutbytes)
 
-def restoreName (parent : Ty) :=
-  if parent.referent matches .array .. then "return array" else "return octets"
+def restoreName (op : Op) :=
+  if op matches .object _ then "return elements" else "return octets"
 
 def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
     (code : Array Instr) : Plan :=
@@ -290,7 +290,7 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
         | none => (pc,ops,lines)
         | some root =>
           let op := restore i root p.slots[root]!.ty p.slots[i]!.ty
-          let release := {line with content := [restoreName p.slots[root]!.ty, p.slots[i]!.name, p.slots[root]!.name]}
+          let release := {line with content := [restoreName op, p.slots[i]!.name, p.slots[root]!.name]}
           (ops.size,ops.push (.step op pc pc),lines.push release)
 
 @[inline] def Plan.insert (p : Plan) (d : Proc) (pc : Nat) (ins : Instr)

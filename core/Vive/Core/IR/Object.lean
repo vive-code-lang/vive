@@ -145,36 +145,71 @@ def projection (records : List Record) (outer elem : Ty) (path : List String) : 
 
 end ObjectShape
 
-/-- An initialized array can lend its exact extent in elements. Only
-    octets have a byte view that also preserves the element type.
-    An array reference can lend a shared view. -/
-def Ty.arrayLoan? (actual formal : Ty) : Option (Nat × Ty) := do
-  let .array n elem := actual.referent | none
+/-- A native view counts elements. Inline storage has a statically known
+    extent, while a slice describes the part selected by the caller. -/
+inductive LoanExtent where
+  | fixed (count : Nat)
+  | slice
+  deriving BEq, DecidableEq, Repr, Inhabited
+
+def LoanExtent.sourceType (extent : LoanExtent) (t : Ty) : Ty :=
+  match extent with | .fixed n => .array n t | .slice => .slice t
+
+/-- Only unrestricted elements can cross from typed storage to a native layout.
+    A slice or array reference lends shared access. Only the array can lend edits. -/
+def Ty.elementLoan? (actual formal : Ty) : Option (LoanExtent × Ty) := do
+  let .array n elem := actual.referent |
+    let .slice t := actual | none
+    guard (formal == .view false t && (ObjectShape.scalar t).bytePlain)
+    return (.slice,t)
   guard (!actual.isLoan || !formal.isExclusiveView)
   guard (ObjectShape.scalar elem).bytePlain
   guard (formal == .view true elem || formal == .view false elem ||
     (elem == .octet && formal.isByteView))
-  return (n,elem)
+  return (.fixed n,elem)
 
-theorem Ty.arrayLoan_spec {actual formal : Ty} (ok : actual.arrayLoan? formal = some (count,elem)) :
-    actual.referent = Ty.array count elem ∧ formal.isWindow ∧ (ObjectShape.scalar elem).bytePlain := by
-  unfold Ty.arrayLoan? at ok
-  split at ok <;> try contradiction
-  simp [guard,Option.bind_eq_some] at ok
-  rename_i cardinal type eq
-  obtain ⟨_,plain,allowed,n,e⟩ := ok
-  subst count; subst elem
-  refine ⟨eq,?_,plain⟩
-  by_cases a : formal = .view true type
-  · subst formal; rfl
-  by_cases b : formal = .view false type
-  · subst formal; rfl
-  simp [Ty.isWindow,(allowed a b).2]
+theorem Ty.elementLoan_spec {actual formal : Ty} (ok : actual.elementLoan? formal = some (count,elem)) :
+    actual.referent = count.sourceType elem ∧ formal.isWindow ∧ (ObjectShape.scalar elem).bytePlain := by
+  unfold Ty.elementLoan? at ok
+  split at ok
+  · simp [guard,Option.bind_eq_some] at ok
+    rename_i cardinal type eq
+    obtain ⟨_,plain,allowed,n,e⟩ := ok
+    subst count; subst elem
+    refine ⟨eq,?_,plain⟩
+    by_cases a : formal = .view true type
+    · subst formal; rfl
+    by_cases b : formal = .view false type
+    · subst formal; rfl
+    simp [Ty.isWindow,(allowed a b).2]
+  · split at ok <;> try contradiction
+    simp [guard,Option.bind_eq_some] at ok
+    obtain ⟨⟨rfl,plain⟩,rfl,rfl⟩ := ok
+    exact ⟨rfl,rfl,plain⟩
 
-theorem Ty.arrayLoan_exclusive {actual formal : Ty} (ok : actual.arrayLoan? formal = some (count,elem))
-    (edit : formal.isExclusiveView) : actual = Ty.array count elem := by
-  have shape := (Ty.arrayLoan_spec ok).1
-  cases actual <;> try exact shape
-  simp [Ty.arrayLoan?,shape,Ty.isLoan,edit,guard,Option.bind_eq_some] at ok
+theorem Ty.elementLoan_slice {actual formal : Ty} (h : actual.elementLoan? formal = some (.slice,t)) :
+    actual = Ty.slice t := by
+  unfold Ty.elementLoan? at h
+  split at h
+  · simp [guard,Option.bind_eq_some] at h
+  · split at h <;> try contradiction
+    simp [guard,Option.bind_eq_some] at h
+    obtain ⟨_,rfl⟩ := h
+    rfl
+
+theorem Ty.elementLoan_exclusive {actual formal : Ty} (ok : actual.elementLoan? formal = some (count,elem))
+    (edit : formal.isExclusiveView) : ∃ n, count = .fixed n ∧ actual = Ty.array n elem := by
+  cases count with
+  | slice =>
+    rw [Ty.elementLoan_slice ok] at ok
+    simp [Ty.elementLoan?, Ty.referent,guard,Option.bind_eq_some] at ok
+    rw [ok.1] at edit
+    contradiction
+  | fixed n =>
+    refine ⟨n,rfl,?_⟩
+    have shape := (Ty.elementLoan_spec ok).1
+    change actual.referent = Ty.array n elem at shape
+    cases actual <;> try exact shape
+    simp [Ty.elementLoan?,shape,Ty.isLoan,edit,guard,Option.bind_eq_some] at ok
 
 end Vive.Core

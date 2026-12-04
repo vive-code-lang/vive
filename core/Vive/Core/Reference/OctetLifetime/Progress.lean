@@ -45,7 +45,7 @@ def Recovered (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (edit : Bool)
 private theorem live (here : s[i]! = some v) : liveAt s i = .ok v := by
   simp only [liveAt,←CallInventory.value_eq_join,here]
 
-theorem recovered (octets : array? q i = none) (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
+theorem recovered (octets : elements? q i = none) (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
     (on : i ∈ before) (initial : Inventory base m (locals q s before))
     (ran : runOp policy s m (.returnOctets i root edit) = .ok out) : Recovered q s m i edit out := by
   obtain ⟨v,parent,original,lent⟩ := held i on
@@ -59,30 +59,30 @@ theorem recovered (octets : array? q i = none) (same : source q i = root) (held 
 
 /-- The updated typed array is decoded from the complete region
     before retirement. Read-only loans leave the original slots alone. -/
-def RecoveredArray (q : CheckedProc) (s : Slots) (m : Memory) (i count : Nat) (elem : Ty)
+def RecoveredElements (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (count : LoanExtent) (elem : Ty)
     (edit : Bool) (out : Effect) :=
   ∃ v parent original data, Lent q s i v parent original ∧ (store m).read v.region = some data ∧
       data.size = original.size ∧ Reclaimed m out.mem v.region ∧
-      (if edit then ∃ item, readObject (.array count (.scalar elem)) data 0 = some item ∧
+      (if edit then ∃ n, count = .fixed n ∧ ∃ item, readObject (.array n (.scalar elem)) data 0 = some item ∧
         out.slots = s.set! (source q i) (some item) else out.slots = s)
 
-theorem recoveredArray (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
+theorem recoveredElements (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
     (on : i ∈ before) (initial : Inventory base m (locals q s before))
     (ran : runOp policy s m (.object (.restore root i count elem edit)) = .ok out) :
-    RecoveredArray q s m i count elem edit out := by
+    RecoveredElements q s m i count elem edit out := by
   obtain ⟨v,parent,original,lent⟩ := held i on
   obtain ⟨data,read,eq⟩ := lent.backed initial unique on
   change (store m).read v.region = some data at read
-  obtain ⟨_,closed,_,stored⟩ := ArrayLoan.restored ran
+  obtain ⟨_,closed,_,stored⟩ := ElementLoan.restored ran
   have loan : readByteView s i = .ok v := by simp [readByteView,live lent.descriptor,bind,Except.bind,pure,Except.pure]
   obtain ⟨_,retired⟩ := returned_exact initial.packed read loan (same ▸ live lent.source) closed
   refine ⟨_,_,_,_,lent,read,eq.trans lent.length.symm,retired,?_⟩
   cases edit
   · exact stored
-  · obtain ⟨w,item,at_,decoded,published⟩ := stored
+  · obtain ⟨n,fixed,w,item,at_,decoded,published⟩ := stored
     cases Except.ok.inj (at_.symm.trans loan)
     rw [show m.regions[v.region]! = data from Store.payload read] at decoded
-    exact ⟨_,decoded,by rwa [same]⟩
+    exact ⟨n,fixed,_,decoded,by rwa [same]⟩
 
 private theorem retire (held : Holds q s before) (initial : Inventory base m (locals q s before))
     (unique : before.Nodup) (same : Same q after s out.slots)
@@ -119,14 +119,14 @@ theorem primitive (width : s.size = q.decl.slots.length) (held : Holds q s befor
     exact retire held initial prior (preserve other ran) on rest lent gone
   · obtain ⟨check,other⟩ := Bool.and_eq_true_iff.mp law
     obtain ⟨kind,start⟩ := of_decide_eq_true check
-    obtain ⟨parent,at_,eq⟩ := ArrayLoan.lent ran
+    obtain ⟨parent,len,items,at_,payload,eq⟩ := ElementLoan.lent ran
     refine lend width held initial next start (preserve other ran) (FrameOccupancy.Composition.source_slot at_)
-      (by simp [Snapshot,kind]) _ rfl rfl ?_ eq
+      (by rw [Snapshot,kind]; exact ⟨len,items,payload,rfl⟩) _ rfl rfl ?_ eq
     rw [Backing.object_extent]
     simp [physical,kind,ObjectShape.layout,ByteArray.size]
   · obtain ⟨check,other⟩ := Bool.and_eq_true_iff.mp law
     obtain ⟨_,src,_,on,rest⟩ := of_decide_eq_true check
-    obtain ⟨_,_,_,_,lent,_,_,gone,_⟩ := recoveredArray src held prior on initial ran
+    obtain ⟨_,_,_,_,lent,_,_,gone,_⟩ := recoveredElements src held prior on initial ran
     exact retire held initial prior (preserve other ran) on rest lent gone
   · contradiction
 

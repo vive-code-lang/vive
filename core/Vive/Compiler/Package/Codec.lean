@@ -184,6 +184,14 @@ instance : FromJson Core.ObjectShape.Opening where
     | .error _ => return ⟨← fromJson? j, false⟩
 
 deriving instance ToJson, FromJson for Core.ObjectShape.Projection
+
+-- A count is either a number of elements or the slice's own extent.
+instance : ToJson Core.LoanExtent where
+  toJson | .fixed n => toJson n | .slice => .str "slice"
+
+instance : FromJson Core.LoanExtent where
+  fromJson? | .str "slice" => pure .slice | j => Core.LoanExtent.fixed <$> fromJson? j
+
 deriving instance ToJson, FromJson for Core.ObjectOp
 deriving instance ToJson, FromJson for Core.DestinationOp
 deriving instance ToJson, FromJson for Core.Operation

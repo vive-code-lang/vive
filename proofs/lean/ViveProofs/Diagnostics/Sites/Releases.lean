@@ -17,7 +17,8 @@ def endLine (p : Plan) (site : String) (loans : List Nat) : Line :=
   {location := site, content := "end loans" :: loans.map (p.slots[·]!.name)}
 
 def returnLine (p : Plan) (site : String) (i root : Nat) : Line :=
-  {location := site, content := [restoreName p.slots[root]!.ty,p.slots[i]!.name,p.slots[root]!.name]}
+  let op := restore i root p.slots[root]!.ty p.slots[i]!.ty
+  {location := site, content := [restoreName op,p.slots[i]!.name,p.slots[root]!.name]}
 
 def returned (p : Plan) (site : String) (i : Nat) : Option Row :=
   p.lenders[i]?.map fun root => (.step (restore i root p.slots[root]!.ty p.slots[i]!.ty) 0 0,returnLine p site i root)

@@ -13,7 +13,7 @@ inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Plac
       (flow : r.Valid g q) (closed : Sealed r g q) : Carrier g q slot path dst (some r.method)
 
 private def source? (dst : Nat) : Instr → Option (Nat × Method)
-  | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.array n t) else none
+  | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
   | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
   | _ => none
@@ -27,6 +27,18 @@ private def carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Pl
     let ok ← r.check g q
     let ends ← r.seal g q
     return ⟨some kind,.issued r rfl rfl rfl ok.down ends.down⟩
+
+/-- A slice supplies its whole visible interval for the duration of this call. -/
+def scopedLoan (g : Checked) (q : CheckedProc) (inv : Invocation) (pos slot dst : Nat)
+    (mode : Option Method) (want : Option Bounds) : Bool :=
+  match mode with
+  | some (.elements .slice t) =>
+    want.isNone && (Check.slotAt q.decl slot).ty == .slice t &&
+      (Check.slotAt q.decl dst).ty == .view false t &&
+      (g.findProc? inv.name).any fun callee =>
+        callee.decl.args[pos]?.any fun formal =>
+          callee.decl.args.all fun arg => !arg.roots.contains formal.name
+  | _ => true
 
 structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) (x : NamedInput) where
   slot : Nat
@@ -42,6 +54,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   actual : inv.Argument plan.signature x.formal pos descriptor
   route : Carrier p.graph q slot path descriptor method
   request : Requested p q inv.pc (range? e) window
+  scope : scopedLoan p.graph q inv pos slot descriptor method window
   form : accepts method window pos inv
 
 def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc)
@@ -53,8 +66,9 @@ def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q
   | .error why => throw why
   | .ok (pos,dst) =>
     let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
-    if form : Suitable inv ∧ Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then
-      return ⟨slot,path,method,pos,dst,window,nested.down,form.1,form.2.1,source,Invocation.position h,issued,req,form.2.2⟩
+    if scope : scopedLoan p.graph q inv pos slot dst method window then
+      if form : Suitable inv ∧ Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then
+        return ⟨slot,path,method,pos,dst,window,nested.down,form.1,form.2.1,source,Invocation.position h,issued,req,scope,form.2.2⟩
     throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true

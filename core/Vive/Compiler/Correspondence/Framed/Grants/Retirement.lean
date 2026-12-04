@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Borrowing
 import Vive.Compiler.Correspondence.Continuations
-import Vive.Core.Reference.ArrayLoan
+import Vive.Core.Reference.ElementLoan
 
 /-! An issued byte region must be restored after every consuming
     call on each path that returns from the enclosing procedure.
@@ -12,16 +12,16 @@ open Frame.Order (Continuation Actual Event Performs)
 
 inductive Encoding where
   | dense
-  | array (count : Nat) (element : Ty)
+  | elements (extent : LoanExtent) (element : Ty)
 
 def Method.encoding? : Method → Option Encoding
   | .dense => some .dense
-  | .array n t => some (.array n t)
+  | .elements n t => some (.elements n t)
   | .slice .. => none
 
 def Encoding.restore (dst holder : Nat) (edit : Bool) : Encoding → Op
   | .dense => .returnOctets dst holder edit
-  | .array n t => .object (.restore holder dst n t edit)
+  | .elements n t => .object (.restore holder dst n t edit)
 
 structure Release where
   slot : Nat
@@ -53,8 +53,8 @@ def check (h : Release) (g : Checked) (q : CheckedProc) : Option (PLift (h.Relea
 def Recovered (m : Encoding) (dst holder : Nat) (edit : Bool) (s : Slots) (mem : Memory) (after : Effect) : Prop :=
   match m with
   | .dense => ∃ v, returnOctets s mem dst holder edit = Except.ok (v,after.mem) ∧ after.slots = s.set! holder (some v)
-  | .array n t => (∃ v, returnOctets s mem dst holder false = Except.ok (v,after.mem)) ∧
-    (if edit then ∃ (view : ByteView) (item : Reference.Value), readByteView s dst = Except.ok view ∧
+  | .elements extent t => (∃ v, returnOctets s mem dst holder false = Except.ok (v,after.mem)) ∧
+    (if edit then ∃ n, extent = .fixed n ∧ ∃ (view : ByteView) (item : Reference.Value), readByteView s dst = Except.ok view ∧
       readObject (.array n (.scalar t)) mem.regions[view.region]! 0 = some item ∧
       after.slots = s.set! holder (some item)
      else after.slots = s)
@@ -71,8 +71,8 @@ theorem recovery {o : Op} (he : o = h.op) (ran : Performs g d policy s o e tag t
       obtain ⟨⟨v,_⟩,back,done⟩ := Result.bind_ok raw
       cases done
       exact ⟨_,_,raw,rfl,rfl,rfl,v,back,rfl⟩
-    | array n el =>
-      obtain ⟨v,ret,tag,same⟩ := ArrayLoan.restored raw
+    | elements n el =>
+      obtain ⟨v,ret,tag,same⟩ := ElementLoan.restored raw
       exact ⟨_,_,raw,tag,rfl,rfl,⟨v,ret⟩,same⟩
   | denied may => rw [he] at may; cases method <;> contradiction
   | scheduled got => cases got <;> cases method <;> cases he

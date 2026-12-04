@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Borrowing
-import Vive.Core.Reference.ArrayLoan
+import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.OctetLifetime.Issue
 
 /-! The image of the granted sequence in the Reference store. A
-    dense octet loan and an array loan publish fresh descriptors.
+    dense octet loan and a typed element loan publish fresh descriptors.
     A shared slice retains its backing and projected endpoints. -/
 namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core Reference
@@ -17,15 +17,16 @@ def elements : Reference.Value → Result Cells
   | .slice values lo hi => pure (values.toSubarray lo hi)
   | _ => throw "reference: expected elements for a slice"
 
-def encoded (raw : Reference.Value) (n : Nat) (t : Ty) :=
+def encoded (items : Reference.Value) (n : Nat) (t : Ty) :=
   let shape := ObjectShape.array n (.scalar t)
-  writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 raw.referent
+  writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
 
 inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Reference.Value → Memory → Prop where
   | dense (contents : OctetLifetime.Contents raw data) :
       Image s raw m .dense (.byteView ⟨m.regions.size,0,data.size⟩) {m with regions := m.regions.push data}
-  | array : Image s raw m (.array n t) (.byteView ⟨m.regions.size,0,n⟩) {m with regions := m.regions.push (encoded raw n t)}
-  | slice (available : elements raw = .ok cells) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
+  | elements (payload : ElementLoan.payload extent raw = .ok (n,items)) :
+      Image s raw m (.elements extent t) (.byteView ⟨m.regions.size,0,n⟩) {m with regions := m.regions.push (encoded items n t)}
+  | slice (available : Grants.elements raw = .ok cells) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
       (projected : Core.Span.project cells i.toNat n.toNat = some view) :
       Image s raw m (.slice a b) (.slice view.array view.start view.stop) m
 
@@ -52,10 +53,10 @@ private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
 theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner) = .ok out) (accept : out.ok = true) :
     ∃ raw item, liveAt s owner = .ok raw ∧ Image s raw m c item out.mem ∧ out.slots = s.set! dst (some item) := by
   cases c with
-  | array =>
-    obtain ⟨v,read,eq⟩ := ArrayLoan.lent ran
+  | elements =>
+    obtain ⟨v,n,items,read,payload,eq⟩ := ElementLoan.lent ran
     cases eq
-    exact ⟨v,_,read,.array,rfl⟩
+    exact ⟨v,_,read,.elements payload,rfl⟩
   | dense =>
     obtain ⟨⟨_,_⟩,get,done⟩ := Result.bind_ok ran
     obtain ⟨v,bs,read,src,rfl,rfl⟩ := OctetLifetime.lent get
@@ -74,7 +75,7 @@ theorem sameArg {a : Arg} (content : Frame.Lifetime.content s a = Frame.Lifetime
 theorem Image.atCall (h : Image t raw m method item next) (same : ∀ a ∈ method.coordinates, readArg s a = readArg t a) :
     Image s raw m method item next := by
   cases h with
-  | array => exact .array
+  | elements payload => exact .elements payload
   | dense h => exact .dense h
   | slice has i n bounds =>
     exact .slice has ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds

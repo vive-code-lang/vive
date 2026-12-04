@@ -91,13 +91,13 @@ private theorem cellsNoView (is : List Nat) (at_ : Nat → Nat)
     · exact scalarNoView head
     · exact ih children member
 
-private theorem arrayRetired (ran : runOp policy s m (.object (.restore root j count elem edit)) = .ok out)
+private theorem elementsRetired (ran : runOp policy s m (.object (.restore root j count elem edit)) = .ok out)
     (found : Present out.slots[i]! v) : Present s[i]! v := by
-  obtain ⟨_,_,_,update⟩ := ArrayLoan.restored ran
+  obtain ⟨_,_,_,update⟩ := ElementLoan.restored ran
   cases edit
   · rw [show out.slots = s from update] at found
     exact found
-  · obtain ⟨_,_,_,decoded,wrote⟩ := update
+  · obtain ⟨_,_,_,_,_,decoded,wrote⟩ := update
     rw [wrote] at found
     rcases found.set with ⟨_,item⟩|⟨_,prior⟩
     · rw [readObject.eq_def] at decoded
@@ -133,7 +133,7 @@ theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     exact .refl _
   · obtain ⟨issued,keeps⟩ := Bool.and_eq_true_iff.mp edge
     obtain ⟨kind,start⟩ := of_decide_eq_true issued
-    obtain ⟨_,_,eq⟩ := ArrayLoan.lent ran
+    obtain ⟨_,_,_,_,_,eq⟩ := ElementLoan.lent ran
     refine lending old start (OctetLifetime.preserve keeps ran) (congrArg Effect.slots eq) ?_ here
     rw [span,extent_scale]
     refine ⟨rfl,Nat.le_refl _,?_⟩
@@ -145,7 +145,7 @@ theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
       (retired (OctetLifetime.recovered kind src shape unique member inv ran) here)
   · obtain ⟨ending,keeps⟩ := Bool.and_eq_true_iff.mp edge
     obtain ⟨_,_,_,_,others⟩ := of_decide_eq_true ending
-    exact retiring old others (OctetLifetime.preserve keeps ran) (arrayRetired ran here)
+    exact retiring old others (OctetLifetime.preserve keeps ran) (elementsRetired ran here)
   · contradiction
   · rename_i notLend notArray notReturn notRestore _
     have stationary : OctetLifetime.staticStep op := by

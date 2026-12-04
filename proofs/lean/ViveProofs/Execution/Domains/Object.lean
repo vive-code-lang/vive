@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Domains.State
+import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.ObjectCodec.Declarations
 
 /-! The typed object reader accepts only bytes encoding valid values at every scalar leaf of the declared C layout. -/
@@ -93,15 +94,17 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     rw [show g.ty d = .array n (g.ty src) from shape]
     exact Valid.array (by simp [h.read held]) (by simp)
   case restore a v n t edit =>
-    obtain ⟨_,_,_,saved⟩ := ArrayLoan.restored run
+    obtain ⟨_,_,_,saved⟩ := ElementLoan.restored run
     cases edit
     · rw [show out.slots = s from saved]; exact h.values
-    obtain ⟨_,_,_,read,slots⟩ := saved
+    obtain ⟨len,rfl,_,_,_,read,slots⟩ := saved
     rw [slots]
     apply h.values.put
-    rw [Ty.arrayLoan_exclusive shape.1 shape.2.symm]
+    obtain ⟨_,extent,owned⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
+    cases LoanExtent.fixed.inj extent
+    rw [owned]
     apply decoded _ read
-    have good := (Ty.arrayLoan_spec shape.1).2.2
+    have good := (Ty.elementLoan_spec shape.1).2.2
     simp [ObjectShape.describes]
     rw [ObjectShape.bytePlain.eq_def] at good
     cases t <;> first | rfl | contradiction
@@ -109,7 +112,7 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     have bare : relevant g.records (g.ty d) = false := by
       first
       | rw [shape.1]; rfl
-      | have kind := (Ty.arrayLoan_spec shape).2.1
+      | have kind := (Ty.elementLoan_spec shape).2.1
         cases ty : g.ty d <;> rw [ty] at kind <;> first | rfl | contradiction
       | have kind := shape.1
         cases ty : g.ty d <;> rw [ty] at kind <;> first | rfl | contradiction

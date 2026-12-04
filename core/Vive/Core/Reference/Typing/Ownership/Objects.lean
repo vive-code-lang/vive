@@ -69,9 +69,9 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
     apply basis
     cases edit
     · rfl
-    have root := Ty.arrayLoan_exclusive types.1.1 types.1.2.symm
-    have plain := (Ty.arrayLoan_spec types.1.1).2.2
-    have clean := plain_array (n := n) (rs := g.records) plain
+    obtain ⟨len,rfl,root⟩ := Ty.elementLoan_exclusive types.1.1 types.1.2.symm
+    have plain := (Ty.elementLoan_spec types.1.1).2.2
+    have clean := plain_array (n := len) (rs := g.records) plain
     have room := row_disposable (g := g) (i := d) (st.write_bound types (by write_port)) (by rw [root]; exact clean)
     simp only [FrameOccupancy.Composition.objects,Bool.not_true,Bool.false_eq_true,↓reduceIte]
     split
@@ -80,7 +80,7 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
     exact (no ⟨room,clean⟩).elim
   case lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
     have dst : layout g.records (g.ty d) = .bytes := by
-      first | exact typed_view_layout types.1.1 | exact window_layout types.1.1 | exact window_layout (Ty.arrayLoan_spec types.1).2.1
+      first | exact typed_view_layout types.1.1 | exact window_layout types.1.1 | exact window_layout (Ty.elementLoan_spec types.1).2.1
     apply basis
     simp only [FrameOccupancy.Composition.objects]
     split

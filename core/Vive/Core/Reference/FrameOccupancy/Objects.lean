@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Typing.Objects
-import Vive.Core.Reference.ArrayLoan
+import Vive.Core.Reference.ElementLoan
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
@@ -152,7 +152,7 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
   | .object (.lend dst ..) =>
     if disposable rs a[dst]! then some {yes := a.set! dst .bytes} else none
   | .object (.restore dst _ n t edit) =>
-    let target := Fact.store (layout rs (.array n t))
+    let target := Fact.store (layout rs (n.sourceType t))
     if !edit then some {yes := a}
     else if disposable rs a[dst]! ∧ disposable rs target then some {yes := a.set! dst target}
     else none
@@ -182,12 +182,12 @@ theorem objects_sound (seen : Matches rs args a s)
     case lend dst _ _ _ =>
       split at check <;> cases check
       rename_i clean
-      obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
+      obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
       exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => region_update rfl fun key =>
         key.replace (by simp [omitted key (seen.slot dst) clean])⟩
     case restore dst i n t edit =>
-      obtain ⟨_,closed,pass,result⟩ := ArrayLoan.restored raw
-      have regions := (ArrayLoan.readonly closed).2
+      obtain ⟨_,closed,pass,result⟩ := ElementLoan.restored raw
+      have regions := (ElementLoan.readonly closed).2
       cases edit
       · cases check
         change out.slots = s at result
@@ -196,7 +196,7 @@ theorem objects_sound (seen : Matches rs args a s)
       simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at check
       split at check <;> cases check
       rename_i clean
-      obtain ⟨_,_,_,read,slots⟩ := result
+      obtain ⟨len,rfl,_,_,_,read,slots⟩ := result
       have item := Fact.stored (args := args) (readArray_typed (rs := rs) read)
       refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst item,fun _ => region_update regions ?_⟩
       intro key

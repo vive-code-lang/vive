@@ -159,6 +159,12 @@ For a read-only call, pass the field directly. In the
 byte view from a shared record. The provider receives each field's address
 and element count. A generic Vive reader uses the same storage.
 
+A whole `slice<T>` can supply a shared `view<T>` input when `T` is a
+scalar that admits every bit pattern. To lend a subrange, open it with
+`slice.open` first, as in [`read_pair`](../core/tests/integration/object_views/access.vive).
+Native calls reuse the backing storage. The loan ends on success or
+refusal and cannot grant write access or back a returned view.
+
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.

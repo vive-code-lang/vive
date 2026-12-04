@@ -123,8 +123,8 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
     exact Watch.update was _ (fun _ _ hit => (different hit.1).elim) (fun _ => different) j v live
   · rename_i dst src count elem _ _ ins
     cases ins
-    obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
-    let x : ByteView := ⟨m.regions.size,0,count⟩
+    obtain ⟨_,len,_,_,_,rfl⟩ := ElementLoan.lent raw
+    let x : ByteView := ⟨m.regions.size,0,len⟩
     have fresh : x.region = m.regions.size := rfl
     have different : x.region ≠ k.view.region := by have := valid.1; omega
     change (s.set! dst (some (.byteView x)))[j]! = _ at live

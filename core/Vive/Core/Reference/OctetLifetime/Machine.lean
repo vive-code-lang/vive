@@ -76,15 +76,15 @@ theorem Session.retiring (here : Session p post base f ks m) (site : f.proc.code
   obtain ⟨_,local_⟩ := state.local inv
   exact recovered kind source state.1.bindings (active_nodup ..) member local_ ran
 
-theorem Session.retiringArray (here : Session p post base f ks m)
+theorem Session.retiringElements (here : Session p post base f ks m)
     (site : f.proc.code[f.pc]? = some (.step (.object (.restore src i count elem edit)) y n))
     (ran : runOp policy f.slots m (.object (.restore src i count elem edit)) = .ok out) :
-    array? f.proc i = some (count,elem) ∧ RecoveredArray f.proc f.slots m i count elem edit out := by
+    elements? f.proc i = some (count,elem) ∧ RecoveredElements f.proc f.slots m i count elem edit out := by
   obtain ⟨_,state,inv⟩ := here
   have law := (Bool.and_eq_true_iff.mp (state.1.body.edge site out.ok)).1
   obtain ⟨kind,source,_,member,_⟩ := of_decide_eq_true law
   obtain ⟨_,local_⟩ := state.local inv
-  exact ⟨kind,recoveredArray source state.1.bindings (active_nodup ..) member local_ ran⟩
+  exact ⟨kind,recoveredElements source state.1.bindings (active_nodup ..) member local_ ran⟩
 
 theorem Session.live (here : Session p post base f ks m) (member : i ∈ active f.proc f.pc) :
     ∃ view parent original, Lent f.proc f.slots i view parent original ∧ Backed m (physical f.proc i view) := by

@@ -169,8 +169,8 @@ def Destination (g : Env) : DestinationOp Nat Arg → Prop
 instance : Decidable (Destination g op) := by unfold Destination; split <;> infer_instance
 
 def Object (g : Env) : ObjectOp Nat Arg → Prop
-  | .lend v a n t => (g.ty a).arrayLoan? (g.ty v) = some (n,t)
-  | .restore a v n t edit => (g.ty a).arrayLoan? (g.ty v) = some (n,t) ∧ edit = (g.ty v).isExclusiveView
+  | .lend v a n t => (g.ty a).elementLoan? (g.ty v) = some (n,t)
+  | .restore a v n t edit => (g.ty a).elementLoan? (g.ty v) = some (n,t) ∧ edit = (g.ty v).isExclusiveView
   | .fill d a n => g.ty d = .array n (g.ty a)
   | .view d a _ _ opening => (g.ty d).isTypedView ∧ (g.ty a).isWindow ∧
       ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧

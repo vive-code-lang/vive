@@ -7,8 +7,10 @@ import Vive.Core.Reference.ObjectCodec.Plain
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
 def ObjectOperands (row : Facts) : ObjectOp Nat Arg → Prop
-  | .restore root view _ elem _ => returnsLoan row view root false ∧ (ObjectShape.scalar elem).bytePlain
-  | .lend _ src .. | .fill _ src _ => row[src]!.present = some true
+  | .restore root view extent elem edit =>
+    returnsLoan row view root false ∧ (ObjectShape.scalar elem).bytePlain ∧ (extent = .slice → edit = false)
+  | .lend _ src extent elem => row[src]!.present = some true ∧ (extent = .slice → row[src]!.fits (.slice elem))
+  | .fill _ src _ => row[src]!.present = some true
   | .view _ src off count _ => row[src]!.fits .bytes ∧ WordOperand row off ∧ WordOperand row count
   | .read _ src index _ | .project _ src index _ => row[src]!.fits .bytes ∧ WordOperand row index
   | .write dst index src _ => row[dst]!.fits .bytes ∧ WordOperand row index ∧ row[src]!.present = some true
@@ -21,13 +23,27 @@ theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperan
   cases op with
   | restore root view n elem edit =>
     obtain ⟨⟨value,after⟩,closed⟩ := seen.closeLoan (m := mem) ok.1
-    obtain ⟨v,read⟩ := seen.byteView ok.1.1
-    obtain ⟨item,decoded⟩ := Option.isSome_iff_exists.mp
-      (ObjectCodec.array_decodes (n := n) (data := mem.regions[v.region]!) (off := 0) ok.2)
-    cases edit <;> simp [runOp,objectOp,returnArray,closed,read,decoded,bind,Except.bind,pure,Except.pure]
-  | lend | fill =>
+    cases edit
+    · simp [runOp,objectOp,returnElements,closed,bind,Except.bind,pure,Except.pure]
+    cases n with
+    | slice => exact Bool.noConfusion (ok.2.2 rfl)
+    | fixed len =>
+      obtain ⟨v,read⟩ := seen.byteView ok.1.1
+      obtain ⟨item,decoded⟩ := Option.isSome_iff_exists.mp
+        (ObjectCodec.array_decodes (n := len) (data := mem.regions[v.region]!) (off := 0) ok.2.1)
+      simp [runOp,objectOp,returnElements,closed,read,decoded,bind,Except.bind,pure,Except.pure]
+  | lend dst src extent elem =>
+    cases extent with
+    | fixed _ =>
+      obtain ⟨_,value⟩ := seen.live ok.1
+      simp [runOp,objectOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+    | slice =>
+      obtain ⟨_,value,shape⟩ := seen.operand (ok.2 rfl)
+      cases shape
+      simp [runOp,objectOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+  | fill =>
     obtain ⟨_,value⟩ := seen.live ok
-    simp [runOp,objectOp,lendArray,value,bind,Except.bind,pure,Except.pure]
+    simp [runOp,objectOp,value,bind,Except.bind,pure,Except.pure]
   | view =>
     obtain ⟨_,view⟩ := seen.byteView ok.1
     obtain ⟨_,start⟩ := seen.word ok.2.1

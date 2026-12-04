@@ -73,20 +73,22 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     Realizes g (result g f (.object op) true) out.slots := by
   cases op <;> reduce_writes
   case lend i src n elem =>
-    obtain ⟨_,_,rfl⟩ := ArrayLoan.lent ran
+    obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent ran
     apply st.write (writeState_occupied _ _ _)
-    rw [window_layout (Ty.arrayLoan_spec shape).2.1]
+    rw [window_layout (Ty.elementLoan_spec shape).2.1]
     exact .bytes (fresh i src rfl)
   case restore src i n elem edit =>
-    obtain ⟨_,_,_,saved⟩ := ArrayLoan.restored ran
+    obtain ⟨_,_,_,saved⟩ := ElementLoan.restored ran
     cases edit
     · rw [show out.slots = s from saved]; exact st
-    obtain ⟨_,_,_,read,slots⟩ := saved
+    obtain ⟨len,rfl,_,_,_,read,slots⟩ := saved
     rw [slots]
     have held : Holds f src true := (reads.2.1 (.write,src) List.mem_cons_self).1
     apply st.describes.realizes (args := #[])
     apply st.facts.update (live_fact held)
-    rw [Ty.arrayLoan_exclusive shape.1 shape.2.symm]
+    obtain ⟨_,eq,root⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
+    cases LoanExtent.fixed.inj eq
+    rw [root]
     exact FrameOccupancy.Composition.readArray_typed read
   case fill d src n =>
     obtain ⟨v, held, done⟩ := Result.bind_ok ran

@@ -61,7 +61,7 @@ private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text
     · exact Reference.Backing.lent_kept ran valid
     · apply Reference.Backing.restored_kept ran _ valid
       intro _ read
-      exact apart (window_layout (Ty.arrayLoan_spec shape.1).2.1) read
+      exact apart (window_layout (Ty.elementLoan_spec shape.1).2.1) read
     all_goals
       rw [Interleaving.Objects.observed ran rfl rfl (fun _ _ _ _ eq => write ⟨_, _, _, _, eq⟩)]
       exact ⟨valid, rfl⟩

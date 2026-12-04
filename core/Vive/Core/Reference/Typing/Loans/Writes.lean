@@ -21,7 +21,7 @@ private theorem missing {ids : List Nat} (ok : ∀ j ∈ ids, j ≠ i) : i ∉ i
 private theorem immutable (ran : runOp policy s m (.returnOctets v src false) = .ok out) : out.slots = s := by
   obtain ⟨⟨value,_⟩,read,done⟩ := Result.bind_ok ran
   cases done
-  exact (ArrayLoan.readonly read).1
+  exact (ElementLoan.readonly read).1
 
 theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok out) :
     out.slots[i]? = s[i]? := by
@@ -31,7 +31,7 @@ theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok
   case' caseOf _ _ _ borrow => cases borrow
   case' object.restore _ _ _ _ edit =>
     cases edit
-    · obtain ⟨_,_,_,same⟩ := ArrayLoan.restored ran
+    · obtain ⟨_,_,_,same⟩ := ElementLoan.restored ran
       rw [show out.slots = s from same]
   case' returnOctets _ _ edit =>
     cases edit <;> try rw [immutable ran]

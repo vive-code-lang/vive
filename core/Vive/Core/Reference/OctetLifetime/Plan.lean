@@ -17,12 +17,12 @@ def source (q : CheckedProc) (i : Nat) := (q.code.toList.findSome? fun
   | .step (.lendOctets dst src) .. | .step (.object (.lend dst src ..)) .. => if i = dst then some src else none
   | _ => none).getD i
 
-def array? (q : CheckedProc) (i : Nat) :=
-  q.decl.slots[source q i]!.ty.arrayLoan? q.decl.slots[i]!.ty
+def elements? (q : CheckedProc) (i : Nat) :=
+  q.decl.slots[source q i]!.ty.elementLoan? q.decl.slots[i]!.ty
 
 /-- Count a temporary in bytes even when its descriptor counts elements. -/
 def physical (q : CheckedProc) (i : Nat) (v : ByteView) : ByteView :=
-  {v with length := (array? q i).elim v.length (fun a => v.length * (ObjectShape.scalar a.2).layout.size)}
+  {v with length := (elements? q i).elim v.length (fun a => v.length * (ObjectShape.scalar a.2).layout.size)}
 
 /-- A lease is outstanding before a reachable return and after its
     issuance. The plan checks the proposed set on every edge. -/
@@ -67,12 +67,12 @@ instance (q b a i root edit) : Decidable (retiring q b a i root edit) := by unfo
 def transfer (p : Checked) (q : CheckedProc) (before after : List Nat) (op : Op) (y n : Nat) : Bool :=
   let site : Instr := .step op y n
   match op with
-  | .lendOctets i root => decide (array? q i = none ∧ entering q before after i root) && stable p q before site
-  | .returnOctets i root edit => decide (array? q i = none ∧ retiring q before after i root edit) && stable p q after site
+  | .lendOctets i root => decide (elements? q i = none ∧ entering q before after i root) && stable p q before site
+  | .returnOctets i root edit => decide (elements? q i = none ∧ retiring q before after i root edit) && stable p q after site
   | .object (.lend i root count elem) =>
-    decide (array? q i = some (count,elem) ∧ entering q before after i root) && stable p q before site
+    decide (elements? q i = some (count,elem) ∧ entering q before after i root) && stable p q before site
   | .object (.restore root i count elem edit) =>
-    decide (array? q i = some (count,elem) ∧ retiring q before after i root edit) && stable p q after site
+    decide (elements? q i = some (count,elem) ∧ retiring q before after i root edit) && stable p q after site
   | _ => before == after && stable p q before site
 
 def arm (p : Checked) (q : CheckedProc) (live : List Nat) (c : Parallel.Arm) :=

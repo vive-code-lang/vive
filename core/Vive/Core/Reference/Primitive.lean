@@ -445,18 +445,28 @@ def Value.referent : Value → Value
   | .reference v => v
   | v => v
 
-/-- The native descriptor points into the array. Reference keeps the same
-    contents in a temporary region, with the extent measured in elements. -/
-def lendArray (slots : Slots) (mem : Memory) (root count : Nat) (elem : Ty) : Result (ByteView × Memory) := do
+/-- The payload of a shared slice excludes the rest of its backing array. -/
+def ElementLoan.payload : LoanExtent → Value → Result (Nat × Value)
+  | .fixed n, value => pure (n,value.referent)
+  | .slice, .slice xs first stop =>
+    let cells := xs.extract first stop
+    pure (cells.size,.record cells.toList)
+  | .slice, _ => throw "reference: expected a slice"
+
+/-- Native borrows initialized elements directly. Reference represents
+    their bytes in a fresh region with a descriptor measured in elements. -/
+def lendElements (slots : Slots) (mem : Memory) (root : Nat) (extent : LoanExtent) (elem : Ty) : Result (ByteView × Memory) := do
   let value ← liveAt slots root
+  let (count,items) ← ElementLoan.payload extent value
   let shape := ObjectShape.array count (.scalar elem)
-  let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value.referent
+  let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
   return (⟨mem.regions.size, 0, count⟩, {mem with regions := mem.regions.push data})
 
-def returnArray (slots : Slots) (mem : Memory) (loan root count : Nat) (elem : Ty) (edit : Bool) :
+def returnElements (slots : Slots) (mem : Memory) (loan root : Nat) (extent : LoanExtent) (elem : Ty) (edit : Bool) :
     Result (Value × Memory) := do
   let (value,after) ← returnOctets slots mem loan root false
   if !edit then return (value,after)
+  let .fixed count := extent | throw "reference: cannot edit a shared slice"
   let view ← readByteView slots loan
   let some updated := readObject (.array count (.scalar elem)) mem.regions[view.region]! 0
     | throw "reference: invalid array loan contents"
@@ -467,10 +477,10 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
   let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
   match op with
   | .lend view root count elem =>
-    let (v,updated) ← lendArray slots mem root count elem
+    let (v,updated) ← lendElements slots mem root count elem
     return ⟨true,slots.set! view (some (.byteView v)),updated⟩
   | .restore root view count elem edit =>
-    let (v,updated) ← returnArray slots mem view root count elem edit
+    let (v,updated) ← returnElements slots mem view root count elem edit
     return ⟨true,slots.set! root (some v),updated⟩
   | .fill dst src count =>
     return publish dst (.record (List.replicate count (← liveAt slots src)))

@@ -2334,6 +2334,13 @@ the parent in the same call, first take a snapshot with
 `saved = rows[i].samples` and lend `saved`.
 [Examples](../../core/tests/integration/object_providers/provider.vive)
 
+A reader that takes `view<T>` can also accept a whole `slice<T>` when
+the scalar `T` admits every bit pattern. The call infers `T` from the
+slice and lends its current range. Open a narrower slice first if
+needed. The temporary view cannot supply `mutview<T>` or anchor a
+result on either exit.
+[Read a slice through a generic view](../../core/tests/integration/object_views/access.vive)
+
 A synchronous call can borrow `array<T,N>` as a `slice<T>` or, for scalars
 that admit all bit patterns, as a `view<T>` or `mutview<T>`. An array
 reference or a field of a shared record can supply a read-only parameter.

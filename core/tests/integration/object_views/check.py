@@ -82,8 +82,13 @@ fn borrow<R>(data:bytes) -> rows:view<R>@data
 fn count<T>(rows:view<T>) -> n:word = rows.len
 fn run(data:bytes) -> n:word = count(borrow(data)?)?
 """
+    slice_loan = """fn count(data:view<word>) -> n:word = data.len
+fn caller(data:slice<word>) -> n:word = count(data)?
+"""
     probe = root / 'loans.vive'
     for text, accepted in ((fields, True), (escape, True), (window, True),
+                           (slice_loan.replace('view<', 'mutview<'), False),
+                           (slice_loan.replace('<word>', '<bool>'), False),
                            (ambiguous, False), (ambiguous.replace("count(borrow", "count<T>(borrow"), True),
                            (window.replace('edit data[', 'data['), False),
                            (window.replace('0,1', '0..1'), False),
@@ -99,7 +104,7 @@ fn run(data:bytes) -> n:word = count(borrow(data)?)?
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
+        names = ('replace', 'increment', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span', 'packet_edit', 'adjacent')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
@@ -110,6 +115,13 @@ def main():
         dll = c.CDLL(str(library))
         inline_arrays(dll, root)
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
+        read = dll.vive_read_pair
+        read.argtypes, read.restype = [word, c.POINTER(word)], c.c_bool
+        for i, expected in ((1, 31), (2, 17)):
+            out = word()
+            assert read(i, c.byref(out)) and out.value == expected
+            ref = subprocess.check_output([VIVE, 'run', SOURCE, 'read_pair', str(i)])
+            assert json.loads(ref) == {'status': 'ok', 'result': expected}
         sort = byte_probe(dll, 'order_rows', word, word)
         records = [(2**32 - 1, 0, 7)] + [(1, n, n) for n in reversed(range(13))]
         def encoded(rows):

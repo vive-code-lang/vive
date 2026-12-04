@@ -60,11 +60,11 @@ theorem Same.locals (h : Same q live s t) : locals q t live = OctetLifetime.loca
   locals_eq h.slot
 
 def Snapshot (q : CheckedProc) (i : Nat) (parent : Value) (original : ByteArray) : Prop :=
-  match array? q i with
+  match elements? q i with
     | none => Contents parent original
-    | some (n,t) =>
+    | some (extent,t) => ∃ n items, ElementLoan.payload extent parent = .ok (n,items) ∧
       let shape := ObjectShape.array n (.scalar t)
-      original = writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 parent.referent
+      original = writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
 
 /-- The full pre-edit snapshot is associated with the buffer or
     subarray still held in its original slot. The region itself can
@@ -101,7 +101,7 @@ theorem Backed.valid (backed : Backed m v) (origin : v.start = 0) : Interleaving
 
 theorem physical_ge : v.length ≤ (physical q i v).length := by
   unfold physical
-  cases array? q i with
+  cases elements? q i with
   | none => exact Nat.le_refl _
   | some a =>
     have pos := (ObjectCodec.geometry (shape := .scalar a.2) (by simp [ObjectCodec.aligned])).1

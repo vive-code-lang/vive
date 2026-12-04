@@ -21,6 +21,16 @@ fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
 private fn item_at<T>(data:view<T>, index:word) -> result:T
   view.read result data index ?
 
+fn read_pair(i:word) -> result:word
+  let values:array<word,3>, pair:slice<word>
+  array.fill values i
+  values[1] = 17
+  values[2] = 31
+  slice.open pair values 1 2 ?
+  if try invoke item_at(pair, i, result)
+    return
+  result = item_at(pair, 0)?
+
 fn increment(data:mutview<i32>, index:word) -> result:i32
   previous = item_at(data, index)?
   value := previous + 1
