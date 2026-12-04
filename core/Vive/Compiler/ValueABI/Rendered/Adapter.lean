@@ -26,14 +26,20 @@ structure Image (text symbol : String) (byValue : Bool) (n k : Nat) (tests : Lis
   parsed : Parser.Tuple.parse text = some adapter
   shape : Shape adapter symbol byValue n k tests
 
+def checkShape (a : TupleAdapter) (symbol : String) (byValue : Bool) (n k : Nat) (tests : List Expr) :
+    Option (PLift (Shape a symbol byValue n k tests)) :=
+  if h : a.name = symbol ∧ a.byValue = byValue ∧ a.inputs.map Variable.ty = List.replicate n .u64 ∧
+      a.count = k ∧ a.checks = tests ∧ a.ranges = required a then
+    some ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1,h.2.2.2.2.2⟩⟩
+  else none
+
 def inspect (text symbol : String) (byValue : Bool) (n k : Nat) (tests : List Expr := []) :
     Except String (Image text symbol byValue n k tests) :=
   match found : Parser.Tuple.parse text with
   | none => .error s!"{symbol}: expected a complete word tuple adapter"
   | some a =>
-    if h : a.name = symbol ∧ a.byValue = byValue ∧ a.inputs.map Variable.ty = List.replicate n .u64 ∧
-        a.count = k ∧ a.checks = tests ∧ a.ranges = required a then
-      .ok ⟨a,found,h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1,h.2.2.2.2.2⟩
-    else .error s!"{symbol}: inconsistent C parameters, tests or results"
+    match checkShape a symbol byValue n k tests with
+    | some h => .ok ⟨a,found,h.down⟩
+    | none => .error s!"{symbol}: inconsistent C parameters, tests or results"
 
 end Vive.Compiler.ValueABI.Rendered
