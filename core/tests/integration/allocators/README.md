@@ -12,18 +12,24 @@ The line-oriented Core declaration is `record Cell<T> align 64 allocator c pool_
 
 ## Align a fresh payload
 
-When compiling generated C, use `-DVIVE_PAYLOAD_ALIGNMENT=64` to
-request 64-byte alignment for fresh buffers and word owners whose
-contents will be written in full. Choose a power of two supported by
-the host allocator. For sizes divisible by that power of two, the
-ordinary C allocator uses `aligned_alloc` if it needs extra alignment.
-Other sizes use the ordinary allocation path with no rounding.
+When compiling the C unit that allocates the buffer, use
+`-DVIVE_PAYLOAD_ALIGNMENT=64` to request 64-byte alignment. This
+applies to fresh buffers, including `buffer.repeat data count zero ?`
+and [byte buffer copies](../../../std/owned-vector.md#copy-bytes-into-a-fresh-buffer).
+It also applies to fresh word owners, including zero-filled ones.
 
-This preference applies to the C unit making the allocation, including
-a [byte buffer copy](../../../std/owned-vector.md#copy-bytes-into-a-fresh-buffer).
-It leaves zeroed allocations, custom allocators and object layout alone.
+Choose a power of two supported by the host. For a nonempty payload
+whose byte count is a multiple of that alignment, the default allocator
+uses `aligned_alloc` if it needs extra alignment. A zero-filled
+allocation on this path touches every byte up front. That can cost
+more than `calloc` for large, sparsely accessed buffers. Allocation
+failure takes the ordinary refusal path. Other sizes use ordinary
+allocation with no rounding. Custom allocators and object layouts
+are unchanged.
+
 Growth or shrinkage can move the payload and lose the extra alignment.
-Use `align` on a record when alignment must survive a resize.
+A refused resize leaves the original allocation intact. Use `align` on
+a record when alignment must survive a resize.
 
 ## See what survives a refused resize
 

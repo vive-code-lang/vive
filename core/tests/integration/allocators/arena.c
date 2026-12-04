@@ -37,6 +37,16 @@ int main(void) {
     assert(vv_buffer_reserve(&bytes, 129, 1) && ((uint8_t *)bytes.data)[0] == 42);
     vv_buffer_free(&bytes);
 
+    assert(vv_buffer_zeroed(&bytes, 128, 1));
+    assert(bytes.len == 128 && (uintptr_t)bytes.data % 64 == 0);
+    for (size_t i = 0; i < bytes.len; ++i) assert(((uint8_t *)bytes.data)[i] == 0);
+    vv_buffer_free(&bytes);
+
+    vv_owner words;
+    assert(vv_owner_new(&words, 16));
+    assert((uintptr_t)words.data % 64 == 0 && words.data[15] == 0);
+    vv_owner_drop(&words);
+
     uint64_t n = 99;
     assert(!vive_hidden(1, &n) && n == 99);
     assert(vive_plain(1, &n) && n == 1);

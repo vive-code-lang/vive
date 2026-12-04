@@ -262,24 +262,29 @@ static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
 #ifndef __cplusplus
 #include "allocation.h"
 
-/* Optional alignment for whole blocks of fresh, uninitialized storage.
+/* Optional alignment for whole blocks of fresh storage.
    Existing allocations retain ordinary realloc semantics. */
 #if defined(VIVE_PAYLOAD_ALIGNMENT) && !defined(VV_MALLOC) && !defined(VV_CALLOC) && \
     !defined(VV_REALLOC) && !defined(VV_FREE) && !defined(VV_OVERWRITE_ALLOC)
 _Static_assert(VIVE_PAYLOAD_ALIGNMENT > 0 && VIVE_PAYLOAD_ALIGNMENT <= SIZE_MAX &&
                (VIVE_PAYLOAD_ALIGNMENT & (VIVE_PAYLOAD_ALIGNMENT - 1)) == 0,
                "VIVE_PAYLOAD_ALIGNMENT must be a positive power of two");
-static inline void *vv_payload_alloc(size_t bytes) {
+static inline void *vv_fresh_payload(size_t bytes, bool zero) {
     const size_t alignment = VIVE_PAYLOAD_ALIGNMENT;
-    if (alignment > alignof(max_align_t) && bytes % alignment == 0)
-        return aligned_alloc(alignment, bytes);
-    return malloc(bytes);
+    if (alignment <= alignof(max_align_t) || bytes % alignment != 0)
+        return zero ? calloc(1, bytes) : malloc(bytes);
+    void *data = aligned_alloc(alignment, bytes);
+    if (zero && data) memset(data, 0, bytes);
+    return data;
 }
+#define vv_payload_alloc(bytes) vv_fresh_payload((bytes), false)
+#define vv_payload_calloc(n, s) vv_fresh_payload((n) * (s), true)
 static inline void *vv_payload_reserve(void *data, size_t bytes) {
     return data ? realloc(data, bytes) : vv_payload_alloc(bytes);
 }
 #else
 #define vv_payload_alloc VV_MALLOC
+#define vv_payload_calloc VV_CALLOC
 #define vv_payload_reserve VV_REALLOC
 #endif
 
@@ -625,7 +630,7 @@ static inline bool vv_owner_allocate(vv_owner *out, uint64_t words, bool overwri
     if (words > SIZE_MAX / sizeof(uint64_t)) return false;
     uint64_t *data = words ? (uint64_t *)vv_allocation_result(
         overwritten ? VV_OVERWRITE_ALLOC((size_t)words, sizeof(*data))
-                    : VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
+                    : vv_payload_calloc((size_t)words, sizeof(*data))) : NULL;
     if (words && !data) return false;
     *out = (vv_owner){.data = data, .len = (size_t)words};
     return true;
@@ -709,7 +714,7 @@ static inline bool vv_buffer_zeroed(vv_buffer *out, uint64_t count, size_t strid
         data = vv_allocation_result(VV_REALLOC(NULL, n * stride));
         if (data) memset(data, 0, n * stride);
 #else
-        data = vv_allocation_result(VV_CALLOC(n, stride));
+        data = vv_allocation_result(vv_payload_calloc(n, stride));
 #endif
         if (!data) return false;
     }
