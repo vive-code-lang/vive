@@ -11,17 +11,17 @@ namespace ViveProofs.CoreSyntax.Call.Forwarding
 open Vive.Source (statement)
 open Vive.Core (Proc Line Result ByteFields)
 open Vive.Frontend.Body (Reader)
-open Physical.Bytes (CallInputs)
+open Physical.Bytes (InputsAt)
 
 def atLine (r : Reader) :=
   if r.sourceLabels.isEmpty && r.proc.body.isEmpty then {r.proc with locals := r.locals.toList} else r.proc
 
-def Expanded (fields : List ByteFields) (proc : Proc) (target : String) (args terms : List String) :=
-  if fields.isEmpty then args = terms
-  else CallInputs fields (Vive.Core.FieldProjection.recordReceiver proc) (target::args) (target::terms)
+def Expanded (fields : List ByteFields) (proc : Proc) (input : Vive.Source.Instruction) (target : String) (args terms : List String) :=
+  if fields.isEmpty then input.before args = terms
+  else InputsAt fields (Vive.Core.FieldProjection.recordReceiver proc) input target args terms
 
 def Bound (fields : List ByteFields) (proc : Proc) (row : Line) (op target : String) (args : List String) (body : Array Line) :=
-  ∃ terms, Expanded fields proc target args terms ∧ Installed proc row op target terms body
+  ∃ terms, Expanded fields proc row.content target args terms ∧ Installed proc row op target terms body
 
 theorem Installed.location (ok : Installed proc source op target terms body) (h : source.location = (raw : Line).location) :
     Installed proc raw op target terms body := by
@@ -37,12 +37,12 @@ private theorem lifted (ws : (statement (row : Line).words).2 = op :: target :: 
   have take_ := Linked.problem_iff.mp read
   split at take_
   · rename_i yes
-    exact ⟨args,by simp [Expanded,yes],line ws perm take_⟩
+    exact ⟨row.content.before args,by simp [Expanded,yes],line ws perm take_⟩
   · rename_i no
-    obtain ⟨_,new_,ok⟩ := Result.bind_ok take_
+    obtain ⟨adjusted,new_,ok⟩ := Result.bind_ok take_
     have mode : Direct op := .inr ((Text.startsWith_iff ..).mp perm)
     obtain ⟨us,words,req,loc⟩ := Physical.Bytes.call_line mode ws new_
-    exact ⟨us,by simpa [Expanded,no],(line req perm ok).location loc⟩
+    exact ⟨adjusted.content.before us,by simpa [Expanded,no],(line req perm ok).location loc⟩
 
 theorem step (ws : (statement (row : Line).words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
     (ok : Vive.Frontend.Body.step resolve records fields r row = .ok out) :
@@ -64,7 +64,7 @@ theorem step (ws : (statement (row : Line).words).2 = op :: target :: args) (per
     exact lifted ws perm append_
 
 def Received (fields : List ByteFields) (proc : Proc) (source : Line) (op target : String) (args : List String) (out : Line) :=
-  ∃ terms, Expanded fields proc target args terms ∧ Attached proc source op target terms out
+  ∃ terms, Expanded fields proc source.content target args terms ∧ Attached proc source op target terms out
 
 theorem Bound.received (h : Bound fields proc source op target args body) :
     ∃ out, Placement proc.body.size body out ∧ Received fields proc source op target args out := by

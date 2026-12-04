@@ -10,21 +10,10 @@ open Vive.Core
 open Vive.Core.Check.Dispatch (expand)
 open Vive.Source.Dispatch (Transfer)
 
-def operands (args : List String) := if Call.places args = ["-"] then [] else Call.places args
+abbrev operands := Call.explicitSlots
 
 theorem explicit (args yes no miss) :
-    (Transfer.call args yes no miss).binding = ⟨some (operands args),Call.grants args⟩ := by
-  apply Call.parse_iff.mpr
-  refine ⟨true,args,.explicit,?_,rfl⟩
-  unfold operands
-  split
-  · rename_i dash
-    rw [dash]
-    exact .dash
-  · rename_i notDash
-    cases e : Call.places args with
-    | nil => exact .empty
-    | cons x xs => exact .listed (List.cons_ne_nil x xs) (e ▸ notDash)
+    (Transfer.call args yes no miss).binding = ⟨some (operands args),Call.grants args⟩ := Call.explicit args
 
 theorem binding_iff :
     (Transfer.call args yes no miss).binding.bind name locals arity = .ok xs ↔
@@ -35,7 +24,7 @@ theorem binding_iff :
 theorem grants_only (only : Call.places args = []) :
     (Transfer.call args yes no miss).binding.bind name locals arity = .ok xs ↔ xs = [] ∧ arity = 0 := by
   rw [binding_iff]
-  simp [operands,only]
+  simp [operands,Call.explicitSlots,only]
   constructor
   · rintro ⟨rfl,rfl⟩; exact ⟨rfl,rfl⟩
   · rintro ⟨rfl,rfl⟩; exact ⟨rfl,rfl⟩

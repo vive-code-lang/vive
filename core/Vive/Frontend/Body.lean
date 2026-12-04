@@ -42,10 +42,11 @@ def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target :
 def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
   | "call" :: target :: args =>
-    let before := args.takeWhile fun w => w != "->" && w != "else" && w != "?"
+    let before := ln.content.before args
     let binding := Vive.Source.Call.parse before
     let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants} target
-    Syntax.appendCall p line target args
+    if let .supplied c := ln.content then Syntax.appendSupplied p line c
+    else Syntax.appendCall p line target args
   | "split.call" :: target :: _ | "ranges.call" :: target :: _ | "edit.call" :: target :: _ =>
     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
   | _ => return { p with body := p.body.push ln }
@@ -86,7 +87,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   | "return" :: result :: arm :: fields =>
     return {p with body := (p.body.push {ln with content := ["inject",result,arm] ++ fields}).push {ln with content := ["return","ok"]}}
   | "call.isolated" :: name :: rest =>
-    appendInstruction resolve p {ln with content := "call" :: name :: rest, isolatedCall := true}
+    appendInstruction resolve p {ln with content := ln.content.asCall name rest [], isolatedCall := true}
   | "parallel" :: rest => appendParallel resolve p ln rest
   | "fork" :: left :: right :: "with" :: rest => do
     let (actuals, exits) ← Vive.Source.splitClause "->" rest
@@ -100,7 +101,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   | "tail" :: name :: args => do
     let yes := s!"tail success {p.body.size}"
     let no := s!"tail refusal {p.body.size}"
-    let q ← appendInstruction resolve p {ln with content := ["call", name] ++ args ++ ["->",yes,no], tailCall := true}
+    let q ← appendInstruction resolve p {ln with content := ln.content.asCall name args ["->",yes,no], tailCall := true}
     return {q with labels := (no,q.body.size+1) :: (yes,q.body.size) :: q.labels
                    body := q.body ++ #[{ln with content := ["return","ok"]},{ln with content := ["return","err"]}]}
   | "tabulate" :: config =>
@@ -114,8 +115,8 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   | first :: rest =>
     if first.startsWith "call.permit[" then
       let name :: args := rest | throw "restricted call requires a named target"
-      let limit ← Syntax.callLimit p first args
-      return ← appendInstruction resolve p {ln with content := "call" :: name :: args, effectLimit := some limit}
+      let limit ← Syntax.limitFor p first (ln.content.before args)
+      return ← appendInstruction resolve p {ln with content := ln.content.asCall name args [], effectLimit := some limit}
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
     return ← appendInstruction resolve p ln
   | [] => return p
@@ -132,7 +133,7 @@ def appendLine (resolve : Resolve) (records : List Record) (p : Proc)
   if present then throw s!"duplicate label '{label}' in {p.name}"
   let p := {p with labels := (label,p.body.size) :: p.labels}
   if words.isEmpty then return (p,sourceLabels)
-  return (← appendStatement resolve records p {ln with content := .text words},sourceLabels)
+  return (← appendStatement resolve records p {ln with content := ln.content.unmarked words},sourceLabels)
 
 private def listOrDash : List String → Result (List String)
   | ["-"] => .ok []

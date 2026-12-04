@@ -30,6 +30,7 @@ import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.StorageOp
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
+import ViveProofs.CoreSyntax.Call.GroupTransfer
 import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
@@ -345,6 +346,11 @@ preserves the exact operand index of a record field, `direct_clash` rejects
 its collision with a layout name, and `call_line` recovers these operations
 in the presence of source labels.
 
+`Call.Supplied.members_iff` specifies each expanded frame member
+and the separately retained source introducer and suffix.
+`installed` and `inference` recover the structured cut and its
+use in physical type inference. `ordinary_iff` gives the exact
+invocation emitted for a frame cut without scalar writebacks.
 `Call.Forwarding.policy_iff` relates a restricted call to its source
 bindings, including each `input => result` at one position. `positions`
 shows that the cut selects the same bindings after introducing the
@@ -356,7 +362,8 @@ and the actual emitted instruction. `Linked.fromFiles_policy` yields the
 assigned PC in the worker supplied to configuration. Its `PolicySite`
 records the same source address and each operand after frame expansion,
 byte-layout resolution, and scalar staging. `PolicySite.read` and
-`policy_eq` tie the selected limit to the metadata at that PC.
+`policy_eq` tie the selected limit to the metadata at that PC. `bound`
+proves that the invocation read there binds the expected target and slots.
 `Linked.fromFiles_physical` pairs each worker with its original declaration.
 `FileWorker.tokens` recovers the Unicode sentence at its physical row,
 `target` and `initial` preserve every direct-call argument across imports,
