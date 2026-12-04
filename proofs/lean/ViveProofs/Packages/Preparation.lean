@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Preparation.Bodies
 import ViveProofs.Packages.Preparation.Hosts
+import ViveProofs.Packages.Preparation.Names
 import ViveProofs.Packages.Receipts
 
 /-! VC-012/017. The request may proceed to recipe construction
