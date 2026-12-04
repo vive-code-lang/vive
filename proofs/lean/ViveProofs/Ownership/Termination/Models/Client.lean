@@ -3,6 +3,8 @@ import ViveProofs.Ownership.Termination.Models.Body
 import ViveProofs.Ownership.Termination.Propagation.Builtin
 import ViveProofs.Ownership.Termination.Models.Erase
 import ViveProofs.Ownership.Termination.Models.MapCursors
+import ViveProofs.Ownership.Termination.Models.Delegation
+import ViveProofs.Ownership.Termination.Models.Created
 import ViveProofs.Ownership.Termination.Models.RingCursors
 import ViveProofs.Ownership.Termination.Models.Set
 
@@ -102,7 +104,12 @@ def workers (library : LibraryCheck) (src : Meaning) (quiet : Exact.Termination.
   | some _ => unavailable src represented n
   | none =>
     match library src n with
-    | some offer => ⟨offer.contract,offer.implements.claim opaque_⟩
+    | some offer =>
+      let strong := !((offer.contract.output true).isEmpty && (offer.contract.output false).isEmpty)
+      if strong then ⟨offer.contract,offer.implements.claim opaque_⟩
+      else match quiet n with
+        | .ok ⟨proof⟩ => ⟨empty,(plain proof).claim opaque_⟩
+        | .error _ => ⟨offer.contract,offer.implements.claim opaque_⟩
     | none =>
       match quiet n with
       | .ok ⟨proof⟩ => ⟨empty,(plain proof).claim opaque_⟩
@@ -166,7 +173,7 @@ private def receiverModel (src : Meaning) (name : String) : Option String := do
 
 def libraryOffer : LibraryCheck := fun src name =>
   let vectors := fun (_ : Unit) => vectorOffer src name <|> find Erasing.entries src name
-  let maps := fun (_ : Unit) => find (Mapping.methods ++ Mapping.Iteration.entries) src name
+  let maps := fun (_ : Unit) => find (Mapping.methods ++ Mapping.Iteration.entries) src name <|> Delegation.read src name
   let rings := fun (_ : Unit) => find (Rings.entries ++ Rings.Iteration.entries ++ Rings.Draining.entries) src name
   let sets := fun (_ : Unit) => find Keys.entries src name
   match receiverModel src name with
@@ -176,7 +183,12 @@ def libraryOffer : LibraryCheck := fun src name =>
   | some "std.hashset.Set" => sets ()
   | _ => vectors () <|> maps () <|> rings () <|> sets ()
 
-def check (src : Meaning) (name : String) :=
-  certify libraryOffer src name (Termination.checkWorkers src.suppliers)
+def check (src : Meaning) (name : String) : Result (Certificate src name) :=
+  match certify libraryOffer src name (Termination.checkWorkers src.suppliers) with
+  | .ok cert => .ok cert
+  | .error e =>
+    match Produced.discover src name with
+    | some ⟨ok⟩ => .ok ⟨[],fun p oracle args m h _ => ok p oracle args m h⟩
+    | none => .error e
 
 end ViveProofs.Ownership.Termination.Models
