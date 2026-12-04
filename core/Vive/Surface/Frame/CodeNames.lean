@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.CodeColumns
 
 namespace Vive.Surface.Frame
 
@@ -10,10 +11,10 @@ def literalName (site : Site) (name : String) (dest : Option String) : Compile S
   emit site ["bytes.window",dst,bytes,"0",toString name.utf8ByteSize,"?"]
   return dst
 
-private def packedWords (values : Array Nat) : String := Id.run do
+private def packedWords (values : Array Nat) (width := 8) : String := Id.run do
   let mut out := "\""
   for n in values do
-    for i in [:8] do
+    for i in [:width] do
       out := out ++ "\\x" ++ (n >>> (8*i)).toUInt8.toBitVec.toHex
   return out.push '"'
 
@@ -54,6 +55,63 @@ private def position (s : Site) (keys : Array Nat) (tag : String) : Compile Stri
   emit s [found ++ ":"]
   return pos
 
+private def borrow (s : Site) (dst pos : String) (layout : Core.ByteLayout)
+    (table payload : String) : Compile String := do
+  let start ← freshWord
+  let len ← freshWord
+  emit s ["bytes.read",start,table,pos,layout.spelling,"?"]
+  emit s ["add",pos,pos,toString layout.bytes]
+  emit s ["bytes.read",len,table,pos,layout.spelling,"?"]
+  emit s ["sub",len,len,start]
+  emit s ["bytes.window",dst,payload,start,len,"?"]
+  return dst
+
+/-- Pack only a requested column. The header already stores hex bytes in an archive. -/
+private def bytePool (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (j : Nat) :
+    Except String BytePool := do
+  let rows := attrs.declaration.body
+  let mut hex := ""
+  let mut offsets := #[0]
+  for i in [1:rows.size] do
+    let row := rows[i]!
+    let some raw := row.words[j+1]? | row.problem s!"missing column '{col.name}'"
+    let bytes ← match attrs with
+      | .compiled _ => pure raw
+      | .source _ => CodeColumns.cell {} row col raw
+    hex := hex ++ bytes
+    offsets := offsets.push (hex.utf8ByteSize / 2)
+  let stop := offsets.back!
+  let layout : Core.ByteLayout :=
+    if stop < 2^8 then .u8 else if stop < 2^16 then .u16le else if stop < 2^32 then .u32le else .u64le
+  return ⟨rows.size-1,layout,packedWords offsets layout.bytes,CodeColumns.byteToken hex⟩
+
+/-- Only an unresolved indexed name can denote a byte column. Both parts
+    may contain underscores, so check every possible family in lexical scope. -/
+def byteColumn? (t : Token) : Compile (Option TableKind) := do
+  let codes := (← get).codes
+  let mut family := ""
+  let mut found : Option TableKind := none
+  for c in t.text.toList do
+    if c == '_' then
+      if let some attrs := (codes.group? family).bind (·.attributes) then
+        let .ok fields := CodeColumns.columns attrs.declaration id
+          | problem t s!"invalid columns in '{family}'"
+        for (col,j) in fields.zipIdx do
+          if col.name == t.text && col.encoding matches .bytes then
+            if found.isSome then problem t s!"ambiguous byte column '{t.text}'"
+            found := some (.bytes (Thunk.mk fun _ => bytePool attrs col j))
+    family := family.push c
+  if let some kind := found then
+    modify fun s => {s with tables := s.tables.insert t.text kind}
+  return found
+
+def byteCell (s : Site) (pool : BytePool) (index : String) (dest : Option String) : Compile String := do
+  let dst ← if let some d := dest then pure d else freshSlot "bytes"
+  let pos ← freshWord
+  emit s ["lt",index,toString pool.size,"?"]
+  emit s ["mul",pos,index,toString pool.layout.bytes]
+  borrow s dst pos pool.layout pool.offsets pool.payload
+
 /-- Borrow the selected spelling from the usual immutable literal pool.
     The extra final offset gives the length of the last spelling. -/
 def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Compile String := do
@@ -72,13 +130,6 @@ def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Com
     labels := labels ++ name
     offsets := offsets.push labels.utf8ByteSize
   let table := packedWords offsets
-  let start ← freshWord
-  let len ← freshWord
-  emit s ["bytes.read",start,table,pos,"u64le","?"]
-  emit s ["add",pos,pos,"8"]
-  emit s ["bytes.read",len,table,pos,"u64le","?"]
-  emit s ["sub",len,len,start]
-  emit s ["bytes.window",dst,"\"" ++ labels ++ "\"",start,len,"?"]
-  return dst
+  borrow s dst pos .u64le table ("\"" ++ labels ++ "\"")
 
 end Vive.Surface.Frame

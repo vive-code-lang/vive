@@ -262,7 +262,16 @@ end
 fn event_for name:bytes -> code:word
   row = action(name)?
   return Action_event[row]
+
+fn label_length row:word -> length:word
+  text = Action_label[row]
+  return text.len
 ```
+
+`Action_label[row]` borrows the exact declared bytes, including any
+embedded zero. An index outside the table refuses. Use
+`nameof(Action, row)` for the member name instead. Row 1 has the name
+`End` and the label `"end stream"`.
 
 Use a tuple in a procedure to bind the member name and every column in
 declaration order. For example, this loop passes each exact label to

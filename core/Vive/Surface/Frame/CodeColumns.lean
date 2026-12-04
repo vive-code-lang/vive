@@ -177,7 +177,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
 
 /-- Header byte columns contain two hex digits per byte. Reconstruct one
     literal token so zero, quotes and arbitrary bytes survive substitution. -/
-private def byteToken (hex : String) : String :=
+def byteToken (hex : String) : String :=
   let (s,_) := hex.foldl (fun (s,first) c =>
     ((if first then s ++ "\\x" else s).push c,!first)) ("\"",true)
   s.push '"'

@@ -537,9 +537,10 @@ private def integerConstructor (name : String) : Compile Bool := do
   unless ← isFixedInteger name do return false
   return !(← hasCall name)
 
-private def tableKind? (name : String) : Compile (Option TableKind) := do
-  if (← placeType name).isSome then return none
-  return (← get).tables[name]?
+private def tableKind? (t : Token) : Compile (Option TableKind) := do
+  if (← placeType t.text).isSome then return none
+  if let some kind := (← get).tables[t.text]? then return some kind
+  byteColumn? t
 
 partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
@@ -553,7 +554,10 @@ partial def bindingType (e : Expr) : Compile String := do
     if let some ty ← fieldType? e then return ty
   | .index base .. =>
     if let .name t := base then
-      if let some (.floating p) ← tableKind? t.text then return p.spelling
+      match ← tableKind? t with
+      | some (.floating p) => return p.spelling
+      | some (.bytes _) => return "bytes"
+      | _ => pure ()
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty
@@ -912,7 +916,11 @@ mutual
           return out
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let .name t := base then
-        if let some kind ← tableKind? t.text then
+        if let some kind ← tableKind? t then
+          if let .bytes pool := kind then
+            match pool.get with
+            | .error msg => problem t msg
+            | .ok data => return ← byteCell s data (← word idx) dest
           let r ← if kind matches .floating _ then freshWord else resultPlace dest
           let index ← word idx
           -- An out-of-range lookup preserves the index. Other destinations publish on success.
