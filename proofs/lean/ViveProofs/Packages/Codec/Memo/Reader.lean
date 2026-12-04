@@ -15,7 +15,7 @@ def Frozen (c : Contents) := c.previous.toList.map stored = c.previous.toList
 def Coherent (c : Contents) := ∀ name line details, c.encoded[name]? = some (line,details) →
   ∃ p, (Std.HashMap.ofList c.previous.toList)[name]? = some p ∧ decode line = .ok (name,p.toSavedFrame,details)
 
-private theorem snoc (xs : List Entry) (name : String) (p : Previous) :
+theorem snoc (xs : List Entry) (name : String) (p : Previous) :
     Std.HashMap.ofList (xs ++ [(name,p)]) = (Std.HashMap.ofList xs).insert name p := by
   have add (ys : List Entry) (s : Std.HashMap String Previous) :
       s.insertMany (ys ++ [(name,p)]) = (s.insertMany ys).insert name p := by
