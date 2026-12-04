@@ -7,6 +7,7 @@ namespace Vive.C.Callback.Workers
 
 inductive Cell (W V : Type)
   | vacant
+  | loan (source : Nat)
   | word (val : W)
   | bytes (view : V)
   deriving Repr, DecidableEq, Inhabited
@@ -25,6 +26,12 @@ def Cell.bytes? : Cell W V → Option V
 
 abbrev Store W V := Nat → Cell W V
 abbrev Slots W V := List (Cell W V)
+/-- Within one activation a local loan names the current cell of
+    its referent. Passing it by value captures that cell for a
+    synchronous, read-only borrower. -/
+def Cell.home? : Cell W V → Option Nat | .loan i => some i | _ => none
+def peek (s : Store W V) (i : Nat) := s ((s i).home?.getD i)
+
 def init (params : Slots W V) : Store W V := fun i => params[i]?.getD .vacant
 def put (s : Store W V) (dst : Nat) (c : Cell W V) : Store W V := fun i => if i = dst then c else s i
 def gather (s : Store W V) (n : Nat) := (List.range n).map s
@@ -41,7 +48,7 @@ def concrete : Algebra UInt64 Views.Descriptor := ⟨id,Views.Descriptor.len,(·
 def Term.eval (a : Algebra W V) (s : Store W V) : Term → Option W
   | .word n => some (a.word n)
   | .length i => (s i).bytes?.map a.length
-  | .cell i => (s i).word?
+  | .cell i => (peek s i).word?
   | .plus x y => do return a.plus (←x.eval a s) (←y.eval a s)
   | .times x y => do return a.times (←x.eval a s) (←y.eval a s)
 
@@ -54,9 +61,14 @@ def assign (a : Algebra W V) (s : Store W V) : List Assignment → Option (Store
 
 abbrev Passing := List (Bool × Nat)
 
+def isolated (s : Store W V) (args : Passing) :=
+  args.all fun (ptr,i) => match (s i).home? with
+    | none => true
+    | some src => !ptr && !args.contains (true,src)
+
 def pass (s : Store W V) : Passing → Option (Slots W V)
   | [] => some []
-  | (ptr,i)::rest => if ptr || (s i).live then (pass s rest).map (s i :: ·) else none
+  | (ptr,i)::rest => if ptr || (peek s i).live then (pass s rest).map (peek s i :: ·) else none
 
 def retain (s : Store W V) : Passing → Slots W V → Option (Store W V)
   | [],[] => some s

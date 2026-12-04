@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.MappedC.Owners.Checker
+import Vive.Compiler.Rendered.Owners.Bundle
 import Vive.C.Mapped.Owners.Words
 import Vive.Compiler.Rendered.MappedWords
 
@@ -18,12 +18,12 @@ open ValueABI.Rendered (Schema)
 export MappedWords (Form)
 
 structure Worker (s : Schema) (a : TupleAdapter) (unit : C.TranslationUnit) (graph : Checked) (name : String) where
-  cert : Core.Native.MappedC.Owners.Certificate (unitInventory graph unit) (name,a.target)
+  cert : Bundle (unitInventory graph unit) (name,a.target)
   form : Form cert.root a s.arity s.width
 
 def worker (s : Schema) (a : TupleAdapter) (unit : C.TranslationUnit) (graph : Checked) (name : String) :
     Result (Worker s a unit graph name) := do
-  let cert ← Core.Native.MappedC.Owners.certify (unitInventory graph unit) (name,a.target)
+  let cert ← inspect (unitInventory graph unit) (name,a.target)
   if ok : Form cert.root a s.arity s.width then return ⟨cert,ok⟩
   throw "expected a managed C worker with a public word frame"
 
@@ -47,7 +47,7 @@ structure Image (s : Schema) (g : Checked) (name : String) (byValue : Bool) (out
   public_ : ValueABI.Rendered.Image text product.symbol byValue s.arity s.width []
   proc : CheckedProc
   found : g.findProc? name = some proc
-  frame : WordFrame proc.decl s.arity s.width
+  frame : WordFrame proc.decl s.arity s.width false
   preflight : s.Input proc
   selected : Selected s public_.adapter product.unit g name
 
@@ -56,7 +56,7 @@ def read (s : Schema) (g : Checked) (name : String) (byValue : Bool) (output : R
   match h : g.findProc? name with
   | none => throw "missing original managed procedure"
   | some proc =>
-    if frame : WordFrame proc.decl s.arity s.width then
+    if frame : WordFrame proc.decl s.arity s.width false then
       let input ← s.check proc
       match output with
       | .error why => throw why

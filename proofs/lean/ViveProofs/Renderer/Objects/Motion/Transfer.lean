@@ -16,8 +16,8 @@ private theorem modes : routes vars formals (p.plan.call site) = routes vars for
 include all stack in
 theorem invoked (held : Ready h.code.worker.vars s cache (p.plan.need l))
     (keep : ∀ flag, Lends h.code.worker.vars site (p.plan.need l) (p.plan.need (site.exit flag))) :
-    Together ((invoke Active.code (dispatch hot) ⟨h,cache⟩ s m hk site).getD .undefined)
-      ((invoke id cold c s m ck (p.plan.call site)).getD .undefined) := by
+    Together ((invoke Active.code (dispatch hot) ⟨h,cache⟩ s m hk site handled).getD .undefined)
+      ((invoke id cold c s m ck (p.plan.call site) handled).getD .undefined) := by
   have sym : (p.plan.call site).symbol = site.symbol := rfl
   have at_ := all site.symbol
   simp only [invoke,dispatch,sym,id_eq]
@@ -41,6 +41,7 @@ private theorem advanced (same : p.plan = ordinary) :
     Together (Vive.C.Objects.Group.update ⟨h,cache⟩ hk st) (Vive.C.Objects.Group.update c ck st) := by
   cases st with
   | undefined => exact .undefined
+  | fault => exact unwound stack
   | returned _ _ _ => exact returned stack
   | running f =>
     have next : mapped p f = f := by simp [mapped,same,ordinary]
@@ -55,12 +56,13 @@ theorem common (same : p.plan = ordinary) :
   | atom op =>
     simp only [perform,Active.code,id_eq,p.vars]
     exact advanced p stack same
-  | call site =>
+  | fault => exact unwound stack
+  | call site handles =>
     have ok : Ready h.code.worker.vars f.slots cache (p.plan.need f.label) := by rw [same]; exact empty
     have keep : ∀ flag, Lends h.code.worker.vars site (p.plan.need f.label) (p.plan.need (site.exit flag)) := by
       simp [Lends,Retains,same,ordinary]
     have eq : p.plan.call site = site := by simp [Plan.call,same,ordinary]
-    simpa only [perform,eq] using invoked p all stack ok keep
+    simpa only [perform,eq] using invoked (handled := handles) p all stack ok keep
   | local_ b =>
     have ss : hk.map Vive.C.Objects.Group.Saved.slots = ck.map Vive.C.Objects.Group.Saved.slots := stack.slots
     simp only [perform,Active.code,id_eq,p.vars,ss]

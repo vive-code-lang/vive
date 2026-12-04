@@ -20,7 +20,8 @@ def wrapped (indirect : Bool) (v : Value) := if indirect then Value.reference v 
 theorem owner (match_ : Match ctx base m slots c) (sig_ : Frozen ctx c outer pins)
     (par : Parent ctx x t) (live : liveAt slots x.slot = .ok v) :
     ∃ p item, x.owner c = some (p.slot,p.off,p.depth) ∧ v = wrapped x.indirect item ∧ Holds ctx c outer (x.slot::pins) p t item := by
-  obtain ⟨_,where_,held⟩ := match_.live live
+  have vis := Machine.Scope.named par.1 (by unfold kind; split <;> intro e <;> cases e)
+  obtain ⟨_,where_,held⟩ := match_.live vis live
   rw [par.1] at held
   cases via : x.indirect <;> simp only [kind,via,Bool.false_eq_true,if_false,if_true] at held
   · cases held with

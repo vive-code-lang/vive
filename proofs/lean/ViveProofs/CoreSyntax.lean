@@ -13,7 +13,8 @@ import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
-import ViveProofs.CoreSyntax.Call.PolicyInputs
+import ViveProofs.CoreSyntax.Call.Installation
+import ViveProofs.CoreSyntax.Physical.Bytes.CallLine
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -224,11 +225,20 @@ grants of the worker passed to compiler configuration correspond exactly
 to the written markers and explicit exit inheritance. `AuthoredWorker.libraries` gives the exact imports and their leading
 position in declaration order. `AuthoredWorker.required` locates the
 source import of any protocol used at a worker boundary.
+`Physical.Bytes.direct_operands` proves the same field and extent
+resolution for ordinary, isolated, restricted and tail calls. `direct_record`
+preserves the exact operand index of a record field, `direct_clash` rejects
+its collision with a layout name, and `call_line` recovers these operations
+in the presence of source labels.
+
 `Call.Forwarding.policy_iff` relates a restricted call to its source
 bindings, including each `input => result` at one position. `positions`
 shows that the cut selects the same bindings after introducing the
 private places for writebacks, and `policy` gives the original root of
-each resulting permit.
+each resulting permit. `Forwarding.line` proves that the accepted statement
+emits the specified limit on a call at the same location. `Installed.bindings`
+relates the selected policy to the input order in both the type constraints
+and the actual emitted instruction.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under

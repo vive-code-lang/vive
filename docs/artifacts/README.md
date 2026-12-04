@@ -16,7 +16,7 @@ head -n 1 core/bench/algorithms/results/28faa9d/timings.tsv
 
 On a fresh checkout, the helper prints `Restored 142 core files`. The TSV header includes `case`, `repeats` and `elapsed_ns`. A successful retry is silent when all the requested files are present. Use the study's harness to take new measurements.
 
-Run the same helper from the project checkout to restore application receipts. Each project maintains its own catalog and reads the original Vive release. [FFmpeg evidence](https://github.com/vive-code-lang/ffmpeg/blob/main/docs/artifacts/README.md) · [DefraDB evidence](https://github.com/vive-code-lang/defradb/blob/main/docs/artifacts/README.md)
+Use the [historical Vive catalog](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/docs/artifacts/README.md) at that revision to restore media research receipts. DefraDB maintains its own catalog. [DefraDB evidence](https://github.com/vive-code-lang/defradb/blob/main/docs/artifacts/README.md)
 
 | Source option | How the helper obtains missing files |
 | --- | --- |

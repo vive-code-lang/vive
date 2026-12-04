@@ -31,7 +31,7 @@ Pass the same names, quoted patterns or area flags to `check`, `run` or `prepare
 
 ## Fetch application inputs
 
-The default suite includes procedures from the [FFmpeg](https://github.com/vive-code-lang/ffmpeg) and [DefraDB](https://github.com/vive-code-lang/defradb) projects. To build these cases in a fresh Vive checkout, fetch the [pinned revisions](inputs.py) from the repository root. You can request either project individually.
+The default suite includes procedures from the [historical media corpus](https://github.com/vive-code-lang/vive/tree/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg) and [DefraDB](https://github.com/vive-code-lang/defradb). The media input selects the final in-tree revision for reproducibility. The current standalone application is [vivempeg](https://github.com/vive-code-lang/vivempeg). To build these cases in a fresh Vive checkout, fetch the [pinned revisions](inputs.py) from the repository root. You can request either project individually.
 
 ```sh
 ./benchmarks/bench inputs ffmpeg defradb
