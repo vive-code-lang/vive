@@ -2,9 +2,10 @@
 import Vive.Core.Preservation
 import Vive.Core.Check.CallableOrder
 import Vive.Core.Check.MethodNames
+import Vive.Core.Check.Names
 
-/-! Transport preservation claims from an allocated graph to the
-    original plan used to check its sparse slots. -/
+/-! Transport preservation claims between an allocated graph and
+    the original plan used to check its sparse slots. -/
 namespace Vive.Core.Admission
 
 private def candidates (o : Origin) := o.batch.resolved.filterMap Except.toOption
@@ -36,15 +37,16 @@ private theorem labels (c : Bodies) (xs : List (Result Body)) (ran : xs.mapM (c.
     have eq := (Bodies.inspection one).1
     simp [Except.toOption,eq,ih done]
 
-private theorem unique_keys {o : Origin} (ok : o.Produces src concrete excluded p) (distinct : (p.procs.map (·.decl.name)).Nodup) :
-    ((candidates o).map (·.decl.name)).Nodup := by
+private theorem names {o : Origin} (ok : o.Produces src concrete excluded p) :
+    (candidates o).map (·.decl.name) = p.procs.map (·.decl.name) := by
   have same := (inherit_undecorated (ByteLiterals.intern o.raw)).trans (intern_undecorated o.raw)
   have eq := congrArg (List.map (fun x : CheckedProc => x.decl.name)) same
   simp only [List.map_map] at eq
   change ((Methods.inheritPromises (ByteLiterals.intern o.raw)).procs.map (·.decl.name)) = o.raw.procs.map (·.decl.name) at eq
-  rw [ok.image,eq] at distinct
-  rw [candidates,labels _ _ ok.bodies]
-  exact distinct
+  rw [candidates,labels _ _ ok.bodies,ok.image,eq]
+
+private theorem unique_keys {o : Origin} (ok : o.Produces src concrete excluded p) (distinct : (p.procs.map (·.decl.name)).Nodup) :
+    ((candidates o).map (·.decl.name)).Nodup := (names ok).symm ▸ distinct
 
 private theorem indexed {o : Origin} (uniq : ((candidates o).map (·.decl.name)).Nodup) (row : b ∈ candidates o) :
     (keyed o)[b.decl.name]? = some (b.decl,b.code) := by
@@ -70,12 +72,8 @@ private theorem replacement (old : CallFrame.body? ms d xs = some code) (ys : Ar
   unfold CallFrame.body? at *
   split <;> simp_all
 
-private theorem origin {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
-    (named : p.findProc? n = some q) (found : CallFrame.bodies p n = some code) :
-    ∃ b, o.Frame q b ∧ lookup o n = some b.code := by
-  have allowed : CallFrame.body? p.methods q.decl q.code = some code := by
-    rw [CallFrame.bodies_eq,named] at found
-    exact found
+private theorem candidate {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+    (named : p.findProc? n = some q) : ∃ b, o.Frame q b ∧ (keyed o)[n]? = some (b.decl,b.code) := by
   rw [Checked.findProc?_eq] at named
   obtain ⟨d,mem,b,hit,f⟩ := ok.frame (List.mem_of_find?_eq_some named)
   have is_ := List.find?_some named
@@ -84,8 +82,16 @@ private theorem origin {o : Origin} (ok : o.Produces src concrete excluded p) (u
   have label := id_.symm.trans (beq_iff_eq.mp is_)
   have row := indexed (unique_keys ok uniq) (included mem hit)
   rw [label] at row
+  exact ⟨_,f,row⟩
+
+private theorem origin {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+    (named : p.findProc? n = some q) (found : CallFrame.bodies p n = some code) :
+    ∃ b, o.Frame q b ∧ lookup o n = some b.code := by
+  have allowed : CallFrame.body? p.methods q.decl q.code = some code := by
+    rw [CallFrame.bodies_eq,named] at found
+    exact found
+  obtain ⟨raw,f,row⟩ := candidate ok uniq named
   have ms : p.methods = o.raw.methods := by rw [ok.image,Methods.inherit_methods,ByteLiterals.intern_methods]
-  let raw := o.candidate b
   have eq := congrArg (fun d => CallFrame.body? p.methods d raw.code) f.decl
   change CallFrame.body? p.methods q.decl raw.code = CallFrame.body? p.methods raw.decl raw.code at eq
   refine ⟨raw,f,?_⟩
@@ -116,5 +122,87 @@ theorem Origin.Produces.promise {o : Origin} (ok : o.Produces src concrete exclu
   simp only [Bodies.plan,enable_,Bool.false_eq_true,if_false]
   obtain ⟨_,done⟩ := discovery o
   exact Std.HashSet.mem_iff_contains.mp (CallFrame.inferFrom_greatest done demanded good (Std.HashSet.mem_iff_contains.mpr has))
+
+private theorem published {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+    (hit : (keyed o)[n]? = some (d,code)) :
+    ∃ q, p.findProc? n = some q ∧ ∃ raw, o.Frame q raw ∧ raw.decl = d ∧ raw.code = code := by
+  have has : n ∈ keyed o := by simpa [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]
+  simp only [keyed,Std.HashMap.mem_ofList,List.map_map,List.contains_iff_mem] at has
+  change n ∈ (candidates o).map (·.decl.name) at has
+  rw [names ok] at has
+  obtain ⟨q,mem,name⟩ := List.mem_map.mp has
+  have named : p.findProc? n = some q := by rw [←name]; exact findDecl?_named uniq mem
+  obtain ⟨raw,frame,read_⟩ := candidate ok uniq named
+  exact ⟨q,named,raw,frame,Prod.mk.inj (Option.some.inj (read_.symm.trans hit))⟩
+
+private theorem allocated {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+    (found : lookup o n = some xs) :
+    ∃ q raw, p.findProc? n = some q ∧ o.Frame q raw ∧ raw.code = xs ∧ CallFrame.bodies p n = some q.code := by
+  unfold lookup at found
+  cases hit : (keyed o)[n]? <;> rw [hit] at found
+  · contradiction
+  rename_i dc
+  obtain ⟨d,code⟩ := dc
+  obtain ⟨q,named,raw,frame,rfl,rfl⟩ := published ok uniq hit
+  change CallFrame.body? o.raw.methods raw.decl raw.code = some xs at found
+  have body : raw.code = xs := by unfold CallFrame.body? at found; split at found <;> first | contradiction | exact Option.some.inj found
+  refine ⟨q,raw,named,frame,body,?_⟩
+  have ms : p.methods = o.raw.methods := by rw [ok.image,Methods.inherit_methods,ByteLiterals.intern_methods]
+  have eq := congrArg (fun d => CallFrame.body? o.raw.methods d q.code) frame.decl
+  change CallFrame.body? o.raw.methods q.decl q.code = CallFrame.body? o.raw.methods raw.decl q.code at eq
+  rw [CallFrame.bodies_eq,named,ms]
+  exact eq.trans (replacement found q.code)
+
+private theorem closed (o : Origin) (b : Body) : CallFrame.closed (lookup o) (o.batch.plan b) := by
+  have empty : CallFrame.closed (lookup o) {} := by simp [CallFrame.closed]
+  unfold Bodies.plan
+  split
+  · exact empty
+  change CallFrame.closed (lookup o) (CallFrame.inferFrom (lookup o) (wants o))
+  unfold CallFrame.inferFrom
+  split
+  · exact empty
+  exact CallFrame.solve_closed
+
+/-- On the claims in the supplied plan, a successful original check
+    remains successful after frame allocation. -/
+def Origin.PreservesPlan (o : Origin) (p : Checked) (plan : CallFrame.Plan) :=
+  ∀ key ∈ plan.toList, ∀ q, p.findProc? key.1 = some q → ∀ raw, o.Frame q raw →
+    CallFrame.checks (fun _ => some raw.code) plan key → CallFrame.checks (fun _ => some q.code) plan key
+
+theorem Origin.Produces.emitted_plan {o : Origin} (ok : o.Produces src concrete excluded p)
+    (uniq : (p.procs.map (·.decl.name)).Nodup) (carry : o.PreservesPlan p (o.batch.plan b)) :
+    CallFrame.validates p (o.batch.plan b) := by
+  apply List.all_eq_true.mpr
+  intro key mem
+  have old := List.all_eq_true.mp (closed o b) key mem
+  obtain ⟨xs,query,_⟩ := CallFrame.checks_iff.mp old
+  obtain ⟨q,raw,named,frame,rfl,issued⟩ := allocated ok uniq query
+  have passed := carry key mem q named raw frame (by simpa only [CallFrame.checks,query] using old)
+  simpa only [CallFrame.checks,issued] using passed
+
+/-- A matching published worker has exactly the code determined by
+    the original resolution row and the batch’s signature environment. -/
+theorem Origin.Produces.emitted_code {o : Origin} (ok : o.Produces src concrete excluded p)
+    (uniq : (p.procs.map (·.decl.name)).Nodup) (decl : d ∈ o.source.procs)
+    (resolved : resolveBody o.source o.scope o.raw.methods d = .ok b) (frame : o.Frame q (o.candidate b)) :
+    ∃ t, p.findProc? q.decl.name = some t ∧ t.code = q.code := by
+  obtain ⟨t,named,_,sh,head,code⟩ := published ok uniq (indexed (unique_keys ok uniq) (included decl resolved))
+  have name := congrArg Proc.name frame.decl
+  change q.decl.name = (o.candidate b).decl.name at name
+  refine ⟨t,by rwa [name],?_⟩
+  rw [CheckedProc.code,CheckedProc.code,sh.graph,frame.graph,head,code]
+
+/-- Every original claim demanded by the emitted body is recovered by
+    the full graph’s greatest preservation plan. -/
+theorem Origin.Produces.emitted_promise {o : Origin} (ok : o.Produces src concrete excluded p)
+    (uniq : (p.procs.map (·.decl.name)).Nodup) (decl : d ∈ o.source.procs)
+    (resolved : resolveBody o.source o.scope o.raw.methods d = .ok b) (frame : o.Frame q (o.candidate b))
+    (needed : CallFrame.formal k ∈ CallFrame.demands q.code) (present : (o.batch.plan (o.candidate b)).contains k)
+    (carry : o.PreservesPlan p (o.batch.plan (o.candidate b))) : (CallFrame.infer p).contains k := by
+  obtain ⟨_,found,yes⟩ := ok.emitted_code uniq decl resolved frame
+  rw [←yes] at needed
+  exact Std.HashSet.mem_iff_contains.mp ((CallFrame.infer_iff (findDecl?_member found).1 needed).mpr
+    ⟨_,ok.emitted_plan uniq carry,Std.HashSet.mem_iff_contains.mpr present⟩)
 
 end Vive.Core.Admission
