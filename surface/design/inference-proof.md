@@ -631,6 +631,40 @@ on both sides of the permutation.
 [Written signatures](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Explicit.lean) ·
 [Permutation theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Order.lean)
 
+### The table returned by elaboration
+
+A successful `checkPrepared` publishes a unique assignment of types
+to the signature table in the ordinary profile. `Output.unique`
+characterizes all worlds that meet the initial source contracts and
+type every procedure. Such a world is exactly `Output.ofEnv out.types`,
+which reads the ordered input types and the result from each actual
+output signature. This equality includes inherited declarations.
+The returned functions correspond in order to the original source
+declarations and paths, with the same parameter labels. Each output
+position has a type exactly when the joint source judgment forces
+that type. `Output.Exact.body` gives a derivation of each returned
+body with its own parameters, its emitted result and the returned
+procedure table. The derivation's operand requirements are all
+permitted by the input type declarations.
+
+The proof establishes that the supported syntax generates zero
+specialization requests. The instance queue therefore stops at
+the input rows. Its subsequent emission and solver lookups preserve
+all models of the closed store, including across path compression.
+`Output.frontend` carries the signature and body result through
+effect admission and ownership annotations for a successful
+`Frontend.admit` on the ordinary path. Its profile is on the
+linked units and the environment entering `checkPrepared`. The
+success equivalence in `Setup.inferred_iff` ends at constraint
+closure. Finalization also reads the local site types, evaluates
+constants and applies the remaining program policies.
+[Read-only solver operations](../../proofs/lean/ViveProofs/Inference/Bodies/Output/ReadOnly.lean) ·
+[Specialization queue](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Requests.lean) ·
+[Emitted positions](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Emitted.lean) ·
+[Table uniqueness](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Table.lean) ·
+[Checked bodies](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Body.lean) ·
+[Frontend admission](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Frontend.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
