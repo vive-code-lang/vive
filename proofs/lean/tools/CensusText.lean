@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.Protocol
+import ViveProofs.Expressions.HostContracts
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Expressions.Resources
@@ -97,9 +97,10 @@ structure Claims where
   divergence : Result Claim
   domains : Result Claim
 
-private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) : Claims :=
+private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) (declared := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
-  let all := [("protocolTheorem",encode "ViveProofs.Expressions.Protocol.compiled_iff")]
+  let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
+  let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
     shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions})⟩
 
@@ -128,6 +129,15 @@ private def nominal (worker : Resources.Certificate t compiled name target) (c :
 
 abbrev Probe (p : Checked) := (key : String) → Selection p key → String → Result Claims
 
+private def observations (c : Resources.Certificate text built name key) : Claim :=
+  let attrs := match c.protocol with
+    | .error e => [("protocolUnsupported",encode e)]
+    | .ok _ =>
+      let exact_ := if c.inert then [("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
+      [("protocolTheorem",encode "ViveProofs.Expressions.Resources.Protocol.compiled_iff"),
+       ("protocolInputs",encode "ViveProofs.Expressions.Resources.Text.accepts")] ++ exact_
+  {resource with result := "Resources.Certificate.diverges_iff", attributes := attrs}
+
 private def owning (text : Resources.Text) : Probe p :=
   let syntax_ := text.declarations
   let read := text.interpreter syntax_
@@ -138,7 +148,7 @@ private def owning (text : Resources.Text) : Probe p :=
     let proof : Result (Resources.Certificate text (.ok p) name key) := s.resource (read name) name
     let worker ← proof
     let domains := profiles.bind fun r => r.check name
-    return ⟨resource,.ok {resource with result := "Resources.Certificate.diverges_iff"},domains.map (nominal worker)⟩
+    return ⟨resource,.ok (observations worker),domains.map (nominal worker)⟩
 
 def probe (text : Resources.Text) : Probe p :=
   let plain := Thunk.mk fun _ => match text with
@@ -151,8 +161,8 @@ def probe (text : Resources.Text) : Probe p :=
     | .ok _ => return packet components "Results.Certificate.compiled" (shape.get name)
     | .error why =>
       if s.graph.procs.any (·.decl.nativeLeaf.isSome) then
-        if let .ok _ := s.components plain.get name true then
-          return packet hosted "Results.Certificate.hosted" (shape.get name) true
+        if let .ok cert := s.components plain.get name true then
+          return packet hosted "Results.Certificate.hosted" (shape.get name) true (decide (HostContracts.Covers cert.front cert.graph))
       (supplied.get key s name).mapError fun e => why ++ " / " ++ e
 
 def package (src : Result Packages.Text) : Probe p :=
