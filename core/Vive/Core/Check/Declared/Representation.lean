@@ -113,6 +113,14 @@ theorem frame_iff (p : Checked) (d : Proc) (plan) :
   simp only [exists_mem]
   rfl
 
+theorem claims_frame (p : Checked) (d : Proc) (plan) :
+    Claims (env p (frame d) plan) ↔ Claims (env p d plan) := by
+  have a : (env p (frame d) plan).caller.args = d.args.map descriptor := rfl
+  have l : (env p (frame d) plan).caller.locals = d.locals.map descriptor := rfl
+  have s : (env p (frame d) plan).caller.slots = d.slots.map descriptor := slots d
+  simp only [Claims,a,l,s,List.forall_mem_map,matches_,List.map_map,Function.comp_def]
+  rfl
+
 theorem homes_frame (p : Checked) (d : Proc) (plan) :
     Homes (env p (frame d) plan) ↔ Homes (env p d plan) := by
   have same : (env p (frame d) plan).slots.toList = d.slots.map descriptor := slots d
@@ -159,6 +167,17 @@ theorem Origin.Frame.signature_frame {o : Origin} (same : o.Frame q (o.candidate
   simp only [Signature.frame_before] at left
   simp only [Signature.frame_contract] at right
   exact left.trans right
+
+theorem Origin.Frame.external {o : Origin} {scope : ProcedureScope} {methods : MethodTable} (shape : o.Frame q (o.candidate b)) (ran : resolveBody p scope methods d = .ok b) :
+    (q.decl.nativeLeaf.isSome || q.decl.isMethod) = (d.nativeLeaf.isSome || d.isMethod) := by
+  let external_ := fun d : Proc => d.nativeLeaf.isSome || d.isMethod
+  change external_ q.decl = external_ d
+  have left := congrArg external_ shape.signature_frame
+  have right := congrArg external_ (Admission.resolveBody_contract ran)
+  change external_ q.decl = external_ b.decl at left
+  rw [left]
+  unfold Admission.declaredContract at right
+  split at right <;> exact right
 
 private theorem length_eq (same : Signature.frame a = Signature.frame b) : a.locals.length = b.locals.length := by
   simpa only [Signature.locals_size] using congrArg (fun d : Proc => d.locals.length) same
@@ -211,10 +230,10 @@ private theorem stored_frame (d : Proc) : Signature.frame (stored d) = Signature
 private theorem issued_contract (p : Program) (d : Proc) (xs : List Slot) :
     checkIssued p (stored d) xs = checkIssued p d xs := rfl
 
-theorem issued_signature (checked : checkDeclarations p ds mode = .ok out.records)
-    (member : d ∈ ds.getD p.procs) (same : Admission.contract e = Admission.contract d)
-    (tail : e.locals = d.locals ++ xs) (ok : checkIssued p e xs = .ok ())
-    (homes : Signature.Homes (env out e plan)) : Signature (env out e plan) := by
+private theorem issued_append (same : Admission.contract e = Admission.contract d) (tail : e.locals = d.locals ++ xs)
+    (ok : checkIssued p e xs = .ok ()) :
+    Signature.frame e = Signature.frame {d with locals := d.locals ++ xs} ∧
+      checkIssued p {d with locals := d.locals ++ xs} xs = .ok () := by
   let ext := {d with locals := d.locals ++ xs}
   have eq : stored e = stored ext := by
     simp only [stored,same,tail]
@@ -222,11 +241,30 @@ theorem issued_signature (checked : checkDeclarations p ds mode = .ok out.record
   rw [←issued_contract,eq,issued_contract] at ok
   have key := congrArg Signature.frame eq
   simp only [stored_frame] at key
+  exact ⟨key,ok⟩
+
+theorem issued_signature (checked : checkDeclarations p ds mode = .ok out.records)
+    (member : d ∈ ds.getD p.procs) (same : Admission.contract e = Admission.contract d)
+    (tail : e.locals = d.locals ++ xs) (ok : checkIssued p e xs = .ok ())
+    (homes : Signature.Homes (env out e plan)) : Signature (env out e plan) := by
+  obtain ⟨key,ok⟩ := issued_append same tail ok
   rw [←Signature.homes_frame,key,Signature.homes_frame] at homes
   rw [←Signature.frame_iff,key,Signature.frame_iff]
   exact signature_append checked member xs ok homes
 
 end Check
+
+theorem Admission.Origin.Produces.claims {o : Admission.Origin} (ok : o.Produces program mode excluded p)
+    (mem : q ∈ p.procs) : Signature.Claims (env p q.decl plan) := by
+  obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
+  obtain ⟨ext,xs,head,tail,issue,ct,ls⟩ := resolveBody_issued resolve
+  obtain ⟨key,issued⟩ := Check.issued_append head tail issue
+  have shape := same.signature_frame.trans ((Signature.frame_eq ct ls).trans key)
+  rw [←Signature.claims_frame,shape,Signature.claims_frame]
+  have sources := ok.declarations
+  have rs : o.raw.records = p.records := by rw [ok.image,Methods.inherit_records,ByteLiterals.intern_records]
+  rw [rs] at sources
+  exact Check.claims_append sources member xs issued
 
 theorem Admission.Origin.Produces.signature {o : Admission.Origin} (ok : o.Produces program mode excluded p)
     (mem : q ∈ p.procs) (homes : Signature.Homes (env p q.decl plan)) : Signature (env p q.decl plan) := by

@@ -19,7 +19,25 @@ abbrev Key := String × String
 
 abbrev Gates := C.Views.Claims
 
-abbrev layout (q : CheckedProc) (w : Worker) := C.Views.Control.name w.entry = C.label 0 ∧ frameLayout q w
+abbrev localLayout (q : CheckedProc) (w : Worker) :=
+  types q.decl.args w.params ∧ types (q.decl.locals.take w.locals.length) w.locals ∧
+    Reference.VacantLocals q q.decl.locals.length ∧ q.decl.nativeLeaf.isNone
+
+abbrev layout (q : CheckedProc) (w : Worker) := C.Views.Control.name w.entry = C.label 0 ∧ localLayout q w
+
+theorem local_count (h : layout q w) : w.locals.length ≤ q.decl.locals.length := by
+  have h := congrArg List.length h.2.2.1
+  simp only [List.length_map,List.length_take] at h
+  omega
+
+private def carrierWidth (formal : Bool) (x : Slot × Variable) :=
+  match x.1.ty with
+  | .fp .binary32 => x.2.word32
+  | .fp .binary64 => !x.2.word32
+  | _ => !formal || !x.2.word32
+
+abbrev Widths (proc : CheckedProc) (w : Worker) :=
+  (proc.decl.args.zip w.params).all (carrierWidth true) ∧ (proc.decl.locals.zip w.locals).all (carrierWidth false)
 
 structure Member (p : Checked) (texts : List String) where
   key : Key
@@ -32,7 +50,7 @@ structure Member (p : Checked) (texts : List String) where
   body : Typing.body proc
   callback : proc.decl.callback.isNone
   linked : C.Views.linked definition.worker
-  params : ∀ v ∈ definition.worker.params, v.word32 = false
+  widths : Widths proc definition.worker
   loans : ∀ row ∈ definition.worker.blocks, C.Views.Loans.anchored definition.worker row.2
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
@@ -49,7 +67,7 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
   match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
   | some q,some d =>
     if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
-        (∀ v ∈ d.worker.params, v.word32 = false) ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
+        Widths q d.worker ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
       .ok ⟨key,gates,q,h,d,good.1,C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"

@@ -12,7 +12,7 @@ open C.Views (Vars Block Worker)
 variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
 
 def atom : Op → Bool
-  | .endLoans .. | .borrow .. | .scalar _ (.project ..) => true
+  | .endLoans .. | .borrow .. | .scalar .. => true
   | .move .. | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 

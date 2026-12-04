@@ -35,7 +35,7 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
     result := result.insert target.name ⟨none,w,authored,scope⟩
   for d in sources do
     if (ExclusiveSlices.children d).isEmpty &&
-        !d.body.any (fun l => ["split.call","ranges.call","edit.call"].contains (l.words.headD "")) then continue
+        !d.body.any (fun l => ["split.call","ranges.call","edit.call","buffer.repeat"].contains (l.words.headD "")) then continue
     let raw ← authored.scope.resolve d.origin d.name
     let some (origin,spelling) := authored.targets[raw.name]? | throw s!"missing slice declaration '{raw.name}'"
     let target ← scope.resolve origin spelling
@@ -68,8 +68,8 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
   let lines ← d.body.mapM fun line => do
     let "call" :: target :: args := line.words | return line
     let callee ← p.callee d.origin target
-    let ts := line.resolvedCall.map fun ts => ts.map (·.subst (d.params.zip types))
-    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := ts}
+    let ts := (line.resolvedCall.getD []).map (·.subst (d.params.zip types))
+    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
 
 end Vive.Compiler.Correspondence.Slices

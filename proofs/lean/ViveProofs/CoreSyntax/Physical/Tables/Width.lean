@@ -39,13 +39,15 @@ private theorem natural_lt (bytes : List UInt8) (start : n < 256 ^ k) :
     rw [len]
     exact ih next
 
+theorem word_bound {bytes : List UInt8} (short : bytes.length ≤ 8) : (word bytes).toNat < 256 ^ bytes.length := by
+  rw [Codes.Lookup.word_eq short]
+  simpa using natural_lt bytes (n := 0) (k := 0) (by decide)
+
 theorem big_value {wd : WordWidth} {bytes : List UInt8} (width : bytes.length = wd.bits / 8) :
     (word bytes).toNat = natural 0 bytes := Codes.Lookup.word_eq (width ▸ span wd)
 
 theorem big_fits {wd : WordWidth} {bytes : List UInt8} (width : bytes.length = wd.bits / 8) : Fits wd (word bytes) := by
-  have bound := natural_lt bytes (n := 0) (k := 0) (by decide)
-  unfold Fits
-  rw [big_value width]
-  simpa [width,power] using bound
+  have bound := word_bound (width ▸ span wd)
+  simpa [Fits,width,power] using bound
 
 end ViveProofs.CoreSyntax.Physical.Tables

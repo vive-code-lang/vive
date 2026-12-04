@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Codes.Rewrite
+import ViveProofs.Codes.Subset
+import ViveProofs.CodeColumns.Scope.Source
 import ViveProofs.Codes.Archive
 import ViveProofs.Codes.Lookup
 import ViveProofs.Codes.CHeader
@@ -11,35 +12,25 @@ open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Token)
 
-private theorem unjoined {s : String} (name : Grammar.Lexical.Name s) : Codes.qualified? s = none := by
-  have noColon : ':' ∉ s.toList := name.excludes (by
-    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
-    decide)
-  have plain : s.contains ':' = false := by
-    cases hit : s.contains ':' with
-    | false => rfl
-    | true => exact (noColon ((Text.contains_iff ..).mp hit)).elim
-  simp [Codes.qualified?,plain,guard]
-
 private theorem written {d : Vive.Source.Declaration} {family sep colon item : Token}
     (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
-    label family (sep::colon::item::tail) = some (family.text,item.text,3) := by
-  simp [label,unjoined (added head ok).1.1,syntax₁,syntax₂]
+    reference none family (sep::colon::item::tail) = some (family.text,item.text,3) := by
+  simp [reference,label,unjoined (added head ok).1.1,syntax₁,syntax₂]
 
-private theorem not_wildcard (h : Has raw key i) : key ≠ "*" := by
+private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" := by
   obtain ⟨_,⟨_,_,read⟩,entry⟩ := h
   have plain := ((read.legal Indexed.empty.legal).bounds _ entry).1
-  intro eq
-  subst key
-  exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '*') plain.1
+  constructor <;> intro eq <;> subst key
+  · exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '*') plain.1
+  · exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '[') plain.1
 
 theorem fragment_tag {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
     (ok : Codes.add prior d = .ok cs) (hit : Has (names d.body) key i) :
     fragment cs path pre t f key = .ok [token t i] := by
   obtain ⟨g,scope,_⟩ := family head ok
   have value : g.byName[key]? = some i := by simpa [lookup,scope] using (tag head ok ..).mpr hit
-  simp [fragment,scope,not_wildcard hit,value]
+  simp [fragment,scope,member_name hit,value]
 
 /-- A qualified name becomes its assigned word at the original token location. -/
 theorem substitute {d : Vive.Source.Declaration} {family sep colon item : Token}
@@ -48,7 +39,8 @@ theorem substitute {d : Vive.Source.Declaration} {family sep colon item : Token}
     (rest : Rewrite cs path [token family i] tail result) :
     (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
-  exact .named (written head ok syntax₁ syntax₂) (fragment_tag head ok member) rest
+  apply RewriteFrom.named (written head ok syntax₁ syntax₂) (fragment_tag head ok member)
+  simpa [(member_name member).2] using rest
 
 /-- An unrecognized member fails before processing the suffix. -/
 theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
@@ -62,7 +54,7 @@ theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
     | none => rfl
     | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
-  apply Rewrite.invalid (written head ok syntax₁ syntax₂)
+  apply RewriteFrom.invalid (written head ok syntax₁ syntax₂)
   simp [fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
 
 /-- A whole-family fragment in a membership expression denotes exactly the

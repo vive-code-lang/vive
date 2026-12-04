@@ -108,7 +108,7 @@ theorem Operands.storage (ok : Operands w h m) :
     Storage (w.inputs.length+n) m (h.logical n) (h.actuals n) := by
   have len : (h.logical n).size = w.inputs.length+n := by simp [Caller.logical,ok.size]
   refine ⟨len,by simp [Caller.actuals,ok.size],?_⟩
-  intro i v found
+  intro i v found _
   by_cases hi : i < h.inputs.length
   · have x := List.getElem?_eq_getElem hi
     obtain ⟨source,target⟩ := input (n := n) x
@@ -119,11 +119,5 @@ theorem Operands.storage (ok : Operands w h m) :
     have inside : i < h.inputs.length+n := by rwa [len,←ok.size] at hi'
     rw [vacancy (by omega) inside] at found
     cases found
-
-theorem Operands.entry {a : Artifact req source root origin profile} (ok : Operands a.header.wrapper h m) :
-    a.Entry m (h.logical a.header.wrapper.outputs.length) (h.actuals a.header.wrapper.outputs.length) := by
-  have count := congrArg List.length a.arguments
-  simp only [C.Views.Public.Wrapper.modes,List.length_append,List.length_replicate,List.length_map] at count
-  exact ⟨ok.inputs (signature a.header.layout),ok.inputs (signature a.layout),count.symm ▸ ok.storage⟩
 
 end ViveProofs.Renderer.Views.ABI

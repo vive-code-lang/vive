@@ -48,35 +48,31 @@ private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
 
 def lookup (c : Code) (pc : String) := (inspect c pc).map Subtype.val
 
-inductive AtomicRow (w : Code) : Option Scalar.Tokens → Option (Option Machine.Block) → Prop where
-  | absent : AtomicRow w none none
-  | parsed (plain : Locals.Parser.parse w ts = none) (normal : negative w ts = false) :
-      AtomicRow w (some ts) (some (some b))
+/-- Read a call-free, nonfaulting row in the same order as the group interpreter. -/
+def ordinary (w : Code) (ts : Scalar.Tokens) (b : Option Machine.Block) : Option Statement :=
+  match Locals.Parser.parse w ts with
+  | some op => some (.local_ op)
+  | none => b.map .atom
 
-theorem lookup_atom {w : Code} (rows : ∀ l, AtomicRow w (w.worker.fetch l) (w.blocks.lookup l)) (l : String) :
-    lookup w l = (w.fetch l).map .atom := by
-  have normal (l : String) : aborts w l = false := by
-    have row := rows l
-    unfold aborts
-    generalize w.worker.fetch l = x at *
-    generalize w.blocks.lookup l = y at row
-    cases row <;> simp_all
-  have row := rows l
+theorem lookup_ordinary {w : Code} (normal : ∀ l, aborts w l = false)
+    (raw : w.worker.fetch l = some ts) (hit : ordinary w ts (w.fetch l) = some op) :
+    lookup w l = some op := by
   unfold lookup inspect
   split
-  · rename_i h
-    rw [h] at row
-    unfold Machine.Code.fetch
-    generalize w.blocks.lookup l = y at *
-    cases row; rfl
-  · rename_i ts h
-    rw [h] at row
-    generalize b : w.blocks.lookup l = y at row
-    cases row with
-    | parsed plain _ =>
-      simp only [plain]
-      have found : (w.fetch l).isSome := by simp [Machine.Code.fetch,b]
+  · simp_all
+  · rename_i tokens found
+    have := Option.some.inj (found.symm.trans raw)
+    subst tokens
+    unfold ordinary at hit
+    cases local_ : Locals.Parser.parse w ts with
+    | some cmd => simpa [local_] using hit
+    | none =>
+      simp only [local_] at hit ⊢
       split <;> simp_all
+
+theorem lookup_missing {w : Code} (raw : w.worker.fetch l = none) : lookup w l = none := by
+  unfold lookup inspect
+  split <;> simp_all
 
 /-- The actual negative branch in a signed call and the final
     return statement are both present in the parsed worker. All
@@ -111,10 +107,14 @@ def child : Operand → Option Views.Call.Window
   | .child _ _ w => some w
   | _ => none
 
+/-- A read-only slice passes the descriptor of a caller-owned
+    array. Its relative frame depth is meaningful in the child. -/
+def restores (v : Variable) := !(v.constant && v.ty == "vv_slice")
+
 def bindActual (vs : Vars) (arg : Operand) (formal : Variable) : Option Route := do
   let i ← index vs (parent arg).place
   guard (compatible (← vs[i]?) formal arg)
-  return ⟨i,(parent arg).pointer,child arg⟩
+  return ⟨i,(parent arg).pointer && restores formal,child arg⟩
 
 theorem boundWindow {vs : Vars} (h : bindActual vs a v = some r) : r.window = child a := by
   simp [bindActual,guard,Option.bind_eq_some] at h
@@ -122,17 +122,19 @@ theorem boundWindow {vs : Vars} (h : bindActual vs a v = some r) : r.window = ch
   rfl
 
 theorem bound {vs : Vars} (h : bindActual vs a v = some r) :
-    (parent a).pointer = r.pointer ∧ index vs (parent a).place = some r.slot := by
+    ((parent a).pointer && restores v) = r.pointer ∧ index vs (parent a).place = some r.slot := by
   simp [bindActual,guard,Option.bind_eq_some] at h
   obtain ⟨i,loc,_,_,_,rfl⟩ := h
   exact ⟨rfl,loc⟩
 
 /-- The value/result convention is sound for distinct reference
-    arguments. Pointees stored in descriptors share the byte heap. -/
+    arguments. A const pointee keeps its caller cell. Bytes reached
+    through a mutable descriptor still share the caller heap. -/
 def routes (vs formals : Vars) (site : Invocation) : Option (List Route) := do
   guard (site.args.length == formals.length)
   let rs ← (site.args.zip formals).mapM fun (a,v) => bindActual vs a v
-  guard (decide (((rs.filter Route.pointer).map Route.slot).Nodup))
+  let direct_ := (site.args.map parent).filter Scalar.Actual.pointer
+  guard (decide ((direct_.map Scalar.Actual.place).Nodup))
   return rs
 
 /-- Execute both fields of the parsed literal. A zero count leaves

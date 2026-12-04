@@ -30,7 +30,7 @@ inductive ProviderOrigin (d q : Proc) : Prop
   | body (shape : q = {d with body := q.body}) (rows : ProviderRows d q.body)
   | forward (native : d.nativeLeaf.isSome) (params : q.params = d.params)
       (args : q.args = d.args) (locals : q.locals = []) (kind : q.floatFamily = false)
-      (name : q.name.toList.head? = some '(') (rows : ProviderAdapter q)
+      (name : q.name.toList.head? = some '(') (callback : q.callback = none) (rows : ProviderAdapter q)
       (aliases : q.valueInputs = [] ∧ q.stagedResults = [])
 
 private def Originates (src : List Proc) (q : Proc) := ∃ d ∈ src, ProviderOrigin d q
@@ -101,7 +101,7 @@ theorem parallel_origin (done : parallelProviders p [] = .ok q) :
     · cases step; exact ⟨inv.1.update rfl,inv.2⟩
     cases step
     refine ⟨inv.1.update rfl,pushed inv.2 ?_⟩
-    refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl ?_ rfl ⟨rfl,rfl⟩⟩
+    refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl ?_ rfl rfl ⟨rfl,rfl⟩⟩
     · rw [shape] at native; exact native
     · have eq := congrArg Proc.params shape; exact eq
     · have eq := congrArg Proc.args shape; exact eq

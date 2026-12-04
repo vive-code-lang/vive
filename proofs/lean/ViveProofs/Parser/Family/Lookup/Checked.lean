@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Lookup.Expand
-import ViveProofs.Codes.Lookup
+import ViveProofs.Parser.Family.Lookup.Readback
 
 /-! Connect the producer and the selected graph. For a certified
     procedure, its observed reference result is determined by the
@@ -13,19 +12,6 @@ open Grammar.Lexical (Name)
 namespace Lookup
 open Codes.Lookup (Certificate Input Returns Origin)
 
-private theorem bound (o : Origin files q) : o.index < (o.text.splitOn "\n").length := by
-  by_cases bad : o.index < (o.text.splitOn "\n").length
-  · exact bad
-  have tail : (o.text.splitOn "\n").drop (o.index+1) = [] := List.drop_eq_nil_of_le (by omega)
-  have closed := o.closed
-  rw [tail] at closed
-  contradiction
-
-private theorem present (o : Origin files q) : Present o.doc := by
-  unfold Origin.doc
-  rw [←document_eq (bound o)]
-  exact present_block
-
 def Built (cert : Certificate files root) (result : List String) (ks : List Key) :=
   let o := cert.source
   ∃ r d, Prepared o.doc.header.words r ∧ r.operation = o.name ∧ r.field = o.field ∧
@@ -34,7 +20,7 @@ def Built (cert : Certificate files root) (result : List String) (ks : List Key)
 theorem Built.aligned {cert : Certificate files root} (h : Built cert result ks) :
     Aligned cert.source.doc cert.source.field cert.source.group.members.toList ks := by
   obtain ⟨_,_,_,_,_,labels,_⟩ := h
-  have filled := present cert.source
+  have filled := original_present cert.source
   have g := cert.source.indexed
   exact labels.aligned g.numbered filled (numbering_of_valid g labels filled cert.valid)
 
@@ -67,7 +53,7 @@ theorem built_iff (cert : Certificate files root) :
 
 theorem certified_iff (cert : Certificate files root) :
     expand cert.proc.decl.origin (cert.source.text.splitOn "\n").toArray cert.source.index = .ok result ↔
-      ∃ ks, Built cert result.toList ks := (source_iff (bound cert.source)).trans (built_iff cert)
+      ∃ ks, Built cert result.toList ks := (source_iff (header_live cert.source)).trans (built_iff cert)
 
 end Lookup
 

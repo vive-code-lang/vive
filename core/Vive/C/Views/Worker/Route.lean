@@ -33,11 +33,44 @@ def Operand.route (vars : Vars) (m : Mode) : Operand → Option Route
     guard (m == ⟨.bytes edit,ptr⟩)
     return ⟨← view? vars w.parent edit,false,some w⟩
 
+abbrev matchesWidths (vars params : Vars) (rs : List Route) :=
+  ∀ row ∈ rs.zipIdx, (word32 params row.2 → word32 vars row.1.slot) ∧
+    (row.1.writes → word32 vars row.1.slot = word32 params row.2)
+
 def Site.routes (s : Site) (vars params : Vars) : Option (List Route) := do
   guard (s.args.length = params.length)
   let bindings ← (s.args.zip params).mapM fun (arg,p) => arg.route vars p.mode
-  guard ((bindings.filterMap Route.pointer).Nodup ∧ ∀ r ∈ bindings, r.writes → word32 vars r.slot = false)
+  guard ((bindings.filterMap Route.pointer).Nodup ∧ matchesWidths vars params bindings)
   return bindings
+
+theorem Operand.addressable {a : Operand} (h : a.route vars mode = some r) : namedAt vars r.slot := by
+  cases a
+  all_goals
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+    obtain ⟨i,slot,eq⟩ := Option.bind_eq_some.mp h
+    cases Option.some.inj eq
+    first | exact named_word slot | exact named_index (Option.filter_eq_some.mp slot).1
+
+private theorem assigned {pairs : List (Operand × Variable)} (h : pairs.mapM (fun (a,p) => a.route vars p.mode) = some rs)
+    (mem : r ∈ rs) : namedAt vars r.slot := by
+  induction pairs generalizing rs with
+  | nil => cases h; contradiction
+  | cons a as ih =>
+    rw [List.mapM_cons] at h
+    obtain ⟨q,pos,rest⟩ := Option.bind_eq_some.mp h
+    obtain ⟨tail,more,eq⟩ := Option.bind_eq_some.mp rest
+    cases Option.some.inj eq
+    rcases List.mem_cons.mp mem with rfl | t
+    · exact Operand.addressable pos
+    · exact ih more t
+
+theorem addressable {s : Site} (h : s.routes vars params = some rs) (mem : r ∈ rs) : namedAt vars r.slot := by
+  unfold Site.routes at h
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨rows,found,finish⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp finish
+  cases Option.some.inj eq
+  exact assigned found mem
 
 def Site.rejected (s : Site) (get : Scalar.Lookup) :=
   s.preflight.elim (some false) fun (cond,_) => test get cond

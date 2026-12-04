@@ -58,13 +58,49 @@ fn pair(?low, val x, ?high) -> low high ! low high
 
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls.py) reads both outputs on each exit.
 
+A standalone logical call such as `add_to(.., word(n), field.x)?`
+forwards matching input names, including their declared modes, then
+evaluates the supplied arguments. A conversion, arithmetic expression or
+nested call selects this form. Use `invoke` to forward a physical frame
+including result places. [Examples](../core/tests/integration/source_forms/frame_places.py)
+
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
+
+Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
+can share one type. In `record Cursor repr C start count:word tag:u8`,
+the two words keep their names and positions in the C layout. A leading
+marker applies to the whole group. For example, `read x y:word z:word`
+makes only `x` and `y` readable outside a private record's module.
+In `x read y:word`, `read` is the second field's name. At the start of a
+group, spell that field `read:word`.
+
+For longer declarations, keep the layout on the header and indent complete
+field groups below it. Put any `derive` clause on the last indented line.
+
+```vive
+record Cursor repr C
+  start count:word
+  tag:u8
+  derive copy forget
+```
+
+The [record sorting example](../core/tests/integration/object_views/access.vive)
+uses an `order` group followed by a separate field.
+
+For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
+`tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
+to name the family once for a column of bare member names.
 
 ## Parameter access and writeback
 
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
+
+An assignment can follow several record fields. For example, with `edit b:Box`,
+`b.left.len = b.left.len +% b.left.capacity` updates the length in the
+caller's record. The [nested field example](../core/tests/integration/source_forms/frame_places.py)
+starts at 13 with capacity 2 and returns 15.
 
 <!-- vive:run -->
 ```sh

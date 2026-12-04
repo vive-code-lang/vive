@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.SSA.Homes
+import Vive.Core.SSA.Joins
 import Vive.Core.SSA.Substitution
 import Vive.Core.ValueInputs
 import Vive.ControlFlow
@@ -123,8 +124,17 @@ private def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × De
 private structure Renaming (s : Type) where
   cfg : CFG
   values : ST.Ref s Values
-  parameters : ST.Ref s (Array Parameter)
+  parameters : ST.Ref s Parameter.Batch
   edges : Array (List Edge × Nat)
+  order : edges = cfg.predecessors.map (fun es => (es.reverse,es.length))
+
+private theorem Renaming.plan (r : Renaming s) (pc : Nat) (rows : List (Edge × Value))
+    (read : rows.map Prod.fst = r.cfg.predecessors[pc]!.reverse) :
+    r.edges[pc]! = (rows.map Prod.fst,rows.length) := by
+  have length : r.cfg.predecessors[pc]!.length = rows.length := by simpa using (congrArg List.length read).symm
+  rw [read,←length,r.order]
+  simp only [getElem!_def,Array.getElem?_map]
+  cases r.cfg.predecessors[pc]? <;> rfl
 
 /-- Memoize demanded bindings in place. Install a join's provisional name
     before following its backedges. Single predecessors forward directly. -/
@@ -160,17 +170,17 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
     | some (_, .value v) => pure v
     | some (atPC, .copy src) => Renaming.read r atPC src
     | none => Renaming.read r head slot
-  else match r.cfg.predecessors[pc]! with
+  else match order : r.cfg.predecessors[pc]! with
     | [] => pure .vacant
     | [edge] => fromEdge edge
     | edges => do
       let key := Value.param pc slot
       r.values.modify (·.record pc slot key)
-      let incoming ← edges.foldlM (init := []) fun rows edge => do
-        return (edge, ← fromEdge edge) :: rows
-      let (ordered,arity) := r.edges[pc]!
-      r.parameters.modify (·.push (Parameter.pack key ordered arity incoming))
-      pure ((key.commonIncoming? (incoming.map Prod.snd)).getD key)
+      let incoming ← Parameter.rows fromEdge edges
+      let plan := r.edges[pc]!
+      have exact_ := r.plan pc incoming.val (by rw [order]; exact incoming.property)
+      r.parameters.modify (·.push key plan incoming.val exact_)
+      pure ((key.commonIncoming? (incoming.val.map Prod.snd)).getD key)
   r.values.modify (·.record pc slot v)
   return v
 
@@ -196,10 +206,10 @@ private theorem SiteEffects.original {info : SiteEffects} : (info.bindSlot fixed
 private theorem SiteEffects.originalHome {info : SiteEffects} : (info.bindHome fixed row live perm role i).home = i :=
   Binding.original.trans SiteEffects.original
 
-private def nameValues (cfg : CFG) (size : Nat) : Values × Array Parameter := runST fun s => do
+private def nameValues (cfg : CFG) (size : Nat) : Values × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
-  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate size {}), ← ST.mkRef #[],
-    cfg.predecessors.map (fun es => (es.reverse, es.length))⟩
+  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate size {}), ← ST.mkRef Parameter.Batch.empty,
+    cfg.predecessors.map (fun es => (es.reverse, es.length)),rfl⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]
@@ -208,20 +218,18 @@ private def nameValues (cfg : CFG) (size : Nat) : Values × Array Parameter := r
       let v ← names.read pc i
       if (v matches .param ..) || v.home?.any (· != i) then
         homeUses := homeUses.push (pc,i,v)
-  let parameters ← names.parameters.get
+  let parameters := (← names.parameters.get).val
   let aliases := ({} : Substitution).simplify parameters
   for (pc,i,v) in homeUses do
     let value := if aliases.isEmpty then v else aliases.resolve v
     if let some other := value.home? then
       if i != other then discard <| names.read pc other
   let allParams ← names.parameters.get
-  let aliases := if allParams.size == parameters.size then aliases else ({} : Substitution).simplify allParams
+  let aliases := if allParams.val.size == parameters.size then aliases else ({} : Substitution).simplify allParams.val
   let norm := aliases.resolve
   let raw ← names.values.get
   let values := if aliases.isEmpty then raw else raw.map fun row => row.map fun _ v => norm v
-  let params := if aliases.isEmpty then allParams else allParams.filterMap fun p =>
-    if aliases.contains p.value then none
-    else some (p.rename norm)
+  let params := if aliases.isEmpty then allParams else allParams.rename aliases.contains norm
   return (values, params)
 
 private def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : SiteEffects) (snapshot : Bool) :=
@@ -275,7 +283,7 @@ private def assemble (layout : Array Slot) (preserve : Nat → Core.Instr → Bo
   let named := nameValues cfg code.size
   let sites := code.mapIdx fun pc ins =>
     assign layout cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
-  Graph.ofSites sites cfg.heads named.2 named.1 calls cfg.fixedInputs
+  Graph.ofSites sites cfg.heads named.2.val named.1 calls cfg.fixedInputs
 
 /-- Name slot contents independently of their storage. An address operand
     observes those contents in its original home. A declined preflight keeps
@@ -337,6 +345,19 @@ def Encodes (g : Graph) (code : Array Core.Instr) :=
     ∃ (site : Site) (s : IR.Role → Nat → Binding) (live : Naming),
       g.sites[pc]? = some site ∧ (∀ r i, (s r i).home = i) ∧
       site.instruction = .step (op.mapOperands s (bindWord g.fixedInputs g.values[pc]! live)) y n
+
+def Graph.Generated (g : Graph) := ∀ param ∈ g.parameters, Parameter.Built param
+
+private theorem generated_assembly : (assemble layout preserve cfg live returns code calls).Generated :=
+  (nameValues cfg code.size).2.property
+
+theorem generated (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :
+    (build d code calls retained).Generated := by
+  unfold build
+  dsimp only
+  split
+  · simp [Graph.Generated,Id.run,Graph.ofSites]
+  · exact generated_assembly
 
 private theorem assemble_encodes : Encodes (assemble layout preserve cfg live returns code calls) code := by
   intro pc op y n hit

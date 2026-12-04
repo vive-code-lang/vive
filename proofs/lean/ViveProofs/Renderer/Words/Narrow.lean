@@ -91,12 +91,14 @@ private theorem choose (cmp : Cmp) (lhs : Amount get x a) (rhs : Amount get y b)
 
 variable {q : CheckedProc} {pc : Nat} {slots : Slots} {plan : StoredWord.Plan q}
 
-def Bounded (plan : StoredWord.Plan q) (pc : Nat) (slots : Slots) :=
-  ∀ {arg cap v}, plan.upper? pc arg = some cap → readArg slots arg = .ok v → v.toNat ≤ cap
+def BoundedBy (bound : Arg → Option Nat) (slots : Slots) :=
+  ∀ {arg cap v}, bound arg = some cap → readArg slots arg = .ok v → v.toNat ≤ cap
 
-theorem below (upper : Bounded plan pc slots)
-    (bound : (plan.upper? pc arg).any (· < limit)) (got : readArg slots arg = .ok v) : v.toNat < limit := by
-  cases found : plan.upper? pc arg <;> simp [found] at bound
+abbrev Bounded (plan : StoredWord.Plan q) (pc : Nat) := BoundedBy (plan.upper? pc)
+
+theorem below (upper : BoundedBy cap slots)
+    (bound : (cap arg).any (· < limit)) (got : readArg slots arg = .ok v) : v.toNat < limit := by
+  cases found : cap arg <;> simp [found] at bound
   exact Nat.lt_of_le_of_lt (upper found got) bound
 
 private theorem allowed {b : Bool} {res : Option α} (done : (do guard b; res) = some v) :
@@ -107,8 +109,8 @@ private theorem allowed {b : Bool} {res : Option α} (done : (do guard b; res) =
 
 variable {result : UInt64} {f : Formula} {w : Worker} {addr : Address} {store : Store}
 
-theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes get slots f)
-    (checked : f.narrowAt plan pc homes = some e) (found : value slots f = .ok result) :
+theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes get slots f)
+    (checked : f.narrowWith cap homes = some e) (found : value slots f = .ok result) :
     ∃ t, Eval get e t result.toNat := by
   cases f with
   | word x => contradiction
@@ -160,6 +162,11 @@ theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes ge
     · exact args _ (by simp [Formula.args]) hy b
     · exact args _ (by simp [Formula.args]) ht u
     · exact args _ (by simp [Formula.args]) hn v
+
+theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes get slots f)
+    (checked : f.narrowAt plan pc homes = some e) (found : value slots f = .ok result) :
+    ∃ t, Eval get e t result.toNat :=
+  narrow_eval_with upper args checked found
 
 theorem small_mask (bound : LowWord.smallMask arg) (read : readArg slots arg = .ok value_) :
     value_.toNat < 2^32 := by

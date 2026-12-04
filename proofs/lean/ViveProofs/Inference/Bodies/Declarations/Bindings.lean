@@ -8,7 +8,7 @@ import ViveProofs.Inference.Bodies.Declarations.Formal
 namespace ViveProofs.Inference.Bodies.Declarations
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-abbrev Shared (allowed : Token → Prop) := Blocks.Shape allowed fun _ => True
+abbrev Shared (allowed : Token → Prop) := Blocks.Shape allowed (fun _ => True) False
 
 def Script (allowed : Token → Prop) (xs : List Stmt) := ∀ a ∈ xs, Shared allowed a
 

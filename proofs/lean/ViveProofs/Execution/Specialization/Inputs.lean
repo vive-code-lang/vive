@@ -98,7 +98,7 @@ private theorem parallel (src : Batch p.procs) (run : parallelProviders p [] = .
     obtain same|fresh := rows _ at_
     · exact .inl same
     exact .inr (by simp only [Fresh,fresh]; decide)
-  | forward _ _ _ _ kind _ made =>
+  | forward _ _ _ _ kind _ _ made =>
     refine ⟨kind,.inr ?_⟩
     intro x where_
     apply Ground.plain

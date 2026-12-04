@@ -20,8 +20,7 @@ theorem Ordered.before (h : Ordered lo hi ps) (a : ps[i]? = some (s,off)) (b : p
       | succ i => exact ih h.2 (i := i) a b (by omega)
 
 private theorem Ordered.disjoint (h : Ordered lo hi ps) (a : ps[i]? = some (s,u)) (b : ps[j]? = some (t,v))
-    (ne : i ≠ j) (x : MemberByte pos s (base+u)) (y : MemberByte pos t (base+v)) : False := by
-  have := x.inside
+    (ne : i ≠ j) (x : base+u ≤ pos ∧ pos < base+u+s.layout.size) (y : MemberByte pos t (base+v)) : False := by
   have := y.inside
   rcases Nat.lt_or_gt_of_ne ne with lt | gt
   · have := h.before a b lt; omega
@@ -50,25 +49,39 @@ theorem replace_get (run : replace whole path value = some next) : readFields ne
     have updated : (xs.set i new)[i]? = some new := by simp [bound]
     exact (field_lookup updated).trans (ih edited)
 
+/-- Copying the complete representation of a member can write its
+    padding. Its sibling values are preserved by the bounds of the
+    declared member, including in arrays of aligned records. -/
+theorem Image.replaced (prev : Image kind (fetch left) s base (.record xs)) (shape : aligned s)
+    (index : (parts s)[i]? = some (t,shift)) (value : Image kind (fetch right) t (base+shift) item)
+    (outside : ∀ n, ¬(base+shift ≤ n ∧ n < base+shift+t.layout.size) → right.data[n]? = left.data[n]?) :
+    Image kind (fetch right) s base (.record (xs.set i item)) := by
+  cases prev
+  case scalar => simp [parts] at index
+  case fields many size each =>
+    refine .fields many (by simpa using size) ?_
+    intro c k v pair
+    obtain ⟨j, other, val⟩ := paired.mp pair
+    by_cases eq : i = j
+    · subst j
+      cases Option.some.inj (index.symm.trans other)
+      have valid : i < xs.length := by rw [size]; exact (List.getElem?_eq_some_iff.mp index).1
+      rw [List.getElem?_set, if_pos rfl, if_pos valid] at val
+      cases val; exact value
+    · rw [List.getElem?_set, if_neg eq] at val
+      have changed := each c k v (paired.mpr ⟨_,other,val⟩)
+      apply changed.preserved (aligned_part shape (List.mem_of_getElem? other))
+      intro pos selected
+      exact outside _ (fun old => (geometry shape).2.disjoint index other eq old selected)
+
 private theorem updated (many : composite s) (shape : aligned s) (size : xs.length = (parts s).length)
     (each : ∀ c k v, ((c,k),v) ∈ (parts s).zip xs → Image kind (fetch left) c (base+k) v)
     (index : (parts s)[i]? = some (t,shift)) (patch : Update kind t (base+shift) item left right) :
     Update kind s base (.record (xs.set i item)) left right := by
   have hit := List.mem_of_getElem? index
-  refine ⟨.fields many (by simpa using size) ?_, fun n away => patch.frame n (fun h => away (member shape hit h))⟩
-  intro c k v pair
-  obtain ⟨j, other, val⟩ := paired.mp pair
-  by_cases eq : i = j
-  · subst j
-    cases Option.some.inj (index.symm.trans other)
-    have valid : i < xs.length := by rw [size]; exact (List.getElem?_eq_some_iff.mp index).1
-    rw [List.getElem?_set, if_pos rfl, if_pos valid] at val
-    cases val; exact patch.image
-  · rw [List.getElem?_set, if_neg eq] at val
-    have changed := each c k v (paired.mpr ⟨_,other,val⟩)
-    apply changed.preserved (aligned_part shape (List.mem_of_getElem? other))
-    intro pos selected
-    exact patch.frame _ (fun old => (geometry shape).2.disjoint index other eq old selected)
+  refine ⟨Image.replaced (.fields many size each) shape index patch.image ?_,fun n away => patch.frame n (fun h => away (member shape hit h))⟩
+  intro n h
+  exact patch.frame _ (fun b => h b.inside)
 
 /-- Editing a member updates precisely the selected subvalue in the
     complete logical object. Other members retain their original bytes. -/

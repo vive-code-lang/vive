@@ -11,17 +11,17 @@ open Compiler.Rendered.ObjectExports (prepare invoke_prepared)
 open Compiler.Rendered.ObjectCopies (copies)
 
 variable {p : Checked} {l : Native.Lowering} (e : Compiler.Rendered.ObjectProfiles.Export p l root symbol action copies)
-variable (cfg : Settings) (defs : Defines)
+variable (cfg : Settings) (defs : Defines) (fold : Bool)
 
 def publicAt (args : Slots) (dst : Nat → Pointer) (base : Bases) (m : Memory) (fuel : Nat) (helpers : C.Views.Helpers) :=
   match C.Preprocessor.Projection.source cfg defs e.raw.unit with
   | none => Status.undefined
-  | some unit => C.Objects.Public.run unit symbol (prepare args dst) base m.regions fuel helpers (engine (C.Preprocessor.Speed.enabled defs))
+  | some unit => C.Objects.Public.run unit symbol (prepare args dst) base m.regions fuel helpers (engine (C.Preprocessor.Speed.enabled defs) fold)
 
 theorem dispatch (fuel : Nat) :
-    publicAt e cfg defs args dst base m fuel h =
+    publicAt e cfg defs fold args dst base m fuel h =
       if C.Objects.Public.preflight e.wrapper.header (prepare args dst) base h then
-        release e.wrapper.header (prepare args dst) base (execute l root cfg defs e.raw.unit base args m fuel)
+        release e.wrapper.header (prepare args dst) base (execute l root cfg defs fold e.raw.unit base args m fuel)
       else .returned false m.regions := by
   simp [publicAt,C.Objects.Public.run,C.Objects.Public.invoke,e.workers.configured cfg defs,
     e.parses,e.wrapper.invokes,invoke_prepared,execute]
@@ -45,7 +45,7 @@ private theorem outcomes (pair : Together e.workers.baseline.link.image.proc.dec
 
 private theorem paired (helpers : C.Views.Helpers.Linked h)
     (init : Public.admitted e.base args dst base → Public.Initial e.base args dst base m) :
-    let same := fun i j => Outcomes (publicAt e cfg defs args dst base m i h) (Public.issued e.base args dst base m j h)
+    let same := fun i j => Outcomes (publicAt e cfg defs fold args dst base m i h) (Public.issued e.base args dst base m j h)
     (∀ i, ∃ j, same i j) ∧ (∀ j, ∃ i, same i j) := by
   dsimp only
   simp only [dispatch,Public.issued,C.Objects.Public.run,e.base.wrapper.parsed,C.Objects.Public.invoke,
@@ -53,7 +53,7 @@ private theorem paired (helpers : C.Views.Helpers.Linked h)
   by_cases admitted : C.Objects.Public.preflight e.wrapper.header (prepare args dst) base h
   · have pass : C.Objects.Public.preflight e.base.wrapper.header (prepare args dst) base h := admitted
     simp only [admitted,pass,↓reduceIte]
-    obtain ⟨_,_,fwd,bwd⟩ := prefixes e.workers cfg defs (init ((Public.preflight_iff e.base helpers).mp pass)).values
+    obtain ⟨_,_,fwd,bwd⟩ := prefixes e.workers cfg defs fold (init ((Public.preflight_iff e.base helpers).mp pass)).values
     constructor
     · intro i
       obtain ⟨j,_,pair⟩ := fwd i
@@ -66,15 +66,15 @@ private theorem paired (helpers : C.Views.Helpers.Linked h)
 
 theorem publicDefined (helpers : C.Views.Helpers.Linked h)
     (init : Public.admitted e.base args dst base → Public.Initial e.base args dst base m) (fuel : Nat) :
-    publicAt e cfg defs args dst base m fuel h ≠ .undefined := by
-  obtain ⟨j,_,same⟩ := (paired e cfg defs helpers init).1 fuel
+    publicAt e cfg defs fold args dst base m fuel h ≠ .undefined := by
+  obtain ⟨j,_,same⟩ := (paired e cfg defs fold helpers init).1 fuel
   exact fun bad => Public.defined helpers init j (same.mp bad)
 
 theorem publicReturns (helpers : C.Views.Helpers.Linked h)
     (init : Public.admitted e.base args dst base → Public.Initial e.base args dst base m) (policy : RunPolicy) :
-    (∃ fuel, publicAt e cfg defs args dst base m fuel h = .returned flag bytes) ↔ Public.Answer e.base args dst base policy m flag bytes := by
+    (∃ fuel, publicAt e cfg defs fold args dst base m fuel h = .returned flag bytes) ↔ Public.Answer e.base args dst base policy m flag bytes := by
   rw [← Public.returns helpers init policy]
-  obtain ⟨fwd,bwd⟩ := paired e cfg defs helpers init
+  obtain ⟨fwd,bwd⟩ := paired e cfg defs fold helpers init
   constructor
   · rintro ⟨fuel,done⟩
     obtain ⟨j,same,_⟩ := fwd fuel

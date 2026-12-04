@@ -63,6 +63,45 @@ def main(project):
     assert "missing" in errors[0]["diagnostics"][0]["message"], errors
     assert not [r for r in reports if r["uri"] == doc("reader")["uri"]][-1]["diagnostics"], reports
     assert (project / "reader.vive").read_text() == reader
+
+    # The manifest keeps the alias, while opened buffers and definition
+    # locations use the canonical path. Retarget it between requests.
+    alias = project / "policy.vive"
+    first = alias.rename(project / "first.vive")
+    second = project / "second.vive"
+    shutil.copyfile(first, second)
+    alias.symlink_to(first)
+    with subprocess.Popen([SERVER, "--project", project], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as server:
+        responses = replies(server.stdout)
+
+        def response(request, id):
+            server.stdin.write(request)
+            server.stdin.flush()
+            return next(reply["result"] for reply in responses if reply.get("id") == id)
+
+        try:
+            server.stdin.write(message("initialize", {"capabilities": {}}, 1) + message("initialized", {}) + open_file("client"))
+            before = response(ask(2, "definition", "client", 1, 15), 2)
+            assert before["uri"] == first.as_uri(), before
+            alias.unlink()
+            alias.symlink_to(second)
+            server.stdin.write(message("workspace/didChangeWatchedFiles", {"changes": [{"uri": alias.as_uri(), "type": 2}]}))
+            after = response(ask(3, "definition", "client", 1, 15), 3)
+            assert after["uri"] == second.as_uri(), after
+
+            server.stdin.write(open_file("policy", "\n" + second.read_text()))
+            target = response(ask(4, "definition", "policy", 3, 17), 4)
+            assert target == {"uri": second.as_uri(), "range": {"start": at(2, 17), "end": at(2, 22)}}, target
+            value = response(ask(5, "hover", "policy", 3, 17), 5)
+            assert value["contents"]["value"] == "input: Bytes", value
+            call = response(ask(6, "definition", "policy", 3, 12), 6)
+            assert call == values[3], call
+        finally:
+            server.stdin.write(message("shutdown", id=7) + message("exit"))
+            server.stdin.close()
+            list(responses)
+        assert server.wait() == 0
+
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 
 

@@ -604,16 +604,18 @@ def expressionCall? : Expr → Compile (Option ResolvedCall)
 
 private inductive Destination where
   | place (name : String)
+  | word (name : String)
   | bind (token : Token) (lexical : Bool)
 
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with
   | .place n => pure n
+  | .word n => do if ← isFixedInteger ty then freshSlot ty else pure n
   | .bind token true => declare token ty
   | .bind token false => bindLocal token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
-  | .place name => placeType name
+  | .place name | .word name => placeType name
   | .bind t lexical => do
     let declared ← if lexical then pure none else placeType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
@@ -929,11 +931,23 @@ mutual
         return ← assignSlot t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
-        if ← isFixedInteger (← bindingType a) then
-          let dst ← resultPlace dest
-          emit t.toSite ["int.cast",dst,← word a,"?"]
+        let call ← expressionCall? a
+        let fixed ← if call.isNone then isFixedInteger (← bindingType a) else pure false
+        if call.isNone && !fixed && !(a matches .binary ..) then return ← word a dest
+        -- Reserve a known conversion result before lowering its operand.
+        -- For a call, specialization decides whether a conversion is needed.
+        let target ← if fixed then pure (some (← resultPlace dest)) else pure dest
+        let x ← if let some c := call then do
+          let #[x] ← callResults c (dest.map fun dst => #[Destination.word dst])
+            | problem t "Word expects one call result"
+          pure x
+        else word a
+        if target == some x then return x
+        if fixed || (← integerType? x).isSome then
+          let dst ← resultPlace target
+          emit t.toSite ["int.cast",dst,x,"?"]
           return dst
-        return ← word a dest
+        return ← assignSlot t.toSite target x
       if let some result ← application? (.call t args) none dest then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])
@@ -1228,17 +1242,6 @@ def fieldSequence : Compile Unit := do
       if ← accept ")" then break
       expect ","
     if ← accept ";" then break
-
-/-- A sequence of field names can end in an indexed place or a
-    dynamic-endian byte selector. -/
-def indexedStore : Compile Bool := do
-  let mut i := 1
-  while (← peekAt i).text == "." do
-    let field ← peekAt (i+1)
-    i := i+2
-    if (← peekAt i).text == "(" then
-      return ["u16","u24","u32","u48","u64"].contains field.text
-  return (← peekAt i).text == "["
 
 /-- Exchange through nested indexed values, committing inside out. The
     replacement slot receives the old value. -/

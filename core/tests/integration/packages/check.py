@@ -1030,19 +1030,20 @@ def inline_exports(work):
 name = "ratios"
 version = "1"
 sources = ["lib.vive", "lanes.vive"]
-[exports]
+[[exports]]
+procedures = ["ratio", "typed", "mix", "lookup", "segment"]
+inline = true
+[exports.aliases]
 main = "vive_lanes"
-ratio = "vive_ratio"
-scale = "vive_scale"
-typed = "vive_typed"
 ambient_bits = "vive_ambient"
 accumulate = "vive_add"
 accumulate_at = "vive_add_at"
-mix = "vive_mix"
-lookup = "vive_lookup"
-segment = "vive_segment"
+[[exports]]
+prefix = "vive_math_"
+procedures = ["scale"]
+local = true
 [native]
-inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_add_at", "vive_mix", "vive_lookup", "vive_segment"]
+inline = ["vive_math_scale"]
 """
     src = app / "lib.vive"
     src.write_text("""places: word
@@ -1087,6 +1088,10 @@ fn ambient_bits a b -> bits
   z = plus(x, y)?
   return z.bits
 """)
+    for group, diagnostic in [('procedures = ["main"]', "duplicate exported procedure 'main'"),
+                              ('procedures = ["ratio"]\ninlined = true', "unknown option 'inlined'")]:
+        (app/"vive.toml").write_text(manifest + "[[exports]]\n" + group)
+        assert diagnostic in invoke(app, work/"cache", "build", success=False)
     ambient, assembly = "ratios@1/lib.vive", "asm:ratios@1/lanes.vive"
     for grant, missing in ((assembly, "foreign"), (ambient, "asm")):
         (app/"vive.toml").write_text(manifest + f'trust = ["{grant}"]\n')
@@ -1137,7 +1142,7 @@ int main(void) {
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL
     if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
-    if (scaled<VIVE_INLINE_FN(vive_scale)>(5) != 2 * EXPECT + 1) return 11;
+    if (scaled<VIVE_INLINE_FN(vive_math_scale)>(5) != 2 * EXPECT + 1) return 11;
 #endif
     volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
     uint32_t bits;
@@ -1157,6 +1162,11 @@ int main(void) {
             subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}",
                             client, *options, "-lm", "-o", app/"client"], check=True)
             subprocess.run([app/"client"], check=True)
+
+    # A cached inline wrapper must not discard edits to a nested resident.
+    src.write_text(src.read_text().replace("edit bank:Counters", "bank:Counters"))
+    error = invoke(app, work/"cache", "build", success=False)
+    assert "edit bank" in error and "val bank" in error, error
 
 
 if __name__ == "__main__":

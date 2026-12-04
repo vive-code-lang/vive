@@ -180,10 +180,34 @@ run_cmd do
   let invoke ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat "run")
   let cert ← IO.ofExcept invoke.equivalence
   if decide (Lexical.Owned.Exact.InertCallers cert.source invoke.graph) then throwError "missed suspended lease"
-  let args := cert.worker.decl.args.toArray.map fun _ => none
-  let ran := Reference.Machine.exec invoke.graph {} 400 (Reference.Machine.frame cert.worker args) [] {}
-  let .ok (.fault _,mem) := ran | throwError "missing declared provider fault"
-  unless mem.released == #[1,0] && mem.held == 0 do throwError "incorrect lease unwind"
+  if decide (Lexical.Owned.Exact.InertContexts cert.source invoke.graph cert.original.notes) then
+    throwError "classified a live suspended owner as inert"
+  let earlier := nested.replace "  using keep a := open_a();\n  val := inner()?;" "  val := explode()?;\n  using keep a := open_a();"
+  let parsed ← IO.ofExcept (Vive.Surface.parseModule path earlier)
+  let before ← IO.ofExcept (lib.bind (Vive.Surface.ModuleGraph.single path earlier parsed))
+  let .client original := before.evidence | throwError "missing early fault client"
+  let site ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify before.program original "run")
+  let image ← IO.ofExcept site.equivalence
+  unless decide (Lexical.Owned.Exact.InertContexts image.source site.graph image.original.notes) do
+    throwError "missed the vacant lease before its acquisition"
+  -- One lease per caller, two leases in one caller, then a fault from
+  -- the first implicit finalizer after propagation of a refusal.
+  let two := nested.replace "  val := inner()?;" "  using replace b := open_a();\n  val := explode()?;\n  endb := finish(b)?;"
+  let failing := (leases.replace "  drop lease\n  set code 0\n  return ok" "  fault")
+    |>.replace "proc explode in code?:word ok code err code\n  fault" "proc explode in code?:word ok code err code\n  set code 3\n  return err"
+  for (input,source) in [(nested,leases),(two,leases),(two,failing)] do
+    let client := Vive.Surface.ModuleGraph.single path input (← IO.ofExcept (Vive.Surface.parseModule path input))
+    let lib ← IO.ofExcept (Coverage.ProviderSource.admit { texts := [("leases.vive",source)] })
+    let files ← IO.ofExcept (lib.bind client)
+    let .client cat := files.evidence | throwError "missing leased client"
+    let invoke ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat "run")
+    let cert ← IO.ofExcept invoke.equivalence
+    unless decide (Lexical.Owned.Exact.Disposition.Valid cert.source invoke.graph cert.original.notes) do
+      throwError "missing source order for suspended leases"
+    let args := cert.worker.decl.args.toArray.map fun _ => none
+    let ran := Reference.Machine.exec invoke.graph {} 400 (Reference.Machine.frame cert.worker args) [] {}
+    let .ok (.fault _,mem) := ran | throwError "missing declared provider fault"
+    unless mem.released == #[1,0] && mem.held == 0 do throwError "incorrect lease unwind"
   let strict := leases.replace "sealed variant Lease = Issued" "resource Lease"
     |>.replace "inject lease Issued" "pack lease"
     |>.replace "  drop lease" "  locals storage:owner\n  unpack lease storage\n  drop storage"

@@ -13,7 +13,7 @@ open Inference.Package.Workers (load_iff entry_iff linked_iff)
 open Std (HashMap)
 variable {M : Type → Type} [Monad M] [MonadExceptOf IO.Error M] {o : Manifest.Observation M}
 
-theorem numeric (cap : Manifest.Captured o pkg ordinary specs docs trace i) (load : RequiredUnits.load i.scope i.localModules = .ok req)
+theorem numeric (cap : Manifest.Captured o pkg ordinary specs docs trace i) (load : RequiredUnits.load i.scope i.localModules i.occupied = .ok req)
     (unit : (p,u) ∈ req.units) (decl : d ∈ u.declarations) :
     ∃ m n, Known i.scope m ∧ d.name.text = key m n ∧ n ∈ m.schemes ∧ n ∉ m.members := by
   obtain ⟨r,mem,external_,path,ok⟩ := ((load_iff ..).mp load).input p u |>.mp unit

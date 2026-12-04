@@ -17,6 +17,12 @@ def label (t : Token) (xs : List Token) : Option (String × String × Nat) :=
     | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some (t.text,c.text,3) else none
     | _ => none
 
+def reference (subset : Option String) (t : Token) (tail : List Token) :=
+  match subset with
+  | none => label t tail
+  | some family =>
+    if t.text == "," || t.text == "]" then none else some (family,t.text,0)
+
 def token (source : Token) (n : Nat) := {source with text := toString n}
 
 def unknown (path : String) (t : Token) (family name : String) : Except String (List Token) :=
@@ -45,9 +51,11 @@ private theorem label_at (ts : Array Token) (inside : i < ts.size) :
 def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
     (family member : String) : Except String (List Token) :=
   match group? codes family with
-  | none => unknown path t family member
+  | none => failAt path t.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{family}'"
+      else s!"unknown code '{family}::{member}'")
   | some group =>
-    if member = "*" then
+    if member = "[" ∧ before.getLast?.any (·.text == "in") then .ok [{t with text := "["}]
+    else if member = "*" then
       if before.getLast?.any (·.text == "in") then .ok (group.membership t.toSite).toList
       else failAt path t.toSite "S_SYNTAX" "use a whole code family after 'in'"
     else
@@ -66,6 +74,10 @@ theorem expansion {family : String} (out : Array Token) :
   | none => rfl
   | some g =>
     dsimp only
+    simp only [← back, Bool.and_eq_true, beq_iff_eq]
+    by_cases start : name = "[" ∧ out.back?.any (·.text == "in")
+    · simp [start,Except.map,pure,Except.pure]
+    simp only [start,↓reduceIte]
     by_cases star : name = "*"
     · simp only [star,beq_self_eq_true,↓reduceIte,← back]
       cases out.back?.any (·.text == "in") <;> simp [failAt, Except.map,bind,Except.bind,pure,Except.pure]
@@ -73,18 +85,21 @@ theorem expansion {family : String} (out : Array Token) :
       cases g.byName[name]? <;> simp [unknown,failAt,token,Except.map,bind,Except.bind,pure,Except.pure]
 
 /-- The scanner preserves the full output prefix and pinpoints the first error. -/
-inductive Rewrite (codes : Codes) (path : String) :
-    List Token → List Token → Except String (List Token) → Prop
-  | done : Rewrite codes path pre [] (.ok pre)
-  | plain (h : label t tail = none) (next : Rewrite codes path (pre ++ [t]) tail result) :
-      Rewrite codes path pre (t::tail) result
-  | named (h : label t tail = some (f,m,extra)) (found : fragment codes path pre t f m = .ok xs)
-      (next : Rewrite codes path (pre ++ xs) (tail.drop extra) result) :
-      Rewrite codes path pre (t::tail) result
-  | invalid (h : label t tail = some (f,m,extra)) (bad : fragment codes path pre t f m = .error e) :
-      Rewrite codes path pre (t::tail) (.error e)
+inductive RewriteFrom (codes : Codes) (path : String) :
+    Option String → List Token → List Token → Except String (List Token) → Prop
+  | done : RewriteFrom codes path subset pre [] (.ok pre)
+  | plain (h : reference subset t tail = none)
+      (next : RewriteFrom codes path (if t.text == "]" then none else subset) (pre ++ [t]) tail result) :
+      RewriteFrom codes path subset pre (t::tail) result
+  | named (h : reference subset t tail = some (f,m,extra)) (found : fragment codes path pre t f m = .ok xs)
+      (next : RewriteFrom codes path (if m == "[" then some f else subset) (pre ++ xs) (tail.drop extra) result) :
+      RewriteFrom codes path subset pre (t::tail) result
+  | invalid (h : reference subset t tail = some (f,m,extra)) (bad : fragment codes path pre t f m = .error e) :
+      RewriteFrom codes path subset pre (t::tail) (.error e)
 
-theorem Rewrite.unique (a : Rewrite codes path pre ts r) (b : Rewrite codes path pre ts s) : r = s := by
+abbrev Rewrite (codes : Codes) (path : String) := RewriteFrom codes path none
+
+theorem RewriteFrom.unique (a : RewriteFrom codes path subset pre ts r) (b : RewriteFrom codes path subset pre ts s) : r = s := by
   induction a generalizing s with
   | done => cases b; rfl
   | plain h _ ih =>
@@ -115,18 +130,21 @@ theorem Rewrite.unique (a : Rewrite codes path pre ts r) (b : Rewrite codes path
       cases Except.error.inj (bad.symm.trans other)
       rfl
 
-private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (acc : Array Token) :
-    Rewrite codes path acc.toList (ts.toList.drop i) ((Codes.resolve.go codes path ts i acc).map Array.toList) := by
+private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (subset : Option String) (acc : Array Token) :
+    RewriteFrom codes path subset acc.toList (ts.toList.drop i) ((Codes.resolve.go codes path ts i subset acc).map Array.toList) := by
   rw [Codes.resolve.go]
   by_cases inside : i < ts.size
   · rw [dif_pos inside, List.drop_eq_getElem_cons (l := ts.toList) inside]
     let tail := ts.toList.drop (i+1)
     dsimp only
     rw [label_at ts inside]
-    cases named : label ts[i] tail with
+    conv =>
+      enter [6, 2, 2]
+      change reference subset ts[i] tail
+    cases h : reference subset ts[i] tail with
     | none =>
-      apply Rewrite.plain named
-      simpa using process codes path ts (i+1) (acc.push ts[i])
+      apply RewriteFrom.plain h
+      simpa using process codes path ts (i+1) (if ts[i].text == "]" then none else subset) (acc.push ts[i])
     | some triple =>
       obtain ⟨f,m,extra⟩ := triple
       dsimp only
@@ -134,18 +152,18 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
       cases read : codes.expand path acc ts[i] f m <;> cases part : fragment codes path acc.toList ts[i] f m <;>
           simp [read,part,Except.map] at shape
       · cases shape
-        exact Rewrite.invalid named part
+        exact RewriteFrom.invalid h part
       · rename_i next piece
-        change Rewrite codes path _ _ ((Codes.resolve.go codes path ts (i+1+extra) next).map Array.toList)
-        apply Rewrite.named named part
-        simpa [shape,tail] using process codes path ts (i+1+extra) next
+        change RewriteFrom codes path _ _ _ ((Codes.resolve.go codes path ts (i+1+extra) (if m == "[" then some f else subset) next).map Array.toList)
+        apply RewriteFrom.named h part
+        simpa [shape,tail] using process codes path ts (i+1+extra) (if m == "[" then some f else subset) next
   · rw [dif_neg inside, List.drop_eq_nil_of_le (as := ts.toList) (Nat.le_of_not_gt inside)]
     exact .done
 termination_by ts.size - i
 
 theorem resolve_iff (codes : Codes) (ts : Array Token) :
     (codes.resolve path ts).map Array.toList = result ↔ Rewrite codes path [] ts.toList result := by
-  have parsed : Rewrite codes path [] ts.toList ((codes.resolve path ts).map Array.toList) := process codes path ts 0 #[]
-  exact ⟨fun eq => eq ▸ parsed, parsed.unique⟩
+  have parsed : Rewrite codes path [] ts.toList ((codes.resolve path ts).map Array.toList) := process codes path ts 0 none #[]
+  exact ⟨fun eq => eq ▸ parsed, RewriteFrom.unique parsed⟩
 
 end ViveProofs.Codes

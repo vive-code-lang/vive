@@ -8,7 +8,7 @@ import ViveProofs.Renderer.Views.ABI
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Reference
 open C.Views.Foreign (Protocol)
-open Core.Native.ViewC.Providers (contract semantics Covered)
+open Core.Native.ViewC.Providers (Connection Covered)
 open C.Scalar.Foreign (Service responses)
 open Renderer.Optimization (Observation)
 open Compiler.Optimization (Outcome observed)
@@ -16,7 +16,7 @@ open Interleaving (Confined)
 variable {req : Compiler.Rendered.Request} {src tgt : Checked} {root : String} {action : Core.Result C.Export}
 variable {v : Protocol}
 variable (a : Compiler.Rendered.Views.Providers.Artifact req src tgt root action v)
-variable {σ : Type} {svc : v.Service σ} {h : ABI.Caller} {m final : Memory} {policy : RunPolicy} {st last : σ}
+variable {σ : Type} {logic : Provider.Oracle σ} {host : v.Host σ} {svc : v.Service σ} {control : Bool} {h : ABI.Caller} {m final : Memory} {policy : RunPolicy} {st last : σ} {result : ABI.Result}
 
 open C.Views (Admitted Heap Helpers)
 open C.Views.Public (Wrapper)
@@ -28,28 +28,72 @@ def publicResult (w : Wrapper) (h : Caller) : C.Views.Program.Next → ABI.Resul
   | .stop ok out m => ABI.finish w h (.returned ok out m)
   | _ => .running
 
-def run (v : Protocol) (product : C.Export) (svc : v.Service σ) (h : Caller) (heap : Heap) (initial : σ) (fuel : Nat)
-    (lib : Helpers := .specified) (target := C.Views.Packed.portable) : ABI.Result × σ := Id.run do
+def prepare (product : C.Export) (h : Caller) (heap : Heap) (lib : Helpers) (control := true) : Sum ABI.Result Wrapper := Id.run do
   let ds := product.unit.definitions
-  let some w := ds.getLast?.bind C.Views.Public.Parser.parse | return (.undefined,initial)
-  unless C.Views.allowed h.addresses w.grouped w.tests lib do return (.returned (ABI.decline w) heap,initial)
-  let some f := C.Views.Program.resolve ds w.target | return (.undefined,initial)
-  unless f.worker.params.map C.Views.Variable.mode = w.modes do return (.undefined,initial)
-  let (state,last) := v.drive ds svc w.target (h.actuals w.outputs.length) heap initial fuel target
-  return (publicResult w h state,last)
+  let some w := (C.Views.Public.lastDefinition ds).bind C.Views.Public.Parser.parse | return .inl .undefined
+  unless w.permits control && C.Views.allowed h.addresses w.grouped w.tests lib do return .inl (.returned (ABI.decline w) heap)
+  let some f := C.Views.Program.resolve ds w.target | return .inl .undefined
+  unless f.worker.params.map C.Views.Variable.mode = w.modes do return .inl .undefined
+  return .inr w
+
+def run (v : Protocol) (product : C.Export) (svc : v.Service σ) (h : Caller) (heap : Heap) (initial : σ) (fuel : Nat)
+    (lib : Helpers := .specified) (target := C.Views.Packed.portable) (control := true) : ABI.Result × σ :=
+  match prepare product h heap lib control with
+  | .inl result => (result,initial)
+  | .inr w =>
+    let (state,last) := v.drive product.unit.definitions svc w.target (h.actuals w.outputs.length) heap initial fuel target
+    (publicResult w h state,last)
+
+/-- The finite prefixes of the public invocation, including both complete
+    returns and suspensions. Each external reply may have multiple outcomes. -/
+def Visit (v : Protocol) (product : C.Export) (host : v.Host σ) (h : Caller) (heap : Heap) (initial : σ)
+    (lib : Helpers) (result : ABI.Result) (last : σ) (target := C.Views.Packed.portable) (control := true) : Prop :=
+  let ds := product.unit.definitions
+  match prepare product h heap lib control with
+  | .inl ret => ret = result ∧ initial = last
+  | .inr w =>
+    ∃ next, C.Scalar.Foreign.Trace (v.move ds target) host (C.Views.Provider.start ds w.target (h.actuals w.outputs.length) heap)
+      initial next last ∧ publicResult w h next = result
+
+theorem visit_iff (product : C.Export) :
+    Visit v product (responses svc) h heap st lib result last target control ↔
+      ∃ n, run v product svc h heap st n lib target control = (result,last) := by
+  unfold Visit run
+  cases prepare product h heap lib control with
+  | inl ret => simp
+  | inr w =>
+    constructor
+    · rintro ⟨next,trace,rfl⟩
+      obtain ⟨n,got⟩ := Hosted.drive_of_trace trace
+      exact ⟨n,by simp only [Protocol.drive,got]⟩
+    · rintro ⟨n,ran⟩
+      dsimp only at ran
+      cases hit : v.drive product.unit.definitions svc w.target (h.actuals w.outputs.length) heap st n target with
+      | mk next last_ =>
+        rw [hit] at ran
+        obtain ⟨e,rfl⟩ := Prod.mk.inj ran
+        exact ⟨_,Hosted.trace_of_drive hit,e⟩
+
+theorem reject (bad : ¬Admitted h.addresses (wrapper a).regions) (link : Helpers.Linked hlp) :
+    prepare a.product h heap hlp = .inl (.returned (ABI.decline (wrapper a)) heap) := by
+  have eq := a.header.checks.linked link h.addresses
+  simp [prepare,a.header.last,a.header.parsed,eq,bad]
+  rfl
+
+theorem ready (good : Admitted h.addresses (wrapper a).regions) (link : Helpers.Linked hlp) :
+    prepare a.product h heap hlp = .inr (wrapper a) := by
+  have yes := (a.header.checks.linked link h.addresses).mpr good
+  simp [prepare,a.header.last,a.header.parsed,yes,(image a).resolved,a.modes]
+  rfl
 
 theorem rejected (bad : ¬Admitted h.addresses (wrapper a).regions) (link : Helpers.Linked hlp) :
     run v a.product svc h heap st fuel hlp = (.returned (ABI.decline (wrapper a)) heap,st) := by
-  have eq := a.header.checks.linked link h.addresses
-  simp [run,a.header.last,a.header.parsed,eq,bad]
-  rfl
+  rw [run,reject a bad link]
 
 theorem entered (good : Admitted h.addresses (wrapper a).regions) (link : Helpers.Linked hlp) :
-    run v a.product svc h m.regions st fuel hlp =
-      (publicResult (wrapper a) h (invocation a svc h m st fuel).1,(invocation a svc h m st fuel).2) := by
-  have yes := (a.header.checks.linked link h.addresses).mpr good
-  simp [run,a.header.last,a.header.parsed,yes,(image a).resolved,a.modes]
-  rfl
+    Visit v a.product host h m.regions st hlp out last ↔
+      ∃ next, History a host h m st next last ∧ publicResult (wrapper a) h next = out := by
+  simp only [Visit,ready a good link]
 
 theorem exposure (ok : Supplied (wrapper a) h m) (rep : Represents a status slots obs final) (area : Confines a h m final) :
     ∃ reply heap, publicResult (wrapper a) h (.stop status slots final.regions) = .returned reply heap ∧

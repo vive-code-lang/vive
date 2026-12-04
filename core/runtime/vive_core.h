@@ -499,7 +499,7 @@ static inline int vv_fill_byte(const void *src, size_t width) {
     for (; width > sizeof pattern; p += sizeof pattern, width -= sizeof pattern) {
         uint64_t word;
         (memcpy)(&word, p, sizeof word);
-        diff |= word ^ pattern;
+        diff = diff | (word ^ pattern);
     }
     uint64_t tail = pattern;
     (memcpy)(&tail, p, width);

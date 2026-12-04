@@ -10,29 +10,21 @@ import ViveProofs.Typing.Producer.Programs
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
-/-- A worker retains its actual issuer. Every structurally reachable
-    step has the resolver's operand contract, and every step reached by
-    the issuer has the complete local operand types. -/
+/-- A selected worker retains the source checker that issued its
+    body, together with each checked instruction and exit contract. -/
 def SelectedOperands (p : Checked) (b : CheckedProc) :=
-  ∃ a c t, KeyLower.unhide a = KeyLower.unhide b ∧ Issued a c t ∧
-    ∀ plan, let g := env p b.decl plan
-    ∀ {pc : Nat} {op y n}, b.code[pc]? = some (.step op y n) →
-      (ProcFlow.Visited b.code pc → Check.OperandScope.Resolved g op) ∧
-      (Check.Flow.Reaches c pc → HasOperands g op)
+  ∃ a c t, KeyLower.unhide a = KeyLower.unhide b ∧ Issued a c t ∧ ∀ plan, SiteContract (env p b.decl plan) b.code c t
 
 theorem WorkerSource.allocated (origin : WorkerSource graph b) : SelectedOperands graph b := by
   obtain ⟨p,a,made,mem,impl,same,_,ctx⟩ := origin
   obtain ⟨c,t,issued_,links⟩ := made a mem impl
   refine ⟨a,c,t,same,issued_,?_⟩
-  intro plan g pc op y n hit
+  intro plan
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  obtain ⟨resolved,types⟩ := issued_.allocated_types (links.operands plan)
-  have fetch : a.code[pc]? = some (.step op y n) := code ▸ hit
-  refine ⟨fun at_ => ?_,fun reached => ?_⟩
-  · exact ((ctx plan).resolved at_ hit).symm ▸ resolved fetch
-  have active : ProcFlow.Visited b.code pc := code ▸ links.visited issued_ reached
-  exact ((ctx plan).operands active hit).symm ▸ types reached fetch
+  have h := links.contract (plan:=plan) issued_
+  rw [code] at h
+  exact (ctx plan).symm.contract h (fun _ visit => code ▸ links.visited issued_ visit)
 
 theorem specialized_allocated (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) : SelectedOperands graph b := (specialized_source src sel mem impl).allocated
@@ -94,7 +86,7 @@ private theorem ready (fragment : Fragment p) (grants : Capabilities.Source p) (
     (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n := by
   apply fragment.1.implicit grants _ (CallFrame.inferred_valid p) nominal distinct ⟨q,findDecl?_named distinct mem,impl⟩
   intro b m h
-  exact (source b m h).recognized (fragment.inspectable m h)
+  exact (source b m h).recognized (fragment.inspectable nominal m h)
 
 /-- The embedded key library supplies the symbol premise uniformly for
     all closed specializations, including native batches. -/

@@ -48,7 +48,7 @@ theorem unit_absent (sel : Shared m n) : (unitNames m p u)[n]? = none := by
   by_cases h : d.name.text = n
   · unfold Shared at sel
     rw [h]
-    rcases sel with sel | sel <;> simp [sel] <;> exact ⟨ns,rfl,rfl⟩
+    rcases sel with sel | sel <;> simp [sel] <;> split <;> exact ⟨ns,rfl,rfl⟩
   · repeat' first | split | exact ⟨_,rfl,by simp [Std.HashMap.getElem?_insert,h]⟩
 
 private theorem aliases (ns : NameMap) (k : String) (xs : List (String × String)) (none_ : ∀ s, (k,s) ∉ xs) :

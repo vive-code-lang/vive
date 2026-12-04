@@ -52,36 +52,54 @@ def Member (cg : Grammar.Rules) (s : String) := Accepts cg (.ref "assembly-membe
 
 instance : Decidable (Member cg s) := inferInstanceAs (Decidable (Accepts _ _ _))
 
-def Item (sg cg : Grammar.Rules) (path s : String) :=
-  Member cg s ∨ Sentence sg "fragment-call" path s .mixed
+def Start (sg cg : Rules) (path s : String) :=
+  Target cg s ∨ Sentence sg "fragment-call" path s .mixed
 
-def item (c : Closed sg) (cg : Grammar.Rules) (path s : String) : Decidable (Item sg cg path s) :=
+def start (c : Closed sg) (cg : Rules) (path s : String) : Decidable (Start sg cg path s) :=
   letI := sentence c "fragment-call" path s .mixed
   inferInstanceAs (Decidable (_ ∨ _))
 
-def Sections (cg : Grammar.Rules) (member : String → Prop) : List String → Prop
-  | x::xs => Target cg x ∧ ∀ v ∈ xs, Target cg v ∨ member v
+def Item (sg cg : Rules) (path s : String) := Member cg s ∨ Start sg cg path s
+
+def item (c : Closed sg) (cg : Rules) (path s : String) : Decidable (Item sg cg path s) :=
+  letI := start c cg path s
+  inferInstanceAs (Decidable (_ ∨ _))
+
+def SectionRows (first more : String → Prop) : List String → Prop
+  | x::xs => first x ∧ ∀ v ∈ xs, more v
   | [] => False
 
-instance [DecidablePred p] : Decidable (Sections cg p xs) :=
+instance [DecidablePred p] [DecidablePred q] : Decidable (SectionRows p q xs) :=
   match xs with
   | [] => .isFalse id
-  | _::_ => inferInstanceAs (Decidable (_ ∧ ∀ v ∈ _, Target cg v ∨ p v))
+  | _::_ => inferInstanceAs (Decidable (_ ∧ ∀ v ∈ _, q v))
 
-def CoreSections (cg : Grammar.Rules) := Sections cg (Member cg)
+abbrev Sections (cg : Rules) (member : String → Prop) := SectionRows (Target cg) (fun v => Target cg v ∨ member v)
 
-def Assembly (cg : Rules) (member : String → Prop) (hd : String) (xs : List String) :=
-  AssemblyHead cg (words false hd) ∧ Ended true xs (Sections cg member)
+def CoreSections (cg : Rules) := Sections cg (Member cg)
+
+def AssemblyBlock (cg : Rules) (parts : List String → Prop) (hd : String) (xs : List String) :=
+  AssemblyHead cg (words false hd) ∧ Ended true xs parts
+
+abbrev Assembly (cg : Rules) (member : String → Prop) := AssemblyBlock cg (Sections cg member)
+
+abbrev SourceAssembly (sg cg : Rules) (path : String) := AssemblyBlock cg (SectionRows (Start sg cg path) (Item sg cg path))
+
+def assemblyBlock (r : Reference md) (p : List String → Prop) [DecidablePred p] (hd xs) :
+    Decidable (AssemblyBlock r.rules p hd xs) :=
+  letI := assemblyHead r (words false hd)
+  letI := ended true xs p (fun _ => inferInstance)
+  inferInstanceAs (Decidable (_ ∧ _))
 
 def assembly (r : Reference md) (p : String → Prop) [DecidablePred p] (hd xs) :
     Decidable (Assembly r.rules p hd xs) :=
-  letI := assemblyHead r (words false hd)
-  letI := ended true xs (Sections r.rules p) (fun _ => inferInstance)
-  inferInstanceAs (Decidable (_ ∧ _))
+  assemblyBlock r _ hd xs
 
 def mixedAssembly (s : Closed sg) (r : Reference md) (path hd : String) (xs : List String) :
-    Decidable (Assembly r.rules (Item sg r.rules path) hd xs) :=
+    Decidable (SourceAssembly sg r.rules path hd xs) :=
+  letI : DecidablePred (Start sg r.rules path) := start s r.rules path
   letI : DecidablePred (Item sg r.rules path) := item s r.rules path
-  assembly r _ hd xs
+  assemblyBlock r _ hd xs
 
 end ViveProofs.CoreSyntax.Composition
+

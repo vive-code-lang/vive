@@ -114,4 +114,45 @@ theorem application (h : Header.Name n) (args : ∀ x ∈ xs, Token x) : Applica
   refine .app (plain_name h) ?_ (bundle empty args).split
   exact ⟨h.excludes (by unfold Subsequent Initial; decide),by rw [strip_name h]; rfl,h⟩
 
+/-- Delimited applications can be recovered even when their outer tag is
+    an internal encoding rather than a source identifier. -/
+theorem headName {name_ : String} (h : '<' ∉ name_.toList) :
+    (Types.applied name_ xs).toList.takeWhile (· != '<') = name_.toList := by
+  have keep : ∀ c ∈ name_.toList, c != '<' := by
+    intro c mem; simp; rintro rfl; exact h mem
+  by_cases e : xs = []
+  · subst xs; exact by simpa using (List.takeWhile_append_of_pos (l₂ := []) keep)
+  rw [form e,List.takeWhile_append_of_pos keep]
+  change name_.toList ++ [] = _
+  simp
+
+theorem applied_inj (left : '<' ∉ n.toList) (right : '<' ∉ m.toList)
+    (p : ∀ x ∈ xs, Token x) (q : ∀ y ∈ ys, Token y)
+    (eq : Types.applied n xs = Types.applied m ys) : n = m ∧ xs = ys := by
+  have same := congrArg (fun s : String => s.toList.takeWhile (· != '<')) eq
+  dsimp only at same
+  rw [headName left,headName right] at same
+  have name_ : n = m := congrArg String.mk same
+  subst m
+  refine ⟨rfl,?_⟩
+  have rendered := congrArg String.toList eq
+  by_cases a : xs = [] <;> by_cases b : ys = []
+  · exact a.trans b.symm
+  · subst xs
+    rw [form b] at rendered
+    change n.toList = _ at rendered
+    exact (left (rendered.symm ▸ List.mem_append_right _ List.mem_cons_self)).elim
+  · subst ys
+    rw [form a] at rendered
+    change _ = n.toList at rendered
+    exact (left (rendered ▸ List.mem_append_right _ List.mem_cons_self)).elim
+  · rw [form a,form b] at rendered
+    have args := List.append_cancel_right (List.cons.inj (List.append_cancel_left rendered)).2
+    have a' := (bundle a p).split
+    have b' := (bundle b q).split
+    rw [args] at a'
+    have h₁ := (arguments_iff (spelling := String.mk (joined ys))).mpr a'
+    have h₂ := (arguments_iff (spelling := String.mk (joined ys))).mpr b'
+    exact Except.ok.inj (h₁.symm.trans h₂)
+
 end ViveProofs.CoreSyntax.Types.Rendering
