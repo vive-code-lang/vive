@@ -57,7 +57,7 @@ def table_start(tokens, index):
         while close < len(tokens) and tokens[close][2][1] != ')':
             close += 1
         source = close + 2
-    if source >= len(tokens) or tokens[source][2][1] != '[':
+    if source >= len(tokens) or tokens[source - 1][2][1] != 'in' or tokens[source][2][1] != '[':
         return False
     if indent:
         return True
