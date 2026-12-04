@@ -892,6 +892,11 @@ It recompiles only if the generated C changes.
 The [staging report](../../python/README.md#stage-sources-for-a-c-or-c-build)
 separates checking, planning and rendering from native compilation.
 
+For `edit rows[i]`, the compiler names the adapter after the handler
+and the storage type. Private handlers include their module name.
+Adding another indexed edit earlier in the package keeps existing
+adapters and their callers eligible for reuse.
+
 Run `./vive package loops PROJECT --entry MODULE.MEMBER` to inspect one export.
 `package loops` plans the library with the same exports, profile and worker
 placement as a native build. It needs no C compiler. Omit `--entry` to see

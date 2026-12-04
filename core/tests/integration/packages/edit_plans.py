@@ -49,6 +49,31 @@ fn other(p:ref<Part>) -> x = p.index
     assert emit("warm", "--debug-info")[1] == emit("cold", "--debug-info")[1]
 
 
+def indexed_edits(work):
+    manifest = work / "vive.toml"
+    manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\n'
+                        'first="vive_first"\nlast="vive_last"\n')
+    source = work / "lib.vive"
+    row = "record Row repr C items:array<word,2> derive copy forget\n"
+    shared = """private fn increment(edit x:word)
+  x +%= 1
+fn first(edit row:Row)
+  edit.call increment row.items 0 ?
+fn last(edit row:Row)
+  edit.call increment row.items 1 ?
+"""
+    source.write_text(row + shared)
+    before = build(work, "initial")
+    source.write_text(row + """private fn reset(edit x:word)
+  x = 0
+fn clear_first(edit row:Row)
+  edit.call reset row.items 0 ?
+""" + shared)
+    manifest.write_text(manifest.read_text() + 'clear_first="vive_clear_first"\n')
+    added = build(work, "added")
+    assert set(before["objects"]).isdisjoint(added["objects"]), added
+
+
 def shared(work):
     manifest = work/"vive.toml"
     manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\nmapped="vive_mapped"\n'
@@ -235,6 +260,8 @@ def shared_targets(work):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
         field_locations(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:
+        indexed_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))

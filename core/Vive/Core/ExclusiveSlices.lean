@@ -137,6 +137,19 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
 
 abbrev Editors := EditTargets × List (Proc × Option ResidentCall)
 
+/-- Identify an adapter by the handler and the collection it edits.
+    Module-local names may repeat. Their source origin stays fixed even
+    when linking assigns a different ordinal to the handler. -/
+def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : String :=
+  let store := match kind with
+    | .array count => s!"array{count}"
+    | .buffer => "buffer"
+    | .view => "view"
+    | .slots => "slots"
+    | .child => "child"
+  let key := if callee.isPrivate then [callee.origin, spelling] else [spelling]
+  stem ++ "edit_" ++ store ++ "_" ++ Vive.Identifier.sequence key
+
 def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
     (d : Proc) (seen : Editors) (line : Line) : Result Editors := do
   let "edit.call" :: target :: parent :: _ := line.words | return seen
@@ -145,7 +158,7 @@ def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (st
   let kind := editOwner records d parent
   let (ids,workers) := seen
   if ids.contains (callee.name,kind) then return seen
-  let name := stem ++ "edit_" ++ toString ids.size
+  let name := editName stem sourceName callee kind
   let worker ← editWorker n sourceName name callee kind
   return (ids.insert (callee.name,kind) name,worker :: workers)
 

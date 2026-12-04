@@ -192,7 +192,7 @@ theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : claim.Inputs
     have editors : claim.Inputs (edits.map Prod.fst) := by
       intro d inside
       obtain ⟨⟨v,r⟩,mem,rfl⟩ := List.mem_map.mp inside
-      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
+      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
       exact edit made (installed input bind_ _ ((ProcedureScope.bind_lexical bind_).resolves selected))
     cases done
     simp only [show "".isEmpty = true from rfl,↓reduceIte,Claim.Inputs,List.forall_mem_append,List.forall_mem_cons]
