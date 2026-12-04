@@ -13,7 +13,7 @@ word-owner heap share the same member and subscript operations.
 namespace Vive.C.Service.Body.Objects
 open Vive.C.Storage (Ty Types Data Address Location Value Base Result)
 
-private def object (w : World) (ts : Types) (cell life : Nat) (ty : Ty) : Option Data := do
+def object (w : World) (ts : Types) (cell life : Nat) (ty : Ty) : Option Data := do
   guard (life > 0 && w.life[cell]? == some life)
   let val ← w.cells[cell]?
   if let some x := val then return ← x.pack ts ty
@@ -54,7 +54,7 @@ def element (w : World) (ts : Types) (addr : Address) : Option Element := do
   | .literal data | .table _ _ data => return ⟨.u8,p,0,#[.bits (← data[p]?)]⟩
   | .null => none
 
-private def locate (w : World) (ts : Types) (l : Location) : Option (Element × Nat) := do
+def locate (w : World) (ts : Types) (l : Location) : Option (Element × Nat) := do
   let layout ← ts.layout l.ty
   guard (l.addr.access layout)
   let elem ← element w ts l.addr

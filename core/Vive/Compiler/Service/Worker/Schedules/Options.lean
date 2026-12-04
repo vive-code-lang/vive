@@ -65,7 +65,7 @@ def costs (defs : Definitions) (main : C.Service.Wrapper) (out : Option Response
     (profile : Profile) (scope : Domain) (finish : Continue scope (fun cfg => cost defs cfg main out fuel profile) goal) : Build scope goal :=
   match start : defs.start main.input with
   | none => finish scope none (fun _ x => x) (by intro cfg _; simp [cost,start])
-  | some a => loop defs (profile.goal main out) finish 0 [bootAt profile.granularity a] fuel scope (fun _ x => x)
+  | some a => loop defs (profile.goal defs main out) finish 0 [bootAt profile.granularity a] fuel scope (fun _ x => x)
       (by intro cfg _; simp [cost,start])
 
 end Vive.Compiler.Service.Worker.Schedules
