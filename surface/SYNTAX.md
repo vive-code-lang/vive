@@ -180,6 +180,31 @@ updates one field of the borrowed row. Earlier writes survive a later
 refusal or fault. To check a whole row before calling a procedure and
 skip writeback on fault, [pass `edit rows[i]` to that procedure](../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child).
 
+An inline array or a buffer of records cannot become a `mutview<Tally>`.
+To share the loop as well, give each storage type a signature and
+instantiate one [declaration family](../core/design/packages.md#share-a-private-helper-across-modules).
+This example uses `Count` from above.
+
+```vive
+signature Fixed(edit rows:array<Tally,4>)
+signature Owned(edit rows:buffer<Tally>)
+signature Borrowed(edit rows:mutview<Tally>)
+
+family CountRows(name, Input)
+  fn name(..Input, size:word)
+    for i in 0..rows.len
+      expand Count(rows[i], size)
+
+instantiate CountRows(count_fixed, Fixed)
+instantiate CountRows(count_owned, Owned)
+instantiate CountRows(count_borrowed, Borrowed)
+```
+
+Each procedure operates on the original collection. If a
+`slots<buffer<Tally>>` holds the buffer, call
+`count_owned(edit pool[index], size)?`. A vacant slot refuses before
+the loop starts.
+
 ## Parameter access and writeback
 
 An editable record can keep its arrays inline and lend them to existing
@@ -227,6 +252,30 @@ cd core
 ```
 
 With input 3, `bump` increments the field to 4. Its guard `pair.a < 4` fails, so `on fail return 7` returns marker 7. The caller sees the edited field and combines it with the marker as `(4 << 4) | 7`. The [loan rules](spec/SPEC.md#vc-005) describe how long a field reference can live. The [cleanup example](spec/SPEC.md#framed-refusal-cleanup) follows a refusal through several handlers.
+
+### Share acquisition and cleanup
+
+A fragment inserts statements into the caller's scope. Use one when
+several acquisitions need the same cleanup rule.
+
+```vive
+fragment OpenBuffer(name, elem, capacity)
+  let name:buffer<elem>
+  buffer.init name capacity ?
+  on fail drop(name)
+
+record Frame samples:buffer<u8> offsets:buffer<word>
+
+fn make_frame(count rows:word) -> frame:Frame
+  expand OpenBuffer(samples, u8, count)
+  expand OpenBuffer(offsets, word, rows)
+  pack frame samples offsets
+```
+
+If opening `offsets` refuses, the first handler drops `samples`.
+On success, `pack` moves both buffers into `frame`. Each iteration
+of a `static for` has its own scope, so a handler installed there
+ends before the next iteration.
 
 ## Principles carried forward
 
