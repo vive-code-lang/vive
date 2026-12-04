@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
+import Vive.C.Views.SpanCopy.Program
 import Vive.C.Views.Lanes.Path
 import Vive.C.Views.Tiling.Run
 import Vive.C.Views.Relocate.WholeMove
@@ -173,6 +174,16 @@ def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved)
   | none => .undefined
   | some label => ordinary find w {f with label} stack host
 
+def openSpanCopy (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : SpanCopy.Plan) :=
+  match p.capture w.vars f.slots with
+  | none => Next.undefined
+  | some j =>
+    if j.test p then
+      match p.resume j w f.slots f.heap with
+      | none => Next.undefined
+      | some after_ => delay w after_ ks (j.count.toNat*SpanCopy.cost w p-1)
+    else ordinary find w {f with label := p.fallback} ks host
+
 def openLanes (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Lanes.Plan) :=
   match p.run w.vars f.slots f.heap with
   | none => Next.undefined
@@ -194,6 +205,7 @@ def opening (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
   | some (.calculation (.batch p)) => openBatch find w f stack host p
+  | some (.spanCopy p) => openSpanCopy find w f stack host p
   | some (.lanes p) => openLanes find w f stack host p
   | some (.scan p) => openScan find w f stack host p
   | some (.copying p) => openCopy find w f stack host p

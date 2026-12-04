@@ -51,7 +51,7 @@ private def bound (lo hi : Expr) : Option Expr → Option (Option UInt64)
     guard (e == .andAlso (.binary .lt lo hi) (.binary .ge (.binary .sub hi lo) (number min_)))
     return some min_
 
-private def expected (want : Expr) (ts : Tokens) : Option Tokens := do
+def expected (want : Expr) (ts : Tokens) : Option Tokens := do
   let (e,rest) ← expression {} ts
   guard (e == want)
   return rest
@@ -63,14 +63,18 @@ private def capacity (i : Place) (ts : Tokens) : Option (Place × Tokens) := do
   let next ← expected (remaining (word i) (word (.name "capacity"))) next
   return (src,← consume "; if (lane_count > available) lane_count = available; }" next)
 
-def window (ts : Tokens) : Option (Window × Tokens) := do
+def opening (ts : Tokens) : Option (Option UInt64 × Place × Limit × Tokens) := do
   let (guard_,ts) ← outer ts
   let (e,tail) ← expression {} (← consume "uint64_t lane_count =" ts)
   let .cond (.binary .lt (.load (.outer c)) hi) .. := e | none
   guard (e == remaining (word c) hi)
   let limit ← bound (word c) hi guard_
+  return (limit,c,← Limit.read hi,tail)
+
+def window (ts : Tokens) : Option (Window × Tokens) := do
+  let (limit,c,hi,tail) ← opening ts
   let (src,rest) ← capacity c tail
-  return (⟨limit,c,← Limit.read hi,src⟩,rest)
+  return (⟨limit,c,hi,src⟩,rest)
 
 def Window.after (w : Window) (ts : Tokens) := consume (if w.threshold.isSome then "} }" else "}") ts
 

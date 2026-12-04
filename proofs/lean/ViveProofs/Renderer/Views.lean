@@ -161,6 +161,14 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [reload](Views/Iteration/Reload.lean) equals the ordinary word
     or byte offset it replaces, including modular arithmetic.
 
+    A [fitted copy](Views/Group/SpanCopy.lean) clamps the lane
+    count to the loop bound and both available windows. Its
+    [ordered helper](Views/SpanCopy/Link.lean) reads earlier
+    writes when the spans overlap. It leaves one fitted byte
+    for the [scalar path](Views/SpanCopy/Replay.lean), which
+    restores the addressed and sampled scratch values before
+    the next test. A later refusal retains the copied prefix.
+
     [Speculative scans](Views/Lanes/Execution.lean) read a capped
     group of bytes and test predicates over each byte. The capacity
     proof covers every speculative read, even past the first failed
