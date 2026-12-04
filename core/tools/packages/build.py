@@ -509,15 +509,18 @@ def build(args, packages, store, work, compiler, compiler_id):
         # by its linkage identity so edits and plan reorderings keep its path.
         declarations = {m["signature"]["name"]: (p.identity, m["signature"]["origin"])
                         for p in packages for m in images.header(p)["members"]}
-        units, origins = {}, {}
+        units, origins, order = {}, {}, {}
         for r, (key, _) in zip(plan, object_keys):
             filename = unit_filename(r["symbol"])
             units[filename] = store.get("c", key).encode()
             source = link["nodes"][r["root"]]["source"]
+            # Place forwarding wrappers near their workers without assigning
+            # them the worker's source-specific compilation flags.
+            order[filename] = (declarations.get(source, ("", "")), r["symbol"])
             if source is not None and (not r["host"] or r["uses"]["bodies"]):
                 package, origin = declarations[source]
                 origins[filename] = {"package": package, "path": origin.removeprefix(package + "/")}
-        stats.update(sources=sorted(inputs), units=sorted(units), origins=origins,
+        stats.update(sources=sorted(inputs), units=sorted(units, key=order.__getitem__), origins=origins,
                      runtime=[name + ".c" for name in sources])
         if root.split_headers:
             return stats, {**units, **split_headers(entries, codes, store, origins, root.identity)}
