@@ -13,7 +13,23 @@ abbrev nl := token "NL"
 abbrev label := token "NAME" ⋅ literal ":"
 abbrev op := ref "storage-instruction"
 abbrev tail_ := Rule.optional (ref "edges")
-abbrev primitive := ref "storage-value" ⋅ tail_
+abbrev data := alt (ref "storage-value") (ref "storage-request")
+abbrev primitive := data ⋅ tail_
+
+namespace Request
+
+abbrev reg := ref "place"
+abbrev arg := ref "storage-bank-operand"
+abbrev operand := alt reg (token "DECIMAL-WORD")
+abbrev copy := literal "copy" ⋅ reg ⋅ arg ⋅ reg ⋅ arg ⋅ arg
+abbrev save := literal "save" ⋅ reg ⋅ arg
+abbrev restore := literal "restore" ⋅ reg ⋅ reg
+abbrev view := literal "views" ⋅ reg ⋅ ref "view-program"
+abbrev channel := alternatives Protocol.slotCommands (by decide) ⋅ reg
+abbrev syntax_ := alt copy (alt save (alt restore (alt view channel)))
+
+end Request
+
 abbrev instruction := alt (ref "instruction") (alt (ref "storage-call") primitive)
 abbrev row := Rule.optional label ⋅ Rule.optional op ⋅ nl
 
@@ -36,6 +52,7 @@ abbrev close := literal "end" ⋅ nl
 abbrev block := head_ ⋅ ref "storage-body" ⋅ close
 
 def shapes : Rules := [("storage-proc-header",header),("storage-instruction",instruction),
+  ("storage-request",Request.syntax_),("storage-bank-operand",Request.operand),
   ("storage-directive",directive),("storage-line",row),("storage-embedded",embedding),("storage-body",body),("storage-proc",block)]
 
 abbrev Forms := Grammar.Retains shapes

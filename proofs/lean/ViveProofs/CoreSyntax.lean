@@ -345,6 +345,11 @@ ordinary worker. It includes control, primitive operands, recursive views,
 library operations and continuation labels. It uses the original worker
 scope and a line with no attached literal table or prepared call.
 
+`Ebnf.StorageProc.Request.form_iff` characterizes projected bank and
+channel requests, including bounded decimal words and recursive view
+programs. `StorageOp.Inclusion.resolved_on` accepts an operand scope
+whose selected names are complete places, including field projections.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
