@@ -104,6 +104,20 @@ same ordered shape, and `Entry.Replace.at_` identifies the sole
 replaced payload. Closing a vacant ticket returns its tree and
 candidate intact. The two membership readers use the same path.
 
+For a mutable iterator over the whole map, `Mutable.Open.worker`
+describes both path allocation decisions and recovery of the map
+on refusal. `Mutable.Reader.worker` accepts either endpoint of the
+remaining rank interval, returning that resident's payload and a
+ticket that holds the original key, vacant slot and advanced paths.
+At exhaustion the call refuses and restores the iterator. The
+remaining count decreases by one on each success. `Mutable.Put.worker`
+places the replacement at the same rank. `Mutable.ready` and
+`Entry.Replace.valid` preserve both live traversal stacks and the
+ordered shape so the next call can use either endpoint again.
+The key and length readers preserve their inputs. Closing releases
+both paths and returns the current map. The state model here
+counts the exact unread interval of a full-map iterator.
+
 `Into.certify` checks the selected ownership and capacity operations.
 `Vacancy.Init.worker` gives the reserve size, checked node capacity,
 three allocation decisions, precise rollback and the valid empty
