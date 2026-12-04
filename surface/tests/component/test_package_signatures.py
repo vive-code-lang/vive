@@ -31,6 +31,43 @@ class PackageSignatures(unittest.TestCase):
         self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
         return json.loads(run.stdout) if expected == 0 else run.stderr
 
+    def test_physical_lanes_share_a_namespace_with_parameters_and_split_outputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder/'vive.toml').write_text('[package]\nname="slots"\nversion="1"\n'
+                '[[module]]\nname="sample"\ninterface="api.vive"\nsurface=["impl.vive"]\n')
+            (folder/'api.vive').write_text(
+                'module sample; pub domain N=0..10; pub record Pair { fst:N; snd:N; }\n'
+                'sum Answer { Both(Pair,Pair), Missing }\n'
+                'read(x:Pair,x_1:Pair)->Answer exits ok(x,x_1)=Both(x,x_1), err()=Missing;\n'
+                'pub run(result0:Pair,result0_1:Pair)->N;\n')
+            (folder/'impl.vive').write_text(
+                'module sample; implements read(x,x_1) { return Both(x,x_1); }\n'
+                'implements run(result0,result0_1) { match read(result0,result0_1) {\n'
+                '  Both(left,right) => { return left.snd + right.fst; }\n'
+                '  Missing => { return 0; } } }\n')
+            result = self.invoke(folder, 'run', folder, '--entry', 'sample.run', '--inputs', '1', '2', '3', '4')
+            self.assertEqual(result['result'], 5)
+
+    def test_shared_exit_lanes_refine_their_actual_core_positions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder/'vive.toml').write_text('[package]\nname="slots"\nversion="1"\n'
+                '[[module]]\nname="sample"\ninterface="api.vive"\ncore=["body.vive"]\n')
+            (folder/'api.vive').write_text(
+                'module sample; pub domain N=0..9; pub record Pair { fst:N; snd:N; }\n'
+                'pub sum Answer { Good(Pair,N), Bad(Pair) }\n'
+                'pub read(flag:Bool)->Answer exits ok(x,z)=Good(x,z), err(x_1)=Bad(x_1);')
+            # Bad uses the second lane of Good's pair and the last formal.
+            body = ('implements read in flag left? shared? extra? last?\n'
+                    '  eq flag 1 -> yes no\nyes:\n'
+                    '  set left 1\n  set shared 2\n  set extra 0\n  return ok\n'
+                    'no:\n  set shared 4\n  set last {}\n  return err\nend\n')
+            (folder/'body.vive').write_text(body.format(7))
+            self.invoke(folder, 'check', folder)
+            (folder/'body.vive').write_text(body.format(42))
+            self.assertIn('cannot establish err word', self.invoke(folder, 'check', folder, expected=1))
+
     def test_frozen_reports_selection_private_finalizers_and_Core_only_scope(self):
         request = json.loads((PACKET / 'HEADER.json').read_text())
         expected = json.loads((PACKET / 'EXPECTED.json').read_text())

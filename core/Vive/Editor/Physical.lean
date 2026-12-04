@@ -89,9 +89,9 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document)
   let mut idx := idx
   for s in sigs do
     let some doc := docs[s.file]? | continue
-    let t := (doc.findName s.name s.line s.column).getD ((Surface.Site.atPosition s.line s.column).token "")
-    let sym := (doc.symbol t .function "").signature s
-    idx := idx.add s.name {sym with name := s.name}
+    let point := (Surface.Site.atPosition s.line s.column).token ""
+    let ts := (doc.findProcedure s.name s.line s.column).getD (point,point)
+    idx := idx.add s.name ((doc.symbolAt s.name ts .function "").signature s)
   return idx
 
 def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do

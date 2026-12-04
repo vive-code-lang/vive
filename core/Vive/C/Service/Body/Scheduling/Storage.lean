@@ -35,7 +35,7 @@ def pointers (xs : Data) := xs.toList.filterMap fun
   | _ => none
 
 def roots : Datum → List Place
-  | .word _ | .bytes _ => []
+  | .parameter _ | .word _ | .bytes _ => []
   | .owner h => (h.ptr.map Place.owner).toList
   | .stored _ bytes => pointers bytes
 

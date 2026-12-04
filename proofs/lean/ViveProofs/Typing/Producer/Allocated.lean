@@ -39,7 +39,32 @@ theorem mutable_eq (r : ReadMap) (op : Op) : mutable (r.operation op) = mutable 
   cases op <;> try rfl
   case destination v | object v | host v | protocol v | bank v => cases v <;> rfl
 
-def Unclaimed (f : Frame) (op : Op) := ∀ i, mutable op = some i → Free f i
+/-- A range mutation that uses the disjoint-child permission retains
+    the exact pair of bound slots selected by the source. -/
+def Coordinates (c : Check.TransferScope) (g : Env) (op : Op) (r : ReadMap) :=
+  ∀ i first count k, op = .reverseRange i first count → ChildLoans.window? c.decl i first count = some k →
+    ∃ last, i = 0 ∧ first = .reg k ∧ count = .reg last ∧ r.operation op = op ∧
+      ChildLoans.window? g.caller i first count = some k
+
+private theorem child_pair (used : ChildLoans.window? caller i first count = some k) :
+    ∃ last, i = 0 ∧ first = .reg k ∧ count = .reg last ∧ caller.childWindows ≠ [] := by
+  by_cases root : i = 0
+  case neg => simp [ChildLoans.window?,root,_root_.guard,failure,Bind.bind,Option.bind] at used
+  cases first <;> cases count <;> simp [ChildLoans.window?,_root_.guard,failure,Bind.bind,Option.bind,root] at used
+  rename_i a b
+  split at used <;> try contradiction
+  cases Option.some.inj used
+  exact ⟨b,root,rfl,rfl,by intro eq; simp [eq] at *⟩
+
+theorem coordinates {pc : Nat} (made : Issued q c t) (start : c.code[pc]? = some (.step raw y n))
+    (end_ : q.code[pc]? = some (.step (r.operation raw) y n)) :
+    Coordinates c.scope (env p q.decl plan) raw r := by
+  rintro i first count k rfl used
+  obtain ⟨last,rfl,rfl,rfl,children⟩ := child_pair used
+  have retain := made.children (made.childWindows ▸ children) pc none k last y n start
+  exact ⟨last,rfl,rfl,rfl,(IR.Instruction.step.inj (Option.some.inj (end_.symm.trans retain))).1,
+    by simpa only [ChildLoans.window?,env,made.childWindows] using used⟩
+
 
 def Ready (f : Frame) (map_ : Nat → Nat) := ∀ i, map_ i = i ∨ Present f (map_ i) true
 

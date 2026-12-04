@@ -33,7 +33,7 @@ private theorem complete (i raw pc ins) : Complete ins (plan i raw pc ins) := by
   all_goals simp [Complete,Resolved,Specialized]
 
 private theorem resolved (keyless : KeyLower.keyOperand? ins = none)
-    (done : instruction src linked names d subst ins = some result) : Resolved result := by
+    (done : instruction src linked names d subst pc ins = some result) : Resolved result := by
   unfold instruction at done
   split at done
   · obtain ⟨_, _, rfl⟩ := Option.map_eq_some.mp done
@@ -42,11 +42,13 @@ private theorem resolved (keyless : KeyLower.keyOperand? ins = none)
     split at done <;> cases done <;> trivial
   · obtain ⟨_, _, rfl⟩ := Option.map_eq_some.mp done
     trivial
+  · obtain ⟨_, _, rfl⟩ := Option.map_eq_some.mp done
+    trivial
   · cases done
     cases ins with
     | step op y z =>
       cases op <;> try trivial <;> try contradiction
-      rename_i absent _ _
+      rename_i absent _ _ _
       exact (absent _ _ _ _ _ _ rfl).elim
     | _ => trivial
 

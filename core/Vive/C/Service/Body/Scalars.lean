@@ -9,13 +9,13 @@ namespace Vive.C.Service.Body
 open Mapped.Body (Vars)
 open Scalar (Place)
 
-private def locate (vs : Vars) (lvalue : Place) : Nat :=
+def locate (vs : Vars) (lvalue : Place) : Nat :=
   if let some i := vs.id? lvalue then 2*i+1 else
   match lvalue with
   | .field p "len" => (vs.id? p).elim 0 (fun i => 2*i+2)
   | _ => 0
 
-private def contents (f : Frame) (w : World) (id : Nat) : Option Scalar.Cell := do
+def contents (f : Frame) (w : World) (id : Nat) : Option Scalar.Cell := do
   guard (id ≠ 0)
   let i := (id-1)/2
   if id%2 = 1 then

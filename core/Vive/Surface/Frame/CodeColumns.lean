@@ -135,9 +135,12 @@ def columns (d : Declaration) (locate : Line → Line) : Except String (Array Co
   unless Vive.allDistinct (result.toList.map Column.name) do site.problem "duplicate code column"
   return result
 
-def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
-  return (← columns d locate).toList.filterMap fun c => c.width.map fun _ =>
+def Column.numericTable? (c : Column) : Option (String × TableKind) :=
+  c.width.map fun _ =>
     (c.name, match c.encoding with | .floating p => .floating p | _ => .word)
+
+def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
+  return (← columns d locate).toList.filterMap Column.numericTable?
 
 def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
   if (schema? d).isNone then return group.header d
@@ -177,7 +180,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
 
 /-- Header byte columns contain two hex digits per byte. Reconstruct one
     literal token so zero, quotes and arbitrary bytes survive substitution. -/
-private def byteToken (hex : String) : String :=
+def byteToken (hex : String) : String :=
   let (s,_) := hex.foldl (fun (s,first) c =>
     ((if first then s ++ "\\x" else s).push c,!first)) ("\"",true)
   s.push '"'

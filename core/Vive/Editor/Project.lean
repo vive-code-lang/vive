@@ -81,9 +81,9 @@ def procedureSymbol (ids : PrivateNames) (doc : Document) (d : Source.Declaratio
   let (id,c) ← (Surface.Frame.Callable.ofProcedure d.header p).toOption
   let key ← procedureKey ids d id
   let n := short (d.sourceName?.getD id)
-  let t ← doc.findName n d.header.number d.header.column
+  let ts ← doc.findProcedure n d.header.number d.header.column
   let sig := Surface.Driver.frameSignatureInfo {} n c
-  return (key,(doc.symbol t .function "").signature sig)
+  return (key,(doc.symbolAt n ts .function "").signature sig)
 
 /-- Index definitions by the linker's physical identity. A caller's lexical
     qualifier is applied later, so two aliases still navigate to one body. -/

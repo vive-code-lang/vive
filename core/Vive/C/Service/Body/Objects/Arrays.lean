@@ -80,7 +80,7 @@ private def resized (old : Region) (count : Nat) : Region :=
   else if count < old.count then {old with count,data := old.data.filter (fun i _ => i < count)}
   else {old with count}
 
-private def previous (ts : Types) (kind : Kind) (w : World) (v : Value) (elem : Ty) :
+def previous (ts : Types) (kind : Kind) (w : World) (v : Value) (elem : Ty) :
     Option (Region × Option Nat × Nat) := do
   let id ← allocation (← address ts v "data")
   let cap ← numeric ts v "cap"

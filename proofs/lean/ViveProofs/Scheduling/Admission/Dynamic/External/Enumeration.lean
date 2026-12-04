@@ -28,25 +28,41 @@ theorem stored (out : Output σ) : (Invocation.mk (src.map meaning) name poll po
     (source (meaning c.front) pol (settled poll)).produces name xs (m,b,h) out.1 (out.2.1,r,out.2.2) := by
   simp only [Invocation.response,c.origin,Except.ok.injEq,exists_eq_left']
 
-omit fit in
+section
+variable (free : c.workers.Permutable xs poll)
+omit fit service separated
+include free
+
 /-- Every listed response can be produced by the actual
     hosted scheduler, and the table covers every response
     across all timestamps and admission functions. -/
-theorem outputs (table : (Invocation.mk (src.map meaning) name poll pol xs m h).collect tries fuel = some rows) :
+theorem all_outputs (service : Supplies c.graph c.workers.names d poll) (table : (Invocation.mk (src.map meaning) name poll pol xs m h).collect tries fuel = some rows) :
     (v,n,k) ∈ rows.map Prod.snd ↔ Occurs compiled target d cfg pol xs m h v n k := by
-  rw [Invocation.outcomes table,c.occurs,←c.workers.outcomes ok service separated]
+  rw [Invocation.outcomes table,c.occurs,←c.workers.responses ok service free]
   simp only [c.stored]
 
-omit fit in
-theorem observed (table : (Invocation.mk (src.map meaning) name poll pol xs m h).collect tries fuel = some rows)
+theorem observe_all (service : Supplies c.graph c.workers.names d poll) (table : (Invocation.mk (src.map meaning) name poll pol xs m h).collect tries fuel = some rows)
     (f : Output σ → β) :
     value ∈ rows.map (f ∘ Prod.snd) ↔ ∃ v n k, Occurs compiled target d cfg pol xs m h v n k ∧ f (v,n,k) = value := by
   rw [←List.map_map,List.mem_map]
   constructor
   · rintro ⟨⟨v,n,k⟩,mem,eq⟩
-    exact ⟨v,n,k,(c.outputs ok separated service table).mp mem,eq⟩
+    exact ⟨v,n,k,(c.all_outputs ok free service table).mp mem,eq⟩
   · rintro ⟨v,n,k,seen,eq⟩
-    exact ⟨_,(c.outputs ok separated service table).mpr seen,eq⟩
+    exact ⟨_,(c.all_outputs ok free service table).mpr seen,eq⟩
+
+end
+
+omit fit in
+theorem outputs (table : (Invocation.mk (src.map meaning) name poll pol xs m h).collect tries fuel = some rows) :
+    (v,n,k) ∈ rows.map Prod.snd ↔ Occurs compiled target d cfg pol xs m h v n k :=
+  c.all_outputs ok (c.workers.permutable separated) service table
+
+omit fit in
+theorem observed (table : (Invocation.mk (src.map meaning) name poll pol xs m h).collect tries fuel = some rows)
+    (f : Output σ → β) :
+    value ∈ rows.map (f ∘ Prod.snd) ↔ ∃ v n k, Occurs compiled target d cfg pol xs m h v n k ∧ f (v,n,k) = value :=
+  c.observe_all ok (c.workers.permutable separated) service table f
 
 theorem complete_iff : (Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
     ∀ b, ∃ v n r k, Execution compiled target d cfg pol xs (m,b,h) (.returned v (n,r,k)) := by
@@ -67,10 +83,10 @@ omit separated in
     yields one real execution with a supplier diagnostic or
     an infinite live path. Each such execution prevents any
     exhaustive table of completed responses. -/
-theorem incomplete_iff (separated : c.workers.Coherent xs poll) : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
+theorem unfinished (layout : c.workers.Shareable xs poll) : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
     (∃ msg, Failing compiled target d cfg pol xs m h msg) ∨ Running compiled target d cfg pol xs m h := by
-  rw [Invocation.complete_iff,←c.unbounded ok separated fit service]
-  simp only [←c.diagnostics ok separated fit service,Diagnostics,Unbounded,c.origin,Except.ok.injEq,exists_eq_left']
+  rw [Invocation.complete_iff,←c.diverges ok fit layout service]
+  simp only [←c.problems ok fit layout service,Diagnostics,Unbounded,c.origin,Except.ok.injEq,exists_eq_left']
   constructor
   · intro bad
     obtain ⟨b,no⟩ := Classical.not_forall.mp bad
@@ -88,6 +104,11 @@ theorem incomplete_iff (separated : c.workers.Coherent xs poll) : ¬(Invocation.
     · obtain ⟨_,_,_,eq,run⟩ := done b
       cases Except.ok.inj eq
       exact inf.unfinished ⟨_,_,run⟩
+
+omit separated in
+theorem incomplete_iff (separated : c.workers.Coherent xs poll) : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
+    (∃ msg, Failing compiled target d cfg pol xs m h msg) ∨ Running compiled target d cfg pol xs m h :=
+  c.unfinished ok fit service (c.workers.shareable separated)
 
 end Translation
 

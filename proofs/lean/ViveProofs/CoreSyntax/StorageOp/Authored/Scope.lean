@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Authored.Tokens
+import ViveProofs.CoreSyntax.StorageOp.Authored.Spelling
 import ViveProofs.CoreSyntax.StorageOp.Scope
 
 /-! The declaration may contain private generated slots.
@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.StorageOp.Scope
 namespace ViveProofs.CoreSyntax.StorageOp.Authored
 open Vive.Core (Slot Proc)
 
-def SlotNames (slots : List Slot) := ∀ s ∈ slots, Visible s.name
+def SlotNames (slots : List Slot) := ∀ s ∈ slots, Original s.name
 
 def Locals (p : Proc) := SlotNames p.locals
 
@@ -16,7 +16,7 @@ def Valid (p : Proc) := SlotNames p.slots
 theorem SlotNames.append (a : SlotNames xs) (b : SlotNames ys) : SlotNames (xs++ys) :=
   fun x m => (List.mem_append.mp m).elim (a x) (b x)
 
-theorem SlotNames.push (a : SlotNames xs) (named : Visible s.name) : SlotNames (xs++[s]) := by
+theorem SlotNames.push (a : SlotNames xs) (named : Original s.name) : SlotNames (xs++[s]) := by
   apply a.append
   simpa [SlotNames] using named
 
@@ -27,7 +27,7 @@ def Entries (slots ws : List String) := ∀ w ∈ ws, w ∈ slots → Header.Nam
 theorem Valid.entries (h : Valid p) (w : Words ws) : Entries (SystemOp.names p) ws := by
   intro k mem found
   obtain ⟨s,slot,rfl⟩ := List.mem_map.mp found
-  exact h s slot (w _ mem)
+  exact (h s slot).visible (w _ mem)
 
 theorem Entries.indexed (h : Entries slots ws) (i : Index slots w n) (m : w ∈ ws := by simp) : Header.Name w := by
   obtain ⟨lt,eq,_⟩ := i

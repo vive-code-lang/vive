@@ -7,10 +7,12 @@ import Vive.C.Views.Worker.Blocks
 namespace Vive.C.Views
 
 def Block.targets : Block → List String
+  | .spanCopy p => [p.fallback]
   | .lanes p => [p.fallback]
   | .scan p => [p.testLabel,p.direct,p.edges.less,p.edges.equal,p.edges.greater]
   | .copying p => [p.fallback,p.exit]
   | .mapping p => [p.fallback,p.exit,p.binding.site.no]
+  | .affine p => p.fallback :: p.exit :: p.body.flatMap Affine.Action.targets
   | .fill p => [p.fallback,p.exit]
   | .tiled s => [s.loop.head,s.loop.gate.no]
   | .counted t => [t.head,t.gate.no]

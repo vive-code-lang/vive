@@ -13,7 +13,7 @@ pub fn run(src:bytes) -> value:word {
     let state:Op = Sum(Total(0));
     on fail { drop(state); fail; }
     lib.accumulate_bytes(edit state,src)?;
-    let current = lib.Accumulate.current(&state)?;
+    let current = state.current()?;
     ref.word(value,current);
     drop(current);
     drop(state);
@@ -23,7 +23,7 @@ pub fn generic(n:word) -> result:word {
     let c:g.Cell<word> = g.Cell(n);
     let returned = g.round_trip(move c)?;
     on fail { drop(returned); fail; }
-    let view = g.Read.item(&returned)?;
+    let view = returned.item()?;
     ref.word(result,view);
     drop(view);
     drop(returned);

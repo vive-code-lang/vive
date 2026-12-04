@@ -10,8 +10,8 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open ViveProofs.Parser (reads_bind)
 open scoped Persistence
 
-theorem marked (form : Term allowed e) (note_ : Blocks.OrdinaryNote q.env ann) (ctx : Context allowed q)
-    (ok : Parser.Reads (Blocks.read ann e) q v z) : Paints q z e v := by
+theorem marked (form : Term plan.allowed e) (note_ : Blocks.OrdinaryNote q.env ann) (ctx : Conversions.Input plan q)
+    (ok : Parser.Reads (Blocks.read ann e) q v z) : Paints plan q z e v := by
   cases ann with
   | none => exact (Reader.free (reader form) ctx ok).paints
   | some n =>
@@ -40,7 +40,7 @@ private theorem method (n ann e lead) : Blocks.action (.bind n ann e) lead = Blo
   unfold recordBinding
   simp [Blocks.action,Elaboration.statement,Blocks.read,bind_assoc]
 
-theorem binding (form : Term allowed e) (note_ : Blocks.OrdinaryNote env ann) : One allowed env (.bind n ann e) := by
+theorem binding (form : Term plan.allowed e) (note_ : Blocks.OrdinaryNote env ann) : One plan env (.bind n ann e) := by
   intro q lead y z ctx h ok σ m
   rw [method] at ok
   obtain ⟨v,_,value,last⟩ := (reads_bind ..).mp ok

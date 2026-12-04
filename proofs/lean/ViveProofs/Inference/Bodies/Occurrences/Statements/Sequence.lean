@@ -8,13 +8,13 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 
 open ViveProofs.Parser (reads_bind)
 
-theorem list (forms : ∀ a ∈ xs, Good allowed env a) (ctx : Blocks.Entry allowed q) (e : q.env = env)
-    (ok : Parser.Reads (Blocks.scan xs lead stop) q y z) : Journey q z (cmds xs) := by
+theorem list (forms : ∀ a ∈ xs, Good plan env a) (ctx : Conversions.Scripts.Entry plan q) (e : q.env = env)
+    (ok : Parser.Reads (Blocks.scan xs lead stop) q y z) : Journey plan q z (cmds xs) := by
   induction xs generalizing q lead stop with
   | nil =>
     have same : q = z := (EStateM.Result.ok.inj ok).2
     subst z
-    exact ⟨⟨[],(Change.quiet ctx.context.ready rfl rfl rfl).block⟩,fun σ _ => ⟨skip,.nil,.refl q σ⟩⟩
+    exact ⟨⟨[],Conversions.erased (Change.quiet ctx.context.ready rfl rfl rfl).block⟩,fun σ _ => ⟨skip,.nil,.refl q σ⟩⟩
   | cons a xs ih =>
     cases stop with
     | true =>
@@ -27,7 +27,7 @@ theorem list (forms : ∀ a ∈ xs, Good allowed env a) (ctx : Blocks.Entry allo
       have k := ih (fun _ m => forms _ (.tail _ m)) (p.after ctx) (p.env.trans e) rest
       exact p.join k (fun a b => .cons a b)
 
-theorem block {xs : Array Stmt} (each : ∀ s ∈ xs, Good allowed env s) : Block allowed env xs := by
+theorem block {xs : Array Stmt} (each : ∀ s ∈ xs, Good plan env s) : Block plan env xs := by
   intro q top x z ctx eq ok
   rw [Blocks.body] at ok
   exact list (fun _ k => each _ (Array.mem_toList.mp k)) ctx eq ok

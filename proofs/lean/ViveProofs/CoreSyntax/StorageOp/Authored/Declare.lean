@@ -12,10 +12,10 @@ open Result (bind_ok)
 
 private theorem slots (scope : TypeScope)
     (h : List.mapM (Vive.Frontend.Header.slot scope.resolve ps loc) ws = .ok xs) : SlotNames xs := by
-  intro s m _
+  intro s m
   obtain ⟨_,_,ok⟩ := ((Linked.mapped _ _ h).2 _).mp m
   obtain ⟨_,_,_,_,_,_,_,_,name,_,_,rfl⟩ := (Resolved.slot_iff scope).mp ok
-  exact name.1
+  exact .inl name.1
 
 theorem declared (scope : TypeScope) (ok : SlotNames r.locals.toList)
     (h : declare scope.resolve r loc ws = .ok next) : next.proc = r.proc ∧ SlotNames next.locals.toList := by

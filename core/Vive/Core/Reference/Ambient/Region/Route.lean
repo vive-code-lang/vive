@@ -43,6 +43,10 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
               return ⟨last,.step (op_ ▸ hit) ok.1 ok.2 tail⟩
           match op with
           | .set dst (.reg src) =>
+            let row := Rule.aliasRow dst src
+            if ok : row.needs d ⊆ facts ∧ dst < q.decl.slots.length then
+              let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (row.write d)) (r::rs)
+              return ⟨last,.alias (r := row) (fun _ => True.intro) hit ok.1 ok.2 tail⟩
             let alias := Rule.alias dst src (src == d.counter)
             if ok : alias.needs d ⊆ facts ∧ dst < q.decl.slots.length then
               let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (alias.write d)) (r::rs)
@@ -63,6 +67,7 @@ def Plan.declared (d : Plan) (op : AmbientOp) : Prop := regional op ∧ Formula.
 
 def Plan.signature (d : Plan) := d.args.map fun
   | .view => (Ty.bytes,true)
+  | .edit => (.mutbytes,true)
   | .word => (.word,true)
   | .scalar => (.fp d.p,true)
   | .empty => (if d.typed then .fp d.p else .word,false)
@@ -72,7 +77,7 @@ def Plan.aligned (d : Plan) (q : CheckedProc) :=
   d.args[d.output]? = some .empty ∧ d.args.length ≤ d.next ∧ d.next < q.decl.slots.length ∧
   q.decl.locals[d.next-d.args.length]?.all (·.byteSource.isNone)
 
-structure Code (d : Plan) (p : Checked) (q : CheckedProc) where
+structure Cycle (d : Plan) (p : Checked) (q : CheckedProc) where
   head : Nat
   yes : Nat
   done : Nat
@@ -82,10 +87,7 @@ structure Code (d : Plan) (p : Checked) (q : CheckedProc) where
   op : AmbientOp
   cont : Nat
   refused : Nat
-  ret : Nat
-  aligned : d.aligned q
-  parameter : (d.limit,Atom.word d.limit) ∈ d.ports
-  begin_ : Walk d q 0 d.intro [.seed,.init] head d.invariant
+  parameter : (d.limit,Atom.word d.limit) ∈ d.context
   condition : q.code[head]? = some (.step d.test yes done)
   reads : Walk d q yes d.invariant d.read call d.request
   invoke : q.code[call]? = some (.step (.call key [] d.ids []) cont refused)
@@ -94,7 +96,14 @@ structure Code (d : Plan) (p : Checked) (q : CheckedProc) where
   meaning : d.declared op
   separate : d.next ∉ d.kept.map Prod.fst
   back : Walk d q cont d.response d.commit head (d.invariant .advance)
+
+structure Code (d : Plan) (p : Checked) (q : CheckedProc) extends Cycle d p q where
+  ret : Nat
+  aligned : d.aligned q
+  begin_ : Walk d q 0 d.intro [.seed,.init] head d.invariant
   write : Walk d q done d.invariant [.publish] ret d.observation
   finish : q.code[ret]? = some (.ret true)
+
+instance : CoeHead (Code d p q) (Cycle d p q) := ⟨Code.toCycle⟩
 
 end Vive.Core.Reference.Ambient.Region

@@ -125,6 +125,11 @@ def Insert.write (ins : Insert) (ts : Array Token) (copied : Nat) (out : Array T
   let out := out.push (ts[ins.first]!.toSite.token "(") ++ ins.args
   out.push (ts[ins.stop-1]!.toSite.token ")")
 
+/-- The delimiter inserted by `write` occupies the site of the first
+    operand. Only written parentheses can introduce a receiver call. -/
+def writtenArguments (opening next : Token) :=
+  opening.text == "(" && (opening.line != next.line || opening.column != next.column)
+
 /-- Copy unchanged intervals only when an insertion is needed. -/
 def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :=
   if i+1 < ts.size then

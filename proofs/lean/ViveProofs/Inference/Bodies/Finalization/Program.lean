@@ -47,11 +47,10 @@ private theorem stages_iff (h : Monomorphic src) :
     apply bind_ok.mpr; refine ⟨_,public_pure ..,?_⟩
     apply bind_ok.mpr; exact ⟨_,exported_empty ..,rfl⟩
 
-theorem prepared (form : Profile src env r) :
+theorem prepared_from (mono : Monomorphic src) (queue : Output.NoRequests (workList src) env {}) :
     checkPrepared src env ext pub = .ok out ↔
       ∃ rows q fs z, Computes (workList src) env ext {} rows q ∧ Parser.Reads (emitAll {} rows) q fs z ∧ out = assemble env fs := by
-  rw [stages_iff form.1]
-  have queue {rows q} (h : Computes (workList src) env ext {} rows q) := (Checking.produced form.2.plain h).evidence.empty
+  rw [stages_iff mono]
   constructor
   · rintro ⟨c,fs,ids,z,prep,run,_,rfl⟩
     rw [Output.group_pass,reads_bind] at run
@@ -67,15 +66,25 @@ theorem prepared (form : Profile src env r) :
     refine ⟨(),u,inp,(reads_bind ..).mpr ⟨rs,q,build,?_⟩⟩
     exact (Output.publish_iff empty).mpr ⟨demanded,em,rfl⟩
 
-theorem program_iff (form : Profile src env r) :
+theorem program_from (mono : Monomorphic src) (queue : Output.NoRequests (workList src) env {}) :
     (∃ out, checkPrepared src env ext pub = .ok out) ↔
       ∃ rs q, Computes (workList src) env ext {} rs q ∧ Enough q rs := by
-  simp only [prepared form]
+  simp only [prepared_from mono queue]
   constructor
   · rintro ⟨_,rs,q,fs,z,comp,read_,_⟩
     exact ⟨rs,q,comp,(enough_iff (shared comp) rs {}).mp ⟨fs,z,read_⟩⟩
   · rintro ⟨rs,q,comp,h⟩
     obtain ⟨fs,z,read_⟩ := (enough_iff (shared comp) rs {}).mpr h
     exact ⟨_,rs,q,fs,z,comp,read_,rfl⟩
+
+theorem prepared (form : Profile src env r) :
+    checkPrepared src env ext pub = .ok out ↔
+      ∃ rows q fs z, Computes (workList src) env ext {} rows q ∧ Parser.Reads (emitAll {} rows) q fs z ∧ out = assemble env fs :=
+  prepared_from form.1 (fun h => (Checking.produced form.2.plain h).evidence.empty)
+
+theorem program_iff (form : Profile src env r) :
+    (∃ out, checkPrepared src env ext pub = .ok out) ↔
+      ∃ rs q, Computes (workList src) env ext {} rs q ∧ Enough q rs :=
+  program_from form.1 (fun h => (Checking.produced form.2.plain h).evidence.empty)
 
 end ViveProofs.Inference.Bodies.Finalization

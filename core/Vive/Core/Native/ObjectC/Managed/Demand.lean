@@ -39,7 +39,7 @@ private theorem next_eq (site : f.proc.code[f.pc]? = some (.step op yes no))
     Machine.advance p cfg f ks m = Machine.advance p other f ks m := by
   cases op <;> simp only [Machine.advance,site] <;> simp [same]
 
-private def requested (a : Machine.Frame) (m : Memory) (sparse : Bool) (x : Arg)
+def requested (a : Machine.Frame) (m : Memory) (sparse : Bool) (x : Arg)
     (resume : RunPolicy → Option Machine.Next) : Action Machine.Next :=
   match readArg a.slots x with
   | .error _ => .next none
@@ -55,6 +55,17 @@ def action (p : Checked) (a : Machine.Frame) (ks : List Machine.Continuation) (m
   | some (.step (.sinit _ x) ..) => requested a m true x resume
   | some (.step op ..) => .next (if independent op then resume {} else none)
   | _ => .next (resume {})
+
+def reservation : Op → Option (Bool × Arg)
+  | .init _ x => some (false,x)
+  | .sinit _ x => some (true,x)
+  | _ => none
+
+theorem at_step (site : a.proc.code[a.pc]? = some (.step op y n)) :
+    action p a ks m = match reservation op with
+      | some (sparse,arg) => requested a m sparse arg (fun cfg => (Machine.advance p cfg a ks m).toOption)
+      | none => .next (if independent op then (Machine.advance p {} a ks m).toOption else none) := by
+  cases op <;> simp only [action,site,reservation]
 
 private theorem allocated (d : Nat) (get : readArg f.slots x = .ok n) (sparse : Bool)
     (site : f.proc.code[f.pc]? = some (.step (if sparse then .sinit d x else .init d x) y z)) :

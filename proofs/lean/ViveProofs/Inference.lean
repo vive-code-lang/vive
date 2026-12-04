@@ -11,6 +11,8 @@ import ViveProofs.Inference.Bodies.Conversions.Conflict
 import ViveProofs.Inference.Bodies.Conversions.Groups.Frontend
 import ViveProofs.Inference.Bodies.Conversions.DiscoveryRules.Frontend
 import ViveProofs.Inference.Bodies.Conversions.Permutation.Order
+import ViveProofs.Inference.Bodies.Conversions.Annotations.Order
+import ViveProofs.Inference.Bodies.Rigid.Archive
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples

@@ -18,11 +18,11 @@ open Vive Core Reference
 open Native.ViewC.Providers (Workers)
 open Native.ViewC.Region (All)
 open Group (Related)
-open C.Views.Region (dispatch Call Entry locate inputs fallback move Trace start)
+open C.Views.Region (dispatch Call Routed route inputs fallback move Trace start)
 
 private theorem picked {worker : C.Views.Worker} {frame_ : C.Views.Frame} {call : C.Views.Region.Call} (hit : C.Views.Region.dispatch u first (.go worker frame_ stack) = some call) :
-    ∃ e : Entry u worker.name, C.Views.Region.locate u worker.name = some e ∧ frame_.label = worker.entry ∧
-      e.kernel.shape.admits (inputs frame_.slots frame_.heap) ∧ call = ⟨e.kernel,frame_.slots,frame_.heap,stack⟩ := by
+    ∃ e : Routed u worker.name, C.Views.Region.route u worker.name = some e ∧ frame_.label = worker.entry ∧
+      e.routine.admits (inputs frame_.slots frame_.heap) ∧ call = ⟨e.routine,frame_.slots,frame_.heap,stack⟩ := by
   simp only [C.Views.Region.dispatch] at hit
   obtain ⟨_,flag,more⟩ := Option.bind_eq_some.mp hit
   obtain ⟨e,sel,tail⟩ := Option.bind_eq_some.mp more
@@ -53,7 +53,7 @@ theorem model : Model p policy (oracle src env) whole env big (Related im notes 
     | next cur stack area =>
       obtain ⟨e,sel,entered,allowed,rfl⟩ := picked hit
       obtain ⟨ok⟩ := known _ cur.member e sel
-      exact activation ok typed cur stack area allowed entered
+      exact activation ok.toCheckedBody typed cur stack area allowed entered
     | _ => contradiction
   · intro r m t flag rel
     cases rel

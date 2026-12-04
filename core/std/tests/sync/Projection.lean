@@ -7,6 +7,7 @@ import Vive.C.Sync.Workers.Link
 import Vive.Compiler.Rendered.Callbacks.Binding
 import Vive.C.Sync.Source.Comparison
 import Vive.C.Sync.Lock.Typed.Comparison
+import Vive.C.Sync.TaskPair.Comparison
 
 open Vive.Core Destination.Worker
 
@@ -37,6 +38,12 @@ private def synchronization : IO Unit := do
   let s ← IO.ofExcept (Source.select r.found b.source.config b.source.seed)
   IO.println s!"The source handshake covers {s.plan.closure.nodes.length} paired states and finishes under fair instruction priorities."
   IO.println s!"The emitted pthread handshake covers {b.worker.closure.nodes.length} paired states, returning {b.source.config.final_} after cleanup."
+  let tasks ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/tasks.vive").toString
+  let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req tasks "pair")
+  let some r := Source.reference worker.program "pair" | throw (IO.userError "missing task caller")
+  let t ← IO.ofExcept (TaskPair.select r.found TaskPair.request)
+  let c ← IO.ofExcept (TaskPair.Generated.checkImage worker.output.unit req.symbol (worker.module_.symbol "pair") TaskPair.request)
+  IO.println s!"The paired tasks require {t.needed} primary turns on input zero and cover {(c.plan true).closure.nodes.length} paired C states."
   let lock ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/lock.vive").toString
   let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req lock "after_error")
   let some r := Lock.Typed.reference worker.program "after_error" | throw (IO.userError "missing shared edit caller")

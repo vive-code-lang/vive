@@ -41,10 +41,7 @@ variable {p : Frame.Order.Program} {q : CheckedProc} {pc : Nat} {w : Plan} {r : 
 
 theorem Called.prepare (c : Called p q pc w r) (width : s.size = q.decl.slots.length)
     (path : Frame.Order.Actual p.graph q policy start pc s log) : prepareCall s c.args [] = .ok (some (r.values s,[])) := by
-  have eq := values c.supplied (available_holds (path.size.symm.trans width) path)
-  change Except.ok (some ((c.args.map _).toArray,[])) = _
-  rw [eq]
-  rfl
+  exact c.toDispatch.prepare width path
 
 theorem Called.returns (c : Called p q pc w r) (named : r.arguments[j]? = some (.reg i))
     (last : i ∉ c.args.drop (j+1)) (bound : i < s.size) (out : Slots) :

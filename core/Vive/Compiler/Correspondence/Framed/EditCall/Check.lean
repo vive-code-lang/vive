@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.EditCall.Operands
+import Vive.Compiler.Correspondence.Framed.EditCall.Dispatch
 import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 
 /-! Check the selected adapter at every physical implementation of
@@ -8,54 +8,23 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Core
 
-structure Called (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (w : Plan) (r : Roles) where
-  name : String
-  types : List Ty
-  args : List Nat
-  yes : Nat
-  no : Nat
-  callee : CheckedProc
+structure Called (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (w : Plan) (r : Roles) extends Dispatch p q pc r where
   selected : ResidentEdit.Selected p.graph callee
-  adapter : ProcInstance
-  handler : ProcInstance
-  call : q.code[pc]? = some (.step (.call name types args []) yes no)
-  found : p.graph.findProc? name = some callee
-  ordinary : callee.decl.nativeLeaf = none
-  supplied : EditCall.supplied (available p.graph q pc) args r.arguments
   child : (selected.kind == .child) = r.child
+  handler : ProcInstance
   target : Selection.instanceOf p.context.named selected.proof.call.name = some handler
-  requested : Selection.instanceOf p.context.named callee.decl.name = some adapter
   binding : p.context.linked.selectMethod (.ofCall r.handler.name adapter.types []) = .ok handler
-  params : r.handler.types ≠ [] → adapter.types = r.handler.types
   fields : w.written.contains ".." → w.extra.fields = (selected.proof.call.handler.decl.args.drop 1).map (·.name)
 
-private theorem bound {r : Result ProcInstance} (h : r.toOption = some x) : r = .ok x := by
-  cases r <;> cases h; rfl
-
 def called (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) (r : Roles) (pc : Nat) :
-    Result (PLift (Nonempty (Called p q pc w r))) :=
-  match site : q.code[pc]? with
-  | some (.step (.call name ts args []) y n) =>
-    match found : p.graph.findProc? name with
-    | some callee =>
-      if h : callee.decl.nativeLeaf.isNone ∧ supplied (available p.graph q pc) args r.arguments then
-        match ResidentEdit.selected? p.graph callee with
-        | some selected =>
-          match requested : Selection.instanceOf p.context.named callee.decl.name,
-                target : Selection.instanceOf p.context.named selected.proof.call.name with
-          | some adapter, some handler =>
-            if roles : (selected.kind == .child) = r.child ∧
-                (p.context.linked.selectMethod (.ofCall r.handler.name adapter.types [])).toOption == some handler ∧
-                (r.handler.types ≠ [] → adapter.types = r.handler.types) ∧
-                (w.written.contains ".." → w.extra.fields = (selected.proof.call.handler.decl.args.drop 1).map (·.name)) then
-              .ok ⟨⟨name,ts,args,y,n,callee,selected,adapter,handler,site,found,Option.isNone_iff_eq_none.mp h.1,
-                h.2,roles.1,target,requested,bound (eq_of_beq roles.2.1),roles.2.2.1,roles.2.2.2⟩⟩
-            else .error s!"different resident handler or state formals at {pc} for '{w.handler}'"
-          | _,_ => .error s!"missing selected handler at {pc}"
-        | none => .error s!"different resident worker '{name}'"
-      else .error s!"different resident edit operands at {pc} for '{w.handler}'"
-    | none => .error s!"missing resident adapter '{name}'"
-  | _ => .error s!"missing resident invocation at {pc}"
+    Result (PLift (Nonempty (Called p q pc w r))) := do
+  let call ← dispatch p q r pc
+  let some selected := ResidentEdit.selected? p.graph call.callee | throw s!"different resident worker '{call.name}'"
+  let h ← call.bind selected.proof.call.name
+  if roles : (selected.kind == .child) = r.child ∧
+      (w.written.contains ".." → w.extra.fields = (selected.proof.call.handler.decl.args.drop 1).map (·.name)) then
+    return ⟨⟨call,selected,roles.1,h.handler,h.target,h.binding,roles.2⟩⟩
+  throw s!"different resident handler or state formals at {pc} for '{w.handler}'"
 
 def Valid (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) :=
   ∃ r, Resolved src w p.script q r ∧ ∀ pc, Frame.Order.Reached p q r.key pc →

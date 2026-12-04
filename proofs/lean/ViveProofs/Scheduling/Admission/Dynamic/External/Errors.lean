@@ -39,19 +39,24 @@ variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name targ
   (ok : c.workers.valid xs) (separated : c.workers.Coherent xs poll) (fit : aligned c.workers.proc xs)
 include c ok separated fit
 
+omit separated in
 /-- From source documents and supplier behavior alone, the
     indicated errors are exactly the diagnostics some execution
     of the selected hosted scheduler can report. -/
-theorem diagnostics (service : Supplies c.graph c.workers.names d poll) :
+theorem problems (free : c.workers.Shareable xs poll) (service : Supplies c.graph c.workers.names d poll) :
     Diagnostics (src.map meaning) name poll pol xs m h msg ↔ Failing compiled target d cfg pol xs m h msg := by
   rw [Failing,c.at_root]
   simp only [Diagnostics,c.origin,Except.ok.injEq]
   constructor
   · rintro ⟨_,b,rfl,go⟩
-    exact (c.workers.diagnostics ok service separated fit).mp ⟨b,go⟩
+    exact (c.workers.problems ok service fit free).mp ⟨b,go⟩
   · intro hit
-    obtain ⟨b,go⟩ := (c.workers.diagnostics ok service separated fit).mpr hit
+    obtain ⟨b,go⟩ := (c.workers.problems ok service fit free).mpr hit
     exact ⟨_,b,rfl,go⟩
+
+theorem diagnostics (service : Supplies c.graph c.workers.names d poll) :
+    Diagnostics (src.map meaning) name poll pol xs m h msg ↔ Failing compiled target d cfg pol xs m h msg :=
+  c.problems ok fit (c.workers.shareable separated) service
 
 end Translation
 

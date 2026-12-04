@@ -45,13 +45,16 @@ theorem single_emission (run : renderExport input target symbol trusted placemen
   all_goals
     obtain ⟨entry,prepared,ran⟩ := Result.bind_ok ran
     obtain ⟨workers,render,ran⟩ := Result.bind_ok ran
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+    obtain ⟨_,objects,ran⟩ := Result.bind_ok ran
     cases Except.ok.inj ran
-    refine ⟨graph,entry,choice,allowed,prepared,rfl,rfl,rfl,rfl,?_⟩
-    change ∃ chosen, entry.lowering.definitions chosen PreparedTables.empty
-      (PreparedTables.empty.mapSuccess LinearByteFold.Analysis.ofWords).find? [entry.wrapper.code] = .ok workers.definitions
-    rw [empty]
-    exact ⟨_,Exports.rendered_defs _ render⟩
+    obtain ⟨body,layout,decls⟩ := Exports.rendered_declarations _ render
+    refine ⟨graph,entry,choice,allowed,prepared,rfl,rfl,rfl,rfl,?_,⟨body,layout,?_⟩,objects⟩
+    · change ∃ chosen, entry.lowering.definitions chosen PreparedTables.empty
+        (PreparedTables.empty.mapSuccess LinearByteFold.Analysis.ofWords).find? [entry.wrapper.code] = .ok workers.definitions
+      rw [empty]
+      exact ⟨_,Exports.rendered_defs _ render⟩
+    · rw [decls]
+      rfl
 
 
 /-- The two production root selectors. A batch can reuse a closed

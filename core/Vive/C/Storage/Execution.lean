@@ -23,7 +23,7 @@ def binary (ts : Types) (op : Scalar.Binary) (x y : Value) : Option Value :=
   | _,.number a,.number b => (Scalar.binary op a b).map Value.number
   | _,_,_ => none
 
-private def bump (ctx : Context α) (l : Location) (inc post : Bool) : Code α Value := do
+def bump (ctx : Context α) (l : Location) (inc post : Bool) : Code α Value := do
   let prev ← ctx.read l
   let v ← liftM (binary ctx.types (if inc then .add else .sub) prev (.number ⟨.int,1⟩))
   let next ← liftM (v.convert ctx.types l.ty)

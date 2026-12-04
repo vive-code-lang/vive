@@ -12,17 +12,18 @@ SOURCE = HERE / 'provider.vive'
 
 
 def header_examples(root):
-    for entry, member, argument, provider in (
-        ('object', 'i32', 'w', 'foo'),
-        ('scalar', 'i32', 'word', 'foo_i1'),
-        ('unsigned_field', 'u32', 'w', 'other'),
+    for entry, symbol, member, argument, provider in (
+        ('object', 'vive_object', 'i32', 'w', 'foo'),
+        ('alternate', 'vive_object', 'i32', 'w', 'provider_other'),
+        ('scalar', 'vive_scalar', 'i32', 'word', 'foo_i1'),
+        ('unsigned_field', 'vive_unsigned_field', 'u32', 'w', 'other'),
     ):
         source = root / f'{entry}.vive'
         source.write_text(f'record w repr C value:{member} derive copy forget\n'
                           f'extern c send(value:{argument}) -> result:word = {provider}\n'
                           f'fn entry(value:{argument}) -> result:word = send(value)?\n')
-        subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root,
-                        'entry', 'vive_' + entry, '--trust-foreign-module', source], check=True)
+        subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root / entry,
+                        'entry', symbol, '--trust-foreign-module', source], check=True)
 
     collision = root / 'collision.vive'
     object_source = (root / 'object.vive').read_text()
@@ -36,10 +37,11 @@ def header_examples(root):
 def check_headers(root, driver, flags):
     source = root / 'headers.c'
     cmd = [*driver, *flags, '-fsyntax-only', source]
-    source.write_text('#include "vive_object.abi.h"\n#include "vive_scalar.abi.h"\n'
-                      'void both(void) { (void)&foo; (void)&foo_i1; }\n')
+    source.write_text('#include "object/vive_object.abi.h"\n#include "scalar/vive_scalar.abi.h"\n'
+                      '#include "alternate/vive_object.abi.h"\n'
+                      'void providers(void) { (void)&foo; (void)&foo_i1; (void)&provider_other; }\n')
     subprocess.run(cmd, check=True)
-    source.write_text('#include "vive_object.abi.h"\n#include "vive_unsigned_field.abi.h"\n')
+    source.write_text('#include "object/vive_object.abi.h"\n#include "unsigned_field/vive_unsigned_field.abi.h"\n')
     incompatible = subprocess.run(cmd, capture_output=True)
     assert incompatible.returncode and b'vv_obj_w' in incompatible.stderr, incompatible.stderr
 

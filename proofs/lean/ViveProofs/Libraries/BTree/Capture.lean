@@ -4,6 +4,7 @@ import ViveProofs.Libraries.BTree.Edge.Header
 import ViveProofs.Libraries.BTree.Cursor.Header
 import ViveProofs.Libraries.BTree.Shared.Header
 import ViveProofs.Libraries.BTree.Relations.Header
+import ViveProofs.Libraries.BTree.Algebra.Header
 
 namespace ViveProofs.Libraries.BTree
 
@@ -16,7 +17,7 @@ def Op.reader (op : Op) : Reader :=
 
 def family : Family := ⟨Op.pair.reader,Op.value.reader,[Op.member.reader,Op.bound.reader,Op.setBound.reader,
   Edge.reader false false,Edge.reader false true,Edge.reader true false,Edge.reader true true] ++ Cursor.methods.map Cursor.reader ++
-    (Range.methods.map Range.reader ++ (Shared.ops.map Shared.reader ++ Relations.methods.map Relations.reader))⟩
+    (Range.methods.map Range.reader ++ (Shared.ops.map Shared.reader ++ (Relations.methods.map Relations.reader ++ Algebra.methods.map Algebra.reader)))⟩
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified
@@ -51,6 +52,10 @@ theorem Verified.shared (g : Verified rs p q) (op : Shared.Op) (known : op ∈ S
 
 theorem Verified.relation (g : Verified rs p q) (op : Relations.Test) (name : q.decl.sourceName = op.name) :
     Nonempty (Relations.Header rs p q op) :=
-  g.extra (Relations.reader op) (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨op,op.listed,rfl⟩)))) name
+  g.extra (Relations.reader op) (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨op,op.listed,rfl⟩))))) name
+
+theorem Verified.algebra (g : Verified rs p q) (op : Algebra.Method) (name : q.decl.sourceName = op.name) :
+    Nonempty (Algebra.Header rs p q op) :=
+  g.extra (Algebra.reader op) (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨op,op.listed,rfl⟩))))) name
 
 end ViveProofs.Libraries.BTree

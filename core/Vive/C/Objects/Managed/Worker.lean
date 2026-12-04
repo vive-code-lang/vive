@@ -15,14 +15,16 @@ structure Start where
 /-- Bind actual word inputs by value, and the caller's initially
     vacant result by address. Its lifetime begins before the worker
     activation and therefore survives the last return. -/
-def start (defs : Definitions) (name : String) (xs : List UInt64) : Option Start := do
+def enter (defs : Definitions) (name : String) (xs : List Service.Body.Datum) : Option Start := do
   let fn ← Service.Body.find? defs name
   let out ← fn.proc.params.getLast?
   guard (!fn.signed && out.pointer)
   let ptr ← Service.Body.Objects.automatic fn.types (Service.Body.storageType out.ty) 0 1
-  let args := (xs.map fun x => Passing.value (.word x)) ++ [.address ptr]
+  let args := xs.map Passing.value ++ [.address ptr]
   let active ← defs.bindArgs name {cells := #[none],life := #[1]} args none none {}
   return ⟨fn.types,ptr,active⟩
+
+def start (defs : Definitions) (name : String) (xs : List UInt64) := enter defs name (xs.map Service.Body.Datum.word)
 
 def held (w : World) := w.regions.foldl (fun total r => total+r.elim 0 Service.Body.Region.count) 0
 
@@ -31,6 +33,17 @@ private def sparse : String → Option Bool
   | "vv_slots_init" => some true
   | _ => none
 
+def operands (op : Vive.C.Storage.Block) : Option (Bool × Vive.C.Storage.Term) := do
+  let [.branch (.invoke fn (.cons (.address (.name _)) (.cons count (.cons (.size _) .nil)))) _] := op.actions | none
+  guard (count matches .literal .. | .name ..)
+  return (← sparse fn,count)
+
+def request (ctx : Vive.C.Storage.Context World) (w : World) (op : Vive.C.Storage.Block)
+    (attempt : Nat) : Option Demand := do
+  let (kind,count) ← operands op
+  let (value,_) ← (ctx.val (Vive.C.Storage.evaluate ctx count)).runOne w
+  return ⟨kind,← value.asNat,held w,attempt⟩
+
 /-- Resolve the size argument of the initialization test at the
     current C label, after the label's scope transition. The count
     operand is a side-effect-free scalar source. -/
@@ -38,11 +51,7 @@ def demand (a : Active) (attempt : Nat) : Option Demand := do
   let block ← a.toThread.fetch
   let current ← block.before.foldlM Service.Body.Prefix.run a
   let .structured op := block.last | none
-  let [.branch (.invoke fn (.cons (.address (.name _)) (.cons count (.cons (.size _) .nil)))) _] := op.actions | none
-  guard (count matches .literal .. | .name ..)
-  let ctx := Service.Body.Objects.context true current.frame
-  let (value,_) ← (ctx.val (Vive.C.Storage.evaluate ctx count)).runOne current.world
-  return ⟨← sparse fn,← value.asNat,held current.world,attempt⟩
+  request (Service.Body.Objects.context true current.frame) current.world op attempt
 
 abbrev State := Status × Nat
 

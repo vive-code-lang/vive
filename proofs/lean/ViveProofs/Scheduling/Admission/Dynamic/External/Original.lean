@@ -57,6 +57,14 @@ variable (c : Workers src p name target nominal)
 def Compatible (xs : Vive.Compiler.Correspondence.Lexical.Borrowed.Actuals) (poll : Poller σ) :=
   c.Coherent xs (postponed poll)
 
+/-- The supplier and memory admit permutations of successful
+    worker steps with each launch choice following its actor. -/
+def Permutable (xs : Vive.Compiler.Correspondence.Lexical.Borrowed.Actuals) (poll : Poller σ) :=
+  c.Shareable xs (postponed poll)
+
+theorem permutable (law : c.Compatible xs poll) : c.Permutable xs poll :=
+  ⟨law.1,c.protected_ law.2⟩
+
 theorem compatible (h : c.Coherent xs poll) : c.Compatible xs poll := by
   rcases c.errors h with solo|no
   · exact c.outer solo

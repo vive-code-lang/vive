@@ -18,23 +18,25 @@ private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
   let [key, method] := t.text.splitOn "." | return none
   let some ty ← typeOf key | return none
+  if ty == "mutbytes" && method == "write" then return none
   let app ← liftM (Core.typeApplication (ty.splitOn "@").head!)
   let choices ← match app with
     | ("ref", [p]) => do pure [app, ← liftM (Core.typeApplication p)]
     | _ => pure [app]
-  for (record, params) in choices do
-    let member := resolveTarget ctx (record ++ "_" ++ method)
-    let target := if params.isEmpty then member else member ++ "<" ++ ",".intercalate params ++ ">"
-    if let some signature ← liftM (ctx.calls.lookup target) then
+  for (record, _) in choices do
+    let target := resolveTarget ctx (record ++ "_" ++ method)
+    if let some signature := ctx.calls.find? target then
       return some ⟨t,{t with text := target}, signature, some key⟩
-  return none
+  let some target ← liftM (ctx.calls.boundMember? ty method) | return none
+  let signature ← liftM (ctx.calls.lookup target)
+  return signature.map fun c => ⟨t,{t with text := target},c,some key⟩
 
 def callee? (t : Token) : Read (Option Callee) := do
   let ctx ← read
-  if let some member ← member? ctx t then return some member
   let name := resolveTarget ctx t.text
   let signature ← liftM (ctx.calls.lookup name)
-  return signature.map fun c => ⟨t,{t with text := name}, c, none⟩
+  if let some c := signature then return some ⟨t,{t with text := name},c,none⟩
+  member? ctx t
 
 structure Application where
   produce : Option String → Read String
@@ -86,12 +88,13 @@ theorem Callee.arguments_iff (c : Callee) :
     c.arguments given = .ok args ↔ Forward Input.spelling (c.supplied given) c.formals args :=
   forwarded_iff
 
-private def pass (term : Input) (ty : String) : Read String := do
-  if ty == "word" then return ← boolWord term.term.site (← term.eval none)
+private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
+  let produce := term.produce?.elim (term.eval none) (fun app => app.produce expected)
+  if ty == "word" then return ← boolWord term.term.site (← produce)
   if decimals term.term && (← floating ty) then return ← term.eval (some (← temporary ty))
   if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
     return ← term.eval (some (← temporary ty))
-  term.eval none
+  produce
 
 private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
@@ -100,6 +103,8 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held)
   if let .unary marker e := arg.term then
+    if marker.text == "&" && PlacePath.parse e matches some (.index ..) then
+      return ← finish (← arg.eval none) none none
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
       if marker.text == "&" then
@@ -112,8 +117,8 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← match c.mode f, arg.produce? with
-    | .take, some app => app.produce f.type
-    | _, _ => pass arg (f.type.getD "word")
+    | .take, some app => app.produce (c.inputHint f)
+    | _, _ => pass arg (f.type.getD "word") (c.inputHint f)
   let ty := f.type <|> (← typeOf value)
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})

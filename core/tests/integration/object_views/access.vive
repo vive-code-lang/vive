@@ -143,8 +143,9 @@ fn mirror(edit data:mutbytes, i:word) -> count:word
 
 record FrameRow repr C tag:u8 samples:array<i16,3> derive copy forget
 
-fn snapshot(edit data:mutbytes, i:word) -> sample:i16
-  rows = byte_view_mut<FrameRow>(data)?
+fn snapshot(edit data:mutbytes, i:word) -> sample:i16 = set_sample(byte_view_mut(data)?, i)?
+
+private fn set_sample(rows:mutview<FrameRow>, i:word) -> sample:i16
   before = rows[i]
   rows[i].samples[1] = 9
   return before.samples[1]

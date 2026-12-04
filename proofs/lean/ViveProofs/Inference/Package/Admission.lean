@@ -43,7 +43,7 @@ theorem Contract.check_iff (c : Contract d fn b) (one : src.declarations = #[d])
     apply bind_ok.mpr; refine ⟨(f,z),finish_iff.mpr read,?_⟩
     simp [allowed,pure,Except.pure,Bind.bind,Except.bind]
 
-private theorem prepared (start : prepare #[w] {} {} = .ok checker) (types : Templates.ClosedTypes {} t a w.function) :
+theorem prepared (start : prepare #[w] {} {} = .ok checker) (types : Templates.ClosedTypes {} t a w.function) :
     Templates.Contract checker.problem.store (Persistence.signature checker.problem w) t a := by
   let s := checker.problem.store
   obtain ⟨sig,hit,layout⟩ := Headers.prepared_row start (by simp [Headers.UniqueNames]) (w := w) (by simp)

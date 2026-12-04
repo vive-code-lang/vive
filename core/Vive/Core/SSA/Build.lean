@@ -40,7 +40,7 @@ private def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (in
 private def namedWords (fixed : Array Bool) (row : Std.TreeMap Nat Value) (homes : List (Value × Nat))
     (reachable snapshot : Bool) (op : Op) : Bool :=
   if snapshot then match op with
-    | .openSlice _ 0 (.reg first) (.reg count) =>
+    | .openSlice _ 0 (.reg first) (.reg count) | .reverseRange 0 (.reg first) (.reg count) =>
       let same := fun i => (homes.lookup ((valueIn fixed row i).getD .vacant)).get! == i
       reachable && same first && same count
     | _ => reachable
@@ -69,7 +69,7 @@ private def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.In
 Read the extent from that same home so its guard refers to the descriptor
 that the access will actually use. -/
 private def preserveHome (children : Bool) (body : Array Line) (slots : Array Slot) (pc : Nat) : Core.Instr → Bool
-  | .step (.openSlice _ 0 (.reg _) (.reg _)) .. => children
+  | .step (.openSlice _ 0 (.reg _) (.reg _)) .. | .step (.reverseRange 0 (.reg _) (.reg _)) .. => children
   | .step (.set ..) .. => body[pc]?.any (·.keySnapshot)
   | .step (.len _ i) .. => slots[i]?.any (fun s => s.ty.hostElement?.isSome)
   | _ => false
@@ -285,11 +285,17 @@ theorem build_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
   obtain ⟨r,_,code⟩ := build_typed_reads d code calls retained pc
   exact ⟨r,code⟩
 
+/-- Instructions that identify a lowered child by its bound slots. -/
+def windowOp (dst : Option Nat) (first count : Nat) : Core.Op :=
+  match dst with
+  | some slot => .openSlice slot 0 (.reg first) (.reg count)
+  | none => .reverseRange 0 (.reg first) (.reg count)
+
 private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value) (seen : Bool)
     (returns : Core.Instr → List Nat) :
-    let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
+    let op : Core.Op := windowOp dst first count
     (assign layout fixed returns row info seen true (.step op y n)).lower = .step op y n := by
-  let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
+  let op : Core.Op := windowOp dst first count
   let site := assign layout fixed returns row info seen true (.step op y n)
   let named := namedWords fixed row site.homes seen true op
   let available := selectWords named layout site.homes
@@ -302,30 +308,40 @@ private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : St
       exact congrArg (fun j => (.reg j : Arg)) (keep (Bool.and_eq_true_iff.mp allowed).1)
     · rfl
   have both : named → home first = first ∧ home count = count := by
-    change (seen && home first == first && home count == count) = true → _
-    simp only [Bool.and_eq_true,beq_iff_eq]
-    exact fun h => ⟨h.1.2,h.2⟩
+    cases dst <;> change (seen && home first == first && home count == count) = true → _
+    all_goals simp only [Bool.and_eq_true,beq_iff_eq]; exact fun h => ⟨h.1.2,h.2⟩
   let binding := info.bindHome fixed row seen (nameable layout site.homes)
+  cases dst
+  · change IR.Instruction.step (Operation.reverseRange (binding .update 0).home
+      (site.lowerWord (bindWord fixed row available (.reg first))) (site.lowerWord (bindWord fixed row available (.reg count)))) y n = _
+    rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
+    cases seen <;> rfl
+  rename_i dst
   change IR.Instruction.step (Operation.openSlice (binding .write dst).home (binding .address 0).home
     (site.lowerWord (bindWord fixed row available (.reg first))) (site.lowerWord (bindWord fixed row available (.reg count)))) y n = _
   rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
   cases seen <;> rfl
 
-private theorem assemble_child {pc : Nat} (hit : code[pc]? = some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n)) :
+private theorem assemble_child {pc : Nat} (hit : code[pc]? = some (.step (windowOp dst i j) y n)) :
     (assemble slots (preserveHome true body slots) cfg live returns code calls).frame[pc]? =
-      some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n) := by
+      some (.step (windowOp dst i j) y n) := by
   let named := nameValues cfg code.size
   let make := fun pc ins => assign slots cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false)
     (preserveHome true body slots pc ins) ins
   change ((code.mapIdx make).map Site.lower)[pc]? = _
   rw [Array.getElem?_map,Array.getElem?_mapIdx,hit]
-  exact congrArg some (assign_child _ _ _ _ _)
+  have locked : preserveHome true body slots pc (.step (windowOp dst i j) y n) = true := by cases dst <;> rfl
+  change some (assign slots cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false)
+    (preserveHome true body slots pc (.step (windowOp dst i j) y n)) (.step (windowOp dst i j) y n)).lower = _
+  rw [locked]
+  exact congrArg some (assign_child (layout:=slots) (dst:=dst) (first:=i) (count:=j) (y:=y) (n:=n)
+    cfg.effects[pc]! cfg.fixedInputs named.1.val[pc]! (live[pc]?.getD false) returns)
 
 /-- The register pair designating a borrowed child keeps its lexical
     identity through allocation, including aliases of by-value inputs. -/
 def RetainsCoordinates (src dst : Array Core.Instr) :=
-  ∀ (pc : Nat) d i j y n, src[pc]? = some (.step (.openSlice d 0 (.reg i) (.reg j)) y n) →
-    dst[pc]? = some (.step (.openSlice d 0 (.reg i) (.reg j)) y n)
+  ∀ (pc : Nat) d i j y n, src[pc]? = some (.step (windowOp d i j) y n) →
+    dst[pc]? = some (.step (windowOp d i j) y n)
 
 theorem build_children (some_ : d.childWindows ≠ []) : RetainsCoordinates code (build d code calls retained).frame := by
   have on : (!d.childWindows.isEmpty) = true := by simp [some_]

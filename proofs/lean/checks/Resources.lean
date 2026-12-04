@@ -2,12 +2,14 @@
 import Lean
 import ViveProofs.ABI.Resources.Threaded.Public
 import Vive.C.Compaction.Header.Reader
+import Vive.C.Exchange.Locator
 
 open Vive Core
 open ViveProofs.ABI.Resources
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless C.Exchange.sparseHas header do throwError "unrecognized sparse membership helper"
   unless (C.Compaction.Header.inspect? header).isSome do throwError "unrecognized cursor measure or slice opening"
   unless (C.Resources.Header.inspect? header).isSome do throwError "unrecognized storage helpers"
   if (C.Resources.Header.inspect? (header.replace "VV_FREE(buf->data);" "VV_FREE(NULL);")).isSome then

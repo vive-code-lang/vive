@@ -19,7 +19,8 @@ def carrier (d : Dispatch) : Option (List Memo) → Block
   | none => .preheader d
   | some cells => .opening ⟨d,cells⟩
 
-def primary (b : Block) := b matches .jump .. | .assign .. | .packed .. | .byte .. | .branch .. | .call ..
+def primary (b : Block) := b matches
+  .jump .. | .assign .. | .packed .. | .byte .. | .branch .. | .call .. | .calculation (.numeric _) | .calculation (.guarded _)
 
 def single (b : Block) := !(b matches .mark _ | .product _ | .increment _ | .opening _)
 
@@ -88,3 +89,4 @@ def proves (all : List (Region q w)) (loc : String) (pc : Nat) (op : Op) :=
   pc < q.code.size && (Optimizer.Access.ofOp op).any fun a => all.any fun r => r.labels.contains loc && r.audit.covers pc a
 
 end Vive.Core.Native.ViewC.Ordinal
+

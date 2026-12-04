@@ -55,7 +55,18 @@ def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callab
     signatures[target.text]? <|> peers.find? target.text
   let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
     ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
-  {calls.withResolver resolve hidden with nominals := ctx.typeNames}
+  let members := Thunk.mk fun _ => Id.run do
+    let add := fun (names : Frame.MemberNames) (owner : Interface) (qualifier : String) =>
+      owner.core.fold (fun acc n symbol =>
+        match signatures[symbol]? <|> peers.find? symbol with
+        | some c => Frame.MemberNames.add acc (qualifier ++ n) c
+        | none => acc) names
+    let mut names := add {} ctx.owner ""
+    for (alias,mod) in ctx.owner.imports do
+      if let .ok owner := ctx.scope.module? mod then
+        names := add names owner (alias ++ ".")
+    return names
+  {calls with package := some ⟨resolve,hidden,members⟩, nominals := ctx.typeNames}
 
 /-- The original typed declarations before frame materialization and value lowering. -/
 structure LocalDeclarations where

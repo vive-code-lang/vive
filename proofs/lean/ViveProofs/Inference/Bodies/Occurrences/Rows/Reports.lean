@@ -11,25 +11,10 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open ViveProofs.Surface.Rewrite (Paired)
 open Headers (Schema specification)
 
-structure Faithful (s : Schema) (work : Array Work) (q : Problem) (w : Work) (r : Inferred) : Prop where
-  name : r.work = w
-  choices : ∀ f, Possible s work w f ↔ ∃ σ, Model q.store σ ∧ emitted q r σ = f
+abbrev Faithful (s : Schema) (ws : Array Work) := (ordinary s ws).Faithful
 
-theorem Models.faithful (worlds : Models s ws rs q) (adm : Declarations.Admissible s ws) : Paired (Faithful s ws q) ws rs := by
-  obtain ⟨τ,sat⟩ := Finalization.inhabited q
-  have init := worlds.annotations τ sat
-  refine ⟨init.1,?_⟩
-  intro i a b
-  refine ⟨(init.2 i a b).1,?_⟩
-  intro r
-  constructor
-  · rintro ⟨v,h,one⟩
-    obtain ⟨σ,m,rfl⟩ := (worlds.available v).mp h
-    have want := ((worlds.annotations σ m).2 i a b).2
-    exact ⟨σ,m,single adm h (Array.getElem_mem a) want one⟩
-  · rintro ⟨σ,m,rfl⟩
-    have exists_ := (worlds.available _).mpr ⟨σ,m,rfl⟩
-    exact ⟨family q σ,exists_,((worlds.annotations σ m).2 i a b).2⟩
+theorem Models.faithful (worlds : Models s ws rs q) (adm : Declarations.Admissible s ws) : Paired (Faithful s ws q) ws rs :=
+  Rules.Models.faithful worlds (fun h m x y => single adm h m x y)
 
 theorem reports (form : Checking.Plain (specification work env ts) work r) (run : Setup.Computes work env ext ts rows out) :
     Paired (Faithful (specification work env ts) work out) work rows :=

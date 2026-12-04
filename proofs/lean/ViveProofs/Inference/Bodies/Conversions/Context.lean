@@ -70,11 +70,13 @@ theorem Expected.ascribed (use : Expected heads e spec_) (ctx : Input heads q) (
 
 structure Reads (heads : Heads) (e : Expr) : Prop where
   free : Free heads (expression e none) (spec heads.target e)
-  checked : Expected heads e (spec heads.target e)
+  seed : Seeds heads e (spec heads.target e)
+
+theorem Reads.checked (h : Reads heads e) : Expected heads e (spec heads.target e) := h.seed.checked
 
 theorem separate (term : Free heads (expression e none) (spec heads.target e)) (no : isLiteral e = false)
     (eq : ∀ i, expressionCore e (some i) = expressionCore e none) : Reads heads e := by
-  refine ⟨term,Seeds.checked ?_⟩
+  refine ⟨term,?_⟩
   intro q i ctx _
   rw [eq,←expression_none]
   exact (term q ctx).congr (by simp [given,against,no])

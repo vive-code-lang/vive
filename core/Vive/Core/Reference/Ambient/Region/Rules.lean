@@ -17,6 +17,14 @@ inductive Rule where
   | seed
   | init
   | alias (dst src : Nat) (counter : Bool)
+  | aliasRow (dst src : Nat)
+  | beginRow (dest : Nat)
+  | advanceRow (dest : Nat)
+  | clearSum
+  | takeBits (dst : Nat)
+  | rowOffset (row dst : Nat) (bytes : UInt64)
+  | base (g : Grid)
+  | position (g : Grid)
   | offset (s : Lane)
   | load (s : Lane)
   | decode (s : Lane)
@@ -31,11 +39,23 @@ def Plan.seedOp (d : Plan) : ScalarInstr :=
   | .scalar i => .copy i
   | .bits a => .fromBits d.p a
 
+def Lane.index (s : Lane) (counter : Nat) := s.grid.elim counter Grid.pos
+
+def Lane.location (s : Lane) := s.grid.elim Atom.index Atom.pos
+
 def Rule.op (d : Plan) : Rule → Op
   | .seed => .scalar d.accumulator d.seedOp
   | .init => .set d.counter d.initial
   | .alias dest src _ => .set dest (.reg src)
-  | .offset s => .bin .mul s.offset (.reg d.counter) (.lit s.layout.bytes.toUInt64)
+  | .aliasRow dst row => .set dst (.reg row)
+  | .beginRow dst => .set dst (.lit 0)
+  | .advanceRow dst => .bin .add dst (.reg dst) (.lit 1)
+  | .clearSum => .drop d.accumulator
+  | .takeBits dst => .scalar dst (.bits d.p d.accumulator)
+  | .rowOffset row dst bytes => .bin .mul dst (.reg row) (.lit bytes)
+  | .base g => .bin .mul g.base (.reg g.row) (.reg g.cols)
+  | .position g => .bin .add g.pos (.reg g.base) (.reg d.counter)
+  | .offset s => .bin .mul s.offset (.reg (s.index d.counter)) (.lit s.layout.bytes.toUInt64)
   | .load s => .byteLoad s.raw s.view (.reg s.offset) s.layout
   | .decode s => .scalar s.value (.fromBits d.p (.reg s.raw))
   | .transfer => .scalar d.accumulator (.copy d.next)
@@ -56,8 +76,14 @@ def Rule.needs (d : Plan) : Rule → Facts
   | .seed => d.seed.req
   | .init => integer d.initial
   | .alias _ src counter => [(src,if counter then .index else .word src)]
-  | .offset _ | .increment => [(d.counter,.index)]
-  | .load s => [(s.view,.view s.view),(s.offset,.offset s.layout)]
+  | .aliasRow _ row | .advanceRow row | .rowOffset row .. => [(row,.row)]
+  | .clearSum | .takeBits _ => [(d.accumulator,.sum)]
+  | .beginRow _ => []
+  | .base g => [(g.row,.row),(g.cols,.word g.cols)]
+  | .position g => [(g.base,.base g),(d.counter,.index)]
+  | .offset s => [(s.index d.counter,s.location)]
+  | .increment => [(d.counter,.index)]
+  | .load s => [(s.view,.view s.view),(s.offset,.offset s)]
   | .decode s => [(s.raw,.raw s)]
   | .transfer | .clear => [(d.next,.sum)]
   | .drop s => [(s.value,.sample s)]
@@ -67,7 +93,14 @@ def Rule.write (d : Plan) : Rule → Name
   | .seed | .transfer => (d.accumulator,.sum)
   | .init => (d.counter,.index)
   | .alias dst src counter => (dst,if counter then .index else .word src)
-  | .offset s => (s.offset,.offset s.layout)
+  | .aliasRow dst _ | .beginRow dst => (dst,.row)
+  | .advanceRow dst => (dst,.rowNext)
+  | .clearSum => (d.accumulator,.vacant)
+  | .takeBits dst => (dst,.carrier)
+  | .rowOffset _ dst bytes => (dst,.resultOffset bytes)
+  | .base g => (g.base,.base g)
+  | .position g => (g.pos,.pos g)
+  | .offset s => (s.offset,.offset s)
   | .load s => (s.raw,.raw s)
   | .decode s => (s.value,.sample s)
   | .drop s => (s.value,.vacant)
@@ -77,12 +110,18 @@ def Rule.write (d : Plan) : Rule → Name
 
 def Rule.ready (ctx : Point d) : Rule → Prop
   | .seed => d.seedFits ctx.x ∧ ctx.value = ctx.x.seed d.p d.seed
+  | .beginRow _ => ctx.x.row = 0
   | .init => ctx.i = ctx.x.word d.initial
   | .load s | .decode s => s.fits d.p ctx.x ctx.i
   | _ => True
 
+def Lane.preflight (s : Lane) : List Rule :=
+  match s.grid with
+  | some g => [.base g,.position g,.offset s,.load s]
+  | none => [.offset s,.load s]
+
 def Plan.read (d : Plan) : List Rule :=
-  d.lanes.flatMap (fun s => [.offset s,.load s]) ++ d.lanes.map Rule.decode
+  d.lanes.flatMap Lane.preflight ++ d.lanes.map Rule.decode
 
 def Plan.commit (d : Plan) : List Rule :=
   .transfer :: d.lanes.map Rule.drop ++ [.clear,.increment]

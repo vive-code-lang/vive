@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.ObjectStorage
+import Vive.Compiler.Rendered.ObjectStorage.Indexed
 import Vive.Core.Reference.Library.Execution
 
 namespace ViveProofs.Renderer.Objects.Managed
@@ -46,5 +46,11 @@ theorem terminals {a : Agreement p q defs symbol xs m fuel} (paired : ResultPair
 theorem decisions {o : Output} {a : Agreement p q defs sym xs m fuel} (paired : ResultPair a policy permit o) :
     Native.ObjectC.Managed.requests (Native.ObjectC.Managed.Source.original p q xs m fuel) (Native.ObjectC.Managed.Source.permit policy) =
       Native.ObjectC.Managed.requests (C.Objects.Managed.Worker.tree defs a.initial fuel) permit := paired.2.2
+
+/-- An indexed family binds the same issued C unit and selected graph
+    at every uint64_t value, including all out-of-range indices. -/
+theorem allIndices (c : Compiler.Rendered.ObjectStorage.Indexed.Family p root u sym) (profile : cfg.observe = false)
+    (policy : RunPolicy) : ∀ i, ∃ t : Target (c.get i) cfg, ∃ o, ResultPair t policy (Native.ObjectC.Managed.Source.permit policy) o :=
+  fun i => worker (c.get i) profile policy
 
 end ViveProofs.Renderer.Objects.Managed

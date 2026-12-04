@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.CallFrameProof
 
@@ -216,15 +217,26 @@ private theorem Certificate.positive (cert : Certificate proc frames) {cursor : 
   obtain ⟨cap,c,seen,bound⟩ := valid (Nat.ne_of_gt positive)
   exact ⟨cap,c,by simpa only [sameCursor] using seen,by omega⟩
 
-theorem Certificate.on_history (cert : Certificate proc frames) (validated : CallFrame.validates p frames = true) {cursor : Nat}
-    (path : History p policy proc start pc slots) (hit : cert.admits pc cursor = true)
+theorem Certificate.on_supplied (cert : Certificate proc frames) (validated : CallFrame.validates p frames = true) {cursor : Nat}
+    (path : Provider.History p policy grant proc start pc slots) (hit : cert.admits pc cursor = true)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
-  obtain ⟨cap,c,seen,positive⟩ := cert.positive (CallFrame.visit validated path) hit
+  obtain ⟨cap,c,seen,positive⟩ := cert.positive (CallFrame.suppliedVisit validated path) hit
   have valid : Valid cursor 1 slots := seen_valid seen (by omega)
   cases ok : out.ok
   · have impossible := refused_keep_zero valid raw ok
     contradiction
   · rfl
+
+theorem Certificate.on_history (cert : Certificate proc frames) (validated : CallFrame.validates p frames = true) {cursor : Nat}
+    (path : History p policy proc start pc slots) (hit : cert.admits pc cursor = true)
+    (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true :=
+  cert.on_supplied validated (Provider.History.lift (supplied := fun _ _ _ _ => False) path) hit raw
+
+theorem Plan.on_supplied (plan : Plan proc) (validated : CallFrame.validates p plan.frames = true)
+    (path : Provider.History p policy grant proc start pc slots) (hit : plan.admits pc cursor = true)
+    (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
+  obtain ⟨cert,_,admitted⟩ := List.any_eq_true.mp hit
+  exact cert.on_supplied validated path admitted raw
 
 theorem Certificate.on_prefix (cert : Certificate proc frames) (validated : CallFrame.validates p frames = true) {cursor : Nat}
     (reach : Reachable p policy root args initial proc pc slots)

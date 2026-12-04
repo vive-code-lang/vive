@@ -37,8 +37,8 @@ theorem Sent.selected (h : Sent fetch root worker caller callee src out)
   obtain ⟨p,in_,ord,rfl,actual⟩ := h.operands.policy project mem
   exact ⟨p,in_,rfl,actual,f.ordinal rfl (positive h.operands) ord⟩
 
-theorem frames (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
-    ∃ w ∈ out.procs, Frame d w := by
+theorem layouts (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+    ∃ w ∈ out.procs, Frame d w ∧ Windowed d w := by
   have none_ := lower_noChildren ok
   simp only [lower,pure_bind] at ok
   split at ok
@@ -50,10 +50,15 @@ theorem frames (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d 
     obtain ⟨groups,read,ok⟩ := Result.bind_ok ok
     obtain ⟨g,made,work⟩ := Result.mapM_keeps read member
     cases Except.ok.inj ok
-    exact ⟨g.worker,List.mem_append_right _ (List.mem_flatMap.mpr ⟨g,made,List.mem_cons_self⟩),frame work⟩
+    exact ⟨g.worker,List.mem_append_right _ (List.mem_flatMap.mpr ⟨g,made,List.mem_cons_self⟩),layout work⟩
   · cases Except.ok.inj ok
     have empty := List.isEmpty_iff.mp (none_ _ member)
-    exact ⟨d,member,.inl ⟨by simp [empty],rfl⟩⟩
+    exact ⟨d,member,.inl ⟨by simp [empty],rfl⟩,fun h => (h empty).elim⟩
+
+theorem frames (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+    ∃ w ∈ out.procs, Frame d w := by
+  obtain ⟨w,p,ok,_⟩ := layouts ok member
+  exact ⟨w,p,ok⟩
 
 theorem provider (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs)
     (native : d.nativeLeaf.isSome) : children d = [] := by

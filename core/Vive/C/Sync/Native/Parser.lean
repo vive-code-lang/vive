@@ -36,15 +36,18 @@ def fork (layout : Layout) (ts : List Trampoline) (fields : List Callback.Formal
   guard (Callback.Workers.separate (l.args ++ r.args))
   return (.fork ⟨l,r,declined,f.both,f.leftOnly,f.rightOnly,f.neither⟩,rest)
 
-private def parallel (l : Layout) (text : String) : Option Code := do
+private def parallel (l : Layout) (read : List Callback.Formal → Tokens → Option (Block × Tokens)) (text : String) : Option Code := do
   guard (text.startsWith "typedef struct {")
   let parts ← (text.splitOn "\n\n").mapM Scalar.Lexer.functionTokens
   let tokens := parts.flatten
   let (helpers,body) ← trampolines tokens.length tokens
-  Callback.Workers.Parser.fromTokens l body (fork l helpers)
+  Callback.Workers.Parser.fromTokens l body (fun vs input => fork l helpers vs input <|> read vs input)
 
-def parse (l : Layout) (decls : List String) (text : String) :=
-  Callback.Workers.Parser.parse l text <|> Callback.Workers.parseAdapter decls text <|> parallel l text
+def parseWith (l : Layout) (decls : List String) (read : List Callback.Formal → Tokens → Option (Block × Tokens)) (text : String) :=
+  ((Scalar.Lexer.functionTokens text).bind fun ts => Callback.Workers.Parser.fromTokens l ts read) <|>
+    Callback.Workers.parseAdapter decls text <|> parallel l read text
+
+def parse (l : Layout) (decls : List String) (text : String) := parseWith l decls (fun _ _ => none) text
 
 def program (u : TranslationUnit) : Program :=
   u.definitions.filterMap (parse (Callback.Workers.layout u.declarations) u.declarations)

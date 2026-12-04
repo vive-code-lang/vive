@@ -57,9 +57,11 @@ theorem Move.unique (s : Move f i t m u z) (h : Move f i t m v w) : u = v ∧ z 
 
 /-- Concurrent leaf steps can be taken in either order, preserving
     their respective successor tasks and the common resulting store. -/
-def Commute (f : Action σ) (a b : Thread) (m : σ) :=
-  ∀ {u v n z}, f a m = .ok (u,n) → f b m = .ok (v,z) →
-    ∃ w, f b n = .ok (v,w) ∧ f a z = .ok (u,w)
+def Crosses (f g : Action σ) (a b : Thread) (m : σ) :=
+  ∀ {u v n z}, f a m = .ok (u,n) → g b m = .ok (v,z) →
+    ∃ w, g b n = .ok (v,w) ∧ f a z = .ok (u,w)
+
+def Commute (f : Action σ) (a b : Thread) (m : σ) := Crosses f f a b m
 
 def leaves : Job → List Thread
   | .live a => [a]
@@ -72,9 +74,23 @@ def Independent (f : Action σ) (m : σ) : Job → Prop
   | .join _ _ l r => Independent f m l ∧ Independent f m r ∧ Between f l r m
   | _ => True
 
-private theorem Move.withActor {f : Action σ} (s : Move f i t m u z) (act : f a m = .ok (v,n))
-    (ok : ∀ b ∈ leaves t, Commute f a b m) :
-    ∃ w, Move f i t n u w ∧ f a z = .ok (v,w) := by
+def Together (f g : Action σ) (l r : Job) (m : σ) := ∀ a ∈ leaves l, ∀ b ∈ leaves r, Crosses f g a b m
+
+/-- Every pair of choices on separate leaves can be reordered. -/
+def Flexible (f : α → Action σ) (m : σ) : Job → Prop
+  | .join _ _ l r => Flexible f m l ∧ Flexible f m r ∧ ∀ i j, Together (f i) (f j) l r m
+  | _ => True
+
+theorem Independent.widen {g : α → Action τ} (h : Independent f m t)
+    (give : ∀ a b, Commute f a b m → ∀ i j, Crosses (g i) (g j) a b n) : Flexible g n t := by
+  induction t with
+  | live | done => trivial
+  | join _ _ _ _ lh rh =>
+    exact ⟨lh h.1,rh h.2.1,fun i j a ha b hb => give _ _ (h.2.2 a ha b hb) i j⟩
+
+private theorem Move.withActor {f g : Action σ} (s : Move f i t m u z) (act : g a m = .ok (v,n))
+    (ok : ∀ b ∈ leaves t, Crosses g f a b m) :
+    ∃ w, Move f i t n u w ∧ g a z = .ok (v,w) := by
   induction s with
   | act move =>
     obtain ⟨w,one,two⟩ := ok _ List.mem_cons_self act move
@@ -87,8 +103,8 @@ private theorem Move.withActor {f : Action σ} (s : Move f i t m u z) (act : f a
     obtain ⟨w,s,h⟩ := ih act (fun b hb => ok b (List.mem_append_right _ hb))
     exact ⟨w,.right chosen s,h⟩
 
-theorem Move.swap (left : Move f i l m u n) (right : Move f j r m v z) (ok : Between f l r m) :
-    ∃ w, Move f j r n v w ∧ Move f i l z u w := by
+theorem Move.exchange (left : Move f i l m u n) (right : Move g j r m v z) (ok : Together f g l r m) :
+    ∃ w, Move g j r n v w ∧ Move f i l z u w := by
   induction left with
   | act one =>
     obtain ⟨w,s,h⟩ := right.withActor one (ok _ List.mem_cons_self)
@@ -100,6 +116,9 @@ theorem Move.swap (left : Move f i l m u n) (right : Move f j r m v z) (ok : Bet
   | right chosen _ ih =>
     obtain ⟨w,s,h⟩ := ih right (fun a ha => ok a (List.mem_append_right _ ha))
     exact ⟨w,s,.right chosen h⟩
+
+theorem Move.swap (left : Move f i l m u n) (right : Move f j r m v z) (ok : Between f l r m) :
+    ∃ w, Move f j r n v w ∧ Move f i l z u w := left.exchange right ok
 
 open Vive.Compiler.Correspondence
 
@@ -114,36 +133,42 @@ theorem stillRight {l r u : Phase} (lrun : l = .live) (rrun : r = .live)
   cases u <;> simp_all [Scheduling.choose]
 
 private theorem cross (lc : turn i l r = .child .left) (rc : turn j l r = .child .right)
-    (ls : Move f (i/2) l m u n) (rs : Move f (j/2) r m v z) (ok : Between f l r m) (left : Clean u) (right : Clean v) :
-    ∃ after t, Move f j (.join a site u r) n t after ∧ Move f i (.join a site l v) z t after := by
-  obtain ⟨_,rstep,lstep⟩ := ls.swap rs ok
+    (ls : Move f (i/2) l m u n) (rs : Move g (j/2) r m v z) (ok : Together f g l r m) (left : Clean u) (right : Clean v) :
+    ∃ after t, Move g j (.join a site u r) n t after ∧ Move f i (.join a site l v) z t after := by
+  obtain ⟨_,rstep,lstep⟩ := ls.exchange rs ok
   exact ⟨_,_,.right (stillRight ls.live rs.live rc left.ok) rstep,.left (stillLeft ls.live rs.live lc right.ok) lstep⟩
 
-theorem Move.diamond (s : Move f i t m u n) (h : Move f j t m v z)
-    (ok : Independent f m t) (left : Clean u) (right : Clean v) :
-    (u = v ∧ n = z) ∨ ∃ after next, Move f j u n next after ∧ Move f i v z next after := by
+theorem Move.reorder {f : α → Action σ} {a b : α} (s : Move (f a) i t m u n) (h : Move (f b) j t m v z)
+    (ok : Flexible f m t) (left : Clean u) (right : Clean v) :
+    Move (f a) j t m u n ∨ ∃ after next, Move (f b) j u n next after ∧ Move (f a) i v z next after := by
   induction s generalizing j v z with
-  | act x => cases h with | act y => cases x.symm.trans y; exact .inl ⟨rfl,rfl⟩
-  | collect => cases h <;> first | contradiction | exact .inl ⟨rfl,rfl⟩
+  | act x => exact .inl (.act x)
+  | collect => exact .inl .collect
   | left chose s ih =>
     cases h with
     | collect => contradiction
-    | right pick r => exact .inr (cross chose pick s r ok.2.2 left.1 right.2)
+    | right pick r => exact .inr (cross chose pick s r (ok.2.2 _ _) left.1 right.2)
     | left pick r =>
-      rcases ih r ok.1 left.1 right.1 with ⟨rfl,rfl⟩ | ⟨_,_,rs,ls⟩
-      · exact .inl ⟨rfl,rfl⟩
+      rcases ih r ok.1 left.1 right.1 with same | ⟨_,_,rs,ls⟩
+      · exact .inl (.left pick same)
       · exact .inr ⟨_,_,.left (by simpa only [turn,s.live,rs.live] using pick) rs,
           .left (by simpa only [turn,s.live,ls.live] using chose) ls⟩
   | right chose s ih =>
     cases h with
     | collect => contradiction
     | left pick r =>
-      obtain ⟨_,_,rs,ls⟩ := cross pick chose r s ok.2.2 right.1 left.2
+      obtain ⟨_,_,rs,ls⟩ := cross pick chose r s (ok.2.2 _ _) right.1 left.2
       exact .inr ⟨_,_,ls,rs⟩
     | right pick r =>
-      rcases ih r ok.2.1 left.2 right.2 with ⟨rfl,rfl⟩ | ⟨_,_,rs,ls⟩
-      · exact .inl ⟨rfl,rfl⟩
+      rcases ih r ok.2.1 left.2 right.2 with same | ⟨_,_,rs,ls⟩
+      · exact .inl (.right pick same)
       · exact .inr ⟨_,_,.right (by simpa only [turn,s.live,rs.live] using pick) rs,
           .right (by simpa only [turn,s.live,ls.live] using chose) ls⟩
+
+theorem Move.diamond (s : Move f i t m u n) (h : Move f j t m v z)
+    (ok : Independent f m t) (left : Clean u) (right : Clean v) :
+    (u = v ∧ n = z) ∨ ∃ after next, Move f j u n next after ∧ Move f i v z next after := by
+  have flexible : Flexible (fun _ : Unit => f) m t := ok.widen fun _ _ test _ _ => test
+  exact (Move.reorder (a := ()) (b := ()) s h flexible left right).imp_left (·.unique h)
 
 end ViveProofs.Concurrency.Interference

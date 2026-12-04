@@ -49,8 +49,8 @@ theorem picked_action (sel : pick i t = some a) (go : Move op i (job t) x u y) :
         exact ir sel act
     all_goals cases sel
 
-theorem take_if (linked : Linked p d poll) (go : Projection.follows ((engine poll).action p cfg policy) i (snapshot t s bits) result_) :
-    take d p cfg policy i s t bits = take (deferred d) p cfg policy i s t bits := by
+theorem take_other {other : Bits} (linked : Linked p d poll) (go : Projection.follows ((engine poll).action p cfg policy) i (snapshot t s bits) result_) :
+    take d p cfg policy i s t other = take (deferred d) p cfg policy i s t other := by
   apply same_turn
   intro a here q
   obtain ⟨v,run⟩ := picked_action here go
@@ -59,5 +59,9 @@ theorem take_if (linked : Linked p d poll) (go : Projection.follows ((engine pol
   obtain ⟨_,reply,_⟩ := (attempts q).mp step
   rw [linked q.found q.native,reply]
   rfl
+
+theorem take_if (linked : Linked p d poll) (go : Projection.follows ((engine poll).action p cfg policy) i (snapshot t s bits) result_) :
+    take d p cfg policy i s t bits = take (deferred d) p cfg policy i s t bits :=
+  take_other linked go
 
 end ViveProofs.Scheduling.Admission.Dynamic.External

@@ -6,7 +6,7 @@ record or an element of a live collection. Ordinary word and owner
 accesses share the location with the typed interpreter. -/
 namespace Vive.C.Service.Body
 
-private def rootSlot (w : World) (l : Storage.Location) : Option Nat := do
+def rootSlot (w : World) (l : Storage.Location) : Option Nat := do
   let .automatic i life ty := l.addr.base | none
   guard (l.addr.pos == 0 && ty == l.ty && life > 0 && w.life[i]? == some life)
   return i

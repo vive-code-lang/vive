@@ -17,9 +17,17 @@ structure Leaf where
 def fields (types : Resources.Types) : Nat → String → Path → Option (List Leaf)
   | 0,_,_ => none
   | fuel+1,ty,root => do
-    if ["vv_owner","uint64_t","uint8_t","uint16_t","uint32_t","bool","float","double"].contains ty then
+    if ty == "vv_buffer" || ty == "vv_slots" then
+      let data := Leaf.mk (root++["data"]) "void" true
+      let used := if ty = "vv_slots" then [Leaf.mk (root++["used"]) "unsigned char" true] else []
+      return [data] ++ used ++ [⟨root++["len"],"size_t",false⟩,⟨root++["cap"],"size_t",false⟩]
+    if ty == "vv_compact" then
+      let storage ← fields types fuel "vv_buffer" (root++["storage"])
+      return storage ++ [⟨root++["kept"],"size_t",false⟩,⟨root++["read"],"size_t",false⟩]
+    if ["vv_owner","uint64_t","uint8_t","uint16_t","uint32_t","int8_t","int16_t","int32_t","int64_t","bool","float","double"].contains ty then
       return [⟨root,ty,false⟩]
-    let some (.product members) := types.lookup ty | none
+    let declared ← types.lookup ty
+    let .product members := declared | return [⟨root,ty,false⟩]
     let all ← members.zipIdx.mapM fun (name,i) => fields types fuel name (root++[Resources.memberName i])
     return all.flatten
 
