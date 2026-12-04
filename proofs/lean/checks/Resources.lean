@@ -6,12 +6,20 @@ open Vive Core
 open ViveProofs.ABI.Resources
 
 run_cmd
+  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless (C.Resources.Header.inspect? header).isSome do throwError "unrecognized storage helpers"
+  if (C.Resources.Header.inspect? (header.replace "VV_FREE(buf->data);" "VV_FREE(NULL);")).isSome then
+    throwError "accepted a free helper that lost the original pointer"
   for (path,root,ty,old,changed) in [
       ("tests/integration/place_values/values.vive","staged",Ty.named "Pair" [],"p->f1","p->f0"),
-      ("tests/integration/objects/packets.vive","owners",Ty.array 2 .owner,"i = 2; i--","i = 1; i--")] do
+      ("tests/integration/objects/packets.vive","owners",Ty.array 2 .owner,"i = 2; i--","i = 1; i--"),
+      ("bench/hash-storage/first_map_owners.vive","first_owned_map",Ty.named "HashMapLookup" [.owner,.owner],"case 0:","case 1:"),
+      ("bench/borrow-results/project.vive","projections",Ty.buf .owner,"--p->len","p->len--"),
+      ("bench/storage-growth/grow.vive","grow",Ty.slots .owner,"p->used[i]","p->used[0]"),
+      ("bench/compact-finish/finish_owners.vive","finish_owners_run",Ty.compact .owner,"i-- > p->read","i-- > 0")] do
     let files ← Source.load ("../../core/" ++ path)
     let f ← IO.ofExcept (verifyFiles files root ty)
     let parts := f.product.unit.declarations
     let wrong := C.Resources.read (parts.map (·.replace old changed))
     if (Compiler.Rendered.Resources.inspect wrong f.entry.lowering ty).isOk then
-      throwError "accepted a destructor that skips an owning member"
+      throwError "accepted an incorrect member traversal"

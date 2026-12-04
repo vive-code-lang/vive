@@ -30,7 +30,7 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
-  for family in ["slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
+  for family in ["byte_io","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
     let src ← Vive.Source.load ("../../core/std/"++family++".vive")
     let lib ← IO.ofExcept (discover src)
     let requests := Requests.withTypes lib fun e => e.val.proc.params.map (fun _ => .owner)
@@ -57,7 +57,8 @@ run_cmd
   let some g := ViveProofs.Libraries.Resident.Cached.inspect stable.checked.records root.graph a.val.proc true
     | throwError "unrecognized cached sort"
   let project ← IO.ofExcept (stable.query "cache_key" tuple)
-  let some _ := root.link? project g.impl.collect.method_ | throwError "unresolved key projection"
+  let some proj := root.link? project g.impl.collect.method_ | throwError "unresolved key projection"
+  discard <| IO.ofExcept (Client.Installed.execution proj.val)
   let settle ← IO.ofExcept (stable.query "settle_cached_key" [order,key])
   match g.impl.cleanup with
   | .settle _ impl =>

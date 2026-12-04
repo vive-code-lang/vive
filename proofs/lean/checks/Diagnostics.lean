@@ -198,7 +198,7 @@ run_cmd
   let file ← IO.ofExcept (Vive.Source.parse source (some "cache.vive"))
   let decls ← IO.ofExcept (Vive.Frontend.declarations [file])
   let memo : Vive.Core.Admission.Memo := {restore := fun _ _ => some old}
-  let .error msg := checkPackage decls.program {} memo (fun _ _ _ _ => ())
+  let .error msg := checkPackage decls.program {} memo
     | throwError "reused an invalid edit"
   unless msg == "cache.vive:2: unknown procedure 'missing'" do throwError "masked resolution error {msg}"
 

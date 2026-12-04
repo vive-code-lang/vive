@@ -151,6 +151,8 @@ def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Uni
     designate its original slot. This also covers reified declarations. -/
 def Check.checkWorkingNames (d : Proc) : Result Unit := do
   if d.valueInputs.isEmpty && d.stagedResults.isEmpty then return
+  unless ValueInputs.validStaging d do
+    throw "staged result conflicts with a retained value parameter"
   let working := ValueInputs.workingNames d
   unique "slot name in procedure body" working
   let roots := d.slots.flatMap Slot.roots

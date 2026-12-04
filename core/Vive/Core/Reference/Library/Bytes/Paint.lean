@@ -35,4 +35,19 @@ private theorem stage (h : Backed m v) (f : Nat → UInt8) (le : n ≤ v.length)
 theorem painted (h : Backed m v) (f : Nat → UInt8) : Edited v m (paint v m f) f :=
   (stage h f (Nat.le_refl _)).agrees (fun _ t => if_pos t)
 
+
+/-- The byte-at-a-time and array implementations of an edit coincide. -/
+theorem paint_array (present : v.region < m.regions.size) (f : Nat → UInt8) :
+    paint v m f = {m with regions := m.regions.set! v.region (CopyBytes.writeBytes m.regions[v.region]! v.start f v.length)} := by
+  have stage_ (n : Nat) : set v m f n = {m with regions := m.regions.set! v.region (CopyBytes.writeBytes m.regions[v.region]! v.start f n)} := by
+    induction n with
+    | zero =>
+      simp [set,CopyBytes.writeBytes,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
+        Array.set!_eq_setIfInBounds,Array.setIfInBounds,present]
+    | succ n ih =>
+      rw [set,ih]
+      simp [write,RepeatedStores.writeField,ByteLayout.bytes,ByteLayout.shiftAt,ByteLayout.bigEndian,
+        CopyBytes.writeBytes,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.set!_eq_setIfInBounds,present]
+  exact stage_ _
+
 end Vive.Core.Reference.Library.Bytes

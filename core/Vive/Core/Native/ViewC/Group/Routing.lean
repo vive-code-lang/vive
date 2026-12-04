@@ -19,7 +19,16 @@ abbrev Key := String × String
 
 abbrev Gates := C.Views.Claims
 
-abbrev layout (q : CheckedProc) (w : Worker) := C.Views.Control.name w.entry = C.label 0 ∧ frameLayout q w
+abbrev localLayout (q : CheckedProc) (w : Worker) :=
+  types q.decl.args w.params ∧ types (q.decl.locals.take w.locals.length) w.locals ∧
+    Reference.VacantLocals q q.decl.locals.length ∧ q.decl.nativeLeaf.isNone
+
+abbrev layout (q : CheckedProc) (w : Worker) := C.Views.Control.name w.entry = C.label 0 ∧ localLayout q w
+
+theorem local_count (h : layout q w) : w.locals.length ≤ q.decl.locals.length := by
+  have h := congrArg List.length h.2.2.1
+  simp only [List.length_map,List.length_take] at h
+  omega
 
 structure Member (p : Checked) (texts : List String) where
   key : Key

@@ -15,6 +15,7 @@ structure Family (enabled := false) (arbiter : Option String := none) where
   members : List String
   denials : Denials := []
   plans : Conventions := Convention.uniform
+  reserved : Option String := none
 
 variable {arbiter : Option String} {enabled : Bool} {plan : Convention} {b : Family enabled arbiter}
 
@@ -32,7 +33,7 @@ def Definition.profile (d : Definition) (b : Family enabled arbiter) (key : Stri
 def Family.imports (f : Family enabled arbiter) (d : Definition) : Imports where
   access := d.decl.params.access
   routes := f.routes
-  native := if enabled then HostFrame.offered f.graph else HostFrame.empty
+  native := if enabled then HostFrame.visible f.graph f.reserved else HostFrame.empty
   region := f.graph.procs.foldl (fun acc q => acc + q.code.size + 1) 0
   tasks := true
   arbiter := arbiter

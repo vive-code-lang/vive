@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.360 / contract 373.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `305d989f1587d3adbd7ea896b248fa1590a96a8f`.
+> **Paired edition 0.1-draft.361 / contract 374.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `62869d5a5a01e219ca2bf16c3a76c79170be205e`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -440,6 +440,8 @@ A static list in a procedure can continue on later lines inside its brackets. Ro
 
 Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset. Top-level static loops take explicit lists. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
+For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
+
 The optional `c VIVE_CODES_COLOR` emits an X-macro in the package’s C header. Its name must begin with `VIVE_CODES_`, contain a suffix and exclude consecutive underscores. For this family, `VIVE_CODES_COLOR(ITEM)` expands to `ITEM(Red, 0) ITEM(Green, 1) ITEM(Blue, 2)`. The generated macro and the Vive expressions use the same order. The family is available through file imports and archived package dependencies. [C and C++ example](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller) · [Archive client](../../core/tests/integration/packages/mixed_check.py)
 
 An optional trailing `lookup read_color` declares `fn read_color name:bytes -> tag:word` in the current namespace. It returns the assigned value of a complete, case-sensitive name. An empty input, a partial name, an embedded zero byte or another unknown spelling refuses with the result vacant. Only a requested lookup generates private tables and a search procedure. Each table must fit the 65,536-element limit. [Generated tables](../../core/ViveCodeLookup.lean) · [Search body](../../core/std/code_lookup.vive)
@@ -608,7 +610,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                       INDENT, logical-statements, DEDENT
                     | family-member
                     | family-header, NEWLINE,
-                      INDENT, family-member, { family-member }, DEDENT
+                      INDENT, family-declaration, { family-declaration }, DEDENT
                     | family-instance, NEWLINE
                     | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
@@ -633,6 +635,7 @@ code-column = code-name, ":", ( "u8" | "u16" | "u32" | "u64" | "f32" | "f64" | "
 code-entries = code-entry, { code-entry } ;
 code-entry = code-member, code-attribute, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-attribute = code-number | [ "-" ], FLOAT | BYTE-STRING ;
+family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
@@ -830,6 +833,7 @@ logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
+                 | CORE-NAME, ":=", logical-value
                  | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
@@ -842,7 +846,7 @@ logical-control = ( lexical-head | "on", "fail" | "with", "ambient" | "with", ( 
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | "for", CORE-NAME, "in", logical-value
                     | "static", "for", family-parameters, "in", family-body-rows
-                    | "static", "for", CORE-NAME, "in", code-name
+                    | "static", "for", family-parameters, "in", code-name
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;

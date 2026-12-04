@@ -16,16 +16,27 @@ private def borrowCell (site : Site) (step : Subscript) (place index : String) :
 
 /-- Copy the selected cell. A slice of byte views lends the descriptor
     itself, whereas a storage element needs a short-lived reference. -/
-def cell (site : Site) (step : Subscript) (place index dst : String)
-    (borrowed := false) : Read Unit := do
-  match step.kind, step.element with
-  | "view", _ => effect site "view.read" [dst, place, index] .propagate
-  | "slice", "bytes" => effect site "slice.get" [dst, place, index] .propagate
-  | _, _ =>
+def publishCell (site : Site) (step : Subscript) (place index dst : String) (borrowed : Bool) : Read String := do
+  match step.kind,step.element with
+  | "view",_ =>
+    let key ← checkpoint site
+    effect site "view.read" [dst,place,index] .propagate
+    return key
+  | "slice","bytes" =>
+    let key ← checkpoint site
+    effect site "slice.get" [dst,place,index] .propagate
+    return key
+  | _,_ =>
     let loan ← borrowCell site step place index
-    effect site "dup" [dst, loan]
+    let key ← checkpoint site
+    effect site "dup" [dst,loan]
     effect site "drop" [loan]
     if borrowed then effect site "drop" [place]
+    return key
+
+def cell (site : Site) (step : Subscript) (place index dst : String)
+    (borrowed := false) : Read Unit := do
+  discard <| publishCell site step place index dst borrowed
 
 private structure PathArg where
   expr : Expr

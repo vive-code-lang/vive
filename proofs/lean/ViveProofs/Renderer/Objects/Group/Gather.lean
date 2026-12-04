@@ -51,7 +51,7 @@ theorem gather (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (ready :
   have here := Option.join_eq_some.mp passed
   simp only [args,Edge.destinations,List.getElem?_toArray,List.map_map,List.getElem?_map] at here
   obtain ⟨a,pos,hit⟩ := Option.map_eq_some'.mp here
-  obtain ⟨⟨t,ty⟩,_,info⟩ := held _ _ ((cells pos).2.2 _ hit)
-  exact ⟨⟨t,(e.fit pos).1.symm.trans ty⟩,(fun h => by cases h),info⟩
+  obtain ⟨ty,_,info⟩ := held _ _ ((cells pos).2.2 _ hit)
+  exact ⟨by rwa [←(e.fit pos).1],(fun h => by cases h),info⟩
 
 end ViveProofs.Renderer.Objects.Group

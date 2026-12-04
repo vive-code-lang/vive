@@ -27,7 +27,7 @@ abbrev TraceFrom (v : Protocol) (u : C.TranslationUnit) (host : v.Host σ) (sym 
 
 def Published (values : C.Views.Slots) (m out : Memory) (ok : Bool) (slots : Slots) (c : C.Views.Slots) :=
   Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit ok) slots ∧
-    Storage im.definition.worker.vars.length out slots c ∧ Confined (scope im values) m out
+    FrameStore im.definition.worker out slots c ∧ Confined (scope im values) m out
 
 include typed in
 theorem simulation (sup : contract v src host) :

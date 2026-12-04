@@ -4,6 +4,7 @@ import Vive.Core.Destination.Steps
 import Vive.Core.KeyLower
 import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
+import Vive.C.Sync.Runtime.Machine
 
 open Vive.Core Destination.Worker
 
@@ -18,7 +19,7 @@ private def selected (program : Checked) (name : String) : IO Unit := do
 open Vive.C.Sync in
 private def synchronization : IO Unit := do
   let text ← IO.FS.readFile "runtime/sync.c"
-  unless Atomic.Checked text do throw (IO.userError "sync.c is outside the atomic provider contract")
+  unless Runtime.Installed text do throw (IO.userError "sync.c is outside the atomic and shared-cell provider contract")
   let program ← Vive.Compiler.load "std/sync.vive"
   for op in Atomic.all do
     selected program (Atomic.Public.name op)

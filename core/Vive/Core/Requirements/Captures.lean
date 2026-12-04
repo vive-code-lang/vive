@@ -178,4 +178,24 @@ theorem Inference.captures (r : Inference p instances seeds table) (proc : q ∈
   obtain ⟨u,mem,goal⟩ := (submitted saw).2 pc here d used
   exact all u (List.mem_append_right _ (List.mem_reverse.mpr mem)) _ _ goal
 
+private theorem inspected_gates {pcs : List Nat} (ran : pcs.foldlM (collect p q) acc = .ok out) (mem : pc ∈ pcs) :
+    ∃ site, Parallel.site q pc = .ok site := by
+  induction pcs generalizing acc with
+  | nil => contradiction
+  | cons n ns ih =>
+    obtain ⟨_,one,more⟩ := Result.bind_ok ran
+    rcases List.mem_cons.mp mem with rfl | later
+    · cases e : Parallel.site q pc with
+      | ok v => exact ⟨v,rfl⟩
+      | error msg => simp only [collect,Parallel.gateUses,e,Except.mapError] at one; contradiction
+    exact ih more later
+
+theorem Inference.gate_site (r : Inference p instances seeds table) (proc : q ∈ p.procs)
+    (read_ : q.code[pc]? = some (.step .joinStart y n)) : ∃ site, Parallel.site q pc = .ok site := by
+  obtain ⟨trigger,here⟩ := gate read_
+  obtain ⟨_,installed,_⟩ := r.parallel proc (.inl trigger)
+  rw [requirement_fold] at installed
+  obtain ⟨_,saw,_⟩ := Result.bind_ok installed
+  exact inspected_gates saw here
+
 end Vive.Core.Requirements

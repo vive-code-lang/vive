@@ -23,6 +23,7 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all) (vis : ProcF
   cases rule with
   | packed _ h _ => have := supported h; contradiction
   | field h _ => cases h
+  | array _ _ h => cases h
   | access h _ => cases h
   | atom _ h => have := Objects.allowed h; contradiction
   | call f mem path _ => exact ⟨f,mem,rfl,rfl⟩

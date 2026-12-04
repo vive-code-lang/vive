@@ -21,7 +21,7 @@ theorem estimate_value {limit cursor : Expr} {get : Lookup} (hi : WordVal get li
 
 theorem estimateRead (typed : Core.Typing.WellTyped p root notes) (controls : Typed.Dispatch p root notes)
     (act : Typed.Active p root notes policy q start pc s) (src : q.code[pc]? = some ins)
-    (st : Storage vars.length m s cs) {e : Expr} (valid : ready vars ins e) :
+    (st : Storage vars.length m s cs locs) [Named locs vars] {e : Expr} (valid : ready vars ins e) :
     ∃ n, C.Views.value (C.Views.lookup vars cs) e = some n := by
   unfold ready at valid
   split at valid <;> try contradiction
@@ -36,7 +36,7 @@ theorem estimateRead (typed : Core.Typing.WellTyped p root notes) (controls : Ty
 
 theorem chooses (typed : Core.Typing.WellTyped p root notes) (controls : Typed.Dispatch p root notes)
     (act : Typed.Active p root notes policy q start pc s) (src : q.code[pc]? = some ins)
-    (st : Storage vars.length m s cs) {t : C.Views.Ordered} (valid : ready vars ins t.count) :
+    (st : Storage vars.length m s cs locs) [Named locs vars] {t : C.Views.Ordered} (valid : ready vars ins t.count) :
     ∃ label, t.choose (C.Views.lookup vars cs) = some label ∧ (label = t.yes ∨ label = t.no) := by
   obtain ⟨n,eval⟩ := estimateRead typed controls act src st valid
   simp only [C.Views.Ordered.choose,eval,Option.bind_eq_bind,Option.some_bind]

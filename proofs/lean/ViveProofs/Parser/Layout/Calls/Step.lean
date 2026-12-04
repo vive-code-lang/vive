@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Calls.Arguments
+import ViveProofs.Parser.Layout.Calls.Header
 
 /-! A physical step either preserves a literal static table, copies
     one complete remaining row, or inserts call delimiters in that
@@ -7,14 +8,6 @@ import ViveProofs.Parser.Layout.Calls.Arguments
 namespace ViveProofs.Parser.Layout.Calls
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Calls
-
-def Table (ts : Array Token) (i : Nat) :=
-  ts[i]!.text = "static" ∧ ts[i+1]!.text = "for" ∧
-    ((ts[i+2]?.map Token.text) = some "(" ∨ (ts[i+4]?.map Token.text) = some "[")
-
-theorem literal_iff : literal ts i = true ↔ Table ts i := by
-  unfold literal literalPrefix Table
-  cases ts[i+2]? <;> cases ts[i+4]? <;> simp [and_assoc]
 
 inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop where
   | table (start : Table ts i) (extent : Run (ts.size-1) (beforeClose ts) i j) : Step ts i (j+1) none
@@ -70,13 +63,18 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
 
 /-- The named family spelling leaves the body at the next row ready
     for call normalization, including when it contains a subscript. -/
-theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
-    (name : ts[i+4]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
+theorem named_source (word : ts[i]!.text = "static")
+    (name : ts[afterBinderAt ts i+1]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
     Step ts i j none := by
-  refine .plain (by simp [Table,one,name]) row ?_
+  refine .plain (fun t => name t.source) row ?_
   intro ins call
   obtain ⟨h,target,valid,_⟩ := call.first.lead
   have same : h = i := by simpa [Callee,permission,word] using target
   simp [Target,same,word,reserved] at valid
+
+theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
+    (name : ts[i+4]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
+    Step ts i j none := by
+  exact named_source word (by rw [scalar one]; exact name) row
 
 end ViveProofs.Parser.Layout.Calls

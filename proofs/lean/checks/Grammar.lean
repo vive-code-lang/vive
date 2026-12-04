@@ -56,6 +56,19 @@ family Probe()
 instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
 
+  let columns := "codes Action
+  columns value:u16
+  Begin 40
+  End 12
+end
+fn cost() -> total:word
+  total = 0
+  static for (member, value) in Action
+    total +%= value
+  return total"
+  discard <| IO.ofExcept (Vive.Source.parse columns)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "columns" columns .logical)
+
   let continued := "fn probe() -> out:word
   static for (x, y) in [(2,3)
                         , (5,

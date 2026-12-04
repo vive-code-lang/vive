@@ -2,6 +2,7 @@
 import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
 import ViveProofs.Expressions.Structured
+import ViveProofs.Expressions.PublicDomains
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Packages
@@ -9,6 +10,7 @@ import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
 import ViveProofs.Expressions.Execution
+import ViveProofs.Expressions.HostContracts
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
 
@@ -36,7 +38,11 @@ import ViveProofs.Expressions.Progress
       typed declarations under their original names. For calls to
       opaque helpers, `Text.read` obtains the framed supplier graph
       through a separate compiler replay of the same documents and
-      imports using whole-program correspondence. A completed source
+      imports using whole-program correspondence. `Resources.Protocol.compiled_iff`
+      matches possible faults, blocked requests and infinite execution
+      under the typed roles of the text. `HostContracts.compiled_iff`
+      checks native word contracts against their source declarations.
+      A completed source
       invocation and the selected worker agree on its return edge,
       public values, final memory and host state. The initial frame
       and native replies satisfy the deployed declaration types.

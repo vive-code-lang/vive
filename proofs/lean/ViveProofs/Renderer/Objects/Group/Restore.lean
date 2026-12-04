@@ -98,10 +98,10 @@ theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guard
     have inh : out[j]?.join = some (.loan p) := by
       simp only [find] at present
       cases h : out[j]? <;> simp [getElem!_def,h] at present ⊢; exact present
-    obtain ⟨⟨t,ty⟩,_⟩ := child _ _ inh
-    have eq := (e.fit loc).1.trans ty
+    obtain ⟨ty,_⟩ := child _ _ inh
+    rw [←(e.fit loc).1] at ty
     have bad := (ok.1 a (List.mem_of_getElem? loc) writes).2
-    simp [pointer,eq] at bad
+    simp [pointer,ty] at bad
 
 open ObjectC.Partition (Ready phase)
 

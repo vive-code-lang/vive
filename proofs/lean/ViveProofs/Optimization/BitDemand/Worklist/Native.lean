@@ -11,7 +11,7 @@ open Vive.Core.BitDemand (Mask Demand propagate)
 open Renderer.ByteAccess.Demand (Chosen ReadsDemand selected)
 open Native (Emitter)
 
-private theorem Projected.read (h : Projected c d plan) (pc : Nat) (l : ByteLayout) :
+theorem Projected.read (h : Projected c d plan) (pc : Nat) (l : ByteLayout) :
     Chosen l (demandAt c d pc) (plan.read pc l) := by
   unfold Vive.Core.BitDemand.Plan.read
   rw [h pc]

@@ -18,6 +18,14 @@ def Pending (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (wa
   ∃ f ks mem state, Provider.Prefix g policy oracle q xs m host f ks mem state ∧
     raisedAt (native g watch) (.next f [] mem,state)
 
+def Malformed (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (q : CheckedProc) (xs : Slots) (m : Memory) (host : σ) :=
+  ∃ f ks mem state, Provider.Prefix g policy oracle q xs m host f ks mem state ∧ unexpected g policy f (mem,state)
+
+private def Reports (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (watch : Watcher σ)
+    (q : CheckedProc) (xs : Slots) (m : Memory) (host : σ) :=
+  ∃ f ks mem state, Provider.Prefix g policy oracle q xs m host f ks mem state ∧ directAt g policy watch (.next f [] mem,state)
+
 private def prefixAt (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (q : CheckedProc) (xs : Slots) (m : Memory) (h : σ) : Region.Reference.State σ → Prop
   | (.next f ks s,t) => Provider.Prefix g policy oracle q xs m h f ks s t
@@ -37,7 +45,7 @@ private theorem prefixLookup (path : Walk (step g policy oracle) n x events y) (
   | nil => exact seed
   | cons s _ rec => exact rec (prefixAfter seed s)
 
-theorem Possible.prefix_ : Possible g policy oracle watch (.next (Machine.frame q xs) [] m,h) ↔ Pending g policy oracle watch q xs m h := by
+private theorem reported : Possible g policy oracle watch (.next (Machine.frame q xs) [] m,h) ↔ Reports g policy oracle watch q xs m h := by
   constructor
   · rintro ⟨_,⟨_|⟨f,ks,s⟩,t⟩,path,here⟩
     · cases here
@@ -52,6 +60,18 @@ theorem Possible.prefix_ : Possible g policy oracle watch (.next (Machine.frame 
         exact ⟨n+1,pre.append (.cons (left := []) ⟨rfl,move⟩ .nil)⟩
     obtain ⟨_,w⟩ := chain path
     exact ⟨_,_,w,hit⟩
+
+theorem Possible.prefix_ : Possible g policy oracle watch (.next (Machine.frame q xs) [] m,h) ↔
+    Pending g policy oracle watch q xs m h ∨ Malformed g policy oracle q xs m h := by
+  rw [reported]
+  constructor
+  · rintro ⟨f,ks,s,t,path,seen⟩
+    rcases (classified (w := (s,t))).mp seen with here|bad
+    · exact .inl ⟨f,ks,s,t,path,here⟩
+    · exact .inr ⟨f,ks,s,t,path,bad⟩
+  · rintro (⟨f,ks,s,t,path,seen⟩|⟨f,ks,s,t,path,bad⟩)
+    · exact ⟨f,ks,s,t,path,(classified (w := (s,t))).mpr (.inl seen)⟩
+    · exact ⟨f,ks,s,t,path,(classified (w := (s,t))).mpr (.inr bad)⟩
 
 end Requested
 

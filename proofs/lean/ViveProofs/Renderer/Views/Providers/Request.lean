@@ -23,7 +23,7 @@ abbrev continuation (c : C.Views.Slots) (heap : C.Views.Heap) (ks : List Saved) 
   C.Views.Provider.finish b.site f.worker ⟨loc,c,heap⟩ ks b.routes reply.ok
     (b.adapter.handler.finish (cells c b.routes) reply)
 
-theorem requested (st : Storage f.worker.vars.length m s c) (ins : Frame b s) :
+theorem requested (st : FrameStore f.worker m s c) (ins : Frame b s) :
     effect texts f.worker ⟨loc,c,m.regions⟩ ks =
       .query ⟨b.adapter.handler.symbol,Hosted.requestedArgs b.adapter s xs,continuation b c m.regions ks⟩ := by
   have ready := supplied b st ins
@@ -31,7 +31,7 @@ theorem requested (st : Storage f.worker.vars.length m s c) (ins : Frame b s) :
   simp [guard,effect,b.pending,C.Views.Provider.enter,b.adapter.resolved,b.placed,ready,C.Scalar.Foreign.Handler.request,
     capture,Hosted.requestedArgs]
 
-theorem responded (st : Storage f.worker.vars.length m s c) (ins : Frame b s) (writes : Writes (profile b) reply) :
+theorem responded (st : FrameStore f.worker m s c) (ins : Frame b s) (writes : Writes (profile b) reply) :
     ∃ store, Posted b s reply store ∧ continuation b c m.regions ks reply =
       .go f.worker ⟨b.site.toInvocation.exit reply.ok,updated b c store,m.regions⟩ ks := by
   obtain ⟨done,out⟩ := Hosted.publication b.adapter.shape (incoming b st ins) writes

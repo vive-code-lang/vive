@@ -30,7 +30,7 @@ import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
-import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
+import ViveProofs.CoreSyntax.Ebnf.StorageCall
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -209,6 +209,13 @@ terminals, including punctuation inside a word and multiword
 signature clauses. `Reference.readStorageProcedure` recognizes a
 header and body. `Composition.ProcedureBlock.original` obtains
 those rows and the closing marker directly from a source interval.
+
+`Composition.SourceAssembly.begin_` gives a first target or a
+Surface fragment invocation, followed by targets, members and
+invocations. `SourceAssembly.concrete_iff` identifies the exact
+concrete grammar for a block free of fragment calls. Preparation
+checks the emitted target sections after the production pass, so
+a fragment can supply the initial target of an assembly procedure.
 
 `Composition.SurfaceRegion.read_iff` identifies an embedded
 opener, its matching brace, and the following physical end row.
