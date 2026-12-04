@@ -11,40 +11,40 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open PrivateInputs (Snapshot)
 open Discovery (language width)
 
-structure Visited (allowed : Token → Prop) (q z : Snapshot old) (σ : Assignment) (rule : Assignment → Prop) : Prop where
-  progress : Progress allowed q z
+structure Visited (plan : Conversions.Heads) (q z : Snapshot old) (σ : Assignment) (rule : Assignment → Prop) : Prop where
+  progress : Progress plan q z
   extend : ∃ τ, Extension q z σ τ
   reflect : ∀ τ, Active z τ → rule τ
 
-theorem Visited.congr (h : Visited allowed q z σ rule) (f : ∀ τ, rule τ → goal τ) :
-    Visited allowed q z σ goal := ⟨h.progress,h.extend,fun τ a => f τ (h.reflect τ a)⟩
+theorem Visited.congr (h : Visited plan q z σ rule) (f : ∀ τ, rule τ → goal τ) :
+    Visited plan q z σ goal := ⟨h.progress,h.extend,fun τ a => f τ (h.reflect τ a)⟩
 
-theorem procedure {q : Snapshot old} (r : Row allowed (language q) w xs f)
-    (h : Input allowed q) (m : Satisfied q σ) (blank : q.locals = {}) (typed : requirement (language q) w σ) :
-    Visited allowed q (PrivateInputs.scan xs f.result (entered f q)).2 σ (requirement (language q) w) := by
-  obtain ⟨v,ps,out,ds,p⟩ := r.requirement.mp typed
+theorem procedure {q : Snapshot old} (r : Row plan (language q) w xs f)
+    (h : Input plan q) (m : Satisfied q σ) (blank : q.locals = {}) (typed : requirement plan (language q) w σ) :
+    Visited plan q (PrivateInputs.scan xs f.result (entered f q)).2 σ (requirement plan (language q) w) := by
+  obtain ⟨v,ps,out,ks,ds,p⟩ := r.requirement.mp typed
   have bound := h.headers _ _ r.lookup
   obtain ⟨pr,sat,names⟩ := prepared_params h blank bound m
   let c := Group.config q.types none w (σ f.result)
-  have initial : Entry allowed (entered f q) σ v c f.result :=
+  have initial : Entry plan (entered f q) σ v c f.result :=
     ⟨⟨pr.input,sat,ps.placed pr.language names⟩,pr.env.symm,pr.extended bound.1,rfl⟩
   have tr := r.block initial p
   obtain ⟨τ,ext,_⟩ := tr.build
   refine ⟨pr.then tr.progress,⟨τ,ext.satisfies,fun i b => ext.agreement i (pr.extended b)⟩,?_⟩
   intro υ fit
-  obtain ⟨use,b⟩ := tr.reflect υ fit
-  exact r.requirement.mpr ⟨_,ps.rebind pr.language names υ,_,use,b⟩
+  obtain ⟨hints_,use,b⟩ := tr.reflect υ fit
+  exact r.requirement.mpr ⟨_,ps.rebind pr.language names υ,_,hints_,use,b⟩
 
-def indexed (lang : Discovery.Language) (ws : Array Work) (i : Nat) (σ : Assignment) :=
-  ∀ h : i < ws.size, requirement lang ws[i] σ
+def indexed (plan : Conversions.Heads) (lang : Discovery.Language) (ws : Array Work) (i : Nat) (σ : Assignment) :=
+  ∀ h : i < ws.size, requirement plan lang ws[i] σ
 
 def visit (ws : Array Work) (i : Nat) (q : Snapshot old) := (PrivateInputs.visit (Headers.declarations ws) i q).2
 
 private theorem default_none (l : Discovery.Language) : Discovery.participant l (default : Decl) = none := rfl
 
-theorem inspected {q : Snapshot old} (catalog : Catalog allowed (language q) ws)
-    (h : Input allowed q) (m : Satisfied q σ) (blank : q.locals = {}) (typed : joint (language q) ws σ) (i : Nat) :
-    Visited allowed q (visit ws i q) σ (indexed (language q) ws i) := by
+theorem inspected {q : Snapshot old} (catalog : Catalog plan (language q) ws)
+    (h : Input plan q) (m : Satisfied q σ) (blank : q.locals = {}) (typed : joint plan (language q) ws σ) (i : Nat) :
+    Visited plan q (visit ws i q) σ (indexed plan (language q) ws i) := by
   unfold visit
   rw [Discovery.visit_cases]
   by_cases seen : i < ws.size

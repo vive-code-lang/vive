@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Execution
+import Vive.C.Mapped.Vectors.Access
 import Vive.C.Resources.Execute
+import Vive.C.Resources.Transfer.Actions
 
 /-! A worker starts a vector without allocating its spare elements.
 Physical requests carry byte counts and symbolic pointer identities,
@@ -43,6 +44,17 @@ def shrink (api : Library) (alloc : Allocator) (book : Ledger) (cells : Cells)
     | none => return (⟨no,cells⟩,charged)
     | some r => return (publish r,credit charged b.storage.capacity)
 
+def Range.mode (r : Range) := if r.dest.isSome then Resources.Transfer.Mode.copy else .extend
+
+def Range.input (r : Range) (cells : Cells) (storage : Storage) : Option Resources.Transfer.Input := do
+  let first ← Body.word cells r.first
+  let stop ← Body.word cells r.stop
+  let dest ← Body.word cells (r.dest.getD (.lit 0))
+  return ⟨first,stop,dest,storage⟩
+
+def Dense.updated (b : Dense) (e : Resources.Transfer.Effect) :=
+  Dense.mk {b.storage with len := e.len} (e.apply b.values)
+
 def finish (api : Library) (l : Ledger) (s : Cells) (src : Nat) (next : String) : Option (Point × Ledger) := do
   let (r,allocation) ← api.drop (← fetch s src).storage
   return (⟨next,Body.put s src (.vector ⟨r,#[]⟩)⟩,Resources.freeStorage l allocation)
@@ -56,6 +68,14 @@ def Operation.execute (api : Library) (alloc : Allocator) (l : Ledger) (s : Cell
     match answer.published with
     | none => return (⟨no,s⟩,book)
     | some r => return (⟨yes,Body.put s dst (.vector ⟨r,#[]⟩)⟩,book)
+  | .exchange d i other yes no => do return (← edit s d (← fetch s d) i other yes no,l)
+  | .within dst interval yes no => do
+    let b ← fetch s dst
+    let input ← interval.input s b.storage
+    let ans ← api.within interval.mode input
+    match ans with
+    | none => return (⟨no,s⟩,l)
+    | some e => return (⟨yes,Body.put s dst (.vector (b.updated e))⟩,l)
   | .shrink dst n yes no => Vectors.shrink api alloc l s dst n yes no
   | .reserve dst count yes no => do
     let b ← fetch s dst

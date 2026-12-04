@@ -10,7 +10,7 @@ open Vive.Core
 open Vive.Frontend (parallelInputs)
 open Vive.Frontend.Body
 
-private theorem id_keeps {inv : σ → Prop} {step : α → σ → Id (ForInStep σ)} {xs : List α}
+theorem id_keeps {inv : σ → Prop} {step : α → σ → Id (ForInStep σ)} {xs : List α}
     (start : inv initial) (advance : ∀ x state, inv state →
       match (step x state).run with | .done a | .yield a => inv a) :
     inv (forIn xs initial step).run := by

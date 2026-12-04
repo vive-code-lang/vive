@@ -36,22 +36,28 @@ theorem Parameters.report {report : RunReport} (h : Parameters p source g d) (ou
     Reported frame d stop final report regions :=
   ⟨h.status out.status,out.attempts,out.issued,out.released,out.held,out.external⟩
 
-/-- Both sides of the public interface use the source signature.
-    The worker, literal pool and terminal memory are those of the
-    actual selected execution. -/
-theorem file_observation_iff (src : Vive.Compiler.fromFiles files cfg = .ok p)
-    (root : p.findProc? name = some q) (local_ : q.decl.nativeLeaf = none) (made : prepareHostEntry p name = .ok e) :
-    runHostObserved p name xs fuel policy = .ok (report,regions) ↔
-      ∃ (args : Slots) (added : Array ByteArray) (stop : Machine.Stop) (final : Memory),
-        Arguments p.records q.decl.args xs e.program.byteData.size args.toList added ∧
-        Scheduler.callable e.program e.proc args policy fuel {regions := e.program.byteData.map ByteArray.mk ++ added} = .ok (stop,final) ∧
-        Reported e.program q.decl stop final report regions := by
-  have same := file_parameters src root local_ made
+/-- The call as observed at the source signature. The worker and
+    its literal pool are those selected for the actual execution. -/
+def DeclaredRun (records : List Record) (decl : Proc) (e : Vive.Core.HostEntry) (xs : List HostInput) (fuel : Nat)
+    (policy : RunPolicy) (report : RunReport) (regions : Array ByteArray) : Prop :=
+  ∃ (args : Slots) (added : Array ByteArray) (stop : Machine.Stop) (final : Memory),
+    Arguments records decl.args xs e.program.byteData.size args.toList added ∧
+    Scheduler.callable e.program e.proc args policy fuel {regions := e.program.byteData.map ByteArray.mk ++ added} = .ok (stop,final) ∧
+    Reported e.program decl stop final report regions
+
+theorem Parameters.observed {e : Vive.Core.HostEntry} {report : RunReport} (same : Parameters rs d e.program.records e.proc.decl)
+    (made : prepareHostEntry p name = .ok e) :
+    runHostObserved p name xs fuel policy = .ok (report,regions) ↔ DeclaredRun rs d e xs fuel policy report regions := by
   rw [(Prepared.checked made).invokes]
   constructor
   · rintro ⟨args,initial,stop,final,⟨assets,values,rfl⟩,done,out⟩
     exact ⟨args,assets,stop,final,same.arguments.mpr values,done,same.reverse.report out⟩
   rintro ⟨args,assets,stop,final,values,done,out⟩
   exact ⟨args,_,stop,final,⟨assets,same.arguments.mp values,rfl⟩,done,same.report out⟩
+
+theorem file_observation_iff (src : Vive.Compiler.fromFiles files cfg = .ok p)
+    (root : p.findProc? name = some q) (local_ : q.decl.nativeLeaf = none) (made : prepareHostEntry p name = .ok e) :
+    runHostObserved p name xs fuel policy = .ok (report,regions) ↔ DeclaredRun p.records q.decl e xs fuel policy report regions :=
+  (file_parameters src root local_ made).observed made
 
 end ViveProofs.HostEntry

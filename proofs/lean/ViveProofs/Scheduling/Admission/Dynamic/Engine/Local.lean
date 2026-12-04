@@ -19,6 +19,20 @@ theorem fixed_body : fixed.Body p name := by simp [Body,fixed]
 def Children (p : Checked) := ∀ {q pc site}, q ∈ p.procs → Parallel.site q pc = .ok site →
   Internal p site.left.name ∧ Internal p site.right.name
 
+def Resolved (p : Checked) (name : String) := ∃ q, Machine.findProc p name = .ok q ∧ q.decl.nativeLeaf.isNone
+
+def WorkersReady (p : Checked) := ∀ {q pc site}, q ∈ p.procs → Parallel.site q pc = .ok site →
+  Resolved p site.left.name ∧ Resolved p site.right.name
+
+theorem Resolved.internal (h : Resolved p name) : Internal p name := by
+  obtain ⟨_,found,plain⟩ := h
+  intro q sel
+  cases Except.ok.inj (found.symm.trans sel)
+  exact plain
+
+theorem WorkersReady.children (h : WorkersReady p) : Children p := fun member site =>
+  ⟨Resolved.internal (h member site).1,Resolved.internal (h member site).2⟩
+
 def Schedulable (e : Engine σ) (p : Checked) := e.service.isSome → Children p
 
 theorem fixed_local : fixed.Schedulable p := by simp [Schedulable,fixed]

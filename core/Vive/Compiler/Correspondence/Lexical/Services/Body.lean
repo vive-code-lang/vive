@@ -50,6 +50,12 @@ def readSegment (calls : Call) (s : Frame.Script) (v : Inputs) (ret : Return) (s
     let term ← match s.fetch pc with
       | some (.jump label) => visit label
       | some (.ret ok) => do pure (← ret ok)
+      | some (.step .joinStart yes no) => do
+        let line := s.frame.body[pc]!
+        let started ← visit yes
+        if line.totalFork then return started
+        let grant := Scalar.invoke (.launch s.frame.sourceName line.location) []
+        return .recover .subject grant started (← visit no)
       | some (.step op yes no) => effect calls v visit op yes no
       | _ => throw "expected a normal provider exit"
     modify (·.insert pc term)

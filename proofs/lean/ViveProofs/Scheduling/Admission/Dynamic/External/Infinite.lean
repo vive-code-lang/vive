@@ -25,18 +25,10 @@ theorem finished_at {e : Session σ} (path : e.path b ticks task z r) (ends : ph
   cases task <;> try contradiction
   exact ⟨_,_,_,z.1,path,rfl⟩
 
-theorem NoErrors.accepts (reply : NoErrors poll) (linked : Linked p d poll) : Runnable.Accepts p names d := by
-  intro q reg has args _ m h
-  obtain ⟨n,_,hit⟩ := reg
-  have found : Machine.findProc p n = .ok q := by rw [Machine.findProc,hit]
-  obtain ⟨_,leaf⟩ := Option.isSome_iff_exists.mp has
-  rw [linked found leaf]
-  exact reply _ _ _ _
-
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : c.Separated xs) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : c.Coherent xs poll) (fit : aligned c.proc xs)
 
 include c ok service yes law fit
 
@@ -47,7 +39,7 @@ theorem never {x : Store σ} (no : ¬Converges (source src pol (settled poll)) n
   apply Classical.byContradiction
   intro ended
   obtain ⟨_,done⟩ := finished_at path ended
-  obtain ⟨v,_,returned_,_⟩ := c.terminal ok service law fit (x := x) done
+  obtain ⟨v,_,returned_,_⟩ := c.terminal ok service (c.compatible law) fit (x := x) done
   exact no ⟨v,_,returned_⟩
 
 theorem absent_iff {x : Store σ} : ¬Converges (source src pol (settled poll)) name xs x ↔
@@ -56,7 +48,7 @@ theorem absent_iff {x : Store σ} : ¬Converges (source src pol (settled poll)) 
   · intro no
     exact (Session.Never.always (c.never ok service law fit no) (c.available fit service.replies yes) id).endless
   · rintro inf ⟨_,_,done⟩
-    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service law).mp done
+    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service (c.compatible law)).mp done
     exact time.finite inf
 
 omit yes
@@ -97,7 +89,7 @@ theorem infinite_iff {x : Store σ} : Infinite src pol poll name xs x ↔
     apply (infinite_cases c.toSequential ok fit service.words).mpr
     refine ⟨?_,fun ⟨_,bad⟩ => c.failed_finite ok service law fit bad inf⟩
     rintro ⟨_,_,done⟩
-    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service law).mp done
+    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service (c.compatible law)).mp done
     exact time.finite inf
 
 theorem forever_iff {x : Store σ} : Infinite src pol poll name xs x ↔

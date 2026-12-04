@@ -8,7 +8,7 @@ open Vive.Core Reference
 open Interference (State Chain Move)
 open Confluence (Thread Job resume)
 
-private theorem second (chosen : Interference.turn 0 l r = .child .right) : ∃ ok slots, l = .done (.returned ok slots) := by
+theorem chose_right (chosen : Interference.turn 0 l r = .child .right) : ∃ ok slots, l = .done (.returned ok slots) := by
   cases l with
   | done result_ =>
     cases result_ with
@@ -52,7 +52,7 @@ private theorem partition (chain : Steps act start n target)
       exact ⟨i+1,j,k,l,r,ls,rs,x,y,by omega,followed s L,R,C⟩
     | right choice s =>
       obtain ⟨i,j,k,l,r,ls,rs,x,y,len,L,R,C⟩ := ih rfl end_
-      obtain ⟨_,_,rfl⟩ := second choice
+      obtain ⟨_,_,rfl⟩ := chose_right choice
       obtain ⟨rfl,eq⟩ := finished L
       cases eq
       exact ⟨0,j+1,k,_,r,_,rs,_,y,by omega,.stop,followed s R,C⟩

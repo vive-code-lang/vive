@@ -155,6 +155,13 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     span check bounds the complete field. An early exit ends the
     captured path. Each re-entry captures fresh operands.
 
+    [Speculative scans](Views/Lanes/Execution.lean) read a capped
+    group of bytes and test predicates over each byte. The capacity
+    proof covers every speculative read, even past the first failed
+    predicate. A committed group replays exactly the physical scalar
+    path, including its private last-byte and cursor assignments.
+    A failed group resumes at the scalar head with its entry slots.
+
     [Loop motion](Views/Group/Motion.lean) follows the private word
     declarations of each physical traversal. A batch establishes
     equations between cached words and ordinary objects. The proof

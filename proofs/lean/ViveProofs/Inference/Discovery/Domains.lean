@@ -31,7 +31,7 @@ theorem handles_record (head : Calls.Named lang.calls name (.record ty))
     simp only [wanted, value_record head arity]
     rfl)
 
-private theorem perform_conversions (env : TypeEnv) (ty : Ty) (xs : Array Expr) (expected : Option Var)
+theorem perform_conversions (env : TypeEnv) (ty : Ty) (xs : Array Expr) (expected : Option Var)
     (q : Snapshot old) : perform name env (.conversion ty) xs expected q =
       fixed ty expected (Traversal.sequence (fun a => discard (probe a)) xs.toList q).2 := by
   rw [← Traversal.forIn_sequence]

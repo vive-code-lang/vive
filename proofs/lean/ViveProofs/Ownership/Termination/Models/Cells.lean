@@ -91,6 +91,8 @@ def Cell.collection {α : Type} (name : String) (well : α → Prop) (raw : α �
 
 def Cell.vec := Cell.collection vector Library.WordVector.Buffer.Valid Library.WordVector.Buffer.owner (fun _ => Iff.rfl)
 def Cell.table := Cell.collection mapModel Library.WordMap.Table.Valid Library.WordMap.Table.owner (fun _ => Iff.rfl)
+def Cell.ring := Cell.collection ringModel Library.WordDeque.Ring.Valid Library.WordDeque.Ring.owner (fun _ => Iff.rfl)
+def Cell.keys := Cell.collection setModel Library.WordSet.Table.Valid Library.WordSet.Table.owner (fun _ => Iff.rfl)
 def Cell.viewMap := Cell.table.borrow (fun _ => rfl)
 def Cell.key := Cell.word.borrow (fun _ => rfl)
 

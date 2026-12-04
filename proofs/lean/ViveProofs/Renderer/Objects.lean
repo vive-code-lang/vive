@@ -9,7 +9,7 @@ import ViveProofs.Renderer.Objects.Incoming.Runtime
 import ViveProofs.Renderer.Objects.Bulk.Public
 import ViveProofs.Renderer.Objects.Bulk.Runtime
 import ViveProofs.Diagnostics.Debug.Definition
-import ViveProofs.Renderer.Objects.Names
+import ViveProofs.Renderer.Objects.Names.Callable
 import ViveProofs.Renderer.Objects.Providers
 
 namespace ViveProofs.Renderer.Objects

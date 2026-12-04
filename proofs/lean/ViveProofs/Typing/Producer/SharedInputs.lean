@@ -120,7 +120,7 @@ theorem check_sharing (ok : Vive.Core.check raw = .ok p) (mono : Monomorphic p) 
   exact produced_shares issued scope_ bank (check_scanned ok plain) (check_unique ok)
 
 
-private theorem produced_byte {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem produced_byte {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (member : q ∈ p.procs)
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y no))
     (pos : (slot,index) ∈ args.zipIdx) (ty : ((env p q.decl {}).ty slot).isByteView) :
@@ -130,7 +130,7 @@ private theorem produced_byte {o : Admission.Origin} (ok : o.Produces input mode
   obtain ⟨f,found,rfl⟩ := Option.map_eq_some'.mp callee
   exact ⟨f,found,app.formal_byte pos ty⟩
 
-private theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) : BankEffects.ForwardsBytes p := by
+theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) : BankEffects.ForwardsBytes p := by
   intro q member i s slot ty ins loc k carried
   obtain ⟨pc,bound,at_⟩ := List.getElem_of_mem loc
   have hit : q.code[pc]? = some ins :=

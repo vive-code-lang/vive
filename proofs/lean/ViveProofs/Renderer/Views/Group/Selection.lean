@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Bounded
+import ViveProofs.Renderer.Views.Group.Lanes
 import ViveProofs.Renderer.Views.Group.Mapping
 import ViveProofs.Renderer.Views.Group.Paint
 import ViveProofs.Renderer.Views.Group.Scan
@@ -63,6 +64,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
   let get := C.Views.Program.resolve unit.definitions
   simp only [advance,fetch]
   cases h with
+  | lanes h => exact ⟨_,.inl rfl,rfl,lanes typed cur h⟩
   | scan check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,h,step⟩ := scan cur stack check a b

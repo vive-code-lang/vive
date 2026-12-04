@@ -36,7 +36,11 @@ every reached lexical request against its callee's premise.
 `Models.Certificate.deployed` adds these input requirements
 to the ordinary text correspondence premises. A hash map
 requires the library’s exact placement and load invariants,
-distinct keys and probe reachability. A word position
+distinct keys and probe reachability. A deque carries an ordered
+ring with a valid head and capacity. A set carries distinct keys,
+consistent bucket and free-list paths, and its bounded storage
+size. `Models.catalog` also proves strong normalization for every
+request of a checked library catalog rule. A word position
 carries any unsigned 64-bit payload. Constructor and
 mutation contracts can establish these conditions within
 a client. An empty list gives an unrestricted `Normalized`

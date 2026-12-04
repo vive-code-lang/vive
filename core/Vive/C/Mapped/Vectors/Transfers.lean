@@ -39,7 +39,7 @@ private def Guard.branch (h : Guard) (t : Test) (i : Nat) : Option (Option Strin
   | none => some none
   | some (tested,no) => if tested = (t,i) then some (some no) else none
 
-private def cells (vs : Vars) (ts : Tokens) : Option (Nat × Tokens) := do
+def cells (vs : Vars) (ts : Tokens) : Option (Nat × Tokens) := do
   let ts ← consume "((uint64_t *)" ts
   let (i,ts) ← part vs "data" ts
   return (i,← consume ")[" ts)

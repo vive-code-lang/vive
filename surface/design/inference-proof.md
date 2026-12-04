@@ -1004,6 +1004,42 @@ its actual header checks. The table theorem describes the returned
 signatures, their parameter names and positions, and all inherited
 signatures. It applies to a successful emission.
 
+### Private discovery and conversion defaults from the same lexical typings
+
+`Bodies.Conversions.DiscoveryRules.restored` gives a source criterion
+for the emitted signatures of monomorphic declarations. Its premise
+after graph restoration and ordinary frontend admission is a lexical
+grammar with ordinary written types. Each head denotes an unambiguous
+copyable procedure or a numeric domain, and assignment uses the
+record-free profile. `checkPrepared_table` and `checkProgram_table`
+take distinct declaration keys as a premise. The theorem identifies
+the unique **selected** signature table and proves that the **raw**
+table of required positions satisfies each early header policy.
+
+The raw family types the complete bodies under just their written
+and imported contracts. `scalar_iff` proves that, for a nonempty raw
+family, the prepass reports a scalar exactly when that type is shared
+by every raw typing. The worklist includes revisited assignment pairs,
+their local aliases and cyclic calls. `conservative` proves that its
+installed facts leave the raw family, possible conversion operands,
+selected family and requirement checks intact. The source rule for
+an inferred result requires its position and each of its inputs to
+be scalar before conversion defaults. An explicit result permits
+otherwise open scalar inputs to learn their conversion targets at
+the later stage.
+
+`DiscoveryRules.decision` proves the equivalence for the actual
+preparation, private discovery and first shared solve from this single
+source family. The additional premises for the reverse direction
+are that scalars are eligible to be inferred and the readonly resource
+view parameters are annotated. `shared_position` characterizes both
+known and open positions after solving. `disagreement` proves rejection
+of incompatible conversion contexts on a common open operand across
+the lexical bodies. The private worklist proof is shared with the
+ordinary procedure language through its specialization at empty
+conversion targets. The statement-body grammar and contract policy
+are identical in the two formulations.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted

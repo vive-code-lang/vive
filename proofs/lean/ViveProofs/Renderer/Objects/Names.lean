@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Headers
-import Vive.Core.CLayout
+import Vive.Core.Native
 import ViveProofs.Packages.Symbol.Label
 
 /-! Separate C object layouts use an injective encoding of the
@@ -125,6 +125,55 @@ theorem unique {l : Layout} (ns : Namespace l.namePrefix) (dx : Declared t) (dy 
 theorem shared {l u : Layout} (ns : Namespace l.namePrefix) (names : l.namePrefix = u.namePrefix)
     (dx : Declared t) (dy : Declared s) (a : l.separate) (b : u.separate) (eq : l.ctype t = u.ctype s) : t = s :=
   same_type ns names dx dy (separate a b) eq
+
+/-- Embedded roots have disjoint private C identifiers. Public C objects intentionally
+    use the same typedef spelling when both layouts expose the same concrete type. -/
+def scope : Option String → String | none => "vv_" | some s => embeddedPrefix s
+
+theorem namespace_ok (v : Option String) : Namespace (scope v) := by
+  cases v with
+  | none => left; rfl
+  | some s =>
+    refine Or.inr ⟨toString s.length ++ "_" ++ s ++ "_",?_⟩
+    simp [scope,embeddedPrefix,String.append_assoc]
+    rfl
+
+theorem embedded (eq : embeddedPrefix a ++ xs = embeddedPrefix b ++ ys) : a = b := by
+  simp only [embeddedPrefix,String.append_assoc] at eq
+  have h := congrArg String.toList (cancel eq)
+  change Nat.toDigits 10 a.toList.length ++ '_' :: (a.toList ++ ('_' :: xs.toList)) =
+    Nat.toDigits 10 b.toList.length ++ '_' :: (b.toList ++ ('_' :: ys.toList)) at h
+  exact congrArg String.mk (Wire.Component.counted h).1
+
+private theorem introduced (k : Role) (s x y : String) :
+    "vv_" ++ (root k ++ x) ≠ embeddedPrefix s ++ y := by
+  intro bad
+  have h := congrArg (fun t : String => t.toList[3]?) bad
+  cases k <;> cases h
+
+private theorem private_scope (same : scope a ++ (root k ++ x) = scope b ++ (root j ++ y)) : a = b := by
+  cases a <;> cases b
+  · rfl
+  · exact (introduced _ _ _ _ same).elim
+  · exact (introduced _ _ _ _ same.symm).elim
+  · exact congrArg some (embedded same)
+
+private theorem public_region {l : Layout} (d : Declared t) : region l t = none ↔ l.isPublicObject t := by
+  cases d <;> simp [region,Layout.isPublicObject,Ty.isScalar]
+
+theorem across {l u : Layout} (lhs : l.namePrefix = scope a) (rhs : u.namePrefix = scope b)
+    (diff : a ≠ b) (dx : Declared t) (dy : Declared s) :
+    l.ctype t = u.ctype s ↔ l.isPublicObject t ∧ u.isPublicObject s ∧ t = s := by
+  rw [form dx,form dy,←public_region dx,←public_region dy]
+  cases region l t <;> cases region u s <;> simp only [covered,lhs,rhs]
+  · constructor
+    · intro eq
+      exact ⟨True.intro,True.intro,Packages.Symbol.Encoding.typeLabel_inj (exposed (cancel eq))⟩
+    · rintro ⟨_,_,rfl⟩
+      rfl
+  · exact iff_of_false (apart (namespace_ok _) _ _ _) (fun h => by cases h.2.1)
+  · exact iff_of_false (Ne.symm (apart (namespace_ok _) _ _ _)) (fun h => by cases h.1)
+  · exact iff_of_false (fun h => diff (private_scope h)) (fun h => by cases h.1)
 
 private theorem members {xs ys : List Vive.C.Objects.Declarations.Field}
     (eq : xs.flatMap (fun f => [f.type_,f.alias]) = ys.flatMap (fun f => [f.type_,f.alias])) : xs = ys := by

@@ -59,19 +59,24 @@ end Resize
 
 namespace Removal
 
-def layout : Layout := ⟨[.input 0,.input 1,.input 3],.original,[.output 0,.output 1,.output 3],[.output 0,.output 1,.output 3]⟩
-def io (b : Bool) : Interface := ⟨[.table,if b then .key else .word,.vacant],fun _ => [.table]⟩
+def layout (pair : Bool) : Layout :=
+  let ps := if pair then [0,1,2,3] else [0,1,3]
+  ⟨ps.map Layout.Place.input,.original,ps.map Layout.Place.output,ps.map Layout.Place.output⟩
 
-private theorem post (b : Bool) (r : KeyRequest) : ∃ data, Library.Prefix (encoded [Cell.table] data)
-    (layout.spec (Remove.spec (.provider b)) r).out := by
+def io (b pair : Bool) : Interface :=
+  ⟨[.table,if b then .key else .word,.vacant] ++ (if pair then [.vacant] else []),fun _ => [.table]⟩
+
+private theorem post (b pair : Bool) (r : KeyRequest) : ∃ data, Library.Prefix (encoded [Cell.table] data)
+    ((layout pair).spec (Remove.spec (.provider b)) r).out := by
   refine ⟨(⟨Remove.result r.table r.key,(Remove.guarantee r.valid r.key).valid⟩,()),?_⟩
-  exact Keeps.prefix_ (l := layout) ⟨rfl,rfl⟩ (Remove.spec (.provider b) r)
+  have keep : Keeps (layout pair) := by cases pair <;> exact ⟨rfl,rfl⟩
+  exact keep.prefix_ (Remove.spec (.provider b) r)
 
-private theorem covered (b : Bool) : Covered (io b) (layout.spec (Remove.spec (.provider b))) := by
-  cases b <;> rintro ⟨⟨v,h⟩,k,_,_⟩ policy mem <;> exact ⟨⟨v,h,k,policy,mem⟩,rfl,rfl,rfl,post _ _⟩
+private theorem covered (b pair : Bool) : Covered (io b pair) ((layout pair).spec (Remove.spec (.provider b))) := by
+  cases pair <;> cases b <;> rintro ⟨⟨v,h⟩,k,_⟩ policy mem <;> exact ⟨⟨v,h,k,policy,mem⟩,rfl,rfl,rfl,post _ _ _⟩
 
-def entry (b : Bool) := fromCatalog (io b) (spec := layout.spec (Remove.spec (.provider b)))
-  (ViveProofs.Libraries.Authored.Catalog.Map.remove b false).read? (covered b)
+def entry (b : Bool) (pair := false) := fromCatalog (io b pair) (spec := (layout pair).spec (Remove.spec (.provider b)))
+  (ViveProofs.Libraries.Authored.Catalog.Map.remove b pair).read? (covered b pair)
 end Removal
 
 namespace Membership

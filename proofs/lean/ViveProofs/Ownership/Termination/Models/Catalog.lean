@@ -15,6 +15,14 @@ open Vive.Core Reference
 
 open Library.Adapter (Call Implementation Layout)
 
+/-- Each request in an accepted catalog contract has a finite ordinary run.
+    That run excludes every infinite serial execution under any native oracle. -/
+theorem catalog (rule : ViveProofs.Libraries.Authored.Rule) (checked : rule.guarantee.Proof rule.spec g q) (r : rule.Input) :
+    let request := rule.guarantee.expectation (rule.spec r)
+    ¬ ViveProofs.Divergence.Diverges g request.policy oracle ⟨Machine.frame q request.args,[],request.initial,h⟩ := by
+  obtain ⟨_,_,_,_,⟨_,ran,_⟩,_⟩ := rule.guarantee.observes checked r
+  exact ordinary ran
+
 def Keeps (l : Layout) := l.success.head? = some (.output 0) ∧ l.refusal.head? = some (.output 0)
 
 private theorem starts (call : Call) (h : ps.head? = some (Layout.Place.output 0)) :
