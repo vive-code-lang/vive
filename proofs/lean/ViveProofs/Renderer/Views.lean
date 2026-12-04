@@ -211,6 +211,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     updates affine offsets when a base or its cache advances, and
     carries equations through assignments and nested calls. Each
     reload computes the source instruction's required expression.
+    A peeled loop enters through its first physical lap and
+    initializes the private cells at the backedge. For an object
+    narrowed to 32 bits, the reached assignment proves that the
+    value fits, so a later reload may widen that object exactly.
     The public wrapper proofs include these traversals under the
     selected optimization profile.
 
