@@ -7,6 +7,7 @@ import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
+import ViveProofs.Libraries.Authored.DrainingVector
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned

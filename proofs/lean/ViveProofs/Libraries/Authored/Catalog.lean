@@ -19,6 +19,7 @@ import ViveProofs.Libraries.Authored.Catalog.LinkedRemoval
 import ViveProofs.Libraries.Authored.Catalog.Linked
 import ViveProofs.Libraries.Authored.Catalog.LinkedOwned
 import ViveProofs.Libraries.Authored.Catalog.VectorInto
+import ViveProofs.Libraries.Authored.Catalog.VectorDrain
 import ViveProofs.Libraries.Authored.Catalog.Capacity
 import ViveProofs.Libraries.Authored.Catalog.Allocation
 import ViveProofs.Libraries.Authored.Catalog.Partitions
@@ -41,6 +42,7 @@ private def families : List Registry :=
    Catalog.Partitions.registry,
    Catalog.Allocation.registry,
    Catalog.VectorInto.registry,
+   Catalog.VectorDrain.registry,
    Catalog.Capacity.registry,
    Catalog.LinkedRemoval.registry,
    Catalog.LinkedSequence.registry,
