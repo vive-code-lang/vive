@@ -125,11 +125,11 @@ theorem WellTyped.equations (h : WellTyped s ds ρ) :
     fun f => f = ρ,⟨fun _ eq => eq.symm ▸ h.1,fun d mem => ((each d).choose_spec mem).2⟩,rfl⟩
 
 theorem typed_order (headers : LegalHeaders work env ext) (unique : UniqueNames work)
-    (same : ∀ w, w ∈ work ↔ w ∈ other) (model : WellTyped (specification work env ts) (declarations work) ρ) :
+    (order : work.toList.Perm other.toList) (model : WellTyped (specification work env ts) (declarations work) ρ) :
     ∃ a b z y, prepare work env ext ts = .ok a ∧ prepare other env ext ts = .ok b ∧
       privateInputs (declarations work) a.problem = .ok () z ∧ privateInputs (declarations other) b.problem = .ok () y ∧
       readPosition z = readPosition y := by
   obtain ⟨_,shape,ok⟩ := model.equations
-  exact infer_order headers unique same shape ⟨ρ,ok⟩
+  exact infer_order headers unique order shape ⟨ρ,ok⟩
 
 end ViveProofs.Inference.Headers.Guarded

@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.StorageOp.Integer.Checked
+import ViveProofs.CoreSyntax.StorageOp.Lane
+import ViveProofs.CoreSyntax.StorageOp.Floating.Checked
+
+/-! Numeric resolution for precisely the integer, lane and
+    floating operand spellings and selected result types. -/
+namespace ViveProofs.CoreSyntax.StorageOp
+open Vive.Core
+open Check (OperandScope resolveOp)
+
+theorem Floating.prefix (h : Floating.Meaning s key d args op) : Prefix "fp." key := by
+  unfold Floating.Meaning at h
+  split at h
+  · subst key; decide
+  obtain ⟨_,_,_,e⟩ := h
+  revert e
+  delta Floating.Expression
+  delta Floating.Expression.match_1
+  dsimp only
+  repeat' (apply Cases.branch <;> intro c <;> try subst key)
+  all_goals intro hit
+  all_goals first | decide | exact False.elim hit
+
+namespace Resolver
+
+inductive Numeric (s : OperandScope) : List String → Op → Prop
+  | integer (h : Integer.Meaning s fn d args op) : Numeric s (Integer.spelling fn::d::args) op
+  | lane (h : Lane.Meaning s fn d args op) : Numeric s (fn.spelling::d::args) op
+  | float (h : Floating.Meaning s key d args op) : Numeric s (key::d::args) op
+
+theorem Numeric.read (h : Numeric s ws op) : resolveOp p s ws = .ok op := by
+  cases h with
+  | integer e => exact (Integer.checked_iff _).mpr e
+  | lane e => exact (Lane.checked_iff _).mpr e
+  | float e => exact (Floating.checked_iff (Floating.prefix e)).mpr e
+
+theorem Numeric.lexical (names : Names s) (h : Numeric s ws op) : Form ws := by
+  cases h with
+  | integer e => exact ⟨integerOps,by simp [sections,moreOps],Integer.lexical names e⟩
+  | lane e => exact ⟨laneOps,by simp [sections,moreOps],Lane.lexical names e⟩
+  | float e => exact ⟨floatOps,by simp [sections,moreOps],Floating.lexical names e⟩
+
+end Resolver
+end ViveProofs.CoreSyntax.StorageOp

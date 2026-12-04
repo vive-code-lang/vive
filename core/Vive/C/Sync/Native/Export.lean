@@ -14,14 +14,20 @@ open Joined (Side)
 open Scalar.Header (consume complete)
 variable {h : Heap}
 
-def header (entry text : String) : Option String := do
+def masked (arity : Nat) (entry text : String) : Option String := do
   let ts ← Scalar.Lexer.functionTokens text
-  let ts ← consume ("bool " ++ entry ++ "(uint64_t *result) { uint64_t x0; int prior;") ts
+  let names := (List.range arity).map fun i => "x" ++ toString i
+  let out := "x" ++ toString arity
+  let formals := String.intercalate ", " (names.map ("uint64_t " ++ ·) ++ ["uint64_t *result"])
+  let ts ← consume ("bool " ++ entry ++ "(" ++ formals ++ ") { uint64_t " ++ out ++ "; int prior;") ts
   let ts ← consume "if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return false;" ts
   let .name worker::rest ← consume "bool ok = !(!" ts | none
-  let rest ← consume "(&x0)); if (ok) { *result = x0; }" rest
+  let args := String.intercalate ", " (names ++ ["&" ++ out])
+  let rest ← consume ("(" ++ args ++ ")); if (ok) { *result = " ++ out ++ "; }") rest
   complete "if (pthread_setcancelstate(prior, NULL)) abort(); return ok; }" rest
   return worker
+
+def header := masked 0
 
 def target (u : TranslationUnit) (entry : String) := u.definitions.findSome? (header entry)
 

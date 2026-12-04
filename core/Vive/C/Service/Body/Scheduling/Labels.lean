@@ -50,4 +50,26 @@ def active (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) 
   | none => .fixed none
   | some b => label g defs started a b
 
+private theorem last_wait {defs : Definitions}
+    (h : (last g defs before a op).run cfg = some .still) :
+    (last g defs after a op).run cfg = some .still := by
+  unfold last at h ⊢
+  split at h <;> simp_all [Effect.run]
+
+theorem label_wait {defs : Definitions}
+    (h : (label g defs before a b).run cfg = some .still) :
+    (label g defs after a b).run cfg = some .still := by
+  unfold label at h ⊢
+  split at h <;> try simp_all only
+  all_goals try exact h
+  all_goals cases e : b.before.foldlM Prefix.run a <;> try simp_all only
+  all_goals try exact last_wait h
+
+theorem active_wait {defs : Definitions}
+    (h : (active g defs before a).run cfg = some .still) :
+    (active g defs after a).run cfg = some .still := by
+  unfold active at h ⊢
+  cases e : a.toThread.fetch <;> try simp_all only
+  exact label_wait h
+
 end Vive.C.Service.Body.Scheduling

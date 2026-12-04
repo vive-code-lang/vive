@@ -41,10 +41,10 @@ theorem lookup_contract {t : Token} (known : q.signatures[t.text]? = some f) (σ
     (world q σ).procedures t.text = some (contract σ f) := by
   simp [world,known]
 
-private def inputs (q : Problem) (f : Signature) (σ : Assignment) := (world q σ, contract σ f)
+def contractAt (q : Problem) (f : Signature) (σ : Assignment) := (world q σ, contract σ f)
 
-private theorem captures {t : Token} (ctx : Context allowed q) (found : q.signatures[t.text]? = some f) :
-    Captures q.store.size (inputs q f) := by
+theorem captureContract {t : Token} (ctx : Context allowed q) (found : q.signatures[t.text]? = some f) :
+    Captures q.store.size (contractAt q f) := by
   intro σ τ eq
   have same := ctx.captures _ _ eq
   refine Prod.ext same ?_
@@ -61,16 +61,16 @@ theorem invokes {t : Token} {f : Signature} (ctx : Context allowed q) (found : q
     have safe : Inputs q f.params.toList :=
       fun slot h => ⟨params _ (Array.mem_toList.mp h),plain _ (Array.mem_toList.mp h)⟩
     let first : Rule (World × Contract) Unit := fun g _ ds => Args q.path g.1 args.toList g.2.inputs ds
-    have old : Defines (ignored Calls.Roots) q (inputs q f) first (Traversal.foldPairsM (actual t) {} args f.params q) :=
+    have old : Defines (ignored Calls.Roots) q (contractAt q f) first (Traversal.foldPairsM (actual t) {} args f.params q) :=
       (arguments args f.params eq ctx safe recur).congr fun _ _ _ => Iff.rfl
     let pick := fun g : (World × Contract) × Unit => g.1.2.result
-    have all := Defines.bind (next := fun _ => mark t f.result) (after := Rule.value pick) (captures ctx found)
+    have all := Defines.bind (next := fun _ => mark t f.result) (after := Rule.value pick) (captureContract ctx found)
       old (fun _ _ _ h => mark_defines t h.state.ready (Nat.lt_of_lt_of_le bound h.state.size) (fun _ => rfl))
     refine all.congr ?_
     intro σ v ds
     unfold typing
     rw [procedure_iff (lookup_contract found σ)]
-    simp [Rule.then,first,Rule.value,pick,inputs,and_assoc]
+    simp [Rule.then,first,Rule.value,pick,contractAt,and_assoc]
     exact and_comm
   obtain ⟨msg,z,err⟩ := mismatched (t := t) eq q
   rw [err]

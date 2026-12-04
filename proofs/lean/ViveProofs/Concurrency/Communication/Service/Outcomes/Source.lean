@@ -23,10 +23,10 @@ open Interference.Full (Stock)
 open Vive.C.Service (Response)
 open Vive.Compiler.Service.Worker.Outcomes (Source)
 
-def monitor (x : Source p) (samples : List Response) : Input Bool :=
-  ⟨p.declineAssembly,x.start,fun out => (x.answer out).toOption.any fun r => samples.contains r⟩
+def monitor (x : Source p) (samples : List Response) (admitted := true) : Input Bool :=
+  ⟨p.declineAssembly,x.start,(fun out => (x.answer out).toOption.any fun r => samples.contains r),admitted⟩
 
-def Valid (x : Source p) := ∀ vals cfg, Permission ((monitor x vals).source cfg) ∧ Safe ((monitor x vals).source cfg)
+def Valid (x : Source p) := ∀ vals cfg admitted, Permission ((monitor x vals admitted).source cfg) ∧ Safe ((monitor x vals admitted).source cfg)
 
 def conditions (x : Source p) : Result (PLift (Valid x)) := do
   let g := p.declineAssembly
@@ -37,21 +37,21 @@ def conditions (x : Source p) : Result (PLift (Valid x)) := do
   have grant := (Waiting.Network.entry_inputs x.entry).1
   have typed := (Waiting.Network.entry_inputs x.entry).2
   return ⟨by
-    intro vals cfg
+    intro vals cfg admitted
     constructor <;> rintro t w ⟨ts,run⟩
     · exact ⟨_,_,_,_,(Authority.after_schedule auth entry.member entry.fresh (Launch.memory g)
         (Launch.args x.root) 17 run).1⟩
     · have issued : x.start = Runnable.boot scope.proc (Launch.args scope.proc) (Launch.memory g) := by
         simp only [Source.start,Wrapper.initial,grant,root]
         rfl
-      change Schedule.run g cfg (Launch.policy cfg) x.start.1 x.start.2 ts = .ok (t,w) at run
+      change Schedule.run g cfg (Launch.policy cfg admitted) x.start.1 x.start.2 ts = .ok (t,w) at run
       rw [issued] at run
       exact Interference.Full.safe (Routing.activeTree (Confluence.visits (scope := scope) (root ▸ typed) run))⟩
 
-theorem receipt {x : Source p} (ok : Valid x) (seen : check (monitor x vals) cfg fuel [x.start])
-    (ran : x.run cfg ticks = .ok (.returned s h b,w)) :
+theorem receipt {x : Source p} (ok : Valid x) (seen : check (monitor x vals admitted) cfg fuel [x.start])
+    (ran : x.run cfg ticks admitted = .ok (.returned s h b,w)) :
     ∃ r ∈ vals, x.answer (Scheduler.report s h b w) = .ok r := by
-  obtain ⟨authority,legal⟩ := ok vals cfg
+  obtain ⟨authority,legal⟩ := ok vals cfg admitted
   have tested := unique seen authority legal ran
   cases reply : x.answer (Scheduler.report s h b w)
   · simp [monitor,reply,Except.toOption] at tested

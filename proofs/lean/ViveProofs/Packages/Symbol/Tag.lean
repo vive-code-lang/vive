@@ -6,6 +6,7 @@ import ViveProofs.Wire.Component
 /-! The package encoder marks internal type constructors and nominal
     names with punctuation so each tag has one interpretation. -/
 namespace ViveProofs.Packages.Symbol.Encoding
+open Vive.Core.Native.Naming
 open Vive.Core Vive.Compiler.Package CoreSyntax.Types.Rendering
 
 inductive Tag where

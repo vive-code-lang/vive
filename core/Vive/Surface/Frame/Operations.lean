@@ -23,7 +23,7 @@ private partial def needsTypeArgument (params : List String) (ty : String) : Boo
     and computations instead forward the logical inputs of the call. -/
 def evaluatesInput : Expr → Bool
   | .name .. | .literal .. | .boolean .. => false
-  | .field root _ => evaluatesInput root
+  | .field root _ | .window root .. => evaluatesInput root
   | .call t _ => t.text != "group"
   | _ => true
 

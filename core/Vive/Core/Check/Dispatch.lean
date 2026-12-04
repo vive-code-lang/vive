@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Fresh
 import Vive.Source.Dispatch
+import Vive.Source.Targets
 import Vive.Std.Primitives
 import Vive.Core.Methods
 
@@ -69,13 +70,17 @@ def dispatch (scope : ProcedureScope) (p : Proc) : Result Proc := do
 /-- A launched worker starts at its first instruction. Give a directly
     selected native leaf an ordinary frame in which the provider is called
     once and its two exits are forwarded unchanged. -/
-private def providerWorker (name target : String) (callee : Proc) (caller : Proc) (line : Line) : Proc :=
+def providerWorker (name target : String) (callee : Proc) (caller : Proc) (line : Line) : Proc :=
   let emit := fun words => ({location := line.location,content := .text words} : Line)
-  let call := emit (["call",target] ++ callee.args.map (·.name) ++ ["->","ok","err"])
+  let binding : Vive.Source.Call := ⟨some (callee.args.map (·.name)),[]⟩
+  let call := Vive.Source.Instruction.invoke ⟨target,binding,.branch "ok" "err"⟩
   { name, location := line.location, origin := caller.origin, isPrivate := true,
     params := callee.params, args := callee.args, yes := callee.yes, no := callee.no, locals := [],
     labels := [("ok",1),("err",2)], body := #[
-      {call with resolvedCall := some (callee.params.map Ty.var)},emit ["return","ok"], emit ["return","err"]] }
+      {location := line.location,content := call,resolvedCall := some (callee.params.map Ty.var)},emit ["return","ok"], emit ["return","err"]] }
+
+def retargetWorker (name : String) (line : Line) :=
+  {line with content := Id.run (Vive.Source.Targets.mapInstruction line.content (fun _ => pure name))}
 
 /-- A private forwarding declaration is shared within the lexical scope
     that can call the leaf. Ordinary calls retain their original targets. -/
@@ -98,7 +103,7 @@ def parallelProviders (p : Program) (headers : List Proc) : Result Program := do
       let no :: yes :: "->" :: _ := d.body[left]!.words.reverse | continue
       for n in [left] ++ [yes,no].filterMap d.labels.lookup do
         let line := d.body[n]!
-        let "call" :: spelling :: rest := line.words | continue
+        let "call" :: spelling :: _ := line.words | continue
         let target := spelling.takeWhile (· != '<')
         let some callee := (scope.resolve d.origin target).toOption | continue
         unless callee.nativeLeaf.isSome do continue
@@ -107,7 +112,7 @@ def parallelProviders (p : Program) (headers : List Proc) : Result Program := do
           let privateName := Identifier.fresh scope.names '_' s!"(joined {target})"
           workers := workers.push (providerWorker privateName target callee d line)
           names := names.insert key privateName
-        body := body.set! n {line with content := ["call",names[key]!] ++ rest}
+        body := body.set! n (retargetWorker names[key]! line)
     rewritten := rewritten.push {d with body}
   return {p with procs := (rewritten ++ workers).toList}
 

@@ -51,7 +51,7 @@ def Covered (rights : Addresses) (value : Option C.Views.Value) :=
 
 theorem cell {k size : Nat} (ok : Storage size m s c homes) (bound : k < size) (shown : Present homes k) : Corresponds m s[k]! c[k]! := by
   have left : k < s.size := ok.inside bound
-  have right : k < c.size := by rwa [ok.size]
+  have right : k < c.size := ok.physical_bound bound
   intro v live
   rw [getElem!_pos s k left] at live
   obtain ⟨u,found,held⟩ := ok.has (by rw [getElem?_pos s k left,live]) shown

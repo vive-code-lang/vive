@@ -2,17 +2,17 @@
 import ViveProofs.Inference.Bodies.Blocks.Branches
 
 /-! Checking a conditional contributes the Boolean test's
-    requirements and those of both lexical arms. The pair
+    requirements and those of both lexical arms. The branchPair
     transfers exactly when both arms transfer. -/
 namespace ViveProofs.Inference.Bodies.Blocks
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-private def pair (e : Expr) (ys ns : Array Stmt) := branches e.site #[ys,ns].attach (fun x => statements x.val)
+def branchPair (e : Expr) (ys ns : Array Stmt) := branches e.site #[ys,ns].attach (fun x => statements x.val)
 private def ruleOf (c : Config) (e : Expr) (ys ns : Array Stmt) :=
   thenFixed (test c.path e) fun _ => Arms.rule (arm c) [ys,ns] true
 
-private theorem method (e : Expr) (ys ns : Array Stmt) (lead : Bool) :
-    action (.branch e ys ns) lead = (condition e >>= fun _ => pair e ys ns) := by
+theorem branch_method (e : Expr) (ys ns : Array Stmt) (lead : Bool) :
+    action (.branch e ys ns) lead = (condition e >>= fun _ => branchPair e ys ns) := by
   simp only [action,Elaboration.statement,condition,expectType,bind_assoc,pure_bind,bind_pure,discard_then]
   rfl
 
@@ -30,7 +30,7 @@ theorem branch_iff (e : Expr) (ys ns : Array Stmt) : step c (.branch e ys ns) = 
     exact .branch test_ y n
 
 private theorem both {e : Expr} (ctx : Entry allowed q) (y : Checked allowed q.env ys) (n : Checked allowed q.env ns) :
-    Tracks q (world q) (fixed (Arms.rule (arm (config q)) [ys,ns] true)) (pair e ys ns) := by
+    Tracks q (world q) (fixed (Arms.rule (arm (config q)) [ys,ns] true)) (branchPair e ys ns) := by
   let arms := #[ys,ns]
   let spec := arm (config q) ∘ (Subtype.val : {x // x ∈ arms} → Array Stmt)
   have h : Arms.Ready allowed (config q) (fun x => statements x.val) spec arms.attach.toList := by
@@ -48,7 +48,7 @@ private theorem both {e : Expr} (ctx : Entry allowed q) (y : Checked allowed q.e
 
 theorem chooses (ctx : Entry allowed q) (head : Term allowed e) (y : Checked allowed q.env ys) (n : Checked allowed q.env ns) :
     Tracks q (world q) (step (config q) (.branch e ys ns)) (action (.branch e ys ns) lead) := by
-  rw [method,branch_iff]
+  rw [branch_method,branch_iff]
   apply Tracks.follow ctx.context (conditional head ctx.context)
   intro _ z _ next_
   rw [←stable next_.same]

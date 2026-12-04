@@ -1,3 +1,4 @@
+import Vive.Core.Native.TypeLabel
 import Vive.Analysis.Postorder
 import Vive.Core.Requirements.Structural
 import Vive.HostView.ABI
@@ -122,8 +123,8 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
 
-private def Layout.typeId (l : Layout) (t : Ty) :=
-  if l.separate then Vive.Identifier.component t.spelling else toString (l.types.idxOf t)
+def Layout.typeId (l : Layout) (t : Ty) :=
+  if l.separate then Vive.Identifier.component (Naming.typeLabel t) else toString (l.types.idxOf t)
 
 /-- C object names stay identical in worker layouts, exported headers
     and foreign provider declarations. -/
@@ -133,7 +134,7 @@ def objectName : Ty → String
   | .octet => "uint8_t"
   | .fp .binary32 => "uint32_t"
   | .word | .fp .binary64 => "uint64_t"
-  | t => "vv_obj_" ++ if Identifier.valid t.spelling then t.spelling else Identifier.component t.spelling
+  | t => "vv_obj_" ++ Naming.exposed (Naming.typeLabel t)
 
 /-- An array of private worker values belongs to that worker's C namespace.
     Only arrays over public object types can share a declaration across roots. -/
@@ -233,7 +234,6 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
     let fields ← changed.mapM fun (f,i) =>
       l.exchange p f.ty ("(" ++ left ++ ").f" ++ toString i) ("(" ++ right ++ ").f" ++ toString i)
     return String.intercalate " " fields
-  | .owner => return fields [("data", "uint64_t *"), ("len", "size_t")]
   | .buf _ => return fields [("data", "void *"), ("len", "size_t"), ("cap", "size_t")]
   | .slots _ => return fields [("data", "void *"), ("used", "unsigned char *"), ("len", "size_t"), ("cap", "size_t")]
   | .span => return fields [("data", "const uint64_t *"), ("len", "size_t")]

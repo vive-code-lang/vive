@@ -116,4 +116,20 @@ theorem bind_iff : Call.bind c name locals arity = .ok actuals ↔
     by_cases enough : actuals.length = arity <;> simp [enough,pure,Except.pure,bind,Except.bind,throw]
   · by_cases enough : xs.length = arity <;> simp [same,enough,pure,Except.pure,bind,Except.bind,throw]
 
+def explicitSlots (args : List String) := if places args = ["-"] then [] else places args
+
+theorem explicit (args) :
+    Vive.Source.Call.parse ("with" :: args) = ⟨some (explicitSlots args),grants args⟩ := by
+  apply parse_iff.mpr
+  refine ⟨true,args,.explicit,?_,rfl⟩
+  unfold explicitSlots
+  split
+  · rename_i dash
+    rw [dash]
+    exact .dash
+  · rename_i notDash
+    cases e : places args with
+    | nil => exact .empty
+    | cons x xs => exact .listed (List.cons_ne_nil x xs) (e ▸ notDash)
+
 end ViveProofs.CoreSyntax.Call

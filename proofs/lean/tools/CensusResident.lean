@@ -56,11 +56,21 @@ private def ordered (rs : List Record) (graph : Checked) :=
      "A cursor or range has the traversal state obtained from opening, stepping or cloning"]
     (fun _ => ViveProofs.Libraries.BTree.check rs graph) "BTree"
 
+private def transfers (rs : List Record) (graph : Checked) :=
+  report (graph.procs.filter ViveProofs.Libraries.BTree.Into.applies) "orderedTransfers"
+    [("theorem","Into.Verified.found"),("construction","Vacancy.Init.worker"),
+     ("history","Into.unread"),("clear","Into.Clear.worker"),("reuse","Into.Reuse.valid"),("disposal","Into.Drop.worker")]
+    ["Consuming traversal starts with a balanced tree whose occupied slots are its strictly ordered pairs",
+     "The link owner has two words per level in each half, as guaranteed by degree-five occupancy at reserved capacity",
+     "An allocated tree reused after exhaustion has space for the initial 20-word node at address 20"]
+    (fun _ => ViveProofs.Libraries.BTree.Into.check rs graph) "BTree"
+
 def residentClaims (_valid : Selection.Validation source input graph named root) : List (String × Value) :=
   verdict source.records graph Select.family "residentSelection" "Select" ++
     verdict source.records graph Unstable.family "residentSort" "Unstable" ++
     verdict source.records graph Stable.family "residentStableSort" "Stable"
       "A supplied read-only comparator terminates with an exact three-way code or permitted refusal" ++
-    vector source.records graph ++ cached source.records graph ++ ordered source.records graph
+    vector source.records graph ++ cached source.records graph ++
+    ordered source.records graph ++ transfers source.records graph
 
 end Census

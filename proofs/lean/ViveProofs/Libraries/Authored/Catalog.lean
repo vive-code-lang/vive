@@ -1,10 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.ResidentSort
+import ViveProofs.Libraries.Authored.Catalog.Ordered
 import ViveProofs.Libraries.Authored.Catalog.ViewSort
 import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
 import ViveProofs.Libraries.Authored.Catalog.SliceSearch
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.Unicode
+import ViveProofs.Libraries.Authored.Catalog.Characters
+import ViveProofs.Libraries.Authored.Catalog.ByteConstruction
 import ViveProofs.Libraries.Authored.Catalog.TextViews
 import ViveProofs.Libraries.Authored.Catalog.Boundaries
 import ViveProofs.Libraries.Authored.Catalog.FixedRows
@@ -55,12 +59,15 @@ private def families : List Registry :=
    Catalog.DenseTransfer.registry,
    Catalog.FixedRows.registry,
    Catalog.Boundaries.registry,
-   Catalog.TextViews.registry]
+   Catalog.TextViews.registry,
+   Catalog.ByteConstruction.registry,
+   Catalog.Characters.registry,
+   Catalog.Unicode.registry]
 
 def declared (rs : List Record) : Registry := fun name types =>
   let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
     Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
-  group.findSome? (fun family => family name types)
+  Catalog.Ordered.registry rs name types <|> group.findSome? (fun family => family name types)
 def registry : Registry := declared []
 /-- Keep the original module spelling when an import renames a procedure. -/
 def Inventory.rules (lib : Inventory files) : Registry :=

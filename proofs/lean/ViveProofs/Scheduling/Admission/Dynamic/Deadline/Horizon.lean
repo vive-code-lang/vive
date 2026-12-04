@@ -27,7 +27,7 @@ include ok
 
 theorem table_iff (r : collect src name pol xs m fuel = some rows) :
     measure (c.engine d cfg pol h xs m) (cases_ rows) ticks = some n ↔ Budget (c.engine d cfg pol h xs m) n ∧ n ≤ ticks.length :=
-  measure_iff (c.workers.stable (fits c ok r) ok.2 c.one) (inventory c ok r)
+  measure_iff (inventory c ok r)
 
 theorem horizon_iff :
     horizon c d cfg pol h xs m fuel ticks = some n ↔

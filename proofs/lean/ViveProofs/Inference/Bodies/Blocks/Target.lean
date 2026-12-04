@@ -27,7 +27,7 @@ private theorem commit_spec (r : Ready q) (bound : i < q.store.size) :
 
 private theorem resolved_spec (r : Ready q) (nr : NoRecords q.env) (bound : l.var < q.store.size) :
     Defines (unchanged Bool) q (against q l.var) (committed (config q) n) (resolved n e l open_ rhs q) := by
-  obtain ⟨z,eq,step,keep⟩ := finish r nr n e l open_ rhs
+  obtain ⟨z,eq,_,step,keep⟩ := finish r nr n e l open_ rhs
   rw [eq]
   have result := commit_spec (n := n) (e := e) step.ready (Nat.lt_of_lt_of_le bound step.size)
   rw [stable step.same] at result
@@ -54,7 +54,7 @@ private theorem value_spec (h : Term allowed e) (ctx : Context allowed q) (nr : 
 
 theorem source_spec (h : Term allowed e) (ctx : Context allowed q) (nr : NoRecords q.env) (bound : l.var < q.store.size) :
     Defines (unchanged Bool) q (against q l.var) (checked (config q) n e) (source n e l q) := by
-  obtain ⟨z,b,eq,step,keep⟩ := start ctx.ready n e l
+  obtain ⟨z,b,eq,_,step,keep⟩ := start ctx.ready n e l
   rw [eq]
   have result := value_spec (n := n) (open_ := b) h (ctx.after step) (step.same.env.symm ▸ nr)
     (Nat.lt_of_lt_of_le bound step.size)

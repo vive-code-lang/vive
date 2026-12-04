@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Binding
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Grants
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Forms
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Branch
 

@@ -46,9 +46,17 @@ theorem rebound (d : Dispatch) (site : Limited q pc ln app ps) :
   rw [chosen,Vive.Core.ReadMap.instruction,r.call] at index
   exact ⟨a,⟨_,_,_,_,_,loc,chosen⟩,hit,perms,_,_,_,_,index⟩
 
-theorem image (scope : Vive.Core.Admission.Safety unit safety visits) (original : unit.checked.findProc? q.decl.name = some q)
-    (site : Limited q pc ln app ps) :
-    ∃ t, safety.findProc? t.decl.name = some t ∧ ∃ selected, Selection unit.checked q pc app t selected ∧ Limited t pc ln selected ps := by
+/-- Each caller in the original graph is still present at its own
+    name, with any method calls rebound to the safety graph. -/
+def Rebound (p : Checked) (q target : CheckedProc) :=
+  target = q ∨ ∃ insts, p.methodInstances p.needsLogicalInstances = .ok insts ∧
+    target = bindCalls (dispatchFor p (nameInstances p insts)) [] q
+
+theorem Rebound.decl (h : Rebound p q t) : t.decl = q.decl := by
+  rcases h with rfl | ⟨_,_,rfl⟩ <;> rfl
+
+theorem worker_image (scope : Vive.Core.Admission.Safety unit safety visits) (original : unit.checked.findProc? q.decl.name = some q) :
+    ∃ t, safety.findProc? t.decl.name = some t ∧ Rebound unit.checked q t := by
   obtain ⟨instances,named,h⟩ := scope
   split at h
   · obtain ⟨_,source⟩ := h
@@ -56,19 +64,28 @@ theorem image (scope : Vive.Core.Admission.Safety unit safety visits) (original 
     dsimp only at source
     split at source
     · cases source
-      exact ⟨q,original,app,.inl ⟨rfl,rfl⟩,site⟩
+      exact ⟨q,original,.inl rfl⟩
     simp only [pure_bind] at source
     obtain ⟨more,_,done⟩ := Vive.Core.Result.bind_ok source
     obtain ⟨rfl,_⟩ := Prod.mk.inj (Except.ok.inj done)
     let d := dispatchFor unit.checked (nameInstances unit.checked instances)
-    obtain ⟨a,chosen,call⟩ := rebound d site
-    refine ⟨_,?_,a,.inr ⟨instances,named,rfl,chosen⟩,call⟩
+    refine ⟨_,?_,.inr ⟨instances,named,rfl⟩⟩
     rw [Checked.findProc?_eq] at original ⊢
     simp only [List.find?_append,List.find?_map]
     change ((unit.checked.procs.find? (fun x => x.decl.name == q.decl.name)).map (bindCalls d [])).or _ = _
     rw [original]
     rfl
   · rw [h.1]
-    exact ⟨q,original,app,.inl ⟨rfl,rfl⟩,site⟩
+    exact ⟨q,original,.inl rfl⟩
+
+theorem image (scope : Vive.Core.Admission.Safety unit safety visits) (original : unit.checked.findProc? q.decl.name = some q)
+    (site : Limited q pc ln app ps) :
+    ∃ t, safety.findProc? t.decl.name = some t ∧ ∃ selected, Selection unit.checked q pc app t selected ∧ Limited t pc ln selected ps := by
+  obtain ⟨t,found,match_⟩ := worker_image scope original
+  refine ⟨t,found,?_⟩
+  rcases match_ with rfl | ⟨insts,named,rfl⟩
+  · exact ⟨app,.inl ⟨rfl,rfl⟩,site⟩
+  · obtain ⟨a,chosen,call⟩ := rebound (dispatchFor unit.checked (nameInstances unit.checked insts)) site
+    exact ⟨a,.inr ⟨insts,named,rfl,chosen⟩,call⟩
 
 end ViveProofs.CoreSyntax.Policy

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.History.Reports
-import ViveProofs.Scheduling.Admission.Dynamic.Endless
+import ViveProofs.Scheduling.Admission.Dynamic.Deadline.Turn
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.Deadline
 open Vive.Core Reference
@@ -67,30 +66,29 @@ private theorem early (run : e.follows t s bits xs u z r) (stop_ : phase u ≠ .
       simp [count,live,step,read]
     · exact ⟨0,by simp,by rw [count.eq_def,if_neg live]⟩
 
-variable (ok : e.Model) (time : e.Exact bits n tag m rest)
-include ok time
+variable (time : Limit e bits n rest)
+include time
 
 private theorem minimum (measure : clock e bits ticks = some k) : n ≤ k ∧ k ≤ ticks.length := by
   obtain ⟨le,ys,_,_,_,size,go,stop_⟩ := value measure
-  obtain ⟨_,done⟩ := ok.stopped go stop_
-  exact ⟨size ▸ ((time ys _ _ _).mp done).1,le⟩
+  exact ⟨size ▸ time.lower ⟨_,_,_,go,stop_⟩,le⟩
 
 private theorem enough (le : n ≤ ticks.length) : clock e bits ticks = some n := by
   have size : (ticks.take n).length = n := by simp [Nat.min_eq_left le]
-  obtain ⟨_,_,_,done,_⟩ := time.complete (ticks := ticks.take n) (Nat.le_of_eq size.symm)
-  obtain ⟨k,bound,read⟩ := early done (by cases tag <;> intro h <;> cases h) (ticks.drop n)
+  obtain ⟨_,_,done,stop_⟩ := time.reached (ticks := ticks.take n) (Nat.le_of_eq size.symm)
+  obtain ⟨k,bound,read⟩ := early done stop_ (ticks.drop n)
   rw [List.take_append_drop] at read
-  have ge := (minimum ok time read).1
+  have ge := (minimum time read).1
   rw [Nat.le_antisymm (size ▸ bound) ge] at read
   exact read
 
 theorem measured : clock e bits ticks = some k ↔ k = n ∧ n ≤ ticks.length := by
   constructor
   · intro found
-    obtain ⟨a,b⟩ := minimum ok time found
+    obtain ⟨a,b⟩ := minimum time found
     have le := Nat.le_trans a b
-    exact ⟨Option.some.inj (found.symm.trans (enough ok time le)),le⟩
+    exact ⟨Option.some.inj (found.symm.trans (enough time le)),le⟩
   · rintro ⟨rfl,ge⟩
-    exact enough ok time ge
+    exact enough time ge
 
 end ViveProofs.Scheduling.Admission.Dynamic.Deadline

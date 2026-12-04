@@ -39,29 +39,25 @@ theorem FrameArgs.verbatim (h : FrameArgs ms file d args xs)
 private theorem transformed (schemas : Collection ms fs) (ok : bindingLines fs ns a = .ok b)
     (words : (statement a.words).2 = op :: target :: args)
     (perm : op.startsWith "call.permit[") :
-    ∃ xs, (statement b.words).2 = op :: target :: xs ∧ Region fs ns directOperand args xs := by
+    ∃ xs, (statement b.words).2 = op :: target :: xs ∧ (args = xs ∨ Region fs ns directOperand args xs) := by
   have pre := (Text.startsWith_iff ..).mp perm
-  unfold bindingLines at ok
   cases form : a.content with
   | invoke c =>
     simp only [Line.words,form,Vive.Source.Instruction.words,Body.statement_plain (w := "call") (by decide)] at words
     rw [←(List.cons.inj words).1] at pre
     obtain ⟨_,e⟩ := pre
     cases e
+  | supplied _ =>
+    simp [bindingLines,form,pure,Except.pure] at ok
+    cases ok
+    exact ⟨_,words,.inl rfl⟩
   | text =>
-    simp only [form,pure_bind] at ok
-    cases src : statement a.words with
-    | mk label ws =>
-      rw [src] at ok words
-      change ws = _ at words
-      subst ws
-      obtain ⟨out,bind,ok⟩ := Vive.Core.Result.bind_ok ok
-      cases ok
-      have join := Layouts.attach_label (Body.statement_iff.mp src) (Layouts.bind_command bind)
-      obtain ⟨us,m,eq⟩ := (Layouts.Cuts.direct_iff schemas (.inr pre)).mp bind
-      refine ⟨us,?_,m⟩
-      change (statement (Layouts.attach label out)).2 = _
-      rw [join,←eq]
+    obtain ⟨out,bind,present,_⟩ := Layouts.textual form ok
+    have join : statement (Layouts.attach (statement a.words).1 out) = ((statement a.words).1,out) := Layouts.attach_label (Body.statement_iff.mp rfl) (Layouts.bind_command bind)
+    rw [words] at bind
+    obtain ⟨us,m,eq⟩ := (Layouts.Cuts.direct_iff schemas (.inr pre)).mp bind
+    refine ⟨us,?_,.inr m⟩
+    rw [present,join,←eq]
 
 theorem frame_args {i : Nat} (h : BodyMap ms file d out) (hit : d.body[i]? = some ln)
     (words : (statement ln.words).2 = op :: target :: args)
@@ -73,6 +69,6 @@ theorem frame_args {i : Nat} (h : BodyMap ms file d out) (hit : d.body[i]? = som
   have lanes := Matches.array (fun _ _ h => h) sub
   obtain ⟨row,pos,replace⟩ := lanes.forward (i := i) (by simpa using hit)
   obtain ⟨xs,term,steps⟩ := transformed schemas replace words perm
-  exact ⟨row,xs,by simpa using pos,Layouts.binding replace,term,.inr ⟨fs,p,q,ns,schemas,sig,header,steps⟩⟩
+  exact ⟨row,xs,by simpa using pos,Layouts.binding replace,term,steps.imp_right fun h => ⟨fs,p,q,ns,schemas,sig,header,h⟩⟩
 
 end ViveProofs.CoreSyntax.Call.Forwarding

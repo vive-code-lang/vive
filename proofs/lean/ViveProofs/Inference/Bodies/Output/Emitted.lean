@@ -61,17 +61,24 @@ theorem contracts (supply : Headers.Supplies work env ts answer) (src : Setup.Pr
     Principal (specification work env ts) work answer fs :=
   (verifies supply src run).emits run release
 
-theorem solved_with (verify : Verifies work env ts answer)
+theorem released (verify : Verifies work env ts answer)
     (prep : prepare work env ext ts = .ok checker)
     (ok : Parser.Reads (solveGroup units work ts pub) checker.problem (fs,ns) z) :
-    Principal (specification work env ts) work answer fs := by
+    ∃ rows q, Setup.Computes work env ext ts rows q ∧ Parser.Reads (emitAll ts rows) q fs z := by
   rw [group_pass] at ok
   obtain ⟨_,u,load,ok⟩ := (Parser.reads_bind ..).mp ok
   obtain ⟨rows,q,build,ok⟩ := (Parser.reads_bind ..).mp ok
   have run : Setup.Computes work env ext ts rows q := ⟨checker,u,prep,load,build⟩
   have e := verify run
   obtain ⟨_,publish_,_⟩ := (publish_iff e.empty).mp ok
-  exact e.emits run publish_
+  exact ⟨rows,q,run,publish_⟩
+
+theorem solved_with (verify : Verifies work env ts answer)
+    (prep : prepare work env ext ts = .ok checker)
+    (ok : Parser.Reads (solveGroup units work ts pub) checker.problem (fs,ns) z) :
+    Principal (specification work env ts) work answer fs := by
+  obtain ⟨_,_,run,release⟩ := released verify prep ok
+  exact (verify run).emits run release
 
 theorem solved (supply : Headers.Supplies work env ts answer) (src : Setup.Profile (specification work env ts) work answer)
     (prep : prepare work env ext ts = .ok checker) (ok : Parser.Reads (solveGroup units work ts pub) checker.problem (fs,ns) z) :
@@ -81,9 +88,10 @@ theorem solved (supply : Headers.Supplies work env ts answer) (src : Setup.Profi
 open Vive.Core.Result (bind_ok)
 open Inference.Templates (schema schemes)
 
-theorem checked_with (ok : checkPrepared units env ext pub = .ok out)
+theorem checked_rows (ok : checkPrepared units env ext pub = .ok out)
     (verify : Verifies (workList units) env (schemes units) answer) :
-    Principal (schema units env) (workList units) answer out.functions := by
+    ∃ rows q z, Setup.Computes (workList units) env ext (schemes units) rows q ∧
+      Parser.Reads (emitAll (schemes units) rows) q out.functions z := by
   have ts := (Inference.Templates.prepared_schemes ok).1
   unfold checkPrepared at ok
   obtain ⟨_,got,ok⟩ := bind_ok ok
@@ -94,7 +102,14 @@ theorem checked_with (ok : checkPrepared units env ext pub = .ok out)
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
-  exact solved_with verify prep (Parser.finish_iff.mp run)
+  obtain ⟨rows,q,build,release⟩ := released verify prep (Parser.finish_iff.mp run)
+  exact ⟨rows,q,z,build,release⟩
+
+theorem checked_with (ok : checkPrepared units env ext pub = .ok out)
+    (verify : Verifies (workList units) env (schemes units) answer) :
+    Principal (schema units env) (workList units) answer out.functions := by
+  obtain ⟨_,_,_,run,release⟩ := checked_rows ok verify
+  exact (verify run).emits run release
 
 theorem checked (ok : checkPrepared units env ext pub = .ok out)
     (supply : Headers.Supplies (workList units) env (schemes units) answer)

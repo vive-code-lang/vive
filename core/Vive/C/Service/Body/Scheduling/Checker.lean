@@ -14,7 +14,7 @@ namespace Vive.C.Service.Body.Scheduling
 
 
 open Runtime.Service (RunOptions)
-variable (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : Goal)
+variable (defs : Definitions) (cfg : RunOptions) (started : Starts) (goal : Goal)
 
 def inspect (s : State) : Option (List State) :=
   if goal.always s then do
@@ -98,7 +98,7 @@ theorem search_ok (ok : search defs cfg started goal fuel states = some k) :
       exact layer.mono (Nat.add_le_add_right (width_le h) _)
 
 /-- Return a sufficient stock budget and its all-order resolution proof. -/
-def certify (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : Goal) (fuel : Nat) (s : State) :
+def certify (defs : Definitions) (cfg : RunOptions) (started : Starts) (goal : Goal) (fuel : Nat) (s : State) :
     Option {n : Nat // Resolves defs cfg started goal n s} :=
   match ok : search defs cfg started goal fuel [s] with
   | none => none

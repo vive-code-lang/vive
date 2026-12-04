@@ -8,7 +8,8 @@ def used (workers : List (Core.Native.ViewC.Group.Member p texts)) := !(Core.Nat
 
 def names (selected : Bool) := if !selected then [] else [
   "ViveProofs.Renderer.Views.ABI.Operands.separation","ViveProofs.Renderer.Views.Group.pairAt",
-  "ViveProofs.Renderer.Views.ByteCopy.replay","ViveProofs.Renderer.Views.ByteCopy.native"]
+  "ViveProofs.Renderer.Views.ByteCopy.replay","ViveProofs.Renderer.Views.ByteCopy.native",
+  "ViveProofs.Renderer.Views.Mapping.replay","ViveProofs.Renderer.Views.Mapping.native"]
 
 def guarantees (selected : Bool) := if !selected then [] else [
   "Public preflight and the intervening calls establish disjoint ranges for each fused byte copy. The parsed copy and its publication produce the same parameter values and bytes as the scalar traversal"]

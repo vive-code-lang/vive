@@ -2,7 +2,7 @@
 import ViveProofs.Inference.Origins.Package.Frames
 import ViveProofs.Inference.Origins.Package.Forwarding
 import ViveProofs.Inference.Package.Workers.Inputs
-import ViveProofs.Effects.Link.Graph
+import ViveProofs.Inference.Headers.Unique
 
 /-! A checked local site belongs to its exact parsed manifest unit through type supplementation, forwarding, template instantiation and signature pairing. -/
 namespace ViveProofs.Inference.Origins
@@ -53,7 +53,8 @@ theorem from_unit (cap : Captured o pkg phys_ specs docs source_ i) (run : Run i
 theorem binding (cap : Captured o pkg phys_ specs docs source_ i) (run : Run i provider retain deps st result)
     (active : Active i.scope st.sources.sources st.imported provider st.required.names us pipeline)
     (file_ : file ∈ i.units) (some_ : file.parsed = some src) (fn_ : Worker us f) (path_ : f.path = file.disk)
-    (names_ : Inference.Headers.UniqueNames (workList us)) (read : Local f k t) : InUnit src f.decl.name.toSite k t := by
+    (read : Local f k t) : InUnit src f.decl.name.toSite k t := by
+  have names_ := Inference.Headers.admitted_unique active.admits
   obtain ⟨⟨p,m⟩,mem,d,orig,eq,site,e⟩ := (fn_.authored names_).edge read.1 read.2.1 read.2.2
   rw [←site]
   have present : Present us file.disk d := ⟨m,(show p = file.disk from eq.trans path_) ▸ mem,orig⟩

@@ -48,6 +48,7 @@ def storageType : Mapped.Body.CType → Storage.Ty
   | .flag => .named "bool"
   | .text => .named "vv_bytes"
   | .sequence => .named "vv_slice"
+  | .vector => .named "vv_buffer"
   | .owner => .named "vv_owner"
   | .object "void *" => .ptr .void false
   | .object t | .product t _ => .named t

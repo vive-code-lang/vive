@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Scheduling.Selectors
+import Vive.C.Service.Body.Scheduling.Creation
 
 /-!
 # Every transition of a parsed worker state
@@ -13,36 +13,36 @@ namespace Vive.C.Service.Body.Scheduling
 
 open Runtime.Service (RunOptions)
 
-def offers (defs : Definitions) (started : Bool) (s : State) : List (Effect (Option Turn)) :=
-  s.1.selectors.map fun tick => visit defs tick started s.2 s.1
+def offers (defs : Definitions) (started : Starts) (s : State) : List (Effect (Option Turn)) :=
+  (started.indices s.1).map (look defs started s)
 
-def attempt (defs : Definitions) (cfg : RunOptions) (started : Bool) (s : State) (tick : Nat) :=
-  (visit defs tick started s.2 s.1).run cfg
+def attempt (defs : Definitions) (cfg : RunOptions) (started : Starts) (s : State) (tick : Nat) :=
+  (look defs started s tick).run cfg
 
-def Quiet (defs : Definitions) (cfg : RunOptions) (started : Bool) (s : State) :=
+def Quiet (defs : Definitions) (cfg : RunOptions) (started : Starts) (s : State) :=
   ∀ tick, attempt defs cfg started s tick = some .still
 
-def Advances (defs : Definitions) (cfg : RunOptions) (started : Bool) (s t : State) :=
+def Advances (defs : Definitions) (cfg : RunOptions) (started : Starts) (s t : State) :=
   ∃ tick, attempt defs cfg started s tick = some (.move t)
 
-def Valid (defs : Definitions) (cfg : RunOptions) (started : Bool) (s : State) :=
+def Valid (defs : Definitions) (cfg : RunOptions) (started : Starts) (s : State) :=
   ∀ tick, ∃ turn, attempt defs cfg started s tick = some turn
 
 private def target : Option Turn → Option State
   | some (.move s) => some s
   | _ => none
 
-def expand (defs : Definitions) (cfg : RunOptions) (started : Bool) (s : State) : Option (List State) :=
+def expand (defs : Definitions) (cfg : RunOptions) (started : Starts) (s : State) : Option (List State) :=
   let events := (offers defs started s).map (Effect.run cfg)
   if events.all Option.isSome then some (events.filterMap target) else none
 
-theorem offered : e ∈ offers defs started s ↔ ∃ i, visit defs i started s.2 s.1 = e := by
+theorem offered : e ∈ offers defs started s ↔ ∃ i, look defs started s i = e := by
   constructor
   · intro h
     obtain ⟨i,_,eq⟩ := List.mem_map.mp h
     exact ⟨i,eq⟩
   · rintro ⟨i,rfl⟩
-    exact List.mem_map.mpr (representative s.1 i)
+    exact List.mem_map.mpr (selection started s i)
 
 private theorem event : x ∈ (offers defs started s).map (Effect.run cfg) ↔ ∃ i, attempt defs cfg started s i = x := by
   rw [List.mem_map]
@@ -81,10 +81,10 @@ theorem quiet (ok : expand defs cfg started s = some []) : Quiet defs cfg starte
 
 theorem stopped (h : s.1.stopped) : Quiet defs cfg started s := by
   rcases s with ⟨task,w⟩
-  cases task <;> simp_all [Task.stopped,Quiet,attempt,visit,Effect.run]
+  cases task <;> simp_all [Task.stopped,Quiet,attempt,look,visit,Effect.run]
 
 theorem fired (h : attempt defs cfg started s i = some turn) :
-    (step defs i started s).run cfg = some (turn.apply s) := by
+    (step defs (started.select i).1 (started.select i).2 s).run cfg = some (turn.apply s) := by
   rw [step,Effect.run_map]
   change (attempt defs cfg started s i).map _ = _
   simp [h]

@@ -20,7 +20,7 @@ private def verify [DecidableEq α] (x : Input α) (val : α) (fuel : Nat) (s : 
   | none => match fuel with
     | 0 => .error "a productive path exceeds the service bound"
     | n+1 => do
-      if let some u := prefer? x.graph s then
+      if let some u := prefer? x.graph s x.admitted then
         let more ← verify x val n u.val h
         return ⟨fun cfg ok => preferred end_ u.property (more.down cfg ok)⟩
       let all ← Ownership.Arena.each (P := fun k => Applicable h (Rest x val k)) (fun k => branch h k.query fun sample hs same =>
@@ -32,7 +32,7 @@ private def verify [DecidableEq α] (x : Input α) (val : α) (fuel : Nat) (s : 
           return ⟨fun cfg ok u ran => by
             rw [k.agrees (same cfg ok),move] at ran
             cases ran
-            exact more.down cfg ok⟩) (choices x.graph s)
+            exact more.down cfg ok⟩) (choices x.graph s x.admitted)
       return ⟨fun c ok => rest end_ (fun k member => all.down k member c ok)⟩
 
 private def first {P : RunOptions → Prop} (go : Stock → (h : Assumptions) → Result (PLift (Applicable h P)))
@@ -54,7 +54,7 @@ private def find [DecidableEq α] (x : Input α) (bound fuel : Nat) (s : Stock) 
     return ⟨fun cfg ok => ⟨val,all.down cfg ok⟩⟩
   | none => match fuel with
     | 0 => .error "unable to establish a candidate service result"
-    | n+1 => first (fun t hs => find x bound n t hs) (choices x.graph s) h
+    | n+1 => first (fun t hs => find x bound n t hs) (choices x.graph s x.admitted) h
 
 def Unique (x : Input α) (cfg : RunOptions) (val : α) :=
   ∀ {ticks s h b w}, (x.source cfg).run ticks = .ok (.returned s h b,w) → x.observe (Scheduler.report s h b w) = val

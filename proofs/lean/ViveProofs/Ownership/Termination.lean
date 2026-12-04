@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Source
+import ViveProofs.Ownership.Termination.Models.Client
 
 /-!
 # Termination of a declared resource invocation
@@ -12,7 +12,9 @@ ending at an opaque procedure that itself diverges.
 
 `client` uses the actual supplied responses when checking local
 termination. A positive pop decreases the receiver’s initialized
-length. Its captured public reply provides the rank if the client
+length. For a deque the rank counts occupied indexed cells in
+the receiver’s first field, including across a forwarding helper.
+Its captured public reply provides the rank if the client
 restores that receiver for the next visit. `Relative.external`
 again identifies possible divergence with a reached supplier.
 
@@ -23,6 +25,17 @@ declared invocation under every policy, input and native oracle.
 `Normalized.deployed` transfers it to the compiled invocation
 given the text correspondence certificate, its declared inputs
 and a typed native supply. Runs can still refuse, fault or block.
+
+`Models.check` derives termination under a list of explicit
+input requirements. Each item names a public role and the
+collection representation it must hold. For word vector
+append these are the receiver and donor, each an ordered
+word array with length ≤ capacity < 2⁶⁴. The proof uses
+the library's reservation and transfer model, then checks
+every reached lexical request against its callee's premise.
+`Models.Certificate.deployed` adds these input requirements
+to the ordinary text correspondence premises. An empty
+list gives an unrestricted `Normalized` proof.
 
 The checks derive a finite call hierarchy. Within a recurrent
 lexical phase a checked strict bound and restored unit increment

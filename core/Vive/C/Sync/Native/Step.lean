@@ -10,10 +10,12 @@ open Callback (Status)
 def Cursor.write (s : Cursor W V) (next : Store W V) (target : String) :=
   {s with frame := s.frame.write next target}
 
+def resolve (p : Program) (site : Call) := if site.buffer.isSome then none else Callback.Workers.find p site.symbol
+
 def invoke (p : Program) (c : Cursor W V) (site : Call) : Option (Step W V) := do
   let args ← c.frame.capture site.args
   let saved := Saved.mk c.frame site
-  match Callback.Workers.find p site.symbol with
+  match resolve p site with
   | none => return .yielded (.pending ⟨saved,c.stack,args⟩)
   | some fn =>
     let entry ← start fn (site.args.map (·.mode)) args

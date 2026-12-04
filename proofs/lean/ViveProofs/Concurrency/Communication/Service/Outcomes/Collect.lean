@@ -26,9 +26,9 @@ def inspect (s : Stock) : Option (List Stock) :=
   match final? x s with
   | some true => some []
   | some false => none
-  | none => match prefer? x.graph s with
+  | none => match prefer? x.graph s x.admitted with
     | some next => some [next.val]
-    | none => some (moves cfg (choices x.graph s))
+    | none => some (moves cfg (choices x.graph s x.admitted))
 
 def layer : List Stock → Option (List Stock)
   | [] => some []
@@ -89,15 +89,15 @@ theorem unique (ok : check x cfg n [x.initial]) (permit : Permission (x.source c
   exact includes ok x.initial (by simp) safe (permit.path ran) rfl
 
 def questions (x : Input Bool) (s : Stock) :=
-  if (final? x s).isSome || (prefer? x.graph s).isSome then []
-  else (choices x.graph s).flatMap (·.query.tests)
+  if (final? x s).isSome || (prefer? x.graph s x.admitted).isSome then []
+  else (choices x.graph s x.admitted).flatMap (·.query.tests)
 
 theorem same (ready : Launch.Ready scope (questions x s)) (ok : scope.has cfg) :
     inspect x cfg s = inspect x scope.value s := by
   unfold inspect
   cases hit : final? x s
-  · cases pref : prefer? x.graph s <;> simp only [pref]
-    have all : Launch.Ready scope ((choices x.graph s).flatMap (·.query.tests)) := by
+  · cases pref : prefer? x.graph s x.admitted <;> simp only [pref]
+    have all : Launch.Ready scope ((choices x.graph s x.admitted).flatMap (·.query.tests)) := by
       simpa [questions,hit,pref] using ready
     unfold moves
     apply congrArg some
