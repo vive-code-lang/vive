@@ -21,7 +21,7 @@ def leaf (name : String) (self next : Slots W V) (data : V) (status : Status) (v
 def run (text : String) (u : TranslationUnit) (heap : Heap) (fuel : Nat) (sym : String)
     (params : List Mode) (values : State) := Workers.invoke u (host text u fuel heap) fuel sym params values
 
-variable {l : Linked text u sym s t}
+variable {l : Port u sym s t}
 
 theorem Frame.supplies (h : Frame l count)
     (ran : invoke text u s.worker (machine u fuel) heap before d none = some j) :

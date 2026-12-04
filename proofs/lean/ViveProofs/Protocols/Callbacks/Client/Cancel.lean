@@ -27,9 +27,9 @@ variable (fuel : Ready b.certificate.product.output.unit n)
 include enc live given fuel in
 theorem call :
     called b.certificate.wrapper.wrapper hostText b.certificate.product.output.unit h m.regions n = some (receipt b v d) := by
-  have model : C.Callback.Lines.Cancel.Client b.certificate.channel b.certificate.wrapper.wrapper.target b.certificate.plan.fallback :=
+  have model : C.Callback.Lines.Cancel.Client b.certificate.channel.toPort b.certificate.wrapper.wrapper.target b.certificate.plan.fallback :=
     b.certificate.paths
-  have ran := model.run fuel b.certificate.plan.trigger (reads enc live) {}
+  have ran := model.run (l := b.certificate.channel) fuel b.certificate.plan.trigger (reads enc live) {}
   have name_ := b.certificate.channel.image.aligned.outer.1
   rw [receipt,name_]
   simp only [called,C.Views.Public.Wrapper.modes,b.certificate.form.1,b.certificate.form.2.1,given]

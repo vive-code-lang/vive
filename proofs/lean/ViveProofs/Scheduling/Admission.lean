@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
-import ViveProofs.Scheduling.Admission.Dynamic.Passage
+import ViveProofs.Scheduling.Admission.Dynamic.Left
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -72,4 +72,9 @@ import ViveProofs.Scheduling.Admission.Memory
     in the unbounded lexical transition system. `Sequential.serial_iff`
     then recovers the original serial graph with a fresh decision
     on each discretionary launch. For this theorem the original
-    worker graph is closed. -/
+    worker graph is closed.
+
+    `Dynamic.Workers.left_iff` relates the same lexical model
+    to decisions in the actual left-priority task scheduler.
+    `Workers.realized` recovers a time-indexed host admission
+    function issuing all decisions of a completed execution. -/
