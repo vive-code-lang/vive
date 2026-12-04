@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Floating.Ambient.Formula.Call
-import Vive.C.Floating.Ambient.Formula.Store
+import Vive.C.Floating.Ambient.Half
 
 /-!
 # Finding a numeric or formula handler by its C worker symbol
@@ -31,31 +31,38 @@ theorem definition_of_resolve {read : String → Option α} (hit : resolveWith r
   exact ⟨row.1,present⟩
 
 abbrev resolveSingle := resolveWith readAdapter Adapter.name
+abbrev resolveCast (ts : List String) := resolveWith (Half.read ts) Half.Adapter.name ts
 abbrev resolveFormula := resolveWith Formula.readFunction Formula.Function.name
 
 inductive Handler where
   | single (a : Adapter)
+  | cast (a : Half.Adapter)
   | formulas (f : Formula.Function)
 
 def Handler.params : Handler → List Scalar.Variable
   | .single a => a.params
+  | .cast a => a.params
   | .formulas f => f.params
 
 def Handler.inputs : Handler → List Port
   | .single a => a.operation.inputs
+  | .cast a => a.method.inputs
   | .formulas f => f.program.inputs
 
 def Handler.outputs : Handler → List Port
   | .single a => [a.operation.output]
+  | .cast a => a.method.outputs
   | .formulas f => f.program.outputs
 
 def resolve (texts : List String) (symbol : String) :=
-  (resolveSingle texts symbol).map Handler.single <|> (resolveFormula texts symbol).map Handler.formulas
+  (resolveSingle texts symbol).map Handler.single <|> (resolveFormula texts symbol).map Handler.formulas <|>
+    (resolveCast texts symbol).map Handler.cast
 
 def Handler.Run (h : Handler) (host : Host σ) (args : Scalar.Store) (before : σ)
     (ok : Bool) (result : Scalar.Store) (after : σ) :=
   match h with
   | .single a => a.Run (host.numeric .strictCall) args before ok result after
+  | .cast a => a.Run host.binary16 args before ok result after
   | .formulas f => f.Run host args before ok result after
 
 end Vive.C.Floating.Ambient

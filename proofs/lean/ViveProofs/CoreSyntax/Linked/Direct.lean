@@ -33,7 +33,7 @@ private theorem table (run : WordTable.procedure name file loc hidden width rows
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   split at run <;> cases run
   rintro ⟨r,mem,fault⟩
-  simp at mem
+  simp [WordTable.worker] at mem
   rcases mem with rfl | rfl | rfl
   · exact Body.different "table.lookup" (by decide) fault
   all_goals exact Body.different "return" (by decide) fault
@@ -62,17 +62,11 @@ theorem fault_direct (run : read v f raw = .ok p) (fault : ContainsFault p) : Di
 private theorem map_instance (h : RawProc.expandMap sets header private_ args = .ok group) (mem : r ∈ group) :
     r.byteMap.isSome := by
   unfold RawProc.expandMap at h
-  dsimp only at h
-  split at h
-  · split at h
-    · split at h
-      all_goals
-        repeat' obtain ⟨_,_,h⟩ := Result.bind_ok h
-        cases h
-        obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-        rfl
-    · cases h
-  · cases h
+  obtain ⟨header,_,rest⟩ := Result.bind_ok h
+  obtain ⟨variants,_,made⟩ := Result.bind_ok rest
+  cases made
+  obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
+  rfl
 
 theorem Expands.direct (h : Expands v root raw) (direct : Direct raw) :
     root.mapArgs = none ∧ root = raw := by
@@ -87,3 +81,4 @@ theorem Expands.direct (h : Expands v root raw) (direct : Direct raw) :
     cases some_
 
 end ViveProofs.CoreSyntax.Linked
+

@@ -43,8 +43,8 @@ private def u64 : Parse Nat
 
 private def fill (vs : Vars) (dst : Nat) : Parse (Nat × Nat)
   | .symbol "(" :: .name "memset" :: .symbol ")" :: .symbol "(" :: ts => do
-    let (i,.symbol "+" :: ts) ← Mapped.Body.Parser.part vs "data" ts | none
-    guard (i == dst)
+    let (.load (.outer (.field p "data")),.symbol "+" :: ts) ← Scalar.Parser.head (2*ts.length+1) {} ts | none
+    guard (vs.id? p == some dst)
     let (start,.symbol "," :: .number 0 :: .symbol "," :: ts) ← u64 ts | none
     let (count,.symbol "*" :: .name "sizeof" :: .symbol "(" :: .name "uint64_t" :: .symbol ")" :: .symbol ")" :: .symbol ";" :: rest) ← u64 ts | none
     return ((start,count),rest)

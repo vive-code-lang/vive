@@ -7,7 +7,8 @@ namespace ViveProofs.Diagnostics.Sites.Loans
 open Vive.Core Check.LoanLiveness
 
 inductive Release (p : Plan) (loc : String) : Row → Prop where
-  | end_ (loans : List Nat) : Release p loc (.step (.endLoans loans) 0 0,endLine p loc loans)
+  | end_ (mask : Nat) :
+      Release p loc (.step (.endLoans (p.locals.filter mask.testBit)) 0 0,endLine p loc (p.locals.filter mask.testBit))
   | octet (i root : Nat) (found : p.octets[i]? = some root) :
       Release p loc (.step (.returnOctets i root (p.slots[i]!.ty == .mutbytes)) 0 0,octetLine p loc i root)
 

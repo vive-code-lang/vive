@@ -114,8 +114,8 @@ theorem outcome_of_published (seen : s.Valid v slots w.proc.decl.slots.length)
   rw [next,flag]; rfl
 
 theorem issue (a : Agreement w.imports p policy oracle calls meaning (Valuation.roots v)) (seen : s.Valid v slots w.proc.decl.slots.length)
-    (rest : ∀ {out x y}, d.outcome v out x y → Follows (activation p policy oracle calls) meaning (k out) x y post (cost-1)) :
-    Follows (activation p policy oracle calls) meaning (.ask name (terms.map (Term.eval v)) k)
+    (rest : ∀ {out x y}, d.outcome v out x y → Follows (activation p policy oracle calls) meaning (w.imports.Allows (Valuation.roots v)) (k out) x y post (cost-1)) :
+    Follows (activation p policy oracle calls) meaning (w.imports.Allows (Valuation.roots v)) (.ask name (terms.map (Term.eval v)) k)
       world ((Site.here pc).pack w.proc slots world) post cost := by
   obtain ⟨ty,site⟩ := d.site
   let f := Machine.Frame.mk w.proc pc slots
@@ -125,7 +125,7 @@ theorem issue (a : Agreement w.imports p policy oracle calls meaning (Valuation.
   obtain ⟨parents,prep⟩ := wired.prepared d.scope (d.fresh seen)
   rw [d.width] at prep
 
-  refine Follows.ask (P := d.outcome v) (k := k) (fun h => h) ?_ ?_ rest
+  refine Follows.ask (P := d.outcome v) (k := k) (.call d.imported given (d.domains seen.facts given)) (fun h => h) ?_ ?_ rest
   · intro x state r
     obtain ⟨s,ran,out,lends⟩ := a.produce d.imported given same eligible r
     exact ⟨_,ran.step at_ prep,d.outcome_of_published seen wired prep lends (a.exits d.imported ran) out⟩

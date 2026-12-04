@@ -39,6 +39,7 @@ CASES = {
     "idct": Case("benchmarks/studies/core/range_planning/idct.vive", "idct_export", "jpeg_idct_equation"),
     "deep-nest": Case("", "probe", "probe"),
     "many-loops": Case("", "probe", "probe"),
+    "byte-prefixes": Case("", "probe", "probe"),
     "row-dispatch": Case("benchmarks/studies/core/range_planning/row_dispatch.vive", "visit", "visit"),
     "wide-fields": Case("", "probe", "probe"),
     "affine-budget": Case("", "probe", "probe"),
@@ -58,6 +59,17 @@ def generated(name):
                           "  mul pixel c 16", "  add pixel pixel r", *stores,
                           "  add c c 1", "  jump cols", "next: add r r 1", "  jump rows",
                           "done: return ok", "end", ""])
+    if name == "byte-prefixes":
+        # Separate counters split the difference analysis. Each loop queries the same view at entry.
+        width = 32
+        lines = ["proc probe in src:bytes value?:word ok = value err = value",
+                 "  locals byte:word " + " ".join(f"i{i}:word" for i in range(width)),
+                 "  bytes.len value src"]
+        for i in range(width):
+            lines.extend([f"start{i}: set i{i} 0", f"loop{i}: lt i{i} {i+1} else start{i+1}",
+                          f"  bytes.load byte src i{i} ?", "  add value value byte",
+                          f"  add i{i} i{i} 1", f"  jump loop{i}"])
+        return "\n".join([*lines, f"start{width}: return ok", "end", ""])
     if name == "wide-fields":
         fields = 128
         return "\n".join(["proc probe in view:bytes limit:word result?:word ok = result err = result",

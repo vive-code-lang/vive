@@ -65,22 +65,23 @@ theorem generated {s : ObjectShape} {ty : Ty} (ok : describes rs s ty) : ofType 
     · contradiction
     rename_i r
     simp only [Bool.and_eq_true, beq_iff_eq] at ok
-    obtain ⟨⟨⟨⟨⟨repr_,_⟩,_⟩,align⟩,len⟩,sub⟩ := ok
+    obtain ⟨⟨⟨⟨⟨repr_,owned⟩,cases_⟩,align⟩,len⟩,sub⟩ := ok
     have items : (r.fieldsAt args).mapM (fun f => ofType rs f.ty) = .ok fs := by
       refine (collected ..).mpr ⟨by simpa using len, ?_⟩
       intro field child pair
       obtain ⟨f, rfl, slot⟩ := field_pair pair
       exact generated (List.all_eq_true.mp sub (f,field.ty) slot)
     rw [ofType.eq_def]
-    simp [Ty.isScalar, found, repr_, items, align, bind, Except.bind, pure, Except.pure]
+    have valid : r.isCProduct := by simp [Record.isCProduct,repr_,owned,cases_]
+    simp [Ty.isScalar, found, valid, items, align, bind, Except.bind, pure, Except.pure]
 termination_by sizeOf s
 decreasing_by
   · simp_all; omega
   · have := List.sizeOf_lt_of_mem f.property
     simp_all; omega
 
-theorem describes_iff (forms : RecordForms rs) : describes rs s ty ↔ ofType rs ty = .ok s :=
-  ⟨generated, ObjectShape.ofType_describes forms⟩
+theorem describes_iff : describes rs s ty ↔ ofType rs ty = .ok s :=
+  ⟨generated, ObjectShape.ofType_describes⟩
 
 theorem same_shape (left : describes rs s t) (right : describes rs child t) : s = child :=
   Except.ok.inj ((generated left).symm.trans (generated right))
@@ -89,7 +90,7 @@ private theorem product {rs : List Record} {args} (hit : rs.find? (·.name == na
     (made : ofType rs (.named name args) = .ok (.product a fs)) :
     (r.fieldsAt args).mapM (fun f => ofType rs f.ty) = .ok fs := by
   rw [ofType.eq_def] at made
-  by_cases repr_ : r.reprC
+  by_cases repr_ : r.isCProduct
   · simp [Ty.isScalar, hit, repr_] at made
     obtain ⟨_, fields, done⟩ := Result.bind_ok made
     cases done; exact fields

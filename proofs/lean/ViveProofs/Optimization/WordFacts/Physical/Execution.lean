@@ -19,7 +19,8 @@ theorem Identity.current (cert : Identity c plan extras) (start : Admits c initi
     have edge : (dst,exit) ∈ arcs c before := by simpa only [arcs,found,Option.elim_some] using arc
     rw [←located found] at transfer
     refine ⟨cert.path.closed _ live _ edge,fun d mem hd => ?_⟩
-    exact (cert.from_ d mem).edge _ live exit (hd.symm ▸ edge) _ _ holds transfer
+    subst dst
+    exact (cert.from_ d mem).edge _ live exit edge _ _ holds transfer
 
 theorem Identity.requested (cert : Identity c plan extras) (start : Admits c initial)
     (reached : Visit (Step plan c.p) initial pc s) : Present c pc s (requests c.p.graph pc) := by

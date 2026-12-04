@@ -152,7 +152,7 @@ def closeResult (pass : Solve α) : Solve α := do
   solveConstraints
   return result
 
-theorem Defines.close_result {action : Solve α} (pass : Defines (unchanged α) q ctx spec (action q))
+theorem Defines.close_result {action : Solve α} (pass : Defines (unchanged α) q ctx spec (action q) phase)
     (init : FreshBody q) :
     Returns (closeResult action q) t ↔ PrincipalType (Alternatives q ctx) spec q.env t := by
   unfold closeResult

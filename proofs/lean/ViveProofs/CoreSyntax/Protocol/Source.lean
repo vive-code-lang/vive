@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Protocol.Clauses
 import ViveProofs.CoreSyntax.Protocol.Nominal
-import ViveProofs.CoreSyntax.Linked.CapturedFields
 
 /-! At compiler admission, an ordinary worker from a captured
     physical file receives just the protocol grants in its own
@@ -43,19 +42,10 @@ theorem moduleAt (input : Textual files path text) (read : files.moduleAt path t
     (mem : d ∈ unit.declarations.toList) (kind : Linked.Physical d.header.words)
     (opened : d.procedure = some q) (auth : Authority libs q.frame g) :
     Nonempty (Original text d.header.number libs g) := by
-  obtain ⟨m,parse,link⟩ := Diagnostics.Captured.moduleAt input.toReads read
-  obtain ⟨d',member,corresponds⟩ := link.each d mem
-  have shape := corresponds.form (by simp [opened]) kind
-  obtain ⟨_,_,cache,parsed⟩ := Linked.parseAt_original input parse
-  obtain ⟨rows,_,doc,site⟩ := File.procedure_named (Bool.and_eq_true_iff.mp input.format).2 cache parsed member shape.block
-  have eq := corresponds.frame
-  rw [opened] at eq
-  cases first : d'.procedure
-  · simp [first] at eq
-  · simp [first] at eq
-    rw [eq] at auth
-    obtain ⟨raw,p,loc,decl,_,head,_,markers⟩ := authored_at site first
-    exact physical doc decl (corresponds.header.trans loc) head (markers.authority.mpr auth)
+  obtain ⟨h⟩ := Linked.captured_header input read mem kind opened
+  rw [h.scope] at auth
+  have names := retyped h.types _ (Linked.lexical_fields h.parsed)
+  exact physical h.document h.site h.position h.parsed (names.authority.mpr auth)
 
 def Sourced (files : Files) (select : String → String → Prop) (modules : List Module) (out : Vive.Frontend.SourceDeclarations) :=
   ∃ v, ∀ path text, (path,text) ∈ files.texts → select path text →

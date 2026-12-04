@@ -23,12 +23,12 @@ theorem member (ty : (w.inputs[k]?).map Mode.kind = some (.bytes edit)) :
   refine List.mem_filterMap.mpr ⟨(.bytes edit,k),List.mem_zipIdx_iff_getElem?.mpr ?_,rfl⟩
   simpa using ty
 
-theorem writes (ok : Operands a.header.wrapper h m)
-    (hit : footprint a.image.definition.worker.params (h.actuals a.header.wrapper.outputs.length) r i) :
-    writable a.header.wrapper h r i := by
+theorem writes_of {params : Vars} (matches_ : params.map Variable.mode = w.modes) (ok : Operands w h m)
+    (hit : footprint params (h.actuals w.outputs.length) r i) :
+    writable w h r i := by
   obtain ⟨k,d,ty,pos,covered⟩ := hit
-  have modes : (a.header.wrapper.modes[k]?).map Mode.kind = some (.bytes true) := by
-    rw [←a.arguments]
+  have modes : (w.modes[k]?).map Mode.kind = some (.bytes true) := by
+    rw [←matches_]
     simpa [Function.comp_def] using ty
   have inside : k < h.inputs.length := by
     by_cases bad : k < h.inputs.length
@@ -39,6 +39,11 @@ theorem writes (ok : Operands a.header.wrapper h m)
   rw [ok.size] at inside
   rw [Wrapper.modes,List.getElem?_append_left inside] at modes
   exact ⟨k,member modes,by simpa [Caller.view,get] using covered⟩
+
+theorem writes (ok : Operands a.header.wrapper h m)
+    (hit : footprint a.image.definition.worker.params (h.actuals a.header.wrapper.outputs.length) r i) :
+    writable a.header.wrapper h r i :=
+  writes_of a.arguments ok hit
 
 private theorem respective (hit : contains (h.view k) p.region p.offset) :
     ∃ j, j < (Region.range h.addresses (.view k true)).size.toNat ∧ h.coord (.view k true) j = some p := by

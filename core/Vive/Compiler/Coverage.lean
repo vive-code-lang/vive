@@ -10,7 +10,7 @@ import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
 import Vive.Compiler.Coverage.Service
-import Vive.Compiler.Coverage.Granted
+import Vive.Compiler.Coverage.GrantedViews
 import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.Libraries
 import Vive.Compiler.Coverage.Protocols
@@ -141,7 +141,7 @@ def waits (p : Checked) (name : String) : Result Value := do
 def recorded : String → Bool
   | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" | "service" => true
   | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
-  | "workerSchedule" | "pendingProfiles" | "faultProfiles" | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
+  | "promptTurns" | "workerSchedule" | "pendingProfiles" | "faultProfiles" | "serviceMode" | "serviceInput" | "launchProfiles" | "interpretationFailure" => true
   | "samePreflight" | "directSourceCallable" | "directTargetCallable" | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
   | _ => false
 
@@ -204,6 +204,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (service.map ServiceReports.worker).toList.map ("serviceWorker", ·) ++
     publicReports p graph target checks.types units ++
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
+    (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
     (renderedDestruction graph name units).toList.map ("renderedDestruction", ·) ++
     (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++

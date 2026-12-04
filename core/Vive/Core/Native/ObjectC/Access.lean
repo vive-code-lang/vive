@@ -21,7 +21,7 @@ def Certificate.run (c : Certificate e op y n text) (env : Inputs Value) (m : Me
   C.Objects.execText c.ctx text env m.regions
 
 theorem Certificate.run_eq (c : Certificate e op y n text) :
-    c.run env m = (expected (homes e) op y n c.whole).bind (Command.exec env m.regions) := by
+    c.run env m = (expected (homes e) op y n c.mode).bind (Command.exec env m.regions) := by
   unfold run C.Objects.execText
   rw [c.recovered,c.agrees]
 
@@ -34,7 +34,7 @@ theorem Certificate.destination (c : Certificate e op y n text) : ((homes e).pla
 
 theorem Certificate.load (c : Certificate e (.read d a idx s) y n text)
     (access : Addressed e env a idx v i) (place : (homes e).place d = some p) :
-    c.run env m = C.Objects.read m.regions p v i s.layout.size (copies c.whole s) (block s).checks y n env.uninitialized := by
+    c.run env m = C.Objects.read m.regions p v i s.layout.size (copies c.mode s) (block s).checks y n env.uninitialized := by
   obtain ⟨_,home,view⟩ := Option.bind_eq_some.mp access.view
   obtain ⟨_,at_,arg⟩ := Option.bind_eq_some.mp access.index
   rw [c.run_eq]

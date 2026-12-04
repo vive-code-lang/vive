@@ -56,6 +56,7 @@ theorem Subset.includes (valid : Subset source target) : Includes (catalog sourc
 
 def signature? (op : AmbientOp) : Option (List Port × List Port) := do
   if let some instr := instruction? op then return (instr.inputs,[instr.output])
+  if let some c := Reference.Ambient.Half.cast? op then return (c.inputs,c.outputs)
   let program ← program? op
   return (program.inputs,program.outputs)
 

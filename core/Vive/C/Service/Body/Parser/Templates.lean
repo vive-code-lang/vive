@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Pieces
+import Vive.C.Service.Body.Parser.Types
 
 /-!
 Small closed C templates used by activation and launch adapters.
@@ -14,8 +15,15 @@ private def prefixTokens : Tokens → Tokens → Option Tokens
   | tok::more,seen::tail => if tok == seen then prefixTokens more tail else none
   | _,[] => none
 
+private def punctuator (op : String) (lex : String → Option Tokens) (text : String) : Option Tokens := do
+  let parts ← (text.splitOn op).mapM lex
+  return (parts.intersperse [.symbol op]).flatten
+
+/-- Collection operations decrement the length or subtract a removed range. -/
+def tokenize := punctuator "--" (punctuator "-=" Scalar.Lexer.tokenize)
+
 def consume (text : String) (ts : Tokens) : Option Tokens := do
-  prefixTokens (← Scalar.Lexer.tokenize text) ts
+  prefixTokens (← tokenize text) ts
 
 def optionalText (text : String) (ts : Tokens) : Bool × Tokens :=
   match consume text ts with | some rest => (true,rest) | none => (false,ts)

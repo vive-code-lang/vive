@@ -1,37 +1,50 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Loans.Execution
+import Vive.Core.Reference.Typing.Loans.Direct
 
 /-! Paths in the logical loan graph imply paths through live descriptors.
     Logical joins may widen the set of possible parents. -/
 namespace Vive.Core.Reference.Typed.Loans
 open Typing
 
-open FrameOccupancy.Composition (Earlier Projection)
-
-def readType (t : Ty) := t matches .ref _ | .slice _
+open FrameOccupancy.Composition (Projection)
 
 theorem read_loan {t : Ty} (ok : readType t) : t.isLoan := by cases t <;> first | contradiction | rfl
 
 theorem read_window {t : Ty} (ok : readType t) : t.isWindow = false := by cases t <;> first | contradiction | rfl
 
-def Projected (source : Option Value) (target : Value) := ∃ root, source = some root ∧ Projection root target
+def Projected (base : Value → Prop) (target : Value) := ∃ root, base root ∧ Projection root target
 
-theorem projected (old : Earlier src v) (edge : Projection v w) : Projected src w := by
+def Precedes (base : Value → Prop) (target : Value) := base target ∨ Projected base target
+
+theorem projected (old : Precedes src v) (edge : Projection v w) : Projected src w := by
   rcases old with same | ⟨base,eq,path⟩
   · exact ⟨v,same,edge⟩
   · exact ⟨base,eq,.trans path edge⟩
 
 def parents (f : Frame) (i : Nat) := (f[i]?.getD .vacant).parents
 
-def Support (g : Env) (s : Slots) (base : Option Value) (i : Nat) :=
-  (g.ty i).isLoan ∧ (readType (g.ty i) → ∀ v, s[i]! = some v → Earlier base v)
+def Support (g : Env) (s : Slots) (base : Value → Prop) (i : Nat) :=
+  (g.ty i).isLoan ∧ (readType (g.ty i) → ∀ v, s[i]! = some v → Precedes base v)
 
-def Supported (g : Env) (s : Slots) (base : Option Value) (roots : List Nat) :=
+def Supported (g : Env) (s : Slots) (base : Value → Prop) (roots : List Nat) :=
   ∀ i ∈ roots, Support g s base i
 
-def Links (g : Env) (f : Frame) (s : Slots) :=
-  ∀ (i : Nat), readType (g.ty i) → parents f i ≠ [] →
+def Link (g : Env) (f : Frame) (s : Slots) (i : Nat) :=
+  readType (g.ty i) → parents f i ≠ [] →
     ∀ value, s[i]! = some value → ∀ base, Supported g s base (parents f i) → Projected base value
+
+def Links (g : Env) (f : Frame) (s : Slots) := ∀ i, Link g f s i
+
+/-- Selecting exactly the descriptors held by the named parents
+    yields a concrete ancestor among their alternatives. -/
+def Sources (g : Env) (s : Slots) (roots : List Nat) (value : Value) :=
+  ∃ j ∈ roots, readType (g.ty j) ∧ s[j]! = some value
+
+theorem Links.ancestor (links : Links g f s) (read : readType (g.ty i)) (parent : parents f i ≠ [])
+    (loan : ∀ j ∈ parents f i, (g.ty j).isLoan) (live : s[i]! = some value) :
+    Projected (Sources g s (parents f i)) value :=
+  links i read parent _ live _ (fun j mem => ⟨loan j mem,fun ty _ held => .inl ⟨j,mem,ty,held⟩⟩)
 
 theorem Links.covered (h : Links g f s) (scope : Supported g s base roots)
     (path : CoveredBy (fun i => (g.ty i).isLoan) f roots i) : Support g s base i := by
@@ -70,10 +83,11 @@ theorem Links.same (links : Links g f s)
   rw [ps] at scope ne
   exact links i kind ne value (slot ▸ live) base (scope.transfer (fun j _ read v input => (kept j read).2.trans input))
 
+theorem read_scope {t : Ty} (ty : readType t) : t.scopedRoots? rs = none := by
+  cases t <;> first | contradiction | rfl
+
 private theorem origin_none {a : Slot} (roots : RootsMatch g a) (ty : readType a.ty) (live : a.live) : a.origins = none := by
-  have scope : a.ty.scopedRoots? g.records = none := by
-    cases h : a.ty <;> rw [h] at ty <;> first | contradiction | rfl
-  simp only [RootsMatch,scope] at roots
+  simp only [RootsMatch,read_scope ty] at roots
   cases eq : a.origins
   · rfl
   · have vacant := (roots (by simp [eq])).2.1

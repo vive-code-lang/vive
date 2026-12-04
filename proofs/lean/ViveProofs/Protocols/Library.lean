@@ -87,6 +87,12 @@ abbrev PreservingGroup (p : Checked) (q : CheckedProc) :=
 def preservingGroup := capture (kind := PreservingGroup) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Preserving.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
+abbrev Borrowed (k : Vive.Core.Reference.Library.BorrowedCallback.Kind) (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.BorrowedCallback.Plan k (Vive.Compiler.Inspect.declarations p) p q
+
+def borrowed (k : Vive.Core.Reference.Library.BorrowedCallback.Kind) := capture (kind := Borrowed k) fun p q =>
+  (Vive.Core.Reference.Library.BorrowedCallback.select? k (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
 abbrev LineCancel (p : Checked) (q : CheckedProc) :=
   Vive.Core.Reference.Library.VisitLines.Cancel.Plan (Vive.Compiler.Inspect.declarations p) p q
 

@@ -34,20 +34,25 @@ theorem unexpanded (run : resolveForwards xs s headers = .ok ys) (at_ : Physical
   rw [forward step bare]
   exact ⟨w,mem,loc⟩
 
-theorem authored_row (checked : Admits units ext pub m) (mem : f ∈ m.functions) (id_ : Inference.Persistence.Original f.decl.name.text) :
-    ∃ path, Physical.Present units path f.decl := by
+theorem authored_function (checked : Admits units ext pub m) (mem : f ∈ m.functions) (id_ : Inference.Persistence.Original f.decl.name.text) :
+    ∃ path fn, Physical.Present units path f.decl ∧ f.decl.value = .function fn := by
   obtain ⟨_,_,_,pass,effects,_,view⟩ := checked
   obtain ⟨g,seen,equal⟩ := ((admitted_bodies effects).trans view.bodies).symm.member mem
   obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp seen
   have form := (body_fields equal).1
   rw [←form] at id_ ⊢
   obtain ⟨w,at_,_,from_⟩ := Inference.Templates.checkPrepared_original pass hit id_
-  obtain ⟨⟨p,u⟩,here,_,item,_,_,_,rfl⟩ := (Generation.work_iff ..).mp (Array.mem_of_getElem? at_)
+  obtain ⟨⟨p,u⟩,here,_,item,fn,decl,_,rfl⟩ := (Generation.work_iff ..).mp (Array.mem_of_getElem? at_)
   rw [from_]
-  exact ⟨p,u,here,item⟩
+  exact ⟨p,fn,⟨u,here,item⟩,decl⟩
+
+theorem authored_row (checked : Admits units ext pub m) (mem : f ∈ m.functions) (id_ : Inference.Persistence.Original f.decl.name.text) :
+    ∃ path, Physical.Present units path f.decl := by
+  obtain ⟨path,_,src,_⟩ := authored_function checked mem id_
+  exact ⟨path,src⟩
 
 theorem original_key (sym : Claims.Symbol m file name k) : Inference.Persistence.Original k := by
-  rcases sym with rfl|rfl <;> exact original_of_name (Preparation.member_dollar_free _ _ _)
+  rcases sym with rfl|rfl <;> exact original_of_name (Preparation.physical_dollar_free _)
 
 def Protected (m : CheckedModule) (k : String) := ∀ row ∈ m.functions, row.decl.name.text = k → ¬ Bare row.decl
 

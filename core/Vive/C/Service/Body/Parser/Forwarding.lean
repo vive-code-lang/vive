@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Parser.Templates
+import Vive.C.Service.Body.Parser.Bytes
 import Vive.C.Scalar.Worker
 
 /-!
@@ -34,14 +34,37 @@ def signature : Parse Head
     guard (ret_ == "int" || ret_ == "bool")
     let (reserved,ts) := optionalText "uint64_t first," ts
     let (bank,ts) ← banked ts
-    let (_,params,ts) ← (Mapped.Body.Parser.declarations {}).signature (.name "bool" :: .name name :: .symbol "(" :: ts)
+    let (_,params,ts) ← Scalar.Parser.functionHeadWith (Types.variable true) (.name name :: .symbol "(" :: ts)
+    let params := params.zipIdx.map fun (v,i) => {v with slot := i}
     return (⟨name,params,ret_ == "int",bank,reserved⟩,ts)
   | _ => none
 
 def header : Parse Head := fun ts => (linkage ts).bind signature
 
+private def localVariable : Parse (Variable × Option (Array UInt8)) := fun ts => do
+  let (v,ts) ← Types.variable false ts
+  let slot ← if v.name.startsWith "place" then (v.name.drop 5).toNat? else Mapped.Body.Parser.localSlot v.name
+  let v := {v with slot}
+  if let .symbol ";" :: rest := ts then return ((v,none),rest)
+  guard (v.ty == .text)
+  let (data,rest) ← byteInitializer ts
+  return ((v,some data),rest)
+
+def locals : Nat → Tokens → Vars × List (Nat × Array UInt8) × Tokens
+  | 0,ts => ([],[],ts)
+  | fuel+1,ts =>
+    match localVariable ts with
+    | none => ([],[],ts)
+    | some ((v,init),tail) =>
+      let (vs,literals,rest) := locals fuel tail
+      let data := init.elim literals fun xs => (v.slot,xs)::literals
+      (v::vs,data,rest)
+
 def decls : Declarations Variable :=
   { Mapped.Body.Parser.declarations {} with
+    locals := fun ts =>
+      let (vs,_,rest) := locals ts.length ts
+      (vs,rest)
     signature := fun ts => do
       let (h,tail) ← signature ts
       return (h.name,h.params,tail) }

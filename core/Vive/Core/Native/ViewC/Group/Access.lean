@@ -14,21 +14,23 @@ open Optimizer
 structure Extents (p : Checked) (name : String) where
   inputs : InputPlan
   held : InputPlan.retention p inputs
+  preserves : RetainsInputs p inputs
   incoming : Elision.Incoming p inputs
   root : incoming.root = name
 
 def extents (p : Checked) (name : String) : Extents p name :=
   let inputs := InputPlan.analyze p
-  if held : InputPlan.retention p inputs then
+  if held : InputPlan.retention p inputs ∧ RetainsInputs p inputs then
     let known := Loops.Inputs.build p name (some inputs)
-    ⟨inputs,held,Elision.incoming p name inputs known.extents,rfl⟩
-  else ⟨{},by simp [InputPlan.retention],Elision.incoming p name {} {},rfl⟩
+    ⟨inputs,held.1,held.2,Elision.incoming p name inputs known.extents,rfl⟩
+  else ⟨{},by simp [InputPlan.retention],by simp [RetainsInputs],Elision.incoming p name {} {},rfl⟩
 
 structure AccessPlan (p : Checked) (root : String) (q : CheckedProc) where
   words : Incoming p root q
   stored : Thunk (StoredWord.Plan q)
   context : Thunk (Extents p root)
   localSites : Thunk (Elision.Sites q (Elision.Frames.prepare (CallFrame.bodies p) context.get.inputs q))
+  groups : Thunk (List (FixedGroups.Preflight.Field q))
   ranges : Thunk (Range.Plan q)
   gaps : Thunk (GapPlan.Plan q)
 
@@ -39,6 +41,7 @@ def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q
       let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
       let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
       Elision.selectSites q frames {} {} sites.toArray
+    groups := Thunk.mk fun _ => FixedGroups.Preflight.analyze q
     ranges := Thunk.mk fun _ => Range.select q
     gaps := Thunk.mk fun _ => GapPlan.planAccesses q }
 
@@ -53,7 +56,10 @@ def position (op : Op) :=
   (Access.ofOp op).any fun addr =>
     a.window pc addr.owner addr.index addr.width ||
     (Elision.sameAddress q pc op && a.localSites.get.pcs.contains pc) ||
-    a.gaps.get.proves (.indexed pc addr.owner addr.index addr.width)
+    a.gaps.get.proves (.indexed pc addr.owner addr.index addr.width) ||
+    match addr.index with
+    | .lit _ => false
+    | .reg i => a.groups.get.any (·.admits pc addr.owner i addr.width)
 
 def positionAt (op : Op) (gates : List (Nat × Nat)) :=
   a.position pc op || (Access.ofOp op).any fun addr =>

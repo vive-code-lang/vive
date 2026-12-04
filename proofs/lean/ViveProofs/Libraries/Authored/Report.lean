@@ -20,12 +20,14 @@ def selected (s : Selected q) :=
   let p := s.proc.decl
   object [("name",encode p.name),("source",encode p.sourceName),("location",encode p.location),
           ("inputs",encode (p.args.map fun x => (x.name,x.ty.spelling))),("workers",encode s.graph.procs.length)]
+def costFields : Option Reference.Library.Adapter.Cost → List (String × Value)
+  | some c => [("guarantee",.string "counted"),("fixed",encode c.fixed),("rate",encode c.rate)]
+  | none => [("guarantee",.string "postcondition")]
 def verdict : Assessment q → Value
   | .unavailable why => object [("status",.string "selectionError"),("error",encode why)]
   | .open_ s => object [("status",.string "open"),("selected",selected s)]
   | .mismatch s r => object [("status",.string "mismatch"),("selected",selected s),("contract",describe r.meaning)]
-  | .proved r c => object [("status",.string "proved"),("selected",selected c.selected),("contract",describe r.meaning),
-      ("fixed",encode c.proof.cost.fixed),("rate",encode c.proof.cost.rate)]
+  | .proved r c => object ([("status",.string "proved"),("selected",selected c.selected),("contract",describe r.meaning)] ++ costFields c.cost?)
 def positive (v : Value) : Prop := match v with
   | .object f => f.lookup "status" = some (Vive.JsonOutput.Value.string "proved")
   | _ => False
@@ -59,7 +61,7 @@ def reportRow (a : Answer lib) :=
   let d := a.1.authored.val
   object [("procedure",encode d.proc.sourceName),("location",encode d.proc.location),
     ("kind",encode (entryKind d.proc)),("signature",encode d.signature),("typeArguments",encode a.1.types),
-    ("functional",verdict (assess registry a)),("specialization",Closed.report a.2)]
+    ("functional",verdict (assess lib.rules a)),("specialization",Closed.report a.2)]
 def reportModule (lib : Inventory files) :=
   object [("path",encode lib.root),("declarations",encode lib.exports.length),("rows",encode ((scan lib).map reportRow))]
 

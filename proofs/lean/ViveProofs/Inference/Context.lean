@@ -9,9 +9,9 @@ namespace ViveProofs.Inference
 
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-theorem Defines.enter {r : Reading α β} (h : Defines r z ctx spec result)
-    (step : Change q z []) (preserved : ∀ σ, Model q.store σ → Model z.store σ) :
-    Defines r q ctx spec result := by
+theorem Defines.enter {r : Reading α β} (h : Defines r z ctx spec result phase)
+    (step : Change q z [] phase) (preserved : ∀ σ, Model q.store σ → Model z.store σ) :
+    Defines r q ctx spec result phase := by
   cases result with
   | error => exact fun σ t ds m => h σ t ds (preserved σ m)
   | ok x u =>

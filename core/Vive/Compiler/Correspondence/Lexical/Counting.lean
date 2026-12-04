@@ -39,7 +39,7 @@ def advanced (n : String) (out : Edges) : Reify (advance n) out.resolve :=
         simp only [move,optional,Packet.atom_some,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval,Scope.eval,Scope.assign_map]; rfl⟩
 
 def latch (w : Worker) (known : Knowledge w.proc) (name : String) (layout : Layout) (route : Edges) (pc : Option Nat) :
-    Core.Result {at_ : Destination // Implements w at_.accept (Computation.action (advance name)) route.resolve} := do
+    Core.Result {at_ : Destination // Implements w at_.accept (.compute (advance name)) route.resolve} := do
   match pc with
   | some pc =>
     let pos := Position.mk pc layout
@@ -48,7 +48,7 @@ def latch (w : Worker) (known : Knowledge w.proc) (name : String) (layout : Layo
   | none =>
     return ⟨{},by
       intro _ _ _ _ _ _ _ _
-      apply Follows.tracks
+      apply Follows.relates
       rintro _ _ _ ⟨⟨_,_,_,bad,_⟩,_⟩
       cases bad⟩
 
@@ -60,14 +60,14 @@ theorem leaves (tail : Destination) (s : Scope) : (stop tail).accept s = tail.ac
 
 end Count
 
-theorem Implements.count {n : String} {bound : Scalar} {pre : Scope → Endpoint} {out : Edges}
-    (init : Implements w pre (Computation.action (Count.setup n bound)) {out with next := head}.resolve)
-    (test : Implements w head.accept (Computation.action (choice Count.condition))
+theorem Implements.count {r : Script first} {s : Script second} {n : String} {bound : Scalar} {pre : Scope → Endpoint} {out : Edges}
+    (init : Implements w pre (.compute (Count.setup n bound)) {out with next := head}.resolve)
+    (test : Implements w head.accept (.compute (choice Count.condition))
       (Edges.choose ⟨head,Count.stop t,head⟩ body (Count.stop t)) 1)
     (work : Implements w body.accept r (Edges.mk latch (Count.stop t) latch).resolve)
-    (move : Implements w latch.accept (Computation.action (Count.advance n)) (Edges.mk head (Count.stop t) head).resolve)
+    (move : Implements w latch.accept (.compute (Count.advance n)) (Edges.mk head (Count.stop t) head).resolve)
     (rest : Implements w t.accept s out.resolve) :
-    Implements w pre (Count.run n bound r s) out.resolve := by
+    Implements w pre (syntaxPlan.count n bound r s) out.resolve := by
   have finish : Implements w (Edges.mk latch (Count.stop t) latch).resolve (.pure Count.finish)
       (Edges.mk latch (Count.stop t) head).resolve := by
     apply Implements.pure
