@@ -83,7 +83,29 @@ def rotate (op : Rotate.Operation) : Entry :=
     (fun _ _ _ _ _ => ⟨rfl,rfl,rfl⟩)
     (retaining ⟨rfl,rfl⟩ (fun r => ⟨op.result r,(op.properties r).1⟩) (fun _ => rfl))
 
-def entries := [Create.entry,reserve .reserve,reserve .exact,pop .front,pop .back,remove,rotate .left,rotate .right] ++
+def clear : Entry :=
+  let op := Resize.Operation.clear
+  let l := scalar 1
+  mutation receiver .zero false (spec := l.spec op.spec) ViveProofs.Libraries.Authored.Catalog.Deque.clear.read?
+    (fun _ _ _ _ _ => ⟨rfl,rfl,rfl⟩)
+    (retaining ⟨rfl,rfl⟩ (fun r => ⟨(op.result r).deq,(op.properties r).1⟩) (fun _ => rfl))
+
+def resize (k : Resize.Kind) : Entry :=
+  mutation receiver (if k = .cut then .one else .two) false (spec := k.raw) (fun g q => Resize.raw? g q k)
+    (by intro _ _ _ _ _; cases k <;> exact ⟨rfl,rfl,rfl⟩)
+    (by
+      intro r
+      cases k
+      · exact ⟨⟨_,(Resize.Operation.truncate.properties r).1⟩,rfl⟩
+      · exact ⟨⟨_,(Resize.Operation.resize.properties r).1⟩,rfl⟩)
+
+def contiguous : Entry :=
+  let l := scalar 1
+  mutation receiver .zero false (spec := l.spec Contiguous.spec) ViveProofs.Libraries.Authored.Catalog.Deque.contiguous.read?
+    (fun _ _ _ _ _ => ⟨rfl,rfl,rfl⟩)
+    (retaining ⟨rfl,rfl⟩ (fun r => ⟨_,(Contiguous.contiguous r.valid).1⟩) (fun _ => rfl))
+
+def entries := [Create.entry,clear,resize .cut,resize .resize,contiguous,reserve .reserve,reserve .exact,pop .front,pop .back,remove,rotate .left,rotate .right] ++
   Insert.Operation.all.map push ++ Swap.Operation.all.map swap
 
 end Rings

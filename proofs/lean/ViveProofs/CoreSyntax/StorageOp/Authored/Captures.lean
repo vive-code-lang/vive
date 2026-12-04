@@ -37,28 +37,41 @@ theorem concurrent (start : Locals p) (h : appendParallel resolve p ln args = .o
 
 private abbrev CallState := MProd (Array String) (MProd Proc (Array (String × String)))
 
+private theorem stage (start : Locals p) (h : Syntax.stageResults p line name args edge emit = .ok q) : Locals q := by
+  unfold Syntax.stageResults at h
+  simp only [pure_bind] at h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨state,loop,h⟩ := Result.bind_ok h
+  have first : Locals state.2.1 := by
+    apply forIn_keeps (inv := fun s : CallState => Locals s.2.1) _ _ loop
+    · exact start
+    · intro x s prev tr ok
+      split at ok
+      · split at ok
+        · contradiction
+        · cases ok
+          apply SlotNames.push prev
+          exact generated "result" (by unfold Bare; decide) ⟨_,rfl⟩
+      · cases ok; exact prev
+  split at h
+  · obtain ⟨_,_,h⟩ := Result.bind_ok h
+    cases h; exact first
+  · obtain ⟨_,_,h⟩ := Result.bind_ok h
+    obtain ⟨_,_,h⟩ := Result.bind_ok h
+    split at h <;> cases h <;> exact first
+
 theorem staging (start : Locals p) (h : Syntax.appendCall p line name args = .ok q) : Locals q := by
   unfold Syntax.appendCall at h
   simp only [pure_bind] at h
   split at h <;> split at h
-  all_goals try {cases h; exact start}
-  all_goals
-    obtain ⟨raw,_,h⟩ := Result.bind_ok h
-    obtain ⟨state,loop,h⟩ := Result.bind_ok h
-    have first : Locals state.2.1 := by
-      apply forIn_keeps (inv := fun s : CallState => Locals s.2.1) _ _ loop
-      · exact start
-      · intro x s prev tr ok
-        split at ok
-        · split at ok
-          · contradiction
-          · cases ok
-            apply SlotNames.push prev
-            exact generated "result" (by unfold Bare; decide) ⟨_,rfl⟩
-        · cases ok; exact prev
-    split at h
-    · cases h; exact first
-    · obtain ⟨_,_,h⟩ := Result.bind_ok h
-      split at h <;> cases h <;> exact first
+  all_goals first | exact stage start h | cases h; exact start
+
+theorem supplied (start : Locals p) (h : Syntax.appendSupplied p line c = .ok q) : Locals q := by
+  unfold Syntax.appendSupplied at h
+  dsimp only at h
+  split at h
+  · exact stage start h
+  · obtain ⟨_,_,h⟩ := Result.bind_ok h
+    cases h; exact start
 
 end ViveProofs.CoreSyntax.StorageOp.Authored

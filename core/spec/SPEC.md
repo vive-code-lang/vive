@@ -1090,7 +1090,13 @@ storage-proc = storage-proc-header, storage-body, "end", NL ;
 storage-body = { storage-directive }, { storage-line } | storage-embedded ;
 storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
 storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
-storage-instruction = instruction | storage-call | storage-value, [ edges ] ;
+storage-instruction = instruction | storage-call | ( storage-value | storage-request ), [ edges ] ;
+storage-request = "copy", place, storage-bank-operand, place, storage-bank-operand, storage-bank-operand
+                | "save", place, storage-bank-operand
+                | "restore", place, place
+                | "views", place, view-program
+                | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place ;
+storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
