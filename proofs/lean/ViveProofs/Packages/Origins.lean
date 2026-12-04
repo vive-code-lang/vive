@@ -46,7 +46,8 @@ theorem declared_provider (cert : Selection.Validation (Selection.packages units
   obtain ⟨key, original | derived⟩ := cert.origin fromSource
   · obtain ⟨i, raw, original⟩ := original
     have chosen : Selection.instanceOf named n = some i := key ▸ original.selected
-    rw [original.frame] at declared mode effects progress
+    obtain ⟨_,_,layout,_⟩ := original.assembled
+    rw [layout] at declared mode effects progress
     change raw.decl.nativeLeaf = some provider at declared
     change q.decl.foreignMode = raw.decl.foreignMode at mode
     change q.decl.providerEffect = raw.decl.providerEffect at effects

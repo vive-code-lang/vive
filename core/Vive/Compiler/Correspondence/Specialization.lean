@@ -59,7 +59,8 @@ theorem entry :
     simpa using check
   have lhs : a.decl.nativeLeaf = none := pair.header.2.1.trans local_
   have actual : raw.decl.nativeLeaf = none := by
-    rw [o.frame] at lhs
+    obtain ⟨_,_,layout,_⟩ := o.assembled
+    rw [layout] at lhs
     exact lhs
   have read : src.read root = some raw := o.read
   have body : src.definition root = some raw := by
@@ -273,7 +274,8 @@ theorem opaqueBinding (cert : Validation (packages units) linked graph named roo
   have leaf := pair.header.2.1
   have mode := pair.header.2.2.1.1
   have effect := pair.header.2.2.1.2.1.1
-  rw [o.frame,←body] at leaf mode effect
+  obtain ⟨_,_,layout,_⟩ := o.assembled
+  rw [layout,←body] at leaf mode effect
   exact ⟨u,owner,m,member,b,name,empty,hit,leaf.symm,mode.symm,effect.symm⟩
 
 /-- Starting at an admitted key operation, follow the concrete prelude to

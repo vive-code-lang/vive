@@ -101,13 +101,19 @@ private theorem scan {f : α → σ → Id (ForInStep σ)} (P : σ → Prop)
     rw [List.forIn_cons,eq] at done
     exact ih done next (fun y hy => keeps y (List.mem_cons_of_mem _ hy))
 
-private def Both (s : MProd (Array Instr) (Array Instr)) := Instructions s.1 ∧ Instructions s.2
+private def Placed (xs : Array (Nat × Instr)) := Instructions (xs.map Prod.snd)
+
+private theorem Placed.push (h : Placed xs) (ok : Resolved i) : Placed (xs.push (pc,i)) := by
+  unfold Placed at *
+  simpa using Instructions.push h ok
+
+private def Both (s : MProd (Array (Nat × Instr)) (Array (Nat × Instr))) := Placed s.1 ∧ Placed s.2
 
 theorem assemble_resolved (all_ : ∀ a ∈ steps.toList, Action.Resolved a) : Instructions (assemble steps) := by
-  simp only [assemble, ← Array.forIn_toList, pure_bind]
+  simp only [assemble, layout, ← Array.forIn_toList, pure_bind]
   generalize run : forIn (m := Id) steps.toList _ _ = batch
   have valid : Both batch := by
-    apply scan Both run (by simp [Both, Instructions])
+    apply scan Both run (by simp [Both, Placed, Instructions])
     intro a member s prev
     have ready := all_ a member
     obtain ⟨pre,last⟩ := a
@@ -115,16 +121,16 @@ theorem assemble_resolved (all_ : ∀ a ∈ steps.toList, Action.Resolved a) : I
     | nil => exact ⟨_,rfl,prev.1.push ready.2,prev.2⟩
     | cons op later =>
       have first := List.forall_mem_cons.mp ready.1
-      refine ⟨_,rfl,prev.1.push first.1,Instructions.push ?_ ready.2⟩
-      apply scan Instructions rfl prev.2
+      refine ⟨_,rfl,prev.1.push first.1,Placed.push ?_ ready.2⟩
+      apply scan Placed rfl prev.2
       exact fun x mem b prior => ⟨_,rfl,prior.push (first.2 x mem)⟩
   obtain ⟨entries,extras⟩ := batch
-  change Instructions (entries ++ extras)
-  simp only [Instructions, Array.toList_append, List.forall_mem_append]
+  change Instructions ((entries ++ extras).map Prod.snd)
+  simp only [Array.map_append, Instructions, Array.toList_append, List.forall_mem_append]
   exact valid
 
 theorem Original.instructions (original : Original c i raw q) : Instructions q.code := by
-  obtain ⟨steps, made, code⟩ := original.assembled
+  obtain ⟨steps, made, _, code⟩ := original.assembled
   rw [code]
   exact assemble_resolved (indexed made (fun _ _ _ run => materialized run))
 

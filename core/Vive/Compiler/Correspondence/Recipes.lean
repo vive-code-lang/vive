@@ -125,21 +125,24 @@ instance : Decidable (Sequence code pc last ops) := checkSequence code pc last o
 theorem Sequence.cons (s : Sequence code pc last (op::ops)) :
     ∃ dst, code[pc]? = some (.step op dst dst) ∧ Sequence code dst last ops := ⟨_,s⟩
 
-/-- Keep every original PC. The additional steps need no correspondence
-    with the linker's numbering and contain no unreachable padding. -/
-def assemble (steps : Array Action) : Array Instr := Id.run do
+/-- Keep the original entry PCs. A prelude's continuation and the final
+    key call inherit the same source PC as the first assignment. -/
+def layout (steps : Array Action) : Array (Nat × Instr) := Id.run do
   let mut entries := #[]
   let mut extras := #[]
   for x in steps do
+    let pc := entries.size
     match x.pre with
-    | [] => entries := entries.push x.last
+    | [] => entries := entries.push (pc,x.last)
     | op::tail =>
       let at_ := steps.size + extras.size
-      entries := entries.push (.step op at_ at_)
+      entries := entries.push (pc,.step op at_ at_)
       for act in tail do
         let after := steps.size + extras.size + 1
-        extras := extras.push (.step act after after)
-      extras := extras.push x.last
+        extras := extras.push (pc,.step act after after)
+      extras := extras.push (pc,x.last)
   return entries ++ extras
+
+def assemble (steps : Array Action) : Array Instr := (layout steps).map Prod.snd
 
 end Vive.Compiler.Correspondence.Selection

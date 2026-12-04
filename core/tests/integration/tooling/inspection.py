@@ -197,6 +197,10 @@ fn enclosing() -> n
     assert game["sourceContract"]["status"] == "proved", game["sourceContract"]
     assert game["providerABI"]["status"] == "conditional", game["providerABI"]
 
+    # The interpreted hash calls follow their key setup in newly allocated PCs.
+    collection, = query("coverage", "examples/owned-collections.vive", "main")["exports"]
+    service = collection["proofs"]["serviceExecution"]
+    assert service["status"] == "proved" and service["serviceInput"] == "interpreted", service
     library = {row["procedure"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
     front = library["deque_front"]
     assert front["proofs"]["referenceFrame"]["status"] == "proved"

@@ -74,11 +74,12 @@ def Context.callback (c : Context) (i : ProcInstance) (d : Proc) : Option (Optio
     (target c.source c.linked c.named (.ofCall n ts (d.params.zip i.types))).map fun s => (s,[])
 
 def Context.frame (c : Context) (i : ProcInstance) (n : String) (raw : Package.Body)
-    (cb : Option (String × List Ty)) : Proc :=
+    (cb : Option (String × List Ty)) (rows : Array (Nat × Instr)) : Proc :=
   let d := decl raw.decl i n
   let temps := (List.range (raw.code.filter snapshot).size).map fun j =>
     ({name := s!"(key snapshot {j})",ty := .word} : Slot)
-  {d with locals := d.locals.map (relocate c.pool) ++ temps, callback := cb}
+  let body := rows.map fun (pc,_) => d.body[pc]?.getD {location := d.location, content := .text []}
+  {d with locals := d.locals.map (relocate c.pool) ++ temps, callback := cb, body}
 
 def Context.expansion (c : Context) := action c.keys c.source c.linked c.named
 
@@ -126,9 +127,14 @@ structure Original (c : Context) (i : ProcInstance) (raw : Package.Body) (q : Ch
   read : c.source.read i.name = some raw
   authored : c.keys.library.findProc? q.decl.name = none
   callback : c.callback i raw.decl = some q.decl.callback
-  frame : q.decl = c.frame i q.decl.name raw q.decl.callback
   faithful : Faithful c i raw q
-  assembled : ∃ acts, c.actions i raw = .ok acts ∧ q.code = assemble acts
+  assembled : ∃ acts, c.actions i raw = .ok acts ∧
+    q.decl = c.frame i q.decl.name raw q.decl.callback (layout acts) ∧ q.code = assemble acts
+
+theorem Original.body_size (o : Original c i raw q) : q.decl.body.size = q.code.size := by
+  obtain ⟨acts,_,frame,code⟩ := o.assembled
+  rw [frame,code]
+  simp [Context.frame,assemble]
 
 def Origin (c : Context) (q : CheckedProc) :=
   (∃ i raw, Original c i raw q) ∨
@@ -146,10 +152,11 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
         match built : c.actions i raw with
         | .error e => .error e
         | .ok acts =>
-          let q := physical (c.frame i name raw cb) (assemble acts)
+          let rows := layout acts
+          let q := physical (c.frame i name raw cb rows) (rows.map Prod.snd)
             (.explicit raw.unwind) (raw.occupied.map Occupancy.narrow)
           if valid : Faithful c i raw q then
-            return ⟨q,.inl ⟨i,raw,selected,found,recipe,callback,rfl,valid,acts,built,physical_code⟩⟩
+            return ⟨q,.inl ⟨i,raw,selected,found,recipe,callback,valid,acts,built,rfl,physical_code⟩⟩
           else throw s!"{i.name}: invalid selected instance, literal, or typed instruction"
   | none,some q =>
     have equal : q.decl.name = name := by

@@ -84,7 +84,8 @@ theorem width : loc.selected.decl.slots.length =
     simp only [Proc.slots,List.length_append]
     simp only [Array.size_map,List.size_toArray] at locals
     rw [frame_.1,locals]
-  rw [same,loc.original.frame]
+  obtain ⟨_,_,layout,_⟩ := loc.original.assembled
+  rw [same,layout]
   simp [Selection.Context.frame,Selection.decl,Proc.slots,Nat.add_assoc]
 
 private theorem after (xs : List α) (keep : α → Bool) (i : Nat) (hit : xs[i]? = some x) (yes : keep x) :

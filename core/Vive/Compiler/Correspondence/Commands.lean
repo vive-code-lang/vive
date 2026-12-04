@@ -439,14 +439,15 @@ def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Re
   let (d,code) := Check.LoanLiveness.elaborate s.scope.publics without d code
   let raw := {s.raw with decl := d,code}
   let inst := ProcInstance.mk d.name []
-  let d := c.frame inst d.name raw none
+  let ops ← code.zipIdx.mapM fun (ins,pc) =>
+    Selection.materialize code pc (c.expansion inst raw pc ins)
+  let rows := Selection.layout ops
+  let d := c.frame inst d.name raw none rows
   -- Use the lexical identity from the original instance in diagnostics
   -- from the reconstructed body. Its executable symbol stays specialized.
   let original := (Selection.instanceOf c.named d.name).bind fun i => c.source.definition i.name
   let d := {d with sourceName := (original.map (·.decl.sourceName)).getD d.sourceName}
   unless d.locals.all (fun slot => decide (Selection.Stored c.pool slot)) do throw "missing source byte literal"
-  let ops ← code.zipIdx.mapM fun (ins,pc) =>
-    Selection.materialize code pc (c.expansion inst raw pc ins)
-  return CheckedProc.ofCode d (Selection.assemble ops) (calls := SSA.signatures (graph.procs.map (·.decl)))
+  return CheckedProc.ofCode d (rows.map Prod.snd) (calls := SSA.signatures (graph.procs.map (·.decl)))
 
 end Vive.Compiler.Correspondence.Frame
