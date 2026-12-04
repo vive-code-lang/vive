@@ -12,12 +12,22 @@ import ViveProofs.Expressions.Results
 import ViveProofs.Expressions.Execution
 import ViveProofs.Expressions.Classification
 import ViveProofs.Expressions.History
+import ViveProofs.Expressions.Behavior
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Behavior.Values.guarantee` and `Behavior.Owned.guarantee`
+      equate every observable behavior of an admitted source invocation
+      with that of its deployed worker. Finite observations carry their
+      complete native receipt history and world, including on refusal,
+      fault, blockage and a request before its reply. Infinite runs
+      carry their complete ordered receipts. There is always a common
+      maximal behavior, unique when the provider is single-valued.
+      The resource theorem checks that no suspended caller holds
+      resources to release on a fault.
     * `Expressions.Execution.selected_iff` compares individual
       lexical transitions with the results of the selected worker.
       `Lexical.SmallStep.Tick` enters a callee, unfolds a loop or

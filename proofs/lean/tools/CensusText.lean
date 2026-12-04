@@ -2,6 +2,7 @@
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.History
+import ViveProofs.Expressions.Behavior
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Ownership.Termination
@@ -125,7 +126,12 @@ private def packet (effort : Nat) {meaning : α → Lexical.Borrowed.Program}
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
   let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
   let history := if declared then "History.hosted_iff" else "History.compiled_iff"
-  let all := [("requestTheorem",encode "ViveProofs.Expressions.Requests.issued_iff"),("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol)),("historyTheorem",encode ("ViveProofs.Expressions." ++ history))]
+  let behavior := if declared then "Behavior.Values.hosted" else "Behavior.Values.guarantee"
+  let all := [
+    ("behaviorTheorem",encode ("ViveProofs.Expressions." ++ behavior)),
+    ("requestTheorem",encode "ViveProofs.Expressions.Requests.issued_iff"),
+    ("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol)),
+    ("historyTheorem",encode ("ViveProofs.Expressions." ++ history))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
     shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions}),termination effort w finite declared⟩
 
@@ -158,7 +164,9 @@ private def observations (c : Resources.Certificate text built name key) : Claim
   let attrs := match c.protocol with
     | .error e => [("protocolUnsupported",encode e),("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.compiled_iff")]
     | .ok _ =>
-      let exact_ := if c.inert then [("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
+      let exact_ := if c.inert then [
+        ("behaviorTheorem",encode "ViveProofs.Expressions.Behavior.Owned.guarantee"),
+        ("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
       [("protocolTheorem",encode "ViveProofs.Expressions.Resources.Protocol.compiled_iff"),
        ("requestTheorem",encode "ViveProofs.Expressions.Resources.Requests.issued_iff"),
        ("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.history_iff"),
