@@ -3,7 +3,7 @@ import Vive.Compiler.Service.Worker.Guarantees
 import Vive.Compiler.Service.Worker.Targets.Creation
 import Vive.Compiler.Service.Worker.Targets.Transactions
 import Vive.Compiler.Service.Worker.Targets.Channels
-import Vive.Compiler.Service.Worker.Targets.Threads
+import Vive.Compiler.Service.Worker.Targets.Joins
 import Vive.Compiler.ProofReport
 
 /-! Report the common guarantee of the label and effect executions
@@ -102,9 +102,15 @@ private def allProfiles (proof : Family c) :=
       (["Vive.Compiler.Service.Worker.Targets.Family.threads","Vive.Compiler.Service.Worker.Threads.Certificate.owned",
         "Vive.Compiler.Service.Worker.Threads.Certificate.completed","Vive.C.Service.Body.Scheduling.Threads.Recorded.matched",
         "Vive.C.Service.Body.Scheduling.Threads.unique_join","Vive.C.Service.Body.Scheduling.Threads.History.borrowed",
-        "Vive.C.Service.Body.Scheduling.Threads.Follows.retired","Vive.C.Service.Body.Scheduling.Threads.Recorded.acyclic"],
+        "Vive.C.Service.Body.Scheduling.Threads.Follows.retired","Vive.C.Service.Body.Scheduling.Threads.Recorded.acyclic",
+        "Vive.Compiler.Service.Worker.Targets.Family.joinOrigin","Vive.C.Service.Body.Scheduling.Threads.Follows.trampoline",
+        "Vive.Compiler.Service.Worker.Threads.Certificate.delivered","Vive.Compiler.Service.Worker.Threads.Certificate.joined",
+        "Vive.Compiler.Service.Worker.Threads.Certificate.aborts","Vive.Compiler.Service.Worker.Targets.Family.abortOrigin",
+        "Vive.C.Service.Body.Scheduling.Threads.Join.Requests.finite"],
        ["At every live effect prefix a created pthread has one owner. Its parent stack, captured arguments and automatic lifetime IDs are retained until retirement or process exit",
         "Each join matches an earlier creation and one invocation of each arm at the same scope and generation. The two return codes select the original caller's continuation after all descendants retire",
+        "Each joined handle is traced to the same preprocessed C declaration, pthread_create with the frame address, cancellation-masked trampoline and pthread_join with its stored handle",
+        "A parent may enter pthread_join while its child runs. Explicit join waits project to the same worker effects and preserve each finite response. A failed join or cancellation mask aborts at a parsed site with a live handle",
         "In every completed worker all created pthreads have been joined exactly once, including executions returning refusal. Ownership is acyclic and each join uses the caller's child"])
     else ([],[])
   let fifo := Family.channelHistory proof

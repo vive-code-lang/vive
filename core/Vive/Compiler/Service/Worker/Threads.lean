@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Scheduling.Threads.Read
-import Vive.C.Service.Body.Scheduling.Threads.Spawning
+import Vive.C.Service.Body.Scheduling.Threads.Source
 import Vive.C.Service.Body.Scheduling.Threads.Owners
 import Vive.C.Service.Body.Scheduling.Threads.Generations
 import Vive.Compiler.Service.Worker.Schedules.Inspect
@@ -21,17 +21,21 @@ open C.Service.Body.Scheduling.Threads (Recorded Follows handles joined Below at
 
 structure Certificate (c : Product p trusted opts) (m : Backend := backend c.unit)
     extends Wrapper.Image c.unit c.workers m.observe where
+  texts : List String
+  sources : C.Service.Body.Parser.Pthreads.verify texts m.defs
   history : Schedules.Inspected m.defs body (C.Service.Body.Scheduling.Threads.monitor m.defs)
 
-def certify (c : Product p trusted opts) (m : Backend := backend c.unit) : Core.Result (Certificate c m) := do
+def certify (c : Product p trusted opts) (m : Backend := backend c.unit)
+    (texts := (C.Service.Body.Parser.select c.unit {observe := m.observe}).definitions) : Core.Result (Certificate c m) := do
   let main ← Wrapper.read c.unit c.workers m.observe
   let some ok := Schedules.inspect m.defs main.body (C.Service.Body.Scheduling.Threads.monitor m.defs) Worker.fuel
     | throw "could not establish the pthread lifecycle and stack frame retention"
-  return ⟨main,ok.down⟩
+  if raw : C.Service.Body.Parser.Pthreads.verify texts m.defs then return ⟨main,texts,raw,ok.down⟩
+  throw "pthread site or trampoline is missing from the emitted C"
 
-def collect (c : Product p trusted opts) (m : Backend) : Option (Certificate c m) := do
+def collect (c : Product p trusted opts) (m : Backend) (texts : List String) : Option (Certificate c m) := do
   guard (m.defs.any fun fn => fn.proc.blocks.any fun b => b.2.last matches .fork _)
-  (certify c m).toOption
+  (certify c m texts).toOption
 
 variable {c : Product p trusted opts} {m : Backend}
 
@@ -69,5 +73,12 @@ theorem Certificate.completed (proof : Certificate c m)
   rcases t with ⟨task,z⟩
   cases task <;> try contradiction
   exact log.returned rfl
+
+theorem Certificate.source (proof : Certificate c m) (log : Recorded m.defs proof.body.input cfg pick k (past ++ e::future) t)
+    (retired : e.action = .retire key l r) (started : key.parallel) :
+    (∃ born ∈ past, born.path = e.path ∧ born.action = .create key) ∧
+      C.Service.Body.Parser.Pthreads.Describes proof.texts key.saved.parent.frame.fn key.saved.parent.frame.next key.saved.site := by
+  obtain ⟨born,mem,at_,issued,s,created,known⟩ := log.join_origin retired started
+  exact ⟨⟨born,mem,at_,issued⟩,C.Service.Body.Parser.Pthreads.verified proof.sources known created.2.2.1⟩
 
 end Vive.Compiler.Service.Worker.Threads

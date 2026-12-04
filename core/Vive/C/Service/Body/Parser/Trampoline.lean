@@ -54,6 +54,13 @@ def start (pair : String) : Parse (Start × String) := fun ts => do
     return ((.reserved offset,target),← consume "," ts)
   return ((if pre then .claim else .direct,symbol),ts)
 
+def entryCode (name frame : String) := "static void *" ++ name ++ "(void *arg) { " ++ frame ++ " *frame = arg; " ++
+  "if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();"
+
+def childCode (t : Trampoline) :=
+  let args := (if t.banked then ["frame->banks"] else []) ++ t.fields.map ("frame->" ++ ·.name)
+  t.start.render "frame->pair" t.worker args ++ ";"
+
 def trampoline : Parse Trampoline := fun ts => do
   let ts ← consume "typedef struct {" ts
   let (banked,ts) := optionalText "struct vive_row *const *banks;" ts
@@ -63,18 +70,16 @@ def trampoline : Parse Trampoline := fun ts => do
   let .name frame :: .symbol ";" :: ts ← consume "bool ok; }" ts | none
   guard (frame.endsWith "_frame")
   let name := frame.dropRight "_frame".length
-  let prefix_ := "static void *" ++ name ++ "(void *arg) { " ++ frame ++ " *frame = arg; " ++
-    "if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();"
-  let ts ← consume prefix_ ts
+  let ts ← consume (entryCode name frame) ts
   let ts ← if channel then consume "vive_channel_local = frame->channel;" ts else some ts
   let ts ← consume "frame->ok =" ts
   let ((entry,target),_) ← start "frame->pair" ts
   guard (pair == (entry != .direct))
-  let args := (if banked then ["frame->banks"] else []) ++ fields.map ("frame->" ++ ·.name)
-  let ts ← consume (entry.render "frame->pair" target args ++ ";") ts
+  let t := Trampoline.mk name target banked fields channel pair entry
+  let ts ← consume (childCode t) ts
   let ts ← if channel then consume "frame->channel = vive_channel_local;" ts else some ts
   let rest ← consume "return NULL; }" ts
-  return (⟨name,target,banked,fields,channel,pair,entry⟩,rest)
+  return (t,rest)
 
 def trampolines : Nat → Parse (List Trampoline)
   | 0,ts => some ([],ts)

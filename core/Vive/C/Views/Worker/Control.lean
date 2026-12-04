@@ -10,10 +10,10 @@ namespace Vive.C.Views.Control
 def name (l : String) : String :=
   if !l.contains '_' then l else
     match l.splitOn "_" with
-    | [head,"@move"] | [head,"@compare"] | [head,"@fallback"] | [head,"entry"] => head
+    | [head,"@seed","motion","init"] | [head,"@move"] | [head,"@compare"] | [head,"@fallback"] | [head,"entry"] => head
     | [head,"motion","init"] => "L" ++ toString (((head.drop 1).toNat?).getD 0 + 1)
     | [head,"motion","advance"] => head
-    | [_,"motion","lap",pc] | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
+    | [_,"motion","first",pc] | [_,"motion","lap",pc] | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
     | [head,"bounded",_] | [head,"lap",_] => head
     | _ => l
 

@@ -226,14 +226,48 @@ private def body (scope : String) (len : Nat) : Nat → Tokens → Option (List 
     return ((label,consumption scope len b)::tail,after_)
   | _,_ => none
 
+/-- The first-lap form initializes the caches before the original
+    head. Use a distinct internal name for this point, since a
+    guarded initialization starts at the instruction after the head. -/
+def destination (scope label : String) :=
+  if label == scope ++ "_motion_init" then scope ++ "_@seed_motion_init" else label
+
+def redirect (scope : String) : Block → Block
+  | .jump l => .jump (destination scope l)
+  | .branch c y n => .branch c (destination scope y) (destination scope n)
+  | .assign p e l => .assign p e (destination scope l)
+  | b => b
+
+private def initialLap (scope : String) : Nat → Tokens → Option (List (String × Block) × Tokens)
+  | fuel+1,ts@(.name l :: .symbol ":" :: rest) => do
+    if l == scope ++ "_motion_init" then return ([],ts)
+    guard (l.startsWith (scope ++ "_motion_first_") && Scalar.Lexer.identifier l)
+    let (b,tail) ← labeled rest
+    let (rows,ts) ← initialLap scope fuel tail
+    return ((l,redirect scope b) :: rows,ts)
+  | _,_ => none
+
+private def prefixRows (scope entry : String) (head : Block) (ts : Tokens) :
+    Option (List (String × Block) × String × Tokens) := do
+  let init := scope ++ "_motion_init"
+  if let .jump dst := head then
+    if dst.startsWith (scope ++ "_motion_first_") then
+      let (first,tail) ← initialLap scope ts.length ts
+      let some (key,b) := first.head? | none
+      guard (key == dst)
+      return ((entry,b) :: first,destination scope init,tail)
+  return ([(entry,head)],init,ts)
+
 def region (label : String) : Tokens → Option (List (String × Block) × Tokens)
   | .symbol "{" :: source => do
-    let (head,.name init :: .symbol ":" :: .symbol ";" :: ts) ← labeled source | none
+    let (head,rest) ← labeled source
     let scope := (label.splitOn "_").headD ""
-    guard (label == scope ++ "_entry" && init == scope ++ "_motion_init")
+    guard (label == scope ++ "_entry")
+    let (first,name,.name init :: .symbol ":" :: .symbol ";" :: ts) ← prefixRows scope label head rest | none
+    guard (init == scope ++ "_motion_init")
     let (batch,rest) ← Views.Motion.initial scope ts
     let (rows,tail) ← body scope batch.count rest.length rest
-    return ((label,head) :: (init,.calculation (.batch batch)) :: rows,tail)
+    return (first ++ (name,.calculation (.batch batch)) :: rows,tail)
   | _ => none
 
 end Motion

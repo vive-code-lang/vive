@@ -67,7 +67,7 @@ private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache
   let m := fromSelection c.unit key
   let labels ← Worker.certify c m
   let (effects,creation) ← Worker.withCreation c m .fine
-  let checked := Pair.mk labels effects creation (Threads.collect c m) (Channel.collect c m) (Transaction.collect c m)
+  let checked := Pair.mk labels effects creation (Threads.collect c m key.definitions) (Channel.collect c m) (Transaction.collect c m)
   return (checked,⟨key,checked⟩::cache)
 
 def check (c : Product p trusted opts) (target : Profile) (cache : Cache c := []) :

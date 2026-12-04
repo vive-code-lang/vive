@@ -686,6 +686,11 @@ run_cmd
 
   -- Either branch increments the same base before the latch.
   let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
+  let first ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "peeled" (profile := some true))
+  let u := first.product.unit
+  let omitted := u.definitions.map (·.replace "goto L2_motion_first_2;" "goto L2_motion_first_3;")
+  if (Native.ViewC.Group.readGroup first.graph "peeled" first.header.wrapper.target {u with definitions := omitted}).isOk then
+    throwError "accepted the peeled loop without its first guarded load"
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
   let u := a.product.unit
   let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
