@@ -871,6 +871,73 @@ criterion reads the site cells produced during constraint generation.
 [Constant conditions](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Conditions.lean) ·
 [Full elaboration](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Program.lean)
 
+### Lexical occurrence types
+
+`Occurrences.Value` and `Arguments` describe the type and selected
+callee at each expression site, the binding type at each local
+reference and the stored-value markers on call arguments. The
+marks compose in source order, including when two occurrences
+share a key. `Occurrences.typed` produces the marks of every
+lexical typing. `Value.agreement` proves they are uniquely
+determined by the procedure contracts, the result type and the
+ordered operand types. Control statements extend the same
+occurrence relation through `Command` and `Script`.
+
+`Occurrences.expression_marks` recovers the lexical typing and
+its marks from the actual expression reader in every model.
+`Occurrences.realization` extends each source typing to a model
+of a successful read that records those exact marks and demands.
+Both hold with an optional allocated context for the expected
+type. They cover local names, literals, unary operators,
+arithmetic, comparisons, Boolean logic and calls with recursively
+typed arguments. The application proof accounts for the extra
+local lookup that precedes an argument with an open formal type.
+[Occurrence rules](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Syntax.lean) ·
+[Determination](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Unique.lean) ·
+[Expression correspondence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Correspondence.lean)
+
+### Full source decision for ordinary monomorphic procedures
+
+`Occurrences.Rows.principal_iff` characterizes the signature table
+actually returned by `checkPrepared` using the resolved source alone.
+The source judgment first requires legal headers. Among all ground
+tables extending the written annotations, exactly one table and one
+ordered list of operand demands must type every procedure. The
+private-input and result policies apply to that table, the operand
+types must meet their restrictions, and each procedure's lexical
+annotation must satisfy the constant rules. These conditions suffice
+to construct a successful elaboration with the specified table.
+
+The premise `Finalization.Profile` requires monomorphic units, distinct
+procedure names, ordinary written types and the supported body grammar.
+Call heads must select ordinary procedures with copyable formal slots.
+A write requires a record-free input environment. For the converse,
+scalar types must be eligible for private inference. In the grammar
+with writes, private resource view parameters also need annotations.
+`Rows.program_iff` and `Rows.check_iff` reach the multi-unit and
+single-unit entry points after their type environment is constructed.
+
+`Rows.reports` identifies every possible lexical annotation with a
+model of the actual closure. Its derivation starts with the original
+parameter tokens, including their locations. `Rows.checked` proves
+that each emitted function corresponds in order to its declaration
+and has precisely the types and call targets of the unique possible
+source report. It includes the expression and local binding maps,
+even when multiple lexical operations write the same site. The
+forward theorem also covers unused public numeric schemes alongside
+ordinary bodies. `Rows.restored` derives distinctness from restoration
+and linking and carries the reports through effect and loan checks
+to the returned ordinary frontend. `Rows.permutes` proves that
+permuting the worklist preserves successful full elaboration,
+the signature table and every source report by declaration.
+[Statement correspondence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Statements/Program.lean) ·
+[Source report](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Source.lean) ·
+[Model equivalence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Reports.lean) ·
+[Principal source criterion](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Principal.lean) ·
+[Entry points](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Decision.lean) ·
+[Restored frontend](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Frontend.lean) ·
+[Permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Order.lean)
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1024,6 +1091,19 @@ agree. It recovers the optional grant by decoding the nested field.
 [Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
 [Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
 
+`Edits.Changes.named_query` applies directly to body edits in
+the parsed source. Its `Edit` relation compares module names,
+imports and declarations by position. It reads each name,
+visibility, nominal schema and written callable header, including
+the binding labels and target of a forwarder. Statement lists
+and token locations can differ arbitrarily. `Headings.body`
+establishes the declaration relation for any two statement bodies
+under a common header. After successful provider-free ordinary
+admission on both sides, every original concrete public entry
+returns exactly the same named API with its fingerprint.
+[Statement edits](../../proofs/lean/ViveProofs/Effects/Api/Edits/Changes/Headers.lean) ·
+[Query preservation](../../proofs/lean/ViveProofs/Effects/Api/Edits/Changes/Query.lean)
+
 For provider-free ordinary graphs of any size,
 `Edits.graph_query` derives named API identity from the original
 declarations. The builds share a root name and the ordered value
@@ -1043,6 +1123,25 @@ parsed group has a member that requires a provider.
 [Lexical bindings](../../proofs/lean/ViveProofs/Effects/Link/Directory/Owner.lean) ·
 [Linked type inventory](../../proofs/lean/ViveProofs/Effects/Link/Directory/Inventory.lean) ·
 [Projection groups](../../proofs/lean/ViveProofs/Effects/Api/Edits/Projections.lean)
+
+`Routes.preserved` derives the same identity for the query of
+a forwarded name. Each step on the source route has an immediate
+target and the labels bound in the forwarding declaration. The
+caller sees the target’s result and optional effect names, and
+its parameters are the ordered residual list after removing
+those labels. `Routes.required` derives a finite route with
+a complete signature from successful provider-free admission of
+a public concrete root. `Walk.unique` proves the signature is unique. Every public parameter has an explicit
+type. For a missing result, the registration pass would leave
+that key vacant and the public header check would fail. Two
+accepted graphs with the same root and nominal catalogue can
+therefore vary outside the selected route while preserving the
+full API and fingerprint. `Routes.paired` also allows different
+routes when their resulting signatures agree.
+[Forwarded query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Routes/Compare.lean) ·
+[Source routes](../../proofs/lean/ViveProofs/Effects/Api/Edits/Routes/Walk.lean) ·
+[Bound parameters](../../proofs/lean/ViveProofs/Effects/Api/Edits/Routes/Arguments.lean) ·
+[Public annotations](../../proofs/lean/ViveProofs/Effects/Api/Edits/Explicit.lean)
 
 On the direct linking path, `Edits.source_query` compares the
 original unqualified declarations. `Edits.input_query` compares

@@ -30,6 +30,9 @@ private theorem targets {i : Instruction} {f : String → Id String} (hit : (map
     rw [Body.statement_plain (by decide)]
     rfl
   cases i with
+  | supplied c =>
+    simp [Diagnostics.Captured.opcode,Diagnostics.Captured.command,Instruction.words,Call.Supplied.statement,Call.Supplied.body] at before
+    exact ((Call.Supplied.direct c.mode).different _ (by decide) (by decide) before).elim
   | invoke c => simp [mapInstruction,Instruction.words,Id.run,pure,bind,Id.instMonad] at hit
   | text ws =>
     have eq : (mapInstruction (.text ws) f).run.words = ws := stable (ws := ws) before _

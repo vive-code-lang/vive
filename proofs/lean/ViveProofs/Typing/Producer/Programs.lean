@@ -13,6 +13,11 @@ def Fragment (p : Checked) (plan : CallFrame.Plan := CallFrame.infer p) :=
 
 instance : Decidable (Fragment p plan) := by unfold Fragment; infer_instance
 
+theorem fragment_iff : Fragment p ↔ Static p (CallFrame.infer p) ∧ ∀ q ∈ p.procs, body q → Storage p q :=
+  ⟨fun f => ⟨f.1,fun q m impl => (f.2 q m impl).storage⟩,fun f => ⟨f.1,fun q m impl => (f.2 q m impl).inspected⟩⟩
+
+instance (priority := high) : Decidable (Fragment p) := decidable_of_iff _ fragment_iff.symm
+
 theorem Fragment.inspectable (f : Fragment p plan) (nominal : ViveProofs.Typing.Nominals p.records)
     (mem : q ∈ p.procs) (impl : body q) : Inspectable p q plan :=
   ⟨f.2 q mem impl,.inr (.inr ⟨(f.1.2.2.2 q mem).1,nominal.fields⟩),f.1.positionPermissions mem⟩

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Read
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Binding
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Forms
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Branch
 
@@ -17,7 +17,7 @@ open Header (Split splitClause_iff)
 namespace Parallel
 open Forms (Linked Inputs)
 
-private theorem Resolved.target (linked : Linked g) (ok : Resolved resolve params ln ("call"::name::xs) row) :
+private theorem Resolved.target (linked : Linked g) (ok : Resolved resolve params ln (.invoke ⟨name,binding,edge⟩) row) :
     Written g Forms.target [name] := by
   obtain ⟨_,⟨_,_,target,_⟩,_⟩ := ok
   exact linked.target target
@@ -25,7 +25,7 @@ private theorem Resolved.target (linked : Linked g) (ok : Resolved resolve param
 theorem Produced.targets (linked : Linked g) (ok : Produced resolve ln (plan p ln w) out) :
     Written g Forms.target [w.left.name] ∧ Written g Forms.target [w.right.name] := by
   obtain ⟨_,rs,_⟩ := ok
-  unfold Plan.routes plan at rs
+  unfold Plan.steps plan at rs
   dsimp only at rs
   cases rs with
   | cons _ rs =>

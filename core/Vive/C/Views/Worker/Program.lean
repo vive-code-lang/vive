@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Tiling.Run
-import Vive.C.Views.Relocate.Program
+import Vive.C.Views.Relocate.WholeMove
 import Vive.C.Views.Copy.Model
 import Vive.C.Views.Mapping.Result
 import Vive.C.Views.Paint.Cursor
@@ -113,6 +113,18 @@ def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (ho
     | none => .undefined
     | some target => pause target (leave true target.slots target.heap stack) (job.count.toNat*14+2)
 
+def openMove (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Whole) : Next :=
+  match test (lookup w.vars f.slots) p.guard_ with
+  | none => .undefined
+  | some false => ordinary find w {f with label := p.direct} stack host
+  | some true =>
+    match p.project.capture w.vars f.slots with
+    | none => .undefined
+    | some j =>
+      match p.finish j w f.slots f.heap with
+      | none => .undefined
+      | some target => delay w target stack (7*j.laps.toNat)
+
 def openRelocation (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Plan) : Next :=
   match p.capture w.vars f.slots with
   | none => .undefined
@@ -165,7 +177,9 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
   | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
+  | some (.memmove r) => openMove find w f stack host r
   | some (.relocate r) => openRelocation find w f stack host r
+  | some (.preheader g) => decideBranch find w f stack host (g.choose (lookup w.vars f.slots))
   | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))
   | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host

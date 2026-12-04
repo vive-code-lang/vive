@@ -15,7 +15,9 @@ def Block.targets : Block → List String
   | .counted t => [t.head,t.gate.no]
   | .calculation d => d.targets
   | .product p => [p.finish]
+  | .memmove p => [p.project.fallback,p.direct]
   | .relocate p => [p.fallback,p.body]
+  | .preheader p => [p.yes,p.no]
   | .capacity c => [c.trip.yes,c.trip.no]
   | .bounded b => [b.edges.yes,b.edges.no]
   | .gate t => [t.yes,t.no]

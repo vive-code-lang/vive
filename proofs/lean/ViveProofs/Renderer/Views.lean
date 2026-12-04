@@ -12,7 +12,8 @@ import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
-import ViveProofs.Renderer.Views.Providers
+import ViveProofs.Renderer.Views.Providers.Arithmetic
+import ViveProofs.Renderer.Views.Region.Artifact
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -66,6 +67,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     runs all but the last lane in the helper, then reloads its
     final sample from the resulting heap. The remaining labels
     give the same caller-visible words as the ordinary scan.
+    A [memmove branch](Views/Group/Memmove.lean) tests for
+    a direction that preserves all future reads. Its saved byte
+    equals the last sample of the ordinary traversal.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the
@@ -136,7 +140,16 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     index. For a [tiled row](Views/Tiling/Visits.lean), the nested
     loops visit exactly the consecutive columns. Both the final
     short tile and the assignment of the outer limit preserve the
-    expected index.
+    expected index. [Guarded entries](Views/Group/Preheader.lean)
+    evaluate the parsed trip calculation, span checks, and scalar
+    comparisons with a private lap counter. The reader verifies both
+    possible target labels at the same source instruction. A
+    successful preheader starts an [ordinal proof](Views/Ordinal/Activation.lean)
+    for its copy. The ordinal counts returns to the source head.
+    A modular affine recurrence identifies the precise byte offset
+    at each [reached access](Views/Ordinal/Access.lean), and the
+    span check bounds the complete field. An early exit ends the
+    captured path. Each re-entry captures fresh operands.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed

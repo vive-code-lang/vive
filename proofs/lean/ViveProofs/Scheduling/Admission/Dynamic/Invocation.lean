@@ -23,9 +23,8 @@ theorem Passage.started (run : e.Passage p pol f ks x count result_ z) :
 variable {arm : Parallel.Arm} (site : f.proc.code[f.pc]? = some (.step (.call arm.name types arm.slots []) y n))
 include site
 
-private theorem resolve (body_ : e.Body p arm.name) (run : e.Passage p pol f stack x count result_ z) :
+theorem resolve_step {x : Memory × σ} (body_ : e.Body p arm.name) (go : e.step p pol f stack x.1 x.2 next host_) :
     ∃ child, findProc p arm.name = .ok child ∧ child.decl.nativeLeaf.isNone := by
-  obtain ⟨_,_,go⟩ := run.started
   rw [Engine.step,asked site body_] at go
   have one := go.1
   have prep : prepareCall f.slots arm.slots [] = .ok (some (gather f.slots arm,[])) := rfl
@@ -37,7 +36,7 @@ private theorem resolve (body_ : e.Body p arm.name) (run : e.Passage p pol f sta
   · rename_i h
     exact ⟨_,rfl,by simpa using h⟩
 
-private theorem enter {x : Memory × σ} (child : findProc p arm.name = .ok q) (local_ : q.decl.nativeLeaf.isNone) :
+theorem enter {x : Memory × σ} (child : findProc p arm.name = .ok q) (local_ : q.decl.nativeLeaf.isNone) :
     e.step p pol f stack x.1 x.2
       (.next (frame q (gather f.slots arm)) (save f arm.slots [] y n :: stack) x.1) x.2 := by
   have prep : prepareCall f.slots arm.slots [] = .ok (some (gather f.slots arm,[])) := rfl
@@ -53,7 +52,8 @@ theorem invocation (body_ : e.Body p arm.name) (run : e.Passage p pol f stack x 
     ∃ child i j ok out mid, findProc p arm.name = .ok child ∧ i+j+1 = count ∧
       e.Passage p pol (frame child (gather f.slots arm)) [] x i (.returned ok out) mid ∧
       e.Passage p pol (restored f arm (if ok then y else n) out) stack mid j (.returned tag slots) z := by
-  obtain ⟨q,sel,plain⟩ := resolve site body_ run
+  obtain ⟨_,_,go⟩ := run.started
+  obtain ⟨q,sel,plain⟩ := resolve_step site body_ go
   obtain ⟨k,rfl,more⟩ := run.continuing (y := x) (enter site sel plain)
   obtain ⟨i,j,b,out,m,rfl,first,tail⟩ := more.cut
   exact ⟨q,i,j,b,out,m,sel,rfl,first,tail⟩

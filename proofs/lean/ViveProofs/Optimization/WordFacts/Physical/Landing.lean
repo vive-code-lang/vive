@@ -1,22 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.WordFacts.Physical.Needs
+import ViveProofs.Optimization.Parameters.Edges
 
 namespace ViveProofs.Optimization.WordFacts.Physical
 open Vive.Core SSA SSA.WordFacts
-
-instance : LawfulBEq Exit where
-  eq_of_beq := by intro a b h; cases a <;> cases b <;> first | rfl | contradiction
-  rfl := by intro a; cases a <;> rfl
-
-instance : LawfulBEq Edge where
-  eq_of_beq := by
-    intro a b h
-    cases a <;> cases b <;> simp_all! [BEq.beq,instBEqEdge]
-    exact eq_of_beq h.2
-  rfl := by
-    intro a
-    cases a <;> simp! [BEq.beq,instBEqEdge]
-    exact beq_self_eq_true _
 
 theorem unrestricted : Satisfies none x := fun _ _ h => by cases h
 

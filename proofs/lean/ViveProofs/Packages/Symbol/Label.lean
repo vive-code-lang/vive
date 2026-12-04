@@ -4,6 +4,7 @@ import ViveProofs.Packages.Symbol.Shape
 /-! Equality of native labels recovers every type constructor and
     operand, including types supplied directly to the Core API. -/
 namespace ViveProofs.Packages.Symbol.Encoding
+open Vive.Core.Native.Naming
 open Vive.Core Vive.Compiler.Package CoreSyntax.Types.Rendering
 
 private theorem children (t : Ty) (nested : ∀ u ∈ (shape t).children, Token (typeLabel u))
@@ -22,6 +23,13 @@ decreasing_by exact smaller ‹_›
 
 private theorem delimited (t : Ty) : '<' ∉ (shape t).tag.label.toList :=
   fun mem => ((recognized t).atom.2 _ mem).2.2.1 rfl
+
+theorem apart (t : Ty) : ¬Provider (typeLabel t) := by
+  rintro ⟨rest,eq⟩
+  have take_ := congrArg (List.takeWhile (· != '<')) eq
+  have keep : ∀ c ∈ workerPrefix.toList, c != '<' := by decide
+  rw [List.takeWhile_append_of_pos keep,formula,headName (delimited t)] at take_
+  exact (recognized t).separate ⟨_,take_⟩
 
 private theorem split_label (same : typeLabel t = typeLabel u) :
     (shape t).tag = (shape u).tag ∧ (shape t).children.map typeLabel = (shape u).children.map typeLabel ∧

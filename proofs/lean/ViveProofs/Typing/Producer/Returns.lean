@@ -169,13 +169,16 @@ structure SiteContract (g : Env) (code : Array Instr) (c : Check.Flow.Config) (t
   initial : Check.MergeableFrame g.slots (entry g)
   writes : ∀ {pc op y n}, ProcFlow.Visited code pc → code[pc]? = some (.step op y n) → Check.Produces g op
   resolved : ∀ {pc op y n}, ProcFlow.Visited code pc → code[pc]? = some (.step op y n) → Check.OperandScope.Resolved g op
-  copies : ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → Check.OperandScope.Copies g op
+  immediate : ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → Check.OperandScope.Immediate g op
   operands : ∀ {pc op y n}, Check.Flow.Reaches c pc → code[pc]? = some (.step op y n) → HasOperands g op
   returns : ∀ {pc row ok}, t pc = some row → code[pc]? = some (.ret ok) → Returns g row.live ok
 
+theorem SiteContract.copies (h : SiteContract g code c t) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+    Check.OperandScope.Copies g op := (h.immediate hit).copies
+
 theorem Links.contract (h : Links p q c) (sent : Issued q c t) : SiteContract (env p q.decl plan) q.code c t := by
   obtain ⟨known,typed⟩ := sent.allocated_types (h.operands plan)
-  exact ⟨h.initial,fun _ => h.produces sent,fun _ hit => (known hit).resolved,fun hit => (known hit).copies,typed,h.returned sent⟩
+  exact ⟨h.initial,fun _ => h.produces sent,fun _ hit => (known hit).resolved,fun hit => (known hit).immediate,typed,h.returned sent⟩
 
 def ReturnsAt (g : Env) (q : CheckedProc) (a : Flow.AtPC) :=
   ∀ pc point ok, a pc = some point → q.code[pc]? = some (.ret ok) → Returns g point.frame ok

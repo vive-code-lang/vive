@@ -55,9 +55,12 @@ def sources (g : Checked) (target : Checked) : List (Σ name,Source g name) :=
     let name := q.decl.name
     return ⟨name,← source g name⟩
 
+def readAll {l : Native.Lowering} {emitted : Emitted l} (targets : List (Σ name,Source g name)) (index : Index emitted) :
+    List (Σ name,Image g l name) :=
+  targets.filterMap fun src => (read src.2 emitted index).map (⟨src.1,·⟩)
+
 def images (g : Checked) (l : Native.Lowering) (targets : List (Σ name,Source g name))
     (emitted : Emitted l) : List (Σ name,Image g l name) :=
-  let index := C.Scalar.DefinitionIndex.prepare C.Compaction.worker emitted.unit.definitions
-  targets.filterMap fun src => (read src.2 emitted index).map (⟨src.1,·⟩)
+  readAll targets (C.Scalar.DefinitionIndex.prepare C.Compaction.worker emitted.unit.definitions)
 
 end Vive.Compiler.Rendered.Compaction

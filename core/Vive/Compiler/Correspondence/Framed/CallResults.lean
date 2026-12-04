@@ -10,10 +10,11 @@ open Surface.Frame (Callable)
 
 inductive Destination where
   | place (resolved : String)
+  | word (resolved : String)
   | binding (key : String) (fresh : Bool)
 
 def Destination.type? : Destination → Read (Option String)
-  | .place n => typeOf n
+  | .place n | .word n => typeOf n
   | .binding key fresh => do
     let ty ← if fresh then pure none else typeOf key
     return ty <|> (← read).source.defaults.named[key]?
@@ -21,6 +22,7 @@ def Destination.type? : Destination → Read (Option String)
 def Destination.allocate (d : Destination) (ty : String) : Read String :=
   match d with
   | .place n => pure n
+  | .word n => do if ← fixed ty then temporary ty else pure n
   | .binding key true => introduce key ty
   | .binding key false => ensure key ty
 

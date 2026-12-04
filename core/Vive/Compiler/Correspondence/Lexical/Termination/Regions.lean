@@ -9,7 +9,11 @@ import Vive.Compiler.Correspondence.Lexical.SmallStep.Script
 namespace Vive.Compiler.Correspondence.Lexical
 namespace Termination
 open SmallStep
-def Descent (r : Region Event α (α ⊕ β)) := WellFounded (fun y x => ∃ log, r x log (.inl y))
+def Recurs (r : Region Event α (α ⊕ β)) (y x : α) := ∃ log, r x log (.inl y)
+def Descent (r : Region Event α (α ⊕ β)) := WellFounded (Recurs r)
+
+def LabelOrder (first : Scalar) (steps : Array (Option Scalar)) :=
+  ∀ {s log t}, (Labels.segment steps.size first s).Run log (.inl t) → Acc (Recurs (Labels.pass steps)) t
 
 theorem Descent.rank {r : Region Event α (α ⊕ β)} (rank : α → Nat) (lt : ∀ {x log y}, r x log (.inl y) → rank y < rank x) : Descent r :=
   Subrelation.wf (fun ⟨_,step⟩ => lt step) (measure rank).wf
@@ -43,16 +47,27 @@ theorem seq {r : Region Event α β} {s : Region Event β γ} {a : Plan ι r} {b
 theorem indexed {r : σ → Region Event α β} {plans : ∀ i, Plan ι (r i)} (ok : ∀ i, Settles send env (plans i)) :
     Settles send env (.indexed plans) := fun x => ok x.1 x.2
 
-theorem loop {r : Region Event α (α ⊕ β)} {p : Plan ι r} (yes : Settles send env p) (down : Descent r) :
-    Settles send env p.loop := by
-  intro x
-  induction x using down.induction with
-  | h x ih =>
+private theorem loopAt {r : Region Event α (α ⊕ β)} {p : Plan ι r} (yes : Settles send env p) (down : Acc (Recurs r) x) :
+    Ends send (fun v => ∃ log, Region.Repeat r x log v) (p.loop.code env x) := by
+  induction down with
+  | intro x _ ih =>
     apply Ends.loop
     refine (yes x).seq ?_
     rintro (more|stop) ⟨_,step⟩
     · exact (ih more ⟨_,step⟩).weaken fun _ ⟨_,rest⟩ => ⟨_,.more step rest⟩
     · exact .done ⟨_,.stop step⟩
+
+theorem loop {r : Region Event α (α ⊕ β)} {p : Plan ι r} (yes : Settles send env p) (down : Descent r) :
+    Settles send env p.loop := fun x => loopAt yes (down.apply x)
+
+theorem phase {r : Region Event α (β ⊕ γ)} {s : Region Event β (β ⊕ γ)} {p : Plan ι r} {q : Plan ι s}
+    (init : Settles send env p) (work : Settles send env q) (ok : ∀ {x log y}, r x log (.inl y) → Acc (Recurs s) y) :
+    Settles send env (p.seq (q.loop.cases (.pure id))) := by
+  intro x
+  apply (init x).seq
+  rintro (y|out) ⟨log,ran⟩
+  · exact (loopAt work (ok ran)).weaken fun _ ⟨_,rest⟩ => ⟨_,_,_,_,ran,rest,rfl⟩
+  · exact .done ⟨_,_,_,[],ran,⟨rfl,rfl⟩,rfl⟩
 
 variable {r s : Action} {a : Plan ι r} {b : Plan ι s}
 

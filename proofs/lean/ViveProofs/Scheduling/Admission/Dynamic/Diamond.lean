@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Scheduling.Admission.Dynamic.Consistent
 import ViveProofs.Scheduling.Admission.Dynamic.Isolation
 import ViveProofs.Scheduling.Admission.Dynamic.Paths
 
@@ -24,10 +25,8 @@ def edge (e : Session σ) (x y : Data) := e.Reached x ∧ ∃ i, e.advance i x y
 
 variable {e : Session σ}
 
-theorem Model.extend (ok : e.Model) (seen_ : e.Reached x) (move_ : e.advance i x y) : e.Reached y := by
-  obtain ⟨_,_,_,before,rfl⟩ := seen_
-  obtain ⟨_,_,one,same_,_⟩ := ok.actual before move_
-  exact ⟨_,_,_,before.after one,same_⟩
+theorem Model.extend (ok : e.Model) (seen_ : e.Reached x) (move_ : e.advance i x y) : e.Reached y :=
+  ok.tracks.extend seen_ move_
 
 theorem Model.clean (ok : e.Model) (seen_ : e.Reached x) : Clean x.1 := by
   obtain ⟨_,_,_,before,rfl⟩ := seen_
@@ -37,23 +36,19 @@ theorem Stable.rule (ok : e.Stable) (seen_ : e.Reached x) : Independent (action 
   obtain ⟨_,_,_,before,rfl⟩ := seen_
   exact ok.independent before
 
-theorem Stable.diamond (ok : e.Stable) : Diamond e.edge := by
-  rintro _ _ _ ⟨loc,i,left⟩ ⟨_,j,right⟩
-  have a := ok.toModel.extend loc left
-  have b := ok.toModel.extend loc right
-  rcases Move.diamond left right (ok.rule loc) (ok.toModel.clean a) (ok.toModel.clean b) with ⟨fst,snd⟩ | ⟨w,t,l,r⟩
-  · exact .inl (Prod.ext fst snd)
-  · exact .inr ⟨(t,w),⟨a,j,l⟩,b,i,r⟩
+theorem Stable.consistent (ok : e.Stable) : e.Consistent Projection.closed (action e.graph e.cfg e.policy) where
+  toTracks := ok.toModel.tracks
+  clean := ok.toModel.clean
+  independent := ok.rule
+
+theorem Stable.diamond (ok : e.Stable) : Diamond e.edge := ok.consistent.diamond
 
 theorem Model.history (ok : e.Model) (path_ : e.path bits ticks u z rest) :
     ∃ n ≤ ticks.length, (phase u = .live → n = ticks.length) ∧
       Chain e.edge (e.origin bits) n (data u z rest) ∧ z.2 = e.host :=
-  ok.walk (P := fun _ => True) (fun _ seen_ step => ⟨⟨_,_,_,seen_,rfl⟩,_,step⟩) path_ (fun _ _ => trivial) e.initial_seen
+  ok.tracks.history path_
 
-theorem final : Normal e.edge (Serial.final out x) := by
-  rintro _ ⟨_,_,move_⟩
-  have bad := Move.live move_
-  cases out <;> contradiction
+theorem final : Normal e.edge (Serial.final out x) := completed (v := Projection.closed)
 
 end Session
 

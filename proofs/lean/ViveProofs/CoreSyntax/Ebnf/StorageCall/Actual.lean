@@ -3,7 +3,7 @@ import Vive.Core.Check.Arguments
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Window
 
 /-! Exact successful outcomes of the typed call-argument reader.
-    A whole place resolves directly. A byte projection retains the
+    A whole place resolves directly. A window projection retains the
     same owner index, its argument position and both checked bounds. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc CallWindow Result)
@@ -12,7 +12,9 @@ open Vive.Core.Result (bind_ok)
 
 namespace Window
 
-def Suitable (d : Proc) (i : Nat) := (slotAt d i).ty.isByteView || (slotAt d i).ty.lendsOctets .bytes
+def Suitable (d : Proc) (i : Nat) :=
+  let ty := (slotAt d i).ty
+  ty.isByteView || ty.sliceElement?.isSome
 
 def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) :=
   slotIndex d w.owner = .ok index ∧ Suitable d index ∧ view.position = position ∧
@@ -20,7 +22,7 @@ def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) 
 
 private def admit (d : Proc) (pos : Nat) (w : Window) : Result (Nat × Option CallWindow) := do
   let i ← slotIndex d w.owner
-  unless Suitable d i do throw s!"'{w.owner}' is not a byte view"
+  unless Suitable d i do throw s!"'{w.owner}' cannot supply a byte or slice window"
   return (i,some {position:=pos,start:=←wordArg d w.start,count:=←wordArg d w.count})
 
 private theorem admit_iff : admit d pos w = .ok (i,view) ↔ ∃ v, view = some v ∧ Resolved d w pos i v := by

@@ -3,6 +3,7 @@ import Vive.C.Views.Worker.Program
 import Vive.C.Views.Worker.Control
 import Vive.C.Views.Worker.Loans
 import Vive.C.Views.Worker.Regions
+import Vive.Core.Native.ViewC.Ordinal.Region
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Typing.Rules
@@ -30,6 +31,15 @@ theorem local_count (h : layout q w) : w.locals.length ≤ q.decl.locals.length 
   simp only [List.length_map,List.length_take] at h
   omega
 
+private def carrierWidth (formal : Bool) (x : Slot × Variable) :=
+  match x.1.ty with
+  | .fp .binary32 => x.2.word32
+  | .fp .binary64 => !x.2.word32
+  | _ => !formal || !x.2.word32
+
+abbrev Widths (proc : CheckedProc) (w : Worker) :=
+  (proc.decl.args.zip w.params).all (carrierWidth true) ∧ (proc.decl.locals.zip w.locals).all (carrierWidth false)
+
 structure Member (p : Checked) (texts : List String) where
   key : Key
   gates : Gates
@@ -37,11 +47,12 @@ structure Member (p : Checked) (texts : List String) where
   found : p.findProc? key.1 = some proc
   definition : C.Views.Program.Definition texts key.2
   layout : Group.layout proc definition.worker
+  ordinals : Thunk (List (Ordinal.Region proc definition.worker))
   areas : C.Views.Regions definition.worker
   body : Typing.body proc
   callback : proc.decl.callback.isNone
   linked : C.Views.linked definition.worker
-  params : ∀ v ∈ definition.worker.params, v.word32 = false
+  widths : Widths proc definition.worker
   loans : ∀ row ∈ definition.worker.blocks, C.Views.Loans.anchored definition.worker row.2
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
@@ -58,8 +69,8 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
   match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
   | some q,some d =>
     if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
-        (∀ v ∈ d.worker.params, v.word32 = false) ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
-      .ok ⟨key,gates,q,h,d,good.1,C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
+        Widths q d.worker ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
+      .ok ⟨key,gates,q,h,d,good.1,Thunk.mk (fun _ => Ordinal.regions q d.worker),C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"

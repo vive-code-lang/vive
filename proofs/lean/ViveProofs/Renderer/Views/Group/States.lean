@@ -4,6 +4,7 @@ import Vive.C.Views.Worker.Writes
 import ViveProofs.Optimization.BitDemand.Machine
 import ViveProofs.Renderer.Views.Counted.Machine
 import ViveProofs.Renderer.Views.Loans.Resumption
+import ViveProofs.Renderer.Views.Ordinal.Regions
 import ViveProofs.Renderer.Views.Group.Reach
 import ViveProofs.Renderer.Views.Group.Scopes
 import ViveProofs.Renderer.Views.Group.Labels
@@ -62,10 +63,21 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   normalized : C.Views.Normalized f.worker.vars c
   storage : FrameStore f.worker m (representedBy mode s) c
   permits : Within (footprint f.worker.vars c) scope
+  ordinals : Renderer.Views.Ordinal.Running f.proc f.worker policy loc pc s
 
 section
 variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+
+theorem Current.frameWidth (cur : Current im notes policy scope m f start pc s c loc mode) :
+    f.proc.decl.slots.length ≤ s.size := by
+  obtain ⟨args,ins,eq⟩ := cur.received
+  simp [cur.history.frame_size,eq,entrySlots,Proc.slots,ins.arity]
+
+theorem Current.advanceOrdinal (cur : Current im notes policy scope m f start pc s c loc mode)
+    (fetch : f.worker.fetch loc = some b) (edge : dst ∈ b.targets) (simple : Renderer.Views.Ordinal.regular b)
+    (step : RawStep f.proc policy pc s k t) : Renderer.Views.Ordinal.Running f.proc f.worker policy dst k t :=
+  cur.ordinals.more cur.live fetch edge simple step
 
 theorem Current.exitStore (cur : Current im notes policy scope m f start pc s c loc mode) :
     Projection.ExitStore f.worker m s c := by
@@ -74,8 +86,11 @@ theorem Current.exitStore (cur : Current im notes policy scope m f start pc s c 
   | some _ => exact cur.storage
 
 theorem Current.published (cur : Current im notes policy scope m f start pc s c loc mode) :
-    Projection.Published f.worker m s c :=
-  ⟨cur.storage.size,Projection.shared f.params cur.exitStore⟩
+    Projection.Published f.worker m s c := by
+  refine ⟨cur.storage.size,?_⟩
+  cases mode with
+  | none => exact Projection.fromResident cur.storage (by simp [C.Scalar.Worker.vars])
+  | some body => exact Projection.shared body.wide cur.storage
 
 theorem Current.project (cur : Current im notes policy scope m f start pc s c loc) (body : ViewC.Projection.Body cfg f) :
     Current im notes policy scope m f start pc s c loc (some body) :=
@@ -177,7 +192,7 @@ theorem Related.adjust (h : Related im notes policy scope m src base)
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c loc :=
-  ⟨cur.member,cur.gates,cur.received,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
+  ⟨cur.member,cur.gates,cur.received,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits,cur.ordinals⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by

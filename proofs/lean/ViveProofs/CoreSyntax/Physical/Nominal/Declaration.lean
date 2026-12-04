@@ -12,11 +12,37 @@ open Vive.Frontend (RecordSource)
 open Vive.Source (recordMembers RecordMembers)
 open Header (bind_iff)
 
+/-- A shared annotation supplies each listed name in source order. The
+    markers repeat in their original order and end at the typed field. -/
+theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMembers.bare n false)
+    (first : pending.isEmpty → ∀ n ∈ names.head?, RecordMembers.bare n true)
+    (ordinary : ¬RecordMembers.isMarker slot)
+    (annotation : (slot.splitOn ":")[1]? = some ty) (tail : RecordMembers.expand [] [] rest = some ys) :
+    RecordMembers.expand flags pending (names ++ slot :: rest) =
+      some ((pending.reverse ++ names).flatMap (fun n => (n ++ ":" ++ ty) :: flags.reverse) ++ slot :: ys) := by
+  induction names generalizing pending with
+  | nil =>
+    have last : ¬RecordMembers.bare slot pending.isEmpty := by
+      intro id
+      have valid := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp id).1
+      have no : ':' ∉ slot.toList := valid.excludes
+        (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+      have whole : slot.splitOn ":" = [slot] := (Text.splitOn_one slot ':').mpr ⟨rfl,no⟩
+      simp [whole] at annotation
+    simp [RecordMembers.expand,last,ordinary,annotation,tail]
+  | cons n ns ih =>
+    have name : RecordMembers.bare n pending.isEmpty := by
+      cases h : pending.isEmpty
+      · exact bare n (.head _)
+      · exact first h n (by simp)
+    simp only [List.cons_append,RecordMembers.expand,if_pos name]
+    simpa [List.append_assoc] using ih (fun x mem => bare x (.tail _ mem)) (pending := n::pending) (by simp)
+
 inductive Layout (scope : TypeScope) (raw : RecordSource) (m : RecordMembers)
     (attrs : RecordSource.Attributes) : Record → Prop
   | variant (tagged : raw.isVariant) (cases_ : Cases scope raw m.fields arms) :
       Layout scope raw m attrs (raw.variant attrs arms)
-  | product (plain : ¬raw.isVariant) (items : Fields scope raw m.fields [] fs rs) (unique : (fs.map Field.name).Nodup) :
+  | product (plain : ¬raw.isVariant) (items : Fields scope raw m.productFields [] fs rs) (unique : (fs.map Field.name).Nodup) :
       Layout scope raw m attrs (raw.product m attrs fs rs)
 
 inductive Read (scope : TypeScope) (raw : RecordSource) (out : Record) : Prop

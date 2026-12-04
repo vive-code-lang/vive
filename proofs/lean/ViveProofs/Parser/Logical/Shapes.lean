@@ -33,7 +33,7 @@ def expr := pref ⋅ many tail
 def high := pref ⋅ many numeric
 def call := optional spec ⋅ literal "(" ⋅ optional args ⋅ literal ")"
 def field := literal "." ⋅ core
-def index := literal "[" ⋅ value ⋅ literal "]"
+def index := literal "[" ⋅ value ⋅ optional (literal "," ⋅ value) ⋅ literal "]"
 def suffix := alt call (alt field (alt index (literal "?")))
 def pre := many (ref "prefix-op") ⋅ head ⋅ many suffix
 def choose := literal "if" ⋅ value ⋅ literal "then" ⋅ value ⋅ literal "else" ⋅ value
@@ -142,15 +142,6 @@ theorem Rest.operator (h : Chain g (power+1) (advance s) t) (forms : Supplies g 
       have small : priority (token s).text < 12 := safe _ (priority_mem (by omega))
       omega
   exact first.append (tail.lower (by omega))
-
-/-- Two endpoints of a window inhabit an indexed expression. -/
-theorem Chain.window (forms : Supplies g shapes) (left : Chain g 1 s u) (dots : (token u).text = "..")
-    (right : Chain g 1 (advance u) t) : Chain g 1 s t := by
-  obtain ⟨_,l,ls⟩ := left
-  obtain ⟨_,r,rs⟩ := right
-  have op : AngleSyntax g (ref "binary-op") _ _ :=
-    (AngleSyntax.literal dots).grant ((common forms).get _ _ (by simp [expressionShapes]))
-  exact ⟨_,l,(ls.append (Rest.low (op.seq (r.syntax forms)).left (by decide))).append rs⟩
 
 end Shapes
 end ViveProofs.Parser.Logical

@@ -37,6 +37,8 @@ def vocabulary : Grammar.Vocabulary String where
     | "LAYOUT-NAME" => decide (Physical.Maps.ValidTemplate text)
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false
+    | "PATH" => text.endsWith ".vive" || text.contains '/'
+    | "MODULE" => (text.splitOn ".").all (Vive.Identifier.valid · true)
     | "NL" => text == "\n"
     | "NAME" | "LABEL" => Vive.Identifier.valid text true
     | "TYPE" => ((Vive.Frontend.Header.annotation "" text).bind (fun ann => Vive.Core.TypeExpr.read ann.1)).isOk

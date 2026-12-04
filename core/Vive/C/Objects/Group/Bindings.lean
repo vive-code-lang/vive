@@ -48,35 +48,31 @@ private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
 
 def lookup (c : Code) (pc : String) := (inspect c pc).map Subtype.val
 
-inductive AtomicRow (w : Code) : Option Scalar.Tokens → Option (Option Machine.Block) → Prop where
-  | absent : AtomicRow w none none
-  | parsed (plain : Locals.Parser.parse w ts = none) (normal : negative w ts = false) :
-      AtomicRow w (some ts) (some (some b))
+/-- Read a call-free, nonfaulting row in the same order as the group interpreter. -/
+def ordinary (w : Code) (ts : Scalar.Tokens) (b : Option Machine.Block) : Option Statement :=
+  match Locals.Parser.parse w ts with
+  | some op => some (.local_ op)
+  | none => b.map .atom
 
-theorem lookup_atom {w : Code} (rows : ∀ l, AtomicRow w (w.worker.fetch l) (w.blocks.lookup l)) (l : String) :
-    lookup w l = (w.fetch l).map .atom := by
-  have normal (l : String) : aborts w l = false := by
-    have row := rows l
-    unfold aborts
-    generalize w.worker.fetch l = x at *
-    generalize w.blocks.lookup l = y at row
-    cases row <;> simp_all
-  have row := rows l
+theorem lookup_ordinary {w : Code} (normal : ∀ l, aborts w l = false)
+    (raw : w.worker.fetch l = some ts) (hit : ordinary w ts (w.fetch l) = some op) :
+    lookup w l = some op := by
   unfold lookup inspect
   split
-  · rename_i h
-    rw [h] at row
-    unfold Machine.Code.fetch
-    generalize w.blocks.lookup l = y at *
-    cases row; rfl
-  · rename_i ts h
-    rw [h] at row
-    generalize b : w.blocks.lookup l = y at row
-    cases row with
-    | parsed plain _ =>
-      simp only [plain]
-      have found : (w.fetch l).isSome := by simp [Machine.Code.fetch,b]
+  · simp_all
+  · rename_i tokens found
+    have := Option.some.inj (found.symm.trans raw)
+    subst tokens
+    unfold ordinary at hit
+    cases local_ : Locals.Parser.parse w ts with
+    | some cmd => simpa [local_] using hit
+    | none =>
+      simp only [local_] at hit ⊢
       split <;> simp_all
+
+theorem lookup_missing {w : Code} (raw : w.worker.fetch l = none) : lookup w l = none := by
+  unfold lookup inspect
+  split <;> simp_all
 
 /-- The actual negative branch in a signed call and the final
     return statement are both present in the parsed worker. All
@@ -95,13 +91,13 @@ structure Route where
     literal refers to a distinct temporary for this invocation. -/
 def parent : Operand → Scalar.Actual
   | .actual a => a
-  | .copy p | .borrow _ p => ⟨p,false⟩
+  | .copy _ p | .borrow _ p => ⟨p,false⟩
   | .child _ _ w => ⟨w.parent,false⟩
 
 private def compatible (actual formal : Variable) : Operand → Bool
   | .actual arg => arg.pointer == formal.pointer && actual.ty == formal.ty &&
       (!arg.pointer || formal.constant || !actual.constant)
-  | .copy _ => formal.pointer && formal.ty == "uint64_t" && actual.ty == "uint64_t"
+  | .copy ty _ => ty == .u64 && formal.pointer && formal.ty == "uint64_t" && actual.ty == "uint64_t"
   | .borrow pointer _ => pointer == formal.pointer && formal.ty == "vv_bytes" && actual.ty == "vv_mutbytes"
   | .child ptr edit _ => ptr == formal.pointer &&
       (if edit then formal.ty == "vv_mutbytes" && actual.ty == "vv_mutbytes"

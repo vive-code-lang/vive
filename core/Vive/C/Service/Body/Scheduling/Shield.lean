@@ -11,12 +11,12 @@ parked sibling's inputs and reachable storage.
 -/
 namespace Vive.C.Service.Body.Scheduling
 
-private def every (test : α → Bool) : Effect α → Bool
+def every (test : α → Bool) : Effect α → Bool
   | .fixed v => test v
   | .branch f | .channel f | .cancel f | .allocate _ f => test (f false) && test (f true)
   | .submit f => test (f false false) && test (f false true) && test (f true false) && test (f true true)
 
-private theorem run_ok (ok : every test e) : test (e.run cfg) := by
+theorem run_ok (ok : every test e) : test (e.run cfg) := by
   cases e <;> simp only [Effect.run,every,Bool.and_eq_true] at *
   case fixed => assumption
   case branch => cases cfg.branch <;> simp_all
@@ -29,17 +29,17 @@ private def protected_ (peers : List Peer) (s : State) : Option Turn → Bool
   | some turn => peers.all (·.intact s.2 (turn.apply s).2)
   | _ => true
 
-def guardPeers (defs : Definitions) (s : State) : Bool :=
+def guardPeers (defs : Definitions) (s : State) (started := true) : Bool :=
   s.1.selectors.all fun i =>
     let peers := s.1.peers i
-    peers.isEmpty || every (protected_ peers s) (visit defs i true s.2 s.1)
+    peers.isEmpty || every (protected_ peers s) (visit defs i started s.2 s.1)
 
-def Shield (defs : Definitions) (s : State) :=
-  ∀ cfg i t, (step defs i true s).run cfg = some t → ∀ p ∈ s.1.peers i, p.Frozen s.2 t.2
+def Shield (defs : Definitions) (s : State) (started := true) :=
+  ∀ cfg i t, (step defs i started s).run cfg = some t → ∀ p ∈ s.1.peers i, p.Frozen s.2 t.2
 
-theorem shield (ok : guardPeers defs s) : Shield defs s := by
+theorem shield (ok : guardPeers defs s started) : Shield defs s started := by
   intro cfg i t took p hold
-  obtain ⟨j,mem,eq,others⟩ := representative_with_peers (defs := defs) (started := true) (w := s.2) s.1 i
+  obtain ⟨j,mem,eq,others⟩ := representative_with_peers (defs := defs) (started := started) (w := s.2) s.1 i
   have hit := List.all_eq_true.mp ok j mem
   have used : (s.1.peers i).isEmpty = false := by
     cases ss : s.1.peers i <;> simp_all

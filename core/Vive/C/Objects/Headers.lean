@@ -5,12 +5,12 @@ namespace Vive.C.Objects
 namespace Declarations
 
 structure Group where
-  name : String
+  key : String
   typedef : List String
   cpp : List String
   c : List String
 
-def Group.lines (g : Group) := ["#ifndef VV_OBJECT_" ++ g.name, "#define VV_OBJECT_" ++ g.name] ++ g.typedef ++
+def Group.lines (g : Group) := ["#ifndef VV_OBJECT_" ++ g.key, "#define VV_OBJECT_" ++ g.key] ++ g.typedef ++
   ["#endif","#ifdef __cplusplus"] ++ g.cpp ++ ["#else"] ++ g.c ++ ["#endif"]
 
 private def through (end_ : String) : List String → Option (List String × List String)
@@ -46,7 +46,7 @@ private def groupBody (name : String) (xs : List String) : Option (Group × List
   else none
 
 private theorem body_spec (h : groupBody name xs = some (g,rest)) :
-    name = g.name ∧ xs = g.typedef ++ ["#endif","#ifdef __cplusplus"] ++ g.cpp ++ ["#else"] ++ g.c ++ "#endif" :: rest := by
+    name = g.key ∧ xs = g.typedef ++ ["#endif","#ifdef __cplusplus"] ++ g.cpp ++ ["#else"] ++ g.c ++ "#endif" :: rest := by
   unfold groupBody at h
   obtain ⟨⟨decl,mid⟩,seen,h⟩ := Option.bind_eq_some.mp h
   cases mid with
@@ -95,7 +95,7 @@ theorem group_spec (h : group xs = some (g,rest)) : xs = g.lines ++ rest := by
 def read (g : Group) : Option Declaration := do
   let tokens ← Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef)
   let (f,name) ← Parser.form tokens
-  guard (name == g.name)
+  guard (f.key name == g.key)
   return ⟨name,f,← Parser.geometry name false g.c⟩
 
 def level (line : String) (depth : Nat) :=
@@ -124,7 +124,8 @@ structure Written (headers : List String) (decl : Declaration) where
   parsed : read body = some decl
 
 private theorem collected (got : d ∈ collect xs n) :
-    ∃ body before after_, xs = before ++ Group.lines body ++ after_ ∧ read body = some d := by
+    ∃ body before after_, xs = before ++ Group.lines body ++ after_ ∧
+      before.foldl (fun k line => level line k) n = 0 ∧ group (body.lines ++ after_) = some (body,after_) ∧ read body = some d := by
   induction xs generalizing n with
   | nil => cases got
   | cons h xs ih =>
@@ -132,38 +133,52 @@ private theorem collected (got : d ∈ collect xs n) :
     rcases got with got | more
     · split at got <;> try contradiction
       obtain ⟨⟨g,rest⟩,parsed,found⟩ := Option.bind_eq_some.mp (Option.mem_toList.mp got)
-      exact ⟨g,[],rest,group_spec parsed,found⟩
+      have parts := group_spec parsed
+      exact ⟨g,[],rest,parts,by assumption,by rwa [←parts],found⟩
     · obtain ⟨g,b,a,eq,found⟩ := ih more
       exact ⟨g,h::b,a,by simp [eq],found⟩
 
-theorem written (got : lookup (registry headers) name = some d) : Nonempty (Written headers d) := by
-  obtain ⟨text,src,hit⟩ := List.mem_flatMap.mp (List.mem_of_find?_eq_some got)
-  obtain ⟨g,b,a,eq,found⟩ := collected hit
-  exact ⟨⟨text,src,g,b,a,eq,found⟩⟩
+/-- Every declaration, including a later declaration of the same
+    name, has one contiguous group at preprocessor depth zero in
+    an original header. The stored lines contain both assertion
+    sections and the C branch determines the registered geometry. -/
+theorem occurrence (got : d ∈ registry headers) :
+    ∃ s : Written headers d, s.before.foldl (fun n line => level line n) 0 = 0 ∧
+      group (s.body.lines ++ s.after_) = some (s.body,s.after_) := by
+  obtain ⟨text,src,hit⟩ := List.mem_flatMap.mp got
+  obtain ⟨g,b,a,eq,level_,scanned,found⟩ := collected hit
+  exact ⟨⟨text,src,g,b,a,eq,found⟩,level_,scanned⟩
 
-theorem Written.typedef (g : Written headers d) :
-    ∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.body.typedef) = some ts ∧
-      Parser.form ts = some (d.form,d.name) := by
-  have p := g.parsed
+theorem written (got : lookup (registry headers) name = some d) : Nonempty (Written headers d) := by
+  obtain ⟨s,_⟩ := occurrence (headers := headers) (List.mem_of_find?_eq_some got)
+  exact ⟨s⟩
+
+private theorem definition {g : Group} (p : read g = some d) :
+    (∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef) = some ts ∧ Parser.form ts = some (d.form,d.name)) ∧
+    g.key = d.form.key d.name ∧ Parser.geometry d.name false g.c = some d.geometry := by
   unfold read at p
   obtain ⟨ts,lexed,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨⟨f,name⟩,decl,p⟩ := Option.bind_eq_some.mp p
-  obtain ⟨_,_,p⟩ := Option.bind_eq_some.mp p
-  obtain ⟨layout,_,eq⟩ := Option.bind_eq_some.mp p
-  have same : ⟨name,f,layout⟩ = d := Option.some.inj eq
-  exact ⟨ts,lexed,by rw [←same]; exact decl⟩
-
-theorem Written.assertions (g : Written headers d) : Parser.geometry d.name false g.body.c = some d.geometry := by
-  have p := g.parsed
-  unfold read at p
-  obtain ⟨ts,_,p⟩ := Option.bind_eq_some.mp p
-  obtain ⟨⟨f,name⟩,_,p⟩ := Option.bind_eq_some.mp p
-  obtain ⟨_,_,p⟩ := Option.bind_eq_some.mp p
+  obtain ⟨_,key,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨layout,hit,eq⟩ := Option.bind_eq_some.mp p
   have same : ⟨name,f,layout⟩ = d := Option.some.inj eq
-  rw [show d.name = name from congrArg Declaration.name same.symm,
-    show d.geometry = layout from congrArg Declaration.geometry same.symm]
-  exact hit
+  rw [←same]
+  have right : f.key name = g.key := by
+    unfold guard at key; split at key
+    · exact eq_of_beq ‹_›
+    · contradiction
+  exact ⟨⟨ts,lexed,decl⟩,right.symm,hit⟩
+
+theorem Written.typedef (g : Written headers d) :
+    ∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.body.typedef) = some ts ∧
+      Parser.form ts = some (d.form,d.name) :=
+  (definition g.parsed).1
+
+theorem Written.key (g : Written headers d) : g.body.key = d.form.key d.name :=
+  (definition g.parsed).2.1
+
+theorem Written.assertions (g : Written headers d) : Parser.geometry d.name false g.body.c = some d.geometry :=
+  (definition g.parsed).2.2
 
 theorem Written.tests (g : Written headers d) :
     g.body.c.mapM (Parser.assertion d.name false) = some (Parser.metrics d.geometry) :=

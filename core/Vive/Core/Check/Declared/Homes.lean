@@ -161,9 +161,9 @@ theorem place {b out : PlaceOperands.Builder} (ok : b.place rs d root fields = .
     cases Except.ok.inj done
     exact (expose added).trans (ih rest)
 
-theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
+private theorem fieldActual (ok : PlaceOperands.fieldActual rs d line b n formal byValue = .ok (out,k)) :
     Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
-  simp only [PlaceOperands.actual,pure_bind] at ok
+  simp only [PlaceOperands.fieldActual,pure_bind] at ok
   repeat' first
     | cases Except.ok.inj ok; exact .refl _
     | cases Except.ok.inj ok; exact Appends.push _ _ rfl
@@ -171,6 +171,14 @@ theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (ou
     | split at ok
     | obtain ⟨_,_,ok⟩ := bind_ok ok
     | contradiction
+
+theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
+    Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
+  simp only [PlaceOperands.actual,pure_bind] at ok
+  repeat' first
+    | exact fieldActual ok
+    | cases Except.ok.inj ok; exact Appends.push _ _ rfl
+    | split at ok
 
 private theorem bindNames {cmd : String} {args : List (String × Nat)} {state : PlaceOperands.Builder × List String}
     (ok : args.foldlM (init := state) (fun (b,ns) (n,i) => do

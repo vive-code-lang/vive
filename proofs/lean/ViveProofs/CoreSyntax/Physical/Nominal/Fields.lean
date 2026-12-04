@@ -18,7 +18,7 @@ theorem slots_iff (scope : TypeScope) : ws.mapM (Vive.Frontend.Header.slot scope
     fun h => h.imp (fun _ _ _ e => (Resolved.slot_iff _).mpr e)⟩
 
 def Marker (x : String) := x = "order" ∨ x = "read"
-theorem marker_iff (x : String) : RecordSource.isMarker x ↔ Marker x := by simp [RecordSource.isMarker,Marker,or_comm]
+theorem marker_iff (x : String) : RecordSource.isMarker x ↔ Marker x := by simp [RecordSource.isMarker,Vive.Source.RecordMembers.isMarker,Marker,or_comm]
 
 def SlotForm (scope : TypeScope) (r : RecordSource) (x : String) (s : Slot) :=
   Resolved.TypedSlot scope r.params r.location x s ∧ s.origins = none ∧ s.live

@@ -22,8 +22,9 @@ private theorem either (a : Renderer.Test get_ x i) (b : Renderer.Test get_ y j)
   rw [Expr.eval,a,b]
   cases i <;> cases j <;> rfl
 
-theorem opens (p : C.Objects.Machine.Loan) (i n : UInt64) (w : Nat) : expected.run p i n w = some (issued p i n w) := by
-  let size := p.length.toUInt64
+private theorem applyExpected (size i n : UInt64) (w : Nat) (child : UInt64 → UInt64 → C.Objects.Machine.Datum) :
+    expected.apply size i n w child = some (if i > size || n > size-i then none
+      else if n.toNat = 0 then some .emptySlice else some (child (i*w.toUInt64) n)) := by
   let get_ := env size i n w.toUInt64
   have len : WordVal get_ (var "len") size := rfl
   have first : WordVal get_ (var "start") i := rfl
@@ -44,14 +45,19 @@ theorem opens (p : C.Objects.Machine.Loan) (i n : UInt64) (w : Nat) : expected.r
     · simp [z,Words.number]
     have y : (n.toNat : Int) ≠ 0 := by omega
     simp only [Words.number,Option.map_some',bne_iff_ne.mpr z,bne_iff_ne.mpr y]
-  unfold get_ size at gate delta set_ used
+  unfold get_ at gate delta set_ used
   by_cases z : n = 0
   · have nz : n.toNat = 0 := by simp [z]
-    simp only [Body.run,gate,used,delta,set_,issued,nz,bind,Option.bind,pure]
+    simp only [Body.apply,gate,used,delta,set_,nz,bind,Option.bind,pure]
     split <;> simp [z,guard]
   · have nz : n.toNat ≠ 0 := fun eq => z (UInt64.toNat_inj.mp eq)
-    simp only [Body.run,gate,used,delta,set_,issued,bind,Option.bind,pure]
+    simp only [Body.apply,gate,used,delta,set_,bind,Option.bind,pure]
     split <;> simp [nz]
+
+theorem opens (p : C.Objects.Machine.Loan) (i n : UInt64) (w : Nat) : expected.run p i n w = some (issued p i n w) := by
+  unfold Body.run
+  rw [applyExpected]
+  rfl
 
 theorem declaration (active : Helper.checked text) : Helper.declared text := of_decide_eq_true (Bool.and_eq_true_iff.mp active).1
 
@@ -62,6 +68,17 @@ theorem linked (active : Helper.checked text) :
   have header : Helper.parse text = some expected := eq_of_beq (Bool.and_eq_true_iff.mp active).2
   funext src i n stride
   simp [Helper.invoke,header,opens]
+
+/-- The same parsed helper selects an interval of a borrowed allocation. -/
+theorem linkedDescriptor (active : Helper.checked text) (v : C.Objects.View) (b i n : UInt64) (w : Nat) :
+    Helper.invokeDescriptor text v i n w = some ((v.opening b i n w 1 true).map windowValue) := by
+  have header : Helper.parse text = some expected := eq_of_beq (Bool.and_eq_true_iff.mp active).2
+  simp only [Helper.invokeDescriptor,header,Option.bind,C.Objects.View.opening]
+  rw [applyExpected]
+  by_cases z : n = 0
+  · simp [z,windowValue]; split <;> simp [windowValue]
+  · have nz : n.toNat ≠ 0 := fun eq => z (UInt64.toNat_inj.mp eq)
+    simp [nz,z,C.Objects.View.position]; split <;> simp [z,windowValue]
 
 end Arrays
 

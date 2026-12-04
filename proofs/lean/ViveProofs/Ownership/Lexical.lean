@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Inert
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Disposition
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Custody
 import ViveProofs.Ownership.Divergence
 
@@ -142,6 +143,14 @@ potentially faulting call. When these slots are inert,
 its entire final memory with the lexical request followed by
 its supplier’s fault. `Provider.Execution.fault_potential`
 justifies limiting the check to the inferred fault set.
+
+`Exact.Certificate.ordered_fault` reconstructs final memory when
+a suspended caller retains live owners. `Exact.Disposition.Valid`
+checks that binding order from the source body and its previous
+public replies matches the deployed release order. After a
+supplier faults, its final memory passes through these releases
+from the innermost caller outward. The checker covers direct
+lexical paths and outstanding duties at implicit finalizers.
 
 For suspended callers holding resources, `Exact.Custody.reserves`
 computes the quantity at each owner identity, host handle and

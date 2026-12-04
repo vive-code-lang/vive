@@ -1,0 +1,73 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Rule
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.VectorDrain.Open
+import Vive.Core.Reference.Library.VectorDrain.Close
+import Vive.Core.Reference.Library.VectorDrain.View
+
+/-! Select specifications for arbitrary element types. Drain close is
+available for types with ordinary destruction. -/
+namespace ViveProofs.Libraries.Authored.Catalog.VectorDrain
+open Vive.Core.Reference.Library
+
+private def bounds := "Retains the original vector and all arguments if the bounds are invalid"
+private def kept := "Preserves capacity, order outside the interval and memory"
+
+def reverse : Rule :=
+  rule "Rearrange.reverse" "A vector with a word length and two arbitrary word bounds"
+    "Reverses the half-open interval [first,end)" bounds kept "interval width"
+    Rearrange.reverse Rearrange.Reverse.certify?
+
+def rotate : Rule :=
+  rule "Rearrange.rotate" "A vector with a word length and three arbitrary word bounds"
+    "Exchanges [first,middle) and [middle,end), preserving order within both" bounds kept "interval width"
+    Rearrange.rotate Rearrange.Rotate.certify?
+
+def start : Rule :=
+  rule "VectorDrain.begin_" "A vector with a word length and two arbitrary word bounds"
+    "Moves [first,end) into the unread interval and keeps the prefix followed by the suffix"
+    bounds kept "elements from first to vector end" VectorDrain.begin_ VectorDrain.begin?
+
+def endpoint (back : Bool) : Rule :=
+  let side := if back then "last" else "first"
+  rule "VectorDrain.pop" "A drain with kept and unread elements"
+    ("Transfers the " ++ side ++ " unread resident to the caller")
+    "An exhausted drain retains its state and leaves the item slot vacant"
+    "Preserves the other residents, capacity and memory" "constant"
+    (VectorDrain.pop back) (VectorDrain.pop? back)
+
+def count : Rule :=
+  rule "VectorDrain.length" "A reference to a drain"
+    "Returns the count of unread residents as a word" "Always succeeds"
+    "Preserves the reference and memory" "constant" VectorDrain.length VectorDrain.measure?
+
+def view : Rule :=
+  rule "VectorDrain.slice" "A reference to a drain with a word count"
+    "Lends the unread residents in order" "Always succeeds"
+    "Preserves the reference and memory" "constant" VectorDrain.slice VectorDrain.view?
+
+def recover : Rule :=
+  rule "VectorDrain.finish" "A drain with a word count"
+    "Consumes the empty drain and returns the kept residents in order"
+    "Retains the drain if any unread residents remain" "Preserves capacity and memory" "constant"
+    VectorDrain.finish VectorDrain.finish?
+
+def dispose : Rule :=
+  rule "VectorDrain.close" "A drain of disposable elements"
+    "Releases each unread resident from front to back and returns the kept residents"
+    "Always succeeds" "Preserves capacity and records the ordered effects of element destruction" "unread residents"
+    VectorDrain.close VectorDrain.close?
+
+def registry : Registry
+  | "vector_reverse",[_] => some reverse
+  | "vector_rotate",[_] => some rotate
+  | "vector_drain",[_] => some start
+  | "vector_drain_next",[_] => some (endpoint false)
+  | "vector_drain_next_back",[_] => some (endpoint true)
+  | "vector_drain_len",[_] => some count
+  | "vector_drain_slice",[_] => some view
+  | "vector_drain_finish_empty",[_] => some recover
+  | "vector_drain_close",[_] => some dispose
+  | _,_ => none
+
+end ViveProofs.Libraries.Authored.Catalog.VectorDrain

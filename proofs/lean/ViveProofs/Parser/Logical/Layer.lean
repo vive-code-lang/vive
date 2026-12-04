@@ -32,8 +32,8 @@ theorem layer_lifts (f : Substitution child other body body' lo hi) (m) :
 private theorem head_span (h : Head ReadExpr (Reads block) w s x t) : Span s t :=
   forward.primary _ _ _ _ _ _ (head_iff.mpr h)
 
-private theorem suffix_span (h : Suffix ReadExpr x s y t) : Span s t :=
-  forward.postfixes _ _ _ _ (postfix_iff.mpr h)
+private theorem suffix_span (h : Suffix true ReadExpr x s y t) : Span s t :=
+  forward.postfixes true _ _ _ _ (postfix_iff.mpr h)
 
 theorem layer_iff (logical : s.logicalFrame = true) (source : Ranked s.tokens) :
     ReadExpr m s e t ↔ Layer ReadExpr (Reads block) m s e t := by

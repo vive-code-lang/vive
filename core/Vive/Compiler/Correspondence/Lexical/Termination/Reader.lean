@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Termination.Programs
+import Vive.Compiler.Correspondence.Lexical.Termination.Affine
+import Vive.Compiler.Correspondence.Lexical.Termination.Segments.Reader
+import Vive.Compiler.Correspondence.Lexical.Termination.Symbolic.Interval
 
 /-! Validate a call order over the lexical declarations, caching each
     proved callee. The search depth bounds the inspection of nested
@@ -11,15 +14,21 @@ open Core (Result)
 
 structure Ranking where
   loop : (e : Scalar) → (body : Block) → Result (PLift (Descent (iteration e body.run)))
-  labels : (steps : Array (Option Scalar)) → Result (PLift (Descent (Labels.pass steps)))
+  labels : (first : Scalar) → (steps : Array (Option Scalar)) → Result (PLift (LabelOrder first steps))
 
-private theorem empty {steps : Array (Option Scalar)} (h : steps.size = 0) : Descent (Labels.pass steps) :=
-  Descent.rank (fun _ => 0) (fun {x} _ => by have := x.1.isLt; omega)
+private def constant? (e : Scalar) (body : Block) : Option (PLift (Descent (iteration e body.run))) :=
+  match h : stripped e with
+  | .lit n =>
+    if ne : n ≠ 1 then
+      some ⟨Descent.rank (fun _ => 0) (fun run => by
+        obtain ⟨_,_,truth,_⟩ := entered run
+        exact (ne (read_literal h truth).symm).elim)⟩
+    else none
+  | _ => none
 
 def simple : Ranking where
-  loop := fun _ _ => throw "missing descent for a lexical loop"
-  labels := fun steps =>
-    if h : steps.size = 0 then .ok ⟨empty h⟩ else .error "missing descent for labelled segments"
+  loop := fun e body => (constant? e body <|> affine? e body <|> Symbolic.once? e body <|> Symbolic.interval? e body).elim (.error "missing descent for a lexical loop") .ok
+  labels := fun first steps => (Segments.check first steps).elim (.error "missing descent for labelled segments") .ok
 
 private structure Cache (p : Borrowed.Program) where
   keys : List String := []
@@ -47,7 +56,7 @@ private def all {valid : Fin n → Prop} (check : (i : Fin n) → Search p (PLif
 private def inspect (r : Ranking) (callee : (k : String) → Search p (PLift (ok k))) :
     (b : Block) → Search p (PLift (Bounded ok b))
   | .labels expr steps => do
-    let rank ← r.labels steps
+    let rank ← r.labels expr steps
     let first ← each callee (calls expr)
     let parts ← all (fun (i : Fin steps.size) => each callee (called steps[i]))
     return ⟨first.down,parts.down,rank.down⟩
@@ -90,8 +99,10 @@ private def find (r : Ranking) (p : Borrowed.Program) : Nat → (key : String) �
     | some d =>
       let child (k : String) : Search p (PLift (Child p d k)) := do
         match name : d.resolve k with
-        | none => throw s!"unresolved lexical helper '{k}'"
+        | none => return ⟨fun _ eq => by rw [name] at eq; cases eq⟩
         | some dst =>
+          if absent : (p dst).isNone then
+            return ⟨fun _ eq => by cases Option.some.inj (name.symm.trans eq); exact Settled.absent (Option.isNone_iff_eq_none.mp absent)⟩
           let next ← find r p n dst
           return ⟨fun t target => by cases Option.some.inj (name.symm.trans target); exact next.down⟩
       let body ← inspect r child d.decl.body.body

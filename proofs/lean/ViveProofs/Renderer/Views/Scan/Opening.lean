@@ -29,7 +29,7 @@ theorem opening (k : Inspection w t) (lo : readWord s k.regs.index = some idx) (
 
 theorem selected (k : Inspection w t) (lo : readWord s k.regs.index = some idx) (hi : readWord s k.regs.stop = some limit)
     (a : readView s k.regs.first = some left) (b : readView s k.regs.second = some right)
-    (width : s.size = w.vars.length) (restart : Returning w.params.length ks) :
+    (width : w.vars.length ≤ s.size) (restart : Returning w.params.length ks) :
     ∃ l, (l = t.choices.yes ∨ l = t.choices.no) ∧ CountedLoop.Follows
       (Program.ordinary get w ⟨l,s,m⟩ ks) (Program.openScan get w ⟨loc,s,m⟩ ks Packed.portable t) := by
   rw [Program.openScan,opening k lo hi a b]
