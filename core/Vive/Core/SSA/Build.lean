@@ -386,10 +386,53 @@ theorem build_encodes (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     simp at hit
   exact assemble_encodes
 
+private theorem assigned_keys (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : SiteEffects) (snapshot : Bool) :
+    Representatives (keyAt fixed row) (assignedHomes fixed row info snapshot) := by
+  intro v j found
+  obtain ⟨i,_,pair⟩ := List.mem_map.mp found
+  let key := keyAt fixed row
+  let choose := (key i).home?.filter fun home => home == i || valueIn fixed row home == some (key i)
+  change (key i,(if snapshot then none else choose).getD i) = (v,j) at pair
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj pair
+  cases snapshot <;> try rfl
+  change key (choose.getD i) = key i
+  cases h : choose
+  · rfl
+  rename_i home
+  obtain ⟨_,test⟩ := Option.filter_eq_some.mp h
+  rcases Bool.or_eq_true_iff.mp test with eq | same
+  · simp [eq_of_beq eq]
+  change (valueIn fixed row home).getD .vacant = key i
+  rw [eq_of_beq same]; rfl
+
+private theorem assign_keys (ins : Core.Instr) :
+    Representatives (keyAt fixed row) (assign layout fixed returns row info live snapshot ins).homes := by
+  cases ins
+  case step => exact assigned_keys _ _ _ _
+  case ret =>
+    intro v j found
+    obtain ⟨i,_,pair⟩ := List.mem_map.mp found
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj pair
+    rfl
+  all_goals intro _ _ found; exact (List.not_mem_nil found).elim
+
+private theorem SiteEffects.selects (info : SiteEffects) (site : Site) :
+    Selects (keyAt fixed row) site.homes
+      (fun i => site.lowerBinding .read (info.bindHome fixed row live (nameable layout site.homes) .read i)) := by
+  intro i
+  cases live
+  · exact .inl rfl
+  simp only [SiteEffects.bindHome,SiteEffects.bindSlot,if_true]
+  split <;> try exact .inl rfl
+  simp only [Binding.atHome]
+  split
+  · exact .inr (lookup_home (by assumption))
+  exact .inl rfl
+
 private theorem assign_reads :
-    ∃ r : ReadMap, r.Typed layout ∧
+    ∃ r : ReadMap, Selection layout (keyAt fixed row) (assign layout fixed returns row info reachable snapshot ins).homes r ∧
       (assign layout fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
-  cases ins <;> try exact ⟨⟨id,id⟩,ReadMap.Typed.identity _,rfl⟩
+  cases ins <;> try exact ⟨⟨id,id⟩,Selection.identity _ _ (assign_keys _),rfl⟩
   rename_i op y n
   let site := assign layout fixed returns row info reachable snapshot (.step op y n)
   let active := namedWords fixed row site.homes reachable snapshot op
@@ -401,38 +444,49 @@ private theorem assign_reads :
     funext role i
     cases role <;> first | rfl | exact SiteEffects.originalHome
   have words : site.lowerWord ∘ word = r.argument := word_lower _
-  refine ⟨r,⟨?_,words_type site⟩,?_⟩
+  refine ⟨r,⟨⟨?_,words_type site⟩,assign_keys _,info.selects site,selects_word site⟩,?_⟩
   · intro i
     exact (binding_type site _).trans (congrArg (ReadMap.typeAt layout) SiteEffects.original)
   change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
   rw [Operation.mapOperands_comp,slots,words]
   rfl
 
-private theorem assemble_reads {pc : Nat} :
-    ∃ r : ReadMap, r.Typed layout ∧ (assemble layout preserve cfg live returns code calls).frame[pc]? = code[pc]?.map r.instruction := by
+private theorem assemble_selects : (assemble layout preserve cfg live returns code calls).Selects layout code := by
+  intro pc
   let named := nameValues cfg code.size
+  let key := keyAt cfg.fixedInputs named.1[pc]!
   let make := fun (pc : Nat) ins => assign layout cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false)
     (preserve pc ins) ins
-  change ∃ r : ReadMap, r.Typed layout ∧ ((code.mapIdx make).map Site.lower)[pc]? = _
+  change ∃ r : ReadMap, Selection layout key (((code.mapIdx make)[pc]?.map (·.homes)).getD []) r ∧
+    ((code.mapIdx make).map Site.lower)[pc]? = _
   simp only [Array.getElem?_map,Array.getElem?_mapIdx]
   cases code[pc]? with
-  | none => exact ⟨⟨id,id⟩,ReadMap.Typed.identity _,rfl⟩
+  | none => exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives]),rfl⟩
   | some ins =>
-    obtain ⟨r,typed,bound⟩ : ∃ r : ReadMap, r.Typed layout ∧ (make pc ins).lower = r.instruction ins := assign_reads
-    exact ⟨r,typed,congrArg some bound⟩
+    obtain ⟨r,selected,bound⟩ : ∃ r : ReadMap, Selection layout key (make pc ins).homes r ∧
+      (make pc ins).lower = r.instruction ins := assign_reads
+    exact ⟨r,selected,congrArg some bound⟩
+
+/-- The frame executes each source instruction at homes selected by its own
+    SSA table. All selected homes represent the original value's key. -/
+theorem build_selects (d : Proc) (code : Array Core.Instr) (calls : Signatures)
+    (retained : String → List Nat) : (build d code calls retained).Selects d.slots.toArray code := by
+  unfold build
+  split
+  · rename_i empty
+    have eq : code = #[] := by simpa using empty
+    subst code
+    intro pc
+    exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives,Id.run,Graph.ofSites]),by simp [Id.run,Graph.ofSites]⟩
+  exact assemble_selects
 
 /-- Every selected read has its declared type in the original frame.
     This law also holds for instructions on a suppressed edge. -/
 theorem build_typed_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     (retained : String → List Nat) (pc : Nat) :
     ∃ r : ReadMap, r.Typed d.slots.toArray ∧ (build d code calls retained).frame[pc]? = code[pc]?.map r.instruction := by
-  unfold build
-  split
-  · rename_i empty
-    have eq : code = #[] := by simpa using empty
-    subst code
-    exact ⟨⟨id,id⟩,ReadMap.Typed.identity _,by simp [Id.run,Graph.ofSites]⟩
-  · exact assemble_reads
+  obtain ⟨r,sel,eq⟩ := build_selects d code calls retained pc
+  exact ⟨r,sel.typed,eq⟩
 
 theorem build_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     (retained : String → List Nat) (pc : Nat) :
