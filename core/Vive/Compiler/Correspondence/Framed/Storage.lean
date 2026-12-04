@@ -301,7 +301,15 @@ private def edit (site : Site) (first : Subscript) (tail : List Subscript) (p : 
     return dst
   effect site "edit.call" ([w.target,p.root] ++ args ++ [value]) .propagate
 
-private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
+/-- Confirm lexical lookup of a saved operand before using it as syntax. -/
+def savedIndex (e : Expr) (slot : String) : Read Expr := do
+  if let .literal _ n := e then
+    unless slot == toString n do throw "changed literal update index"
+    return e
+  unless (← get).scope.names.place slot == slot do throw "shadowed update index"
+  return .name (e.site.token slot)
+
+private def replacement (eval : Expr → Option String → Read String) (site : Site) (p : Selected) (target : Indexed.Inputs) :
     Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do
   let rhs := target.rhs
   let names := (← get).scope.names
@@ -309,7 +317,11 @@ private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
   let coords := saved.val.map Prod.fst
   let start ← checkpoint rhs.term.site
   let item ← temporary p.ty
-  discard <| rhs.eval (some item)
+  if let some op := target.update then
+    let indices ← saved.val.reverse.mapM fun (_,c) => savedIndex c.expr c.saved
+    let some old := target.path.atIndices indices | throw "missing update coordinates"
+    discard <| eval (.binary op old.val.rebuild rhs.term) (some item)
+  else discard <| rhs.eval (some item)
   let ready ← checkpoint rhs.term.site
   consumes coords
   let first :: tail := p.steps.toList | throw "missing indexed path"
@@ -325,11 +337,11 @@ private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
     (saved.property.trans target.positions) first.kind item start ready committed refused
   return ⟨store,rfl⟩
 
-def replaceCell (site : Site) (place : Selected) (target : Indexed.Inputs) : Read Unit := do
-  let r ← replacement site place target
+def replaceCell (eval : Expr → Option String → Read String) (site : Site) (place : Selected) (target : Indexed.Inputs) : Read Unit := do
+  let r ← replacement eval site place target
   modify fun s => {s with program := {s.program with stores := s.program.stores.push r.val}}
 
-theorem replaceCell_recorded (h : ((replaceCell site p lhs).run ctx).run s = .ok ((),done)) :
+theorem replaceCell_recorded (h : ((replaceCell eval site p lhs).run ctx).run s = .ok ((),done)) :
     ∃ store ∈ done.program.stores.toList, store.toResidentSource = lhs.toResidentSource := by
   obtain ⟨⟨r,state⟩,_,eq⟩ := Core.Result.bind_ok h
   cases eq

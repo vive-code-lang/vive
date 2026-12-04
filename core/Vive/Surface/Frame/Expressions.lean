@@ -1496,12 +1496,12 @@ private def assignment (allowUpdate := true) : Compile (Option Token × Expr) :=
 
 /-- Read the old value at the coordinates already evaluated for the write.
     Preserve field tokens and source sites, including the root's projections. -/
-private def selectedAt (indices : Array String) (lastEdit : Nat) : Expr → Nat → Expr
-  | .field base f, n => .field (selectedAt indices lastEdit base n) f
+private def selectedAt (indices : Array String) : Expr → Nat → Expr
+  | .field base f, n => .field (selectedAt indices base n) f
   | .index base site i, n =>
-    let idx := if n > lastEdit && (i matches .name .. | .literal ..) then i
+    let idx := if i matches .literal .. then i
       else .name (i.site.token indices[n-1]!)
-    .index (selectedAt indices lastEdit base (n-1)) site idx
+    .index (selectedAt indices base (n-1)) site idx
   | e, _ => e
 
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
@@ -1532,7 +1532,7 @@ private def storeIndexed (t : Token) (base : Expr) : Compile Unit := do
     let value ← freshSlot target
     let expr := match op with
       | none => rhs
-      | some o => .binary o (selectedAt indices lastEdit lhs indices.size) rhs
+      | some o => .binary o (selectedAt indices lhs indices.size) rhs
     expressionTo value expr
     return (indices,value)
   expect ";"
@@ -1583,7 +1583,7 @@ def store (field : Bool) : Compile Unit := do
     let mut expr := rhs
     if let some o := op then
       let base := layout.map (Expr.field (.name t)) |>.getD (.name t)
-      expr := .binary o (selectedAt #[idx] 0 (.index base at_.toSite index) 1) rhs
+      expr := .binary o (selectedAt #[idx] (.index base at_.toSite index) 1) rhs
     return (endian,idx,← word expr)
   expect ";"
   match layout with

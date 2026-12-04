@@ -144,8 +144,8 @@ In an indented procedure, `rows[i].counter += 1` uses the declared type of
 `counter` and the same arithmetic rules as `+`. The indices are evaluated
 once, left to right. The old value is read before the right operand, so an
 invalid index skips that operand. See the [nested update](../core/tests/integration/object_views/access.vive).
-For `sourceFramed` coverage, bind computed indices to locals first.
-The independent reader currently replays only names and integer literals as update indices.
+The independent `sourceFramed` reader records the original index expressions
+and reuses their evaluated coordinates for the read and write.
 
 <!-- vive:run -->
 ```sh

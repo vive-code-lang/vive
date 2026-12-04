@@ -62,21 +62,29 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   if ← replaceCell? site origin then return
   match target with
   | .index (.call t #[order]) _ offset =>
+    if origin.update.isSome then throw "packed order is not an update place"
     let endian ← hold order (← word order) (mayWrite offset || mayWrite e)
     let (i, v) ← pair offset e
     consumes [endian]
     packed site t.text endian.saved fun base fmt =>
       effect site "bytes.write" [base, i, fmt, v] .propagate
-  | .index base _ offset =>
+  | .index base at_ offset =>
     let (root, fields) ← address base
-    let (i, v) ← pair offset e
+    let (i, v) ← if let some op := origin.update then do
+      let i ← holdBefore offset (← word offset) e
+      let old := Expr.index base at_ (← savedIndex offset i.saved)
+      let v ← word (.binary op old e)
+      consumes [i]
+      pure (i.saved,v)
+    else pair offset e
     match fields with
     | [] => effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
     | [fmt] => effect site "bytes.write" [root, i, fmt, v] .propagate
     | _ => throw "nested indexed write"
   | .field .. =>
     let (root, fields) ← address target
-    discard <| value e (some (".".intercalate (root :: fields)))
+    let rhs := origin.update.map (Expr.binary · target e) |>.getD e
+    discard <| value rhs (some (".".intercalate (root :: fields)))
   | _ => throw "unsupported assignment target"
 
 private def tuple (names : List Surface.Token) (es : List Expr) : Read Unit := do
@@ -109,7 +117,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .locals xs => xs.forM localPlace
   | .tuple names es => Framed.tuple names es
   | .chain names e => Framed.chain names e
-  | .write target e => Framed.write site ⟨words,parser,target,e,h⟩
+  | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩
   | .assign token fresh e =>
     if (← read).source.body.logical.isSome then
       if ← applyCall? e (some [.binding token.text fresh]) then return

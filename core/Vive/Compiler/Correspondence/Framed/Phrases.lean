@@ -54,7 +54,7 @@ inductive Statement where
   | locals (items : List Local)
   | tuple (names : List Token) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
-  | write (to_ : Expr) (value : Expr)
+  | write (to_ : Expr) (value : Expr) (update : Option Token)
   | assign (place : Token) (introduced : Bool) (expr : Expr)
   | exit (success : Bool) (items : List Output)
   | returnValues (success : Bool) (values : List Expr)
@@ -223,14 +223,6 @@ private def sequence (reading : Bool) : Parse Statement := do
     if (← peek).text == "<eof>" then break
   return .fields base start fields.toList
 
-/-- Only simple coordinates can be replayed as syntax on both sides
-    of the write. A computed coordinate needs a separate capture witness. -/
-private def repeatablePlace : Expr → Bool
-  | .name _ => true
-  | .field base _ | .propagate _ base => repeatablePlace base
-  | .index base _ i => (i matches .name _ | .literal ..) && repeatablePlace base
-  | _ => false
-
 private def statement (logical : Bool) : Parse Statement := do
   let first := (← peek).text
   let next := (← peekAt 1).text
@@ -252,13 +244,10 @@ private def statement (logical : Bool) : Parse Statement := do
     return .assign dst (next == ":=") (← expression)
   if (next == "[" || next == ".") && (← get).tokens.any (·.text == "=") then
     let target ← expression 12
-    if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text then
-      let op ← take
-      unless repeatablePlace target do syntaxError op "computed update coordinate needs a capture witness"
-      expect "="
-      return .write target (.binary op target (← expression))
+    let op ← if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text
+      then some <$> take else pure none
     expect "="
-    return .write target (← expression)
+    return .write target (← expression) op
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
   if logical && ["return", "fail"].contains first then discard take; return ← values (first == "return")

@@ -248,7 +248,7 @@ theorem readProgram_resident (made : readProgram s origin = .ok p)
     (generated : p.origin = .resident source rowTy valueTy) :
     ∃ flow scope, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧
       scopeAt flow p.scopePath = some scope ∧ source.header ∈ (sites scope).statements.toList ∧
-      Statement.parse source.parser source.header = .ok (.write source.target source.value) ∧
+      Statement.parse source.parser source.header = .ok (.write source.target source.value source.update) ∧
       source.path.rebuild = requested source.target ∧
       (term (requested source.target)).coordinates.toList.map Input.term = source.path.coordinates := by
   obtain ⟨outer,body,prog,complete⟩ := readProgram_lexical made

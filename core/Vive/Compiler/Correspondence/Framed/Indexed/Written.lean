@@ -25,7 +25,7 @@ variable {w : Store} {p : Frame.Order.Program} {q : CheckedProc} {a : Assignment
   {row : Index} {rest : List Index} {r : Receiver} {seen : Nat → Visit}
 
 theorem Ready.authored (h : Ready w p q pc policy initial slots events a row rest r seen) :
-    Statement.parse w.parser w.header = .ok (.write w.target w.value) ∧ w.path.rebuild = requested w.target ∧
+    Statement.parse w.parser w.header = .ok (.write w.target w.value w.update) ∧ w.path.rebuild = requested w.target ∧
       (row::rest).map Index.expr = w.path.coordinates ∧ (row::rest).map Index.fields = w.path.selectors := by
   rw [←h.indices]
   exact ⟨w.parsed,h.prepared.syntax⟩

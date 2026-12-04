@@ -17,6 +17,19 @@ def PlacePath.selectors : PlacePath → List (List String)
 theorem PlacePath.lengths (p : PlacePath) : p.selectors.length = p.coordinates.length := by
   induction p <;> simp_all [selectors,coordinates]
 
+/-- The selected read takes the saved coordinates from the last subscript
+    back to the root. It never evaluates the original selectors again. -/
+def PlacePath.atIndices (p : PlacePath) (xs : List Surface.Expr) :
+    Option {q : PlacePath // q.receiver = p.receiver ∧ q.selectors = p.selectors ∧ q.coordinates = xs.reverse} :=
+  match p, xs with
+  | .root key fs, [] => some ⟨.root key fs,rfl,rfl,rfl⟩
+  | .index parent site _ fs, i :: rest => do
+    let q ← parent.atIndices rest
+    return ⟨.index q.val site i fs, by
+      obtain ⟨root,fields,coords⟩ := q.property
+      simp [receiver,selectors,coordinates,root,fields,coords]⟩
+  | _, _ => none
+
 namespace Indexed
 structure Store extends ResidentSource where
   names : Names
