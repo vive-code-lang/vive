@@ -42,8 +42,8 @@ private def captured (slots : List Atom) (profile : Profile Atom) : Profile Plac
 
 def suggest (k : Knowledge) (xs : Marked.SavedInputs) (rs : Contract) : Profile Place :=
   let kinds := kinds rs
-  let facts := gather k.assumptions
-  let tests := Extras facts k.tests
+  let facts := k.facts
+  let tests := k.tests
   let inherited := captured xs.values k.assumptions
   inherited ++ xs.values.zipIdx.flatMap fun (t,i) =>
     let extra := match t with

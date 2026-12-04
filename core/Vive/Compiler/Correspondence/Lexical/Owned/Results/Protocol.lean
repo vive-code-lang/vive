@@ -17,19 +17,18 @@ open Marked (Tape Atom Test Exchange Protocol Target Observation)
 open Lexical (Domain)
 open Exact (Signature Contracts)
 
-def Impossible (k : Knowledge) := ∀ owner env, k.proves owner env → False
+def Possible (k : Knowledge) (t : Test) (b : Bool) := ∃ owner env, k.proves owner env ∧ t.value env = some b
 
 inductive Safe (sigs : Contracts) (rules : Rules) (name : String) :
     Option (Profile Place) → Knowledge → Protocol → Prop where
   | free : Safe sigs rules name loop k .free
   | unsupported : Safe sigs rules name loop k (.unsupported why)
-  | absent (no : Impossible k) : Safe sigs rules name loop k plan
   | returns (valid : Entails k (lane (Exact.outputs (sigs name) bit bs)) ((rules name).output bit)) :
       Safe sigs rules name loop k (.returns bit bs)
   | call (args : Entails k (lane (Exact.inputs sigs target bs)) (rules.request target))
-      (next : ∀ b, Safe sigs rules name loop (k.after (rules.reply target b)) (cont b)) :
+      (next : ∀ b, Permits target b → Safe sigs rules name loop (k.after (rules.reply target b)) (cont b)) :
       Safe sigs rules name loop k (.call target bs cont)
-  | test (next : ∀ b, Safe sigs rules name loop (k.test pred b) (cont b)) :
+  | test (next : ∀ b, Possible k pred b → Safe sigs rules name loop (k.test pred b) (cont b)) :
       Safe sigs rules name loop k (.test pred cont)
   | enter {xs : Marked.SavedInputs} (enter : Entails k (slot xs.values) bindings)
       (next : Safe sigs rules name (some bindings) (Knowledge.initial bindings) (Exact.round xs resume)) :
@@ -49,31 +48,25 @@ theorem query (seen : Exact.Seeks sigs (sigs name) hold env plan history point)
   induction seen generalizing k turn with
   | returns =>
     cases ok with
-    | absent no => exact (no _ _ here.now).elim
     | returns valid => exact valid.output here
   | request =>
     cases ok with
-    | absent no => exact (no _ _ here.now).elim
     | call valid _ => exact valid.output here
   | call target _ ih =>
     cases ok with
-    | absent no => exact (no _ _ here.now).elim
     | call _ next =>
       obtain ⟨response,later⟩ := List.forall_mem_cons.mp replies
       unfold Replied at response
       rw [target] at response
-      exact ih (next _) again (here.after response) later
+      exact ih (next _ response.2) again (here.after response.1) later
   | test chosen _ ih =>
     cases ok with
-    | absent no => exact (no _ _ here.now).elim
-    | test next => exact ih (next _) again (here.test chosen) replies
+    | test next => exact ih (next _ ⟨owner,_,here.now,chosen⟩) again (here.test chosen) replies
   | enter _ ih =>
     cases ok with
-    | absent no => exact (no _ _ here.now).elim
     | enter carry next => exact ih next (.body next) (carry.loop here) replies
   | again _ ih =>
     cases ok with
-    | absent no => exact (no _ _ here.now).elim
     | again carry =>
       cases again with
       | body next => exact ih next (.body next) (carry.loop here) replies
