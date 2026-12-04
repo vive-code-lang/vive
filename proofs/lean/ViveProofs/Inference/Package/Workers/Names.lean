@@ -66,7 +66,7 @@ theorem worker (req : RequiredUnits) (consumer targets) (origin : f.templateOrig
     req.symbol consumer targets f = instanceSymbol (owner req consumer o.declaration) f.decl.name.text := by
   simp [RequiredUnits.symbol,owner,origin]
 
-theorem Read.public_name (h : Read scope locals (entries scope) {} req) (stored : r ∈ entries scope)
+theorem Read.public_name (h : Read scope locals (entries scope) {} req occupied) (stored : r ∈ entries scope)
     (declared : o.declaration = r.key) (orig : f.templateOrigin = some o) :
     req.symbol consumer targets f = instanceSymbol (some consumer) f.decl.name.text := by
   have seen : req.names.contains o.declaration := (h.registered _).mpr ⟨r,stored,declared.symm⟩
