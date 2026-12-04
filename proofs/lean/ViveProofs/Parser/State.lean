@@ -39,6 +39,7 @@ structure Forward : Prop where
   membership : ∀ t e, Advances (Vive.Surface.Parser.membership t e)
   postfixes : ∀ l e, Advances (Vive.Surface.Parser.postfix l e)
   primary : ∀ t l spelling, Advances (Vive.Surface.Parser.primary t l spelling)
+  argument : ∀ l, Advances (Vive.Surface.Parser.argument l)
   block : Advances Vive.Surface.block
   statement : Advances Vive.Surface.statement
   statementFrom : ∀ t, Advances (Vive.Surface.statementFrom t)
@@ -50,16 +51,18 @@ theorem forward : Forward := by
     (fun f => ∀ t e, Advances (f t e))
     (fun f => ∀ l e, Advances (f l e))
     (fun f => ∀ t l spelling, Advances (f t l spelling))
+    (fun f => ∀ l, Advances (f l))
     Advances Advances (fun f => ∀ t, Advances (f t))
     (all_admissible (advances_admissible _))
     (all_admissible (all_admissible (all_admissible (all_admissible (advances_admissible _)))))
     (all_admissible (all_admissible (advances_admissible _)))
     (all_admissible (all_admissible (advances_admissible _)))
     (all_admissible (all_admissible (all_admissible (advances_admissible _))))
+    (all_admissible (advances_admissible _))
     (advances_admissible _) (advances_admissible _) (all_admissible (advances_admissible _))
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ with
-    | ⟨expr, op, member, post, atom, block, stmt, from_⟩ =>
-      ⟨expr, op, member, post, atom, block, stmt, from_⟩
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ with
+    | ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩ =>
+      ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩
   all_goals intros
   all_goals try simp only [Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces]
   all_goals try motions
