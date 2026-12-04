@@ -116,13 +116,13 @@ run_cmd
   -- remap_plane consumes a remainder after the unused quotient local.
   -- Substituting the quotient must break the source correspondence.
   let plane ← Vive.Compiler.load "../../core/spec/examples/storage-byte-map-context.vive"
-  let mapped ← IO.ofExcept (certify (request false) plane "remap_plane")
+  let mapped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) plane "remap_plane")
   let swapped := mapped.product.unit.definitions.map (·.replace " = n % d;" " = n / d;")
   let bad := {mapped.product.unit with definitions := swapped}
   if (Native.ViewC.Group.readGroup mapped.graph "remap_plane" mapped.header.wrapper.target bad).isOk then
     throwError "accepted a quotient in place of the required remainder"
   let decimal ← Vive.Compiler.load "../../core/std/ascii.vive"
-  discard <| IO.ofExcept (certify (request true) decimal "ascii_write_decimal")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) decimal "ascii_write_decimal")
 
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
