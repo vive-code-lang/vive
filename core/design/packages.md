@@ -773,6 +773,8 @@ for (auto input : packets) {
 
 Here `packets` supplies live spans. **Every unmarked pointer and range
 must remain fixed** while the frame is bound. The contents may change.
+Pass a fixed container directly. The adapter reads its address and size
+only when binding. C++ still evaluates argument expressions on each call.
 Each invocation reads the new by-value arguments. Use this C++20 adapter
 with `VIVE_CPP_SPANS`. Reset the frame before switching which arguments
 you watch or ending the lifetime of the fixed storage.

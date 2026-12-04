@@ -54,27 +54,22 @@ namespace detail {
 
 template<class T> struct watched { T value; };
 
-template<class T>
-struct binding {
-  T value;
-  bool varying;
+template<class T> T&& argument(T&& arg) noexcept { return std::forward<T>(arg); }
+template<class T> T argument(watched<T> arg) noexcept { return arg.value; }
 
-  template<class U> requires (std::is_constructible_v<T, U&&> &&
-                            (std::is_pointer_v<T> || std::ranges::borrowed_range<U>))
-  binding(U&& u) : value(std::forward<U>(u)), varying(false) {}
+template<class U> using operand = decltype(detail::argument(std::declval<U>()));
+template<class U, class T> concept bindable =
+    std::is_convertible_v<operand<U&>, T> &&
+    (std::is_pointer_v<T> || std::ranges::borrowed_range<operand<U>>);
 
-  template<class U> requires std::is_constructible_v<T, U>
-  binding(watched<U> arg) : value(arg.value), varying(true) {}
+template<class T, class Saved> bool changed(const T&, const Saved&) noexcept { return false; }
 
-  template<class Saved>
-  bool changed(const Saved& saved) const noexcept {
-    if (!varying) return false;
-    if constexpr (std::is_pointer_v<T>)
-      return value != saved;
-    else
-      return value.size() != saved.len || static_cast<const void*>(value.data()) != saved.data;
-  }
-};
+template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) noexcept {
+  if constexpr (std::is_pointer_v<T>)
+    return arg.value != saved;
+  else
+    return arg.value.size() != saved.len || static_cast<const void*>(arg.value.data()) != saved.data;
+}
 }
 
 // Compare the current address and extent to the ones saved by bind.
