@@ -9,7 +9,7 @@ open Vive Core Reference Native ObjectC.Group
 open C.Objects.Machine (inherit)
 open ObjectC.Machine (Match Store Cells)
 open FrameOccupancy.Composition (Inputs)
-variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Scalar.Invocation} {req xs : List Nat}
+variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation} {req xs : List Nat}
 variable (e : Edge f g req site xs y n) {s : Slots} {c : Cells} {a : Native.Argument} {j : Nat}
 
 private theorem prepared (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan))

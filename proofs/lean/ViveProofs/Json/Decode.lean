@@ -10,7 +10,7 @@ theorem decoded {α : Type} [Lean.FromJson α] (hit : field? j k = some v) :
   unfold Lean.Json.getObjValAs? Lean.Json.getObjValD
   rw [show (j.getObjVal? k).toOption = some v from hit]; rfl
 
-private theorem array {α : Type} (write : α → Lean.Json) (read : Lean.Json → Except String α)
+theorem array {α : Type} (write : α → Lean.Json) (read : Lean.Json → Except String α)
     (item : ∀ x, read (write x) = .ok x) (xs : Array α) : (xs.map write).mapM read = .ok xs := by
   have lists (ys : List α) : (ys.map write).mapM read = .ok ys := by
     induction ys <;> simp_all [bind,Except.bind,pure,Except.pure]

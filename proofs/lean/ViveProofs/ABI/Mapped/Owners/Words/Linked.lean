@@ -34,6 +34,13 @@ theorem definitions : output = .ok im.product ∧
   obtain ⟨text,member,parsed⟩ := worker_text im.selected.body.cert.selected
   exact ⟨im.emitted,Exports.inUnit _ (List.mem_of_getLast? im.last),im.public_.parsed,text,Exports.inUnit _ member,parsed⟩
 
+theorem workers (selected : w ∈ im.selected.body.cert.workers) :
+    ∃ text, Exports.Occurs text im.product.code ∧
+      Body.Parser.parse text (Body.products im.product.unit.declarations) = some w.worker := by
+  obtain ⟨_,_,found⟩ := List.mem_filterMap.mp selected
+  obtain ⟨text,member,read⟩ := worker_text found
+  exact ⟨text,Exports.inUnit _ member,read⟩
+
 def run (raw : Result Vive.C.Export) (profile : Profile) (bits : Bits) (observe : Bool) (text : String)
     (hints : Helpers) (xs : List UInt64) (dst : Destinations) (caller : Store) (alloc : Allocator) (fuel : Nat) :
     Option Result_ := do

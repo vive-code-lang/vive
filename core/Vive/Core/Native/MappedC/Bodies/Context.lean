@@ -18,7 +18,7 @@ namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (Function CType)
 
 def storage (s : Schema) : Logical → Option CType
-  | .owner _ => some .owner
+  | .fullOwner | .owner _ => some .owner
   | .product _ => none
   | .word => some .word
   | .flag => some .flag
@@ -58,7 +58,7 @@ def hasWord (r : Row) : Arg → Prop
 instance : Decidable (hasWord r x) := by cases x <;> unfold hasWord <;> infer_instance
 
 def hasLength : Logical → Bool
-  | .host .text | .host (.slice _) => true
+  | .fullOwner | .host .text | .host (.slice _) => true
   | _ => false
 
 private def needed (graph : Checked) (q : CheckedProc) : Array Nat :=

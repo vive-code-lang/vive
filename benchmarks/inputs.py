@@ -9,13 +9,15 @@ from .toolchain_sources import issuer_lock
 
 
 PINS = {
-    "ffmpeg": "08850df572c7c2339299295cc10fba5395b85401",
+    "ffmpeg": "b48c52d1534eb903101668aa93a3b3ebf72ef4a5",
     "defradb": "2003d646972e561ca0f04167f3d849affe341455",
 }
 
 
 def repository(project):
-    return f"https://github.com/vive-code-lang/{project}.git"
+    # The media cases measure the original compiler corpus at its last in-tree revision.
+    repo = "vive" if project == "ffmpeg" else project
+    return f"https://github.com/vive-code-lang/{repo}.git"
 
 
 def source_store(project):

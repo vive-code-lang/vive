@@ -154,6 +154,7 @@ the procedure, source location, PC and instruction.
 | --- | --- |
 | `proved` | The listed theorem applies under the input assumptions. |
 | `conditional` | Additional obligations apply, such as a provider returning a declared payload. |
+| `refuted` | A checked witness contradicts the named claim in its stated model. A call-policy witness lists the feasible call PCs and callbacks leading to the violating worker. |
 | `unsupported` | The reader reached a boundary it could not justify. |
 | `checked` | The projected progress check found no blocking waits and supplies an empty theorem list. |
 | `no bodies` | A declaration typing query had no procedure body to check. |
@@ -292,7 +293,7 @@ different tick to the next action.
 | `protocolExecution` | For graphs with grants, protocol instructions, or joined work, every successful [Reference scheduler path](../Vive/Core/Reference/Interleaving/Authority/Path.lean) preserves the grants held by active tasks and saved callers. Replaying the selected protocol instructions with their actual inputs yields the same FIFO, publication, and transaction stores. |
 | `protocolProgress` | From fresh grants, every state reached by a successful Reference or hosted prefix has a selector tick that avoids an internal FIFO or publication wait. One full selector period covers every choice at that state. The [analysis](../Vive/Core/Reference/Interleaving/Waiting/Certificate.lean) checks the assembled graph and the actual nested calls and joins. When `sufficientTicks` is present, the [completion proof](../Vive/Core/Reference/Interleaving/Waiting/Network/Completion.lean) establishes a declared return by that scheduler budget from typed inputs. Provider responses depend on the environment. |
 | `protocolRetirement` | With fresh grants at `main`, both exits checked and the fault classification verified, every reported stop retires the grants. A transaction or publication excludes explicit faults. The [custody proof](../../proofs/lean/ViveProofs/Protocols/Reference/Custody.lean) accounts for one live transaction owner or one receipt across parked callers and workers. The [request grammar](../Vive/Protocol/Completion.lean) requires reconciliation after an uncertain attempt and before a retry. When delivery succeeds but the acknowledgment is lost, the remaining operations are reconciliation and settlement as applied, interspersed with cancellation polls. This assumes definitive reconciliation. |
-| `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
+| `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). The query analyzes the selected bodies in a module that also registers other methods. [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
 
 These proofs require a valid starting state. Live owners have distinct
@@ -417,13 +418,17 @@ indices 0, 3, 4, and 5, then reads an index supplied by its caller.
 The allocation needs to clear just words 1 and 2. Try
 `./dev coverage core/tests/integration/initialization/owners.vive gap`.
 
-The [interval review](../Vive/Compiler/Optimization/OwnerDefaults/Reader.lean)
-follows each omitted offset until a store or disposal. It follows both
+The [producer proof](../Vive/Compiler/Optimization/OwnerDefaults/Producer/Walk.lean)
+shows that the compiler computes a finite set of safe instruction sites
+for each omitted word. The selected ranges contain exactly the distinct
+offsets required by its analysis. The independent
+[interval review](../Vive/Compiler/Optimization/OwnerDefaults/Producer/Review.lean)
+therefore terminates successfully for every selected allocation. It follows both
 branch outcomes, moves, loops and calls to ordinary helpers. For every
 word the allocator leaves unspecified, the proof permits arbitrary
 contents chosen at the moment of allocation. With the same grants,
-applying all the selected defaults in the lowered graph preserves the
-[Reference result](../Vive/Compiler/Optimization/OwnerDefaults/Certificate.lean)
+applying all the selected defaults in any successful native lowering preserves the
+[Reference result](../Vive/Compiler/Optimization/OwnerDefaults/Producer/Lowering.lean)
 at every budget. This includes fault cleanup and all final memory.
 Foreign providers receive the same arguments and state, and the sets
 of possible final results agree.
@@ -444,6 +449,28 @@ checks the requested length before creating the descriptor. The
 requests `2^64 − 1` words and takes the refusal exit on 32-bit and
 64-bit targets. Literal indices in the following stores and loads
 are valid C expressions even when the target cannot allocate the array.
+
+`nativeCompaction` counts the ordinary cursor instructions across the
+selected workers. Try `./dev coverage core/spec/examples/compaction-finish.vive main`.
+The first read removes 41 and leaves a gap ahead of 42. Immediate close
+refuses because the gap separates the kept prefix from unread elements.
+Finishing moves 42 into the gap and transfers the same allocation.
+[Example](../spec/examples/compaction-finish.vive) · [Library loop](../std/compaction.vive)
+
+The reader parses each instruction in every argument layout, including
+its element type, slot expressions, guard and jumps. At a reachable
+instruction with matching incoming operands, the C transfer agrees with
+the Reference step on refusal, the transferred value, the live regions
+and the backing identity. The model allows arbitrary contents in the
+gap and spare capacity. An omitted guard follows from a prior length
+test, an available hole or exhaustion of the unread region. When the
+allocation fits the target's `size_t`, the updates avoid wraparound and
+the accessed element fits inside the allocation. The caller supplies
+valid typed storage, disjoint homes for the move and a matching element
+representation. The C toolchain supplies the indicated assignment or
+byte copy. The proof applies before the enclosing worker combines
+instructions and simplifies control flow.
+[Reader](../Vive/C/Compaction/Parser.lean) · [Storage model](../Vive/C/Compaction/Storage.lean) · [Instruction proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Statements.lean)
 
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload

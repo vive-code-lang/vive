@@ -16,12 +16,12 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference Reference.Machine
 open Arithmetic (AtPhysicalFrame AtFrame)
 open Typed
-open Native.FloatingC.Workers (layout)
+open Native.FloatingC.Flow (Places homes Full)
 open Vive.C.Floating (Worker)
 open Vive.C.Scalar (Variable Address Store)
 open Words.Division (values Room save dest Outer)
 
-variable {q : CheckedProc} {i j pc : Nat} {slots : Slots} {w : Worker} {addr : Address} {store : Store}
+variable {q : CheckedProc} {i j pc : Nat} {slots : Slots} {vs : Places} {addr : Address} {store : Store}
 
 theorem zero_divisor (read : readArg slots y = .ok 0) : (Op.divmod i j x y).canTakeFailure := by
   cases y with
@@ -53,15 +53,14 @@ theorem division (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame
       simp [runOp,left,right,z,values,bind,Except.bind,pure,Except.pure]
     exact flow .success (live.simple types.1 reads ran rfl rfl (by simp [Fresh]))
 
-theorem room (state : Objects w addr store slots) (at_ : w.vars[i]? = some v) (kind : v.ty = .u64) :
-    Room addr store (some v) := by
-  obtain ⟨⟨ty,bits,ok⟩,read,carrier,writable⟩ := state.allocated _ _ at_
-  cases carrier.trans kind
-  cases writable
-  rintro _ ⟨⟩
-  exact ⟨kind,bits,read⟩
+theorem room (state : Space vs addr store slots) (kind : Full (vs i)) : Room addr store (vs i) := by
+  intro v hit
+  have ty : v.ty = .u64 := kind v (by simp [hit])
+  obtain ⟨bits,cell,_⟩ := state _ _ hit
+  rw [ty] at cell
+  exact ⟨ty,bits,cell⟩
 
-theorem outer (state : Objects w addr store slots) (binding : (layout w).arg x = some t)
+theorem outer (state : Space vs addr store slots) (binding : (homes vs).arg x = some t)
     (read : readArg slots x = .ok v) : Outer addr store t v := by
   intro temps
   have value := arg state binding read
@@ -72,10 +71,14 @@ theorem outer (state : Objects w addr store slots) (binding : (layout w).arg x =
     cases Option.some.inj eq
     exact value
 
-theorem saving (state : Objects w addr store slots) (at_ : w.vars[i]? = some v) (kind : v.ty = .u64)
-    (room_ : i < slots.size) (x : UInt64) :
-    Objects w addr (save store addr (some v) x) (slots.set! i (some (.word x))) := by
-  have written := state.install (v := .word x) at_ room_ kind rfl
-  simpa [save,Renderer.Workers.writeVar,kind,install,representation,Arithmetic.Floating.write] using written
+theorem saving (state : Space vs addr store slots) (apart : Separate (homes vs) addr i)
+    (full : Full (vs i)) (x : UInt64) :
+    Space vs addr (save store addr (vs i) x) (slots.set! i (some (.word x))) := by
+  cases hit : vs i with
+  | none => exact state.skip hit (.word x)
+  | some v =>
+    have ty : v.ty = .u64 := full v (by simp [hit])
+    have written := state.install (v := .word x) apart hit ty rfl
+    simpa [save,Renderer.Workers.writeVar,ty,install,representation] using written
 
 end ViveProofs.Renderer.Floating.Flow

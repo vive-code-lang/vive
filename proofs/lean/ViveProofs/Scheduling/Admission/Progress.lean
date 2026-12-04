@@ -21,6 +21,14 @@ private theorem original_graph : Mask.graph [] p = p := by
 
 abbrev Votes := Nat → Activation → Bool
 
+abbrev hosted (c : Translation src compiled root target nominal selection) (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (host : σ)
+    (xs : Actuals) (mem : Memory) (vote : Votes) (ticks : List Nat) :=
+  Hosted.run driver c.graph cfg policy (boot c xs mem).1 ((boot c xs mem).2,host) ticks vote
+
+def trial (c : Translation src compiled root target nominal selection) (mask : Mask) (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals)
+    (mem : Memory) (ticks : List Nat) :=
+  Schedule.run (mask.graph c.graph) cfg policy (mask.task (boot c xs mem).1) (boot c xs mem).2 ticks
+
 theorem Instance.live {c : Translation src compiled root target nominal selection} {driver : Hosted.Driver σ}
     (cert : Instance c [] []) (align : aligned c.lexical.entry.proc xs) :
     Runnable.Progress c.graph cfg policy c.lexical.entry.proc (Lexical.arguments c.lexical.entry.proc xs) mem driver host vote := by
@@ -39,7 +47,7 @@ variable (c : Catalog src compiled root target nominal) {driver : Hosted.Driver 
 
 abbrev run (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (host : σ)
     (xs : Actuals) (mem : Memory) (vote : Votes) (ticks : List Nat) :=
-  Hosted.run driver c.original.graph cfg policy (c.start xs mem).1 ((c.start xs mem).2,host) ticks vote
+  hosted c.original driver cfg policy host xs mem vote ticks
 
 /-- The zero-denial certificate checks the original workers.
     Its progress proof is uniform over host admission functions. -/
@@ -53,8 +61,7 @@ theorem ready (align : aligned c.worker xs) :
 
 def frozen (id : Option String) (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals)
     (mem : Memory) (ticks : List Nat) :=
-  let ds : Mask := id.toList
-  Schedule.run (ds.graph c.original.graph) cfg policy (ds.task (c.start xs mem).1) (c.start xs mem).2 ticks
+  trial c.original id.toList cfg policy xs mem ticks
 
 theorem replay (align : aligned c.worker xs) :
     ∃ id ∈ c.choices, ∃ t v,

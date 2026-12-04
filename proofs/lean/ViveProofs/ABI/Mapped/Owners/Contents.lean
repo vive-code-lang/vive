@@ -27,6 +27,7 @@ theorem moved (rep : Rep schema space mem ty cell value) (preserve : other.regio
   | flag => exact .flag
   | product eq => exact .product eq
   | owner h => exact .owner h
+  | fullOwner fit => exact .fullOwner fit
   | text valid size seek data =>
     exact .text valid size (by unfold Bodies.bytes; rw [preserve]; exact seek) data
   | object alive members _ ih => exact .object alive members ih
@@ -72,6 +73,9 @@ theorem fresh (mode : Setup) (id n : Nat) :
       · have zero : mode.flavor = .zeroed := Contents.bare_known (known_before _ _ known hit) lt
         simp [Vive.C.Mapped.Owners.fresh,lt,hit,zero]
     · simp [Vive.C.Mapped.Owners.fresh,lt]
+
+theorem copied (data : Array UInt64) : (Contents.bare .zeroed data.size).Supplied (data.map some) data :=
+  ⟨by simp [Contents.bare],rfl,by simp⟩
 
 theorem updated (old : plan.Supplied data words) (lt : i < plan.count) (word : UInt64) :
     (plan.store i).Supplied (data.set! i (some word)) (words.set! i word) := by

@@ -40,6 +40,13 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 
 An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A narrower physical read still owes the original logical width. A byte store may also need a value check.
 
+The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
+first walks backward from each unresolved loop entry. It groups questions
+about distances between values across the procedure so that several loops
+can share one [difference solver](../Vive/Core/Difference/Plan.lean) replay.
+It retains answers at the requested instructions and releases the solver's
+intermediate states. Each loop still needs a proof at every incoming edge.
+
 | Access | What establishes its bound |
 | --- | --- |
 | Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows retained inputs through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |
@@ -69,7 +76,7 @@ The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infe
 
 Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
 
-- In the [direct RGB converter](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
+- In the [direct RGB converter](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
 - A [record exchange](../Vive/Core/Optimize/RecordFields/Exchange.lean) tracks the new and displaced values. A field already holding the same SSA value needs no transfer. Calls, writes and joins can invalidate that fact.
 - An authored `region_expr` permits contraction within its expression. [Arithmetic planning](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean) checks the caller's control flow, windows and conversion domains. An [`ordered` recurrence](../Vive/Core/Optimize/ArithmeticRegion/Ordered.lean) constrains the loop that carries the dependency. [Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) can justify a constrained IEEE operation on sums of squares. Unknown inputs keep library domain-error handling.
 

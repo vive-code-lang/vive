@@ -9,9 +9,11 @@ def tableWidth : String → Result WordWidth
   | "u8" => pure .u8 | "u16" => pure .u16 | "u32" => pure .u32 | "u64" => pure .u64
   | s => throw s!"unsupported table width '{s}'; expected u8, u16, u32 or u64"
 
-private def maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
+namespace WordTable
 
-private def byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
+def maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
+
+def byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
   unless token.startsWith "be\"" do throw s!"expected a word literal, got '{token}'"
   let bytes ← ByteLiterals.decode (token.drop 2)
   let count := width.bits / 8
@@ -19,45 +21,52 @@ private def byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
     throw s!"big-endian entry has {bytes.size} bytes, expected {count} for u{width.bits}"
   return bytes.foldl (fun word byte => (word <<< 8) ||| byte.toUInt64) 0
 
-def WordTable.check (t : WordTable) : Result Unit := do
+def scalar (width : WordWidth) (token : String) : Result UInt64 := do
+  match ← wordLiteral? token with
+  | some n => pure n
+  | none => byteEntry width token
+
+def check (t : WordTable) : Result Unit := do
   TableSpec.checkCount t.words.size
   let max := maxWord t.width
   for i in [:t.words.size] do
     if t.words[i]! > max then throw s!"table entry {i} does not fit in u{t.width.bits}"
 
-private def appendRow (name : String) (width : WordWidth) (max : UInt64) (initial : Array UInt64)
-    (row : Line) : Result (Array UInt64) := do
-  let mut data := initial
-  for token in row.words do
-    let i := data.size
-    let atRow := fun msg => s!"{row.location}: table '{name}'[{i}]: {msg}"
-    if token.startsWith "\"" then
-      unless width == .u8 do throw <| atRow "a quoted byte sequence requires a u8 table"
-      let bytes ← (ByteLiterals.decode token).mapError atRow
-      if i + bytes.size > TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
-      data := bytes.foldl (fun words byte => words.push byte.toUInt64) data
-      continue
-    if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
-    let n ← match ← (wordLiteral? token).mapError atRow with
-      | some n => pure n
-      | none => (byteEntry width token).mapError atRow
-    if n > max then throw <| atRow s!"'{token}' does not fit in u{width.bits}"
-    data := data.push n
-  return data
+def appendEntry (name location : String) (width : WordWidth) (max : UInt64) (data : Array UInt64)
+    (token : String) : Result (Array UInt64) := do
+  let i := data.size
+  let atRow := fun msg => s!"{location}: table '{name}'[{i}]: {msg}"
+  if token.startsWith "\"" then
+    unless width == .u8 do throw <| atRow "a quoted byte sequence requires a u8 table"
+    let bytes ← (ByteLiterals.decode token).mapError atRow
+    if i + bytes.size > TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+    return bytes.foldl (fun words byte => words.push byte.toUInt64) data
+  if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+  let n ← (scalar width token).mapError atRow
+  if n > max then throw <| atRow s!"'{token}' does not fit in u{width.bits}"
+  return data.push n
+
+def appendRow (name : String) (width : WordWidth) (max : UInt64) (initial : Array UInt64)
+    (row : Line) : Result (Array UInt64) :=
+  row.words.foldlM (appendEntry name row.location width max) initial
 
 /-- Decode a single lexical row. A quoted empty string contributes zero elements. -/
-def WordTable.decodeRow (name : String) (width : WordWidth) (row : Line) : Result (Array UInt64) :=
+def decodeRow (name : String) (width : WordWidth) (row : Line) : Result (Array UInt64) :=
   appendRow name width (maxWord width) #[] row
 
-def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : WordWidth)
+def worker (name file loc : String) (isPrivate : Bool) (table : WordTable) : Proc :=
+  let reg := { name := "index", ty := .word, live := true, location := some loc : Slot }
+  {
+    name, origin := file, location := loc, isPrivate, params := [], args := [reg],
+    locals := [], yes := [reg.name], no := [reg.name], labels := [("outside", 2)], body := #[
+      { location := loc, content := ["table.lookup", reg.name, "else", "outside"], literalTable := some table },
+      { location := loc, content := ["return", "ok"] }, { location := loc, content := ["return", "err"] }] }
+
+def procedure (name file loc : String) (isPrivate : Bool) (width : WordWidth)
     (rows : Array Line) : Result Proc := do
   let data ← rows.foldlM (appendRow name width (maxWord width)) #[]
   if data.isEmpty then throw s!"{loc}: table '{name}' must have at least one entry"
-  let reg := { name := "index", ty := .word, live := true, location := some loc : Slot }
-  return {
-    name, origin := file, location := loc, isPrivate, params := [], args := [reg],
-    locals := [], yes := [reg.name], no := [reg.name], labels := [("outside", 2)], body := #[
-      { location := loc, content := ["table.lookup", reg.name, "else", "outside"], literalTable := some ⟨width, data⟩ },
-      { location := loc, content := ["return", "ok"] }, { location := loc, content := ["return", "err"] }] }
+  return worker name file loc isPrivate ⟨width, data⟩
 
+end WordTable
 end Vive.Core

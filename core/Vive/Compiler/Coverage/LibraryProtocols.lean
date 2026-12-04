@@ -164,6 +164,17 @@ private def preserving (t : Reference.Library.TaskGroup.Preserving.Plan p q) (in
       "On any successful group each input record appears exactly once at its original index across the remaining queue and the tagged result array. Combining them recovers the original array for every schedule",
       s!"A live token ends set exactly when it started set or the jobs include {t.bad}. An initially set token preserves the entire queue. A newly set token has an error from a matching job in the processed suffix"] }
 
+private def borrowed {k : Reference.Library.BorrowedCallback.Kind} (plan : Reference.Library.BorrowedCallback.Plan k src p q) : Details :=
+  let ns := "Vive.Core.Reference.Library.BorrowedCallback."
+  let response := match k with
+    | .read => "Each actual callback returns the word field of the borrowed receiver for every supplied item"
+    | .weigh => "The callback returns the receiver bias plus the row key times the first word of the supplied slice, modulo 2^64. An empty slice refuses"
+  ⟨[plan.root.visit.call.callee.decl.sourceName,plan.binding.proc.decl.sourceName],
+    ["Handler.runs","Handler.journal","Plan.replay","Plan.once"].map (ns ++ ·),
+    [response,"The receiver, borrowed payloads and memory are preserved. The host may choose each subsequent invocation and its final result from the status and visible output of previous callbacks",
+     "The enclosing client returns the host’s final result and retains the original arguments. Its journal lists precisely the requests and replies of the supplied dialogue"],
+    ["A synchronous finite provider dialogue with the declared borrowed inputs. A one-call forwarding provider makes the callback’s reply the public result"]⟩
+
 private def lineCancel (s : Reference.Library.VisitLines.Cancel.Plan src p q) : Details :=
   let ns := "Vive.Core.Reference.Library.VisitLines.Cancel."
   ⟨[s.root.visit.call.callee.decl.sourceName,s.binding.proc.decl.sourceName,s.trigger.worker.decl.sourceName],
@@ -258,6 +269,8 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+    else if let some s := Reference.Library.BorrowedCallback.select? .weigh src p q then some (q,.ok (borrowed s))
+    else if let some s := Reference.Library.BorrowedCallback.select? .read src p q then some (q,.ok (borrowed s))
     else if let some s := Reference.Library.VisitLines.Cancel.select? src p q then some (q,.ok (lineCancel s))
     else if let some s := Reference.Library.VisitLines.Score.select? src p q then some (q,.ok (lineScore s))
     else if let some s := Reference.Library.TaskGroup.Aggregate.select? src p q then some (q,.ok (aggregate s))

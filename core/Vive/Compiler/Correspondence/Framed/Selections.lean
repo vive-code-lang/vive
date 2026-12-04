@@ -15,21 +15,48 @@ structure Selected where
   steps : Array Subscript
   ty : String
 
-def PlacePath.resolve : PlacePath → Read (Option Selected)
+abbrev Selected.Follows (s : Selected) (p : PlacePath) := s.steps.toList.map Subscript.fields = p.selectors
+
+private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Follows s p})
   | .root key fields => do
     let place := ".".intercalate (key.text :: fields.reverse.map Token.text)
     let some ty ← typeOf place | return none
-    return some ⟨← name place,#[],ty⟩
+    return some ⟨⟨← name place,#[],ty⟩,rfl⟩
   | .index p _ _ fields => do
-    let some base ← p.resolve | return none
+    let some ⟨base,known⟩ ← p.bind | return none
     let shapes := (← read).source.environment.shapes
     let some (kind, elem) := shapes.indexed? base.ty | return none
-    let fields := fields.reverse.map Token.text
-    let ty ← liftM (shapes.project elem fields)
-    return some {base with steps := base.steps.push ⟨kind,elem,fields⟩,ty}
+    let names := fields.reverse.map Token.text
+    let ty ← liftM (shapes.project elem names)
+    return some ⟨{base with steps := base.steps.push ⟨kind,elem,names⟩,ty},by
+      unfold Selected.Follows at *
+      simp [selectors,names,known]⟩
+
+def PlacePath.resolve (p : PlacePath) : Read (Option Selected) := do
+  return (← p.bind).map Subtype.val
+
+theorem PlacePath.resolved (p : PlacePath) (h : (p.resolve.run ctx).run before = .ok (some x,after)) : x.Follows p := by
+  obtain ⟨⟨picked,_⟩,_,eq⟩ := Core.Result.bind_ok h
+  cases picked with
+  | none => cases eq
+  | some r => cases eq; exact r.property
 
 def selected? (e : Expr) : Read (Option Selected) := do
   let some path@(.index ..) := PlacePath.parse e | return none
   path.resolve
+
+theorem selected_fields (syntax_ : PlacePath.parse e = some (.index p at_ i fs))
+    (h : ((selected? e).run ctx).run before = .ok (some x,after)) :
+    x.steps.size = p.coordinates.length+1 ∧ ∃ step, x.steps.back? = some step ∧ step.fields = fs.reverse.map Token.text := by
+  unfold selected? at h
+  rw [syntax_] at h
+  have keys := PlacePath.resolved _ h
+  change x.steps.toList.map Subscript.fields = p.selectors ++ [fs.reverse.map Token.text] at keys
+  constructor
+  · simpa [PlacePath.lengths] using congrArg List.length keys
+  have last := congrArg List.getLast? keys
+  have same : x.steps.back?.map Subscript.fields = some (fs.reverse.map Token.text) := by
+    simpa [Array.back?,List.getLast?_eq_getElem?] using last
+  exact Option.map_eq_some'.mp same
 
 end Vive.Compiler.Correspondence.Framed

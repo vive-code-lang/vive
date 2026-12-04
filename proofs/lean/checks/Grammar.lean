@@ -4,7 +4,7 @@ import ViveProofs.Grammar.Read
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Layout.Emission.Update
-import ViveProofs.Parser.Family.Grammar.Sentence
+import ViveProofs.Parser.Family.Grammar.Checked
 
 /-! Replay the source, AST and EBNF certificates on logical expressions.
     The two uses of a double angle distinguish a type close from a shift. -/
@@ -30,7 +30,9 @@ run_cmd
     if (Grammar.recognize grammar "logical-line" "update" invalid .logical).isOk then
       throwError "recognized an unsupported compound assignment '{invalid}'"
 
-  discard <| IO.ofExcept (Parser.Family.Form.staticSchema grammar)
+  let forms ← IO.ofExcept (Parser.Family.Form.staticSchema grammar)
+  let table := #["static for (x, y) in [", "  (2,", "  3), (5, 7),", "]"]
+  discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
   let family := "codes Palette
   Dark=7
 end
@@ -45,9 +47,11 @@ instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
 
   let continued := "fn probe() -> out:word
-  static for (x, y) in [(2,3),
-                        (5,7)]
+  static for (x, y) in [(2,3)
+                        , (5,
+                           7)]
     out = x + y"
+  discard <| IO.ofExcept (Vive.Source.parse continued)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
 
   let terms ← IO.ofExcept (Grammar.read "program = term | \"pair\", term, term; term = \">\" | IDENT, [ \"<\", term, \">\" ];")

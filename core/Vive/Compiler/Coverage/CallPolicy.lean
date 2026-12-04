@@ -51,7 +51,7 @@ def policyRefuted (kind : Core.CallPolicy) (d : Proc) (steps : List CallRestrict
     ["Static feasibility uses the checked control-flow graph and the declared provider effects"]
 
 def callPolicy (graph : Checked) (root : String) (policy : Core.CallPolicy) : Result JsonOutput.Value := do
-  unless graph.methods.isEmpty && graph.procs.all (fun q => q.decl.params.isEmpty && !q.decl.isMethod) do
+  unless graph.procs.all (fun q => q.decl.params.isEmpty && !q.decl.isMethod) do
     return unsupported graph root none "call policy requires a concrete specialization"
   match derived : graph.callRestrictions [] policy with
   | .error why => .error why
@@ -62,7 +62,8 @@ def callPolicy (graph : Checked) (root : String) (policy : Core.CallPolicy) : Re
       return policyRefuted policy d steps why
     let kind := if policy == .isolated then "isolation" else "concurrent-call safety"
     let (names,claims) := (Reference.Provider.Calls.selectWith? root derived).elim ([],[]) consequences
-    return proved ("Vive.Core.Checked.callPolicy_closed" :: names)
+    let closure := if graph.methods.isEmpty then "Vive.Core.Checked.callPolicy_closed" else "Vive.Core.Checked.restrictions_linked"
+    return proved (closure :: names)
       (s!"Each reached procedure passes the local {kind} rule, and all its callee sites retain that permission" :: claims)
       ["Resolved checked graph, compiler-issued local exclusions and reachable call sites",
        "Declared provider effects and independently compiled worker summaries"]

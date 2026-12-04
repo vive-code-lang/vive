@@ -55,8 +55,13 @@ private theorem noted (m : Interface) (n p s b) : Extends m [] (m.noteProcedure 
   unfold Interface.noteProcedure
   split <;> exact untouched rfl rfl (fun _ => rfl) id
 
-private theorem scheme (m : Interface) (k v) : Extends m [] {m with schemes := m.schemes.insert k v} :=
-  untouched rfl rfl (fun _ => rfl) id
+private theorem scheme (m : Interface) (k v) (absent : ¬m.schemes.contains k) : Extends m [] {m with schemes := m.schemes.insert k v} := by
+  refine untouched rfl rfl (fun _ => rfl) id (schemes := ?_)
+  intro n t old
+  have key_ : k ≠ n := by
+    rintro rfl
+    simp [Std.HashMap.contains_eq_isSome_getElem?,old] at absent
+  simp [Std.HashMap.getElem?_insert,key_,old]
 
 theorem imported (read : Interface.collectImport path m i = .ok out) : Extends m [] out := by
   unfold Interface.collectImport at read
@@ -84,9 +89,10 @@ theorem declaration (read : Interface.collectDeclaration u path body text state 
       try simp only [pure_bind] at read
       split at read <;> try contradiction
       try simp only [pure_bind] at read
+      rename_i fresh
       obtain ⟨x,_,read⟩ := bind_ok read
       cases read
-      exact record.append (scheme _ _ x)
+      exact record.append (scheme _ _ x (fun seen => fresh (by simp [seen])))
     have active := included (d := d) (f := f) private_ params
     simp only [active,true_implies,↓reduceIte]
     try simp only [pure_bind] at read

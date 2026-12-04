@@ -9,7 +9,7 @@ open Elaboration Typing Result
 
 abbrev cells (d : Proc) := d.slots.map cell
 
-private theorem scope_cells (d : Proc) : frame (ValueInputs.bodyScope d).slots.toArray = cells d := by
+theorem scope_cells (d : Proc) : frame (ValueInputs.bodyScope d).slots.toArray = cells d := by
   have same := congrArg (List.map cell) (Admission.bodyScope_layout d)
   have single (s : Slot) : cell (Admission.home s) = cell s := by
     unfold Admission.home Admission.unpool
@@ -17,7 +17,7 @@ private theorem scope_cells (d : Proc) : frame (ValueInputs.bodyScope d).slots.t
   simp only [Admission.layout,List.map_map,Function.comp_def,single] at same
   exact same
 
-private theorem suffix (xs : List Slot) (ys : Array Slot) (h : xs.map cell <+: frame ys) :
+theorem suffix (xs : List Slot) (ys : Array Slot) (h : xs.map cell <+: frame ys) :
     (xs ++ (ys.extract xs.length ys.size).toList).map cell = frame ys := by
   have left := List.prefix_iff_eq_take.mp h
   simp only [List.length_map] at left

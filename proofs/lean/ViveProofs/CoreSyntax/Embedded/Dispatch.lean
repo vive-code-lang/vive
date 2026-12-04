@@ -132,7 +132,7 @@ theorem step_iff (loc : File.Authored text first) (ctx : Context) (s : State) (d
     (cur : s.blocks.current = some d) (proc : d.procedure.isSome) (empty : d.body.isEmpty)
     (intro_ : Vive.Source.Braced.starts first.slice) :
     ctx.step first s = .ok (t,skip) ↔ ∃ src, Suffix text first.after.byte src ∧ EmbeddedStep ctx first src s d t skip := by
-  have chosen : Vive.Source.Bodies.directive ctx.interfaces first s.blocks.current = some (.surface d) := by
+  have chosen : Vive.Source.Bodies.directive ctx.interfaces first s.blocks.current ctx.surfaceNotes = some (.surface d) := by
     simp [Vive.Source.Bodies.directive,cur,proc,empty,intro_,Id.run]
   simp only [Context.step,chosen]
   exact surface_at_iff loc ctx

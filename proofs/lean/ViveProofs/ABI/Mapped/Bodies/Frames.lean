@@ -49,6 +49,9 @@ theorem extent (have_ : (i,t) ∈ r) (len : hasLength t) :
     ∃ n, (c i).bind Datum.length = some n ∧ readLength s i = .ok n.toNat := by
   obtain ⟨_,_,phys,seen,rep⟩ := h.get have_
   cases rep <;> try contradiction
+  case fullOwner id words fit =>
+    exact ⟨words.size.toUInt64,by simp [phys,Datum.length],
+      by simp [readLength,seen,fit,bind,Except.bind,pure,Except.pure]⟩
   case text data v b valid size _ _ =>
     exact ⟨v.count,by simp [phys,Datum.length],by simp [readLength,seen,← size,bind,Except.bind,pure,Except.pure]⟩
   case sequence ty e first stop v cells _ _ size _ _ =>
