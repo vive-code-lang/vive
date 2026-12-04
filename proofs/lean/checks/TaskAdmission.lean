@@ -255,28 +255,43 @@ private def sender : WordService.Generator Nat := fun _ args count =>
 
 private abbrev supplier := WordService.build frames sender
 
-private def Reached (s : ViveProofs.Supplied.Snapshot) (expected : UInt64) :=
-  ∃ final, Occurs (ViveProofs.Expressions.Clients.compiled s) "driven" (driver supplier) {} policy [.word 0] memory 0
-    (some [0,expected]) final 3
+private abbrev probe (s : ViveProofs.Supplied.Snapshot) (name : String) (args : Actuals) : Dynamic.External.Invocation Nat :=
+  ⟨ViveProofs.Expressions.Clients.program s,name,supplier,policy,args,memory,0⟩
+
+private def finalPair (v : Dynamic.External.Output Nat) := (v.1,v.2.2)
+private def replies : List (Option (List UInt64) × Nat) := [(some [0,10],3),(some [0,11],3)]
+
+private def Possible (s : ViveProofs.Supplied.Snapshot) := ∀ v k,
+  (v,k) ∈ replies ↔ ∃ n, Occurs (ViveProofs.Expressions.Clients.compiled s) "driven" (driver supplier) {} policy [.word 0] memory 0 v n k
 
 private abbrev sleeper := WordService.build frames (WordService.parked Nat.succ)
 
 private def Sleeping (s : ViveProofs.Supplied.Snapshot) :=
   Dynamic.External.Running (ViveProofs.Expressions.Clients.compiled s) "driven" (driver sleeper) {} policy [.word 0] memory 0
 
-private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph) (apart : c.workers.Separated [.word 0])
-    (bit : Bool) (expected : UInt64) : Result (PLift (Reached s expected ∧ Sleeping s)) := do
-  let state : Store Nat := (memory,(fun _ => bit),0)
-  let answer := some [0,expected]
-  match read : interpret (ViveProofs.Expressions.Clients.program s) policy supplier 100 3 "driven" [.word 0] state with
-  | some (log,v,z) =>
-    if ok : v = answer ∧ z.2.2 = 3 then
-      have hit := Translation.word_run (cfg := {}) (gen := sender) c (by intro h; cases h) cover read
-      have wait := Translation.parked (cfg := {}) (advance := Nat.succ) c (by intro h; cases h) apart cover read
-        (by simp [ok.2,state])
-      return ⟨⟨z.1,by rw [ok.1,ok.2] at hit; exact hit⟩,wait⟩
-    throw "unexpected value or number of provider polls"
+private def check (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph)
+    (apart : c.workers.Separated [.word 0]) : Result (PLift (Possible s ∧ Sleeping s)) := do
+  match table : (probe s "driven" [.word 0]).collect 3 100 with
   | none => throw "the delayed request did not receive its reply"
+  | some rows =>
+    if eq : rows.map (finalPair ∘ Prod.snd) = replies then
+      have valid : c.workers.valid [.word 0] := by intro h; cases h
+      have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
+      have results : Possible s := by
+        intro v k
+        rw [←eq,Translation.observed (cfg := {}) c valid apart service table]
+        simp only [finalPair,Prod.mk.injEq]
+        constructor
+        · rintro ⟨_,n,_,out,rfl,rfl⟩
+          exact ⟨n,out⟩
+        · rintro ⟨n,out⟩
+          exact ⟨v,n,k,out,rfl,rfl⟩
+      have wait : Sleeping s := by
+        obtain ⟨n,occurs_⟩ := (results (some [0,10]) 3).mp List.mem_cons_self
+        obtain ⟨b,r,fuel,tries,log,done⟩ := (Translation.results c valid apart service).mpr occurs_
+        exact Translation.parked (cfg := {}) (advance := Nat.succ) c valid apart cover done (by simp)
+      return ⟨results,wait⟩
+    throw "unexpected value or number of provider polls"
 
 private def diagnostic := "task_probe timed out"
 
@@ -309,9 +324,8 @@ run_cmd
   let s ← IO.ofExcept files
   let c ← IO.ofExcept (client s "driven")
   if ok : WordService.covers frames c.graph ∧ c.workers.unrestricted then
-    let _ ← IO.ofExcept (check c ok.1 (c.workers.any_input ok.2) true 11)
-    let _ ← IO.ofExcept (check c ok.1 (c.workers.any_input ok.2) false 10)
-    Lean.logInfo "After a task scope, two waiting polls and a reply, the linked hosted caller can return 10 or 11 with supplier state 3."
+    let _ ← IO.ofExcept (check c ok.1 (c.workers.any_input ok.2))
+    Lean.logInfo "After a task scope, two waiting polls and a reply, the complete set of hosted results is 10 and 11, both with supplier state 3."
     Lean.logInfo "An indefinitely waiting probe yields an infinite hosted execution of the same linked task caller."
     if fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0] then
       let _ ← IO.ofExcept (confirmTimeout c (c.workers.any_input ok.2) fit)

@@ -45,6 +45,11 @@ private theorem equal_value {step : Lexical.SmallStep.Dispatch ι ω} (det : Lex
       obtain ⟨rfl,rfl⟩ := Lexical.SmallStep.Tick.unique det one other
       exact ih val rest
 
+theorem unique_result {poll : Poller σ} {x a b : Store σ}
+    (left : (source src pol (settled poll)).produces name xs x v a)
+    (right : (source src pol (settled poll)).produces name xs x w b) : v = w ∧ a = b :=
+  equal_value (Lexical.SmallStep.fixed (exclusive poll)) (Lexical.SmallStep.returns_iff.mpr left) rfl (Lexical.SmallStep.returns_iff.mpr right)
+
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
@@ -67,8 +72,7 @@ theorem unique_behavior {x : Store σ} : ∃ answer, ∀ actual, describes src p
     cases actual with
     | returned w t =>
       intro other
-      obtain ⟨rfl,rfl⟩ := equal_value (Lexical.SmallStep.fixed (exclusive poll)) (Lexical.SmallStep.returns_iff.mpr done)
-        rfl (Lexical.SmallStep.returns_iff.mpr other)
+      obtain ⟨rfl,rfl⟩ := unique_result done other
       rfl
     | failed msg => exact fun h => (alternative.mpr (.inr (Diagnostic.blocks h)) ⟨v,z,done⟩).elim
     | ongoing => exact fun h => (Infinite.unfinished h ⟨v,z,done⟩).elim
