@@ -14,15 +14,15 @@ private structure Copied (s t : State) (a b : Bindings) (n : Nat) : Prop where
 private theorem Copied.trans (x : Copied a b p q n) (y : Copied b c q r m) : Copied a c p r (n+m) :=
   ⟨x.change.plus y.change,by have := x.copies; have := y.copies; omega⟩
 
-private def charge (arg : Formal × String) := if arg.1.byValue then 1 else 0
+def valueSlot (arg : Formal × String) := if arg.1.byValue then 1 else 0
 
-private theorem input (ok : bindFormal ln b arg s = .ok v t) : Copied s t b v (charge arg) := by
+private theorem input (ok : bindFormal ln b arg s = .ok v t) : Copied s t b v (valueSlot arg) := by
   obtain ⟨f,a⟩ := arg
   unfold bindFormal at ok
   dsimp only at ok
   split at ok
   · rename_i word_
-    have spend : charge (f,a) = 1 := if_pos (Bool.and_eq_true_iff.mp word_).1
+    have spend : valueSlot (f,a) = 1 := if_pos (Bool.and_eq_true_iff.mp word_).1
     rw [spend]
     obtain ⟨_,_,new,ok⟩ := ran ok
     obtain ⟨_,_,write,ok⟩ := ran ok
@@ -68,8 +68,8 @@ private theorem copying {f : Bindings → α → Build Bindings} {xs : List α} 
     obtain ⟨_,_,one,next⟩ := ran done
     exact (bounded _ _ _ _ _ one).trans (ih next)
 
-private theorem charged (xs : List Formal) (ys : List String) :
-    weight charge (xs.zip ys) ≤ (xs.filter (·.byValue)).length := by
+theorem values_le (xs : List Formal) (ys : List String) :
+    weight valueSlot (xs.zip ys) ≤ (xs.filter (·.byValue)).length := by
   induction xs generalizing ys with
   | nil => simp
   | cons f fs ih =>
@@ -77,7 +77,7 @@ private theorem charged (xs : List Formal) (ys : List String) :
     | nil => simp
     | cons a as =>
       have t := ih as
-      cases take : f.byValue <;> simp [List.filter_cons,take,charge] <;> omega
+      cases take : f.byValue <;> simp [List.filter_cons,take,valueSlot] <;> omega
 
 private theorem all (xs : List String) : weight word xs + weight other xs = xs.length := by
   induction xs with
@@ -85,14 +85,14 @@ private theorem all (xs : List String) : weight word xs + weight other xs = xs.l
   | cons x xs ih => cases take : scalar x <;> simp [word,other,take] <;> omega
 
 /-- Each by-value formal can consume one temporary and one copy row.
-    A local is either a fresh word or a named home, charged once. -/
+    A local is either a fresh word or a named home, values_le once. -/
 theorem bound_arguments (root) (h : arguments ln d argv s = .ok b t) :
     Growth s t (slots d root) (slots d root) ∧ b.copies.size ≤ slots d root := by
   obtain ⟨_,_,args,more⟩ := ran h
   obtain ⟨_,_,rename_,more⟩ := ran more
   obtain ⟨_,_,put,eq⟩ := ran more
   obtain ⟨rfl,rfl⟩ := EStateM.Result.ok.inj eq
-  have inputs := copying args charge (fun _ _ _ _ _ => input)
+  have inputs := copying args valueSlot (fun _ _ _ _ _ => input)
   have names := copying rename_ word (fun _ _ _ _ _ => local_)
   have installed := rows put other (fun _ => 0) (fun _ _ _ _ _ => placed)
   rw [tick_zero] at installed
@@ -102,7 +102,7 @@ theorem bound_arguments (root) (h : arguments ln d argv s = .ok b t) :
   let fs := d.procedure.get!.frame.formals
   have sum := all ns
   have homes_ := locals d
-  have first := Nat.le_trans (charged fs argv) (byValue d root)
+  have first := Nat.le_trans (values_le fs argv) (byValue d root)
   dsimp only [fs,ns] at *
   simp only [slots]
   simp only [Array.size_empty,Nat.zero_add] at zs
