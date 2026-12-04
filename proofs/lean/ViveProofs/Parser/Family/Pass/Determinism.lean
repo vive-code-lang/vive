@@ -23,8 +23,8 @@ private theorem same_cause (h : Step path lines mask fs s e t) (k : Step path li
     Except.ok.inj ((Declared.application_iff.mpr a).symm.trans (Declared.application_iff.mpr b))
   have select {x y} (a : Block path lines s.pos x) (b : Block path lines s.pos y) : x = y :=
     Except.ok.inj (((Block.read_iff live).mpr a).symm.trans ((Block.read_iff live).mpr b))
-  have exclusive {x y} (off : ¬ Vive.Surface.Frame.FamilyOutput.composed (masked mask) x)
-      (on : Vive.Surface.Frame.FamilyOutput.composed (masked mask) y)
+  have exclusive {x y} (off : ¬ Composed.Needed (masked mask) x)
+      (on : Composed.Needed (masked mask) y)
       (a : Block path lines s.pos x) (b : Block path lines s.pos y) : False :=
     off ((select a b).symm ▸ on)
   cases h <;> cases k <;> try {rfl}

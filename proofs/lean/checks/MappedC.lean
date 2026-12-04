@@ -192,6 +192,8 @@ run_cmd
     throwError "missing owner identity accounting"
   let e := proof.captured.issued
   let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  if (Vive.C.Resources.Transfer.checked (hdr.replace "memmove(bytes + (size_t)dest" "memcpy(bytes + (size_t)dest")) then
+    throwError "accepted a disjoint-only intrinsic for overlapping vector intervals"
   let point := heap 0 4096 8192
   let space := {backing with member := fun p path =>
     if p == 4096 && path == ["field_value"] then some (.integer 42) else none}
@@ -235,6 +237,9 @@ run_cmd
       ("bench/resource/fault-stack/frame-occupancy.vive","observe_transfer"),
       ("tests/integration/checked_optimizer/accesses.vive","repainted"),
       ("design/read-span.vive","query"),
+      ("spec/examples/storage-scalar-extend.vive","main"),
+      ("spec/examples/storage-scalar-copy.vive","main"),
+      ("bench/buffer-shrink/budget.vive","budget"),
       ("bench/resource/fault-stack/returns.vive","main")] do
     let files ← Vive.Source.load ("../../core/" ++ file)
     let proof ← IO.ofExcept (Owners.Words.verifyFiles files name)
@@ -253,5 +258,14 @@ run_cmd
   let inv := Vive.Core.Native.MappedC.Bodies.unitInventory vec.image.selected.target {original with declarations := wrong}
   if (Vive.Compiler.Rendered.Owners.inspect inv ("capacity_write",vec.image.public_.adapter.target)).isOk then
     throwError "accepted an incorrect vector destructor in the linked unit"
+
+  let files ← Vive.Source.load "../../surface/tests/collections/direct/vector.vive"
+  let vec ← IO.ofExcept (Owners.Words.verifyFiles files "roundtrip")
+  let original := vec.image.product.unit
+  let wrong := original.definitions.map fun text =>
+    if (text.splitOn "vv_buffer_reserve(").length > 1 then text.replace "sizeof(uint64_t)" "sizeof(uint8_t)" else text
+  let inv := Vive.Core.Native.MappedC.Bodies.unitInventory vec.image.selected.target {original with definitions := wrong}
+  if (Vive.Compiler.Rendered.Owners.inspect inv ("roundtrip",vec.image.public_.adapter.target)).isOk then
+    throwError "accepted an undersized vector reservation through a callee"
 
 end ViveChecks.Mapped

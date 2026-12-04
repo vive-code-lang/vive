@@ -57,6 +57,7 @@ inductive Publication (s : ProcedureScope) (src dst : Proc) : Prop
   | ordinary (kind : ¬src.floatFamily = true)
       (decl : dst = {src with callback := dst.callback, byteMap := dst.byteMap})
       (callback : src.callback = none → dst.callback = none)
+      (mapper : ∀ spec, dst.byteMap = some spec → ∃ old, src.byteMap = some old ∧ spec = {old with mapper := spec.mapper})
   | family (kind : src.floatFamily) (widths : List Proc)
       (emitted : Check.floatImplementations s src = .ok widths) (selected : dst ∈ widths)
 
@@ -126,7 +127,12 @@ theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
     · rename_i kind
       repeat' first | obtain ⟨_,_,made⟩ := bind_ok made | split at made
       all_goals cases made
-      all_goals refine List.forall_mem_cons.mpr ⟨⟨d,mem,.ordinary kind rfl ?_⟩,old⟩
+      all_goals refine List.forall_mem_cons.mpr ⟨⟨d,mem,.ordinary kind rfl ?_ ?_⟩,old⟩
+      all_goals try
+        intro spec mapped
+        first
+        | exact ⟨spec,mapped,rfl⟩
+        | cases Option.some.inj mapped; exact ⟨_,by assumption,rfl⟩
       all_goals
         intro absent
         first

@@ -31,10 +31,12 @@ def Kind.range : Kind → Bool | .reverse | .rotate => true | _ => false
 structure Wrappers where
   inner : Ty
   outer : Ty
+  deriving DecidableEq
 
 structure Types where
   element : Ty
   record : Option Wrappers
+  deriving DecidableEq
 
 def parameters (e : Ty) (w : Wrappers) : Kind → List (Ty × Bool)
   | .reverse => [(.buf e,true),(.word,true),(.word,true)]

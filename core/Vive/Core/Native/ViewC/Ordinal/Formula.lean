@@ -56,11 +56,14 @@ def Change.apply (f : Frame) : Change → Option Lane
   | .sub a b => do return (← read f a).add (← read f b) (-1)
   | .scale a n => do return (← read f a).scale n.toNat
 
+def power (k : UInt64) := (2 ^ (k.toNat % 64) : Nat).toUInt64
+
 def update : Op → Option (Nat × Change)
   | .set i a => some (i,.assign a)
   | .bin .add i a b => some (i,.add a b)
   | .bin .sub i a b => some (i,.sub a b)
   | .bin .mul i a (.lit k) | .bin .mul i (.lit k) a => some (i,.scale a k)
+  | .bin .shl i a (.lit k) => some (i,.scale a (power k))
   | _ => none
 
 structure Test where

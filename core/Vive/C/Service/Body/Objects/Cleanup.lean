@@ -29,6 +29,12 @@ private def visit (ts : Types) (o : Visit) (call : Release) (w : World) (p : Loc
   let each := fun elem coll (w : World) (i : Nat) => do call w (← dataAt ts w coll elem i)
   match o with
   | .field path => call w (← path.foldlM (Location.member ts) p)
+  | .array count =>
+    let arr ← p.member ts "data"
+    let .array ty n := arr.ty | none
+    guard (count ≤ n)
+    let data := {arr with ty}
+    descending (fun w i => do call w (← data.index ts i)) 0 count w
   | .dense elem =>
     let n ← read p "len"
     let loc ← p.member ts "len"

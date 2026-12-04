@@ -39,6 +39,8 @@ def actual (vs : Vars) : Parse Actual := fun ts => do
   if let some (i,rest) := slot vs ts then
     if vs.type? i != some .word && (rest.head? == some (.symbol ",") || rest.head? == some (.symbol ")")) then
       return (.read i,rest)
+  if let some (x,rest) := Storage.Parser.expression ts then
+    if x matches .field .. | .index .. then return (.projected x,rest)
   let (e,ts) ← expression ts
   return (.value e,ts)
 
@@ -48,7 +50,7 @@ private def arguments (vs : Vars) : Parse (List Actual)
 
 def callHead (vs : Vars) : Parse Call
   | .name fn :: .symbol "(" :: tokens => do
-    guard (fn.startsWith "vv_p_")
+    guard (fn.startsWith "vv_p_" || fn.startsWith "p_")
     let (rows,ts) ← match banks tokens with
       | some (rows,.symbol "," :: ts) => some (rows,ts)
       | some (rows,.symbol ")" :: ts) => some (rows,.symbol ")" :: ts)

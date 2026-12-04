@@ -61,7 +61,7 @@ theorem linked :
   have seen : output.toOption = some im.product := congrArg Except.toOption im.emitted
   have values := Renderer.Header.runtime_link rt.borrowed.choices rt.borrowed.scans (Nat.le_refl 64) hints.known
   simp only [run,seen,rt.borrowed.choices.parsed,rt.borrowed.scans.parsed,rt.owners.read,rt.borrowed.ranges.parsed,
-    Option.bind_eq_bind,Option.bind,Vectors.Library.linked rt.sizes rt.frees,Header.linked rt.owners,values]
+    Option.bind_eq_bind,Option.bind,Vectors.Library.linked rt.vectors,Header.linked rt.owners,values]
   exact call_ranges (Renderer.Views.Runtime.linked rt.borrowed.ranges hints) im
 
 theorem linked_refusal (bad : ¬Tuple.DestinationsOK (wrapper im) dst) :

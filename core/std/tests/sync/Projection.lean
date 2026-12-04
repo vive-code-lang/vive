@@ -6,7 +6,7 @@ import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
 import Vive.Compiler.Rendered.Callbacks.Binding
 import Vive.C.Sync.Source.Comparison
-import Vive.C.Sync.Lock.Public
+import Vive.C.Sync.Lock.Typed.Comparison
 
 open Vive.Core Destination.Worker
 
@@ -39,6 +39,8 @@ private def synchronization : IO Unit := do
   IO.println s!"The emitted pthread handshake covers {b.worker.closure.nodes.length} paired states, returning {b.source.config.final_} after cleanup."
   let lock ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/lock.vive").toString
   let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req lock "after_error")
+  let some r := Lock.Typed.reference worker.program "after_error" | throw (IO.userError "missing shared edit caller")
+  unless (Lock.Typed.select r.found Lock.delta).isSome do throw (IO.userError "expected the shared edit and recovery in the selected source graph")
   let header ← IO.FS.readFile "runtime/vive_core.h"
   unless (Lock.install header text).isSome && decide (Lock.Image worker.output.unit req.symbol (worker.module_.symbol "after_error") Lock.delta) do
     throw (IO.userError "the shared lock caller or its carrier is outside the proved edit and recovery path")

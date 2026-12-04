@@ -14,7 +14,7 @@ open Diagnostics.Cache (body restored obtainProc)
 
 abbrev Archive := List (String × Previous)
 
-private theorem inserted (xs : Archive) (m : Saved) (hit : (m.insertMany xs)[name]? = some previous) :
+private theorem inserted (xs : List (String × α)) (m : Std.HashMap String α) (hit : (m.insertMany xs)[name]? = some previous) :
     m[name]? = some previous ∨ (name,previous) ∈ xs := by
   induction xs generalizing m with
   | nil => exact .inl (by simpa using hit)
@@ -29,9 +29,9 @@ private theorem inserted (xs : Archive) (m : Saved) (hit : (m.insertMany xs)[nam
       · exact .inl ready
     exact .inr (List.mem_cons_of_mem _ later)
 
-theorem picked (xs : Archive) (hit : (Std.HashMap.ofList xs)[name]? = some previous) :
+theorem picked (xs : List (String × α)) (hit : (Std.HashMap.ofList xs)[name]? = some previous) :
     (name,previous) ∈ xs := by
-  have eq : Std.HashMap.ofList xs = (∅ : Saved).insertMany xs := by
+  have eq : Std.HashMap.ofList xs = (∅ : Std.HashMap String α).insertMany xs := by
     cases xs with
     | nil => simp
     | cons x xs => rcases x with ⟨k,v⟩; rw [Std.HashMap.ofList_cons,Std.HashMap.insertMany_cons]

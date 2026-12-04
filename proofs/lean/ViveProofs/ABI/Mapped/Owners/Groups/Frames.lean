@@ -3,6 +3,7 @@ import Vive.Core.Native.MappedC.Owners.Groups.Checker
 import ViveProofs.ABI.Mapped.Owners.Frame
 import ViveProofs.ABI.Mapped.Bodies.Stack
 import Vive.Core.ReferenceHistory
+import ViveProofs.ABI.Mapped.Owners.Groups.Funding
 
 /-! A suspended caller retains its borrowed-memory representation
 while a nested call changes the owner ledger. Owners and their
@@ -32,6 +33,7 @@ structure Current (g : Group u key) (space : Space) (policy : RunPolicy) (w : Co
   held : Holds u.schema space m (w.row pc) cells s
   parents : Stack g space m policy w cells ks cs
   paired : Paired book m
+  funds : Reference.Ownership.Asset.capacity.frame s ≤ m.held
   history : ∃ start, History u.graph policy w.proc start pc s
 
 def Aligned (g : Group u key) (space : Space) (policy : RunPolicy) (start : Memory)

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Orders
+import Vive.Compiler.Service.Worker.Transaction
 import Vive.Compiler.Service.Worker.Grants
 import Vive.C.Service.Body.Origin
 
@@ -34,6 +35,8 @@ def schedule : Granularity → C.Service.Body.Scheduling.Profile
 structure Pair (c : Product p trusted opts) (model : Backend) where
   order : Orders c model
   effects : Orders c model .fine
+  creation : Creation c model .fine
+  transaction? : Option (Transaction.Certificate c model)
 
 def Pair.use (v : Pair c model) : (kind : Granularity) → Orders c model (schedule kind)
   | .label => v.order
@@ -58,7 +61,9 @@ private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache
     Result (Pair c (fromSelection c.unit key) × Cache c) := do
   if let some hit := find key cache then return (hit,cache)
   let m := fromSelection c.unit key
-  let checked := Pair.mk (← Worker.certify c m) (← Worker.certify c m .fine)
+  let labels ← Worker.certify c m
+  let (effects,creation) ← Worker.withCreation c m .fine
+  let checked := Pair.mk labels effects creation (Transaction.collect c m)
   return (checked,⟨key,checked⟩::cache)
 
 def check (c : Product p trusted opts) (target : Profile) (cache : Cache c := []) :

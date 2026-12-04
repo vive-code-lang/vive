@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Lock.Flow
+import Vive.C.Sync.Lock.Repetition
 import Vive.C.Sync.Lock.Parser
 
 /-! Verify all emitted branches and both retry backedges. The state at a refused blocking lock or close must reproduce the entire corresponding C cursor, including saved private frames. The two equalities let the finite proof cover arbitrary numbers of lock and close retries. -/
@@ -14,8 +14,7 @@ def route (p : Program) (sym : String) (c : Config) (tag : Bool) (xs : List (Eve
 
 theorem route_append (a b : List (Event Term)) :
     route p sym c tag (a++b) = (route p sym c tag a).bind (posts p (test c tag) · b) := by
-  unfold route
-  cases start p (cost p) sym (symbolic (test c tag)) modes (args param) <;> simp [posts,List.foldlM_append]
+  exact Repetition.append _ _ _ _
 
 def Returns (p : Program) (sym : String) (c : Config) (tag : Bool) (kind : PathKind) :=
   route p sym c tag (specification c tag kind) = some (.ret (expected c tag kind))
@@ -27,12 +26,7 @@ instance : Decidable (Repeat p sym c tag xs evt) := by unfold Repeat; infer_inst
 
 theorem Repeat.absorb (h : Repeat p sym c tag pre evt) (n : Nat) (end_ : List (Event Term)) :
     route p sym c tag (pre ++ List.replicate n evt ++ end_) = route p sym c tag (pre++end_) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [show pre ++ List.replicate (n+1) evt ++ end_ = (pre ++ [evt]) ++ (List.replicate n evt ++ end_) by
-      simp [List.replicate_succ,List.append_assoc]]
-    rw [route_append,h,←route_append,←List.append_assoc,ih]
+  exact Repetition.Repeat.absorb h n end_
 
 def Retries (p : Program) (sym : String) (c : Config) (tag second : Bool) :=
   let v := symbol c tag
@@ -55,8 +49,10 @@ theorem Plan.validate (plan : Plan p sym c) (tag : Bool) (k : PathKind) : Return
     unfold Returns specification Values.events
     let v := symbol c tag
     change route p sym c tag (v.creation ++ List.replicate m (v.busy v.one) ++ v.edits second ++ List.replicate n v.stale ++ v.retirement second) = _
-    rw [List.append_assoc _ _ (v.retirement second),List.append_assoc _ (v.edits second),lock.absorb]
-    rw [←List.append_assoc,←List.append_assoc,last.absorb]
+    have eq : route p sym c tag (v.creation ++ List.replicate m (v.busy v.one) ++ v.edits second ++ List.replicate n v.stale ++ v.retirement second) =
+      route p sym c tag (v.creation ++ v.edits second ++ v.retirement second) :=
+        Repetition.both lock last m n _
+    rw [eq]
     simpa [Returns,specification,Values.events,expected,Values.answer] using out
 
 theorem Plan.executes (plan : Plan p sym c) (n : UInt64) (ids : Keys) (k : PathKind)

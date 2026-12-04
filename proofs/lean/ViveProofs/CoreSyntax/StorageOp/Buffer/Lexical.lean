@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.StorageOp.Buffer.Resolution
     vocabulary when selected slots have physical place names. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Buffer
 
-theorem lexical (s : Names scope) : Meaning scope ws op → bufferOps.accepts ws := by
+theorem lexical_on (s : NamesOn scope ws) : Meaning scope ws op → bufferOps.accepts ws := by
   rcases ws with _ | ⟨key,t⟩
   · exact False.elim
   delta Meaning
@@ -17,10 +17,17 @@ theorem lexical (s : Names scope) : Meaning scope ws op → bufferOps.accepts ws
   all_goals simp [Section.accepts,Section.families,bufferOps,family,Family.accepts,Family.verbs,
     Fits,Role.valid,Args.one,Args.two,Args.three,Args.four,Transfer,Pair,and_imp]
   all_goals intros
+  all_goals expose_names s
   all_goals repeat' apply And.intro
-  all_goals solve_by_elim [s.typed,s.word,s.visible,s.owned,s.readable,s.ref]
+  all_goals named_operand
+
+theorem lexical (s : Names scope) : Meaning scope ws op → bufferOps.accepts ws :=
+  lexical_on (s.on _)
+
+theorem form_on (names : NamesOn scope ws) (h : Meaning scope ws op) : Form ws :=
+  ⟨bufferOps,by simp [sections,moreOps],lexical_on names h⟩
 
 theorem form (names : Names scope) (h : Meaning scope ws op) : Form ws :=
-  ⟨bufferOps,by simp [sections,moreOps],lexical names h⟩
+  form_on (names.on _) h
 
 end ViveProofs.CoreSyntax.StorageOp.Buffer

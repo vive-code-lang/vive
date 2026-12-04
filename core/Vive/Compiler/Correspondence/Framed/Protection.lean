@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Addresses
+import Vive.Compiler.Correspondence.Framed.Grants.Check
 import Vive.Compiler.Correspondence.Framed.Reassembly
 
 namespace Vive.Compiler.Correspondence.Framed.Address
@@ -43,13 +43,15 @@ private def every (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc) :
     return ⟨List.forall_mem_cons.mpr ⟨head.down,tail_.down⟩⟩
 
 def Complete (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
-  Valid plan inv p q.decl.slots.length ∧ ∀ e ∈ plan.arguments.expanded, Protected plan.arguments.scope p q e
+  Valid plan inv p q.decl.slots.length ∧ (∀ e ∈ plan.arguments.expanded, Protected plan.arguments.scope p q e) ∧
+  Grants.All plan inv p q
 
 def check (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
     Result (PLift (Complete plan inv p q)) :=
   if valid : Valid plan inv p q.decl.slots.length then do
     let ready ← every plan.arguments.scope p q plan.arguments.expanded
-    return ⟨valid,ready.down⟩
+    let grants ← Grants.check plan inv p q
+    return ⟨valid,ready.down,grants.down⟩
   else .error "changed an edited or moved place in the invocation"
 
 end Vive.Compiler.Correspondence.Framed.Address

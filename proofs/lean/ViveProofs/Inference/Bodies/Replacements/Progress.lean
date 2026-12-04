@@ -13,7 +13,7 @@ open Discovery (width language)
 
 def Active (q : Snapshot old) := Supported q (current q)
 
-structure Progress (allowed : Token → Prop) (q z : Snapshot old) : Prop where
+structure Progress (allowed : Conversions.Heads) (q z : Snapshot old) : Prop where
   input : Input allowed z
   language : Discovery.language z = Discovery.language q
   size : width q ≤ width z
@@ -53,7 +53,7 @@ theorem Input.grow {q z : Snapshot old} (h : Input allowed q) (k : Discovery.Gro
     obtain ⟨l,r⟩ := h.edges i pair mem
     exact ⟨Nat.lt_of_lt_of_le l k.size,Nat.lt_of_lt_of_le r k.size⟩
   have names : Discovery.Headers (width z) (language z) := k.language.symm ▸ h.headers.grow k.size
-  have hd : ∀ n, allowed n → Checking.Selected (language z) n := k.language.symm ▸ h.heads
+  have hd : ∀ n, allowed.allowed n → Selected (language z) allowed n := k.language.symm ▸ h.heads
   refine ⟨⟨k.bounded,names,bindings,bounds,hd⟩,k.language,k.size,k.tracking.current,k.todo,k.retains,?_⟩
   intro i τ m
   simpa only [Holds,edges_] using m

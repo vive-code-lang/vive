@@ -35,14 +35,6 @@ theorem allowed (w : AuthoredWorker modules v m d p) : ∀ f ∈ w.original.fram
 
 def Visible (w : String) := ∀ n, Schemas.fieldName w ≠ Vive.Frontend.Layouts.hiddenName n
 
-private theorem names (w : AuthoredWorker modules v m d p) (at_ : arg ∈ p.args) : Generated arg.name := by
-  have mem := List.mem_map_of_mem (f := fun a : Vive.Core.Slot => a.name) at_
-  rw [w.typed.signature.2.1.names] at mem
-  obtain ⟨f,m,eq⟩ := List.mem_map.mp mem
-  change f.name = arg.name at eq
-  rw [←eq]
-  exact w.prepared.individuals.names f m
-
 private theorem occupied (scope : TypeScope) (h : Resolved.Occupied scope.resolve params e w (some ty) arg alive) : TypeWord ty := by
   unfold Resolved.Occupied at h
   dsimp only at h
@@ -95,9 +87,9 @@ theorem admissible (w : AuthoredWorker modules v m d p) (plain : Spellable w.ori
   refine ⟨allowed w,?_,?_⟩
   · intro t mem
     exact emitted _ yes (fun a m => group a (List.mem_append_left _ m)) w.prepared.individuals.yes
-      (fun _ => names w) y mem (plain t (List.mem_append_left _ mem))
+      (fun _ => w.argumentName) y mem (plain t (List.mem_append_left _ mem))
   · intro t mem
     exact emitted _ no (fun a m => group a (List.mem_append_right _ m)) w.prepared.individuals.no
-      (fun _ => names w) n mem (plain t (List.mem_append_right _ mem))
+      (fun _ => w.argumentName) n mem (plain t (List.mem_append_right _ mem))
 
 end ViveProofs.CoreSyntax.Ebnf.Ordinary

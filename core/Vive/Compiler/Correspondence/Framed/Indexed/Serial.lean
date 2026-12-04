@@ -22,7 +22,8 @@ variable {g : Checked} {q : CheckedProc} {initial slots : Slots} {m : Memory}
 private theorem Code.layout (ok : Code g.records q rhs leaf target ty shape ps pc src idx)
     (spec : q.code.all (format g q)) : concrete target ∧ ObjectShape.describes g.records target (kind q rhs) := by
   induction ok with
-  | write site _ =>
+  | write site _ _ types =>
+    rw [←types]
     obtain ⟨k,eq⟩ := Array.getElem?_eq_some_iff.mp site
     have one := Array.all_eq_true.mp spec _ k
     simp only [eq,format,Bool.and_eq_true] at one

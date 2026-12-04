@@ -8,7 +8,7 @@ namespace ViveProofs.Renderer.Views.Mapping
 open Vive C.Views C.Views.Mapping
 open Core.Native.ScalarC.Workers (wordBinary)
 open Paint (slot)
-variable {k : Kernel} {x y : UInt64}
+variable {k : Kernel find} {x y : UInt64}
 
 def right (x y : UInt64) := x >>> (y % 64)
 def pickByte (x y : UInt64) := (right x y).toUInt8.toUInt64
@@ -37,7 +37,7 @@ private theorem space : 0 < (loadedArgs k x (some y)).size := by
 private theorem current (ok : 0 < s.size) : readWord (slot s 0 x) 0 = some x := by simp [readWord,slot,ok]
 private theorem retained : readWord (slot s 0 x) 1 = readWord s 1 := by simp [readWord,slot]
 
-def atResult (k : Kernel) (x y : UInt64) := slot (slot (loadedArgs k x (some y)) 0 (right x y)) 0 (pickByte x y)
+def atResult (k : Kernel find) (x y : UInt64) := slot (slot (loadedArgs k x (some y)) 0 (right x y)) 0 (pickByte x y)
 
 theorem extract (shape : extractor k) : k.invoke x (some y) = ⟨3,some (true,atResult k x y)⟩ := by
   unfold extractor at shape

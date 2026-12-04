@@ -27,6 +27,7 @@ theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : Block} (
   cases block
   case call => cases eval
   case calculation => cases eval
+  case increment => cases eval
   case product => cases eval
   case counted => cases eval
   case bounded => cases eval
@@ -66,7 +67,7 @@ theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBlock) (sa
   have pinned := Loans.changed fetch edge cur.pins (Member.anchors fetch) upd
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out physical mode :=
     ⟨cur.member,continueAt cur.gates fetch eval,cur.received,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h),
-      cur.advanceOrdinal fetch edge (Renderer.Views.Ordinal.primitive eval) edge_,cur.written fetch eval⟩
+      cur.stepOrdinal fetch eval edge_,cur.written fetch eval⟩
   refine ⟨_,go,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)

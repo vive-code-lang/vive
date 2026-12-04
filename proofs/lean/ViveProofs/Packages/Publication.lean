@@ -77,7 +77,7 @@ theorem FromRow.name (h : FromRow snap g deps hidden row m) : m.signature.name =
   rw [h.signature,mark]
   split <;> rfl
 
-private theorem marked {snap : Snapshot} {get : DescribeMember}
+theorem marked {snap : Snapshot} {get : DescribeMember}
     (good : ∀ source q w needs, Describes snap.checked g deps false source q w needs (get source q w needs)) :
     FromRow snap g deps hidden row (publishRow get hidden snap.requirements row) := by
   let a := row.member

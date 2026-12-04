@@ -97,10 +97,10 @@ theorem Context.instruction (c : Context g h code) (active : ProcFlow.Visited co
     apply Local.ret
     rw [←c.returns]
     exact post
-  case step operands_ read =>
+  case step operands_ read valid =>
     rw [c.operands active fetch] at operands_
     rw [←focused_reads,c.focus active fetch,focused_reads] at read
-    exact .step operands_ read
+    exact .step operands_ read (by simpa only [Retirable,c.windows] using valid)
 
 private theorem Context.unlocked (c : Context g h code) :
     Residence.unlocked g code = Residence.unlocked h code := by
@@ -144,7 +144,7 @@ private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env 
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [c.homes same] at orig
-  refine ⟨c.linked same carry form,?_,orig⟩
+  refine ⟨carry form,?_,orig⟩
   rwa [c.tracking,code] at window
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)

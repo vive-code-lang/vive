@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Published
 import Vive.Compiler.Correspondence.Framed.Repeat.Check
+import Vive.Compiler.Correspondence.Framed.EditCall.Check
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers.Origin
 import Vive.Compiler.Correspondence.Framed.LoanOrder
 import Vive.Compiler.Correspondence.Framed.Windows.Check
@@ -117,6 +118,7 @@ structure Properties (b : Body src ctx g q) : Prop where
   residents : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.residentReads.toList, x.Valid (Frame.Expansion.source b) q
   enclosing : ∀ p, readProgram src q.decl.origin = .ok p → Indexed.Parents.CheckedInputs p (Frame.Expansion.source b) q
   editor : ∀ p, readProgram src q.decl.origin = .ok p → Indexed.Edits.Workers.Recognized g q p.origin
+  callbacks : ∀ p, readProgram src q.decl.origin = .ok p → ∀ w ∈ p.editors.toList, EditCall.Valid src (Frame.Expansion.source b) q w
   repeats : ∀ p, readProgram src q.decl.origin = .ok p → ∀ w ∈ p.repeats.toList, Repeat.Valid w (Frame.Expansion.source b) q
   stores : ∀ p, readProgram src q.decl.origin = .ok p → ∀ w ∈ p.stores.toList, w.Valid (Frame.Expansion.source b) q
   windows : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.windows.toList, i.Valid src (Frame.Expansion.source b) q
@@ -164,6 +166,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let residents ← Indexed.Residents.all (Frame.Expansion.source body) q sites plan.residentReads.toList
     let enclosing ← Indexed.Parents.all plan (Frame.Expansion.source body) q sites
     let editor ← Indexed.Edits.Workers.certify g q plan.origin
+    let callbacks ← EditCall.all src (Frame.Expansion.source body) q sites plan.editors.toList
     let repeats ← Repeat.all (Frame.Expansion.source body) q sites plan.repeats.toList
     let stores ← Indexed.all (Frame.Expansion.source body) q plan.stores.toList sites
     let windows ← Windows.all src (Frame.Expansion.source body) q plan.windows.toList
@@ -192,6 +195,9 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact editor.down,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact callbacks.down,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact repeats.down,by

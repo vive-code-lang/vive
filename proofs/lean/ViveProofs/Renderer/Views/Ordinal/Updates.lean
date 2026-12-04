@@ -54,6 +54,10 @@ private theorem produced (raw : runOp policy s m op = .ok out) (choose : update 
     exact .scale left
   · cases left
     exact ⟨_,Optimizer.Elision.assigned small _,.scale right⟩
+  · refine ⟨x <<< (y % 64),Optimizer.Elision.assigned small _,?_⟩
+    rw [shift]
+    cases right
+    exact .scale left
 
 def Took (t : Test) (s : Slots) :=
   ∃ x y, readArg s t.left = .ok x ∧ readArg s t.right = .ok y ∧ t.relation.holds x.toNat y.toNat

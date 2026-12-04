@@ -24,6 +24,14 @@ def header_examples(root):
         subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root,
                         'entry', 'vive_' + entry, '--trust-foreign-module', source], check=True)
 
+    collision = root / 'collision.vive'
+    object_source = (root / 'object.vive').read_text()
+    for symbol in ('vv_obj_w', 'vv_buffer'):
+        collision.write_text(object_source.replace('= foo', '= ' + symbol))
+        rejected = subprocess.run([NATIVE, 'export', collision, 'entry', 'vive_entry',
+                                   '--trust-foreign-module', collision], text=True, capture_output=True)
+        assert rejected.returncode and f"'{symbol}' conflicts with a C type name" in rejected.stderr, rejected.stderr
+
 
 def check_headers(root, driver, flags):
     source = root / 'headers.c'

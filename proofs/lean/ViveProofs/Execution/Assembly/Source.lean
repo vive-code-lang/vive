@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Assembly.Local
+import ViveProofs.Execution.Assembly.Plan
 import ViveProofs.Execution.Source
 
-/-! The public reference runner applies its assembly policy after specialization. Procedure analysis uses the preservation plan inferred for the specialized graph. -/
+/-! The public reference runner applies its assembly policy after specialization. The plan of the executed graph equals the plan of its specialization. -/
 namespace ViveProofs.Execution.Assembly
 open Vive.Core Vive.Core.Typing
 open ViveProofs.Typing.Producer
@@ -15,8 +16,9 @@ private theorem nominal (lower : lowerKeys p name = .ok g) : ViveProofs.Typing.N
   rw [cut.1]
   exact ViveProofs.Typing.rechecked_nominal done
 
-theorem bodies (lower : lowerKeys p name = .ok g) (ok : Fragment g.declineAssembly (CallFrame.infer g)) :
-    Bodies g.declineAssembly (CallFrame.infer g) := by
+theorem bodies (lower : lowerKeys p name = .ok g) (ok : Fragment g.declineAssembly) :
+    Bodies g.declineAssembly (CallFrame.infer g.declineAssembly) := by
+  rw [←plan lower] at ok ⊢
   intro b mem impl
   have form := ok.inspectable (nominal lower) mem impl
   have sig := (ok.1.2.2.2 _ mem).1
@@ -35,7 +37,7 @@ private theorem granted (off : Typed.Unscheduled g) (names : (g.procs.map (·.de
   simp [Capabilities.check,off]
   rfl
 
-private theorem implemented (code_ : Typed.Lowered g) (policy : Static g.declineAssembly plan)
+private theorem implemented {plan : CallFrame.Plan} (code_ : Typed.Lowered g) (policy : Static g.declineAssembly plan)
     (lookup : g.declineAssembly.findProc? name = some q) (leaf : q.decl.nativeLeaf = none) : body q := by
   have size := (policy.2.2.2 q (findDecl?_member lookup).1).2.2.2
   rw [Checked.declined_find] at lookup
@@ -51,7 +53,7 @@ private theorem implemented (code_ : Typed.Lowered g) (policy : Static g.decline
     an assembly fallback, have a declarative derivation from the
     compiler's binding, type and ownership evidence. -/
 theorem issued (lib : Specialization.Library) (source : Specialization.Source p) (forms : RecordForms p.records)
-    (lower : lowerKeys p name = .ok g) (fragment : Fragment g.declineAssembly (CallFrame.infer g))
+    (lower : lowerKeys p name = .ok g) (fragment : Fragment g.declineAssembly)
     (ordinary : Typed.Unscheduled g.declineAssembly)
     (lookup : g.declineAssembly.findProc? name = some q) (leaf : q.decl.nativeLeaf = none) :
     ∃ n, Produced g.declineAssembly name n := by
@@ -59,7 +61,7 @@ theorem issued (lib : Specialization.Library) (source : Specialization.Source p)
   have code_ := forced_code lib source lower
   have nominal_ : ViveProofs.Typing.Nominals g.declineAssembly.records := nominal lower
   obtain ⟨n,h⟩ := fragment.1.implicit (granted ordinary names) (bodies lower fragment)
-    (preserves (CallFrame.inferred_valid g)) nominal_ names ⟨q,lookup,implemented code_ fragment.1 lookup leaf⟩
+    (CallFrame.inferred_valid g.declineAssembly) nominal_ names ⟨q,lookup,implemented code_ fragment.1 lookup leaf⟩
   have post := code_.decline h.typed
   have shapes := forms.perm (lowerKeys_records lower)
   exact ⟨n,h.typed,post.mono,post.keys,post.methods,shapes,(lowerKeys_interned lower).decline⟩

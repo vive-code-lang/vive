@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Templates
+import ViveProofs.Parser.Family.Fragment.Series
+
+/-! A recursive fragment expansion inserts indentation from its
+    call row and arguments from its token stream. At each descent
+    the new pending rows retain the same physical-line invariant. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+namespace Lines
+open Vive.Surface.Frame.FamilyFragment (indentation Pending)
+open Fragment (under leaves)
+
+private theorem take_eq (s : String) (n : Nat) : (s.take n).toList = s.toList.take n := by
+  have h : Text.Suffix s 0 (s.toList.take n ++ s.toList.drop n) := by simpa using Text.Suffix.start s
+  have bound : 0 + s.toSubstring.nextn n ⟨0⟩ = (⟨0 + Text.width (s.toList.take n)⟩ : String.Pos) := by
+    rw [(Text.Suffix.start s).taken]; apply String.Pos.ext
+    simp
+  change (s.extract ⟨0⟩ (0 + s.toSubstring.nextn n ⟨0⟩)).toList = _
+  rw [bound,h.extract]
+  rfl
+
+private theorem indentation_ {r : ExpandedRow} (h : Single r.text) : Single (indentation r) := by
+  unfold indentation Single
+  rw [take_eq]
+  exact fun m => h (List.mem_of_mem_take m)
+
+theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Providers fs) (line : Single r.text) :
+    OutputRows kids :=
+  instance_ h.2.2 (defs _ _ h.2.1.resolved.1) (arguments h.2.1.1) (indentation_ line)
+
+def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text
+
+private theorem pending (h : OutputRows kids) : PendingRows (under active kids) := by
+  intro p m
+  obtain ⟨r,mem,rfl⟩ := List.mem_map.mp m
+  exact h r mem
+
+theorem forest (h : Fragment.Forest path fs ps ts) (defs : Providers fs) (input : PendingRows ps) :
+    OutputRows (leaves ts) := by
+  induction h with
+  | empty => simp [leaves,OutputRows]
+  | leaf _ _ ih =>
+    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp input
+    rw [leaves]
+    exact List.forall_mem_cons.mpr ⟨one,ih rest⟩
+  | branch call _ _ sub ih =>
+    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp input
+    rw [leaves]
+    exact OutputRows.append (sub (pending (ready call defs one))) (ih rest)
+
+theorem series (h : Fragment.Series path fs mask idx rows ts) (defs : Providers fs) (input : OutputRows rows) :
+    OutputRows (leaves ts) := by
+  induction h with
+  | nil => simp [leaves,OutputRows]
+  | next root _ ih =>
+    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp input
+    cases root with
+    | leaf _ => rw [leaves]; exact List.forall_mem_cons.mpr ⟨one,ih rest⟩
+    | branch _ call trees =>
+      rw [leaves]
+      exact OutputRows.append (forest trees defs (pending (ready call defs one))) (ih rest)
+
+end Lines
+
+end ViveProofs.Parser.Family

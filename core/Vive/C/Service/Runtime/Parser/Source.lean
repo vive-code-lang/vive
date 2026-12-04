@@ -17,22 +17,22 @@ namespace Parser
 open Scalar (Tokens)
 open Storage (Term)
 
-private def enclosing : Nat → List String → Option Tokens
+private def enclosing (tokenize : String → Option Tokens) : Nat → List String → Option Tokens
   | _,[] => none
   | depth,s::ss => do
-    let ts ← Scalar.Lexer.tokenize s
+    let ts ← tokenize s
     let opened := depth + ts.count (.symbol "{")
     let closed := ts.count (.symbol "}")
     if opened == closed && opened > 0 then return ts
-    return ts ++ (← enclosing (opened-closed) ss)
+    return ts ++ (← enclosing tokenize (opened-closed) ss)
 
-def chunk (lines : List String) (head : String) : Option Tokens := do
+def chunk (lines : List String) (head : String) (tokenize := Scalar.Lexer.tokenize) : Option Tokens := do
   guard (lines.countP (·.startsWith head) == 1)
-  enclosing 0 (lines.dropWhile (!·.startsWith head))
+  enclosing tokenize 0 (lines.dropWhile (!·.startsWith head))
 
-def definition (lines : List String) (head args : String) : Option Tokens := do
+def definition (lines : List String) (head args : String) (tokenize := Scalar.Lexer.tokenize) : Option Tokens := do
   let head := head ++ "("
-  let tokens ← chunk lines head
+  let tokens ← chunk lines head tokenize
   Scalar.Header.consume (head ++ args ++ ") {") tokens
 
 inductive LocalTerm where

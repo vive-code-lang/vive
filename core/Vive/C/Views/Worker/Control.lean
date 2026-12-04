@@ -29,10 +29,13 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .lanes p => .lanes p
   | .scan p => .scan p
   | .copying p => .copying p
   | .mapping p => .mapping p
   | .fill p => .fill p
+  | .opening o => .opening o
+  | .increment i => .increment i
   | .preheader p => .preheader p
   | .capacity c => .capacity c
   | .memmove p => .memmove p

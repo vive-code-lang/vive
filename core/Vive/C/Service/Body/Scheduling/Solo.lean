@@ -84,7 +84,7 @@ def Task.Alone : Task → Prop
 theorem Task.Alone.separated (alone : Task.Alone t) : Inventory.Separated w t := by
   cases t <;> trivial
 
-private theorem new_scope (seen : (soloAt g defs).walk cfg i (n+1) (some s) = some t) : s.1.Alone := by
+theorem new_scope (seen : (soloAt g defs).walk cfg i (n+1) (some s) = some t) : s.1.Alone := by
   rcases s with ⟨task,w⟩
   cases task <;> try trivial
   simp only [Driver.walk,soloAt,Effect.run,nil] at seen

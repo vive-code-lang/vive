@@ -156,11 +156,16 @@ theorem alphabet (mem : c ∈ (component s).toList) : NameChar c := by
   obtain ⟨_,_,m⟩ := List.mem_flatMap.mp body
   exact escaped m
 
+/-- A decimal count locates a field boundary even when its payload contains the delimiter. -/
+theorem counted {xs ys as bs : List Char}
+    (eq : Nat.toDigits 10 xs.length ++ '_' :: (xs ++ as) = Nat.toDigits 10 ys.length ++ '_' :: (ys ++ bs)) :
+    xs = ys ∧ as = bs := by
+  obtain ⟨len,wire⟩ := terminated (delimiter (.inl rfl) _) (delimiter (.inl rfl) _) eq
+  exact List.append_inj wire (digits_unique (.inl rfl) len)
+
 theorem boundary {s t : String} (eq : (component s).toList ++ xs = (component t).toList ++ ys) : s = t ∧ xs = ys := by
   simp only [encoded,List.append_assoc,List.cons_append] at eq
-  obtain ⟨len,wire⟩ := terminated (delimiter (.inl rfl) _) (delimiter (.inl rfl) _) eq
-  have same := digits_unique (.inl rfl) len
-  have split := List.append_inj wire same
+  have split := counted eq
   exact ⟨congrArg String.mk (payload_unique split.1),split.2⟩
 
 theorem nonempty (s : String) : (component s).toList ≠ [] := by rw [encoded]; simp

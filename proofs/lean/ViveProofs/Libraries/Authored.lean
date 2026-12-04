@@ -7,6 +7,9 @@ import ViveProofs.Libraries.Authored.TextViews
 import ViveProofs.Libraries.Authored.TextConstruction
 import ViveProofs.Libraries.Authored.Characters
 import ViveProofs.Libraries.Authored.Unicode
+import ViveProofs.Libraries.Authored.UTF16
+import ViveProofs.Libraries.Authored.Compacting.Fill
+import ViveProofs.Libraries.Authored.Cloning
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -330,6 +333,32 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Copying.Family.build` gives the exact loan, result of appending a
+    caller-supplied clone, cancellation, and partial recovery at every
+    prefix after reservation. `Copying.Family.replacement` relates equal
+    source and destination offsets and restores the untouched residents
+    on close. The selected `Collection.Cloning.Repeat` loop concatenates
+    complete source windows after checking the product and allocation.
+
+    `Editing.Retain.Family.session` and `Editing.Fill.Family.session` connect
+    the selected methods to a scan over a half-open interval. Every settled
+    visit preserves the retained prefix and untouched suffix. Retention's
+    `Family.filter` proves stable filtering by an arbitrary predicate.
+    Fill's `Family.seeded` uses the original seed for the last replacement.
+    `Collection.Compacting.Words.Fill.exact_index` specifies each resident
+    after the direct word loop, including preflight refusal.
+
+`WideText.Family.convert` gives the exact UTF-16 encoding of
+a checked UTF-8 substring at every client step. A supplementary
+scalar emits its high surrogate and keeps the low surrogate
+in the iterator for the next call. Cloning retains that pending
+unit. The reported remaining count lies between the unread byte
+count divided by three, rounded up, and the unread byte count,
+adding one to each bound when a low surrogate is held.
+`WideText.UnitFamily.roundTrip` covers all 16-bit code units,
+including unpaired surrogate values, on both direct and borrowed
+readback.
 
 `Unicode.Family.roundTrip` checks the scalar constructor,
 reader, UTF-8 encoder and whitespace predicate. The constructor

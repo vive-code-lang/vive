@@ -9,23 +9,17 @@ namespace ViveProofs.HostEntry
 open Vive.Core Reference
 open Execution (Produced)
 
-/-- The declaration and storage premises of the compiler's typing
-    derivation, with the actual specialization's preservation plan. -/
-def Fragment (p : Checked) (entry : String) :=
-  ∃ g, lowerKeys p entry = .ok g ∧ ViveProofs.Typing.Producer.Fragment g.declineAssembly (CallFrame.infer g)
+open ViveProofs.Typing.Producer (Fragment)
 
 theorem Prepared.produced (prep : Prepared p name g proc) (lib : Execution.Specialization.Library)
     (source : Execution.Specialization.Source p) (forms : RecordForms p.records)
-    (fragment : Fragment p name) (ordinary : Typed.Unscheduled g) : ∃ n, Produced g name n := by
-  obtain ⟨base,lower,ok⟩ := fragment
-  obtain ⟨old,checked,eq⟩ := prep.specialized
-  cases Except.ok.inj (lower.symm.trans checked)
-  subst g
-  exact Execution.Assembly.issued lib source forms lower ok ordinary prep.resolved
+    (fragment : Fragment g) (ordinary : Typed.Unscheduled g) : ∃ n, Produced g name n := by
+  obtain ⟨_,lower,rfl⟩ := prep.specialized
+  exact Execution.Assembly.issued lib source forms lower fragment ordinary prep.resolved
     (Typed.Internal.of_closed prep.closed _ (findDecl?_member prep.resolved).1)
 
 theorem Prepared.compiled (prep : Prepared p name g proc) (lib : Execution.Specialization.Library)
-    (src : Vive.Compiler.fromFiles files = .ok p) (fragment : Fragment p name)
+    (src : Vive.Compiler.fromFiles files = .ok p) (fragment : Fragment g)
     (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : ∃ n, Serial g name n := by
   have forms := Vive.Compiler.file_forms src
   obtain ⟨_,_,src⟩ := Result.bind_ok src
@@ -37,7 +31,7 @@ theorem Prepared.compiled (prep : Prepared p name g proc) (lib : Execution.Speci
     policy gives a complete report or the exact fuel diagnostic. The
     host entry includes assembly refusal, caller restoration and unwind. -/
 theorem run_compiled (lib : Execution.Specialization.Library) (src : Vive.Compiler.fromFiles files = .ok p)
-    (make : prepareHostEntry p name = .ok e) (fragment : Fragment p name)
+    (make : prepareHostEntry p name = .ok e) (fragment : Fragment e.program)
     (tags : Typed.WordTags e.program.records) (ordinary : Typed.Unscheduled e.program)
     (values : ValidInputs e.program.records e.proc.decl.args xs) :
     Response e.program e.proc xs policy fuel (runHostObserved p name xs fuel policy) := by
@@ -48,7 +42,7 @@ theorem run_compiled (lib : Execution.Specialization.Library) (src : Vive.Compil
 /-- In ordinary frame storage, the release stream of every completed
     invocation contains each issued owner exactly once. -/
 theorem compiled_accounts (lib : Execution.Specialization.Library) (src : Vive.Compiler.fromFiles files = .ok p)
-    (make : prepareHostEntry p name = .ok e) (fragment : Fragment p name)
+    (make : prepareHostEntry p name = .ok e) (fragment : Fragment e.program)
     (tags : Typed.WordTags e.program.records) (ordinary : Typed.Unscheduled e.program)
     (storage : ∀ n, Typing.WellTyped e.program name n → Typed.Accounting.NoPools e.program name n)
     (observed : runHostObserved p name xs fuel policy = .ok (report,regions)) : Accounted report := by

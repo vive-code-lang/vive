@@ -12,17 +12,17 @@ open PrivateInputs (Data Agenda run initial observedType)
 open Discovery (width language fits)
 open Headers (declarations)
 
-structure Final (lang : Discovery.Language) (ws : Array Work) (z : Data) : Prop where
+structure Final (plan : Conversions.Heads) (lang : Discovery.Language) (ws : Array Work) (z : Data) : Prop where
   env : z.types = lang.calls.env
-  complete : ∀ τ, Satisfied z τ → joint lang ws τ
+  complete : ∀ τ, Satisfied z τ → joint plan lang ws τ
   saturated : Saturated z
 
-theorem iteration (catalog : Catalog allowed lang ws) {q : Data} {w : Agenda} (h : Running allowed lang ws q w σ) :
-    ∃ z τ, run (declarations ws) q w = z.forest ∧ Arrival q z σ τ ∧ Final lang ws z := by
+theorem iteration (catalog : Catalog plan lang ws) {q : Data} {w : Agenda} (h : Running plan lang ws q w σ) :
+    ∃ z τ, run (declarations ws) q w = z.forest ∧ Arrival q z σ τ ∧ Final plan lang ws z := by
   induction q,w using run.induct (declarations ws) generalizing σ with
   | case1 q w empty_ =>
     rw [Discovery.run_empty empty_]
-    have cov : Covered lang ws q [] := empty_ ▸ h.covered
+    have cov : Covered plan lang ws q [] := empty_ ▸ h.covered
     exact ⟨q,σ,rfl,.refl h.model,congrArg (fun l => l.calls.env) h.language,fun _ m => cov.all m,h.saturated empty_⟩
   | case2 q w i rest next =>
     rename_i ih
@@ -30,13 +30,13 @@ theorem iteration (catalog : Catalog allowed lang ws) {q : Data} {w : Agenda} (h
     obtain ⟨v,υ,eq,b,full⟩ := ih ready
     exact ⟨v,υ,(Discovery.run_cons next).trans eq,a.then b,full⟩
 
-def Solves (q : Data) (ws : Array Work) (σ : Assignment) := fits q σ ∧ joint (language q) ws σ
+def Solves (plan : Conversions.Heads) (q : Data) (ws : Array Work) (σ : Assignment) := fits q σ ∧ joint plan (language q) ws σ
 
 def result (q : Data) (ws : Array Work) := run (declarations ws) q (initial q.forest (declarations ws).size)
 
-theorem evaluate {q : Data} (h : Input allowed q) (start : q.deferred = {})
-    (catalog : Catalog allowed (language q) ws) (model : Solves q ws σ) :
-    ∃ z τ, result q ws = z.forest ∧ Arrival q z σ τ ∧ Final (language q) ws z := by
+theorem evaluate {q : Data} (h : Input plan q) (start : q.deferred = {})
+    (catalog : Catalog plan (language q) ws) (model : Solves plan q ws σ) :
+    ∃ z τ, result q ws = z.forest ∧ Arrival q z σ τ ∧ Final plan (language q) ws z := by
   apply iteration catalog
   refine ⟨h,rfl,no_edges start model.1,model.2,?_,fun _ => saturated_first start⟩
   intro i skipped _ _ hi
@@ -45,17 +45,17 @@ theorem evaluate {q : Data} (h : Input allowed q) (start : q.deferred = {})
     simpa [declarations]
   exact (skipped waiting).elim
 
-def Required (q : Data) (ws : Array Work) (i : Var) (t : Ty) := ∀ σ, Solves q ws σ → σ i = t
+def Required (plan : Conversions.Heads) (q : Data) (ws : Array Work) (i : Var) (t : Ty) := ∀ σ, Solves plan q ws σ → σ i = t
 
-theorem justified {q : Data} (h : Input allowed q) (start : q.deferred = {}) (catalog : Catalog allowed (language q) ws)
-    (b : i < width q) (found : observedType (result q ws) i = some t) : Required q ws i t := by
+theorem justified {q : Data} (h : Input plan q) (start : q.deferred = {}) (catalog : Catalog plan (language q) ws)
+    (b : i < width q) (found : observedType (result q ws) i = some t) : Required plan q ws i t := by
   intro σ model
   obtain ⟨z,τ,eq,m,_⟩ := evaluate h start catalog model
   rw [eq,Discovery.Replacement.observed_iff] at found
   exact (m.extension.agreement i b).symm.trans (found τ m.extension.satisfies.1)
 
-theorem scalar_report {q : Data} (h : Input allowed q) (start : q.deferred = {}) (catalog : Catalog allowed (language q) ws)
-    (compatible : ∃ σ, Solves q ws σ) (scalar : q.types.isScalar t) (req : Required q ws i t) :
+theorem scalar_report {q : Data} (h : Input plan q) (start : q.deferred = {}) (catalog : Catalog plan (language q) ws)
+    (compatible : ∃ σ, Solves plan q ws σ) (scalar : q.types.isScalar t) (req : Required plan q ws i t) :
     observedType (result q ws) i = some t := by
   obtain ⟨σ,model⟩ := compatible
   obtain ⟨z,_,eq,m,final⟩ := evaluate h start catalog model

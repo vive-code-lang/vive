@@ -41,12 +41,16 @@ theorem host_iff : Vive.HostView.field p s dst src path = .ok op ↔ HostField p
     simp only [yes,↓reduceIte,pure_bind,(index_iff ..).mpr index]
     exact bind_iff.mpr ⟨out,typed_iff.mpr d,bind_iff.mpr ⟨j,typed_iff.mpr v,rfl⟩⟩
 
-theorem HostField.lexical (names : Names s) (env : NominalNames rs) (read : HostField rs s dst src path op) :
+theorem HostField.lexical_on (names : NamesOn s ["field",dst,src,path]) (env : NominalNames rs) (read : HostField rs s dst src path op) :
     Place dst ∧ Place src ∧ Member path := by
   obtain ⟨name,field,r,i,keys,hit,yes,tag,_,_,d,v,_⟩ := read
-  refine ⟨names.typed d,names.typed v,member_iff.mpr ⟨name,field,keys,?_,?_⟩⟩
+  refine ⟨(names.get _).typed d,(names.get _).typed v,member_iff.mpr ⟨name,field,keys,?_,?_⟩⟩
   · rw [←hit.1]; exact env.name _ hit.member
   · exact label (env.fields r hit.member (env.host r hit.member yes)) tag
+
+theorem HostField.lexical (names : Names s) (env : NominalNames rs) (read : HostField rs s dst src path op) :
+    Place dst ∧ Place src ∧ Member path :=
+  HostField.lexical_on (names.on _) env read
 
 theorem hostSlice_iff : Vive.HostView.slice s name = .ok (i,elem) ↔ Typed s name (.host (.slice elem)) i := by
   constructor

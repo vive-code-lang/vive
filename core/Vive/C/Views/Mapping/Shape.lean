@@ -6,7 +6,7 @@ import Vive.C.Views.Mapping.Fast
     its word transform under the shortcut's actual condition. -/
 namespace Vive.C.Views.Mapping
 
-def same (kernel : Kernel) (zero : Bool) : Prop :=
+def same (kernel : Kernel find) (zero : Bool) : Prop :=
   match kernel.code with
   | .ret true => True
   | .assign dst (.binary .xor (.load (.outer x)) (.load (.outer y))) (.ret true) =>
@@ -15,7 +15,7 @@ def same (kernel : Kernel) (zero : Bool) : Prop :=
   | _ => False
 instance : Decidable (same k z) := by unfold same; split <;> infer_instance
 
-def extractor (kernel : Kernel) : Prop :=
+def extractor (kernel : Kernel find) : Prop :=
   match kernel.code with
   | .assign d (.binary .shr (.load (.outer x)) (.binary .band (.load (.outer y)) (.literal .int 63))) (.assign d' m (.ret true)) =>
     d' = d ∧ m = Copy.octet d ∧ word? kernel.worker.vars x = some 0 ∧ word? kernel.worker.vars y = some 1 ∧

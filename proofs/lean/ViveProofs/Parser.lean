@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Grammar.Checked
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
-import ViveProofs.Parser.Family.Loader.Origin
+import ViveProofs.Parser.Family.Authorship.Header
 import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
