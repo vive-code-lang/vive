@@ -71,6 +71,10 @@ run_cmd
     throwError "missing specialized word-key forwarder"
   IO.println "Resident word keys: two-run and radix planners verified with and without settlement"
   let scope ← Vive.Compiler.load "../../core/bench/slice-bound-sort/host.vive"
+  let (cached,_) ← IO.ofExcept (scope.prepareRoots "words_cached_child")
+  let _ ← IO.ofExcept (Cached.check scope.records cached)
+  unless cached.procs.any (·.decl.sourceName == Cached.name false) do
+    throwError "missing projection with a total host method"
   host scope "words_select_child" true
   host scope "words_sort_child" false
   IO.println "Resident host order: both direction-dependent workers verified"
