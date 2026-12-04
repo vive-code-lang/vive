@@ -28,6 +28,21 @@ lake exe vive loops tests/integration/typed_lanes/maps.vive scatter --json
 | Why did the planner keep this traversal? | `affineAssessments` describes access coefficients, axis bounds and legal reorderings. `plan.offers` records the alternatives actually scored. For target-specific arithmetic, `arithmeticRegion` identifies eligible sites or blocking instructions. |
 | Can a hash probe read the next link early? | In `storageFacts`, `nonzeroLink` identifies an index from a nonzero directory link. `checkedCell` checks capacity and occupancy. `readAhead` requires a successful borrow and the same address on every path to the next probe. |
 
+## Measure the cost of imported code families
+
+From `core/`, run the same table lookup with local and imported rows.
+
+```sh
+lake build nativeC
+python3 bench/optimizer/scaling/run.py --cases local-rows imported-rows --sizes 128 512 1024
+```
+
+Each row refers to a named code. The program performs one indexed
+read, so adding rows mainly tests how the compiler resolves names and
+builds the table. The CSV gives wall time, CPU time and peak memory
+for one fresh C export per sample. It excludes native compilation and
+program execution.
+
 ## Reproduce
 
 From `core/`, run the differential fixture with Python 3 and Clang. The optional sanitizer command uses GCC with its address and undefined-behavior runtimes.

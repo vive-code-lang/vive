@@ -1,4 +1,4 @@
-"""Time nativeC parsing, checking and emitting C for checked owner-access programs."""
+"""Time nativeC parsing, checking and C emission on growing inputs."""
 
 import argparse
 import csv
@@ -12,7 +12,7 @@ import time
 
 
 CORE = Path(__file__).resolve().parents[3]
-GENERATED = ("straight", "same", "join", "unknown", "distinct-join")
+GENERATED = ("straight", "same", "join", "unknown", "distinct-join", "local-rows", "imported-rows")
 ORDINARY = {
     "walk": [CORE / "bench/ordinary/walk.vive"],
     "tree": [CORE / "bench/native/tree.vive"],
@@ -21,8 +21,28 @@ ORDINARY = {
 }
 
 
+def catalog(kind, n, work):
+    """Resolve N named values into a table with one runtime lookup."""
+    rows = "codes Kind\n" + "".join(f"  K{i}={i + 1}\n" for i in range(n)) + "end\n"
+    rows += "codes Steps\n  columns value:u32<Kind>\n"
+    rows += "".join(f"  Step{i} K{i}\n" for i in range(n)) + "end\n"
+    if kind == "imported-rows":
+        (work / "ops.vive").write_text(rows)
+        rows = "import ops.vive\n"
+    source = work / "weights.vive"
+    source.write_text(rows + """static codes Weights
+  columns weight:u32
+  static for (member,wire) in Steps
+    member wire
+end
+fn read_weight(index:word) -> result:word = Weights_weight[index]?
+""")
+    return ["export", source, "read_weight", "vive_weight"]
+
+
 def generate(kind, n, work):
-    """Use N indexed stores, then optionally dispatch to N arms that reconverge."""
+    if kind in ("local-rows", "imported-rows"):
+        return catalog(kind, n, work)
     exported = kind in ("unknown", "distinct-join")
     if exported:
         lines = ["proc sweep in slab:owner result ok slab:owner result:word err slab:owner result:word"]
