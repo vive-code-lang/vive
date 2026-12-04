@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Rendered.Objects
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
@@ -8,6 +9,24 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
+
+run_cmd
+  let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
+  let root := "copy_pairs"
+  let r : Request := {symbol := "vive_entry"}
+  let graph ← IO.ofExcept (Objects.specialize r input root)
+  let worker ← IO.ofExcept (r.prepare graph root)
+  let raw ← IO.ofExcept (r.emit input root)
+  let accepts := fun unit => (Objects.inspectProfiles worker.lowering root unit).isOk
+  unless accepts raw.unit do throwError "uncertified pair store"
+  for fast in [false,true] do
+    let definitions := raw.unit.definitions.map fun text =>
+      let bad := text.replace "sizeof(vv_obj_Pair) + 4" "sizeof(vv_obj_Pair) + 0"
+      if bad == text then text else
+        "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n" ++
+          (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
+    if accepts {raw.unit with definitions} then
+      throwError "accepted a shifted pair store in one optimization profile"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"

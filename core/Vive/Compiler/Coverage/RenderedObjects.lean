@@ -6,17 +6,19 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
 
-private def summary (l : Native.Lowering) (external_ : Bool) : Value :=
+private def summary (l : Native.Lowering) (external_ profiles : Bool) : Value :=
   let base := "Vive.Core.Native.ObjectC."
   let names := ["Covers.linked","Covers.step","Linked.run","Linked.exec","Linked.projected","Linked.projectedBytes","ABI.Profile.typed",
     "ABI.Physical.geometry","ABI.Physical.selected","Covers.site","Captured.worker","Captured.eval","Captured.exec","Matches.status","Matches.storage",
     "Matches.rejection","absolute","equivalent","copied","valid","Certificate.receive","Certificate.stored",
     "Certificate.projected","Certificate.refusedProjection","Lens.reader","Lens.write","Lens.nested","Lens.reused",
     "Lens.sibling","Lens.commute"]
-  let unit := if external_ then ["ViveProofs.Renderer.Objects.source","ViveProofs.Renderer.Objects.exported","Vive.Compiler.Rendered.Objects.readArtifact","Vive.Compiler.Rendered.Objects.Issued.exec"]
+  let unit := if profiles then ["Vive.C.Preprocessor.Projection.selected","Vive.Compiler.Rendered.Objects.Configured.step"]
+    else if external_ then ["ViveProofs.Renderer.Objects.source","ViveProofs.Renderer.Objects.exported","Vive.Compiler.Rendered.Objects.readArtifact","Vive.Compiler.Rendered.Objects.Issued.exec"]
     else [base ++ "verify",base ++ "Issued.exec"]
   let body := proved ("ViveProofs.Renderer.Objects.asserted" :: unit ++ names.map (base ++ ·))
-    ["Every reachable object operation in the prepared ordinary workers has a certified C statement at its PC label in the emitted unit",
+    [if profiles then "Every reachable Core object operation has a certified statement at its PC label in both C optimization profiles"
+     else "Every reachable object operation in the prepared ordinary workers has a certified C statement at its PC label in the emitted unit",
      "The C reader recovers its execution context from the actual typedefs, active C layout assertions and worker variables. Each named field alias selects its declared ordinal and byte offset",
      "Evaluating that labeled statement gives the reference status, continuation, destination value and complete allocation table. Refusal publishes nothing",
      "Projection checks the enclosing value. A byte child spans the selected unrestricted member without padding. Reading a typed child selects the named field, and a representable write replaces it in the enclosing value. Sibling reads are preserved and disjoint stores commute",
@@ -27,19 +29,30 @@ private def summary (l : Native.Lowering) (external_ : Bool) : Value :=
      "The claim concerns one reached block. Control flow to that block, C headers and macros, ABI realization, C compilation and machine execution are assumed"]
   let stage := if external_ then "export" else "lowering"
   let report := withField body "stage" (encode stage)
-  counted report [("blocks",encode (Native.ObjectC.count l)),("workers",encode (l.workerFrames.countP (Native.ObjectC.uses ·.proc)))]
+  let entries := [("blocks",encode (Native.ObjectC.count l)),("workers",encode (l.workerFrames.countP (Native.ObjectC.uses ·.proc)))]
+  counted report (if profiles then ("profiles",encode (2 : Nat)) :: entries else entries)
+
+private def inspectStatements (l : Native.Lowering) (root : String) (u : C.TranslationUnit) (external_ : Bool) : Value :=
+  let profiles := C.Preprocessor.Projection.sensitive u
+  let checked := if profiles then (Rendered.Objects.inspectProfiles l root u).map fun _ => ()
+                 else (Native.ObjectC.validate l u).map fun _ => ()
+  match checked with
+  | .ok _ => summary l external_ profiles
+  | .error e => unsupported l.graph e.procedure e.pc e.reason
 
 /-- Inspect the actual public export when available. A private
     lowering can supply the same statement-level evidence. -/
 def renderedObjects? (graph : Checked) (root : String) (units : Products) : Option Value := do
   guard (Native.ObjectC.applicable graph)
-  if let .ok art := Rendered.Objects.readArtifact {symbol := "vive_entry"} graph root units.external.get then
-    return summary art.callable.lowering true
+  if let .ok product := units.external.get then
+    match publicRequest.prepare graph root with
+    | .error why => return unsupported graph root none why
+    | .ok worker => return inspectStatements worker.lowering root product.unit true
   match units.lowering.get with
   | .error why => return unsupported graph root none why
   | .ok l =>
-    match Native.ObjectC.verify l root with
-    | .ok _ => return summary l false
-    | .error e => return unsupported l.graph e.procedure e.pc e.reason
+    match l.render with
+    | .error why => return unsupported graph root none why
+    | .ok u => return inspectStatements l root u false
 
 end Vive.Compiler.Coverage
