@@ -1210,6 +1210,23 @@ through the actual inference and effect passes.
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
 
+`Package.Allocation.member` proves that every successful shared
+procedure ABI has distinct formal labels in input-group order
+followed by its fresh output slots. `takes_first` proves that
+each nonempty parameter group keeps its authored first label
+when parameter names are distinct and the modes have matching
+arity. Secondary words and return slots select the first free
+numbered spelling on a collision. Split exits reuse a logical
+output at its nominal type. `reuse_iff` describes when a lane
+owned by a different output is available on an alternate exit.
+Such reuse can leave a logical group at noncontiguous positions.
+`placed_all` proves that rebinding both word constraints and
+their enclosing tags to the actual formal indices is equivalent
+to checking the gathered logical group, given in-bounds indices.
+[Physical names](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Outputs.lean) ·
+[Parameter labels](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Primary.lean) ·
+[Shared positions](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Positions.lean)
+
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on
 the supplied words. On an environment with a certified layout,
