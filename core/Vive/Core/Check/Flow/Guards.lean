@@ -130,7 +130,7 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   case host.get => split at origin <;> first | contradiction | rename_i typ; rw [eq_of_beq typ] at edit; contradiction
   all_goals have eq := Option.some.inj origin
   all_goals subst src
-  case object.view | object.project => simp [guard,edit]; rfl
+  case object.lend | object.view | object.project => simp [guard,edit]; rfl
   case lendOctets => simp [guard,octets types edit]; rfl
   case openWindow => simp [guard,window types.2.1 edit]; rfl
   case destination.claim =>

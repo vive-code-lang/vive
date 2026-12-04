@@ -99,8 +99,8 @@ theorem no_tag (h : Ordinary env t) : env.alternatives t = #[] := by
   have miss : env.sums[name]? = none := by simpa using no
   simp [TypeEnv.alternatives,Std.HashMap.getD_eq_getD_getElem?,miss]
 
-theorem selected (target : Calls.Named sc name (.procedure f)) (ok : ∀ t, hint = some t → Ordinary sc.env t) :
-    (sc.select hint name).val = .procedure f := by
+theorem selected (target : Calls.Named sc name result_) (ok : ∀ t, hint = some t → Ordinary sc.env t) :
+    (sc.select hint name).val = result_ := by
   apply (Calls.selected_iff ..).mpr
   refine .inr ⟨?_,target⟩
   intro t i got ⟨lt,_⟩

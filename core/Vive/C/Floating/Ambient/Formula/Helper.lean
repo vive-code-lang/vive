@@ -116,7 +116,7 @@ def helper (p : Precision) : Read Helper := do
   let f ← name
   let inputs ← params
   punct "{"
-  let terms ← body ⟨p,inputs⟩ result
+  let terms ← body {precision:=p,inputs} result
   punct "}"
   keyword (if strict then "VV_IEEE_CONTRACT_END" else "VV_IEEE_NATIVE_END")
   return ⟨f,result,inputs,terms,if strict then .strictCall else .driver⟩

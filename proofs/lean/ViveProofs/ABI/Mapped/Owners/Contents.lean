@@ -27,6 +27,7 @@ theorem moved (rep : Rep schema space mem ty cell value) (preserve : other.regio
   | flag => exact .flag
   | product eq => exact .product eq
   | owner h => exact .owner h
+  | vector fit => exact .vector fit
   | fullOwner fit => exact .fullOwner fit
   | text valid size seek data =>
     exact .text valid size (by unfold Bodies.bytes; rw [preserve]; exact seek) data

@@ -56,24 +56,43 @@ def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Opti
 
 private def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
 
-def readWith (signature : Tokens → Option (String × List V × Tokens))
-    (operands : List V → List Actual → Option (List Variable × List Actual))
-    (text : String) : Option (List V × Handler) := do
+structure Seen (V L : Type) where
+  name : String
+  params : List V
+  locals : List L
+  symbol : String
+  args : List Actual
+  status : String
+  rest : Tokens
+
+def seen (signature : Tokens → Option (String × List V × Tokens)) (decls : Tokens → List L × Tokens)
+    (text : String) : Option (Seen V L) := do
   let .name "static" :: .name "inline" :: ts ← Lexer.functionTokens (text.replace annotation " ") | none
   let (name,formals,.symbol "{" :: ts) ← signature ts | none
-  let (locals,ts) := Scalar.Parser.localDecls ts
+  let (locals,ts) := decls ts
   let .name "bool" :: .name status :: .symbol "=" :: ts := ts | none
   let (symbol,args,.symbol ";" :: ts) ← Scalar.Parser.callHead ts | none
-  let (params,args) ← operands formals args
-  let vars := params ++ locals
-  guard (Lexer.identifier status && vars.all (·.ty == .u64))
-  guard (status :: symbol :: vars.map Variable.name).Nodup
-  guard ((args.filter (·.pointer)).map Actual.place).Nodup
-  let actuals ← args.mapM (operand params locals)
+  guard (Lexer.identifier status)
+  return ⟨name,formals,locals,symbol,args,status,ts⟩
+
+def exits (params : List Variable) (args : List Actual) (status : String) (ts : Tokens) : Option (Copies × Copies) := do
   let .name "if" :: .symbol "(" :: .name test :: .symbol ")" :: ts := ts | none
   let (yes,.name "else" :: ts) ← copies params args ts | none
   let (no,[.name "return",.name flag,.symbol ";",.symbol "}"]) ← copies params args ts | none
   guard (test == status && flag == status)
+  return (yes,no)
+
+def readWith (signature : Tokens → Option (String × List V × Tokens))
+    (operands : List V → List Actual → Option (List Variable × List Actual))
+    (text : String) : Option (List V × Handler) := do
+  let ⟨name,formals,locals,symbol,args,status,ts⟩ ← seen signature Scalar.Parser.localDecls text
+  let (params,args) ← operands formals args
+  let vars := params ++ locals
+  guard (vars.all (·.ty == .u64))
+  guard (status :: symbol :: vars.map Variable.name).Nodup
+  guard ((args.filter (·.pointer)).map Actual.place).Nodup
+  let actuals ← args.mapM (operand params locals)
+  let (yes,no) ← exits params args status ts
   return (formals,⟨name,params,symbol,actuals,yes,no⟩)
 
 def read (text : String) : Option Handler :=

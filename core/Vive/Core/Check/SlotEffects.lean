@@ -230,9 +230,13 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read src
     if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
-  | .returnOctets view root _ =>
+  | .object (.lend dst src ..) => unchanged do
+    fresh dst; read src
+    if (slot dst).ty.isExclusiveView then available src
+    pure (s.set! dst (← borrowState d s dst src))
+  | .returnOctets view root _ | .object (.restore root view ..) =>
     unless s[view]! == .borrowed root do
-      throw s!"'{(slot view).name}' must hold the octet loan of '{(slot root).name}'"
+      throw s!"'{(slot view).name}' must hold the storage loan of '{(slot root).name}'"
     read root
     return (s,s)
   | .endLoans loans => unchanged do

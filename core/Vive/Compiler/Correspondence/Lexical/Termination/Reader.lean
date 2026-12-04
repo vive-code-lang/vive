@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Termination.Programs
 import Vive.Compiler.Correspondence.Lexical.Termination.Affine
+import Vive.Compiler.Correspondence.Lexical.Termination.Segments.Reader
+import Vive.Compiler.Correspondence.Lexical.Termination.Symbolic.Interval
 
 /-! Validate a call order over the lexical declarations, caching each
     proved callee. The search depth bounds the inspection of nested
@@ -14,16 +16,19 @@ structure Ranking where
   loop : (e : Scalar) → (body : Block) → Result (PLift (Descent (iteration e body.run)))
   labels : (first : Scalar) → (steps : Array (Option Scalar)) → Result (PLift (LabelOrder first steps))
 
-private theorem empty {steps : Array (Option Scalar)} (h : ∀ i : Fin steps.size, steps[i].isNone) : Descent (Labels.pass steps) := by
-  apply Descent.rank (fun _ => 0)
-  intro x tr y go
-  have absent := Option.isNone_iff_eq_none.mp (h x.1)
-  simp [Labels.pass,Labels.body,absent] at go
+private def constant? (e : Scalar) (body : Block) : Option (PLift (Descent (iteration e body.run))) :=
+  match h : stripped e with
+  | .lit n =>
+    if ne : n ≠ 1 then
+      some ⟨Descent.rank (fun _ => 0) (fun run => by
+        obtain ⟨_,_,truth,_⟩ := entered run
+        exact (ne (read_literal h truth).symm).elim)⟩
+    else none
+  | _ => none
 
 def simple : Ranking where
-  loop := fun e body => (affine? e body).elim (.error "missing descent for a lexical loop") .ok
-  labels := fun _ steps =>
-    if h : ∀ i : Fin steps.size, steps[i].isNone then .ok ⟨fun _ => (empty h).apply _⟩ else .error "missing descent for labelled segments"
+  loop := fun e body => (constant? e body <|> affine? e body <|> Symbolic.once? e body <|> Symbolic.interval? e body).elim (.error "missing descent for a lexical loop") .ok
+  labels := fun first steps => (Segments.check first steps).elim (.error "missing descent for labelled segments") .ok
 
 private structure Cache (p : Borrowed.Program) where
   keys : List String := []

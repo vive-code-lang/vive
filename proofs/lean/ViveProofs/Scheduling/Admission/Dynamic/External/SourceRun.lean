@@ -48,25 +48,24 @@ theorem reads {x z : Store σ} :
   exact evaluate_iff
 
 variable (ok : c.workers.valid xs) (provided : Supplies c.graph c.workers.names d poll)
-  (ready : Runnable.Accepts c.graph c.workers.names d)
-include c ok provided ready
+include c ok provided
 
 theorem left_iff {x z : Store σ} :
     (∃ fuel tries log, interpret (src.map meaning) pol poll fuel tries name xs x = some (log,v,z)) ↔
       aligned c.workers.proc xs ∧ ∃ n, c.workers.Done d cfg pol xs x v z (List.replicate n 0) :=
-  c.reads.trans (c.workers.left_iff ok provided ready)
+  c.reads.trans (c.workers.left_iff ok provided)
 
 theorem realized {x z : Store σ} (r : interpret (src.map meaning) pol poll fuel tries name xs x = some (log,v,z)) :
     Occurs compiled target d cfg pol xs x.1 x.2.2 v z.1 z.2.2 :=
-  c.occurs.mpr (c.workers.realized ok provided ready (c.reads.mp ⟨_,_,_,r⟩))
+  c.occurs.mpr (c.workers.realized ok provided (c.reads.mp ⟨_,_,_,r⟩))
 
-omit provided ready in
+omit provided in
 /-- The staged word ABI automatically meets both supplier laws.
     Each initialized value is published only on its declared exit. -/
 theorem word_run (cover : WordService.covers layouts c.graph) {gen : WordService.Generator σ} {x z : Store σ}
     (r : interpret (src.map meaning) pol (WordService.build layouts gen) fuel tries name xs x = some (log,v,z)) :
     Occurs compiled target (driver (WordService.build layouts gen)) cfg pol xs x.1 x.2.2 v z.1 z.2.2 :=
-  c.realized ok (WordService.realizes cover gen) (WordService.accepts _ _) r
+  c.realized ok (WordService.realizes cover gen) r
 
 end Translation
 

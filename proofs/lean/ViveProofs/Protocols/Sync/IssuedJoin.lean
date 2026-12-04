@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Compiler.Rendered.Callbacks.Binding
-import Vive.C.Sync.Native.Export
+import Vive.C.Sync.Source.Comparison
 
-/-! Compile, select and certify a public cancellation handshake. A
-    returned source schedule is reproducible at the actual stages and
-    conditional fork in the emitted translation unit. The published
-    result and complete primitive journal agree. In the C interpreter
-    every fair selection of actor requests reaches the restoration
-    point with both allocation tables retired. -/
+/-! Compile, select and certify the cancellation handshake. A returned
+    source schedule is reproducible through the actual public wrapper,
+    private labels and conditional pthread launch. Checking the typed
+    instruction segments also gives equality of the full observation
+    sets and termination under fair source instruction priorities. -/
 namespace ViveProofs.Protocols.Sync.IssuedJoin
 
 open Vive
@@ -79,6 +78,24 @@ theorem launched (free : Native.Fresh h x) :
       if Joined.after_ .entry ss = .done then
         some ⟨published old (some s.config.final_),Native.collected x s.config s.seed ss,h⟩
       else none := s.binding.launched s.runtime.atom (Nat.le_refl s.budget) x free
+
+
+abbrev Instructions := C.Sync.Source.Checked s.product.program s.proc root s.config s.seed
+
+def instructions : Core.Result s.Instructions := C.Sync.Source.select s.selected s.config s.seed
+
+theorem equivalent (typed : s.Instructions) :
+    C.Sync.Source.Behavior s.runtime s.product.program s.proc opts mem h value calls table ↔
+      Native.Behavior s.unit req.symbol text before h.words value calls table :=
+  typed.equivalent s.binding s.runtime
+
+theorem source_fair (typed : s.Instructions) (alloc : C.Sync.Source.Admissible s.runtime e h s.seed)
+    (fair_ : C.Sync.Source.Fair clock) :
+    ∃ n val xs, Joined.Result s.config s.seed xs val ∧
+      C.Sync.Source.Receipt s.runtime e s.product.program opts policy
+        (Core.Reference.Interleaving.Execution.start s.proc #[none] banks) w h
+        (Core.Reference.Interleaving.Segments.span clock 0 n) admit val xs h.words :=
+  typed.fair s.binding.source.enabled alloc fair_
 
 end Issued
 end ViveProofs.Protocols.Sync.IssuedJoin

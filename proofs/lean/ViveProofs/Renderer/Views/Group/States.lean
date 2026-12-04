@@ -3,7 +3,9 @@ import Vive.C.Views.Worker.Delivery
 import Vive.C.Views.Worker.Writes
 import ViveProofs.Optimization.BitDemand.Machine
 import ViveProofs.Renderer.Views.Counted.Machine
-import ViveProofs.Renderer.Views.Loans.Resumption
+import ViveProofs.Renderer.Views.Motion.Transitions
+import ViveProofs.Renderer.Views.Motion.Entry
+import ViveProofs.Renderer.Views.Ordinal.Regions
 import ViveProofs.Renderer.Views.Group.Reach
 import ViveProofs.Renderer.Views.Group.Scopes
 import ViveProofs.Renderer.Views.Group.Labels
@@ -62,10 +64,42 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   normalized : C.Views.Normalized f.worker.vars c
   storage : FrameStore f.worker m (representedBy mode s) c
   permits : Within (footprint f.worker.vars c) scope
+  ordinals : Renderer.Views.Ordinal.Running f.proc f.worker policy loc pc s
+  memos : Motion.Recorded f.motion.plan f.worker loc c
 
 section
 variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+
+theorem Current.frameWidth (cur : Current im notes policy scope m f start pc s c loc mode) :
+    f.proc.decl.slots.length ≤ s.size := by
+  obtain ⟨args,ins,eq⟩ := cur.received
+  simp [cur.history.frame_size,eq,entrySlots,Proc.slots,ins.arity]
+
+theorem Current.keep (cur : Current im notes policy scope m f start pc s c loc mode)
+    (fetch : f.worker.fetch loc = some b) (edge : dst ∈ b.targets) (pass : C.Views.Motion.passive b)
+    (same : Motion.Stable f.worker.vars b c t) : Motion.Recorded f.motion.plan f.worker dst t :=
+  cur.memos.keep f.motion.accepted fetch edge pass same
+
+theorem Current.retain (cur : Current im notes policy scope m f start pc s c loc mode)
+    (fetch : f.worker.fetch loc = some b) (edge : dst ∈ b.targets) (pass : C.Views.Motion.passive b) :
+    Motion.Recorded f.motion.plan f.worker dst c :=
+  cur.keep fetch edge pass (Motion.stay _ _ _)
+
+theorem Current.resume (cur : Current im notes policy scope m f start pc s c loc mode)
+    (fetch : f.worker.fetch loc = some (.call call_)) (edge : dst ∈ (C.Views.Block.call call_).targets)
+    (placed : call_.routes f.worker.vars params = some rs) : Motion.Recorded f.motion.plan f.worker dst (C.Views.Call.restore c out rs) :=
+  cur.memos.restore f.motion.accepted fetch edge placed
+
+theorem Current.written (cur : Current im notes policy scope m f start pc s c loc mode)
+    (fetch : f.worker.fetch loc = some b) (ran : b.eval f.worker.vars c heap = some (.running out)) :
+    Motion.Recorded f.motion.plan f.worker out.label out.slots :=
+  cur.memos.primitive f.motion.accepted fetch ran
+
+theorem Current.advanceOrdinal (cur : Current im notes policy scope m f start pc s c loc mode)
+    (fetch : f.worker.fetch loc = some b) (edge : dst ∈ b.targets) (simple : Renderer.Views.Ordinal.regular b)
+    (step : RawStep f.proc policy pc s k t) : Renderer.Views.Ordinal.Running f.proc f.worker policy dst k t :=
+  cur.ordinals.more cur.live fetch edge simple step
 
 theorem Current.exitStore (cur : Current im notes policy scope m f start pc s c loc mode) :
     Projection.ExitStore f.worker m s c := by
@@ -180,7 +214,7 @@ theorem Related.adjust (h : Related im notes policy scope m src base)
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c loc :=
-  ⟨cur.member,cur.gates,cur.received,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
+  ⟨cur.member,cur.gates,cur.received,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits,cur.ordinals,cur.memos⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by

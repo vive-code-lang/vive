@@ -289,7 +289,7 @@ mutual
       discard take
       return .unary t (← expression 12)
     let first ← Parser.primary t c.logicalFrame spelling
-    let lhs ← Parser.postfix first
+    let lhs ← Parser.postfix c.logicalFrame first
     Parser.operators c.logicalFrame minimum lhs
   partial_fixpoint
 
@@ -341,7 +341,7 @@ mutual
         else pure (fields.foldl .field (.name root))
   partial_fixpoint
 
-  def Parser.postfix (first : Expr) : Parse Expr := do
+  def Parser.postfix (logical : Bool) (first : Expr) : Parse Expr := do
     let mut lhs := first
     repeat
       let next ← peek
@@ -349,7 +349,7 @@ mutual
       else if next.text == "[" then
         discard take
         let first ← expression
-        if ← accept ".." then
+        if ← accept (if logical then "," else "..") then
           lhs := .window lhs next.toSite first (← expression)
           expect "]"
           break

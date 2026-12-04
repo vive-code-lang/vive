@@ -32,7 +32,7 @@ def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .numeric _ => ty == .word
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType
-  | .length src => ty == .word && (vs.type? src matches some .text | some .sequence | some .owner)
+  | .length src => ty == .word && (vs.type? src matches some .text | some .sequence | some .owner | some .vector)
 
 def Test.compatible (vs : Vars) : Test → Bool
   | .cmp _ a b => vs.word a && vs.word b
@@ -45,6 +45,11 @@ def Region.compatible (vs : Vars) (r : Region) :=
     r.slow.test.compatible vs && r.fast.test.compatible vs
 
 def ownerTypes (vs : Vars) : Owners.Operation → Bool
+  | .vector (.init d n ..) => vs.type? d == some .vector && vs.word n
+  | .vector (.releaseEmpty b ..) => vs.type? b == some .vector
+  | .vector (.put b d ..) | .vector (.take b d ..)
+  | .vector (.capacity d b ..) => vs.type? b == some .vector && vs.word (.reg d)
+  | .vector (.drop b target ..) => vs.type? b == some .vector && vs.all (·.name != target)
   | .allocate _ dst n .. => vs.type? dst == some .owner && vs.word n
   | .fromWords d xs .. => vs.type? d == some .owner && xs.all vs.word
   | .store b i x .. => vs.type? b == some .owner && vs.word i && vs.word x

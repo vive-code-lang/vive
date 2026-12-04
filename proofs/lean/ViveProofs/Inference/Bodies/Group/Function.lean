@@ -22,6 +22,11 @@ private theorem run_eq (w : Work) (sig : Signature) (ty : Ty) :
   simp [bind_assoc]
   rfl
 
+theorem generate_eq (w : Work) (sig : Signature) (ty : Ty) :
+    w.generate sig ty q = (bindAll sig.params.toList >>= fun _ => w.checkBody >>= fun _ => w.snapshot <$> get) (w.start ty q) := by
+  rw [run_eq]
+  simp [run,check,bind_assoc]
+
 private def Lexical (cfg : Blocks.Config) (names : List String) (xs : Array Stmt) : Rule (World × List Ty) Unit :=
   fun g _ ds => ∃ v, Parameters g.1 names g.2 v ∧ ∃ out, Blocks.Block cfg v xs.toList true out ds
 
@@ -85,18 +90,23 @@ private theorem inference (w : Work) (slot : q.signatures[w.decl.name.text]? = s
   rw [lookup]
   rfl
 
-theorem procedure (ctx : ReadyGroup allowed q) (form : Supported allowed q w) :
-    Defines (ignored Inferred) q (world q) (RuleOf q.env q.binder? w) (infer w q) .group := by
-  obtain ⟨⟨f,t,header⟩,xs,src,shape⟩ := form
+theorem enter_generate (ctx : ReadyGroup allowed q) (header : Header q w f t) :
+    ∃ z, Change q z [] .group ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧ infer w q = w.generate f t z := by
   have step := changed ctx.inputs.ready w.path
   obtain ⟨z,run,read⟩ := entry w f (header.after step).entry
   obtain ⟨more,preserve⟩ := read step.ready
-  have both := step.then more.group
-  have made := generate (ctx.after both) (header.after both) src (both.same.env.symm ▸ shape)
+  refine ⟨z,step.then more.group,preserve,?_⟩
   rw [inference w header.lookup]
-  change Defines _ _ _ _ (EStateM.bind (w.checkContract f) _ _) .group
+  change EStateM.bind (w.checkContract f) _ _ = _
   change w.checkContract f (changePath q w.path) = .ok t z at run
   rw [EStateM.bind,run]
+
+theorem procedure (ctx : ReadyGroup allowed q) (form : Supported allowed q w) :
+    Defines (ignored Inferred) q (world q) (RuleOf q.env q.binder? w) (infer w q) .group := by
+  obtain ⟨⟨f,t,header⟩,xs,src,shape⟩ := form
+  obtain ⟨z,both,preserve,run⟩ := enter_generate ctx header
+  have made := generate (ctx.after both) (header.after both) src (both.same.env.symm ▸ shape)
+  rw [run]
   have result := made.enter both preserve
   exact result.congr fun _ _ _ => by simp [RuleOf,same_procedure both.same]
 

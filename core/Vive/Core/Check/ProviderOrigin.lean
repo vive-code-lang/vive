@@ -10,12 +10,15 @@ open Result
 
 /-- The provider pass retargets calls in a caller and forwards
     their two outcomes in each new worker. -/
-def ProviderRows (d : Proc) (rows : Array Line) := ∀ l ∈ rows, l ∈ d.body ∨ l.words.headD "" = "call"
+inductive Retargeted : Line → Prop where
+  | call (row : Line) (called : row.words = "call" :: target :: rest) : Retargeted (retargetWorker name row)
+
+def ProviderRows (d : Proc) (rows : Array Line) := ∀ l ∈ rows, l ∈ d.body ∨ Retargeted l
 def ProviderAdapter (d : Proc) := d.body.toList.all fun l => ["call","return"].contains (l.words.headD "")
 
 private theorem ProviderRows.refl : ProviderRows d d.body := fun _ h => .inl h
 
-private theorem ProviderRows.update (old : ProviderRows d rows) (next : l.words.headD "" = "call") :
+private theorem ProviderRows.update (old : ProviderRows d rows) (next : Retargeted l) :
     ProviderRows d (rows.set! i l) := by
   intro current member
   obtain ⟨j,at_⟩ := Array.mem_iff_getElem?.mp member
@@ -97,11 +100,12 @@ theorem parallel_origin (done : parallelProviders p [] = .ok q) :
     rename_i callee found
     split at step <;> try {cases step; exact inv}
     rename_i native
+    have replace_ (name) : Retargeted (retargetWorker name d.body[n]!) := .call _ (by assumption)
     obtain ⟨d, member, shape⟩ := selected _ _ _ found
     split at step
-    · cases step; exact ⟨inv.1.update rfl,inv.2⟩
+    · cases step; exact ⟨inv.1.update (replace_ _),inv.2⟩
     cases step
-    refine ⟨inv.1.update rfl,pushed inv.2 ?_⟩
+    refine ⟨inv.1.update (replace_ _),pushed inv.2 ?_⟩
     refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl ?_ rfl rfl ⟨rfl,rfl⟩ rfl rfl rfl⟩
     · rw [shape] at native; exact native
     · have eq := congrArg Proc.params shape; exact eq

@@ -32,11 +32,29 @@ generated C are verified. When the worker has two build configurations,
 `renderedObjects` checks the reached object statements in both. See
 `renderedWorker` and `renderedExport` for control flow and public entry.
 
+In an indented logical call, `shade(edit packet.tags[0,n])?` lends the
+first `n` bytes of an inline byte array. A shared input takes the same
+form without `edit`, as in `scan(data[at,count])?`. Both coordinates
+are evaluated in order. All windows must fit before the callee starts.
+See [mark_packet and adjacent](access.vive).
+
 A read-only helper can accept the whole view. For example, `touch` passes
 its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
 [access.vive](access.vive). The call lends the existing bytes and element
 count without copying records. After either ordinary exit, the caller keeps
 the mutable descriptor. A returned loan still restricts access until it ends.
+
+An inline array can also supply a view for the duration of a call. In
+[`mark_packet`](access.vive), two fields of the same record supply a
+`mutview<u32>` and `mutbytes`. With index 2, the word write succeeds,
+the byte write refuses, and the caller sees the changed word. The caller
+can also lend a byte window such as `packet.tags[0,n]`.
+
+The native worker borrows the storage of the two editable fields. The
+Reference interpreter models the same call using temporary byte regions.
+It restores the edited arrays when each loan ends. Run `vive coverage
+access.vive packet_edit` to see the checked capabilities. The full
+rendered C worker for this example is outside the current proof profile.
 
 A path can select record fields and fixed-array elements within a typed
 view. For example, `rows[i].entries[j].stamp = next` evaluates both indices

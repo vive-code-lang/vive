@@ -3,6 +3,7 @@ import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Tiling.Run
 import Vive.C.Views.Relocate.WholeMove
 import Vive.C.Views.Copy.Model
+import Vive.C.Views.Mapping.Result
 import Vive.C.Views.Paint.Cursor
 
 /-! Interpret calls in a supplied unit. Each activation owns its
@@ -93,6 +94,16 @@ def pause (f : Frame) (resume : Next) : Nat → Next
 
 def delay (w : Worker) (f : Frame) (ks : List Saved) := pause f (.go w f ks)
 
+def openMap (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Mapping.Plan) : Next :=
+  match p.open? w.vars f.slots with
+  | none => .undefined
+  | some none => ordinary find w {f with label := p.fallback} stack host
+  | some (some job) =>
+    let ended := p.finish find host job w f
+    match ended.result with
+    | none => pause f .undefined (ended.steps-1)
+    | some (ok,target) => pause target (leave ok target.slots target.heap stack) (ended.steps-1)
+
 def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Copy.Plan) : Next :=
   match p.open? w.vars f.slots with
   | none => .undefined
@@ -155,18 +166,26 @@ def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved)
   | none => .undefined
   | some label => ordinary find w {f with label} stack host
 
+def openBatch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (b : Motion.Batch) :=
+  match b.run w.vars f.slots with
+  | some out => ordinary find w ⟨b.target,out,f.heap⟩ stack host
+  | none => Next.undefined
+
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.calculation (.batch p)) => openBatch find w f stack host p
   | some (.scan p) => openScan find w f stack host p
   | some (.copying p) => openCopy find w f stack host p
+  | some (.mapping p) => openMap find w f stack host p
   | some (.fill p) => openPaint find w f stack host p
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
   | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
   | some (.memmove r) => openMove find w f stack host r
   | some (.relocate r) => openRelocation find w f stack host r
+  | some (.preheader g) => decideBranch find w f stack host (g.choose (lookup w.vars f.slots))
   | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))
   | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host

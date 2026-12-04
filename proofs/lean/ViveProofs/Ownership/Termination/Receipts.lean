@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Returned
+import ViveProofs.Ownership.Termination.Forwarded
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination.Draining
 import ViveProofs.Expressions.Resources.Divergence
 
@@ -26,7 +26,7 @@ def Reduced (src : Meaning) (w : Weight) (name : String) (i : Nat) :=
 
 theorem reducedReply {src : Meaning} (opaque_ : src.program.definition name = none)
     (found : Machine.findProc src.suppliers name = .ok q) (local_ : q.decl.nativeLeaf = none)
-    (returned : Reduces w q i) (seen : (src.program.contracts name).projection.contains i) :
+    (returned : Reduces src.suppliers w q i) (seen : (src.program.contracts name).projection.contains i) :
     Reduced src w name i := by
   rintro σ policy oracle args m h out b k tree ⟨_,proof⟩
   obtain ⟨⟨_,raw,rfl⟩,_⟩ := proof.outside opaque_
@@ -39,10 +39,10 @@ theorem reducedReply {src : Meaning} (opaque_ : src.program.definition name = no
     cases tag
     exact returned _ _ (leaves body)
 
-abbrev Reader (w : Weight) := (q : CheckedProc) → Option ((i : Nat) × PLift (Reduces w q i))
+abbrev Reader (g : Checked) (w : Weight) := (q : CheckedProc) → Option ((i : Nat) × PLift (Reduces g w q i))
 abbrev Policy (src : Meaning) (w : Weight) := (n : String) → Option ((i : Nat) × PLift (Reduced src w n i))
 
-def reports (src : Meaning) (reader : Reader w) : Policy src w := fun name => do
+def reports (src : Meaning) (reader : Reader src.suppliers w) : Policy src w := fun name => do
   match opaque_ : src.program.definition name with
   | some _ => none
   | none =>
@@ -68,5 +68,22 @@ theorem approved {src : Meaning} (reports : Policy src w) (oracle : Provider.Ora
     simp [result] at mem
     cases mem
     exact x.2.down _ _ proof
+
+structure Assigned (src : Meaning) where
+  weight : Weight
+  policy : Policy src weight
+
+def Assigned.measure (a : Assigned src) : Exact.Termination.Measure := ⟨a.weight,positions a.policy⟩
+
+def proposals (src : Meaning) : List (Assigned src) :=
+  [⟨count,reports src (pop? src.suppliers)⟩,⟨enclosed mass,reports src (deque? src.suppliers)⟩]
+
+def measures (src : Meaning) := (proposals src).map Assigned.measure
+
+theorem proposals_approved {src : Meaning} (oracle : Provider.Oracle σ) :
+    Answers src.program (src.supply policy oracle) (Exact.Termination.together (measures src)) := by
+  intro n args mem h bit out b k tree run metric chosen
+  obtain ⟨source,_,rfl⟩ := List.mem_map.mp chosen
+  exact approved source.policy oracle run
 
 end ViveProofs.Ownership.Termination

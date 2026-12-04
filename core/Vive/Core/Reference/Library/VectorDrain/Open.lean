@@ -112,22 +112,42 @@ private theorem wrap (h : Begins p q) (x : Input) (valid : x.valid) :
   exact (place h x valid).trans ((step (h.body.site 4) opened).trans ((step (h.body.site 5) first).trans
     ((step (h.body.site 6) last).trans (ret (h.body.site 7)))))
 
-theorem Begins.executes (h : Begins p q) (x : Input) : (begin_ x).runs p q (39+6*(x.xs.length-x.first.toNat)) := by
+def beginSteps (x : Input) :=
+  let i := x.first.toNat
+  let j := x.stop.toNat
+  let n := x.xs.length
+  if x.valid then Rearrange.Rotate.labels (j-i) (n-j) + 8 else Rearrange.Rotate.refusal i j n + 3
+
+theorem Begins.counted (h : Begins p q) (x : Input) : (begin_ x).runs p q (beginSteps x) := by
   by_cases ok : x.valid
-  · have callee := h.rotate.cert.accepts (policy := x.policy) (m := x.mem) x.fits ((region_ok x).mpr ok)
+  · have callee := h.rotate.cert.counted (policy := x.policy) (m := x.mem) x.fits ((region_ok x).mpr ok)
     rw [show (region x).stop.toNat=x.xs.length from UInt64.toNat_ofNat_of_lt' x.fits,
         show (region x).first=x.first from rfl,show (region x).middle=x.stop from rfl,rearranged] at callee
     have all := transfer h x callee (wrap h x ok)
     unfold Adapter.Call.runs begin_
     simp only [decide_eq_true ok,if_pos ok]
-    exact all.extend (by omega)
-  · have callee := h.rotate.cert.refuses (policy := x.policy) (m := x.mem) x.fits (mt (region_ok x).mp ok)
+    rw [beginSteps,if_pos ok]
+    exact all
+  · have callee := h.rotate.cert.rejects (policy := x.policy) (m := x.mem) x.fits (mt (region_ok x).mp ok)
     have stop : Returns p x.policy 1 ⟨q,8,inspected x x.xs⟩ x.mem false (begin_ x).args x.mem :=
       ⟨_,ret (h.body.site 8),rfl⟩
     have all := transfer h x callee stop
     unfold Adapter.Call.runs begin_
     simp only [decide_eq_false ok,if_neg ok]
-    exact all.extend (by omega)
+    rw [beginSteps,if_neg ok]
+    simpa only [region,UInt64.toNat_ofNat_of_lt' x.fits] using all
+
+theorem Begins.executes (h : Begins p q) (x : Input) : (begin_ x).runs p q (39+6*(x.xs.length-x.first.toNat)) := by
+  apply (h.counted x).extend
+  unfold beginSteps
+  dsimp only
+  by_cases good : x.valid
+  · rw [if_pos good]
+    have le := Rearrange.Rotate.labels_bound (x.stop.toNat-x.first.toNat) (x.xs.length-x.stop.toNat)
+    obtain ⟨_,_⟩ := good
+    omega
+  · rw [if_neg good,Rearrange.Rotate.refusal]
+    split <;> first | omega | split <;> omega
 
 def begin? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation begin_ p q) := do
   let cert ← Begins.read? p q

@@ -18,21 +18,22 @@ private instance : Inhabited RunOptions := ⟨{}⟩
 
 abbrev Choice := Decisions.ChoiceFor restrict (Result Stock)
 
-private def worker (p : Checked) (a : Activation) (w : World) : Choice :=
-  ⟨question a w.memory,fun cfg => productive p cfg (policy cfg) a w,fun h => agrees h⟩
+private def worker (p : Checked) (admitted : Bool) (a : Activation) (w : World) : Choice :=
+  ⟨question a w.memory,fun cfg => productive p cfg (policy cfg admitted) a w,fun h => agrees h⟩
 
-def choices (p : Checked) (s : Stock) := Decisions.visits (worker p) s.2 s.1
+def choices (p : Checked) (s : Stock) (admitted := true) := Decisions.visits (worker p admitted) s.2 s.1
 
 structure Input (α : Type) where
   graph : Checked
   initial : Stock
   observe : Scheduler.Outcome → α
+  admitted : Bool := true
 
-def Input.source (x : Input α) (c : RunOptions) : Source := ⟨x.graph,c,policy c,x.initial.1,x.initial.2⟩
+def Input.source (x : Input α) (c : RunOptions) : Source := ⟨x.graph,c,policy c x.admitted,x.initial.1,x.initial.2⟩
 
-private theorem covered {x : Input α} (step : Edge (x.source cfg) s u) : ∃ k ∈ choices x.graph s, k.take cfg = .ok u := by
+private theorem covered {x : Input α} (step : Edge (x.source cfg) s u) : ∃ k ∈ choices x.graph s x.admitted, k.take cfg = .ok u := by
   obtain ⟨_,_,tick,ran⟩ := step
-  obtain ⟨k,mem,same⟩ := Decisions.visits_cover (worker x.graph) s.2 s.1 tick
+  obtain ⟨k,mem,same⟩ := Decisions.visits_cover (worker x.graph x.admitted) s.2 s.1 tick
   exact ⟨k,mem,(same cfg).symm.trans ran⟩
 
 def final? (x : Input α) : Stock → Option α
@@ -54,7 +55,7 @@ theorem finished (ok : final? x s = some val) : MatchesValue x val s cfg := by
 def Rest (x : Input α) (val : α) (k : Choice) (c : RunOptions) :=
   ∀ {u}, k.take c = .ok u → MatchesValue x val u c
 
-theorem rest (start : final? x s = none) (next : ∀ k ∈ choices x.graph s, Rest x val k cfg) :
+theorem rest (start : final? x s = none) (next : ∀ k ∈ choices x.graph s x.admitted, Rest x val k cfg) :
     MatchesValue x val s cfg := by
   intro safe n t r path done
   cases path with

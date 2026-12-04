@@ -40,7 +40,7 @@ private theorem checked (m : Except String α) (answer : β) :
 theorem reusable_iff : signature path line text defaults = .ok out ↔ Reusable path line text defaults out := by
   simp only [signature,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Reusable,Scanned]
   refine exists_congr fun ts => and_congr_right fun _ => ?_
-  unfold Template
+  unfold Vive.Surface.Frame.Logical.signatureTokens Template
   simp only [←Direct.normalize_iff,exists_eq_left']
   unfold containsBody template label parametersOf
   by_cases valid : validName (ts[1]?.getD ts.back!).text

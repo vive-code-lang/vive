@@ -25,9 +25,9 @@ theorem Probes.active {e : Session σ} {w : Wants σ} (r : Probes e w bits ticks
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (external_ : outside p) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (external_ : outside p) (fit : aligned c.proc xs)
 
-include c ok service yes external_ fit
+include c ok service external_ fit
 
 /-- The source reaches a prepared call that can wait its way
     to the requested observation precisely when the real host
@@ -40,10 +40,10 @@ theorem probes_left {x : Store σ} (watch : Wants σ) :
   constructor
   · rintro ⟨f,ks,state,prior,q,hit⟩
     have go : ∃ n, (engine poll).Path p pol (entry c.proc xs) [] x n f ks state := current_iff.mp prior
-    obtain ⟨n,at_⟩ := (c.at_request (cfg := cfg) fit service yes external_ q).mp go
+    obtain ⟨n,at_⟩ := (c.at_request (cfg := cfg) fit service external_ q).mp go
     exact ⟨n,f,ks,state,at_,q,hit⟩
   · rintro ⟨n,f,ks,state,at_,q,hit⟩
-    have before := (c.at_request fit service yes external_ q).mpr ⟨n,at_⟩
+    have before := (c.at_request fit service external_ q).mpr ⟨n,at_⟩
     exact ⟨f,ks,state,current_iff.mpr before,q,hit⟩
 
 end Workers

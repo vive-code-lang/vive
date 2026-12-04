@@ -11,7 +11,7 @@ def journalCommit (pending sync : String) : List Instr := [
   .step (.endLoans [3]) 5 5, .step (.endLoans [3]) 5 5, .step (.endLoans [3]) 4 4]
 
 /-- Resolve actual linked targets, including private generated names.
-    The proof is conditional on these specific checked control flows. -/
+    The proof uses a checked map from physical labels to protocol positions. -/
 structure Journal (p : Checked) (name : String) (writer sync : NativeLeaf) where
   pending : String
   issue : String
@@ -25,18 +25,20 @@ structure Journal (p : Checked) (name : String) (writer sync : NativeLeaf) where
   writeLeaf : Binding p writeRaw writer
   syncLeaf : Binding p syncRaw sync
 
-private def target? (p : Checked) (name : String) (pc : Nat) : Option String := do
+private def target? (p : Checked) (name : String) (which : Nat := 0) : Option String := do
   let proc ← p.findProc? name
-  let some (.step (.call target ..) ..) := proc.code[pc]? | none
-  return target
+  let calls := proc.code.toList.filterMap fun ins => match ins with
+    | .step (.call target ..) .. => some target
+    | _ => none
+  calls[which]?
 
 def journal? [DecidableEq Instr] (p : Checked) (name writer sync : String) :
     Option (Journal p name (.external writer) (.external sync)) := do
-  let pending ← target? p name 1
-  let issue ← target? p name 2
-  let full ← target? p pending 2
-  let writeRaw ← target? p full 5
-  let syncRaw ← target? p issue 2
+  let pending ← target? p name
+  let issue ← target? p name 1
+  let full ← target? p pending
+  let writeRaw ← target? p full
+  let syncRaw ← target? p issue
   return ⟨pending,issue,full,writeRaw,syncRaw,
     ← body? p name _ 4, ← body? p pending _ 2, ← body? p issue _ 1, ← body? p full _ 5,
     ← external? p writeRaw writer, ← external? p syncRaw sync⟩
