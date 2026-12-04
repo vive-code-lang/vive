@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Types
 import Vive.C.Destructors
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Resources.Traversal
 
 /-! Destructors call a named helper on a member address or
 iterate over a fixed array in descending order. Retain the raw
@@ -13,6 +13,7 @@ open Scalar.Header (consume)
 
 inductive Action where
   | field (base : String) (position : Nat) (callee : String)
+  | store (kind : Kind) (visit : Option Call)
   | reverse (base : String) (count : Nat) (callee : String)
   deriving Repr,DecidableEq
 
@@ -22,6 +23,7 @@ private def position (name : String) := do
   return n
 
 def action (ts : Tokens) : Option (Action × Tokens) := do
+  if let some (k,call,ts) := storage ts then return (.store k call,ts)
   if let some rest := consume "for (size_t" ts then
     let .name i :: .symbol "=" :: .number count :: ts := rest | none
     let ts ← consume (";" ++ i ++ "-- > 0;) {") ts

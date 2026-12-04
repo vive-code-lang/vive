@@ -32,6 +32,7 @@ theorem reindex {old new_ : Token → Prop} (each : ∀ n, old n → new_ n) (h 
   | name => exact .name
   | unary op _ ih => exact .unary op ih
   | binary op _ _ x y => exact .binary op x y
+  | predicate op _ _ x y => exact .predicate op x y
   | call head _ ih => exact .call (each _ head) ih
 
 theorem shape_map {old new_ : Token → Prop} (each : ∀ n, old n → new_ n) {prop result : Option Token → Prop} (notes : ∀ a, prop a → result a)

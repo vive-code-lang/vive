@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Resources.Storage
 import Vive.C.Mapped.Owners.Model
 
 /-! The physical fields of a resource value. Each owner descriptor
@@ -9,9 +10,11 @@ open Mapped.Owners (Buffer)
 
 mutual
 inductive Payload where
+  | vacant
   | word (x : UInt64)
   | owner (v : Buffer)
   | aggregate (members : Payloads)
+  | storage (reservation : Storage) (cells : Payloads)
   deriving Repr,DecidableEq,Inhabited
 
 inductive Payloads where

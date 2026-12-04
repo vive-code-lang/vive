@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.Progress
+import ViveProofs.Expressions.Protocol
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Expressions.Resources
@@ -92,18 +92,15 @@ private def manifest : Claim where
 
 private def carriers := "Arguments supply the declared word and view carriers"
 private def payload := "The selected invocation returns an encoded logical payload"
-private def replies := "Each native operation admits a response on every valid input, and each response has the promised exit and parameter types"
-
 structure Claims where
   finite : Claim
   divergence : Result Claim
   domains : Result Claim
 
-private def packet (finite : Claim) (statement : String) (shape : Result α) (prog : Result (PLift (Progress.Worker g target)))
-    (withHost := false) : Claims :=
+private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
-  let needs := carriers :: (if withHost then [replies] else finite.assumptions)
-  ⟨finite, prog.map (fun _ => {finite with result := d, assumptions := needs}),
+  let all := [("protocolTheorem",encode "ViveProofs.Expressions.Protocol.compiled_iff")]
+  ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
     shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions})⟩
 
 private def nominal (worker : Resources.Certificate t compiled name target) (c : ViveProofs.Ownership.Results.ResultProof t name) : Claim :=
@@ -151,19 +148,19 @@ def probe (text : Resources.Text) : Probe p :=
   let supplied := Thunk.mk fun _ => owning (p := p) text
   fun key s name => do
     match s.components plain.get name with
-    | .ok c => return packet components "Results.Certificate.compiled" (shape.get name) (Progress.certify c.graph key)
+    | .ok _ => return packet components "Results.Certificate.compiled" (shape.get name)
     | .error why =>
       if s.graph.procs.any (·.decl.nativeLeaf.isSome) then
-        if let .ok c := s.components plain.get name true then
-          return packet hosted "Results.Certificate.hosted" (shape.get name) (Progress.certify c.graph key) true
+        if let .ok _ := s.components plain.get name true then
+          return packet hosted "Results.Certificate.hosted" (shape.get name) true
       (supplied.get key s name).mapError fun e => why ++ " / " ++ e
 
 def package (src : Result Packages.Text) : Probe p :=
   let meanings := Thunk.mk fun _ => src.bind Packages.Text.read
   let profiles := Thunk.mk fun _ => ViveProofs.Expressions.Results.imported meanings.get
-  fun key s name => do
-    let c ← s.manifest meanings.get name
-    return packet manifest "Results.Manifest.compiled" (profiles.get name) (Progress.certify c.graph key)
+  fun _ s name => do
+    let _ ← s.manifest meanings.get name
+    return packet manifest "Results.Manifest.compiled" (profiles.get name)
 
 private def report (result : Result Claim) (name : String) (direction := "equivalence") :=
   match result with

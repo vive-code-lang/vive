@@ -9,6 +9,7 @@ import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
 import ViveProofs.Expressions.Execution
+import ViveProofs.Expressions.Protocol
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
 

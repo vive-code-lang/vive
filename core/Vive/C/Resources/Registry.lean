@@ -22,6 +22,11 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
   | n+1,ty,callee => do
     let (f,_) ← r.find? callee
     guard (f.pointee = ty)
+    if let [.store k body] := f.body then
+      guard (ty = k.cType ∧ f.parameter = "p")
+      match body with
+      | none => return .store k none .done
+      | some call => return .store k (some call.cast) (← r.resolve n call.cast call.callee)
     match ← r.types.lookup ty with
     | .product fields =>
       f.body.foldlM (fun (plan : Plan) item => do
@@ -30,9 +35,10 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
         let child ← r.resolve n (← fields[i]?) fn
         return plan.followedBy (.field i child)) .done
     | .array count elem =>
+      if f.body.isEmpty then return .done
       let [.reverse base len fn] := f.body | none
       guard (base = f.parameter ∧ len = count)
-      return .array len (← r.resolve n elem fn)
+      return .repeat len (← r.resolve n elem fn)
   | _,_,_ => none
 
 def Registry.plan (r : Registry) := r.resolve r.functions.length

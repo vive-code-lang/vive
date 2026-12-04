@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Resources
 import ViveProofs.ABI.Resources.Execution
+import ViveProofs.ABI.Resources.Snapshots
+import Vive.C.Resources.Container
 import ViveProofs.ABI.Inputs
 import ViveProofs.Exports.Emission
 import ViveProofs.Exports.Source
@@ -69,30 +71,69 @@ private theorem occurs {unit : Vive.C.TranslationUnit} (h : Issued unit.declarat
   have found : text ∈ unit.declarations ++ unit.definitions := List.mem_append_left _ decl
   exact ⟨text,Exports.inUnit {declarations := [],definitions := unit.declarations ++ unit.definitions} found,rest⟩
 
+def Definition (unit : Vive.C.TranslationUnit) (alias : String) : Origin → Prop
+  | .issued layout => ∃ part, Declared unit part ∧ typedef part = some (alias,layout)
+  | .header k => alias = k.cType
+
+private theorem defined {unit : Vive.C.TranslationUnit}
+    (hit : (Vive.C.Resources.read unit.declarations).types.origin alias = some source_) :
+    Definition unit alias source_ := by
+  cases source_ with
+  | issued l =>
+    obtain ⟨p,member,decl⟩ := type_issued (origin_issued hit)
+    exact ⟨p,occurs member,decl⟩
+  | header k => exact origin_header hit
+
+theorem File.runtime_type (rt : Vive.C.Resources.Header.Checked header) (origin : f.dtor.declaration = .header k) :
+    f.entry.lowering.layout.ctype ty = k.cType ∧ Vive.C.Resources.Header.defined header k :=
+  ⟨origin_header (by rw [f.dtor.parsed,origin]),rt.layout k⟩
+
 theorem File.declarations :
-    (∃ part, Declared f.product.unit part ∧ typedef part = some (f.entry.lowering.layout.ctype ty,f.dtor.declaration)) ∧
+    Definition f.product.unit (f.entry.lowering.layout.ctype ty) f.dtor.declaration ∧
     (∃ part, Location.get? f.product.unit.declarations f.dtor.location = some part ∧ Declared f.product.unit part ∧
       ∃ rest, part = f.dtor.fn.header ++ rest ∧
       Vive.C.Destructors.Sequence action rest f.dtor.fn.body [.symbol "}"]) := by
-  obtain ⟨p,member,decl⟩ := type_issued f.dtor.parsed
   obtain ⟨d,where_,def_,body⟩ := body_issued f.dtor.found
-  exact ⟨⟨p,occurs member,decl⟩,⟨d,where_,occurs def_,body⟩⟩
+  exact ⟨defined f.dtor.parsed,⟨d,where_,occurs def_,body⟩⟩
+
+def steps (output : Result Vive.C.Export) (header alias symbol : String) (payload : Payload) := do
+  let e ← output.toOption
+  let lib ← Vive.C.Resources.Header.read header
+  let p ← (Vive.C.Resources.read e.unit.declarations).plan alias symbol
+  p.runBy lib.link payload
+
+theorem File.steps (rt : Vive.C.Resources.Header.Checked header)
+    (rep : Represents f.dtor.checked.shape x value) :
+    ViveProofs.ABI.Resources.steps (req.emit f.source root) header (f.entry.lowering.layout.ctype ty)
+        (f.entry.lowering.layout.dropName ty) x = some (x.cleared,x.trace) := by
+  have seen : (req.emit f.source root).toOption = some f.product := congrArg Except.toOption f.issued
+  unfold ViveProofs.ABI.Resources.steps
+  rw [seen,rt.parsed]
+  change ((Vive.C.Resources.read f.product.unit.declarations).plan _ _).bind
+    (fun p => p.runBy Vive.C.Resources.Header.Library.expected.link x) = _
+  rw [Vive.C.Resources.Header.links,f.dtor.checked.destructor]
+  exact rep.performs
 
 def dispose (output : Result Vive.C.Export) (header : String) (observe : Bool) (alias sym : String)
     (payload : Payload) (book : Vive.C.Mapped.Owners.Ledger) := do
   let e ← output.toOption
   let api ← Vive.C.Mapped.Owners.Runtime.Parser.library observe header
+  let stores ← Vive.C.Resources.Header.read header
   let plan ← (Vive.C.Resources.read e.unit.declarations).plan alias sym
-  plan.execute api.link payload book
+  plan.execute api.link payload book stores.link
 
 theorem File.disposes (rt : Vive.C.Mapped.Owners.Runtime.Checked observe header)
+    (stores : Vive.C.Resources.Header.Checked header)
     (rep : Represents f.dtor.checked.shape x value) (prior : Paired book m) :
     dispose (req.emit f.source root) header observe (f.entry.lowering.layout.ctype ty)
         (f.entry.lowering.layout.dropName ty) x book = some (x.cleared,applied book x.trace) ∧
       Paired (applied book x.trace) (Reference.release value m) := by
   have seen : (req.emit f.source root).toOption = some f.product := congrArg Except.toOption f.issued
   unfold dispose
-  rw [seen,rt.read]
+  rw [seen,rt.read,stores.parsed]
+  change ((Vive.C.Resources.read f.product.unit.declarations).plan _ _).bind
+    (fun p => p.execute rt.library.link x book Vive.C.Resources.Header.Library.expected.link) = _ ∧ _
+  rw [Vive.C.Resources.Header.links]
   exact linked rt f.dtor.checked rep prior
 
 end ViveProofs.ABI.Resources
