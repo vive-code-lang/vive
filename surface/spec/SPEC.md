@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.376 / contract 389.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`.
+> **Paired edition 0.1-draft.377 / contract 390.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4482,7 +4482,10 @@ Keep the store live on both ordinary exits. In the
 the entry can test `mode` and call `queue_length(edit state)?`.
 Both editable and shared handles permit length, capacity and occupancy
 queries. A shared reference also permits checked element borrows and
-read-only windows. A local reference may project buffer fields of a private record.
+read-only windows. For example, `queue_capacity` reads the capacity
+of a deque inside the queue. The private record can hold buffers and
+slot stores. The header only needs a resident's type when the code
+uses the resident itself.
 The [image example](../../core/tests/integration/packages/queue/image.vive)
 returns a slice anchored to the shared store. The caller must keep the
 store alive and unchanged while the slice is in use. To change the store,

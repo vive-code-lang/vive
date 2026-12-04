@@ -104,15 +104,10 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
       | some (.linked w) => some (w.symbol,p.decl.args.length)
       | _ => none
     let params := graph.procs.flatMap fun p => p.decl.slots.map (·.ty)
-    let roots := params.filterMap fun t =>
-      match t.referent with
-      | .slots _ => none
-      | .buf elem => some elem
-      | _ => some t
-    let types ← Native.Layout.make graph roots
-    -- A shared handle needs a pointer typedef, never the resident layout.
-    let refs := (params.filter fun t => Native.HostABI.isState t && t != t.referent).eraseDups
-    pure {types with namePrefix := l.layout.namePrefix, separate := true, types := types.types ++ refs,
+    let elements := stores.filterMap fun | .buf elem => some elem | _ => none
+    let types ← Native.headerTypes graph (params ++ elements)
+    pure {Native.Layout.fromTypes graph types false with
+                       namePrefix := l.layout.namePrefix, separate := true,
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false

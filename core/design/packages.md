@@ -742,14 +742,17 @@ fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
   slice.open part pixels first count ?
 ```
 
-The header can describe private records and inline arrays with buffer
-fields. A missing resident or invalid window refuses without publishing
+Private records and inline arrays can contain buffers and other slot
+stores. [`queue_capacity`](../tests/integration/packages/queue/lib.vive)
+reads the capacity of a nested deque without exposing the layout of its
+elements. A missing resident or invalid window refuses without publishing
 a result. Keep the store alive and unchanged through the last use of
 the result. The header cannot create a local owner or dispose of a store.
 
 Link the matching package library even if every call is inline. Its
 read-only table supplies the compiled workers and the same disposer
-addresses used by the ordinary exports. Only a projection needs the resident layout in the header. Even when `ready` is zero, the call checks all arguments,
+addresses used by the ordinary exports. Even when `ready` is zero,
+the call checks all arguments,
 rejects failed or mismatched handles and binds empty editable ones.
 Refusal preserves prior edits. A fault disposes the editable stores
 and marks their handles failed. Rebuild callers when the header changes.

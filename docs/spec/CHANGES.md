@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 377 / contract 390 — read through nested storage in inline entries
+
+[VC-013](../../core/spec/SPEC.md#vc-013) and
+[VC-017](../../surface/spec/SPEC.md#vc-017) distinguish the layout of a
+storage descriptor from that of its elements. An inline reader can
+[inspect a deque inside a store](../../core/tests/integration/packages/queue/lib.vive)
+without requiring a header declaration for every type it owns.
+Existing callers need no changes.
+
 ## Draft 376 / contract 389 — read and lend package stores
 
 Under [VC-005](../../core/spec/SPEC.md#vc-005),

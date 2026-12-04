@@ -24,6 +24,11 @@ fn queue(edit state:slots<Queue>, push value:word) -> out:word
 
 fn pop(edit state:slots<Queue>) -> out:word = queue(edit state, 0, 0)?
 
+fn queue_capacity(state:ref<slots<Queue>>) -> room:word
+  let row:ref<Queue>
+  slots.borrow row state 0 ?
+  return deque_capacity_ref(&row.items)?
+
 private fn queue_length(edit state:slots<Queue>) -> out:word
   let row:ref<Queue>
   slots.borrow row state 0 ?

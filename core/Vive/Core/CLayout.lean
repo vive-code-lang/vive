@@ -105,10 +105,10 @@ private def Layout.allocatorBindings (l : Layout) : List String :=
      s!"static const vv_storage_allocator {pool} = " ++ "{" ++ a.allocate ++ ", " ++ pool ++ "_release};"]
 
 /-- Local products and arrays use the worker's own typedefs. A borrowed
-    product can also describe buffers without owning or disposing of them. -/
+    product can include storage descriptors without owning their payloads. -/
 def headerValue (records : List Record) (ty : Ty) (borrowed := false) : Bool :=
   (ty.collectParams fun
-    | .buf elem => if borrowed then some (.element elem) else none
+    | .buf _ | .slots _ => if borrowed then some (.done []) else none
     | .array _ elem => some (.element elem)
     | .named name args => do
       let r ← records.find? (·.name == name)
@@ -124,6 +124,14 @@ def Layout.dropTypes (l : Layout) (p : Checked) :=
       (l.imports?.isNone || headerValue p.records t) &&
         (t.dropParams p.records).isSome && (l.hostBinding t).isNone
     | _ => false
+
+/-- A storage descriptor has a fixed layout. Checked loans and reads
+    provide their own typed results when the element layout is needed. -/
+def headerTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
+  let (types, _) ← Analysis.Postorder.ofRoots roots fun
+    | .slots _ | .buf _ => pure []
+    | t => typeDependencies p t
+  return types
 
 /-- A resident accessed through a shared pointer must have the same C++ type
     in every inline entry. Reuse the compiled worker's declaration and give
@@ -143,10 +151,12 @@ private def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String :=
   return decl ++ s!"\ntypedef {name} {l.ctype t};"
 
 def Layout.emit (l : Layout) (p : Checked) : Result String := do
-  let roots := if l.imports?.isNone then [] else l.types.filterMap fun
-    | .ref t => if !l.isPublicObject t && (t matches .named .. | .array ..) then some t else none
-    | _ => none
-  let shared := Std.HashSet.ofList (← reachableTypes p roots)
+  let roots := if l.imports?.isNone then [] else
+    let addressed := Std.HashSet.ofList (l.types.filterMap fun
+      | .ref t | .slots t | .buf t => some t
+      | _ => none)
+    l.types.filter fun t => (t matches .named .. | .array ..) && !l.isPublicObject t && addressed.contains t
+  let shared := Std.HashSet.ofList (← headerTypes p roots)
   let declarations ← l.types.filterMapM fun t => do
     if shared.contains t && !l.isPublicObject t && (t matches .named .. | .array ..) then
       return some (← headerProduct p l t)

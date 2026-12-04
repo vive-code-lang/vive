@@ -239,6 +239,8 @@ int main(int argc, char **) {
     assert(vive_queue(queue.get(), 1, 21, &value));
     assert(vive_length_if(queue.get(), 0, &value) && value == 0);
     assert(length_elsewhere(queue.get(), &value) && value == 1);
+    uint64_t room;
+    assert(vive_queue_capacity(queue.get(), &room) && room >= 1);
     assert(!vive_length_if(queue.get(), 2, &value) && value == 1);
     assert(queue.get()->failed && !queue.get()->drop);
     queue.reset();

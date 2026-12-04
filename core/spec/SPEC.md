@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.376 / contract 389.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`.
+> **Paired edition 0.1-draft.377 / contract 390.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2763,9 +2763,11 @@ Under [VC-013](#vc-013) and [VC-017](#vc-017), a header body can
 forward `slots<T>`, `buffer<T>` or a shared reference to either when
 it stays live on entry, success and refusal. Either handle permits
 length and capacity reads and slot membership queries. A shared reference
-also permits checked element borrows and read-only windows. A local reference can describe private
-records and arrays with buffer fields. The header uses the same resident
-declarations as the library. All loan origins and refusal checks still
+also permits checked element borrows and read-only windows. A local
+reference can describe a private record or array with nested buffers
+and slot stores. Reading a descriptor needs no declaration of its
+element type. If the code reads a typed element, the header uses the
+same layout as the library. All loan origins and refusal checks still
 apply. A header cannot declare an owning store, mutate the store directly
 or supply its own store disposer. Select a compiled worker that takes
 the store with `local = ["lib.vive#queue_length"]` under `[native]`.
