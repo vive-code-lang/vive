@@ -59,7 +59,7 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
     parameters. A range is a pointer and a count in units of its element. -/
 private inductive Parameter where
   | single (ty name : String)
-  | range (elem : String) (index : Nat) (text : Bool := false)
+  | range (elem : String) (index : Nat) (bytes : Bool := false)
 
 private def Input.parameter (layout : Layout) : Input → Parameter
   | .boolean i => .single "bool " s!"x{i}"
@@ -73,7 +73,7 @@ private def Input.parameter (layout : Layout) : Input → Parameter
   | .object i (.slots _) => .single "vv_slot_state *" s!"x{i}"
   | .object i ty => .single (layout.ctype ty ++ " ") s!"x{i}"
   | .span i => .range "const uint64_t" i
-  | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i (!w)
+  | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true
 
 private def Parameter.c : Parameter → List String
   | .single ty name => [ty ++ name]
@@ -81,7 +81,7 @@ private def Parameter.c : Parameter → List String
 
 private def Parameter.cpp : Parameter → String
   | .single ty name => ty ++ name
-  | .range t i text => (if text then "detail::bytes" else s!"std::span<{t}>") ++ s!" p{i}"
+  | .range t i bytes => (if bytes then "detail::bytes" else "std::span") ++ s!"<{t}> p{i}"
 
 private def Parameter.args : Parameter → List String
   | .single _ name => [name]

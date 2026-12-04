@@ -86,6 +86,8 @@ int main(int argc, char **) {
         uint32_t word[] = {0x12345678};
         auto raw = std::as_bytes(std::span(word));
         assert(v::vive_copy_byte(bytes, raw, &index, &value) && bytes[0] == uint8_t(raw[2]));
+        assert(v::call(copy, std::as_writable_bytes(std::span(word)), input, &index, &value));
+        assert(raw[0] == std::byte{'b'});
         assert(v::vive_copy_byte({}, {}, &index, &value) && value == 2);
     }
 
