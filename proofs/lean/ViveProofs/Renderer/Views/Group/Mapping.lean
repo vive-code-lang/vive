@@ -53,9 +53,9 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
   generalize plan.open? f.worker.vars cs = x at pick ⊢
   cases pick with
   | fallback => exact .standard .same
-  | fast fits start _ =>
+  | fast fits start allow =>
     let run := plan.finish (resolve unit.definitions) C.Views.Packed.portable job f.worker ⟨loc,cs,m.regions⟩
-    obtain ⟨nonzero,out,pass,published⟩ := Mapping.replay (loc:=loc) (ks:=ls) c columns start (Mapping.bounds c fits span) C.Views.Packed.portable span
+    obtain ⟨nonzero,out,pass,published⟩ := Mapping.replay (loc:=loc) (ks:=ls) c columns start (Mapping.bounds c fits span) allow C.Views.Packed.portable span
     change 0 < run.steps at nonzero
     change C.Views.Program.Passage _ _ run.steps _ _ at pass
     change Mapping.Published _ _ run.result _ at published

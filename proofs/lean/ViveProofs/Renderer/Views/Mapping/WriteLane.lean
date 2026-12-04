@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Mapping.State
 import ViveProofs.Renderer.Views.Mapping.Store
+import ViveProofs.Renderer.Words.Narrow
 
 /-! The four output labels shift a sample, take its low byte,
     store it and advance the output cursor. -/
@@ -31,7 +32,31 @@ private theorem masked (sample : t.sample = atom x) (temp : t.element = atom (x 
   · subst k; simpa using octet (sampled c a t sample)
   · exact octet (ByteCopy.loaded c.places a.toInputs t temp)
 
-theorem oneWrite (hit : k < p.target.bytes) (wb : j.output.store? m t.written (lane p.target x k) = some h)
+omit c a in
+private theorem small {lim : Limit} (checked : lim.small) (ok : fits lim.bound x) : Core.WordNarrow.Fits x := by
+  cases h : lim.bound with
+  | none => simp [Limit.small,h] at checked
+  | some n =>
+    have size : n.toNat < 2^32 := by simpa [Limit.small,h] using checked
+    have below : x ≤ n := by simpa [fits,h] using ok
+    exact Nat.lt_of_le_of_lt (UInt64.le_iff_toNat_le.mp below) size
+
+private theorem shrink (ok : fits c.route.limit.bound x) (seen : t.sample = atom x)
+    (count : k < 64) (row : outputShift w c.route l k) :
+    Steps find w s ks 1 (c.route.label l) t m (c.route.label (l+1)) {t with element := atom (x >>> k.toUInt64)} m := by
+  have val := sampled c a t seen
+  have put := ByteCopy.writeElement c.places.element a.room t (x >>> k.toUInt64)
+  rcases row with full|⟨fit,narrow⟩
+  · exact assign full (integer (shifted_word val count false)) put
+  · obtain ⟨_,v⟩ := Words.Narrow.literal ⟨_,val⟩ (small fit ok) k.toUInt64
+    simp only [Core.IR.Bin.eval,smallShift count] at v
+    apply assign narrow _ put
+    rw [C.Views.value,v]
+    change some ((C.Scalar.CType.u64.convert ((x >>> k.toUInt64).toNat : Int)).toNat.toUInt64) = _
+    rw [Workers.word_cast]
+    exact congrArg some UInt64.ofNat_toNat
+
+theorem oneWrite (ok : fits c.route.limit.bound x) (hit : k < p.target.bytes) (wb : j.output.store? m t.written (lane p.target x k) = some h)
     (seen : t.sample = atom x) :
     Steps find w s ks 4 (c.route.label (c.route.writeLane p k)) t m (c.route.label (c.route.writeLane p (k+1)))
       {t with element := atom (lane p.target x k).toUInt64,written := t.written+1} h := by
@@ -39,10 +64,8 @@ theorem oneWrite (hit : k < p.target.bytes) (wb : j.output.store? m t.written (l
   let middle := x >>> (p.target.shiftAt k).toUInt64
   let y := {t with element := atom middle}
   let z := {t with element := atom (lane p.target x k).toUInt64}
-  have value := integer (shifted_word (sampled c a t seen) (ByteIO.valid_shift _ hit) false)
-  have up := ByteCopy.writeElement c.places.element a.room t middle
   have set_ := ByteCopy.writeElement c.places.element a.room y (lane p.target x k).toUInt64
-  exact (assign shift_ value up).then_ <| (assign low_ (masked c a y seen rfl) set_).then_ <|
+  exact (shrink c a t ok seen (ByteIO.valid_shift _ hit) shift_).then_ <| (assign low_ (masked c a y seen rfl) set_).then_ <|
     (storeLane c a z store_ wb rfl).then_ (advanceWritten c a z bump)
 
 end ViveProofs.Renderer.Views.Mapping

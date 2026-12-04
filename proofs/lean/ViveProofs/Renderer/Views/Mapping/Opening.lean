@@ -9,9 +9,6 @@ open Vive C.Views C.Views.Mapping
 variable {find : Program.Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job}
 variable (c : Check find w p) (a : Inputs w s p j)
 
-def bounded (p : Plan) (cap : Option UInt64) :=
-  p.guard_.bound.all (fun (_,bound) => cap.any (· ≤ bound))
-
 include c a in
 theorem upper : p.guard_.admits w.vars s = some (bounded p j.cap) := by
   have chosen := c.vars.2.2.2.2.1
