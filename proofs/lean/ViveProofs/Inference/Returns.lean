@@ -27,7 +27,7 @@ private theorem return_def (shape : ScalarTerm e) (site : Site) (top : Bool) (q 
   simp
   cases shape <;> simp [Elaboration.statement, returning, expectType, bind_assoc, discard_then, Stmt.site] <;> rfl
 
-private theorem return_mark (ready : Ready q) (empty : q.pending.isEmpty) :
+theorem return_mark (ready : Ready q) (empty : q.pending.isEmpty) :
     Defines (unchanged Bool) q ctx (Rule.value fun _ => true) (returning e site q) := by
   let z := {q with stored := q.stored.insert e.site.key}
   have done : returning e site q = .ok true z := by

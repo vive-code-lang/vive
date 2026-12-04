@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-import Vive.C.Views.Copy.Route
+import Vive.C.Views.Mapping.Fast
 import Vive.Core.Native.Transfers.Separation.Propagation
 import Vive.Core.Native.ViewC.Group.Routing
 import Vive.Core.Native.ViewC.Group.Occupancy
@@ -13,18 +13,26 @@ variable {p : Checked}
 
 def copyPair (f : Member p texts) : Transfers.Separation.Demand := ⟨f.proc.decl.name,0,1⟩
 
-def copyPairs (ms : List (Member p texts)) :=
-  ms.filterMap fun f => if f.worker.blocks.any (fun item => item.2 matches .copying _) then some (copyPair f) else none
+def transfers : C.Views.Block → Bool
+  | .copying _ => true
+  | .mapping q => q.memcpy
+  | _ => false
 
-theorem copyPair_mem {f : Member p texts} (has : f ∈ ms) (fetch : f.worker.fetch l = some (.copying t)) :
+def copyPairs (ms : List (Member p texts)) :=
+  ms.filterMap fun f => if f.worker.blocks.any (fun item => transfers item.2) then some (copyPair f) else none
+
+theorem transfer_mem {f : Member p texts} (has : f ∈ ms) (fetch : f.worker.fetch l = some b) (demand : transfers b) :
     copyPair f ∈ copyPairs ms := by
   obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp fetch
-  have any : f.worker.blocks.any (fun item => item.2 matches .copying _) := by
+  have any : f.worker.blocks.any (fun item => transfers item.2) := by
     apply List.any_eq_true.mpr
-    refine ⟨(l,.copying t),?_,rfl⟩
+    refine ⟨(l,b),?_,demand⟩
     rw [eq]
     simp
   exact List.mem_filterMap.mpr ⟨f,has,by simp only [any,↓reduceIte]⟩
+
+theorem copyPair_mem {f : Member p texts} (has : f ∈ ms) (fetch : f.worker.fetch l = some (.copying t)) :
+    copyPair f ∈ copyPairs ms := transfer_mem has fetch rfl
 
 def copyInputs (f : Member p texts) (pc : Nat) :=
   let start := f.worker.params.length

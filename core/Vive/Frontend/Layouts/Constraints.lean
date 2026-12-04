@@ -15,8 +15,9 @@ structure Caller where
 def caller (c : Catalog) (path : String) (p : Procedure) : Caller :=
   ⟨c,siteOf path p.name,p.frame.formals.map (·.name)⟩
 
-def arguments (line : Line) :=
-  (Source.statement line.words).2.takeWhile fun w => w != "else" && w != "->" && w != "?"
+def arguments (line : Line) := match line.content with
+  | .supplied c => c.mode.word :: c.target :: c.inputs
+  | _ => (Source.statement line.words).2.takeWhile fun w => w != "else" && w != "->" && w != "?"
 
 def Catalog.hostTypes (c : Catalog) : List String → List (String × String)
   | ["field",dst,src,path] =>

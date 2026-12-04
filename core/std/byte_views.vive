@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Borrow the whole region. A partial final object refuses on either path.
+static for (entry, Bytes, Items) in [(byte_view, bytes, view), (byte_view_mut, mutbytes, mutview)]
+  fn entry<T>(data:Bytes) -> rows:Items<T>@data
+    size = data.len
+    width = rows.stride
+    divmod count extra size width ?
+    guard extra == 0
+    view.open rows data 0 count ?

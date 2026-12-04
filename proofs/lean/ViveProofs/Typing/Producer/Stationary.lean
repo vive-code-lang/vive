@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Retirement.Scope
+import Vive.Core.Check.Flow.Retirement.Productive
 import ViveProofs.Typing.Producer.Unrooted
 
 /-! The source and published graph agree on which formal slots
@@ -62,23 +63,30 @@ theorem Stationary.ready (h : Stationary d op) : Ready (env p d plan) f op := by
   · have none_ : endingSlots op = [] := by
       unfold ending at notEnding
       split at notEnding <;> first | contradiction | simp [endingSlots, *]
-    intro i _
-    left
-    simp [Check.Flow.Retirement.Active,none_]
+    intro i _ active
+    simp [Check.Flow.Retirement.Active,WindowOrigins.active,none_] at active
   change returnedWindows (env p d plan) = [] at noWindows
   simp [Ready,noWindows]
 
+theorem Issued.retirable {r : ReadMap} {row : Check.Flow.Payload}
+    (sent : Issued q c t) (observed : Check.Flow.Retirement.Observed c pc op y n row) :
+    Retirable (env p q.decl plan) row.live (r.operation op) := by
+  right
+  rw [endingSlots_map,←sent.outgoing]
+  exact Check.Flow.Retirement.productive sent.recorded.trace.configured observed
+
 theorem Issued.retired {r : ReadMap} {row : Check.Flow.Payload}
-    (sent : Issued q c t) (ready : Ready (env p q.decl plan) row.live (r.operation op)) :
+    (sent : Issued q c t) (observed : Check.Flow.Retirement.Observed c pc op y n row) :
     (Check.Flow.promote c (.step op y n) row).live = retire (env p q.decl plan) row.live (r.operation op) := by
-  simp only [Ready,endingSlots_map] at ready
   let g := env p q.decl plan
   have eq : (Check.Flow.promote c (.step op y n) row).live =
       Check.Flow.Retirement.image (Check.Flow.retireWindows c.returnedWindows row.live op) := by
     unfold Check.Flow.promote
     dsimp only
     split <;> rename_i hit <;> rw [hit] <;> rfl
-  rw [eq,sent.outgoing (p:=p) (plan:=plan),Check.Flow.Retirement.agree (g:=g) ready]
+  have productive := Check.Flow.Retirement.productive sent.recorded.trace.configured observed
+  rw [sent.outgoing (p:=p) (plan:=plan)] at productive
+  rw [eq,sent.outgoing (p:=p) (plan:=plan),Check.Flow.Retirement.agree g _ _ productive]
   simp only [retire,endingSlots_map]
   rfl
 

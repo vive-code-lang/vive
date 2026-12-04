@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Selection
+import ViveProofs.Renderer.Views.Group.Motion
+import ViveProofs.Renderer.Views.Iteration.Opening
+import ViveProofs.Renderer.Views.Iteration.Transition
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Numeric
 import ViveProofs.Renderer.Views.Numeric.Transfer
@@ -30,7 +33,13 @@ include typed in
 private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
   cases rule with
+  | iteration found => exact Renderer.Views.Iteration.advance typed cur stack edits site fetch same found
+  | cached alias _ ok => exact Renderer.Views.Iteration.replaced typed cur stack edits site fetch same alias ok
   | primitive _ h => exact primitiveStep typed cur stack edits site fetch same h
+  | @reload op y n u proof =>
+    have b : rawBlock = .calculation (.saved u) := by cases rawBlock <;> first | contradiction | exact same
+    rw [b] at fetch
+    exact cached typed cur stack edits site fetch proof
   | numericCopy h =>
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=false) typed cur.typed site cur.storage h)
   | numericMove h =>
@@ -75,7 +84,8 @@ private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i
   obtain ⟨_,check,bound⟩ := h
   have use_ := Packed.selectedLoad cur.storage check foot (fun omitted => positioned cur stack plan (bound omitted)) raw
   have history := cur.history.op site explain
-  refine continuing cur stack edits (e := ViveProofs.Optimization.BitDemand.publish pick op e) fetch same act history ?_ use_.follows
+  have edge := RawStep.op site explain
+  refine continuing cur stack edits (e := ViveProofs.Optimization.BitDemand.publish pick op e) fetch same act history edge ?_ use_.follows
   dsimp only [op] at raw
   simp only [ViveProofs.Optimization.BitDemand.advance,site,ViveProofs.Optimization.BitDemand.calls,
     Bool.false_eq_true,↓reduceIte,ViveProofs.Optimization.BitDemand.operation,raw,op,Except.map]
@@ -98,12 +108,22 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
     AdvancesWith cur stack edits := by
   cases land with
   | projected body => exact projectedStep typed (cur.project body) stack edits site
+  | prepared fetch size live proof =>
+    obtain ⟨out,ran,next⟩ := stage cur fetch size live
+    unfold AdvancesWith
+    simp only [C.Views.Program.advance,fetch,C.Views.Program.openBatch,ran]
+    exact mappedStep typed next stack edits site proof
   | direct run_ =>
     have match_ := mappedStep typed cur stack edits site run_
     obtain ⟨b,h,fetch,_⟩ := run_
     unfold AdvancesWith
     rw [direct fetch h]
     exact match_
+  | opening fetch ready yes no y n =>
+    obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch yes no
+    have proof : At cfg im.all f pc ins l := by rcases side with rfl | rfl <;> assumption
+    have done := mappedStep typed next stack edits site proof
+    simpa [AdvancesWith,C.Views.Program.advance,fetch,C.Views.Program.opening,ok] using done
   | choose t fetch ready yes no y n =>
     obtain ⟨l,taken,premises,physical⟩ := selectBranch (ls:=ls)
       typed cur stack site fetch ready
@@ -114,7 +134,12 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
       · exact ⟨yes,y⟩
       · exact ⟨no,n⟩
     let next : Current im notes policy scope m f start pc s c l :=
-      {cur with live := here, gates := carryExtent cur.gates fetch edge premises, pins := Loans.stay fetch edge cur.pins}
+      {cur with
+        live := here
+        gates := carryExtent cur.gates fetch edge premises.extents
+        pins := Loans.stay fetch edge cur.pins
+        ordinals := premises.ordinals cur fetch edge,
+        memos := cur.retain fetch edge (by cases ready <;> rfl)}
     obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
     exact ⟨out,run_,rel.adjust physical⟩
 

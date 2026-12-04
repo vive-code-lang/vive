@@ -47,55 +47,73 @@ theorem calls_listed (c : Bodies) (b : Body) :
 def Aligned (c : Bodies) (code : Array Instr) :=
   ∀ ins ∈ code, ∀ n, Reads.target ins = some n → (c.callees[n]!).name = n
 
-private def Fixed (c : Bodies) (xs : Calls) := ∀ x ∈ xs, x = entry c x.1.name
-
-private theorem added (fix_ : Fixed c xs) (align : ∀ n, Reads.target ins = some n → (c.callees[n]!).name = n) :
-    Fixed c (includeCall c xs ins) := by
-  unfold includeCall
-  split <;> try exact fix_
-  rename_i n hit
-  split <;> try exact fix_
-  intro x mem
-  rcases List.mem_cons.mp mem with rfl | rest
-  · have e : (entry c n).1.name = n := align n hit
-    rw [e]
-  · exact fix_ _ rest
-
 private theorem includes (mem : x ∈ xs) : x ∈ includeCall c xs ins := by
   unfold includeCall
   split <;> try exact mem
   split <;> first | exact mem | exact List.mem_cons_of_mem _ mem
 
-private theorem now (fix_ : Fixed c xs) (hit : Reads.target ins = some n) : entry c n ∈ includeCall c xs ins := by
-  simp only [includeCall,hit]
-  split
-  · rename_i seen
-    obtain ⟨x,mem,e⟩ := List.any_eq_true.mp seen
-    have fixed_ := fix_ x mem
-    rw [eq_of_beq e] at fixed_
-    rw [←fixed_]; exact mem
-  · exact List.mem_cons_self
+private def RequestedBy (c : Bodies) (items : List Instr) (x : Proc × Bool) :=
+  ∃ ins ∈ items, ∃ n, Reads.target ins = some n ∧ x = entry c n
 
-private theorem gather (items : List Instr) (valid : ∀ ins ∈ items, ∀ n, Reads.target ins = some n → (c.callees[n]!).name = n)
-    (initial : Fixed c xs) : let all := items.foldl (includeCall c) xs
-    Fixed c all ∧ ∀ n, entry c n ∈ xs ∨ (∃ i ∈ items, Reads.target i = some n) → entry c n ∈ all := by
+private theorem gathered (items : List Instr) (xs : Calls) (hit : x ∈ items.foldl (includeCall c) xs) :
+    x ∈ xs ∨ RequestedBy c items x := by
   induction items generalizing xs with
-  | nil => exact ⟨initial,fun _ ok => by simpa using ok⟩
-  | cons i items ih =>
-    obtain ⟨fixed_,covers⟩ := ih (fun ins m => valid ins (List.mem_cons_of_mem _ m))
-      (added initial (valid i List.mem_cons_self))
-    refine ⟨fixed_,fun n ok => covers n ?_⟩
-    rcases ok with earlier | ⟨u,m,h⟩
-    · exact .inl (includes earlier)
-    rcases List.mem_cons.mp m with rfl | rest
-    · exact .inl (now initial h)
-    · exact .inr ⟨u,rest,h⟩
+  | nil => exact .inl hit
+  | cons i rest ih =>
+    rcases ih _ hit with first | ⟨src,m,n,req,eq⟩
+    · unfold includeCall at first
+      split at first <;> try exact .inl first
+      rename_i n h
+      split at first <;> try exact .inl first
+      rcases List.mem_cons.mp first with own|old
+      · exact .inr ⟨i,.head _,n,h,own⟩
+      · exact .inl old
+    · exact .inr ⟨src,List.mem_cons_of_mem _ m,n,req,eq⟩
 
-private theorem inventory (valid : Aligned c b.code) : Fixed c (key c b).calls ∧
-    ∀ ins ∈ b.code, ∀ n, Reads.target ins = some n → entry c n ∈ (key c b).calls := by
+theorem origin_call (hit : x ∈ (key c b).calls) :
+    ∃ ins ∈ b.code, ∃ name, Reads.target ins = some name ∧ x = entry c name := by
+  rw [calls_listed] at hit
+  obtain ⟨ins,seen,rest⟩ := (gathered _ _ hit).resolve_left (by simp)
+  exact ⟨ins,Array.mem_toList_iff.mp seen,rest⟩
+
+private def FoundName (n : String) (xs : Calls) := ∃ x ∈ xs, x.1.name = n
+
+private theorem visited (items : List Instr) (name : (entry c n).1.name = n)
+    (pending : FoundName n xs ∨ ∃ ins ∈ items, Reads.target ins = some n) :
+    FoundName n (items.foldl (includeCall c) xs) := by
+  induction items generalizing xs with
+  | nil => simpa using pending
+  | cons i rest ih =>
+    apply ih
+    rcases pending with ⟨x,m,eq⟩ | ⟨v,pos,chosen⟩
+    · exact .inl ⟨x,includes m,eq⟩
+    rcases List.mem_cons.mp pos with h|mem
+    · subst v
+      left
+      simp only [includeCall,chosen]
+      split
+      · rename_i exists_
+        obtain ⟨x,seen,eq⟩ := List.any_eq_true.mp exists_
+        exact ⟨x,seen,eq_of_beq eq⟩
+      · exact ⟨_,.head _,name⟩
+    · exact .inr ⟨v,mem,chosen⟩
+
+theorem visited_call (site : ins ∈ b.code) (hit : Reads.target ins = some n)
+    (name : (entry c n).1.name = n) : ∃ x ∈ (key c b).calls, x.1.name = n := by
   rw [calls_listed]
-  obtain ⟨ok,has⟩ := gather b.code.toList (fun _ m => valid _ (Array.mem_toList_iff.mp m)) (by simp [Fixed] : Fixed c [])
-  exact ⟨ok,fun ins mem n hit => has n (.inr ⟨ins,Array.mem_toList_iff.mpr mem,hit⟩)⟩
+  exact visited _ name (.inr ⟨ins,Array.mem_toList_iff.mpr site,hit⟩)
+
+private theorem installed (h : Aligned c b.code) (mem : x ∈ (key c b).calls) : x = entry c x.1.name := by
+  obtain ⟨i,here,n,req,rfl⟩ := origin_call mem
+  have same : (entry c n).1.name = n := h i here n req
+  rw [same]
+
+theorem observed_calls (valid : Aligned c b.code) (site : ins ∈ b.code) (hit : Reads.target ins = some n) :
+    entry c n ∈ (key c b).calls ∧ ∀ x ∈ (key c b).calls, x.1.name = n → x = entry c n := by
+  obtain ⟨x,here,eq⟩ := visited_call site hit (valid _ site _ hit)
+  have h := installed valid here
+  rw [eq] at h
+  exact ⟨h ▸ here,fun _ mem same => same ▸ installed valid mem⟩
 
 /-- Recover a directly called signature and its ordinary exit policy
     from the stored key, including duplicate occurrences in the code. -/
@@ -103,9 +121,9 @@ theorem same_call (left : Aligned a x.code) (right : Aligned b y.code)
     (same : (key a x).calls = (key b y).calls)
     (mem : ins ∈ x.code) (hit : Reads.target ins = some n) : entry a n = entry b n := by
   have name : (entry a n).1.name = n := left _ mem _ hit
-  have seen := (inventory left).2 _ mem _ hit
+  have seen := (observed_calls left mem hit).1
   rw [same] at seen
-  have src := (inventory right).1 _ seen
+  have src := installed right seen
   rw [name] at src
   exact src
 

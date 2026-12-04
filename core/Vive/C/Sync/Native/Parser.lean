@@ -10,7 +10,7 @@ open Service.Body.Parser (Trampoline trampolines forkBlock)
 open Scalar (Tokens)
 open Mapped.Body (Vars)
 
-private def vars (fields : List Callback.Formal) : Vars :=
+def vars (fields : List Callback.Formal) : Vars :=
   fields.zipIdx.map fun (v,i) =>
     let ty := if v.ty.base == "uint64_t" then Mapped.Body.CType.word else .object v.ty.base
     ⟨i,v.name,ty,v.ty.pointer⟩

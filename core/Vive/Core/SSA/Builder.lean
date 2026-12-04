@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.SSA.IR
+import Vive.Core.SSA.Search
 import Vive.Core.ValueInputs
 import Vive.ControlFlow
 
@@ -113,16 +114,8 @@ def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array Si
   return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
 /-- Find the last write before a use, within its own basic block. -/
-def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) := Id.run do
-  let writes := cfg.writes[slot]!
-  let mut lo := 0
-  let mut hi := writes.size
-  while lo < hi do
-    let mid := (lo+hi)/2
-    if writes[mid]!.1 < pc then lo := mid+1 else hi := mid
-  if lo == 0 then return none
-  let previous := writes[lo-1]!
-  return if head ≤ previous.1 then some previous else none
+def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) :=
+  latest? cfg.writes[slot]! head pc
 
 def returned (d : Proc) : Core.Instr → List Nat :=
   let formals := d.args.zipIdx
@@ -154,5 +147,13 @@ def active (code : Array Core.Instr) :=
     effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
     for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
   return (effects,preds.modify 0 (.entry :: ·))
+
+@[inline] def configure (slots : Array Slot) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
+    (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) :=
+  let inventory := collect code live returns cleanup calls retained
+  CFG.index (slots.map (·.live)) code inventory.1 inventory.2
+
+def configuration (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :=
+  configure d.slots.toArray code (active code) (returned d) (cleanup d) calls retained
 
 end Vive.Core.SSA.Builder

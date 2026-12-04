@@ -200,9 +200,12 @@ codes Event c VIVE_CODES_EVENT
   Stop=0xff
 end
 
+fn event_count() -> count:word = Event.len
 fn known tag:word -> yes:word = tag in Event::*
 fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
+
+`Event.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
 
 `known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
@@ -280,6 +283,12 @@ values as their IEEE bit words, and byte values as quoted literals. Use
 `text` where a quoted byte literal is accepted, such as a call argument.
 The same bindings work through an imported package header.
 
+To repeat a value in every row, write it once in the schema. For
+example, `columns event:u8<Event> = Start cost:u16 label:bytes`
+takes rows such as `Begin 40 "begin stream"`. Each row includes
+`Event::Start` in the same position in the indexed table, static loop,
+C macro and package header.
+
 The optional `by label` selects a single `bytes` column for lookup.
 Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
 to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
@@ -312,6 +321,40 @@ build a constant array of the labels.
 constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
 #undef LABEL
 ```
+
+### Derive a lookup from several code families
+
+To combine earlier code families in the same file, write `static codes` and
+specify the columns you want to keep. This example sorts names across two
+groups while retaining the original group and wire values.
+
+```text
+codes Kinds
+  Warm=4 Cool=9
+end
+codes HueWarm
+  Red=12
+end
+codes HueCool
+  Blue=64 Green
+end
+static codes Hue c VIVE_CODES_HUE lookup hue
+  columns group:u8<Kinds> wire:u16
+  order by name
+  static for kind in Kinds
+    static for member in Hue{kind}
+      member kind Hue{kind}::{member}
+end
+```
+
+Here `hue("Blue")?` returns 0. `Hue_group[0]` is 9 and `Hue_wire[0]` is 64.
+Without `order by name`, the first row is `Red`. Duplicates are errors in
+either order. The result is an ordinary code family available to later
+projections and importers.
+
+Adding a name can shift the indexes of all names that sort after it.
+Use the original group and wire value when an external identifier must
+stay stable.
 
 ## Build two clients of one library
 
@@ -413,6 +456,24 @@ The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.
 
+To specialize several paths behind one public dispatcher, put the local
+request on each worker. For example, suppose `decode` chooses between
+two private procedures in `read.vive`.
+
+```toml
+[exports]
+decode = "vive_decode"
+
+[native]
+local = ["read.vive#compact", "read.vive#extended"]
+```
+
+Each package-relative path and procedure name selects a concrete worker.
+When reachable, it gets a separate unit with the same import policy as a
+local export. No C entry is added. Leave the dispatcher out of `local` to
+avoid requesting another copy of both paths in its unit. As with other
+workers, the usual small-body optimizations can still apply at call sites.
+
 ### Inline an export in a C or C++ caller
 
 Select the public C symbols in the package manifest.
@@ -459,6 +520,23 @@ the entire call. Read-only regions may overlap each other. On entry
 the wrapper checks the array and its regions against every writable
 argument and output. A zero-length region can have a null pointer.
 Byte accesses still check the selected region's length.
+
+For a table of native objects, include the standard module `byte_views`.
+Once the host supplies the regions, one expression borrows the selected
+region without an element count or copy.
+
+```vive
+record Entry repr C key:word active:bool derive copy forget
+
+fn read_key(parts:slice<bytes>, i j:word) -> key:word
+  rows = byte_view<Entry>(parts[i])?
+  row = rows[j]
+  return row.key
+```
+
+The region must start at an aligned address and contain a whole number of
+entries. The read checks the selected entry’s fields. The descriptor table and
+its nonempty regions must remain live and immutable during the call.
 
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline
@@ -547,9 +625,10 @@ Typed inputs accept `std::span<const T>` or, for mutable storage,
 are in elements. Read-only byte inputs also accept character ranges such
 as `std::string_view` and `std::span<const char>`. The adapter passes the
 whole range, including embedded zeros. Use `std::string_view` for text
-without a terminating zero. To explicitly read the representation
-of a typed span, pass `std::as_bytes(span)`. Mutable bytes require writable `uint8_t`
-storage.
+without a terminating zero. To read the representation of a typed span,
+pass `std::as_bytes(span)`. For edits to that storage, pass
+`std::as_writable_bytes(span)`. The source span must be writable and its
+elements must remain valid after the writes.
 
 Keep the storage alive for the call. The adapter passes its address and
 extent to the ordinary entry without copying or retaining the range.

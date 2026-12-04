@@ -21,7 +21,17 @@ private theorem uniform (f : Method find w p) (j k i n st) :
   | zero => rfl
   | succ n ih => simp only [Method.walk,element host,ih]
 
+private theorem fields (p : Plan) (j i m n) :
+    p.fields host j i m n = p.fields Packed.portable j i m n := by
+  induction n generalizing i m with
+  | zero => rfl
+  | succ n ih => simp only [Plan.fields,Plan.load,Plan.save,Packed.reads host,Packed.writes host,ih]
+
+private theorem direct (f : Method find w p) (j r op m) :
+    f.direct host j r op m = f.direct Packed.portable j r op m := by
+  simp only [Method.direct,Shortcut.perform,fields host]
+
 theorem independent (p : Plan) (find j w f) : p.finish find host j w f = p.finish find Packed.portable j w f := by
-  simp only [Plan.finish,uniform host]
+  simp only [Plan.finish,uniform host,direct host]
 
 end ViveProofs.Renderer.Views.Mapping

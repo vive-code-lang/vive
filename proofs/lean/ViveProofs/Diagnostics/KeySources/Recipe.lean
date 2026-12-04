@@ -57,4 +57,18 @@ inductive Derived (library : Program) (records : List Record) (name : Naming) (h
   | template (kind ty) (found : library.procs.find? (·.name == spelling kind ty) = some d) :
       Derived library records name helpers (kind,ty) (worker name helpers kind ty d)
 
+theorem Derived.name {r : Request} (d : Derived src rs symbol helpers r proc) :
+    proc.name = symbol r.1 r.2 := by
+  cases d with
+  | template => rfl
+  | owned => unfold Keys.owned; dsimp only [Id.run,pure,bind,Id.instMonad]; repeat' first | rfl | split
+  | integer => unfold Keys.integerTraversal; dsimp only [Id.run,pure,bind,Id.instMonad]; repeat' first | rfl | split
+  | record _ _ _ hit =>
+    have sym := List.find?_some hit
+    simp only [beq_iff_eq] at sym
+    unfold Keys.recordTraversal
+    rw [←sym]
+    dsimp only [Id.run,pure,bind,Id.instMonad]
+    repeat' first | rfl | split
+
 end ViveProofs.Diagnostics.KeySources

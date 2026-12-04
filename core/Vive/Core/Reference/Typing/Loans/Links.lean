@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Positions.Surviving
 import Vive.Core.Reference.Typing.Loans.Execution
 import Vive.Core.Reference.Typing.Loans.Direct
 
@@ -59,17 +60,20 @@ theorem Links.covered (h : Links g f s) (scope : Supported g s base roots)
     · simp [parents,atSlot,SlotState.parents,LoanOrigin.roots]
     · simpa [Supported,parents,atSlot,SlotState.parents,LoanOrigin.roots] using ih
 
-private theorem reader_parents (h : reader a) : a.parents ≠ [] := by
-  unfold reader at h
-  split at h <;> first | contradiction | simp [SlotState.parents,LoanOrigin.roots]
-
-theorem Links.weaken (h : Links g f s) (fit : Fits g f next) : Links g next s := by
+theorem Links.weaken (h : Links g f s) (fit : Fits g f next) (sourced : Sourced f) : Links g next s := by
   intro i read nonempty v old base scope
   rcases fit.get i with eq | ⟨_,eq,_⟩ | ⟨active,_,_,sub⟩
   · have same : parents f i = parents next i := congrArg SlotState.parents eq
     exact h i read (same.symm ▸ nonempty) v old base (same.symm ▸ scope)
   · simp [parents,eq,SlotState.parents] at nonempty
-  · exact h i read (reader_parents active) v old base (fun _ hit => scope _ (sub hit))
+  · apply h i read _ v old base (fun _ hit => scope _ (sub hit))
+    cases cell : f[i]? with
+    | none => rw [cell] at active; contradiction
+    | some a =>
+      rw [cell] at active
+      obtain ⟨_,parent⟩ := sourced.parents cell active
+      simp only [parents,cell,Option.getD_some]
+      exact List.ne_nil_of_mem parent
 
 theorem Supported.transfer (h : Supported g after base roots)
     (retained : ∀ j ∈ roots, readType (g.ty j) → ∀ v, prior[j]! = some v → after[j]! = some v) :

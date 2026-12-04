@@ -26,4 +26,7 @@ def component (s : String) : String := Id.run do
     else out := out ++ "_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_"
   return s!"{out.length}_{out}"
 
+/-- Length-delimited C components in their native order. -/
+abbrev sequence (xs : List String) := String.join (xs.map component)
+
 end Vive.Identifier

@@ -40,10 +40,15 @@ def resultKind (p : Precision) (ty : String) : Option FormulaResult :=
 structure Scope where
   precision : Precision
   inputs : List InputKind
+  names : Option (List String) := none
 
 def Scope.variable? (s : Scope) (n : String) : Option (InputKind × Nat) := do
-  let i ← (n.drop 1).toNat?
-  guard (inputName i = n)
+  let i ← match s.names with
+    | some names => names.findIdx? (· == n)
+    | none => do
+      let i ← (n.drop 1).toNat?
+      guard (inputName i = n)
+      pure i
   return (← s.inputs[i]?, i)
 
 private def conditional (child : Read Expression) (make : Expression → Expression → Expression) : Read Expression := do

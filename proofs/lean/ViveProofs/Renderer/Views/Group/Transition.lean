@@ -27,6 +27,7 @@ theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : Block} (
   cases block
   case call => cases eval
   case calculation => cases eval
+  case increment => cases eval
   case product => cases eval
   case counted => cases eval
   case bounded => cases eval
@@ -37,7 +38,8 @@ theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : Block} (
 theorem direct {get : C.Views.Program.Resolver} {w : Worker} (run_ : w.fetch l = some b) (h : plain b) :
     C.Views.Program.advance get w ⟨l,c,heap⟩ ls = C.Views.Program.ordinary get w ⟨l,c,heap⟩ ls := by
   rw [C.Views.Program.advance,run_]
-  cases b <;> first | rfl | contradiction
+  cases b <;> try {first | rfl | contradiction}
+  case calculation d => cases d <;> first | rfl | contradiction
 
 abbrev Advances (_cur : Current im notes policy scope m f start pc s c loc mode)
     (_stack : Stack im notes policy scope m f start ks ls)
@@ -53,6 +55,7 @@ abbrev Ordinary (cur : Current im notes policy scope m f start pc s c loc mode)
 theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (act : Typed.Active p root notes policy f.proc start (if e.ok then y else n) e.slots)
     (history : StagedPath p policy f.proc start (if e.ok then y else n) e.slots)
+    (edge_ : RawStep f.proc policy pc s (if e.ok then y else n) e.slots)
     (go : src = .ok (Machine.Next.next ⟨f.proc,if e.ok then y else n,e.slots⟩ ks e.mem))
     (follow : Follows b f.worker.vars m c y n (display mode e) (some ⟨f.worker.params.length,f.worker.vars⟩)) : Ordinary cur stack edits src := by
   obtain ⟨out,run_,st,change_⟩ := follow
@@ -63,7 +66,8 @@ theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBlock) (sa
   obtain ⟨edge,upd⟩ := C.Views.Block.successor eval
   have pinned := Loans.changed fetch edge cur.pins (Member.anchors fetch) upd
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out physical mode :=
-    ⟨cur.member,continueAt cur.gates fetch eval,cur.received,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
+    ⟨cur.member,continueAt cur.gates fetch eval,cur.received,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h),
+      cur.stepOrdinal fetch eval edge_,cur.written fetch eval⟩
   refine ⟨_,go,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
@@ -73,7 +77,7 @@ theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch : f.worke
     (good : atom op) (known : ∀ out, runOp policy s m op = .ok out → Follows b f.worker.vars m c y n (display mode out) (some ⟨f.worker.params.length,f.worker.vars⟩)) :
     Ordinary cur stack edits := by
   obtain ⟨e,raw,act⟩ := activeStep (m := m) good typed (dispatch im) cur.typed ins
-  exact continuing cur stack edits fetch same act (cur.history.op ins raw) (Library.advance_step ins raw) (known e raw)
+  exact continuing cur stack edits fetch same act (cur.history.op ins raw) (.op ins raw) (Library.advance_step ins raw) (known e raw)
 
 abbrev AdvancesWith (_cur : Current im notes policy scope m f start pc s c loc mode)
     (_stack : Stack im notes policy scope m f start ks ls) (_edits : Confined scope initial m) :=

@@ -25,6 +25,8 @@ open Vive.Editor
 @[simp] theorem qualified (idx : Index) : (Project.qualified idx ctx syms).doc = idx.doc :=
   congrArg Anchors.doc (qualified_anchors idx)
 
+@[simp] theorem private_anchors (idx : Index) : anchors (Project.privateHeaders idx img) = anchors idx := rfl
+
 private theorem step (i : Index) : (ForInStep.yield i).value = i := rfl
 
 theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img deps a disk) = anchors {doc} := by
@@ -43,7 +45,7 @@ theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img 
   change anchors idx = anchors {doc} at own
   dsimp only
   repeat' first
-    | simp only [frames_anchors,types_anchors,Id.run,qualified_anchors,step]
+    | simp only [private_anchors,frames_anchors,types_anchors,Id.run,qualified_anchors,step]
     | assumption
     | split
     | apply retaining_anchors <;> intros
@@ -52,13 +54,24 @@ theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img 
 theorem indexed_doc (doc : Document) : (Project.frameIndex doc spec img deps a disk).doc = doc :=
   congrArg Anchors.doc (frame_index doc)
 
-theorem image (doc : Document) : (Project.index doc spec img deps a).doc = doc := by
+private theorem note (i : Index) : review (i.noteBody raw) = review i := by
+  unfold Index.noteBody; repeat' first | rfl | split
+
+private theorem with_global (i : Index) : review (i.add key sym) = review i := rfl
+
+private theorem base (doc : Document) : review (Project.frameIndex doc spec img deps a disk) = (doc,none) :=
+  congrArg (fun h : Anchors => (h.doc,h.error)) (frame_index doc)
+
+theorem image_review (doc : Document) : review (Project.index doc spec img deps a) = (doc,none) := by
   unfold Project.index; index_loops
   repeat' first
-    | simp only [locals,added,noted,Id.run,indexed_doc,step]
+    | simp only [locals_review,with_global,note,Id.run,base,step]
     | split
-    | apply retained <;> intros
+    | refine (fixed review ?_ _ _).trans (base doc); intros
     | rfl
+
+theorem image (doc : Document) : (Project.index doc spec img deps a).doc = doc :=
+  congrArg Prod.fst (image_review doc)
 
 theorem projected {p : Project} (hit : p.index? doc = some i) : i.doc = doc := by
   cases assigned hit with

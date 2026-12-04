@@ -27,7 +27,7 @@ def complete (g : Granularity) (op : Last) (blocked : Bool) : Status → Turn
 def request (g : Granularity) (defs : Definitions) (a : Active) (op : Last) (blocked : Bool) : Effect (Option Turn) :=
   (transfer defs a op).map (Option.map (complete g op blocked))
 
-private def last (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) (op : Last) : Effect (Option Turn) :=
+def transferAt (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) (op : Last) : Effect (Option Turn) :=
   match freeze a op with
   | none => .fixed none
   | some (.fork s) => .fixed ((launch a s started g).map Turn.move)
@@ -43,11 +43,33 @@ def label (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) (
   | _,_ =>
     match block.before.foldlM Prefix.run a with
     | none => .fixed none
-    | some next => last g defs started next block.last
+    | some next => transferAt g defs started next block.last
 
 def active (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) : Effect (Option Turn) :=
   match a.toThread.fetch with
   | none => .fixed none
   | some b => label g defs started a b
+
+private theorem last_wait {defs : Definitions}
+    (h : (transferAt g defs before a op).run cfg = some .still) :
+    (transferAt g defs after a op).run cfg = some .still := by
+  unfold transferAt at h ⊢
+  split at h <;> simp_all [Effect.run]
+
+theorem label_wait {defs : Definitions}
+    (h : (label g defs before a b).run cfg = some .still) :
+    (label g defs after a b).run cfg = some .still := by
+  unfold label at h ⊢
+  split at h <;> try simp_all only
+  all_goals try exact h
+  all_goals cases e : b.before.foldlM Prefix.run a <;> try simp_all only
+  all_goals try exact last_wait h
+
+theorem active_wait {defs : Definitions}
+    (h : (active g defs before a).run cfg = some .still) :
+    (active g defs after a).run cfg = some .still := by
+  unfold active at h ⊢
+  cases e : a.toThread.fetch <;> try simp_all only
+  exact label_wait h
 
 end Vive.C.Service.Body.Scheduling

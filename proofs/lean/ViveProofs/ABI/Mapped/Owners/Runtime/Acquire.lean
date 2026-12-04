@@ -74,7 +74,8 @@ theorem linked (check : Checked observe header) : check.library.link = .specifie
   have drop_ := funext fun book => funext fun b => release book b
   unfold Library.link Vive.C.Mapped.Owners.Helpers.specified
   rw [get,from_]
-  exact congrArg _ drop_
+  change drop (Expected.library observe).release = _ at drop_
+  rw [drop_]
 
 /-- A zero-length owner is issued without an external allocation.
 Positive sizes require a representable byte count and a grant. -/

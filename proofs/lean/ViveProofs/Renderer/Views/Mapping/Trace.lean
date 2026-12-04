@@ -56,21 +56,4 @@ theorem nonzero (n) : 0 < (walk c host j i n st).steps := by
     unfold Timed.bind
     split <;> simp [Timed.charge,bump] <;> omega
 
-include c a b start allow in
-theorem replay (span : Window j src dst m) :
-    let r := p.finish find host j w ⟨loc,s,m.regions⟩
-    0 < r.steps ∧ ∃ out, Passage find Packed.portable r.steps (.go w ⟨p.fallback,s,m.regions⟩ ks) out ∧
-      Published w ks r.result out := by
-  let origin := ByteCopy.origin w.params.length s
-  let head : Payload := ⟨m.regions,none⟩
-  have fresh : Cursor p origin 0 := by constructor <;> simp [origin,lo,hi,ByteCopy.origin]
-  have no : Shown p head := by intro _ h; contradiction
-  have run := trace (ks:=ks) (st:=head) c a start b allow host (j.size p) (by simp) span fresh rfl no
-  have begin_ : running p w s ks origin m.regions = .go w ⟨p.fallback,s,m.regions⟩ ks := by
-    unfold running point origin
-    rw [start]
-  rw [begin_] at run
-  simp only [Plan.finish,c.plain,c.chosen,c.helper]
-  exact ⟨nonzero c host _,run⟩
-
 end ViveProofs.Renderer.Views.Mapping

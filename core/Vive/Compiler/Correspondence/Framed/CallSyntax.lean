@@ -33,12 +33,30 @@ structure InputRead where
   access : InputAccess := none
   middle? : Option (String × String) := none
 
+structure Windows.Coordinate where
+  expr : Surface.Expr
+  scope : PlaceScope
+  value : String
+  saved : String
+  first : String
+  ready : String
+  copied : String
+
+structure Grant where
+  parent : Expr
+  bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
+
 structure NamedInput where
   formal : String
   actual : String
   read? : Option InputRead
   first : String
   ready : String
+  grant? : Option Grant := none
+
+def NamedInput.bounds? (x : NamedInput) : Option String := do
+  let (a,b) ← x.grant?.bind (·.bounds?)
+  return x.actual ++ "[" ++ a.saved ++ "," ++ b.saved ++ "]"
 
 def components : Expr → Option (List String)
   | .name n => some [n.text]

@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Copying.Ordered
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Views.Positions
-import ViveProofs.Renderer.Views.Copy.Native
+import ViveProofs.Renderer.Views.Mapping.Native
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
@@ -13,6 +13,7 @@ import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
+import ViveProofs.Renderer.Views.Region.Linked
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -87,13 +88,23 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     during the bulk operation. Both routes complete with the same
     worker slots and shared bytes.
     An [element map](Views/Mapping/Trace.lean) combines a packed
-    read, an acyclic helper call and a packed store. The guard
+    read, a scalar helper call and a packed store. The guard
     establishes the input count and output capacity. The scalar
     labels produce the same bytes in either byte order, including
-    writes that precede a helper or value-range refusal.
+    writes that precede a helper or value-range refusal. Each
+    [nested call](Views/Mapping/Kernel.lean) follows the selected
+    definition, including guarded table reads and a
+    [literal-counted loop](Views/Mapping/Fixed.lean) with its own
+    private counter.
     [Known word facts](Views/Mapping/Bound.lean) propagate the
     field width and preheader constraints through the actual C
     helper to justify omitted result checks and narrow shifts.
+    A zero XOR mask makes the helper an identity. The selected
+    [shortcut](Views/Mapping/Replay.lean) converts each element to
+    the destination byte order or copies a disjoint byte range.
+    A shift aligned to a byte boundary within the input width
+    [selects one lane](Views/Mapping/Lane.lean) directly. Its
+    physical index accounts for the source byte order.
     A helper can also [compare two ranges](Views/Scan/Order.lean)
     with `memcmp`. Its first unequal unsigned byte pair determines
     the sign, and the enclosing caller receives the same parameter
@@ -136,7 +147,41 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     expected index. [Guarded entries](Views/Group/Preheader.lean)
     evaluate the parsed trip calculation, span checks, and scalar
     comparisons with a private lap counter. The reader verifies both
-    possible target labels at the same source instruction.
+    possible target labels at the same source instruction. A
+    successful preheader starts an [ordinal proof](Views/Ordinal/Activation.lean)
+    for its copy. The ordinal counts returns to the source head.
+    A modular affine recurrence identifies the precise byte offset
+    at each [reached access](Views/Ordinal/Access.lean), and the
+    span check bounds the complete field. An early exit ends the
+    captured path. Each re-entry captures fresh operands. For a
+    [loop with private C objects](Views/Iteration/Opening.lean),
+    the proof tracks its lap, bound and cached words through
+    nested calls and increments. The [clock test](Views/Iteration/Clock.lean)
+    has the source comparison’s exact polarity. Each private
+    [reload](Views/Iteration/Reload.lean) equals the ordinary word
+    or byte offset it replaces, including modular arithmetic.
+
+    [Speculative scans](Views/Lanes/Execution.lean) read a capped
+    group of bytes and test predicates over each byte. The capacity
+    proof covers every speculative read, even past the first failed
+    predicate. A committed group replays exactly the physical scalar
+    path, including its private last-byte and cursor assignments.
+    A failed group resumes at the scalar head with its entry slots.
+    [Reduction arithmetic](Views/Lanes/Arithmetic.lean) interprets
+    each partial update with the C integer promotions and assignment
+    conversion. XOR stays within one byte. Summing into a 16- or
+    32-bit partial preserves every carry when the maximum group
+    length times 255 fits the destination. A 64-bit accumulator
+    wraps at the source word modulus.
+
+    [Loop motion](Views/Group/Motion.lean) follows the private word
+    declarations of each physical traversal. A batch establishes
+    equations between cached words and ordinary objects. The proof
+    updates affine offsets when a base or its cache advances, and
+    carries equations through assignments and nested calls. Each
+    reload computes the source instruction's required expression.
+    The public wrapper proofs include these traversals under the
+    selected optimization profile.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed

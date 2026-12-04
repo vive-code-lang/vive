@@ -72,9 +72,41 @@ def Column.read (family : String) (site : Line) (field : String) : Except String
   let encoding ← Column.parseEncoding site (storage ty).1
   return ⟨family ++ "_" ++ name,encoding⟩
 
+/-- Take one authored cell for each varying column. Preserve extra cells
+    and leave missing cells absent for the ordinary arity check. -/
+def interleave : List (Option String) → List String → List String
+  | [], cells => cells
+  | some value :: rest, cells => value :: interleave rest cells
+  | none :: rest, x :: cells => x :: interleave rest cells
+  | none :: _, [] => []
+
+def constants : List String → List (String × Option String)
+  | [] => []
+  | field :: "=" :: value :: rest => (field,some value) :: constants rest
+  | field :: rest =>
+    let name := field.takeWhile (· != '=')
+    let value := if name == field then none else some (field.drop (name.length + 1))
+    (name,value) :: constants rest
+
+/-- Restore a constant at its declared position before qualifier, width,
+    and lookup checks. Header and body retain their original sites. -/
+def complete (body : Array Line) : Array Line :=
+  match body[0]?.map (·.words) with
+  | some ("columns" :: fields) =>
+    if fields.any (·.contains '=') && fields.any (·.contains ':') then
+      let (schema,values) := (constants fields).unzip
+      body.mapIdx fun i row =>
+        if i == 0 then {row with content := .text ("columns" :: schema)}
+        else match row.words with
+          | name :: cells => {row with content := .text (name :: interleave values cells)}
+          | [] => row
+    else body
+  | _ => body
+
 /-- Expand a family annotation before collecting headers. The ordinary cell
     resolver still checks visibility, member names and the storage width. -/
 def qualify (d : Declaration) (locate : Line → Line) : Except String Declaration := do
+  let d := {d with body := complete d.body}
   let some fields := schema? d | return d
   unless fields.any (·.contains '<') do return d
   let site := locate d.body[0]!

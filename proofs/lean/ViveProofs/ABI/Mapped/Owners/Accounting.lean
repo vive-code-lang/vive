@@ -26,9 +26,25 @@ def Agrees (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (mode : Hook) (
   n.toNat ≠ 0 → (if Vive.C.Mapped.Owners.limit < n.toNat then false else alloc l mode n.toNat) =
     policyAllocator policy l mode n.toNat
 
+/-- Growing a funded allocation touches its entire byte extent but
+only the additional elements count against the source policy. -/
+def Extends (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (old : Nat) (n : UInt64) :=
+  old ≤ l.held → old < n.toNat →
+    (if Vive.C.Mapped.Owners.limit < n.toNat then false else alloc l .reallocate (n.toNat-old)) =
+      policyAllocator policy l .reallocate (n.toNat-old)
+
 def Realizable (p : RunPolicy) := p.maxElements ≤ Vive.C.Mapped.Owners.limit
 
 theorem ordinary : Realizable {} := by unfold Realizable; decide
+
+theorem policy_extends (fits : Realizable policy) : Extends policy (policyAllocator policy) l old n := by
+  intro held grows
+  unfold Realizable at fits
+  split
+  · rename_i high
+    have denied : ¬l.held + (n.toNat-old) ≤ policy.maxElements := by omega
+    simp [policyAllocator,denied]
+  · rfl
 
 theorem policy_agrees (fits : Realizable policy) : Agrees policy (policyAllocator policy) l kind n := by
   intro _

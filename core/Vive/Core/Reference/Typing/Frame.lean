@@ -127,11 +127,9 @@ private theorem Realizes.promotes (h : Realizes g f s) (window : (g.ty i).isWind
   have cell := h.slot i
   simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, show (default : SlotState) = .vacant from rfl]
     at cell ⊢
-  unfold promote
-  dsimp only
+  unfold promote WindowOrigins.update WindowOrigins.active WindowOrigins.parents
   split <;> try exact cell
   rename_i linked
-  split <;> try exact cell
   have present : occupied (f[i]?.getD .vacant) := by
     cases st : f[i]?.getD .vacant <;> rw [st] at cell linked <;> first | rfl | contradiction | skip
     have absent := cell.partition rfl
@@ -139,7 +137,7 @@ private theorem Realizes.promotes (h : Realizes g f s) (window : (g.ty i).isWind
     contradiction
   obtain ⟨_, held, typed⟩ := cell.get present
   rw [held]
-  exact .live rfl typed
+  cases WindowOrigins.sources f ending i <;> exact .live rfl typed
 
 /-- Retiring an intermediate loan changes the named origins of a returned
     window while preserving its actual descriptor. -/

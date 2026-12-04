@@ -12,7 +12,7 @@ open Bodies (logicalHead)
 
 /-- A candidate physical row that requests declaration or fragment expansion. -/
 def familyHead (s : Substring) :=
-  Surface.Frame.hasCodeLookup s || Surface.Frame.FamilyDirective.any s
+  (Surface.Frame.hasCodeLookup s || Source.staticCodes s) || Surface.Frame.FamilyDirective.any s
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
@@ -87,8 +87,9 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut tables := {}
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
+    let mut d := d
     if d.header.words.head? == some "codes" then
-      let d ← Surface.Frame.CodeColumns.qualify d id
+      d ← Surface.Frame.CodeColumns.qualify d id
       let (updated,group) ← Surface.Frame.CodeColumns.declare codes d
       let _ ← Surface.Frame.CodeColumns.header group d id
       codes := updated

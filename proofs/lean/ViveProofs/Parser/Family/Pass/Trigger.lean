@@ -29,6 +29,7 @@ noncomputable def route (mask : Nat → Prop) (lines : Array String) (i : Nat) :
   let line := lines[i]!
   exact if mask (i+1) then .hidden
     else if LookupRow line then .lookup
+    else if Vive.Source.staticCodes line.toSubstring then .project
     else if Directive.Defines line then .definition
     else if Directive.Starts line.toList "instantiate" then .instance_
     else if Directive.Selection line.toList [] then .selection

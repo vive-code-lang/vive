@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Protocols.Library
 import ViveProofs.Protocols.Sync.Workers
+import ViveProofs.Protocols.Sync.Locks
 import ViveProofs.Protocols.Sync.Joined
 import ViveProofs.Protocols.Sync.IssuedJoin
 

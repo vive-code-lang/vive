@@ -27,16 +27,20 @@ private theorem roles (fn : LaneOp) : Fixed laneOps fn.spelling
 private theorem valid (w : LaneWidth) : Role.lane.valid (toString w.bits) := by
   left; cases w <;> decide
 
-theorem lexical (names : Names s) (read : Meaning s fn out args op) :
+theorem lexical_on (names : NamesOn s (fn.spelling::out::args)) (read : Meaning s fn out args op) :
     laneOps.accepts (fn.spelling::out::args) := by
   obtain ⟨width,a,b,_,_,_,shape,t,x,y,_⟩ := read
   apply (roles fn).accepts
   unfold Shape at shape
   split at shape <;> rename_i arity <;> simp only [arity,Bool.false_eq_true,↓reduceIte]
   · obtain ⟨rfl,_⟩ := shape
-    exact ⟨names.typed t,names.word x,valid width,rfl⟩
+    exact ⟨(names.get _).typed t,(names.get _).word x,valid width,rfl⟩
   · cases shape
-    exact ⟨names.typed t,names.word x,names.word y,valid width,rfl⟩
+    exact ⟨(names.get _).typed t,(names.get _).word x,(names.get _).word y,valid width,rfl⟩
+
+theorem lexical (names : Names s) (read : Meaning s fn out args op) :
+    laneOps.accepts (fn.spelling::out::args) :=
+  lexical_on (names.on _) read
 
 theorem syntax_iff (r : Ebnf.StorageOp.Link g) (names : Names s) (fn : LaneOp) :
     resolveOp p s (fn.spelling::out::args) = .ok op ↔

@@ -254,7 +254,7 @@ def package_codes(tmp):
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label
-  columns kind:u8<Kind> label:bytes
+  columns kind:u8<Kind> fallback:u8<Kind> = Other label:bytes
   First Small "one"
   Second Large "\\xffA\\07"
 end
@@ -263,6 +263,34 @@ codes Sample c VIVE_CODES_SAMPLE
   Zero -0.0 -5e-324
   Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126
   Far 1e999 -0.0
+end
+codes Groups
+  Light=17 Dark=3
+end
+codes ColorLight
+  columns key:bytes
+  Yellow "bright"
+end
+codes ColorDark
+  columns key:bytes
+  Blue "sky"
+  Black "ink"
+end
+static codes Index c VIVE_CODES_INDEX lookup index_key by label
+  columns group:u8<Groups> id:u16 label:bytes
+  order by name
+  /* Hidden directives
+  static for member in Unknown
+    member 1 1 "hidden"
+  */
+  static for kind in Groups
+    static for (member,text) in Color{kind}
+      member kind Color{kind}::{member} text
+end
+static codes Tokens lookup token_key
+  columns row:u16
+  static for member in Index
+    member Index::{member}
 end
 type Size = EntrySize
 family Select(operation)
@@ -275,8 +303,8 @@ family Select(operation)
 """)
     (tags/'labels.vive').write_text('''frame module labels;
 codes(Labels) {
-  columns(label:bytes,ordinal:u16<Labels>);
-  First("one",First);
+  columns(label:bytes,ordinal:u16<Labels> = First);
+  First("one");
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
@@ -290,11 +318,17 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
 fn reported() -> value:word
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
+  guard Kind.len == 8 && Index.len == 3
+  guard token_key("Black")? == 0
+  guard index_key("ink")? == 0
+  guard Index_group[0] == 3 && Index_id[0] == 1
+  guard Index_group[2] == 17 && Tokens_row[2] == 2
   sum = 0
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal
     guard channel(text)? == Channel::{member}
-  static for (member,wire,text) in Channel
+  static for (member,wire,fallback,text) in Channel
+    guard fallback == Kind::Other
     guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
     sum = sum * 100 + wire
@@ -337,8 +371,8 @@ fn rank tag:word -> position:word
   fail
 fn route name:bytes -> kind:word
   id = channel(name)?
-  member = nameof(Channel, id)
-  guard member.len == 5 + id
+  Channel = nameof(Channel, id)
+  guard Channel.len == 5 + id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
   x = Sample_gain[id]
@@ -352,8 +386,10 @@ fn sample(id:word) -> gain:word, delay:word
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
 #define ENTRY(name, id) name = id,
 enum Kind { VIVE_CODES_KIND(ENTRY) };
-#define ROW(name, id, kind, label) {kind, label},
-static const struct { int kind; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
+#define PAIR(name, index, group, id, label) {group,id},
+static const int colors[][2] = { VIVE_CODES_INDEX(PAIR) };
+#define ROW(name, id, kind, fallback, label) {kind, fallback, label},
+static const struct { int kind, fallback; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
 int main(void) {
     uint64_t n;
     const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000};
@@ -374,6 +410,8 @@ int main(void) {
     if (!vive_subset(Large, &n) || !n || !vive_subset(ITEM, &n) || !n) return 1;
     if (!vive_subset(Small, &n) || n || !vive_subset(UINT64_MAX, &n) || n) return 1;
     const unsigned char *label = (const unsigned char *)channels[1].label;
+    if (colors[0][0] != 3 || colors[0][1] != 1 || colors[2][0] != 17) return 1;
+    if (channels[0].fallback != Other || channels[1].fallback != Other) return 1;
     if (!vive_route(label, 4, &n) || n != Large || n != channels[1].kind) return 1;
     if (vive_route((const uint8_t *)"Second", 6, &n) || n != Large) return 1;
     if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
@@ -413,6 +451,10 @@ int main(void) {
 
     getter = tags/'getter.vive'
     original = getter.read_text()
+    getter.write_text(original.replace('Yellow "bright"', 'Black "bright"'))
+    command('check', tags, cache, error="duplicate code 'Index::Black'")
+    getter.write_text(original.replace('= Other', '= MultiwordTestCode'))
+    command('check', tags, cache, error="Channel_fallback: 'Kind::MultiwordTestCode' does not fit u8")
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('"one"', key))
         command('check', tags, cache, error=error + " lookup key")

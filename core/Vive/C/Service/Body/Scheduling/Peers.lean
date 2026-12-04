@@ -36,14 +36,10 @@ theorem Task.nested (parked : peer ∈ (if s.pickLeft l r tick then l else r).pe
 
 abbrev Path := List Bool
 
-private def combine : Task → Task → Bool
-  | .done .., .done .. | .exit .., _ | _, .exit .. => true
-  | _, _ => false
-
 /-- Address of the selected scope, or of the leaf taking the turn. -/
 def Task.route (tick : Nat) : Task → Path
   | .joined s l r =>
-    if combine l r then []
+    if (s.finish l r).isSome then []
     else if s.pickLeft l r tick then false :: l.route (tick/2)
     else true :: r.route (tick/2)
   | _ => []

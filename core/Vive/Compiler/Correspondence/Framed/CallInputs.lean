@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Operands
+import Vive.Compiler.Correspondence.Framed.WindowBounds
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
@@ -40,10 +40,27 @@ structure Application where
   produce : Option String → Read String
   word? : Option String → Read (Option String)
 
+structure WindowRead where
+  parent : Expr
+  receiver : Read String
+  start : Expr
+  readStart : Read String
+  count : Expr
+  readCount : Read String
+
+def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) : Read (String × Grant × Windows.Saved) := do
+  let root ← x.receiver
+  let saved := if mayWrite x.parent then {saved with slots := {}} else saved
+  let (a,saved) ← Windows.Bound.evaluate ⟨x.start,later || mayWrite x.count⟩ x.readStart saved
+  let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ x.readCount saved
+  return (root,⟨x.parent,some (a.val,b.val)⟩,saved)
+
 structure Input where
   term : Expr
   eval : Option String → Read String
   produce? : Option Application := none
+  sequence? : Option (Expr × Read (Option String)) := none
+  window? : Option WindowRead := none
 
 private def Input.named (t : Token) (key mode : String) : Input :=
   let ref := Expr.name {t with text := key}
@@ -81,7 +98,7 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
   let begin_ ← checkpoint arg.term.site
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
     let ready ← checkpoint arg.term.site
-    return (NamedInput.mk f.name name read_ begin_ ready,held)
+    return (NamedInput.mk f.name name read_ begin_ ready none,held)
   if let .unary marker e := arg.term then
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
@@ -110,6 +127,23 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
   let held ← hold arg.term value later
   finish held.saved trace (some held)
 
+private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool)
+    (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
+  let first ← checkpoint arg.term.site
+  let issued (where_ : String) (request : Grant) (state : Windows.Saved) := do
+    let ready ← checkpoint arg.term.site
+    return (NamedInput.mk f.name where_ none first ready (some request),state)
+  if let some w := arg.window? then
+    let (root,grant,next) ← w.evaluate later saved
+    return ← issued root grant next
+  let next := if mayWrite arg.term then {saved with slots := {}} else saved
+  if let some (base,read_) := arg.sequence? then
+    let ty := (← read).calls.storageType? (f.type.getD "")
+    if ty.any (fun t => t.isWindow || (t matches .slice _)) then
+      if let some src ← read_ then return ← issued src ⟨base,none⟩ next
+  let (v,seen) ← argument scope c f arg later
+  return (v,{next with reads := seen.elim next.reads next.reads.push})
+
 abbrev Bindings := List (String × String)
 
 def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
@@ -124,14 +158,14 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
   | .ok args =>
     let fields := c.signature.inputs
     let mut pending := args.countP fun a => mayWrite a.term
-    let mut held := #[]
+    let mut held : Windows.Saved := {}
     let mut actual := #[]
     for (f, arg) in fields.zip args do
       if mayWrite arg.term then pending := pending - 1
-      let (v, seen) ← argument scope c.signature f arg (pending > 0)
+      let (v, next) ← parameter scope c.signature f arg (pending > 0) held
       actual := actual.push v
-      if let some saved := seen then held := held.push saved
-    consumes held.toList
+      held := next
+    consumes held.reads.toList
     let inputs := actual.toList
     let original := args.map Input.term
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧

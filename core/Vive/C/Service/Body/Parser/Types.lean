@@ -18,7 +18,7 @@ private def named (name : String) : Bool :=
 def supports : CType → Bool
   | .owner | .word | .flag | .text | .sequence => true
   | .object name => named name
-  | .product .. => false
+  | .vector | .product .. => false
 
 def typeName (ts : Tokens) : Option (CType × Tokens) := do
   let .name name :: rest := ts | none

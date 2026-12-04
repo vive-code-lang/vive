@@ -14,20 +14,20 @@ open PrivateInputs (Data Agenda advance finishScan)
 open Discovery (width language Language fits)
 open Headers (declarations)
 
-def Covered (lang : Language) (ws : Array Work) (q : Data) (todo : List Nat) :=
-  ∀ i, i ∉ todo → ∀ τ, Supported q i τ → indexed lang ws i τ
+def Covered (plan : Conversions.Heads) (lang : Language) (ws : Array Work) (q : Data) (todo : List Nat) :=
+  ∀ i, i ∉ todo → ∀ τ, Supported q i τ → indexed plan lang ws i τ
 
-theorem Covered.all (h : Covered lang ws q []) (sup : Satisfied q τ) : joint lang ws τ := by
+theorem Covered.all (h : Covered plan lang ws q []) (sup : Satisfied q τ) : joint plan lang ws τ := by
   intro w hit
   obtain ⟨i,idx,rfl⟩ := Array.getElem_of_mem hit
   exact h i (by simp) τ (sup.supports i) idx
 
-structure Running (allowed : Token → Prop) (lang : Language) (ws : Array Work) (q : Data) (w : Agenda) (σ : Assignment) : Prop where
-  input : Input allowed q
+structure Running (plan : Conversions.Heads) (lang : Language) (ws : Array Work) (q : Data) (w : Agenda) (σ : Assignment) : Prop where
+  input : Input plan q
   language : Discovery.language q = lang
   model : Satisfied q σ
-  typed : joint lang ws σ
-  covered : Covered lang ws q w.todo
+  typed : joint plan lang ws σ
+  covered : Covered plan lang ws q w.todo
   saturated : w.todo = [] → Saturated q
 
 structure Arrival (q z : Data) (σ τ : Assignment) : Prop where
@@ -40,13 +40,13 @@ theorem Arrival.refl (m : Satisfied q σ) : Arrival q q σ σ := ⟨Nat.le_refl 
 theorem Arrival.then (a : Arrival q z σ τ) (b : Arrival z v τ υ) : Arrival q v σ υ :=
   ⟨Nat.le_trans a.size b.size,fun x m => a.keeps x (b.keeps x m),a.extension.then a.size b.extension⟩
 
-theorem step {ws : Array Work} (catalog : Catalog allowed lang ws) (h : Running allowed lang ws q w σ)
+theorem step {ws : Array Work} (catalog : Catalog plan lang ws) (h : Running plan lang ws q w σ)
     (next : w.todo = i :: rest) :
     let z := advance (declarations ws) q w i rest next
-    ∃ τ, Arrival q z σ τ ∧ Running allowed lang ws z z.pending.queue τ := by
+    ∃ τ, Arrival q z σ τ ∧ Running plan lang ws z z.pending.queue τ := by
   let start := Discovery.Watching.start q w i rest next
   have act : language start = lang := h.language
-  have p : Visited allowed start (visit ws i start) σ (indexed lang ws i) := by
+  have p : Visited plan start (visit ws i start) σ (indexed plan lang ws i) := by
     rw [←act]
     exact inspected (act.symm ▸ catalog) (h.input.clear_ i) (h.model.clear i) rfl (act.symm ▸ h.typed) i
   let r := visit ws i start
@@ -55,8 +55,8 @@ theorem step {ws : Array Work} (catalog : Catalog allowed lang ws) (h : Running 
   have last := batch p.progress.input m.satisfies
   have move := p.progress.then last.progress
   have hs : Discovery.Headers (width q) lang := h.language ▸ h.input.headers
-  have typed : joint lang ws τ := (joint_stable hs σ τ m.agreement).symm ▸ h.typed
-  change ∃ τ, Arrival q z σ τ ∧ Running allowed lang ws z z.pending.queue τ
+  have typed : joint plan lang ws τ := (joint_stable hs σ τ m.agreement).symm ▸ h.typed
+  change ∃ τ, Arrival q z σ τ ∧ Running plan lang ws z z.pending.queue τ
   refine ⟨τ,⟨move.size,?_,last.satisfies,m.agreement⟩,
     move.input,move.language.trans act,last.satisfies,typed,?_,complete_round p.progress.input m.satisfies⟩
   · exact move.keeps
