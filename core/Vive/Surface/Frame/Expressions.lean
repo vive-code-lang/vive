@@ -604,16 +604,18 @@ def expressionCall? : Expr → Compile (Option ResolvedCall)
 
 private inductive Destination where
   | place (name : String)
+  | word (name : String)
   | bind (token : Token) (lexical : Bool)
 
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with
   | .place n => pure n
+  | .word n => do if ← isFixedInteger ty then freshSlot ty else pure n
   | .bind token true => declare token ty
   | .bind token false => bindLocal token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
-  | .place name => placeType name
+  | .place name | .word name => placeType name
   | .bind t lexical => do
     let declared ← if lexical then pure none else placeType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
@@ -929,11 +931,18 @@ mutual
         return ← assignSlot t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
-        if ← isFixedInteger (← bindingType a) then
+        let x ← if let some call ← expressionCall? a then do
+          let #[x] ← callResults call (dest.map fun dst => #[Destination.word dst])
+            | problem t "Word expects one call result"
+          pure x
+        else if (← isFixedInteger (← bindingType a)) || (a matches .binary ..) then word a
+        else return ← word a dest
+        if dest == some x then return x
+        if (← integerType? x).isSome then
           let dst ← resultPlace dest
-          emit t.toSite ["int.cast",dst,← word a,"?"]
+          emit t.toSite ["int.cast",dst,x,"?"]
           return dst
-        return ← word a dest
+        return ← assignSlot t.toSite dest x
       if let some result ← application? (.call t args) none dest then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])

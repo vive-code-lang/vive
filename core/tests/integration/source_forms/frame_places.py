@@ -186,6 +186,28 @@ fn combined(val n) -> out
     run_cases(path, 'combined', work, [(1, 15), (2**64 - 1, 11)])
 
 
+def converted_calls(work):
+    path = work / 'casts.vive'
+    path.write_text("""places: word
+private fn emit<T>(take x:T, val n:word) -> y:T ! y
+  y = move x
+  guard n
+private fn read(n) -> out
+  x = u32(n)
+  return word(emit(move x,n)?)
+private fn same(n) -> out ! out
+  x = 9
+  return word(emit(move x,n)?)
+fn converted(val n) -> out
+  if try read(n,r)
+    return r
+  if try same(n,s)
+    return 17
+  return s
+""")
+    run_cases(path, 'converted', work, [(0, 9), (2**32 - 1, 2**32 - 1), (2**32, 17)])
+
+
 def edit_origins(work):
     provider = work / 'counter.vive'
     provider.write_text('fn bump(edit cursor:word) -> next:word\n'
@@ -358,6 +380,7 @@ def main():
         run_cases(caller, 'client', work)
         edit_origins(work)
         forwarded_values(work)
+        converted_calls(work)
         declared_properties(work)
         imported_split(work)
         embedded_markers(work)

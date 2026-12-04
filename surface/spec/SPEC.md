@@ -1292,6 +1292,12 @@ publishes the result only on success.
 [Source](../../core/tests/integration/integers/kernels.vive) ·
 [Integer operations and examples](../../core/tests/integration/integers/README.md)
 
+In `word(read_id(..)?)`, a fixed-width result is evaluated in its own
+type. After success, the checked cast publishes the unsigned word if the
+value fits. Refusal of the call or cast leaves the outer destination
+unchanged. A call returning a word directly keeps its declared publication
+on either exit. [Conversion cases](../../core/tests/integration/source_forms/frame_places.py)
+
 A typed literal must fit. Checked arithmetic, shifts and casts preserve
 the destination on refusal, including a zero divisor, an unrepresentable
 result or an invalid shift count. Signed quotient truncates toward zero.
