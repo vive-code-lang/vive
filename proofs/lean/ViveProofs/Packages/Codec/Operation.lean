@@ -33,6 +33,14 @@ record_codec PlacePath
 record_codec ObjectShape.Layout
 record_codec ObjectShape.Projection
 
+instance : Roundtrip LoanExtent where
+  restored
+    | .slice => rfl
+    | .fixed n => by
+      change LoanExtent.fixed <$> fromJson? (toJson n) = .ok (.fixed n)
+      rw [Roundtrip.restored n]
+      rfl
+
 instance : Roundtrip ObjectShape.Opening where
   restored o := by
     obtain ⟨layout,byElement⟩ := o
