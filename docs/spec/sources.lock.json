@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c0dbfb9d411cdd7244c8e3f77b915fef54b79972",
+  "reviewed_commit": "03f06a4d85037dba0bfcee9e1849f252949d3f54",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 bound calls, per-invocation input checks, worker cancellation and the alignment of fresh zero-filled storage."
+  "review_reason": "Reviewed the VC-013 owner reader against the zero-filled payload request in the C runtime and checked the grouped proof imports."
 }

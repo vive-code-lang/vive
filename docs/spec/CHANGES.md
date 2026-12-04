@@ -6734,3 +6734,5 @@ Interface review at `4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e`: Reviewed indexed
 Interface review at `55a824b2c9057058f7f53184ae3f9b2e9fa4ba51`: Reviewed the source reader for indented products. Splitting a declaration across lines now retains the same named fields for independent replay.
 
 Interface review at `c0dbfb9d411cdd7244c8e3f77b915fef54b79972`: Reviewed VC-013 bound calls, per-invocation input checks, worker cancellation and the alignment of fresh zero-filled storage.
+
+Interface review at `03f06a4d85037dba0bfcee9e1849f252949d3f54`: Reviewed the VC-013 owner reader against the zero-filled payload request in the C runtime and checked the grouped proof imports.
