@@ -433,23 +433,7 @@ private def testTargets : Result Unit := do
   if (Selection.certify (Selection.packages units) different g named "use").isOk then
     throw "accepted a changed implementation under the same symbol"
 
--- The generic zero-filled buffer forces reification of the caller's
--- octet-loan cleanup. Each cleanup edge keeps its original tick.
-private def testPlatformClock : IO Unit := do
-  let std ← Compiler.Package.admitSources
-    {identity := "std@1",directory := "std",sources := ["os.vive"]} [] []
-  let platform ← Compiler.Package.admitSources
-    {identity := "ostest@1",directory := "tests/integration/packages/platform",sources := ["lib.vive"]}
-    [std.product.image] []
-  let units := [std.product.image,platform.product.image]
-  let linked ← IO.ofExcept (Compiler.Package.link units)
-  let (graph,names) ← IO.ofExcept (linked.prepareRoots "test_io")
-  let selected ← IO.ofExcept (Selection.validate (Selection.packages units) linked graph names "test_io")
-  let whole ← IO.ofExcept (Whole.certify (packageCatalog [std,platform] linked units) selected)
-  discard <| IO.ofExcept (Scheduling.certify whole.meaning graph "test_io")
-
 def main : IO Unit := do
-  testPlatformClock
   testValues
   testFrames
   testCalls

@@ -298,10 +298,12 @@ permissions = "derive", CORE-NAME, { CORE-NAME } ;
 place-field = CORE-NAME, ":", place-type ;
 record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | "resource", place-name, record-layout, [ anchor ] ;
-record-field = ( [ "read" ], [ "order" ] | "order", "read" ), place-field ;
+record-field = ( [ "read" ], [ "order" ] | "order", "read" ), { CORE-NAME }, place-field ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
-                    { record-field }, [ permissions ], NEWLINE
+                    ( { record-field }, [ permissions ], NEWLINE
+                    | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
+                      [ permissions, NEWLINE ], DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | braced-impl ;

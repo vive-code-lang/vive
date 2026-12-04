@@ -65,6 +65,7 @@ theorem next (alg : Preserves f a b) : Lifts f (step p h a g) (step p t b k) := 
     rw [f.params]
     rfl
   | call c => exact fg.invoke host body
+  | fork _ => cases body
   | set writes l =>
     obtain ⟨next_,put_,rest⟩ := Option.bind_eq_some.mp body
     simp [alg.writes,put_,fg.lift rest]

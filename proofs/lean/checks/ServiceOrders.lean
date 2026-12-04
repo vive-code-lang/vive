@@ -123,6 +123,8 @@ run_cmd
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
   let header ← IO.FS.readFile "../../core/runtime/runtime.h"
   let body ← IO.FS.readFile "../../core/runtime/runtime.c"
+  let owners ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  discard <| IO.ofExcept (Vive.C.Service.Runtime.Receipts.certify ⟨⟨header,body⟩,owners⟩)
   for mode in [false,true] do
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
     discard <| IO.ofExcept (Vive.C.Service.Runtime.Banking.certify ⟨header,body⟩ mode)

@@ -5,6 +5,7 @@ import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
 import ViveProofs.Libraries.Authored.Catalog.SliceSearch
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.Boundaries
 import ViveProofs.Libraries.Authored.Catalog.FixedRows
 import ViveProofs.Libraries.Authored.Catalog.DenseTransfer
 import ViveProofs.Libraries.Authored.Catalog.Planes
@@ -49,7 +50,8 @@ private def families : List Registry :=
    Catalog.Cursors.registry,
    Catalog.Planes.registry,
    Catalog.DenseTransfer.registry,
-   Catalog.FixedRows.registry]
+   Catalog.FixedRows.registry,
+   Catalog.Boundaries.registry]
 
 def declared (rs : List Record) : Registry := fun name types =>
   let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 

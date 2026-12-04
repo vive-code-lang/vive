@@ -18,7 +18,7 @@ def familyHead (s : Substring) :=
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
   RowHead.begins row ["codes"] ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
+  logicalHead row || Headers.indentedHead row || familyHead row || RowHead.begins row ["signature"] || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -249,11 +249,9 @@ def isSurface (text : String) := Surface.Preamble.value text
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
-    logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
+    logicalHead row || Headers.indentedHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
     Bodies.isPlaceDeclaration row ||
-    [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-     ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
-     ["frame"],["method"],["private","method"],["import","proc"]].any (RowHead.begins row))
+    Headers.physicalHeads.any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
   (← Surface.Frontend.admit graph).lowerLinked

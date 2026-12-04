@@ -56,26 +56,36 @@ theorem Forever.stock (h : e.Forever b id) :
 
 /-- If every prefix remains live, a single compatible path
     exists for every infinite choice of worker order. -/
-theorem Never.forever (h : e.Never b) (ready : e.Model) (order : Nat → Nat) : e.Forever b order := by
+theorem Never.always (h : e.Never b) (ready : e.ready e.start e.initial) (order : Nat → Nat) : e.Forever b order := by
   let P := {x : (Task × World × σ) × Bits // ∃ ts, e.path b ts x.1.1 x.1.2 x.2}
   have step (i : Nat) (s : P) : ∃ t : P, phase s.val.1.1 = .live ∧
       e.step (order i) s.val.1.2 s.val.1.1 s.val.2 = .ok t.val.1 ∧ t.val.2 = s.val.2.next (asked (order i) s.val.1.1) := by
     obtain ⟨ts,past⟩ := s.property
-    obtain ⟨u,w,go⟩ := (ready.ready (seen past)).now (order i) s.val.2
+    obtain ⟨u,w,go⟩ := ((seen (e := e) past).ready ready).now (order i) s.val.2
     let suffix := s.val.2.next (asked (order i) s.val.1.1)
     exact ⟨⟨((u,w),suffix),ts ++ [order i],past.append (.cons go .nil)⟩,h past,go,rfl⟩
   let series : Nat → P := Nat.rec ⟨(e.begin_,b),[],.nil⟩ (fun i s => (step i s).choose)
   exact ⟨fun i => (series i).val.1,fun i => (series i).val.2,rfl,rfl,fun i => (step i (series i)).choose_spec⟩
 
-theorem Exact.terminates (done : e.Exact b n ans mem r) : ¬e.endless b := by
+theorem Never.forever (h : e.Never b) (ready : e.Model) (order : Nat → Nat) : e.Forever b order :=
+  h.always ready.available order
+
+theorem bounded (fixed : ∀ ts : List Nat, ts.length = n → ∃ t s r, e.path b ts t s r ∧ phase t ≠ .live) :
+    ¬e.endless b := by
   rintro ⟨path,grants,init,src,raw⟩
   obtain ⟨ts,len,run⟩ := raw.prefix n
   rw [init,src] at run
-  obtain ⟨_,_,_,stop_,_⟩ := done.complete (Nat.le_of_eq len.symm)
+  obtain ⟨_,_,_,stop_,no⟩ := fixed ts len
   have end_ := (Prod.mk.inj (run.unique stop_)).1
   have live := (raw n).1
   rw [end_] at live
-  cases ans <;> contradiction
+  exact no live
+
+theorem Exact.terminates (done : e.Exact b n ans mem r) : ¬e.endless b := by
+  apply bounded (n := n)
+  intro ts len
+  obtain ⟨_,_,_,run,_⟩ := done.complete (Nat.le_of_eq len.symm)
+  exact ⟨_,_,_,run,by cases ans <;> intro bad <;> cases bad⟩
 
 theorem Model.stopped (ok : e.Model) (path_ : e.path b ticks u z r) (done : phase u ≠ .live) :
     ∃ ans, e.Finished b ticks ans z.1.memory r := by

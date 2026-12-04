@@ -36,10 +36,14 @@ def callee? (t : Token) : Read (Option Callee) := do
   let signature ← liftM (ctx.calls.lookup name)
   return signature.map fun c => ⟨t,{t with text := name}, c, none⟩
 
+structure Application where
+  produce : Option String → Read String
+  word? : Option String → Read (Option String)
+
 structure Input where
   term : Expr
   eval : Option String → Read String
-  produce? : Option (Option String → Read String) := none
+  produce? : Option Application := none
 
 private def Input.named (t : Token) (key mode : String) : Input :=
   let ref := Expr.name {t with text := key}
@@ -91,7 +95,7 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← match c.mode f, arg.produce? with
-    | .take, some make => make f.type
+    | .take, some app => app.produce f.type
     | _, _ => pass arg (f.type.getD "word")
   let ty := f.type <|> (← typeOf value)
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")

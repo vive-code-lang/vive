@@ -14,7 +14,7 @@ open Interleaving (Confined)
 open Group (Related)
 variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {policy : RunPolicy}
 variable {s : Slots} {values : C.Views.Slots} {m : Memory}
-variable {v : Protocol} {src : Checked} {notes : Core.Typing.Notes} {σ : Type} {host : v.Host σ}
+variable {v : Protocol} {src : Checked} {notes : Core.Typing.Notes} {σ : Type} {host : v.Host σ} {logic : Provider.Oracle σ}
 variable (im : Workers v src p root symbol u) (typed : Core.Typing.WellTyped p root notes)
 
 abbrev scope (values : C.Views.Slots) := footprint im.definition.worker.params values
@@ -30,8 +30,8 @@ def Published (values : C.Views.Slots) (m out : Memory) (ok : Bool) (slots : Slo
     Projection.Published im.definition.worker out slots c ∧ Confined (scope im values) m out
 
 include typed in
-theorem simulation (sup : contract v src host) :
-    Hosted.Simulation p policy (semantics v src host) (v.move u.definitions) host (Related im notes policy limit m) :=
+theorem simulation (sup : Connection src v logic host) :
+    Hosted.Simulation p policy logic (v.move u.definitions) host (Related im notes policy limit m) :=
   ⟨fun align => step typed sup align,fun h => by cases h; rfl⟩
 
 variable (ranges : im.ranges s) (args : Inputs p.records im.proc.decl s) (held : Storage im.definition.worker.params.length m s values)
@@ -43,17 +43,17 @@ theorem beginAt : Related im notes policy (scope im values) m (.next (Machine.fr
   simp only [start,C.Views.Provider.start,im.resolved,Option.some_bind,choose]
   exact rel
 
-variable (sup : contract v src host)
+variable (sup : Connection src v logic host)
 include sup
 
-theorem realizes (source : Provider.Execution p policy (semantics v src host) (Machine.frame im.proc s) [] m st r out final) :
+theorem realizes (source : Provider.Execution p policy logic (Machine.frame im.proc s) [] m st r out final) :
     ∃ ok slots c, r = .returned ok slots ∧ TraceFrom v u host symbol values m st (.stop ok c out.regions) final ∧
       Published im values m out ok slots c := by
   obtain ⟨_,trace,rel⟩ := (simulation im typed sup).realizes source (beginAt im typed ranges args held)
   cases rel with | done t store confined_ => exact ⟨_,_,_,rfl,trace,t,store,confined_⟩
 
 theorem reflects (done : TraceFrom v u host symbol values m st (.stop ok c heap) final) :
-    ∃ slots out, heap = out.regions ∧ Provider.Execution p policy (semantics v src host) (Machine.frame im.proc s) [] m st
+    ∃ slots out, heap = out.regions ∧ Provider.Execution p policy logic (Machine.frame im.proc s) [] m st
       (.returned ok slots) out final ∧ Published im values m out ok slots c := by
   obtain ⟨_,rel,ref⟩ := (simulation (policy := policy) im typed sup).reflects done (beginAt im typed ranges args held)
   cases rel with | done t store confined_ => exact ⟨_,_,rfl,ref rfl,t,store,confined_⟩

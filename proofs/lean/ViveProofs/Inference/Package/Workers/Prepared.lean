@@ -32,7 +32,7 @@ theorem placed (h : Run i provider retain deps t out) (some_ : t.checked.pipelin
   exact materialize_workers h.physical clear active.pipeline put
 
 structure Compilation (i : Inputs) (t : Stages) (out : Prepared) : Prop where
-  loaded : Read i.scope i.localModules (entries i.scope) {} t.required
+  loaded : Read i.scope i.localModules (entries i.scope) {} t.required i.occupied
   instances : ∀ p, t.checked.pipeline = some p → Finished i t out p
   localFiles : ∀ (disk : String) m, out.compiled[disk]? = some m →
     Owned i disk ∧ m.file = some disk ∧ m.declarations ≠ #[] ∧ m.dependencies = []
@@ -66,10 +66,10 @@ private theorem supplied_row {row : String × ParsedModule} (h : Run i provider 
 
 def Arrived (i : Inputs) (t : Stages) (out : Prepared) (m : Interface) (n : String)
     (d : Decl) (payload : Vive.Surface.Package.SourceScheme) (u : ParsedModule) (p : Pipeline) :=
-  Imported i.scope t.required m n d payload u ∧ (RequiredUnits.path m n,u) ∈ t.sources.sources ∧
+  Imported i.scope t.required m n d payload u i.occupied ∧ (RequiredUnits.path m n i.occupied,u) ∈ t.sources.sources ∧
     t.checked.pipeline = some p ∧ Finished i t out p
 
-theorem arrived (h : Run i provider retain deps t out) (received : Imported i.scope t.required m n d payload u) :
+theorem arrived (h : Run i provider retain deps t out) (received : Imported i.scope t.required m n d payload u i.occupied) :
     ∃ p, Arrived i t out m n d payload u p := by
   have source := supplied_row h received.source
   obtain ⟨_,p,_,used,_⟩ := h.active (Array.ne_empty_of_mem source)
@@ -89,7 +89,7 @@ theorem prepared_consumer {key : String} (issue : Archive.Issued producer path t
 
 theorem Arrived.unit (e : Arrived i t out m n d payload u p) (h : Run i provider retain deps t out)
     (no : memberName m.package m.name d.name.text ∉ Effects.Package.Physical.names t.inputs) :
-    (RequiredUnits.path m n,u) ∈ p.units := by
+    (RequiredUnits.path m n i.occupied,u) ∈ p.units := by
   obtain ⟨decl,_,_,one,_,name,_⟩ := e.1.resolved.contract
   obtain ⟨_,pass,_⟩ := h.pipeline e.2.2.1
   rw [checked_units pass.pipeline]
@@ -110,7 +110,7 @@ theorem Arrived.available (e : Arrived i t out m d.name.text d payload u p) (h :
   obtain ⟨decl,f,b,one,c,key,_⟩ := e.1.resolved.contract
   have seen : ∃ x ∈ p.checked.numericSchemes, x.decl.name.text = memberName m.package m.name d.name.text := by
     rw [scheme_name pass.pipeline]
-    exact ⟨Std.HashSet.mem_iff_contains.mpr e.1.bound,Templates.plan (RequiredUnits.path m d.name.text) decl f b,_,hit,decl,by simp [one],key,
+    exact ⟨Std.HashSet.mem_iff_contains.mpr e.1.bound,Templates.plan (RequiredUnits.path m d.name.text i.occupied) decl f b,_,hit,decl,by simp [one],key,
       by simp [Templates.described,c.candidate]⟩
   obtain ⟨x,found,name⟩ := seen
   exact ⟨x,found,name,pass.independent x found⟩
