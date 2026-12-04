@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Recursive
-import Vive.C.TranslationUnit
+import Vive.C.Service.Body.Parser.Selection
 import Vive.C.Views.Search.Parser
 import Vive.C.Service.Body.Parser.Cleanup
 import Vive.C.Service.Body.Parser.Forwarding
@@ -14,21 +14,6 @@ namespace Vive.C.Service.Body.Parser
 open Mapped.Body (Variable Vars)
 open Scalar (Tokens Token)
 open Scalar.Parser (Declarations)
-
-private def quoted : List String → Option Tokens
-  | [code] => tokenize code
-  | code::raw::args => do
-    let xs ← tokenize code
-    let field := "\"" ++ raw ++ "\""
-    guard (raw.toNat?.any (toString · == raw) || (octets field).isSome)
-    return xs ++ [.symbol field] ++ (← quoted args)
-  | _ => none
-
-def lex (text : String) (profile : Vive.C.Service.Profile := {}) : Option Tokens := do
-  let hint := "#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif"
-  let src ← Scalar.Lexer.functionSource (text.replace hint "")
-  let lines ← profile.preprocess src
-  quoted ((String.intercalate "\n" lines).splitOn "\"")
 
 /-- Each parsed block ends with a transfer. An unlabelled block after
     that transfer has no incoming edge, but its syntax is still consumed. -/
@@ -93,11 +78,14 @@ private def members (catalog : Storage.Catalog) : Nat → Tokens → Option (Lis
     if let some f := forwarding w rest then return [f]
     return w :: (← members catalog n rest)
 
+def selectedFamily (context : Storage.Catalog) (text : String) : Option (List Function) := do
+  let ts ← tokens text
+  members context ts.length ts
+
 /-- A grouped definition may include the specialized worker followed
 by its dispatcher, or the private row adapter of a single worker. -/
 def family (text : String) (context : Storage.Catalog := {}) (profile : Vive.C.Service.Profile := {}) : Option (List Function) := do
-  let ts ← lex text profile
-  members context ts.length ts
+  selectedFamily context (← original profile text)
 
 def parse (text : String) (context : Storage.Catalog := {}) (profile : Vive.C.Service.Profile := {}) : Option Function := do
   let [f] ← family text context profile | none
@@ -106,26 +94,31 @@ def parse (text : String) (context : Storage.Catalog := {}) (profile : Vive.C.Se
 def unit (definitions : List String) (context : Storage.Catalog := {}) (profile : Vive.C.Service.Profile := {}) :=
   definitions.flatMap (fun d => (family d context profile).getD [])
 
+private def layouts (texts : List String) (observe : Bool) : Storage.Catalog :=
+  texts.foldl (fun seen raw =>
+    if let some ts := tokens raw then Cleanup.declarations seen ts else seen)
+    {types := Storage.initial observe,observed := observe}
+
 def catalog (declarations : List String) (profile : Vive.C.Service.Profile := {}) : Storage.Catalog :=
-  declarations.foldl (fun seen raw =>
-    if let some ts := lex raw profile then Cleanup.declarations seen ts else seen)
-    {types := Storage.initial profile.observe,observed := profile.observe}
+  layouts (declarations.filterMap (original profile)) profile.observe
 
 def hasWalker (u : C.TranslationUnit) :=
   u.declarations.any (fun t => (t.splitOn "static void vv_drop_walk(").length > 1)
 
-def linked (u : C.TranslationUnit) (context : Storage.Catalog) (profile : Vive.C.Service.Profile := {}) : Definitions :=
-  let workers := unit u.definitions context profile
+def catalogOf (u : C.TranslationUnit) (src : Selection) : Storage.Catalog :=
+  {layouts src.declarations src.observe with searches := Views.Search.Parser.kernels u.definitions}
+
+def catalogOfUnit (u : C.TranslationUnit) (profile : Vive.C.Service.Profile := {}) := catalogOf u (select u profile)
+
+def compile (u : C.TranslationUnit) (src : Selection) : Definitions :=
+  let context := catalogOf u src
+  let workers := src.definitions.flatMap (fun text => (selectedFamily context text).getD [])
   if hasWalker u then
-    let extra := u.declarations.flatMap (fun d => (lex d profile).elim [] (Recursive.helpers context))
+    let extra := src.declarations.flatMap (fun text => (tokens text).elim [] (Recursive.helpers context))
     (workers++extra).map Recursive.link
   else workers
 
-def catalogOfUnit (u : C.TranslationUnit) (profile : Vive.C.Service.Profile := {}) : Storage.Catalog :=
-  {catalog u.declarations profile with searches := Views.Search.Parser.kernels u.definitions}
-
-def translationAt (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) :=
-  linked u (catalogOfUnit u profile) profile
+def translationAt (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) := compile u (select u profile)
 
 def translation (u : C.TranslationUnit) := translationAt u {}
 
