@@ -2,6 +2,7 @@
 import Vive.Compiler.Service.Worker.Guarantees
 import Vive.Compiler.Service.Worker.Targets.Creation
 import Vive.Compiler.Service.Worker.Targets.Transactions
+import Vive.Compiler.Service.Worker.Targets.Channels
 import Vive.Compiler.ProofReport
 
 /-! Report the common guarantee of the label and effect executions
@@ -95,6 +96,14 @@ private def defaultOnly (cert : Orders c) (why : String) :=
 private def allProfiles (proof : Family c) :=
   let label := Family.strength proof .label
   let effect := Family.strength proof .effect
+  let fifo := Family.channelHistory proof
+  let reads := if fifo then
+      (["Vive.Compiler.Service.Worker.Targets.Family.channel","Vive.Compiler.Service.Worker.Channel.Certificate.mutex",
+        "Vive.Compiler.Service.Worker.Channel.Certificate.header","Vive.Compiler.Service.Worker.Channel.Certificate.called","Vive.C.Service.Body.Scheduling.Messages.Ledger.broadcast",
+        "Vive.C.Service.Body.Scheduling.Messages.Payloads.pending"],
+       ["Every native effect prefix projects to a mutex trace of the certified channel.h. Returns select their parsed successor, update the local observations and write the received output. A parked request retains its arguments and a later broadcast accompanies its becoming ready",
+        "The printed send and receive sequences are the successful payloads in order. Closing the receiver discards the remaining suffix of at most one word"])
+    else ([],[])
   let recorded := Family.transactionHistory proof
   let txn := if recorded then
       (["Vive.Compiler.Service.Worker.Targets.Family.transaction","Vive.Compiler.Service.Worker.Transaction.Certificate.records",
@@ -114,14 +123,15 @@ private def allProfiles (proof : Family c) :=
         "At most one acquisition is blocked on the publication condition. The sole unlocked publication read follows the signal and a successful acquire on its own worker"])
     else ([],[])
   let names := lemmaNames ++ ["Vive.Compiler.Service.Worker.Targets.Family.invocation",
-    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1 ++ starts.1 ++ txn.1
-  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2 ++ starts.2 ++ txn.2
+    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1 ++ starts.1 ++ txn.1 ++ reads.1
+  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2 ++ starts.2 ++ txn.2 ++ reads.2
   let scope := ["Every combination of VIVE_OBSERVE enabled or disabled, optimization off or for speed or size, and word helpers portable, native order only or native with byte swap",
     "The label scheduler steps whole labels and scope transitions. The effect scheduler can select another worker on queued activation, each prefix operation and the final transfer. Schedule fields summarize the common guarantee across all target profiles",
     "Launch, pending and fault profile counts describe the observed portable label execution"] ++ allocationScope
   let report := counts (proved names claims scope) (proof {}).order
   let report := scheduleFields report false label (Family.bound proof .label)
   let report := scheduleFields report true effect (Family.bound proof .effect)
+  let report := if fifo then withField report "channelHistory" (encode true) else report
   let report := if recorded then withField report "transactionHistory" (encode true) else report
   let report := withField report "observedPthreadCreation" (encode observed.name)
   let report := withField report "ordinaryPthreadCreation" (encode ordinary.name)

@@ -50,9 +50,10 @@ structure Mark where
   before : Snapshot
   arms : List (Site × Bool)
 
-def mark (s : State) (tick : Nat) : Mark :=
-  let lane := s.1.route tick
+def locate (s : State) (lane : Path) : Mark :=
   ⟨(statement (s.1.locate lane)).bind action,view s.2,ancestors s.1 lane⟩
+
+def mark (s : State) (tick : Nat) : Mark := locate s (s.1.route tick)
 
 def Mark.touches (e : Mark) := e.op.any Runtime.Transaction.Call.touches
 

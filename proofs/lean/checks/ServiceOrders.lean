@@ -157,6 +157,21 @@ run_cmd
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 
+-- Closing before the send refuses the offer. Closing after the send
+-- leaves its payload in the discarded suffix of the raw report.
+open Vive.C.Service.Body.Scheduling in
+run_cmd
+  let ch ← IO.FS.readFile "../../core/runtime/channel.h"
+  let pub ← IO.FS.readFile "../../core/runtime/publication.h"
+  let p ← IO.ofExcept (Vive.Compiler.fromSource race)
+  let c ← IO.ofExcept (Vive.Compiler.Service.product p)
+  let proof ← IO.ofExcept (Vive.Compiler.Service.Worker.Channel.certify c)
+  let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+  for (lane,values) in [(0,[7]),(1,[])] do
+    let some s := Starting.run defs {} proof.body (fun _ => (lane,true)) 20 | throwError "channel race failed"
+    let r := Vive.C.Service.Runtime.Format.channel ⟨ch,pub⟩ (Messages.view s.2)
+    unless r == some ⟨values,[],values⟩ do throwError "unexpected raw FIFO receipt"
+
 -- A lost acknowledgement followed by cancellation still resolves
 -- the delivered application and issues its finish receipt.
 run_cmd
