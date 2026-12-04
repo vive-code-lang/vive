@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 370 / contract 383 — share declarations and reuse call storage
+
+- A [static declaration loop](../../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) can use a code family defined earlier in the file. The same names or column tuples can drive worker declarations and calls.
+- A [generic constructor](../../surface/SYNTAX.md#read-both-exits-of-a-procedure) can put an owned aggregate directly in a fresh result place, including through a matching type alias. Both exits preserve their declared behavior.
+- C++20 callers can [watch changing addresses and counts](../../core/design/packages.md#watch-the-arguments-that-can-change) and reuse the other arguments of a bound call. An invalid replacement skips the worker.
+
+These changes affect VC-001, VC-004, VC-007, VC-013 and VC-015. They require no changes to existing programs or host signatures.
+
 ## Draft 369 / contract 382 — repeated native calls and aligned storage
 
 - A C++ caller can [bind stable ranges](../../core/design/packages.md#bind-stable-storage-once) to a status export and supply only the changing values on each call. The frame borrows storage. Reset it before resizing or releasing that storage and bind again before use.
@@ -6736,3 +6744,5 @@ Interface review at `55a824b2c9057058f7f53184ae3f9b2e9fa4ba51`: Reviewed the sou
 Interface review at `c0dbfb9d411cdd7244c8e3f77b915fef54b79972`: Reviewed VC-013 bound calls, per-invocation input checks, worker cancellation and the alignment of fresh zero-filled storage.
 
 Interface review at `03f06a4d85037dba0bfcee9e1849f252949d3f54`: Reviewed the VC-013 owner reader against the zero-filled payload request in the C runtime and checked the grouped proof imports.
+
+Interface review at `4c09628f535ea90935012512457d56fd009f3fae`: Reviewed declared code families, placement of fresh aggregate results, independent source replay, and bound C++ calls with changing arguments.

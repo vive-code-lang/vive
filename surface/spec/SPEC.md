@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.369 / contract 382.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `03f06a4d85037dba0bfcee9e1849f252949d3f54`.
+> **Paired edition 0.1-draft.370 / contract 383.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4c09628f535ea90935012512457d56fd009f3fae`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -263,6 +263,8 @@ destinations in that order. A generic call infers temporary storage
 types by matching the formals to known argument and destination
 types. A concrete type argument supplies missing type information.
 
+A [constructor call](../SYNTAX.md#read-both-exits-of-a-procedure) can place its single owned aggregate directly in a fresh local of the same type. This works for a typed initializer, a declaration immediately followed by assignment, and an inferred binding. The destination must be vacant before the call. Outputs from a consumed input, conversions and paths that could revisit a declaration retain their existing staging rules. The two exits keep their declared ownership obligations.
+
 A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
 
 ```vive
@@ -471,7 +473,7 @@ A static row inside a logical procedure supplies whole names and parts of names.
 
 A static list in a procedure can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. [Multiline example](../../core/tests/integration/source_forms/logical_calls.py)
 
-Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset. Top-level static loops take explicit lists. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset. A top-level loop can also select an earlier code family from the same file, including an instantiated or derived family. It accepts both single names and tuples. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. A nested declaration loop needs an explicit list. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
 
@@ -737,7 +739,7 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
-static-header = "static", "for", family-parameters, "in", family-rows ;
+static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = "fragment", template-head ;
 template-head = IDENT, "(", [ family-names ], ")" ;
 family-names = IDENT, { ",", IDENT } ;

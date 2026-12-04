@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "03f06a4d85037dba0bfcee9e1849f252949d3f54",
+  "reviewed_commit": "4c09628f535ea90935012512457d56fd009f3fae",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed the VC-013 owner reader against the zero-filled payload request in the C runtime and checked the grouped proof imports."
+  "review_reason": "Reviewed declared code families, placement of fresh aggregate results, independent source replay, and bound C++ calls with changing arguments."
 }
