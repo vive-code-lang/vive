@@ -3,6 +3,7 @@ import Vive.Core.Native.ViewC.Group.Bounded
 import Vive.Core.Native.ViewC.Group.Paint
 import Vive.Core.Native.ViewC.Group.Scan
 import Vive.Core.Native.ViewC.Group.Capacity
+import Vive.Core.Native.ViewC.Group.Relocate
 import Vive.C.Views.Counted.Shape
 import Vive.Core.Native.ViewC.Rules
 
@@ -31,6 +32,8 @@ inductive Choice (root : String) (f : Member p texts) : Instr → C.Views.Block 
       (view : Accessible f s.limits) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.tiled s) s.loop.gate.edges
   | bounded (h : BoundedCheck f d i j) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.bounded d) d.edges
 
+  | relocate (check : Relocation f plan i) : Choice root f (.step (.cmp .eq (.reg i) z) y n) (.relocate plan)
+      ⟨plan.fallback,plan.fallback⟩
   | capacity (count : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count)
       (valid : CapacityCheck f c j) : Choice root f (.step (.cmp op a (.reg j)) y n) (.capacity c) c.trip.edges
 
@@ -50,6 +53,8 @@ def choice? (root : String) (f : Member p texts) (ins : Instr) (b : C.Views.Bloc
   | .step (.cmp .lt (.reg i) (.reg j)) ..,.bounded d => do
     let ok ← boundedCheck? f d i j
     return ⟨_,.bounded ok⟩
+  | .step (.cmp .eq (.reg i) _) ..,.relocate plan => do
+    return ⟨_,.relocate (← relocation? f plan i)⟩
   | .step (.cmp op a (.reg j)) y n,.capacity c => do
     if h : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count then
       let ok ← capacityCheck? f c j
@@ -62,7 +67,7 @@ theorem Choice.includes (h : Choice root f ins b t) (edge : l ∈ [t.yes,t.no]) 
   case scan =>
     simp [C.Views.Block.targets,C.Views.Scan.Plan.choices] at *
     rcases edge with rfl | rfl <;> simp
-  case paint =>
+  all_goals
     simp only [List.mem_cons,List.not_mem_nil,or_false,or_self] at edge
     exact List.mem_cons.mpr (.inl edge)
 
