@@ -68,7 +68,8 @@ private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i
   obtain ⟨_,check,bound⟩ := h
   have use_ := Packed.selectedLoad cur.storage check foot (fun omitted => positioned cur stack plan (bound omitted)) raw
   have history := cur.history.op site explain
-  refine continuing cur stack edits (e := ViveProofs.Optimization.BitDemand.publish pick op e) fetch same act history ?_ use_.follows
+  have edge := RawStep.op site explain
+  refine continuing cur stack edits (e := ViveProofs.Optimization.BitDemand.publish pick op e) fetch same act history edge ?_ use_.follows
   dsimp only [op] at raw
   simp only [ViveProofs.Optimization.BitDemand.advance,site,ViveProofs.Optimization.BitDemand.calls,
     Bool.false_eq_true,↓reduceIte,ViveProofs.Optimization.BitDemand.operation,raw,op,Except.map]
@@ -107,7 +108,11 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
       · exact ⟨yes,y⟩
       · exact ⟨no,n⟩
     let next : Current im notes policy scope m f start pc s c l :=
-      {cur with live := here, gates := carryExtent cur.gates fetch edge premises, pins := Loans.stay fetch edge cur.pins}
+      {cur with
+        live := here
+        gates := carryExtent cur.gates fetch edge premises.extents
+        pins := Loans.stay fetch edge cur.pins
+        ordinals := premises.ordinals cur fetch edge}
     obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
     exact ⟨out,run_,rel.adjust physical⟩
 

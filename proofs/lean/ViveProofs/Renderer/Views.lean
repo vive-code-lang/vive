@@ -133,7 +133,13 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     expected index. [Guarded entries](Views/Group/Preheader.lean)
     evaluate the parsed trip calculation, span checks, and scalar
     comparisons with a private lap counter. The reader verifies both
-    possible target labels at the same source instruction.
+    possible target labels at the same source instruction. A
+    successful preheader starts an [ordinal proof](Views/Ordinal/Activation.lean)
+    for its copy. The ordinal counts returns to the source head.
+    A modular affine recurrence identifies the precise byte offset
+    at each [reached access](Views/Ordinal/Access.lean), and the
+    span check bounds the complete field. An early exit ends the
+    captured path. Each re-entry captures fresh operands.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
