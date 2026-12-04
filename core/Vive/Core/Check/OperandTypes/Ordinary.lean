@@ -71,6 +71,12 @@ private theorem droppable {g : Typing.Env}
   · exact .inl h
   exact .inr (Option.isSome_iff_ne_none.mpr (ok (Nat.lt_of_not_ge h)))
 
+private theorem opensSlice (src : (g.ty j).sliceElement? = some elem) (dst : g.ty i = .slice elem) :
+    Typing.Shape g (.openSlice i j a b) := by
+  simp only [Typing.Shape,dst]
+  unfold Ty.sliceElement? at src
+  split at src <;> cases src <;> simp_all <;> exact ⟨rfl,rfl⟩
+
 private theorem opens (lookup : SameLookup rs g.records) (dst : g.ty i = .view edit elem)
     (window : (g.ty j).isWindow) (permit : ¬(edit && !(g.ty j).isExclusiveView))
     (element : ∀ m t, g.ty j = .view m t → elem = t) (build : ObjectShape.ofType rs elem = .ok obj) :
@@ -130,10 +136,11 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     unfold Ensures; exact fun _ hit => .inl (m.variant lookup origin hit)
   case owner_from => exact m.ownerWords
   case end_loans => exact m.ending
-  case view_open =>
+  case view_open | slice_open =>
     operandsOf m lookup origin
     all_goals apply operands
     all_goals first
+      | (apply opensSlice <;> assumption)
       | (apply opens lookup <;> first | assumption | simp_all)
       | repeat' first | assumption | constructor
   case field => exact through (m.hostField lookup) fun op ok => (ensures_pure _).mpr (.inl ok)

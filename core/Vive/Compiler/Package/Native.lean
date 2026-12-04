@@ -33,7 +33,8 @@ structure InlineHost where
 /-- Redirect direct calls only. Taking the address still names the external ABI. -/
 def InlineHost.definition (h : InlineHost) :=
   Native.exportHeader h.fpEnvironment ++ "\n" ++
-    s!"#define {h.symbol}(...) VIVE_INLINE_FN({h.symbol})(__VA_ARGS__)\n" ++ h.unit.render
+    s!"#define {h.symbol}(...) VIVE_INLINE_FN({h.symbol})(__VA_ARGS__)\n" ++
+    h.unit.render ++ h.wrapper.inlineBorrowed
 
 /-- Retain both definitions when the public header exposes an inline body. -/
 structure NativeProduct where
@@ -47,7 +48,7 @@ def NativeProduct.code (p : NativeProduct) := p.unit.render
 def NativeProduct.header (p : NativeProduct) := p.host?.map fun entry =>
   match p.inline? with
   | none => entry.publicHeader
-  | some h => entry.publicHeader ++ h.definition ++ h.wrapper.inlineBorrowed
+  | some h => entry.publicHeader ++ h.definition
 
 /-- Files written by the package driver for a single unit or a group
 of retained-state units. -/
