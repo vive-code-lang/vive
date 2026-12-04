@@ -27,8 +27,8 @@ theorem Receipt.once (r : Receipt s es t) : (es.filter fun e => e.cmd == .read).
   simpa using r.ledger.unique
 
 def Recorded (defs : Definitions) (input : Inputs) (cfg : Vive.Runtime.Service.RunOptions)
-    (ticks : Nat → Nat) (k : Nat) (events : List Mark) (s : State) :=
-  ∃ a, defs.start input = some a ∧ Trace defs cfg ticks 0 k (bootAt .effect a) events s ∧
+    (ticks : Nat → Nat) (k : Nat) (events : List Mark) (s : State) (how : Starts := true) :=
+  ∃ a, defs.start input = some a ∧ Trace defs cfg how ticks 0 k (bootAt .effect a) events s ∧
     Receipt (bootAt .effect a) events s
 
 end Vive.C.Service.Body.Scheduling.Publishing
