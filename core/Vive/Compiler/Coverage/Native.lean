@@ -297,7 +297,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     (packet := Correspondence.Lexical.packetCheck catalog graph named root)
     (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
-    (renderedCallbacks? graph root units).toList.map ("renderedCallbacks", ·) ++
+    renderedCallbackReports graph root units ++
     (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
     cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
@@ -324,7 +324,7 @@ theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph
   split
   · rfl
   · repeat' apply missing_append
-    all_goals try simp only [valueReports,cancellation,Id.run]
+    all_goals try simp only [valueReports,cancellation,renderedCallbackReports,Id.run]
     all_goals repeat' first | rfl | apply missing_map; decide | split | apply missing_append
 
 end Vive.Compiler.Coverage
