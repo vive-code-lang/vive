@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
-import ViveProofs.Diagnostics.Editor.Projects.Client
+import ViveProofs.Diagnostics.Editor.Projects.Lexical
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -151,7 +151,10 @@ introduced by those transformations.
 `Editor.Projects.project_definition` identifies the source of a typed
 local definition across a configured project’s actual request history.
 Its `Source` recovers the listed manifest, checked package, worker,
-parsed logical unit and exact live text. `Admissible.refresh` maintains
+parsed logical unit and exact live text. For distinct registered headers,
+`Source.binding` and `Source.exact_` give the original lexical binding
+and its two exact identifier tokens, including shared implementations.
+`Admissible.refresh` maintains
 the provenance of installed and retained images. `Built.files_read`
 accounts for each canonical path, overlay or disk read, and reuse of
 a previously parsed document with that path and text.
