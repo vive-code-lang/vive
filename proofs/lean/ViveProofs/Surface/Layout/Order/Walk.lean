@@ -79,6 +79,34 @@ theorem finish_iff : finish pending ls = .ok result ↔ ls = result ∧ ∀ k �
   rw [←all,←check_all]
   cases pending.toList.foldlM (check ls) () <;> simp [bind,Except.bind,pure,Except.pure]
 
+private theorem checked_list (xs : List (String × Nat)) (ls : LayoutTable) :
+    (xs.foldlM (check ls) () >>= fun _ => pure ls) =
+      match (xs.map Prod.fst).find? (!ls.contains ·) with
+      | some n => .error n
+      | none => .ok ls := by
+  induction xs with
+  | nil => rfl
+  | cons p xs ih =>
+    rw [List.foldlM_cons,check,List.map_cons,List.find?_cons]
+    cases yes : ls.contains p.1 <;> simp [yes,bind,Except.bind,pure,Except.pure] at *
+    exact ih
+
+theorem finish_result (ns : Counts) (ls : LayoutTable) :
+    finish ns ls = match ns.keys.find? (!ls.contains ·) with
+      | some n => .error n
+      | none => .ok ls := by
+  unfold finish
+  rw [Std.HashMap.foldM_eq_foldlM_toList,←Std.HashMap.map_fst_toList_eq_keys]
+  exact checked_list ns.toList ls
+
+theorem finish_missing (failed : finish pending ls = .error n) : n ∈ pending ∧ n ∉ ls := by
+  rw [finish_result] at failed
+  cases first : pending.keys.find? (!ls.contains ·) <;> rw [first] at failed
+  · cases failed
+  cases Except.error.inj failed
+  exact ⟨Std.HashMap.mem_keys.mp (List.mem_of_find?_eq_some first),
+    by simpa [Std.HashMap.mem_iff_contains] using List.find?_some first⟩
+
 theorem layout_iff (input : TypeEnv) :
     layoutValues input = .ok layouts ↔ ∃ idx xs end_ final_, index (valueTypes input) = .ok idx ∧
       Walk idx.parents (valueTypes input) idx.queue 0 xs end_ final_ ∧

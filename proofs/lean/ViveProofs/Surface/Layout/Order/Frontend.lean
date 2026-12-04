@@ -31,21 +31,26 @@ theorem environment_cache (ok : Elaboration.environment units imp = .ok env) : C
   obtain ⟨_,_,done⟩ := bind_ok ok
   exact validate_cache done
 
-theorem entering (h : Starts units imp provider ext params env) : Constructed env := by
+def table (e : TypeEnv) := {valueTypes e with layouts := e.layouts}
+
+theorem Constructed.same (h : Constructed b) (eq : table a = table b) : Constructed a := by
+  change Constructed (table a)
+  rw [eq]
+  exact h
+
+theorem supplied (h : Starts units imp provider ext params env) :
+    ∃ source, Elaboration.environment units imp = .ok source ∧ table env = table source := by
   obtain ⟨base,p,plans,source,host,enter⟩ := h
-  have e := environment_cache source
   have same := provider_common host
   obtain ⟨ls,rfl⟩ := imported enter
-  change Constructed (common p)
+  refine ⟨base,source,?_⟩
+  change table (common p) = table (common base)
   rw [same]
-  exact e
 
-theorem accepted (ph : Phases units ext pub env raw marked out) (h : Constructed env) :
-    Constructed out.types := by
-  have fresh : Constructed marked.types := by
-    change Constructed (erase marked.types)
+theorem retained (ph : Phases units ext pub env raw marked out) : table out.types = table env := by
+  have fresh : table marked.types = table env := by
+    change table (erase marked.types) = table (erase env)
     rw [grants ph.checked,post ph.prepared]
-    exact h
   rcases ph.owners with rfl|⟨m,run,eq⟩
   · exact fresh
   rw [eq]
@@ -53,6 +58,30 @@ theorem accepted (ph : Phases units ext pub env raw marked out) (h : Constructed
   obtain ⟨_,_,run⟩ := bind_ok run
   cases Except.ok.inj run
   exact fresh
+
+theorem entering (h : Starts units imp provider ext params env) : Constructed env := by
+  obtain ⟨_,read,eq⟩ := supplied h
+  exact (environment_cache read).same eq
+
+theorem accepted (ph : Phases units ext pub env raw marked out) (h : Constructed env) : Constructed out.types :=
+  h.same (retained ph)
+
+open Environment.Declarations (compute groups populate)
+
+theorem pipeline_values (h : Pipeline.checkUnits units imp provider pub ext one refusal params = .ok out) :
+    valueTypes out.checked.types = valueTypes (populate imp (groups units)) := by
+  obtain ⟨e,_,_,seed,ph⟩ := pipeline_phases h
+  obtain ⟨base,source,same⟩ := supplied seed
+  have read := Environment.Declarations.environment source
+  unfold compute at read
+  dsimp only at read
+  cases hit : layoutValues (populate imp (groups units)) <;> rw [hit] at read
+  · cases read
+  change valueTypes (table out.checked.types) = _
+  rw [retained ph,same]
+  change valueTypes (erase base) = _
+  rw [←Except.ok.inj read]
+  rfl
 
 theorem pipeline_cache (h : Pipeline.checkUnits units imp provider pub ext one refusal params = .ok out) :
     Constructed out.checked.types := by

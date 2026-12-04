@@ -1021,6 +1021,21 @@ through the actual inference and effect passes.
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
 
+`Layout.Order.acyclic_iff` specifies the layout pass for distinct
+record and sum names. It accepts exactly when every field or payload
+leaf has a legal type and there is no by-value path from any name
+back to itself. `finite_walk` proves termination, `Closure.visited`
+identifies exactly the well-founded nodes reached even when other
+types form a cycle, and `refused_iff` identifies the first invalid
+leaf or the first unresolved name leading to a cycle. On success,
+`ordered` gives an actual queue trace that visits every declared
+aggregate exactly once after its dependencies. `restored_ordered`
+derives distinct names from the source parser and linker for a
+restored ordinary frontend, including provider-backed programs.
+[Acceptance and cycles](../../proofs/lean/ViveProofs/Surface/Layout/Order/Cycles.lean) ·
+[Diagnostics](../../proofs/lean/ViveProofs/Surface/Layout/Order/Refusal.lean) ·
+[Source name derivation](../../proofs/lean/ViveProofs/Surface/Layout/Order/Declarations.lean)
+
 `Layout.Order.frontend_cache` proves that the procedure frontend’s
 checked type environment contains exactly the layout table obtained
 by rerunning the production dependency traversal on its retained
