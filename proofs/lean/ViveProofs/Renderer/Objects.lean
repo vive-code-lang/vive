@@ -42,12 +42,12 @@ theorem exported (cert : Artifact req graph root action) (mem : f ∈ cert.calla
   exact ⟨c,text,w,cert.emitted,linked,parsed,name,at_,c.exec ok⟩
 
 /-- A composite's parsed declaration occurs in the complete C
-    output, with the exact C-branch assertions for its geometry. -/
+    output, with the exact C and C++ assertions for its geometry. -/
 theorem asserted {u : Vive.C.TranslationUnit} (p : ABI.Physical (Vive.C.Objects.Declarations.registry u.declarations) name shape)
     (composite : Reference.ObjectCodec.composite shape) :
     ∃ d, ∃ g : Vive.C.Objects.Declarations.Written u.declarations d,
       Includes g.text u.render ∧ d.name = name ∧ d.geometry = shape.layout ∧
-      g.body.c.mapM (Vive.C.Objects.Declarations.Parser.assertion name false) =
+      ∀ cpp, (g.body.branch cpp).mapM (Vive.C.Objects.Declarations.Parser.assertion name cpp) =
         some (Vive.C.Objects.Declarations.Parser.metrics shape.layout) := by
   obtain ⟨d,hit,rfl,layout⟩ := p.header composite
   obtain ⟨g⟩ := Vive.C.Objects.Declarations.written hit
