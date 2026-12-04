@@ -36,10 +36,10 @@ def initial (d : C.Views.Region.Data) : Seed :=
   | .port i => if (.scalar d.p,i) ∈ d.params then .scalar i else .bits (.reg i)
 
 def lane (p : IEEE.Precision) (r : Sample) : Lane :=
-  ⟨r.stream,C.Views.Region.layout p r.big,r.offset,r.raw,r.value,none⟩
+  ⟨r.stream,C.Views.Region.layout p r.big,r.offset,r.raw,r.value,.ofShift r.shift⟩
 
 def recipe (d : Data) : Plan :=
-  ⟨d.p,d.expr,d.params.map (port ·.1),d.samples.map (lane d.p),initial d,arg d.initial,d.limit,
+  ⟨d.p,d.expr,d.params.map (port ·.1),d.samples.map (lane d.p),d.captured,initial d,arg d.initial,d.limit,
     d.rank,d.accumulator,d.nextValue,d.output,d.typed,none⟩
 
 def validParam (d : Data) : Kind × Nat → Bool

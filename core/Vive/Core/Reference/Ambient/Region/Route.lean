@@ -13,14 +13,24 @@ position returned by the preceding path.
 
 namespace Vive.Core.Reference.Ambient.Region
 
+/-- The scale in an address calculation can occur on either side. -/
+def product : Op → Op
+  | .bin .mul d (.lit k) (.reg i) => .bin .mul d (.reg i) (.lit k)
+  | op => op
+
+def canRetain : Rule → Bool
+  | .drop _ => true
+  | _ => false
+
 inductive Walk (d : Plan) (q : CheckedProc) : Nat → Facts → List Rule → Nat → Facts → Prop where
   | done (known : target ⊆ facts) : Walk d q pc facts [] pc target
+  | keep (read : canRetain r) (tail : Walk d q pc facts rs finish target) : Walk d q pc facts (r::rs) finish target
   | jump (hit : q.code[pc]? = some (.jump next)) (tail : Walk d q next facts rs finish target) :
       Walk d q pc facts rs finish target
   | alias {r : Rule} (always : ∀ pt : Point d, r.ready pt) (hit : q.code[pc]? = some (.step (r.op d) yes no))
       (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
       (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts rs finish target
-  | step {r : Rule} (hit : q.code[pc]? = some (.step (r.op d) yes no))
+  | step {r : Rule} (hit : q.code[pc]? = some (.step raw yes no)) (form : product raw = r.op d)
       (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
       (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts (r::rs) finish target
 
@@ -37,10 +47,13 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
       | r::rs =>
         match item with
         | some (.step op yes no) => do
-          if op_ : op = r.op d then
+          if op_ : product op = r.op d then
             if ok : r.needs d ⊆ facts ∧ (r.write d).1 < q.decl.slots.length then
               let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (r.write d)) rs
-              return ⟨last,.step (op_ ▸ hit) ok.1 ok.2 tail⟩
+              return ⟨last,.step hit op_ ok.1 ok.2 tail⟩
+          if kept : canRetain r then
+            let ⟨last,tail⟩ ← walk d q target fuel pc facts rs
+            return ⟨last,.keep kept tail⟩
           match op with
           | .set dst (.reg src) =>
             let row := Rule.aliasRow dst src
@@ -55,7 +68,8 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
           | _ => none
         | _ => none
 
-def route [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) := walk d q target (q.code.size+1)
+def route [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) (pc : Nat) (before : Facts) (rs : List Rule) :=
+  walk d q target (q.code.size + rs.length + 1) pc before rs
 
 def Plan.test (d : Plan) : Op := .cmp .lt (.reg d.counter) (.reg d.limit)
 

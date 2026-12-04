@@ -15,12 +15,12 @@ open C.Views.Region.Matrix (Kernel)
 
 def lane (k : Kernel) : Lane :=
   let g := k.geometry
-  ⟨0,C.Views.Region.layout k.p k.inputBig,g.offset,k.raw,k.sample,some ⟨g.row,3,g.base,g.position⟩⟩
+  ⟨0,C.Views.Region.layout k.p k.inputBig,g.offset,k.raw,k.sample,.row ⟨g.row,3,g.base,g.position⟩⟩
 
 def recipe (k : Kernel) : Map :=
   let g := k.geometry
   let inner : Reference.Ambient.Region.Plan := {
-    p := k.p,expression := k.expr,args := Map.inputs,lanes := [lane k],seed := .bits (.lit k.seed),
+    p := k.p,expression := k.expr,args := Map.inputs,lanes := [lane k],captured := [],seed := .bits (.lit k.seed),
     initial := .lit 0,limit := 3,counter := g.column,accumulator := k.sum,next := k.tmp,output := 4,typed := false,
     row := some g.row}
   ⟨inner,g.row,g.dest,k.word,C.Views.Region.layout k.p k.outputBig⟩

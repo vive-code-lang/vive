@@ -602,3 +602,36 @@ run_cmd
       let chosen := Vive.Compiler.Rendered.Views.Arithmetic.emit true (some fast) (.ok prod)
       let _ ← IO.ofExcept (Vive.Compiler.Rendered.Views.Region.read r p lower.graph name chosen (Vive.Compiler.Optimization.choices lower))
 
+open Vive.Compiler in
+run_cmd do
+  -- Both the literal-first scale and the shifted little-endian
+  -- stream feed a reduction with a captured floating parameter.
+  let sample := "places: word
+arithmetic wrapping
+private ambient dot f64.region_expr x0 + x1*x2 - x3
+private fn shifted src:bytes start stop, bias:f64 -> out
+  let acc x y next:f64
+  fp.from_bits acc 0
+  for i in start..stop
+    a = src.u64be[8 * i]?
+    b = src.u64le[(i - start) * 8]?
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke dot acc x y bias next ?
+    acc = next
+    drop next
+  fp.bits out acc
+fn exercise src:bytes start stop raw -> out
+  let bias:f64
+  fp.from_bits bias raw
+  invoke shifted src start stop bias out ?
+"
+  let input ← IO.ofExcept (fromSource sample)
+  let name := "exercise"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let r : Rendered.Request := {symbol := "vive_entry"}
+  let prod := (← IO.ofExcept (Rendered.Authority.inspect r input p name)).product
+  let lower := (← IO.ofExcept (r.prepare p name)).lowering
+  let active ← IO.ofExcept (Rendered.Views.Arithmetic.emit true (some false) (.ok prod))
+  discard <| IO.ofExcept (Native.ViewC.Region.inspect p "shifted" (lower.toModule.symbol "shifted") active.unit)
+  discard <| IO.ofExcept (Rendered.Views.Region.read r p lower.graph name (.ok active) (Optimization.choices lower))

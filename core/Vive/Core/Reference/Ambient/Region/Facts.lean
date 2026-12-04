@@ -25,6 +25,7 @@ inductive Atom where
   | advance
   | row
   | rowNext
+  | shifted (t : IEEE.Ambient.Reduction.Translation)
   | base (g : Grid)
   | pos (g : Grid)
   | offset (s : Lane)
@@ -50,6 +51,7 @@ def Atom.eval (ctx : Point d) : Atom → Option Value
   | .advance => some (.word (ctx.i+1))
   | .row => some (.word ctx.x.row)
   | .rowNext => some (.word (ctx.x.row+1))
+  | .shifted t => some (.word (t.eval ctx.x.words ctx.i))
   | .base g => some (.word (g.start ctx.x))
   | .pos g => some (.word (g.start ctx.x+ctx.i))
   | .offset s => some (.word (s.address ctx.x ctx.i * s.layout.bytes.toUInt64))
@@ -92,7 +94,8 @@ def Plan.invariant (d : Plan) (counter := Atom.index) : Facts :=
 
 def Plan.observation (d : Plan) : Facts := d.ports.put (d.output,Atom.published)
 
-def Plan.pending (d : Plan) : Facts := d.lanes.map fun s => (s.value,.sample s)
+def Plan.pending (d : Plan) : Facts :=
+  d.lanes.map (fun s => (s.value,.sample s)) ++ d.captured.map (fun i => (i,.scalar i))
 
 def Plan.kept (d : Plan) : Facts := (d.counter,Atom.index) :: d.pending ++ d.context
 

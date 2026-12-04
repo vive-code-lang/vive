@@ -42,6 +42,7 @@ structure Load where
 
 structure Sample extends Load where
   value : Nat
+  shift : Option IEEE.Ambient.Reduction.Translation
   deriving Repr, DecidableEq
 
 structure Data where
@@ -53,6 +54,7 @@ structure Data where
   initial : Integer
   limit : Nat
   samples : List Sample
+  captured : List Nat
   expr : Expression
   accumulator : Nat
   nextValue : Nat
@@ -77,8 +79,14 @@ def Load.read (x : Load) (p : Precision) (platform : ByteIO.Host) (args : Args) 
   let pos ← Packed.position (args.views x.stream) args.heap offset.toUInt64 0 (layout p x.big)
   return copy.load (ByteIO.sample (bytes p) (fun k => args.heap[pos.region]![pos.offset+k]!))
 
+def Data.loaded (d : Data) (platform : ByteIO.Host) (args : Args) (i : UInt64) :=
+  d.samples.mapM (fun s => s.toLoad.read d.p platform args (IEEE.Ambient.Reduction.track s.shift args.values i))
+
+def Data.constants (d : Data) (values : Nat → UInt64) :=
+  d.captured.map fun i => Ambient.wordBits (Ambient.bits d.p (values i))
+
 def Data.elements (d : Data) (platform : ByteIO.Host) (args : Args) (i : UInt64) :=
-  d.samples.mapM (fun s => s.toLoad.read d.p platform args i)
+  (d.loaded platform args i).map (· ++ d.constants args.values)
 
 inductive Loop (d : Data) (platform : ByteIO.Host) (args : Args) (host : Host σ) :
     UInt64 → Raw d.p → σ → Raw d.p → σ → Prop where
@@ -93,7 +101,7 @@ def Data.Runs (d : Data) (platform : ByteIO.Host) (args : Args) (host : Host σ)
 def Data.publishes (d : Data) (platform : ByteIO.Host) (args : Args) (host : Host σ) (st : σ) (result : UInt64) (last : σ) :=
   ∃ v, d.Runs platform args host st v last ∧ result = Ambient.wordBits v
 
-def Sample.guardFor (r : Sample) (p : Precision) : Stream := ⟨r.offset,r.stream,Window.linear (bytes p).toUInt64⟩
+def Sample.guardFor (r : Sample) (p : Precision) : Stream := ⟨r.offset,r.stream,Window.linear (bytes p).toUInt64,r.shift⟩
 
 def Kernel.Agrees (k : Kernel) :=
   k.shape.start = k.data.initial ∧ k.shape.stop = k.data.limit ∧ k.shape.streams = k.data.samples.map (·.guardFor k.data.p)

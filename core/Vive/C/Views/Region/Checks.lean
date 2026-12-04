@@ -36,18 +36,44 @@ private def extent (place : Nat) := reject do
   guard (bytes < 2^31)
   return (n,bytes.toUInt64)
 
+def multiplier (rank : Nat) : Read UInt64 := do
+  punct "="
+  let n ← (reg rank *> punct "*" *> word) <|> (word <* punct "*" <* reg rank)
+  punct ";"
+  return n
+
+private def shifting (params : Params) (locals : List Nat) (rank : Nat) : Read IEEE.Ambient.Reduction.Translation := do
+  let slot ← index
+  guard (slot ∈ locals && slot != rank)
+  punct "="
+  let before := do
+    let arg ← index
+    punct "+"
+    reg rank
+    pure (arg,false)
+  let (arg,minus) ← before <|> do
+    reg rank
+    punct "-"
+    pure (← index,true)
+  inside params .word arg
+  punct ";"
+  return ⟨arg,slot,minus⟩
+
+def location (params : Params) (locals : List Nat) (rank : Nat) :=
+  (some <$> shifting params locals rank) <|> pure none
+
 private def stream (params : Params) (locals : List Nat) (rank : Nat) : Read Stream := do
-  let prior ← quotient rank
-  let maximum ← reject (reg rank *> punct ">" *> word)
+  let shift ← location params locals rank
+  let idx := shift.elim rank (·.dest)
+  let prior ← quotient idx
+  let maximum ← reject (reg idx *> punct ">" *> word)
   let off ← index
   guard (off ∈ locals ∧ off ≠ rank)
-  expect s!"= v{rank} *"
-  let stride ← word
-  punct ";"
+  let stride ← multiplier idx
   let div ← quotient off
   let (len,width) ← extent off
   inside params .length len
-  return ⟨off,len,prior,maximum,stride,div,width⟩
+  return ⟨off,len,⟨prior,maximum,stride,div,width⟩,shift⟩
 
 def initRank (params : Params) : Read (Nat × Integer) := do
   let rank ← index

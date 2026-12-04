@@ -43,12 +43,12 @@ private theorem seed (ok : d.seedFits ctx.x) (sources : Holds ctx s d.seed.req) 
 private theorem positioned (s : Lane) (x : Vive.Core.Reference.Ambient.Region.Input) (i : UInt64) :
     (s.address x i).toNat = s.point x i.toNat := by
   simp only [Lane.point,Lane.address]
-  cases s.grid <;> simp
+  cases s.path <;> simp
 
 private theorem location (s : Lane) (ctx : Point d) :
     s.location.eval ctx = some (.word (s.address ctx.x ctx.i)) := by
   unfold Lane.location Lane.address
-  cases s.grid <;> rfl
+  cases s.path <;> rfl
 
 theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.needs d)) :
     runOp policy s ctx.x.mem (r.op d) =
@@ -90,6 +90,13 @@ theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.need
     simp only [Atom.eval] at base col
     simp only [Rule.op,Rule.write,runOp,word base,word col,Atom.eval,bind,Except.bind,pure,Except.pure]
     rfl
+  | translate t =>
+    have root := sources (t.origin,.word t.origin) (.head _)
+    have ix := sources (d.counter,.index) (.tail _ (.head _))
+    simp only [Atom.eval] at root ix
+    cases h : t.minus <;>
+      simp [Rule.op,Rule.write,runOp,word root,word ix,Atom.eval,IEEE.Ambient.Reduction.Translation.eval,h,
+        IR.Bin.eval,bind,Except.bind,pure,Except.pure]
   | offset stream =>
     have hit := one sources
     rw [location] at hit
