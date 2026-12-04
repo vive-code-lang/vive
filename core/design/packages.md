@@ -319,6 +319,40 @@ constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
 #undef LABEL
 ```
 
+### Derive a lookup from several code families
+
+To combine earlier code families in the same file, write `static codes` and
+specify the columns you want to keep. This example sorts names across two
+groups while retaining the original group and wire values.
+
+```text
+codes Kinds
+  Warm=4 Cool=9
+end
+codes HueWarm
+  Red=12
+end
+codes HueCool
+  Blue=64 Green
+end
+static codes Hue c VIVE_CODES_HUE lookup hue
+  columns group:u8<Kinds> wire:u16
+  order by name
+  static for kind in Kinds
+    static for member in Hue{kind}
+      member kind Hue{kind}::{member}
+end
+```
+
+Here `hue("Blue")?` returns 0. `Hue_group[0]` is 9 and `Hue_wire[0]` is 64.
+Without `order by name`, the first row is `Red`. Duplicates are errors in
+either order. The result is an ordinary code family available to later
+projections and importers.
+
+Adding a name can shift the indexes of all names that sort after it.
+Use the original group and wire value when an external identifier must
+stay stable.
+
 ## Build two clients of one library
 
 The [application manifest](../tests/integration/packages/application/vive.toml) exports both the guarded and direct clients of `wire`. Build the archive and header together.
