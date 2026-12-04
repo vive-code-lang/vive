@@ -24,14 +24,10 @@ theorem Describes.enter {dec : Reading α β} (h : Describes dec z ctx spec resu
 def follow (r : Policy γ α) (next : Rule (γ × α) β) : Policy γ β :=
   fun g out ds => ∃ a xs ys, r g (a,out.2) xs ∧ next (g,a) out.1 ys ∧ ds = xs ++ ys
 
-theorem Describes.follow {action : Solve α} {next : α → Solve β} (scope_ : Captures q.store.size ctx)
-    (one : Describes left q ctx first (action q) phase)
-    (two : ∀ x z xs hs, Issued left q ctx first x z xs hs phase →
-      Defines right z (extended ctx left x) after (next x z) phase) :
-    Describes right q ctx (Conversions.follow first after) ((action >>= next) q) phase := by
-  have r := one.bind scope_ (fun x z ps hs h => lift (two x z ps hs h))
-  apply r.congr
-  intro σ ⟨b,h⟩ ds
+theorem chain_plain (first : Policy γ α) (after : Rule (γ × α) β) :
+    chain first (plain after) = follow first after := by
+  funext σ ⟨b,h⟩ ds
+  apply propext
   constructor
   · rintro ⟨x,hs,ks,ps,qs,f,⟨g,rfl⟩,hh,hd⟩
     simp only [List.append_nil] at hh
@@ -39,9 +35,29 @@ theorem Describes.follow {action : Solve α} {next : α → Solve β} (scope_ : 
   · rintro ⟨x,ps,qs,f,g,hd⟩
     exact ⟨x,h,[],ps,qs,f,⟨g,rfl⟩,(List.append_nil _).symm,hd⟩
 
+theorem Describes.follow {action : Solve α} {next : α → Solve β} (scope_ : Captures q.store.size ctx)
+    (one : Describes left q ctx first (action q) phase)
+    (two : ∀ x z xs hs, Issued left q ctx first x z xs hs phase →
+      Defines right z (extended ctx left x) after (next x z) phase) :
+    Describes right q ctx (Conversions.follow first after) ((action >>= next) q) phase := by
+  have r := one.bind scope_ (fun x z ps hs h => lift (two x z ps hs h))
+  rw [chain_plain] at r
+  exact r
+
 /-- An ordinary prefix supplies the inputs of a hinted suffix. -/
 def proceed (r : Rule γ α) (next : Policy (γ × α) β) : Policy γ β :=
   fun g out ds => ∃ a xs ys, r g a xs ∧ next (g,a) out ys ∧ ds = xs ++ ys
+
+theorem plain_chain (first : Rule γ α) (after : Policy (γ × α) β) :
+    chain (plain first) after = proceed first after := by
+  funext σ ⟨b,hs⟩ ds
+  apply propext
+  constructor
+  · rintro ⟨x,ks,hs',ps,qs,⟨g,rfl⟩,f,hh,hd⟩
+    change hs = hs' at hh
+    exact ⟨x,ps,qs,g,hh.symm ▸ f,hd⟩
+  · rintro ⟨x,ps,qs,f,g,hd⟩
+    exact ⟨x,[],hs,ps,qs,⟨f,rfl⟩,g,rfl,hd⟩
 
 theorem begin_ {action : Solve α} {next : α → Solve β} (scope_ : Captures q.store.size ctx)
     (one : Defines left q ctx first (action q) phase)
@@ -52,13 +68,7 @@ theorem begin_ {action : Solve α} {next : α → Solve β} (scope_ : Captures q
     rw [eq] at one
     obtain ⟨ps,s⟩ := one
     exact two x z ps s)
-  apply h.congr
-  intro σ ⟨b,hs⟩ ds
-  constructor
-  · rintro ⟨x,ks,hs',ps,qs,⟨g,rfl⟩,f,hh,hd⟩
-    change hs = hs' at hh
-    exact ⟨x,ps,qs,g,hh.symm ▸ f,hd⟩
-  · rintro ⟨x,ps,qs,f,g,hd⟩
-    exact ⟨x,[],hs,ps,qs,⟨f,rfl⟩,g,rfl,hd⟩
+  rw [plain_chain] at h
+  exact h
 
 end ViveProofs.Inference.Bodies.Conversions
