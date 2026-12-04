@@ -6,8 +6,11 @@ namespace Vive.Core.Syntax
 /-- Name a permit's roots against the source inputs of the call. -/
 def callLimit (p : Proc) (op : String) (args : List String) : Result (List Effects.Permit) := do
   let before := args.takeWhile fun w => !["->", "else", "?"].contains w
-  let operands ← Vive.Source.Call.sourceOperands before
-  Effects.parseLimit op (operands.getD (p.args.map (·.name)))
+  let call ← Vive.Source.Call.parseInputs before
+  Effects.parseLimit op (call.operands.getD (p.args.map (·.name)))
+
+def resultWord (callee : String) (pc : Nat) (src dst : String) :=
+  s!"result of call {callee} {src} => {dst} (instruction {pc})"
 
 /-- Pass an input through a private word, then publish the result on success.
     Source labels are bound before the copies and after all writebacks. -/
@@ -26,7 +29,7 @@ def appendCall (p : Proc) (line : Line) (callee : String) (rest : List String) :
   for (src, dst?) in ← Vive.Source.Call.resultArguments args do
     if let some dst := dst? then
       if results.any (fun result => result.1 == dst) then throw s!"duplicate scalar call result '{dst}'"
-      let word := s!"result of call {callee} {src} => {dst} (instruction {p.body.size})"
+      let word := resultWord callee p.body.size src dst
       proc := { proc with locals := proc.locals ++ [{ name := word, ty := .word, location := some line.location }] }
       proc := {proc with body := proc.body.push (plain ["set",word,src])}
       actuals := actuals.push word

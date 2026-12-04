@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.ABI.Mapped.Owners.Words.Frame
+import ViveProofs.ABI.Mapped.Owners.Words.Bundle
 import ViveProofs.ABI.Mapped.Owners.Words.Status
 
 /-! The wrapper's range checks precede the managed worker invocation.
@@ -76,7 +76,7 @@ theorem correspondence (sync : Synchronized im policy alloc xs fuel) :
       Agreement style dst caller s.arity s.width (target im xs policy mem fuel) actual := by
   let b := im.selected.body
   obtain ⟨sz,slot⟩ := frame (schema := (unit im).schema) (mem := mem) (space := Vive.C.Mapped.Owners.vacant) b.form size
-  have spec := agreement_unit b.cert empty sz slot sync
+  have spec := bundle b.cert b.form.2.1 empty sz slot sync
   change Status (unit im).schema _ _ mem (target im xs policy mem fuel) (native im alloc xs fuel) at spec
   have ran := invoke (caller := caller) (alloc := alloc) (fuel := fuel) im ((admission (xs := xs) im.public_.shape).mpr ok)
   refine ⟨_,ran,?_⟩

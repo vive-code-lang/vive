@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.358 / contract 371.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f9c4afbe2a128b23834fe0bfb3db399ec65e84e2`.
+> **Paired edition 0.1-draft.359 / contract 372.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `871cbd94e5e2b370a7d07ea5bf44e07d7194d618`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -156,7 +156,7 @@ third file gives each its own scope. To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
-[shared AAC coupling pass](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/aac/coupling/apply.vive) declares
+[shared AAC coupling pass](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/aac/coupling/apply.vive) declares
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
 
@@ -771,6 +771,8 @@ For a `mutview<T>` element, `edit.call` checks and reads a complete snapshot bef
 
 `edit.call` can edit a resident of a fixed `array<T,N>` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
 
+With `edit.call` the handler, container and index precede the handler’s remaining places. `..` fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In `edit.call replace_at holder 0 .. previous ?`, the handler edits cell zero, receives the caller’s `index` and `value`, and binds its `old` result to `previous`. A logical procedure can infer the fresh result type from a generic handler and the resident. [Editor example](../tests/integration/objects/storage.vive)
+
 Inside the callback, `slice.view dst child` opens a shared `slice<T>` over exactly that child's initialized range. Index zero is the start of the child. An empty child produces a zero-length view. The operation uses the ordinary success and refusal edges of `slice.open`. A successful open fills `dst`. A refused open leaves it vacant. The callback may pass the shared slice to an ordinary synchronous helper.
 
 The view and its derived references keep the split buffer live. A checked worker may edit, swap, reverse or split only children disjoint from that read. Access to the same child or to the whole buffer requires the read to end. At a control-flow join, an ambiguous read continues to protect the backing. Reading a child’s saved length leaves resident values untouched. A view of the hidden backing cannot be returned from the scoped callback using `slice<T>@child`. [Read the right child, then swap](examples/storage-mutable-child-view.vive) · [Write through a sibling with a live view](examples/storage-live-sibling-view.vive) · [Returned view](../bench/slice-bound-sort/rejected/escape-view.vive)
@@ -800,6 +802,8 @@ For the notation used by these operations, see [typed procedure headers](#typed-
 #### Typed procedure headers
 
 Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. A call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. [Cross-module checks](../bench/foreign/private_names.py)
+
+A package identifies a public worker by package, module and member. A private worker also carries its declaring file as a separate component. Each component contributes its exact UTF-8 spelling. This keeps a file-local helper distinct from an imported public worker even when a package identity contains the same module path. [Physical names](../../proofs/lean/ViveProofs/Effects/Package/Names.lean)
 
 ```vive
 
@@ -1281,6 +1285,8 @@ The [resident worker proof](../../proofs/lean/ViveProofs/Libraries/Resident.lean
 
 For `slice`, `slice_match` and `slice_search`, the [public inventory](../../proofs/lean/ViveProofs/Libraries/Slices.lean) links each original declaration to its selected Reference worker. Valid views have representable bounds and initialized backing in the selected interval. Structural comparison uses the declared key and its typed fields. Membership, prefix and suffix tests compare the selected keys, including overlapping intervals. Stripping returns the exact anchored remainder on a match. Ordered search on a sorted view returns the first qualifying position, including the insertion position when a key is absent.
 
+For `slice_sort` the natural worker terminates successfully for every allocation policy, given a valid typed window and representable lengths in its projected keys. It produces a sorted permutation of whole residents with ties in source order. `slice_sort_by` uses a terminating read-only comparator with the exact three-way code or a permitted refusal. On refusal the buffer remains a permutation with ties in their original order. If a large sort has both scratch grants, a comparison refusal preserves the entire original array. Short mixed runs and denied scratch requests select an in-place merge. All paths restore held capacity and account for the precise scratch owner identities. [Stable sort](../../proofs/lean/ViveProofs/Libraries/Resident/Stable/Contract.lean)
+
 For a borrowed `mutview<T>` with a declared order, `view_sort_unstable(edit rows)?` sorts in place. Each exchange reads and validates both elements before writing either value. Ranges of up to 16 elements use insertion. For a longer range, the shared routine recognizes nondecreasing input, reverses nonincreasing input, and tries a bounded insertion pass on mixed input. At index `i` it allows up to `8 + floor(i/16)` exchanges in that pass. If the next exchange exceeds the credit, the routine partitions around the median of the first, middle and last elements. It recurses on the shorter side, continues on the longer side and uses a heap once a path exhausts its initial budget of `2 * floor(log2(n))` partitions. It uses the view’s existing storage. A refused read may leave earlier successful swaps visible. [View sort](../std/view_sort.vive) · [Shared routines](../std/indexed_sort.vive) · [Typed record client](../tests/integration/object_views/access.vive)
 
 The [sort reader](../../proofs/lean/ViveProofs/Libraries/IndexedSort.lean) derives the declared key fields from the selected nominal type and checks their generated comparators. For a backed view of representable length and a certified comparator, sorting succeeds exactly when the view has at most one element or all its elements can be decoded. Both outcomes preserve a permutation of the complete decoded values and the positions of malformed elements. The result is ordered on success. For `order_rows` the key is the pair `(page, line)`, and the restricted `stamp` travels with its record. The byte-view caller first checks capacity and alignment. These guarantees apply to the expanded source and callable Reference execution. [Record client](../tests/integration/object_views/access.vive)
@@ -1396,6 +1402,8 @@ The callback of `shared_with` must also be isolated. Both ordinary exits release
 
 A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
 
+A scalar actual with a forwarded result, `x => result`, occupies one input position. `result` names the output destination. In `call.permit[read@gate] adjust x => result gate spare bad ?`, `gate` is input 1 and `bad` is input 3. A callee reading `bad` requires `read@bad` or `read@3`. The named and numbered bounds select the same input. [Binding rule](../../proofs/lean/ViveProofs/CoreSyntax/Call/Forwarding.lean)
+
 A framed `fn run [deadlock_free](...)` or Core `proc run deadlock_free in ...` promises that the checked lock, join and channel interactions cannot deadlock. Implementations inherit the promise from a method. The checker considers refusal, a failed launch and cancellation. It declines unresolved waits, potentially circular lock orders and blocked channel cycles. Ordinary calls do not pay to explore schedules. [Provider contracts and proof assumptions](../../core/std/sync.md#resource-scoped-calls) apply. The result says nothing about termination, starvation, unchecked peers or arbitrary OS waits.
 
 A worker can reach a scoped provider with the combined `threadsafe nounwind noescape` contract. Without `threadsafe` the restriction on concurrent use applies transitively. See [VC-013](#vc-013) for separate descriptor transfers.
@@ -1488,7 +1496,7 @@ controls when the finished object becomes visible to the host. For instance,
 the FFmpeg stream constructor adds a stream to its context after initializing
 the stream. An earlier failure passes the partially initialized stream to its
 disposer. [Construction library](../std/construction.vive) ·
-[Stream constructor](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/avformat/context/context.vive)
+[Stream constructor](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/avformat/context/context.vive)
 
 #### Frame states and protocol obligations
 
@@ -2112,6 +2120,8 @@ The callback target follows `c SYMBOL via TARGET` before `in`. `threadsafe nounw
 #### Native floating-point environment
 
 An export whose reachable graph performs ordinary Core floating arithmetic or numeric conversion checks the thread's floating controls before any body effect. On supported x86-64/AArch64 targets it requires nearest-even rounding, gradual subnormals and masked exceptions. An unsupported target or incompatible controls cause refusal before writes. The generated code rejects fast-math compilation and disables implicit contraction. `fp.fma` remains explicitly fused. The admitted synchronous call owns those controls. Around a trusted foreign callback it saves and restores controls on both normal returns before continuing. On x86-64, admission must refuse incompatible controls even with a pending unmasked exception, without executing a waiting instruction first. On return from a foreign call, the worker masks a pending x87 exception before restoring the saved control word. The sticky exception flag stays set. Bit-only graphs need no floating-environment admission. Floating status flags and exact arithmetic NaN payloads have no cross-backend equality guarantee. C rendering, compiler flags, platform control access and the foreign provider remain trusted boundaries. See the [ordinary numeric boundary fixture](../bench/ieee/boundary.vive).
+
+On x86-64, callback reentry can find an unmasked exception pending in the x87 register. Switching to the saved export controls and restoring the caller’s controls preserves the pending exception and sticky flags. When the controls match, the runtime keeps them in place. [Control sequence](../runtime/ieee_control.h) · [Regression](../bench/ieee/pending-x87.c)
 
 On RISC-V builds with `__riscv_flen >= 64`, the runtime reads the rounding
 mode with `frrm` and admits mode zero. It restores the mode with `fsrm` and
@@ -2801,7 +2811,7 @@ The `selectedExecution` comparison starts with the linked Core graph. It follows
 
 `serviceWrapper` checks the unique `main` in the issued C unit. `--observe` selects the service entry when compiling a program. `VIVE_OBSERVE` selects JSON reporting in that entry. With JSON enabled, a completed ordinary call returns status 0 with its structured report. Otherwise the process returns 0 on success and 1 on refusal. Invalid configuration, failed required IEEE setup and a terminal fault return 2. Given the matching public state from the worker, the parsed wrapper reports the Reference banks, words, receipts and library results. The proof follows both preprocessor profiles through slot initialization, the call, publication and cleanup. [Wrapper proof](../Vive/Compiler/Service/Wrapper/Verify.lean)
 
-`serviceWorker` interprets the worker body parsed from the issued C unit together with its actual reporting entry. With observation enabled, each completed launch has the same decoded report and process status as the Reference result. The proof assumes successful launch preflight and pthread creation, the stock turn order and LP64 helper semantics with available in-range storage. A completed worker gives the same result at every larger C label budget. A pending verdict compares the state after 100,000 Reference ticks and 100,000 C labels. [Worker invocation](../Vive/Compiler/Service/Worker/Invocation.lean)
+`serviceWorker` interprets the worker parsed from the issued C unit together with its reporting entry. With observation enabled, a completed launch has the same decoded report and process status as the Reference result. The proof uses portable preprocessing, successful launch preflight and pthread creation, and the modeled little-endian LP64 helpers with available in-range storage. `workerSchedule` reports the checked selector class. `stock` compares the stock turns at 100,000 Reference ticks and C labels, with the same completed result for larger C budgets. `any-selector` covers every native selector at the checked budget. `all-orders` proves correctness of every finite return, with eventual return or quiescence under recurrent selection. `promptTurns` bounds prompt selectors for those certificates. A public-budget exhaustion with an `all-orders` certificate proves permanent nonreturn. [Worker invocation](../Vive/Compiler/Service/Worker/Invocation.lean) · [Schedules](../Vive/Compiler/Service/Worker/Orders.lean)
 
 Callable permission is checked on the linked workers. A Reference host then runs its original linked graph with the original engine, policy and fuel. Any reached protocol primitive uses the declared grants and protocol world. Service entry and `--observe` have their own fresh-grant checks. `Pipeline.public` compares denials and completions from independently interpreted source behavior with the prepared graph, given matched preflights and typed inputs. [Preflight](../Vive/Core/Reference/Callable.lean) · [Public comparison](../../proofs/lean/ViveProofs/Optimization/Pipeline.lean)
 
@@ -3168,10 +3178,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/f9c4afbe2a128b23834fe0bfb3db399ec65e84e2/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/871cbd94e5e2b370a7d07ea5bf44e07d7194d618/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show f9c4afbe2a128b23834fe0bfb3db399ec65e84e2:core/Vive/Core/Check.lean
+git show 871cbd94e5e2b370a7d07ea5bf44e07d7194d618:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

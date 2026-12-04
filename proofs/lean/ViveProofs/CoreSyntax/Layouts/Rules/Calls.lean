@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Layouts.Rules.Arguments
 import ViveProofs.CoreSyntax.Layouts.Binding
+import ViveProofs.CoreSyntax.Call.Actuals
 
 /-! Cross-procedure equalities in physical type inference. The target
     is selected in the caller's scope. Each edge pairs an actual formal
@@ -16,7 +17,7 @@ def complement (names : List String) (first : Vive.Source.Call) : Vive.Source.Ca
 def Request (names : List String) (target : String) (binding : Vive.Source.Call) : List String → Prop
   | "fork" :: left :: right :: "with" :: xs => ∃ first, Call.Binding ("with"::xs) first ∧
     ((target = left ∧ binding = first) ∨ (target = right ∧ binding = complement names first))
-  | op :: name :: xs => DirectCall op ∧ target = name ∧ Call.Binding xs binding
+  | op :: name :: xs => DirectCall op ∧ target = name ∧ Call.Forwarding.Binding xs binding
   | _ => False
 
 theorem request_iff : (t,b) ∈ (c : Caller).calls args ↔ Request c.formals t b args := by
@@ -25,16 +26,18 @@ theorem request_iff : (t,b) ∈ (c : Caller).calls args ↔ Request c.formals t 
   · simp [Request,←Call.parse_iff,complement,eq_comm]
   · rename_i op name xs absent
     rw [Request.eq_2 _ _ _ _ _ _ absent,←directCall_iff]
-    split <;> rename_i cond <;> simp [cond,←Call.parse_iff,eq_comm]
+    cases read : Vive.Source.Call.parseInputs xs <;> by_cases cond : Vive.Source.Call.direct op <;>
+      simp [cond,←Call.Forwarding.binding_iff,read,eq_comm]
   · rw [Request.eq_3] <;> simp_all
 
-theorem direct (h : DirectCall op) (c : Caller) : c.calls (op :: t :: xs) = [(t,Vive.Source.Call.parse xs)] := by
+theorem direct (h : DirectCall op) (c : Caller) (binding : Call.Forwarding.Binding xs b) :
+    c.calls (op :: t :: xs) = [(t,b)] := by
   have no : op ≠ "fork" := by
     rintro rfl
     rcases h with a | ⟨_,eq⟩
     · simp at a
     · cases eq
-  rw [Caller.calls.eq_2 _ _ _ _ (by simp [no]),if_pos (directCall_iff.mpr h)]
+  rw [Caller.calls.eq_2 _ _ _ _ (by simp [no]),if_pos (directCall_iff.mpr h),Call.Forwarding.binding_iff.mpr binding]
 
 def Actual (names : List String) (b : Vive.Source.Call) (arity i : Nat) (x : String) :=
   (∃ xs, b.operands = some xs ∧ xs[i]? = some x) ∨ (b.operands = none ∧ i < arity ∧ names[i]? = some x)

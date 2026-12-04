@@ -37,7 +37,7 @@ structure Profile where
 abbrev Defines := Preprocessor.Defines
 abbrev Source := Preprocessor.Source
 
-private def Profile.predefined (p : Profile) : Defines :=
+def Profile.predefined (p : Profile) : Defines :=
   let flags := [("__clang__", p.clang), ("__GNUC__", p.gnu), ("__has_builtin", p.builtinQuery),
     ("__NO_MATH_ERRNO__", p.noErrno), ("__FAST_MATH__", p.fastMath)]
   let present := p.target.defines ++ (flags.filter Prod.snd).map (fun (name, _) => (name, "1"))

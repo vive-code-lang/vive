@@ -23,7 +23,7 @@ private theorem stages (out : Compiler.Rendered.ObjectExports.returns q.decl ctx
   have h := (typed d.1 a hit).1
   rw [live,CallInventory.value_eq_join] at h
   obtain ⟨v,val⟩ := Option.isSome_iff_exists.mp h
-  obtain ⟨_,pos,kind⟩ := match_.has (Option.join_eq_some.mp val)
+  obtain ⟨_,pos,kind⟩ := match_.has (Scope.named out.2) (Option.join_eq_some.mp val)
   rw [out.2] at kind
   cases kind
   exact ⟨_,Option.join_eq_some.mpr pos⟩

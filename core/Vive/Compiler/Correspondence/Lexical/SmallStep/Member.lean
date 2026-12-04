@@ -15,13 +15,13 @@ def Responsive (g : Checked) (oracle : Provider.Oracle σ) :=
   ∀ {n f}, HostFrame.offered g n = some f → ∀ args, args.length = f.formals.length →
     ∀ w, ∃ v z, f.response oracle args w v z
 
-private def permission (b : Borrowed.Family enabled) : Offers Activation :=
+private def permission (b : Borrowed.Family enabled arbiter) : Offers Activation :=
   fun site => (b.imports site.local_).Allows site.roots
 
-private def answersOf (b : Borrowed.Family enabled) (oracle : Provider.Oracle σ) : Responses Activation (World σ) :=
+private def answersOf (b : Borrowed.Family enabled arbiter) (oracle : Provider.Oracle σ) : Responses Activation (World σ) :=
   replies (b.model oracle) (b.model oracle).produces
 
-variable {enabled : Bool} {b : Borrowed.Family enabled} {oracle : Provider.Oracle σ} {policy : RunPolicy}
+variable {arbiter : Option String} {enabled : Bool} {b : Borrowed.Family enabled arbiter} {oracle : Provider.Oracle σ} {policy : RunPolicy}
 
 private theorem member (ok : b.Closed) (m : Borrowed.Member b key plan) (host : b.admits oracle)
     (grant : b.program.agrees policy b.denials) (domain : m.profile.accepts xs)
@@ -39,7 +39,7 @@ private theorem member (ok : b.Closed) (m : Borrowed.Member b key plan) (host : 
   have ready := m.valid.initial (graph := b.graph) (policy := policy) (m := mem) (host := x) (Borrowed.Formals.given args) domain
   exact m.valid.sound.safe agreement e ready
 
-private theorem available (ok : b.Closed) (native : enabled → Responsive b.graph oracle)
+private theorem available (ok : b.Closed) (native : enabled → Responsive b.graph oracle) (choose : Launch.Responsive oracle arbiter)
     (allows : permission b site req args) : ∃ child z, dispatch (b.model oracle) site req args x child z := by
   cases allows
   case call _ picked provided =>
@@ -48,7 +48,9 @@ private theorem available (ok : b.Closed) (native : enabled → Responsive b.gra
   case access name kind d yes given =>
     let pair := (Borrowed.Channel.host enabled oracle).perform kind d x args
     exact ⟨_,pair.2,pair.1,⟨yes,d,given,rfl⟩,rfl⟩
-  case launch => exact ⟨_,_,_,⟨rfl,rfl⟩,rfl⟩
+  case launch g n =>
+    obtain ⟨v,t,h⟩ := choose.answer x (b.program.grant g n)
+    exact ⟨.done v,t,v,h,rfl⟩
   case foreign picked size =>
     cases enabled
     · cases picked
@@ -74,15 +76,21 @@ private theorem child (ok : b.Closed) (host : b.admits oracle) (grant : b.progra
     obtain ⟨_,_,rfl⟩ := open_
     exact .done
 
-theorem member_ready (ok : b.Closed) (m : Borrowed.Member b key plan) (host : b.admits oracle)
+theorem controlled_member (choose : Launch.Responsive oracle arbiter) (ok : b.Closed) (m : Borrowed.Member b key plan) (host : b.admits oracle)
     (active : enabled → Responsive b.graph oracle) (grant : b.program.agrees policy b.denials)
     (fits : m.profile.accepts xs) (args : Borrowed.aligned m.proc xs) :
     Ready (b.model oracle) key xs world := by
   let svc : Handles (dispatch (b.model oracle)) (permission b) (answersOf b oracle) :=
-    ⟨available ok active,child ok host grant,answers⟩
+    ⟨available ok active choose,child ok host grant,answers⟩
   obtain ⟨⟨vals,roots⟩,ok_⟩ := Option.isSome_iff_exists.mp (m.valid.carriers.aligned.mpr args)
   intro _ _ h
   exact (member ok m host grant fits ok_).progress svc h
+
+theorem member_ready {b : Borrowed.Family enabled} (ok : b.Closed) (m : Borrowed.Member b key plan) (host : b.admits oracle)
+    (active : enabled → Responsive b.graph oracle) (grant : b.program.agrees policy b.denials)
+    (fits : m.profile.accepts xs) (args : Borrowed.aligned m.proc xs) :
+    Ready (b.model oracle) key xs world :=
+  controlled_member .direct_ ok m host active grant fits args
 
 end SmallStep
 

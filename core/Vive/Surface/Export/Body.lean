@@ -313,14 +313,18 @@ def emit (ctx : Context) (d : Declaration) : Except String (Array Line) := do
 
 end Inlining
 
-def rebuild (d : Declaration) (symbols : Names) (decls : Std.HashMap String Declaration)
-    (selected : Std.HashSet String) (isPrivate : Bool)
-    (entryChecks : Std.HashMap String Std.Range := {}) : Except String Declaration := do
+/-- Give a materialized body its exported name and visibility. -/
+def definition (d : Declaration) (symbols : Names) (isPrivate : Bool) (body : Array Line) : Declaration :=
   let p := d.procedure.get!
   let name := symbols.getD p.name p.name
   let head := d.words.drop 2
   let header := {d.header with content := (if isPrivate then ["private"] else []) ++ ["proc",name] ++ head}
+  {d with header,body,procedure := some {p with name}}
+
+def rebuild (d : Declaration) (symbols : Names) (decls : Std.HashMap String Declaration)
+    (selected : Std.HashSet String) (isPrivate : Bool)
+    (entryChecks : Std.HashMap String Std.Range := {}) : Except String Declaration := do
   let body ← Inlining.emit ⟨decls,selected,symbols,entryChecks⟩ d
-  return {d with header,body,procedure := some {p with name}}
+  return definition d symbols isPrivate body
 
 end Vive.Surface.Export

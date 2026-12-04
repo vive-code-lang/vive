@@ -19,6 +19,7 @@ inductive Base where
   | elements (allocation : Nat)
   | owned (allocation : Nat)
   | literal (bytes : Array UInt8)
+  | table (worker : String) (site : Nat) (bytes : Array UInt8)
   deriving DecidableEq, Repr
 
 structure Address where

@@ -17,21 +17,21 @@ def resumed (f : Frame) (site : Parallel.Site) (l r : Bool) (ls rs : Slots) :=
   {f with slots := restoreArgs (restoreArgs (parked f site).slots site.left.slots ls) site.right.slots rs,
           pc := site.continuation l r}
 
-private def between (f : Frame) (site : Parallel.Site) (left : Bool) (out : Slots) :=
+def between (f : Frame) (site : Parallel.Site) (left : Bool) (out : Slots) :=
   restored f site.left (if left then site.rightYes else site.rightNo) out
 
-private def yes (site : Parallel.Site) (left : Bool) := if left then site.both else site.rightOnly
-private def no (site : Parallel.Site) (left : Bool) := if left then site.leftOnly else site.neither
+def rightSuccess (site : Parallel.Site) (left : Bool) := if left then site.both else site.rightOnly
+def rightFailure (site : Parallel.Site) (left : Bool) := if left then site.leftOnly else site.neither
 
-private theorem merged (f : Frame) (site : Parallel.Site) (left right : Bool) (xs ys : Slots) :
-    restored (between f site left xs) site.right (if right then yes site left else no site left) ys =
+theorem merged (f : Frame) (site : Parallel.Site) (left right : Bool) (xs ys : Slots) :
+    restored (between f site left xs) site.right (if right then rightSuccess site left else rightFailure site left) ys =
       resumed f site left right xs ys := by
   simp only [restored,between,resumed,parked,ParallelReturn.joined_slots]
   cases left <;> cases right <;> rfl
 
-private theorem secondSite {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site) (l : Bool) (ls : Slots) :
+theorem secondSite {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site) (l : Bool) (ls : Slots) :
     ∃ types, (between f site l ls).proc.code[(between f site l ls).pc]? =
-      some (.step (.call site.right.name types site.right.slots []) (yes site l) (no site l)) := by
+      some (.step (.call site.right.name types site.right.slots []) (rightSuccess site l) (rightFailure site l)) := by
   obtain ⟨types,_,_⟩ := (ParallelReturn.site_calls _ _ _ gate).2.2.2
   exact ⟨types,by cases l <;> assumption⟩
 

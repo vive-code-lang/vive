@@ -41,15 +41,21 @@ structure Prepared (ms : List Module) (path : String) (original revised : Signat
   markers : Protocol.SameMarkers original revised
   individuals : Individuals original revised
 
+/-- A body is retained verbatim or rewritten using the schemas and
+    member names selected when expanding this procedure's header. -/
+def BodyMap (ms : List Module) (path : String) (d : Declaration) (out : Array Vive.Source.Line) :=
+  d.body = out ∨ ∃ fs p q ns, Collection ms fs ∧ d.procedure = some p ∧ Expansion fs path p q ns ∧
+    d.body.mapM (Vive.Frontend.Layouts.bindingLines fs ns) = .ok out
+
 def Retained (ms : List Module) (path : String) (d e : Declaration) :=
-  SameDecl d e ∧ ∀ q, e.procedure = some q → ∃ p, d.procedure = some p ∧
+  SameDecl d e ∧ BodyMap ms path d e.body ∧ ∀ q, e.procedure = some q → ∃ p, d.procedure = some p ∧
     (Fields p.frame → Prepared ms path p.frame q.frame)
 
 def Kept (ms : List Module) (a b : Module) :=
   b.file = a.file ∧ Matches (Retained ms (a.file.getD "")) a.declarations.toList b.declarations.toList
 
 theorem Retained.refl : Retained ms path d d :=
-  ⟨.refl d,fun _ p => ⟨_,p,fun h => ⟨fun _ => plain_safe h,Protocol.lexical h,.refl _,.refl h⟩⟩⟩
+  ⟨.refl d,.inl rfl,fun _ p => ⟨_,p,fun h => ⟨fun _ => plain_safe h,Protocol.lexical h,.refl _,.refl h⟩⟩⟩
 
 theorem Kept.refl : Kept ms m m := ⟨rfl,Matches.refl (fun _ => Retained.refl) _⟩
 
@@ -58,16 +64,22 @@ private theorem read {x : Except String α} : x.mapError err = .ok y ↔ x = .ok
 theorem produces (schemas : Collection ms fs) (expanded : expandDeclaration fs path d = .ok e) :
     Retained ms path d e := by
   refine ⟨Layouts.declaration expanded,?_⟩
-  intro q parsed
   unfold expandDeclaration at expanded
   cases first : d.procedure <;> simp only [first] at expanded
-  case none => cases expanded; rw [first] at parsed; cases parsed
+  case none =>
+    cases expanded
+    refine ⟨.inl rfl,?_⟩
+    intro q parsed
+    rw [first] at parsed
+    cases parsed
   case some p =>
     obtain ⟨⟨p',ns⟩,shape,post⟩ := bind_iff.mp expanded
-    obtain ⟨_,_,final⟩ := bind_iff.mp post
+    obtain ⟨_,body,final⟩ := bind_iff.mp post
     cases final
-    cases Option.some.inj parsed
     have e := (groups_iff schemas).mp (read.mp shape)
+    refine ⟨.inr ⟨fs,p,p',ns,schemas,first,e,body⟩,?_⟩
+    intro q parsed
+    cases Option.some.inj parsed
     refine ⟨p,rfl,fun valid => ?_⟩
     obtain ⟨fields_,markers⟩ := Protocol.expansion schemas valid e
     exact ⟨e.safe schemas valid,fields_,markers,e.individuals schemas valid⟩

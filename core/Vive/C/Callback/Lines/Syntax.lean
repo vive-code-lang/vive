@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Callback.Signature
+import Vive.C.Callback.Source
 
 /-! Read a supplied C line-processing provider. The grammar binds parameters and loop variables by their actual names. It records both delimiter tests, both initial indices, the end test and the successor offset independently. The assertion on a failed invocation tests the word’s initial sentinel. -/
 namespace Vive.C.Callback.Lines
@@ -18,7 +18,7 @@ structure Loop where
 def canonical (sentinel : UInt64) : Loop := ⟨0,0,0,10,1,10,sentinel,1⟩
 
 namespace Parser
-open Callback.Parser (Read expect name)
+open Callback.Parser (Read expect name number)
 
 structure Params where
   cb : String
@@ -43,11 +43,6 @@ private def params : Read Params := do
   let out ← name
   expect ") {"
   return ⟨cb,context,data,len,out⟩
-
-private def number : Read UInt64
-  | .name "UINT64_MAX" :: ts => some (UInt64.ofNat (2^64-1),ts)
-  | .number n :: ts => if n < 2^63 then some (UInt64.ofNat n,ts) else none
-  | _ => none
 
 private def declare (before : String) : Read (String × UInt64) := do
   expect before
@@ -118,17 +113,8 @@ def body (symbol : String) : Read Loop := do
 
 end Parser
 
-/-- The supplied text is the active definition, or a C file with a
-    top-level non-static definition beginning and ending on its own
-    lines. Linking, preprocessing and LF=10 are ABI assumptions. -/
-def definition (text symbol : String) : Option String := do
-  let lines := (text.splitOn "\n").dropWhile (!·.startsWith ("bool " ++ symbol ++ "("))
-  let fn := lines.takeWhile (· != "}")
-  guard (fn.length < lines.length)
-  return String.intercalate "\n" (fn ++ ["}"])
-
 def parse (text symbol : String) : Option Loop := do
-  let fn ← definition text symbol
+  let fn ← hostDefinition text symbol
   let tokens ← Scalar.Lexer.tokenize (fn.replace "'\\n'" " 10 ")
   Callback.Parser.complete (Parser.body symbol) tokens
 

@@ -17,7 +17,7 @@ def responder (p : Program channel) (next : Driver channel.carrier) (d : Definit
   fun req args mem => do
     match req with
     | .foreign f => Executable.send (ch := channel) f args mem
-    | .launch g n => return (Task.answer (p.grant g n),mem)
+    | .launch g n => Executable.propose (ch := channel) (p.grant g n) mem
     | .access name kind =>
       if !d.decl.params.access name kind then none else return channel.perform kind (← env name) mem args
     | .procedure n ls =>
@@ -31,7 +31,7 @@ private theorem responds {p : Program channel} : answers (p.responder next d env
   rcases e with ⟨req,args,val⟩
   cases req with
   | foreign f => exact Executable.received (ch := channel) _ _ _ _ _
-  | launch g n => simp [answers,responder,reply,eq_comm]
+  | launch g n => exact Executable.admitted (ch := channel) _ _ _ _
   | access name kind =>
     cases ok : d.decl.params.access name kind <;> cases h : env name <;> simp [answers,responder,reply,ok,h]
   | procedure name ls =>

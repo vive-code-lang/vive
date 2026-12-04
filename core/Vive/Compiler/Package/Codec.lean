@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Data.Json.FromToJson
+import Vive.Compiler.Package.Codec.Type
 import Vive.Core.IR.Operation
 import Vive.Source.Syntax
 
@@ -34,10 +34,7 @@ deriving instance ToJson, FromJson for Interface.Settlement.Outcome
 deriving instance ToJson, FromJson for ProtocolLibrary.Ty
 deriving instance ToJson, FromJson for ProtocolLibrary.Op
 
-deriving instance ToJson, FromJson for HostView.Element
-deriving instance ToJson, FromJson for HostView.Kind
 deriving instance ToJson, FromJson for HostView.Operation
-deriving instance ToJson, FromJson for IEEE.Precision
 deriving instance ToJson, FromJson for IEEE.Binary
 deriving instance ToJson, FromJson for BitEnd
 deriving instance ToJson, FromJson for Std.Library
@@ -45,7 +42,6 @@ deriving instance ToJson, FromJson for Std.ProtocolOp
 
 deriving instance ToJson, FromJson for Core.IR.Arg
 deriving instance ToJson, FromJson for Core.IR.Cmp
-deriving instance ToJson, FromJson for Core.IR.WordWidth
 deriving instance ToJson, FromJson for Core.IR.LaneOp
 deriving instance ToJson, FromJson for Core.IR.LaneWidth
 deriving instance ToJson, FromJson for Core.IR.Bin
@@ -81,11 +77,8 @@ instance : FromJson Core.Assembly.Feature where
 
 deriving instance ToJson, FromJson for Core.Assembly.Variant
 
-deriving instance ToJson, FromJson for Core.IntRep
-deriving instance ToJson, FromJson for Core.IntDomain
 deriving instance ToJson, FromJson for Core.IntFn
 deriving instance ToJson, FromJson for Core.IntOp
-deriving instance ToJson, FromJson for Core.Ty
 deriving instance ToJson, FromJson for Core.Field
 deriving instance ToJson, FromJson for Core.HostOwnedBinding
 deriving instance ToJson, FromJson for Core.ValueUse

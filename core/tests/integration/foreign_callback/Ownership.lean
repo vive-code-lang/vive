@@ -9,6 +9,7 @@ import Vive.Core.Reference.Library.VisitLines
 import Vive.Editor.Project
 import Vive.Compiler.Load
 import Vive.Compiler.Rendered.Callbacks.Lines
+import Vive.Compiler.Rendered.Callbacks.Borrowed
 
 open Vive Core Reference Provider
 
@@ -227,8 +228,6 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) (second : UInt
     return (answer,mem,turns+calls.length)
   let tails : List Slots ← match driver.foreignSymbol with
     | some "vv_update" => pure [#[some (.word 2)], #[some (.word second)]]
-    | some "call_weigh" =>
-      pure [#[some (.reference (.record [.word 7,.word 65534])),some (.slice #[.word 3,.word 1] 0 2),none]]
     | _ => throw "unexpected callback driver"
   let mut current := inputs
   let mut mem := m
@@ -252,14 +251,11 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) (second : UInt
 private def callbacks : IO Unit := do
   let data := "a\nbb\nccc\n\nz\n".toUTF8
   let m : Memory := {regions := #[data]}
-  for (file,name) in [("lines","score"),("lines","cancel"),("typed","weighted")] do
-    let path ← IO.FS.realPath ("tests/integration/foreign_callback/" ++ file ++ ".vive")
+  let host ← IO.FS.readFile "tests/integration/foreign_callback/client.c"
+  for (file,name) in [("foreign_callback/lines","score"),("foreign_callback/lines","cancel"),
+                       ("foreign_callback/typed","weighted"),("objects/generic","visit_one")] do
+    let path ← IO.FS.realPath ("tests/integration/" ++ file ++ ".vive")
     let prog ← Compiler.load path
-    if file == "lines" then
-      let host ← IO.FS.readFile "tests/integration/foreign_callback/client.c"
-      let kind : Compiler.Rendered.Callbacks.Lines.Kind := if name == "score" then .score else .cancel
-      let request : Compiler.Rendered.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
-      discard (IO.ofExcept (Compiler.Rendered.Callbacks.Lines.certify kind host request prog name))
     let (p,_) ← IO.ofExcept (prog.prepareRoots name)
     let root ← IO.ofExcept (Machine.findProc p name)
     let some leaf := p.procs.find? (·.decl.callback.isSome) | throw <| IO.userError "missing driver"
@@ -269,19 +265,36 @@ private def callbacks : IO Unit := do
     let escaping := {leaf with decl := {leaf.decl with foreignMode := .localCall}}
     if (Provider.certify source p escaping).isOk then throw <| IO.userError "accepted escaping callback"
     checkFrame p root
+    let request : Compiler.Rendered.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
+    if name == "weighted" then
+      let cert ← IO.ofExcept (Compiler.Rendered.Callbacks.Borrowed.certify .weigh request prog name)
+      let some s := Compiler.Rendered.Callbacks.Borrowed.host cert host | throw <| IO.userError "incompatible call_weigh implementation"
+      let d := cert.client.plan.binding
+      let calls := Library.BorrowedCallback.once (k := .weigh) s.sample.packet
+      let driver := d.driver calls {} d.handler.bound
+      let args := Library.BorrowedCallback.slots (.word 21)
+      let ret ← IO.ofExcept (driver.run cert.product.program {} 80 (Machine.frame cert.proc args) [] m [])
+      let (.returned true slots,_,[turn]) := ret.val | throw <| IO.userError "unexpected weighted invocation"
+      unless turn.reply == some 42 && (readArg slots (.reg 1)).toOption == some 42 do throw <| IO.userError "incorrect weight"
+      IO.println "weighted callback certified and replayed."
+      continue
+    if name == "visit_one" then
+      discard (IO.ofExcept (Compiler.Rendered.Callbacks.Borrowed.certify .read request prog name))
+      IO.println "visit_one and its selected handler certified."
+      continue
+    let kind : Compiler.Rendered.Callbacks.Lines.Kind := if name == "score" then .score else .cancel
+    discard (IO.ofExcept (Compiler.Rendered.Callbacks.Lines.certify kind host request prog name))
     if name == "cancel" then
       let args : Slots := #[some (.byteView ⟨0,0,8⟩),none]
       let (.fault _,_,1) ← IO.ofExcept ((runCallbacks p).run p {} 500 (Machine.frame root args) [] m 0)
         | throw <| IO.userError "line fault entered an ordinary continuation"
       IO.println "cancel propagated the first line fault."
       continue
-    let samples : List (Slots × Nat × Option UInt64) :=
-      if file == "lines" then [
+    let samples : List (Slots × Nat × Option UInt64) := [
         (#[some (.byteView ⟨0,0,8⟩),some (.word 3),none],3,some 17),
         (#[some (.byteView ⟨0,8,4⟩),some (.word 1),none],3,some 6),
         (#[some (.byteView ⟨0,0,8⟩),some (.word 2),none],3,none),
         (#[some (.byteView ⟨0,0,0⟩),some (.word 0),none],0,some 0)]
-      else [(#[some (.word 21),none],1,some 42)]
     for (args,count,result) in samples do
       let run ← IO.ofExcept ((runCallbacks p).run p {} 500 (Machine.frame root args) [] m 0)
       let (.returned ok slots,_,calls) := run | throw <| IO.userError "unexpected callback fault"
