@@ -33,6 +33,8 @@ def target : Block → Block
   | .copying p => .copying p
   | .mapping p => .mapping p
   | .fill p => .fill p
+  | .opening o => .opening o
+  | .increment i => .increment i
   | .preheader p => .preheader p
   | .capacity c => .capacity c
   | .memmove p => .memmove p

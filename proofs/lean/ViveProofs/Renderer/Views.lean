@@ -146,7 +146,13 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A modular affine recurrence identifies the precise byte offset
     at each [reached access](Views/Ordinal/Access.lean), and the
     span check bounds the complete field. An early exit ends the
-    captured path. Each re-entry captures fresh operands.
+    captured path. Each re-entry captures fresh operands. For a
+    [loop with private C objects](Views/Iteration/Opening.lean),
+    the proof tracks its lap, bound and cached words through
+    nested calls and increments. The [clock test](Views/Iteration/Clock.lean)
+    has the source comparison’s exact polarity. Each private
+    [reload](Views/Iteration/Reload.lean) equals the ordinary word
+    or byte offset it replaces, including modular arithmetic.
 
     [Loop motion](Views/Group/Motion.lean) follows the private word
     declarations of each physical traversal. A batch establishes

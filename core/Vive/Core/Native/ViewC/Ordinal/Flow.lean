@@ -45,7 +45,7 @@ def Audit.covers {l : Schedule} (check : Audit q head members l) (pc : Nat) (a :
   let row := check.rows.getD pc {}
   (row.active || l.trip.postTest) && l.windows.any (matches_ row.fields a)
 
-private def seeds (l : Schedule) : Frame := Id.run do
+private def seeds (l : Schedule) (extra : List Lane) : Frame := Id.run do
   let mut fields := []
   let put := fun (row : Frame) (f : Form) (step : Int) => match f.terms with
     | [(v,1)] => if (row.lookup v).isSome then row else (v,⟨.term v,step⟩)::row
@@ -54,6 +54,8 @@ private def seeds (l : Schedule) : Frame := Id.run do
   fields := put fields l.stop 0
   for w in l.windows do
     fields := put (put fields w.extent 0) w.base (w.span.step / w.span.scale)
+  for x in extra do
+    if let [(v,k)] := x.first.terms then fields := put fields (.term v) (x.step / k)
   return fields
 
 private def change (m : Mark) (l : Schedule) (e : Edge) : Mark :=
@@ -66,8 +68,8 @@ private def change (m : Mark) (l : Schedule) (e : Edge) : Mark :=
 private def meet (a b : Mark) : Mark :=
   ⟨a.fields.filter fun (v,x) => b.fields.lookup v == some x,a.active && b.active⟩
 
-private def infer (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) : Marks := Id.run do
-  let mut rows := ({} : Marks).insert head ⟨seeds l,false⟩
+private def infer (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (extra : List Lane) : Marks := Id.run do
+  let mut rows := ({} : Marks).insert head ⟨seeds l extra,false⟩
   let mut queue := [head]
   while true do
     let pc::rest := queue | break
@@ -83,8 +85,8 @@ private def infer (q : CheckedProc) (head : Nat) (members : List Nat) (l : Sched
       queue := dst::queue
   return rows
 
-def inspect? (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) : Option (Audit q head members l) :=
-  let rows := infer q head members l
+def inspect? (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (extra : List Lane := []) : Option (Audit q head members l) :=
+  let rows := infer q head members l extra
   if ok : closed q head members l rows then some ⟨rows,ok⟩ else none
 
 end Vive.Core.Native.ViewC.Ordinal

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Selection
 import ViveProofs.Renderer.Views.Group.Motion
+import ViveProofs.Renderer.Views.Iteration.Opening
+import ViveProofs.Renderer.Views.Iteration.Transition
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Numeric
 import ViveProofs.Renderer.Views.Numeric.Transfer
@@ -31,6 +33,8 @@ include typed in
 private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
   cases rule with
+  | iteration found => exact Renderer.Views.Iteration.advance typed cur stack edits site fetch same found
+  | cached alias _ ok => exact Renderer.Views.Iteration.replaced typed cur stack edits site fetch same alias ok
   | primitive _ h => exact primitiveStep typed cur stack edits site fetch same h
   | @reload op y n u proof =>
     have b : rawBlock = .calculation (.saved u) := by cases rawBlock <;> first | contradiction | exact same
@@ -115,6 +119,11 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
     unfold AdvancesWith
     rw [direct fetch h]
     exact match_
+  | opening fetch ready yes no y n =>
+    obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch yes no
+    have proof : At cfg im.all f pc ins l := by rcases side with rfl | rfl <;> assumption
+    have done := mappedStep typed next stack edits site proof
+    simpa [AdvancesWith,C.Views.Program.advance,fetch,C.Views.Program.opening,ok] using done
   | choose t fetch ready yes no y n =>
     obtain ⟨l,taken,premises,physical⟩ := selectBranch (ls:=ls)
       typed cur stack site fetch ready

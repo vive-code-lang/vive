@@ -54,7 +54,7 @@ inductive Scoped : List String → Tokens → List (String × Block) → Prop wh
   | start (opened : Scalar.Parser.loopHeader? ts = some body)
       (stmt : Item (l::stack) body block after_) (rest : Scoped (l::stack) after_ blocks) :
       Scoped stack (.name l :: .symbol ":" :: ts) ((l,header block) :: blocks)
-  | region (got : Parser.Motion.region l ts = some (part,tail)) (rest : Scoped stack (skip tail) blocks) :
+  | region (got : (Parser.Motion.region l ts <|> Parser.Iteration.region l ts) = some (part,tail)) (rest : Scoped stack (skip tail) blocks) :
       Scoped stack (.name l :: .symbol ":" :: ts) (part ++ blocks)
   | ordinary (outside : Scalar.Parser.loopHeader? ts = none)
       (stmt : Item stack ts block after_) (rest : Scoped stack after_ blocks) :

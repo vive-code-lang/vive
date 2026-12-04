@@ -26,6 +26,13 @@ def number (v : Lane) (s : Slots) (i : Nat) := v.first.eval (values s) + (i:Int)
 
 def Same (a b : Int) := a % (2^64) = b % (2^64)
 
+theorem shift (x k : UInt64) : x <<< (k % 64) = power k * x := by
+  have small : k.toNat % 64 < 64 := Nat.mod_lt _ (by decide)
+  have bound : 2^(k.toNat%64) < 2^64 := Nat.pow_lt_pow_of_lt (by decide) small
+  apply UInt64.toNat_inj.mp
+  rw [UInt64.toNat_shiftLeft,UInt64.toNat_mod,Nat.shiftLeft_eq,UInt64.toNat_mul,power,UInt64.toNat_ofNat_of_lt' bound]
+  simp [Nat.mul_comm]
+
 namespace Same
 
 theorem exact_ (eq : Same (x.toNat : Int) a) (lo : 0 ≤ a) (hi : a < 2^64) : (x : UInt64).toNat = a.toNat := by
