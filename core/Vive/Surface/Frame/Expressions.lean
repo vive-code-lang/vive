@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Observe
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
@@ -355,7 +356,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let canBorrow := contract.argument.isEmpty || (contract.argument == "edit" && f.type.any (·.startsWith "ref<"))
   let marker := if !callee.logical || (mode == "&" && canBorrow) then mode else contract.argument
   if marker.isEmpty && mode.isEmpty then return none
-  let place := placePath arg
+  let place := placePath (match arg with | .window root .. => root | _ => arg)
   let reason ← match place with
     | some (n,_) =>
       if marker.isEmpty || marker == "&" then pure none
@@ -366,7 +367,9 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let formal := declared ++ f.name ++ f.type.elim "" (":" ++ ·)
   let hint := if marker.isEmpty then s!" Remove '{mode}' from the argument."
     else match place with
-      | some (n,fields) => if mode == marker then "" else
+      | some (n,fields) => if mode == marker then "" else if arg matches .window .. then
+          s!" Prefix the window with '{marker}'."
+        else
           let path := String.intercalate "." (n.text :: fields)
           s!" Pass '{marker} {path}'."
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."
@@ -432,6 +435,21 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
+private def intrinsicName (t : Token) : Compile Bool := do
+  if t.text != "nameof" then return false
+  let s ← get
+  return s.logical.isSome && !(← hasCall t.text) &&
+    (s.shapes.lookup? (s.calls.nominals.resolve t.text)).isNone
+
+/-- Resolve names against the lexical types without loading or capturing the place. -/
+private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
+  let .field _ last := arg | problem site "nameof expects a declared record field"
+  let some (root,fields) := placePath arg | problem site "nameof expects a named record place"
+  let s ← get
+  let some ty := s.types[s.bindings.getD root.text root.text]? | problem root "unknown record place"
+  if let .error why := s.shapes.project ty fields then problem last why
+  return last.text
+
 private structure IndexedStep where
   index : Expr
   kind : String
@@ -483,26 +501,25 @@ private def borrowIndexed (site : Site) (kind elem root idx : String) : Compile 
   emit site [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,idx,"?"]
   return cell
 
-/-- Follow typed residents by reference. Only the selected value needs
-    duplication permission. Each child loan ends before its parent. -/
-private def readResident (site : Site) (root : String) (steps : Array IndexedStep)
-    (index : Expr → Compile String) (out : String) : Compile Unit := do
-  let mut place := root
+/-- Follow addressed elements once. A snapshot releases the loans in reverse
+    order. A call keeps the final place borrowed through its last use. -/
+private def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile String) :
+    Compile (Place × List String) := do
+  let site := e.site
+  let base ← resolvePlace (site.token "[") path.base
+  captureUse base.root .read
+  let mut place := base
   let mut loans := []
-  for h : i in [:steps.size] do
-    let step := steps[i]
-    let cell ← borrowIndexed site step.kind step.elem place (← index step.index)
+  for step in path.steps do
+    let mut parent := place.root
+    if !place.fields.isEmpty then
+      parent ← freshSlot (← place.borrowType (site.token "["))
+      emit site (["borrow.place",parent,place.root] ++ place.fields)
+      loans := parent :: loans
+    let cell ← borrowIndexed site step.kind step.elem parent (← index step.index)
     loans := cell :: loans
-    if i+1 == steps.size then
-      if step.fields.isEmpty then emit site ["dup",out,cell]
-      else emit site (["read.place",out,cell] ++ step.fields)
-    else if step.fields.isEmpty then place := cell
-    else
-      let ty ← liftM <| (← get).shapes.project step.elem step.fields
-      place ← freshSlot ("ref<" ++ ty ++ ">")
-      emit site (["borrow.place",place,cell] ++ step.fields)
-      loans := place :: loans
-  for loan in loans do emit site ["drop",loan]
+    place := ⟨cell,step.fields⟩
+  return (place,loans)
 
 private def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
   if kind == "view" || (kind == "slice" && elem == "bytes") then
@@ -550,6 +567,7 @@ partial def bindingType (e : Expr) : Compile String := do
       if ty == "f64" || other == "f64" then return "f64"
   | .call t _ =>
     let target ← callTarget t.text
+    if ← intrinsicName {t with text := target} then return "bytes"
     if ← integerConstructor target then return target
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
@@ -604,16 +622,18 @@ def expressionCall? : Expr → Compile (Option ResolvedCall)
 
 private inductive Destination where
   | place (name : String)
+  | word (name : String)
   | bind (token : Token) (lexical : Bool)
 
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with
   | .place n => pure n
+  | .word n => do if ← isFixedInteger ty then freshSlot ty else pure n
   | .bind token true => declare token ty
   | .bind token false => bindLocal token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
-  | .place name => placeType name
+  | .place name | .word name => placeType name
   | .bind t lexical => do
     let declared ← if lexical then pure none else placeType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
@@ -664,6 +684,7 @@ def mayEdit : Expr → Bool
   | .unary op e => op.text == "move" || mayEdit e
   | .propagate _ e | .field e _ => mayEdit e
   | .index a _ b | .binary _ a b => mayEdit a || mayEdit b
+  | .window a _ b c => mayEdit a || mayEdit b || mayEdit c
   | _ => false
 
 /-- A plain scalar name still denotes its place. Read it now when
@@ -696,6 +717,46 @@ private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String 
       return ← hold e src ((src.splitOn ".").head? == (moved.splitOn ".").head?)
   hold e src (mayEdit next)
 
+/-- Preserve shared bounds for adjacent windows until an expression may
+    change their values. Core later checks the windows together. -/
+private def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
+    (later : Bool) (saved : Std.HashMap String String) : Compile (String × Std.HashMap String String) := do
+  let mut saved := saved
+  let mut bounds := #[]
+  for (e,keep) in [(first,later || mayEdit count),(count,later)] do
+    let src ← eval e
+    if mayEdit e then saved := {}
+    let mut bound := src
+    if keep && src.toNat?.isNone then
+      if let some copy := saved[src]? then bound := copy
+      else
+        bound ← Observe.read src do
+          let dst ← freshWord
+          emit e.site ["set",dst,src]
+          return dst
+        saved := saved.insert src bound
+    else bound ← Observe.read src (pure src)
+    bounds := bounds.push bound
+  return (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]",saved)
+
+private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
+  unless (e matches .field .. | .index ..) &&
+      ((← get).calls.storageType? formal).any (fun dst => dst matches .bytes | .view false _ | .slice _) do
+    return none
+  let shapes := (← get).shapes
+  let sequence := fun ty => (shapes.indexed? ty).any fun (kind,_) => kind == "array" || kind == "buffer"
+  if (placePath e).isSome then
+    let place ← resolvePlace (e.site.token "") e
+    let path := String.intercalate "." (place.root :: place.fields)
+    unless (← placeType path).any sequence do return none
+    captureUse place.root .read
+    return some path
+  let some path ← indexedPath? e | return none
+  unless sequence path.ty && !path.steps[0]?.any (·.kind == "view") &&
+      !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) do return none
+  let (place,_) ← residentPlace e path index
+  return some (String.intercalate "." (place.root :: place.fields))
+
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
       bool at the use that needs its zero-or-one word representation. -/
@@ -711,14 +772,15 @@ mutual
     -- An effectful inner index sees the already-read outer element. Do
     -- not hold a loan across the effect or reload the row after it.
     if !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) then
-      let place ← resolvePlace (e.site.token "[") path.base
       if path.steps[0]?.any (·.kind == "view") then
+        let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)
         accessView e.site root path.ty path.steps (fun _ idx => word idx) false out
       else
-        let root ← if place.fields.isEmpty then pure place.root else borrowValue (e.site.token "[") path.base none
-        readResident e.site root path.steps (fun idx => word idx) out
-        if root != place.root then emit e.site ["drop",root]
+        let (place,loans) ← residentPlace e path (word ·)
+        if place.fields.isEmpty then emit e.site ["dup",out,place.root]
+        else emit e.site (["read.place",out,place.root] ++ place.fields)
+        for loan in loans do emit e.site ["drop",loan]
     else
       let (item,fields) := fieldPath e
       if fields.isEmpty then
@@ -908,6 +970,12 @@ mutual
               let (pos,src) ← pair offset source
               return ← writeBytes t root pos src dest
       let t := {t with text := ← callTarget t.text}
+      if ← intrinsicName t then
+        if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
+        if args.size == 2 then
+          let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"
+          return ← codeSpelling t book (← word args[1]!) dest
+        problem t "nameof expects a field or a code family and its numeric value"
       let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
         (Core.IR.LaneOp.parse? t.text).isSome
       if (← get).logical.isSome && builtin && !(← hasCall t.text) then
@@ -929,11 +997,23 @@ mutual
         return ← assignSlot t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
-        if ← isFixedInteger (← bindingType a) then
-          let dst ← resultPlace dest
-          emit t.toSite ["int.cast",dst,← word a,"?"]
+        let call ← expressionCall? a
+        let fixed ← if call.isNone then isFixedInteger (← bindingType a) else pure false
+        if call.isNone && !fixed && !(a matches .binary ..) then return ← word a dest
+        -- Reserve a known conversion result before lowering its operand.
+        -- For a call, specialization decides whether a conversion is needed.
+        let target ← if fixed then pure (some (← resultPlace dest)) else pure dest
+        let x ← if let some c := call then do
+          let #[x] ← callResults c (dest.map fun dst => #[Destination.word dst])
+            | problem t "Word expects one call result"
+          pure x
+        else word a
+        if target == some x then return x
+        if fixed || (← integerType? x).isSome then
+          let dst ← resultPlace target
+          emit t.toSite ["int.cast",dst,x,"?"]
           return dst
-        return ← word a dest
+        return ← assignSlot t.toSite target x
       if let some result ← application? (.call t args) none dest then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])
@@ -961,6 +1041,7 @@ mutual
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
     if let some t := ty then
+      if let some path ← sharedSequence? e t (word ·) then return path
       if (← isFloatType t) && decimalOnly e then
         return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
@@ -987,8 +1068,10 @@ mutual
     let mut fresh := #[]
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
-    let mut names ← Observe.group do
+    let (names,windows) ← Observe.group do
       let mut names : Std.HashMap String String := {}
+      let mut windows : Std.HashMap String String := {}
+      let mut saved : Std.HashMap String String := {}
       let mut i := 0
       let mut edits := args.countP mayEdit
       for f in inputs do
@@ -997,15 +1080,31 @@ mutual
         let (arg,mode) := match a with
           | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
           | _ => (a,"")
+        if let .window root site first count := arg then
+          unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
+            problem (site.token "[") "expected a window argument with offset and count"
+          discard <| callInputPlace? t callee f a.site arg mode
+          let name ← if let some path ← sharedSequence? root (f.type.getD "") (word ·) then pure path else do
+            let place ← resolvePlace (site.token "[") root
+            captureUse place.root (callee.mode f)
+            pure (String.intercalate "." (place.root :: place.fields))
+          if mayEdit root then saved := {}
+          let (value,next) ← windowActual (word ·) name first count (edits > 0) saved
+          saved := next
+          names := names.insert f.name name
+          windows := windows.insert f.name value
+          i := i+1
+          continue
+        if mayEdit a then saved := {}
         let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg f.type none else pure none
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
           let c ← get
           -- Acquire the projected loan before any later argument runs.
           if mode == "&" then
-            let ty ← if callee.typeParams.isEmpty then pure (f.type.getD "") else (← resolvePlace n arg).borrowType n
-            let tmp ← freshSlot ty
-            borrowValue n arg (some tmp)
+            let refType := f.type.filter (·.startsWith "ref<")
+            let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
+            borrowValue n arg expected
           else
             let path := String.intercalate "." (n.text :: fields)
             pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
@@ -1021,7 +1120,8 @@ mutual
           else if mode.isEmpty then hold arg v (edits > 0) else pure v
         names := names.insert f.name value
         i := i+1
-      return names
+      return (names,windows)
+    let mut names := names
     let callee ← inferResultStorage callee names dests
     let formals := callee.frame.formals
     let success := callee.successResults
@@ -1037,7 +1137,7 @@ mutual
         bound := bound.insert f.name n
         destinations := destinations.push n
     for f in formals do
-      if f.live then actuals := actuals.push (names.get! f.name)
+      if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
       else
         let ty := typeOf f
         let dst := bound[f.name]?
@@ -1142,24 +1242,10 @@ def callOperands : Compile (List String) := Observe.group do
     match arg with
     | .place name => actuals := actuals.push name
     | .window root first count =>
-      let mut bounds := #[]
-      for e in [first,count] do
-        let src ← word e
-        if mayEdit e then
-          saved := {}
-          edits := edits - 1
-        let mut bound := src
-        if edits > 0 && src.toNat?.isNone then
-          if let some copy := saved[src]? then bound := copy
-          else
-            bound ← Observe.read src do
-              let dst ← freshWord
-              emit e.site ["set",dst,src]
-              return dst
-            saved := saved.insert src bound
-        else bound ← Observe.read src (pure src)
-        bounds := bounds.push bound
-      actuals := actuals.push (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]")
+      edits := edits - (mayEdit first).toNat - (mayEdit count).toNat
+      let (value,next) ← windowActual (word ·) root first count (edits > 0) saved
+      saved := next
+      actuals := actuals.push value
   return actuals.toList
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
@@ -1229,17 +1315,6 @@ def fieldSequence : Compile Unit := do
       expect ","
     if ← accept ";" then break
 
-/-- A sequence of field names can end in an indexed place or a
-    dynamic-endian byte selector. -/
-def indexedStore : Compile Bool := do
-  let mut i := 1
-  while (← peekAt i).text == "." do
-    let field ← peekAt (i+1)
-    i := i+2
-    if (← peekAt i).text == "(" then
-      return ["u16","u24","u32","u48","u64"].contains field.text
-  return (← peekAt i).text == "["
-
 /-- Exchange through nested indexed values, committing inside out. The
     replacement slot receives the old value. -/
 private def exchangePath (site : Site) (root target : String) (steps : Array IndexedStep)
@@ -1300,7 +1375,7 @@ private def storeIndexed (t : Token) : Compile Unit := do
   -- An explicit ? on an index uses the same refusal edge as an implicit one.
   let mut lhs := Expr.name t
   repeat
-    lhs ← syntaxP (Surface.Parser.postfix lhs)
+    lhs ← syntaxP (Surface.Parser.postfix (← get).cursor.logicalFrame lhs)
     let .propagate _ inner := lhs | break
     lhs := inner
   let some path ← indexedPath? lhs | problem t "expected an indexed place"
@@ -1463,6 +1538,23 @@ def fallsThrough : Compile Bool := do
     | some "return" | some "jump" | some "fault" | some "tail" => false
     | _ => true
 
+/-- The two-place traversal uses the ordinary length and checked index
+    expressions. A packed byte layout counts only complete cells. -/
+private def traversal (index item : Token) (source : Expr) : Compile (Expr × Expr) := do
+  let some (root,_) := placePath source | problem index "expected a named collection"
+  if index.text == root.text || item.text == root.text || item.text == index.text then
+    problem item "traversal needs distinct index, item and collection names"
+  let s := source.site
+  let mut count := Expr.field source (s.token "len")
+  let mut at_ := Expr.name index
+  if let .field base fmt := source then
+    if (← fieldType? source).isNone then
+      if let .ok layout := Core.ByteLayout.parse fmt.text then
+        let width := Expr.literal s layout.bytes
+        count := .binary (s.token "/") (.field base (s.token "len")) width
+        at_ := .binary (s.token "*") at_ width
+  return (count,.index source s at_)
+
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
 partial def structured? (block : Compile Unit) : Compile Bool := do
@@ -1523,8 +1615,13 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
   | "for" =>
     discard take
     let index ← name
+    let item ← if (← accept ",") then some <$> name else pure none
     expect "in"
     let source ← syntaxP Surface.expression
+    let walk ← item.mapM fun n => do
+      let (count,read) ← traversal index n source
+      return (count,n,read)
+    let source := if walk.isSome then Expr.literal s 0 else source
     if let some (table,rowIndex) := (match source with
         | .index (.field (.name t) field) _ row => if field.text == "rows" then some (t,row) else none
         | _ => none) then
@@ -1553,10 +1650,12 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
         mark s advance; emit s ["add",i,i,"1"]; jump s head; mark s stop
       return true
     let lower ← expressionValue source
-    let indexed ← accept ".."
+    let indexed ← if walk.isSome then pure true else accept ".."
     let upper ← freshWord
     let (lower,span) ← if indexed then Observe.group do
-      let bound ← syntaxP Surface.expression
+      let bound ← match walk with
+        | some (count,_,_) => pure count
+        | none => syntaxP Surface.expression
       let first ← holdBefore source lower bound
       expressionTo upper bound
       pure (first,false)
@@ -1584,6 +1683,9 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       mark s body
       if indexed then emit s ["set",visible,i]
       else emit s [if span then "span.load" else "bytes.load",visible,lower,i,"?"]
+      if let some (_,n,read) := walk then
+        let dst ← declare n (← bindingType read)
+        expressionTo dst read
       let outer := (← get).loopTargets
       modify fun state => {state with loopTargets := (stop,advance)::outer}
       block

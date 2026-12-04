@@ -33,12 +33,19 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
     return ← put token.toSite dst out
   if ["word", "Word"].contains target then
     let [arg] := args | throw "expected one word conversion input"
-    if ← fixed (← typeFor arg.term) then
-      let d ← result dst
-      effect token.toSite "int.cast" [d, ← arg.eval none] .propagate
+    let called ← arg.produce?.elim (pure none) (·.word? dst)
+    let fixedInput ← if called.isNone then fixed (← typeFor arg.term) else pure false
+    if called.isNone && !fixedInput && !(arg.term matches .binary ..) then
+      let d ← arg.eval dst
+      if dst.isSome then return d else return ← boolWord token.toSite d
+    let dest ← if fixedInput then pure (some (← result dst)) else pure dst
+    let x ← called.elim arg.word pure
+    if dest == some x then return x
+    if fixedInput || (← fixedDestination? (some x)).isSome then
+      let d ← result dest
+      effect token.toSite "int.cast" [d,x] .propagate
       return d
-    let d ← arg.eval dst
-    if dst.isSome then return d else return ← boolWord token.toSite d
+    return ← put token.toSite dest x
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst
@@ -55,7 +62,13 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       conditional t.toSite test yes.toInput no.toInput dst
-  else {scalar e (application t inputs none) with produce? := some (fun expected => application t inputs expected none)}
+  else
+    let word? := fun (dst : Option String) => do
+      let some callee ← callee? t | return none
+      let [out] ← callee.bind inputs (dst.map (fun n => [.word n])) | throw "expected one call result"
+      return some out
+    {scalar e (application t inputs none) with
+      produce? := some ⟨fun expected => application t inputs expected none,word?⟩}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
@@ -274,6 +287,28 @@ theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs)
     (view : p.steps[0]?.any (·.kind == "view"))
     (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedView e dst out := by
   simpa [Selected.view,view] using path_recorded parsed host typed nested quiet ran
+
+/-- When an inner subscript can edit the receiver, the final field
+    read is separately recorded on the resulting materialized row. -/
+theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index path site i fs))
+    (host : ((hostPath? (.field e tag)).run ctx).run s = .ok (none,next))
+    (typed : ((selected? (.field e tag)).run ctx).run next = .ok (some p,begin_))
+    (effectful : path.later i)
+    (ran : ((value (.field e tag) target).run ctx).run s = .ok (dst,out)) :
+    CapturedField (.field e tag) dst out := by
+  obtain ⟨_,step,last,fields⟩ := selected_fields parsed typed
+  have some_ : fs ≠ [] := by
+    obtain ⟨_,_,eq⟩ := Option.map_eq_some'.mp parsed
+    rename_i p hit
+    cases p <;> cases eq
+    simp
+  have multiple : singleIndex p step = false := by
+    simp only [singleIndex,fields]
+    cases fs <;> first | contradiction | simp
+  have staged := (path_order parsed).trans effectful
+  unfold value at ran
+  rw [term.eq_def] at ran staged
+  exact selection_field _ host typed last multiple staged ran
 
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
   let target := requested origin.target

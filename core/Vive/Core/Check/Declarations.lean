@@ -151,6 +151,8 @@ def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Uni
     designate its original slot. This also covers reified declarations. -/
 def Check.checkWorkingNames (d : Proc) : Result Unit := do
   if d.valueInputs.isEmpty && d.stagedResults.isEmpty then return
+  unless ValueInputs.validStaging d do
+    throw "staged result conflicts with a retained value parameter"
   let working := ValueInputs.workingNames d
   unique "slot name in procedure body" working
   let roots := d.slots.flatMap Slot.roots
@@ -170,20 +172,21 @@ def Check.checkIssued (p : Program) (d : Proc) (added : List Slot) : Result Unit
   checkInitialLocals p d added
   added.forM fun s => (checkSlotType p d.params s.ty).mapError fun why => s!"generated slot '{s.name}': {why}"
 
-/-- Octet materialization and restoration are issued by elaboration
+/-- View materialization and restoration are issued by elaboration
     and may be reified by a concrete worker. -/
-def Line.octetAction (l : Line) : Bool :=
+def Line.callLoanAction (l : Line) : Bool :=
   match l.content with
-  | .text ("lend octets" :: _) | .text ("return octets" :: _) => true
+  | .text ("lend octets" :: _) | .text ("return octets" :: _)
+  | .text ("lend array" :: _) | .text ("return array" :: _) => true
   | _ => false
 
-def Check.checkOctetSource (concreteImage : Bool) (d : Proc) : Result Unit := do
+def Check.checkCallLoanSource (concreteImage : Bool) (d : Proc) : Result Unit := do
   if !concreteImage then
-    if let some l := d.body.find? Line.octetAction then
-      throw s!"{l.location}: octet loans are issued by call elaboration"
+    if let some l := d.body.find? Line.callLoanAction then
+      throw s!"{l.location}: temporary views are issued by call elaboration"
 
 def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Unit := do
-  checkOctetSource concreteImage d
+  checkCallLoanSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
   atSource d.location (checkDecl p d concreteImage)
   atSource d.location (checkWorkingNames d)

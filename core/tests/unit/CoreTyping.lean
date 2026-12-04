@@ -50,6 +50,22 @@ end"
 
 #guard forgedPair
 
+/-- Callback metadata used to hide the first assembly operand from
+    admission, allowing an owner in the native register frame. -/
+private def assemblyOperand : Bool :=
+  let src := "private asm proc kernel in x:owner ok x err x
+  target x86_64
+  | nop
+end
+proc callback in - ok - err -
+  return ok
+end"
+  let configure (p : Program) := {p with procs := p.procs.map fun d =>
+    if d.name == "kernel" then {d with callback := some ("callback",[])} else d}
+  !(Vive.Compiler.fromFiles {texts := [("kernel.vive",src)]} (pure ∘ configure)).isOk
+
+#guard assemblyOperand
+
 /-- A recursive component preserves its argument on refusal. A write
     before success invalidates the promise for both callers on that exit. -/
 private def retained : Bool := Id.run do
@@ -64,6 +80,30 @@ private def retained : Bool := Id.run do
     plan.contains (name,0,false) && !plan.contains (name,0,true)
 
 #guard retained
+
+/-- A literal byte conversion cannot reach the table mutation on
+    refusal. Its caller can still insert into the known vacant slot. -/
+private def preservedTable : Result Bool := do
+  let p ← Vive.Compiler.fromSource "private proc inspect in cells:slots<word> ok = err =
+  locals byte:u8 item:word
+  u8.from_word byte 1 -> done take
+take:
+  slots.take cells 0 item -> done done
+done:
+  return ok
+end
+proc main in cells?:slots<word> ok cells err -
+  locals item:word
+  slots.init cells 1 ?
+  call inspect cells ?
+  set item 3
+  slots.put cells 0 item ?
+  return ok
+end"
+  let (graph,_) ← p.prepareRoots "main"
+  return (Typing.certify graph "main").isOk
+
+#guard preservedTable.toOption == some true
 
 private def loop := "proc loop in n:word ok = err =
   locals scratch:word
@@ -424,7 +464,9 @@ private def privatePositions : Result Bool := do
   let d := (← run.procedure "run").decl
   let args := d.args.map fun s => if s.name == "b" then {s with name := StagedResults.destination "a"} else s
   let merged := {d with stagedResults := ["a"],args,yes := ["a"],no := ["a"]}
-  return [shifted,merged].all fun proc =>
+  let result := {d with stagedResults := ["a"],args := d.args.map fun s =>
+    if s.name == "a" then {s with binding := some (.value "a")} else s}
+  return [shifted,merged,result].all fun proc =>
     !(Admission.prepareBindings {procs := [proc]} true {} none {}).isOk
 
 #guard privatePositions.toOption == some true

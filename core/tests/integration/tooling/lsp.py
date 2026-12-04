@@ -85,10 +85,28 @@ def session(work):
     change(physical, 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
     calls.append(message("vive/inspect", {"textDocument": {**doc(physical), "version": 2},
                                          "entry": "f", "pc": 0, "trials": ["return ok"]}, 15))
+    # Position the imported frame header over the caller's use of xs.
+    (work / "shift.vive").write_text(
+        "module shift;\n" + "\n" * 4 +
+        "pub proc shiftval(val input:word, output?:word) ok(=,output) err(=) {\n"
+        "  output = input;\n"
+        "  return ok;\n"
+        "}\n"
+    )
+    open_file("caller",
+              "module caller;\n"
+              "import shift as s;\n"
+              "pub domain Word = 0..18446744073709551615;\n"
+              "pub f(xs:Word)->Word {\n"
+              "  return s.shiftval(\n"
+              "    xs);\n"
+              "}\n")
+    ask(16, "definition", "caller", 5, 4)
+    ask(17, "hover", "caller", 5, 4)
     open_file("inline", "module inline; domain N=0..9; pub run(x:N)->N !{} {return x;} pub next()->N {return 2;}\n")
     comment = "{return 1;} // selected"
     calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
-                                               "entry": "run", "text": comment}, 16))
+                                               "entry": "run", "text": comment}, 18))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -97,7 +115,7 @@ def session(work):
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
-    assert values[16]["documentChanges"][0]["edits"][0]["newText"] == comment + "\n"
+    assert values[18]["documentChanges"][0]["edits"][0]["newText"] == comment + "\n"
     proposal, = values[13]["documentChanges"]
     assert proposal["textDocument"]["version"] == 1 and proposal["edits"][0]["newText"] == "{ return x; }"
     assert values[2]["uri"] == doc("arithmetic")["uri"] and values[2]["range"]["start"] == at(2, 4), values
@@ -111,6 +129,8 @@ def session(work):
     assert values[9] is None and values[10] == values[2], values
     assert values[15]["source"].strip() == "set output 17"
     assert not values[15]["trials"][0]["admitted"] and "output" in values[15]["trials"][0]["reason"]
+    assert values[16] == {**doc("caller"), "range": {"start": at(3, 6), "end": at(3, 8)}}, values[16]
+    assert values[17]["contents"]["value"] == "xs: caller.Word", values[17]
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
     middle_reports = [r for r in reports if r["uri"] == doc("middle")["uri"]]
     assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, col - 2)

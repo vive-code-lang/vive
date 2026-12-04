@@ -212,17 +212,28 @@ def package_generated_peer(tmp):
     (project/'vive.toml').write_text('[package]\nname="neighbors"\nversion="1"\n'
         '[[module]]\nname="math"\ncore=["ops.vive"]\n'
         '[[module]]\nname="user"\ncore=["user.vive"]\n[exports]\n"user.score"="vive_score"\n')
-    (project/'family.vive').write_text("""family Pair(name)
+    (project/'family.vive').write_text("""arithmetic wrapping
+family Pair(name, step)
   places: word
   fn {name}_pair(?second, x, ?first) -> first second
     first = x
-    second = x +% 1
+    second = x + step
 """)
-    (project/'ops.vive').write_text('import family.vive\nnamespace lane\ninstantiate Pair(next)\n')
+    (project/'ops.vive').write_text("""import family.vive
+namespace lane
+static for (side, delta) in [(next, 1), (skip, 2)]
+  /*
+  instantiate Hidden()
+  */
+  static for (pos, step) in [(left, delta), (right, 7)]
+    instantiate Pair({side}_{pos}, step)
+""")
     (project/'user.vive').write_text("""import math as m
 places: word
 fn score(x) -> out
-  a, b = m.lane_next_pair(x)?
+  a, b = m.lane_next_left_pair(x)?
+  first, second = m.lane_skip_left_pair(18446744073709551615)?
+  guard second == 1
   out = 10 *% a +% b
 """)
     assert command('run', project, tmp/'neighbors-cache', '--entry', 'user.score', '--inputs', '3') == {
@@ -236,14 +247,16 @@ def package_codes(tmp):
     app.mkdir()
     (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
     (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
+                                  'record Sizes<T> Small:T Large:T derive copy forget\n'
+                                  'private record Hidden Large:word derive copy forget\n'
                                   'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label
-  columns kind:u8 label:bytes
-  First Kind::Small "one"
-  Second Kind::Large "\\xffA\\07"
+  columns kind:u8<Kind> fallback:u8<Kind> = Other label:bytes
+  First Small "one"
+  Second Large "\\xffA\\07"
 end
 codes Sample c VIVE_CODES_SAMPLE
   columns gain:f32 delay:f64
@@ -262,19 +275,33 @@ family Select(operation)
 """)
     (tags/'labels.vive').write_text('''frame module labels;
 codes(Labels) {
-  columns(label:bytes);
+  columns(label:bytes,ordinal:u16<Labels> = First);
   First("one");
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
-    reporting = """fn reported() -> value:word
+    reporting = """private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
+private fn keys<T>(row:ref<Sizes<T>>) -> result:word
+  n = 0
+  static for f in [Large, Small]
+    label = nameof(row.f)
+    n = 100 * n + kind_decode(label)?
+  return n
+fn reported() -> value:word
+  sizes = Sizes<word>(0,0)
+  guard keys<word>(&sizes)? == 3433
   sum = 0
-  static for (member,text) in Labels
+  static for (member,text,ordinal) in Labels
+    guard Labels::{member} == ordinal
     guard channel(text)? == Channel::{member}
-  static for (member,wire,text) in Channel
+  static for (member,wire,fallback,text) in Channel
+    guard fallback == Kind::Other
+    guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
     sum = sum * 100 + wire
-  return sum
+  let row:array<word,33>
+  array.fill row sum
+  return reported_at_end(row)?
 """
     (tags/'lib.vive').write_text("""import getter.vive
 import labels.vive
@@ -285,7 +312,7 @@ instantiate Select(selected)
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nrank="vive_rank"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -295,6 +322,13 @@ instantiate Select(selected)
 instantiate Choose(Kind::Large)
 fn read_kind name:bytes -> tag:word = kind_decode(name)?
 fn known tag:word -> yes:word = tag in Kind::*
+fn subset tag:word -> yes:word
+  if tag in Kind::[] || tag in Kind::[Large, ITEM, Large]
+    return 1
+  return 0
+fn spell tag:word -> value:word
+  text = nameof(Kind, tag)
+  return kind_decode(text)?
 fn rank tag:word -> position:word
   i = 0
   static for member in Kind
@@ -304,12 +338,14 @@ fn rank tag:word -> position:word
   fail
 fn route name:bytes -> kind:word
   id = channel(name)?
+  member = nameof(Channel, id)
+  guard member.len == 5 + id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
   x = Sample_gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
-""" + reporting.replace('fn reported', 'fn replay'))
+""" + reporting.replace('reported', 'replay'))
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
 #include <string.h>
@@ -317,8 +353,8 @@ fn sample(id:word) -> gain:word, delay:word
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
 #define ENTRY(name, id) name = id,
 enum Kind { VIVE_CODES_KIND(ENTRY) };
-#define ROW(name, id, kind, label) {kind, label},
-static const struct { int kind; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
+#define ROW(name, id, kind, fallback, label) {kind, fallback, label},
+static const struct { int kind, fallback; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
 int main(void) {
     uint64_t n;
     const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000};
@@ -336,12 +372,19 @@ int main(void) {
     if (!vive_replay(&n) || n != 3334) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
+    if (!vive_subset(Large, &n) || !n || !vive_subset(ITEM, &n) || !n) return 1;
+    if (!vive_subset(Small, &n) || n || !vive_subset(UINT64_MAX, &n) || n) return 1;
     const unsigned char *label = (const unsigned char *)channels[1].label;
+    if (channels[0].fallback != Other || channels[1].fallback != Other) return 1;
     if (!vive_route(label, 4, &n) || n != Large || n != channels[1].kind) return 1;
     if (vive_route((const uint8_t *)"Second", 6, &n) || n != Large) return 1;
     if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
+    #define ROUNDTRIP(name, id) if (!vive_spell(id, &n) || n != id) return 1;
+    VIVE_CODES_KIND(ROUNDTRIP)
+    n = 17;
+    if (vive_spell(32, &n) || vive_spell(UINT64_MAX, &n) || n != 17) return 1;
     uint64_t index = 0;
     #define RANK(name, id) if (!vive_rank(id, &n) || n != index++) return 1;
     VIVE_CODES_KIND(RANK)
@@ -358,16 +401,33 @@ int main(void) {
         subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
         subprocess.run([tmp/'use'], check=True)
 
+    source = app/'lib.vive'
+    valid = source.read_text()
+    for invalid, error in (('Kind::[Missing]', "unknown code 'Kind::Missing'"),
+                           ('Missing::[]', "unknown code family 'Missing'")):
+        source.write_text(valid.replace('Kind::[]', invalid))
+        command('check', app, cache, error=error)
+    source.write_text(valid.replace('nameof(row.f)', 'nameof(row.Missing)'))
+    command('check', app, cache, error="unknown field 'Missing'")
+    source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word = kind_decode(nameof(r.Large))?\n')
+    command('check', app, cache, error="unknown record 'Hidden'")
+    source.write_text(valid)
+
     getter = tags/'getter.vive'
     original = getter.read_text()
+    getter.write_text(original.replace('= Other', '= MultiwordTestCode'))
+    command('check', tags, cache, error="Channel_fallback: 'Kind::MultiwordTestCode' does not fit u8")
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('"one"', key))
         command('check', tags, cache, error=error + " lookup key")
     for invalid in ('1e-', '2147483648'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
-    getter.write_text(original.replace('First Kind::Small', 'First Kind::MultiwordTestCode'))
-    command('check', tags, cache, error="line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
+    for value, error in (("MultiwordTestCode", "line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
+                         ("Absent", "unknown code 'Kind::Absent'"),
+                         ("Channel::Second", "expected a member of 'Kind'")):
+        getter.write_text(original.replace('First Small', 'First ' + value))
+        command('check', tags, cache, error=error)
 
 
 def framed_windows(tmp):

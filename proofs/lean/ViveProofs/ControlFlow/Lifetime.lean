@@ -32,7 +32,7 @@ private theorem update (g : Graph code) (good : Within code.size ins) : Graph (c
 
 /-- Each input edge can add one group end, and at most one return per
     local loan if the plan includes octet descriptors. -/
-def allowance (p : Plan) := if p.octets.isEmpty then 1 else p.locals.length + 1
+def allowance (p : Plan) := if p.lenders.isEmpty then 1 else p.locals.length + 1
 
 private structure Grown (base cost : Nat) (ops : Array Instr) (lines : Array Line) : Prop where
   graph : Graph ops

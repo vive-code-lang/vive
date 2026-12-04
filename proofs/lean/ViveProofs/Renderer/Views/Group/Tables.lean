@@ -45,7 +45,7 @@ theorem subscripted (typed : Core.Typing.WellTyped p root notes)
     have edge : g.refusal ∈ (C.Views.Block.calculation (.guarded g)).targets := .tail _ (.head _)
     have next : Current im notes policy scope m f start no s c g.refusal :=
       ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,fail,act,.op cur.history site ran,
-        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.advanceOrdinal fetch edge rfl (.op site ran)⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,C.Views.Calculation.step,step_,value_]
     exact .next next stack edits
@@ -58,7 +58,7 @@ theorem subscripted (typed : Core.Typing.WellTyped p root notes)
     have next : Current im notes policy scope m f start yes changed store g.finish :=
       ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,dst,act,.op cur.history site ran,pinned cur.pins fetch place,
         C.Views.Normalized.put cur.normalized (cur.storage.target place x),cur.storage.updated (number_bound (wide place).1) .word,
-        fun r j h => cur.permits r j ((Effects.assign (m:=m) i x).permits r j h)⟩
+        fun r j h => cur.permits r j ((Effects.assign (m:=m) i x).permits r j h),cur.advanceOrdinal fetch (.head _) rfl (.op site ran)⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,C.Views.Calculation.step,step_,value_]
     exact .next next stack edits

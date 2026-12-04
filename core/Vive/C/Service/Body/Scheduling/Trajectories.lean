@@ -4,8 +4,8 @@ import Vive.C.Service.Body.Scheduling.Resolution
 /-!
 # Finite prefixes of the parsed native driver
 
-The driver fixes the result of pthread creation and obtains a task
-selector at each turn. A stopped thread stays stopped at larger budgets.
+The driver obtains a creation result and a task selector at each
+turn. A stopped thread stays stopped at larger budgets.
 A quiet thread stays at the same request for every selector.
 -/
 namespace Vive.C.Service.Body.Scheduling
@@ -13,10 +13,10 @@ namespace Vive.C.Service.Body.Scheduling
 
 open Runtime.Service (RunOptions)
 
-def walk (defs : Definitions) (cfg : RunOptions) (started : Bool) (ticks : Nat → Nat) (start count : Nat) (s : State) :=
-  (driver defs (fun i => (ticks i,started))).walk cfg start count (some s)
+def walk (defs : Definitions) (cfg : RunOptions) (started : Starts) (ticks : Nat → Nat) (start count : Nat) (s : State) :=
+  (driver defs (fun i => started.select (ticks i))).walk cfg start count (some s)
 
-variable {defs : Definitions} {cfg : RunOptions} {started : Bool} {ticks : Nat → Nat}
+variable {defs : Definitions} {cfg : RunOptions} {started : Starts} {ticks : Nat → Nat}
 
 @[simp] theorem walk_zero : walk defs cfg started ticks i 0 s = some s := rfl
 
@@ -53,7 +53,7 @@ theorem Resolves.reached (ok : Resolves defs cfg started goal n s)
   cases Option.some.inj (seen.symm.trans h)
   exact next
 
-def Shifts (defs : Definitions) (cfg : RunOptions) (started : Bool) (ticks : Nat → Nat)
+def Shifts (defs : Definitions) (cfg : RunOptions) (started : Starts) (ticks : Nat → Nat)
     (i d : Nat) (s t : State) :=
   ∀ n, walk defs cfg started ticks i (d+n) s = walk defs cfg started ticks (i+d) n t
 

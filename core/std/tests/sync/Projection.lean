@@ -4,6 +4,8 @@ import Vive.Core.Destination.Steps
 import Vive.Core.KeyLower
 import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
+import Vive.Compiler.Rendered.Callbacks.Binding
+import Vive.C.Sync.Source.Comparison
 
 open Vive.Core Destination.Worker
 
@@ -18,12 +20,22 @@ private def selected (program : Checked) (name : String) : IO Unit := do
 open Vive.C.Sync in
 private def synchronization : IO Unit := do
   let text ← IO.FS.readFile "runtime/sync.c"
-  unless Atomic.Checked text do throw (IO.userError "sync.c is outside the atomic provider contract")
+  unless Runtime.Installed text do throw (IO.userError "sync.c is outside the atomic and shared-cell provider contract")
   let program ← Vive.Compiler.load "std/sync.vive"
   for op in Atomic.all do
     selected program (Atomic.Public.name op)
   for name in ["cancel_new","cancel_clone","cancel_request","cancel_requested","cancel_check","cancel_release"] do
     selected program name
+  let trusted := (← IO.FS.realPath "std/sync.vive").toString
+  let req : Vive.Compiler.Rendered.Request := {symbol := "vive_joined",options := {trusted := [trusted]}}
+  let input ← Vive.Compiler.load (← IO.FS.realPath "std/tests/sync/stop.vive").toString
+  let g ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req input "cancel_join")
+  let some r := Source.reference g.program "cancel_join" | throw (IO.userError "missing joined client")
+  let q := r.body
+  let b ← IO.ofExcept (Vive.C.Sync.Native.connect g.program q g.output.unit req.symbol (g.module_.symbol "cancel_join"))
+  let s ← IO.ofExcept (Source.select r.found b.source.config b.source.seed)
+  IO.println s!"The source handshake covers {s.plan.closure.nodes.length} paired states and finishes under fair instruction priorities."
+  IO.println s!"The emitted pthread handshake covers {b.worker.closure.nodes.length} paired states, returning {b.source.config.final_} after cleanup."
   IO.println "The atomic word and cancellation wrappers agree with their emitted C workers and parsed provider effects."
 
 def main : IO Unit := do

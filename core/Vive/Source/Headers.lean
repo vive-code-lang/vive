@@ -72,14 +72,68 @@ decreasing_by
   omega
 
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
+  let d ← Frame.CodeColumns.qualify d ctx.locate
   let (codes,group) ← Frame.CodeColumns.declare s.codes d
   let mut tables := s.tables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
   return ({s with codes,tables},#[← Frame.CodeColumns.header group d ctx.locate])
 
-def Context.interface (ctx : Context) (s : Scope) (text : String) (first : Nat) :
+def physicalHeads :=
+  [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
+   ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
+   ["frame"],["method"],["private","method"],["import","proc"]]
+
+/-- At the start of a field row, write these names with explicit types
+    so an indented declaration cannot become a group of bare names. -/
+def declarationWord (name : String) :=
+  physicalHeads.any (fun ks => ks.head? == some name) ||
+    ["map","bind","mobile","sealed","opaque","signature","fn","places"].contains name
+
+/-- A product with fields or permissions on its header is a complete
+    single-line declaration. Only a layout-only header can open a block. -/
+def productHead (row : Substring) : Bool := Id.run do
+  let r := (RowHead.after? row "private").getD row
+  let r := (RowHead.after? r "mobile").getD r
+  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
+  let _ :: _ :: tail := lineTokens r | return false
+  let members := recordMembers tail
+  unless members.fields.isEmpty && members.derives.isEmpty do return false
+  let next := Rows.seekBy row.str (fun r pending =>
+    if pending > 0 then some (pending-1)
+    else if r.slice.trim.isEmpty || r.slice.trimLeft.front == '#' then some 0
+    else Surface.Lexer.noteRows? r.slice) (Row.after ⟨0,row⟩) 0
+  return next.2.any fun r =>
+    r.slice.front.isWhitespace && !(lineTokens r.slice).head?.any declarationWord
+
+def indentedHead (row : Substring) :=
+  Frame.Interface.starts row || productHead row
+
+/-- Complete groups on each line so a stray name or marker cannot
+    change the next row. Nominal admission still resolves every type. -/
+def indentedProduct (file : Option String) (text : String) (first : Nat) :
+    Except String Declaration := do
+  let start := ({number := first - 1} : Cursor).row text
+  let header : Line := ⟨first,lineTokens start.slice,file,1⟩
+  let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
+    if let some n := Surface.Lexer.noteRows? r.slice then
+      return (state,r.after.extent (Bodies.afterNote r n))
+    let words := lineTokens r.slice
+    let word :: _ := words | return (state,{})
+    let line : Line := ⟨r.number,words,file,1⟩
+    unless state.2.isEmpty do line.problem "derive must end the product"
+    if word == "derive" then return ((state.1,words),{})
+    if declarationWord word then
+      line.problem "expected fields, indent only members of the product"
+    unless words.getLast!.contains ':' && (RecordMembers.expand [] [] words).isSome do
+      line.problem "expected a complete typed field group on this line"
+    return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
+  return {header := {header with content := .text (header.words ++ fields.toList ++ traits)}}
+
+def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
-  let ds ← Frame.Interface.indented ctx.file text first
+  let ds ← if Frame.Interface.starts (({} : Cursor).row text).slice then
+      Frame.Interface.indented ctx.file text first
+    else pure #[← indentedProduct ctx.file text first]
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls
   let mut shapes := s.shapes
@@ -91,8 +145,60 @@ def Context.interface (ctx : Context) (s : Scope) (text : String) (first : Nat) 
     if !d.isPrivate then shapes := shapes.add d.words
   return ({s with calls,shapes},ds)
 
-def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) :=
-  Frame.Logical.header ctx.path ctx.file r.number r.slice.toString s.signatures
+/-- The second argument of an inline array may be a qualified code.
+    Keep the source token locations when replacing that argument. -/
+def dimensionUses (ts : Array Token) : Array (Nat × Nat × String × String) := Id.run do
+  let mut arrays := []
+  let mut uses := #[]
+  for i in [:ts.size] do
+    match ts[i]!.text with
+    | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
+    | ">" => arrays := arrays.drop 1
+    | ">>" => arrays := arrays.drop 2
+    | "," =>
+      if arrays.head? != some true then continue
+      let some t := ts[i+1]? | continue
+      let some (family,member,k) := Frame.Codes.codeAt? t.text ts (i+1) | continue
+      if ts[(i+2+k : Nat)]?.any (·.text.startsWith ">") then
+        uses := uses.push (i+1,i+2+k,family,member)
+    | _ => pure ()
+  return uses
+
+structure Dimensions where
+  names : List (String × String) := []
+  groups : Array Row := #[]
+
+def dimensions (src : String) : Dimensions := Id.run do
+  let mut info : Dimensions := {}
+  let mut cursor : Cursor := {}
+  while cursor.byte < src.utf8ByteSize do
+    let r := cursor.row src
+    cursor := r.after
+    if RowHead.begins r.slice ["codes"] then info := {info with groups := info.groups.push r}
+    -- Skip rows without the delimiters in order before asking the lexer.
+    let slot := (r.slice.dropWhile (· != '<')).dropWhile (· != ',')
+    let member := ((slot.dropWhile (· != ':')).drop 1).dropWhile (· != ':')
+    unless member.contains '>' do continue
+    let .ok ts := lexFrame "" r.slice.toString r.number | continue
+    for (_,_,family,member) in dimensionUses ts do
+      info := {info with names := (family,member) :: info.names}
+  return info
+
+def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
+  let mut out := #[]
+  let mut start := 0
+  for (i,stop,family,member) in dimensionUses ts do
+    let some value := env[family ++ "::" ++ member]? | continue
+    out := (out ++ ts.extract start i).push {ts[i]! with text := value}
+    start := stop
+  return if start == 0 then ts else out ++ ts.extract start ts.size
+
+def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
+  let ts ← lexFrame ctx.path r.slice.toString r.number
+  return if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
+
+def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) := do
+  Frame.Logical.parseTokens ctx.path ctx.file (← ctx.tokens r) s.signatures
     (privateDefaults s.defaults overlays r.number) s.qualifier
 
 def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overlays × Frame.Logical.Header) := do
@@ -136,9 +242,10 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if starts ["private","table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
   if isPlaceDeclaration slice then
-    return {s with defaults := ← Frame.Logical.placeTypes ctx.path r.number slice.toString s.defaults}
+    let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
+    return {s with defaults}
   if starts ["signature"] then
-    let (n,sig) ← Frame.Logical.signature ctx.path r.number slice.toString s.defaults
+    let (n,sig) ← Frame.Logical.signatureTokens ctx.path (← ctx.tokens r) s.defaults
     if s.signatures.contains n then
       Surface.failAt ctx.path (Surface.Site.atPosition r.number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
     return {s with signatures := s.signatures.insert n sig}
@@ -165,9 +272,9 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     let (stop,d) ← codeBody slice.str r.after {header := ctx.line r}
     let (next,ds) ← ctx.codes s d
     return (next,.group stop ds)
-  if Frame.Interface.starts slice then
+  if indentedHead slice then
     let stop := Rows.endIndented slice.str r.after
-    let (next,ds) ← ctx.interface s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
+    let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
     return (next,.group stop ds)
   if logicalHead slice then ctx.logical s r
   else return (← ctx.ordinary s r,.skip)

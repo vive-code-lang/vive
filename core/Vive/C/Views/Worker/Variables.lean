@@ -17,7 +17,13 @@ def Variable.place (v : Variable) : Place :=
   if v.mode.pointer then .deref (.name v.name) else .name v.name
 
 abbrev Vars := List Variable
-def index? (vars : Vars) (p : Place) := (vars.map Variable.place).idxOf? p
+def namedAt (vars : Vars) (i : Nat) := vars[i]?.any fun v => !v.name.isEmpty
+
+def index? (vars : Vars) (p : Place) := ((vars.map Variable.place).idxOf? p).filter (namedAt vars)
+
+theorem named_index (hit : index? vars p = some i) : namedAt vars i := (Option.filter_eq_some.mp hit).2
+
+abbrev Wide (vars : Vars) := ∀ v ∈ vars, v.word32 = false
 
 def word32 (vars : Vars) (i : Nat) := vars[i]?.any Variable.word32
 
@@ -36,12 +42,20 @@ def view? (vars : Vars) (p : Place) (store := false) : Option Nat :=
     | .bytes edit => !store || edit
     | .word | .loan => false
 
+theorem named_number (h : number? vars p = some i) : namedAt vars i := by
+  unfold number? at h
+  split at h <;> try contradiction
+  exact named_index (Option.filter_eq_some.mp h).1
+
+theorem named_word (h : word? vars p = some i) : namedAt vars i :=
+  named_number (Option.filter_eq_some.mp h).1
+
 namespace Parser
 
 private def param (ts : Tokens) : Option (Variable × Tokens) := do
   if let some (v,tail) := Scalar.Parser.variable? .restricted ts then
-    guard (v.ty == .u64)
-    return ({name := v.name, mode := ⟨.word,v.pointer⟩},tail)
+    guard (v.ty == .u64 || v.ty == .u32)
+    return ({name := v.name, mode := ⟨.word,v.pointer⟩, word32 := v.ty == .u32},tail)
   let tail := match ts with | .name "const" :: rest => rest | _ => ts
   let .name ty :: rest := tail | none
   if ty.startsWith "vv_ref_" then
@@ -58,15 +72,9 @@ private def param (ts : Tokens) : Option (Variable × Tokens) := do
   guard (Scalar.Lexer.identifier id)
   return ({name := id, mode := ⟨.bytes edit,pointer⟩},rest)
 
-private def automatic : Tokens → Option (Variable × Tokens)
-  | .name "uint32_t" :: .name id :: ts => do
-    guard (Scalar.Lexer.identifier id)
-    return ({name := id, mode := ⟨.word,false⟩, word32 := true},ts)
-  | ts => param ts
-
 private def locals : Nat → Tokens → Vars × Tokens
   | 0,ts => ([],ts)
-  | n+1,ts => match automatic ts with
+  | n+1,ts => match param ts with
     | some (v,.symbol ";" :: tail) =>
       if v.mode.pointer then ([],ts) else
       let (more,tail) := locals n tail

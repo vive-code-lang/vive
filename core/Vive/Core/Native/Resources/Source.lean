@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Registry
-import Vive.Core.IR.Declarations
+import Vive.Core.CLayout.Types
 
 /-! Match the physical storage recursively to the selected
 source type. Array counts and member ordinals are part
@@ -9,35 +9,65 @@ namespace Vive.Core.Native.Resources
 
 open Vive.C.Resources (Shape Shapes Registry)
 
-def members (records : List Record) (name : String) (args : List Ty) : Option (List Ty) := do
-  let d ← records.find? (·.name == name)
-  guard (d.cases.isEmpty && !d.isHostOwned && d.params.length == args.length)
-  return (d.fieldsAt args).map (·.ty)
+private def visits : Shape → Bool
+  | .word | .atom _ => false
+  | _ => true
 
-mutual
-def declared (records : List Record) : Shape → Ty → Bool
-  | .word,.word | .owner,.owner => true
-  | .array n t,.array m elem => n == m && declared records t elem
-  | .product fs,.named name args => (members records name args).any (declaredFields records fs)
-  | _,_ => false
+private def store (kind : C.Resources.Kind) (name : String) (elem : Shape) :=
+  Shape.store kind name (visits elem) elem
 
-def declaredFields (records : List Record) : Shapes → List Ty → Bool
-  | .nil,[] => true
-  | .cons t ts,x :: xs => declared records t x && declaredFields records ts xs
-  | _,_ => false
-end
+private def leaf (ctype : Ty → String) (ty : Ty) : Option Shape :=
+  match ty with
+  | .word => some .word
+  | .owner => some .owner
+  | .boolean | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ =>
+    some (.atom (ctype ty))
+  | _ => none
 
-structure Checked (r : Registry) (records : List Record) (ty : Ty) (alias fn : String) where
+def record (rs : List Record) (l : Layout) (name : String) (args : List Ty) (get : Nat → Ty → Option Shape) : Option Shape := do
+  let d ← rs.find? (·.name == name)
+  guard (!d.isHostOwned && d.params.length == args.length)
+  let row := fun (fields : List (Field × Nat)) =>
+    (fields.mapM (fun (member : Field × Nat) => get member.2 member.1.ty)).map (Shape.product ∘ Shapes.ofList)
+  if let some (tag,key) := l.nullable[Ty.named name args]? then
+    guard (d.cases.length = 2 ∧ tag < 2 ∧ (d.caseFields args (1-tag)).isEmpty)
+    let path ← C.Resources.Path.pointer key
+    let .product contents ← row (d.caseFields args tag) | none
+    return .nullable path tag contents
+  if d.cases.isEmpty then row (d.fieldsAt args).zipIdx else
+    let arms ← (List.range d.cases.length).mapM fun tag => row (d.caseFields args tag)
+    return .tagged (.ofList arms)
+
+private def component (rs : List Record) (l : Layout) (next : Ty → Option Shape) : Ty → Option Shape
+  | .array n elem => (next elem).map (.array n)
+  | .cell elem => (next elem).map fun s => .cell (l.ctype elem) (visits s) s
+  | .buf elem => (next elem).map (store .buffer (l.ctype elem))
+  | .slots elem => (next elem).map (store .slots (l.ctype elem))
+  | .compact elem => (next elem).map (store .compact (l.ctype elem))
+  | .named name args => record rs l name args (fun _ => next)
+  | t => leaf l.ctype t
+
+def describeWith (rs : List Record) (l : Layout) (links : Ty → Option Nat) : Nat → Ty → Option Shape
+  | 0,t => leaf l.ctype t
+  | n+1,t =>
+    if let some id := links t then some (.link id (l.ctype t))
+    else component rs l (describeWith rs l links n) t
+
+def describe (rs : List Record) (l : Layout) := describeWith rs l (fun _ => none)
+
+structure Checked (r : Registry) (records : List Record) (l : Layout) (ty : Ty) where
   shape : Shape
-  physical : r.types.shape alias = some shape
-  logical : declared records shape ty
-  destructor : r.plan alias fn = some shape.plan
+  logical : describe records l l.types.length ty = some shape
+  physical : r.types.fits shape (l.ctype ty)
+  destructor : r.plan (l.ctype ty) (l.dropName ty) = some shape.plan
 
-def check (r : Registry) (records : List Record) (ty : Ty) (alias fn : String) :
-    Option (Checked r records ty alias fn) :=
-  match hit : r.types.shape alias with
+def check (r : Registry) (records : List Record) (l : Layout) (ty : Ty) :
+    Option (Checked r records l ty) :=
+  match hit : describe records l l.types.length ty with
   | none => none
   | some t =>
-    if h : declared records t ty ∧ r.plan alias fn = some t.plan then some ⟨t,hit,h.1,h.2⟩ else none
+    if h : r.types.fits t (l.ctype ty) ∧ r.plan (l.ctype ty) (l.dropName ty) = some t.plan then
+      some ⟨t,hit,h.1,h.2⟩
+    else none
 
 end Vive.Core.Native.Resources

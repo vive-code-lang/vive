@@ -45,7 +45,7 @@ theorem safe (x : UInt64) (h : n < 64) (fit : 2^n*x.toNat < 2^64) : x ≤ maxWor
   change x.toNat*2^n ≤ 2^64-1
   rw [Nat.mul_comm]; omega
 
-private theorem join (x y : UInt64) (h : n < 64) (bound : y.toNat < 2^n) (fit : 2^n*x.toNat+y.toNat < 2^64) :
+theorem join (x y : UInt64) (h : n < 64) (bound : y.toNat < 2^n) (fit : 2^n*x.toNat+y.toNat < 2^64) :
     (x <<< n.toUInt64) ||| y = (2^n*x.toNat+y.toNat).toUInt64 := by
   have high_ : 2^n*x.toNat < 2^64 := by omega
   apply UInt64.toNat_inj.mp

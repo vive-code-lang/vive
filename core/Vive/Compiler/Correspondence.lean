@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Correspondence.Framed
+import Vive.Compiler.Correspondence.ResidentEdit.Report
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Iteration.Report
 import Vive.Compiler.Correspondence.Tables.Report
@@ -333,6 +334,15 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.path_recorded","Framed.Body.Properties.serial_resident","Framed.Indexed.Subscripts.Ordered.prefix",
         "Framed.Indexed.Residents.Located.at_index","Framed.Indexed.Residents.AtCell.accepted","Framed.Indexed.Residents.AtCell.refusal",
         "Framed.Indexed.Residents.Lookup.authored","Framed.Indexed.Residents.Lookup.value_iff","Framed.Indexed.Residents.Lookup.published",
+        "Framed.field_recorded","Framed.Body.Properties.serial_enclosing","Framed.Indexed.Parents.Available.during",
+        "Framed.Indexed.Parents.Earlier.prefix","Framed.Indexed.Parents.Posted.step","Framed.Indexed.Parents.Plan.interpreted",
+        "Framed.Indexed.Parents.Lookup.snapshot","Framed.Indexed.Parents.field_syntax","Framed.Indexed.Parents.Published.member",
+        "Framed.Body.Properties.serial_exchange","Framed.Indexed.Edits.Updated.accepted","Framed.Indexed.Edits.Updated.refusal",
+        "Framed.Indexed.Edits.Updated.published","Framed.Indexed.Edits.replaced","Framed.Indexed.Edits.siblings",
+        "Framed.Indexed.Edits.Workers.Editor.runs","Framed.Indexed.Edits.Workers.Input.Runs.unique",
+        "Framed.Body.Properties.serial_nested","Framed.Indexed.Edits.Nested.Performed.authored","Framed.Indexed.Edits.Nested.Performed.named_result",
+        "Framed.Indexed.Edits.Nested.Outcome.accepted","Framed.Indexed.Edits.Nested.Outcome.others","Framed.Indexed.Edits.Nested.Outcome.refused",
+        "Framed.repeat_recorded","Framed.Body.Properties.serial_repeat","Framed.Repeat.Selected.reply",
         "Framed.Body.Properties.reassembled","Framed.Residence.Place.Motion.move","Framed.Residence.Track.Touches.source",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
@@ -358,6 +368,11 @@ private def framed {v : Selection.Validation src linked graph named root}
          "A direct typed subscript or one with an effectful inner index records its enclosing expression and original subscript. Under the same serial frame and object conditions, each recorded cell lookup executes finite preparatory transfers and selects the resident, descriptor or representable typed-view value at its index, or refuses with the current slots and memory. For a nested snapshot, the lookup uses the enclosing value from an actual visit before evaluating the subscript, even when a call in that subscript edits its parent",
          "For a path of named fields and inline-array subscripts through a typed view with pure inner indices, each written subscript has its own concrete visit in order, with the intervening memory and provider effects. Under the same serial conditions, reaching the final read yields the result of selecting those fields and evaluated indices from the first complete decoded row. If the selection is absent, that read takes the refusal edge with the current slots and memory",
          "Under the same serial conditions, reaching any subscript of a resident path with pure inner indices identifies the earlier subscripts and field loans, in order from the original named receiver. The current loan succeeds exactly when that collection contains the indexed element. Otherwise the machine takes the refusal edge with its current slots and memory. At the final copy, the result is the unique value selected by the original fields and the indices at their respective visits",
+         "Under the same serial conditions, a snapshot is the value of the exact enclosing source expression throughout evaluation of its subscript. A concrete earlier instruction published that value in the consuming slot before the subscript began. The remaining events connect the publication to its current use. This interpretation composes nested indices and named fields back to the original view or resident, accommodating calls that edit the original storage. A field copied from the selected cell has the value of its declared members in order",
+         "Under the same serial conditions a direct resident assignment exchanges one array or buffer element using the index saved before its replacement was evaluated. When the cell exists, the receiver slot contains the revised collection and the replacement slot receives its old element. Every sibling is preserved. A missing cell takes the refusal edge with the post-evaluation slots and memory",
+         "Each retained generated editor implements its original assignment on a shaped row. Its public arguments contain the revised row, original indices and displaced value on success, and retain the original row, indices and replacement on refusal. Its result and final memory are unique for every provider",
+         "Under the same serial conditions a nested array or buffer assignment selects the unique path given by its written fields and the index values at their earlier visits. Starting with the storage and item after evaluation, it reaches the corresponding lexical continuation. Success writes the item, displaces the old leaf and preserves disjoint paths. Refusal preserves the inputs. It succeeds precisely for a present path subject to the buffer's machine-word length guard, which is exact for representable lengths",
+         "At a written buffer.repeat under the same serial conditions the selected call supplies the named destination, count and seed in order. Its single allocation request determines the returned memory and status. Success sets only the destination to a full buffer of that many copies. Refusal preserves the complete caller frame. The worker takes at most 391 Reference instructions",
          "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
@@ -394,7 +409,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert
+      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
   let catalog := match files with

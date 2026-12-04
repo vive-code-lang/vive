@@ -20,7 +20,7 @@ def declared (b : Borrowed.Family en arbiter) := b.members.map b.symbol
 
 def active (b : Borrowed.Family en arbiter) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (notice : Watcher σ) (depth : Nat) (site : Activation) : Probe σ :=
-  ⟨Intent.mark (b.model oracle) (intercept arbiter notice) depth site,raised b.graph policy oracle (declared b) notice depth⟩
+  ⟨Intent.mark (b.model oracle) (intercept arbiter notice) depth site,raised b.graph policy oracle (declared b) notice depth,disabled b.graph policy⟩
 
 def Corresponding (b : Borrowed.Family en arbiter) (policy : RunPolicy) (oracle : Provider.Oracle σ) (watch : Watcher σ) (depth : Nat) :=
   ∀ {key plan} (m : Borrowed.Member b key plan) {xs words roots}, m.profile.accepts xs → m.defn.decl.params.read xs = some (words,roots) →
@@ -39,6 +39,7 @@ theorem price_one (m : Borrowed.Member b key plan) : price (declared b) m.proc =
 theorem monitor (closed : b.Closed) (service : b.admits oracle)
     (prior : ∀ i, i < n → Corresponding b policy oracle watch i) (u : Activation) :
     Listening (b.imports u.local_) b.graph policy oracle (actual b.graph policy oracle) u.roots (active b policy oracle watch n u) where
+  clear := fun _ _ => id
   call := by
     intro req sig args xs ys world picked given eq fits
     obtain ⟨name,loans,k,rfl,src,m,lends,rfl⟩ := closed.imported picked
@@ -62,7 +63,7 @@ theorem monitor (closed : b.Closed) (service : b.admits oracle)
     rw [Intent.direct (by trivial)]
     cases enabled
     · cases hit
-    · obtain ⟨q,chosen,info⟩ := HostFrame.selected hit
+    · obtain ⟨q,chosen,info⟩ := HostFrame.selected (HostFrame.public_service hit).1
       exact (raised_foreign chosen (HostFrame.leaf info)).symm
   launch := by
     intro g name w

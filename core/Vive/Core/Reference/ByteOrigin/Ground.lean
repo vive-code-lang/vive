@@ -20,7 +20,7 @@ abbrev Ground := Label → ByteView → Prop
 def scope [Measure] (p : Checked) (q : CheckedProc) (params : Slots) (live : List Nat) (s : Slots) : Ground
   | .literal,v => Literal p v
   | .arg i,v => Derived params[i]! v (stride p q i)
-  | .loan i,v => i ∈ live ∧ ∃ parent, s[i]! = some (.byteView parent) ∧ Within parent v
+  | .loan i,v => i ∈ live ∧ ∃ parent, s[i]! = some (.byteView parent) ∧ Within (OctetLifetime.physical q i parent) v
   | .unresolved,_ => True
 
 abbrev supplied [Measure] (p : Checked) (q : CheckedProc) (params : Slots) := scope p q params [] #[]

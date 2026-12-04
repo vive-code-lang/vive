@@ -198,7 +198,7 @@ run_cmd
   let file ← IO.ofExcept (Vive.Source.parse source (some "cache.vive"))
   let decls ← IO.ofExcept (Vive.Frontend.declarations [file])
   let memo : Vive.Core.Admission.Memo := {restore := fun _ _ => some old}
-  let .error msg := checkPackage decls.program {} memo (fun _ _ _ _ => ())
+  let .error msg := checkPackage decls.program {} memo
     | throwError "reused an invalid edit"
   unless msg == "cache.vive:2: unknown procedure 'missing'" do throwError "masked resolution error {msg}"
 
@@ -252,3 +252,12 @@ run_cmd
     let files : Vive.Source.Files := {texts := [("flow.vive",String.intercalate "\n" source)]}
     let .error msg := Vive.Compiler.fromFiles files | throwError "accepted a missing result"
     unless msg == expected do throwError "incorrect flow diagnostic {msg}"
+
+run_cmd
+  -- Both public headers are well-formed individually. The second
+  -- cannot install its parameter sites over the first worker's body.
+  let first ← IO.ofExcept (Vive.Surface.parseModule "first.vive" "module a;\npub same(x:Bool)->Bool {return x;}")
+  let second ← IO.ofExcept (Vive.Surface.parseModule "second.vive" "module b;\n\n\n\npub same(x:Bool)->Bool {return x;}")
+  let .error msg := Vive.Surface.Pipeline.checkUnits #[("first.vive",first),("second.vive",second)]
+    | throwError "overwrote a registered header"
+  unless msg == "second.vive:5:5: S_DUPLICATE: duplicate callable declaration" do throwError "wrong declaration site {msg}"

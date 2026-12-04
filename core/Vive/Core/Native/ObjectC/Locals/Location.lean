@@ -26,7 +26,7 @@ theorem owner (match_ : Match ctx base m slots c) (sig_ : Frozen ctx c outer pin
   cases via : x.indirect <;> simp only [kind,via,Bool.false_eq_true,if_false,if_true] at held
   · cases held with
     | @packed _ _ data size body =>
-      refine ⟨⟨x.slot,0,data,0⟩,v,by simp [C.Objects.Locals.Source.owner,via],rfl,?_,by simp [size],body⟩
+      refine ⟨⟨x.slot,0,data,0,1⟩,v,by simp [C.Objects.Locals.Source.owner,via],rfl,?_,by simp [size],body⟩
       exact ⟨fun _ => ⟨⟨t,by simpa [kind,via] using par.1⟩,.head _⟩,Option.join_eq_some.mpr where_⟩
   · cases held with
     | @loan _ _ ptr h body =>
@@ -38,7 +38,7 @@ theorem child {p : Loan} (found : x.owner c = some (p.slot,p.off,p.depth)) (old 
     ∃ q item, readFields v fields = .ok item ∧ x.locate c outer delta child_.layout.size = some q ∧ Holds ctx c outer pins q child_ item := by
   obtain ⟨item,read,rep⟩ := path.load old.fields
   have space := (path.form ok).2
-  let q := {p with off := p.off+x.offset+delta}
+  let q := {p with off := p.off+x.offset+delta,length := 1}
   have fit : p.off+x.offset+delta+child_.layout.size ≤ p.captured.size := by have := old.extent; omega
   refine ⟨q,item,read,?_,old.origin,fit,?_⟩
   · simp [C.Objects.Locals.Source.locate,found,old.origin.2,fit,guard,q]
@@ -54,13 +54,13 @@ theorem use (match_ : Match ctx base m slots c) (sig_ : Frozen ctx c outer pins)
     cases via : x.indirect <;> simp [readRoot,live,src.direct,eq,wrapped,via,bind,Except.bind,pure,Except.pure]
   exact ⟨q,val,by simpa [readPlace,root,bind,Except.bind] using fields,loc,ok⟩
 
-theorem keep {p : Loan} (root : Bound ctx c outer pins p) (dest : ctx.kind i = .reference t) (fit : i < c.size) :
+theorem pin {p : Loan} (root : Bound ctx c outer pins p) (dest : (ctx.kind i).points) (fit : i < c.size) :
     Signal ctx (c.set! i (some (.loan p))) outer pins (some i) := by
   intro j eq loc val
   cases eq
   simp [fit] at val
   subst loc
-  refine ⟨⟨_,dest⟩,root.1,?_⟩
+  refine ⟨dest,root.1,?_⟩
   rw [←root.2]
   cases dep : p.depth with
   | zero =>
@@ -68,5 +68,9 @@ theorem keep {p : Loan} (root : Bound ctx c outer pins p) (dest : ctx.kind i = .
     have diff : i ≠ p.slot := by intro eq; rw [eq,ty] at dest; cases dest
     simp [C.Objects.Machine.slot,diff]
   | succ n => rfl
+
+theorem keep {p : Loan} (root : Bound ctx c outer pins p) (dest : ctx.kind i = .reference t) (fit : i < c.size) :
+    Signal ctx (c.set! i (some (.loan p))) outer pins (some i) :=
+  pin root (by simp [dest,Machine.Kind.points]) fit
 
 end Vive.Core.Native.ObjectC.Locals

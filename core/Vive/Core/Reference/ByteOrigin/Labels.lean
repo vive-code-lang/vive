@@ -104,8 +104,8 @@ def fromSlots [Measure] (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool)
   ((routed p q tag i op).map (combine row)).getD [.unresolved]
 
 def after [Measure] (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) : Op → Roots
-  | .lendOctets j _ => if i = j then [.loan j] else roots row i
-  | .returnOctets j .. => (roots row i).map (expire j)
+  | .lendOctets j _ | .object (.lend j ..) => if i = j then [.loan j] else roots row i
+  | .returnOctets j .. | .object (.restore _ j ..) => (roots row i).map (expire j)
   | .call name _ ids _ => call p row name ids i
   | op => fromSlots p q row tag i op
 

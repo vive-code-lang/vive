@@ -55,7 +55,7 @@ theorem probe_range (h : Term allowed e) (heads : ∀ n, allowed n → Selected 
     unfold Probes at ih
     change p (.named "Bool") at boolean_
     probe_inside
-  | binary _ _ _ ih i2 =>
+  | binary _ _ _ ih i2 | predicate _ _ _ ih i2 =>
     intro expect defer
     rw [probe.eq_8]
     unfold Probes at ih i2

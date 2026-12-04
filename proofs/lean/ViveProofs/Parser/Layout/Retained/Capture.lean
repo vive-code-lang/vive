@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Retained.Binding
 import ViveProofs.Parser.Layout.Retained.Scope
+import ViveProofs.Parser.Layout.Retained.Owners
 import ViveProofs.CoreSyntax.Logical.Capture
 
 /-! Provenance of the lexical tokens selected by a captured

@@ -28,7 +28,7 @@ namespace Claims
 def RequiredUnit (u : ParsedModule) := ∃ d fn xs, u.declarations = #[d] ∧ d.value = .function fn ∧ fn.body = .statements xs
 
 theorem required_unit (cap : Manifest.Captured o pkg ordinary specs docs trace i)
-    (pass : RequiredUnits.load i.scope i.localModules = .ok req) (hit : (p,u) ∈ req.units) : RequiredUnit u := by
+    (pass : RequiredUnits.load i.scope i.localModules i.occupied = .ok req) (hit : (p,u) ∈ req.units) : RequiredUnit u := by
   have read := (load_iff ..).mp pass
   obtain ⟨r,mem,external_,path,ok⟩ := (read.input _ _).mp hit
   obtain ⟨⟨k,owner⟩,scheme⟩ := (entry_iff ..).mp mem

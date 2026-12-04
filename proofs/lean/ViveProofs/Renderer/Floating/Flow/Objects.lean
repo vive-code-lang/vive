@@ -44,13 +44,19 @@ theorem exactWord {get : Vive.C.Scalar.Lookup} (ops : Words.OperandValues (homes
   · exact ⟨.u32,Words.Narrow.mask_eval_of (fun a h _ _ hit val => ⟨.u64,ops a h hit val⟩) mask value⟩
 
 theorem assign (obj : Space vs addr store slots) (apart : Separate (homes vs) addr dst) (place : vs dst = some var)
-    (type_ : var.ty = .u64) (expression : FloatingC.Flow.Exact vs form e) (value : Words.value slots form = .ok n)
+    (type_ : var.ty = .u64) (small : WordNarrow.Frame q slots) (expression : FloatingC.Flow.Computation q vs form e) (value : Words.value slots form = .ok n)
     (site : w.fetch label = some (FloatingC.Flow.assignment var e next)) :
     ∃ after, w.step host addr ⟨label, store⟩ = .running ⟨Vive.C.label next, after⟩ ∧
       Space vs addr after (slots.set! dst (some (.word n))) := by
   obtain ⟨cell, exists_, kind, writable⟩ := obj.allocated place
   have ops : Words.OperandValues (homes vs) (lookup addr store) slots form := fun _ _ {_ _} => arg obj
-  obtain ⟨t, eval⟩ := exactWord ops expression value
+  have computed_ : ∃ t, Eval (lookup addr store) e t n.toNat := by
+    cases expression with
+    | exact_ eq => exact exactWord ops eq value
+    | narrowed bounds eq =>
+      exact Words.Narrow.narrow_eval_with (fun hit got => small.read bounds hit got)
+        (fun a h _ _ hit val => ⟨.u64,ops a h hit val⟩) eq value
+  obtain ⟨t, eval⟩ := computed_
   let f : Fragment := ⟨none, var.place, .integer e, Vive.C.label next⟩
   have computed : Performs host (lookup addr store) f.rhs f.branch "" .u64 (some (.word n)) :=
     .assign rfl eval rfl

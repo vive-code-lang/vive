@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.GraphOrigin
 import Vive.Core.Optimize.Sites
 import Vive.Analysis.WordFacts
 import Vive.Core.SSA.Arguments
@@ -156,6 +157,16 @@ def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.ru
   if let some coalesced := SSA.coalesce q code then
     return q.withCode coalesced (inputs.getD · [])
   return if changed then q.withCode code (inputs.getD · []) else q
+
+theorem Plan.materialize_graph (plan : Plan q) (inputs : InputPlan) :
+    (plan.materialize inputs).graph.From q.graph := by
+  unfold Plan.materialize
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  split
+  · exact .built _ _ _ _
+  · split
+    · exact .built _ _ _ _
+    · exact .self
 
 theorem Plan.materialize_decl (p : Plan q) (inputs : InputPlan) :
     (p.materialize inputs).decl = q.decl := by

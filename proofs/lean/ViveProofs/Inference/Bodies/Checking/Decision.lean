@@ -16,7 +16,7 @@ variable {work : Array Work} {env : TypeEnv} {ts : Headers.Templates}
 def Accepts (s : Headers.Schema) (work : Array Work) (ext : Std.HashSet String) :=
   LegalHeaders work s.env ext ∧ Contracts s work ∧ Declarations.Admissible s work
 
-theorem sound (src : Plain (specification work env ts) work) (run : Computes work env ext ts rows out) :
+theorem sound (src : Plain (specification work env ts) work r) (run : Computes work env ext ts rows out) :
     Accepts (specification work env ts) work ext := by
   have seen := produced src run
   obtain ⟨c,_,prep,_⟩ := run

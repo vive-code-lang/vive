@@ -77,7 +77,7 @@ private theorem indexing (start : (token s).text = "[") (e : Syntax g (ref "expr
   Series.single ((Syntax.literal start).seq (e.seq (Syntax.literal stop))).left.right.right
 
 theorem selectors_syntax (read : Children g child) (forms : Supplies g expressionShapes)
-    (plain : PlainNames s) (h : Steps (Selector child) x s y t) : Span s t ∧ Series g suffix s t := by
+    (plain : PlainNames s) (h : Steps (Selector false child) x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
   | done stop =>
     cases stop with
@@ -109,7 +109,7 @@ theorem questions_syntax (h : Steps Question x s y t) : Span s t ∧ Series g su
       exact ⟨Span.advance.trans ih.1,(Series.single op).append ih.2⟩
 
 theorem suffix_syntax (read : Children g child) (forms : Supplies g expressionShapes) (base) :
-    Yields (Suffix child base) (Series g suffix) := by
+    Yields (Suffix false child base) (Series g suffix) := by
   rintro s x t plain ⟨_,_,pick,mark⟩
   obtain ⟨a,choose⟩ := selectors_syntax read forms plain pick
   obtain ⟨b,propagate⟩ := questions_syntax (g := g) mark

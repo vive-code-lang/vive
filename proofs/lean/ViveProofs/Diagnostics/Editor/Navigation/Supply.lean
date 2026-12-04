@@ -25,7 +25,7 @@ inductive Supplies (d : Document) (tab : Overlay) (s : Server) (u v : IO.RealWor
   | project (owner : s.project = some project) (spec : pkg ∈ project.packages)
       (image : project.images[pkg.request.identity]? = some (.ok img)) (received : img.admitted = some a)
       (owns : img.docs.toList.any (·.2.path == d.path)) (src : a.sources.index? = some info)
-      (member : fn ∈ info.functions) (path : fn.path = disk pkg d)
+      (member : fn ∈ info.functions) (path : Nonempty (AuthoredFile pkg img d info fn.path))
   | scalar (loaded : Returned (load d tab) u g t) (plain : g.frames.isEmpty)
       (accepted : Returned (Vive.Surface.Program.ofGraph g {provider := s.provider}) t prog v) (selected : owned prog fn)
   | mixed (loaded : Returned (load d tab) u g t) (mixed : ¬g.frames.isEmpty)
@@ -65,14 +65,28 @@ structure Target (file : OpenFile) (pos : Pos) (sym : Symbol) where
   supply : Supplies file.index.doc issuance.snapshot.texts issuance.reviewer issuance.start issuance.stop fn
   binding : Bound file.index.doc fn pos sym
 
+theorem protected_target (cert : Protected inv file.index.doc.path file) (hit : lookup p sym file.index) :
+    ∃ dest : Target file p sym, inv dest.issuance.reviewer.project := by
+  obtain ⟨i,ok⟩ := cert
+  obtain ⟨fn,supply,⟨b⟩⟩ := supplied i.run hit
+  exact ⟨⟨i,fn,supply,b⟩,ok⟩
+
 theorem checked (event : State.Session out s) (who : Requested s args file pos) (hit : lookup p sym file.index) :
     Nonempty (Target file p sym) := by
   obtain ⟨i⟩ := requested_index event who
-  obtain ⟨fn,supply,⟨b⟩⟩ := supplied i.run hit
-  exact ⟨⟨i,fn,supply,b⟩⟩
+  obtain ⟨dest,_⟩ := protected_target (inv := fun _ => True) ⟨i,True.intro⟩ hit
+  exact ⟨dest⟩
 
 open Lean (toJson)
 open State (Observed)
+
+theorem Target.sent (seen : Observed input out x) (msg : x.message = .request rid method params)
+    (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
+    (dest : Target file picked.source.area.start sym) : Returned
+      (State.answer out rid (toJson (file.index.doc.atToken dest.binding.token))) x.received () x.sent := by
+  have raw := written seen msg who picked
+  rw [dest.binding.target] at raw
+  exact raw
 
 theorem checked_definition (seen : Observed input out x) (msg : x.message = .request rid method params)
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
@@ -80,9 +94,7 @@ theorem checked_definition (seen : Observed input out x) (msg : x.message = .req
     ∃ dest : Target file picked.source.area.start sym, Returned
       (State.answer out rid (toJson (file.index.doc.atToken dest.binding.token))) x.received () x.sent := by
   obtain ⟨dest⟩ := checked seen.session who (picked.typed tracked).1
-  have raw := written seen msg who picked
-  rw [dest.binding.target] at raw
-  exact ⟨dest,raw⟩
+  exact ⟨dest,dest.sent seen msg who picked⟩
 
 
 end Navigation

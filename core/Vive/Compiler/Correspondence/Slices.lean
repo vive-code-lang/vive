@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Correspondence.Slices.Requests
 
 /-! Recover each exclusive child's scalar window and its generated
     adapters from the original declarations, before specialization. -/
@@ -11,6 +12,7 @@ structure Projection where
   worker : Proc
   source : ExclusiveSlices.Authored
   scope : ProcedureScope
+  request? : Option (Request source worker.name) := none
 
 abbrev Index := Std.HashMap String Projection
 
@@ -22,6 +24,7 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
   let (p,workers,some authored,_) ← ExclusiveSlices.lower {program with procs := sources}
     headers slices identity (retain := true) | return {}
   let scope ← (← ProcedureScope.bind p.procs (!identity.isEmpty)).addImports headers
+  let requests := requests program.records authored
   let mut publics := scope.publics
   let mut result := {}
   for w in workers do
@@ -32,14 +35,14 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
   let scope := {scope with publics}
   for w in workers do
     let target ← scope.resolve w.origin w.name
-    result := result.insert target.name ⟨none,w,authored,scope⟩
+    result := result.insert target.name ⟨none,w,authored,scope,requests.get? w.name⟩
   for d in sources do
     if (ExclusiveSlices.children d).isEmpty &&
-        !d.body.any (fun l => ["split.call","ranges.call","edit.call"].contains (l.words.headD "")) then continue
+        !d.body.any (fun l => ["split.call","ranges.call","edit.call","buffer.repeat"].contains (l.words.headD "")) then continue
     let raw ← authored.scope.resolve d.origin d.name
     let some (origin,spelling) := authored.targets[raw.name]? | throw s!"missing slice declaration '{raw.name}'"
     let target ← scope.resolve origin spelling
-    result := result.insert target.name ⟨some d,{target with name := spelling},authored,scope⟩
+    result := result.insert target.name ⟨some d,{target with name := spelling},authored,scope,none⟩
   return result
 
 def Projection.resolve (p : Projection) (name : String) : Option String := do
@@ -68,8 +71,8 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
   let lines ← d.body.mapM fun line => do
     let "call" :: target :: args := line.words | return line
     let callee ← p.callee d.origin target
-    let ts := line.resolvedCall.map fun ts => ts.map (·.subst (d.params.zip types))
-    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := ts}
+    let ts := (line.resolvedCall.getD []).map (·.subst (d.params.zip types))
+    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
 
 end Vive.Compiler.Correspondence.Slices

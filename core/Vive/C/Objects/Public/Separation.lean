@@ -38,6 +38,9 @@ private theorem separated (ok : Admitted ps args base) (fit : Writable (destinat
     ¬args[d.1]!.pointer.covers d.2.width args[i]!.pointer.region (args[i]!.pointer.offset.toNat+j) := by
   obtain ⟨out,one⟩ := physical fit dst
   have has : Region.view d.1 true ∈ regions ps := member (destination_iff.mp dst) rfl
+  have ne : Region.view d.1 true ≠ Region.view i edit := by rintro eq; exact diff (Region.view.inj eq).1
+  have ranges := ok.2
+  rw [pair has region_ ne] at ranges
   intro ⟨same,lo,hi⟩
   let k := args[i]!.pointer.offset.toNat+j-args[d.1]!.pointer.offset.toNat
   have a : k < ((Region.view d.1 true).range (addresses ps args base)).size.toNat := by
@@ -47,14 +50,14 @@ private theorem separated (ok : Admitted ps args base) (fit : Writable (destinat
     change j < amount ps args i % 2^64
     rw [Nat.mod_eq_of_lt length]; exact lt
   have small : (address args base d.1).toNat+k < 2^64 := by
-    rcases ok.2.fits _ has with empty|⟨_,limit⟩
+    rcases ranges.fits _ has with empty|⟨_,limit⟩
     · rw [empty] at a; cases a
     · exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left a _) limit
   have ptr : representable args base i := by
     rw [address_value out] at small
     unfold representable
     rw [same]; omega
-  have ne := ok.2.address_ne has region_ (by rintro eq; exact diff (Region.view.inj eq).1) rfl k j a b
+  have ne := ranges.address_ne has region_ ne rfl k j a b
   change (address args base d.1).toNat+k ≠ (address args base i).toNat+j at ne
   rw [address_value out,address_value ptr,same] at ne
   omega

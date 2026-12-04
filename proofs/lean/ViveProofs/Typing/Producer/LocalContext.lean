@@ -46,6 +46,28 @@ private theorem focused_reads (g : Env) (op : Op) :
 private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .choice := by
   simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
 
+theorem Context.returns (c : Context g h code) : Returns g f ok = Returns h f ok := by
+  change Returns (Producer.focus g .choice) f ok = Returns (Producer.focus h .choice) f ok
+  rw [empty_focus c]
+
+theorem Context.contract (c : Context g h code) (ok : SiteContract g code cfg rows)
+    (seen : ∀ pc, Check.Flow.Reaches cfg pc → ProcFlow.Visited code pc) : SiteContract h code cfg rows := by
+  constructor
+  · rw [←c.slots,←c.entry]; exact ok.initial
+  · intro pc op y n active hit
+    simpa only [Check.Produces,c.slots,c.effects active hit] using ok.writes active hit
+  · intro pc op y n active hit
+    rw [←c.resolved active hit]
+    exact ok.resolved active hit
+  · intro pc op y n hit
+    simpa only [Check.OperandScope.Immediate,Env.ty,Env.slot,c.slots,c.records] using ok.immediate hit
+  · intro pc op y n reached hit
+    rw [←c.operands (seen pc reached) hit]
+    exact ok.operands reached hit
+  intro pc row side reached hit
+  rw [←c.returns]
+  exact ok.returns reached hit
+
 private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op) op = CalleeSignature g op := by
   unfold CalleeSignature
   split <;> try rfl
@@ -73,8 +95,7 @@ theorem Context.instruction (c : Context g h code) (active : ProcFlow.Visited co
   case jump => exact .jump
   case ret post =>
     apply Local.ret
-    change Returns (Producer.focus h .choice) _ _
-    rw [←empty_focus c]
+    rw [←c.returns]
     exact post
   case step operands_ read =>
     rw [c.operands active fetch] at operands_
@@ -118,24 +139,24 @@ private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide
   simp only [Homes,Placed,←frame,←graph,c.predicates,c.placement]
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
+    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
   obtain ⟨form,window,orig⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [c.homes same] at orig
-  refine ⟨c.formed same carry form,?_,orig⟩
+  refine ⟨c.linked same carry form,?_,orig⟩
   rwa [c.tracking,code] at window
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
-  refine ⟨c.inspectedBody same carry ok.1,?_,?_⟩
-  · simpa only [Protects,Env.ty,Env.slot,c.slots] using ok.2.1
-  intro pc op y n active hit
+    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
+  refine ⟨c.inspectedBody same carry ok.1,code ▸ c.aggregates ok.2.1,?_,?_⟩
+  · simpa only [Protects,Env.ty,Env.slot,c.slots] using ok.2.2.1
+  intro pc op y n active hit
   rw [←code] at active hit
   rw [←focused_permits,←c.focus active hit,focused_permits]
-  exact ok.2.2 _ _ _ _ active hit
+  exact ok.2.2.2 _ _ _ _ active hit
 
 private theorem Context.localAt (c : Context g h a.code) (same : unhide a = unhide b)
     (seen : Grounded a.code labels) (sites : LocalAt g a labels) : LocalAt h b labels := by

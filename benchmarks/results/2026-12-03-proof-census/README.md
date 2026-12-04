@@ -41,6 +41,8 @@ For explicit library clients the new reader replays admission from the captured 
 
 The split cohort contains 6,456 compiler-tree, 25,455 FFmpeg and 581 DefraDB standalone entries. Three compiler-tree roots depend on the installed projects. The ordinary benchmark resolver materializes FFmpeg `08850df572c7c2339299295cc10fba5395b85401` and DefraDB `2003d646972e561ca0f04167f3d849affe341455` under `ports/`. [Pinned projects](https://github.com/vive-code-lang/vive/blob/aa8ae0b6451eb9e49b94928d9edd468ee9d4c66c/benchmarks/inputs.py)
 
+The historical split replay requires a Git store containing the FFmpeg object `08850df5`. The original FFmpeg repository URL returned 404 during the draft-362 study. Draft 360’s resolver can materialize FFmpeg from `b48c52d1534eb903101668aa93a3b3ebf72ef4a5:ports/ffmpeg` in the Vive repository. A fresh application cohort at that revision certifies all 32,652 standalone entries and all 34,870 root occurrences across its recorded contexts. To reproduce it, run `python3 proofs/lean/tools/census.py run current-apps.tar.xz --application ffmpeg --application defradb` from the draft-360 checkout. [Draft 360 resolver](https://github.com/vive-code-lang/vive/blob/305d989f1587d3adbd7ea896b248fa1590a96a8f/benchmarks/inputs.py)
+
 ## Individual compiler claims
 
 The standalone columns compare the **32,390 original root identities**. The package and client columns use the 335 package and 947 original client entries, all paired. The denominator in each cell counts roots carrying that claim in that compiler. A second number after `+` counts conditional results. A dash means no root carried the claim. Each applied claim reports its assumptions or its first unsupported site in the raw result. No previously proved or conditional claim lost a positive verdict across the published comparisons.
@@ -134,6 +136,23 @@ A refuted static policy includes a feasible call path in the selected graph and 
 Draft 357 added 5,571 eligible exports returning a status alone, including 3,164 with an emitted C proof. For withheld exports, the conditional reader quantifies over grant lists containing all the reported required grants. The decision reader certifies 6,090 fixed word comparisons in 1,998 roots and 94 tag decisions in 74 roots. Its provider frame assumptions cover another 219 word comparisons in 71 roots and 26 tag decisions in 19 roots. Each decision counts a site in a selected graph.
 
 The syntax reader checks the original text against the Surface and Core editions recorded in `compositionRevision`. With the draft-359 editions and 5,407 admitted standalone inputs, 3,766 derive directly from the Surface grammar, 502 have a composed derivation and 1,139 lack a derivation in this reader. Each composed record includes the counts by declaration form and a second result after family preparation. The draft-358 full replay required a larger process stack for the 558,023-byte `metasound_data.vive`. Draft 359 uses a tail-recursive layout reader and completed with the default stack. [Syntax reader](../../../proofs/lean/tools/CensusComposition.lean)
+
+## Grammar, lexical semantics and generated C in drafts 360–362
+
+Draft 361 derives the complete text of every admitted standalone file in the original corpus. The Surface grammar accepts 3,772 directly, and the composition with the Core grammar accepts 1,635. The composition reader also derives all 1,635 prepared texts, including 82 that change during family expansion. Draft 362 covers all 1,733 admitted standalone files in its own tree, including the binary16 and native assembly templates. Its two routes account for 613 and 1,120 files respectively. These counts are per document. The model of an entry’s execution is checked separately for every concrete root. [Grammar composition](../../../proofs/lean/tools/CensusComposition.lean)
+
+All three revisions produce entry certificates for all 34,154 concrete root occurrences in the original contexts. Each also certifies three source properties for all 3,147 applicable value entries. Finite results and divergence agree with the selected Reference graph, and successful results respect their declared types. The public host result-domain claim in draft 362 covers all 1,398 applicable fixed entries. Its own source tree contains 8,838 certified root occurrences, including 6,626 standalone and 299 package entries. Its lexical claims cover all 3,604 applicable value entries, including 1,488 public entries eligible for the host result-domain theorem. The reports specify the logical and physical inputs required by each theorem and the assumptions for the supplying provider. [Text and domain readers](../../../proofs/lean/tools/CensusText.lean)
+
+| Fixed standalone claim | Draft 360 | Draft 361 | Draft 362 |
+| --- | ---: | ---: | ---: |
+| Complete file grammar, direct or composed | 4,320/5,407 | 5,407/5,407 | 5,407/5,407 |
+| Parsed scalar C worker | 18,735/32,435 | 18,735/32,435 | 18,788/32,435 |
+| Parsed public word export, default grants | 5,866/13,735 | 5,866/13,735 | 5,883/13,735 |
+| Parsed public word export, conditional on required grants | 6,756/7,161 | 6,756/7,161 | 6,783/7,161 |
+| Parsed public byte-view call | 1,276/6,290 | 1,423/6,290 | 1,693/6,290 |
+| Generated destruction helpers for an export | — | 474/554 | 489/554 |
+
+Draft 362 validates the sequence of observable scheduler actions for all 303 applicable roots in the original contexts and all 304 in its own tree. The stronger tick-by-tick correspondence succeeds for 293 in each population. The original contexts include eight package roots and 295 standalone roots. Each comparison starts with the retained source workers for that concrete selection. [Scheduling reader](../../../proofs/lean/ViveProofs/Scheduling.lean)
 
 ## Public standard library calls
 
@@ -277,7 +296,10 @@ git worktree add --detach "$study/356" feddad05549bd83ef1b395d41ae4549bd740ec56
 git worktree add --detach "$study/357" 53e04fa78b96d276979fd5c94e9db7490730ad55
 git worktree add --detach "$study/358" f9c4afbe2a128b23834fe0bfb3db399ec65e84e2
 git worktree add --detach "$study/359" 2825dae63d009531f78f301b25ef025e06d86c53
-for rev in 350 351 352 353 354 355 356 357 358 359; do
+git worktree add --detach "$study/360" 305d989f1587d3adbd7ea896b248fa1590a96a8f
+git worktree add --detach "$study/361" 95d3034a7361438e993700fecab73a82628511b7
+git worktree add --detach "$study/362" b872901fcf16e21243394ad48da7e948b1bf63ba
+for rev in 350 351 352 353 354 355 356 357 358 359 360 361 362; do
   tool="$study/$rev/proofs/lean/tools/census.py"
   for cohort in base complete apps public-calls; do
     (if [ "$rev" = 358 ]; then ulimit -s unlimited; fi

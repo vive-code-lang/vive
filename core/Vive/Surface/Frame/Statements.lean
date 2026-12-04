@@ -453,11 +453,30 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
   modify fun s => {s with lines := s.lines.modify at_ fun l => {l with content := .text dispatch}}
   emit site [done_ ++ ":"]
 
+private inductive StoreForm where
+  | field | indexed | other
+  deriving BEq
+
+/-- A dotted path may name a field, a collection or a byte selector.
+    Other dotted names remain available to calls and primitive operations. -/
+private def dottedStore : Compile StoreForm := do
+  let mut i := 1
+  while (← peekAt i).text == "." do
+    let field ← peekAt (i+1)
+    i := i+2
+    if (← peekAt i).text == "(" && ["u16","u24","u32","u48","u64"].contains field.text then
+      return .indexed
+  match (← peekAt i).text with
+  | "=" => return .field
+  | "[" => return .indexed
+  | _ => return .other
+
 mutual
   private partial def statement : Compile Unit := do
     let t ← peek
     let next := (← peekAt 1).text
     let logical := (← get).logical
+    let form ← if next == "." then dottedStore else pure .other
     if next == ":" then
       let n ← name; expect ":"
       let s ← get
@@ -476,15 +495,15 @@ mutual
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
       assignLocals
-    else if logical.isSome && next == "." && (← peekAt 3).text == "=" then
-      discard take; discard take
-      let field ← name
+    else if logical.isSome && form == .field then
+      let mut target := (← take).text
+      while ← accept "." do target := target ++ "." ++ (← name).text
       expect "="
-      let dst ← resolve (t.text ++ "." ++ field.text)
+      let dst ← resolve target
       expressionInto dst
       expect ";"
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
-    else if next == "[" || (next == "." && (← indexedStore)) then
+    else if next == "[" || form == .indexed then
       store
     else if logical.isSome && ["fail","return"].contains t.text then
       discard take; logicalExit t logical.get!
@@ -629,7 +648,7 @@ end
     resolves storage, selects workers or assigns instruction positions. -/
 def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false) : Except String State := do
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false) (codes : Codes := {}) : Except String State := do
   let proc := declaration.procedure.get!
   let calls := calls.enter proc.name
   let signature := proc.frame
@@ -640,7 +659,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome}
     procedure := proc.name
-    signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes
+    signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
   return s
 
@@ -648,8 +667,8 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Declaration) := do
-  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {}) : Except String (Array Source.Declaration) := do
+  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables (codes := codes)
   return #[s.procedureBody declaration] ++ s.helpers
 
 namespace Logical
@@ -665,7 +684,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables
+  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables codes
 
 end Logical
 end Vive.Surface.Frame

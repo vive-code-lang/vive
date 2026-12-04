@@ -47,16 +47,22 @@ def callbackType (slots : List (Ty × Bool)) (binder := "") (ctx := "void *") : 
   let args := (Foreign.callbackParams slots).flatMap fun p => foreignArguments p
   "bool (*" ++ binder ++ ")(" ++ HostABI.cParameters (ctx :: args) ++ ")"
 
+def slotWord (s : Ty × Bool) := (if s.2 then "i" else "o") ++ Naming.typeLabel s.1
+
+def callbackKey (slots : List (Ty × Bool)) := Identifier.sequence (slots.map slotWord)
+
+def interfaceKey (name : String) (methods : List (String × List (Ty × Bool))) :=
+  "VV_INTERFACE_" ++ Identifier.sequence (name :: methods.flatMap fun (member,slots) => [member,callbackKey slots])
+
+def recordGuard (tag : String) (fields : List String) := "VV_DEFINED_" ++ Identifier.sequence (tag :: fields)
+
 def interfaceDeclaration (name : String) (methods : List (String × List (Ty × Bool))) : String :=
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
     "  " ++ callbackType slots ("call_" ++ member) "const void *" ++ ";"
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
-  let shape := String.join <| methods.map fun (member,slots) =>
-    Identifier.component member ++ Identifier.component (String.join <| slots.map fun (t,live) =>
-      (if live then "i" else "o") ++ Identifier.component t.spelling)
-  let guard_ := "VV_INTERFACE_" ++ Identifier.component name ++ shape
+  let guard_ := interfaceKey name methods
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_,"typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct {", "  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"]
@@ -74,7 +80,7 @@ private def recordDefinitions (symbol : String) (params : List Foreign.Param) : 
     let names := fields.zipIdx.map fun (name,n) => foreignField name n
     -- Equal declarations share their definition. Different layouts for the same
     -- tag must also be diagnosed when separately issued headers meet in C.
-    let guardName := names.foldl (fun g n => s!"{g}_{n.length}_{n}") ("VV_DEFINED_" ++ tag)
+    let guardName := recordGuard tag names
     let members := names.map fun n => "  uint64_t " ++ n ++ ";"
     return String.intercalate "\n" (["#ifndef " ++ guardName, "#define " ++ guardName, "struct " ++ tag ++ " {"] ++
       members ++ ["};", "#endif", ""])
@@ -105,26 +111,29 @@ private def prototype (symbol : String) (provider : Provider) :=
 def foreignDeclaration (symbol : String) (provider : Provider) : String :=
   recordDefinitions symbol provider.params ++ prototype symbol provider
 
-private def paramKey (params : List Foreign.Param) : String :=
-  String.join (params.map fun
-    | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
-    | .readBytes => "s" | .writeBytes => "S" | .recordOut _ => "R"
-    | .objectEdit t => "e" ++ Identifier.component t.spelling
-    | .objectIn t => "i" ++ Identifier.component t.spelling
-    | .objectOut t => "o" ++ Identifier.component t.spelling
-    | .objectRef t => "r" ++ Identifier.component t.spelling
-    | .objectSlice t => "v" ++ Identifier.component t.spelling
-    | .callback slots => "c" ++ Identifier.component (String.join <| slots.map fun (t,live) =>
-        (if live then "i" else "o") ++ Identifier.component t.spelling))
+def parameterWord : Foreign.Param → String
+  | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
+  | .readBytes => "s" | .writeBytes => "S"
+  | .recordOut fields => "R" ++ Identifier.sequence fields
+  | .objectEdit t => "e" ++ Naming.typeLabel t
+  | .objectIn t => "i" ++ Naming.typeLabel t
+  | .objectOut t => "o" ++ Naming.typeLabel t
+  | .objectRef t => "r" ++ Naming.typeLabel t
+  | .objectSlice t => "v" ++ Naming.typeLabel t
+  | .callback slots => "c" ++ callbackKey slots
+
+def Provider.words : Provider → List String
+  | .call ps => "call" :: ps.map parameterWord
+  | .allocate => ["alloc"]
+  | .release => ["free"]
+
+def providerKey (symbol : String) (provider : Provider) :=
+  "VV_PROVIDER_" ++ Identifier.sequence (symbol :: provider.words)
 
 /-- Shared providers appear in multiple root headers. As with record tags,
     guard equivalent declarations and let C diagnose incompatible shapes. -/
 def foreignPrototype (symbol : String) (provider : Provider) : String :=
-  let shape := match provider with
-    | .call ps => paramKey ps
-    | .allocate => "alloc"
-    | .release => "free"
-  let key := s!"VV_PROVIDER_{symbol}_{shape}"
+  let key := providerKey symbol provider
   recordDefinitions symbol provider.params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol provider}\n#endif"
 
 def foreignTypeCheck (symbol : String) (provider : Provider) : String :=

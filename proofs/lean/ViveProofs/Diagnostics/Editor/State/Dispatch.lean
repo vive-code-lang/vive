@@ -60,16 +60,22 @@ theorem dispatch_iff {s : Server} :
   · exact unit
   · cases msg <;> simp_all
 
-theorem Session.dispatch (trace : Session out s) (h : Handles s out shutdown msg u (.next next flag) v) :
-    Session out next := by
+theorem Handles.advances (h : Handles s out shutdown msg u (.next next flag) v) :
+    s = next ∨ ∃ tag params, Returned (s.notify out tag params) u next v := by
   unfold Handles at h
   split at h
   · cases h.1
   · rcases h with ⟨_,run,eq⟩ | ⟨_,_,_,_,eq⟩
-    · cases eq; exact trace.after run
-    · cases eq; exact trace
-  · cases h.2; exact trace
-  · cases h.1; exact trace
+    · cases eq; exact .inr ⟨_,_,run⟩
+    · cases eq; exact .inl rfl
+  · cases h.2; exact .inl rfl
+  · cases h.1; exact .inl rfl
+
+theorem Session.dispatch (trace : Session out s) (h : Handles s out shutdown msg u (.next next flag) v) :
+    Session out next := by
+  rcases h.advances with rfl | ⟨_,_,run⟩
+  · exact trace
+  · exact trace.after run
 
 
 end State

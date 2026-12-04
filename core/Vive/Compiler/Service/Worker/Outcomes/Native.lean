@@ -17,7 +17,7 @@ open C.Service (Response)
 open Runtime.Service (RunOptions)
 
 open C.Service.Body (Definitions)
-open C.Service.Body.Scheduling (Profile)
+open C.Service.Body.Scheduling (Profile Starts session)
 
 structure Native where
   defs : Definitions
@@ -27,25 +27,25 @@ structure Native where
 namespace Native
 variable (x : Native)
 
-def driver (sel : Route) := orderAt x.profile.granularity sel x.defs
+def driver (sel : Route) (how : Starts := true) := session x.defs sel x.profile.granularity how
 
-def Permits (cfg : RunOptions) (r : Response) :=
-  ∃ sel n, Worker.target (x.driver sel) x.main cfg n = .ok (some r)
+def Permits (cfg : RunOptions) (r : Response) (how : Starts := true) :=
+  ∃ sel n, Worker.target (x.driver sel how) x.main cfg n = .ok (some r)
 
-def read (n : Nat) : Reader :=
-  fun sel cfg => (Worker.target (x.driver sel) x.main cfg n).toOption.join
+def read (n : Nat) (how : Starts := true) : Reader :=
+  fun sel cfg => (Worker.target (x.driver sel how) x.main cfg n).toOption.join
 
-theorem issued (ok : x.read n sel cfg = some r) : Worker.target (x.driver sel) x.main cfg n = .ok (some r) := by
-  cases v : Worker.target (x.driver sel) x.main cfg n <;> simp_all [read,Except.toOption]
+theorem issued (ok : x.read n how sel cfg = some r) : Worker.target (x.driver sel how) x.main cfg n = .ok (some r) := by
+  cases v : Worker.target (x.driver sel how) x.main cfg n <;> simp_all [read,Except.toOption]
 
-def inspect (n : Nat) : Inspect (x.read n) f := fun sel domain done =>
-  Worker.choices (x.driver sel) x.main.input n domain fun scope state sub runs =>
-    let report := fun s => (Worker.publish x.main (x.driver sel) s).toOption.join
+def inspect (n : Nat) (how : Starts := true) : Inspect (x.read n how) f := fun sel domain done =>
+  Worker.choices (x.driver sel how) x.main.input n domain fun scope state sub runs =>
+    let report := fun s => (Worker.publish x.main (x.driver sel how) s).toOption.join
     done scope (report state) sub (fun cfg h => congrArg report (runs cfg h))
 
-def observed (xs : Samples) := found (x.read xs.budget) xs.routes
+def observed (xs : Samples) (cfg : RunOptions) (how : Starts := true) := found (x.read xs.budget how) xs.routes cfg
 
-theorem realizes (mem : r ∈ x.observed xs cfg) : x.Permits cfg r := by
+theorem realizes (mem : r ∈ x.observed xs cfg how) : x.Permits cfg r how := by
   obtain ⟨sel,_,hit⟩ := Outcomes.actual mem
   exact ⟨sel,xs.budget,x.issued hit⟩
 

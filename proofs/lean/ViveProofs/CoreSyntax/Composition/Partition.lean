@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Composition.Rows
+import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Region
 
 /-! A column-zero physical header delimits an interval of original
     rows. Immediate headers occupy one row, explicit blocks continue
@@ -9,7 +9,7 @@ import ViveProofs.CoreSyntax.Composition.Rows
 namespace ViveProofs.CoreSyntax.Composition
 
 inductive Kind where
-  | logical | immediate | assembly | table | procedure | frame | fragment | static_
+  | logical | immediate | assembly | table | procedure | frame | fragment | family | static_
   deriving Repr, DecidableEq
 
 def classify (s : String) : Kind :=
@@ -21,6 +21,7 @@ def classify (s : String) : Kind :=
     | "map"::_ | "private"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ => .fragment
+    | "family"::_ => .family
     | "static"::"for"::_ => .static_
     | "private"::"foreign"::"trusted"::_ | "foreign"::"trusted"::_ | "private"::"method"::_ | "method"::_
     | "bind"::_ | "bytefields"::_ | "layouts"::_ | "opaque"::_ | "host"::_ => .immediate
@@ -28,12 +29,15 @@ def classify (s : String) : Kind :=
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]
 
+def throughEnd (rs : List String) := (rs.takeWhile fun s => words false s != ["end"]).length + 1
+
 def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .immediate => 0
-  | .assembly | .table | .procedure | .frame => (rest.takeWhile fun s => words false s != ["end"]).length + 1
-  | .fragment | .static_ => (rest.takeWhile interior).length
+  | .assembly | .table | .frame => throughEnd rest
+  | .procedure => (SurfaceRegion.width? rest).getD (throughEnd rest)
+  | .fragment | .family | .static_ => (rest.takeWhile interior).length
 
 structure Part where
   head : String

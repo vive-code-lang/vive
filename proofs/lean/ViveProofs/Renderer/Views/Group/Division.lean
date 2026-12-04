@@ -22,7 +22,47 @@ private theorem failure {w : C.Views.Worker} (ok : zeroEdge w y k t.zero) (read 
     exact ((Words.Division.compatible read).2 ok rfl).elim
   | some l => exact ⟨l,rfl,by simpa [zeroEdge,test_] using ok⟩
 
-private abbrev write (c : C.Views.Slots) (i : Nat) (n : UInt64) := c.set! i (some (.word n))
+private def write (c : C.Views.Slots) (i : Nat) (dst : Option C.Scalar.Place) (v : UInt64) :=
+  if dst.isSome then c.set! i (some (.word v)) else c
+
+private theorem placed_write {w : C.Views.Worker} (spec : placed w i dst)
+    (state : FrameStore w m s c) (norm : C.Views.Normalized w.vars c) (v : UInt64) :
+    Division.put w.vars c dst v = some (write c i dst v) ∧
+    FrameStore w m (s.set! i (some (.word v))) (write c i dst v) ∧
+    C.Views.Normalized w.vars (write c i dst v) := by
+  cases dst with
+  | none =>
+    have dead : ¬Present (some ⟨w.params.length,w.vars⟩) i := by
+      rintro (param | name)
+      · exact Nat.not_lt.mpr spec.1 param
+      · exact spec.2 name
+    exact ⟨rfl,state.unavailable dead v,norm⟩
+  | some p =>
+    have put := state.target spec v
+    exact ⟨put,state.updated (number_bound (wide spec).1) .word,norm.put put⟩
+
+private theorem previous {k home : Nat} (src : (write c i dst n)[k]? = some (some (.loan (some home) v))) :
+    c[k]? = some (some (.loan (some home) v)) := by
+  cases dst with
+  | none => exact src
+  | some p =>
+    have bound : k < c.size := by simpa [write] using (Array.getElem?_eq_some_iff.mp src).1
+    have ne : i ≠ k := by rintro rfl; simp [write,bound] at src
+    simpa [write,ne] using src
+
+private theorem kept {w : C.Views.Worker} {k : Nat} (loc : placed w i dst)
+    (safe : dst.bind (C.Views.number? w.vars) ≠ some k) : (write c i dst n)[k]? = c[k]? := by
+  cases dst with
+  | none => rfl
+  | some p =>
+    have ne : i ≠ k := by simpa [(wide loc).1] using safe
+    simp [write,ne]
+
+private theorem retained {vars : C.Views.Vars} (m : Memory) (c : C.Views.Slots) (i : Nat) (dst : Option C.Scalar.Place) (v : UInt64) :
+    Within (footprint vars (write c i dst v)) (footprint vars c) := by
+  cases dst
+  · exact fun _ _ h => h
+  · exact (Effects.assign (m:=m) i v).permits
 
 theorem division (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
@@ -44,7 +84,7 @@ theorem division (typed : Core.Typing.WellTyped p root notes)
     have edge : label ∈ (C.Views.Block.calculation (.division t)).targets := by simp [C.Views.Block.targets,C.Views.Calculation.targets,guard_]
     have next : Current im notes policy scope m f start no s c label :=
       ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,live,act,.op cur.history site ran,
-        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits⟩
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.advanceOrdinal fetch edge rfl (.op site ran)⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,C.Views.Calculation.step,Division.refuses first second zero guard_]
     exact .next next stack edits
@@ -52,24 +92,25 @@ theorem division (typed : Core.Typing.WellTyped p root notes)
   have ran : runOp policy s m (.divmod q r x y) = .ok ⟨true,after,m⟩ := by
     simp [runOp,left,right,zero,bind,Except.bind,pure,Except.pure,after,Words.Division.values]
   cases Except.ok.inj (ran.symm.trans raw)
-  obtain ⟨hi,place,one⟩ := Option.bind_eq_some.mp quot
-  obtain ⟨lo,next,two⟩ := Option.bind_eq_some.mp rem
-  let mid := write c q (a/b)
-  let out := write mid r (a%b)
-  have middle : Storage f.worker.vars.length m (s.set! q (some (.word (a/b)))) mid :=
-    cur.storage.updated (number_bound (wide one).1) .word
-  have step₁ := cur.storage.target one (a/b)
-  have step₂ := middle.target two (a%b)
+  let mid := write c q t.quotient (a/b)
+  let out := write mid r t.remainder (a%b)
+  obtain ⟨step₁,stored,norm⟩ := placed_write quot cur.storage cur.normalized (a/b)
+  obtain ⟨step₂,finished,normal⟩ := placed_write rem stored norm (a%b)
   have pinned : Loans.Pinned f.worker t.finish out := by
-    apply pinned_pair cur.pins fetch (.head _)
-    intro home kept
-    simpa [C.Views.Loans.touched,C.Views.Calculation.touched,place,next,(wide one).1,(wide two).1] using kept
+    constructor
+    intro k home val src
+    apply Loans.carry fetch (.head _) (cur.pins.bound (previous (previous src)))
+    intro safe
+    have same : t.quotient.bind (C.Views.number? f.worker.vars) ≠ some home ∧
+        t.remainder.bind (C.Views.number? f.worker.vars) ≠ some home := by
+      simpa [C.Views.Loans.touched,C.Views.Calculation.touched] using safe
+    exact (kept rem same.2).trans (kept quot same.1)
   have done : Current im notes policy scope m f start yes after out t.finish :=
     ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,then_,act,.op cur.history site ran,pinned,
-      C.Views.Normalized.put (C.Views.Normalized.put cur.normalized step₁) step₂,middle.updated (number_bound (wide two).1) .word,
-      fun scope_ i h => cur.permits scope_ i ((Effects.assign (m:=m) q (a/b)).permits _ _ ((Effects.assign (m:=m) r (a%b)).permits _ _ h))⟩
+      normal,finished,
+      ((retained m mid r t.remainder (a%b)).trans (retained m c q t.quotient (a/b))).trans cur.permits,cur.advanceOrdinal fetch (.head _) rfl (.op site ran)⟩
   refine ⟨_,Library.advance_step site ran,?_⟩
-  rw [calculate,C.Views.Calculation.step,Division.writes first second zero place next step₁ step₂]
+  rw [calculate,C.Views.Calculation.step,Division.writes first second zero step₁ step₂]
   exact .next done stack edits
 
 end ViveProofs.Renderer.Views.Group

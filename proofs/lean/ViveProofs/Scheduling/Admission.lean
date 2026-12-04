@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Scheduling.Admission.Dynamic.External.Client
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
 import ViveProofs.Scheduling.Admission.Dynamic.Enumeration.Correctness
+import ViveProofs.Scheduling.Admission.Dynamic.Deadline.Horizon
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -108,4 +110,33 @@ import ViveProofs.Scheduling.Admission.Memory
     to the actual host. `total_iff` equates total correctness
     with a finite table satisfying the postcondition. Failure
     at every budget is equivalent to some actual infinite run
-    (`diverges_iff`), by finite branching of the launch choices. -/
+    (`diverges_iff`), by finite branching of the launch choices.
+
+    `Dynamic.Deadline.horizon` then measures the precise
+    worst-case turn count on the original worker graph for
+    all independently varying requests. `measured_iff` proves
+    this succeeds at some source budget iff the timed probe
+    reaches the universal deadline and inputs are aligned.
+
+    `Dynamic.External.source` keeps a supplier’s state and
+    a launch stream independently. `result_iff` preserves both
+    across lexical and selected serial returns. `pending_iff`
+    pairs exact requests before the provider answers, including
+    their prepared frames, memory and prior supplier state.
+    `blocked_iff` and `infinite_iff` distinguish unanswerable
+    requests from infinite sequences of successful transitions.
+
+    `Dynamic.External.client` validates a task caller and
+    supplied library from their respective documents. Every finite
+    lexical response with bounded probe fuel yields an actual
+    hosted run (`Translation.realized`). `evaluate_iff` proves the
+    source fuel and per-request attempt budget suffice for every
+    terminating execution. `word_run` discharges all supplier
+    obligations using a matching staged word ABI.
+
+    `Translation.word_results` characterizes all actual outcomes
+    when checked worker effects commute and services are
+    confined to the parent. `word_unbounded` characterizes
+    possible infinite execution by lexical divergence or a
+    reachable provider that waits on every poll. Both results
+    quantify over arbitrary worker orders and grant policies. -/

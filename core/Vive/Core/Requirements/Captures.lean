@@ -50,15 +50,17 @@ private theorem gate (seen : q.code[pc]? = some (.step .joinStart y n)) : Parall
   simp only [Parallel.gates,yes,Bool.not_true,Bool.false_eq_true,↓reduceIte]
   exact List.mem_filterMap.mpr ⟨(.step .joinStart y n,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using seen),rfl⟩
 
-theorem Inference.workers_enabled (r : Inference p instances seeds table) (proc : q ∈ p.procs)
-    (need : Parallel.hasGate q ∨ (q.decl.foreignMode == .transport)) : r.workers.isSome := by
-  have enabled : hasWorkers p := List.any_eq_true.mpr ⟨q,proc,by rcases need with h | h <;> simp [h]⟩
+theorem Inference.workers_present (r : Inference p instances seeds table) (enabled : hasWorkers p) : r.workers.isSome := by
   have check_ := r.restrictions
   unfold workerRestrictions at check_
   simp only [enabled,Bool.true_or,if_true] at check_
   cases h : p.callRestrictions instances .concurrent <;> rw [h] at check_
   · contradiction
   rw [←Except.ok.inj check_]; rfl
+
+theorem Inference.workers_enabled (r : Inference p instances seeds table) (proc : q ∈ p.procs)
+    (need : Parallel.hasGate q ∨ (q.decl.foreignMode == .transport)) : r.workers.isSome :=
+  r.workers_present (List.any_eq_true.mpr ⟨q,proc,by rcases need with h | h <;> simp [h]⟩)
 
 theorem Inference.parallel (r : Inference p instances seeds table) (proc : q ∈ p.procs)
     (need : Parallel.hasGate q ∨ (q.decl.foreignMode == .transport)) :
@@ -141,7 +143,8 @@ private theorem join (used : collect p q acc pc = .ok uses) :
     acc ⊆ uses ∧ Submits uses (Typing.captures (Typing.env p q.decl plan) q pc) := by
   cases s : Parallel.site q pc <;> simp only [collect,Parallel.gateUses,s,Except.mapError] at used
   · contradiction
-  obtain ⟨_,left_,right_⟩ := Result.bind_ok (by simpa only [Except.bind,bind] using used)
+  obtain ⟨_,_,ok⟩ := Result.bind_ok (by simpa only [Except.bind,bind] using used)
+  obtain ⟨_,left_,right_⟩ := Result.bind_ok ok
   obtain ⟨ls,hs⟩ := worker (plan := plan) q left_
   obtain ⟨rs,ks⟩ := worker (plan := plan) q right_
   refine ⟨fun _ m => rs (ls m),fun d claim => ?_⟩
@@ -158,6 +161,13 @@ private theorem submitted {pcs : List Nat} (ran : pcs.foldlM (collect p q) acc =
     obtain ⟨later,there⟩ := ih more
     exact ⟨fun _ h => later (inc h),List.forall_mem_cons.mpr ⟨here.more later,there⟩⟩
 
+/-- Capturing worker arguments retains each restriction supplied by a call site. -/
+theorem restrictions_included (ok : Parallel.requirements p q = .ok uses) : Parallel.restrictions q ⊆ uses := by
+  rw [requirement_fold] at ok
+  obtain ⟨_,run,final⟩ := Result.bind_ok ok
+  cases Except.ok.inj final
+  exact fun _ mem => List.mem_append_right _ (List.mem_reverse.mpr ((submitted (plan := {}) run).1 mem))
+
 theorem Inference.captures (r : Inference p instances seeds table) (proc : q ∈ p.procs)
     (read_ : q.code[pc]? = some (.step .joinStart y n)) (used : d ∈ Typing.captures (Typing.env p q.decl plan) q pc) :
     Valid p.records d.1 d.2 := by
@@ -168,5 +178,31 @@ theorem Inference.captures (r : Inference p instances seeds table) (proc : q ∈
   cases Except.ok.inj out
   obtain ⟨u,mem,goal⟩ := (submitted saw).2 pc here d used
   exact all u (List.mem_append_right _ (List.mem_reverse.mpr mem)) _ _ goal
+
+private theorem inspected_gates {pcs : List Nat} (ran : pcs.foldlM (collect p q) acc = .ok out) (mem : pc ∈ pcs) :
+    ∃ a b, collect p q a pc = .ok b := by
+  induction pcs generalizing acc with
+  | nil => contradiction
+  | cons n ns ih =>
+    obtain ⟨_,one,more⟩ := Result.bind_ok ran
+    rcases List.mem_cons.mp mem with rfl | later
+    · exact ⟨_,_,one⟩
+    · exact ih more later
+
+theorem Inference.gate_uses (r : Inference p instances seeds table) (proc : q ∈ p.procs)
+    (read_ : q.code[pc]? = some (.step .joinStart y n)) :
+    ∃ a b, Parallel.gateUses p q q.decl.args.length q.decl.slots.toArray a pc = .ok b := by
+  obtain ⟨trigger,here⟩ := gate read_
+  obtain ⟨_,installed,_⟩ := r.parallel proc (.inl trigger)
+  rw [requirement_fold] at installed
+  obtain ⟨_,saw,_⟩ := Result.bind_ok installed
+  exact inspected_gates saw here
+
+theorem Inference.gate_site (r : Inference p instances seeds table) (proc : q ∈ p.procs)
+    (read_ : q.code[pc]? = some (.step .joinStart y n)) : ∃ site, Parallel.site q pc = .ok site := by
+  obtain ⟨_,_,used⟩ := r.gate_uses proc read_
+  cases e : Parallel.site q pc with
+  | ok v => exact ⟨v,rfl⟩
+  | error msg => simp only [Parallel.gateUses,e,Except.mapError] at used; contradiction
 
 end Vive.Core.Requirements

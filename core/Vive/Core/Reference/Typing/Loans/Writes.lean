@@ -21,16 +21,7 @@ private theorem missing {ids : List Nat} (ok : ∀ j ∈ ids, j ≠ i) : i ∉ i
 private theorem immutable (ran : runOp policy s m (.returnOctets v src false) = .ok out) : out.slots = s := by
   obtain ⟨⟨value,_⟩,read,done⟩ := Result.bind_ok ran
   cases done
-  obtain ⟨view,_,more⟩ := Result.bind_ok read
-  obtain ⟨val,held,more⟩ := Result.bind_ok more
-  have before := FrameOccupancy.Composition.source_slot held
-  simp only [Bool.not_false,↓reduceIte,pure_bind] at more
-  split at more
-  all_goals
-    first | obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more; cases done | cases more
-    change s.set! src (some value) = s
-    rw [← before,Array.set!_eq_setIfInBounds,getElem!_pos s src (Ownership.inFrame before)]
-    simp [Array.setIfInBounds,Ownership.inFrame before]
+  exact (ArrayLoan.readonly read).1
 
 theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok out) :
     out.slots[i]? = s[i]? := by
@@ -38,6 +29,10 @@ theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok
   case' destination op | object op | host op => cases op
   case' borrow _ _ p => obtain ⟨b,fs⟩ := p; cases b
   case' caseOf _ _ _ borrow => cases borrow
+  case' object.restore _ _ _ _ edit =>
+    cases edit
+    · obtain ⟨_,_,_,same⟩ := ArrayLoan.restored ran
+      rw [show out.slots = s from same]
   case' returnOctets _ _ edit =>
     cases edit <;> try rw [immutable ran]
   case' scalar _ expr => cases expr
@@ -80,6 +75,7 @@ theorem context_kept (i : Nat) (free : Avoids i op) (ran : runOp policy s m op =
   apply assigned
   unfold updates
   split <;> try contradiction
+  · simp
   · simp
   split
   · simp

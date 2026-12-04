@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallEffects
 import Vive.Core.Requirements.Graph
-import Vive.Core.Parallel.Site
+import Vive.Core.Parallel.Grants
 
 namespace Vive.Core.Parallel
 
@@ -54,6 +54,7 @@ def workerUses (p : Checked) (loc : String) (arity : Nat) (slots : Array Slot) (
 def gateUses (p : Checked) (q : CheckedProc) (arity : Nat) (slots : Array Slot) (acc : List Use) (pc : Nat) : Result (List Use) := do
   let loc := q.decl.body[pc]!.location
   let s ← (site q pc).mapError fun e => s!"{loc}: {e}"
+  (Grant.check p q s).mapError fun e => s!"{loc}: {e}"
   let left ← workerUses p loc arity slots acc s.left
   workerUses p loc arity slots left s.right
 

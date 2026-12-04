@@ -91,7 +91,7 @@ theorem assignments {g : Checked} {named : Names} (unique : (named.map Prod.snd)
   intro x hit acc
   simp only [h.assign unique within hit]
 
-theorem planWorkers (selected : p.specializeRoots roots = .ok (g,named)) (within : Within (Instances.inventory g named) reads) :
+theorem planWorkers (selected : p.specializeRoots roots .shared = .ok (g,named)) (within : Within (Instances.inventory g named) reads) :
     Workers.prepare p roots trusted archive = Workers.prepare q roots trusted archive := by
   have index := h.assignments (archive := archive) (Instances.native selected).symbols within
   have methods := h.providers (Providers.indexed selected) (in_scope within)

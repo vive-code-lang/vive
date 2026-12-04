@@ -37,6 +37,10 @@ theorem ref (hit : g.lookup k = some r) (a : Represented g r xs) : Represented g
   let ⟨_,spelling,d⟩ := a
   ⟨_,spelling,.ref hit d⟩
 
+theorem left (a : Represented g r xs) : Represented g (.alt r s) xs :=
+  let ⟨_,spelling,d⟩ := a
+  ⟨_,spelling,.left d⟩
+
 theorem repeated (lines : List α) (f : α → List String) (items : ∀ x ∈ lines, Represented g r (f x)) :
     Represented g (.many r) (lines.flatMap f) := by
   induction lines with

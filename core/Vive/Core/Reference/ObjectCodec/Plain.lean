@@ -102,6 +102,18 @@ private theorem all_decoded (ps : List (ObjectShape × Nat))
     simp only [decodeParts] at tail ⊢
     simp [List.mapM_cons,head,tail]
 
+/-- The decoder accepts every bit pattern of an unrestricted scalar array.
+    Physical access still requires a separate region and extent proof. -/
+theorem array_decodes (plain : (ObjectShape.scalar t).bytePlain) :
+    (readObject (.array n (.scalar t)) data off).isSome := by
+  rw [decode_parts (s := .array n (.scalar t)) rfl,Option.isSome_map']
+  apply all_decoded
+  intro elem k hit
+  obtain ⟨_,_,eq⟩ := List.mem_map.mp hit
+  cases (Prod.mk.inj eq).1
+  rw [read_scalar]
+  exact plain_scalar plain _
+
 /-- Every representation of a fitted plain object decodes. -/
 theorem plain_read {s : ObjectShape} (ok : aligned s) (plain : s.bytePlain)
     (room : off+s.layout.size ≤ data.size) : (readObject s data off).isSome := by

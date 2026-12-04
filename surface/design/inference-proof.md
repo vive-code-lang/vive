@@ -712,8 +712,8 @@ are unambiguous. Each called argument position must either name a
 written nonresource type or belong to an environment free of
 resource declarations. The statement forms are local bindings, value
 returns, conditionals, while and count loops, and loop transfers. Expression forms are literals, booleans, locals,
-negation, arithmetic, bitwise operators, ordered comparisons and
-nested procedures. Local annotations must resolve to ordinary types.
+negation, arithmetic, bitwise operators, ordered comparisons, scalar
+equality, logical conjunction and disjunction, and nested procedures. Local annotations must resolve to ordinary types.
 These conditions concern the declarations and the input environment.
 
 `Checking.produced` derives a simultaneous typing from a successful
@@ -752,6 +752,18 @@ needed for the converse and the permutation theorem.
 [Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
 [Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
 
+Logical conjunction and disjunction check both operands against one
+fresh Boolean cell. `Predicates.logic_generates` proves the resulting
+equations and ordered operand requirements, including the compiler's
+check that the right operand preserves the pending observations.
+Equality and inequality require both operands to have the same scalar
+type and return Bool. `Predicates.nonhost` justifies selection of the
+ordinary comparison path from the type profile. These operators can
+occur within the expressions, calls and conditions in all the shared
+solver and emitted signature theorems.
+[Logical operands](../../proofs/lean/ViveProofs/Inference/Predicates/Logic.lean) ·
+[Scalar comparison](../../proofs/lean/ViveProofs/Inference/Predicates/Equality.lean)
+
 ### Lexical control flow
 
 Each conditional contributes the requirements of its Boolean test
@@ -776,6 +788,155 @@ theorems above include these forms at arbitrary nesting depths.
 [While](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/While.lean) ·
 [Count](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Count.lean) ·
 [Transfers](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Transfer.lean)
+
+### Assignment in ordinary bodies
+
+The lexical assignment rule requires an existing mutable binding.
+It types the replacement expression at the destination's type,
+adds the assignability requirement and keeps the current lexical
+environment. A count index is immutable. `Blocks.Assign.statement`
+proves that this rule describes the compiler's checks for lookup,
+incoming values, inferred type and storage when the environment
+has ordinary anchors and no declared records. The shared solver
+and output theorems using `Setup.Profile` cover this form.
+`Checking.replacing` also bounds the type of each worklist probe,
+whether the destination is known or its equation is deferred.
+The syntax-only decision in `Checking.decision` uses the grammar
+without assignments.
+[Replacement checks](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Assign.lean) ·
+[Worklist action](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Actions.lean)
+
+The deferred worklist keeps one set of replacement pairs per
+procedure. `Replacements.script` shows that a lexical typing of a
+body extends to a model of its probes and new pairs. Every model
+of the resulting forest that satisfies the current procedure's
+pairs gives a typing of that procedure. Rescanning clears exactly
+that procedure's pairs. `Replacements.step` maintains the invariant
+that each body is either scheduled or justified by its current
+pairs. At exhaustion the trial propagates every scalar forced by
+the union of the pairs and the forest.
+
+`Replacements.report` proves every reported signature position
+agrees with all joint typings under the written headers. Given
+one joint typing, `Replacements.scalar_iff` also proves that the
+worklist reports each common scalar position. This applies to
+arbitrarily many writes and rescans, including nested scopes and
+cycles between procedures. The worklist preserves the entire set
+of solutions for the subsequent shared solve.
+
+With assignments enabled in `Checking.SyntaxOnly`,
+`Checking.restored` gives the exact emitted table and contract
+policies for every successful ordinary frontend run in this
+profile. `Replacements.decision` also proves the converse through
+the first shared solve when scalar types are eligible for private
+inference and resource view parameters in eligible headers are
+annotated. `Replacements.order` then permits any permutation of
+the worklist and gives the same types by name and position.
+[Lexical scan](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Control.lean) ·
+[Rescan invariant](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Round.lean) ·
+[Worklist reports](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Reports.lean) ·
+[Decision](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Decision.lean) ·
+[Order](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Order.lean)
+
+### Deciding finalization in the models of the solved store
+
+Elaboration queries the type of each recorded expression, binding
+and signature slot before publishing a function. `Finalization.Chart`
+reads those types and call targets from a ground assignment.
+`Finalization.finish_model` proves the exact result of the compiler's
+`finish` on any chosen model. Every queried slot must have the same
+type in all solutions. The constant evaluator then consumes the
+expression types in that model. This equivalence covers every
+inferred row, including a rigid numeric scheme and its specialized
+workers. Compression during a query preserves the set of models.
+
+In a monomorphic procedure, `Finalization.agrees_with` characterizes
+the possible emitted charts using two conditions. Every model must
+yield the same chart, including types for unused parameters, and
+the independent constant rules must admit it. These rules account
+for the carrier of each literal, each stored value's domain and
+each folded arithmetic operation. `Finalization.recorded` matches
+the charts with the checked functions by position. The constant
+model uses an ambient domain for rigid numeric schemes. With no
+binder, its acceptance criterion is the same on every legal domain.
+
+For units with no numeric schemes and the ordinary syntax profile,
+`Finalization.program_iff` proves that `checkPrepared` succeeds
+exactly when the shared solve succeeds and every inferred row
+satisfies these conditions. The syntax establishes that the
+instance queue is empty and all template policies hold. This
+criterion reads the site cells produced during constraint generation.
+[Ground row](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Result.lean) ·
+[Types and targets](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Chart.lean) ·
+[Constant conditions](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Conditions.lean) ·
+[Full elaboration](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Program.lean)
+
+### Lexical occurrence types
+
+`Occurrences.Value` and `Arguments` describe the type and selected
+callee at each expression site, the binding type at each local
+reference and the stored-value markers on call arguments. The
+marks compose in source order, including when two occurrences
+share a key. `Occurrences.typed` produces the marks of every
+lexical typing. `Value.agreement` proves they are uniquely
+determined by the procedure contracts, the result type and the
+ordered operand types. Control statements extend the same
+occurrence relation through `Command` and `Script`.
+
+`Occurrences.expression_marks` recovers the lexical typing and
+its marks from the actual expression reader in every model.
+`Occurrences.realization` extends each source typing to a model
+of a successful read that records those exact marks and demands.
+Both hold with an optional allocated context for the expected
+type. They cover local names, literals, unary operators,
+arithmetic, comparisons, Boolean logic and calls with recursively
+typed arguments. The application proof accounts for the extra
+local lookup that precedes an argument with an open formal type.
+[Occurrence rules](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Syntax.lean) ·
+[Determination](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Unique.lean) ·
+[Expression correspondence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Correspondence.lean)
+
+### Full source decision for ordinary monomorphic procedures
+
+`Occurrences.Rows.principal_iff` characterizes the signature table
+actually returned by `checkPrepared` using the resolved source alone.
+The source judgment first requires legal headers. Among all ground
+tables extending the written annotations, exactly one table and one
+ordered list of operand demands must type every procedure. The
+private-input and result policies apply to that table, the operand
+types must meet their restrictions, and each procedure's lexical
+annotation must satisfy the constant rules. These conditions suffice
+to construct a successful elaboration with the specified table.
+
+The premise `Finalization.Profile` requires monomorphic units, distinct
+procedure names, ordinary written types and the supported body grammar.
+Call heads must select ordinary procedures with copyable formal slots.
+A write requires a record-free input environment. For the converse,
+scalar types must be eligible for private inference. In the grammar
+with writes, private resource view parameters also need annotations.
+`Rows.program_iff` and `Rows.check_iff` reach the multi-unit and
+single-unit entry points after their type environment is constructed.
+
+`Rows.reports` identifies every possible lexical annotation with a
+model of the actual closure. Its derivation starts with the original
+parameter tokens, including their locations. `Rows.checked` proves
+that each emitted function corresponds in order to its declaration
+and has precisely the types and call targets of the unique possible
+source report. It includes the expression and local binding maps,
+even when multiple lexical operations write the same site. The
+forward theorem also covers unused public numeric schemes alongside
+ordinary bodies. `Rows.restored` derives distinctness from restoration
+and linking and carries the reports through effect and loan checks
+to the returned ordinary frontend. `Rows.permutes` proves that
+permuting the worklist preserves successful full elaboration,
+the signature table and every source report by declaration.
+[Statement correspondence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Statements/Program.lean) ·
+[Source report](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Source.lean) ·
+[Model equivalence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Reports.lean) ·
+[Principal source criterion](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Principal.lean) ·
+[Entry points](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Decision.lean) ·
+[Restored frontend](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Frontend.lean) ·
+[Permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Order.lean)
 
 ### Written public signatures
 

@@ -18,6 +18,9 @@ structure Ordinary (op : Core.Op) : Prop where
 theorem ordinary (rule : ObjectC.Locals.Rule ctx op yes no b) : Ordinary op := by
   cases rule <;> exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
 
+theorem array (rule : ObjectC.Arrays.Rule reg ctx op yes no act) : Ordinary op := by
+  cases rule <;> exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
+
 theorem editing (rule : ObjectC.Partition.Rule ctx plan pc pins op y b) : Ordinary op := by
   cases rule <;> exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
 

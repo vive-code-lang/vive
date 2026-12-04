@@ -32,7 +32,7 @@ theorem loaded (ok : Returned (ModuleGraph.load path original tab standalone sav
   obtain ⟨g,rfl,ok⟩ := Returned.before.mp ok
   have all := collect res
   cases (given.mp ok).1
-  exact ⟨⟨dir,entry,t,begin_,at_,path_,rfl,all.backing,all.labels,all.paths,all.names,all.first,all.name⟩⟩
+  exact ⟨⟨dir,entry,t,begin_,at_,path_,rfl,all.backing,all.parsed,all.labels,all.paths,all.names,all.first,all.name⟩⟩
 
 namespace Loaded
 

@@ -14,7 +14,7 @@ variable {σ : Type} {p : Frame.Order.Program} {worker root : Entry σ} {v : Vis
   {policy : RunPolicy} {oracle : Provider.Oracle σ} {x : Query} {r : Request} {it : Reference.Value}
   {sel : Selection σ} {run : Operations.Execution σ}
 
-private theorem copied {cp : Copy} (ran : runOp policy s m (cp.op dst) = .ok out) :
+theorem Copy.read {cp : Copy} (ran : runOp policy s m (cp.op dst) = .ok out) :
     ∃ item, readPlace s cp.src cp.path = .ok item ∧ out = ⟨true,s.set! dst (some item),m⟩ := by
   cases load : readPlace s cp.src cp.path <;> simp [Copy.op,runOp,Reference.scalarResult,load,bind,Except.bind,pure,Except.pure] at ran
   exact ⟨_,rfl,ran.symm⟩
@@ -35,7 +35,7 @@ theorem Located.loaded (loc : Located x p worker.proc r)
   obtain ⟨run,copy⟩ := loc.use.performed typed saved now
   have cur := typed.current saved copy.here.active
   have width : Width worker := copy.here.active.actual.size.symm.trans cur.width
-  obtain ⟨item,get,done⟩ := copied copy.source
+  obtain ⟨item,get,done⟩ := Copy.read copy.source
   obtain ⟨sel,path⟩ := loc.route.read width copy.here get
   exact ⟨sel,item,run,loc.receiver.parent width path.here path.parent,path,copy,cur.width.symm ▸ loc.width,done⟩
 

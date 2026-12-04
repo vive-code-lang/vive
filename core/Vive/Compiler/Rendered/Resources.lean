@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Resources.Source
+import Vive.Core.Native.Resources.Threaded.Certificate
 import Vive.Compiler.Rendered.Export
 
 /-! Read a resource typedef and its destructor from an issued
@@ -10,41 +10,61 @@ namespace Vive.Compiler.Rendered.Resources
 open Core
 open C.Resources (Shape Registry)
 
-structure Destructor (r : Registry) (l : Native.Lowering) (ty : Ty) where
+abbrev Law := Registry → Native.Lowering → Ty → Type
+
+abbrev ordinary : Law := fun r l => Native.Resources.Checked r l.graph.records l.layout
+abbrev recursive : Law := fun r l => Native.Resources.Threaded.Checked r l.graph.records l.layout
+abbrev Reader (test : Law) (r : Registry) (l : Native.Lowering) := (ty : Ty) → Option (test r l ty)
+
+def direct (r : Registry) (l : Native.Lowering) : Reader ordinary r l := Native.Resources.check r l.graph.records l.layout
+
+def threaded (r : Registry) (l : Native.Lowering) : Reader recursive r l :=
+  let image := Native.Resources.Threaded.read r l.graph.records l.layout
+  fun t => image.bind fun im => Native.Resources.Threaded.check im t
+
+structure Destructor (r : Registry) (l : Native.Lowering) (ty : Ty) (law : Law := ordinary) where
   selected : ty ∈ l.layout.types
-  declaration : C.Resources.Layout
-  parsed : r.types.lookup (l.layout.ctype ty) = some declaration
+  declaration : C.Resources.Origin
+  parsed : r.types.origin (l.layout.ctype ty) = some declaration
   fn : C.Resources.Function
   location : C.Resources.Location
   found : r.find? (l.layout.dropName ty) = some (fn,location)
-  checked : Native.Resources.Checked r l.graph.records ty (l.layout.ctype ty) (l.layout.dropName ty)
+  checked : law r l ty
 
-def inspect (r : Registry) (l : Native.Lowering) (ty : Ty) : Result (Destructor r l ty) := do
+def inspectWith (resolve : Reader law r l) (ty : Ty) : Result (Destructor r l ty law) := do
   if h : ty ∈ l.layout.types then
-    match form : r.types.lookup (l.layout.ctype ty), drop_ : r.find? (l.layout.dropName ty) with
+    match form : r.types.origin (l.layout.ctype ty), drop_ : r.find? (l.layout.dropName ty) with
     | some def_,some (fn,at_) =>
-      match Native.Resources.check r l.graph.records ty (l.layout.ctype ty) (l.layout.dropName ty) with
+      match resolve ty with
       | some ok => return ⟨h,def_,form,fn,at_,drop_,ok⟩
       | none => throw s!"mismatched release plan for {ty.spelling}"
     | _,_ => throw s!"missing C declaration or destructor for {ty.spelling}"
   else throw s!"type '{ty.spelling}' absent in the selected lowering"
 
+def inspect (r : Registry) (l : Native.Lowering) (ty : Ty) := inspectWith (direct r l) ty
+
 def selection (l : Native.Lowering) := l.layout.dropTypes l.graph
 
-structure Attempt (r : Registry) (l : Native.Lowering) where
+structure Attempt (r : Registry) (l : Native.Lowering) (law : Law := ordinary) where
   ty : Ty
-  checked : Result (Destructor r l ty)
+  checked : Result (Destructor r l ty law)
 
-def inspectAll (r : Registry) (l : Native.Lowering) : List (Attempt r l) :=
-  (selection l).map fun ty => ⟨ty,inspect r l ty⟩
+def inspectAllWith (get : Reader law r l) : List (Attempt r l law) :=
+  (selection l).map fun ty => ⟨ty,inspectWith get ty⟩
 
-theorem complete (done : (inspectAll r l).all (·.checked.isOk)) (member : ty ∈ selection l) :
-    ∃ c, inspect r l ty = .ok c := by
-  have part : Attempt.mk ty (inspect r l ty) ∈ inspectAll r l := List.mem_map.mpr ⟨ty,member,rfl⟩
+def inspectAll (r : Registry) (l : Native.Lowering) := inspectAllWith (direct r l)
+
+theorem completeWith (get : Reader law r l) (done : (inspectAllWith get).all (·.checked.isOk))
+    (member : ty ∈ selection l) : ∃ c, inspectWith get ty = .ok c := by
+  have part : Attempt.mk ty (inspectWith get ty) ∈ inspectAllWith get := List.mem_map.mpr ⟨ty,member,rfl⟩
   have ok := List.all_eq_true.mp done _ part
-  change (inspect r l ty).isOk at ok
-  cases h : inspect r l ty with
+  change (inspectWith get ty).isOk at ok
+  cases h : inspectWith get ty with
   | ok d => exact ⟨d,rfl⟩
   | error e => rw [h] at ok; contradiction
+
+theorem complete (done : (inspectAll r l).all (·.checked.isOk)) (member : ty ∈ selection l) :
+    ∃ c, inspect r l ty = .ok c :=
+  completeWith (direct r l) done member
 
 end Vive.Compiler.Rendered.Resources

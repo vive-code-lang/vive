@@ -26,10 +26,10 @@ private theorem quiet.free {a : Activation} (ok : quiet p a) : Free (productive 
   · intro w u z ran other
     exact local_action pc fit ran other
 
-private def actor (p : Checked) (a : Activation) (w : World) :=
-  if quiet p a then productive p {} (policy {}) a w else .error "a shared operation"
+private def actor (p : Checked) (admitted : Bool) (a : Activation) (w : World) :=
+  if quiet p a then productive p {} (policy {} admitted) a w else .error "a shared operation"
 
-private theorem actor.free (p : Checked) (a : Activation) : Free (actor p) a := by
+private theorem actor.free (p : Checked) (admitted : Bool) (a : Activation) : Free (actor p admitted) a := by
   intro w u z ran s
   unfold actor at *
   split at ran
@@ -38,7 +38,7 @@ private theorem actor.free (p : Checked) (a : Activation) : Free (actor p) a := 
     exact quiet.free ok ran s
   · contradiction
 
-private theorem includes (p : Checked) (cfg : RunOptions) : Included (actor p) (productive p cfg (policy cfg)) := by
+private theorem includes (p : Checked) (cfg : RunOptions) (admitted : Bool) : Included (actor p admitted) (productive p cfg (policy cfg admitted)) := by
   rintro a w ⟨t,z⟩ ran
   unfold actor at ran
   split at ran <;> try contradiction
@@ -59,11 +59,11 @@ private def select (p : Checked) : Task → Option Nat
     if (l matches .returned ..) && (r matches .returned ..) then some 0
     else ((select p l).map (2*·)).orElse fun _ => (select p r).map (2*·+1)
 
-def Preferred (p : Checked) (x y : Stock) := ∃ i, visit (actor p) i x.2 x.1 = .ok y
+def Preferred (p : Checked) (x y : Stock) (admitted := true) := ∃ i, visit (actor p admitted) i x.2 x.1 = .ok y
 
-def prefer? (p : Checked) (s : Stock) : Option {u // Preferred p s u} := do
+def prefer? (p : Checked) (s : Stock) (admitted := true) : Option {u // Preferred p s u admitted} := do
   let i ← select p s.1
-  match ran : visit (actor p) i s.2 s.1 with
+  match ran : visit (actor p admitted) i s.2 s.1 with
   | .error _ => none
   | .ok t => some ⟨t,i,ran⟩
 
@@ -81,12 +81,12 @@ private theorem settled {x : Input α} (done_ : final? x t = some r) : Normal (P
     rintro _ ⟨_,live,_⟩
     cases s <;> contradiction
 
-theorem preferred (start : final? x s = none) (step : Preferred x.graph s u) (after : MatchesValue x val u cfg) :
+theorem preferred (start : final? x s = none) (step : Preferred x.graph s u x.admitted) (after : MatchesValue x val u cfg) :
     MatchesValue x val s cfg := by
   intro safe n t r path done_
   obtain ⟨seen,live⟩ := present path start done_
-  have loc : Interference.Priority (Prefer (x.source cfg) (actor x.graph)) (Edge (x.source cfg)) :=
-    priority safe (includes x.graph cfg) (actor.free x.graph)
+  have loc : Interference.Priority (Prefer (x.source cfg) (actor x.graph x.admitted)) (Edge (x.source cfg)) :=
+    priority safe (includes x.graph cfg x.admitted) (actor.free x.graph x.admitted)
   obtain ⟨_,_,rest_⟩ := path.prefer loc (settled done_) ⟨seen,live,step⟩
   exact after safe rest_ done_
 

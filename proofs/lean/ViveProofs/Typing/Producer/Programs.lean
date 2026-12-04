@@ -13,16 +13,22 @@ def Fragment (p : Checked) (plan : CallFrame.Plan := CallFrame.infer p) :=
 
 instance : Decidable (Fragment p plan) := by unfold Fragment; infer_instance
 
-theorem Fragment.inspectable (f : Fragment p plan) (mem : q ∈ p.procs) (impl : body q) : Inspectable p q plan :=
-  ⟨f.2 q mem impl,f.1.positionPermissions mem⟩
+theorem fragment_iff : Fragment p ↔ Static p (CallFrame.infer p) ∧ ∀ q ∈ p.procs, body q → Storage p q :=
+  ⟨fun f => ⟨f.1,fun q m impl => (f.2 q m impl).storage⟩,fun f => ⟨f.1,fun q m impl => (f.2 q m impl).inspected⟩⟩
 
-theorem Fragment.bodies (f : Fragment p plan) (pub : Published p) : Bodies p plan :=
-  fun _ mem impl => pub.recognized mem impl (f.inspectable mem impl)
+instance (priority := high) : Decidable (Fragment p) := decidable_of_iff _ fragment_iff.symm
+
+theorem Fragment.inspectable (f : Fragment p plan) (nominal : ViveProofs.Typing.Nominals p.records)
+    (mem : q ∈ p.procs) (impl : body q) : Inspectable p q plan :=
+  ⟨f.2 q mem impl,.inr (.inr ⟨(f.1.2.2.2 q mem).1,nominal.fields⟩),f.1.positionPermissions mem⟩
+
+theorem Fragment.bodies (f : Fragment p plan) (nominal : ViveProofs.Typing.Nominals p.records) (pub : Published p) : Bodies p plan :=
+  fun _ mem impl => pub.recognized mem impl (f.inspectable nominal mem impl)
 
 theorem Fragment.implicit (f : Fragment p) (pub : Published p) (source : Capabilities.Source p) (nominal : ViveProofs.Typing.Nominals p.records)
     (unique : (p.procs.map (·.decl.name)).Nodup) (mem : q ∈ p.procs) (impl : body q) :
     ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=
-  Static.implicit f.1 source (f.bodies pub) (CallFrame.inferred_valid p) nominal unique ⟨q,findDecl?_named unique mem,impl⟩
+  Static.implicit f.1 source (f.bodies nominal pub) (CallFrame.inferred_valid p) nominal unique ⟨q,findDecl?_named unique mem,impl⟩
 
 theorem check_implicit (src : Vive.Core.check input = .ok p)
     (fragment : Fragment p) (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n :=

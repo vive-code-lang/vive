@@ -33,8 +33,8 @@ theorem Captured.issued_header (cap : Captured o pkg ordinary specs docs trace i
   obtain ⟨_,issuer,name,_⟩ := cap.lexical.owners _ member _ owner
   exact ⟨m,mem,by simp [Interface.origin,issuer,name],found.issued input_ seen⟩
 
-def Available (m : Interface) (n : String) (src : ParsedModule) (p : Pipeline) :=
-  (RequiredUnits.path m n,src) ∈ p.units ∧
+def Available (m : Interface) (n : String) (src : ParsedModule) (p : Pipeline) (occupied : Std.HashSet String := {}) :=
+  (RequiredUnits.path m n occupied,src) ∈ p.units ∧
   ∃ x ∈ p.checked.numericSchemes, x.decl.name.text = key m n ∧ x.calls = #[]
 
 theorem input_workers (read : runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay) i)
@@ -47,7 +47,7 @@ theorem input_workers (read : runtime.Returns (inputFiles dir pkg ordinary specs
       Issued m file.disk file.contents u d gap original ∧ field? out.logical m.origin = some doc ∧
       Interface.fromApi doc = .ok recv ∧ Known j.scope recv ∧ ∃ t next payload unit pipeline,
         Preparation.Run j provider' retain' deps' t out' ∧ Rechecked m recv d.name.text (definition u gap) next payload ∧
-          Arrived j t out' recv d.name.text next payload unit pipeline ∧ Available recv d.name.text unit pipeline := by
+          Arrived j t out' recv d.name.text next payload unit pipeline ∧ Available recv d.name.text unit pipeline j.occupied := by
   obtain ⟨_,_,source_⟩ := input_files read
   obtain ⟨_,_,target_⟩ := input_files read'
   obtain ⟨_,run⟩ := Preparation.stages produce

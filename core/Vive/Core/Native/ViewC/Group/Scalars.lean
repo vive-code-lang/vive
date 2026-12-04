@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Intervals
-import Vive.Core.Native.ScalarC.Words
+import Vive.Core.Native.ScalarC.Low.Reduced
 import Vive.Core.StoredWordThreshold
 
 /-! Reuse the scalar word validator for arithmetic, shifts, eager
@@ -46,43 +46,64 @@ def storableWith (rows : Rows) (plan : Bounds q) (vars : Vars) (pc dst : Nat) :=
 def edgeWith (rows : Rows) (bounds : Bounds q) (pc : Nat) (cmp : Cmp) (x y : Arg) (yes no : Nat) :=
   edge bounds pc cmp x y yes no <|> (branch rows pc cmp x y).map (fun flag => if flag then yes else no)
 
-inductive ScalarWith (rows : Rows) (q : CheckedProc) (pc : Nat) (vars : Vars) : Instr → Block → Prop where
-  | known (bounds : Bounds q) (hit : edgeWith rows bounds pc cmp x y yes no = some dst) :
-      ScalarWith rows q pc vars (.step (.cmp cmp x y) yes no) (.jump (C.label dst))
-  | compared (h : tested vars cmp x y test_) :
-      ScalarWith rows q pc vars (.step (.cmp cmp x y) yes no) (.branch test_ (C.label yes) (C.label no))
-  | copied (plan : Bounds q) (stores : storableWith rows plan vars yes dst)
-      (binding : C.Views.number? vars target = some dst) (input : presented vars arg val) :
-      ScalarWith rows q pc vars (.step (.set dst arg) yes no) (.assign target val (C.label yes))
-  | assigned (w : ScalarC.Workers.Write op) (plan : Bounds q) (stores : storableWith rows plan vars yes w.dst)
-      (rule : Generated q pc vars w.formula e)
-      (binding : C.Views.number? vars target = some w.dst) :
-      ScalarWith rows q pc vars (.step op yes no) (.assign target e (C.label yes))
+abbrev Output (q : CheckedProc) (pc : Nat) (vars : Vars) (dst : Nat) (f : Formula) (e : C.Scalar.Expr) :=
+  Generated q pc vars f e ∨ C.Views.word32 vars dst ∧ ScalarC.Low.reducedAt (raw vars) f = some e
 
+private def output (bounds : Bounds q) (pc : Nat) (vars : Vars) (dst : Nat) (f : Formula) (e : C.Scalar.Expr) :
+    Option (PLift (Output q pc vars dst f e)) := do
+  if let some rule := formula bounds pc vars f e then return ⟨.inl rule.down⟩
+  if h : C.Views.word32 vars dst ∧ ScalarC.Low.reducedAt (raw vars) f = some e then return ⟨.inr h⟩
+  none
+
+inductive ScalarRule (projection : Bool) (rows : Rows) (q : CheckedProc) (pc : Nat) (vars : Vars) : Instr → Block → Prop where
+  | known (bounds : Bounds q) (hit : edgeWith rows bounds pc cmp x y yes no = some dst) :
+      ScalarRule projection rows q pc vars (.step (.cmp cmp x y) yes no) (.jump (C.label dst))
+  | compared (h : tested vars cmp x y test_) :
+      ScalarRule projection rows q pc vars (.step (.cmp cmp x y) yes no) (.branch test_ (C.label yes) (C.label no))
+  | copied (plan : Bounds q) (stores : projection || storableWith rows plan vars yes dst)
+      (binding : C.Views.number? vars target = some dst) (input : presented vars arg val) :
+      ScalarRule projection rows q pc vars (.step (.set dst arg) yes no) (.assign target val (C.label yes))
+  | moved (plan : Bounds q) (stores : storableWith rows plan vars yes dst)
+      (binding : C.Views.number? vars target = some dst) (input : presented vars (.reg src) val)
+      (word : (q.decl.slots[src]?).map (·.ty) = some .word) :
+      ScalarRule projection rows q pc vars (.step (.move src dst) yes no) (.assign target val (C.label yes))
+  | assigned (w : ScalarC.Workers.Write op) (plan : Bounds q) (stores : projection || storableWith rows plan vars yes w.dst)
+      (rule : Output q pc vars w.dst w.formula e)
+      (binding : C.Views.number? vars target = some w.dst) :
+      ScalarRule projection rows q pc vars (.step op yes no) (.assign target e (C.label yes))
+
+abbrev ScalarWith := ScalarRule false
 abbrev Scalar := ScalarWith blank
 
-def inspectScalarWith (rows : Rows) (bounds : Bounds q) (pc : Nat) (vars : Vars) (ins : Instr) (b : Block) :
-    Option (PLift (ScalarWith rows q pc vars ins b)) :=
+def inspectScalarRule (projection : Bool) (rows : Rows) (bounds : Bounds q) (pc : Nat) (vars : Vars) (ins : Instr) (b : Block) :
+    Option (PLift (ScalarRule projection rows q pc vars ins b)) :=
   match ins,b with
   | .step (.cmp cmp x y) yes no,.jump label =>
     match hit : edgeWith rows bounds pc cmp x y yes no with
-    | some dst => if same : C.label dst = label then some ⟨same ▸ ScalarWith.known bounds hit⟩ else none
+    | some dst => if same : C.label dst = label then some ⟨same ▸ ScalarRule.known bounds hit⟩ else none
     | none => none
   | .step (.cmp cmp x y) yes no,.branch cond_ l r =>
     if ok : tested vars cmp x y cond_ ∧ C.label yes = l ∧ C.label no = r then
-      some ⟨ok.2.1 ▸ ok.2.2 ▸ ScalarWith.compared ok.1⟩
+      some ⟨ok.2.1 ▸ ok.2.2 ▸ ScalarRule.compared ok.1⟩
     else none
   | .step (.set dst arg) yes _,.assign target val l =>
-    if ok : storableWith rows bounds vars yes dst ∧ C.Views.number? vars target = some dst ∧ presented vars arg val ∧ C.label yes = l then
-      some ⟨ok.2.2.2 ▸ ScalarWith.copied bounds ok.1 ok.2.1 ok.2.2.1⟩
+    if ok : (projection || storableWith rows bounds vars yes dst) ∧ C.Views.number? vars target = some dst ∧ presented vars arg val ∧ C.label yes = l then
+      some ⟨ok.2.2.2 ▸ ScalarRule.copied bounds ok.1 ok.2.1 ok.2.2.1⟩
+    else none
+  | .step (.move src dst) yes _,.assign target val l =>
+    if ok : storableWith rows bounds vars yes dst ∧ C.Views.number? vars target = some dst ∧
+        presented vars (.reg src) val ∧ (q.decl.slots[src]?).map (·.ty) = some .word ∧ C.label yes = l then
+      some ⟨ok.2.2.2.2 ▸ ScalarRule.moved bounds ok.1 ok.2.1 ok.2.2.1 ok.2.2.2.1⟩
     else none
   | .step op yes _,.assign target e label => do
     let w ← ScalarC.Workers.writes op
-    if ok : C.Views.number? vars target = some w.dst ∧ storableWith rows bounds vars yes w.dst ∧ C.label yes = label then
-      let rule ← formula bounds pc vars w.formula e
-      return ⟨ok.2.2 ▸ ScalarWith.assigned w bounds ok.2.1 rule.down ok.1⟩
-    else none
+    if ok : C.Views.number? vars target = some w.dst ∧ C.label yes = label then
+      let expr ← output bounds pc vars w.dst w.formula e
+      if stores : projection || storableWith rows bounds vars yes w.dst then
+        return ⟨ok.2 ▸ ScalarRule.assigned w bounds stores expr.down ok.1⟩
+    none
   | _,_ => none
 
+def inspectScalarWith (rows : Rows) (bounds : Bounds q) := inspectScalarRule false rows bounds
 def inspectScalar (bounds : Bounds q) := inspectScalarWith blank bounds
 end Vive.Core.Native.ViewC.Group

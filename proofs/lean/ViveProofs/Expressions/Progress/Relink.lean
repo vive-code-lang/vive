@@ -49,7 +49,7 @@ theorem agrees (a : Agreement ((relink src dst).imports d) p policy oracle calls
   have lookup := ok.service closed d
   have monitor := a.signals
   have signal : Listening (src.imports d) p policy oracle calls env probe :=
-    ⟨fun e => monitor.call (lookup ▸ e),monitor.native,monitor.launch,monitor.access,fun h => monitor.routes (ok.routes h)⟩
+    ⟨monitor.clear,fun e => monitor.call (lookup ▸ e),monitor.native,monitor.launch,monitor.access,fun h => monitor.routes (ok.routes h)⟩
   exact ⟨fun e => a.exits (lookup ▸ e),a.native,fun h => a.routes (ok.routes h),a.launch,a.controller,a.access,a.runs,
     fun e => a.produce (lookup ▸ e),fun e => a.observe (lookup ▸ e),signal⟩
 
@@ -93,6 +93,6 @@ end Extends
 
 def transfer (c : Borrowed.Certificate p g name target denials false nominal format) (ok : Extends g dst) :
     Borrowed.Certificate p dst name target denials false nominal format :=
-  ⟨c.symbol,c.members,c.plans,ok.member c.closed c.entry,select_iff.mp (ok.retains (select_iff.mpr c.selected) c.entry.internal),ok.family c.closed⟩
+  ⟨c.symbol,c.members,c.plans,c.reserved,ok.member c.closed c.entry,select_iff.mp (ok.retains (select_iff.mpr c.selected) c.entry.internal),ok.family c.closed⟩
 
 end ViveProofs.Expressions.Progress

@@ -28,7 +28,7 @@ theorem found_view {k : Nat} (valid : C.Views.readView c k = some d) : c[k]? = s
   assumption
 
 theorem pass (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.decl (Transfers.enter s b.plan)) (ready : Windows s xs ws)
-    (accepted : Transfers.Guards s b.plan) (st : Storage f.worker.vars.length m s c)
+    (accepted : Transfers.Guards s b.plan) (st : FrameStore f.worker m s c)
     (pos : b.plan[j]? = some a) (at_ : b.routes[j]? = some r) :
     ∃ u, r.pass f.worker.vars c m.regions = some u ∧ Corresponds m (Transfers.read s a) u ∧
       (editable g.params j → Covered (footprint f.worker.vars c) u) := by
@@ -37,8 +37,9 @@ theorem pass (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.de
   case none.some | some.none => simp [src,dst,window] at scope
   case none.none =>
     have plain : Transfers.read s a = s[a.slot]! := by simp [Transfers.read,src]
-    have eq := cell st inside
-    have h : a.slot < c.size := by rwa [st.size]
+    have declared := C.Views.Call.addressable b.placed (List.mem_of_getElem? at_)
+    have eq := cell st inside (.inr (slot ▸ declared))
+    have h : a.slot < c.size := st.physical_bound inside
     have get : c[a.slot]? = some c[a.slot]! := by rw [getElem?_pos c _ h,getElem!_pos c _ h]
     refine ⟨c[a.slot]!,?_,by rwa [plain],fun v => covered (permit v) get⟩
     simp only [Route.pass,pins.actual,dst,slot,wr,get,Option.join]

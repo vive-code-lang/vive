@@ -67,7 +67,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
-    tables := s.tables, shapes := s.shapes, placeTypes := s.placeTypes
+    tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := scope.union outer,logicalFrame := true}
   }
   let (_,compiled) ← liftM <| Pass.finish run child

@@ -32,13 +32,14 @@ inductive Assignment (g : Env) (f : Frame) : Op → Bool → Nat → SlotState �
 
 variable {g : Env} {f : Frame} {i : Nat} {op : Op}
 
-private theorem assignment (h : (i,v) ∈ updates g f op ok) : Assignment g f op ok i v := by
+theorem Assignment.of_update (h : (i,v) ∈ updates g f op ok) : Assignment g f op ok i v := by
   unfold updates at h
   split at h
   · obtain ⟨⟨j,s⟩,member,cap⟩ := List.mem_filterMap.mp h
     obtain ⟨_,hit,eq⟩ := Option.map_eq_some.mp cap
     cases eq
     exact .called member hit
+  · contradiction
   · contradiction
   · cases ok <;> try contradiction
     obtain ⟨j,m,eq⟩ := List.mem_map.mp h
@@ -53,7 +54,7 @@ theorem result_at (g : Env) (f : Frame) (op : Op) (ok : Bool) (i : Nat) :
     (result g f op ok)[i]? = f[i]? ∨ ∃ v, (result g f op ok)[i]? = some v ∧ Assignment g f op ok i v := by
   rcases written (f := f) (updates g f op ok) i with eq | ⟨v,here,site⟩
   · exact .inl eq
-  exact .inr ⟨v,here,assignment site⟩
+  exact .inr ⟨v,here,Assignment.of_update site⟩
 
 theorem result_untouched (others : ∀ v, (i,v) ∉ updates g f op ok) :
     (result g f op ok)[i]? = f[i]? := by

@@ -51,7 +51,7 @@ theorem division (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame
   · rw [if_neg z]
     have ran : runOp {} slots {} (.divmod i j x y) = .ok ⟨true,values slots i j a b,{}⟩ := by
       simp [runOp,left,right,z,values,bind,Except.bind,pure,Except.pure]
-    exact flow .success (live.simple types.1 reads ran rfl rfl (by simp [Fresh]))
+    exact flow .success (live.simple types.1 reads ran rfl rfl (by simp [Fresh,Operation.lend?]))
 
 theorem room (state : Space vs addr store slots) (kind : Full (vs i)) : Room addr store (vs i) := by
   intro v hit

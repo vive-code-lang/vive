@@ -37,10 +37,10 @@ private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Inpu
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
   let index ← pos.word
   let ready ← checkpoint pos.term.site
-  cell site step row index out borrowed
+  let published ← publishCell site step row index out borrowed
   if snapshot then effect site "clear" [row]
   let coord := Windows.Coordinate.mk pos.term scope index index before ready ready
-  let query := Indexed.Cells.Query.mk base site coord (content step) first row out snapshot
+  let query := Indexed.Cells.Query.mk base site coord (content step) first row out snapshot published
   return ⟨query,rfl,rfl⟩
 
 private def readCell (step : Subscript) (site : Site) (base : Expr) (pos : Input) (first row out : String)
@@ -73,6 +73,27 @@ def snapshotNeeded (coordinates : Array Input) := coordinates.toList.tail.any (m
 
 def singleIndex (p : Selected) (step : Subscript) := p.steps.size == 1 && step.fields.isEmpty
 
+private def fieldQuery (site : Site) (p : Selected) (input : Input) (out : String) (fields : List String) :
+    Read {q : Indexed.Fields.Query // q.path = p.path ∧ q.output = out} := do
+  let row ← input.word
+  let ready ← checkpoint site
+  effect site "read.place" ([out,row] ++ fields)
+  effect site "clear" [row]
+  return ⟨⟨p.path,row,out,ready⟩,rfl,rfl⟩
+
+private def fieldRead (site : Site) (p : Selected) (base : Term) (out : String) (fields : List String) : Read Unit := do
+  let q ← fieldQuery site p (base.element?.getD base.toInput) out fields
+  modify fun s => {s with program := {s.program with fieldReads := s.program.fieldReads.push q.val}}
+
+def CapturedField (e : Expr) (dst : String) (s : Environment) :=
+  ∃ q ∈ s.program.fieldReads.toList, q.path.rebuild = e ∧ q.output = dst
+
+private theorem fieldRead_recorded (ok : ((fieldRead site p base dst fields).run ctx).run s = .ok ((),out)) :
+    CapturedField p.path.rebuild dst out := by
+  obtain ⟨⟨q,_⟩,_,eq⟩ := Core.Result.bind_ok ok
+  cases eq
+  exact ⟨q.val,by simp,congrArg PlacePath.rebuild q.property.1,q.property.2⟩
+
 private def selectedRead (site : Site) (p : Selected) (base : Term)
     (index : Option Input) (coordinates : Array Input) (target : Option String) : Read String := do
   let some step := p.steps.back? | throw "missing subscript"
@@ -82,9 +103,7 @@ private def selectedRead (site : Site) (p : Selected) (base : Term)
   let out ← result target p.ty
   if snapshotNeeded coordinates then
     if let some pos := index then return ← snapshotCell step site base pos out
-    let row ← (base.element?.getD base.toInput).word
-    effect site "read.place" ([out,row] ++ step.fields)
-    effect site "clear" [row]
+    fieldRead site p base out step.fields
   else readPath site p coordinates out
   return out
 
@@ -163,6 +182,28 @@ theorem selection_path (base : Term) (pos : Option Input)
   obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
   cases eq
   have found := readPath_recorded read_
+  rw [PlacePath.exact (selected_source typed)] at found
+  exact found
+
+theorem selection_field (base : Term)
+    (host : ((hostPath? e).run ctx).run state = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
+    (last : p.steps.back? = some step)
+    (nested : singleIndex p step = false)
+    (quiet : snapshotNeeded (selection e base none).coordinates = true)
+    (ran : (((selection e base none).eval target).run ctx).run state = .ok (dst,out)) :
+    CapturedField e dst out := by
+  change ((readPlace e base none (selection e base none).coordinates target).run ctx).run state = _ at ran
+  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
+  cases Except.ok.inj (host.symm.trans seen)
+  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
+  cases Except.ok.inj (typed.symm.trans place)
+  dsimp only at tail_
+  simp only [bind_pure,selectedRead,last,nested,quiet,Bool.false_eq_true,↓reduceIte] at tail_
+  obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
+  obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
+  cases eq
+  have found := fieldRead_recorded read_
   rw [PlacePath.exact (selected_source typed)] at found
   exact found
 
@@ -267,9 +308,11 @@ private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
   else if first.kind == "view" then
     writeView site p item (saved.val.map Prod.snd)
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
+  let committed ← checkpoint site
+  let refused := (← get).refusal?.getD ""
   effect site "clear" [item]
   let store := Indexed.Store.mk target.toResidentSource names (saved.val.map Prod.snd)
-    (saved.property.trans target.positions) first.kind item start ready
+    (saved.property.trans target.positions) first.kind item start ready committed refused
   return ⟨store,rfl⟩
 
 def replaceCell (site : Site) (place : Selected) (target : Indexed.Inputs) : Read Unit := do

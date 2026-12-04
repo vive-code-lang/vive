@@ -49,10 +49,11 @@ def members (p : Checked) (u : C.TranslationUnit) (root : Key) := do
 
 /-- A descriptor can reach a typed opening in a nested call. The
     common requirement is the alignment of each opened element. -/
-def alignments (all : List (Member p u)) :=
-  all.flatMap (fun f => f.proc.code.toList.filterMap Machine.alignment)
+def alignments (all : List (Member p u)) : Machine.Requirements :=
+  ⟨all.flatMap (fun f => f.proc.code.toList.filterMap Machine.alignment),
+   all.head?.elim [] (fun f => Machine.borrowed f.proc)⟩
 
-def Member.scope (f : Member p u) (required : List Nat) : Scope :=
+def Member.scope (f : Member p u) (required : Machine.Requirements) : Scope :=
   {Machine.scope f.proc p.records f.worker with alignments := required}
 
 def literal (ctx : Scope) (slot : Nat) (w : CallWindow) : Option C.Views.Call.Window := do
@@ -68,7 +69,7 @@ def availableWindow (ctx : Scope) (a : Argument) :=
   a.window.all (fun (w,_) => ctx.kind a.slot == .view 1 && (literal ctx a.slot w).isSome)
 
 variable {p : Checked} {u : C.TranslationUnit}
-variable (caller callee : Member p u) (required : List Nat)
+variable (caller callee : Member p u) (required : Machine.Requirements)
 
 def fits (j : Nat) (a : Argument) :=
   (caller.scope required).kind a.slot = (callee.scope required).kind j ∧
@@ -101,7 +102,7 @@ def edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (y n : Nat) 
   if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length ∧
       (callee.worker.signed → caller.worker.signed) then
     let source (i : Nat) := match caller.proc.decl.slots[i]? with | some s => .ok s.ty | _ => .error "missing slot"
-    let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer then none else some i
+    let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer && C.Objects.Group.restores v then none else some i
     match made : arguments source values callee.proc.decl.args xs ws with
     | .error why => throw why
     | .ok plan =>

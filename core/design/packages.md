@@ -74,6 +74,35 @@ guarded_read = "vive_guarded_read"
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
 
+### Group public procedures
+
+Use one or more `[[exports]]` tables to name a set
+of C symbols and select their [native placement](#compile-a-host-export-with-its-callees)
+together. A manifest can use either this form or the flat `[exports]` table.
+
+```toml
+[[exports]]
+prefix = "vive_packet_"
+procedures = ["read", "write"]
+local = true
+
+[[exports]]
+inline = true
+[exports.aliases]
+checksum = "vive_crc"
+```
+
+This exports `read` as `vive_packet_read`, `write` as `vive_packet_write`
+and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
+are complete symbols. A group can contain both procedures and
+aliases. Each procedure and each C symbol must occur only once.
+
+The optional booleans `local`, `inline` and `call_sites` apply to every
+symbol in their group, including aliases. The corresponding `[native]`
+symbol lists remain additive. Source placement and authority still come
+from `[native].separate` and `[native].trust`. Group order has no effect
+on the generated units.
+
 ### Mix Surface and Core procedures
 
 In the [packet module](../tests/integration/packages/mixed/vive.toml), the Core caller `accept` invokes the Surface policy `valid`, which calls the Core reader `read`. The [interface](../tests/integration/packages/mixed/interface.vive) declares the types shared by the implementations. `[exports]` selects the entry for C callers.
@@ -132,6 +161,17 @@ fn run x y:f32 -> z:f32 = add(x, y)?
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import exposes public declarations and cannot supply a family to `instantiate`. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
+A declaration loop can instantiate a family for each row. This example declares `offset_left_1`, `offset_left_2`, `offset_right_1` and `offset_right_2`.
+
+```text
+family Offset(name, amount)
+  fn name x:word -> offset:word = x +% amount
+
+static for group in [left, right]
+  static for amount in [1, 2]
+    instantiate Offset(offset_{group}_{amount}, amount)
+```
+
 ### Share integer codes with a C or C++ caller
 
 Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
@@ -150,6 +190,8 @@ fn is_blue(tag:word) -> yes:word
 
 In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
 
+You can use a visible member as a fixed array length. For example, `array<u32,Color::Blue>` is exactly `array<u32,2>`. For a dense family starting at zero, placing a bare member named `count` last gives it the number of preceding members. In a sparse family, choose an explicit value that covers the indices you use.
+
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 
 ```text
@@ -159,9 +201,24 @@ codes Event c VIVE_CODES_EVENT
 end
 
 fn known tag:word -> yes:word = tag in Event::*
+fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
 
-`known` accepts 32, 33, 34 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
+`known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
+
+Use `nameof(Event, tag)` in a logical procedure to read the exact spelling as immutable bytes. For example, 255 selects `"Stop"`, while 35 refuses. This works with imported families and requires no C macro or `lookup` declaration.
+
+```text
+fn event_length tag:word -> count:word
+  text = nameof(Event, tag)
+  return text.len
+```
+
+If record fields double as external keys, use `nameof(row.field)` for the
+immutable byte spelling. In `static for field in [low, high]`, the call
+`emit(nameof(row.field), row.field)?` visits those fields in the written
+order. Only the second argument reads the field value. The spelling must
+name a visible field even when the record comes from an archive.
 
 Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
 
@@ -194,9 +251,9 @@ line supplies one name and one value per column, in declaration order.
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action by label
-  columns event:u8 cost:u16 label:bytes
-  Begin Event::Start 40 "begin stream"
-  End   Event::Stop  12 "end stream"
+  columns event:u8<Event> cost:u16 label:bytes
+  Begin Start 40 "begin stream"
+  End   Stop  12 "end stream"
 end
 
 fn event_for name:bytes -> code:word
@@ -223,6 +280,12 @@ values as their IEEE bit words, and byte values as quoted literals. Use
 `text` where a quoted byte literal is accepted, such as a call argument.
 The same bindings work through an imported package header.
 
+To repeat a value in every row, write it once in the schema. For
+example, `columns event:u8<Event> = Start cost:u16 label:bytes`
+takes rows such as `Begin 40 "begin stream"`. Each row includes
+`Event::Start` in the same position in the indexed table, static loop,
+C macro and package header.
+
 The optional `by label` selects a single `bytes` column for lookup.
 Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
 to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
@@ -230,9 +293,12 @@ after decoding UTF-8 text and byte escapes. Comparison uses every byte,
 including embedded zeros, with no case folding or normalization.
 
 A group with columns uses dense row numbers. Here the rows are 0 and 1
-and the wire codes are 32 and 255. Unsigned columns accept word literals or
-visible code names and must fit their declared `u8`, `u16`, `u32` or
-`u64` width. Each becomes an indexed table named `Family_column`.
+and the wire codes are 32 and 255. With `event:u8<Event>`, each cell names
+a member of the visible `Event` family. This also works when `Event` comes
+from an import. To use numbers or qualified names such as `Event::Start`,
+declare the column as `event:u8`. Either spelling checks the value against
+its declared width and exports the same number. Each unsigned column
+(`u8`, `u16`, `u32` or `u64`) becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
 
 Declare a floating column as `f32` or `f64`. Write a decimal point or
@@ -462,6 +528,42 @@ The [C++ queue client](../tests/integration/packages/queue/client.cc)
 passes two queues and a note store to one call, then reads each store
 through its own export.
 
+### Pass borrowed ranges from C++20
+
+Define `VIVE_CPP_SPANS` before including the generated header and put
+Vive’s runtime headers on the include path. Each ordinary export with
+a borrowed range has a function of the same name in `vive::borrowed`.
+For example, the [queue client](../tests/integration/packages/queue/client.cc)
+calls an export with mutable bytes, read-only bytes, a key and a result.
+
+```cpp
+#define VIVE_CPP_SPANS
+#include "queue.h"
+#include <string_view>
+
+namespace v = vive::borrowed;
+uint8_t dst[1];
+vv_obj_Key key{};
+uint64_t value;
+bool ok = v::vive_copy_byte(dst, std::string_view{"abc"}, &key, &value);
+```
+
+Typed inputs accept `std::span<const T>` or, for mutable storage,
+`std::span<T>`. Compatible arrays and vectors convert directly. Counts
+are in elements. Read-only byte inputs also accept character ranges such
+as `std::string_view` and `std::span<const char>`. The adapter passes the
+whole range, including embedded zeros. Use `std::string_view` for text
+without a terminating zero. To read the representation of a typed span,
+pass `std::as_bytes(span)`. For edits to that storage, pass
+`std::as_writable_bytes(span)`. The source span must be writable and its
+elements must remain valid after the writes.
+
+Keep the storage alive for the call. The adapter passes its address and
+extent to the ordinary entry without copying or retaining the range.
+The same checks, writes and refusal rules apply. Qualified calls follow
+the header's inline selection. The C functions and call sites keep
+their existing signatures.
+
 ### Reuse range checks across C++ calls
 
 For repeated calls over the same storage, list the status exports in
@@ -481,6 +583,12 @@ vive::call_site<&vive_append_pair> append;
 uint64_t total;
 bool ok = append(0, left.get(), 10, notes.get(), right.get(), &total);
 ```
+
+When `VIVE_CPP_SPANS` is enabled, `vive::borrowed::call(site, …)` accepts
+the same ranges as the corresponding direct adapter. For example, with
+`vive::call_site<&vive_copy_byte> copy`, call
+`vive::borrowed::call(copy, dst, input, &key, &value)`. Both forms reuse
+the same site and its range checks.
 
 Keep a call site with the instance that owns the inputs. Its private
 storage records numeric addresses and counts. Each call checks that the

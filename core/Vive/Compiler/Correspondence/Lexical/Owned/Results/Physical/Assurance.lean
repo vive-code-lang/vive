@@ -92,8 +92,11 @@ private def findSupport (r : Selection p names name) (g : Checked) (root : Proc)
 
 def support (r : Selection p names name) (g : Checked) (root : Proc) (extra : Profile Place) :
     Result (Support r g root extra) :=
-  let deps := dependents p names name
-  findSupport r g root (declarations p deps false) (declarations p deps true) extra
+  if plain : r.mode = .arbitrary ∧ r.proof.typed = false then
+    .ok ⟨[],fun {_ _ _ _ _ _ _ _} _ _ _ run => r.unconstrained plain.1 plain.2 run⟩
+  else
+    let deps := dependents p names name
+    findSupport r g root (declarations p deps false) (declarations p deps true) extra
 
 private def recover (r : Selection p names name) (g : Checked) (root : Proc) : Result (Assurance r g root) :=
   let deps := dependents p names name

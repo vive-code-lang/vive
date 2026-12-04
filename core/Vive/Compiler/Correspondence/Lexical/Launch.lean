@@ -34,7 +34,7 @@ def ordinary (local_ : w.imports.arbiter = none)
       simp [Machine.advance,site,runOp,dest,target,grant,Denials.allow,mask,denyOp,readArg,IR.Cmp.eval,
         h,Site.target,bind,Except.bind,pure,Except.pure]
   have non : ¬probe.wanted (.launch g n) [] world := by simp [a.signals.launch,SmallStep.Probe.gate,local_]
-  have signal := iff_of_false non (SmallStep.quiet (goal := probe.raised) (state := world.2) h dest.zero)
+  have signal := iff_of_false non (a.signals.quiet (state := world.2) h dest.zero)
   refine Follows.ask (P := receipt w.proc cases_ (next s yes no) v) (k := k) signal .launch (fun e => e) ?_ ?_ cont
   · intro val t accepted
     obtain ⟨rfl,rfl⟩ := reply.mp accepted
@@ -55,7 +55,7 @@ def controlled (name : w.imports.arbiter = some key)
   have loc : f.proc.code[f.pc]? = some (.step (.call key types [] []) yes no) := site
   have prepared : prepareCall f.slots [] [] = .ok (some (#[],[])) := rfl
   have at_ : probe.wanted (.launch g n) [] world ↔ probe.raised key #[] world := by simp [agree.signals.launch,SmallStep.Probe.gate,name]
-  have signal := at_.trans (SmallStep.raised_here loc prepared).symm
+  have signal := at_.trans (probe.tested loc prepared).symm
   refine Follows.ask (P := receipt w.proc cases_ (next s yes no) v) (k := k) signal .launch (fun e => e) ?_ ?_ cont
   · rintro val ⟨m,z⟩ accepted
     obtain ⟨out,answer,rfl,rfl⟩ := allowed.mp accepted

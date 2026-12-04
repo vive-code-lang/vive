@@ -54,19 +54,19 @@ theorem confined (c : C.Views.Slots) : Group.Within (footprint vars (updated b c
     have mem := List.mem_of_find?_eq_some (show b.routes.zipIdx.find? _ = some (r,j) from found)
     exact (no_view b (List.snd_lt_of_mem_zipIdx mem) (Option.some.inj got)).elim
 
-variable (st : Storage f.worker.vars.length m s c) (out : Posted b s resp store)
+variable (st : FrameStore f.worker m s c) (out : Posted b s resp store)
 include st out
 
-theorem restored : Storage f.worker.vars.length m (edits b s resp) (updated b c store) := by
+theorem restored : FrameStore f.worker m (edits b s resp) (updated b c store) := by
   have width : (edits b s resp).size = s.size := by simp [edits,SlotTransfer.restored,restoreArgs_size,moveArgs_size]
-  refine ⟨width.trans st.width,by simpa [updated,C.Views.Call.restore] using st.size,?_⟩
-  intro i v have_
+  refine ⟨by rw [width]; exact st.width,by simpa [updated,C.Views.Call.restore] using st.size,?_⟩
+  intro i v have_ need
   have bounds : i < s.size := width ▸ (Array.getElem?_eq_some_iff.mp have_).1
-  have room : i < c.size := (st.width.trans st.size.symm) ▸ bounds
-  rw [write_at b room]
   by_cases asked : i ∈ xs
   · obtain ⟨j,pos,saved⟩ := SlotTransfer.received (out := result b s resp) asked bounds
     obtain ⟨r,rpos,rfl⟩ := route b pos
+    have room : r.slot < c.size := st.physical_bound (copies_at b rpos).2.1
+    rw [write_at b room]
     have jx : j < (result b s resp).size := by rw [size b]; exact (List.getElem?_eq_some_iff.mp rpos).1
     rw [edits,saved jx] at have_
     obtain ⟨port,ps⟩ := port_of b rpos
@@ -81,9 +81,11 @@ theorem restored : Storage f.worker.vars.length m (edits b s resp) (updated b c 
       have prev := input_returned b ps (present have_) both.2
       rw [CallInventory.value_eq_join,SlotTransfer.actuals_slot pos bounds,Array.getElem?_eq_getElem bounds] at prev
       have hit : s[r.slot]? = some (some v) := by simpa [bounds] using prev
-      simpa [room] using st.has hit
-  · rw [stays b asked]
-    rw [edits,SlotTransfer.outside asked] at have_
-    simpa [room] using st.has have_
+      simpa [room] using st.paired hit need
+  · rw [edits,SlotTransfer.outside asked] at have_
+    obtain ⟨u,seen,ok⟩ := st.paired have_ need
+    have room := (Array.getElem?_eq_some_iff.mp seen).1
+    rw [write_at b room,stays b asked]
+    exact ⟨u,by simpa [room] using seen,ok⟩
 
 end ViveProofs.Renderer.Views.Providers

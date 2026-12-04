@@ -49,12 +49,12 @@ def Corresponds (m : Memory) (term : Option Reference.Value) (native : Option C.
 def Covered (rights : Addresses) (value : Option C.Views.Value) :=
   ∀ d, value = some (.view d) → Within (contains d) rights
 
-theorem cell {k size : Nat} (ok : Storage size m s c) (bound : k < size) : Corresponds m s[k]! c[k]! := by
-  have left : k < s.size := by rwa [ok.width]
-  have right : k < c.size := by rwa [ok.size]
+theorem cell {k size : Nat} (ok : Storage size m s c homes) (bound : k < size) (shown : Present homes k) : Corresponds m s[k]! c[k]! := by
+  have left : k < s.size := ok.inside bound
+  have right : k < c.size := ok.physical_bound bound
   intro v live
   rw [getElem!_pos s k left] at live
-  obtain ⟨u,found,held⟩ := ok.has (by rw [getElem?_pos s k left,live])
+  obtain ⟨u,found,held⟩ := ok.has (by rw [getElem?_pos s k left,live]) shown
   exact ⟨u,by simpa [getElem!_pos c k right,right] using found,held⟩
 
 theorem covered (mode : editable vars k) (ptr : c[k]? = some value_) :

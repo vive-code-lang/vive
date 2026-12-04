@@ -24,6 +24,16 @@ theorem number_bound {p : Place} (pos : C.Views.number? vars p = some i) : i < v
 theorem wide {p : Place} (pos : word? vars p = some i) : C.Views.number? vars p = some i ∧ C.Views.word32 vars i = false := by
   simpa [word?,Option.filter_eq_some] using pos
 
+theorem Storage.number (h : Storage n m s c homes) [Named homes vars]
+    (pos : C.Views.number? vars p = some i) (read : readArg s (.reg i) = .ok x) :
+    readWord c i = some x :=
+  h.word read (Named.named i (C.Views.named_number pos))
+
+theorem Storage.wideWord (h : Storage n m s c homes) [Named homes vars]
+    (pos : C.Views.word? vars p = some i) (read : readArg s (.reg i) = .ok x) :
+    readWord c i = some x :=
+  h.number (wide pos).1 read
+
 theorem word_bound {p : Place} (pos : word? vars p = some i) : i < vars.length := number_bound (wide pos).1
 
 theorem readonly {p : Place} (pos : view? vars p edit = some i) : view? vars p = some i := by
@@ -58,21 +68,21 @@ theorem sizeField (found : getView vars c p = some d) :
     WordVal (C.Views.lookup vars c) (.load (.outer (.field p "len"))) d.len := by
   simp [WordVal,Eval,Expr.eval,C.Views.lookup,found]; rfl
 
-theorem Storage.arg (h : Storage n m s c) (read : readArg s operand = .ok x) (source : ViewC.reads vars operand e) :
+theorem Storage.arg (h : Storage n m s c homes) [Named homes vars] (read : readArg s operand = .ok x) (source : ViewC.reads vars operand e) :
     WordVal (C.Views.lookup vars c) e x := by
   unfold ViewC.reads at source
   split at source
   · cases read
     obtain ⟨rfl,rfl⟩ := source
     exact eval_literal (word_range _)
-  · exact cell source (h.word read)
+  · exact cell source (h.wideWord source read)
   · obtain ⟨rfl,pos⟩ := source
-    have value_ := numberCell pos (h.word read)
+    have value_ := numberCell pos (h.number pos read)
     rw [WordVal,Eval,Expr.eval,value_]
     simp [C.Scalar.converted,word_cast]
   · contradiction
 
-theorem Storage.extent (h : Storage n m s c) (read : readLength s i = .ok x) (source : ViewC.length vars i e) :
+theorem Storage.extent (h : Storage n m s c homes) (read : readLength s i = .ok x) (source : ViewC.length vars i e) :
     WordVal (C.Views.lookup vars c) e x.toUInt64 := by
   unfold ViewC.length at source
   split at source
@@ -81,24 +91,24 @@ theorem Storage.extent (h : Storage n m s c) (read : readLength s i = .ok x) (so
     exact sizeField (by simp [getView,source,found])
   · contradiction
 
-theorem Storage.binding (h : Storage n m s c) (view : readByteView s i = .ok v)
+theorem Storage.binding (h : Storage n m s c homes) (view : readByteView s i = .ok v)
     (source : view? vars place write = some i) :
     ∃ d, getView vars c place = some d ∧ getView vars c place write = some d ∧ Encodes d v ∧ Backed m v := by
   obtain ⟨d,found,enc,live⟩ := h.view view
   exact ⟨d,by simp [getView,readonly source,found],by simp [getView,source,found],enc,live⟩
 
-theorem Storage.boundedTarget (h : Storage vars.length m s c) (which : C.Views.number? vars p = some i)
+theorem Storage.boundedTarget (h : Storage vars.length m s c homes) (which : C.Views.number? vars p = some i)
     (fits : C.Views.Fits vars i w) : putWord vars c p w = some (c.set! i (some (.word w))) := by
-  simp [putWord,which,fits.exact,h.size,number_bound which,guard]
+  simp [putWord,which,fits.exact,h.physical_bound (number_bound which),guard]
 
-theorem Storage.octetTarget (h : Storage vars.length m s c) (which : C.Views.number? vars p = some i) (x : UInt8) :
+theorem Storage.octetTarget (h : Storage vars.length m s c homes) (which : C.Views.number? vars p = some i) (x : UInt8) :
     putWord vars c p x.toUInt64 = some (c.set! i (some (.word x.toUInt64))) := by
   apply h.boundedTarget which
   intro _
   have bound := x.toNat_lt
   simpa using (show x.toNat < 2^32 by omega)
 
-theorem Storage.target (h : Storage vars.length m s c) (which : word? vars p = some i) (n : UInt64) :
+theorem Storage.target (h : Storage vars.length m s c homes) (which : word? vars p = some i) (n : UInt64) :
     putWord vars c p n = some (c.set! i (some (.word n))) := by
   obtain ⟨idx,ty⟩ := wide which
   exact h.boundedTarget idx (by simp [C.Views.Fits,ty])
@@ -113,7 +123,7 @@ private theorem applied (eq : ViewC.operator op = some f) (a b : UInt64) :
   exact Words.bor _ _
   exact Words.xor _ _
 
-theorem Storage.binary (h : Storage n m s c) (source : ViewC.binary vars (ViewC.operator op) a b e)
+theorem Storage.binary (h : Storage n m s c homes) [Named homes vars] (source : ViewC.binary vars (ViewC.operator op) a b e)
     (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok y) : WordVal (C.Views.lookup vars c) e (op.eval x y) := by
   unfold ViewC.binary at source
   split at source
@@ -123,7 +133,7 @@ theorem Storage.binary (h : Storage n m s c) (source : ViewC.binary vars (ViewC.
     exact applied fn x y
   · contradiction
 
-theorem Storage.cmp (h : Storage n m s c) (source : ViewC.binary vars (some (ViewC.compare op)) a b e)
+theorem Storage.cmp (h : Storage n m s c homes) [Named homes vars] (source : ViewC.binary vars (some (ViewC.compare op)) a b e)
     (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok y) :
     C.Views.test (C.Views.lookup vars c) e = some (op.eval x y) := by
   unfold ViewC.binary at source

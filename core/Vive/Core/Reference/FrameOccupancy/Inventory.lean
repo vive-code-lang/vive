@@ -188,6 +188,14 @@ def disposable (rs : List Record) : Fact → Bool
   | .possible k | .data k | .input _ k | .loan _ k => light rs (2*rs.length+1) k
   | _ => false
 
+theorem plain_array (plain : (ObjectShape.scalar t).bytePlain) :
+    disposable rs (.data (layout rs (.array n t))) := by
+  simp only [disposable,layout,light,List.all_eq_true,List.mem_replicate]
+  rintro elem ⟨_,rfl⟩
+  cases elem <;> simp only [ObjectShape.bytePlain] at plain <;> try contradiction
+  all_goals simp only [layout,Layout.integer,light]
+  split <;> simp only [light]
+
 theorem omitted [Resources] (a : Asset) (present : Fact.Holds rs args v fact)
     (plain : disposable rs fact) : a.slot v = 0 := by
   cases fact <;> try contradiction

@@ -77,9 +77,11 @@ theorem loaded (target : ctx.home dst = some p) (spec : ctx.data dst s)
     rw [C.Objects.Machine.decode,none_,spec.1]
     exact .packed width (fromStored item)
 
-theorem Store.modified (h : Match ctx base m slots c) (raw : runOp policy other m (.object (.write a i src s)) = .ok out) :
+theorem Store.modified (h : Match ctx base m slots c) (active : Match owner root m other frame_)
+    (same : ctx.alignments = owner.alignments) (kind : owner.kind a = .view s.layout.size)
+    (raw : runOp policy other m (.object (.write a i src s)) = .ok out) :
     Match ctx base out.mem slots c := by
-  obtain ⟨v,_,next⟩ := Result.bind_ok raw
+  obtain ⟨v,get,next⟩ := Result.bind_ok raw
   obtain ⟨j,_,done⟩ := Result.bind_ok next
   dsimp only at done
   split at done
@@ -87,6 +89,7 @@ theorem Store.modified (h : Match ctx base m slots c) (raw : runOp policy other 
   simp only [pure_bind] at done
   obtain ⟨item,_,end_⟩ := Result.bind_ok done
   cases end_
-  exact h.after (t := s) (v := v) (j := j.toNat) (x := item)
+  obtain ⟨d,rfl,live⟩ := active.current kind get
+  exact h.after (t := s) (v := logical d) (j := j.toNat) (x := item) (same ▸ live.protectedRegion)
 
 end Vive.Core.Native.ObjectC.Machine

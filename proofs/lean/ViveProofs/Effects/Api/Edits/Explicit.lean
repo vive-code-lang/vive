@@ -50,7 +50,7 @@ theorem explicit (load : ModuleGraph.restore c docs = .ok g) (ok : Frontend.admi
     Written.Explicit w.function := by
   obtain ⟨_,_,run⟩ := (invocation ok ordinary).run
   obtain ⟨_,_,_,start,reads⟩ := pipeline_phases run
-  apply required (headers reads.prepared _ member) pub
+  apply required ((headers reads.prepared).2 _ member) pub
   intro none_
   have init := Environment.Declarations.entering_source start
   rw [Environment.vacant init (unlisted (work_names load ok ordinary) member none_)]

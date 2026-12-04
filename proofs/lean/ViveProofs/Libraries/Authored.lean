@@ -1,8 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Client.Certificate
+import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
+import ViveProofs.Libraries.Authored.Boundaries
+import ViveProofs.Libraries.Authored.TextViews
+import ViveProofs.Libraries.Authored.TextConstruction
+import ViveProofs.Libraries.Authored.Characters
+import ViveProofs.Libraries.Authored.FixedRows
+import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
+import ViveProofs.Libraries.Authored.DrainingVector
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned
@@ -32,6 +40,38 @@ every declaration receives at least one query. The default examples use
 words for generic parameters, declared floating widths, or explicitly
 listed method bindings. A client can choose other types with
 `Inventory.query`.
+
+For a concrete client and its imported declarations, run
+the following command.
+
+```sh
+lake env lean --run tools/CoreLibrary.lean --client ../../core/bench/slice-bound-sort/owners.vive natural_residents
+```
+
+`Inventory.inModule` focuses the public inventory on one origin
+in the admitted file closure, retaining the entire program and
+its method bindings. `Client.Root.capture` selects the original
+caller with `prepareRoots`. `Client.Root.lookup?` finds a requested
+type tuple in that selection. `Installed.ordinary` identifies the
+original module, source name and type arguments. `Installed.dispatch`
+identifies the method-table result, which may be a client-private
+implementation. `Client.Root.rows` reports imported instances by
+the recorded type tuples. `Installed.exact` shows that a method
+row also has an explicit binding for that tuple or a matching
+request in a selected named caller. `Inventory.authored` identifies
+the spelling through the importing file's name table. `Client.Root.link?` relates an instruction reader’s
+callee to its public declaration and concrete method dispatch.
+`Client.issued` recovers the certificate for the reported worker.
+`Client.Certificate.returns` establishes a finite functional
+return in the original caller’s graph for any modeled input.
+The `instanceExecution` field uses one shared interpretation of the
+client’s graph. `Client.execution_issued` supplies the instance proof
+for the particular installed binding. `Client.Installed.Instance.original`
+traces the instantiated instructions to that binding’s admitted
+implementation in the captured closure. The response equivalence
+below applies at the installed worker with the client’s own provider.
+The inventory describes workers available in that graph. Runtime
+branches determine which of them execute on a particular call.
 
 Use `certifyModule lib` to obtain all registered functional
 certificates for an entire inventory. `Requests.withTypes lib`
@@ -245,7 +285,155 @@ projection and settlement workers. `Cached.Header.correct`
 uses their method contracts to establish the scratch ledger,
 projection history and settlement of the acquired keys.
 
-The `specialization` field answers a compiler question. `Closed.infer`
+For `byte_io`, `ByteFields.certify` pairs each packed reader and
+writer. `Family.readback` recovers a representable word after
+writing it at any backed offset. `Family.restore` restores the
+full memory after reading and writing back the observed value.
+`Reference.Library.ByteIO.Field.decode` and `.edit` specify the
+actual bytes of all eleven primitive layouts by their base-256
+digits. `ByteIO.accepted` gives the width and range checks.
+`Signed.sign` interprets a signed halfword as a full signed
+word. `ByteFields.Match.found` characterizes byte-pattern matches
+at a supplied offset, including the empty pattern at the end.
+
+`Cursors.certify` checks a byte cursor, fork, commit, length,
+front and back peeks, and consuming reads. `Cursors.Family.trial`
+proves that an arbitrary history of such reads on a forked cursor
+can be committed. Each endpoint moves by the sum of successful
+consuming widths at its end. `ByteCursor.Request.read_bytes`
+identifies every returned byte in the original view.
+Opening a bit cursor scales the byte extent by eight and checks
+representability before forming the interval.
+
+`BytePlane.Shape.valid_at` verifies the physical address of an
+indexed row for either sign of pitch. `Shape.project` identifies
+the exact logical or padded view after validation, for read-only
+and mutable planes. A zero-width readable row retains the backing
+pointer. When a zero logical width crops a positive readable
+width, it retains that row’s base.
+
+`Catalog.DenseTransfer.certify` selects vector append and split
+at any admitted element type. Splitting retains the prefix in
+the original allocation and acquires a buffer for the suffix.
+`Family.roundTrip` shows that rejoining the parts of a successful
+split restores the original vector and empties the suffix, with
+zero additional allocations or destruction. Both operations have
+instruction budgets linear in the number of transferred residents.
+
+`FixedRows.certify` checks construction, row validation, push,
+length, lookup and flattening at the requested width marker and
+resident type. `FixedRows.Family.session` identifies the table
+as the ordered sequence of rows accepted by the supplied policy.
+A refused push retains both input values and the held capacity.
+Lookup recovers the indexed row and flattening yields the
+concatenation of the rows, including when every row is empty.
+`Collection.Fixed.Width.exact` specifies both binary width
+constructors with their exact representability checks.
+
+`Characters.certify` checks the owner’s character iterator
+constructor and the indexed and unindexed methods in both
+directions. `UTF8.Characters.Spells` partitions the original
+view into unique Unicode scalars with absolute byte offsets
+and widths. `Characters.Family.iteration` gives a finite
+selected-worker execution at each step for every history
+of directions. The values taken from the front, the unread
+scalars, and the reversed values taken from the back
+reconstruct the original sequence. Successful indexed steps
+return the first byte’s offset relative to the initial view.
+After exhaustion, both directions retain the empty cursor.
+
+`TextViews.owned` checks the imported string constructor and
+the shared view interface together. `TextViews.Maker.created`
+establishes that construction succeeds exactly on a valid
+UTF-8 sequence of representable capacity whose allocation
+request is granted. The string carries the original bytes
+and costs the least backing capacity divisible by eight.
+The opened view can use the same scalar-boundary and substring
+theorems as borrowed bytes. `ByteCopy` also proves ordinary
+buffer copying, byte-vector copying and zero initialization,
+including the current `BufferRepeat.Zeroed` worker and its
+constant bound of 395 Reference instructions.
+
+`TextViews.borrowed` connects UTF-8 validation to the shared
+view returned from arbitrary bytes. `TextViews.certify` also
+checks the corresponding string views over owned octets.
+`TextViews.Family.access` gives the exact result of a boundary
+test, byte read, substring and split on any valid interval.
+`CheckedView.parts` identifies the accepted boundaries as
+precisely the cuts yielding two sequences of shortest Unicode
+scalar encodings. `CheckedView.child` composes checked
+substrings, including their shifted backing offsets.
+`UTF8.Views.transferred` gives validity of the exclusive substring
+acquired by `utf8_string_get_mut`. The collection reader tracks
+initialized octets in the active interval and proves packed
+reads against the original array after a subrange is opened.
+
+`Boundaries.certify` pairs the workers of `slice_chunk_by` and
+`slice_split_inclusive` with their respective predicate protocols.
+`Boundaries.Family.partition` proves that an arbitrary decision
+function on indices and observed residents gives a unique sequence
+of maximal groups in source order. Choices of end may vary on
+every turn. The trace gives each neighboring pair or single
+delimiter to the caller, includes its reply, and returns the
+original shared descriptor for each completed part. Probing a
+finished scan and publishing an unfinished scan both retain the
+role on refusal. `Collection.Boundary.Segments` states that the
+parts are nonempty, meet end to end and have cuts exactly at
+their boundaries.
+
+The `instanceExecution` field relates the requested source method
+to its selected Reference worker. For example, run the following
+command to inspect the natural-order slice sorts, including their
+exclusive workers and generated key comparisons.
+
+```sh
+lake env lean --run tools/CoreLibrary.lean ../../core/std/slice_natural_order.vive
+```
+
+`Instances.issued` retrieves the certificate for a proved row.
+In `Vive.Compiler.Correspondence.Selection.Instance`,
+`Certificate.resolves` identifies the implementation and its type
+arguments using the independently checked library’s binding table.
+`Certificate.implementation` identifies its named declaration,
+instantiated body and actual selected worker. The interpretation
+substitutes the concrete types, resolves calls, and checks the
+structural key library in isolation. Every participating worker
+comes from the admitted input or the generated key definitions.
+
+`Certificate.response_iff` gives both directions of finite invocation
+for every initial frame, memory, policy and provider. Both sides have
+the same ordinary exit, complete returned slots and post-memory.
+An explicit fault unwinds to the same memory. The provider starts and
+finishes in the same states, which may include a history of requests
+and replies. For a native entry the provider supplies the response
+directly.
+
+`Instances.behavior` gives the set of possible outcomes, including
+a finite result, a blocked prefix and an infinite execution.
+`Instances.observed` proves this set is inhabited for every input.
+A provider can be partial or nondeterministic. A missing reply can
+block a live call, and divergence requires one consistent infinite
+run. At a native entry the supplied relation describes a single
+external action. `Instances.selected` equates the entire set for
+the instantiated source and the selected worker. Any property of
+all possible results, including termination of every run, transfers
+in both directions. `Instances.workers` gives this result for every
+worker of a validated `Surface.Selected` program, including private
+callees and generated key procedures.
+
+The nested `namedExecution` verdict compares the original named
+procedure’s raw Reference instructions to the selected worker.
+`Instances.named_issued` and `Instances.named` give the same
+behavioral equivalence starting at the original named procedure.
+In `lockstep` mode, `Link.Instances.Certificate.run` also equates
+serial results at each budget, including the text of an explicit
+fault. Errors agree in full when native callees retain their names.
+In `aligned` mode the interpretation accounts for control transfers
+that change the instruction count. Raw instructions that require
+type-directed lowering, such as generic key comparisons, can give
+an open nested verdict with a proved instance interpretation.
+
+The `specialization` field describes a closed formula. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
 and derives a candidate decision tree over its public inputs. Its leaves
 give the full output frame and ordered memory effects. Arithmetic in the

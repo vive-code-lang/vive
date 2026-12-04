@@ -11,7 +11,7 @@ variable {vs formals : Vars} {s t : Slots} {rs : List Route} {site : Invocation}
 
 private theorem found (args : List Operand) (vars : Vars)
     (placed : (args.zip vars).mapM (fun (a,v) => bindActual vs a v) = some rs) (used : r ∈ rs) :
-    ∃ a ∈ args, (parent a).pointer = r.pointer ∧ index vs (parent a).place = some r.slot := by
+    ∃ a ∈ args, (r.pointer → (parent a).pointer) ∧ index vs (parent a).place = some r.slot := by
   induction args generalizing rs vars with
   | nil => cases Option.some.inj placed; cases used
   | cons a xs ih =>
@@ -23,12 +23,12 @@ private theorem found (args : List Operand) (vars : Vars)
       obtain ⟨tail,other,done⟩ := Option.bind_eq_some.mp rest
       cases Option.some.inj done
       rcases List.mem_cons.mp used with rfl|more
-      · exact ⟨a,List.mem_cons_self,bound one⟩
+      · exact ⟨a,List.mem_cons_self,fun h => (Bool.and_eq_true_iff.mp ((bound one).1.trans h)).1,(bound one).2⟩
       · obtain ⟨y,mem,hit⟩ := ih vs' other more
         exact ⟨y,List.mem_cons_of_mem _ mem,hit⟩
 
 private theorem routed (made : routes vs formals site = some rs) (used : r ∈ rs) :
-    ∃ a ∈ site.args, (parent a).pointer = r.pointer ∧ index vs (parent a).place = some r.slot := by
+    ∃ a ∈ site.args, (r.pointer → (parent a).pointer) ∧ index vs (parent a).place = some r.slot := by
   obtain ⟨_,_,body⟩ := Option.bind_eq_some.mp made
   obtain ⟨_,map_,tail⟩ := Option.bind_eq_some.mp body
   obtain ⟨_,_,ok⟩ := Option.bind_eq_some.mp tail
@@ -46,7 +46,7 @@ theorem separate (made : routes vs formals site = some rs) (ok : Unbound vs site
       have used : r ∈ rs := by rw [(List.mem_zipIdx inside).2.2]; exact List.getElem_mem _
       obtain ⟨a,mem,ptr,at_⟩ := routed made used
       obtain ⟨rfl,on⟩ := (by simpa using found : r.slot = i ∧ r.pointer = true)
-      exact ok a mem (ptr.trans on) (at_.trans pos.symm)
+      exact ok a mem (ptr on) (at_.trans pos.symm)
     simp only [Machine.get,pos,Option.bind_some,restore,Array.getElem?_ofFn]
     by_cases bound : i < s.size
     · simp [bound,h]

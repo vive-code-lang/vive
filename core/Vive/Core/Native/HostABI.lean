@@ -17,13 +17,21 @@ namespace Vive.Core.Native
 
 namespace HostABI
 
-/-- Scalar edits must be unobservable across the by-value scalar ABI. -/
-def checkEdits (p : Checked) (entry : CheckedProc) : Result Unit := do
-  for (s,i) in entry.decl.args.zipIdx do
+/-- A by-value parameter cannot publish writes to the caller's place. -/
+def checkEdits (m : Module) (entry : CheckedProc) : Result Unit := do
+  let d := entry.decl
+  let args := d.args.toArray
+  for (s,i) in args.zipIdx do
     let some (.edit _) := s.binding | continue
-    if s.ty.isScalar && !ScalarInputs.acceptsReadOnly p entry i then
-      let site := s.location.getD entry.decl.location
-      throw s!"{site}: '{entry.decl.sourceName}': native export passes edit input '{s.name}' by value. Use 'val' for a local copy. To expose the edit, export a wrapper that returns the updated value."
+    if s.ty.isScalar && !ScalarInputs.acceptsReadOnly m.graph entry i then
+      let site := s.location.getD d.location
+      throw s!"{site}: '{d.sourceName}': native export passes edit input '{s.name}' by value. Use 'val' for a local copy. To expose the edit, export a wrapper that returns the updated value."
+  for i in d.requiredReadOnly do
+    let s := args[i]!
+    unless s.ty matches .named .. | .array .. do continue
+    if (m.effects.summary d.name args.size).during.descriptors.testBit i then
+      let site := s.location.getD d.location
+      throw s!"{site}: '{d.sourceName}': native export passes '{s.name}' by value and may lose edits. Declare 'edit {s.name}' to update the caller's object or 'val {s.name}' to work on a copy."
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -47,20 +55,51 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
-private def Input.cParameters (layout : Layout) : Input → List String
-  | .boolean i => [s!"bool x{i}"]
-  | .host i (.record name) => [s!"{layout.ctype (.host (.record name))}x{i}"]
-  | .host i .text => [s!"const uint8_t *p{i}", s!"size_t n{i}"]
+/-- The C prototype and its optional C++ adapter share the same ordered
+    parameters. A range is a pointer and a count in units of its element. -/
+private inductive Parameter where
+  | single (ty name : String)
+  | range (elem : String) (index : Nat) (bytes : Bool := false)
+
+private def Input.parameter (layout : Layout) : Input → Parameter
+  | .boolean i => .single "bool " s!"x{i}"
+  | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
+  | .host i .text => .range "const uint8_t" i true
   | .host i (.slice elem) =>
-    let element := HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?
-    [s!"const {element} *p{i}", s!"size_t n{i}"]
-  | .address i e w => [(if w then "" else "const ") ++ s!"{layout.ctype e} *x{i}"]
-  | .object i (.view w e) => [(if w then "" else "const ") ++ s!"{layout.ctype e} *p{i}", s!"size_t n{i}"]
-  | .object i (.slice e) => [s!"const {layout.ctype e} *p{i}", s!"size_t n{i}"]
-  | .object i (.slots _) => [s!"vv_slot_state *x{i}"]
-  | .object i ty => [s!"{layout.ctype ty} x{i}"]
-  | .span i => [s!"const uint64_t *p{i}", s!"size_t n{i}"]
-  | .bytes i writable => [(if writable then "" else "const ") ++ s!"uint8_t *p{i}", s!"size_t n{i}"]
+    .range ("const " ++ HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?) i
+  | .address i e w => .single ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
+  | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i
+  | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
+  | .object i (.slots _) => .single "vv_slot_state *" s!"x{i}"
+  | .object i ty => .single (layout.ctype ty ++ " ") s!"x{i}"
+  | .span i => .range "const uint64_t" i
+  | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true
+
+private def Parameter.c : Parameter → List String
+  | .single ty name => [ty ++ name]
+  | .range t i _ => [s!"{t} *p{i}", s!"size_t n{i}"]
+
+private def Parameter.cpp : Parameter → String
+  | .single ty name => ty ++ name
+  | .range t i bytes => (if bytes then "detail::bytes" else "std::span") ++ s!"<{t}> p{i}"
+
+private def Parameter.args : Parameter → List String
+  | .single _ name => [name]
+  | .range _ i _ => [s!"p{i}.data()", s!"p{i}.size()"]
+
+private def borrowed (symbol ret : String) (params : List Parameter) (embedded withSite : Bool) :=
+  let formals := params.map Parameter.cpp
+  let (guardName,name,target,formals) := if withSite then
+      ("VV_SITE_SPANS_" ++ symbol, "call", "site", s!"::vive::call_site<&::{symbol}> &site" :: formals)
+    else
+      ((if embedded then "VV_INLINE_SPANS_" else "VV_SPANS_") ++ symbol, symbol, "::" ++ symbol, formals)
+  String.intercalate "\n" [
+    s!"#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L && !defined({guardName})",
+    "#define " ++ guardName, "extern \"C++\" {", "#include \"vive_borrowed.h\"",
+    "namespace vive::borrowed {",
+    "VV_BORROWED_INLINE " ++ ret ++ " " ++ name ++ "(" ++ cParameters formals ++ ") {",
+    "  return " ++ target ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.args) ++ ");",
+    "}","} }","#endif",""]
 
 structure ValueSignature where
   inputs : List Input
@@ -251,6 +290,7 @@ def Interface.header (i : Interface) : Option String :=
 
 structure Wrapper extends Interface where
   code : String
+  inlineBorrowed : String := ""
 
 private def resultTypeStart (symbol : String) : String :=
   let guard := "VV_RESULT_TYPE_" ++ symbol
@@ -369,7 +409,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let mayFault := module.faulty.contains proc.decl.name
   let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
-  checkEdits module.graph proc
+  checkEdits module proc
   checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
@@ -402,8 +442,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let site := if withSite then some (CallSite.plan views results (minimum.map (·.source))) else none
   let symbolName := if withSite then "vv_site_" ++ symbol else symbol
-  let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ inputs.flatMap (Input.cParameters layout) ++
-    publication.pointers.map fun l => layout.ctype l.carrier ++ " *" ++ l.name
+  let abi := inputs.map (Input.parameter layout) ++
+    publication.pointers.map fun l => Parameter.single (layout.ctype l.carrier ++ " *") l.name
+  let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c
   let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbolName ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
     resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
@@ -434,7 +475,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
     some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
     else none
-  return { code, signature, typedHeader, emitHeader := !embedded,
+  let adapter := if abi.any (· matches .range ..) then borrowed symbol ret abi embedded withSite else ""
+  let typedHeader := if embedded || adapter.isEmpty then typedHeader
+    else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
+  return { code, signature, typedHeader, emitHeader := !embedded, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
              some ⟨inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), rustObjects⟩ else none }
 

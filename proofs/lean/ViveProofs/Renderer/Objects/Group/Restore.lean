@@ -5,7 +5,7 @@ import Vive.Core.Native.ObjectC.Partition.State
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
 open ObjectC.Machine (Match Store Cells)
-variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation} {req xs : List Nat} {ws : List CallWindow}
+variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation} {req : ObjectC.Machine.Requirements} {xs : List Nat} {ws : List CallWindow}
 variable (e : Edge f g req site xs ws y n) {s t : Slots} {c out : Cells} {i : Nat}
 
 private def puts (i : Nat) (row : Native.Argument × Nat) := row.1.slot == i && row.1.writes
@@ -98,10 +98,10 @@ theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guard
     have inh : out[j]?.join = some (.loan p) := by
       simp only [find] at present
       cases h : out[j]? <;> simp [getElem!_def,h] at present ⊢; exact present
-    obtain ⟨⟨t,ty⟩,_⟩ := child _ _ inh
-    have eq := (e.fit loc).1.trans ty
+    obtain ⟨ty,_⟩ := child _ _ inh
+    rw [←(e.fit loc).1] at ty
     have bad := (ok.1 a (List.mem_of_getElem? loc) writes).2
-    simp [pointer,eq] at bad
+    simp [pointer,ty] at bad
 
 open ObjectC.Partition (Ready phase)
 

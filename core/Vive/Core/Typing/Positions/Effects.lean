@@ -26,10 +26,19 @@ theorem take_edit (h : (.take,i) ∈ (operands op).1) : (i,.maybeScalar) ∈ cha
   rw [changes_roles]
   exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
 
-private theorem slot_type (sig : Signature g) (eq : g.ty j = t) (different : t ≠ (default : Slot).ty) :
+def SlotTypes (g : Env) := ∀ i, i < g.slots.size → SlotType g.records g.caller.params (g.ty i)
+
+def needsOrigin (rs : List Record) (op : Op) (t : Ty) :=
+  (t.scopedRoots? rs).isSome || t.isLoan && (loanSource op t).isNone
+
+private theorem supplied (formed : Formed (findDecl? rs Record.name) ps false t) : needsOrigin rs op t = false := by
+  have loan : t.isLoan = false := by cases formed <;> rfl
+  simp [needsOrigin,formed.unscoped,loan]
+
+private theorem slot_type (slots : SlotTypes g) (eq : g.ty j = t) (different : t ≠ (default : Slot).ty) :
     SlotType g.records g.caller.params t := by
   by_cases inside : j < g.slots.size
-  · rw [←eq]; exact (sig.declared inside).1
+  · rw [←eq]; exact slots _ inside
   have : g.ty j = (default : Slot).ty := by simp [Env.ty,Env.slot,inside,Array.getElem?_eq_none (Nat.le_of_not_gt inside)]
   exact (different (eq.symm.trans this)).elim
 
@@ -46,10 +55,11 @@ private theorem inspect_type {ids : List Nat} (payload : g.payload (g.ty src) ta
   rw [←eq]
   rfl
 
-theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCopies g op) (typed : Shape g op)
-    (kind : (g.ty i).isLoan = false) (declared : g.roots i = some root) (port : (.write,i) ∈ (operands op).1) :
-    PositionWrite op i := by
-  have pos := sig.scoped (roots_bound declared) (by simp [declared]) kind
+/-- If a destination needs a declared origin, the operation is a
+    constructor, extraction, ticket claim or move. -/
+theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op)
+    (pos : needsOrigin g.records op (g.ty i)) (copy : ∀ dst e, op = .scalar dst e → (.copy,g.ty i) ∉ usedBy g op)
+    (port : (.write,i) ∈ (operands op).1) : PositionWrite op i := by
   have m := write_edit port
   cases op
   case scalar d expr =>
@@ -57,8 +67,7 @@ theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCo
     subst i
     rcases scalar_type typed with scalar | grant
     · cases t : g.ty d <;> rw [t] at pos scalar <;> contradiction
-    rw [copy _ grant] at pos
-    contradiction
+    exact (copy _ _ rfl grant).elim
   case' caseOf _ _ _ b => cases b
   case' bank h | host h | object h | destination h | protocol h => cases h
   case openWindow win =>
@@ -66,33 +75,36 @@ theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCo
     subst i
     have byte := typed.2.1
     cases kind : g.ty win.dst <;> rw [kind] at pos byte <;> contradiction
-  case' returnOctets _ _ edit => cases edit
+  case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
   all_goals delta_facts at m
   all_goals try simp [group] at m
   all_goals try subst i
   all_goals try solve | constructor | constructor; assumption
+  case returnOctets.true =>
+    rw [mutable_lender typed] at pos
+    contradiction
   all_goals simp only [Shape,Destination,Object,Protocol,Bank] at typed
   all_goals try solve
     | rw [typed] at pos; contradiction
     | rw [typed.1] at pos; contradiction
     | rw [typed.2.1] at pos; contradiction
     | split at typed <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
-  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?] at pos
-  case caseOf.true => rw [inspect_type typed.2 m] at kind; contradiction
+  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?,needsOrigin,Ty.isLoan] at pos
+  case caseOf.true =>
+    have loan := inspect_type typed.2 m
+    cases eq : g.ty i <;> rw [eq] at loan pos <;> contradiction
   case host.field d _ _ _ _ =>
-    have value := host_field nom typed
+    have value := host_field_form nom typed
     cases t : g.ty d <;> rw [t] at pos value <;> contradiction
   case host.get d _ x =>
     have value := host_get (x:=x) typed
     cases t : g.ty d <;> rw [t] at pos value <;> contradiction
   case cellTake | take | stake | compactNext | compactNextBack =>
-    have ty := slot_type sig typed (by intro eq; cases eq)
+    have ty := slot_type slots typed (by intro eq; cases eq)
     cases ty
     rename_i child
-    rw [child.unscoped] at pos
+    rw [supplied child] at pos
     contradiction
-
-
   case bank.restore => rw [typed.2] at pos; contradiction
   case compactOpen | compactLast | borrowCell | openSlice | destination.finish =>
     obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp typed.2
@@ -105,10 +117,15 @@ theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCo
   case compactClose =>
     have buf := typed.1
     split at buf <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
-  case object.project =>
-    have loan (t : Ty) (window : t.isWindow) : t.isLoan := by
-      cases t <;> simp_all [Ty.isWindow,Ty.isTypedView,Ty.isByteView,Ty.isLoan]
-    cases kind.symm.trans (loan _ typed.1)
+  case object.restore.true =>
+    rw [Ty.arrayLoan_exclusive typed.1 typed.2.symm] at pos
+    contradiction
+  case object.lend d _ _ _ =>
+    have win := (Ty.arrayLoan_spec typed).2.1
+    cases t : g.ty d <;> rw [t] at pos win <;> contradiction
+  case object.project d _ _ _ =>
+    have win := typed.1
+    cases t : g.ty d <;> rw [t] at pos win <;> contradiction
   case object.view =>
     have view := typed.1
     unfold Ty.isTypedView at view
@@ -118,15 +135,23 @@ theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCo
     unfold Ty.isTypedView at view
     split at view <;> try contradiction
     rename_i eq
-    have child := slot_type sig eq (by intro eq; cases eq)
+    have child := slot_type slots eq (by intro eq; cases eq)
     have same := typed.2.1
     rw [eq] at same
-    rw [←Option.some.inj same,child.unscoped] at pos
+    rw [←Option.some.inj same,supplied child] at pos
     contradiction
-  case lendOctets | returnOctets.true =>
-    first | replace typed := typed.1 | skip
+  case lendOctets =>
     unfold Ty.lendsOctets at typed
     split at typed <;> try contradiction
     all_goals rename_i a b; first | rw [a] at pos; contradiction | rw [b] at pos; contradiction
+
+theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCopies g op) (typed : Shape g op)
+    (kind : (g.ty i).isLoan = false) (declared : g.roots i = some root) (port : (.write,i) ∈ (operands op).1) :
+    PositionWrite op i := by
+  have pos := sig.scoped (roots_bound declared) (by simp [declared]) kind
+  refine named_write (fun _ hi => (sig.declared hi).1) nom typed (by simp [needsOrigin,pos]) ?_ port
+  intro _ _ _ grant
+  rw [copy _ grant] at pos
+  contradiction
 
 end Vive.Core.Typing
