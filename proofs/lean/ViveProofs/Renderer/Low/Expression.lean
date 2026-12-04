@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Low.Storage
+import ViveProofs.Renderer.Low.Reduced
 
 /-! Justify the C expression and the implicit destination conversion.
     The demand certificate supplies the connection between evaluating
@@ -14,34 +15,6 @@ open ScalarC.Workers (layout Formula)
 variable {mask : Mask} {s : Slots} {w : Worker} {addr : Address} {store : Store}
 variable {f : Formula} {e : Expr} {q : CheckedProc} {pc dst yes no : Nat} {v : UInt64}
 
-private theorem low_eval {get : Lookup} (operands : Words.Narrow.Operands (layout w) get s f)
-    (term : reduced w f = some e) (got : Words.value s f = .ok v) :
-    ∃ t, Eval get e t v.toUInt32.toNat := by
-  cases f with
-  | word a =>
-    cases a with
-    | reg => contradiction
-    | lit k =>
-      cases got
-      cases Option.some.inj term
-      exact ⟨.u64,eval_literal (by simpa using word_range v.toUInt32.toUInt64)⟩
-  | binary op x y =>
-    by_cases mod : LowWord.modular op = true
-    · simp only [reduced,mod,guard,if_true] at term
-      obtain ⟨_,_,term⟩ := Option.bind_eq_some.mp term
-      obtain ⟨_,hx,rest⟩ := Option.bind_eq_some.mp term
-      obtain ⟨_,hy,expr⟩ := Option.bind_eq_some.mp rest
-      obtain ⟨_,left,got⟩ := Result.bind_ok got
-      obtain ⟨_,right,eq⟩ := Result.bind_ok got
-      cases eq
-      obtain ⟨_,a⟩ := operands x (.head _) hx left
-      obtain ⟨_,b⟩ := operands y (.tail _ (.head _)) hy right
-      cases Option.some.inj expr
-      exact ⟨.u32,Words.LowBits.modular (Words.LowBits.cast a) (Words.LowBits.cast b) mod⟩
-    · simp only [reduced,guard,if_neg mod] at term
-      contradiction
-  | zeros | select => contradiction
-
 theorem converted_value (visit : Vive.Analysis.Visit (RawStep q policy) start pc s)
     (live : Aligned w addr store (project mask s)) (uses : Inputs mask w f)
     (rhs : Expression q pc mask w dst f e) (got : Words.value (project mask s) f = .ok v) :
@@ -55,7 +28,7 @@ theorem converted_value (visit : Vive.Analysis.Visit (RawStep q policy) start pc
       (fun x mem {_ _} => wide live (uses x mem)) physical valid got
     exact ⟨t,_,found,convert ..⟩
   | reduced small expr =>
-    obtain ⟨t,found⟩ := low_eval physical expr got
+    obtain ⟨t,found⟩ := reduced_eval physical expr got
     refine ⟨t,_,found,?_⟩
     simpa [stored,small] using convert_id (fits mask dst v)
 

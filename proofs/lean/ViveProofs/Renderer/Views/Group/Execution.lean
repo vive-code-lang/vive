@@ -22,7 +22,7 @@ private theorem fromSource_next (step : ViveProofs.Optimization.BitDemand.advanc
   cases next <;> rfl
 
 abbrev Outcome (p : Checked) (q : CheckedProc) (w : C.Views.Worker) :=
-  OutcomeAt (some ⟨w.params.length,w.vars⟩) p q w
+  OutcomeFor (Projection.Published w) p q
 
 private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : Related im notes policy scope initial src tgt) (fuel : Nat) :
     Outcome p im.proc im.definition.worker initial scope (fromSource cfg policy fuel src)
@@ -31,7 +31,7 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
   | zero =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
-    | next | inside | comparing | painting | writing => rfl
+    | next | inside | comparing | painting | delayed | writing => rfl
   | succ n ih =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
@@ -51,6 +51,10 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
       exact ih (follow.follow (Paint.advance track))
+    | delayed cur stack edits trail =>
+      obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
+      rw [fromSource_next step_]
+      exact ih (follow.defer trail.rest)
     | writing more follow =>
       rw [fromSource_next more]
       exact ih follow

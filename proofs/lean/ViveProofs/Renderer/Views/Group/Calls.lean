@@ -53,7 +53,8 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have ready := windows typed cur.typed ins
   rcases preflight b cur.storage ready with ⟨reject,no⟩ | ⟨accept,valid,parents,got⟩
   · exact refusal typed b ins fetch cur stack edits reject no
-  · have inputs := cur.typed.arguments typed (concrete im) ins got (source g)
+  · simp only [representedBy] at got
+    have inputs := cur.typed.arguments typed (concrete im) ins got (source g)
     obtain ⟨args,given,st,access_⟩ := gather b cur.pins inputs ready valid cur.storage
     obtain ⟨h,belongs,pick,form,test_⟩ := choice im member b.direct inputs st
     let target := C.Views.inherit args ++ Array.replicate h.worker.locals.length none
@@ -82,7 +83,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     (before : Current im notes policy scope m f start pc s c loc)
     (opened : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
     (earlier : Stack im notes policy scope m f start ks ls)
-    (form : Interface g h) (cur : Current im notes policy scope m h (input b s) ret out dest childLoc)
+    (form : Interface g h) (cur : Current im notes policy scope m h (input b s) ret out dest childLoc mode)
     (point : h.proc.code[ret]? = some (.ret ok)) (edits : Confined scope initial m) :
     ∃ src, Machine.advance p policy ⟨h.proc,ret,out⟩ (parked b pc s parents :: ks) m = .ok src ∧
       Related im notes policy scope initial src (C.Views.Program.leave ok dest m.regions (saved b c :: ls)) := by
@@ -90,14 +91,14 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     (by unfold Typed.Literals; intros; trivial)
   have typed_ := cur.typed
   have path := cur.history
-  have storage := cur.storage
+  have storage := Projection.shared h.params cur.exitStore
   have permits := cur.permits
   rw [form.proc] at typed_ path point ⊢
-  rw [FrameStore,form.vars,form.params] at storage
+  rw [form.params] at storage
   rw [form.vars] at permits
   have act := full.2 _ (.refl _) ok out ⟨ret,typed_,point⟩
   have hist := before.history.call ins opened (source g) path point
-  obtain ⟨st,use_⟩ := regain b opened (retains b path) before.storage storage before.permits permits
+  obtain ⟨st,use_⟩ := regainWith b opened (retains b path) before.storage storage before.permits permits
   have count : b.routes.length = h.worker.params.length := by rw [form.params,←size b,b.binds.1]
   have edge : site.toInvocation.exit ok ∈ (C.Views.Block.call site).targets := by
     cases ok <;> simp [C.Views.Block.targets,C.Scalar.Invocation.exit]
@@ -110,7 +111,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   simp [Machine.advance,point,parked,restored,pure,Except.pure]
 
 include typed in
-theorem returning (cur : Current im notes policy scope m f start pc s c loc)
+theorem returning (cur : Current im notes policy scope m f start pc s c loc mode)
     (stack : Stack im notes policy scope m f start ks ls) (point : f.proc.code[pc]? = some (.ret ok))
     (edits : Confined scope initial m) :
     ∃ src, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
@@ -118,10 +119,11 @@ theorem returning (cur : Current im notes policy scope m f start pc s c loc)
   cases stack with
   | root form =>
     have typed_ := cur.typed.outputs typed point
-    have storage := cur.storage
+    obtain ⟨size,fields⟩ := cur.published
     rw [form.proc] at typed_
-    rw [FrameStore,form.vars,form.params] at storage
-    refine ⟨_,?_,.done typed_ storage edits⟩
+    rw [form.vars] at size
+    rw [form.params] at fields
+    refine ⟨_,?_,.done typed_ ⟨size,fields⟩ edits⟩
     simp [Machine.advance,point,pure,Except.pure]
   | push b at_ fetch before opened older form => exact resume typed b at_ fetch before opened older form cur point edits
 
