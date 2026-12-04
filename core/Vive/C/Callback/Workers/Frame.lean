@@ -99,4 +99,12 @@ def Answer.join (u v : Answer W V) : Answer W V := ⟨v.returned,u.events ++ v.e
 abbrev Host W V := String → List Mode → Slots W V → Option (Return W V)
 def pure_ : Host W V := fun _ _ _ => none
 
+/-- The two-slot union stores its discriminant and the active payload.
+    An unguarded read requires the indicated arm to be active. -/
+def extract (a : Algebra W V) (s : Store W V) (tagSlot : Nat) (tag : UInt64) (dst : Nat) (yes : String) (no : Option String) :
+    Option (String × Store W V) := do
+  if ←branch a s .eq (.cell tagSlot) (.word tag) then
+    return (yes,←assign a s [(dst,.cell (tagSlot+1))])
+  return (←no,s)
+
 end Vive.C.Callback.Workers

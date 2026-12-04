@@ -7,7 +7,7 @@ namespace Vive.C.Sync.Source
 open Core.Reference Interleaving
 open Segments (Thread Ready)
 open Joined (Side)
-variable {p : Core.Checked} {t : Timer p} {x : Input}
+variable {p : Core.Checked} {t : Timer p Stage} {x : Input}
 
 structure Actors where
   left : Thread
@@ -20,7 +20,7 @@ def Actors.put (a : Actors) (s : Side) (task : Thread) :=
 def Actors.park (a : Actors) (caller : Scheduler.Activation) (site : Core.Parallel.Site) (cut : Standard.Cut) :=
   Scheduler.Task.joining caller site cut a.left a.right
 
-def On (t : Timer p) (x : Input) (a : Actors) := ∀ s, Ready (t.top s) (env x) (t.wait_ s) (a.at s)
+def On (t : Timer p Stage) (x : Input) (a : Actors) := ∀ s, Ready (t.top s) (env x) (t.wait_ s) (a.at s)
 
 inductive Form : Bool → Thread → Prop
   | live : Form false (.active a)
