@@ -368,6 +368,14 @@ header in the binding scope and connects the actual prepared rows to
 `storage-instruction`. The witness includes the inspected worker in the
 raw checked program before method decoration and literal interning.
 
+`StorageOp.Early.primary` gives the exact result of slice lowering for
+every command of the paired `storage-value` production. `Early.lexical`
+characterizes the operands of `buffer.repeat`, `slice.view`, `slice.swap`,
+`slice.exchange` and `slice.reverse`. `Early.required` proves these
+commands need expansion before direct operation resolution. The effect
+relation selects the first named child and records the replacement words,
+source location and explicit element type.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
