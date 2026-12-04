@@ -29,6 +29,7 @@ private theorem changed (h : Scope.observe env file mask s r = .ok t) :
   unfold Scope.observe at h
   by_cases yes : visible mask r
   · simp only [yes,↓reduceIte,pure_bind] at h
+    obtain ⟨decl,_,h⟩ := bind_ok h
     obtain ⟨defaults,_,h⟩ := bind_ok h
     obtain ⟨label,read,h⟩ := bind_ok h
     cases h

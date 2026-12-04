@@ -462,6 +462,12 @@ pub fn run(n:word) -> result:word {
   framedEdits (fileCatalog input views) views
     [("update_batch", "1", "0"), ("nested_edit", "inner", "0"),
      ("accumulate", "inner", "0"), ("accumulate", "+", "+%")]
+  let (products, p) ← unit "record Grid repr C
+  lo hi:word
+  derive copy forget
+fn bump(edit rows:mutview<Grid>)
+  rows[0].hi += 1"
+  framedEdits (fileCatalog products p) p [("bump", "hi", "lo")]
   let (editor, r) ← unit "module resident;
 record Cell { stamp:word; }
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {

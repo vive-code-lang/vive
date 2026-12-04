@@ -157,8 +157,13 @@ def visible (hidden : Std.HashSet Nat) (row : Source.Rows.Row) :=
 def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden : Std.HashSet Nat)
     (s : Scope) (row : Source.Rows.Row) : Result Scope := do
   unless visible hidden row do return s
-  let header : Source.Line := ⟨row.number,Source.lineTokens row.slice,some file,1⟩
-  let words := (environment.calls.nominals.declaration {header}).words
+  let decl := if Source.Headers.productHead row.slice then
+    let stop := Source.Rows.endIndented row.slice.str row.after
+    let text := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
+    Source.Headers.indentedProduct (some file) text row.number
+  else
+    pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
+  let words := (environment.calls.nominals.declaration (← decl)).words
   let library := match words with
     | ["import",name] => (Vive.Std.Library.resolve name).toOption
     | _ => none
