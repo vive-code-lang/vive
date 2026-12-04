@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.File
 import ViveProofs.Libraries.Resident
+import ViveProofs.Libraries.BTree
 
-/-! A sorting or rank selection worker occurs once per retained specialization.
+/-! An ordered collection or sorting worker occurs once per retained specialization.
     Its signature determines the element type and optional policy. -/
 namespace Census
 
@@ -15,12 +16,12 @@ private def resident (q : CheckedProc) : Value :=
     ("signature",encode (q.decl.args.map fun s => s.ty.spelling))]
 
 private def report (items : List CheckedProc) (field : String) (theorems : List (String × String))
-    (assumptions : List String) (check : Unit → Except String α) : List (String × Value) :=
+    (assumptions : List String) (check : Unit → Except String α) (moduleName := "Resident") : List (String × Value) :=
   if items.isEmpty then [] else
     let results := match check () with
       | .error why => [("status",encode "unsupported"),("firstUnsupported",encode why)]
       | .ok _ =>
-        let proofs := theorems.map fun (role,name) => (role,encode ("ViveProofs.Libraries.Resident." ++ name))
+        let proofs := theorems.map fun (role,name) => (role,encode ("ViveProofs.Libraries." ++ moduleName ++ "." ++ name))
         [("status",encode "proved")] ++ proofs ++ [("assumptions",encode assumptions)]
     [(field,object (results ++ [("workers",encode (items.map resident))]))]
 
@@ -46,11 +47,20 @@ private def cached (rs : List Record) (graph : Checked) :=
      "A settlement method terminates, preserves the policy and consumes its key on both exits"]
     (fun _ => Cached.check rs graph)
 
+private def ordered (rs : List Record) (graph : Checked) :=
+  report (graph.procs.filter ViveProofs.Libraries.BTree.applies) "orderedQueries"
+    [("theorem","Header.correct"),("edge","Edge.Header.correct"),
+     ("cursor","Verified.cursor"),("range","Verified.range_")]
+    ["The initial tree is balanced with strictly ordered keys and a valid sparse resident store",
+     "The query keys have the type and structural order selected by the original map declaration",
+     "A cursor or range has the traversal state obtained from opening, stepping or cloning"]
+    (fun _ => ViveProofs.Libraries.BTree.check rs graph) "BTree"
+
 def residentClaims (_valid : Selection.Validation source input graph named root) : List (String × Value) :=
   verdict source.records graph Select.family "residentSelection" "Select" ++
     verdict source.records graph Unstable.family "residentSort" "Unstable" ++
     verdict source.records graph Stable.family "residentStableSort" "Stable"
       "A supplied read-only comparator terminates with an exact three-way code or permitted refusal" ++
-    vector source.records graph ++ cached source.records graph
+    vector source.records graph ++ cached source.records graph ++ ordered source.records graph
 
 end Census
