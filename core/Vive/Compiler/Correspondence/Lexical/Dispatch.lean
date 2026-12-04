@@ -125,7 +125,7 @@ theorem issue (a : Agreement w.imports p policy oracle calls meaning (Valuation.
   obtain ⟨parents,prep⟩ := wired.prepared d.scope (d.fresh seen)
   rw [d.width] at prep
 
-  have signal := (a.signals.call (a := world) d.imported given same eligible).trans (SmallStep.raised_here at_ prep).symm
+  have signal := (a.signals.call (a := world) d.imported given same eligible).trans (probe.tested at_ prep).symm
   refine Follows.ask (P := d.outcome v) (k := k) signal (.call d.imported given (d.domains seen.facts given)) (fun h => h) ?_ ?_ rest
   · intro x state r
     obtain ⟨s,ran,out,lends⟩ := a.produce d.imported given same eligible r

@@ -76,7 +76,7 @@ theorem Query.issue (q : Query proc pc s root kind ts) (allow : Imports.access i
     simpa only [loc,next,Node.here,Site.target,frame,Access.effect,works.flag] using ordinary (p := p) q.location run
   have receive : receipt proc q.modes q.next v out.1 state (loc.pack proc frame state) :=
     ⟨r,match_,works,frame,marked (seen.received q.room works) known rfl works,rfl⟩
-  refine Follows.ask (P := receipt proc q.modes q.next v) (k := k) (iff_of_false (a.signals.access _ _ _ _) (SmallStep.quiet actual loc.zero)) (.access allow known) (fun h => h) ?_ ?_ rest
+  refine Follows.ask (P := receipt proc q.modes q.next v) (k := k) (iff_of_false (a.signals.access _ _ _ _) (a.signals.quiet actual loc.zero)) (.access allow known) (fun h => h) ?_ ?_ rest
   · intro result x h
     obtain ⟨eq,same⟩ := (a.access allow known).mp h
     change out = (result,x.1) at eq

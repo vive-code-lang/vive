@@ -35,7 +35,7 @@ def interaction (w : Worker) (pc : Nat) (s : Lexical.State) (f : HostFrame) (ts 
         have gather := prep.down.gather seen
         obtain ⟨⟨q,selected,leaf⟩,typed,source⟩ := agree.native can.1
         have shape : (ts.eval v).length = f.formals.length := by simp [Terms.eval,prep.down.values]
-        have signal := (agree.signals.native (args := ts.eval v) (w := world) can.1).trans (SmallStep.raised_here loc gather).symm
+        have signal := (agree.signals.native (args := ts.eval v) (w := world) can.1).trans (probe.tested loc gather).symm
         refine Follows.ask (P := receipt _ _ _ v) (k := k) signal (.foreign can.1 shape) (fun h => h) ?_ ?_ rest
         · rintro ans ⟨m,z⟩ hit
           obtain ⟨_,out,ran,live,rfl,rfl⟩ := (source _ _ _ _).mp hit

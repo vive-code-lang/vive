@@ -80,6 +80,7 @@ abbrev Responses (σ : Type) := Region.Meaning Event (World σ)
     answer. A transparent adapter may contain the matching invocation. -/
 structure Listening (imports : Imports) (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (calls : Contract σ) (roots : Roots) (probe : SmallStep.Probe σ) : Prop where
+  clear : ∀ f w, probe.defect f w → SmallStep.disabled p policy f w
   call : ∀ {name sig args logical actuals a}, imports name = some sig →
     sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals → sig.accepts actuals →
     (probe.wanted name args a ↔ probe.raised sig.symbol (Borrowed.callArgs actuals sig.width) a)
@@ -91,7 +92,13 @@ structure Listening (imports : Imports) (p : Checked) (policy : RunPolicy) (orac
     probe.raised name args w ↔ ∃ i, SmallStep.Detects (activation p policy oracle calls) probe.focus.location i
       (.next (Machine.frame worker args) [] w.1,w.2)
 
+theorem Listening.quiet (a : Listening imports p policy oracle calls roots probe)
+    (h : Machine.advance p policy f [] mem = .ok z) (local_ : depth z = 0) :
+    ¬probe.focus.location (.next f [] mem,state) :=
+  SmallStep.unflagged a.clear h local_
+
 theorem Listening.none : Listening imports p policy oracle calls roots {} where
+  clear := by intros; contradiction
   call := by intros; rfl
   native := by intros; rfl
   launch := by simp [SmallStep.Probe.gate]
