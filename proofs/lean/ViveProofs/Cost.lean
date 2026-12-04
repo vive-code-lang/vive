@@ -15,3 +15,8 @@ import ViveProofs.Cost.Expansion
 import Vive.Core.Check.Permissions
 import ViveProofs.Cost.Specialization.Refusal
 import ViveProofs.Cost.Levels
+import ViveProofs.Cost.Inline.Budget
+import ViveProofs.Cost.KeyRequests.Images
+import ViveProofs.Cost.Materialization.Closure
+import ViveProofs.Cost.Materialization.Images
+import ViveProofs.Cost.NativeLayout.Profile

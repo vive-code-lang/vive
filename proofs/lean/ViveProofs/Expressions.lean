@@ -15,6 +15,7 @@ import ViveProofs.Expressions.History
 import ViveProofs.Expressions.Behavior
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
+import ViveProofs.Expressions.Packages.Capture
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.

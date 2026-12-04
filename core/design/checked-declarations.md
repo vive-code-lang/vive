@@ -212,7 +212,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceTaskResults` | Does every ordinary [scheduler completion](../Vive/Compiler/Correspondence/Tasks/History/Runs.lean) account for the lexical calls and their actual outcomes, including nested launch denial? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
-The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
+The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
 
 The [source proof](../Vive/Compiler/Correspondence/Whole.lean) starts
 after lexical expansion and name resolution. A mixed program has one

@@ -2,7 +2,7 @@
 
 The [proof guide](README.md) shows how to certify a program. This inventory asks which claims of the [paired language reference](../../docs/spec/README.md) hold for **every** program and input in the stated profile. It tracks the required properties of the compiler and runtime, including cases that no current fixture exercises. The baseline is [draft 344, contract 357 at `39d12f0573`](https://github.com/vive-code-lang/vive/tree/39d12f05736fb8f0f72e9c3e14979df4ac197fbe).
 
-The [edition history](../../docs/spec/CHANGES.md) records review pins, affected rules and proofs through draft 367, contract 380. The references contain 20 shared VC headings, 199 named Surface IDs and C-LEX-001. Some IDs share a paragraph. Some paragraphs require several behaviors and have no ID. These counts describe navigation. A single ID can require distinct proofs for multiple profiles and compiler stages.
+The [edition history](../../docs/spec/CHANGES.md) records the review revision, affected rules and proof changes for each edition. The references contain 20 shared VC headings, 199 named Surface IDs and C-LEX-001. Some IDs share a paragraph. Some paragraphs require several behaviors and have no ID. These counts describe navigation. A single ID can require distinct proofs for multiple profiles and compiler stages.
 
 ## What would close an obligation?
 
