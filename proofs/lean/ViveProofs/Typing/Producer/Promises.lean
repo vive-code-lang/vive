@@ -89,6 +89,12 @@ theorem Preserving.keeps {pc : Nat} (valid : Preserving q) (enc : SSA.Encodes q.
   have eq := IR.Instruction.step.inj (Option.some.inj (target.symm.trans actual))
   rw [eq.1]
 
+theorem refusal_eq (r : ReadMap) (op : Op) : CallFrame.canRefuse (r.operation op) = CallFrame.canRefuse op := by
+  have both := Allocation.canTakeFailure_eq r op
+  cases op <;> try exact both
+  case protocol a => cases a <;> rfl
+  case destination a | object a | host a | bank a => cases a <;> exact both
+
 theorem Preserving.edges (valid : Preserving q) (enc : SSA.Encodes q.graph raw) (map_ : Allocation.Allocates raw q.code) :
     CallFrame.edges raw plan i = CallFrame.edges q.code plan i := by
   funext point
@@ -98,7 +104,7 @@ theorem Preserving.edges (valid : Preserving q) (enc : SSA.Encodes q.graph raw) 
   · simp [CallFrame.edges,CallFrame.advance,input,hit]
   rename_i ins
   cases ins <;> simp only [CallFrame.edges,CallFrame.advance,input,hit,Option.map,ReadMap.instruction]
-  rw [valid.keeps enc r input hit,valid.keeps enc r input hit]
+  rw [refusal_eq,valid.keeps enc r input hit,valid.keeps enc r input hit]
 
 theorem Preserving.checks (valid : Preserving q) (enc : SSA.Encodes q.graph raw) (map_ : Allocation.Allocates raw q.code)
     (before : src key.1 = some raw) (after : dst key.1 = some q.code) :

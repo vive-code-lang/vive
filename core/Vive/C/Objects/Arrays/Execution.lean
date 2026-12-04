@@ -63,20 +63,39 @@ def exchange (e : Elements) (p : Loan) (s : Slots) (val : Nat) : Option Slots :=
   let bytes ← (piece e p.off val).install s p.captured
   return (s.set! e.source.slot (some (.inline bytes))).set! val (some old)
 
+/-- An incoming slice points into host memory rather than an inline frame.
+    Its children retain the same allocation. -/
+def Elements.descriptor (e : Elements) (s : Slots) : Option View := do
+  guard e.count.isNone
+  let .descriptor v ← s[e.source.slot]?.join | none
+  return v
+
+/-- The runtime uses a null pointer for an empty child, even at the end of the parent. -/
+def windowValue (v : View) : Machine.Datum := if v.length = 0 then .emptySlice else .descriptor v
+
 def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Machine.Bases) (m : Memory) : Action → Option Frame
   | .window dst e start count y n => do
-    let p ← e.fetch s outer
     let env := Machine.env vars s base
     let i ← env.word start
     let len ← env.word count
-    match issued p i len e.width with
+    let request : Option (Option Machine.Datum) := match e.fetch s outer with
+      | some p => some (issued p i len e.width)
+      | none => do
+        let v ← e.descriptor s
+        pure ((v.opening (base v.region) i len e.width 1 true).map windowValue)
+    match ← request with
     | none => return ⟨n,s,m⟩
     | some q => Locals.write s m dst q y
   | .item dst e idx y n => do
-    let p ← e.fetch s outer
     let i ← (Machine.env vars s base).word idx
-    if i.toNat < p.length then Locals.write s m dst (.loan (Arrays.item p i.toNat e.width)) y
-    else return ⟨n,s,m⟩
+    let request : Option (Option Machine.Datum) := match e.fetch s outer with
+      | some p => some (if i.toNat < p.length then some (.loan (Arrays.item p i.toNat e.width)) else none)
+      | none => do
+        let v ← e.descriptor s
+        pure (if i < v.length then some (Machine.Datum.descriptor ⟨v.region,v.position i e.width,1⟩) else none)
+    match ← request with
+    | none => return ⟨n,s,m⟩
+    | some q => Locals.write s m dst q y
   | .exchange e idx val y n => do
     let p ← e.fetch s outer
     let i ← (Machine.env vars s base).word idx
@@ -95,11 +114,28 @@ theorem Action.heap {b : Action} (h : b.eval vars s outer base m = some f) : f.h
     · exact Locals.write_kept tail
   case item =>
     split at tail
-    · exact Locals.write_kept tail
     · cases tail; rfl
+    · exact Locals.write_kept tail
   case exchange =>
     split at tail
     · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp tail; cases done; rfl
     · cases tail; rfl
+
+theorem window_incoming (kind : e.count = none) (source : s[e.source.slot]? = some (some (.descriptor v)))
+    (idx : (Machine.env vars s base).word x = some i) (len : (Machine.env vars s base).word a = some count) :
+    (Action.window dst e x a y n).eval vars s outer base m =
+      match v.opening (base v.region) i count e.width 1 true with
+      | none => some ⟨n,s,m⟩
+      | some q => Locals.write s m dst (windowValue q) y := by
+  cases h : v.opening (base v.region) i count e.width 1 true <;>
+    simp [Action.eval,Elements.fetch,Elements.descriptor,kind,source,idx,len,guard,h]
+
+theorem item_incoming (kind : e.count = none) (source : s[e.source.slot]? = some (some (.descriptor v)))
+    (idx : (Machine.env vars s base).word x = some i) :
+    (Action.item dst e x y n).eval vars s outer base m =
+      if i < v.length then Locals.write s m dst (.descriptor ⟨v.region,v.position i e.width,1⟩) y
+      else some ⟨n,s,m⟩ := by
+  by_cases hit : i < v.length <;>
+    simp [Action.eval,Elements.fetch,Elements.descriptor,kind,source,idx,guard,hit]
 
 end Vive.C.Objects.Arrays

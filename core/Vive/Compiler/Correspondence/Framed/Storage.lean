@@ -308,9 +308,11 @@ private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
   else if first.kind == "view" then
     writeView site p item (saved.val.map Prod.snd)
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
+  let committed ← checkpoint site
+  let refused := (← get).refusal?.getD ""
   effect site "clear" [item]
   let store := Indexed.Store.mk target.toResidentSource names (saved.val.map Prod.snd)
-    (saved.property.trans target.positions) first.kind item start ready
+    (saved.property.trans target.positions) first.kind item start ready committed refused
   return ⟨store,rfl⟩
 
 def replaceCell (site : Site) (place : Selected) (target : Indexed.Inputs) : Read Unit := do

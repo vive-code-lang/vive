@@ -11,8 +11,21 @@ open Vive
 open Vive.Surface.Frame.CodeLookup
 open Grammar.Lexical (Name)
 namespace Lookup
-open Codes.Lookup (keysFor Valid bytes bytes_inj query)
+open Codes.Lookup (keysFor Valid bytes bytes_inj query Origin)
 open Codes.Lookup.Producer (generated Capacity Admissible)
+
+theorem header_live (o : Origin files q) : o.index < (o.text.splitOn "\n").length := by
+  by_cases bad : o.index < (o.text.splitOn "\n").length
+  · exact bad
+  have tail : (o.text.splitOn "\n").drop (o.index+1) = [] := List.drop_eq_nil_of_le (by omega)
+  have closed := o.closed
+  rw [tail] at closed
+  contradiction
+
+theorem original_present (o : Origin files q) : Present o.doc := by
+  unfold Origin.doc
+  rw [←document_eq (header_live o)]
+  exact present_block
 
 private theorem distinct {xs : List Codes.Entry} (h : (xs.map Prod.fst).Nodup) :
     ((xs.map utf8).map Prod.fst).Nodup := by
@@ -49,6 +62,11 @@ theorem Labels.admissible (l : Labels d f es ks) (m : Members d es) : Admissible
   | some _ =>
     obtain ⟨_,_,_,mapped,unique⟩ := l
     exact ⟨unique,mapped.bounds (fun _ mem => (ok.bounds _ mem).2)⟩
+
+theorem Plan.nonempty (h : Plan d f ks) : 0 < ks.length := by
+  obtain ⟨_,m,l⟩ := h
+  rw [l.size]
+  exact List.length_pos_iff.mpr m.1
 
 theorem Plan.admissible (h : Plan d f ks) : Admissible ks.toArray := by
   obtain ⟨_,m,l⟩ := h

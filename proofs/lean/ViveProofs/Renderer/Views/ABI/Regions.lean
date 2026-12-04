@@ -45,7 +45,7 @@ theorem writes (ok : Operands a.header.wrapper h m)
     writable a.header.wrapper h r i :=
   writes_of a.arguments ok hit
 
-private theorem respective (hit : contains (h.view k) p.region p.offset) :
+theorem respective (hit : contains (h.view k) p.region p.offset) :
     ∃ j, j < (Region.range h.addresses (.view k true)).size.toNat ∧ h.coord (.view k true) j = some p := by
   obtain ⟨base,ptr,id,lo,hi⟩ := hit
   refine ⟨p.offset-base.offset,?_,?_⟩

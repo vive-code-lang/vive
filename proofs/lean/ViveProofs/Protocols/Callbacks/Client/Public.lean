@@ -53,7 +53,7 @@ def called (w : Wrapper) (text : String) (unit : C.TranslationUnit) (h : Caller)
 
 def invoke (text : String) (product : C.Export) (clang : Bool) (header : String) (macros : C.Scalar.Helpers)
     (h : Caller) (heap : Heap) (fuel : Nat) : ABI.Result :=
-  match product.unit.definitions.getLast?.bind C.Views.Public.Parser.parse,C.Views.Runtime.Parser.library clang header with
+  match (C.Views.Public.lastDefinition product.unit.definitions).bind C.Views.Public.Parser.parse,C.Views.Runtime.Parser.library clang header with
   | some w,some lib =>
     if C.Views.allowed h.addresses w.grouped w.tests (lib.link macros) then
       match called w text product.unit h heap fuel with

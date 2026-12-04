@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Declaration
 import Vive.C.Resources.Shape
+import Vive.C.Scalar.Header.Tokens
 
 /-! Native record fields and fixed arrays. The member name fN
 must agree with its declaration ordinal. The element type and
@@ -10,8 +11,10 @@ namespace Vive.C.Resources
 open Scalar (Tokens)
 
 inductive Layout where
+  | cell (routes : Nat)
   | product (types : List String)
   | array (count : Nat) (elem : String)
+  | nullable (fields : List String)
   | tagged (width : String) (cases : List (List String))
   deriving Repr,DecidableEq
 
@@ -48,14 +51,35 @@ private def structure_ : Tokens → Option (String × Layout)
     alias_ (.product []) ts
   | .name elem :: .name "data" :: .symbol "[" :: .number n :: .symbol "]" :: .symbol ";" :: .symbol "}" :: ts =>
     if 0 < n ∧ n < 2^63 then alias_ (.array n elem) ts else none
+  | .name "union" :: .symbol "{" :: ts => do
+    let ([fields],rest) ← arms ts.length 0 ts | none
+    alias_ (.nullable fields) rest
   | .name disc :: .name "tag" :: .symbol ";" :: ts => tagged disc ts
   | ts => do
     let (row,tail) ← fields 0 [] ts
     alias_ (.product row) tail
 
-def typedef : Tokens → Option (String × Layout)
-  | .name "typedef" :: .name "struct" :: .symbol "{" :: ts => structure_ ts
+private def cellType (ts : Tokens) := do
+  let ts ← Scalar.Header.consume "void *data;" ts
+  if let .symbol "}" :: tail := ts then return ← alias_ (.cell 1) tail
+  let .number routes :: ts ← Scalar.Header.consume "uintptr_t link[" ts | none
+  let rest ← Scalar.Header.consume "<= _Alignof(void *) ? 1 : 2]; }" ts
+  alias_ (.cell routes) rest
+
+private def native : Tokens → Option (String × Layout)
+  | .name "typedef" :: .name "union" :: .symbol "{" :: ts => cellType ts
+  | .name "typedef" :: .name "struct" :: ts => do
+    let (_, .symbol "{" :: fields) := Objects.Declarations.Parser.align ts | none
+    structure_ fields
   | _ => none
+
+private def physical (ts : Tokens) : Option (String × Layout) := do
+  let (desc,alias) ← Objects.Declarations.Parser.form ts
+  match desc with
+  | .array elem count => return (alias,.array count elem)
+  | .record _ fields => return (alias,.product (fields.map Objects.Declarations.Field.type_))
+
+def typedef (ts : Tokens) := native ts <|> physical ts
 
 inductive Origin where
   | issued (definition : Layout)
@@ -78,7 +102,7 @@ theorem origin_header (h : Types.origin ts alias = some (.header k)) : alias = k
 
 mutual
 def Types.fits (types : Types) : Shape → String → Bool
-  | .link _ name,alias => alias == name
+  | .atom name,alias | .link _ name,alias => alias == name
   | .word,alias => alias == "uint64_t"
   | .owner,alias => alias == "vv_owner"
   | .array n elem,alias => match types.lookup alias with
@@ -87,9 +111,16 @@ def Types.fits (types : Types) : Shape → String → Bool
   | .product members,alias => match types.lookup alias with
     | some (.product fields) => types.members members fields
     | _ => false
+  | .fixed rows,alias => match types.lookup alias with
+    | some (.array n elem) => types.members rows (List.replicate n elem)
+    | _ => false
+  | .nullable _ _ fields,alias => match types.lookup alias with
+    | some (.nullable row) => types.members fields row
+    | _ => false
   | .tagged rows,alias => match types.lookup alias with
     | some (.tagged tag arms) => tag == discriminant rows && types.casesFit rows arms
     | _ => false
+  | .cell cast _ elem,alias => (types.lookup alias).any (fun l => l matches .cell _) && types.fits elem cast
   | .store k cast _ elem,alias => alias == k.cType && types.fits elem cast
 
 def Types.casesFit (types : Types) : Shapes → List (List String) → Bool

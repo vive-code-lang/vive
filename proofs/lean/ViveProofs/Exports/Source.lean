@@ -149,11 +149,13 @@ private theorem serial (sep acc : String) (xs : List String) (h : Occurs text ac
     · exact .inl ⟨acc ++ sep, "", by simp [same]⟩
     · exact .inr rest
 
-theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.definitions) : Occurs text unit.render := by
-  have member : text ∈ unit.declarations ++ unit.definitions := List.mem_append_right _ h
-  unfold Vive.C.TranslationUnit.render
-  apply Occurs.more
-  generalize unit.declarations ++ unit.definitions = parts at *
+theorem Occurs.trans (a : Occurs text part) (b : Occurs part source) : Occurs text source := by
+  obtain ⟨x,y,rfl⟩ := a
+  obtain ⟨pre,post,rfl⟩ := b
+  exact ⟨pre++x,y++post,by simp [String.append_assoc]⟩
+
+theorem member_text (sep : String) (parts : List String) (member : text ∈ parts) :
+    Occurs text (String.intercalate sep parts) := by
   cases parts with
   | nil => simp at member
   | cons head tail =>
@@ -161,6 +163,12 @@ theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.definitions) :
     rcases List.mem_cons.mp member with rfl | rest
     · exact .inl (first _)
     · exact .inr rest
+
+theorem unit_piece (unit : Vive.C.TranslationUnit) (part : text ∈ unit.declarations ++ unit.definitions) :
+    Occurs text unit.render := (member_text _ _ part).more _
+
+theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.definitions) : Occurs text unit.render :=
+  unit_piece unit (List.mem_append_right _ h)
 
 theorem Artifact.code (c : Artifact graph root action family) :
     Occurs c.call.text c.product.code ∧ Occurs c.call.image.definition.text c.product.code :=

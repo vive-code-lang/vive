@@ -11,7 +11,7 @@ open SmallStep
 def called (x : Option Scalar) := (x.map calls).getD []
 
 def Bounded (ok : String → Prop) : Block → Prop
-  | .labels e steps => Covered ok (calls e) ∧ (∀ i : Fin steps.size, Covered ok (called steps[i])) ∧ Descent (Labels.pass steps)
+  | .labels e steps => Covered ok (calls e) ∧ (∀ i : Fin steps.size, Covered ok (called steps[i])) ∧ LabelOrder e steps
   | .done | .transfer .. => True
   | .declare _ _ e b | .assign _ _ e b | .effect _ e b => Covered ok (calls e) ∧ Bounded ok b
   | .inspect _ e _ cases_ b => Covered ok (calls e) ∧ (∀ i, Bounded ok (cases_ i)) ∧ Bounded ok b
@@ -33,7 +33,7 @@ theorem Bounded.settles (m : Bounded ok block) (child : Enters send env ok) : Se
   case labels first steps =>
     have launch : Settles send env (.compute (Labels.segment steps.size first)) := .compute child (fun s => (value _ s m.1).handle)
     have follow (i : Fin steps.size) : Settles send env ((control ι).label steps.size steps[i]) := label child (m.2.1 i)
-    exact (launch.seq (((Settles.indexed follow).loop m.2.2).cases .pure)).seq .pure
+    exact (launch.phase (Settles.indexed follow) m.2.2).seq .pure
   case declare _ d e _ ih =>
     exact (Settles.compute child (fun s => (value (.restrict d e) s m.1).handle)).after ((ih m.2).seq .pure)
   case assign _ d e _ ih => exact (Settles.compute child (fun s => (value (.restrict d e) s m.1).handle)).after (ih m.2)

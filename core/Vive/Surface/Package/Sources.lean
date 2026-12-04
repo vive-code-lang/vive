@@ -67,7 +67,7 @@ structure LocalDeclarations where
 def Inputs.declarations (inputs : Inputs) (provider : Option Provider.Catalog)
     (dependencies : Frame.Callables) : Result LocalDeclarations := do
   let imported ← ImportedTypes.load inputs.scope
-  let required ← RequiredUnits.load inputs.scope inputs.localModules
+  let required ← RequiredUnits.load inputs.scope inputs.localModules inputs.occupied
   let sources ← LocalUnits.load inputs imported.env dependencies required.units
   let checked ← CheckedSources.read inputs.scope sources.sources imported provider required.names
   let physical ← PhysicalMembers.load imported.env.signatures checked.env inputs.scope

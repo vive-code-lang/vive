@@ -32,11 +32,18 @@ def block (m : Mode) (i : Nat) (ts : Tokens) : Option (Loop × Tokens) := do
   let (dest,tail) ← dispatch ts.length 0 ts
   return (⟨m,parts,dest⟩,tail)
 
+private def boxed (i : Nat) (ts : Tokens) : Option (Loop × Tokens) := do
+  let .name name :: tail ← consume (label i "enter" ++ ": base = ((") ts | none
+  let m := Mode.cell name 1
+  if let some (.number n :: _) := consume ("*)frame)->data; " ++ m.field "link[0]" ++ " = (uintptr_t)up | (") tail then
+    return ← block (.cell name n) i ts
+  block m i ts
+
 private def loops : Nat → Nat → Tokens → Option (List Loop)
   | 0,_,[.symbol "}"] => some []
   | 0,_,_ => none
   | n+1,i,ts => do
-    let (body,ts) ← block .sparse i ts <|> block .dense i ts
+    let (body,ts) ← block .sparse i ts <|> block .dense i ts <|> boxed i ts
     return body :: (← loops n (i+1) ts)
 
 def parse (ts : Tokens) : Option Program := do
