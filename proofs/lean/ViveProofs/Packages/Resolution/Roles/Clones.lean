@@ -60,10 +60,15 @@ private theorem template (lib : ∀ d ∈ source.procs, Separate d)
 private theorem separate_helpers (h : Keys.generate rs wanted name helpers = .ok out) : ∀ d ∈ out, Separate d := by
   rcases generated h with ⟨_,rfl⟩|⟨lib,parsed,run⟩
   · simp
+  have inputs : ∀ d ∈ (Keys.recipes lib.program).procs, Separate d := by
+    intro d m
+    obtain ⟨original,hit,rfl⟩ := List.mem_map.mp m
+    have was := lexical parsed hit
+    exact was
   intro d mem
   rcases run.member mem with ⟨_,_,item⟩|⟨d,src,rfl⟩
-  · exact template (fun _ t => lexical parsed t) item
-  · have ok := lexical parsed src
+  · exact template inputs item
+  · have ok := inputs d src
     exact ok
 
 theorem built (src : CheckedForms p) (lib : wanted = [] ∨ ViveProofs.Typing.Producer.Templates.Library)

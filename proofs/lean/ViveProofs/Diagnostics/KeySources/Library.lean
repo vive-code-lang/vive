@@ -11,10 +11,10 @@ def files : Vive.Source.Files := {texts := [("std/structural_keys.vive", Keys.st
     the library, from generation using the captured source file. -/
 theorem generated (run : Keys.generate records requests name helpers = .ok out) :
     (requests = [] ∧ out = []) ∨ ∃ d, Vive.Frontend.fromFiles files = .ok d ∧
-      Built d.program records requests name helpers out := by
+      Built (Keys.recipes d.program) records requests name helpers out := by
   rcases fromLibrary run with no|⟨lib,read,made⟩
   · exact .inl no
-  change ((Vive.Frontend.fromFiles files).map (·.program)) = .ok lib at read
+  change ((Vive.Frontend.fromFiles files).map (fun d => Keys.recipes d.program)) = .ok lib at read
   cases parsed : Vive.Frontend.fromFiles files <;> simp [parsed,Except.map] at read
   subst lib
   exact .inr ⟨_,rfl,made⟩
