@@ -616,4 +616,30 @@ run_cmd
         else throwError "unexpected responses from the nested timeout"
   else throwError "unsupported trial layout"
 
+private def sharedLibrary := serviceText "private proc probe_worker" ++
+  branch "proc report" "probe_worker" "probe_worker" "add x n 1"
+
+private def rate (double : Bool) : Alternatives.Template := fun _ args =>
+  some (true,fun _ => ((args[0]?).join.getD 0) * (if double then 2 else 1))
+
+private def varying : WordService.Generator Nat := fun key args state => (rate (state != 0) key args,state+1)
+private theorem priced : Alternatives.Admits rate varying := fun _ _ h => ⟨h != 0,rfl⟩
+
+run_cmd
+  let s ← IO.ofExcept (files sharedLibrary)
+  let c ← IO.ofExcept (client s "driven")
+  if ready : WordService.covers frames c.graph ∧ c.workers.allProtected then
+    let e := SessionAt varying 0 c [.word 0]
+    let l ← IO.ofExcept (readPayload e 100 0)
+    let r ← IO.ofExcept (readPayload e 100 1)
+    if l.val = r.val then throwError "expected two different orders of the shared supplier"
+    have valid : c.workers.valid [.word 0] := by intro h; cases h
+    have _ : ∀ v mem k,
+        Occurs (ViveProofs.Expressions.Clients.compiled s) "driven" (driver (WordService.build frames varying)) {} policy [.word 0] memory 0 v mem k →
+          Alternatives.YieldsWith (Alternatives.words frames rate) (ViveProofs.Expressions.Clients.program s) "driven" policy [.word 0] memory v mem :=
+      fun _ _ _ hit => Alternatives.contained (g := WordService.build frames varying) c valid
+        (Alternatives.valid ready.1 rate) (c.workers.protected_inputs ready.2) (Alternatives.admitted priced) hit
+    Lean.logInfo m!"A shared supplier charges the second worker twice its argument. Reversing the order changes {l.val} to {r.val}. Every result meets the lexical per-call contract."
+  else throwError "unavailable shared supplier"
+
 end Delayed

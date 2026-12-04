@@ -50,7 +50,7 @@ private theorem passive (quiet : request a.frame = false) :
   simp only [Engine.ask,voting]
   cases Provider.Replay.request? p a.frame <;> simp [Engine.choose,mode,Engine.after,quiet]
 
-private theorem charged {z : Memory × σ} (on : request a.frame) (go : operation p cfg policy poll b a x = .ok (u,z)) :
+theorem charged {z : Memory × σ} (on : request a.frame) (go : operation p cfg policy poll b a x = .ok (u,z)) :
     z = x ∧ ∀ y, operation p cfg policy poll b a y = .ok (u,y) := by
   obtain ⟨_,_,point,_⟩ := gate on
   unfold operation Engine.action at go ⊢

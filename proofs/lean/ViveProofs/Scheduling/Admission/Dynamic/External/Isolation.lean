@@ -82,7 +82,7 @@ variable (fit : aligned c.proc xs) (service : Supplies p c.names d poll) (law : 
 include c fit service law
 
 omit law in
-theorem protected_memory (profile : Arranged p poll) (protected_ : c.Protected xs) (seen_ : (c.session d cfg policy xs m host).Seen t s) :
+theorem memory_plan (effects : outside p ∨ Portable poll) (protected_ : c.Protected xs) (seen_ : (c.session d cfg policy xs m host).Seen t s) :
     Independent (Interference.advance p cfg policy) s.1.memory (job t) := by
   have known := c.visits fit service.replies seen_
   have act := (Interference.known known).2
@@ -95,8 +95,13 @@ theorem protected_memory (profile : Arranged p poll) (protected_ : c.Protected x
   | independent _ jobs =>
     exact Interference.gates.independent jobs known (fun h => by cases h)
   | partitioned all jobs grants plan =>
-    have tree := c.assigned fit service profile.effects all grants plan input seen_
+    have tree := c.assigned fit service effects all grants plan input seen_
     exact Interference.gates.independent jobs known fun _ => tree.compatible fun a v => Hosted.has_rights grants (act a v).1
+
+omit law in
+theorem protected_memory (profile : Arranged p poll) (protected_ : c.Protected xs) (seen_ : (c.session d cfg policy xs m host).Seen t s) :
+    Independent (Interference.advance p cfg policy) s.1.memory (job t) :=
+  c.memory_plan fit service profile.effects protected_ seen_
 
 theorem orders : (c.session d cfg policy xs m h).AllOrders := by
   rcases law.1.errors with h | strong
