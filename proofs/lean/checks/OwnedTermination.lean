@@ -90,6 +90,11 @@ run_cmd do
   let catalog ← IO.ofExcept (ViveProofs.Expressions.Resources.check (input.read "run") (input.prepare.map Prod.fst) "run" "run")
   let proof ← IO.ofExcept (Models.verified catalog.verified)
   unless proof.inputs.any (·.model == Models.mapModel) do throwError "missing map representation"
+  let extra := Models.InputTypes.residual catalog.graph.records catalog.verified.worker.decl proof.inputs
+  unless decide (extra = [Models.contains Models.mapModel 0]) do throwError "unexpected map update input requirements"
+  let _ ← IO.ofExcept (Models.preserved catalog.verified (fun _ => [Models.contains Models.mapModel 0]))
+  if (Models.preserved catalog.verified (fun _ => [Models.contains Models.vector 0])).isOk then
+    throwError "claimed a vector after returning a map"
   -- Doubling requires both a positive starting point and a guard against wrapping.
   let doubling := method.withCode #[.step (.set 0 (.lit 1)) 1 1,
     .step (.cmp .le (.reg 0) (.lit 0x7fffffffffffffff)) 2 3,

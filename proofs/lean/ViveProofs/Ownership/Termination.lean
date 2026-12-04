@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Models.Deployment
+import ViveProofs.Ownership.Termination.Models.Preservation
 
 /-!
 # Termination of a declared resource invocation
@@ -75,4 +75,15 @@ request sequence. The resulting root proof requires no
 external representation hypothesis. `Models.Delegation`
 also covers guarded wrappers when the forwarded roles
 retain their original contents before a library request.
+
+`Models.InputTypes.residual_iff` uses declared input types to
+discharge word positions, including nested fields and references.
+`Models.Certificate.deployedTyped` requires only the residual
+facts in addition to the ordinary correspondence assumptions.
+`Models.preserved` takes a requested list of representations
+on each exit, infers sufficient inputs and checks those public
+postconditions together with termination. `Models.collections`
+selects the collection positions that the signature makes live.
+`Models.Preservation.deployed` proves the requested facts for
+the compiled worker's public output on either exit.
 -/

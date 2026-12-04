@@ -151,13 +151,16 @@ theorem Certificate.deployed (c : ViveProofs.Expressions.Resources.Certificate t
     ¬ ViveProofs.Expressions.Resources.CompiledDiverges input target policy oracle args m host := by
   exact fun inf => proof.source c.read ok ((c.diverges_iff valid).mpr inf)
 
+def contracts (library : LibraryCheck) (g : Meaning) (quiet : Exact.Termination.Names (Quiet g.suppliers)) :=
+  let services := memo (g.suppliers.procs.map (·.decl.name)) (workers library g quiet)
+  let names := g.declarations.entries.map Prod.fst
+  hierarchy names services names.length
+
 def certify (library : LibraryCheck) (g : Meaning) (name : String)
     (quiet : Exact.Termination.Names (Quiet g.suppliers)) : Result (Certificate g name) := do
   if owned : (g.program.definition name).isSome then
     let ⟨local_⟩ ← Termination.client g name
-    let services := memo (g.suppliers.procs.map (·.decl.name)) (workers library g quiet)
-    let names := g.declarations.entries.map Prod.fst
-    let checked ← tryEach (hierarchy names services names.length) owned (proposals g name false)
+    let checked ← tryEach (contracts library g quiet) owned (proposals g name false)
     return ⟨checked.requirements.inputs,by
       intro σ policy oracle args mem host ok inf
       obtain ⟨_,_,path,called⟩ := local_.external.mp inf
