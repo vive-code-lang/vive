@@ -38,7 +38,7 @@ private theorem assigned (p : C.Scalar.Place) (e : C.Scalar.Expr)
 
 private theorem calculation (same : form (.calculation t) = some f) : compute f reference vars c = t.step vars c := by
   cases t with
-  | division => contradiction
+  | division | saved | batch => contradiction
   | numeric => cases Option.some.inj same; rfl
   | guarded g => cases Option.some.inj same; exact guarded g
 
