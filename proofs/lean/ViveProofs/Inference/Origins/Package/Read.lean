@@ -24,9 +24,12 @@ def Element (file text : String) (decl : Decl) :=
   ∃ mode ts s e, LocatedStream mode (.atPosition 1 1) text.toList ts.toList ∧
     Input ts s ∧ Item completeBodies file .implementation s decl e
 
-def ElementAt (role : ModuleRole) (file text : String) (decl : Decl) :=
-  ∃ mode ts s e, Grammar.Lexer.Scan mode file (.atPosition 1 1) text.toList (.ok ts.toList) ∧
+def AtMode (mode : Bool) (role : ModuleRole) (file text : String) (decl : Decl) :=
+  ∃ ts s e, Grammar.Lexer.Scan mode file (.atPosition 1 1) text.toList (.ok ts.toList) ∧
     Input ts s ∧ Item completeBodies file role s decl e
+
+def ElementAt (role : ModuleRole) (file text : String) (decl : Decl) :=
+  ∃ mode, AtMode mode role file text decl
 
 private theorem items (h : Items completeBodies file role s ds t) (ctx : Input ts s)
     (read : Context s) (mem : d ∈ ds) :
@@ -51,19 +54,19 @@ theorem parsed_item_at (ok : parseModule file text role = .ok m) (mem : d ∈ m.
   obtain ⟨mode,loc⟩ := positions input
   exact ⟨mode,ts,i,j,loc,inc,raw⟩
 
-private theorem mixed (ok : readModuleParts file text (some physical_) .implementation = .ok m)
-    (mem : d ∈ m.values.declarations) : ElementAt .implementation file text d := by
+theorem mixed_item_at (ok : readModuleParts file text (some physical_) .implementation = .ok m)
+    (mem : d ∈ m.values.declarations) : AtMode true .implementation file text d := by
   cases readModuleParts_iff.mp ok with
   | explicit_ => simp [Modules.interfaceOf] at mem
   | paired _ tokens form =>
     obtain ⟨_,_,span,item,_⟩ := form.member (Context.ofMixed tokens) mem
     have inc : Input _ (start file _) := ⟨rfl,mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr tokens),Declarations.start_plain⟩
-    exact ⟨true,_,_,_,tokens,inc.next span,item⟩
+    exact ⟨_,_,_,tokens,inc.next span,item⟩
 
 theorem element_at (ok : Read true file physical_ text unit) (mem : d ∈ unit.declarations) : ElementAt .implementation file text d := by
   rcases ok with r | ⟨_,r⟩
   · exact parsed_item_at r mem
-  · exact mixed r mem
+  · exact ⟨true,mixed_item_at r mem⟩
 
 theorem element (ok : Read true file physical_ text unit) (mem : d ∈ unit.declarations) : Element file text d := by
   obtain ⟨mode,ts,s,e,lex,ctx,item⟩ := element_at ok mem

@@ -49,7 +49,7 @@ def template (lib : Program) (which : String) : Result (Template lib) :=
   | none => .error s!"missing structural key template '{which}'"
   | some d => .ok ⟨d,List.mem_of_find?_eq_some h⟩
 
-private def callees (p : Proc) := p.body.toList.filterMap fun line => match line.words with
+def callees (p : Proc) := p.body.toList.filterMap fun line => match line.words with
   | "call" :: name :: _ => some name
   | _ => none
 
@@ -59,11 +59,17 @@ def renameCall (target : String → String) (line : Line) :=
   | "call" :: name :: args => {line with content := .text ("call" :: target name :: args)}
   | _ => line
 
-private partial def includeHelper (lib : Program) (seen : List (Template lib)) (callee : String) :
+open scoped Vive.Analysis.ResultOrder in
+/-- Include each template's helpers on first use, visiting its callees
+    before the siblings of the call that discovered it. -/
+def includeHelpers (lib : Program) (seen : List (Template lib)) (pending : List String) :
     Result (List (Template lib)) := do
-  if seen.any (·.val.name == callee) then return seen
-  let p ← template lib callee
-  (callees p.val).foldlM (includeHelper lib) (p :: seen)
+  let name :: rest := pending | return seen
+  if seen.any (·.val.name == name) then includeHelpers lib seen rest
+  else
+    let proc ← template lib name
+    includeHelpers lib (proc :: seen) (callees proc.val ++ rest)
+partial_fixpoint
 
 def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc := Id.run do
   let hashing := kind == .hash
@@ -114,6 +120,23 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
   return fromBlocks (name kind ty) r.origin args [] (args.map (·.name))
     [("entry",lines),("done",[["return","ok"]])]
 
+/-- Construct the requested worker and identify its direct library callees. -/
+@[inline] def derive (library : Program) (records : List Record) (kind : Kind) (ty : Ty)
+    (name : Kind → Ty → String) (helperName : String → String) : Result (Proc × List String) := do
+  if let some read := kind.borrowed? then return (owned kind read ty name, [])
+  if kind != .hashRef then
+    if let .integer d := ty then return (integerTraversal kind d name, [])
+    if let .named n ts := ty then
+      let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
+      return (recordTraversal kind r ts name, [])
+  let recipe ← template library (if kind == .hashRef then "structural_hash_pipeline" else kind.name ++ "_" ++ ty.spelling)
+  let source := recipe.val
+  let foldTarget := fun callee => kind == .hashRef && callee == "fold_ref_word"
+  let target := fun callee => if foldTarget callee then name .foldRef ty else helperName callee
+  let body := source.body.map (renameCall target)
+  let args := if kind == .hashRef then source.args.modify 0 fun s => {s with ty := .ref ty} else source.args
+  return ({source with args, body, name := name kind ty, isPrivate := false}, (callees source).filter (!foldTarget ·))
+
 def generateFrom (library : Thunk (Result Program)) (records : List Record)
     (requests : List (Kind × Ty)) (name : Kind → Ty → String)
     (helperName : String → String) : Result (List Proc) := do
@@ -122,25 +145,9 @@ def generateFrom (library : Thunk (Result Program)) (records : List Record)
   let mut derived := []
   let mut helpers := []
   for (kind,ty) in requests do
-    if let some read := kind.borrowed? then
-      derived := owned kind read ty name :: derived
-      continue
-    if kind != .hashRef then
-      if let .integer d := ty then
-        derived := integerTraversal kind d name :: derived
-        continue
-      if let .named n ts := ty then
-        let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
-        derived := recordTraversal kind r ts name :: derived
-        continue
-    let recipe ← template library (if kind == .hashRef then "structural_hash_pipeline" else kind.name ++ "_" ++ ty.spelling)
-    let source := recipe.val
-    let foldTarget := fun callee => kind == .hashRef && callee == "fold_ref_word"
-    let target := fun callee => if foldTarget callee then name .foldRef ty else helperName callee
-    let body := source.body.map (renameCall target)
-    let args := if kind == .hashRef then source.args.modify 0 fun s => {s with ty := .ref ty} else source.args
-    derived := {source with args, body, name := name kind ty, isPrivate := false} :: derived
-    helpers ← ((callees source).filter (!foldTarget ·)).foldlM (includeHelper library) helpers
+    let (proc, demands) ← derive library records kind ty name helperName
+    derived := proc :: derived
+    helpers ← includeHelpers library helpers demands
   let linked := helpers.map fun recipe =>
     let p := recipe.val
     {p with body := p.body.map (renameCall helperName), name := helperName p.name, isPrivate := false}

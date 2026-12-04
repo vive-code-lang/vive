@@ -19,6 +19,8 @@ import ViveProofs.Cost.Inline.Budget
 import ViveProofs.Cost.KeyRequests.Images
 import ViveProofs.Cost.KeyRequests.Layouts
 import ViveProofs.Cost.KeyRequests.Lexical
+import ViveProofs.Cost.Materialization.Closure
+import ViveProofs.Cost.Materialization.Images
 import ViveProofs.Cost.NativeLayout.Profile
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines

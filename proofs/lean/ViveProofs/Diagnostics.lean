@@ -214,9 +214,11 @@ token spellings and complete UTF-16 range in the live buffer and the
 actual JSON-RPC response. This applies to a selected file-private
 declaration after checked uses and local bindings. The lexer profiles
 may differ on floating tokens. For a synthetic braced value admitted
-by the strict value lexer, `Navigation.Headers.Compatible` requires
-agreement with frame tokenization. `plain` discharges it for ordinary
-declarations and `compatible` uses `Grammar.Lexer.SameNumbers`.
+by the strict value lexer, `Navigation.Headers.WhenStrict` requires
+agreement with frame tokenization. `ordinary` and `frame_module`
+discharge it for ordinary declarations and all modules classified as
+frames by the manifest reader. `compatible` uses `Grammar.Lexer.SameNumbers`
+for the remaining strict case.
 
 `Editor.Projects.project_definition` identifies the source of a typed
 local definition across a configured project’s actual request history.

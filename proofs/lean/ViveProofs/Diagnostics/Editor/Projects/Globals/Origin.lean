@@ -16,12 +16,18 @@ open Vive.Surface.Package (InputFile SourceIndex)
 open Lean.Lsp (Location)
 open Inference.Origins.Package (Element element)
 
-theorem Owner.read {f : OpenFile} (o : Owner p f) (loaded : o.source.sources.index? = some idx)
+theorem Owner.captured {f : OpenFile} (o : Owner p f) (loaded : o.source.sources.index? = some idx)
     (mem : unit ∈ idx.units) (selected : unit.parsed = some parsed) :
-    ∃ path, Effects.Package.Manifest.Read true unit.disk path unit.contents parsed := by
+    ∃ path, Effects.Package.Manifest.Parsed unit.disk path unit.contents unit.parsed unit.framed := by
   obtain ⟨input⟩ := Packages.Loader.loaded o.build.product loaded
   obtain ⟨_,_,units,_⟩ := input.retained
   obtain ⟨_,path,_,_,source⟩ := input.source_file (units ▸ mem) selected
+  exact ⟨path,source⟩
+
+theorem Owner.read {f : OpenFile} (o : Owner p f) (loaded : o.source.sources.index? = some idx)
+    (mem : unit ∈ idx.units) (selected : unit.parsed = some parsed) :
+    ∃ path, Effects.Package.Manifest.Read true unit.disk path unit.contents parsed := by
+  obtain ⟨path,source⟩ := o.captured loaded mem selected
   exact ⟨path,source.read selected⟩
 
 structure Original {p : Project} {f : OpenFile} (o : Owner p f) (k : String) (d : Decl) where

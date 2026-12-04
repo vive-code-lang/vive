@@ -1,3 +1,4 @@
+import Vive.Identifier.Fresh
 import Vive.Core.Check.Operands
 import Vive.Core.Parallel.Site
 import Vive.Core.KeyLower.SourceGraph
@@ -25,6 +26,11 @@ def reifyCall (slot : Nat → String) (target : String) (args : List Nat)
     decide when its workers observe one another's effects. -/
 def concurrent (p : Checked) (named : List (ProcInstance × String)) : Bool :=
   named.any fun (i,_) => (p.procedure i.name).toOption.any Parallel.hasGate
+
+/-- A hash into its own input first copies the word into a fresh local. -/
+def snapshotName (d : Proc) (locals : List Slot) :=
+  let used := Std.HashSet.ofList ((d.slots ++ locals).map (·.name))
+  Identifier.fresh used.inner '_' "key_snapshot"
 
 /-- Reify an instruction for rechecking. A structural key can emit
     several instructions and a temporary that snapshots its input. -/
@@ -57,8 +63,7 @@ def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyN
     | .hash dst key =>
       let t := keyTy key
       if dst == key then
-        let mut temp := "key_snapshot"
-        while (d.slots ++ locals).any (·.name == temp) do temp := temp ++ "_"
+        let temp := snapshotName d locals
         pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [temp, slot dst]],
           some (({ name := temp, ty := .word } : Slot),slot key))
       else pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [slot key, slot dst]], none)

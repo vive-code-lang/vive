@@ -49,6 +49,23 @@ def Built (lib : Program) (rs : List Record) (req : List Request) (name : Naming
   ∃ made : List Proc, ∃ notes : List (Template lib), Ordered lib rs name symbols req made ∧
     out = made ++ notes.map fun d => helper symbols d.val
 
+theorem derived (read : Keys.derive lib records k t name h = .ok (d,needed)) : Derived lib records name h (k,t) d := by
+  unfold Keys.derive at read
+  dsimp only at read
+  split at read
+  · cases Except.ok.inj read
+    exact .owned _ _ _ (by assumption)
+  repeat' first
+    | (obtain ⟨_,recipe,ok⟩ := Result.bind_ok read
+       have src := chosen recipe
+       cases Except.ok.inj ok
+       exact .template _ _ src)
+    | cases Except.ok.inj read; exact .integer _ _
+    | cases Except.ok.inj read; exact .record _ _ _ (by assumption)
+    | obtain ⟨_,_,read⟩ := Result.bind_ok read
+    | split at read
+    | contradiction
+
 theorem fromLibrary (run : generateFrom input records req name symbols = .ok out) :
     (req = [] ∧ out = []) ∨ ∃ lib, input.get = .ok lib ∧ Built lib records req name symbols out := by
   unfold generateFrom at run
@@ -62,21 +79,10 @@ theorem fromLibrary (run : generateFrom input records req name symbols = .ok out
   obtain ⟨⟨methods,notes⟩,walk,done⟩ := Result.bind_ok run
   have order := scan (rs := records) (name := name) (h := symbols) walk (by
     rintro ⟨k,ty⟩ ⟨prior,helpers⟩ y one
-    dsimp only at one
-    split at one
-    · cases Except.ok.inj one
-      exact ⟨_,_,.owned _ _ _ (by assumption),rfl⟩
-    repeat' first
-      | (obtain ⟨_,recipe,one⟩ := Result.bind_ok one
-         have source := chosen recipe
-         obtain ⟨_,_,one⟩ := Result.bind_ok one
-         cases Except.ok.inj one
-         exact ⟨_,_,.template _ _ source,rfl⟩)
-      | cases Except.ok.inj one; exact ⟨_,_,.integer _ _,rfl⟩
-      | cases Except.ok.inj one; exact ⟨_,_,.record _ _ _ (by assumption),rfl⟩
-      | obtain ⟨_,_,one⟩ := Result.bind_ok one
-      | split at one
-      | contradiction)
+    obtain ⟨⟨d,_⟩,recipe,one⟩ := Result.bind_ok one
+    obtain ⟨_,_,one⟩ := Result.bind_ok one
+    cases Except.ok.inj one
+    exact ⟨_,_,derived recipe,rfl⟩)
   obtain ⟨made,exact_,eq⟩ := order
   refine ⟨lib,read,made,notes,exact_,?_⟩
   cases Except.ok.inj done
