@@ -17,11 +17,8 @@ open C.Views.Search (Kernel Query)
 variable (host : C.ByteIO.Host)
 
 theorem loop (kernel : Kernel) (fast : Bool) (budget : Nat) (state : C.Views.Program.Next) :
-    kernel.loop fast host budget state = kernel.loop fast C.Views.Packed.portable budget state := by
-  induction budget generalizing state with
-  | zero => cases state <;> rfl
-  | succ budget ih =>
-    cases state <;> simp only [Kernel.loop,Packed.inside host,Packed.advance host,ih]
+    kernel.loop fast host budget state = kernel.loop fast C.Views.Packed.portable budget state :=
+  Packed.runFrom host kernel.resolve budget state _
 
 theorem apply (k : Kernel) (q : Query) (fast : Bool) (budget : Nat) :
     k.apply q fast budget host = k.apply q fast budget := by
