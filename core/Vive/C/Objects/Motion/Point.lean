@@ -25,7 +25,7 @@ def project (p : Plan) (vs : Vars) (l : String) : (hot : Block) → Option {old 
     if h : (p.need l).covers (p.need dst) then some ⟨_,.jump h⟩ else none
   | .plain (.atom (.branch _ y n)) =>
     if h : ∀ dst ∈ [y,n], (p.need l).covers (p.need dst) then some ⟨_,.branch h⟩ else none
-  | .plain (.call site) =>
+  | .plain (.call site false) =>
     if h : ∀ flag, Lends vs site (p.need l) (p.need (site.exit flag)) then some ⟨_,.call h⟩ else none
   | .plain (.atom (.assign dst e next)) =>
     if h : Assigns vs dst e (p.need l) (p.need next) then some ⟨_,.assign h⟩ else none

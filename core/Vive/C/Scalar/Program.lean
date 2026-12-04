@@ -17,11 +17,11 @@ inductive State (B : Type := Block) where
   | undefined
 
 abbrev enterWith (callee : Option (Worker B)) (site : Invocation) (w : Worker B) (store : Store)
-    (stack : List (Saved B)) : State B :=
+    (stack : List (Saved B)) (supply : ArgumentReader := Invocation.transferred) : State B :=
   match callee with
   | none => .undefined
   | some callee =>
-    match site.enter callee.params (callee.storage []) w.address store with
+    match site.enter callee.params (callee.storage []) w.address store supply with
     | none => .undefined
     | some localStore => .running callee ⟨callee.entry,localStore⟩ (⟨w,store,site⟩ :: stack)
 

@@ -47,7 +47,7 @@ def decode (r : Region) : Scalar.Block → Option Block
   | .ret ok => some (.plain (.atom (.ret ok)))
   | .call site => do
     guard (site.args.all fun arg => !r.keys.contains arg.place)
-    return .plain (.call site)
+    return .plain (.call (Group.direct site))
   | .transfer ⟨[],[],next⟩ => some (.plain (.atom (.jump next)))
   | .transfer ⟨[],[.branch test yes],no⟩ => do
     guard (valid r test)

@@ -23,7 +23,7 @@ def applies (r : Family) (q : CheckedProc) := q.decl.sourceName == r.ordinary.na
 abbrev Found (op : Reader) (rs : List Record) (p : Checked) (q : CheckedProc) :=
   q.decl.sourceName = op.name → Nonempty (op.Witness rs p q)
 
-private def find (op : Reader) (rs : List Record) (p : Checked) (q : CheckedProc) :
+def find (op : Reader) (rs : List Record) (p : Checked) (q : CheckedProc) :
     Except String (PLift (Found op rs p q)) := do
   if name : q.decl.sourceName = op.name then
     let some worker := op.inspect rs p q | throw s!"{q.decl.name}: unsupported {op.name} worker"

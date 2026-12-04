@@ -4,15 +4,15 @@ import ViveProofs.Grammar.Layout.Rules
 namespace ViveProofs.Grammar.Layout
 open Vive.Surface (Token)
 
-/-- Spell the physical tokens and their intervening line breaks. -/
+/-- Spell the physical tokens and the line breaks at the brackets. -/
 def tableLines (prev : Token) : List Token → List Token
   | [] => []
   | t :: xs =>
     let tail := t :: tableLines t xs
-    if prev.line = t.line then tail else newline prev :: tail
+    if prev.line = t.line then tail else boundary prev t ++ tail
 
 /-- Through the first closing bracket, a table contributes exactly
-    its located tokens and line breaks. Its suffix resumes the entire
+    its located tokens and bracket boundaries. Its suffix resumes the entire
     indentation stack from the opening line. -/
 theorem Rows.table (h : Rows prev levels true (cells ++ close :: rest) ys)
     (before : ∀ t ∈ cells, t.text ≠ "]") (closed : close.text = "]") :

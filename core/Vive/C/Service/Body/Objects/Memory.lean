@@ -51,7 +51,7 @@ private def element (w : World) (ts : Types) (addr : Address) : Option Element :
   | .owned id =>
     let b ← w.heap[id]?.join
     return ⟨.u64,p/8,p%8,← wordData b (p/8)⟩
-  | .literal data => return ⟨.u8,p,0,#[.bits (← data[p]?)]⟩
+  | .literal data | .table _ _ data => return ⟨.u8,p,0,#[.bits (← data[p]?)]⟩
   | .null => none
 
 private def locate (w : World) (ts : Types) (l : Location) : Option (Element × Nat) := do
@@ -91,13 +91,33 @@ def overwrite (ts : Types) (w : World) (l : Location) (value : Data) : Option Wo
 def store (ts : Types) (w : World) (l : Location) (v : Value) : Option World := do
   overwrite ts w l (← Storage.encode ts l.ty v)
 
+def automatic (ts : Types) (ty : Ty) (slot life : Nat) : Option Location := do
+  return ⟨ty,Address.whole (.automatic slot life ty) (← ts.size ty),false⟩
+
+private def temp (f : Frame) (index : Nat) := f.endCell - f.fn.tempCount + index
+
+def scope (a : Active) (visible : Storage.Bindings) (fresh : Option Nat) : Option Active := do
+  let mut w := a.world
+  for v in a.frame.visible do
+    unless visible.any (·.index == v.index) do
+      w := {w with life := w.life.set! (temp a.frame v.index) 0}
+  for v in visible do
+    guard (v.index < a.frame.fn.tempCount)
+    let i := temp a.frame v.index
+    if (← w.life[i]?) == 0 || fresh == some v.index then
+      w := {w with life := w.life.set! i w.serial,cells := w.cells.set! i none,serial := w.serial+1}
+  return {a with world := w,frame := {a.frame with visible}}
+
 def binding (f : Frame) (w : World) (name : String) : Option Result := do
+  if let some v := f.visible.find? (·.name == name) then
+    if let some data := v.table then
+      let addr := Address.whole (.table f.fn.symbol v.index data) data.size
+      return .rvalue (.pointer ⟨.u8,addr,true⟩)
+    let i := temp f v.index
+    let loc ← automatic f.fn.types v.ty i (← w.life[i]?)
+    return .lvalue {loc with readOnly := v.readOnly}
   let decl ← f.vars.find? (·.name == name)
-  let ty := storageType decl.ty
-  let slot ← f.at? decl.slot
-  let life ← w.life[slot]?
-  guard (life > 0)
-  let loc := Location.mk ty (Address.whole (.automatic slot life ty) (← f.fn.types.size ty)) false
+  let loc ← f.at? decl.slot
   return if decl.pointer then .rvalue (.pointer loc) else .lvalue loc
 
 theorem inBounds (h : load ts w l = some x) : ∃ layout, ts.layout l.ty = some layout ∧ l.addr.access layout := by

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.358 / contract 371.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f9c4afbe2a128b23834fe0bfb3db399ec65e84e2`.
+> **Paired edition 0.1-draft.360 / contract 373.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `305d989f1587d3adbd7ea896b248fa1590a96a8f`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -78,6 +78,8 @@ Value functions and logical procedures can share a module. A source package can 
 
 <a id="s-frame-002"></a>
 **S-FRAME-002 - Typed modules.** Both `module` and `frame module` admit braced logical procedures. Their signatures use the same types, modes, named results, refusal results after `!` and returned origins as [indented procedures](#physical-frame-procedures). End each statement in a braced body with a semicolon. A single expression can follow `=`. In an ordinary module, `pub` exports a declaration. Other declarations are local to the defining module.
+
+An inline expression after `=` completes the logical procedure body. Its following indented interval may contain whitespace and comments. Further visible tokens require an ordinary indented body. Standalone `//` and multiline `/* … */` notes can separate logical declarations or precede the first one in a logical module.
 
 In a braced logical body, `drop value;` and `clear value;` can take a nonempty comma-separated list of place names. Indented bodies use the same form with a newline terminator. The operation for each named place follows the Core disposal or vacancy rule. [Braced example](../../core/tests/integration/typed_modules/frame.vive)
 
@@ -219,7 +221,7 @@ third file gives each its own scope. To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
-[shared AAC coupling pass](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/aac/coupling/apply.vive) declares
+[shared AAC coupling pass](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/aac/coupling/apply.vive) declares
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
 
@@ -259,7 +261,7 @@ supplies the two live inputs and binds three results. Each fresh
 destination gets the corresponding result type. A definition of
 `select_vps` with the same logical signature accepts the same call.
 Authorizing the foreign provider requires a grant for its declaring
-module. [HEVC bindings](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive)
+module. [HEVC bindings](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive)
 
 Refusal selects the places listed after `!`. A taken input named there
 remains at the supplied place. When a fresh output is live on both
@@ -644,14 +646,14 @@ family-parameters = IDENT | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ family-constant, { ",", family-constant } ], ")" ;
-(* Brackets delimit a table. Its physical lines contribute NEWLINE,
-   and the first line after the table resumes the header's indentation. *)
-family-rows = "[", [ family-row, { ",", family-row } ], "]"
+(* Within a literal table, breaks after "[" and before "]" contribute
+   NEWLINE. Other breaks between items and their tokens are whitespace.
+   A declaration continues when "[" ends its opening physical line. *)
+family-rows = "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
-family-lines = family-line-row, { ",", [ NEWLINE ], family-line-row } ;
-family-line-row = family-constant | "(", family-constant, { ",", [ NEWLINE ], family-constant }, ")" ;
+family-lines = family-row, { ",", family-row } ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
@@ -761,6 +763,11 @@ frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
                | frame-word, "[", logical-value, ",", logical-value, "]" ;
+(* The three physical operands src, =>, dst form a single actual.
+   The success edge writes the staged word to dst. *)
+policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
+policy-actual = frame-argument | frame-word, ",", "=>", ",", CORE-NAME ;
+frame-call = frame-word, frame-arguments | call-policy, frame-word, policy-arguments ;
 frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | family-name | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | "<<" | ">>" | ".." | "&"
@@ -814,7 +821,7 @@ frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | "if"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
-logical-condition = logical-value | "try", ( [ call-policy ], frame-word, frame-arguments | parallel-call ) ;
+logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
@@ -824,7 +831,7 @@ logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
                  | logical-update
-                 | [ call-policy ], logical-operation, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
+                 | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
                  | "if", logical-condition, ( ( "return" | "fail" ), [ logical-values ] | "break" | "continue" | "goto", CORE-NAME )
                  | "return", [ logical-values ] | "fail", [ logical-values ]
@@ -850,7 +857,7 @@ frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-valu
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
 frame-output = [ CORE-NAME, "=" ], ( logical-value | "move", "(", CORE-NAME, ")" ) ;
-frame-operation = [ call-policy ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ], ";" ;
+frame-operation = frame-call, [ frame-successors | "either" | "or", "retry" ], ";" ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
 
 (* S-FRAME-002. Logical places, signatures and exits are shared by both
@@ -873,7 +880,7 @@ record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-N
               | "resource", place-name, record-layout, [ anchor ] ;
 record-field = ( [ "read" ], [ "order" ] | "order", "read" ), place-field ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
-logical-type-decl = indented-interface | indented-impl | indented-variant | [ "private" ], [ "mobile" ], record-header,
+logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     { record-field }, [ permissions ], NEWLINE
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
@@ -884,7 +891,7 @@ braced-type = [ "mobile" ], record-header,
             | [ "mobile" ], "variant", place-name, [ anchor ], [ permissions ],
               "{", place-case, { ",", place-case }, [ "," ], "}"
             | "type", place-name, "=", place-type, ";"
-            | "dynamic", CORE-NAME, "=", place-type, ( ";" | "{", place-field, { ",", place-field }, [ "," ], "}" ) ;
+            | dynamic-header, ( ";" | "{", [ dynamic-cases, [ "," | ";" ] ], "}" ) ;
 braced-interface = "interface", CORE-NAME, "{", { interface-member }, "}" ;
 interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, [ progress ], logical-signature, ";" ;
 braced-impl = "impl", [ place-parameters ], place-path, "for", place-type, "{", { impl-member }, "}" ;
@@ -914,6 +921,10 @@ indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,
                      { ( "type", CORE-NAME | "fn", CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
                 { ( "type", CORE-NAME, "=", place-type | CORE-NAME, "=", frame-word ), NEWLINE }, DEDENT ;
+dynamic-header = "dynamic", CORE-NAME, "=", place-type ;
+dynamic-cases = place-field, { ( "," | ";" ), place-field } ;
+indented-dynamic = [ "private" ], dynamic-header, NEWLINE,
+                   [ INDENT, dynamic-cases, { NEWLINE, dynamic-cases }, [ "," | ";" ], NEWLINE, DEDENT ] ;
 indented-variant = [ "private" | "sealed" ], "variant", place-name, [ anchor ], "=",
                    CORE-NAME, { place-field }, { "|", CORE-NAME, { place-field } }, [ permissions ], NEWLINE ;
 ```
@@ -2190,7 +2201,7 @@ A Core provider may lend a read-only byte range to a private C leaf for one sync
 
 Logical frame procedures can use the byte-plane and cursor libraries directly. A plane checks the signed pitch between rows and distinguishes the logical bytes of a row from its readable padding. A cursor maintains the unread byte or bit interval of its input. Its declared `@data` descriptor must accompany it across calls.
 
-For example, `invoke bit_cursor_open_be data 3 27 cursor ?` opens the half-open bit interval `[3,27)`, counting from the high bit of each byte. A 25-bit read refuses because the interval contains 24 bits. All 24 remain available, so the caller can read 11 bits from the front and the remaining 13 from the back. [Core row and cursor contracts](../../core/spec/SPEC.md#bounded-byte-positions) · [Framed parsing example](../../core/bench/bit-reader/cursor.vive) · [Vorbis setup parsing](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/vorbis/parser.vive)
+For example, `invoke bit_cursor_open_be data 3 27 cursor ?` opens the half-open bit interval `[3,27)`, counting from the high bit of each byte. A 25-bit read refuses because the interval contains 24 bits. All 24 remain available, so the caller can read 11 bits from the front and the remaining 13 from the back. [Core row and cursor contracts](../../core/spec/SPEC.md#bounded-byte-positions) · [Framed parsing example](../../core/bench/bit-reader/cursor.vive) · [Vorbis setup parsing](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/vorbis/parser.vive)
 
 #### Borrowing map entries and moving them out
 
@@ -2214,6 +2225,8 @@ In [owned_hash_map](../../core/std/owned_hash_map.vive), `invoke map_edit table 
 For a typed mutable view, `edit.call(update_sample, rows, i, visits, mode)` passes a checked row snapshot and the caller’s state. Success and ordinary refusal write its updated fields back and preserve padding. A fault skips the row writeback. [Example](../../core/tests/integration/object_views/README.md)
 
 `edit.call` can edit a resident of a fixed `array<T,N>` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
+
+With `edit.call` the handler, container and index precede the handler’s remaining places. `..` fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In `edit.call replace_at holder 0 .. previous ?`, the handler edits cell zero, receives the caller’s `index` and `value`, and binds its `old` result to `previous`. A logical procedure can infer the fresh result type from a generic handler and the resident. [Editor example](../../core/tests/integration/objects/storage.vive)
 
 `buffer.repeat dst count seed ?` initializes a vacant `buffer<T>` with `count` copies of a live, copyable `T`. Success sets both length and capacity to `count`. A zero count creates an empty buffer. Refusal leaves the destination vacant. Both exits preserve the count and seed, including floating-point bits. Named success and refusal edges are available.
 
@@ -2448,6 +2461,8 @@ Two byte windows can address disjoint payloads while using the same descriptor, 
 A worker must be free of reachable faults. Any reachable foreign provider must permit concurrent calls. For a generic call, the declaration query can publish `workerSafe` with the procedure's type arguments, or an opaque `selectedCall` for a private selection. Core checks the implementation selected by each concrete instance. Unrelated implementations have no bearing on that check.
 
 Use `isolated f(inputs, outputs)?` or `if try isolated f(inputs, outputs)` to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an `isolated` requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.
+
+Within an explicit `invoke`, `isolated` or `permit[...]` call, the parenthesized sequence `input, =>, result` supplies one staged actual. For `invoke chroma_edge_flags(mode, =>, edges) ?`, the worker receives a private copy of `mode`. Only success publishes its final value into `edges`. A named grant identifies the corresponding input by `mode`. [Staged results](../../core/spec/SPEC.md#field-snapshots-and-staged-results)
 
 To permit particular interactions, name each effect, its input and optionally a field path. The permission covers that path and its descendants. For example, the key-value server allows the journal operation to write and synchronize `store.file` while the caller holds a guard. [Store guard](../../examples/durable-kv/service/server.vive)
 
@@ -2726,6 +2741,8 @@ A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver
 **Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.
 
 **Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Other inputs follow the scoped C ABI. Methods preserve value inputs and return no loans. A mutable byte input grants edits to its borrowed bytes.
+
+An indented declaration can start with `dynamic Name = Interface<Type>` and optionally `private` before `dynamic`. The header alone declares an open host table. Indented rows of `Tag:Type` alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)
 
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes an implementation and emits a C header and constant table. It requires C-representable state and fresh results published only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live, and honors the synchronous, non-escaping, non-unwinding contract. A host table requires native execution. [Plugin and host](../../core/tests/integration/open_interface/README.md)
 

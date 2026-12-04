@@ -55,22 +55,26 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
 private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
     (regionWork : Thunk Work) : Offer p stored := Id.run do
   let r := plan.region
+  let elementsCost (width : Nat) (direct identity : Bool) : Cost :=
+    let group := if direct then max 1 (16 / width) else 1
+    {scalar := regionWork.get
+     grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
+     entry := {branches := 4, arithmetic := 2}, lanes := group, trips
+     -- A disjoint copy covers short spans with two endpoint transfers.
+     -- Its size dispatch halves the candidate transfer width at each step.
+     tailWork := if identity && group > 1 then
+       some {loads := 2, stores := 2, branches := group.log2 + 1} else none
+     addedInstructions := r.size}
   let cost : Cost := match plan with
     | .shared _ span =>
       -- Keep one call site by sharing the body and testing the fit flag at each access.
       let checks := span.spans.size
       {scalar := {branches := checks}, entry := preflightWork span, trips, addedInstructions := 1 + (checks : Int)}
-    | .elements _ m =>
-      let direct := m.identity || m.zeroIdentity
-      let group := if direct then max 1 (16 / m.input.bytes) else 1
-      {scalar := regionWork.get
-       grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
-       entry := {branches := 4, arithmetic := 2}, lanes := group, trips
-       -- A disjoint copy covers short spans with two endpoint transfers.
-       -- Its size dispatch halves the candidate transfer width at each step.
-       tailWork := if m.identity && m.input == m.output && group > 1 then
-         some {loads := 2, stores := 2, branches := group.log2 + 1} else none
-       addedInstructions := r.size}
+    | .elements _ m => elementsCost m.input.bytes (m.identity || m.zeroIdentity) (m.identity && m.input == m.output)
+    | .objects _ c _ =>
+      let copy := c.input matches .copy _
+      let priced := elementsCost c.shape.layout.size true copy
+      if copy then priced else {priced with grouped := {stores := 1}}
     | .counted _ variants => countedCost (variants.map (·.toCounted)) trips regionWork r.size
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}

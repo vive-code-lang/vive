@@ -12,7 +12,7 @@ open C.Scalar (TupleAdapter)
 open ValueABI (WordFrame)
 
 def Form (w : Context) (a : TupleAdapter) (n k : Nat) :=
-  C.Mapped.Words.calls a w.worker ∧ WordFrame w.proc.decl n k ∧
+  C.Mapped.Words.calls a w.worker ∧ WordFrame w.proc.decl n k false ∧
   (∀ p ∈ inputs w.proc, p.1 < n ∧ p.2 = .word) ∧
   (∀ i ∈ List.range k, (n+i,.word) ∈ results w.proc true)
 instance : Decidable (Form w a n k) := by unfold Form; infer_instance

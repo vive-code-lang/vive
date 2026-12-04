@@ -15,15 +15,17 @@ def orderCode (name : String) : List Instr :=
    .ret false,
    .step (.endLoans [3, 4]) 3 3]
 
-def equalCode (name : String) : List Instr :=
+def equalCodeFrom (initial : UInt64) (name : String) : List Instr :=
   [.step (.borrow 2 0 ⟨false,[]⟩) 1 1,
    .step (.borrow 3 1 ⟨false,[]⟩) 2 2,
-   .step (.set 4 (.lit 1)) 3 3,
+   .step (.set 4 (.lit initial)) 3 3,
    .step (.call name [] [2, 3, 4] []) 7 7,
    .step (.cmp .eq (.reg 4) (.lit 1)) 5 6,
    .ret true,
    .ret false,
    .step (.endLoans [2, 3]) 4 4]
+
+abbrev equalCode := equalCodeFrom 1
 
 def hashCode (name : String) : List Instr :=
   [.step (.borrow 2 0 ⟨false,[]⟩) 1 1,
@@ -72,7 +74,8 @@ theorem ordered (t : Target p) (child : Related .order p t.proc k) (body : Body 
   obtain ⟨n,ran⟩ := returns out
   exact ⟨n,r,ran,rank⟩
 
-theorem equal (t : Target p) (child : Related .equality p t.proc k) (body : Body q (equalCode t.name) 3) :
+theorem equalFrom (t : Target p) (child : RelatedFrom initial .equality p t.proc k)
+    (body : Body q (equalCodeFrom initial t.name) 3) :
     Equal p q k := by
   intro pol m x y a b
   obtain ⟨fuel,r,run_,answer⟩ := child pol m x y a b
@@ -80,7 +83,7 @@ theorem equal (t : Target p) (child : Related .equality p t.proc k) (body : Body
   refine Produces.start body (n := 5) (s := bank x y) ?_ rfl
   refine At.borrow (body.site 0) x rfl ?_
   refine At.borrow (body.site 1) y rfl ?_
-  refine At.write (body.site 2) 4 1 rfl ?_
+  refine At.write (body.site 2) 4 initial rfl ?_
   refine At.call t (body.site 3) (·.put 4 r) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
   refine At.endLoans (body.site 7) rfl ?_
   refine At.eq (body.site 4) r rfl ?_ ?_
@@ -89,6 +92,9 @@ theorem equal (t : Target p) (child : Related .equality p t.proc k) (body : Body
   · intro miss
     have diff : k.same x y = false := Bool.eq_false_iff.mpr (fun same => miss (answer.tied.mpr same))
     exact At.finish (body.site 6) (both x y) rfl ⟨diff.symm,rfl,rfl⟩
+
+theorem equal (t : Target p) (child : Related .equality p t.proc k) (body : Body q (equalCode t.name) 3) :
+    Equal p q k := equalFrom t child body
 
 theorem hashed (t : Target p) (child : Hashing p t.proc k) (body : Body q (hashCode t.name) 1) : Hashed p q k := by
   intro pol m x a state

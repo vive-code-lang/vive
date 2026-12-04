@@ -28,7 +28,7 @@ theorem variable_index {vs : List Variable} {i : Nat} {v : Variable}
         fresh ((names eq) ▸ List.mem_map_of_mem (f := Variable.name) (List.mem_iff_getElem?.mpr ⟨i,hit⟩))
       simp [List.idxOf_cons, cond_eq_if, distinct, ih rest hit]
 
-abbrev Indexed (w : Worker) := ∀ (i : Nat) v, w.vars[i]? = some v → w.address v.place = i
+abbrev Indexed (w : Worker B) := ∀ (i : Nat) v, w.vars[i]? = some v → w.address v.place = i
 
 theorem indexed_definition (d : Worker.Definition texts symbol) : Indexed d.worker :=
   fun _ _ hit => variable_index (Parser.unique d.parsed) hit
@@ -36,24 +36,24 @@ theorem indexed_definition (d : Worker.Definition texts symbol) : Indexed d.work
 theorem indexed (image : ScalarC.Image graph name symbol product rules) : Indexed image.definition.worker :=
   indexed_definition image.definition
 
-private theorem param {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : w.vars[i]? = some v := by
+private theorem param {w : Worker B} {i : Nat} (hit : w.params[i]? = some v) : w.vars[i]? = some v := by
   rw [Worker.vars, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hit).1, hit]
 
-theorem param_binding {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : binding w i = some v := by
+theorem param_binding {w : Worker B} {i : Nat} (hit : w.params[i]? = some v) : binding w i = some v := by
   simp [binding,hit]
 
-theorem in_params {w : Worker} (inside : i < w.params.length) : binding w i = w.params[i]? := by
+theorem in_params {w : Worker B} (inside : i < w.params.length) : binding w i = w.params[i]? := by
   simp [binding,inside]
 
-private theorem local_at {w : Worker} (outside : w.params.length ≤ i) (hit : binding w i = some v) :
+private theorem local_at {w : Worker B} (outside : w.params.length ≤ i) (hit : binding w i = some v) :
     v ∈ w.locals ∧ localIndex? v = some i := by
   simp [binding,List.getElem?_eq_none outside] at hit
   exact ⟨List.mem_of_find?_eq_some hit, by simpa using List.find?_some hit⟩
 
-private def logical (w : Worker) (k : Nat) (v : Variable) :=
+private def logical (w : Worker B) (k : Nat) (v : Variable) :=
   if k < w.params.length then some k else localIndex? v
 
-private theorem physical {w : Worker} (hit : binding w i = some v) :
+private theorem physical {w : Worker B} (hit : binding w i = some v) :
     ∃ k : Nat, w.vars[k]? = some v ∧ logical w k v = some i := by
   by_cases inside : i < w.params.length
   · rw [in_params inside] at hit
@@ -71,8 +71,23 @@ theorem Indexed.distinct (h : Indexed w) : Distinct w w.address := by
   cases Option.some.inj (left.symm.trans right)
   exact diff (Option.some.inj (xid.symm.trans yid))
 
-theorem Indexed.parameter {w : Worker} (h : Indexed w) {i : Nat} (hit : w.params[i]? = some v) :
+theorem Indexed.parameter {w : Worker B} (h : Indexed w) {i : Nat} (hit : w.params[i]? = some v) :
     w.address v.place = i := h i _ (param hit)
+
+/-- A named local may lie at a different index in the physical
+    allocation. Parameters occupy their logical positions. -/
+theorem Indexed.bound_location (idx : Indexed w) (hit : binding w i = some v) :
+    w.vars[w.address v.place]? = some v ∧
+      (i < w.params.length → w.address v.place = i) ∧
+      (w.address v.place < w.params.length → w.address v.place = i) := by
+  obtain ⟨k,seen,key⟩ := physical hit
+  rw [idx _ _ seen]
+  refine ⟨seen,?_,?_⟩
+  · intro h
+    rw [in_params h] at hit
+    exact (idx _ _ seen).symm.trans (idx.parameter hit)
+  · intro h
+    simpa [logical,h] using key
 
 /-- Values of the public parameters with their scalar carrier and
     word encoding. A vacant parameter needs no incoming value. -/

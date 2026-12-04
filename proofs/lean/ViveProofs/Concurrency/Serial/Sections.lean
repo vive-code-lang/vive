@@ -26,8 +26,8 @@ theorem finished (chain : Steps act (.done s,m) n target) : n = 0 ∧ (.done s,m
 private theorem followed (h : Move act 0 t m u z) (rest : Steps act (u,z) n last) : Steps act (t,m) (n+1) last :=
   .next (show pulse act (t,m) (u,z) from h) rest
 
-private def Sections (act : Interference.Action Memory) (a : Thread) (site : Parallel.Site)
-    (left right : Job) (m : Memory) (n : Nat) (target : State) :=
+private def Sections (act : Interference.Action σ) (a : Thread) (site : Parallel.Site)
+    (left right : Job) (m : σ) (n : Nat) (target : StateWith σ) :=
   ∃ i j k l r ls rs x y, i+j+(k+1) = n ∧
     Steps act (left,m) i (stop l ls x) ∧ Steps act (right,x) j (stop r rs y) ∧
     Steps act (resume a site l r ls rs,y) k target

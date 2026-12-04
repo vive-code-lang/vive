@@ -27,6 +27,7 @@ private def argumentsFor (vs : Vars) : List Variable → Parse (List Actual)
     let (arg,.symbol "," :: ts) ← actual vs ts | none
     match arg with
     | .reference i => guard (v.pointer && vs.type? i == some v.ty)
+    | .projected _ => guard v.pointer
     | .read i => guard (!v.pointer && vs.type? i == some v.ty)
     | .value _ => guard (!v.pointer && v.ty == .word)
     let (args,tail) ← argumentsFor vs rest ts

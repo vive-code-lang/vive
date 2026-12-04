@@ -128,7 +128,7 @@ theorem direct_target (name_ : Source.Targets.name n = n) (uses : n ∈ direct w
   rw [←eq,name_]
   exact List.mem_cons_self
 
-theorem Indexed.child (idx : Indexed i) (clean : Bare i) (x_mem : x ∈ i.declarations) (y_mem : y ∈ i.declarations)
+theorem Indexed.link (idx : Indexed i) (clean : Source.Targets.name y = y) (x_mem : x ∈ i.declarations) (y_mem : y ∈ i.declarations)
     (called : y ∈ calls (i.declarations.get! x).body.toList) : y ∈ CallPlan.children i.physical x := by
   have fetch : i.declarations[x]? = some (i.declarations.get! x) := by
     cases h : i.declarations[x]?
@@ -140,7 +140,11 @@ theorem Indexed.child (idx : Indexed i) (clean : Bare i) (x_mem : x ∈ i.declar
   rw [Std.HashMap.getD_eq_getD_getElem?,idx.edges,fetch]
   change y ∈ (callsOf (i.declarations.get! x)).toList
   rw [calls_of]
-  exact List.mem_flatMap.mpr ⟨line,at_,direct_target (clean _ y_mem) name_⟩
+  exact List.mem_flatMap.mpr ⟨line,at_,direct_target clean name_⟩
+
+theorem Indexed.child (idx : Indexed i) (clean : Bare i) (x_mem : x ∈ i.declarations) (y_mem : y ∈ i.declarations)
+    (called : y ∈ calls (i.declarations.get! x).body.toList) : y ∈ CallPlan.children i.physical x :=
+  idx.link (clean _ y_mem) x_mem y_mem called
 
 theorem Prepared.aligned (p : Prepared i g) (idx : Indexed i.frameIndex) (clean : Bare i.frameIndex) :
     Aligned g.decls (physicalCalls i) g.physical.order.toList := by

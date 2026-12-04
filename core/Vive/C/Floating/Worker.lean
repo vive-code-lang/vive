@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker
 import Vive.C.Floating.Parser
+import Vive.C.Floating.WorkerCall
 
 /-!
 # Floating-point C workers
@@ -17,7 +18,7 @@ namespace Vive.C.Floating
 open Scalar (Tokens Address Store Exit Status)
 
 inductive Block where
-  | call (site : Scalar.Invocation)
+  | call (site : WorkerCall)
   | transfer (fragment : Fragment)
   | compound (fragment : Scalar.Fragment)
   | control (test : Option (Scalar.Expr × String)) (next : String)
@@ -34,7 +35,7 @@ def importFragment : Scalar.Fragment → Block
   | f => .compound f
 
 def adapt : Scalar.Block → Block
-  | .call site => .call site
+  | .call site => .call ⟨site,[]⟩
   | .ret ok => .ret ok
   | .transfer f => importFragment f
 
@@ -45,7 +46,7 @@ private def Parser.block : Tokens → Option (Block × Tokens)
   | .name "return" :: .name "true" :: .symbol ";" :: rest => some (.ret true, rest)
   | .name "return" :: .name "false" :: .symbol ";" :: rest => some (.ret false, rest)
   | ts => do
-    if let some (site, tail) := Scalar.Parser.invocation ts then return (.call site, tail)
+    if let some (site, tail) := Parser.invocation ts then return (.call site, tail)
     if let some (f, tail) := Parser.fragment ts then return (.transfer f, tail)
     if let some (words,tail) := Scalar.Parser.fragment ts then return (adapt (.transfer words),tail)
     let (test, tail) ← Parser.branch ts

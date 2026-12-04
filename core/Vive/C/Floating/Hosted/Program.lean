@@ -17,13 +17,13 @@ follows the entire trace.
 namespace Vive.C.Floating.Hosted
 
 open Program (State Saved)
-open Scalar (Invocation Store)
+open Scalar (Store)
 
 structure Pending where
   caller : Worker
   parents : List Saved
   memory : Store
-  call : Scalar.Invocation
+  call : WorkerCall
   handler : Handler
 
 def pending (texts : List String) : State → Option Pending

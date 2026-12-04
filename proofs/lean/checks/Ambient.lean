@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Ambient.Half.Feature
 import Lean
 import ViveProofs.Exports.Floating.Tuple.Source
 import ViveProofs.Exports.Floating.Hosted.Optimized
@@ -75,7 +76,7 @@ run_cmd do
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
 
 run_cmd do
-  let clients := [("ambient_f32/operations","evaluate")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  let clients := [("ambient_f32/operations","evaluate"),("ambient_f32/wide","evaluate64")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
   for (path,name) in clients do
     let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
     let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
@@ -106,7 +107,8 @@ run_cmd do
   let service : Vive.Source.Files := { texts := [("mixed.vive",serviceProgram)] }
   let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
-  for (files,root) in [(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
+  let wide ← Vive.Source.load "../../core/tests/integration/ambient_f32/wide.vive"
+  for (files,root) in [(wide,"evaluate64"),(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
     let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
     let t := public_.artifact.call
@@ -132,13 +134,17 @@ run_cmd do
     "  fp.from_bits y r",
     "  invoke add x y z ?",
     "  return z.bits"]
-  let files : Vive.Source.Files := { texts := [("divide.vive",text)] }
   let request : Vive.Compiler.Rendered.Request := { symbol := "vive_ratio", options.trusted := ["divide.vive"] }
-  let certificate ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "ratio" request)
-  let w := certificate.artifact.call.image
-  unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
-    throwError "missing scoped quotient and remainder"
-  IO.println s!"Certified division with both result snapshots feeding ambient addition ({w.root.pcs.length} sites)."
+  for sparse in [false,true] do
+    let source := if sparse then text.replace "fp.from_bits y r" "fp.from_bits y n" else text
+    let files : Vive.Source.Files := { texts := [("divide.vive",source)] }
+    let certificate ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "ratio" request)
+    let w := certificate.artifact.call.image
+    unless w.root.worker.blocks.any (fun (_,b) => b matches .compound _) do
+      throwError "missing scoped division"
+    let size := w.root.worker.vars.length
+    unless decide (size < w.proc.decl.slots.length) == sparse do throwError "unexpected division result layout"
+    IO.println s!"Certified division feeding ambient addition ({size} physical cells for {w.proc.decl.slots.length} slots)."
 
 run_cmd do
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
@@ -159,3 +165,17 @@ run_cmd do
     let entry ← IO.ofExcept (ViveProofs.Exports.Floating.Tuple.certifyFile files root request)
     let c := entry.artifact.call
     IO.println s!"Certified {root} through public tuple publication with {c.header.width} results."
+
+open Vive.C.Floating.Header in
+run_cmd do
+  let primary ← IO.FS.readFile "../../core/runtime/ieee.h"
+  let half ← IO.FS.readFile "../../core/runtime/ieee_half.h"
+  for cxx in [false,true] do
+    for mantissa in [none,some 11,some 12] do
+      let driver : Half.Compiler := { mantissa,maxExponent := some 16,cxx }
+      let profile : Profile := { clang := true,builtinQuery := true,bitCast := true }
+      let some _ := Half.inspect? profile driver primary half | throwError "binary16 feature binding failed for {repr driver}"
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/half.vive"
+  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_half_bits", options.trusted := files.texts.map Prod.fst }
+  let _ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "half_bits" req)
+  IO.println "Certified both ambient half casts and their public wrapper across enabled and disabled compiler profiles."

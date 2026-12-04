@@ -12,7 +12,7 @@ open Vive Vive.Core Reference Native ViewC.Group
 open Interleaving (Addresses Confined)
 open Renderer.Product (upper amount)
 open C.Views.Program (first last)
-variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory} {pc : Nat}
 variable {t : C.Views.Product} {get : C.Scalar.Lookup} {useWide : Bool}
 
@@ -35,19 +35,26 @@ theorem capturedHelper (header : C.Scalar.Header.Product.Accepted useWide text)
 
 private abbrev write (s : C.Views.Slots) (i : Nat) (v : UInt64) := s.set! i (some (.word v))
 
-private theorem pinned {w : C.Views.Worker} (pins : Loans.Pinned w loc c) (fetch : w.fetch loc = some (.product t))
-    (x : C.Views.word? w.vars t.high = some i) (y : C.Views.word? w.vars t.low = some j) :
-    Loans.Pinned w t.finish (write (write c i h) j l) := by
+theorem pinned_pair {w : C.Views.Worker} (pins : Loans.Pinned w loc c) (fetch : w.fetch loc = some code)
+    (edge : dst ∈ code.targets) (valid : ∀ k, ¬C.Views.Loans.touched w.vars code k → i ≠ k ∧ j ≠ k) :
+    Loans.Pinned w dst (write (write c i h) j l) := by
   constructor
   intro k home v src
   have ki : k < c.size := by simpa [write] using (Array.getElem?_eq_some_iff.mp src).1
   have jk : j ≠ k := by rintro rfl; simp [write,ki] at src
   have ik : i ≠ k := by rintro rfl; simp [write,ki,jk] at src
   have seen : c[k]? = some (some (.loan (some home) v)) := by simpa [write,ik,jk] using src
-  apply Loans.carry fetch (.head _) (pins.bound seen)
+  apply Loans.carry fetch edge (pins.bound seen)
   intro safe
-  simp [C.Views.Loans.touched,(wide x).1,(wide y).1] at safe
-  simp [write,safe.1,safe.2]
+  obtain ⟨left,right⟩ := valid home safe
+  simp [write,left,right]
+
+private theorem pinned {w : C.Views.Worker} (pins : Loans.Pinned w loc c) (fetch : w.fetch loc = some (.product t))
+    (x : C.Views.word? w.vars t.high = some i) (y : C.Views.word? w.vars t.low = some j) :
+    Loans.Pinned w t.finish (write (write c i h) j l) := by
+  apply pinned_pair pins fetch (.head _)
+  intro k safe
+  simpa [C.Views.Loans.touched,(wide x).1,(wide y).1] using safe
 
 theorem multiplication (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)

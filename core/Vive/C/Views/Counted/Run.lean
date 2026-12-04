@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Blocks
-import Vive.C.Views.Tiling.Span
 
 /-! Physical state of a scoped counted loop. The current lap, bound
     and cached value live across the interior labels. Only a transfer
@@ -12,24 +11,23 @@ structure Cursor where
   lap : UInt64
   laps : UInt64
   word : UInt64
-  band : Option Tiling.Span
+  automaticIndex : Bool
 
 def Loop.initial (t : Loop) (get : Scalar.Lookup) : Option UInt64 :=
   t.memo.elim (some 0) fun m => value get m.init
 
 def Loop.open? (t : Loop) (get : Scalar.Lookup) : Option (Option Cursor) := do
   let laps ← value get t.gate.count
-  if t.gate.takes laps then return some ⟨t,0,laps,← t.initial get,none⟩
+  if t.gate.takes laps then return some ⟨t,0,laps,← t.initial get,false⟩
   return none
 
-def Cursor.active (c : Cursor) := Tiling.active c.band c.lap c.laps
+def Cursor.active (c : Cursor) : Bool := c.lap < c.laps
 
 def Cursor.advance (c : Cursor) :=
-  let step_ := Tiling.advance c.band c.lap c.laps
-  {c with lap := step_.1, word := c.word+c.loop.stride, band := step_.2}
+  {c with lap := c.lap+1, word := c.word+c.loop.stride}
 
 def Cursor.assign (c : Cursor) (vars : Vars) (f : Frame) :=
-  if c.band.isSome && f.label == c.loop.head then putWord vars f.slots c.loop.index (if c.active then c.lap else c.laps)
+  if c.automaticIndex && f.label == c.loop.head then putWord vars f.slots c.loop.index (if c.active then c.lap else c.laps)
   else some f.slots
 
 def Cursor.statement (c : Cursor) (loc : String) (b : Statement) : Statement :=

@@ -53,22 +53,6 @@ private def probe (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q
   if readable : Usable a p.graph q table.states pc r.root then return ⟨found.down,table.flow ▸ readable⟩
   else throw s!"a view store operand is unavailable at {pc}"
 
-private def inspect (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (a : Assignment)
-    (first : Index) (rest : List Index) (r : Receiver) :
-    (sites : List (Nat × Nat)) → Result (PLift (∀ pc, (a.rhs.ready,pc) ∈ sites → Applies r p q a first rest pc))
-  | [] => .ok ⟨by simp⟩
-  | (i,pc)::sites => do
-    let tail_ ← inspect p q table a first rest r sites
-    if h : a.rhs.ready = i then
-      let at_ ← probe p q table a first rest r pc
-      return ⟨by
-        intro k mem
-        rcases List.mem_cons.mp mem with same|seen
-        · cases (Prod.mk.inj same).2
-          exact at_.down
-        · exact tail_.down _ seen⟩
-    else return ⟨fun k mem => tail_.down k ((List.mem_cons.mp mem).resolve_left (fun eq => h (Prod.mk.inj eq).1))⟩
-
 def Certified (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignment) :=
   store.kind = "view" → ∃ first rest r, a.indices = first::rest ∧ Receiver.Origin r p q store a ∧
     ∀ pc, Reached p q a.rhs.ready pc → Applies r p q a first rest pc
@@ -81,8 +65,8 @@ def check (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assig
   | x::xs =>
     let r ← receiver p q store a
     let pos ← table.get
-    let all ← inspect p q pos a x xs r.val pos.pcs.val
-    return ⟨fun _ => ⟨x,xs,r.val,head,r.property,fun k h => all.down k ((pos.pcs.property _ _).mpr h)⟩⟩
+    let all ← pos.each a.rhs.ready _ (probe p q pos a x xs r.val)
+    return ⟨fun _ => ⟨x,xs,r.val,head,r.property,all.down⟩⟩
 
 end Views
 
@@ -102,7 +86,8 @@ private def verify (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (R
     let rest ← verify p q table xs
     return ⟨List.forall_mem_cons.mpr ⟨valid.down,rest.down⟩⟩
 
-def all (p : Frame.Order.Program) (q : CheckedProc) (xs : List Store) :=
-  verify p q (Thunk.mk fun _ => sites p q) xs
+def all (p : Frame.Order.Program) (q : CheckedProc) (xs : List Store)
+    (table : Thunk (Result (Sites p q)) := Thunk.mk fun _ => sites p q) :=
+  verify p q table xs
 
 end Vive.Compiler.Correspondence.Framed.Indexed

@@ -42,13 +42,22 @@ structure Scope where
   alignments : List Nat
 
 def alignment : Instr → Option Nat
-  | .step (.object (.view _ _ _ _ l)) .. => some l.alignment
+  | .step (.object (.view _ _ _ _ l)) .. => if l.byElement then none else some l.layout.alignment
   | _ => none
 
 def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
   ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,q.code.toList.filterMap alignment⟩
 
-def Scope.kind (s : Scope) (i : Nat) := s.kinds[i]?.getD .other
+def Scope.kind (s : Scope) (i : Nat) :=
+  if i < s.vars.length then s.kinds[i]?.getD .other else .other
+
+theorem Scope.visible {s : Scope} (h : s.kind i ≠ .other) : i < s.vars.length := by
+  by_cases ok : i < s.vars.length
+  · exact ok
+  · exact (h (if_neg ok)).elim
+
+theorem Scope.named {s : Scope} (h : s.kind i = k) (proper : k ≠ .other := by intro h; cases h) : i < s.vars.length :=
+  visible (fun eq => proper (h.symm.trans eq))
 
 def Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).flat
 instance : Decidable (Scope.passable s arity) := by unfold Scope.passable; infer_instance
@@ -97,8 +106,8 @@ def Scope.data (s : Scope) (i : Nat) : ObjectShape → Prop
 instance : Decidable (Scope.data s i t) := by unfold Scope.data; split <;> infer_instance
 
 def Scope.object (s : Scope) : ObjectC.Op → Prop
-  | .view d a o c l => s.kind a = .view 1 ∧ s.kind d = .view l.size ∧
-      s.word o ∧ s.word c ∧ l.alignment ∈ s.alignments
+  | .view d a o c l => s.kind a = .view l.parentStride ∧ s.kind d = .view l.layout.size ∧
+      s.word o ∧ s.word c ∧ (l.byElement = false → l.layout.alignment ∈ s.alignments)
   | .project d a idx pr => s.kind a = .view pr.parent.layout.size ∧ s.kind d = .view pr.layout.size ∧ s.word idx
   | .read d a i t => s.kind a = .view t.layout.size ∧ s.data d t ∧ s.word i
   | .write d i a t => s.kind d = .view t.layout.size ∧ s.data a t ∧ s.word i

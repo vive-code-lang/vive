@@ -66,12 +66,15 @@ mutual
       let val ← ctx.val (evaluate ctx src)
       if ty == .void then return .rvalue (.object "void" #[])
       return .rvalue (← liftM (val.convert ctx.types ty true))
+    | .offset t path => do return .rvalue (.nat (← liftM (ctx.types.offset t path)))
     | .size ty => do return .rvalue (.nat (← liftM (ctx.types.size ty)))
     | .bump x inc post => do
       let l ← Code.place (evaluate ctx x)
       return .rvalue (← bump ctx l inc post)
     | .invoke name args => do return .rvalue (← ctx.call name args (← arguments ctx args))
-    | .initializer ty data => do
+    | .initializer ty names data => do
+      let fields ← liftM (ctx.types.fields (.named ty))
+      guard (names.length == fields.length && (names.zip fields).all (fun (id,f) => id.all (· == f.name)))
       let xs ← arguments ctx data
       return .rvalue (← liftM (Value.record ctx.types ty xs))
 
@@ -90,15 +93,22 @@ def Action.run (ctx : Context α) : Action → Code α (Option String)
     let (l,r) ← unsequenced (Code.place (evaluate ctx dst)) (ctx.val (evaluate ctx src))
     ctx.write l r true
     return none
+  | .modify op dst src => do
+    let old := do
+      let l ← Code.place (evaluate ctx dst)
+      return (l,← ctx.read l)
+    let ((l,x),y) ← unsequenced old (ctx.val (evaluate ctx src))
+    ctx.write l (← liftM (binary ctx.types op x y)) true
+    return none
   | .branch expr label => do
     let cond ← ctx.val (evaluate ctx expr)
     return if ← liftM cond.truth then some label else none
 
-def steps (ctx : Context α) (fallback : String) (w : α) : List Action → Option (String × α)
+def steps (ctx : Context α) (fallback : Destination) (w : α) : List Action → Option (Destination × α)
   | [] => some (fallback,w)
   | x::rest => do
     let (label,w) ← (x.run ctx).runOne w
-    if let some y := label then return (y,w)
+    if let some y := label then return (.label y,w)
     steps ctx fallback w rest
 
 def Block.run (ctx : Context α) (b : Block) (s : α) := steps ctx b.next s b.actions

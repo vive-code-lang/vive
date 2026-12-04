@@ -26,7 +26,7 @@ def Form.body (mode : Form) (shape : ObjectShape) (name : String) : List Instr :
   match mode with
   | .borrowed => [.step (.call name [] [0] []) 1 2, .ret true, .ret false]
   | .opened =>
-    [.step (.object (.view 3 0 (.lit 0) (.reg 1) shape.layout)) 1 5,
+    [.step (.object (.view 3 0 (.lit 0) (.reg 1) ⟨shape.layout,false⟩)) 1 5,
      .step (.call name [] [3] []) 2 6,
      .step (.len 2 3) 3 3,
      .jump 8,
@@ -157,7 +157,7 @@ private def bank (data : ByteView) (n : Nat) := (Bank.empty.set 0 (some (.byteVi
 private def opened (data : ByteView) (n : Nat) := (bank data n).set 3 (some (.byteView (view data n)))
 
 private theorem enter (size : n < UInt64.size) :
-    runOp pol (packed 4 (bank data n)) m (.object (.view 3 0 (.lit 0) (.reg 1) sh.layout)) =
+    runOp pol (packed 4 (bank data n)) m (.object (.view 3 0 (.lit 0) (.reg 1) ⟨sh.layout,false⟩)) =
       if permits sh data n then .ok ⟨true,packed 4 (opened data n),m⟩ else .ok ⟨false,packed 4 (bank data n),m⟩ := by
   simp only [runOp,objectOp,show readByteView (packed 4 (bank data n)) 0 = .ok data from rfl,
     show readArg (packed 4 (bank data n)) (.lit 0) = .ok 0 from rfl,

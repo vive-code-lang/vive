@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Collection.Octet
 import Vive.Core.Reference.Library.Collection.Project
 import Vive.Core.Reference.Library.Collection.Arithmetic
 import Vive.Core.Reference.Library.Collection.Release
@@ -37,7 +38,7 @@ def reader (p : Checked) (b : Branch c) : Adapter.Reader (world b) p where
   compare := compare b
   calculate := calculate b
   primitive op f m := measure? b op f m <|> access? b op f m <|> release? b op f m <|>
-    Arithmetic.effect? b op f m <|> Load.effect? b op f m <|> Project.effect? b op f m <|>
+    Octet.effect? b op f m <|> Arithmetic.effect? b op f m <|> Load.effect? b op f m <|> Project.effect? b op f m <|>
     acquire? b op f m <|> Mutation.effect? b op f m <|> Adapter.structured? (symbols b) op f m
 
 def Contract.paths (c : Contract) (p : Checked) : Adapter.Cases c.spec (Branch c) Scalar Term p where

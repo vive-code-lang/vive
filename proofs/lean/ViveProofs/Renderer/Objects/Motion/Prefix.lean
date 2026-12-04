@@ -17,7 +17,7 @@ private theorem split (tick : W → Frame → List (Vive.C.Objects.Group.Saved W
   | succ n ih =>
     cases x with
     | go w f ks => exact ih (tick w f ks)
-    | undefined | returned => cases m <;> rfl
+    | undefined | fault | returned => cases m <;> rfl
 
 private theorem hotAdd (i j : Nat) : moving hot base (i+j) x = moving hot base i (moving hot base j x) := split _ _ _ _
 private theorem coldAdd (i j : Nat) : baseline cold base (i+j) y = baseline cold base i (baseline cold base j y) := split _ _ _ _

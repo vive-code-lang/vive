@@ -62,10 +62,14 @@ def gather (p : Checked) (u : C.TranslationUnit) (key : Key) (ordinary : Key →
   found.value.reverse.mapM id
 
 def seeds (members : List (Member p u)) : List Transfers.Formal :=
-  let called := members.flatMap children
-  members.flatMap fun f =>
+  let calls := members.flatMap fun f => f.pcs.filterMap f.request
+  let called := calls.map Request.key
+  let values := members.flatMap fun f =>
     if f.key ∈ called then f.worker.params.zipIdx.filterMap fun (v,j) => if v.pointer then none else some (f.key.1,j)
     else []
+  let keys := members.map Member.key
+  let copies := calls.flatMap fun r => if r.key ∈ keys then r.site.copies.map (fun (j,_) => (r.name,j)) else []
+  values ++ copies
 
 def returns (f : Member p u) (ok : Bool) :=
   f.pcs.any fun k => match f.proc.code[k]? with
@@ -91,7 +95,7 @@ def resume (ok : Bool) := if ok then b.call.yes else b.call.no
 abbrev Source := b.caller.request b.pc = some b.call
 
 abbrev wiring : Wiring.Layout :=
-  ⟨b.caller.worker.vars,b.caller.worker.address,b.call.args,b.call.site,b.callee.worker.params,b.callee.proc.decl⟩
+  ⟨b.caller.view.places,b.caller.worker.address,b.call.args,b.call.site,b.callee.worker.params,b.callee.proc.decl⟩
 
 abbrev kept (claims : List Transfers.Formal) (j : Nat) := (b.callee.key.1,j) ∈ claims
 

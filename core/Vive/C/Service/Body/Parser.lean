@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Parser.Blocks
+import Vive.C.Service.Body.Parser.Recursive
 import Vive.C.TranslationUnit
+import Vive.C.Views.Search.Parser
 import Vive.C.Service.Body.Parser.Cleanup
 import Vive.C.Service.Body.Parser.Forwarding
 import Vive.C.Service.Body.Parser.Fork
@@ -54,22 +55,26 @@ private def prologue (vars : Vars) : Parse (Option (Storage.Term × Call))
 private def dispatch (w : Proc) : Option (Storage.Term × Call) → Proc
   | none => w
   | some (test,site) =>
-    let choose := Block.mk [] (.structured ⟨[.branch test "%tail"],w.entry⟩)
+    let choose := Block.mk [] (.structured ⟨[.branch test "%tail"],.label w.entry⟩)
     let exec := Block.mk [] (.invoke site)
     {w with entry := "%dispatch",blocks := ("%dispatch",choose)::("%tail",exec)::w.blocks}
 
 private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
   let (h,.symbol "{" :: tail) ← header tokens | none
   let (vars,literals,ts) := locals tail.length tail
-  let (pre,ts) ← prologue (h.params++vars) ts
+  let first := (vars.map Variable.slot).foldl max h.params.length + 1
+  let vars := vars.map (fun v => if v.name.startsWith "place" then {v with slot := first+v.slot} else v)
+  let (pre,ts) := (prologue (h.params++vars) ts).getD (none,ts)
   let scope := {decls with locals := fun _ => (vars,ts)}
   guard (!h.reserved)
   let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
   let read := fun vs ts => forkBlock helpers vs ts <|> block vs ts
-  let w ← Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
+  let plain := Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
+  let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
+  let (w,tempCount) ← plain.map (·,0) <|> readControl h.name h.params vars ts rich
   guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
   guard (w.vars.all (fun v => Types.supports v.ty))
-  return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals}
+  return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 
 private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
   | [] => none
@@ -105,7 +110,20 @@ def catalog (declarations : List String) : Storage.Catalog :=
   declarations.foldl (fun seen raw =>
     if let some ts := lex raw then Cleanup.declarations seen ts else seen) {}
 
-def translation (u : C.TranslationUnit) := unit u.definitions (catalog u.declarations)
+def hasWalker (u : C.TranslationUnit) :=
+  u.declarations.any (fun t => (t.splitOn "static void vv_drop_walk(").length > 1)
+
+def linked (u : C.TranslationUnit) (context : Storage.Catalog) : Definitions :=
+  let workers := unit u.definitions context
+  if hasWalker u then
+    let extra := u.declarations.flatMap (fun d => (lex d).elim [] (Recursive.helpers context))
+    (workers++extra).map Recursive.link
+  else workers
+
+def catalogOfUnit (u : C.TranslationUnit) : Storage.Catalog :=
+  {catalog u.declarations with searches := Views.Search.Parser.kernels u.definitions}
+
+def translation (u : C.TranslationUnit) := linked u (catalogOfUnit u)
 
 theorem found (h : find? (unit texts context) name = some f) :
     ∃ text ∈ texts, ∃ fs, family text context = some fs ∧ f ∈ fs ∧ f.symbol = name := by

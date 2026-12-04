@@ -21,7 +21,7 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
   let body := proved (methods ++ common.map public_) (extra ++
     ["The public C definition, pointer element types, nested worker declarations and labeled bodies are parsed from the complete export",
      "Preflight accepts exactly representable counts and addresses, alignment for nonempty typed inputs and disjoint ranges involving a writer. Rejection returns false before the worker with the original bytes",
-     "An admitted public call has precisely the original selected source's terminating statuses and byte effects. If the worker refuses, its earlier view edits remain visible",
+     "An admitted public call publishes the original selected source's return flag. Source faults propagate through negative worker statuses and become public refusal. Earlier view edits remain visible on every exit",
      "Success publishes each live scalar result to its own pointer in little-endian order. Publication preserves the source's final input bytes, including other spans of the same allocation",
      "Every finite invocation in the model has defined behavior"])
     ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",

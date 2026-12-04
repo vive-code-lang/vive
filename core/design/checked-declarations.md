@@ -154,6 +154,7 @@ the procedure, source location, PC and instruction.
 | --- | --- |
 | `proved` | The listed theorem applies under the input assumptions. |
 | `conditional` | Additional obligations apply, such as a provider returning a declared payload. |
+| `refuted` | A checked witness contradicts the named claim in its stated model. A call-policy witness lists the feasible call PCs and callbacks leading to the violating worker. |
 | `unsupported` | The reader reached a boundary it could not justify. |
 | `checked` | The projected progress check found no blocking waits and supplies an empty theorem list. |
 | `no bodies` | A declaration typing query had no procedure body to check. |
@@ -448,6 +449,43 @@ checks the requested length before creating the descriptor. The
 requests `2^64 − 1` words and takes the refusal exit on 32-bit and
 64-bit targets. Literal indices in the following stores and loads
 are valid C expressions even when the target cannot allocate the array.
+
+`nativeCompaction` counts the ordinary cursor instructions across the
+selected workers. Try `./dev coverage core/spec/examples/compaction-finish.vive main`.
+The first read removes 41 and leaves a gap ahead of 42. Immediate close
+refuses because the gap separates the kept prefix from unread elements.
+Finishing moves 42 into the gap and transfers the same allocation.
+[Example](../spec/examples/compaction-finish.vive) · [Library loop](../std/compaction.vive)
+
+The reader parses each instruction in every argument layout, including
+its element type, slot expressions, guard and jumps. At a reachable
+instruction with matching incoming operands, the C transfer agrees with
+the Reference step on refusal, the transferred value, the live regions
+and the backing identity. The model allows arbitrary contents in the
+gap and spare capacity. An omitted guard follows from a prior length
+test, an available hole or exhaustion of the unread region. When the
+allocation fits the target's `size_t`, the updates avoid wraparound and
+the accessed element fits inside the allocation. The caller supplies
+valid typed storage, disjoint homes for the move and a matching element
+representation. The C toolchain supplies the indicated assignment or
+byte copy. The proof applies before the enclosing worker combines
+instructions and simplifies control flow.
+[Reader](../Vive/C/Compaction/Parser.lean) · [Storage model](../Vive/C/Compaction/Storage.lean) · [Instruction proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Statements.lean)
+
+`renderedCompaction` identifies the complete finish helpers in the
+emitted translation unit. Each entry names the source procedure, concrete
+worker, C symbol and element type. The reader checks the function's
+parameters, local declaration and all five labeled blocks. On a matching
+cursor, the original Core worker and C agree at every instruction
+budget. If the gap or the unread suffix is empty, both return after two
+steps. Otherwise, for `n` unread elements, both return after exactly
+`2*n+4` steps. The result contains the kept prefix followed by the
+original unread suffix. At each destination index `i`, the final cell
+comes from original index `i + gap`. This holds for overlapping ranges
+and for elements that themselves own storage. Cells outside the moved
+interval retain their old representations. Run the same finish example
+above to see the helper and its caller in one report.
+[Reader](../Vive/Compiler/Rendered/Compaction/Product.lean) · [Reference worker](../Vive/Core/Reference/Library/Compaction/Finish.lean) · [C interpreter](../Vive/C/Compaction/Worker.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Finish/Correspondence.lean)
 
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload

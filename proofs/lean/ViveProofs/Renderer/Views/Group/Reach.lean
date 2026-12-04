@@ -6,7 +6,7 @@ import ViveProofs.Renderer.Views.Loans
     Calls resolve to ordinary workers with concrete signatures. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
-variable {p : Checked} {unit : C.TranslationUnit} {pc : Nat}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {pc : Nat}
 
 theorem source (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = some f.proc := by
   simpa using f.found
@@ -23,35 +23,61 @@ theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
   | scalar _ h => have := scalarAtom h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 
-theorem reached (im : Image p root sym unit cfg) (here : Vive.Core.Typing.Reached p root notes q pc) :
+private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f ∈ im.all)
+    (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
+    ts = [] ∧ ((∃ child ∈ im.all, child.key.1 = name) ∨
+      ∃ q, p.findProc? name = some q ∧ q.decl.nativeLeaf.isSome ∧ q.decl.callback.isNone) := by
+  rcases im.callWith caller hit with regular | given
+  · obtain ⟨_,_,rule⟩ := regular
+    cases rule with
+    | plain h => have := atomic h; contradiction
+    | loan h => have := Loans.atomic h; contradiction
+    | access _ h => have := byteAtom h.1; contradiction
+    | field _ h => obtain ⟨_,_,rule,_⟩ := h; have := packedAtom rule; contradiction
+    | scalar _ h => have := scalarAtom h; contradiction
+    | call f mem path => exact ⟨rfl,.inl ⟨f,mem,rfl⟩⟩
+  · cases given with | call resolved native cb _ => exact ⟨rfl,.inr ⟨_,resolved,native,cb⟩⟩
+
+private theorem localTarget (im : Image p root sym unit cfg extraRule) (caller : f ∈ im.all)
+    (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n))
+    (found : p.findProc? name = some q) (local_ : q.decl.nativeLeaf.isSome = false) :
+    ∃ child ∈ im.all, child.proc = q := by
+  rcases (targets im caller hit).2 with ⟨child,mem,rfl⟩ | ⟨other,get,h,_⟩
+  · exact ⟨child,mem,Option.some.inj (child.found.symm.trans found)⟩
+  · cases Option.some.inj (get.symm.trans found)
+    rw [local_] at h
+    contradiction
+
+theorem reached (im : Image p root sym unit cfg extraRule) (here : Vive.Core.Typing.Reached p root notes q pc) :
     ∃ f ∈ im.all, f.proc = q := by
   induction here with
   | enter found => exact ⟨_,im.first,Option.some.inj (im.found.symm.trans found)⟩
   | next _ _ _ prev => exact prev
-  | call _ site found _ prev =>
+  | call _ site found h prev =>
     obtain ⟨f,member,rfl⟩ := prev
-    obtain ⟨child,mem,rfl,_⟩ := callee im member site
-    exact ⟨child,mem,Option.some.inj (child.found.symm.trans found)⟩
+    have none_ := Option.isNone_iff_eq_none.mp (Bool.and_eq_true_iff.mp h).1
+    exact localTarget im member site found (by rw [none_]; rfl)
   | callback _ site found cb _ _ prev =>
     obtain ⟨f,member,rfl⟩ := prev
-    obtain ⟨child,_,rfl,_⟩ := callee im member site
-    cases Option.some.inj (child.found.symm.trans found)
-    have h := child.callback
-    rw [cb] at h
-    contradiction
+    rcases (targets im member site).2 with ⟨child,_,rfl⟩ | ⟨other,get,_,h⟩
+    · cases Option.some.inj (child.found.symm.trans found)
+      have h := child.callback
+      rw [cb] at h
+      contradiction
+    · cases Option.some.inj (get.symm.trans found)
+      rw [cb] at h
+      contradiction
 
-theorem concrete (im : Image p root sym unit cfg) : Typed.Instantiated p root notes := by
+theorem concrete (im : Image p root sym unit cfg extraRule) : Typed.Instantiated p root notes := by
   intro q pc name ts xs ws y z reach site
   obtain ⟨f,member,rfl⟩ := reached im reach.reached
-  obtain ⟨_,_,_,types⟩ := callee im member site
-  exact types
+  exact (targets im member site).1
 
-theorem dispatch (im : Image p root sym unit cfg) : Typed.Dispatch p root notes := by
+theorem dispatch (im : Image p root sym unit cfg extraRule) : Typed.Dispatch p root notes := by
   constructor
-  intro q pc name ts xs ws y z target reach site found _
+  intro q pc name ts xs ws y z target reach site found local_
   obtain ⟨f,member,rfl⟩ := reached im reach.reached
-  obtain ⟨child,_,rfl,_⟩ := callee im member site
-  cases Option.some.inj (child.found.symm.trans found)
+  obtain ⟨child,_,rfl⟩ := localTarget im member site found local_
   exact child.body
 
 end ViveProofs.Renderer.Views.Group

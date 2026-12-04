@@ -27,7 +27,7 @@ def main (args : List String) : IO Unit := do
   let g ← Vive.Compiler.load file
   let effects := EffectPlan.build g (InputPlan.analyze g)
   for (name,kind) in [("transpose_band","tile"),("fill_columns","interchange"),
-                      ("pointwise_pair","fusion"),("read_pairs","strip-mine"),
+                      ("pointwise_pair","fusion"),("read_pairs","ordered"),
                       ("last_column_sample","interchange"),("row_pair","fusion"),
                       ("read_volume","interchange")] do
     let p ← IO.ofExcept (g.procedure name)

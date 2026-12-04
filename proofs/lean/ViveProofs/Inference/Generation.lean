@@ -66,18 +66,30 @@ structure Ready (q : Problem) : Prop where
   anchors : AnchorsWithin (Ordinary q.env) q.store
   bindings : ∀ (name : String) (l : Local), q.locals[name]? = some l → l.var < q.store.size
 
-inductive Phase where
+inductive ScopeLevel where
   | expression | block
 
-/-- Both phases preserve the declaration environment. A block can
-    extend or shadow locals and enter a loop. -/
+inductive Phase where
+  | within (level : ScopeLevel) | group
+
+abbrev Phase.expression := Phase.within .expression
+abbrev Phase.block := Phase.within .block
+
+/-- All phases preserve the declaration environment. A block can
+    extend its lexical context. Starting a procedure selects a new
+    source file, header, result and body. -/
 def background (q : Problem) (phase := Phase.expression) : Problem :=
   {q with
-    locals := if phase matches .expression then q.locals else {},
-    scope := if phase matches .expression then q.scope else {},
-    inside := if phase matches .expression then q.inside else 0,
+    path := if phase matches .within _ then q.path else "",
+    functionName := if phase matches .within _ then q.functionName else "",
+    heads := if phase matches .within _ then q.heads else {},
+    result := if phase matches .within _ then q.result else boolTy,
+    task := if phase matches .within _ then q.task else false,
+    locals := if phase matches .within .expression then q.locals else {},
+    scope := if phase matches .within .expression then q.scope else {},
+    inside := if phase matches .within .expression then q.inside else 0,
     store := {}, constraints := #[], exprs := {}, bindings := {}, origins := {},
-    synthetic := {}, stored := {}, calls := {}, templateCalls := #[]}
+    synthetic := {}, stored := {}, calls := {}}
 
 def Same (q z : Problem) (phase := Phase.expression) := background z phase = background q phase
 
@@ -85,20 +97,25 @@ private theorem Same.project (h : Same q z phase) (f : Problem → α) :
     f (background z phase) = f (background q phase) := congrArg f h
 
 theorem Same.env (h : Same q z phase) : z.env = q.env := h.project Problem.env
-theorem Same.path (h : Same q z phase) : z.path = q.path := h.project Problem.path
+theorem Same.path (h : Same q z (.within level)) : z.path = q.path := h.project Problem.path
 theorem Same.signatures (h : Same q z phase) : z.signatures = q.signatures := h.project Problem.signatures
 theorem Same.templates (h : Same q z phase) : z.templates = q.templates := h.project Problem.templates
+theorem Same.requests (h : Same q z phase) : z.templateCalls = q.templateCalls := h.project Problem.templateCalls
 theorem Same.defaults (h : Same q z phase) : z.defaults = q.defaults := h.project Problem.defaults
 theorem Same.needs (h : Same q z phase) : z.needs = q.needs := h.project Problem.needs
 theorem Same.binder (h : Same q z phase) : z.binder? = q.binder? := h.project Problem.binder?
 theorem Same.pending (h : Same q z phase) : z.pending = q.pending := h.project Problem.pending
-theorem Same.result (h : Same q z phase) : z.result = q.result := h.project Problem.result
+theorem Same.result (h : Same q z (.within level)) : z.result = q.result := h.project Problem.result
 theorem Same.scope (h : Same q z) : z.scope = q.scope := h.project Problem.scope
 theorem Same.locals (h : Same q z) : z.locals = q.locals := h.project Problem.locals
 theorem Same.inside (h : Same q z) : z.inside = q.inside := h.project Problem.inside
 
 theorem Same.block (h : Same q z) : Same q z .block := by
   have eq := h.project (fun p => background p .block)
+  exact eq
+
+theorem Same.group (h : Same q z phase) : Same q z .group := by
+  have eq := h.project (fun p => background p .group)
   exact eq
 
 theorem Ready.after (ready : Ready q) (same : Same q z) (size : q.store.size ≤ z.store.size)
@@ -116,6 +133,9 @@ structure Change (q z : Problem) (cs : Checks) (phase := Phase.expression) : Pro
 
 theorem Change.block (h : Change q z cs) : Change q z cs .block :=
   ⟨h.ready,h.same.block,h.size,h.checks,h.bounded,h.preserves⟩
+
+theorem Change.group (h : Change q z cs phase) : Change q z cs .group :=
+  ⟨h.ready,h.same.group,h.size,h.checks,h.bounded,h.preserves⟩
 
 theorem Change.then (a : Change q z xs phase) (b : Change z r ys phase) : Change q r (xs ++ ys) phase := by
   refine ⟨b.ready, Eq.trans b.same a.same, Nat.le_trans a.size b.size, ?_, ?_,
@@ -164,6 +184,14 @@ theorem Defines.block {read : Reading α β} (h : Defines read q ctx spec result
   | ok =>
     obtain ⟨cs,w⟩ := h
     exact ⟨cs,w.state.block,w.result,w.sound,w.complete⟩
+
+theorem Defines.group {read : Reading α β} (h : Defines read q ctx spec result phase) :
+    Defines read q ctx spec result .group := by
+  cases result with
+  | error => exact h
+  | ok =>
+    obtain ⟨cs,w⟩ := h
+    exact ⟨cs,w.state.group,w.result,w.sound,w.complete⟩
 
 def extended (ctx : Assignment → γ) (read : Reading α β) (x : α) (σ : Assignment) :=
   (ctx σ, read.value x σ)
@@ -223,15 +251,19 @@ theorem Defines.bind {action : Solve α} {next : α → Solve β} (scope : Captu
   Defines.bind_run scope one (fun x z xs _ => two x z xs)
 
 /-- Change the presentation of the ground relation or the values it captures. -/
-theorem Defines.congr {decoder : Reading α β} (h : Defines decoder q ctx spec result phase)
-    (eqv : ∀ σ t ds, spec (ctx σ) t ds ↔ spec' (ctx' σ) t ds) :
+theorem Defines.congr_model {decoder : Reading α β} (h : Defines decoder q ctx spec result phase)
+    (eqv : ∀ σ, Model q.store σ → ∀ t ds, spec (ctx σ) t ds ↔ spec' (ctx' σ) t ds) :
     Defines decoder q ctx' spec' result phase := by
   cases result with
-  | error => exact fun σ t ds m h' => h σ t ds m ((eqv σ t ds).mpr h')
+  | error => exact fun σ t ds m h' => h σ t ds m ((eqv σ m t ds).mpr h')
   | ok v z =>
     obtain ⟨cs, old⟩ := h
-    exact ⟨cs, old.state, old.result, fun σ m => (eqv ..).mp (old.sound σ m),
-      fun σ t ds m h' => old.complete σ t ds m ((eqv ..).mpr h')⟩
+    exact ⟨cs, old.state, old.result, fun σ m => (eqv σ (old.state.preserves σ m) _ _).mp (old.sound σ m),
+      fun σ t ds m h' => old.complete σ t ds m ((eqv σ m _ _).mpr h')⟩
+
+theorem Defines.congr {decoder : Reading α β} (h : Defines decoder q ctx spec result phase)
+    (eqv : ∀ σ t ds, spec (ctx σ) t ds ↔ spec' (ctx' σ) t ds) :
+    Defines decoder q ctx' spec' result phase := h.congr_model (fun σ _ => eqv σ)
 
 def Rule.value (pick : γ → β) : Rule γ β :=
   fun ctx v ds => v = pick ctx ∧ ds = []

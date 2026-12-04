@@ -26,11 +26,11 @@ def Status (schema : Schema) (w : Context) (space : Space) (base : Memory)
   | (.returned b cells,l) => ∃ slots mem,
     logical = .ok (.returned b slots,mem) ∧ Finished schema w space base b slots mem cells l
 
-private def resume (graph : Checked) (policy : RunPolicy) (fuel : Nat) : Next → Result (Stop × Memory)
+def resume (graph : Checked) (policy : RunPolicy) (fuel : Nat) : Next → Result (Stop × Memory)
   | .next f stack mem => exec graph policy fuel f stack mem
   | .stop out mem => .ok (out,mem)
 
-private theorem resume_eq (h : Reference.Machine.advance graph policy f stack m = .ok next) :
+theorem resume_eq (h : Reference.Machine.advance graph policy f stack m = .ok next) :
     resume graph policy (n+1) (.next f stack m) = resume graph policy n next := by
   rw [resume,exec,h]
   cases next <;> rfl

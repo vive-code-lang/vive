@@ -17,7 +17,7 @@ namespace ViveProofs.Exports.Floating.Tuple
 open Vive.Core Reference
 open Vive.Compiler.RenderedFloating.Hosted (TupleHeader IssuedTuple)
 open Renderer.Floating.Hosted (ReturnedAt visible visible_at)
-open Renderer.Floating.Group (stored variable_at count)
+open Renderer.Floating.Group (count)
 open ABI.Tuple (Complete word values declined)
 open Vive.C.Scalar (TupleResult TupleAdapter Store Destinations)
 
@@ -39,7 +39,7 @@ private theorem field (h : ReturnedAt c.image true s work) (i : Nat) (lo : c.hea
   refine ⟨x,Option.join_eq_some.mp seen,?_⟩
   have inside : i < c.image.root.worker.params.length := (count _).symm ▸ hi
   have var := getElem?_pos c.image.root.worker.params i inside
-  obtain ⟨_,cell,rep⟩ := stored here.objects _ _ (variable_at var)
+  obtain ⟨_,cell,rep⟩ := here.parameter var
   obtain ⟨type_,bits⟩ := rep _ ⟨.u64,x.toNat⟩ (Option.join_eq_some.mp present) rfl
   rw [type_,bits] at cell
   have fits : Vive.C.Scalar.CType.u64.Fits (x.toNat : Int) := (Datum.word x).fits

@@ -4,7 +4,6 @@ import Vive.C.Objects.Machine.Index
 
 namespace Vive.C.Objects.Group
 open Machine (Code Slots Frame Status Bases extents)
-open Scalar (Invocation)
 abbrev Resolver := String → Option Code
 
 structure Saved (W : Type := Code) where
@@ -12,23 +11,26 @@ structure Saved (W : Type := Code) where
   slots : Slots
   bindings : List Route
   site : Invocation
+  handles : Bool
 
 inductive Next (W : Type := Code) where
   | go (c : W) (f : Frame) (stack : List (Saved W))
   | returned (ok : Bool) (slots : Slots) (heap : Memory)
+  | fault (slots : Slots) (heap : Memory)
   | undefined
 
 def Next.visible : Next W → Status
   | .go _ f _ => .running f
   | .returned flag s m => .returned flag s m
+  | .fault s m => .fault s m
   | .undefined => .undefined
 
 def invoke (code : W → Code) (resolve : String → Option W) (self : W) (s : Slots) (m : Memory) (ks : List (Saved W))
-    (site : Invocation) : Option (Next W) := do
+    (site : Invocation) (handles := false) : Option (Next W) := do
   let next ← resolve site.symbol
   let ps ← routes (code self).worker.vars (code next).worker.params site
   let supplied ← gather s ps
-  return .go next (Machine.initial (code next) (Machine.inherit supplied) m) (⟨self,s,ps,site⟩ :: ks)
+  return .go next (Machine.initial (code next) (Machine.inherit supplied) m) (⟨self,s,ps,site,handles⟩ :: ks)
 
 abbrev enter := invoke (id : Code → Code)
 
@@ -36,9 +38,19 @@ def leave (ok : Bool) (s : Slots) (m : Memory) : List (Saved W) → Next W
   | [] => .returned ok s m
   | k :: rest => .go k.code ⟨k.site.exit ok,restore k.slots s k.bindings,m⟩ rest
 
+/-- Follow a negative status through the actual suspended callers.
+    An ordinary boolean test takes the successful edge on -1. Each
+    parsed signed handler has inert cleanup and returns -1 again. -/
+def unwind (s : Slots) (m : Memory) : List (Saved W) → Next W
+  | [] => .fault s m
+  | k :: rest =>
+    if k.handles then unwind (restore k.slots s k.bindings) m rest
+    else leave true s m (k :: rest)
+
 def update (w : W) (ks : List (Saved W)) : Status → Next W
   | .undefined => .undefined
   | .running f => .go w f ks
+  | .fault slots m => unwind slots m ks
   | .returned ok slots m => leave ok slots m ks
 
 /-- Execute one C block, including an actual worker call or return.
@@ -47,7 +59,8 @@ def update (w : W) (ks : List (Saved W)) : Status → Next W
 def perform (code : W → Code) (resolve : String → Option W) (base : Bases)
     (w : W) (f : Frame) (ks : List (Saved W)) : Option Statement → Next W
   | none => .undefined
-  | some (.call site) => (invoke code resolve w f.slots f.heap ks site).getD .undefined
+  | some .fault => unwind f.slots f.heap ks
+  | some (.call site handles) => (invoke code resolve w f.slots f.heap ks site handles).getD .undefined
   | some (.local_ b) => ((b.eval (code w).worker.vars f.slots (ks.map Saved.slots) base f.heap).map (Next.go w · ks)).getD .undefined
   | some (.atom b) => update w ks ((b.eval (code w).worker.vars f.slots f.heap base).getD .undefined)
 

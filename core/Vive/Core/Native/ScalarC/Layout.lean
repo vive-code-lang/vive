@@ -9,7 +9,7 @@ open Vive.C.Scalar
 def localIndex? (v : Variable) : Option Nat :=
   if v.name.startsWith "s" then (v.name.drop 1).toNat? else none
 
-def binding (w : Worker) (slot : Nat) : Option Variable :=
+def binding (w : Worker B) (slot : Nat) : Option Variable :=
   w.params[slot]? <|> w.locals.find? (localIndex? · == some slot)
 
 def layout (w : Worker) : Homes :=

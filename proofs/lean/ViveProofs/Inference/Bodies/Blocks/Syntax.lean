@@ -16,7 +16,7 @@ structure Config where
 
 def config (q : Problem) : Config := ⟨q.path,q.env,q.binder?,q.result⟩
 
-theorem stable (h : Same q z phase) : config z = config q := by
+theorem stable (h : Same q z (.within level)) : config z = config q := by
   have eq := congrArg config h
   exact eq
 
@@ -25,7 +25,7 @@ structure Entry (allowed : Token → Prop) (q : Problem) : Prop where
   result : Ordinary q.env q.result
   settled : q.pending.isEmpty = true
 
-theorem Entry.after (ctx : Entry allowed q) (step : Change q z cs phase) : Entry allowed z :=
+theorem Entry.after (ctx : Entry allowed q) (step : Change q z cs (.within level)) : Entry allowed z :=
   ⟨ctx.context.after step,by rw [step.same.env,step.same.result]; exact ctx.result,step.same.pending.symm ▸ ctx.settled⟩
 
 inductive Form (allowed : Token → Prop) (env : TypeEnv) : Stmt → Prop
