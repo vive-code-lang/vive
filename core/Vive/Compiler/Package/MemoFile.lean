@@ -33,9 +33,16 @@ termination_by lines.size - i
 
 def read (lines : Array String) := readFrom lines 0 {}
 
+/-- Read long keys in bulk and keep the line boundaries of `IO.FS.lines`. -/
+def splitLines (text : String) : Array String :=
+  Source.Rows.collectWith text (fun row =>
+    let s := row.slice.toString
+    some (if row.slice.stopPos.byteIdx < text.utf8ByteSize && s.back == '\r' then
+      s.dropRight 1 else s)) {} #[]
+
 def load (file : Option String) : IO Contents := do
   let some path := file | return {}
-  IO.ofExcept (read (← IO.FS.lines path))
+  IO.ofExcept (read (splitLines (← IO.FS.readFile path)))
 
 inductive Packet where
   | retained (line : String) (omitBody : Bool)

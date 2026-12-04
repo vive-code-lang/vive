@@ -28,6 +28,8 @@ run_cmd
   if (Files.inspectPlan request inputs (Files.lines (changed::rs))).isOk then
     throwError "accepted a different worker with the same package header"
 
+#guard MemoFile.splitLines "α\n\r\n界\r" == #["α","","界\r"]
+
 -- Restore the library from the two-line memo and its previous body store.
 -- A stale worker with the right name must fail the omission check.
 open ViveProofs.Packages.Codec in
@@ -37,7 +39,10 @@ run_cmd
     sources := ["lib.vive"], reuseBodies := some true}
   let cold ← admitSources r.toSourceRequest [] []
   let prior := Memo.publication cold.product {} true
-  let saved ← IO.ofExcept (Memo.certify cold.product.cache (Memo.lines prior).toArray)
+  let text := String.intercalate "\r\n" (Memo.lines prior)
+  let lines := MemoFile.splitLines text
+  let saved ← IO.ofExcept (Memo.certify cold.product.cache lines)
+  if (MemoFile.read lines.pop).isOk then throwError "accepted a frame without a key"
   let warm ← admitSources r.toSourceRequest [] saved.contents.previous.toList
   let rows := Memo.publication warm.product saved.contents true
   discard <| IO.ofExcept (Recovery.inspect r.toSourceRequest [] saved.contents warm true)

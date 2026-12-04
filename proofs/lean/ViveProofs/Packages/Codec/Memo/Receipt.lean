@@ -5,7 +5,7 @@ namespace ViveProofs.Packages.Codec.Memo
 open Lean (Json ToJson FromJson fromJson? toJson)
 open Vive.Core
 
-open Vive.Compiler.Package.MemoFile (Entry Contents read load)
+open Vive.Compiler.Package.MemoFile (Entry Contents read splitLines load)
 open Diagnostics.Editor (Returned)
 
 structure Receipt (expected : List Entry) (lines : Array String) where
@@ -54,9 +54,10 @@ theorem certify_iff (xs : List Entry) (lines : Array String) :
       have bad := mt (copies xs ran).mpr eq
       simp [ran,bad,Except.isOk,Except.toBool]
 
-theorem Receipt.reopened (p : Receipt xs lines) (get : Returned (IO.FS.lines path) u lines v) :
+theorem Receipt.reopened {text : String} (p : Receipt xs (splitLines text))
+    (get : Returned (IO.FS.readFile path) u text v) :
     Returned (load (some path.toString)) u p.contents v :=
-  Returned.then_.mpr ⟨lines,v,get,Returned.lifted.mpr ⟨p.parsed,rfl⟩⟩
+  Returned.then_.mpr ⟨text,v,get,Returned.lifted.mpr ⟨p.parsed,rfl⟩⟩
 
 theorem Receipt.history (p : Receipt xs lines) (h : Cost.Cache.History r xs) :
     Cost.Cache.History r p.contents.previous.toList := by
