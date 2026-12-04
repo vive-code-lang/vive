@@ -10,16 +10,6 @@ namespace Vive.Core.Reference.Typed.Loans
 open Typing
 variable {g : Env} {f : Frame} {i j : Nat} {op : Op}
 
-/-- The operations whose proof consumes stored field ancestry. -/
-def payloads (g : Env) (op : Op) : List Nat := match op with
-  | .pack _ ids => if partitioned g op then ids else []
-  | .unpack _ ids | .caseOf _ _ ids false => ids
-  | _ => []
-
-def Direct (g : Env) (op : Op) := ∀ i ∈ payloads g op, readType (g.ty i) = false
-
-instance : Decidable (Direct g op) := by unfold Direct; infer_instance
-
 private theorem Direct.partition (d : Direct g op) (r : readType (g.ty i))
     (acts : Issues op i ∨ Captures op i) : partitioned g op = false := by
   cases op <;> try rfl

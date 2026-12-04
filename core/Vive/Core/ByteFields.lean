@@ -1,4 +1,5 @@
 import Vive.SourceSlots
+import Vive.Source.Call
 import Vive.Core.ByteLayout
 import Vive.Core.WordLiteral
 import Vive.Core.SourceScope
@@ -84,11 +85,12 @@ def extentWord (layouts : List ByteFields) (recordReceiver : String → Bool) (t
 def extentArgs (layouts : List ByteFields) (recordReceiver : String → Bool)
     (command : String) (args : List String) : Result (List String) := do
   let resolve := extentWord layouts
+  if Vive.Source.Call.direct command then
+    let callee :: rest := args | return []
+    let (actuals, edges) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
+    return callee :: ((← actuals.mapM (resolve recordReceiver)) ++ edges)
   match command, args with
   | "set", [dst, src] => pure [dst, ← resolve recordReceiver src]
-  | "call", callee :: rest =>
-    let (actuals, edges) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
-    pure (callee :: ((← actuals.mapM (resolve recordReceiver)) ++ edges))
   | _, _ => args.mapM (resolve (fun _ => false))
 
 def fieldArgs? (layouts : List ByteFields) (command : String) (args : List String) :

@@ -109,7 +109,7 @@ theorem Installed.bindings (h : Installed p source op target args code) :
   refine ⟨gs,ps,row,groups,?_,selected ls,m,location,policy,rest,words,?_⟩
   · obtain ⟨body,enc,_⟩ := ls
     have mode := (Bool.and_eq_true_iff.mp ((Permissions.encloses _).mpr ⟨body,enc⟩)).1
-    exact fun caller => Layouts.Rules.direct (Layouts.directCall_iff.mp (by simp [Vive.Frontend.Layouts.directCall,mode]))
+    exact fun caller => Layouts.Rules.direct (Layouts.directCall_iff.mp (by simp [Vive.Source.Call.direct,mode]))
       caller ⟨gs,groups,rfl⟩
   · rw [same,applied]
 

@@ -1,0 +1,86 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Inference.Bodies.Output.Requests
+import ViveProofs.Inference.Bodies.Output.Contract
+import ViveProofs.Inference.Templates.Sources
+
+/-! Every emitted contract in the ordinary profile has exactly
+    the principal positions of its joint source typings. The
+    output retains the resolved declarations in source order. -/
+namespace ViveProofs.Inference.Bodies.Output
+open Vive.Surface Vive.Surface.Elaboration Unification
+
+open Headers (specification)
+open Setup (Known Admissible)
+open ViveProofs.Effects.Generation (Sequence)
+
+structure Contracts (work : Array Work) (fixed : Setup.Answer) (fs : Array CheckedFunction) : Prop where
+  aligned : Aligned work fs
+  labels : ∀ w ∈ work, ∀ f ∈ fs, f.decl.name.text = w.decl.name.text → f.params.toList.map Prod.fst = Group.names w
+  positions : ∀ f ∈ fs, ∀ i t, (Persistence.positions f)[i]? = some t ↔ fixed (f.decl.name.text,i) t
+
+def Principal (s : Headers.Schema) (work : Array Work) (answer : Setup.Answer) (fs : Array CheckedFunction) :=
+  Admissible s work answer ∧ Contracts work (Setup.Required s work answer) fs
+
+theorem contracts (supply : Headers.Supplies work env ts answer) (src : Setup.Profile (specification work env ts) work answer)
+    (run : Setup.Computes work env ext ts rows q) (release : Parser.Reads (emitAll ts rows) q fs z) :
+    Principal (specification work env ts) work answer fs := by
+  have valid := ((Setup.computes_iff supply src).mp ⟨_,_,run⟩).2
+  change Parser.Reads (rows.mapM (Instances.emit {rows} ts)) q fs z at release
+  have read := (emitting {rows} ts).success release
+  have ans := (Setup.same_positions read.signatures read.answers).trans (Setup.principal supply src run)
+  have order_ := aligned run release
+  have keys := names supply src run
+  have values := (recorded (Sequence.array release)).2
+  refine ⟨valid,order_,?_,?_⟩
+  · intro w mem f hit key
+    obtain ⟨sig,found,labels⟩ := keys w mem
+    have slot : z.signatures[f.decl.name.text]? = some sig := by rw [read.signatures,key,found]
+    have eq := (values _ (Array.mem_toList.mpr hit)).params.names
+    rw [Persistence.header_name slot] at eq
+    exact eq.symm.trans labels
+  · intro f hit i t
+    obtain ⟨w,mem,eq⟩ := order_.original hit
+    obtain ⟨sig,found,_⟩ := keys w mem
+    have slot : z.signatures[f.decl.name.text]? = some sig := by rw [read.signatures,location_key eq,found]
+    rw [←ans,Known,recorded_position (values _ (Array.mem_toList.mpr hit)) slot]
+
+theorem solved (supply : Headers.Supplies work env ts answer) (src : Setup.Profile (specification work env ts) work answer)
+    (prep : prepare work env ext ts = .ok checker)
+    (ok : Parser.Reads (solveGroup units work ts pub) checker.problem (fs,ns) z) :
+    Principal (specification work env ts) work answer fs := by
+  rw [group_pass] at ok
+  obtain ⟨_,u,load,ok⟩ := (Parser.reads_bind ..).mp ok
+  obtain ⟨rows,q,build,ok⟩ := (Parser.reads_bind ..).mp ok
+  have run : Setup.Computes work env ext ts rows q := ⟨checker,u,prep,load,build⟩
+  obtain ⟨_,publish_,_⟩ := (publish_iff (empty supply src run)).mp ok
+  exact contracts supply src run publish_
+
+open Vive.Core.Result (bind_ok)
+open Inference.Templates (schema schemes)
+
+theorem checked (ok : checkPrepared units env ext pub = .ok out)
+    (supply : Headers.Supplies (workList units) env (schemes units) answer)
+    (src : Setup.Profile (schema units env) (workList units) answer) :
+    Principal (schema units env) (workList units) answer out.functions := by
+  have ts := (Inference.Templates.prepared_schemes ok).1
+  unfold checkPrepared at ok
+  obtain ⟨_,got,ok⟩ := bind_ok ok
+  cases Except.ok.inj (got.symm.trans ts)
+  obtain ⟨checker,prep,ok⟩ := bind_ok ok
+  obtain ⟨⟨⟨fs,ns⟩,z⟩,run,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  exact solved supply src prep (Parser.finish_iff.mp run)
+
+def proposed (units : Array (String × ParsedModule)) (env : TypeEnv) := Setup.initialAnswer (schema units env) (workList units)
+def Profile (units : Array (String × ParsedModule)) (env : TypeEnv) :=
+  Headers.Guarded.Covered (schema units env) (Headers.declarations (workList units)) ∧
+    Setup.Profile (schema units env) (workList units) (proposed units env)
+
+theorem principal (ok : checkPrepared units env ext pub = .ok out) (profile : Profile units env) :
+    Principal (schema units env) (workList units) (proposed units env) out.functions :=
+  checked ok profile.1.supplies profile.2
+
+end ViveProofs.Inference.Bodies.Output

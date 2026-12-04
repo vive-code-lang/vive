@@ -14,7 +14,7 @@ namespace Vive.C.Service.Body.Scheduling
 deriving instance DecidableEq for Local, World, Frame, Caller, Thread, Passing, Captured, Scope, Task
 
 private def labels : Task → UInt64
-  | .active t | .blocked t _ => mixHash (hash t.frame.fn.symbol) (hash t.frame.next)
+  | .active t _ | .part t _ | .blocked t _ _ => mixHash (hash t.frame.fn.symbol) (hash t.frame.next)
   | .done code _ | .exit code => hash code
   | .queued => 0
   | .joined _ l r => mixHash (labels l) (labels r)

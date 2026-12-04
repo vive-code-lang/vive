@@ -274,21 +274,26 @@ theorem History.tick {start : Slots} (h : History g d fetch extras policy start 
   | act hit effect => exact .act h hit effect
   | localTransfer slot effect => exact .localTransfer h slot effect
 
-theorem Valid.advance (valid : Valid s q) (size : start.size = q.decl.slots.length)
+def Corresponding (s : Program) (q : CheckedProc) (i pc : Nat) :=
+  ∀ op y n, s.read i = some (.step op y n) →
+    ∃ physical yes no, q.code[pc]? = some (.step physical yes no) ∧ Homes.matchesOp (Homes.known q pc) op physical
+
+theorem Valid.advance_with_site (valid : Valid s q) (size : start.size = q.decl.slots.length)
     (actual : Actual s.graph q policy start pc slots events) (at_ : Reached s q i pc)
     (step : Physical s.graph q policy pc slots events next result log) :
-    ∃ j, Reached s q j next ∧ SourceTick s q policy i slots events j result log := by
+    ∃ j, Reached s q j next ∧ SourceTick s q policy i slots events j result log ∧
+      (i ≠ j → Corresponding s q i pc) := by
   cases step with
-  | stay => exact ⟨_,at_,.stay⟩
+  | stay => exact ⟨_,at_,.stay,fun no => (no rfl).elim⟩
   | jump entry =>
     obtain ⟨_,rel,edges⟩ := valid _ _ at_
     cases rel <;> simp only [entry,Option.some.injEq,reduceCtorEq,IR.Instruction.jump.injEq] at *
     case jump a b =>
       subst_vars
-      exact ⟨_,edges _ (List.mem_cons_self ..),.jump a⟩
+      exact ⟨_,edges _ (List.mem_cons_self ..),.jump a,fun _ _ _ _ h => by simp [a] at h⟩
     case insertedJump b =>
       subst_vars
-      exact ⟨_,edges _ (List.mem_cons_self ..),.stay⟩
+      exact ⟨_,edges _ (List.mem_cons_self ..),.stay,fun no => (no rfl).elim⟩
   | act entry effect =>
     obtain ⟨_,rel,edges⟩ := valid _ _ at_
     cases rel with
@@ -298,15 +303,26 @@ theorem Valid.advance (valid : Valid s q) (size : start.size = q.decl.slots.leng
       obtain ⟨rfl,rfl,rfl⟩ := b
       have held := Homes.knowledge size (Actual.visit actual)
       have next := edges _ (path_mem effect.enabled)
-      refine ⟨_,?_,.act a (Performs.rename same held effect)⟩
+      have matches_ : Corresponding s q i pc := by
+        intro u v w hit
+        cases Option.some.inj (hit.symm.trans a)
+        exact ⟨_,_,_,entry,same⟩
+      refine ⟨_,?_,.act a (Performs.rename same held effect),fun _ => matches_⟩
       split at next <;> rename_i choose <;> simpa only [choose,Bool.false_eq_true,↓reduceIte] using next
     | rearrange b allowed =>
       simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
       obtain ⟨rfl,rfl,rfl⟩ := b
       simp only [ite_self]
       have seen := List.mem_of_getElem? (l := q.code.toList) (by simpa using entry)
-      exact ⟨_,edges _ (List.mem_cons_self ..),.localTransfer (emitted_iff.mpr ⟨allowed.1,_,_,seen⟩) effect⟩
+      exact ⟨_,edges _ (List.mem_cons_self ..),.localTransfer (emitted_iff.mpr ⟨allowed.1,_,_,seen⟩) effect,fun no => (no rfl).elim⟩
   | localTransfer no => contradiction
+
+theorem Valid.advance (valid : Valid s q) (size : start.size = q.decl.slots.length)
+    (actual : Actual s.graph q policy start pc slots events) (at_ : Reached s q i pc)
+    (step : Physical s.graph q policy pc slots events next result log) :
+    ∃ j, Reached s q j next ∧ SourceTick s q policy i slots events j result log := by
+  obtain ⟨j,next_,tick,_⟩ := valid.advance_with_site size actual at_ step
+  exact ⟨j,next_,tick⟩
 
 /-- Every finite execution prefix has the same ordered observations in
     the typed source commands. Reads that changed homes have equal values

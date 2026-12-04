@@ -24,7 +24,7 @@ theorem dispatch_eq (ds : List String) (target : C.ByteIO.Host) :
     C.Views.Provider.dispatchWith ds target = C.Views.Provider.dispatch ds := by
   funext state
   cases state <;> simp only [C.Views.Provider.dispatch,C.Views.Provider.dispatchWith,
-    C.Views.Provider.effect,Packed.advance target,Packed.inside target]
+    C.Views.Provider.effect,Packed.advance target,Packed.inside target,C.Views.Program.scan,Packed.step target]
 
 theorem profile_eq (product svc_ h heap st fuel lib target) :
     run (σ := σ) product svc_ h heap st fuel lib target = run product svc_ h heap st fuel lib := by
