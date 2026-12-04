@@ -47,8 +47,8 @@ theorem kinds (site : Site f r) : Wiring.Kinds site.wiring := by
     rw [word_type a decl,types _ (List.mem_of_getElem? into)]
     rfl
 
-theorem physical (site : Site f r) (here : Here f pc s store) : Wiring.Physical site.wiring s store :=
-  ⟨Group.distinct f,here.inside,here.cells⟩
+theorem physical (site : Site f r) (fetch : f.request pc = some r) (here : Here f pc s store) : Wiring.Physical site.wiring s store :=
+  ⟨Group.distinct f,here.inside,here.callSpace fetch⟩
 
 abbrev transferred (site : Site f r) := Wiring.copied site.wiring
 
@@ -59,7 +59,7 @@ structure Entered (site : Site f r) (s : Slots) (store : Store) : Prop where
 theorem enter (valid : site.Valid) (fetch : f.request pc = some r) (here : Here f pc s store) :
     Entered site s store := by
   have inputs := Group.inputs_at site.leaf.selected fetch here
-  have cells := Wiring.transferred valid.1 (kinds site) inputs (physical site here)
+  have cells := Wiring.transferred valid.1 (kinds site) inputs (physical site fetch here)
   exact ⟨⟨valid.1.1,valid.1.2.2.1.trans valid.1.2.1,Wiring.available cells⟩,inputs,cells⟩
 
 end ViveProofs.Renderer.Floating.Hosted

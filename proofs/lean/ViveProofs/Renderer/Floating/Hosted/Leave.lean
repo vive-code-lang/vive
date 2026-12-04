@@ -48,10 +48,10 @@ theorem by_value (valid : site.Valid) (reply : Returned site s m out ret) :
 theorem leave (valid : site.Valid) (fetch : f.request pc = some r) (here : Here f pc s store)
     (reply : Returned site s m out ret) :
     Here f (resume r out.ok) (restored s r.args out.slots) (delivered site store ret) := by
-  have restored := Wiring.restore_supplied valid.1 (physical site here) reply.carries (Nat.le_of_eq (size valid reply))
+  have restored := Wiring.restore_supplied valid.1 (physical site fetch here) reply.carries (Nat.le_of_eq (size valid reply))
     (by_value valid reply)
   exact ⟨(valid.label out.ok).2, Group.resumed_at site.leaf.selected fetch here (by simp [valid.2.1])
-    reply.typed, restored.cells, Group.returnedBounds fetch here⟩
+    reply.typed, .pure (Flow.ordinary_call (c:=f.view) fetch) restored.cells, Group.returnedBounds fetch here⟩
 
 theorem retain (valid : site.Valid) (fetch : f.request pc = some r) (reply : Returned site s m out ret) (kept : Group.Kept retention f old s) :
     Group.Kept retention f old (restored s r.args out.slots) := by
