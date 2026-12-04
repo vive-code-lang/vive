@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Preservation.Schedule
+import Vive.Core.Preservation
 
 /-! The exact history of the preservation solver with its own reverse index. -/
 namespace ViveProofs.Cost.Preservation
 
-open Vive.Core CallFrame
+open Vive.Core CallFrame Scheduling
 
 /-- One pop of the worklist. The old plan identifies the configuration
     inspected by the preservation test. -/
@@ -16,7 +16,7 @@ structure Visit where
 
 abbrev History := List Visit
 
-/-- An execution whose terminal scan finds no invalid key. -/
+/-- An execution in which the empty queue certifies every surviving claim. -/
 inductive Run (lookup : Bodies) (work : List Formal) : Plan → Queue → History → Plan → Prop where
   | finish (ready : plan.toList.find? (fun k => !checks lookup plan k) = none) :
       Run lookup work plan ([],queued) [] plan
@@ -25,11 +25,11 @@ inductive Run (lookup : Bodies) (work : List Formal) : Plan → Queue → Histor
   | drop (invalid : Bad lookup plan k) (rest : Run lookup work (plan.erase k) (nextQueue lookup work k todo queued) history final) :
       Run lookup work plan (k::todo,queued) (⟨plan,k,todo.length+1,true⟩::history) final
 
-theorem Run.result (h : Run lookup work plan q history out) : solve lookup (parents lookup work) plan q.1 q.2 = out := by
+theorem Run.result (h : Run lookup work plan q history out) : drain lookup (parents lookup work) plan q.1 q.2 = out := by
   induction h with
-  | finish ready => rw [solve,ready]
-  | keep valid rest ih => unfold Bad at valid; rw [solve,dif_neg valid]; exact ih
-  | drop invalid rest ih => unfold Bad at invalid; rw [solve,dif_pos invalid]; exact ih
+  | finish _ => rw [drain]
+  | keep valid rest ih => unfold Bad at valid; rw [drain,dif_neg valid]; exact ih
+  | drop invalid rest ih => unfold Bad at invalid; rw [drain,dif_pos invalid]; exact ih
 
 theorem Run.unique (h : Run lookup work plan q xs out) (t : Run lookup work plan q ys other) : xs = ys := by
   induction h generalizing ys other with
@@ -39,21 +39,16 @@ theorem Run.unique (h : Run lookup work plan q xs out) (t : Run lookup work plan
     rename_i _ next_
     rw [ih next_]
 
-theorem solve_trace (fixed : Scheduled lookup work plan (todo,queued)) :
-    ∃ trace, Run lookup work plan (todo,queued) trace (solve lookup (parents lookup work) plan todo queued) := by
-  fun_induction solve lookup (parents lookup work) plan todo queued
-  · rename_i ready
-    rw [solve,ready]
-    exact ⟨[],.finish ready⟩
-  · rename_i bad _
-    rw [fixed.finish] at bad
-    contradiction
+theorem drain_trace (fixed : Scheduled lookup work plan (todo,queued)) :
+    ∃ trace, Run lookup work plan (todo,queued) trace (drain lookup (parents lookup work) plan todo queued) := by
+  fun_induction drain lookup (parents lookup work) plan todo queued
+  · rw [drain]; exact ⟨[],.finish fixed.finish⟩
   · rename_i bad next ih
-    rw [solve,dif_pos bad]
+    rw [drain,dif_pos bad]
     obtain ⟨path,h⟩ := ih fixed.drop
     exact ⟨_,.drop bad h⟩
   · rename_i ok ih
-    rw [solve,dif_neg ok]
+    rw [drain,dif_neg ok]
     obtain ⟨path,h⟩ := ih (fixed.keep ok)
     exact ⟨_,.keep ok h⟩
 
@@ -62,7 +57,7 @@ abbrev claims (work : List Formal) := work.flatMap exits
 abbrev ResultOf (lookup : Bodies) (work : List Formal) (trace : History) (plan : Plan) :=
   Run lookup work (.ofList (claims work)) (claims work,.ofList (claims work)) trace plan
 
-/-- Discovery starts a queue whose terminal scan accepts every remaining claim. -/
+/-- Discovery starts a queue whose completion validates every remaining claim. -/
 theorem traced (run : discovery lookup needs = .ok work) : ∃ trace, ResultOf lookup work trace (inferFrom lookup needs) := by
   by_cases empty : needs.isEmpty
   · have no : needs = [] := List.isEmpty_iff.mp empty
@@ -78,6 +73,6 @@ theorem traced (run : discovery lookup needs = .ok work) : ∃ trace, ResultOf l
     subst work
     exact ⟨[],.finish (by simp)⟩
   have once := (Vive.Analysis.Reachable.reachableFromRoots_exact run).1
-  simpa only [inferFrom,if_neg empty,run,Except.toOption,Option.getD_some] using solve_trace (lookup:=lookup) (initial once)
+  simpa only [inferFrom,if_neg empty,run,Except.toOption,Option.getD_some] using drain_trace (lookup:=lookup) (initial once)
 
 end ViveProofs.Cost.Preservation

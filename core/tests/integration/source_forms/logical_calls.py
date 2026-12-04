@@ -34,6 +34,34 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_input_groups(work):
+    source = """places: word
+static for rank in [0, 1]
+  places lane{rank}:mutbytes
+  signature Bank{rank}(edit lane{rank}, val index{rank},)
+private fn exchange(..Bank0, ..Bank1) -> first last ! first
+  first = 7
+  index0 += 1
+  lane0[index0] = 42
+  last = lane1[index1]
+fn caller(..Bank0, ..Bank1) -> a b c
+  if try invoke exchange(lane0,index0,lane1,index1,a,b)
+    return a, b, index0
+  return a, 99, index0
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD] * 2)
+    left, right = (c.c_uint8 * 2)(), (c.c_uint8 * 1)(9)
+    assert observe(fn, left, 2, 0, right, 1, 0) == (7, 9, 0)
+    left[1] = 0
+    assert observe(fn, left, 2, 0, right, 1, 1) == (7, 99, 0)
+    assert left[1] == 42
+    for signature in ("signature Frame(x, ?hidden)", "signature Frame(x) -> y"):
+        path = work / "bad.vive"
+        path.write_text(f"places: word\n{signature}\nfn f(..Frame) -> y = x\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+        assert result.returncode == 1 and "inputs only" in result.stderr
+
+
 def check_private_calls(work):
     (work / "provider.vive").write_text("""places: word
 private fn pair(x) -> a b = x, x
@@ -126,6 +154,33 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     assert list(data) == [5, 1, 2, 2, 4], list(data)
 
 
+def check_traversal(work):
+    fn = export(work, """places: word
+fn caller(edit data:mutbytes, rows:view<bool>) -> sum last before
+  v = 99
+  total = 0
+  for i, v in data.u24be
+    if i == 0 && data.len >= 6
+      data.u24be[3] = 4
+    total += v
+  n = 0
+  for i, flag in rows
+    if flag
+      data[i] = 7
+      n += 1
+  return total, n, v
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t])
+    data = (c.c_uint8 * 7)(0, 0, 3, 0, 0, 2, 88)
+    flags = (c.c_uint8 * 2)(0, 1)
+    assert observe(fn, data, 2, flags, 0) == (0, 0, 99)
+    assert observe(fn, data, 7, flags, 2) == (7, 1, 99)
+    assert list(data) == [0, 7, 3, 0, 0, 4, 88]
+    flags[:] = (1, 2)
+    result = [WORD(99) for _ in range(3)]
+    assert not fn(data, 7, flags, 2, *(c.byref(x) for x in result))
+    assert data[0] == 7
+
+
 def check_return_order(work):
     fn = export(work, """places: word
 fn bump edit pos -> result
@@ -172,12 +227,15 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         check_scalar_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
+        check_traversal(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
         check_return_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_window_expressions(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_extraction(Path(directory))
         check_private_calls(Path(directory))
+        check_input_groups(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 fn caller(x, pattern) -> selected visits dynamic

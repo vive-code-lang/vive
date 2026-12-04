@@ -30,6 +30,7 @@ import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.StorageOp
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
+import ViveProofs.CoreSyntax.Call.GroupTransfer
 import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
@@ -277,6 +278,47 @@ relates these meanings to the top-level `slots.` resolver.
 frontend graph has a lexical name. `Sparse.frontend_iff` uses
 that result to obtain the live grammar under the slot-name premise.
 
+`StorageOp.WordOp.primitive_iff`, `Compact.checked_iff` and
+`Bytes.checked_iff` characterize the inline word, compaction,
+owner, span and byte commands. The window relation specifies
+the parent and child descriptors, permissions, interval and
+optional indexed series. The lexical proofs recover a `Form`
+under `Names`.
+
+`StorageOp.Fields.route_iff` identifies the complete visibility-checked
+member path and its emitted ordinals. `StorageOp.Object.select_iff`
+relates the compiler’s projected window to matching paths in the
+nominal type and physical object layout. `Object.frontend_iff` derives
+the extent bound from accepted record declarations. `Object.admitted_law`
+gives the storage law for every object made in that environment.
+
+`StorageOp.Arrays.checked_iff` specifies the direct array, slice and
+typed view commands. It includes descriptor mutability, source
+element types, the exact `view.project` route, and the local byte
+descriptor used by `slice.get`. `Arrays.lexical` obtains all projection
+labels from the declared fields of source products.
+
+`StorageOp.ReferenceOp.checked_iff` covers the direct cell and
+reference operations. `ReferenceOp.read_iff` distinguishes copying
+a declared place from measuring a built-in descriptor. `apart`
+proves these readings disjoint for the same receiver and path.
+
+`StorageOp.Data.checked_iff` specifies every direct data command.
+`Data.fields_iff` and `Data.variant_iff` identify the declaration,
+concrete types, case ordinal, visibility, loan mode and assignment
+of distinct slots. `Data.host_iff` gives the declared field and both
+typed slots for a host accessor. `nominalNames` supplies all required
+product, variant and host names from frontend declaration admission.
+
+`StorageOp.Resolver.resolve_iff` is the complete characterization of
+`Vive.Core.Check.resolveOp` on every word list. `Resolver.Meaning`
+contains typed values, generated loans and joins, imported protocol
+operations, and bank commands. It specifies the exact instruction
+from the record table and operand scope. `Resolver.refused_iff` gives
+the complementary failure result. `Resolver.Value.lexical` derives
+the physical value grammar from every checked value under valid slot
+and declaration names.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -345,6 +387,11 @@ preserves the exact operand index of a record field, `direct_clash` rejects
 its collision with a layout name, and `call_line` recovers these operations
 in the presence of source labels.
 
+`Call.Supplied.members_iff` specifies each expanded frame member
+and the separately retained source introducer and suffix.
+`installed` and `inference` recover the structured cut and its
+use in physical type inference. `ordinary_iff` gives the exact
+invocation emitted for a frame cut without scalar writebacks.
 `Call.Forwarding.policy_iff` relates a restricted call to its source
 bindings, including each `input => result` at one position. `positions`
 shows that the cut selects the same bindings after introducing the
@@ -356,7 +403,8 @@ and the actual emitted instruction. `Linked.fromFiles_policy` yields the
 assigned PC in the worker supplied to configuration. Its `PolicySite`
 records the same source address and each operand after frame expansion,
 byte-layout resolution, and scalar staging. `PolicySite.read` and
-`policy_eq` tie the selected limit to the metadata at that PC.
+`policy_eq` tie the selected limit to the metadata at that PC. `bound`
+proves that the invocation read there binds the expected target and slots.
 `Linked.fromFiles_physical` pairs each worker with its original declaration.
 `FileWorker.tokens` recovers the Unicode sentence at its physical row,
 `target` and `initial` preserve every direct-call argument across imports,

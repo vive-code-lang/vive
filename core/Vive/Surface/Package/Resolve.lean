@@ -179,8 +179,9 @@ def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
 def unitNames (m : Interface) (file : String) (unit : ParsedModule) : Std.HashMap String String := Id.run do
   let mut privateNames := {}
   for d in unit.declarations do
-    if d.value matches .function .. then
-      unless m.members.contains d.name.text || m.schemes.contains d.name.text || m.core.contains d.name.text do
+    if let .function f := d.value then
+      let localBody := !d.isPublic && (f.body matches .statements .. | .forwarding ..)
+      unless m.members.contains d.name.text || m.schemes.contains d.name.text || (m.core.contains d.name.text && !localBody) do
         privateNames := privateNames.insert d.name.text (unitSymbol m file d.name.text)
   return privateNames
 

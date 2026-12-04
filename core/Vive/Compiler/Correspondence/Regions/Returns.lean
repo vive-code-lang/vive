@@ -25,6 +25,21 @@ theorem Span.returned (done : exec p policy fuel f ks m = .ok (.returned ok slot
       obtain ⟨n,bound,route⟩ := ih rest
       exact ⟨n+1,by omega,.next lift_ route⟩
 
+theorem Span.call (site : f.proc.code[f.pc]? = some (.step (.call name ts args windows) y no))
+    (prep : prepareCall f.slots args windows = .ok (some (inputs,parents)))
+    (found : findProc p name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
+    (effect : Library.Returns p policy fuel (frame callee inputs) m ok out after)
+    (restore : ∀ slots, Library.Prefix out slots → restoreArgs (moveArgs f.slots args) args (restoreParents parents slots) = resumed) :
+    ∃ steps ≤ fuel+1, Span p policy steps (.next f ks m) (.next
+      { f with pc := if ok then y else no, slots := resumed } ks after) := by
+  obtain ⟨returned,done,pref⟩ := effect
+  let saved : Continuation := ⟨{f with slots:=moveArgs f.slots args},args,parents,y,no⟩
+  have first : advance p policy f ks m = .ok (.next (frame callee inputs) (saved::ks) m) := by
+    simp [advance,site,prep,found,ordinary,saved,bind,Except.bind,Pure.pure,Except.pure]
+  obtain ⟨n,bound,span⟩ := Span.returned done saved ks
+  rw [←restore _ pref]
+  exact ⟨n+1,by omega,.next first span⟩
+
 theorem Span.invoke (w : Library.Worker p proof)
     (site : f.proc.code[f.pc]? = some (.step (.call w.name ts args []) y no))
     (passed : (args.map fun i => f.slots[i]!).toArray = inputs)
@@ -32,13 +47,7 @@ theorem Span.invoke (w : Library.Worker p proof)
     (enough : args.length ≤ out.size) :
     ∃ steps ≤ fuel+1, Span p policy steps (.next f ks m) (.next
       { f with pc := if ok then y else no, slots := restoreArgs (moveArgs f.slots args) args out } ks after) := by
-  obtain ⟨returned,done,pref⟩ := effect
-  let saved : Continuation := ⟨{f with slots:=moveArgs f.slots args},args,[],y,no⟩
   have prep : prepareCall f.slots args [] = .ok (some (inputs,[])) := by rw [←passed]; rfl
-  have first : advance p policy f ks m = .ok (.next (frame w.proc inputs) (saved::ks) m) := by
-    simp [advance,site,prep,w.found,w.ordinary,saved,bind,Except.bind,Pure.pure,Except.pure]
-  obtain ⟨n,bound,span⟩ := Span.returned done saved ks
-  rw [←pref.restore enough]
-  exact ⟨n+1,by omega,.next first span⟩
+  exact Span.call site prep w.found w.ordinary effect (fun _ pref => pref.restore enough)
 
 end Vive.Compiler.Correspondence.Region.Reference

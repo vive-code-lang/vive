@@ -145,8 +145,60 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     if !d.isPrivate then shapes := shapes.add d.words
   return ({s with calls,shapes},ds)
 
-def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) :=
-  Frame.Logical.header ctx.path ctx.file r.number r.slice.toString s.signatures
+/-- The second argument of an inline array may be a qualified code.
+    Keep the source token locations when replacing that argument. -/
+def dimensionUses (ts : Array Token) : Array (Nat × Nat × String × String) := Id.run do
+  let mut arrays := []
+  let mut uses := #[]
+  for i in [:ts.size] do
+    match ts[i]!.text with
+    | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
+    | ">" => arrays := arrays.drop 1
+    | ">>" => arrays := arrays.drop 2
+    | "," =>
+      if arrays.head? != some true then continue
+      let some t := ts[i+1]? | continue
+      let some (family,member,k) := Frame.Codes.codeAt? t.text ts (i+1) | continue
+      if ts[(i+2+k : Nat)]?.any (·.text.startsWith ">") then
+        uses := uses.push (i+1,i+2+k,family,member)
+    | _ => pure ()
+  return uses
+
+structure Dimensions where
+  names : List (String × String) := []
+  groups : Array Row := #[]
+
+def dimensions (src : String) : Dimensions := Id.run do
+  let mut info : Dimensions := {}
+  let mut cursor : Cursor := {}
+  while cursor.byte < src.utf8ByteSize do
+    let r := cursor.row src
+    cursor := r.after
+    if RowHead.begins r.slice ["codes"] then info := {info with groups := info.groups.push r}
+    -- Skip rows without the delimiters in order before asking the lexer.
+    let slot := (r.slice.dropWhile (· != '<')).dropWhile (· != ',')
+    let member := ((slot.dropWhile (· != ':')).drop 1).dropWhile (· != ':')
+    unless member.contains '>' do continue
+    let .ok ts := lexFrame "" r.slice.toString r.number | continue
+    for (_,_,family,member) in dimensionUses ts do
+      info := {info with names := (family,member) :: info.names}
+  return info
+
+def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
+  let mut out := #[]
+  let mut start := 0
+  for (i,stop,family,member) in dimensionUses ts do
+    let some value := env[family ++ "::" ++ member]? | continue
+    out := (out ++ ts.extract start i).push {ts[i]! with text := value}
+    start := stop
+  return if start == 0 then ts else out ++ ts.extract start ts.size
+
+def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
+  let ts ← lexFrame ctx.path r.slice.toString r.number
+  return if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
+
+def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) := do
+  Frame.Logical.parseTokens ctx.path ctx.file (← ctx.tokens r) s.signatures
     (privateDefaults s.defaults overlays r.number) s.qualifier
 
 def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overlays × Frame.Logical.Header) := do
@@ -190,9 +242,10 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if starts ["private","table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
   if isPlaceDeclaration slice then
-    return {s with defaults := ← Frame.Logical.placeTypes ctx.path r.number slice.toString s.defaults}
+    let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
+    return {s with defaults}
   if starts ["signature"] then
-    let (n,sig) ← Frame.Logical.signature ctx.path r.number slice.toString s.defaults
+    let (n,sig) ← Frame.Logical.signatureTokens ctx.path (← ctx.tokens r) s.defaults
     if s.signatures.contains n then
       Surface.failAt ctx.path (Surface.Site.atPosition r.number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
     return {s with signatures := s.signatures.insert n sig}

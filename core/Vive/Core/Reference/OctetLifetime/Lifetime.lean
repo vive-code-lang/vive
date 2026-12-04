@@ -34,7 +34,7 @@ theorem Inventory.backed (h : Inventory (stock m) n rest) (before : valid m v) :
 
 theorem Session.temporary (h : Session p post (add (stock original) outer) f ks m)
     (member : i ∈ active f.proc f.pc) (loan : f.slots[i]! = some (.byteView v)) :
-    Backed m v ∧ (store original).read v.region = none := by
+    Backed m (physical f.proc i v) ∧ (store original).read v.region = none := by
   obtain ⟨_,state,inv⟩ := h
   obtain ⟨_,_,_,held⟩ := state.1.bindings i member
   cases Option.some.inj (held.descriptor.symm.trans loan)
@@ -51,7 +51,7 @@ theorem Session.temporary (h : Session p post (add (stock original) outer) f ks 
     cannot designate live storage after an ordinary root exit. -/
 theorem Running.noEscape (h : Running p post (stock original) task m) (found : Hosted.focus path task = some a)
     (member : i ∈ active a.frame.proc a.frame.pc) (loan : a.frame.slots[i]! = some (.byteView v))
-    (exit : Restored original n) : Backed m v ∧ (store n).read v.region = none := by
+    (exit : Restored original n) : Backed m (physical a.frame.proc i v) ∧ (store n).read v.region = none := by
   obtain ⟨_,_,state⟩ := h.focus found
   obtain ⟨current,old⟩ := state.temporary member loan
   have end_ := congrFun exit.extent v.region

@@ -168,10 +168,7 @@ def Frames.Valid (prog : Checked) (inputs : Frames) :=
 
 theorem Frames.authorized : Authorized prog (Frames.prepare (CallFrame.bodies prog) inputs proc).payload.get := by
   unfold Authorized
-  simp only [Frames.prepare,Thunk.get,CallFrame.inferFrom]
-  split
-  · simp [CallFrame.closed]
-  · exact CallFrame.solve_closed
+  exact CallFrame.inferredFrom_closed _ _
 
 theorem Frames.valid (input : ReturnBounds.InputEvidence prog inputs) :
     Frames.Valid prog (Frames.prepare (CallFrame.bodies prog) inputs proc) :=

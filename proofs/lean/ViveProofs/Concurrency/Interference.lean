@@ -13,27 +13,28 @@ namespace ViveProofs.Concurrency.Interference
 open Vive.Core Reference Interleaving
 open FrameOccupancy.Composition (Inputs)
 
-inductive Plan (p : Checked) (names : List String) where
+inductive Plan (p : Checked) (names : List String) (profile : Bool := inventory p (fun _ => bounded)) where
   | shared (ok : inventory p (fun _ => readOnly))
   | independent (allowed : inventory p allowed) (jobs : gates p false)
-  | partitioned (ok : inventory p (fun _ => bounded)) (jobs : gates p true)
+  | partitioned (ok : profile) (jobs : gates p true)
       (grants : Hosted.permissions p names) (slices : Hosted.Partitions p names)
 
-def Plan.input {p : Checked} (q : CheckedProc) (args : Slots) (_ : Memory) : Plan p names → Prop
+def Plan.input {p : Checked} (q : CheckedProc) (args : Slots) (_ : Memory) : Plan p names profile → Prop
   | .partitioned .. => Hosted.ExclusiveArgs p.records q args
   | _ => True
 
-def Plan.unrestricted (q : CheckedProc) : Plan p names → Bool
+def Plan.unrestricted (q : CheckedProc) : Plan p names profile → Bool
   | .partitioned .. => isolatedInput q
   | _ => true
 
 theorem Plan.any_memory (ok : Plan.unrestricted q plan) : Plan.input q args mem plan := by
   cases plan <;> first | trivial | exact isolatedArgs ok
 
-def plan? (scope : Hosted.Certificate src p name) : Result (Plan p scope.frame.names) := do
+def plan? (scope : Hosted.Certificate src p name) (profile : Bool := inventory p (fun _ => bounded)) :
+    Result (Plan p scope.frame.names profile) := do
   if reads : inventory p (fun _ => readOnly) then return .shared reads
   if fits : inventory p allowed ∧ gates p false then return .independent fits.1 fits.2
-  if fits : inventory p (fun _ => bounded) ∧ gates p true ∧ Hosted.permissions p scope.frame.names then
+  if fits : profile ∧ gates p true ∧ Hosted.permissions p scope.frame.names then
     let parts ← (Hosted.divide scope).mapError reprStr
     return .partitioned fits.1 fits.2.1 fits.2.2 parts
   throw "the concurrently reachable instructions lack a commutation proof"

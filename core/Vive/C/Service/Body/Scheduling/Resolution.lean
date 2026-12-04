@@ -23,14 +23,14 @@ structure Goal where
 instance : Coe (State → Bool) Goal where
   coe finish := {finish}
 
-inductive Resolves (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : Goal) :
+inductive Resolves (defs : Definitions) (cfg : RunOptions) (started : Starts) (goal : Goal) :
     Nat → State → Prop where
   | settled (safe : goal.always s) (all : Quiet defs cfg started s) (ok : goal.finish s) : Resolves defs cfg started goal n s
   | work (safe : goal.always s) (valid : Valid defs cfg started s) (ready : ∃ t, Advances defs cfg started s t)
       (next : ∀ t, Advances defs cfg started s t → Resolves defs cfg started goal n t) :
       Resolves defs cfg started goal (s.1.width+n) s
 
-variable {defs : Definitions} {cfg : RunOptions} {started : Bool} {goal : Goal}
+variable {defs : Definitions} {cfg : RunOptions} {started : Starts} {goal : Goal}
 
 theorem Quiet.never (quiet : Quiet defs cfg started s) (move : Advances defs cfg started s t) : False := by
   obtain ⟨tick,h⟩ := move
@@ -79,7 +79,7 @@ theorem after (moved : Advances defs cfg started s t) : Resolves defs cfg starte
   | settled _ q _ => exact (q.never moved).elim
   | work _ _ _ next => exact (next t moved).mono (by omega)
 
-theorem tick (i : Nat) : ∃ t, (step defs i started s).run cfg = some t ∧ Resolves defs cfg started goal n t := by
+theorem tick (i : Nat) : ∃ t, (step defs (started.select i).1 (started.select i).2 s).run cfg = some t ∧ Resolves defs cfg started goal n t := by
   obtain ⟨turn,h⟩ := ok.valid i
   refine ⟨turn.apply s,fired h,?_⟩
   cases turn with

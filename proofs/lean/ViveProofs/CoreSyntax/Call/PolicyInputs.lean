@@ -28,9 +28,9 @@ theorem applied (p : Proc) (gs : List Input) :
   unfold inputs
   cases chosen gs <;> simp [List.map_map,Function.comp_def,bare,actual]
 
-theorem policy_iff : callLimit p op args = .ok ps ↔
-    ∃ gs, Groups (before args) gs ∧ Limits ((inputs p gs).map Prod.fst) op ps := by
-  have raw : callLimit p op args = (parseInputs (before args) >>= fun call_ => parseLimit op (call_.operands.getD (formals p))) := rfl
+theorem inputs_policy_iff : Vive.Core.Syntax.limitFor p op args = .ok ps ↔
+    ∃ gs, Groups args gs ∧ Limits ((inputs p gs).map Prod.fst) op ps := by
+  have raw : Vive.Core.Syntax.limitFor p op args = (parseInputs args >>= fun call_ => parseLimit op (call_.operands.getD (formals p))) := rfl
   rw [raw,Header.bind_iff]
   constructor
   · rintro ⟨_,ok,read⟩
@@ -39,6 +39,9 @@ theorem policy_iff : callLimit p op args = .ok ps ↔
     exact ⟨gs,group,Permissions.limit_iff.mp read⟩
   · rintro ⟨gs,group,limits⟩
     exact ⟨_,binding_iff.mpr ⟨gs,group,rfl⟩,by rw [bundle,originals]; exact Permissions.limit_iff.mpr limits⟩
+
+theorem policy_iff : callLimit p op args = .ok ps ↔
+    ∃ gs, Groups (before args) gs ∧ Limits ((inputs p gs).map Prod.fst) op ps := inputs_policy_iff
 
 theorem plain_policy (no : "=>" ∉ before args) :
     callLimit p op args = parseLimit op ((parse (before args)).operands.getD (formals p)) := by

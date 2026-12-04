@@ -62,16 +62,16 @@ theorem Returned.backed [Measure] (initial : Backing p args m (stride p q)) (h :
   (Within.unscaled v p q i).backed (h.covered initial restored formal has)
 
 private theorem loan (loans : OctetLifetime.Holds q s live) (unique : live.Nodup) (taken : i ∈ live)
-    (seen : s[i]! = some (.byteView v)) : Supports (locals s live) v := by
+    (seen : s[i]! = some (.byteView v)) : Supports (locals q s live) (OctetLifetime.physical q i v) := by
   obtain ⟨view,_,_,current⟩ := loans i taken
   cases Option.some.inj (current.descriptor.symm.trans seen)
-  refine ⟨v.length,?_,by simp [current.start]⟩
+  refine ⟨(OctetLifetime.physical q i v).length,?_,by simp [OctetLifetime.physical,current.start]⟩
   rw [OctetLifetime.apart unique taken,seen]
-  simp [OctetLifetime.claim,OctetLifetime.Counts.ticket,add]; omega
+  simp [OctetLifetime.claim,OctetLifetime.physical,OctetLifetime.Counts.ticket,add]; omega
 
 theorem Permitted.supports [Measure] (roots : Permitted (scope p q args live s) names v) (safe : Label.unresolved ∉ names)
     (initial : Input p args pool (stride p q)) (leases : OctetLifetime.Holds q s live) (unique : live.Nodup) :
-    Supports (add (locals s live) pool) v := by
+    Supports (add (locals q s live) pool) v := by
   obtain ⟨src,mem,origin⟩ := roots
   cases src with
   | unresolved => exact (safe mem).elim

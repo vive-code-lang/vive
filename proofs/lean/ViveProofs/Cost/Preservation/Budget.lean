@@ -6,7 +6,7 @@ import ViveProofs.Cost.Preservation.Sources
 /-! Overall work in preservation planning, measured against call-argument occurrences and the longest body. -/
 namespace ViveProofs.Cost.Preservation
 
-open Vive.Core CallFrame
+open Vive.Core CallFrame Scheduling
 
 open Vive.Analysis.Reachable
 open Worklist (weight degree growth)
@@ -37,21 +37,19 @@ theorem Input.discovery (inputs : Input lookup needs rows) :
   exact ⟨work,found,w,measure,transfers,le,by omega,by omega⟩
 
 /-- Bounds in terms of the input inventory. The count of control
-    probes charges every pop and every surviving key in the terminal
-    scan. Each charge is the count of an actual control traversal. -/
-structure Budget (lookup : Bodies) (work : List Formal) (arity longest : Nat) (hs : History) (out : Plan) : Prop where
+    probes charges each pop with the size of its control traversal. -/
+structure Budget (lookup : Bodies) (work : List Formal) (arity longest : Nat) (hs : History) : Prop where
   formals : work.length ≤ arity
   forwards : (links lookup work).length ≤ arity
   queue : ∀ item ∈ hs, item.pending ≤ 2*arity
   parents : notifications (CallFrame.parents lookup work) hs ≤ 2*arity
   pops : hs.length ≤ 6*arity
-  tests : (Preservation.tests hs out).length ≤ 8*arity
-  probes : weight (membership lookup) (Preservation.tests hs out) ≤ 8*arity*(1 + 4*longest)
+  probes : weight (membership lookup) (tests hs) ≤ 6*arity*(1 + 4*longest)
 
-/-- The returned plan belongs to one measured, fallback-free run. -/
+/-- The history of the returned plan bounds its discovery and queue operations. -/
 def Accounted (lookup : Bodies) (needs : List Formal) (a n : Nat) (out : Plan) :=
   ∃ work, ∃ ran : CallFrame.discovery lookup needs = .ok work, Worklist.Bounded ran (2*a) (2*a) ∧
-    ∃ hs, ResultOf lookup work hs out ∧ Bound lookup work hs out ∧ Budget lookup work a n hs out
+    ∃ hs, ResultOf lookup work hs out ∧ Bound lookup work hs out ∧ Budget lookup work a n hs
 
 theorem Input.budget (h : Input lookup needs rows) :
     Accounted lookup needs (uses rows).length (longest rows) (inferFrom lookup needs) := by
@@ -60,16 +58,13 @@ theorem Input.budget (h : Input lookup needs rows) :
   have edges := h.links_le (reachableFromRoots_exact found).1
   obtain ⟨hs,run,limit⟩ := bounded found
   have pops := limit.pops
-  have inspected_ := limit.inspected
   have notify := limit.notifications
-  have steps : hs.length + (inferFrom lookup needs).size ≤ 8 * (uses rows).length := by omega
-  refine ⟨work,found,scope,hs,run,limit,nodes,edges,?_,by omega,by omega,?_,?_⟩
+  have steps : hs.length ≤ 6 * (uses rows).length := by omega
+  refine ⟨work,found,scope,hs,run,limit,nodes,edges,?_,by omega,steps,?_⟩
   · intro x mem
     have peak := limit.peak _ mem
     omega
-  · rw [tests_count]
-    exact steps
-  exact Nat.le_trans (h.overall hs _) (Nat.mul_le_mul_right _ steps)
+  exact Nat.le_trans (h.overall hs) (Nat.mul_le_mul_right _ steps)
 
 /-- The post-SSA plan for any input. Here A sums the lengths of
     actual-argument lists and N is the maximum number of instructions

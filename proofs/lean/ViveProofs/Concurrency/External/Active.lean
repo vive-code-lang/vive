@@ -12,36 +12,12 @@ open Hosted (Driver)
 
 variable {a : Activation} {w : World}
 
-private theorem declines (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
-    (prepared : prepareCall a.frame.slots xs ws = .ok (some (values,parents)))
-    (found : Machine.findProc p name = .ok child) (native : child.decl.nativeLeaf = some leaf) :
-    ∃ msg, Scheduler.active p cfg policy a w = .error msg := by
-  simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,prepared,found,native,
-    Option.isSome_some,if_true,bind,Except.bind,pure,Except.pure]
-  exact ⟨_,rfl⟩
-
-theorem uses (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
+private theorem uses (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall a.frame.slots xs ws = .ok (some (values,parents)))
     (found : Machine.findProc p name = .ok child) (native : child.decl.nativeLeaf = some leaf) :
     Uses p cfg policy tick admit (.active a) w ⟨child.decl,values,w.memory⟩ (resume a w xs parents y n) := by
   intro σ d host
-  simp only [Hosted.step,Scheduler.visit,Hosted.select,site,Bool.false_and,Bool.false_eq_true,if_false,Request.reply]
-  obtain ⟨_,stopped⟩ := declines (cfg := cfg) (policy := policy) (w := w) site prepared found native
-  unfold Hosted.advance Hosted.observe
-  split
-  · rename_i run; cases stopped.symm.trans run
-  split
-  · rename_i here
-    cases site.symm.trans here
-    split
-    · rename_i pre target
-      cases prepared.symm.trans pre
-      cases found.symm.trans target
-      split
-      · split <;> rename_i response <;> simp only [response,Except.map,applied,resume]
-      · rename_i empty; rw [empty] at native; contradiction
-    · rename_i impossible; exact (impossible _ _ _ prepared found).elim
-  · rename_i impossible; exact (impossible _ _ _ _ _ _ site).elim
+  exact Hosted.Invocation.selected site prepared found native
 
 /-- A checked request determines the driver invocation for every priority. -/
 theorem submits (call : Hosted.Request p a) :
@@ -60,13 +36,6 @@ private theorem select_eq : Hosted.select d p cfg policy admit a (w,host) =
       (Scheduler.active p cfg {policy with admitParallel := false} a w).map (fun (u,z) => (u,z,host))
     else Hosted.advance d p cfg policy a (w,host) := rfl
 
-private theorem plain (h : Scheduler.active p cfg policy a w = .ok (u,z)) :
-    Hosted.advance driver p cfg policy a (w,host) = .ok (u,z,host) := by
-  unfold Hosted.advance Hosted.observe
-  split <;> rename_i eq
-  · cases h.symm.trans eq; rfl
-  · cases h.symm.trans eq
-
 private theorem recorded (enable : ¬refused a admit) (record : Hosted.Activity listen p cfg policy a w none t v req) :
     Interaction p cfg policy i admit (.active a) w t v req := by
   cases record with
@@ -75,7 +44,7 @@ private theorem recorded (enable : ¬refused a admit) (record : Hosted.Activity 
     intro σ driver host
     change Hosted.select driver p cfg policy admit a (w,host) = _
     rw [select_eq,if_neg enable]
-    exact plain one
+    exact Hosted.Invocation.ordinary one
   | waiting site prep found native got =>
     cases got
     exact .call (.here site prep found native) (uses site prep found native)
@@ -125,7 +94,7 @@ theorem active_probe (ran : Hosted.select d p cfg policy admit a (w,host) = .ok 
   cases act with
   | ordinary move =>
     rw [select_eq,if_neg no]
-    exact ⟨_,plain move⟩
+    exact ⟨_,Hosted.Invocation.ordinary move⟩
   | waiting site prep found nat _ | returned site prep found nat _ =>
     change ∃ out, Hosted.step listen p cfg policy 0 (_,none) (.active _) admit = .ok out
     rw [uses site prep found nat listen none]

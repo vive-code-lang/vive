@@ -500,3 +500,35 @@ run_cmd
   let wrong := prod.unit.definitions.map (·.replace "x1 * x1" "x0 * x1")
   if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
     throwError "accepted the wrong operand in the numerical provider"
+
+open Vive.C.Views in
+run_cmd do
+  let some ts := Vive.C.Scalar.Lexer.tokenize "vv_arg_address(VV_LITERAL(uint32_t){ (*a0) })" | throwError "missing word literal tokens"
+  let some (arg,[]) := Call.Parser.operand ts | throwError "unrecognized temporary pointer"
+  let v : Variable := ⟨"a0",⟨.word,true⟩,true,none⟩
+  let some r := arg.route [v] v | throwError "unresolved initial word"
+  unless r.slot == 0 && !r.writes do throwError "unexpected writeback into the temporary source"
+  if (arg.route [v] {v with word32:=false}).isSome then throwError "accepted a temporary with the wrong formal width"
+
+run_cmd
+  let input ← Vive.Compiler.load "../../core/tests/integration/ambient_region/energy.vive"
+  let name := "seeded_energy"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let r := request false
+  let prod := (← IO.ofExcept (Authority.inspect r input p name)).product
+  let lower := (← IO.ofExcept (r.prepare p name)).lowering
+  let selected := Vive.Compiler.Rendered.Views.Arithmetic.emit false (some false) (.ok prod)
+  let _ ← IO.ofExcept (Vive.Compiler.Rendered.Views.Providers.read r p lower.graph name selected (Vive.Compiler.Optimization.choices lower) .ambient)
+  let region := fun (t : String) => (t.splitOn "_region_data(").length > 1
+  let active ← IO.ofExcept (Vive.Compiler.Rendered.Views.Arithmetic.emit true (some false) (.ok prod))
+  let inactive ← IO.ofExcept selected
+  unless active.unit.definitions.any region && !inactive.unit.definitions.any region do
+    throwError "incorrect region selection for the energy reduction"
+  let symbol := lower.toModule.symbol "add_energy"
+  let some e := Vive.C.Views.Region.locate active.unit symbol | throwError "missing active energy helper"
+  let d := e.kernel.data
+  unless d.expr == .binary .add (.input 0) (.binary .mul (.input 1) (.input 1)) do
+    throwError "incorrect energy expression"
+  let changed := active.unit.definitions.map (·.replace "preceding > v11 / UINT64_C(4)" "preceding > v11 / UINT64_C(3)")
+  if (Vive.C.Views.Region.locate {active.unit with definitions:=changed} symbol).isSome then
+    throwError "accepted a shape check built with a different stride"

@@ -37,6 +37,15 @@ private theorem no_literal (h : ByteFields.operands? layouts recv word args = .o
 theorem layout_info (read : ByteFields.resolveLine layouts select line = .ok revised) :
     revised.words.head? = line.words.head? ∧ Stamp (command line) (command revised) := by
   unfold ByteFields.resolveLine at read
+  split at read
+  · rename_i c eq
+    obtain ⟨args,_,read⟩ := Result.bind_ok read
+    cases read
+    refine ⟨?_,.generated rfl ?_⟩
+    · simp only [Line.words,eq,Vive.Source.Instruction.words,Vive.Source.SuppliedCall.words]
+      cases c.label <;> rfl
+    · simp [command,Line.words,Vive.Source.Instruction.words,Call.Supplied.statement,Call.Supplied.body]
+  unfold ByteFields.resolveText at read
   simp only [pure_bind] at read
   split at read
   · rename_i first rest words

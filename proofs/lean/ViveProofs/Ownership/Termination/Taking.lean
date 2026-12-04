@@ -49,7 +49,7 @@ theorem taken (apart : i ≠ j) (ran : runOp policy slots mem (.take i j) = .ok 
     simp [getElem!_def,Array.set!_eq_setIfInBounds,Ne.symm apart,size,count]
     omega
 
-theorem Turn.raw (step : Turn q pc s dst t) : ∃ policy, RawStep q policy pc s dst t := by
+theorem Turn.raw (step : Turn g q pc s dst t) : ∃ policy, RawStep q policy pc s dst t := by
   cases step with
   | jump site => exact ⟨{},.jump site⟩
   | op site ran => exact ⟨_,.op site ran⟩
@@ -60,12 +60,12 @@ theorem Turn.raw (step : Turn q pc s dst t) : ∃ policy, RawStep q policy pc s 
     | cons => exact ⟨{},.windowRefused site⟩
   | reply site _ => exact ⟨{},.call site _ _⟩
 
-theorem Turn.kept {op : Op} (step : Turn q pc s dst t) (site : q.code[pc]? = some (.step op y n))
+theorem Turn.kept {op : Op} (step : Turn g q pc s dst t) (site : q.code[pc]? = some (.step op y n))
     (held : ScalarInputs.untouched i op) : t[i]! = s[i]! := by
   obtain ⟨_,raw⟩ := step.raw
   simp only [getElem!_def,ReadWindows.untouched_step site held raw]
 
-theorem Turn.pop (step : Turn q pc s dst t) (site : q.code[pc]? = some (.step (.take i j) y n)) (apart : i ≠ j) :
+theorem Turn.pop (step : Turn g q pc s dst t) (site : q.code[pc]? = some (.step (.take i j) y n)) (apart : i ≠ j) :
     (dst = y ∧ count t[i]! < count s[i]!) ∨ (dst = n ∧ t = s) := by
   cases step with
   | jump hit | refused hit _ | reply hit _ => rw [site] at hit; cases hit

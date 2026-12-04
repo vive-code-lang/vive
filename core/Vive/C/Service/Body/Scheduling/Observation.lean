@@ -2,7 +2,8 @@
 import Vive.C.Service.Body.Scheduling.Termination
 import Vive.C.Service.Body.Scheduling.Checker
 import Vive.C.Service.Body.Scheduling.Solo
-import Vive.C.Service.Body.Scheduling.Shield
+import Vive.C.Service.Body.Scheduling.Publishing.Result
+import Vive.C.Service.Body.Scheduling.Failure
 
 /-!
 # Public observations of a checked native schedule
@@ -33,36 +34,59 @@ structure Profile where
 
 def Profile.fine : Profile := ⟨.effect,true⟩
 
-def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) : Goal :=
-  ⟨matching main expected,fun s => !p.separate || (Inventory.check s.2 s.1 && guardPeers defs s)⟩
+def Profile.secure (p : Profile) (defs : Definitions) (s : State) (started := true) :=
+  !p.separate || ((Inventory.check s.2 s.1 && guardPeers defs s started) &&
+    (p.granularity == .label || Publishing.inspect defs s started))
 
-def examine (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (fuel : Nat) (g : Granularity) : Option Nat := do
+def Profile.validCreation (p : Profile) (defs : Definitions) (s : State) (started : Bool) :=
+  p.secure defs s started && Failure.check defs s started
+
+def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) (how : Starts := true) : Goal :=
+  match how with
+  | .fixed b => ⟨matching main expected,fun s => p.secure defs s b⟩
+  | .either => ⟨fun s => Failure.halted s || matching main expected s,
+      fun s => p.validCreation defs s true && p.validCreation defs s false⟩
+
+theorem Profile.creation {p : Profile} (ok : (p.goal defs main expected .either).always s) (b : Bool) :
+    p.secure defs s b ∧ Failure.Rule defs s b := by
+  have holds : p.validCreation defs s b := by cases b <;> simp_all [goal]
+  exact ⟨(Bool.and_eq_true_iff.mp holds).1,Failure.rule (Bool.and_eq_true_iff.mp holds).2⟩
+
+theorem Profile.storage {p : Profile} (wanted : p.separate) (safe : p.secure defs s b) :
+    Inventory.Separated s.2 s.1 ∧ Shield defs s b := by
+  simp only [secure,wanted,Bool.not_true,Bool.false_or,Bool.and_eq_true] at safe
+  exact ⟨Inventory.sound safe.1.1,shield safe.1.2⟩
+
+theorem Profile.checked (ok : Profile.fine.secure defs s b) : Publishing.Checked defs s b :=
+  Publishing.checked (Bool.and_eq_true_iff.mp ok).2
+
+def examine (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (fuel : Nat) (g : Granularity) (how : Starts := true) : Option Nat := do
   let a ← defs.start main.input
-  search defs cfg true goal fuel [bootAt g a]
+  search defs cfg how goal fuel [bootAt g a]
 
-def Examined (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (budget : Nat) (g : Granularity) :=
-  ∃ a, defs.start main.input = some a ∧ Resolves defs cfg true goal budget (bootAt g a)
+def Examined (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (budget : Nat) (g : Granularity) (how : Starts := true) :=
+  ∃ a, defs.start main.input = some a ∧ Resolves defs cfg how goal budget (bootAt g a)
 
-theorem examined (ok : examine defs cfg main goal fuel g = some budget) : Examined defs cfg main goal budget g := by
+theorem examined (ok : examine defs cfg main goal fuel g how = some budget) : Examined defs cfg main goal budget g how := by
   obtain ⟨a,start,ok⟩ := Option.bind_eq_some.mp ok
   exact ⟨a,start,search_ok ok _ (by simp)⟩
 
-def cost (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (fuel : Nat) (profile : Profile := {}) :=
-  examine defs cfg main (profile.goal defs main expected) fuel profile.granularity
+def cost (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (fuel : Nat) (profile : Profile := {}) (how : Starts := true) :=
+  examine defs cfg main (profile.goal defs main expected how) fuel profile.granularity how
 
-def Resolved (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (budget : Nat) (profile : Profile := {}) :=
-  Examined defs cfg main (profile.goal defs main expected) budget profile.granularity
+def Resolved (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (budget : Nat) (profile : Profile := {}) (how : Starts := true) :=
+  Examined defs cfg main (profile.goal defs main expected how) budget profile.granularity how
 
-theorem cost_ok (ok : cost defs cfg main expected fuel profile = some budget) : Resolved defs cfg main expected budget profile :=
+theorem cost_ok (ok : cost defs cfg main expected fuel profile how = some budget) : Resolved defs cfg main expected budget profile how :=
   examined ok
 
-def execution (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (ticks : Nat → Nat) (budget : Nat) (g : Granularity := .label) :=
-  let machine := session defs ticks g
+def execution (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (ticks : Nat → Nat) (budget : Nat) (g : Granularity := .label) (how : Starts := true) :=
+  let machine := session defs ticks g how
   machine.walk cfg 0 budget (machine.start main.input)
 
 theorem from_boot (start : defs.start main.input = some a) :
-    execution defs cfg main ticks k g = walk defs cfg true ticks 0 k (bootAt g a) := by
-  change (session defs ticks g).walk cfg 0 k ((defs.start main.input).map (bootAt g)) = _
+    execution defs cfg main ticks k g how = walk defs cfg how ticks 0 k (bootAt g a) := by
+  change (session defs ticks g how).walk cfg 0 k ((defs.start main.input).map (bootAt g)) = _
   rw [start,seeded]
   rfl
 
@@ -90,13 +114,24 @@ theorem open_request (matched : matching main none s) : s.1.stopped = false := b
   · obtain ⟨_,_,bad⟩ := published matched seen
     cases bad
 
-theorem Examined.throughout (ok : Examined defs cfg main goal budget g) (ticks : Nat → Nat) (count : Nat) :
-    ∃ s, execution defs cfg main ticks count g = some s ∧ Resolves defs cfg true goal budget s := by
+theorem Examined.throughout (ok : Examined defs cfg main goal budget g how) (ticks : Nat → Nat) (count : Nat) :
+    ∃ s, execution defs cfg main ticks count g how = some s ∧ Resolves defs cfg how goal budget s := by
   obtain ⟨a,start,ready⟩ := ok
   rw [from_boot start]
   exact ready.walk
 
+theorem Examined.publication (ok : Examined defs cfg main goal budget .effect how)
+    (safe : Publishing.Protects defs goal how) (ticks : Nat → Nat) (count : Nat) :
+    ∃ es s, execution defs cfg main ticks count .effect how = some s ∧ Publishing.Recorded defs main.input cfg ticks count es s how := by
+  obtain ⟨a,start,plan⟩ := ok
+  obtain ⟨es,s,trace,log⟩ := Publishing.from_entry start plan safe ticks count
+  exact ⟨es,s,(from_boot start).trans trace.visited,a,start,trace,log⟩
+
 namespace Resolved
+
+theorem publication (ok : Resolved defs cfg main expected budget .fine) (ticks : Nat → Nat) (count : Nat) :
+    ∃ es s, execution defs cfg main ticks count .effect = some s ∧ Publishing.Recorded defs main.input cfg ticks count es s :=
+  Examined.publication ok (fun _ h _ => Profile.checked h) ticks count
 
 /-- All finite schedules stay within the interpreter and the same
     resolution invariant. -/
@@ -108,9 +143,7 @@ theorem protection (ok : Resolved defs cfg main expected budget profile) (requir
     (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 ∧ Shield defs s := by
   obtain ⟨_,hit,plan⟩ := ok.throughout ticks k
   cases Option.some.inj (hit.symm.trans seen)
-  have good : Inventory.check s.2 s.1 ∧ guardPeers defs s := by
-    simpa [Profile.goal,require_] using plan.invariant
-  exact ⟨Inventory.sound good.1,shield good.2⟩
+  exact Profile.storage require_ plan.invariant
 
 theorem separated (ok : Resolved defs cfg main expected budget profile) (require_ : profile.separate)
     (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 :=

@@ -29,11 +29,18 @@ abbrev requests := weight binds
 def variables (t : Ty) := requests (trace t t)
 def variablesMany (ts : List Ty) := requests (traces ts ts)
 
+@[simp] theorem sliceElement (t : Ty) : (Ty.slice t).sliceElement? = some t := rfl
+
+private theorem element_volume (found : Ty.sliceElement? parent = some elem) : volume elem ≤ volume parent := by
+  unfold Ty.sliceElement? at found
+  split at found <;> cases found <;> simp [volume] <;> omega
+
 theorem capacity :
     (∀ p t, mass (trace p t) ≤ volume p + volume t ∧ requests (trace p t) ≤ variables p) ∧
     (∀ ps ts, mass (traces ps ts) ≤ volumes ps + volumes ts ∧ requests (traces ps ts) ≤ variablesMany ps) := by
   apply trace.mutual_induct
   all_goals intros
+  all_goals try have bound := element_volume (by assumption)
   all_goals simp_all [trace,traces,mass,requests,variables,variablesMany,debit,binds,weight_append,volume,volumes]
   all_goals first | omega | exact Nat.le_trans (positive _) (Nat.le_add_right _ _) | (split <;> simp_all <;> omega)
 

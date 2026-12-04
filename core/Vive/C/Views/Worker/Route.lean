@@ -19,19 +19,33 @@ def Route.pointer (r : Route) := if r.writes then some r.slot else none
 private def typed (vars : Vars) (place : Place) (ty : Kind) :=
   (index? vars place).filter fun i => vars[i]?.any (·.mode.kind == ty)
 
-def Operand.route (vars : Vars) (m : Mode) : Operand → Option Route
+def Operand.route (vars : Vars) (formal : Variable) : Operand → Option Route
   | .actual arg => do
-    guard (arg.pointer == m.pointer)
-    return ⟨← typed vars arg.place m.kind,m.pointer,none⟩
-  | .copy p => do
-    guard (m == ⟨.word,true⟩)
-    return ⟨← word? vars p,false,none⟩
+    guard (arg.pointer == formal.mode.pointer)
+    return ⟨← typed vars arg.place formal.mode.kind,formal.mode.pointer,none⟩
+  | .copy ty p => do
+    guard (formal.mode == ⟨.word,true⟩ && ty == (if formal.word32 then .u32 else .u64))
+    return ⟨← number? vars p,false,none⟩
   | .borrow ptr p => do
-    guard (m == ⟨.bytes false,ptr⟩)
+    guard (formal.mode == ⟨.bytes false,ptr⟩)
     return ⟨← view? vars p,false,none⟩
   | .child ptr edit w => do
-    guard (m == ⟨.bytes edit,ptr⟩)
+    guard (formal.mode == ⟨.bytes edit,ptr⟩)
     return ⟨← view? vars w.parent edit,false,some w⟩
+
+/-- The address is that of a new object with the formal's word
+    carrier. Its initial contents come from the named source and it
+    has no writeback into that source on return. -/
+theorem temporary {v : Variable} (h : (Operand.copy ty p).route vars v = some r) :
+    v.mode = ⟨.word,true⟩ ∧ ty = (if v.word32 then .u32 else .u64) ∧
+      number? vars p = some r.slot ∧ r.writes = false ∧ r.window = none := by
+  obtain ⟨_,ok,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨i,src,eq⟩ := Option.bind_eq_some.mp h
+  cases Option.some.inj eq
+  have check {b : Bool} {x : Unit} (accept : guard b = some x) : b := by
+    cases b <;> simp [guard] at *
+  obtain ⟨mode,kind⟩ := Bool.and_eq_true_iff.mp (check ok)
+  exact ⟨eq_of_beq mode,eq_of_beq kind,src,rfl,rfl⟩
 
 abbrev matchesWidths (vars params : Vars) (rs : List Route) :=
   ∀ row ∈ rs.zipIdx, (word32 params row.2 → word32 vars row.1.slot) ∧
@@ -39,7 +53,7 @@ abbrev matchesWidths (vars params : Vars) (rs : List Route) :=
 
 def Site.routes (s : Site) (vars params : Vars) : Option (List Route) := do
   guard (s.args.length = params.length)
-  let bindings ← (s.args.zip params).mapM fun (arg,p) => arg.route vars p.mode
+  let bindings ← (s.args.zip params).mapM fun (arg,p) => arg.route vars p
   guard ((bindings.filterMap Route.pointer).Nodup ∧ matchesWidths vars params bindings)
   return bindings
 
@@ -49,9 +63,9 @@ theorem Operand.addressable {a : Operand} (h : a.route vars mode = some r) : nam
     obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
     obtain ⟨i,slot,eq⟩ := Option.bind_eq_some.mp h
     cases Option.some.inj eq
-    first | exact named_word slot | exact named_index (Option.filter_eq_some.mp slot).1
+    first | exact named_number slot | exact named_index (Option.filter_eq_some.mp slot).1
 
-private theorem assigned {pairs : List (Operand × Variable)} (h : pairs.mapM (fun (a,p) => a.route vars p.mode) = some rs)
+private theorem assigned {pairs : List (Operand × Variable)} (h : pairs.mapM (fun (a,p) => a.route vars p) = some rs)
     (mem : r ∈ rs) : namedAt vars r.slot := by
   induction pairs generalizing rs with
   | nil => cases h; contradiction

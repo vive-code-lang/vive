@@ -8,9 +8,9 @@ import ViveProofs.CoreSyntax.Header.Clauses
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc Line Result)
 open Vive.Frontend.Header (Resolve)
-open Vive.Frontend.Body (appendParallel resolveCall)
+open Vive.Frontend.Body (appendParallel resolveCall parallelCut)
 open Vive.Frontend (parallelInputs)
-open Vive.Source (splitClause)
+open Vive.Source (splitClause Instruction Invocation)
 open Vive.Core.Result (bind_ok)
 open Header (Split splitClause_iff)
 namespace Parallel
@@ -51,18 +51,25 @@ structure Plan where
 def plan (p : Proc) (ln : Line) (w : Pair) : Plan :=
   let (mid,xs) := parallelInputs p [] w.left.args ln
   let (last,ys) := parallelInputs mid w.left.args w.right.args ln
-  ⟨last,w,w.left.name :: xs,w.right.name :: ys⟩
+  ⟨last,w,xs,ys⟩
 
 namespace Plan
 
 def label (plan : Plan) (which : String) := s!"parallel {plan.proc.body.size} {which}"
 
-def routes (p : Plan) (total : Bool) :=
+def leftCall (p : Plan) (total : Bool) : Invocation :=
+  ⟨p.initial.left.name,parallelCut total p.left,.branch (p.label "left yes") (p.label "left no")⟩
+
+def rightCall (p : Plan) (total success : Bool) : Invocation :=
+  let edge := if success then .branch p.initial.both p.initial.leftOnly else .branch p.initial.rightOnly p.initial.neither
+  ⟨p.initial.right.name,parallelCut total p.right,edge⟩
+
+def steps (p : Plan) (total : Bool) : List Instruction :=
   let fallback := if total then p.label "left" else p.initial.unstarted
-  [["parallel dispatch","->",p.label "left",fallback],
-   ["call"] ++ p.left ++ ["->",p.label "left yes",p.label "left no"],
-   ["call"] ++ p.right ++ ["->",p.initial.both,p.initial.leftOnly],
-   ["call"] ++ p.right ++ ["->",p.initial.rightOnly,p.initial.neither]]
+  [.text ["parallel dispatch","->",p.label "left",fallback],
+   .invoke (p.leftCall total),.invoke (p.rightCall total true),.invoke (p.rightCall total false)]
+
+def routes (p : Plan) (total : Bool) := (p.steps total).map Instruction.words
 
 def labels (p : Plan) := [(p.label "left",p.proc.body.size+1),(p.label "left yes",p.proc.body.size+2),
   (p.label "left no",p.proc.body.size+3)]
@@ -72,14 +79,14 @@ def emitted (p : Plan) (rows : List Line) : Proc :=
 
 end Plan
 
-def Resolved (resolve : Resolve) (params : List String) (ln : Line) (ws : List String) (line : Line) :=
-  let row := {ln with content:=ws}
-  match ws with
-  | "call"::target::_ => ∃ tys, Children.Typed resolve params target tys ∧ line = {row with resolvedCall := some tys}
+def Resolved (resolve : Resolve) (params : List String) (ln : Line) (content : Instruction) (line : Line) :=
+  let row := {ln with content}
+  match content with
+  | .invoke call => ∃ tys, Children.Typed resolve params call.target tys ∧ line = {row with resolvedCall := some tys}
   | _ => line = row
 
 def Produced (resolve : Resolve) (ln : Line) (p : Plan) (out : Proc) :=
-  ∃ rows, Types.Each (Resolved resolve p.proc.params ln) (p.routes ln.totalFork) rows ∧ out = p.emitted rows
+  ∃ rows, Types.Each (Resolved resolve p.proc.params ln) (p.steps ln.totalFork) rows ∧ out = p.emitted rows
 
 end Parallel
 

@@ -42,9 +42,9 @@ theorem assign_eq (n : Token) (e : Expr) (lead : Bool) :
   rfl
 
 theorem start (r : Ready q) (n : Token) (e : Expr) (l : Local) :
-    ∃ z b, source n e l q = value n e l b z ∧ Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) := by
+    ∃ z b, source n e l q = value n e l b z ∧ z = {q with store := z.store} ∧ Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) := by
   obtain ⟨ty,z,read,delta,keep,allowed⟩ := typeOf_stable r l.var
-  refine ⟨z,ty.isNone,?_,delta,keep⟩
+  refine ⟨z,ty.isNone,?_,by cases read; rfl,delta,keep⟩
   unfold source
   simp only [Bind.bind,EStateM.bind,read]
   cases ty with
@@ -52,12 +52,12 @@ theorem start (r : Ready q) (n : Token) (e : Expr) (l : Local) :
   | some ty => obtain ⟨n,rfl⟩ := (allowed ty rfl).1; rfl
 
 theorem finish (r : Ready q) (no : NoRecords q.env) (n : Token) (e : Expr) (l : Local) (open_ : Bool) (rhs : Var) :
-    ∃ z, resolved n e l open_ rhs q = commit n e l.var z ∧ Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) := by
+    ∃ z, resolved n e l open_ rhs q = commit n e l.var z ∧ z = {q with store := z.store} ∧ Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) := by
   cases open_ with
-  | false => exact ⟨q,rfl,Change.quiet r rfl rfl rfl,fun _ m => m⟩
+  | false => exact ⟨q,rfl,rfl,Change.quiet r rfl rfl rfl,fun _ m => m⟩
   | true =>
     obtain ⟨ty,z,read,delta,keep,allowed⟩ := typeOf_stable r rhs
-    refine ⟨z,?_,delta,keep⟩
+    refine ⟨z,?_,by cases read; rfl,delta,keep⟩
     unfold resolved
     simp only [Bind.bind,EStateM.bind,read,↓reduceIte]
     cases ty with
