@@ -9,10 +9,15 @@ namespace Vive.Core.Capabilities
 open Typing
 
 private abbrev empty := ({} : IR.Grants).model
-private abbrev usual := ({} : IR.Grants).callCut
 
-private theorem split_empty : Standard.rules.split usual.model empty = some (empty,empty) := rfl
-private theorem join_empty : Standard.rules.join usual.model empty empty = some empty := rfl
+private theorem split_empty (c : IR.GrantCut) : Standard.rules.split c.model empty = some (empty,empty) := by
+  rcases c with ⟨⟨tx,rx⟩,p,t⟩
+  cases tx <;> cases rx <;> cases p <;> cases t <;> rfl
+
+private theorem join_empty (c : IR.GrantCut) : Standard.rules.join c.model empty empty = some empty := by
+  rcases c with ⟨⟨tx,rx⟩,p,t⟩
+  cases tx <;> cases rx <;> cases p <;> cases t <;> rfl
+
 private theorem fits : Standard.rules.fits empty empty := Authority.grant_equal.mpr rfl
 
 private theorem unused (no : (g : IR.Grants).used = false) : g = {} := by
@@ -29,17 +34,6 @@ private theorem exit (no : d.capabilities = {}) : exits d b = empty := by
   unfold exits
   rw [no]
   cases b <;> rfl
-
-private def NoCut (q : CheckedProc) := ∀ line ∈ q.decl.body.toList, line.grantCut.isNone
-
-private instance : Decidable (NoCut q) := by unfold NoCut; infer_instance
-
-private theorem NoCut.simple (no : NoCut q) (pc : Nat) : cut q pc usual = usual.model := by
-  unfold cut
-  cases h : q.decl.body[pc]?
-  · rfl
-  have absent := Option.isNone_iff_eq_none.mp (no _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? h)))
-  simp [absent]
 
 private def claims : Nat → Grants
   | 0 => {}
@@ -73,30 +67,30 @@ def targets (p : Checked) (q : CheckedProc) (pc : Nat) : Instr → Prop
 instance : Decidable (targets p q pc ins) := by unfold targets; split <;> infer_instance
 
 def Neutral (p : Checked) := ∀ q ∈ p.procs,
-  q.decl.capabilities.used = false ∧ NoCut q ∧ ∀ loc ∈ q.code.toList.zipIdx, targets p q loc.2 loc.1
+  q.decl.capabilities.used = false ∧ ∀ loc ∈ q.code.toList.zipIdx, targets p q loc.2 loc.1
 
 instance : Decidable (Neutral p) := by unfold Neutral; infer_instance
 
-private theorem Neutral.callee (ok : Neutral p) (exists_ : (p.findProc? n).isSome) :
+def Blank (p : Checked) := ∀ q ∈ p.procs, q.decl.capabilities.used = false
+
+private theorem Blank.callee (ok : Blank p) (exists_ : (p.findProc? n).isSome) :
     ∃ q, p.findProc? n = some q ∧ q.decl.capabilities = {} := by
   obtain ⟨q,found⟩ := Option.isSome_iff_exists.mp exists_
-  exact ⟨q,found,blank (ok _ (findDecl?_member found).1).1⟩
+  exact ⟨q,found,blank (ok _ (findDecl?_member found).1)⟩
 
-private theorem Neutral.fork (ok : Neutral p) (no : NoCut q) (edges : ForkTargets p q s) :
+private theorem Blank.fork (ok : Blank p) (edges : ForkTargets p q s) :
     Fork p q (claims q.code.size) s empty := by
   obtain ⟨left,l,first⟩ := ok.callee edges.1
   obtain ⟨right,r,second⟩ := ok.callee edges.2.1
   refine ⟨left,l,right,r,?_⟩
-  have both : left.decl.capabilities.entry.forkCut right.decl.capabilities.entry = usual := by rw [first,second]; rfl
-  simp only [both,no.simple]
-  refine ⟨_,split_empty,?_,?_,?_,fun _ => arrives _ edges.2.2.2⟩
+  refine ⟨_,split_empty _,?_,?_,?_,fun _ => arrives _ edges.2.2.2⟩
   · rw [first]; exact fits
   · rw [second]; exact fits
   intro a b
   rw [exit first,exit second]
-  exact ⟨_,join_empty,arrives _ (edges.2.2.1 a b)⟩
+  exact ⟨_,join_empty _,arrives _ (edges.2.2.1 a b)⟩
 
-private theorem Neutral.step (ok : Neutral p) (cap : q.decl.capabilities = {}) (no : NoCut q)
+private theorem Blank.step (ok : Blank p) (cap : q.decl.capabilities = {})
     (edges : targets p q pc ins) : Authorized p q pc (claims q.code.size) faults empty ins := by
   unfold Authorized
   split
@@ -107,23 +101,22 @@ private theorem Neutral.step (ok : Neutral p) (cap : q.decl.capabilities = {}) (
   · rename_i n ts args ws y z
     obtain ⟨target,found,blank_⟩ := ok.callee edges.1
     refine ⟨target,found,?_⟩
-    have choose : target.decl.capabilities.entry.callCut = usual := by rw [blank_]
-    simp only [choose,no.simple]
-    refine ⟨_,split_empty,?_,fun _ => fits,?_,fun _ => arrives _ edges.2.2⟩
+    refine ⟨_,split_empty _,?_,fun _ => fits,?_,fun _ => arrives _ edges.2.2⟩
     · rw [blank_]; exact fits
     intro b
     rw [exit blank_]
-    refine ⟨_,join_empty,?_⟩
+    refine ⟨_,join_empty _,?_⟩
     cases b
     · exact arrives _ edges.2.2
     exact arrives _ edges.2.1
   · obtain ⟨site,found,linked⟩ := edges
-    exact ⟨site,found,ok.fork no linked⟩
+    exact ⟨site,found,ok.fork linked⟩
   simp only [targets] at edges
   exact ⟨arrives _ edges.1,fun h => arrives _ (edges.2 h)⟩
 
-theorem Neutral.protocols (ok : Neutral p) (mem : q ∈ p.procs) : ∃ held, Protocols p q held faults := by
-  obtain ⟨unused_,cuts,links⟩ := ok _ mem
+theorem Blank.protocols (ok : Blank p) (mem : q ∈ p.procs)
+    (links : ∀ loc ∈ q.code.toList.zipIdx, targets p q loc.2 loc.1) : ∃ held, Protocols p q held faults := by
+  have unused_ := ok q mem
   have eq := blank unused_
   refine ⟨claims q.code.size,by simp [unused_],fun hi => ?_,?_⟩
   · rw [eq]; exact arrives _ hi
@@ -132,7 +125,10 @@ theorem Neutral.protocols (ok : Neutral p) (mem : q ∈ p.procs) : ∃ held, Pro
   rw [at_pc hi] at get
   cases List.mem_singleton.mp get
   have at_ := getElem?_pos q.code pc hi
-  refine ⟨_,at_,ok.step eq cuts ?_⟩
+  refine ⟨_,at_,ok.step eq ?_⟩
   exact links (q.code[pc],pc) (List.mem_zipIdx_iff_getElem?.mpr (by simp [hi]))
+
+theorem Neutral.protocols (ok : Neutral p) (mem : q ∈ p.procs) : ∃ held, Protocols p q held faults :=
+  Blank.protocols (fun n m=>(ok n m).1) mem (ok q mem).2
 
 end Vive.Core.Capabilities
