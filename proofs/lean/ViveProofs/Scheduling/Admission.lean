@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Left
+import ViveProofs.Scheduling.Admission.Dynamic.External.Client
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
 import ViveProofs.Scheduling.Admission.Dynamic.Enumeration.Correctness
 import ViveProofs.Scheduling.Admission.Dynamic.Deadline.Horizon
@@ -124,4 +124,12 @@ import ViveProofs.Scheduling.Admission.Memory
     pairs exact requests before the provider answers, including
     their prepared frames, memory and prior supplier state.
     `blocked_iff` and `infinite_iff` distinguish unanswerable
-    requests from infinite sequences of successful transitions. -/
+    requests from infinite sequences of successful transitions.
+
+    `Dynamic.External.client` validates a task caller and
+    supplied library from their respective documents. Every finite
+    lexical response with bounded probe fuel yields an actual
+    hosted run (`Translation.realized`). `evaluate_iff` proves the
+    source fuel and per-request attempt budget suffice for every
+    terminating execution. `word_run` discharges all supplier
+    obligations using a matching staged word ABI. -/
