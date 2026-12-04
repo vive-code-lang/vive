@@ -419,6 +419,24 @@ The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.
 
+To specialize several paths behind one public dispatcher, put the local
+request on each worker. For example, suppose `decode` chooses between
+two private procedures in `read.vive`.
+
+```toml
+[exports]
+decode = "vive_decode"
+
+[native]
+local = ["read.vive#compact", "read.vive#extended"]
+```
+
+Each package-relative path and procedure name selects a concrete worker.
+When reachable, it gets a separate unit with the same import policy as a
+local export. No C entry is added. Leave the dispatcher out of `local` to
+avoid requesting another copy of both paths in its unit. As with other
+workers, the usual small-body optimizations can still apply at call sites.
+
 ### Inline an export in a C or C++ caller
 
 Select the public C symbols in the package manifest.

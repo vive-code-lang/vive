@@ -21,7 +21,7 @@ theorem invoke : Native.invoke p (cursor f c) site = (Native.invoke p c site).ma
   · rfl
   · rename_i args
     simp only [Option.map,bind,Option.bind]
-    cases Callback.Workers.find p site.symbol
+    cases Native.resolve p site
     · rfl
     · rename_i w
       simp only [start]

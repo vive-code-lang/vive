@@ -81,7 +81,7 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   convention : BankRoots.Describes l.convention (flags l.workers) (hostOnly closed exports archive)
     l.nodes (BankRoots.sources l.workers objects) selection
   localRoots : l.localRoots = .ofList (exports.filterMap fun e =>
-    if e.host && e.localBodies then l.workers.index.concrete[e.name]? else none)
+    if e.localBodies then l.workers.index.concrete[e.name]? else none)
   localCopies : l.localCopies.get = l.boundaries.filter (fun n =>
     (l.prices.getD n none).isSome && !l.convention.banked n)
   boundaries : l.boundaries = .ofList (initial l.workers l.convention exports objects closed selection)
