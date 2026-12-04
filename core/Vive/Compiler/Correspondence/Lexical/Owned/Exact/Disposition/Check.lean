@@ -58,8 +58,10 @@ def probe (p : Program) (g : Checked) (notes : Typing.Notes) (q : CheckedProc) (
 def checkSite (p : Program) (g : Checked) (notes : Typing.Notes) (names : Typing.Faults.Set) (q : CheckedProc)
     (pc : Nat) : Instr → Bool
   | .step (.call child _ args _) .. =>
-    let kept := cells g notes q pc args
-    !names.contains child || (probe p g notes q child kept).isOk || (kept.isEmpty && vacant p q.decl.name (.procedure child))
+    if names.contains child then
+      let kept := cells g notes q pc args
+      (probe p g notes q child kept).isOk || (kept.isEmpty && vacant p q.decl.name (.procedure child))
+    else true
   | _ => true
 
 def Valid (p : Program) (g : Checked) (notes : Typing.Notes) :=

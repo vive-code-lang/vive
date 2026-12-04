@@ -23,8 +23,11 @@ theorem layout_inert (shape : Shaped rs ty v) (accept : inertLayout ty) (m : Mem
   cases shape <;> first | contradiction | simp [Reference.release]
 
 def emptyPosition (notes : Typing.Notes) (q : CheckedProc) (pc i : Nat) :=
-  let st := (Typed.context notes q pc).frame[i]!
-  !Typing.occupied st && decide (st ≠ .maybeScalar)
+  let frame := (Typed.context notes q pc).frame
+  if h : i < frame.size then
+    let st := frame[i]
+    !Typing.occupied st && decide (st ≠ .maybeScalar)
+  else false
 
 def inertSlot (g : Checked) (notes : Typing.Notes) (q : CheckedProc) (pc i : Nat) :=
   borrowedOrWord q i || emptyPosition notes q pc i || inertLayout (layout g.records ((Typing.env g q.decl notes.plan).ty i))
@@ -38,7 +41,11 @@ theorem Session.Reached.harmless {g : Checked} {ctx : Session g σ} (seen : Sess
     · apply seen.inert i v word _ mem
       rw [CallInventory.value_eq_join] at occupied
       simp only [liveAt,occupied]
-    · obtain ⟨zero,no⟩ := Bool.and_eq_true_iff.mp absent
+    · simp only [emptyPosition] at absent
+      split at absent <;> try contradiction
+      rename_i inside
+      obtain ⟨zero,no⟩ := Bool.and_eq_true_iff.mp absent
+      rw [←getElem!_pos (Typed.context ctx.notes q pc).frame i inside] at zero no
       have same := at_.present (of_decide_eq_true no)
       rw [occupied] at same
       have live : Typing.occupied (Typed.context ctx.notes q pc).frame[i]! := same.symm
