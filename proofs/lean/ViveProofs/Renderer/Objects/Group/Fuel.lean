@@ -52,6 +52,7 @@ theorem trace (typed : Core.Typing.WellTyped p root notes) (pair : Together im n
   | zero => exact ⟨r,pair,0,by cases r <;> simp [budget],.zero⟩
   | succ k ih =>
     cases pair with
+    | fault signed => exact ⟨_,.fault signed,0,Nat.zero_le _,.zero⟩
     | done vals st => exact ⟨_,.done vals st,0,Nat.zero_le _,.zero⟩
     | active state saved =>
       obtain ⟨_,go,both⟩ := progress typed state saved
@@ -73,26 +74,43 @@ theorem Agreement.returned (a : Agreement im notes policy base r fuel (.returned
   obtain ⟨_,_,frame,visible⟩ := a
   have more := frame.suffix 0
   cases frame.1 with
-  | active => cases visible
+  | active | fault => cases visible
   | done typed st => cases visible; exact ⟨_,_,more,rfl,typed,st⟩
 
-theorem Agreement.done (a : Agreement im notes policy base r fuel v) (ok : resume p policy fuel r = .ok (out,m)) :
-    ∃ flag s values, out = .returned flag s ∧ v = .returned flag values m.regions ∧
+theorem Agreement.done (a : Agreement im notes policy base r fuel v) (ok : resume p policy fuel r = .ok (.returned flag s,m)) :
+    ∃ values, v = .returned flag values m.regions ∧
       Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit flag) s ∧ ObjectC.Machine.Match im.scope base m s values := by
   obtain ⟨_,_,frame,rfl⟩ := a
   have more := (frame.suffix 0).symm.trans ok
   cases frame.1 with
-  | active => cases more
-  | done typed st => cases more; exact ⟨_,_,_,rfl,rfl,typed,st⟩
+  | active | fault => cases more
+  | done typed st => cases more; exact ⟨_,rfl,typed,st⟩
+
+theorem Agreement.faulted (a : Agreement im notes policy base r fuel (.fault slots bytes)) :
+    im.worker.signed ∧ ∃ why m, resume p policy fuel r = .ok (.fault why,m) ∧ bytes = m.regions := by
+  obtain ⟨_,_,frame,visible⟩ := a
+  have more := frame.suffix 0
+  cases frame.1 with
+  | active | done => cases visible
+  | fault signed => cases visible; exact ⟨signed,_,_,more,rfl⟩
+
+theorem Agreement.aborted (a : Agreement im notes policy base r fuel v) (ok : resume p policy fuel r = .ok (.fault why,m)) :
+    im.worker.signed ∧ ∃ slots, v = .fault slots m.regions := by
+  obtain ⟨_,_,frame,rfl⟩ := a
+  have more := (frame.suffix 0).symm.trans ok
+  cases frame.1 with
+  | active | done => cases more
+  | fault signed => cases more; exact ⟨signed,_,rfl⟩
 
 theorem Agreement.location (a : Agreement im notes policy base r fuel (.running target)) :
     ∃ f ∈ im.all, ∃ pc s stack m, Workers.Prefix p policy fuel r (.next ⟨f.proc,pc,s⟩ stack m) ∧
-      target.label = C.label pc ∧ target.heap = m.regions ∧ ObjectC.Machine.Match (im.context f) base m s target.slots := by
+      target.label = C.label pc ∧ target.heap = m.regions ∧ ObjectC.Machine.Match (im.context f) base m s target.slots ∧
+      ObjectC.Partition.Located (im.context f) base m (ObjectC.Partition.phase f.aliases pc) s target.slots := by
   obtain ⟨_,_,⟨pair,_,size,path⟩,visible⟩ := a
   cases pair with
-  | done => cases visible
+  | done | fault => cases visible
   | active state saved =>
     cases visible; cases size
-    exact ⟨_,state.member,_,_,_,_,path,rfl,rfl,state.store⟩
+    exact ⟨_,state.member,_,_,_,_,path,rfl,rfl,state.store,ObjectC.Partition.locations state.store state.fields⟩
 
 end ViveProofs.Renderer.Objects.Group

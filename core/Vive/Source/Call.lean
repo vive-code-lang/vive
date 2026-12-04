@@ -16,6 +16,11 @@ end Vive.Core.Check
 
 namespace Vive.Source
 
+/-- Direct call modes share the same physical binding and callee
+    type requirements. The body reader handles each mode's effects. -/
+def Call.direct (op : String) :=
+  ["call","tail","call.isolated"].contains op || op.startsWith "call.permit["
+
 /-- Recognize the explicit operand marker, the empty cut and grants.
     The elements can be single words or grouped scalar result bindings. -/
 @[inline] def Call.select {α : Type} [BEq α] (marker dash : α) (isGrant : α → Bool) (words : List α) :
@@ -41,11 +46,12 @@ def Call.resultArguments : List String → Except String (List (String × Option
 
 /-- Source names in callee slot order, before generating private
     places for scalar inputs with a writeback. -/
-def Call.sourceOperands (words : List String) : Except String (Option (List String)) := do
+def Call.parseInputs (words : List String) : Except String Call := do
+  unless words.contains "=>" do return parse words
   let args ← resultArguments words
   let isGrant := fun (src, dst?) => dst?.isNone && src.startsWith "@"
-  let (operands, _) := select ("with", none) ("-", none) isGrant args
-  return operands.map (List.map Prod.fst)
+  let (operands, grants) := select ("with", none) ("-", none) isGrant args
+  return ⟨operands.map (List.map Prod.fst), grants.map Prod.fst⟩
 
 /-- Textual instructions and generated calls enter the same elaborator.
     Malformed syntax stays located until the consumer requests a call. -/

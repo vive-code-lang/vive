@@ -70,7 +70,7 @@ private theorem noLocal (pins : Pinned w l t) (i : Nat) (formal : i < w.params.l
   have := (pins.bound got).local_
   omega
 
-theorem restore (pins : Pinned w l s) (remote : Pinned child ret t) (arity : rs.length = child.params.length)
+theorem restore_of (pins : Pinned w l s) (remote : ∀ i k v, i < rs.length → t[i]! ≠ some (.loan (some k) v))
     (placed : site.routes w.vars params = some rs) (fetch : w.fetch l = some (.call site))
     (next : dst ∈ (Block.call site).targets) : Pinned w dst (Call.restore s t rs) := by
   constructor
@@ -81,9 +81,14 @@ theorem restore (pins : Pinned w l s) (remote : Pinned child ret t) (arity : rs.
     split at got
     · rename_i r j found
       have formal := List.snd_lt_of_mem_zipIdx (List.mem_of_find?_eq_some found)
-      exact (noLocal remote j (by simpa [arity] using formal) got).elim
+      exact (remote j k x formal got).elim
     · simpa [hi]
   exact carry fetch next (pins.bound old) (fun h => unmodified placed h)
+
+theorem restore (pins : Pinned w l s) (remote : Pinned child ret t) (arity : rs.length = child.params.length)
+    (placed : site.routes w.vars params = some rs) (fetch : w.fetch l = some (.call site))
+    (next : dst ∈ (Block.call site).targets) : Pinned w dst (Call.restore s t rs) :=
+  restore_of pins (fun j _ _ h => noLocal remote j (arity ▸ h)) placed fetch next
 
 theorem exclusive {i k : Nat} (pins : Pinned w l s) (fetch : w.fetch l = some (.call site))
     (placed : site.routes w.vars params = some rs) (seen : s[i]? = some (some (.loan (some k) x))) :

@@ -42,11 +42,20 @@ theorem serves_rows (reply : serve host (.ambient op) args m state out final) : 
       cases Option.some.inj eq
       exact ⟨Arithmetic.Ambient.result_fit exec _ rfl,True.intro⟩
   | none =>
-    simp only [serve,spec,Option.isSome_none,Bool.false_eq_true,↓reduceIte] at reply
-    obtain ⟨a,xs,ys,got,rfl,run,rfl⟩ := reply
-    have shape : signature? op = some (a.inputs,a.outputs) := by simp [signature?,spec,got]
-    refine ⟨_,_,xs,ys,shape,run.1,?_,rfl,rfl⟩
-    rintro vs rfl
-    exact Arithmetic.Ambient.Formula.output_fit run
+    cases half : Reference.Ambient.Half.cast? op with
+    | some c =>
+      rw [Reference.Ambient.cast16 host half] at reply
+      obtain ⟨a,xs,ys,got,rfl,run,rfl⟩ := reply
+      have shape : signature? op = some (a.inputs,a.outputs) := by simp [signature?,spec,got]
+      refine ⟨_,_,xs,ys,shape,run.1,?_,rfl,rfl⟩
+      rintro _ rfl
+      exact Arithmetic.Ambient.Half.output_fit run
+    | none =>
+      simp only [serve,spec,half,Option.isSome_none,Bool.false_eq_true,↓reduceIte] at reply
+      obtain ⟨a,xs,ys,got,rfl,run,rfl⟩ := reply
+      have shape : signature? op = some (a.inputs,a.outputs) := by simp [signature?,spec,half,got]
+      refine ⟨_,_,xs,ys,shape,run.1,?_,rfl,rfl⟩
+      rintro vs rfl
+      exact Arithmetic.Ambient.Formula.output_fit run
 
 end ViveProofs.Renderer.Floating.Hosted

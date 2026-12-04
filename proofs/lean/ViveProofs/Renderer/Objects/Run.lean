@@ -13,7 +13,7 @@ variable {p : Checked} {q : CheckedProc} {w : Code}
     and each live source value agree. -/
 def Outcome (p : Checked) (q : CheckedProc) (policy : RunPolicy) (w : Code) (base : Bases)
     (result : Nat → Result (Reference.Machine.Stop × Memory)) : Status → Prop
-  | .undefined => False
+  | .undefined | .fault .. => False
   | .running f => ∃ pc s m, f.label = C.label pc ∧ f.heap = m.regions ∧
       Match (scope q p.records w) base m s f.slots ∧
       ∀ more, result more = Reference.Machine.exec p policy more ⟨q,pc,s⟩ [] m
@@ -61,7 +61,7 @@ theorem running (fit : Body q p.records w) (typed : Core.Typing.WellTyped p root
       exact ⟨pos,vals,last,.step go steps,ok⟩
 
 def Entry (im : Image p root sym u) (base : Bases) (m : Memory) (s : Slots) (c : Cells) :=
-  Inputs p.records im.proc.decl s ∧ Store im.worker.worker.params.length (scope im.proc p.records im.worker) base m s c
+  Inputs p.records im.proc.decl s ∧ InitialCells im.worker.worker.params.length (scope im.proc p.records im.worker) base m s c
 
 /-- Run the named worker from its parsed entry. The representation
     relation is required only on the initial arguments and regions.
@@ -71,8 +71,7 @@ theorem worker (im : Image p root sym u) (typed : Core.Typing.WellTyped p root n
     Outcome p im.proc policy im.worker base
       (fun k => Reference.Machine.exec p policy (fuel+k) (Reference.Machine.frame im.proc s) [] m)
       (C.Objects.Machine.run u sym base fuel c m.regions) := by
-  have init := input.2.enter im.fits.entry.2.2.1
-  rw [←List.length_append] at init
+  have init := input.2.frame im.fits.entry rfl (by simp [scope])
   simp only [C.Objects.Machine.run,im.parsed,C.Objects.Machine.initial,im.fits.entry.1]
   exact simulate im.fits typed (dispatch im) (.enter typed (.enter im.named) input.1) .entry init fuel
 
@@ -84,7 +83,7 @@ theorem Outcome.defined (ok : Outcome p q policy w base result c) : c ≠ .undef
 theorem Outcome.finished (ok : Outcome p q policy w base result c) (done : result 0 = .ok (.returned flag s,m)) :
     ∃ values, c = .returned flag values m.regions ∧ Match (scope q p.records w) base m s values := by
   cases c with
-  | undefined => contradiction
+  | undefined | fault => contradiction
   | running f =>
     obtain ⟨_,_,_,_,_,_,more⟩ := ok
     rw [more 0] at done

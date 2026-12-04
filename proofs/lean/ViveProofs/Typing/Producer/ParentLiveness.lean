@@ -12,8 +12,7 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open Check.Flow.Product (Schema composite)
 
-def PositionOperands (g : Env) (code : Array Instr) :=
-  ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → HasOperands g op ∧ CalleeSignature g op ∧ NoScopedCopies g op
+def positionPermit (g : Env) (op : Op) := decide (CalleeSignature g op ∧ NoScopedCopies g op)
 
 private theorem follows_position (old : Positioned g pt.frame)
     (after_ : ∀ outcome, Positioned g (advance g pt op outcome).frame) :
@@ -24,7 +23,7 @@ private theorem follows_position (old : Positioned g pt.frame)
 theorem FormedBody.positioned (ok : FormedBody p q plan) (sent : Issued q c table) (links : Links p q c)
     (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code facts)
     (scope_ : PositionScope (env p q.decl plan)) (homes : DescriptorHomes (env p q.decl plan))
-    (typed : PositionOperands (env p q.decl plan) q.code) (hit : table pc = some row) :
+    (permissions : Every q.code (positionPermit (env p q.decl plan))) (hit : table pc = some row) :
     Positioned (env p q.decl plan) row.live := by
   let g := env p q.decl plan
   have rule : Maintained g c q.code facts (fun _ => Positioned g) := by
@@ -33,8 +32,11 @@ theorem FormedBody.positioned (ok : FormedBody p q plan) (sent : Issued q c tabl
     intro pc pt ins legal _ old fetch inspected
     cases ins with
     | step op y n =>
-      obtain ⟨raw,r,_,rfl,ready,_,ran⟩ := inspected
-      obtain ⟨types,header_,copy⟩ := typed fetch
+      obtain ⟨raw,r,source,rfl,ready,_,ran⟩ := inspected
+      have types := sent.checked_operand (links.operands plan ok.1.1) source fetch ran
+      have allowed : CalleeSignature g (r.operation raw) ∧ NoScopedCopies g (r.operation raw) :=
+        of_decide_eq_true (permissions _ _ _ _ fetch)
+      obtain ⟨header_,copy⟩ := allowed
       have schema : Schema g := ⟨scope_.signature,scope_.nominals,links.anchors⟩
       have open_ := schema.openFields links.roles types
       have matched := sent.aggregates (plan:=plan) ok.1.1 links.records

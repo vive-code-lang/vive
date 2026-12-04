@@ -27,8 +27,9 @@ def CompiledEmits (compiled : Result Checked) (root : String) (args : Actuals) (
 
 abbrev Selector := Checked → String → Result (Checked × Selection.Names)
 
-structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) (enabled nominal := false)
-    (format : α → Lexical.Encoding := fun _ => .packet) (select : Selector := Checked.prepareRoots) where
+/-- The resolved lexical input and the compiler-selected graph
+    for a particular entry. -/
+structure Preparation (source : Result α) (compiled : Result Checked) (target : String) (select : Selector := Checked.prepareRoots) where
   front : α
   resolved : source = .ok front
   input : Checked
@@ -36,19 +37,27 @@ structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Resu
   graph : Checked
   names : Selection.Names
   selected : select input target = .ok (graph,names)
-  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal (format front)
 
-def Translation.project (meaning : α → Lexical.Borrowed.Program) (format : α → Lexical.Encoding) (source : Result α) (compiled : Result Checked) (root target : String)
-    {enabled nominal : Bool} (verify : ∀ front (_input : Checked) graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal (format front)))
-    (select : Selector := Checked.prepareRoots) :
-    Result (Translation meaning source compiled root target enabled nominal format select) := do
+def Preparation.read (source : Result α) (compiled : Result Checked) (target : String) (select : Selector := Checked.prepareRoots) :
+    Result (Preparation source compiled target select) := do
   match source, compiled with
   | .error why, _ | _, .error why => throw why
   | .ok front, .ok input =>
     match s : select input target with
     | .error why => throw why
     | .ok (graph,names) =>
-      return ⟨front,rfl,input,rfl,graph,names,s,← verify front input graph names⟩
+      return ⟨front,rfl,input,rfl,graph,names,s⟩
+
+structure Translation (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String) (enabled nominal := false)
+    (format : α → Lexical.Encoding := fun _ => .packet) (select : Selector := Checked.prepareRoots) extends Preparation source compiled target select where
+  lexical : Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal (format front)
+
+def Translation.project (meaning : α → Lexical.Borrowed.Program) (format : α → Lexical.Encoding) (source : Result α) (compiled : Result Checked) (root target : String)
+    {enabled nominal : Bool} (verify : ∀ front (_input : Checked) graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal (format front)))
+    (select : Selector := Checked.prepareRoots) :
+    Result (Translation meaning source compiled root target enabled nominal format select) := do
+  let s ← Preparation.read source compiled target select
+  return ⟨s,← verify s.front s.input s.graph s.names⟩
 
 def Translation.check (meaning : α → Lexical.Borrowed.Program) (source : Result α) (compiled : Result Checked) (root target : String)
     {enabled nominal : Bool} (verify : ∀ front graph (_ : Selection.Names), Result (Lexical.Borrowed.Certificate (meaning front) graph root target [] enabled nominal))

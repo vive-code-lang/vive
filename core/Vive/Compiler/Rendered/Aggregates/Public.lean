@@ -18,7 +18,7 @@ structure Call (src low : Checked) (name : String) (n k : Nat) (style : Bool) (a
   last : product.unit.definitions.getLast? = some text
   public_ : Image text product.symbol style n k []
   worker : Certificate src low name public_.adapter.target product.unit (some product.unit.declarations)
-  original : WordFrame worker.original.decl n k
+  original : WordFrame worker.original.decl n k false
   form : MappedWords.Form worker.image.root public_.adapter n k
 
 def read (src low : Checked) (name : String) (n k : Nat) (style : Bool) (action : Result C.Export)
@@ -31,7 +31,7 @@ def read (src low : Checked) (name : String) (n k : Nat) (style : Bool) (action 
     | some text =>
       let pub_ ← ValueABI.Rendered.inspect text product.symbol style n k
       let cert ← inspect src low name pub_.adapter.target product.unit (some product.unit.declarations) choices
-      if h : WordFrame cert.original.decl n k ∧ MappedWords.Form cert.image.root pub_.adapter n k then
+      if h : WordFrame cert.original.decl n k false ∧ MappedWords.Form cert.image.root pub_.adapter n k then
         return ⟨product,rfl,text,last,pub_,cert,h.1,h.2⟩
       throw s!"{name}: incompatible aggregate worker frame"
 

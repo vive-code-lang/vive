@@ -1,0 +1,215 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.OperandTypes.Allocated
+import Vive.Core.Check.OperandTypes.Resolve
+import ViveProofs.Typing.Producer.Entry
+import ViveProofs.Typing.Producer.Calls
+import Vive.Core.Check.Flow.Inspection
+import ViveProofs.Typing.Producer.Lifetimes
+
+/-! The resolver’s lexical namespace, the fresh partition slots and
+    the final visible frame have the same types at each slot number.
+    A ticket’s named source follows the visible origin lookup. -/
+namespace ViveProofs.Typing.Producer
+open Vive.Core Vive.Core.Check Vive.Core.Typing Diagnostics.Sites
+open OperandScope (Resolved)
+variable {o : Admission.Origin} {s : Path o} {g : Env}
+
+private theorem slot_layout (made : o.Frame q s.candidate) :
+    Admission.layout q.decl = Admission.layout s.resolver.input := made.layout s.read
+
+private theorem arity (made : o.Frame q s.candidate) (impl : body q) :
+    s.resolver.input.args.length = q.decl.args.length := by
+  have eq := congrArg (fun d : Proc => d.args.length) (made.visible s.read impl)
+  change (ValueInputs.bodyScope q.decl).args.length = s.resolver.input.args.length at eq
+  simpa using eq.symm
+
+private theorem caller (made : o.Frame q s.candidate) (impl : body q) : s.resolver.input.origin = q.decl.origin := by
+  have eq := congrArg Proc.origin (made.visible s.read impl)
+  change (ValueInputs.bodyScope q.decl).origin = s.resolver.input.origin at eq
+  rw [←eq]
+  unfold ValueInputs.bodyScope
+  split <;> rfl
+
+private theorem scope_names (made : o.Frame q s.candidate) (impl : body q) :
+    Check.names s.resolver.input = Check.names (ValueInputs.bodyScope q.decl) := by
+  have eq := congrArg Check.names (made.visible s.read impl)
+  simp only [Check.names,Admission.frameDecl_names] at eq
+  exact eq.symm
+
+private theorem width (made : o.Frame q s.candidate) : s.resolver.input.slots.length = (env p q.decl plan).slots.size :=
+  (Admission.layout_size (slot_layout made)).symm
+
+private theorem matchedScope (made : o.Frame q s.candidate) (impl : body q) :
+    s.resolver.operands.Matched (env p q.decl plan) := by
+  apply OperandScope.matching (width made) (arity made impl)
+  · intro i
+    rw [Env.ty,slot_eq]
+    exact (Admission.layout_ty (slot_layout made) i).symm
+  intro i
+  rw [slot_eq]
+  simpa using congrArg Slot.origins (Admission.layout_home (slot_layout made) i).symm
+
+private theorem root_named {slot : Slot} (exact_ : slot.exactRoot? = some n) : n ∈ slot.roots := by
+  cases root : slot.origins <;> simp [Slot.exactRoot?,root] at exact_
+  rename_i claim
+  cases claim <;> simp_all [LoanOrigin.exact?,Slot.roots,LoanOrigin.roots]
+
+private theorem tickets (made : o.Frame q s.candidate) (impl : body q) (names : Names q.decl) :
+    s.resolver.operands.RootNames (env p q.decl plan) := by
+  intro n i j hit root
+  let m := matchedScope (p:=p) (plan:=plan) made impl
+  have hi := (m.index hit).1
+  change i < q.decl.slots.length at hi
+  rw [Slot.exactRoot?,m.origins,slot_eq] at root
+  change q.decl.slots[j]!.exactRoot? = some n at root
+  have bound : j < q.decl.slots.length := by
+    by_cases bad : j < q.decl.slots.length
+    · exact bad
+    rw [getElem!_neg q.decl.slots j bad] at root
+    contradiction
+  have mem : q.decl.slots[j]! ∈ q.decl.slots := by
+    rw [getElem!_pos q.decl.slots j bound]
+    exact List.getElem_mem _
+  have lookup := names _ mem n (root_named root)
+  have located := ((slotIndex_iff s.resolver.input n i).mp ((OperandScope.index_iff _ _ _).mp hit)).2
+  change i = (Check.names s.resolver.input).idxOf n at located
+  rw [scope_names made impl,lookup] at located
+  have exists_ : n ∈ Check.names q.decl := by
+    by_cases bad : n ∈ Check.names q.decl
+    · exact bad
+    rw [List.idxOf_eq_length bad] at located
+    simp only [Check.names,List.length_map] at located
+    omega
+  have pub := (slotIndex_iff q.decl n i).mpr ⟨exists_,located⟩
+  obtain ⟨slot,cell,name_⟩ := OperandScope.located _ ((OperandScope.index_iff _ _ _).mpr pub)
+  rw [slot_eq,slot_eq,root]
+  simp [getElem!_def,cell,name_]
+
+private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
+    (names : Names q.decl) (hit : CoreSyntax.Decode.Primitive s.resolver.program s.resolver.operands words op table) :
+    Resolved (env p q.decl plan) op := by
+  have m := matchedScope (p:=p) (plan:=plan) made impl
+  cases table
+  · have lookup : SameLookup o.source.records p.records := by rw [ok.records]; exact ok.lookup
+    have source := m.resolve (p := o.source) (words := words) (tickets made impl names) (width made) (caller made impl) lookup
+    unfold Result.Ensures at source
+    exact source _ hit
+  obtain ⟨_,_,_,_,picked,rfl⟩ := hit
+  obtain ⟨bound,ty⟩ := m.typed picked
+  exact .inl (OperandScope.operands ty ⟨True.intro,bound⟩)
+
+private theorem choice (flow : CoreSyntax.Decode.Control label words (.step op y n)) : op = .choice := by
+  cases flow; rfl
+
+private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
+    (names : Names q.decl) {pc : Nat}
+    (hit : s.code[pc]? = some (.step op y n)) : Resolved (env p q.decl plan) op := by
+  obtain ⟨bound,here⟩ := Array.getElem?_eq_some_iff.mp hit
+  have issue := (s.decoded.row pc bound).1
+  rw [here] at issue
+  change CoreSyntax.Decode.Resolution _ _ _ _ _ _ (s.prepared.callAt pc) _ at issue
+  cases result : s.prepared.callAt pc <;> rw [result] at issue
+  · rcases issue with control | ⟨_,_,_,_,_,typed,_,_,_,eq⟩
+    · rw [choice control]
+      exact .inl (OperandScope.operands True.intro True.intro)
+    cases eq
+    exact primitive ok made impl names typed
+  rename_i pair_
+  obtain ⟨chosen,edge⟩ := pair_
+  obtain ⟨_,_,_,eq⟩ := issue
+  cases eq
+  exact .inl (prepared_call ok s made result)
+
+theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
+    (names : Names q.decl) {pc : Nat}
+    (hit : s.candidate.code[pc]? = some (.step op y n)) : Resolved (env p q.decl plan) op := by
+  have lenders : s.lenders (env p q.decl plan) := by
+    intro i target root yes no got
+    rcases lexical ok made impl names got with done | pending
+    · exact done
+    contradiction
+  have row : pc < s.candidate.decl.body.size := by rw [←s.candidateWidth]; exact (Array.getElem?_eq_some_iff.mp hit).1
+  have origin := s.route (get hit (getElem?_pos _ pc row))
+  rcases origin.generated ok made lenders with valid | ⟨_,_,_,h⟩
+  · exact .inl valid
+  exact lexical ok made impl names h
+
+/-- The production source check supplies a typing derivation or
+    a deferred operation with its actual operand bounds at every PC. -/
+def ResolvedCode (g : Env) (code : Array Instr) := ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → Resolved g op
+
+theorem candidate_operands (ok : o.Produces input mode excluded p) (member : d ∈ o.source.procs)
+    (run : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) (made : o.Frame q (o.candidate b))
+    (impl : body q) (names : Names q.decl) : ResolvedCode (env p q.decl plan) (o.candidate b).code := by
+  intro pc op yes no hit
+  rcases resolvedPath member run with ⟨empty,_⟩ | ⟨s,rfl⟩
+  · simp [empty] at hit
+  exact raw_operands ok made impl names hit
+
+theorem Issued.operands_at {pc : Nat} (made : Issued q c t) (supplied : ResolvedCode (env p q.decl plan) c.code)
+    (here : t pc = some row) (source : c.code[pc]? = some (.step op y n)) : HasOperands (env p q.decl plan) op := by
+  obtain ⟨out,ran⟩ := (made.recorded.inspection here source).accepted
+  exact (supplied source).check (fun i => (made.ty i).symm) made.args ran
+
+theorem produced_operands (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) (impl : body q) :
+    ∃ c t, Issued q c t ∧ ∀ plan, Names q.decl → ResolvedCode (env p q.decl plan) c.code := by
+  obtain ⟨_,decl,_,t,run,frame,issued_⟩ := emitted_frame ok member impl
+  exact ⟨_,_,issued_,fun _ ns => candidate_operands ok decl run frame impl ns⟩
+
+theorem check_operands (ran : Vive.Core.check input = .ok p) (member : q ∈ p.procs) (impl : body q) :
+    ∃ c t, Issued q c t ∧ ∀ plan, Names q.decl → ResolvedCode (env p q.decl plan) c.code := by
+  obtain ⟨_,origin⟩ := check_bodies ran
+  exact produced_operands origin member impl
+
+theorem recheck_operands {image : KeyLower.ConcreteImage} (ran : image.recheck = .ok p) (member : q ∈ p.procs) (impl : body q) :
+    ∃ c t, Issued q c t ∧ ∀ plan, Names q.decl → ResolvedCode (env p q.decl plan) c.code := by
+  obtain ⟨_,origin⟩ := image.recheck_bodies ran
+  exact produced_operands origin member impl
+
+theorem Issued.resolved (made : Issued q c t) (known : ResolvedCode (env p q.decl plan) c.code) :
+    ResolvedCode (env p q.decl plan) q.code := by
+  intro pc op y n target
+  obtain ⟨r,typed,same⟩ := made.physical pc
+  obtain ⟨orig,source,rfl⟩ := ReadMap.original same target
+  exact (known source).remap typed
+
+theorem Issued.checked_operand {pc : Nat} (made : Issued q c t) (known : ResolvedCode (env p q.decl plan) c.code)
+    (source : c.code[pc]? = some (.step raw y n)) (target : q.code[pc]? = some (.step op y n))
+    (ran : transfer c.scope pc held before raw = .ok out) : HasOperands (env p q.decl plan) op := by
+  obtain ⟨r,typed,same⟩ := made.physical pc
+  rw [source,target] at same
+  cases same
+  exact ((known source).check (fun i => (made.ty i).symm) made.args ran).remap typed
+
+theorem Issued.allocated_operand {pc : Nat} (made : Issued q c t) (known : ResolvedCode (env p q.decl plan) c.code)
+    (here : t pc = some row) (target : q.code[pc]? = some (.step op y n)) : HasOperands (env p q.decl plan) op := by
+  obtain ⟨_,_,same⟩ := made.physical pc
+  obtain ⟨orig,source,_⟩ := ReadMap.original same target
+  obtain ⟨out,ran⟩ := (made.recorded.inspection here source).accepted
+  exact made.checked_operand known source target ran
+
+def AllocatedTypes (g : Env) (q : CheckedProc) (c : Check.Flow.Config) :=
+  ResolvedCode g q.code ∧ ∀ {pc op y n}, Check.Flow.Reaches c pc → q.code[pc]? = some (.step op y n) → HasOperands g op
+
+theorem Issued.allocated_types (made : Issued q c t) (known : ResolvedCode (env p q.decl plan) c.code) :
+    AllocatedTypes (env p q.decl plan) q c := by
+  refine ⟨made.resolved known,?_⟩
+  intro pc op y n active target
+  obtain ⟨_,row⟩ := Option.isSome_iff_exists.mp ((made.recorded.active _).mpr active)
+  exact made.allocated_operand known row target
+
+/-- All primitive, generated and call operands of every reached
+    instruction in the graph returned by ordinary admission have the
+    types required by the declarative rules. The site predicate
+    uses the edges followed by the production source worklist. -/
+theorem check_allocated (ran : Vive.Core.check input = .ok p) (member : q ∈ p.procs) (impl : body q) (names : Names q.decl) :
+    ∃ c t, Issued q c t ∧ ∀ plan, AllocatedTypes (env p q.decl plan) q c := by
+  obtain ⟨c,t,made,ok⟩ := check_operands ran member impl
+  exact ⟨c,t,made,fun plan => made.allocated_types (ok plan names)⟩
+
+theorem recheck_allocated {image : KeyLower.ConcreteImage} (ran : image.recheck = .ok p) (member : q ∈ p.procs)
+    (impl : body q) (names : Names q.decl) : ∃ c t, Issued q c t ∧ ∀ plan, AllocatedTypes (env p q.decl plan) q c := by
+  obtain ⟨c,t,made,ok⟩ := recheck_operands ran member impl
+  exact ⟨c,t,made,fun plan => made.allocated_types (ok plan names)⟩
+
+end ViveProofs.Typing.Producer

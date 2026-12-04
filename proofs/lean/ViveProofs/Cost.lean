@@ -8,6 +8,7 @@ import ViveProofs.Cost.Cache.Typed
 import ViveProofs.Cost.Generics.Arguments
 import ViveProofs.Cost.Grants
 import ViveProofs.Cost.Inlining
+import ViveProofs.Cost.Naming
 import Vive.Core.Check.Permissions
 import ViveProofs.Cost.Specialization.Refusal
 import ViveProofs.Cost.Levels

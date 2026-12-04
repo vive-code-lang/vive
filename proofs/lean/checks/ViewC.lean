@@ -173,8 +173,18 @@ run_cmd
     for fast in [false,true] do
       discard <| IO.ofExcept (Services.Edits.certify bytes "fill" (request mode) .fill (some fast))
       discard <| IO.ofExcept (Services.Edits.certify bytes "reverse" (request mode) .reverse (some fast))
-    discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some false))
-    discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some false))
+      discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some fast))
+      discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some fast))
+
+  -- The private comparison helper chooses a destination from the
+  -- sign of memcmp on the remaining bytes after packed words.
+  let cmp ← IO.ofExcept (Services.Comparison.certify bytes "compare" (request true) .compare (some true))
+  let reversed := cmp.code.product.unit.definitions.map fun s =>
+    (s.replace "end <= a0.len && end <= a1.len" "end <= a1.len && end <= a0.len").replace
+      "a0.data+s5, a1.data+s5" "a1.data+s5, a0.data+s5"
+  let swapped := {cmp.code.product.unit with definitions := reversed}
+  if (Native.ViewC.Group.readGroup cmp.code.graph "compare" cmp.wrapper.target swapped).isOk then
+    throwError "accepted reversed operands in the byte comparison tail"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
@@ -265,3 +275,24 @@ run_cmd
   for changed in [{u with declarations := width},{u with definitions := conflict}] do
     if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target changed).isOk then
       throwError "accepted an invalid pointer to a captured word"
+
+open Vive.C.Views (Descriptor) in
+run_cmd
+  let root := "measure_raw"
+  let input ← Vive.Compiler.load "../../core/bench/utf8-owned-bytes/raw.vive"
+  let (p,_) ← IO.ofExcept (input.prepareRoots root)
+  let req := request false
+  let prod := (← IO.ofExcept (Authority.inspect req input p root)).product
+  let lower := (← IO.ofExcept (req.prepare p root)).lowering
+  let read := fun raw => Vive.Compiler.Rendered.Views.Providers.read req p lower.graph root (.ok raw) (Vive.Compiler.Optimization.choices lower)
+  let _ ← IO.ofExcept (read prod)
+  let defs := prod.unit.definitions.map (·.replace "text_meter(" "other_meter(")
+  if (read {prod with unit := {prod.unit with definitions := defs}}).isOk then throwError "accepted a substituted text provider"
+  let src : Descriptor := ⟨some ⟨0,0⟩,1⟩
+  let h : ABI.Caller := ⟨fun i => 16 + i.toUInt64 * 16,[.view src],fun _ => some ⟨1,0⟩,false⟩
+  let m := #[ByteArray.mk #[0xff],ByteArray.mk (Array.replicate 8 5)]
+  let host : Vive.C.Scalar.Foreign.Service (List UInt64) := fun _ args sent =>
+    (⟨sent.isEmpty,#[]⟩,sent ++ [(args[1]?).join.getD 9])
+  let (.returned (.flag false) out,[0,2]) := ViveProofs.Renderer.Views.Providers.run prod host h m [] 500
+    | throwError "different UTF-8 meter result or service history"
+  unless out[1]!.data == m[1]!.data do throwError "refusing meter published a result"

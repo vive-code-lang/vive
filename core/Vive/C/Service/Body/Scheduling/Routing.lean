@@ -21,19 +21,21 @@ def initialChild (defs : Definitions) (started : Bool) (scope : Scope) (w : Worl
   match scope.enter defs w right peer with
   | none => .fixed none
   | some (scope,child) =>
-    (active defs started child).map <| Option.map fun turn =>
-      let (task,w) := turn.apply (boot child)
-      .move (scope.replace right peer task,w)
+    let put := fun (task,w) => Turn.move (scope.replace right peer task,w)
+    match scope.granularity with
+    | .effect => .fixed (some (put (bootAt .effect child)))
+    | .label => (active .label defs started child).map <| Option.map fun turn => put (turn.apply (boot child))
 
 def visit (defs : Definitions) (tick : Nat) (started : Bool) (w : World) : Task → Effect (Option Turn)
-  | .active t => active defs started (t.activate w)
-  | .blocked t op => request defs (t.activate w) op true
+  | .active t g => active g defs started (t.activate w)
+  | .part t b => label .effect defs started (t.activate w) b
+  | .blocked t op g => request g defs (t.activate w) op true
   | .queued => .fixed none
   | .done .. | .exit .. => .fixed (some .still)
   | .joined s l r =>
     match l,r with
     | .exit code,_ | _,.exit code => .fixed (some (.move (.exit code,w)))
-    | .done x ls,.done y rs => .fixed (some (.move (.active (s.resume x ls y rs),w)))
+    | .done x ls,.done y rs => .fixed (some (.move (.active (s.resume x ls y rs) s.granularity,w)))
     | _,_ =>
       let place (right peer) := Option.map (Turn.place (s.replace right peer))
       if s.pickLeft l r tick then
@@ -52,8 +54,8 @@ def result (size : Nat) : State → Option Worker
   | (.done code _,w) => some (w.output size code)
   | _ => none
 
-def driver (defs : Definitions) (choose : Nat → Nat × Bool) : Driver State where
-  start input := (defs.start input).map boot
+def driver (defs : Definitions) (choose : Nat → Nat × Bool) (g : Granularity := .label) : Driver State where
+  start input := (defs.start input).map (bootAt g)
   next i s := if s.1.stopped then none else some (step defs (choose i).1 (choose i).2 s)
   result := result
   terminal := by

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Refinements.Interface
-import Vive.Core.Reference.Provider.Frame
 
 namespace ViveProofs.Packages.Refinements
 open Vive.Core Vive.Compiler.Package
@@ -8,32 +7,6 @@ open Vive.Core Vive.Compiler.Package
 open SSA (Exit)
 open Reference Optimization.WordFacts.Physical
 open Refinement (Contracts declared)
-private theorem fromParent {j : Nat} (h : Has (restoreParents parents slots) j w) : Has slots j w := by
-  induction parents generalizing slots with
-  | nil => exact h
-  | cons pair ps ih =>
-    obtain ⟨i,view⟩ := pair
-    have prev : (slots.set! i (some (.byteView view)))[j]? = some (some (.word w)) :=
-      has_iff.mp (ih h)
-    by_cases eq : i = j
-    · subst i
-      have bound : j < slots.size := by simpa using (Array.getElem?_eq_some_iff.mp prev).1
-      simp [bound] at prev
-    · exact has_iff.mpr (by simpa [Array.set!_eq_setIfInBounds,eq] using prev)
-
-/-- On restoration the last formal mapped to a home supplies its value.
-A window parent overwrites that value only with a byte view. -/
-theorem received (q : CheckedProc) (pos : args[j]? = some i) (last : i ∉ args.drop (j+1))
-    (value : Has (restoreArgs (moveArgs s args) args (restoreParents parents slots)) i w) : Has slots j w := by
-  rw [has_iff] at value
-  have bound : i < s.size := by simpa [restoreArgs_size,moveArgs_size] using (Array.getElem?_eq_some_iff.mp value).1
-  have got := Provider.resume_at ⟨q,0,s⟩ args parents 0 0 ⟨true,slots,{}⟩ pos last bound
-  simp only [Provider.resume,value,Option.some.injEq,slot_eq_join] at got
-  apply fromParent (parents := parents)
-  rw [has_iff]
-  cases hit : (restoreParents parents slots)[j]? <;> simp [hit] at got
-  rw [←got]
-
 def Issued (contracts : Contracts) (site : SSA.Site) (edge : Exit) (s : Slots) :=
   ∀ name ts args ws yes no, site.lower = .step (.call name ts args ws) yes no → edge ≠ .preflight →
     ∀ idx i r x, args[idx]? = some i → i ∉ args.drop (idx+1) →

@@ -35,7 +35,7 @@ abbrev Prepared (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a :
     Capture.operand p.script store.item = .ok (.reg a.item) ∧
     a.phases.Valid p ∧ ∀ i ∈ a.indices, i.Valid p q a.rhs.ready
 
-private def resolve (s : Frame.Script) : (rows : List (Coordinate × List String)) →
+def resolve (s : Frame.Script) : (rows : List (Coordinate × List String)) →
     Result {xs : List Index // xs.map Index.syntax = rows ∧ ∀ x ∈ xs, x.coordinate.Known s x.value}
   | [] => .ok ⟨[],rfl,by simp⟩
   | (coord,fields)::rows => do

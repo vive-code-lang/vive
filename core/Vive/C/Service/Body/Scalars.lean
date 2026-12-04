@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Cells
+import Vive.C.Floating.Exact
 
 /-! The scalar interpreter addresses a declared word and a read-only
 owner length separately. A typed write updates the corresponding
@@ -33,14 +34,19 @@ def arg (f : Frame) (w : World) : Core.IR.Arg → Option UInt64
   | .lit n => some n
   | .reg i => (get w f i).bind Datum.scalar
 
-def fragment (a : Active) (part : Scalar.Fragment) : Option Status := do
+private def complete (a : Active) (step : Scalar.Exit) : Option Status := do
   let f := a.frame
-  let step ← part.exec (locate f.vars) (contents f a.world)
   let mut w := a.world
   for v in f.vars do
     if v.ty == .word then
       let x ← step.store (2*v.slot+1)
       if let some n := x.contents then w ← set w f v.slot (.word (Core.intWord n))
   return a.jump w step.label
+
+def fragment (a : Active) (part : Scalar.Fragment) : Option Status :=
+  (part.exec (locate a.frame.vars) (contents a.frame a.world)).bind (complete a)
+
+def floating (a : Active) (part : Floating.Fragment) : Option Status :=
+  (part.exact (locate a.frame.vars) (contents a.frame a.world)).bind (complete a)
 
 end Vive.C.Service.Body

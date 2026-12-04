@@ -10,7 +10,7 @@ namespace Vive.C.Views.Control
 def name (l : String) : String :=
   if !l.contains '_' then l else
     match l.splitOn "_" with
-    | [head,"entry"] => head
+    | [head,"@compare"] | [head,"@fallback"] | [head,"entry"] => head
     | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
     | [head,"bounded",_] | [head,"lap",_] => head
     | _ => l
@@ -27,11 +27,13 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .scan p => .scan p
   | .fill p => .fill p
   | .capacity c => .capacity c
   | .bounded b => .bounded b
   | .tiled s => .tiled s
   | .counted t => .counted t
+  | .calculation p => .calculation p
   | .product p => .product p
   | .call site => .call site
   | .ret k => .ret k

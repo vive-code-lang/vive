@@ -44,7 +44,7 @@ theorem keep (src : liveAt f i = .ok (live v (h+1) xs)) (item : liveAt f j = .ok
   rw [src]
   simp [item,Compaction.keep,state,live,Buffer.data,Buffer.push,bind,Except.bind,pure,Except.pure]
 
-private theorem finished (v : Buffer) (h : Nat) (xs : List UInt64) :
+theorem finished (v : Buffer) (h : Nat) (xs : List UInt64) :
     (state v h xs).finish = (v.extend xs).data := by
   simp [state,Compaction.finish,Compaction.contents,Buffer.extend,Buffer.data]
 

@@ -76,6 +76,17 @@ A `slice<T>` borrows a half-open interval. You can hold overlapping windows and 
 
 `vector_into_slice` and `vector_drain_slice` lend the unread interval through a shared iterator or drain view. After taking both ends of `[a, b, c, d]`, the slice contains `[b, c]`. It becomes empty after exhaustion. End the loan before advancing again. Native code opens the view over the existing storage. [Unread views](../bench/vector-cursor-slice/README.md)
 
+The consuming iterator has a checked contract for all seven operations.
+For any sequence of front and back requests, the front replies, remaining
+slice and reversed back replies reconstruct the original vector. Each
+request succeeds until exhaustion. Each subsequent request refuses with
+the iterator intact. At every prefix a caller can recover the remaining
+vector with its capacity, or try to release it. Release refunds the capacity
+when the iterator is empty and returns the iterator on refusal. From
+`proofs/lean`, run `lake env lean --run tools/CoreLibrary.lean ../../core/std/vector_into_iter.vive`
+to see the contracts for the selected library bodies.
+[Session theorem](../../proofs/lean/ViveProofs/Libraries/Authored/ConsumingVector.lean) · [Endpoint order](../Vive/Core/Reference/Library/VectorInto/Journal.lean)
+
 ## Storage, costs and evidence
 
 `Vector<T>` is an alias for `buffer<T>`. The [library](owned_vector.vive) chooses growth from zero to four and doubles capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).

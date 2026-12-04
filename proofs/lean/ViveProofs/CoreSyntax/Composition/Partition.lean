@@ -17,11 +17,12 @@ def classify (s : String) : Kind :=
   else match words false s with
     | "private"::"asm"::_ => .assembly
     | "table"::_ | "private"::"table"::_ => .table
+    | "map"::_ | "private"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ => .fragment
     | "static"::"for"::_ => .static_
     | "private"::"foreign"::"trusted"::_ | "foreign"::"trusted"::_ | "private"::"method"::_ | "method"::_
-    | "bind"::_ | "bytefields"::_ | "host"::_ => .immediate
+    | "bind"::_ | "bytefields"::_ | "layouts"::_ | "host"::_ => .immediate
     | _ => .logical
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]

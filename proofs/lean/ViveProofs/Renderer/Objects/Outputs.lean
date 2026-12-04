@@ -34,7 +34,7 @@ theorem Outcome.done (ok : Outcome p q policy w base result tgt) (ran : result 0
     ∃ flag s values, out = .returned flag s ∧ tgt = .returned flag values m.regions ∧
       Typed.Parameters p.records q.decl (q.decl.liveOnExit flag) s ∧ Match (scope q p.records w) base m s values := by
   cases tgt with
-  | undefined => contradiction
+  | undefined | fault => contradiction
   | running f =>
     obtain ⟨_,_,_,_,_,_,more⟩ := ok
     rw [more 0] at ran

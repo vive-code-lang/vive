@@ -18,7 +18,7 @@ theorem recovered (vs : Vars) (s : Cells) : recover s (physical vs s) = s := fun
 
 variable {label : String}
 
-private theorem preserved {w : Function} (hit : w.fetch label = some b) (fixed : constant w i) : b.keeps w.vars i := by
+theorem preserved {w : Function} (hit : w.fetch label = some b) (fixed : constant w i) : b.keeps w.vars i := by
   obtain ⟨xs,ys,parts,_⟩ := List.lookup_eq_some_iff.mp hit
   exact List.all_eq_true.mp fixed (label,b) (by rw [parts]; simp)
 
