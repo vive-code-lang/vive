@@ -29,7 +29,7 @@ def check(tmp):
         assert call(size, ctypes.byref(out)) and out.value == value, (size, out.value)
 
     bad = tmp / "alias.vive"
-    body = SOURCE.read_text().replace("../../byte_buffer.vive", os.path.relpath(CORE/"std/byte_buffer.vive",tmp.resolve()))
+    body = SOURCE.read_text().replace("import ../../", f"import {os.path.relpath(HERE.parents[1], tmp.resolve())}/")
     bad.write_text(body.replace("a b:bytes", "a:bytes, edit b:mutbytes")
                        .replace(", p.chunk.payload[1,size]", ", edit p.chunk.payload[1,size]"))
     refusal = subprocess.run([CORE/".lake/build/bin/vive", "check", bad], capture_output=True)

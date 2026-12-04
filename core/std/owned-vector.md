@@ -19,6 +19,12 @@ On success, length and capacity both equal `n`. Zero elements require no storage
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 
+After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
+to fill the uninitialized suffix up to length `stop` with copies of
+`seed`. If the buffer is already that long, it stays unchanged. If
+`stop` exceeds capacity, the call refuses before writing. It never
+reallocates or truncates the buffer.
+
 ## Copy bytes into a fresh buffer
 
 Import [byte_buffer.vive](byte_buffer.vive), or add `byte_buffer` to the

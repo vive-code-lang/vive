@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../byte_buffer.vive
+import ../../owned_vector.vive
 places: word
 
 private fn change a:bytes edit b:mutbytes -> n
@@ -52,5 +53,14 @@ fn run val size -> answer
   window[0] = 42
   written = first(data)?
   guard written == 42
+  buffer.reserve data 6 ?
+  seed := u8(99)
+  if try vector_extend_to(data,7,seed)
+    drop(data)
+    fail
+  guard data.len == 4
+  vector_extend_to(edit data,6,seed)?
+  vector_extend_to(edit data,3,seed)?
+  guard data.len == 6, data[3] == 100, data[4] == 99, data[5] == 99
   drop(data)
   answer = one +% (two <<% 8)

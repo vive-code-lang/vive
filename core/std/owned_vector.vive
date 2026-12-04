@@ -51,6 +51,13 @@ fn reserve_exact<T>(edit vec, additional)
   guard len <= required
   buffer.reserve vec required ?
 
+# Initialize the reserved tail up to stop. Never shrink or reallocate.
+fn extend_to<T>(edit vec, stop, value:T)
+  guard stop <= vec.capacity
+  while vec.len < stop
+    item := value
+    buffer.put vec item ?
+
 fn push<T> edit vec take item ! item
   invoke room vec ?
   buffer.put vec item ?
