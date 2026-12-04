@@ -31,7 +31,7 @@ def Resident (scope : ProcedureScope) (q : Proc) :=
 theorem editors (ok : editTargets records scope n stem procs = .ok (targets,edits_)) :
     ∀ w ∈ edits_, Resident scope w.1 := by
   intro entry mem
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,resolve,made⟩ := editTargets_produced ok entry mem
+  obtain ⟨_,_,_,_,_,resolve,made⟩ := editTargets_produced ok entry mem
   exact ⟨_,_,_,resolve,worker made⟩
 
 theorem edits (ok : editTargets records scope n stem procs = .ok (targets,edits_)) :

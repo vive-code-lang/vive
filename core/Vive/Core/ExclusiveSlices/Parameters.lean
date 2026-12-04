@@ -44,10 +44,11 @@ theorem discover_inv {read : Proc → α → Line → Result α} (run : discover
 /-- The operation in the source inventory that caused this adapter to be built. -/
 def Requested (ps : List Proc) (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
     (entry : Proc × Option ResidentCall) :=
-  ∃ d ∈ ps, ∃ line ∈ d.body, ∃ target parent rest spelling args callee,
-    line.words = "edit.call" :: target :: parent :: rest ∧ nameArg target = .ok (spelling,args) ∧
+  ∃ (d : Proc) (spelling : String) (callee : Proc) (kind : EditOwner),
+    (d ∈ ps ∧ ∃ line ∈ d.body, ∃ target parent rest args,
+      line.words = "edit.call" :: target :: parent :: rest ∧ nameArg target = .ok (spelling,args) ∧
+      editOwner records d parent = kind) ∧
     scope.resolve d.origin spelling = .ok callee ∧
-    let kind := editOwner records d parent
     editWorker n spelling (editName stem spelling callee kind) callee kind = .ok entry
 
 theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (ids,edits)) :
@@ -64,12 +65,13 @@ theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (
   split at run <;> try {cases run;exact prev}
   obtain ⟨v,made,run⟩ := bind_ok run
   cases run
-  exact List.forall_mem_cons.mpr ⟨⟨d,mem,line,has,_,_,_,spelling,args,callee,by assumption,name,resolve,made⟩,prev⟩
+  exact List.forall_mem_cons.mpr ⟨⟨d,spelling,callee,_,
+    ⟨mem,line,has,_,_,_,args,by assumption,name,rfl⟩,resolve,made⟩,prev⟩
 
 private theorem edit_all (done : editTargets records scope n stem ps = .ok (ids,edits)) :
     ∀ d ∈ edits, NoChildren d.1 := by
   rintro ⟨d,r⟩ found
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,made⟩ := editTargets_produced done _ found
+  obtain ⟨_,_,_,_,_,_,made⟩ := editTargets_produced done _ found
   exact edit_regular made
 
 private theorem pass {c : Prop} [Decidable c] {next : Result α}

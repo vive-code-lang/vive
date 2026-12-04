@@ -60,7 +60,7 @@ theorem generationWith {P : Proc → Prop} (done : lower p headers interfaces ns
     have editors : ∀ d ∈ edits.map Prod.fst, P (placed ns d) := by
       intro d inside
       obtain ⟨⟨v,r⟩,mem,rfl⟩ := List.mem_map.mp inside
-      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
+      obtain ⟨_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
       exact edited bind_ linked selected made
     have builtin {d} (h : FreshSignature d) (leaf : d.nativeLeaf = none) (priv : d.isPrivate = true) : P (placed ns d) := by
       rw [placed_shape]
