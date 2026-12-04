@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.361 / contract 374.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `62869d5a5a01e219ca2bf16c3a76c79170be205e`.
+> **Paired edition 0.1-draft.361 / contract 374.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `95d3034a7361438e993700fecab73a82628511b7`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -170,7 +170,7 @@ definition. Package implementations use their package binding environment.
 
 A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. An optional C macro exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
-With a column schema, each tag identifies a dense row. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
+With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
 
@@ -1952,6 +1952,11 @@ in each host language.
 | `x:ref<T>` | `const T *` | `&T` | Shared access to the caller’s object |
 | `edit x:T` | `T *` | `&mut T` | Exclusive access to the caller’s object |
 
+For an ordinary logical input, the exporter rejects a possible write
+to the by-value object, including one in a helper or on the refusal path.
+Use `edit x:T` to publish the write or `val x:T` to edit a detached copy.
+Explicit physical procedures keep their declared frame contract.
+
 Before entry, the wrapper checks pointer alignment, conflicting address ranges
 and field refinements. An edited object must be disjoint from every other
 borrowed input and each result pointer. The caller supplies a live object of
@@ -3337,10 +3342,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/62869d5a5a01e219ca2bf16c3a76c79170be205e/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/95d3034a7361438e993700fecab73a82628511b7/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 62869d5a5a01e219ca2bf16c3a76c79170be205e:core/Vive/Core/Check.lean
+git show 95d3034a7361438e993700fecab73a82628511b7:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

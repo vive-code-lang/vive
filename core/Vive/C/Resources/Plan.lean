@@ -8,6 +8,7 @@ namespace Vive.C.Resources
 
 inductive Plan where
   | done
+  | link (key : Nat)
   | owner
   | branch (tag start : Nat) (chosen next : Plan)
   | member (position : Nat) (value : Plan)
@@ -30,6 +31,7 @@ def Plan.guardType (elem : Plan) (ty : String) (visit : Bool) :=
 
 mutual
 def Shape.plan : Shape → Plan
+  | .link key _ => .link key
   | .word => .done
   | .owner => .owner
   | .product fields => fields.plan 0

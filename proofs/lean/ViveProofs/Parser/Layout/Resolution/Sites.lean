@@ -22,6 +22,8 @@ private theorem supplied (located : p t.toSite) (piece : Codes.fragment codes pa
   split at piece
   · contradiction
   · split at piece
+    · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
+    split at piece
     · split at piece
       · cases piece; exact group _ located
       · contradiction
@@ -29,7 +31,7 @@ private theorem supplied (located : p t.toSite) (piece : Codes.fragment codes pa
       · contradiction
       · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
 
-private theorem rewritten (h : Codes.Rewrite codes path before ts output) (pre : Sites p before)
+private theorem rewritten (h : Codes.RewriteFrom codes path subset before ts output) (pre : Sites p before)
     (src : Sites p ts) (ok : output = .ok xs) : Sites p xs := by
   induction h with
   | done => cases ok; exact pre

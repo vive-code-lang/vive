@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Scheduling.State
+import Vive.Core.Reference.Refusal
 
 /-! The scheduler can reject an allocation before the data machine
     enters the instruction. A successful allocation records a bank and
@@ -46,21 +47,38 @@ private theorem simpleStep {a : Activation} (h : simple op)
   split <;> first | (rename_i eq; cases eq <;> contradiction) | skip
   split <;> first | rfl | (rename_i eq; cases eq <;> contradiction)
 
+private theorem rejected (scope : Scope) (isPlain : plain op) (can : op.canTakeFailure) : scope.refusal op := by
+  unfold Scope.refusal
+  split <;> first | rfl | assumption | contradiction
+
+private theorem complex (scope : Scope) (isPlain : plain op) (h : ¬simple op) : scope.refusal op := by
+  unfold Scope.refusal
+  split <;> first | rfl | contradiction
+
+private theorem Results.taken {α β γ : Type} {R : β → γ → Prop} {x : Result α}
+    {left : α → Result β} {right : α → Result γ}
+    (agree : ∀ v, x = .ok v → Results R (left v) (right v)) : Results R (x >>= left) (x >>= right) := by
+  cases x with
+  | error _ => rfl
+  | ok v => exact agree v rfl
+
 theorem primitive {w : World} (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.step op i k))
     (right : b.frame.proc.code[b.frame.pc]? = some (.step op j l))
     (yes : Site p scope a.frame.proc b.frame.proc i j)
-    (no : Site p scope a.frame.proc b.frame.proc k l) (isPlain : plain op) :
+    (no : scope.refusal op → Site p scope a.frame.proc b.frame.proc k l) (isPlain : plain op) :
     Advance p scope Eq (Scheduler.advanceFrame p cfg policy a w) (Scheduler.advanceFrame q cfg policy b w) := by
   by_cases easy : simple op
   · rw [simpleStep easy left,simpleStep easy right]
     cases s with
     | at_ _ saved =>
-      apply Results.shared
-      intro e
-      cases e.ok
-      · exact ⟨.active (.at_ no saved),rfl⟩
+      apply Results.taken
+      intro e hit
+      cases bit : e.ok
+      · have fail := (runOp_outcome hit).resolve_left (by simp [bit])
+        exact ⟨.active (.at_ (no (rejected scope isPlain fail)) saved),rfl⟩
       · exact ⟨.active (.at_ yes saved),rfl⟩
+  have declined := no (complex scope isPlain easy)
   have one := machine (graph := p) (policy := policy) (stack := a.stack) (mem := w.memory) left isPlain
   have two := machine (graph := q) (policy := policy) (stack := b.stack) (mem := w.memory) right isPlain
   cases s with
@@ -75,7 +93,7 @@ theorem primitive {w : World} (s : Activations p scope a b)
         site.header.type]
       try simp only [owner,Bool.false_eq_true,↓reduceIte]
       repeat' first
-        | exact ⟨.active (.at_ no saved),rfl⟩
+        | exact ⟨.active (.at_ declined saved),rfl⟩
         | exact ⟨.active (.at_ yes saved),rfl⟩
         | apply Results.shared; intro e
         | simp only [pure_bind]

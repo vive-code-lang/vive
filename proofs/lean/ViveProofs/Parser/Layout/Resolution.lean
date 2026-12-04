@@ -8,7 +8,7 @@ import ViveProofs.Parser.Layout.Lines
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 
-private theorem carry (h : Codes.Rewrite codes path pre ts res) (ok : res = .ok result) :
+private theorem carry (h : Codes.RewriteFrom codes path subset pre ts res) (ok : res = .ok result) :
     ∃ suffix, result = pre ++ suffix := by
   induction h with
   | done => cases ok; exact ⟨[],by simp⟩
@@ -19,7 +19,7 @@ private theorem carry (h : Codes.Rewrite codes path pre ts res) (ok : res = .ok 
 
 private theorem singleton (found : Codes.fragment codes path [] first f m = .ok xs) :
     ∃ n, xs = [Codes.token first n] := by
-  simp only [Codes.fragment] at found
+  simp only [Codes.fragment, List.getLast?_nil, Option.any_none, Bool.false_eq_true, and_false, ↓reduceIte] at found
   split at found
   · contradiction
   · split at found

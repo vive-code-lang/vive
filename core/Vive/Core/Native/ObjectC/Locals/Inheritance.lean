@@ -30,7 +30,7 @@ theorem typed (h : Machine.Holds as base m k v d) : Machine.Holds as base m k v 
   | view h => exact .view h
   | packed x y => exact .packed x y
   | empty z => exact .empty z
-  | slice h => exact .slice ⟨h.length,h.fits,h.members⟩
+  | slice h live => exact .slice ⟨h.length,h.bound,h.fits,h.members⟩ live
   | loan w form => exact .loan w form
 
 theorem stored {count : Nat} (ok : Store n count ctx b m s c) : Store n count ctx b m s (inherit c) := by

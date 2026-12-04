@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Allocated
 import Vive.Core.Check.OperandTypes.Resolve
+import Vive.Core.Check.OperandTypes.CopySites
 import ViveProofs.Typing.Producer.Entry
 import ViveProofs.Typing.Producer.Calls
 import Vive.Core.Check.Flow.Inspection
@@ -13,6 +14,13 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Check Vive.Core.Typing Diagnostics.Sites
 open OperandScope (Resolved)
 variable {o : Admission.Origin} {s : Path o} {g : Env}
+
+structure Qualified (g : Env) (op : Op) : Prop where
+  resolved : Resolved g op
+  copies : OperandScope.Copies g op
+
+theorem Qualified.remap {r : ReadMap} (h : Qualified g op) (ty : r.Typed g.slots) : Qualified g (r.operation op) :=
+  ⟨h.resolved.remap ty,h.copies.remap r⟩
 
 private theorem slot_layout (made : o.Frame q s.candidate) :
     Admission.layout q.decl = Admission.layout s.resolver.input := made.layout s.read
@@ -87,23 +95,24 @@ private theorem tickets (made : o.Frame q s.candidate) (impl : body q) (names : 
 
 private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
     (names : Names q.decl) (hit : CoreSyntax.Decode.Primitive s.resolver.program s.resolver.operands words op table) :
-    Resolved (env p q.decl plan) op := by
+    Qualified (env p q.decl plan) op := by
   have m := matchedScope (p:=p) (plan:=plan) made impl
   cases table
   · have lookup : SameLookup o.source.records p.records := by rw [ok.records]; exact ok.lookup
     have source := m.resolve (p := o.source) (words := words) (tickets made impl names) (width made) (caller made impl) lookup
-    unfold Result.Ensures at source
-    exact source _ hit
+    have copies := m.copies (p:=o.source) (words:=words) lookup
+    unfold Result.Ensures at source copies
+    exact ⟨source _ hit,copies _ hit⟩
   obtain ⟨_,_,_,_,picked,rfl⟩ := hit
   obtain ⟨bound,ty⟩ := m.typed picked
-  exact .inl (OperandScope.operands ty ⟨True.intro,bound⟩)
+  exact ⟨.inl (OperandScope.operands ty ⟨True.intro,bound⟩),True.intro⟩
 
 private theorem choice (flow : CoreSyntax.Decode.Control label words (.step op y n)) : op = .choice := by
   cases flow; rfl
 
 private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
     (names : Names q.decl) {pc : Nat}
-    (hit : s.code[pc]? = some (.step op y n)) : Resolved (env p q.decl plan) op := by
+    (hit : s.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
   obtain ⟨bound,here⟩ := Array.getElem?_eq_some_iff.mp hit
   have issue := (s.decoded.row pc bound).1
   rw [here] at issue
@@ -111,50 +120,59 @@ private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame 
   cases result : s.prepared.callAt pc <;> rw [result] at issue
   · rcases issue with control | ⟨_,_,_,_,_,typed,_,_,_,eq⟩
     · rw [choice control]
-      exact .inl (OperandScope.operands True.intro True.intro)
+      exact ⟨.inl (OperandScope.operands True.intro True.intro),True.intro⟩
     cases eq
     exact primitive ok made impl names typed
   rename_i pair_
   obtain ⟨chosen,edge⟩ := pair_
   obtain ⟨_,_,_,eq⟩ := issue
   cases eq
-  exact .inl (prepared_call ok s made result)
+  refine ⟨.inl (prepared_call ok s made result),?_⟩
+  obtain ⟨_,_,_,_,_,_,_,_,_,rfl,_⟩ := (prepared_origin (plan:=plan) ok s made result).signature
+  exact True.intro
 
-theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
-    (names : Names q.decl) {pc : Nat}
-    (hit : s.candidate.code[pc]? = some (.step op y n)) : Resolved (env p q.decl plan) op := by
+theorem frame_body (made : o.Frame q s.candidate) : body q := by
+  have eq := (made.external s.read).trans s.interpreted
+  unfold body
+  cases native : q.decl.nativeLeaf <;> cases meth : q.decl.isMethod <;> simp [native,meth] at *
+
+theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) {pc : Nat}
+    (hit : s.candidate.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
+  have names : Names q.decl := (made.scopeNames ok s.member s.read).origins
+  have impl := frame_body made
   have lenders : s.lenders (env p q.decl plan) := by
     intro i target root yes no got
-    rcases lexical ok made impl names got with done | pending
+    rcases (lexical ok made impl names got).resolved with done | pending
     · exact done
     contradiction
   have row : pc < s.candidate.decl.body.size := by rw [←s.candidateWidth]; exact (Array.getElem?_eq_some_iff.mp hit).1
   have origin := s.route (get hit (getElem?_pos _ pc row))
   rcases origin.generated ok made lenders with valid | ⟨_,_,_,h⟩
-  · exact .inl valid
+  · exact ⟨.inl valid.1,valid.2⟩
   exact lexical ok made impl names h
 
 /-- The production source check supplies a typing derivation or
-    a deferred operation with its actual operand bounds at every PC. -/
-def ResolvedCode (g : Env) (code : Array Instr) := ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → Resolved g op
+    a deferred operation with its actual operand bounds at every PC.
+    All value copies and projections have the duplicate permission. -/
+def ResolvedCode (g : Env) (code : Array Instr) := ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → Qualified g op
 
 theorem candidate_operands (ok : o.Produces input mode excluded p) (member : d ∈ o.source.procs)
-    (run : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) (made : o.Frame q (o.candidate b))
-    (impl : body q) (names : Names q.decl) : ResolvedCode (env p q.decl plan) (o.candidate b).code := by
+    (run : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) (made : o.Frame q (o.candidate b)) :
+    ResolvedCode (env p q.decl plan) (o.candidate b).code := by
   intro pc op yes no hit
   rcases resolvedPath member run with ⟨empty,_⟩ | ⟨s,rfl⟩
   · simp [empty] at hit
-  exact raw_operands ok made impl names hit
+  exact raw_operands ok made hit
 
 theorem Issued.operands_at {pc : Nat} (made : Issued q c t) (supplied : ResolvedCode (env p q.decl plan) c.code)
     (here : t pc = some row) (source : c.code[pc]? = some (.step op y n)) : HasOperands (env p q.decl plan) op := by
   obtain ⟨out,ran⟩ := (made.recorded.inspection here source).accepted
-  exact (supplied source).check (fun i => (made.ty i).symm) made.args ran
+  exact (supplied source).resolved.check (fun i => (made.ty i).symm) made.args ran
 
 theorem produced_operands (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) (impl : body q) :
     ∃ c t, Issued q c t ∧ ∀ plan, ResolvedCode (env p q.decl plan) c.code := by
   obtain ⟨_,decl,_,t,run,frame,issued_⟩ := emitted_frame ok member impl
-  exact ⟨_,_,issued_,fun _ => candidate_operands ok decl run frame impl (Names.produced ok member)⟩
+  exact ⟨_,_,issued_,fun _ => candidate_operands ok decl run frame⟩
 
 theorem check_operands (ran : Vive.Core.check input = .ok p) (member : q ∈ p.procs) (impl : body q) :
     ∃ c t, Issued q c t ∧ ∀ plan, ResolvedCode (env p q.decl plan) c.code := by
@@ -173,13 +191,19 @@ theorem Issued.resolved (made : Issued q c t) (known : ResolvedCode (env p q.dec
   obtain ⟨orig,source,rfl⟩ := ReadMap.original same target
   exact (known source).remap typed
 
+theorem produced_operator (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) {pc : Nat}
+    (hit : q.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
+  obtain ⟨s,made⟩ := path ok member hit
+  obtain ⟨c,t,sent,known⟩ := produced_operands ok member (frame_body made)
+  exact sent.resolved (known plan) hit
+
 theorem Issued.checked_operand {pc : Nat} (made : Issued q c t) (known : ResolvedCode (env p q.decl plan) c.code)
     (source : c.code[pc]? = some (.step raw y n)) (target : q.code[pc]? = some (.step op y n))
     (ran : transfer c.scope pc held before raw = .ok out) : HasOperands (env p q.decl plan) op := by
   obtain ⟨r,typed,same⟩ := made.physical pc
   rw [source,target] at same
   cases same
-  exact ((known source).check (fun i => (made.ty i).symm) made.args ran).remap typed
+  exact ((known source).resolved.check (fun i => (made.ty i).symm) made.args ran).remap typed
 
 theorem Issued.allocated_operand {pc : Nat} (made : Issued q c t) (known : ResolvedCode (env p q.decl plan) c.code)
     (here : t pc = some row) (target : q.code[pc]? = some (.step op y n)) : HasOperands (env p q.decl plan) op := by

@@ -168,6 +168,17 @@ theorem Origin.Frame.signature_frame {o : Origin} (same : o.Frame q (o.candidate
   simp only [Signature.frame_contract] at right
   exact left.trans right
 
+theorem Origin.Frame.external {o : Origin} {scope : ProcedureScope} {methods : MethodTable} (shape : o.Frame q (o.candidate b)) (ran : resolveBody p scope methods d = .ok b) :
+    (q.decl.nativeLeaf.isSome || q.decl.isMethod) = (d.nativeLeaf.isSome || d.isMethod) := by
+  let external_ := fun d : Proc => d.nativeLeaf.isSome || d.isMethod
+  change external_ q.decl = external_ d
+  have left := congrArg external_ shape.signature_frame
+  have right := congrArg external_ (Admission.resolveBody_contract ran)
+  change external_ q.decl = external_ b.decl at left
+  rw [left]
+  unfold Admission.declaredContract at right
+  split at right <;> exact right
+
 private theorem length_eq (same : Signature.frame a = Signature.frame b) : a.locals.length = b.locals.length := by
   simpa only [Signature.locals_size] using congrArg (fun d : Proc => d.locals.length) same
 

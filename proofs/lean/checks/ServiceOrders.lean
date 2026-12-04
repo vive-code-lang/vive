@@ -121,8 +121,11 @@ end NativeBankOrder
 run_cmd
   let channel ← IO.FS.readFile "../../core/runtime/channel.h"
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
+  let header ← IO.FS.readFile "../../core/runtime/runtime.h"
+  let body ← IO.FS.readFile "../../core/runtime/runtime.c"
   for mode in [false,true] do
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
+    discard <| IO.ofExcept (Vive.C.Service.Runtime.Banking.certify ⟨header,body⟩ mode)
 
 private def native (files : Vive.Source.Files) : IO Unit := do
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)

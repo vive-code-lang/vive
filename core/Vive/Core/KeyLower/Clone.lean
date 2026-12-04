@@ -75,9 +75,11 @@ def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyN
       else pure ([.text ["set", slot dst, "1"], invoke (keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
     | _ =>
       let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
-      pure (if op.mayFail then ([.text (raw ++ edge.words)], none)
-        else if following.head?.map Prod.snd == some yes then ([.text raw], none)
-        else ([.text raw, .text ["jump", blockName yes]], none))
+      -- A non-fallthrough continuation is part of this instruction's tick.
+      -- Both destinations coincide when the operation cannot refuse.
+      pure (if op.mayFail || following.head?.map Prod.snd != some yes then
+        ([.text (raw ++ edge.words)], none)
+      else ([.text raw], none))
 
 /-- Reconstruct a concrete declaration before linking and checking the specialized program. -/
 def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)

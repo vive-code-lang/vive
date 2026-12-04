@@ -53,6 +53,12 @@ run_cmd
   let halfSource ← IO.FS.readFile half
   discard <| IO.ofExcept (pair.read half halfSource)
   discard <| IO.ofExcept (pair.prepare half halfSource)
+  let lanes := "../../core/tests/integration/native_assembly/lanes.vive"
+  let raw ← IO.FS.readFile lanes
+  discard <| IO.ofExcept (pair.read lanes raw)
+  discard <| IO.ofExcept (pair.prepare lanes raw)
+  if (pair.read lanes (raw.replace "{wide}" "{absent}")).isOk then
+    throwError "accepted an unbound parameter in a marked assembly row"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

@@ -5,7 +5,8 @@ import ViveProofs.Libraries.BTree.Capture
 
 `BTree.certify files root` checks every retained `btree_get_key_value`,
 `btree_get`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
-and first and last readers for maps and sets in the selected graph. `Verified.found` recovers the selected worker,
+first and last readers for maps and sets, and directional shared map
+cursors in the selected graph. `Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
 
@@ -28,4 +29,19 @@ across descent and final sparse-slot projection.
 `Edge.Header.correct` follows a single spine to the first or last
 binding. `Verified.edge` recovers its public map or set reader.
 The helpers preserve the whole map and memory while using a
-one-based slot handle to borrow the exact resident. -/
+one-based slot handle to borrow the exact resident.
+
+`Verified.cursor` recovers the six directional readers.
+`Cursor.Open.start` and `Cursor.Open.seek` begin at an endpoint or
+the first eligible key in the chosen direction. Opening a nonempty
+tree requests two words per level. The grant receipt records success
+or refusal by the actual allocation policy. `Cursor.history` gives
+the exact resident pair borrowed on each call to `btree_read_next`,
+including calls after exhaustion. The cut saturates at the edge,
+every successful call visits a distinct rank, and traversal preserves
+the complete map, allocation identity and memory. `Cursor.Peek.worker`
+observes the next pair while preserving the cursor itself.
+`Cursor.Clone.worker` describes the independent copy of the live
+stack prefix and the unchanged original on both exits. An exhausted
+clone and `Cursor.Empty.worker` create an empty forward reader
+without a capacity request. -/

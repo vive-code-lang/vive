@@ -22,6 +22,7 @@ theorem opening {count : Arg} (dst_ : ctx.kind dst = .slice t) (fst : ctx.words.
   obtain ⟨first,len,had,got⟩ := openReads source live ran
   have i_ := Machine.Eval.word (base := base) (st.arg had fst)
   have n_ := Machine.Eval.word (base := base) (st.arg got snd)
+  have issued := C.Objects.Arrays.issued_exact (i := first) (n := len) (width := e.width) view.bound.1 (by rw [shape.extent]; exact view.bound.2)
   rw [openSlice source live had got] at ran
   cases hit : Span.project cells first.toNat len.toNat
   case none =>
@@ -31,7 +32,7 @@ theorem opening {count : Arg} (dst_ : ctx.kind dst = .slice t) (fst : ctx.words.
       split at hit <;> first | contradiction | omega
     rw [hit] at ran
     cases ran
-    exact ⟨c,rfl,by simp [Action.eval,read,i_,n_,C.Objects.Arrays.slice,missed,window],st,pins_,.same⟩
+    exact ⟨c,rfl,by simp [Action.eval,read,i_,n_,issued,C.Objects.Arrays.slice,missed,window],st,pins_,.same⟩
   case some selected =>
     have fits : ¬(first.toNat > p.length ∨ len.toNat > p.length-first.toNat) := by
       have := (projects hit).1
@@ -50,12 +51,13 @@ theorem opening {count : Arg} (dst_ : ctx.kind dst = .slice t) (fst : ctx.words.
         unfold C.Objects.Arrays.slice
         rw [if_neg fits,if_pos empty]
       refine ⟨_,rfl,?_,st.updated (Machine.Scope.named dst_) zero,sig_,.first⟩
-      simp [Action.eval,read,i_,n_,code,window,C.Objects.Locals.write,st.size,Machine.Scope.named dst_]
+      simp [Action.eval,read,i_,n_,issued,code,window,C.Objects.Locals.write,st.size,Machine.Scope.named dst_]
     have old := root (by omega)
     have form : Machine.Holds ctx.alignments base m (ctx.kind dst) (.slice selected.array selected.start selected.stop)
-        (.loan (C.Objects.Arrays.narrow p first.toNat len.toNat t.layout.size)) := by rw [dst_]; exact .slice fresh
+        (.loan (C.Objects.Arrays.narrow p first.toNat len.toNat t.layout.size)) := by rw [dst_]; exact .slice fresh empty
     have put := assigned st pins_ (by simp [dst_,Machine.Kind.points]) write (src := e.source.slot) (p := C.Objects.Arrays.narrow p first.toNat len.toNat t.layout.size) old form
-    exact ⟨_,rfl,by simp [Action.eval,read,i_,n_,C.Objects.Arrays.slice,fits,empty,window,shape.extent,
+    rw [shape.extent] at issued
+    exact ⟨_,rfl,by simp [Action.eval,read,i_,n_,issued,C.Objects.Arrays.slice,fits,empty,window,shape.extent,
       C.Objects.Locals.write,st.size,Machine.Scope.named dst_],put⟩
 
 include st pins_ shape write in

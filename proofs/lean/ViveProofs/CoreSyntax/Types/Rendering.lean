@@ -28,12 +28,12 @@ private theorem naturalName {n : String} {r : IntRep} (hit : IntRep.ofName? n = 
 private theorem builtin (h : TypeExpr.builtinAtom n = some t) : t.spelling = n := by
   unfold TypeExpr.builtinAtom at h
   split at h <;> first
-    | (cases h; rw [Ty.spelling] <;> rfl)
-    | (obtain ⟨_,pick,rfl⟩ := Option.map_eq_some'.mp h; rw [Ty.spelling,naturalName pick])
+    | (cases h; rw [Ty.spelling,Ty.spell] <;> rfl)
+    | (obtain ⟨_,pick,rfl⟩ := Option.map_eq_some'.mp h; rw [Ty.spelling,Ty.spell]; exact naturalName pick)
 
 private theorem nominal (n : String) (args : List Ty) : Formatted n args (.named n args) := by
   left
-  cases args <;> simp [applied,Ty.spelling]
+  cases args <;> simp [applied,Ty.spelling,Ty.spell] <;> rfl
 
 private theorem formatted (h : Scope scope) (run : scope.resolveApp [] name ts = .ok t) : Formatted name ts t := by
   rcases scope with ⟨aliases,rs,hosts⟩
@@ -42,7 +42,7 @@ private theorem formatted (h : Scope scope) (run : scope.resolveApp [] name ts =
   simp only [TypeScope.resolveApp,List.lookup_nil,Std.HashMap.getElem?_empty,pure_bind] at run
   split at run
   · cases ts <;> cases run
-    left; rw [Ty.spelling]; rfl
+    left; rw [Ty.spelling,Ty.spell]; rfl
   cases lookup : TypeExpr.builtinAtom name <;> simp only [lookup] at run
   case some v =>
     cases ts <;> cases run
@@ -55,17 +55,17 @@ private theorem formatted (h : Scope scope) (run : scope.resolveApp [] name ts =
     simp only [List.contains_iff,List.mem_cons,List.not_mem_nil,or_false] at known
     rcases known with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> cases run
     all_goals first
-      | (left; simp [Ty.spelling,applied,String.intercalate] <;> rfl)
+      | (left; simp [Ty.spelling,Ty.spell,applied,String.intercalate] <;> rfl)
       | exact nominal ..
       | skip
     cases x <;> first
-      | (left; change (Ty.slice _).spelling = _; rw [Ty.spelling]; rfl)
+      | (left; change (Ty.slice _).spelling = _; rw [Ty.spelling,Ty.spell]; rfl)
       | skip
     rename_i host
     cases host
-    case slice _ => left; change (Ty.slice _).spelling = _; rw [Ty.spelling]; rfl
+    case slice _ => left; change (Ty.slice _).spelling = _; rw [Ty.spelling,Ty.spell]; rfl
     all_goals right; refine ⟨_,rfl,rfl,?_⟩
-    all_goals change (Ty.host _).spelling = "slice." ++ (Ty.host _).spelling; simp only [Ty.spelling]; rfl
+    all_goals change (Ty.host _).spelling = "slice." ++ (Ty.host _).spelling; simp only [Ty.spelling,Ty.spell]; rfl
   repeat' first | (cases Except.ok.inj run; exact nominal ..) | (obtain ⟨_,_,run⟩ := Result.bind_ok run) | split at run | contradiction
 
 private theorem dotted {s : String} (ok : Token s) :
