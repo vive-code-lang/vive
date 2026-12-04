@@ -205,4 +205,42 @@ theorem Origin.Produces.emitted_promise {o : Origin} (ok : o.Produces src concre
   exact Std.HashSet.mem_iff_contains.mp ((CallFrame.infer_iff (findDecl?_member found).1 needed).mpr
     ⟨_,ok.emitted_plan uniq carry,Std.HashSet.mem_iff_contains.mpr present⟩)
 
+private theorem conditional (b : Bool) (xs : List α) : (if b then xs else []) ⊆ xs := by cases b <;> simp
+
+private theorem local_demands (listed : b ∈ candidates o) : b.needs ⊆ CallFrame.demands b.code := by
+  obtain ⟨x,mem,eq⟩ := List.mem_filterMap.mp listed
+  obtain ⟨y,_,rfl⟩ := List.mem_map.mp mem
+  cases y <;> try contradiction
+  cases eq
+  exact conditional _ _
+
+/-- The first requested formal and each forwarding edge of a
+    pre-allocation claim correspond to emitted worker sites. -/
+theorem Origin.Produces.emitted_demand {o : Origin} (ok : o.Produces src concrete excluded p)
+    (uniq : (p.procs.map (·.decl.name)).Nodup)
+    (roots : ∀ q b, o.Frame q b → CallFrame.demands b.code ⊆ CallFrame.demands q.code)
+    (edges : ∀ q b, o.Frame q b → ∀ slot, CallFrame.forwards b.code slot ⊆ CallFrame.forwards q.code slot)
+    (hit : k ∈ o.batch.plan b) : CallFrame.Requested p (CallFrame.formal k) := by
+  have follows {f} (path : CallFrame.Demanded (lookup o) (wants o) f) : CallFrame.Requested p f := by
+    induction path with
+    | root mem =>
+      obtain ⟨v,listed,ask⟩ := List.mem_flatMap.mp mem
+      obtain ⟨q,named,raw,frame,_,code⟩ := published ok uniq (indexed (unique_keys ok uniq) listed)
+      have needed := local_demands listed ask
+      rw [←code] at needed
+      exact .root (List.mem_flatMap.mpr ⟨q,(findDecl?_member named).1,roots q raw frame needed⟩)
+    | @step i _ _ _ e mem reach =>
+      cases Except.ok.inj e
+      cases found : lookup o i.1
+      · simp [CallFrame.children,found] at mem
+      obtain ⟨q,raw,_,frame,rfl,issued⟩ := allocated ok uniq found
+      refine .step reach rfl ?_
+      simp only [CallFrame.children,found,issued,Option.elim_some] at mem ⊢
+      exact edges q raw frame _ mem
+  apply follows
+  unfold Bodies.plan at hit
+  split at hit
+  · simp at hit
+  exact CallFrame.inferFrom_reached hit
+
 end Vive.Core.Admission
