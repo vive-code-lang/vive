@@ -2,6 +2,7 @@
 import Vive.Core.Native.FloatingC
 import Vive.Core.Native.FloatingC.Flow.Locations
 import Vive.Core.Native.ScalarC.Division
+import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Typing
 
 /-!
@@ -23,6 +24,11 @@ open ScalarC.Workers (Formula compare)
 
 def assignment (dst : Variable) (e : Expr) (yes : Nat) : Block :=
   .transfer ⟨none, dst.place, .integer e, C.label yes⟩
+
+def tabulation (v : Variable) (t : WordTable) (yes no : Nat) : Vive.C.Floating.Fragment :=
+  let read := Vive.C.Scalar.Expr.load (.outer v.place)
+  ⟨some (ScalarC.Workers.outside read t.words.size, Vive.C.label no),v.place,
+    .integer (.index (ScalarC.Workers.table t) read),Vive.C.label yes⟩
 
 def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
   .control (some (compare cmp a b, C.label yes)) (C.label no)
@@ -55,6 +61,8 @@ inductive Rule (vars : Places) : Instr → Block → Prop where
       (first : Full (vars q)) (second : Full (vars r)) :
       Rule vars (.step (.divmod q r x y) yes no)
         (.compound (ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) a b (vars q) (vars r) (C.label yes) (C.label no)))
+  | table (place : vars i = some var) (word : var.ty = .u64) (size : t.words.size < 2^64) :
+      Rule vars (.step (.lookup i t) yes no) (.transfer (tabulation var t yes no))
   | fp (named : Named vars op) (floating : op.floating) (place : vars dst = some out) (type_ : resultType op = some out.ty)
       (same : Match (homes vars) dst op (C.label yes) (C.label no) statement) :
       Rule vars (.step (.scalar dst op) yes no) (.transfer statement)
@@ -99,6 +107,11 @@ def checkRule (vars : Places) (i : Instr) (b : Block) : Option (PLift (Rule vars
   | .step (.set dst x) y z, b => assign? vars (.word x) dst y z b
   | .step (.countZeros side dst x) y z, b => assign? vars (.zeros side x) dst y z b
   | .step (.bin op dst u v) y z, b => assign? vars (.binary op u v) dst y z b
+  | .step (.lookup slot table) y n, b => do
+    let ⟨v,place⟩ ← (vars slot).attach
+    if h : v.ty = .u64 ∧ table.words.size < 2^64 ∧ Block.transfer (tabulation v table y n) = b then
+      return ⟨h.2.2 ▸ Rule.table place h.1 h.2.1⟩
+    else none
   | .step (.divmod q r x y) yes no, b => do
     let ⟨l, left⟩ ← ((homes vars).arg x).attach
     let ⟨t, right⟩ ← ((homes vars).arg y).attach

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WorkerExecution
 import ViveProofs.Renderer.Floating.Flow.Division
+import ViveProofs.Renderer.Floating.Flow.Tables
 import ViveProofs.Renderer.Floating.Flow.Objects
 import ViveProofs.Arithmetic.Floating.Sequence
 
@@ -152,6 +153,20 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
       have first_ := saving here.cells (apart _) first (a/b)
       have second_ := saving first_ (apart _) second (a%b)
       exact .next fetch on_yes (.ordinary ran) ⟨covered _ on_yes,after,second_⟩
+  | @table idx var t yes no place word size =>
+    obtain ⟨k,read_,after⟩ := tabulated c.typed here.physical fetch
+    have done := tabulation_exec (yes:=yes) (no:=no) platform here.cells place word size read_
+    simp only [Worker.step,target,done]
+    cases found : t.words[k.toNat]? with
+    | none =>
+      rw [found] at after
+      refine .next fetch (on_no rfl) (.ordinary ?_) ⟨covered _ (on_no rfl),after,here.cells⟩
+      simp [Machine.advance,frameAt,fetch,runOp,read_,found,bind,Except.bind,pure,Except.pure]
+    | some value =>
+      rw [found] at after
+      have obj := here.cells.install (v := .word value) (apart _) place word rfl
+      refine .next fetch on_yes (.ordinary ?_) ⟨covered _ on_yes,after,obj⟩
+      simp [Machine.advance,frameAt,fetch,runOp,read_,found,bind,Except.bind,pure,Except.pure]
   | fp named floating place type_ matched =>
     obtain ⟨pred, _, input, _, _, preserves⟩ :=
       reachable_floating (policy := policy) (stack := []) (mem := m) c.typed here.physical fetch floating
