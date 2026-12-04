@@ -19,7 +19,7 @@ def PrimitiveUses (p : Checked) (plan : CallFrame.Plan) :=
   ∀ q ∈ p.procs, body q → ∀ pc op y no, ProcFlow.Visited q.code pc → q.code[pc]? = some (.step op y no) →
     Primitive (env p q.decl plan) op
 
-private theorem scheduled {n : Notes} (bodies : Bodies p n.plan) (ctx : Contexts p n.plan p.procs n.frames)
+theorem Bodies.scheduled {n : Notes} (bodies : Bodies p n.plan) (ctx : Contexts p n.plan p.procs n.frames)
     (unique : (p.procs.map (·.decl.name)).Nodup) (member : q ∈ p.procs) (impl : body q)
     (active : n.active q.decl.name pc) (read_ : q.code[pc]? = some ins) : ∃ pt, Local (env p q.decl n.plan) pt ins := by
   obtain ⟨t,lookup,_,ops⟩ := bodies.installed ctx unique member impl
@@ -33,21 +33,20 @@ private theorem checked_uses (checked : Vive.Core.check raw = .ok p) (off : Requ
   obtain ⟨_,made⟩ := check_bodies checked
   exact fun _ h => made.declaration_permits off (external.headers made) member h
 
-private theorem operator_uses (checked : Vive.Core.check raw = .ok p) (off : Requirements.needsInference p = false)
-    (external : Requirements.External p) (member : q ∈ p.procs)
+theorem Primitive.valid (off : Requirements.needsInference p = false) (nom : Typing.Nominals.Admitted p.records)
+    (fields : ∀ r ∈ p.records, Nominal p.records r) (hd : Requirements.Header p.records q)
+    (types : ∀ d ∈ p.procs, Signature (env p d.decl plan)) (member : q ∈ p.procs)
     (live : Local (env p q.decl plan) pt (.step op y no)) (site : Primitive (env p q.decl plan) op) :
     Existing (env p q.decl plan) op := by
   rcases site with ⟨i,rfl⟩ | ⟨i,rfl⟩ | ⟨_,_,_,_,rfl⟩ | done
-  · obtain ⟨_,made⟩ := check_bodies checked
-    intro v hit
-    cases List.mem_singleton.mp hit
-    exact (external.headers made q member).clear live
   · intro v hit
     cases List.mem_singleton.mp hit
-    exact Requirements.disposal off (check_nominals checked) (admitted_nominal checked).fields
-      (check_signatures checked q member plan) member i
+    exact hd.clear live
+  · intro v hit
+    cases List.mem_singleton.mp hit
+    exact Requirements.disposal off nom fields (types q member) member i
   · intro v h
-    rw [Requirements.disabled_call off (fun d m => check_signatures checked d m _)] at h
+    rw [Requirements.disabled_call off types] at h
     contradiction
   exact done
 
@@ -56,7 +55,7 @@ private def immediate (g : Env) (q : CheckedProc) (pc : Nat) : Instr → List Pe
   | .step op .. => usedBy g op
   | _ => []
 
-private theorem duties {ins : Instr} (g : Env) (n : Notes) (q : CheckedProc) (pc : Nat)
+theorem primitive_duties {ins : Instr} (g : Env) (n : Notes) (q : CheckedProc) (pc : Nat)
     (dispose : ∀ i, Requirements.Valid g.records .dispose (g.ty i))
     (step_ : ∀ op a b, ins = .step op a b → op ≠ .joinStart ∧ Existing g op) :
     ∀ v ∈ needs g n q pc ins, Requirements.Valid g.records v.1 v.2 := by
@@ -90,12 +89,26 @@ private theorem permits {n : Notes} (checked : Vive.Core.check raw = .ok p) (off
   intro pc ins impl active read_
   have dispose := Requirements.disposal off (check_nominals checked)
     (admitted_nominal checked).fields (check_signatures checked _ mem n.plan) mem
-  apply duties _ n q pc dispose
+  apply primitive_duties _ n q pc dispose
   rintro op a b rfl
-  obtain ⟨pt,valid⟩ := scheduled bodies ctx unique mem impl active read_
+  obtain ⟨pt,valid⟩ := Bodies.scheduled bodies ctx unique mem impl active read_
   have local_ : q.LocalBody := by simpa [body,CheckedProc.LocalBody] using impl
   have site := uses_ q mem impl pc op a b (seen q mem pc local_ active (Array.getElem?_eq_some_iff.mp read_).1) read_
-  exact ⟨fun eq => Requirements.no_gate off mem (eq ▸ read_),operator_uses checked off external mem valid site⟩
+  obtain ⟨_,made⟩ := check_bodies checked
+  exact ⟨fun eq => Requirements.no_gate off mem (eq ▸ read_),
+    Primitive.valid off (check_nominals checked) (admitted_nominal checked).fields (external.headers made q mem)
+      (fun d m => check_signatures checked d m _) mem valid site⟩
+
+theorem Primitive.copies (nom : Typing.Nominals.Admitted g.records) (site : Primitive g op)
+    (calls : ∀ name ts args ws, usedBy g (.call name ts args ws) = []) : NoScopedCopies g op := by
+  rcases site with ⟨i,rfl⟩ | ⟨i,rfl⟩ | ⟨_,_,_,_,rfl⟩ | done
+  · simp [NoScopedCopies,usedBy]
+  · simp [NoScopedCopies,usedBy]
+  · intro t h
+    rw [calls] at h
+    contradiction
+  obtain ⟨_,_,ps,kept⟩ := Requirements.authorizes nom (usedBy g op) done
+  exact ps.noScopedCopies kept
 
 private theorem direct_positions (checked : Vive.Core.check raw = .ok p) (off : Requirements.needsInference p = false)
     (external : Requirements.External p) (uses_ : PrimitiveUses p plan)
@@ -109,14 +122,8 @@ private theorem direct_positions (checked : Vive.Core.check raw = .ok p) (off : 
     obtain ⟨target,hit,rfl⟩ := Option.map_eq_some.mp found
     exact check_signatures checked _ (findDecl?_member hit).1 _
   refine ⟨secure,fun pc op y no live hit => decide_eq_true ⟨calls.atOp op,?_⟩⟩
-  rcases uses_ q member impl pc op y no live hit with ⟨i,rfl⟩ | ⟨i,rfl⟩ | ⟨_,_,_,_,rfl⟩ | done
-  · simp [NoScopedCopies,usedBy]
-  · simp [NoScopedCopies,usedBy]
-  · intro t h
-    rw [Requirements.disabled_call off (fun d m => check_signatures checked d m _)] at h
-    contradiction
-  obtain ⟨_,_,ps,kept⟩ := Requirements.authorizes (check_nominals checked) (usedBy g op) done
-  exact ps.noScopedCopies kept
+  exact Primitive.copies (check_nominals checked) (uses_ q member impl pc op y no live hit)
+    (fun _ _ _ _ => Requirements.disabled_call off (fun d m => check_signatures checked d m _))
 
 theorem check_policy_direct {n : Notes} (checked : Vive.Core.check raw = .ok p) (off : Requirements.needsInference p = false)
     (plain : Admission.Ordinary p) (external : Requirements.External p)
@@ -125,7 +132,7 @@ theorem check_policy_direct {n : Notes} (checked : Vive.Core.check raw = .ok p) 
   have unique := check_unique checked
   have visits := Protocol.visits (n:=n) ctx (fun _ m => findDecl?_named unique m)
   refine ⟨permits checked off external uses_ bodies ctx,
-    check_shares checked (fun _ m => Requirements.disabled_params off m) plain visits,
+    shares_active (check_shares checked (fun _ m => Requirements.disabled_params off m) plain visits),
     (Faults.collected chosen).1,?_,fun _ m => check_interface checked m _⟩
   exact fun _ => (Protocol.admitted checked plain).active chosen visits external.callback (check_visible_faults checked n)
 
