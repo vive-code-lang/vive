@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "55a824b2c9057058f7f53184ae3f9b2e9fa4ba51",
+  "reviewed_commit": "c0dbfb9d411cdd7244c8e3f77b915fef54b79972",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed the source reader for indented products. Splitting a declaration across lines now retains the same named fields for independent replay."
+  "review_reason": "Reviewed VC-013 bound calls, per-invocation input checks, worker cancellation and the alignment of fresh zero-filled storage."
 }

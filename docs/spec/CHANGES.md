@@ -4,6 +4,13 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 369 / contract 382 — repeated native calls and aligned storage
+
+- A C++ caller can [bind stable ranges](../../core/design/packages.md#bind-stable-storage-once) to a status export and supply only the changing values on each call. The frame borrows storage. Reset it before resizing or releasing that storage and bind again before use.
+- [Optional payload alignment](../../core/tests/integration/allocators/README.md#align-a-fresh-payload) also applies to fresh zero-filled buffers and word owners. The aligned path writes every byte at allocation time. A resize can lose the extra alignment.
+
+These native options affect VC-013. Existing source and ordinary host signatures need no changes.
+
 ## Draft 368 / contract 381 — updating fields and elements
 
 - An [indexed edit argument](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) can name the resident or one of its fields. A call can update several disjoint places in that resident. The ordinary Core callback governs refusal and fault.
@@ -6725,3 +6732,5 @@ Interface review at `5605b1292e454484e497e03fb66f8b060f037e2d`: Reviewed optiona
 Interface review at `4ecb5cf5a246e302cd5bf77ea908c00abf9cee8e`: Reviewed indexed calls, family substitution, compound updates, source witnesses, and reuse of checked frames and native plans. The reader checks call order before constructing SSA.
 
 Interface review at `55a824b2c9057058f7f53184ae3f9b2e9fa4ba51`: Reviewed the source reader for indented products. Splitting a declaration across lines now retains the same named fields for independent replay.
+
+Interface review at `c0dbfb9d411cdd7244c8e3f77b915fef54b79972`: Reviewed VC-013 bound calls, per-invocation input checks, worker cancellation and the alignment of fresh zero-filled storage.

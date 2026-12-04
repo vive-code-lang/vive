@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.368 / contract 381.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `55a824b2c9057058f7f53184ae3f9b2e9fa4ba51`.
+> **Paired edition 0.1-draft.369 / contract 382.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c0dbfb9d411cdd7244c8e3f77b915fef54b79972`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -928,7 +928,7 @@ A live `mutview<T>` can lend a shared `view<T>` of the same element type to a ca
 
 The provider supplies `void *pool_alloc(size_t bytes, size_t alignment)` and `void pool_free(void *data)`. Allocation returns fresh aligned memory or null. The requested size can include sparse membership bytes and need not be a multiple of the alignment. After relocation or disposal of initialized residents, release receives the original non-null pointer. Failed resize preserves occupancy, values and capacity. The provider must preserve the floating environment, return without unwinding and support concurrent use by workers. The declaring module's grant follows reachable storage across package boundaries. Reference uses its own logical allocator. [Allocation examples](../tests/integration/allocators/README.md)
 
-With the ordinary C allocator, `VIVE_PAYLOAD_ALIGNMENT` requests a host-supported power-of-two alignment for fresh whole buffers and word owners initialized by complete writes. If the requested alignment exceeds ordinary alignment and the payload size is divisible by it, allocation uses `aligned_alloc`. Other sizes use ordinary allocation at their exact byte count. A resize can move the allocation and lose the extra alignment. Use a record layout with `align` for an enduring alignment requirement. [Allocator configuration](../tests/integration/allocators/README.md#align-a-fresh-payload)
+With the ordinary C allocator, `VIVE_PAYLOAD_ALIGNMENT` requests a host-supported power-of-two alignment for fresh whole buffers and word owners, including zero-filled allocations. If the requested alignment exceeds ordinary alignment and the payload size is divisible by it, allocation uses `aligned_alloc`. Other sizes use ordinary allocation at their exact byte count. A resize can move the allocation and lose the extra alignment. Use a record layout with `align` for an enduring alignment requirement. [Allocator configuration](../tests/integration/allocators/README.md#align-a-fresh-payload)
 
 A generic type parameter in an object field, typed view or scoped callback argument must satisfy `cObject`. Substitution carries the requirement through fields and calls. An unused type parameter and the opaque callback context impose no object requirement. A closed instance cannot use a private product, owner or borrowed descriptor as an object resident.
 
@@ -2141,6 +2141,8 @@ The `slot_state` library supplies `state_install(edit state, item)` for one resi
 The generated C++ header provides a move-only `vive::slot_state` owner. Pass `get()` to the package exports. Destruction or `reset()` disposes of the handle. Moving transfers the handle and leaves the source reusable, and move assignment disposes of the previous destination. Keep the library loaded through the last disposal. [C++ lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
 
 Under `[native]`, `call_sites = ["vive_append_pair"]` requests a C++17 `vive::call_site<&vive_append_pair>` alongside the ordinary C entry. The object caches numeric addresses and extents. Each invocation validates the current inputs, handle types, minimum lengths and faults. New addresses or growing extents require fresh range checks. The caller supplies live storage on each invocation and a separate call site for each concurrent invocation. [C++ calls](../design/packages.md)
+
+A [bound call](../design/packages.md#bind-stable-storage-once) retains the input and result addresses and flat range descriptors of a status export. Binding validates the ranges once. The caller must keep those addresses and extents valid and bind again after a storage change. Invocation takes only the by-value inputs and checks current values, handle state and faults. A failed bind or reset invalidates the frame. Invocation at a different frame address requires a new bind. The worker, cancellation scope and publication rules are shared with the ordinary entry.
 
 A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get block entries index ?` supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a `const vv_bytes *` and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. An explicitly granted assembly leaf can consume the descriptor pointer and count. [Segmented inputs](../tests/integration/native_assembly/segments.vive) · [Native and inline clients](../tests/integration/packages/check.py)
 
@@ -3414,10 +3416,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/55a824b2c9057058f7f53184ae3f9b2e9fa4ba51/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c0dbfb9d411cdd7244c8e3f77b915fef54b79972/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 55a824b2c9057058f7f53184ae3f9b2e9fa4ba51:core/Vive/Core/Check.lean
+git show c0dbfb9d411cdd7244c8e3f77b915fef54b79972:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
