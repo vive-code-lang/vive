@@ -63,16 +63,21 @@ def Static (p : Checked) (plan : CallFrame.Plan) :=
 instance : Decidable (Interface p plan q) := by unfold Interface; infer_instance
 instance : Decidable (Static p plan) := by unfold Static; infer_instance
 
+theorem primitive_needs (g : Env) (notes : Notes) (q : CheckedProc) (pc) :
+    usedBy g op ⊆ needs g notes q pc (.step op y n) := by
+  intro v hv
+  dsimp only [needs]
+  split <;> try apply List.mem_append_left
+  all_goals cases op <;> first | exact hv | contradiction
+
+
 private theorem instruction_uses (mem : q ∈ p.procs) {pc : Nat} (hit : q.code[pc]? = some (.step op y n)) :
     usedBy (env p q.decl plan) op ⊆ requirements p plan := by
   let g := env p q.decl plan
   intro v hv
   refine List.mem_flatMap.mpr ⟨q,mem,List.mem_append_right _ ?_⟩
   refine List.mem_flatMap.mpr ⟨(.step op y n,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit),?_⟩
-  change v ∈ possibleUses g (Faults.potential p) q pc (.step op y n)
-  dsimp only [possibleUses,needs]
-  split <;> try apply List.mem_append_left
-  all_goals cases op <;> first | exact hv | contradiction
+  exact primitive_needs g _ q pc hv
 
 /-- All permissions needed for the parent-liveness induction are among
     the ordinary declaration and instruction requirements. -/

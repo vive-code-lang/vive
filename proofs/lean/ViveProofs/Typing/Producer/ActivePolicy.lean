@@ -43,5 +43,49 @@ theorem check_implicit_active (checked : Vive.Core.check input = .ok p) (mono : 
   exact authority.implicit ctx bodies (CallFrame.inferred_valid p) (admitted_nominal checked) distinct
     ⟨q,known q member,impl⟩
 
-end ViveProofs.Typing.Producer
+theorem inferred_positions (r : Requirements.Inference p inst seeds table)
+    (headers : ∀ q ∈ p.procs, Requirements.Header p.records q)
+    (types : ∀ q ∈ p.procs, Signature (env p q.decl plan)) (nominal : Typing.Nominals.Admitted p.records)
+    (member : q ∈ p.procs) (impl : body q) : PositionPermissions (env p q.decl plan) q.code := by
+  let g := env p q.decl plan
+  obtain ⟨_,_,closed,allowed⟩ := Requirements.authorizes nominal (declaredUses g)
+    (fun _ h => r.declarations member (headers _ member) h)
+  have secure : Protects g := fun _ => closed.protects allowed
+  have calls : Headers g := by
+    intro n d found
+    obtain ⟨target,hit,rfl⟩ := Option.map_eq_some.mp found
+    exact types _ (findDecl?_member hit).1
+  refine ⟨secure,fun pc op y no live hit => decide_eq_true ⟨calls.atOp op,?_⟩⟩
+  have local_ : q.LocalBody := by simpa [CheckedProc.LocalBody,body] using impl
+  let basis : Notes := {}
+  have unblocked : Requirements.Covers r.ctx q.decl.name (fun n _ => basis.faulty.contains n) (.step op y no) := by
+    simp [Requirements.Covers,basis]
+  obtain ⟨_,_,localPs,permitted_⟩ := Requirements.authorizes nominal (usedBy g op)
+    (fun _ h => r.needs member local_ live hit unblocked (primitive_needs g basis q pc h))
+  exact localPs.noScopedCopies permitted_
 
+theorem check_inspectable (checked : Vive.Core.check input = .ok p)
+    (plain : Admission.Ordinary p) (uses_ : Requirements.needsInference p)
+    (suppliers : Requirements.External p)
+    (member : q ∈ p.procs) (impl : body q) (sites : InspectedBody p q plan) : Inspectable p q plan := by
+  obtain ⟨o,src⟩ := check_bodies checked
+  obtain ⟨_,⟨r⟩⟩ := check_inference checked plain uses_
+  have signature_ := check_signatures checked
+  refine ⟨sites,.inr (.inr ⟨signature_ q member plan,(admitted_nominal checked).fields⟩),?_⟩
+  exact inferred_positions r (suppliers.headers src) (fun _ m => signature_ _ m plan) (check_nominals checked) member impl
+
+theorem check_certified_active (checked : Vive.Core.check input = .ok p) (mono : Monomorphic p)
+    (plain : Admission.Ordinary p) (uses_ : Requirements.needsInference p)
+    (suppliers : Requirements.External p)
+    (sites : ∀ q ∈ p.procs, body q → InspectedBody p q (CallFrame.infer p))
+    (entry : p.findProc? root = some q) (impl : body q) :
+    (∃ n, WellTyped p root n) ∧ (certify p root).isOk := by
+  have had := check_published checked
+  have bodies : Bodies p (CallFrame.infer p) := fun q m b =>
+    had.recognized m b (check_inspectable checked plain uses_ suppliers m b (sites q m b))
+  obtain ⟨member,name⟩ := findDecl?_member entry
+  obtain ⟨n,ok⟩ := check_implicit_active checked mono plain uses_ suppliers bodies member impl
+  rw [name] at ok
+  exact ⟨⟨_,ok.typed⟩,certify_iff.mpr ⟨_,ok⟩⟩
+
+end ViveProofs.Typing.Producer
