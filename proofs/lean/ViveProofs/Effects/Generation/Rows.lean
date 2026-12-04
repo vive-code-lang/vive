@@ -60,12 +60,12 @@ private theorem generated_body (h : Reads (w.generate sig result) q row z) :
   obtain ⟨_,body,params,rest⟩ := (reads_bind ..).mp rest
   obtain ⟨_,done_,body_,snapshot⟩ := (reads_bind ..).mp rest
   have noTask : initial.task = false := by cases reset; rfl
-  have covered : Covered initial := by cases reset; simp [Covered]
+  have covered : Covered initial := by cases reset; simp [Covered,Work.start]
   have entering : Change initial body False := Records.success (by preserves_scopes) params
   have trace := entering.then ((checkBody_records w).success body_)
   have owner : initial.functionName = w.decl.name.text := by cases reset; rfl
   have same : Queue q initial := by cases reset; exact .same rfl rfl
-  have empty : Queued initial := by cases reset; simp [Queued,Requested]
+  have empty : Queued initial := by cases reset; simp [Queued,Requested,Work.start]
   have requested := trace.queued empty
   unfold Queued at requested
   rw [trace.owner,owner] at requested

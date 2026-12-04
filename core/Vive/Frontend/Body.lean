@@ -114,9 +114,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   | first :: rest =>
     if first.startsWith "call.permit[" then
       let name :: args := rest | throw "restricted call requires a named target"
-      let before := args.takeWhile fun w => !["->","else","?"].contains w
-      let actuals := (Vive.Source.Call.parse before).operands.getD (p.args.map (·.name))
-      let limit ← Core.Effects.parseLimit first actuals
+      let limit ← Syntax.callLimit p first args
       return ← appendInstruction resolve p {ln with content := "call" :: name :: args, effectLimit := some limit}
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
     return ← appendInstruction resolve p ln

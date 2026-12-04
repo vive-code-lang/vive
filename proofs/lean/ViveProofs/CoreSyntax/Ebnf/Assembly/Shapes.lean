@@ -26,10 +26,6 @@ def shapes : Grammar.Rules := [
 
 abbrev Forms := Grammar.Retains shapes
 
-instance : Decidable (Forms g) := decidable_of_iff
-  (∀ p ∈ shapes, g.lookup p.1 = some p.2)
-  ⟨fun h n r m => h (n,r) m,fun h _ m => h _ _ m⟩
-
 structure Rules (g : Grammar.Rules) : Prop where
   forms : Forms g
   methods : MethodRules g

@@ -59,12 +59,11 @@ theorem Response.view (out : Response w h obs final reply heap) (adm : Admitted 
       · exact out.2.2.2.keepsView adm mode mem inside ptr
       · rw [out.2.2]
 
-theorem finished (body : a.represents ok c obs final)
-    (adm : Admitted h.addresses a.header.wrapper.regions)
-    (present : Destinations a.header.wrapper h final.regions) :
-    ∃ reply heap, finish a.header.wrapper h (.returned ok c final.regions) = .returned reply heap ∧
-      Response a.header.wrapper h obs final reply heap := by
-  let w := a.header.wrapper
+theorem finished_of (sig : Signature q.decl w) (body : WorkerReceipt g q width ok c obs final)
+    (adm : Admitted h.addresses w.regions)
+    (present : Destinations w h final.regions) :
+    ∃ reply heap, finish w h (.returned ok c final.regions) = .returned reply heap ∧
+      Response w h obs final reply heap := by
   have value : ∃ xs, obs = some (ok,xs) := by
     obtain ⟨_,eq,_⟩ := body
     exact ⟨_,eq.symm⟩
@@ -72,18 +71,25 @@ theorem finished (body : a.represents ok c obs final)
   simp only [finish,Vive.C.Scalar.StatusTest.boolean]
   cases ok
   · exact ⟨decline w,final.regions,rfl,rfl,rfl⟩
-  · obtain ⟨supplied,slots⟩ := resultFields body
+  · obtain ⟨supplied,slots⟩ := fields_of sig body
     let values := fields w raw
     simp only [slots,↓reduceIte]
-    cases mode : a.header.wrapper.byValue
+    cases mode : w.byValue
     · have obj := present mode
       have live : Objects h values.length final.regions := by simpa [values] using obj
       have sep : Separate h (positions values.length) := by simpa [values] using separate adm mode obj
       obtain ⟨heap,store,written⟩ := publication live sep
-      dsimp only [values,w] at store written
+      dsimp only [values] at store written
       rw [length_fields] at written
       exact ⟨.flag true,heap,by simp [accept,mode,store],by simp [Response,mode,supplied,store,written]⟩
-    · exact ⟨.record true values,final.regions,by simp [accept,mode,values,w],
-        by simp [Response,supplied,mode,values,w]⟩
+    · exact ⟨.record true values,final.regions,by simp [accept,mode,values],
+        by simp [Response,supplied,mode,values]⟩
+
+theorem finished (body : a.represents ok c obs final)
+    (adm : Admitted h.addresses a.header.wrapper.regions)
+    (present : Destinations a.header.wrapper h final.regions) :
+    ∃ reply heap, finish a.header.wrapper h (.returned ok c final.regions) = .returned reply heap ∧
+      Response a.header.wrapper h obs final reply heap  :=
+  finished_of (signature a.layout) body adm present
 
 end ViveProofs.Renderer.Views.ABI

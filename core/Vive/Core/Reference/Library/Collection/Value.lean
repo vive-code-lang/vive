@@ -20,6 +20,7 @@ inductive Object where
   | bytePart (s : Source) (i n : Scalar)
   | acquired (plan : Demand) (stamp : Nat)
   | bits (n : Scalar)
+  | octet (n : Scalar)
   | ref (v : Object)
   | record (members : Members)
   | revised (e : Mutation.Edit) (table : Object) (position : Scalar) (item : Object)
@@ -41,6 +42,7 @@ def Object.value (r : Input) : Object → Value
   | .bytePart s i n => Store.bytePart (r.store s) (index r i) (index r n)
   | .acquired d stamp => d.build r (r.mem.owners+stamp)
   | .bits n => .word (evaluate r n)
+  | .octet n => .octet (evaluate r n).toUInt8
   | .ref v => .reference (v.value r)
   | .record fs => .record (fs.values r)
   | .revised e t i v => (e.perform (t.value r) (index r i) (v.value r)).table
@@ -50,6 +52,7 @@ def Members.values (r : Input) : Members → List Value
 end
 
 abbrev Term := Payload Scalar Object
+def octet (v : Scalar) : Term := .atom (.octet v)
 def bits (v : Scalar) : Term := .word v.asNumber
 def object (id : String) : Term := .atom (.arg id)
 def store (s : Source) : Term := .atom (.source s)

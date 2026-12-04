@@ -30,6 +30,13 @@ void pool_free(void *block) {
 }
 
 int main(void) {
+    vv_buffer bytes;
+    assert(vv_buffer_init(&bytes, 128, 1));
+    assert((uintptr_t)bytes.data % 64 == 0);
+    ((uint8_t *)bytes.data)[bytes.len++] = 42;
+    assert(vv_buffer_reserve(&bytes, 129, 1) && ((uint8_t *)bytes.data)[0] == 42);
+    vv_buffer_free(&bytes);
+
     uint64_t n = 99;
     assert(!vive_hidden(1, &n) && n == 99);
     assert(vive_plain(1, &n) && n == 1);

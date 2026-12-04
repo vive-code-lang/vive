@@ -34,11 +34,11 @@ def entered (b : Bridge p u) (store : Store) : Store :=
 theorem wiringKinds (b : Bridge p u) : Wiring.Kinds b.wiring := fun _ _ _ into decl => declared into decl
 
 theorem wired (b : Bridge p u) (before : Here b.caller b.pc s store) : Wiring.Physical b.wiring s store :=
-  ⟨ids b.caller, bound before, stored before.objects⟩
+  ⟨distinct b.caller, before.inside, before.cells⟩
 
 theorem incoming (path : Link b claims i j) (pos : b.call.args[j]? = some i)
     (args : Flow.Arguments b.callee.view (arguments b s)) (before : Here b.caller b.pc s store) :
-    copied b store j = store i :=
+    copied b store j = store (b.caller.worker.address path.parent.place) :=
   Wiring.incoming path pos (wiringKinds b) args (wired b before)
 
 theorem passed (valid : b.Valid claims) (args : Flow.Arguments b.callee.view (arguments b s))
@@ -47,7 +47,7 @@ theorem passed (valid : b.Valid claims) (args : Flow.Arguments b.callee.view (ar
       some (entered b store) := by
   have ar := valid.2.2.2.1.trans valid.2.2.1
   have ready := Wiring.available (Wiring.transferred valid.connected (wiringKinds b) args (wired b before))
-  unfold Invocation.enter
+  unfold Vive.C.Floating.WorkerCall.enter Invocation.enter
   rw [if_pos ⟨valid.2.1,ar,ready⟩]
   rfl
 
@@ -55,18 +55,22 @@ theorem entering (valid : b.Valid claims) (args : Flow.Arguments b.callee.view (
     (before : Here b.caller b.pc s store) :
     Here b.callee 0 (initialSlots b s) (entered b store) := by
   have start := Flow.enter args
-  refine ⟨start.listed, start.physical, objects ?_ (bound start)⟩
+  refine ⟨start.listed, start.physical, ?_⟩
   intro j v var
+  obtain ⟨phys,same,prefix_⟩ := Flow.position (ids b.callee) var
   by_cases input : j < b.callee.worker.params.length
   · obtain ⟨i,pos,⟨path⟩⟩ := route_at valid input
-    cases Option.some.inj (var.symm.trans (variable_at path.into))
-    rw [entered, if_pos input, incoming path pos args before, initialSlots, arguments,
+    have param := FloatingC.Flow.parameter b.callee.view.body.shape.1 path.into
+    cases Option.some.inj (var.symm.trans param)
+    rw [same input, entered, if_pos input, incoming path pos args before, initialSlots, arguments,
       entered_slot pos (before.inside path.from_), ← path.valid.1]
-    exact stored before.objects _ _ path.from_
-  · have beyond : ¬j < (arguments b s).size := by simpa [arguments, valid.2.2.1] using input
-    have fresh : entered b store j = initial b.callee.worker (arguments b s) j := by
-      simp [entered, initial, Vive.C.Scalar.Worker.storage, input, Array.getElem?_eq_none (Nat.le_of_not_gt beyond)]
+    exact before.cells _ _ path.from_
+  · have local_ : ¬b.callee.worker.address v.place < b.callee.worker.params.length := fun lt => input (prefix_ lt ▸ lt)
+    have beyond : ¬b.callee.worker.address v.place < (arguments b s).size := by simpa [arguments, valid.2.2.1] using local_
+    have fresh : entered b store (b.callee.worker.address v.place) =
+        initial b.callee.worker (arguments b s) (b.callee.worker.address v.place) := by
+      simp [entered, initial, Vive.C.Scalar.Worker.storage, local_, Array.getElem?_eq_none (Nat.le_of_not_gt beyond)]
     rw [fresh]
-    exact stored start.objects _ _ var
+    exact start.cells _ _ var
 
 end ViveProofs.Renderer.Floating.Group

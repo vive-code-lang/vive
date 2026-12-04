@@ -11,12 +11,16 @@ open Header (bind_iff)
 
 def actual (arg : String) := arg != "?" && arg != "else" && arg != "->"
 
+def CallInputs (ls : List ByteFields) (record : String → Bool) (args out : List String) :=
+  match args with
+  | [] => [] = out
+  | f :: ws => ∃ xs, Each (Extent ls record) (ws.takeWhile actual) xs ∧ f :: (xs ++ ws.dropWhile actual) = out
+
 def Adjust (ls : List ByteFields) (record : String → Bool) (cmd : String) (args out : List String) :=
-  match cmd,args with
-  | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out
-  | "call", f :: ws => ∃ xs, Each (Extent ls record) (ws.takeWhile actual) xs ∧
-      f :: (xs ++ ws.dropWhile actual) = out
-  | _,_ => Each (Extent ls (fun _ => false)) args out
+  if Vive.Source.Call.direct cmd then CallInputs ls record args out else
+    match cmd,args with
+    | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out
+    | _,_ => Each (Extent ls (fun _ => false)) args out
 
 theorem extents_iff {xs : List String} :
     xs.mapM (ByteFields.extentWord ls record) = .ok ys ↔ Each (Extent ls record) xs ys := by
@@ -27,7 +31,8 @@ theorem adjust_iff : ByteFields.extentArgs ls record cmd args = .ok out ↔ Adju
   unfold ByteFields.extentArgs Adjust
   dsimp only
   split
-  all_goals simp_all [span_eq,bind_iff,extent_iff,extents_iff,actual,pure,Except.pure] <;> rfl
+  · cases args <;> simp [CallInputs,span_eq,bind_iff,extents_iff,actual,pure,Except.pure] <;> rfl
+  · split <;> simp_all [bind_iff,extent_iff,extents_iff,pure,Except.pure]
 
 def Needed (args : List String) := ∃ arg ∈ args, Ending arg
 

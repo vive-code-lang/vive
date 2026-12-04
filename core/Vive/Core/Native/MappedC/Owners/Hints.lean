@@ -76,7 +76,7 @@ def live (t : Table) (pc : Nat) : Bodies.Row :=
   (plans t pc).live.map fun (i,p) => (i,.owner p)
 
 def extend (w : Context) (t : Table) : Context :=
-  {w with rows := w.rows.mapIdx fun pc row => row ++ live t pc}
+  {w with rows := w.rows.mapIdx fun pc row => row.filter (·.2 != .fullOwner) ++ live t pc}
 
 def clear (t : Table) (pc : Nat) := count t pc = 0 ∧ used t pc = 0
 def same (t : Table) (pc dest : Nat) := count t dest = count t pc ∧ used t dest = used t pc

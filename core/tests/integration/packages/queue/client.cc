@@ -3,7 +3,8 @@
 #include <initializer_list>
 #include <utility>
 
-static void check_pair(auto &pair) {
+template <class Call>
+static void check_pair(Call &pair) {
     vive::slot_state left, right, notes;
     uint64_t out = 99;
     auto append = [&](uint64_t mode, uint64_t value) {
@@ -33,7 +34,8 @@ static void check_pair(auto &pair) {
     assert(append(0, 40) && out == 81);
 }
 
-static void check_bytes(auto &copy) {
+template <class Call>
+static void check_bytes(Call &copy) {
     uint8_t bytes[9] = {10, 11, 12, 13, 14, 15, 16, 17};
     vv_obj_Key key{};
     uint64_t out = 99;

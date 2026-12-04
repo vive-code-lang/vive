@@ -46,6 +46,49 @@ def pair (v : Task × σ) := (b.task v.1,v.2)
 theorem entry : Machine.frame (b.proc q) xs = b.frame (Machine.frame q xs) := by
   simp [Machine.frame,frame,b.slots]
 
+/-- Only the call at the current instruction can use the
+    procedure lookup during a single machine step. -/
+def Resolves (b : Relabel) (p other : Checked) : Option Instr → Prop
+  | some (.step (.call name ..) ..) => Machine.findProc other name = (Machine.findProc p name).map b.proc
+  | _ => True
+
+theorem machine (b : Relabel) {f : Frame} (hit : (b.proc f.proc).code[f.pc]? = f.proc.code[f.pc]?)
+    (lookup : b.Resolves p other f.proc.code[f.pc]?) :
+    Machine.advance other policy (b.frame f) (b.stack ks) mem =
+      (Machine.advance p policy f ks mem).map b.next := by
+  unfold Machine.advance
+  unfold frame
+  dsimp only
+  rw [hit]
+  cases at_ : f.proc.code[f.pc]? with
+  | none => rfl
+  | some instr =>
+    dsimp only
+    split
+    · simp [stack,caller,frame,List.foldl_map,Except.map,next,b.header]
+      rfl
+    · cases ks <;> rfl
+    · rfl
+    · rename_i name types args windows yes no
+      have get : Machine.findProc other name = (Machine.findProc p name).map b.proc := by
+        simpa [Resolves,at_] using lookup
+      simp only [get,bind,Except.bind]
+      cases k : prepareCall f.slots args windows with
+      | error => rfl
+      | ok v =>
+        cases v with
+        | none => rfl
+        | some pair_ =>
+          obtain ⟨_,_⟩ := pair_
+          cases found : Machine.findProc p name with
+          | error => rfl
+          | ok q =>
+            simp [found,pure,Except.pure,Except.map,Machine.frame,next,b.header]
+            split <;> rfl
+    · rename_i op yes no _
+      simp
+      cases runOp policy f.slots mem op <;> rfl
+
 theorem binds {r : Result α} {f : α → Result β} {g : α → Result γ} {k : β → γ}
     (h : ∀ v, g v = (f v).map k) : (r >>= g) = (r >>= f).map k := by
   cases r with

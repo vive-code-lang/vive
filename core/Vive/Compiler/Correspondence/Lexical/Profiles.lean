@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Admission
 import Vive.Compiler.Correspondence.Lexical.Denials
 import Vive.Compiler.Correspondence.Lexical.Hosted.Reply
 import Vive.Compiler.Correspondence.Lexical.Encoding
@@ -41,10 +42,22 @@ structure Imports where
   native : HostFrame.Table := HostFrame.empty
   region : Nat := 0
   tasks : Bool := false
+  arbiter : Option String := none
   denials : Denials := []
   access : String → Access → Bool := fun _ _ => false
 
 instance : CoeFun Imports (fun _ => Request → Option Profile) := ⟨Imports.lookup⟩
+
+/-- Authority at a pending request. The descriptor and input contract
+    hold at dispatch, before an internal or external reply arrives. -/
+inductive Imports.Allows (imp : Imports) (roots : Roots) : Request → Packet → Prop where
+  | call {sig : Profile} (picked : imp req = some sig)
+      (given : sig.params.provide roots req args = some xs) (typed : sig.accepts xs) :
+      imp.Allows roots req args
+  | access (allowed : imp.access name kind) (bound : roots name = some d) : imp.Allows roots (.access name kind) args
+  | launch : imp.Allows roots (.launch scope name) args
+  | foreign {f : HostFrame} (picked : imp.native target = some f) (size : args.length = f.formals.length) :
+      imp.Allows roots (.foreign f) args
 
 def isolated : Imports := {lookup := fun _ => none}
 
@@ -68,7 +81,8 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
     Invoked p oracle calls sig.symbol args a (.returned ok slots) z → sig.exits ok
   native : HostFrame.delegates imports.native p oracle accepts
   routes : Routes.Transparent imports.routes p policy oracle calls
-  launch : imports.tasks → ∀ {g n v a b}, accepts ⟨.launch g n,[],v⟩ a b ↔ v = Task.answer (imports.denials.allow policy g n) ∧ b = a
+  launch : imports.tasks → ∀ {g n v a b}, accepts ⟨.launch g n,[],v⟩ a b ↔ Launch.provider oracle imports.arbiter (imports.denials.allow policy g n) a v b
+  controller : ∀ {key}, imports.arbiter = some key → Launch.selected p key
   access : ∀ {name op d args before after_ value}, imports.access name op → roots name = some d →
     (accepts ⟨.access name op,args,value⟩ before after_ ↔
       Access.apply op d before.1 args = (value,after_.1) ∧ after_.2 = before.2)
@@ -89,6 +103,7 @@ theorem Agreement.isolated : Agreement Lexical.isolated p policy oracle (actual 
   native := HostFrame.no_calls
   routes := Routes.transparent_empty
   launch := fun h => by cases h
+  controller := fun h => by cases h
   access := fun h => by cases h
   runs := fun r => r
   produce := fun h => by cases h

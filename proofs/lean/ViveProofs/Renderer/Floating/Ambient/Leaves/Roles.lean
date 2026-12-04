@@ -40,6 +40,9 @@ theorem carriers : c.handler.params.map Vive.C.Scalar.Variable.ty = (ports c.han
   | single a =>
     obtain ⟨_,_,parsed,_⟩ := a.definition
     exact (Vive.C.Floating.Ambient.signature_of_read parsed).1
+  | cast _ _ a =>
+    obtain ⟨_,_,parsed,_⟩ := a.definition
+    exact Vive.C.Floating.Ambient.Half.signature_of_read parsed
   | formulas _ a =>
     obtain ⟨_,_,parsed,_⟩ := a.definition
     exact (Vive.C.Floating.Ambient.Formula.signature_of_read parsed).1

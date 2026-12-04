@@ -5,7 +5,7 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
-import ViveProofs.Parser.Family.Grammar.Sentence
+import ViveProofs.Parser.Family.Grammar.Checked
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
 import ViveProofs.Parser.Family.Loader.Origin
@@ -84,6 +84,10 @@ specifies the selected line form, exact spelling and final delimiter.
 through nested conditional values. `Body.physical_sites` traces every
 braced token to a token in the input scalar scan. `Body.inline_sites`
 does the same for the original expression in an inline header.
+`Layout.inline_iff` proves the attached physical interval contains
+only complete whitespace and comment spans. `extra_after_inline`
+locates its first visible token on refusal, and `malformed_body`
+preserves lexer diagnostics from the interval.
 `Layout.Printed.opens_iff`
 and `.shift` connect pending blocks with the EBNF offside rule.
 `Layout.lower_iff` supplies these tokens to the production frame

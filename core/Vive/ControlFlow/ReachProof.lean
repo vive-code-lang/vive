@@ -67,32 +67,59 @@ private theorem Frontier.done (s : Frontier succ live []) : Exact live.size succ
     cases Except.ok.inj edge
     simpa [Listed] using s.covers _ ih _ member
 
-private def Spec (size : Nat) (succ : Nat → List Nat) : Except Nat (Array Bool) → Prop
-  | .ok live => Exact size succ live
-  | .error pc => Path succ pc ∧ size ≤ pc
+abbrev children (next : Nat → Option (List Nat)) (pc : Nat) := (next pc).getD []
+def Permits (next : Nat → Option (List Nat)) (seen : Array Bool) :=
+  ∀ pc : Nat, seen[pc]? = some true → (next pc).isSome
 
-private theorem frontier_spec (s : Frontier succ live pending) :
-    Spec live.size succ (visit succ live pending) := by
-  fun_induction visit succ live pending with
-  | case1 => rw [visit]; exact s.done
+private theorem Permits.add (h : Permits next seen) (bound : n < seen.size) (hit : next n = some cs) :
+    Permits next (seen.set n true) := by
+  intro pc listed
+  by_cases eq : pc = n
+  · simp [eq,hit]
+  exact h _ (by simpa [Ne.symm eq] using listed)
+
+private def Spec (size : Nat) (next : Nat → Option (List Nat)) : Except Nat (Array Bool) → Prop
+  | .ok live => Exact size (children next) live ∧ Permits next live
+  | .error pc => Path (children next) pc ∧ (size ≤ pc ∨ next pc = none)
+
+private theorem frontier_spec (s : Frontier (children next) live pending) (ok : Permits next live) :
+    Spec live.size next (visitWith next live pending) := by
+  fun_induction visitWith next live pending with
+  | case1 => rw [visitWith]; exact ⟨s.done,ok⟩
   | case2 _ _ _ bound hit ih =>
-    rw [visit,dif_pos bound,if_pos hit]
-    exact ih (s.skip (by simp [bound,hit]))
-  | case3 _ _ _ bound fresh ih =>
-    rw [visit,dif_pos bound,if_neg fresh]
-    simpa using ih (s.visit bound)
-  | case4 _ _ _ beyond =>
-    rw [visit,dif_neg beyond]
-    exact ⟨s.path _ (.inr List.mem_cons_self),Nat.le_of_not_gt beyond⟩
+    rw [visitWith,dif_pos bound,if_pos hit]
+    exact ih (s.skip (by simp [bound,hit])) ok
+  | case3 _ _ _ bound fresh rejected =>
+    rw [visitWith,dif_pos bound,if_neg fresh,rejected]
+    exact ⟨s.path _ (.inr List.mem_cons_self),.inr rejected⟩
+  | case4 _ _ _ bound fresh cs found ih =>
+    rw [visitWith,dif_pos bound,if_neg fresh,found]
+    have step := s.visit bound
+    simp only [children,found,Option.getD_some] at step
+    simpa using ih step (ok.add bound found)
+  | case5 _ _ _ beyond =>
+    rw [visitWith,dif_neg beyond]
+    exact ⟨s.path _ (.inr List.mem_cons_self),.inl (Nat.le_of_not_gt beyond)⟩
 
-private theorem spec : Spec size succ (reachable size succ) := by
-  simpa only [reachable,Array.size_replicate] using frontier_spec (Frontier.start (size := size) (succ := succ))
+private theorem spec : Spec size next (reachableWith size next) := by
+  simpa only [reachableWith,Array.size_replicate] using
+    frontier_spec (Frontier.start (size := size) (succ := children next)) (by simp [Permits,Array.getElem?_replicate])
 
-theorem reachable_exact (ran : reachable size succ = .ok bits) : Exact size succ bits := by
-  simpa only [ran,Spec] using spec (size := size) (succ := succ)
+theorem reachableWith_exact (ran : reachableWith size next = .ok bits) :
+    Exact size (children next) bits ∧ Permits next bits := by
+  simpa only [ran,Spec] using spec (size := size) (next := next)
+
+theorem reachableWith_error (ran : reachableWith size next = .error pc) :
+    Path (children next) pc ∧ (size ≤ pc ∨ next pc = none) := by
+  simpa only [ran,Spec] using spec (size := size) (next := next)
+
+theorem reachable_exact (ran : reachable size succ = .ok bits) : Exact size succ bits :=
+  (reachableWith_exact (next := fun i => some (succ i)) ran).1
 
 theorem reachable_error (ran : reachable size succ = .error pc) : Path succ pc ∧ size ≤ pc := by
-  simpa only [ran,Spec] using spec (size := size) (succ := succ)
+  obtain ⟨path,beyond|bad⟩ := reachableWith_error (next := fun i => some (succ i)) ran
+  · exact ⟨path,beyond⟩
+  · contradiction
 
 theorem Exact.bounded (s : Exact size succ bits) (path : Path succ pc) : pc < size := by
   rw [←s.length]

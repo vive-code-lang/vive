@@ -82,6 +82,12 @@ private def invoke (site : Site) (op : Operation) (target : String) (edge : Cont
   modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
 private def parts (op : String) (args : List String) : Read (List String) := do
+  if let some (dst,src) := Vive.Surface.Frame.rangeOperands? op args then
+    let c ← read
+    if c.source.body.logical.isSome && (← typeOf dst).isNone then
+      if let some ty := c.calls.rangeType? (← typeOf src) then
+        discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
+    return args
   if op == "edit.call" then
     let handler :: store :: index :: written := args | throw "missing resident edit arguments"
     let c ← read

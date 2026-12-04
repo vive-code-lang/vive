@@ -85,7 +85,7 @@ theorem Reply.invoked {host : σ} {worker : CheckedProc} {request : Invocation} 
     obtain ⟨_,path,exit_⟩ := run.history (supplied:=fun _ _ _ _ => True) (by unfold Provider.Supplies; intros; trivial)
     exact .process prep target path exit_
 
-private theorem proceed {f : Machine.Frame} (hit : f.proc.code[f.pc]? = some (.step op y n))
+theorem proceed {f : Machine.Frame} (hit : f.proc.code[f.pc]? = some (.step op y n))
     (ran : runOp policy f.slots m op = .ok out) :
     Machine.advance p policy f ks m = .ok (.next {f with pc := if out.ok then y else n,slots := out.slots} ks out.mem) := by
   simp only [Machine.advance,hit]

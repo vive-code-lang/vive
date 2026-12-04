@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Selection
-import ViveProofs.Renderer.Views.Group.Products
+import ViveProofs.Renderer.Views.Group.Division
+import ViveProofs.Renderer.Views.Group.Tables
 import ViveProofs.Renderer.Views.Group.Targets
 import ViveProofs.Renderer.Views.Group.Calls
 import ViveProofs.Renderer.Views.Group.Access
@@ -15,7 +16,7 @@ open Vive Vive.Core Reference Native ViewC.Group
 open C.Views (Worker Block)
 open C.Views.Control (target)
 open Interleaving (Addresses Confined)
-variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory} {pc : Nat}
 
 private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : Block} (fetch : w.fetch l = some block)
@@ -23,6 +24,7 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
     C.Views.Program.ordinary get w ⟨l,slots,heap⟩ ks = .go w next ks := by
   cases block
   case call => cases eval
+  case calculation => cases eval
   case product => cases eval
   case counted => cases eval
   case bounded => cases eval
@@ -63,7 +65,7 @@ private abbrev Ordinary (cur : Current im notes policy scope m f start pc s c lo
 
 private theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (act : Typed.Active p root notes policy f.proc start (if e.ok then y else n) e.slots)
-    (history : Reference.History p policy f.proc start (if e.ok then y else n) e.slots)
+    (history : StagedPath p policy f.proc start (if e.ok then y else n) e.slots)
     (go : src = .ok (Machine.Next.next ⟨f.proc,if e.ok then y else n,e.slots⟩ ks e.mem))
     (follow : Follows b f.worker.vars m c y n e) : Ordinary cur stack edits src := by
   obtain ⟨out,run_,st,change_⟩ := follow
@@ -110,6 +112,16 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   | step op y n =>
     cases rule with
     | plain h => exact transfer typed cur stack edits site fetch same (atomic h) (fun _ => follows cur.storage h)
+    | @division _ _ _ _ _ _ t spec =>
+      have b : rawBlock = .calculation (.division t) := by cases rawBlock <;> first | contradiction | exact same
+      rw [b] at fetch
+      obtain ⟨next,go,relation⟩ := division typed cur stack edits site fetch spec
+      exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
+    | @table _ _ _ _ g spec =>
+      have b : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
+      rw [b] at fetch
+      obtain ⟨next,go,relation⟩ := subscripted typed cur stack edits site fetch spec
+      exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
     | @product _ _ _ _ _ _ t _ src spec =>
       have b : rawBlock = .product t := by cases rawBlock <;> first | contradiction | exact same
       rw [b] at fetch
@@ -124,7 +136,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
         (Packed.transfer cur.storage field (fun off => positioned cur stack plan (room off))
           (fun off => narrow cur plan (size off)) ran).follows
     | scalar ctx h =>
-      obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack
+      obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack anyResponse
       exact transfer typed cur stack edits site fetch same (scalarAtom h)
         (fun _ => scalarWith (ctx.valid im.found entered) typed cur.typed site cur.storage cur.normalized h cur.history)
     | @call site_ _ _ _ _ child known path =>
@@ -181,9 +193,9 @@ private theorem direct {get : C.Views.Program.Resolver} {w : Worker} (run_ : w.f
   cases b <;> first | rfl | contradiction
 
 include typed in
-theorem selectedStep : AdvancesWith cur stack edits := by
-  obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed cur.typed.position.reached
-  cases im.site cur.member site cur.live with
+theorem ordinaryStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im.all f pc ins loc) :
+    AdvancesWith cur stack edits := by
+  cases land with
   | direct run_ =>
     have match_ := mappedStep typed cur stack edits site run_
     obtain ⟨b,h,fetch,_⟩ := run_
@@ -192,9 +204,9 @@ theorem selectedStep : AdvancesWith cur stack edits := by
     exact match_
   | choose t fetch ready yes no y n =>
     obtain ⟨l,taken,premises,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
-      typed cur site fetch ready
+      typed cur stack site fetch ready
     have edge : l ∈ [t.yes,t.no] := by simpa using taken
-    rw [←ready.edges] at edge
+    have edge := ready.includes edge
     obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by
       rcases taken with rfl | rfl
       · exact ⟨yes,y⟩
@@ -203,6 +215,12 @@ theorem selectedStep : AdvancesWith cur stack edits := by
       {cur with live := here, gates := carryExtent cur.gates fetch edge premises, pins := Loans.stay fetch edge cur.pins}
     obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
     exact ⟨out,run_,rel.follow physical⟩
+
+theorem selectedStep {im : Image p root sym unit cfg} (typed : Core.Typing.WellTyped p root notes)
+    (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
+    (edits : Confined scope initial m) : AdvancesWith cur stack edits := by
+  obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed cur.typed.position.reached
+  exact ordinaryStep typed cur stack edits site (im.site cur.member site cur.live)
 
 theorem step {im : Image p root sym unit} (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)

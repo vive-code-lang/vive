@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Routing
+import Vive.Core.Native.ObjectC.Partition.Rule
 import Vive.Core.IR.RecordForms.Check
 import Vive.Core.Instantiation.ReachProof
 import Vive.Core.Reference.Typing.Preservation
@@ -10,38 +11,57 @@ namespace Vive.Core.Native.ObjectC.Group
 open C.Objects.Group (Statement)
 variable {p : Checked} {u : C.TranslationUnit}
 
-inductive Rule (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
-  | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
-      (next : flow f.anchors pc (.step op y n)) : Rule all f pc (.step op y n) (.local_ b)
-  | atom (next : flow f.anchors pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule all f pc i (.atom b)
-  | call {site : C.Scalar.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
-      Rule all f pc (.step (.call g.key.1 [] args []) y n) (.call site)
+abbrev retains (all : List (Member p u)) (f : Member p u) (pc : Nat) (i : Instr) :=
+  flow f.anchors pc i ∧ Partition.retains (f.scope (alignments all)) f.aliases pc i
 
-private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
+inductive Rule (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
+  | field (part : Partition.Rule (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) op y stmt)
+      (keep : guards f.anchors pc ⊆ guards f.anchors y) : Rule all f pc (.step op y n) stmt
+  | fault (status : f.worker.signed) : Rule all f pc .fault .fault
+  | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
+      (next : retains all f pc (.step op y n)) : Rule all f pc (.step op y n) (.local_ b)
+  | atom (next : retains all f pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule all f pc i (.atom b)
+  | call {site : C.Objects.Group.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
+      Rule all f pc (.step (.call g.key.1 [] args []) y n) (.call site g.worker.signed)
+
+private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
     (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule all f pc ins body)) :=
   match body,ins with
+  | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
   | .local_ b,.step op y n =>
-    if next : flow f.anchors pc (.step op y n) then
+    if next : retains all f pc (.step op y n) then
       match Locals.inspect (f.scope (alignments all)) (C.label y) (C.label n) op b with
       | some ok => .ok ⟨.access ok.down next⟩
       | none => .error "C aggregate access differs from the source"
     else .error "missing local pointer provenance"
   | .atom b,i =>
-    if next : flow f.anchors pc i then
+    if next : retains all f pc i then
       match Machine.rule analysis pc (f.scope (alignments all)) i b with
       | some ok => .ok ⟨.atom next ok.down⟩
       | none => .error "C instruction differs from the source"
     else .error "missing local pointer provenance"
-  | .call site,.step (.call name [] args []) y n =>
+  | .call site mode,.step (.call name [] args []) y n =>
     match found : all.find? (·.key == (name,site.symbol)) with
     | none => .error s!"missing callee {site.symbol}"
     | some g => do
       let pass ← edge f g (alignments all) site args y n
       have eq : g.key = (name,site.symbol) := by simpa using List.find?_some found
       have id : g.key.1 = name := congrArg Prod.fst eq
-      if safe : pass.permits pc then return ⟨id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
+      if safe : pass.permits pc then
+        if sign : g.worker.signed = mode then return ⟨sign ▸ id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
+        else throw "missing or mismatched signed status handler"
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
+
+private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
+    (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule all f pc ins body)) :=
+  match ins with
+  | .step op y n => do
+    if let some r := Partition.check (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) y op body then
+      if h : guards f.anchors pc ⊆ guards f.anchors y then return ⟨.field r.down h⟩
+      else throw "missing pointer across a partition"
+    ordinary all f analysis pc (.step op y n) body
+  | i => ordinary all f analysis pc i body
 
 def Site (all : List (Member p u)) (f : Member p u) (pc : Nat) :=
   ∃ ins stmt, f.proc.code[pc]? = some ins ∧ C.Objects.Group.lookup f.worker (C.label pc) = some stmt ∧

@@ -120,7 +120,7 @@ def Check.resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
   let use ← op.arguments args "0" IR.LaneWidth.parse?
   return .bin (.lanes op use.width) (← scope.typed target .word) (← scope.word use.left) (← scope.word use.right)
 
-private def resolveWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def Check.resolveWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let w := d.word
   let dst := fun n => d.typed n .word
   match words with
@@ -268,10 +268,15 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | ["view.open", a, b, offset, count] =>
     let view ← i a
     let .view writable elem := (d.slot view).ty | throw "expected a typed view destination"
-    let src ← if writable then d.typed b .mutbytes else byteView b
+    let src ← i b
+    let parent := (d.slot src).ty
+    unless parent.isWindow do throw "view.open requires a byte or typed view source"
+    if writable && !parent.isExclusiveView then throw "view.open requires a mutable parent for a mutable child"
+    if let .view _ item := parent then
+      unless elem == item do throw s!"view.open requires a child of '{item.spelling}'"
     let target ← d.loan a (.view writable elem)
     let shape ← ObjectShape.ofType p.records elem
-    return .object (.view target src (← w offset) (← w count) shape.layout)
+    return .object (.view target src (← w offset) (← w count) ⟨shape.layout,parent.isTypedView⟩)
   | "view.project" :: a :: b :: index :: path =>
     let src ← i b
     let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"

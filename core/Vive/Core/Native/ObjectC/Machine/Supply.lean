@@ -53,7 +53,7 @@ theorem Store.incoming (h : Match ctx base m slots c) (shape : ctx.scalar a ty)
 theorem Store.aggregate (h : Match ctx base m slots c) (k : ctx.kind a = .object t)
     (read : liveAt slots a = .ok x) :
     ∃ data, c[a]? = some (some (.inline data)) ∧ data.size = t.layout.size ∧ Packed data t 0 x := by
-  obtain ⟨val,where_,item⟩ := h.live read
+  obtain ⟨val,where_,item⟩ := h.live (Scope.named k) read
   rw [k] at item
   cases item with | packed width val => exact ⟨_,where_,width,val⟩
 
@@ -83,11 +83,10 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     obtain ⟨_,count,_⟩ := Option.bind_eq_some.mp more
     obtain ⟨v,ptr,_,live⟩ := h.descriptor rule.1 home src
     have valid := live.resident.valid
-    simp only [Interleaving.Objects.scale,Nat.mul_one] at valid
     have span := live.span
-    have fits : v.start.toNat + v.length.toNat ≤ m.regions[v.region]!.size := valid.2.1
+    have fits : v.start.toNat + v.length.toNat * layout.parentStride ≤ m.regions[v.region]!.size := valid.2.1
     exact .window ptr (h.argument rule.2.2.1 first off) (h.argument rule.2.2.2.1 count n_) valid
-      (live.alignment _ rule.2.2.2.2) (show (base v.region).toNat + _ + _ ≤ _ by omega)
+      (fun bytes => live.alignment _ (rule.2.2.2.2 bytes)) (show (base v.region).toNat + _ + _ ≤ _ by omega)
   | project d a i pr =>
     obtain ⟨_,src,raw⟩ := Result.bind_ok ran
     obtain ⟨_,idx,_⟩ := Result.bind_ok raw

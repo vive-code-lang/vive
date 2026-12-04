@@ -120,7 +120,7 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
   if ty == elem then return op
   let shape ← (ObjectShape.ofType src.records ty).toOption
   match op with
-  | .view v s i n _ => return .view v s i n shape.layout
+  | .view v s i n opening => return .view v s i n {opening with layout := shape.layout}
   | .read dst v i _ => return .read dst v i shape
   | .write v i s _ => return .write v i s shape
   | .fill .. | .project .. => return op

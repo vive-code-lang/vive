@@ -22,6 +22,15 @@ theorem Matches.index {i : Nat} (h : Matches rule xs ys) (hit : ys[i]? = some b)
     | zero => cases hit; exact ⟨_,rfl,one⟩
     | succ i => exact ih hit
 
+theorem Matches.forward {i : Nat} (h : Matches rule xs ys) (hit : xs[i]? = some a) :
+    ∃ b, ys[i]? = some b ∧ rule a b := by
+  induction h generalizing i with
+  | nil => simp at hit
+  | cons one _ ih =>
+    cases i with
+    | zero => cases hit; exact ⟨_,rfl,one⟩
+    | succ i => exact ih hit
+
 theorem Matches.member (h : Matches rule xs ys) (found : b ∈ ys) : ∃ a ∈ xs, rule a b := by
   obtain ⟨i,hit⟩ := List.getElem?_of_mem found
   obtain ⟨a,where_,pair⟩ := h.index hit
@@ -35,6 +44,11 @@ theorem Matches.target (h : Matches rule xs ys) (found : a ∈ xs) : ∃ b ∈ y
     · exact ⟨_,List.mem_cons_self,one⟩
     · obtain ⟨b,mem,pair⟩ := ih tail
       exact ⟨b,List.mem_cons_of_mem _ mem,pair⟩
+
+theorem Matches.imp {r s : α → β → Prop} (h : Matches r xs ys) (f : ∀ a b, r a b → s a b) : Matches s xs ys := by
+  induction h with
+  | nil => exact .nil
+  | cons one _ ih => exact .cons (f _ _ one) ih
 
 theorem Matches.refl {rule : α → α → Prop} (same : ∀ x, rule x x) (xs : List α) : Matches rule xs xs := by
   induction xs with

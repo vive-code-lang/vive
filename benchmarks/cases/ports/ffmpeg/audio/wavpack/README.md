@@ -11,7 +11,7 @@ From the repository root, use `check` to compare all implementations against the
 
 ## Where the bits come from
 
-Three operations use the same one-bit read. `tail` extends a truncated binary code, `wv_midpoint` chooses a half-interval during hybrid decoding, and `decode_channel` reads the sign. The driver stores the residual bytes and a bitmap marking the cursor just before each read in two 256-sample mono clips at 8 kHz. [Decoder](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/wavpack/decoder/residual.vive) · [Fixture and driver](workload.cpp)
+Three operations use the same one-bit read. `tail` extends a truncated binary code, `wv_midpoint` chooses a half-interval during hybrid decoding, and `decode_channel` reads the sign. The driver stores the residual bytes and a bitmap marking the cursor just before each read in two 256-sample mono clips at 8 kHz. [Decoder](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/wavpack/decoder/residual.vive) · [Fixture and driver](workload.cpp)
 
 | Encoder and mode | Residual bytes | Tail reads | Midpoint reads | Sign reads |
 | --- | ---: | ---: | ---: | ---: |

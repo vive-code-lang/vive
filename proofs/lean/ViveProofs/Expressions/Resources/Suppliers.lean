@@ -55,10 +55,11 @@ def interpret (d : Declarations) (input : Checked × Catalog) (name : String) : 
   let env := d.labels source.whole.meaning source.named
   return ⟨d,env.workers⟩
 
-def Text.read (t : Text) : String → Result Meaning :=
-  let syntax_ := t.declarations
+def Text.interpreter (t : Text) (syntax_ : Result Declarations) : String → Result Meaning :=
   let frames := Thunk.mk fun _ => t.prepare
   fun n => do interpret (← syntax_) (← frames.get) n
+
+def Text.read (t : Text) := t.interpreter t.declarations
 
 theorem Text.authored (input : Text.read t root = .ok m) : t.program = .ok m.program := by
   obtain ⟨d,source,rest⟩ := Result.bind_ok input

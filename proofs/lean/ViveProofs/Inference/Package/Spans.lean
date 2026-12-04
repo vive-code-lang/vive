@@ -24,12 +24,15 @@ structure Region (text : String) (d : Decl) (before gap after : List Char) : Pro
   start : d.span.1.toSite = here before
   stop : d.span.2.toSite = here (before ++ "pub".toList ++ gap)
 
-theorem Contract.region (c : Contract d fn b) (parsed : Document path text role src) (mem : d ∈ src.declarations) :
-    ∃ pre gap post, Region text d pre gap post := by
-  obtain ⟨l,r,pre,gap,post,parts,start,stop⟩ := parsed.window mem c.2.1 ⟨fn,c.1,c.2.2.1.2.2⟩
+theorem Region.of_window {d : Decl} {text : String} (window : d.span.1.text = "pub" ∧ d.span.2.text = "}" ∧
+    Grammar.Lexer.Window (.atPosition 1 1) text.toList d.span.1 d.span.2) : ∃ pre gap post, Region text d pre gap post := by
+  obtain ⟨l,r,pre,gap,post,parts,start,stop⟩ := window
   rw [l,r] at parts
   rw [l] at stop
   exact ⟨pre,gap,post,l,r,by simpa only [statement,List.append_assoc] using parts,start,stop⟩
+
+theorem Contract.region (c : Contract d fn b) (parsed : Document path text role src) (mem : d ∈ src.declarations) :
+    ∃ pre gap post, Region text d pre gap post := Region.of_window (parsed.window mem c.2.1 ⟨fn,c.1,c.2.2.1.2.2⟩)
 
 def definition (src : ParsedModule) (gap : List Char) := wrap src.name.text (String.mk (statement gap))
 

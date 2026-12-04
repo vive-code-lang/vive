@@ -52,12 +52,17 @@ structure Segment (s t : Store) (xs : List Var) : Prop where
   allocated : Allocated t xs
   fresh : ∀ i ∈ xs, raw t i = none → s.size ≤ i
   distinct : Distinct t xs
+  covers : ∀ i, s.size ≤ i → i < t.size → i ∈ xs
 
 theorem Segment.empty (h : Frame s) : Segment s s [] :=
-  ⟨h, .refl _, by simp [Allocated], by simp, by simp [Distinct]⟩
+  ⟨h, .refl _, by simp [Allocated], by simp, by simp [Distinct], by omega⟩
 
 theorem Segment.append (h : Segment s t xs) (k : Segment t u ys) : Segment s u (xs ++ ys) := by
-  refine ⟨k.frame, h.extends_.then k.extends_, ?_, ?_, ?_⟩
+  have covers (i) (lo : s.size ≤ i) (hi : i < u.size) : i ∈ xs ++ ys := by
+    by_cases left : i < t.size
+    · exact List.mem_append_left _ (h.covers i lo left)
+    · exact List.mem_append_right _ (k.covers i (by omega) hi)
+  refine ⟨k.frame, h.extends_.then k.extends_, ?_, ?_, ?_, covers⟩
   · intro i mem
     exact (List.mem_append.mp mem).elim ((h.allocated.grow k.extends_) i) (k.allocated i)
   · intro i mem hole
@@ -106,12 +111,16 @@ theorem Frame.fresh (h : Frame s) (ty : Option Ty) :
       unfold raw
       rw [push, previous _ _ _ hi]
     have own : raw p.2 p.1 = ty := by unfold raw; rw [push, next]; exact new_root ..
-    exact ⟨⟨⟨valid, roots⟩, ⟨info.2.1, old⟩, bound, by simp [next], distinct⟩, own⟩
+    have size : p.2.size = s.size + 1 := by simp [Store.size,push,Forest.push]
+    exact ⟨⟨⟨valid, roots⟩, ⟨info.2.1, old⟩, bound, by simp [next], distinct, by
+      intro i lo hi
+      rw [List.mem_singleton,next]
+      omega⟩,own⟩
   · have frame : Frame p.2 := by rw [same]; exact h
     have ext : Extends s p.2 := by rw [same]; exact .refl s
     have own : raw p.2 p.1 = some t := by
       rw [same, ← h.read, (represents_model h.valid).typeOf]
       exact (h.valid.interned interned).2
-    exact ⟨⟨frame, ext, bound, by simp [own], distinct⟩, own.trans annotation.symm⟩
+    exact ⟨⟨frame, ext, bound, by simp [own], distinct,by rw [same]; omega⟩, own.trans annotation.symm⟩
 
 end ViveProofs.Inference.Headers
