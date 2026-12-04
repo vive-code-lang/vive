@@ -18,20 +18,6 @@ private theorem formal (slot : d.args[i]? = some s) : (env p d plan).ty i = s.ty
   have bound := (List.getElem?_eq_some_iff.mp slot).1
   simp [Env.ty,Env.slot,env,Proc.slots,getElem!_def,List.getElem?_append_left bound,slot]
 
-private theorem issued_operand {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (member : q ∈ p.procs) (hit : q.code[(pc : Nat)]? = some (.step op y n)) :
-    Check.OperandScope.Resolved (env p q.decl {}) op := by
-  have impl : body q := by
-    have size := produced_code ok member
-    unfold CodeShape at size
-    split at size
-    · assumption
-    simp [Array.isEmpty_iff.mp size] at hit
-  obtain ⟨path,frame⟩ := Diagnostics.Sites.path ok member hit
-  obtain ⟨r,orig,src,types,moved⟩ := frame.allocated hit
-  have resolved := (raw_operands (plan := {}) ok frame impl (Names.produced ok member) src).remap types
-  rw [←moved] at resolved
-  exact resolved
 
 theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (member : q ∈ p.procs) : ScalarStores q := by
@@ -39,7 +25,7 @@ theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode exclud
   obtain ⟨pc,bound,at_⟩ := List.getElem_of_mem use
   have hit : q.code[pc]? = some (.step (.byteStore j x v n) y z) := by
     exact Array.getElem?_eq_some_iff.mpr ⟨by simpa using bound,by simpa using at_⟩
-  rcases issued_operand ok member hit with h | impossible
+  rcases (produced_operator (plan := {}) ok member hit).resolved with h | impossible
   · have ty : (env p q.decl {}).ty j = .mutbytes := h.1
     rw [formal slot] at ty
     rw [ty]
@@ -88,7 +74,7 @@ private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode exclu
   obtain ⟨⟨slot,index⟩,pos,eq⟩ := List.mem_filterMap.mp seed
   by_cases many : 1 < args.count slot <;> simp [many] at eq
   subst key
-  rcases issued_operand ok member hit with typed | absent <;> try contradiction
+  rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
   obtain ⟨_,callee,app⟩ := typed.1
   rcases app.repeated_type many with scalar | bytes
   · obtain ⟨_,len,done,_⟩ := passed
@@ -128,7 +114,7 @@ private theorem produced_byte {o : Admission.Origin} (ok : o.Produces input mode
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y no))
     (pos : (slot,index) ∈ args.zipIdx) (ty : ((env p q.decl {}).ty slot).isByteView) :
     BankEffects.Byte p (name,index) := by
-  rcases issued_operand ok member hit with typed | absent <;> try contradiction
+  rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
   obtain ⟨_,callee,app⟩ := typed.1
   obtain ⟨f,found,rfl⟩ := Option.map_eq_some'.mp callee
   exact ⟨f,found,app.formal_byte (mono _ (findDecl?_member found).1) pos ty⟩
