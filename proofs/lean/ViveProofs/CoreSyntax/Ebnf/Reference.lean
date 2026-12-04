@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Ebnf.Assembly.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Tables.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Maps.Shapes
 import ViveProofs.CoreSyntax.Ebnf.System
-import ViveProofs.CoreSyntax.Ebnf.StorageOp.Catalog
+import ViveProofs.CoreSyntax.Ebnf.StorageProc.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Cut
 import ViveProofs.CoreSyntax.Ebnf.Ordinary.Tokens
 import ViveProofs.CoreSyntax.Ebnf.Slots
@@ -39,6 +39,7 @@ structure Reference (markdown : String) where
   bytes : ByteRules rules
   system : SystemRules rules
   values : StorageOp.Forms rules
+  procedures : StorageProc.Forms rules
   library : LibraryRule rules
   capability : Capability rules
   ordinary : OrdinaryRules rules
@@ -69,6 +70,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let b ← witness "bytefields" (ByteRules rules)
     let system ← witness "System operands" (SystemRules rules)
     let values ← witness "typed value operands" (StorageOp.Forms rules)
+    let procedures ← witness "typed procedure bodies" (StorageProc.Forms rules)
     let library ← witness "qualified library operations" (LibraryRule rules)
     let capability ← witness "protocol capabilities" (Capability rules)
     let ordinary ← witness "ordinary procedure syntax" (OrdinaryRules rules)
@@ -76,7 +78,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let cut ← witness "named argument and capability cuts" (CutRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,tbl.down,maps.down,asm.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,values.down,library.down,capability.down,ordinary.down,permit.down,cut.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,tbl.down,maps.down,asm.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,values.down,procedures.down,library.down,capability.down,ordinary.down,permit.down,cut.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core

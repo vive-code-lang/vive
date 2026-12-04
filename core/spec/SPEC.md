@@ -1042,8 +1042,11 @@ storage-vtable = [ "private" ], "record", NAME, "vtable", storage-arms, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
-storage-proc = [ "private" ], "proc", storage-header,
-               { storage-directive }, { STORAGE-LINE }, "end", NL ;
+storage-proc-header = [ "private" | "policy" ], "proc", storage-header ;
+storage-proc = storage-proc-header, storage-body, "end", NL ;
+storage-body = { storage-directive }, { storage-line } ;
+storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
+storage-instruction = instruction | storage-call | "fault" | storage-value, [ edges ] ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
@@ -1059,7 +1062,8 @@ provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
 storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
-                  | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
+                  | "tabulate", table-width, NAT, NL
+                  | "stage", "results", NL ;
 table-width = "u8" | "u16" | "u32" | "u64" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;

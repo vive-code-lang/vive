@@ -21,6 +21,11 @@ run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
   let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let siblings := "../../core/spec/examples/storage-live-sibling-view.vive"
+  let worker ← IO.FS.readFile siblings
+  discard <| IO.ofExcept (pair.read siblings worker)
+  if (pair.read siblings (worker.replace "slice.view view left ?" "slice.view 0 left ?")).isOk then
+    throwError "accepted a numeric destination for slice.view"
   let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
   discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
   let tables ← source tableFile

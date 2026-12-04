@@ -193,6 +193,15 @@ literals, types and resolved instruction of each documented System form.
 bounded decimal bank operands and decimal/hexadecimal word operands.
 `SystemRules.resolved_iff` combines that derivation with the typed reader.
 
+`Ebnf.StorageProc.Link.procedure_iff` relates the physical header
+and ordered directive and instruction rows to the complete typed
+procedure. `Link.written` derives `storage-proc` using the clause
+vocabulary. `Represented` keeps each physical word’s spelling as
+terminals, including punctuation inside a word and multiword
+signature clauses. `Reference.readStorageProcedure` recognizes a
+header and body. `Composition.ProcedureBlock.original` obtains
+those rows and the closing marker directly from a source interval.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
