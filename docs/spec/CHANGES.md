@@ -4,6 +4,13 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 371 / contract 384 — share a reader across arrays, slices and views
+
+Under [VC-005](../../core/spec/SPEC.md#vc-005), a live `slice<T>` can
+lend a shared `view<T>` for one call when every bit pattern of the
+scalar `T` is valid. Existing callers and host signatures need no
+changes.
+
 ## Draft 370 / contract 383 — share declarations and reuse call storage
 
 - A [static declaration loop](../../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) can use a code family defined earlier in the file. The same names or column tuples can drive worker declarations and calls.
@@ -6750,3 +6757,5 @@ Interface review at `4c09628f535ea90935012512457d56fd009f3fae`: Reviewed declare
 Interface review at `a99bd17d51b1a83eaee3a2e1c1cbe0f79f617b1f`: Reviewed direct allocation into the fresh tree and the ordered deletion and allocation obligations for map and set clear.
 
 Interface review at `9cfd692ef736ea0d05fda693a90dde1c476def72`: Reviewed deferred C++ range conversion. Fixed loans are described at bind time. Watched operands still compare their address and extent before dispatch.
+
+Interface review at `d66a02e422e7dd47f353ed24dcef26b16d66e73c`: Reviewed VC-005 and the native and Reference loan paths. A scalar slice lends its visible interval to a shared view during a call. Both exits release the loan. The slice cannot lend edits or let the view escape.
