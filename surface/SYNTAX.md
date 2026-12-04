@@ -64,6 +64,13 @@ evaluates the supplied arguments. A conversion, arithmetic expression or
 nested call selects this form. Use `invoke` to forward a physical frame
 including result places. [Examples](../core/tests/integration/source_forms/frame_places.py)
 
+Use a named input group such as `..Sample` in a procedure header. At
+the call, write `..` on its own. The callee’s expanded signature supplies
+the names between any explicit arguments. In
+[`edit.call(replace_value, items, index, ..) ?`](../core/tests/integration/objects/storage.vive),
+the store supplies the first place. The caller supplies `value` and
+receives `old` by name.
+
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
