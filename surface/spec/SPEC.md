@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.364 / contract 377.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4f5013b61706570c85d922b261cd3fe1a3bf31e1`.
+> **Paired edition 0.1-draft.365 / contract 378.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df767079afcffe9852f6b12512c4d8963d607fcc`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -666,7 +666,7 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
@@ -685,6 +685,14 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
    one name and its attributes per row. "end" occupies its own line. *)
 code-declaration = "codes", code-name, [ "c", code-name ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                    ( code-rows | code-attributes ), "end", NEWLINE ;
+static-code-declaration = "static", "codes", code-name, [ "c", code-name ],
+                          [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
+                          INDENT, "columns", code-column, { code-column }, NEWLINE,
+                          [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
+projected-rows = projected-row, { projected-row } ;
+projected-row = ( code-member | family-name ), { code-attribute | family-symbol }, NEWLINE
+              | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
+                NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", INT ] ;
