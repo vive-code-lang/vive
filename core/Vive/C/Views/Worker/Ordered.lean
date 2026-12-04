@@ -54,14 +54,19 @@ private def closing : Nat → Tokens → Option Tokens
   | n+1,.symbol "}" :: rest => closing n rest
   | n,_ :: rest => closing n rest
 
-def body (count : Expr) (minimum maximum : UInt64) (ts : Tokens) : Option (Ordered × Tokens) := do
-  let .symbol ")" :: .symbol "{" :: rest := ts | none
+def destinations (ts : Tokens) : Option (Edges × Tokens) := do
+  let .symbol "{" :: rest := ts | none
   let (yes,body) ← Scalar.Parser.jump rest
   let tail ← closing 0 body
   let .symbol "}" :: .symbol "}" :: .name no :: .symbol ":" :: _ := tail | none
   let inside := body.take (body.length - tail.length)
   guard (!inside.contains (.name "laps"))
-  return (⟨count,minimum,maximum,yes,no⟩,inside ++ tail.drop 2)
+  return (⟨yes,no⟩,inside ++ tail.drop 2)
+
+def body (count : Expr) (minimum maximum : UInt64) (ts : Tokens) : Option (Ordered × Tokens) := do
+  let .symbol ")" :: rest := ts | none
+  let (edges,tail) ← destinations rest
+  return (⟨count,minimum,maximum,edges.yes,edges.no⟩,tail)
 
 def parse (ts : Tokens) : Option (Ordered × Tokens) := do
   let (count,lo,hi,rest) ← interval ts

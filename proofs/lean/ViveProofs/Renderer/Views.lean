@@ -125,7 +125,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     index. For a [tiled row](Views/Tiling/Visits.lean), the nested
     loops visit exactly the consecutive columns. Both the final
     short tile and the assignment of the outer limit preserve the
-    expected index.
+    expected index. [Guarded entries](Views/Group/Preheader.lean)
+    evaluate the parsed trip calculation, span checks, and scalar
+    comparisons with a private lap counter. The reader verifies both
+    possible target labels at the same source instruction.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
