@@ -329,6 +329,13 @@ registers occurring in the input word list. Compiler-created slots
 can share that scope. The `NamesOn` predicate records this restriction
 and `Names.on` obtains it from global name validity.
 
+`StorageOp.Authored.worker` proves that every slot and label in a linked
+ordinary worker whose name can occur as a physical source token has a
+lexical identifier. This includes locals, expanded frame parameters and
+the private slots and labels introduced by calls and parallel statements.
+`StorageOp.Authored.named` supplies the local operand premise for any
+sentence of the Unicode grammar.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
