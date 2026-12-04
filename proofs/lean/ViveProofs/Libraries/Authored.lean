@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Client.Certificate
 import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
+import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
@@ -305,6 +306,24 @@ the exact logical or padded view after validation, for read-only
 and mutable planes. A zero-width readable row retains the backing
 pointer. When a zero logical width crops a positive readable
 width, it retains that row’s base.
+
+`Catalog.DenseTransfer.certify` selects vector append and split
+at any admitted element type. Splitting retains the prefix in
+the original allocation and acquires a buffer for the suffix.
+`Family.roundTrip` shows that rejoining the parts of a successful
+split restores the original vector and empties the suffix, with
+zero additional allocations or destruction. Both operations have
+instruction budgets linear in the number of transferred residents.
+
+`FixedRows.certify` checks construction, row validation, push,
+length, lookup and flattening at the requested width marker and
+resident type. `FixedRows.Family.session` identifies the table
+as the ordered sequence of rows accepted by the supplied policy.
+A refused push retains both input values and the held capacity.
+Lookup recovers the indexed row and flattening yields the
+concatenation of the rows, including when every row is empty.
+`Collection.Fixed.Width.exact` specifies both binary width
+constructors with their exact representability checks.
 
 The `instanceExecution` field relates the requested source method
 to its selected Reference worker. For example, run the following
