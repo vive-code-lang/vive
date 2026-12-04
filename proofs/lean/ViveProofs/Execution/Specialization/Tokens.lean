@@ -6,29 +6,29 @@ namespace ViveProofs.Execution.Specialization
 open Vive.Core Check Result
 
 /-- Spellings expanded before or during specialization. -/
-def heads := ["stage","ref.eq","ref.cmp","value.eq","ref.hash","value.hash","value.cmp"]
+def heads := ["dispatch","taildispatch","match call","stage","ref.eq","ref.cmp","value.eq","ref.hash","value.hash","value.cmp"]
 
 /-- A command with a structural spelling is an ordinary `value.cmp`
     whose left operand is already known to have word type. -/
 def Ground (word : String → Prop) (words : List String) :=
-  words.headD "" ∈ heads → ∃ out a rest, words = "value.cmp" :: out :: a :: rest ∧ word a
+  words.headD "" ∈ heads → ∃ out a b rest, words = "value.cmp" :: out :: a :: b :: rest ∧ word a
 
 variable {word : String → Prop}
 
-theorem Ground.concrete (g : Ground word ("value.cmp" :: out :: a :: rest)) : word a := by
-  obtain ⟨_,_,_,eq,h⟩ := g (by simp [heads])
+theorem Ground.concrete (g : Ground word ("value.cmp" :: out :: a :: b :: rest)) : word a := by
+  obtain ⟨_,_,_,_,eq,h⟩ := g (by simp [heads])
   cases eq
   exact h
 
 theorem Ground.mono (g : Ground word words) (convert : ∀ name, word name → need name) : Ground need words := by
   intro cond
-  obtain ⟨d,a,rest,eq,h⟩ := g cond
-  exact ⟨d,a,rest,eq,convert _ h⟩
+  obtain ⟨d,a,b,rest,eq,h⟩ := g cond
+  exact ⟨d,a,b,rest,eq,convert _ h⟩
 
 theorem Ground.plain (fresh : words.headD "" ∉ heads) : Ground word words := fun h => (fresh h).elim
 
-theorem Ground.order (ready : word a) : Ground word ("value.cmp" :: out :: a :: rest) :=
-  fun _ => ⟨_,_,_,rfl,ready⟩
+theorem Ground.order (ready : word a) : Ground word ("value.cmp" :: out :: a :: b :: rest) :=
+  fun _ => ⟨_,_,_,_,rfl,ready⟩
 
 def WordAt (scope : OperandScope) (name : String) := ∀ i, scope.index name = .ok i → (scope.slot i).ty = .word
 

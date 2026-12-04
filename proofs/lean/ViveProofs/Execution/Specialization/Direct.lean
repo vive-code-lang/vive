@@ -11,7 +11,7 @@ open Diagnostics.KeySources (Block atPC)
 /-- The permitted spelling test inspects only the left operand of a word comparison. -/
 def accepted (name : String → Bool) (ws : List String) :=
   !heads.contains (ws.headD "") || match ws with
-    | "value.cmp" :: _ :: a :: _ => name a
+    | "value.cmp" :: _ :: a :: _ :: _ => name a
     | _ => false
 
 theorem accepted_iff : accepted fn ws ↔ Ground (fun n => fn n = true) ws := by
@@ -23,7 +23,7 @@ theorem accepted_iff : accepted fn ws ↔ Ground (fun n => fn n = true) ws := by
     · intro h
       split at h <;> first | contradiction | exact Ground.order h
     intro ready
-    obtain ⟨_,_,_,rfl,w⟩ := ready special
+    obtain ⟨_,_,_,_,rfl,w⟩ := ready special
     exact w
   exact iff_of_true (.inl (by simpa using special)) (Ground.plain special)
 
