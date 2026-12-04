@@ -83,4 +83,16 @@ theorem Follows.trampoline (rule : Follows defs s e t) (arrive : e.action = .ent
     obtain ⟨⟨x,y⟩,run,rfl⟩ := Option.map_eq_some'.mp ok
     exact ⟨scope,l,r,_,here,same,reserved,Scope.captured_right run reserved,there,memory⟩
 
+theorem Recorded.active (hist : Recorded defs input cfg pick n es t) (has : Threads.live t p = some key) (pthread : key.parallel) :
+    ∃ s, Created s p key ∧ Known defs key.saved := by
+  obtain ⟨item,current,rfl⟩ := Option.map_eq_some'.mp has
+  have open_ : t.1 ≠ .exit 70 := by
+    intro exit_
+    have miss := ended (p := p) (s := t) (by rw [exit_]; rfl)
+    rw [miss] at current
+    cases current
+  apply hist.birth
+  rw [(hist.path p).handles (hist.normal open_),current]
+  simp [outstanding,owing,Point.begun,pthread]
+
 end Vive.C.Service.Body.Scheduling.Threads
