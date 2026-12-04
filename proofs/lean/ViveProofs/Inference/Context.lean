@@ -105,7 +105,7 @@ theorem joins (site : Site) (ready : Ready q) (hi : i < q.store.size) (hj : j < 
   intro z _ same
   exact pure_var same.ready (Nat.lt_of_lt_of_le hi same.size) (fun _ => rfl)
 
-private theorem finish_matches (ready : Ready q) (want : i < q.store.size) (actual : j < q.store.size) :
+theorem finish_matches (ready : Ready q) (want : i < q.store.size) (actual : j < q.store.size) :
     Defines variableRead q (pairRead j i) Joined (joinExpected e i j q) := by
   obtain ⟨z, step, model, _, eq⟩ := finish_value ready e i j
   rw [eq]

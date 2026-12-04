@@ -50,33 +50,56 @@ theorem Completes.jump (tail : w.Completes lookup dst s out) (at_ : w.fetch pc =
     w.Completes lookup pc s (out.after 1 []) :=
   tail.before (by simp [step,at_])
 
-theorem Completes.invoke {child : Worker} {result : Exit α} {args formals : Operands}
-    (at_ : w.fetch pc = some (.invoke fn args yes no))
-    (callee : lookup fn = some child) (params : child.formals = some formals)
-    (called : child.Completes lookup child.entry (args.copy formals s (fun _ => none)) result)
-    (rest : w.Completes lookup (if result.ok then yes else no) (formals.copy args result.state s) out) :
-    w.Completes lookup pc s (out.after (result.steps + 1) result.freed) := by
+theorem Completes.called {child : Worker} {result : Exit α} {args : Passing}
+    (action : w.step pc s = some (.call fn args yes no))
+    (callee : lookup fn = some child) (params : args.bind child.params s = some frame)
+    (called : child.Completes lookup child.entry frame.entry result)
+    (rest : w.Completes lookup (if result.ok then yes else no) (frame.resume result.state) out) :
+    w.Completes lookup pc s (out.after (result.steps + 1) result.effects) := by
   intro n
   cases n with
   | zero => simp [run,Exit.after]
   | succ n =>
     dsimp only
-    have action : w.step pc s = some (.call fn args yes no) := by simp [step,at_]
     rw [run,action]
     simp only [bind,Option.bind,callee,params]
     rw [called.result n]
     by_cases ok : result.steps ≤ n
     · simp only [if_pos ok]
       rw [rest.result (n-result.steps)]
-      have eq : out.steps ≤ n-result.steps ↔ (out.after (result.steps+1) result.freed).steps ≤ n+1 := by
+      have eq : out.steps ≤ n-result.steps ↔ (out.after (result.steps+1) result.effects).steps ≤ n+1 := by
         simp only [Exit.after]
         omega
       simp only [←eq]
       split <;> rfl
-    · have short : ¬(out.after (result.steps+1) result.freed).steps ≤ n+1 := by
+    · have short : ¬(out.after (result.steps+1) result.effects).steps ≤ n+1 := by
         simp only [Exit.after]
         omega
       simp only [if_neg ok,if_neg short]
+
+theorem Completes.invoke {child : Worker} {result : Exit α} {args formals : Operands}
+    (at_ : w.fetch pc = some (.invoke fn args yes no))
+    (callee : lookup fn = some child) (params : child.formals = some formals)
+    (called : child.Completes lookup child.entry (args.copy formals s (fun _ => none)) result)
+    (rest : w.Completes lookup (if result.ok then yes else no) (formals.copy args result.state s) out) :
+    w.Completes lookup pc s (out.after (result.steps + 1) result.effects) := by
+  let frame : Invocation α := ⟨args.copy formals s (fun _ => none),fun t => formals.copy args t s⟩
+  have action : w.step pc s = some (.call fn (.pair args) yes no) := by simp [step,at_]
+  have binds : (Passing.pair args).bind child.params s = some frame := by
+    change pairFormals _ = _ at params
+    simp [Passing.bind,params,frame]
+  exact Completes.called action callee binds called rest
+
+theorem Completes.apply_ {child : Worker} {result : Exit α}
+    (at_ : w.fetch pc = some (.apply_ fn args yes no))
+    (callee : lookup fn = some child) (params : routes s args child.params = some rs)
+    (called : child.Completes lookup child.entry (send s rs) result)
+    (rest : w.Completes lookup (if result.ok then yes else no) (receive s result.state rs) out) :
+    w.Completes lookup pc s (out.after (result.steps + 1) result.effects) := by
+  let frame : Invocation α := ⟨send s rs,fun t => receive s t rs⟩
+  have action : w.step pc s = some (.call fn (.list args) yes no) := by simp [step,at_]
+  have binds : (Passing.list args).bind child.params s = some frame := by simp [Passing.bind,params,frame]
+  exact Completes.called action callee binds called rest
 
 theorem Completes.exec (done : w.Completes (fun _ => none) pc s out) :
     Budget (fun n => w.exec n pc s) none (some (out.ok,out.state)) out.steps := by

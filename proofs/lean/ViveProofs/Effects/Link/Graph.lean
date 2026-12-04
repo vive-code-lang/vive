@@ -7,7 +7,7 @@ namespace ViveProofs.Effects.Link
 open Vive.Surface
 open ViveProofs.Parser.Declarations (namesOf)
 
-private theorem disjoint {α β : Type} {x y : α} {k : β} (emit : α → List β) (xs : List α) (clean : (xs.flatMap emit).Nodup)
+theorem distinct_owner {α β : Type} {x y : α} {k : β} (emit : α → List β) (xs : List α) (clean : (xs.flatMap emit).Nodup)
     (left : x ∈ xs) (right : y ∈ xs) (a : k ∈ emit x) (b : k ∈ emit y) : x = y := by
   induction xs with
   | nil => cases left
@@ -22,7 +22,7 @@ private theorem disjoint {α β : Type} {x y : α} {k : β} (emit : α → List 
 theorem unique_key {α β : Type} {a b : α} (key : α → β) (xs : List α) (distinct : (xs.map key).Nodup)
     (left : a ∈ xs) (right : b ∈ xs) (eq : key a = key b) : a = b := by
   rw [List.map_eq_flatMap] at distinct
-  exact disjoint _ xs distinct left right (k := key a) (by simp) (by simp [eq])
+  exact distinct_owner _ xs distinct left right (k := key a) (by simp) (by simp [eq])
 
 private theorem same_unit {xs : Array UnitSource} (distinct : (ViveProofs.Parser.Capture.names xs).Nodup)
     (x : u ∈ xs) (y : v ∈ xs) (eq : u.parsed.name.text = v.parsed.name.text) : u = v :=
@@ -44,7 +44,7 @@ theorem ModuleNames.unique {g : ModuleGraph} (distinct : (ViveProofs.Parser.Capt
   cases same_unit distinct seen here owner
   have choose : d.name ∈ symbols d := by simp [symbols,source]
   have key : d.name.text ∈ namesOf e := by rw [←name]; exact claimed label
-  exact ⟨rfl,disjoint namesOf _ (List.nodup_cons.mp names.distinct).2 (Array.mem_toList.mpr hit)
+  exact ⟨rfl,distinct_owner namesOf _ (List.nodup_cons.mp names.distinct).2 (Array.mem_toList.mpr hit)
     (Array.mem_toList.mpr mem) key (claimed choose)⟩
 
 theorem ModuleNames.procedure {g : ModuleGraph} (names : ModuleNames u.parsed)

@@ -149,6 +149,26 @@ def exported_member(pkg, image, name):
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
 
 
+def local_workers(root, images, selectors):
+    """Resolve file#procedure in the root package without publishing a host binding."""
+    if not selectors:
+        return []
+    found = {}
+    for member in images.header(root)["members"]:
+        sig = member["signature"]
+        path = sig["origin"].removeprefix(root.identity + "/")
+        key = path + "#" + (sig["sourceName"] or sig["name"])
+        if key not in selectors:
+            continue
+        if key in found or sig["params"] or sig["isMethod"] or sig["nativeLeaf"]:
+            raise ValueError(f"{root.path}: native.local needs one concrete procedure for {key}")
+        found[key] = dict(name=sig["name"], symbol=member["abi"]["symbol"], host=False,
+                          entryRanges=[], callSite=False, headerInline=False, localBodies=True)
+    if missing := selectors - found.keys():
+        raise ValueError(f"{root.path}: unknown native.local worker {min(missing)}")
+    return [found[key] for key in sorted(found)]
+
+
 def unit_filename(symbol):
     return "unit_" + sha256(symbol.encode()).hexdigest() + ".c"
 
@@ -260,7 +280,9 @@ def build(args, packages, store, work, compiler, compiler_id):
             if not names:
                 raise ValueError(f"{root.path}: unknown native.separate source {origin}")
             names.sort()
-    local = set(root.local)
+    workers = {key for key in root.local if "#" in key}
+    local = set(root.local) - workers
+    worker_roots = [] if args.program or args.action == "pack" else local_workers(root, images, workers)
     inline = set(root.inline)
     call_sites = set(root.call_sites)
     for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites)):
@@ -302,7 +324,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
-    plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers, separate]
+    plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports + worker_roots, root.trusted, args.profile, archive_workers, separate]
     output_key = encode([root.key, native_config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])
     provider_stamps = file_stamps(args.provider_object)
     # Persist the exact reachable definitions from the preceding successful link.
@@ -340,7 +362,8 @@ def build(args, packages, store, work, compiler, compiler_id):
                 roots = scope["roots"] or roots
                 scope["roots"] = roots
             needed = index.reachable(roots)
-            req = dict(packages=images.link_inputs(packages, needed), exports=exports, selection=scope,
+            entries = exports + [e for e in worker_roots if e["name"] in needed]
+            req = dict(packages=images.link_inputs(packages, needed), exports=entries, selection=scope,
                        separate=list(separate), trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
                        debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])

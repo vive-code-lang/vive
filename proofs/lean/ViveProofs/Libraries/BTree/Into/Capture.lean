@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Into.Header
+import ViveProofs.Libraries.BTree.Into.Projection.Header
 
 namespace ViveProofs.Libraries.BTree
 
@@ -13,7 +13,7 @@ open Resident.Stable (Indices)
 
 open Resident (Family)
 
-def family : Family := ⟨reader .init,reader .length,(methods.drop 2).map reader⟩
+def family : Family := ⟨reader .init,reader .length,(methods.drop 2).map reader ++ Projection.methods.map Projection.reader⟩
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified
@@ -31,7 +31,11 @@ theorem Verified.found (g : Verified rs p q) (m : Method) (name : q.decl.sourceN
     have h := m.listed
     change m ∈ Method.init :: Method.length :: methods.drop 2 at h
     simpa only [List.mem_cons,a,b,false_or] using h
-  exact g.extra (reader m) (List.mem_map.mpr ⟨m,in_,rfl⟩) name
+  exact g.extra (reader m) (List.mem_append_left _ (List.mem_map.mpr ⟨m,in_,rfl⟩)) name
+
+theorem Verified.projected (g : Verified rs p q) (m : Projection.Method) (name : q.decl.sourceName = m.name) :
+    Nonempty (Projection.Header rs p q m) :=
+  g.extra (Projection.reader m) (List.mem_append_right _ (List.mem_map.mpr ⟨m,m.listed,rfl⟩)) name
 
 end Into
 

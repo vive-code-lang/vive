@@ -72,16 +72,31 @@ private theorem rows_iff (xs : List Line) (init : Array Line) :
 private def initial (d : Declaration) (names : List Field) :=
   #[line d.body[0]! ("columns" :: names.map Prod.fst)]
 
-private theorem actual (h : Schema d fields) (named : fields.any (·.contains '<')) :
+/-- Constant columns occupy their declared indexes during qualification. -/
+abbrev filled (d : Declaration) : Declaration := {d with body := complete d.body}
+
+theorem filled_size (d : Declaration) : (filled d).body.size = d.body.size := by
+  change (complete d.body).size = _
+  unfold complete
+  split
+  · split <;> simp
+  · rfl
+
+theorem filled_eq (schema : Schema d fields) (plain : fields.any (·.contains '=') = false) : filled d = d := by
+  obtain ⟨_,r,h,words,_⟩ := schema
+  simp [filled,complete,h,words,plain]
+
+private theorem actual (h : Schema (filled d) fields) (named : fields.any (·.contains '<')) :
     qualify d locate = (do
-      let names ← fields.mapM (field (locate d.body[0]!))
-      let ys ← forIn (d.body.toList.drop 1) (initial d names) (insert locate names)
-      return {d with body := ys}) := by
-  have tail : (d.body.extract 1 d.body.size).toList = d.body.toList.drop 1 := by
+      let names ← fields.mapM (field (locate (filled d).body[0]!))
+      let ys ← forIn ((filled d).body.toList.drop 1) (initial (filled d) names) (insert locate names)
+      return {(filled d) with body := ys}) := by
+  have tail : ((filled d).body.extract 1 (filled d).body.size).toList = (filled d).body.toList.drop 1 := by
     rw [Array.toList_extract,List.extract]
     apply List.take_of_length_le
     simp
   unfold qualify
+  dsimp only
   rw [(schema_iff _).mpr h]
   dsimp only
   rw [if_pos named]
@@ -89,18 +104,19 @@ private theorem actual (h : Schema d fields) (named : fields.any (·.contains '<
   simp only [Array.forIn_toList,List.unzip_eq_map]
   rfl
 
-theorem unchanged (h : ∀ fields, Schema d fields → fields.any (·.contains '<') = false) : qualify d locate = .ok d := by
+theorem unchanged (h : ∀ fields, Schema (filled d) fields → fields.any (·.contains '<') = false) : qualify d locate = .ok (filled d) := by
   unfold qualify
-  cases s : schema? d with
+  dsimp only
+  cases s : schema? (filled d) with
   | none => rfl
   | some fields => simp [h _ ((schema_iff _).mp s)]; rfl
 
 /-- The exact output declaration, including every original row’s
     location, follows from matching each column to its original index. -/
-theorem qualify_iff (h : Schema d fields) (named : fields.any (·.contains '<')) :
-    qualify d locate = .ok out ↔ Matrix d fields out := by
+theorem qualify_iff (h : Schema (filled d) fields) (named : fields.any (·.contains '<')) :
+    qualify d locate = .ok out ↔ Matrix (filled d) fields out := by
   rw [actual h named]
-  have spec {names} : fields.mapM (field (locate d.body[0]!)) = .ok names ↔ Each Assign fields names :=
+  have spec {names} : fields.mapM (field (locate (filled d).body[0]!)) = .ok names ↔ Each Assign fields names :=
     map_iff (fun _ _ => field_iff)
   constructor
   · intro ok
@@ -108,14 +124,14 @@ theorem qualify_iff (h : Schema d fields) (named : fields.any (·.contains '<'))
     obtain ⟨all_,ok_,eq⟩ := bind_ok rest
     obtain ⟨ys,values,data⟩ := (rows_iff ..).mp ok_
     cases Except.ok.inj eq
-    have rows : all_ = (line d.body[0]! ("columns" :: names.map Prod.fst) :: ys).toArray := by
+    have rows : all_ = (line (filled d).body[0]! ("columns" :: names.map Prod.fst) :: ys).toArray := by
       simpa [initial] using congrArg List.toArray data
     exact ⟨names,ys,spec.mp head_,values,by rw [rows]⟩
   · rintro ⟨names,ys,read,entries,rfl⟩
     rw [spec.mpr read]
     simp only [bind,Except.bind]
-    let data := (line d.body[0]! ("columns" :: names.map Prod.fst) :: ys).toArray
-    have full : forIn (d.body.toList.drop 1) (initial d names) (insert locate names) = .ok data :=
+    let data := (line (filled d).body[0]! ("columns" :: names.map Prod.fst) :: ys).toArray
+    have full : forIn ((filled d).body.toList.drop 1) (initial (filled d) names) (insert locate names) = .ok data :=
       (rows_iff ..).mpr ⟨ys,entries,rfl⟩
     rw [full]
     rfl

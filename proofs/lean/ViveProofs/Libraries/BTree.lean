@@ -80,4 +80,12 @@ node buffer of at least 40 words. `Into.Drop.worker` disposes of
 each remaining key before its value, in ascending rank order, then
 releases the original storage. `Into.Clear.worker` installs a
 fresh unallocated tree. `Into.ClearReuse.worker` keeps the
-allocations and resets the empty root. -/
+allocations and resets the empty root.
+
+`Into.Verified.projected` includes the consuming set, key and
+value projections. `Into.Projection.history` transfers the
+selected field and disposes the other field in the requested
+visit order. Set iteration transfers its key and leaves the
+scalar unit. `Into.Projection.Pairs.worker` recovers the exact
+unread pair iterator. Set creation, size, clearing and empty
+reuse delegate to their map operations. -/
