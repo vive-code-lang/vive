@@ -111,6 +111,27 @@ order. If a guard fails, the original loop runs, so a write before a
 refused access still takes effect. Empty windows also use the original
 loop. [Entry guards and proofs](../Vive/Core/CountedAccessBounds.lean)
 
+### Copying and filling typed ranges
+
+The [typed view examples](../tests/integration/object_views/access.vive)
+use ordinary assignments. When the loop only advances the index and
+writes one whole element, look for `typed range copy` or `typed range fill`.
+
+- A copy from a slice or another view can use one bulk transfer if both
+  ranges fit and are disjoint. Open subranges first when the starting
+  offsets differ.
+- A fill can use `memset` when the native compiler proves that every
+  byte of the invariant value is the same. A dynamic pattern needs no
+  runtime scan in optimized code.
+
+Both require an element with no padding or invalid bit patterns. A short
+range takes the ordinary loop and preserves the writes before refusal.
+An explicit `view.open` checks the whole range before any loop writes.
+
+The [element proofs](../../proofs/lean/ViveProofs/Renderer/Copying/Elements.lean)
+relate bulk byte effects to ordered element stores. They assume fitted,
+initialized storage. Loop dispatch and native execution remain separate.
+
 ### Reading a lane schedule
 
 For a shrinking conversion within one buffer, look for `forwardOnly` and

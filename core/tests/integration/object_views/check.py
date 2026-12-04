@@ -41,7 +41,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames')
+                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
+                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -153,6 +154,41 @@ def main():
         assert not copy(dst, 3, src, 2, 1 << 61, 1, 1)
         assert copy(dst, 3, src, 2, 3, 2, 0)
         assert bytes(dst) == copied
+        class Pair(c.Structure):
+            _fields_ = [('left', c.c_uint32), ('right', c.c_uint32)]
+
+        pairs = dll.vive_copy_pairs
+        pairs.argtypes, pairs.restype = [ptr, size, ptr, size, word, word], c.c_bool
+        src = (c.c_uint32 * 10)(*range(1, 11))
+        rows = (Pair * 5).from_buffer_copy(src)
+        for ndst, nsrc, complete in ((5, 5, True), (5, 3, False), (3, 5, False)):
+            dst = (c.c_uint32 * 10)()
+            assert pairs(dst, ndst, rows, nsrc, 1, 4) == complete
+            final_pair = [7, 8] if complete else [0, 0]
+            assert list(dst) == [0, 0, 3, 4, 5, 6, *final_pair, 0, 0]
+        fill = dll.vive_fill_pairs
+        fill.argtypes, fill.restype = [ptr, size, word, word], c.c_bool
+        for stop in (5, 6):
+            rows = (Pair * 5).from_buffer_copy(src)
+            assert fill(rows, 5, 1, stop) == (stop == 5)
+            assert bytes(rows) == bytes(src)[:8] + b"\xab" * 32
+        span = dll.vive_copy_span
+        span.argtypes, span.restype = [ptr, size, ptr, size, word], c.c_bool
+        dst = (c.c_uint32 * 10)()
+        assert span(dst, 10, src, 10, 7)
+        assert list(dst) == [0, 0, *range(2, 9), 0]
+        assert span(dst, 2, src, 1, 0)
+        values = dll.vive_copy_values
+        values.argtypes, values.restype = [ptr, size, ptr, size, word, ptr], c.c_bool
+        last = c.c_uint32(71)
+        assert values(None, 0, None, 0, 0, c.byref(last)) and last.value == 0
+        assert values(dst, 10, src, 10, 9, c.byref(last)) and last.value == 9
+        assert list(dst) == [*range(1, 10), 0]
+        digits = dll.vive_copy_digits
+        digits.argtypes, digits.restype = [ptr, size, ptr, size, word], c.c_bool
+        dst = (c.c_uint8 * 4)()
+        assert not digits(dst, 4, (c.c_uint8 * 4)(3, 7, 10, 8), 4, 4)
+        assert list(dst) == [3, 7, 0, 0]
         mirror = byte_probe(dll, 'mirror', word, word)
         mirror(row * 2, (1,), 4, row + row[:4] + row[6:] * 2)
         mirror(row * 2, (2,), None, row * 2)

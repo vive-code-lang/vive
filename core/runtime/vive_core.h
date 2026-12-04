@@ -487,6 +487,30 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
     return !step || count - 1 <= (down ? first : extent - first - width) / step;
 }
 
+/* The element has no padding and every byte is initialized. Use a byte
+   fill only if the compiler can fold the comparison. Otherwise retain
+   the original typed stores, with no scan of a dynamic value. */
+static inline int vv_fill_byte(const void *src, size_t width) {
+#if VV_HAS_BUILTIN(__builtin_constant_p)
+    const unsigned char *p = (const unsigned char *)src;
+    const unsigned char byte = p[0];
+    const uint64_t pattern = (UINT64_MAX / UINT8_MAX) * byte;
+    uint64_t diff = 0;
+    for (; width > sizeof pattern; p += sizeof pattern, width -= sizeof pattern) {
+        uint64_t word;
+        (memcpy)(&word, p, sizeof word);
+        diff |= word ^ pattern;
+    }
+    uint64_t tail = pattern;
+    (memcpy)(&tail, p, width);
+    bool uniform = (diff | (tail ^ pattern)) == 0;
+    return __builtin_constant_p(uniform) && uniform ? byte : -1;
+#else
+    (void)src; (void)width;
+    return -1;
+#endif
+}
+
 /* With width <= n <= 2*width, the two fixed-size transfers cover every byte.
    The source and destination are disjoint. Overlapping writes copy the same bytes. */
 static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {

@@ -82,6 +82,14 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     | .motion _ motion =>
       let sites := String.intercalate ", " (motion.items.toList.map fun item => s!"^{item.pc}")
       return recipe s!"ordered invariant motion at {sites}" (some [])
+    | .objects _ c _ =>
+      let range := s!"[{slot c.index}, {arg c.limit})"
+      match c.input with
+      | .copy source => return recipe "typed range copy" (some
+          [s!"{range} fits {slot source} and {slot c.destination}",
+           s!"disjoint ranges of {c.shape.layout.size}-byte elements"])
+      | .fill item => return recipe "typed range fill" (some
+          [s!"{range} fits {slot c.destination}", s!"{slot item} has a known repeated-byte representation"])
     | .elements _ m =>
       let mut guards := [s!"{slot m.read} = 0 and {slot m.written} = 0",
         s!"{slot m.length} = extent({slot m.source}) and is divisible by {m.input.bytes}",
