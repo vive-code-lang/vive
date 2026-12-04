@@ -9,14 +9,6 @@ namespace Vive.C.Views.Motion
 open Scalar (Place Expr)
 open Scalar.Motion (Memo Need)
 
-def Fits (vars : Vars) : Scalar.Object → Prop
-  | .outer p => ordinary vars p
-  | .temp _ => False
-
-instance : Decidable (Fits vars o) := by cases o <;> unfold Fits <;> infer_instance
-
-abbrev Primary (vars : Vars) (term : Expr) := ∀ o ∈ Scalar.Scoped.references term, Fits vars o
-
 def Batch.keys (b : Batch) := b.writes.map Write.key
 
 abbrev Batch.bounds (b : Batch) (vars : Vars) (n : Need) :=
@@ -50,6 +42,18 @@ def inspect (vars : Vars) (plan : Plan) (loc : String) (b : Block) : Except Stri
     else .error s!"{loc}: motion equation cannot cross an ordinary write"
 
 abbrev Valid (plan : Plan) (w : Worker) := ∀ row ∈ w.blocks, Rule w.vars plan row.1 row.2
+
+theorem unused (w : Worker) (none_ : ¬uses w) : Valid empty w := by
+  intro row hit
+  have h : phase row.2 = none := by
+    unfold phase
+    split
+    · rename_i x eq
+      apply False.elim
+      apply none_
+      exact List.any_eq_true.mpr ⟨row,hit,by simp [eq]⟩
+    · rfl
+  simp [Rule,h,empty,Carries]
 
 def certify (plan : Plan) (w : Worker) : Except String (PLift (Valid plan w)) := each w.blocks
 where

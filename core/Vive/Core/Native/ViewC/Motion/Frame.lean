@@ -22,6 +22,8 @@ structure Frame (q : CheckedProc) (w : Worker) where
   accepted : C.Views.Motion.Valid plan w
 
 def frame (q : CheckedProc) (w : Worker) : Result (Frame q w) := do
+  if no : ¬C.Views.Motion.uses w then
+    return ⟨C.Views.Motion.empty,by simp [Initial,C.Views.Motion.empty],C.Views.Motion.unused w no⟩
   let s := C.Views.Motion.propose w
   if ok : Initial q w s then
     return ⟨s,ok,(← C.Views.Motion.certify s w).down⟩
